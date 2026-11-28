@@ -116,14 +116,17 @@ describe("기준 식단 (아래 테스트들이 출발점으로 쓰는 식단)",
       {
         recipeId: seedRecipe("lunch", "소고기 등심 + 밥").id,
         snackChange: null,
+        staysMissed: false,
       },
       {
         recipeId: seedRecipe("lunch", "차돌박이 숙주볶음 + 밥").id,
         snackChange: null,
+        staysMissed: false,
       },
       {
         recipeId: seedRecipe("lunch", "두부 김치찌개 + 밥").id,
         snackChange: null,
+        staysMissed: false,
       },
     ]);
   });
@@ -238,8 +241,9 @@ describe("B-12 4번 [규칙 8]: 후보는 같은 끼니 풀의 활성 레시피�
   });
 });
 
-describe("B-12 5번 [규칙 8]: 어떤 후보를 넣어도 그 날은 기준 충족이다 (Q5)", () => {
-  it("생성한 식단 20개의 모든 판정 대상 날의 모든 칸: 후보를 넣으면(간식 변경 포함) 그 날이 기준 충족이다", () => {
+describe("B-12 5번 [규칙 8]: 지금 기준 충족인 날에는 어떤 후보를 넣어도 그 날은 기준 충족이다 (Q5)", () => {
+  // 지금 "기준 벗어남"인 날의 칸은 이 조건 대신 11번을 따른다 (Q5 변경). 아래 "B-12 11번"에서 검사한다.
+  it("생성한 식단 20개의 기준 충족인 모든 날의 모든 칸: 후보를 넣으면(간식 변경 포함) 그 날이 기준 충족이고, 넣어도 기준 벗어남이라는 표시가 없다", () => {
     let checked = 0;
     for (const { plan, days } of generateForSeeds(SEEDS.slice(0, 20))) {
       for (const item of plan.items) {
@@ -247,6 +251,7 @@ describe("B-12 5번 [규칙 8]: 어떤 후보를 넣어도 그 날은 기준 충
         if (today?.verdict.status !== "met") continue;
 
         for (const candidate of candidatesFor(plan, item)) {
+          expect(candidate.staysMissed).toBe(false);
           const swapped = applyCandidate(plan, item, candidate);
           const verdict = judgeWeekPlan(
             swapped,
@@ -277,14 +282,17 @@ describe("B-12 5번 [규칙 8]: 어떤 후보를 넣어도 그 날은 기준 충
       {
         recipeId: seedRecipe("lunch", "제육볶음 + 밥").id,
         snackChange: { fromRecipeId: fromEgg, toRecipeId: toBanana },
+        staysMissed: false,
       },
       {
         recipeId: seedRecipe("lunch", "오징어볶음 + 밥").id,
         snackChange: { fromRecipeId: fromEgg, toRecipeId: toBanana },
+        staysMissed: false,
       },
       {
         recipeId: seedRecipe("lunch", "새우 볶음 + 밥").id,
         snackChange: { fromRecipeId: fromEgg, toRecipeId: toBanana },
+        staysMissed: false,
       },
     ]);
   });
@@ -370,15 +378,36 @@ describe("B-12 6번: 규칙 4와 규칙 6은 후보를 거르지 않는다 (Q5)"
 });
 
 describe("B-12 7번: 조건을 지키는 후보가 없으면 빈 목록이다", () => {
-  it("기준 단백질 200 g에서는 판정 대상 날의 점심 후보가 없고 오류도 나지 않는다", () => {
+  it("기준 단백질 200 g에서 단백질이 가장 많은 점심이 든 날: 다른 점심은 전부 지금보다 멀어져서 후보가 없고 오류도 나지 않는다", () => {
+    // 화요일: 소고기 등심(720/60) + 2스쿱 바나나(340/50) + 연어 구이(675/55) = 1,735 kcal / 165 g. 하한 180 g에 못 미친다.
+    // 다른 점심은 전부 단백질이 60 g보다 적어서 넣으면 지금보다 멀어진다 (지금 "기준 벗어남"인 날의 조건은 11번이다).
+    const plan = planWith({
+      mon: ["제육볶음 + 밥", BANANA_2, "대구 구이 + 밥"],
+      tue: ["소고기 등심 + 밥", BANANA_2, "연어 구이 + 밥"],
+    });
     const result = findSwapCandidates({
-      plan: BASE_PLAN,
+      plan,
       target: { date: TUE, slot: "lunch" },
       recipes: SEED_POOL,
       standard: { ...DEFAULT_SETTINGS, dailyProteinG: 200 },
       boundary: NO_BOUNDARY,
     });
     expect(result).toEqual({ ok: true, candidates: [] });
+  });
+
+  it("기준 충족인 날에서 규칙 2·3·5를 지키는 다른 레시피가 없으면 빈 목록이다", () => {
+    // 화요일 간식: 안심(650/53) + 닭가슴살(655/65)인 날에 1스쿱 간식은 칼로리가 모자란다.
+    // 2스쿱 사과를 비활성으로 두면 기준을 맞추는 간식은 지금 든 2스쿱 바나나뿐이다.
+    const plan = planWith({
+      tue: ["소고기 안심 + 밥", BANANA_2, "닭가슴살 스테이크 + 밥"],
+    });
+    expect(
+      candidatesFor(
+        plan,
+        { date: TUE, slot: "snack" },
+        { recipes: deactivate(SEED_POOL, APPLE_2) },
+      ),
+    ).toEqual([]);
   });
 
   it("그 끼니에 다른 활성 레시피가 없어도 빈 목록이다", () => {
@@ -483,14 +512,232 @@ describe("B-12 10번 [규칙 8]: 다음 주 월요일과도 검사한다 (N3)", 
   });
 });
 
+// 기준 단백질 200 g(하한 180 g). 시드 풀로는 어떤 조합도 180 g에 닿지 못한다 (최대 60 + 50 + 65 = 175 g).
+const HIGH_PROTEIN = { ...DEFAULT_SETTINGS, dailyProteinG: 200 };
+
+function verdictOf(plan: WeekPlan, date: string, standard = HIGH_PROTEIN) {
+  const verdict = judgeWeekPlan(plan, SEED_POOL, standard).find(
+    (day) => day.date === date,
+  )?.verdict;
+  if (verdict === undefined) throw new Error(`식단에 없는 날짜: ${date}`);
+  return verdict;
+}
+
+describe("B-12 11번 (Q5 변경): 지금 기준 벗어남인 날에는 지금보다 나빠지지 않는 레시피가 후보다", () => {
+  // 수요일: 제육볶음(700/45) + 2스쿱 바나나(340/50) + 연어 구이(675/55) = 1,715 kcal / 150 g. 단백질 부족이다.
+  // 이웃한 화요일과 목요일은 수요일 점심 후보의 이름과 겹치지 않게 둔다.
+  const neighbors: Partial<Record<Weekday, DaySpec>> = {
+    tue: ["두부 김치찌개 + 밥", APPLE_2, "닭가슴살 스테이크 + 밥"],
+    thu: ["차돌박이 숙주볶음 + 밥", BANANA_2, "대구 구이 + 밥"],
+  };
+  const porkDay = planWith({
+    ...neighbors,
+    wed: ["제육볶음 + 밥", BANANA_2, "연어 구이 + 밥"],
+  });
+  const sirloinDay = planWith({
+    ...neighbors,
+    wed: ["소고기 등심 + 밥", BANANA_2, "연어 구이 + 밥"],
+  });
+  const target = { date: WED, slot: "lunch" } as const;
+  const high = { standard: HIGH_PROTEIN };
+
+  it("출발점: 그 날은 1,715 kcal / 150 g으로 단백질 부족이다", () => {
+    expect(verdictOf(porkDay, WED)).toEqual({
+      kcal: 1715,
+      proteinG: 150,
+      status: "missed",
+      reasons: ["protein_low"],
+    });
+  });
+
+  it('점심이 "제육볶음 + 밥"인 날의 점심 후보에 "소고기 등심 + 밥"(165 g)과 "소고기 안심 + 밥"(158 g)이 있다', () => {
+    const names = namesOf(candidatesFor(porkDay, target, high));
+    expect(names).toContain("소고기 등심 + 밥");
+    expect(names).toContain("소고기 안심 + 밥");
+  });
+
+  it('점심이 "소고기 등심 + 밥"인 날(1,735 kcal / 165 g)의 점심 후보에 "제육볶음 + 밥"(150 g)과 "소고기 안심 + 밥"(158 g)은 없다', () => {
+    expect(verdictOf(sirloinDay, WED)).toMatchObject({
+      kcal: 1735,
+      proteinG: 165,
+      status: "missed",
+    });
+    const names = namesOf(candidatesFor(sirloinDay, target, high));
+    expect(names).not.toContain("제육볶음 + 밥");
+    expect(names).not.toContain("소고기 안심 + 밥");
+  });
+
+  it("벗어난 정도가 지금과 같은 레시피도 후보다", () => {
+    // 차돌박이 숙주볶음(750/45)은 제육볶음과 단백질이 같고 칼로리는 범위 안이라 벗어난 정도가 같다.
+    // 목요일 점심이 차돌박이면 규칙 2로 빠지므로 목요일을 다른 메뉴로 둔다.
+    const plan = planWith({
+      ...neighbors,
+      wed: ["제육볶음 + 밥", BANANA_2, "연어 구이 + 밥"],
+      thu: ["소고기 안심 + 밥", BANANA_2, "대구 구이 + 밥"],
+    });
+    expect(namesOf(candidatesFor(plan, target, high))).toContain(
+      "차돌박이 숙주볶음 + 밥",
+    );
+  });
+
+  it("후보를 넣은 뒤의 벗어난 정도는 모두 지금 이하이고, 후보가 아닌 레시피는 규칙 2·3에 걸리거나 지금보다 멀어진다", () => {
+    const before = verdictOf(porkDay, WED);
+    const candidates = candidatesFor(porkDay, target, high);
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const candidate of candidates) {
+      const after = verdictOf(applyCandidate(porkDay, target, candidate), WED);
+      // 단백질만 모자란 날이라 단백질이 줄지 않고 칼로리가 범위 안이면 나빠지지 않은 것이다.
+      expect(after.proteinG, nameOf(candidate.recipeId)).toBeGreaterThanOrEqual(
+        before.proteinG,
+      );
+      expect(after.reasons).not.toContain("kcal_low");
+      expect(after.reasons).not.toContain("kcal_high");
+    }
+    // 오징어볶음과 새우 볶음은 같은 날 저녁 연어와 해산물로 겹쳐 규칙 3에 걸린다.
+    const names = namesOf(candidates);
+    expect(names).not.toContain("오징어볶음 + 밥");
+    expect(names).not.toContain("새우 볶음 + 밥");
+  });
+
+  it("규칙 2·3은 기준 벗어남인 날에도 그대로 지킨다", () => {
+    // 화요일 점심을 등심으로 두면 수요일 점심 후보에서 등심이 빠진다.
+    const plan = planWith({
+      ...neighbors,
+      tue: ["소고기 등심 + 밥", APPLE_2, "닭가슴살 스테이크 + 밥"],
+      wed: ["제육볶음 + 밥", BANANA_2, "연어 구이 + 밥"],
+    });
+    expect(namesOf(candidatesFor(plan, target, high))).not.toContain(
+      "소고기 등심 + 밥",
+    );
+  });
+
+  it("간식 칸도 같다: 지금보다 멀어지는 간식은 후보가 아니다", () => {
+    // 지금 간식 2스쿱 바나나(50 g). 2스쿱 사과(50 g, 1,705 kcal)는 같은 정도라 후보이고, 1스쿱 간식은 단백질이 줄어 빠진다.
+    const candidates = candidatesFor(
+      porkDay,
+      { date: WED, slot: "snack" },
+      high,
+    );
+    expect(namesOf(candidates)).toEqual([APPLE_2]);
+    expect(candidates[0].staysMissed).toBe(true);
+  });
+
+  it("기본 설정에서 기준 벗어남인 날: 넣으면 기준 충족이 되는 후보가 먼저, 넣어도 벗어남인 후보가 뒤에 온다", () => {
+    // 수요일: 새우 볶음(620/45) + 1스쿱 바나나(220/25) + 대구 구이(625/58) = 1,465 kcal / 128 g. 칼로리와 단백질이 모두 부족하다.
+    const plan = planWith({
+      ...neighbors,
+      wed: ["새우 볶음 + 밥", BANANA_1, "돼지 목살 구이 + 밥"],
+      thu: ["소고기 안심 + 밥", BANANA_2, "대구 구이 + 밥"],
+    });
+    expect(verdictOf(plan, WED, DEFAULT_SETTINGS).status).toBe("missed");
+    const candidates = candidatesFor(plan, target);
+    const flags = candidates.map((candidate) => candidate.staysMissed);
+    expect(flags).toEqual([...flags].sort((a, b) => Number(a) - Number(b)));
+    for (const candidate of candidates) {
+      const after = verdictOf(
+        applyCandidate(plan, target, candidate),
+        WED,
+        DEFAULT_SETTINGS,
+      );
+      expect(after.status === "missed", nameOf(candidate.recipeId)).toBe(
+        candidate.staysMissed,
+      );
+    }
+    expect(flags).toContain(false);
+  });
+});
+
+describe("B-12 12번 (Q5 변경): 지금 기준 충족인 날의 후보 규칙은 그대로다", () => {
+  it('저녁이 "새우 + 두부 + 밥"인 기준 충족 날의 점심 후보에 "소고기 안심 + 밥"은 없다 (어떤 간식으로도 최대 1,615 kcal)', () => {
+    const plan = planWith({
+      mon: ["제육볶음 + 밥", BANANA_2, "대구 구이 + 밥"],
+      tue: ["소고기 등심 + 밥", BANANA_2, "새우 + 두부 + 밥"],
+    });
+    expect(verdictOf(plan, TUE, DEFAULT_SETTINGS).status).toBe("met");
+    const candidates = candidatesFor(plan, { date: TUE, slot: "lunch" });
+    expect(namesOf(candidates)).not.toContain("소고기 안심 + 밥");
+    expect(candidates.every((candidate) => !candidate.staysMissed)).toBe(true);
+  });
+});
+
+describe("B-12 13번 (Q5 변경): 후보마다 넣은 뒤에도 기준 벗어남인지가 함께 온다", () => {
+  it("기준 단백질 200 g의 기준 벗어남인 날: 후보 전부가 넣어도 기준 벗어남이라고 온다", () => {
+    const plan = planWith({
+      tue: ["두부 김치찌개 + 밥", APPLE_2, "닭가슴살 스테이크 + 밥"],
+      wed: ["제육볶음 + 밥", BANANA_2, "연어 구이 + 밥"],
+    });
+    const target = { date: WED, slot: "lunch" } as const;
+    const candidates = candidatesFor(plan, target, {
+      standard: HIGH_PROTEIN,
+    });
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const candidate of candidates) {
+      expect(candidate.staysMissed).toBe(true);
+      expect(candidate.snackChange).toBeNull();
+      expect(
+        verdictOf(applyCandidate(plan, target, candidate), WED).status,
+      ).toBe("missed");
+    }
+  });
+
+  it("판정 제외로 남는 날의 후보는 아니라고 온다", () => {
+    const candidates = candidatesFor(BASE_PLAN, { date: SUN, slot: "dinner" });
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.every((candidate) => !candidate.staysMissed)).toBe(true);
+  });
+});
+
+describe("B-12 14번: 기준 벗어남인 날에서 간식을 함께 바꾸는 경우", () => {
+  // 간식은 그 날을 기준 충족으로 만들 수 있을 때만 함께 바꾼다. 넣어도 기준 벗어남으로 남는 후보는 간식을 건드리지 않는다.
+  // 수요일: 차돌박이 숙주볶음(750/45) + 1스쿱 계란(190/31) + 대구 구이(625/58) = 1,565 kcal / 134 g. 둘 다 부족하다.
+  const plan = planWith({
+    tue: ["두부 김치찌개 + 밥", APPLE_2, "닭가슴살 스테이크 + 밥"],
+    wed: ["차돌박이 숙주볶음 + 밥", EGG_1, "대구 구이 + 밥"],
+    thu: ["소고기 안심 + 밥", BANANA_2, "연어 구이 + 밥"],
+  });
+  const target = { date: WED, slot: "lunch" } as const;
+
+  it("간식을 바꾸면 기준 충족이 되는 후보에는 바뀔 간식이 들어 있고, 넣어도 기준 벗어남이라는 표시는 없다", () => {
+    expect(verdictOf(plan, WED, DEFAULT_SETTINGS).status).toBe("missed");
+    const withSnack = candidatesFor(plan, target).filter(
+      (candidate) => candidate.snackChange !== null,
+    );
+    expect(withSnack.length).toBeGreaterThan(0);
+    for (const candidate of withSnack) {
+      expect(candidate.staysMissed).toBe(false);
+      expect(
+        verdictOf(
+          applyCandidate(plan, target, candidate),
+          WED,
+          DEFAULT_SETTINGS,
+        ).status,
+      ).toBe("met");
+    }
+  });
+
+  it("넣어도 기준 벗어남인 후보에는 간식 변경이 없다", () => {
+    for (const standard of [DEFAULT_SETTINGS, HIGH_PROTEIN]) {
+      for (const candidate of candidatesFor(plan, target, { standard })) {
+        if (candidate.staysMissed) expect(candidate.snackChange).toBeNull();
+      }
+    }
+  });
+});
+
 describe("B-12: 외식·스킵 칸과 잘못된 입력", () => {
-  it("외식 칸을 가리키면 그 칸을 다시 채울 때 넣을 수 있는 레시피가 나온다 (규칙 2·3·5 적용)", () => {
-    // 수요일 저녁이 외식이다. 채우면 수요일이 판정 대상 날이 되므로 규칙 5도 본다.
+  it("외식 칸을 가리키면 그 칸을 다시 채울 때 넣을 수 있는 레시피가 나온다 (규칙 2·3을 지키는 것 전부, 기준을 맞추는 것이 먼저)", () => {
+    // 수요일 저녁이 외식이다. 견줄 "지금의 벗어난 정도"가 없어서 규칙 2·3을 지키는 저녁이 모두 나온다 (Q5 변경).
     // 빠지는 것: 해산물 셋(점심 오징어와 같은 분류), 닭가슴살(화 저녁), 차돌박이(목 점심과 같은 이름).
     const plan = planWith({ wed: ["오징어볶음 + 밥", BANANA_2, "eat_out"] });
-    expect(namesOf(candidatesFor(plan, { date: WED, slot: "dinner" }))).toEqual(
-      ["돼지 목살 구이 + 밥", "소고기 등심 + 밥"],
-    );
+    const candidates = candidatesFor(plan, { date: WED, slot: "dinner" });
+    expect(namesOf(candidates)).toEqual([
+      "돼지 목살 구이 + 밥",
+      "소고기 등심 + 밥",
+    ]);
+    expect(candidates.map((candidate) => candidate.staysMissed)).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it("식단에 없는 칸을 가리키면 오류를 던진다 (넘긴 쪽의 실수)", () => {
