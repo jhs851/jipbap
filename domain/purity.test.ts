@@ -1,0 +1,80 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// B-06 7번: 식단 생성 함수의 테스트는 DB·네트워크 없이 돈다.
+// domain/의 코드가 domain/ 밖을 import하지 않으면 DB에도 네트워크에도 닿을 길이 없다.
+// 그래서 파일을 직접 읽어 import 경로를 검사한다.
+
+const DOMAIN_DIR = resolve(process.cwd(), "domain");
+
+function listFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolve(dir, entry.name);
+    if (entry.isDirectory()) return listFiles(path);
+    return entry.name.endsWith(".ts") ? [path] : [];
+  });
+}
+
+function importsOf(path: string): string[] {
+  const source = readFileSync(path, "utf8");
+  return [...source.matchAll(/\bfrom\s+"([^"]+)"/g)].map((match) => match[1]);
+}
+
+const allFiles = listFiles(DOMAIN_DIR);
+const sourceFiles = allFiles.filter(
+  (path) => !path.endsWith(".test.ts") && !path.includes("/testing/"),
+);
+const testFiles = allFiles.filter(
+  (path) => path.endsWith(".test.ts") || path.includes("/testing/"),
+);
+
+describe("B-06 7번: domain/은 DB·네트워크 없이 돈다", () => {
+  it("검사할 파일을 찾았다", () => {
+    expect(sourceFiles.length).toBeGreaterThan(5);
+    expect(testFiles.length).toBeGreaterThan(5);
+  });
+
+  it("domain/의 코드는 같은 폴더의 파일만 import한다 (db/, 패키지, node: 모듈 없음)", () => {
+    for (const path of sourceFiles) {
+      for (const specifier of importsOf(path)) {
+        expect(specifier, path).toMatch(/^\.\/[a-z0-9-]+\.ts$/);
+      }
+    }
+  });
+
+  it("domain/의 테스트는 domain/, vitest, 파일 읽기, 값만 담은 시드 파일만 import한다", () => {
+    const allowed = [
+      /^\.\.?\/[a-z0-9-./]+\.ts$/,
+      /^vitest$/,
+      /^node:(fs|path)$/,
+      /^\.\.\/\.\.\/db\/seed\/recipes\.ts$/,
+    ];
+    for (const path of testFiles) {
+      for (const specifier of importsOf(path)) {
+        expect(
+          allowed.some((pattern) => pattern.test(specifier)),
+          `${path}: "${specifier}"`,
+        ).toBe(true);
+        if (specifier.includes("/db/")) {
+          expect(specifier, path).toBe("../../db/seed/recipes.ts");
+        }
+      }
+    }
+  });
+
+  it("시드 파일(db/seed/recipes.ts)은 DB 연결을 import하지 않는다", () => {
+    const seedImports = importsOf(resolve(process.cwd(), "db/seed/recipes.ts"));
+    expect(seedImports).toEqual(["../../domain/recipe.ts"]);
+  });
+
+  it("domain/의 코드는 Math.random, Date.now, 인자 없는 new Date()를 쓰지 않는다 (같은 입력이면 같은 결과)", () => {
+    for (const path of sourceFiles) {
+      // 주석에는 "Math.random()을 쓰지 않는다" 같은 설명이 있으므로 주석을 빼고 본다.
+      const code = readFileSync(path, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "");
+      expect(code, path).not.toMatch(/Math\.random|Date\.now|new Date\(\s*\)/);
+    }
+  });
+});

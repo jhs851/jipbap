@@ -18,3 +18,17 @@ export type Weekday = (typeof WEEKDAYS)[number];
 /** 치팅 끼니로 고를 수 있는 끼니. 점심과 저녁뿐이다 (Q11). */
 export const CHEAT_SLOTS = ["lunch", "dinner"] as const;
 export type CheatSlot = (typeof CHEAT_SLOTS)[number];
+
+/** 하루 영양 기준. 설정에서 바꿀 수 있는 값이라 로직 안에 숫자로 적지 않고 항상 입력으로 받는다 (B-05 5번). */
+export type NutritionStandard = {
+  /** 하루 칼로리 기준 (kcal). */
+  dailyKcal: number;
+  /** 하루 단백질 기준 (g). */
+  dailyProteinG: number;
+};
+
+/** 설정 전체. 식단 생성은 기준과 치팅 위치를 함께 받는다. */
+export type Settings = NutritionStandard & {
+  cheatWeekday: Weekday;
+  cheatSlot: CheatSlot;
+};
