@@ -1,0 +1,307 @@
+import { describe, expect, it } from "vitest";
+import type { PoolRecipe } from "./recipe.ts";
+import {
+  DEFAULT_SETTINGS,
+  generateForSeeds,
+  generateRepeatedly,
+  SEEDS,
+} from "./testing/generation-fixtures.ts";
+import {
+  countWeekProteins,
+  dayOf,
+  findRepeatedMenus,
+  findSameProteinDays,
+  findWrongSlotMeals,
+  readWeek,
+} from "./testing/read-week.ts";
+import { deactivate, keepOnly, SEED_POOL } from "./testing/seed-pool.ts";
+
+// B-10 규칙 6(가벼운 저녁)과 규칙끼리 충돌할 때의 동작.
+// 7번(docs/api.md에 우선순위가 적혀 있다)은 domain/api-doc.test.ts에 있다.
+
+const LIGHT_DINNERS = ["닭가슴살 스테이크 + 밥", "대구 구이 + 밥"];
+
+const weeks = generateRepeatedly().map(({ plan }) => readWeek(plan, SEED_POOL));
+
+describe("B-10 1번 [규칙 6-가벼운 저녁]: 일요일 저녁은 가벼운 메뉴", () => {
+  it('생성 반복 검사: 100개 모두 일요일 저녁이 "닭가슴살 스테이크 + 밥" 또는 "대구 구이 + 밥"이다', () => {
+    for (const week of weeks) {
+      expect(LIGHT_DINNERS).toContain(dayOf(week, "sun").dinner.recipe?.name);
+    }
+  });
+
+  it("생성 반복 검사: 두 가벼운 메뉴가 모두 일요일 저녁에 나온다 (한쪽만 고르지 않는다)", () => {
+    const sundayDinners = new Set(
+      weeks.map((week) => dayOf(week, "sun").dinner.recipe?.name),
+    );
+    expect(sundayDinners).toEqual(new Set(LIGHT_DINNERS));
+  });
+});
+
+describe("B-10 2번: 토요일 저녁이 닭가슴살이면 일요일 저녁은 대구다", () => {
+  it('생성 반복 검사: 토요일 저녁이 "닭가슴살 스테이크 + 밥"으로 나온 식단의 일요일 저녁은 모두 "대구 구이 + 밥"이다', () => {
+    const chickenOnSaturday = weeks.filter(
+      (week) =>
+        dayOf(week, "sat").dinner.recipe?.name === "닭가슴살 스테이크 + 밥",
+    );
+
+    expect(chickenOnSaturday.length).toBeGreaterThan(0);
+    for (const week of chickenOnSaturday) {
+      expect(dayOf(week, "sun").dinner.recipe?.name).toBe("대구 구이 + 밥");
+    }
+  });
+});
+
+describe("B-10 3번: 가벼운 저녁 레시피가 없으면 다른 저녁으로 채운다", () => {
+  it("생성 반복 검사: 두 가벼운 저녁 레시피를 모두 비활성으로 두면 오류 없이 일요일 저녁이 다른 저녁 레시피로 채워진다", () => {
+    const pool = deactivate(SEED_POOL, ...LIGHT_DINNERS);
+
+    for (const { plan } of generateRepeatedly({ recipes: pool })) {
+      const dinner = dayOf(readWeek(plan, pool), "sun").dinner.recipe;
+      expect(dinner?.slot).toBe("dinner");
+      expect(dinner?.isActive).toBe(true);
+      expect(LIGHT_DINNERS).not.toContain(dinner?.name);
+    }
+  });
+});
+
+describe("B-10 4번: 치팅 요일을 바꿔도 가벼운 저녁은 일요일이다 (Q11)", () => {
+  it("생성 반복 검사: 치팅을 토요일 저녁으로 바꿔도 100개 모두 일요일 저녁이 가벼운 메뉴다", () => {
+    const moved = generateRepeatedly({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        cheatWeekday: "sat",
+        cheatSlot: "dinner",
+      },
+    });
+
+    for (const result of moved) {
+      const week = readWeek(result.plan, SEED_POOL);
+      expect(dayOf(week, "sat").dinner.kind).toBe("cheat");
+      expect(LIGHT_DINNERS).toContain(dayOf(week, "sun").dinner.recipe?.name);
+      // 일요일이 판정 대상 날이 됐으므로 가벼운 저녁을 넣고도 규칙 5를 지켜야 한다 (규칙 5 > 규칙 6).
+      expect(result.missedDays).toEqual([]);
+    }
+  });
+});
+
+describe("B-10 5번: 기준을 맞추는 조합이 없으면 가장 가까운 조합으로 채우고 표시한다 (Q4)", () => {
+  const results = generateRepeatedly({
+    settings: { ...DEFAULT_SETTINGS, dailyProteinG: 200 },
+  });
+
+  it("생성 반복 검사: 기준 단백질 200 g이어도 오류 없이 21칸이 채워진다 (치팅 1칸, 레시피 20칸)", () => {
+    for (const { plan } of results) {
+      expect(plan.items).toHaveLength(21);
+      expect(plan.items.filter((item) => item.kind === "recipe")).toHaveLength(
+        20,
+      );
+      expect(plan.items.filter((item) => item.kind === "cheat")).toHaveLength(
+        1,
+      );
+    }
+  });
+
+  it('생성 반복 검사: 판정 대상 날(월~토)은 모두 "단백질 부족"이다 (하한 180 g, 시드 풀 하루 최대 175 g)', () => {
+    for (const result of results) {
+      const judged = result.days.filter(
+        (day) => day.verdict.status !== "excluded",
+      );
+      expect(judged).toHaveLength(6);
+      for (const day of judged) {
+        expect(day.verdict.status).toBe("missed");
+        expect(day.verdict.reasons).toEqual(["protein_low"]);
+        expect(day.verdict.proteinG).toBeLessThanOrEqual(175);
+      }
+    }
+  });
+
+  it('생성 반복 검사: 결과에 "기준을 맞추지 못한 날" 목록이 날짜, 사유, 합계와 함께 들어 있다', () => {
+    for (const result of results) {
+      expect(result.missedDays.map((day) => day.date)).toEqual([
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+        "2026-12-05",
+      ]);
+      for (const day of result.missedDays) {
+        expect(day.verdict.reasons).toEqual(["protein_low"]);
+        expect(day.verdict.kcal).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("생성 반복 검사: 가장 가까운 조합이다. 100개 식단의 단백질 합계가 모두 같고, 무작위로 고른 것보다 많다", () => {
+    const weekProtein = (days: readonly { verdict: { proteinG: number } }[]) =>
+      days.reduce((sum, day) => sum + day.verdict.proteinG, 0);
+
+    const closest = new Set(
+      results.map((result) => weekProtein(result.missedDays)),
+    );
+    expect(closest.size).toBe(1);
+
+    // 기본 기준(165 g)으로 만든 식단은 단백질을 최대로 채우려 하지 않으므로 월~토 합계가 더 적다.
+    const ordinary = generateRepeatedly().map((result) =>
+      weekProtein(result.days.filter((day) => day.verdict.status === "met")),
+    );
+    const [closestProtein] = [...closest];
+    for (const protein of ordinary) {
+      expect(closestProtein).toBeGreaterThanOrEqual(protein);
+    }
+    expect(closestProtein).toBeGreaterThan(Math.min(...ordinary));
+  });
+
+  it("기준을 맞출 수 있는 날이 있으면 그 날은 맞춘다 (못 맞추는 날의 수를 먼저 줄인다)", () => {
+    // 기준 단백질 185 g(하한 166.5 g)은 시드 풀에서 일부 조합만 맞출 수 있다 (SPEC 2장).
+    const partial = generateRepeatedly({
+      settings: { ...DEFAULT_SETTINGS, dailyProteinG: 185 },
+    });
+    const missedCounts = new Set(
+      partial.map((result) => result.missedDays.length),
+    );
+
+    expect(missedCounts.size).toBe(1);
+    const [missed] = [...missedCounts];
+    expect(missed).toBeLessThan(6);
+  });
+});
+
+describe("B-10 6번: 기준을 맞출 수 없어도 규칙 1·2·3과 치팅 고정은 지킨다 (Q4)", () => {
+  it("생성 반복 검사: 기준 단백질 200 g에서도 100개 모두 규칙 1·2·3과 치팅 고정을 지킨다", () => {
+    const results = generateRepeatedly({
+      settings: { ...DEFAULT_SETTINGS, dailyProteinG: 200 },
+    });
+
+    for (const { plan } of results) {
+      const week = readWeek(plan, SEED_POOL);
+      expect(findWrongSlotMeals(week)).toEqual([]);
+      expect(findRepeatedMenus(week)).toEqual([]);
+      expect(findSameProteinDays(week)).toEqual([]);
+      expect(dayOf(week, "sun").lunch).toEqual({ kind: "cheat", recipe: null });
+    }
+  });
+});
+
+describe("B-10 설명: 규칙 5 > 규칙 4 > 규칙 6 순서로 포기한다 (Q4)", () => {
+  it("규칙 5 > 규칙 4: 두부 레시피가 규칙 5를 깨야만 들어갈 수 있으면 두부를 넣지 않는다", () => {
+    // 풀의 두부 레시피를 칼로리가 아주 낮은 것 하나로 바꾼다. 이 점심이 든 날은 어떤 저녁·간식으로도 칼로리가 모자란다.
+    // 규칙 4는 두부가 1회 이상 나오기를 바라지만, 그러려면 규칙 5를 깨야 하므로 두부 쪽을 포기한다.
+    const lowKcalTofu: PoolRecipe = {
+      id: 999,
+      name: "저칼로리 두부",
+      slot: "lunch",
+      mainProtein: "tofu",
+      kcal: 100,
+      proteinG: 5,
+      isActive: true,
+    };
+    const pool = [...deactivate(SEED_POOL, "두부 김치찌개 + 밥"), lowKcalTofu];
+
+    // 길이 없는 단계를 끝까지 뒤지느라 한 번에 20ms쯤 걸려서 시드 20개만 본다.
+    for (const result of generateForSeeds(SEEDS.slice(0, 20), {
+      recipes: pool,
+    })) {
+      const week = readWeek(result.plan, pool);
+      const count = countWeekProteins(week);
+      expect(result.missedDays).toEqual([]);
+      expect(count.tofu).toBe(0);
+      // 규칙 4의 나머지와 규칙 6은 그대로 지킨다.
+      for (const protein of ["beef", "pork", "chicken", "seafood"] as const) {
+        expect(count[protein], protein).toBeGreaterThanOrEqual(1);
+        expect(count[protein], protein).toBeLessThanOrEqual(4);
+      }
+      expect(LIGHT_DINNERS).toContain(dayOf(week, "sun").dinner.recipe?.name);
+    }
+  });
+
+  it("규칙 5 > 규칙 6: 가벼운 저녁으로는 일요일 기준을 맞출 수 없으면 다른 저녁을 넣는다", () => {
+    // 치팅을 토요일 저녁으로 옮기면 일요일이 판정 대상 날이 된다.
+    // 기준 칼로리 1,950(하한 1,755 kcal)에서는 닭가슴살(655)이나 대구(625)에 어떤 점심·간식을 더해도 하한에 못 미친다.
+    const results = generateRepeatedly({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        dailyKcal: 1950,
+        cheatWeekday: "sat",
+        cheatSlot: "dinner",
+      },
+    });
+
+    for (const result of results) {
+      const sunday = dayOf(readWeek(result.plan, SEED_POOL), "sun");
+      expect(result.missedDays).toEqual([]);
+      expect(sunday.dinner.recipe?.slot).toBe("dinner");
+      expect(LIGHT_DINNERS).not.toContain(sunday.dinner.recipe?.name);
+    }
+  });
+
+  it("규칙 4 > 규칙 6: 일요일 저녁에 닭가슴살을 넣으면 닭이 한 번 더 한도를 넘는 풀에서는 닭가슴살을 넣지 않는다", () => {
+    // 점심이 닭 레시피 둘뿐이라 월~토 점심 6칸이 모두 닭이다 (이미 한도 4회를 2회 넘는다).
+    // 일요일 저녁까지 닭가슴살이면 3회를 넘기게 되므로, 규칙 4를 덜 어기는 쪽(다른 저녁)을 고른다.
+    const chickenLunch = (id: number): PoolRecipe => ({
+      id,
+      name: `닭 점심 ${id}`,
+      slot: "lunch",
+      mainProtein: "chicken",
+      kcal: 700,
+      proteinG: 55,
+      isActive: true,
+    });
+    const pool = [
+      ...keepOnly(deactivate(SEED_POOL, "대구 구이 + 밥"), "lunch"),
+      chickenLunch(901),
+      chickenLunch(902),
+    ];
+
+    for (const result of generateRepeatedly({ recipes: pool })) {
+      const week = readWeek(result.plan, pool);
+      expect(result.missedDays).toEqual([]);
+      expect(countWeekProteins(week).chicken).toBe(6);
+      expect(dayOf(week, "sun").dinner.recipe?.name).not.toBe(
+        "닭가슴살 스테이크 + 밥",
+      );
+    }
+  });
+
+  it("조건을 지키는 한 주가 아주 드물어도 찾아낸다 (무작위로 뽑아서는 잘 나오지 않는 경우)", () => {
+    // 점심은 소 10개와 두부 1개, 저녁은 돼지 10개와 닭 1개다.
+    // 규칙 4를 지키려면 소 4회 이하, 돼지 4회 이하여야 해서 두부 점심이 2회 이상, 닭 저녁이 3회 이상 들어가야 한다.
+    // 무작위로 고르면 대부분 소와 돼지로 채워진다.
+    const recipe = (
+      id: number,
+      slot: PoolRecipe["slot"],
+      mainProtein: PoolRecipe["mainProtein"],
+    ): PoolRecipe => ({
+      id,
+      name: `${slot} ${id}`,
+      slot,
+      mainProtein,
+      kcal: slot === "snack" ? 300 : 700,
+      proteinG: slot === "snack" ? 50 : 55,
+      isActive: true,
+    });
+    const pool = [
+      ...Array.from({ length: 10 }, (_, index) =>
+        recipe(index + 1, "lunch", "beef"),
+      ),
+      recipe(11, "lunch", "tofu"),
+      ...Array.from({ length: 10 }, (_, index) =>
+        recipe(index + 21, "dinner", "pork"),
+      ),
+      recipe(31, "dinner", "chicken"),
+      recipe(41, "snack", null),
+    ];
+
+    for (const result of generateForSeeds(SEEDS.slice(0, 20), {
+      recipes: pool,
+    })) {
+      const count = countWeekProteins(readWeek(result.plan, pool));
+      expect(result.missedDays).toEqual([]);
+      for (const protein of ["beef", "pork", "chicken", "tofu"] as const) {
+        expect(count[protein], protein).toBeGreaterThanOrEqual(1);
+        expect(count[protein], protein).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+});
