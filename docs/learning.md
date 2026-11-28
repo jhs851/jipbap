@@ -728,7 +728,7 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 - 조사일: 2026-11-28
 - 적용한 곳: `docs/stack.md` 5장 표의 "fe 결정" 칸, 10장 (B-00 fe 검토)
-- 먼저 밝혀 둘 것: 지금은 제안 단계이고 코드는 한 줄도 없다. 아래 내용은 `docs/stack.md`의 fe 칸과 10장에 반영했지만, F1~F5(`docs/stack.md` 10.1)는 심바가 고르기 전이다. 다른 선택지가 정해지면 이 절을 고친다. React, TypeScript, CSS 변수, Vite처럼 심바에게 익숙한 것은 설명을 뺐고, 서버 컴포넌트와 서버 액션을 화면에서 쓰는 부분을 길게 썼다. 버전은 npm 레지스트리에서, 문서 날짜는 각 페이지에서 읽었다. 확인하지 못한 것은 `docs/stack.md` 10.9에 모았다.
+- 먼저 밝혀 둘 것: 1~10번은 제안 단계(B-00 fe 검토)에서 쓴 글이라 "심바 선택 전" 같은 표현이 남아 있다. 그 뒤 F1~F5는 전부 fe 추천대로 정해졌다 (`docs/stack.md` 11장). **11번부터는 F-01에서 실제로 코드를 쓰며 확인한 것이다** (2026-11-28). React, TypeScript, CSS 변수, Vite처럼 심바에게 익숙한 것은 설명을 뺐고, 서버 컴포넌트와 서버 액션을 화면에서 쓰는 부분을 길게 썼다. 버전은 npm 레지스트리에서, 문서 날짜는 각 페이지에서 읽었다. 확인하지 못한 것은 `docs/stack.md` 10.9에 모았다.
 
 ### 1. 상태를 어디에 두나: 서버, 주소, 컴포넌트
 
@@ -876,10 +876,108 @@ be 절 2번이 캐시 모델을 설명했다. 화면 쪽에서 달라지는 것�
 
 **이 프로젝트에서 쓴 곳.** `docs/stack.md` 10.2의 T8, 5장 "아이콘·폰트" 칸.
 
+**그 뒤의 결정.** 이 절의 제안은 적용하지 않기로 정해졌다 (T8 변경, `docs/stack.md` 11장). 운영 주소를 숨기지 않으므로 `Referrer-Policy` 헤더를 걸지 않고, 폰트는 CDN에서 불러온다 (12번).
+
+### 11. Tailwind 4 토큰을 실제로 적어 보니 (F-01)
+
+5번이 "설정이 CSS 안으로 들어왔다"까지였다. 여기는 `app/globals.css`에 `docs/design.md` 1장의 값을 옮기며 확인한 것이다. 전부 설치된 4.3.5로 빌드해 결과 CSS를 열어 보고 적었다.
+
+**기본 값을 통째로 지운다.** `@theme` 맨 위에 `--*: initial`을 적으면 기본 테마(색, 글자 크기, 간격, 모서리, 그림자, 브레이크포인트)가 전부 사라진다. 그 아래에 적은 토큰만 클래스가 된다. 확인한 결과: `bg-canvas`, `text-caption`, `rounded-card`, `h-14`는 있고 `bg-red-500`, `bg-white`, `text-lg`, `rounded-lg`, `shadow-md`, `font-mono`, `md:flex`, `h-13`은 없다 (써도 스타일이 붙지 않는다). 예전(3)에는 JS 설정에서 `theme`를 통째로 덮어써야 했던 일이다.
+
+**이름의 앞부분이 클래스의 종류를 정한다.**
+
+| `@theme`에 적은 것 | 생기는 클래스 |
+|---|---|
+| `--color-ink-muted` | `text-ink-muted`, `bg-ink-muted`, `border-ink-muted` 등 색을 받는 모든 클래스 |
+| `--text-caption` + `--text-caption--line-height` + `--text-caption--font-weight` | `text-caption` 하나가 크기, 줄 높이, 굵기를 함께 정한다. design.md의 "14 / 20 / 400" 한 줄이 클래스 하나가 된다 |
+| `--spacing-4` | `p-4`, `gap-4`, `h-4`, `inset-4` 등 간격과 크기를 받는 모든 클래스 |
+| `--radius-card` | `rounded-card` |
+| `--container-column` | `max-w-column` |
+
+**간격은 배수를 지우고 숫자를 하나씩 적었다.** 기본 테마는 `--spacing: 0.25rem` 하나로 `p-1`부터 `p-999`까지 계산해 만든다. 이 값을 지우고 `--spacing-4: 1rem`처럼 design.md에 있는 숫자만 적으면 그 숫자만 클래스가 된다. 이름은 Tailwind의 관례(px ÷ 4)를 그대로 썼다. 한계가 하나 있다: Tailwind는 간격과 크기가 같은 이름 공간이라, 아이콘 크기 때문에 넣은 `--spacing-5`(20px)가 `p-5`(여백 20px)도 만든다. design.md의 간격 목록에 20은 없으므로 여백에는 쓰지 않는다 (도구가 막아 주지 못하는 부분).
+
+**테마와 무관하게 남는 클래스.** `flex`, `sticky`, `sr-only`, `rounded-full`, `min-h-dvh`, `border-t-3`, `outline-2`, `opacity-50`처럼 값을 테마에서 가져오지 않는 클래스는 그대로 있다. 숫자를 바로 받는 것(`border-t-3`, `opacity-50`)은 아무 숫자나 쓸 수 있으므로 design.md에 있는 값인지는 사람이 본다.
+
+**클래스를 어디서 찾는지 좁혔다.** Tailwind 4는 `.gitignore`에 없는 프로젝트의 모든 파일에서 클래스 이름을 찾는다 (문서에서 확인). 이 저장소는 `docs/`에 문서와 시안이 있어서, 처음 빌드한 CSS에 문서에 적힌 클래스 이름까지 들어갔다. `@import "tailwindcss" source(none)`으로 자동 탐색을 끄고 `@source "./"`로 `app/`만 보게 했다.
+
+**직접 만든 클래스는 `@utility`로.** 아이폰 아래 안전 영역만큼의 여백(`pb-safe-area`)은 테마 값이 아니라 브라우저가 주는 값(`env(safe-area-inset-bottom)`)이라 `@utility`로 따로 적었다. 이렇게 만든 클래스는 `hover:` 같은 변형도 붙는다. 예전의 `@layer utilities { ... }`를 대신한다.
+
+**이 프로젝트에서 쓴 곳.** `app/globals.css`. 확인에 쓴 방법은 F-01 보고에 있다.
+
+**더 읽을 것.** Tailwind CSS 문서(머리말 v4.3)의 Theme variables, Detecting classes in source files. 2026-11-28에 읽었다.
+
+### 12. 다크 모드: `light-dark()` 한 줄에 두 벌 (F-01)
+
+**무엇인가.** `light-dark(밝을 때 값, 어두울 때 값)`은 색 자리에 쓰는 CSS 함수다. 어느 값이 쓰일지는 그 요소의 `color-scheme`이 정한다. `:root { color-scheme: light dark; }`를 적어 두면 폰(브라우저)의 화면 모드 설정을 따른다. MDN은 이 함수를 2024-05부터 쓸 수 있는 "Widely available"로 표시한다 (페이지 수정일 2026-11-10).
+
+**예전 방식과의 차이.** 예전에는 `:root`에 밝은 값을 적고 `@media (prefers-color-scheme: dark)` 블록에 어두운 값을 한 벌 더 적었다. 토큰 하나의 두 값이 파일의 다른 곳에 떨어져 있었다. 지금은 `--color-canvas: light-dark(#f4f5f7, #121417);`처럼 한 줄에 나란히 있어서 design.md의 표(토큰 한 줄에 값 두 개)와 모양이 같다. 컴포넌트에는 `dark:` 클래스가 하나도 없다.
+
+**`color-scheme`이 함께 해 주는 일.** 선택 상자, 스크롤 막대, 입력 칸 같은 브라우저 기본 부품이 모드를 따른다 (design.md 1.3의 요구). `app/layout.tsx`의 `viewport.colorScheme`은 같은 값을 `<meta name="color-scheme">`으로도 넣어서 CSS가 도착하기 전의 빈 화면도 모드에 맞는 바탕으로 칠해진다.
+
+**빌드 결과에서 본 것.** Tailwind가 쓰는 Lightning CSS는 이 함수를 오래된 브라우저(Tailwind 4의 최소 기준인 Safari 16.4 등)에서도 돌도록 바꿔 놓는다. 결과 CSS에는 `light-dark()`가 남지 않고 `var(--lightningcss-light, 밝은 값) var(--lightningcss-dark, 어두운 값)` 모양과, 그 두 변수를 켜고 끄는 `@media (prefers-color-scheme: dark)` 규칙이 들어 있다. 쓰는 쪽은 한 줄로 적고, 도구가 예전 방식으로 풀어 주는 셈이다.
+
+**앱 안의 전환 스위치가 없다는 것.** 이 방식에는 "지금 모드"를 담는 상태가 없다. 그래서 스위치를 만들 자리도 없다 (V3). 나중에 스위치가 필요해지면 `<html>`의 `color-scheme` 값을 `light`나 `dark`로 바꾸는 것만으로 된다.
+
+**이 프로젝트에서 쓴 곳.** `app/globals.css`(색 토큰 14개), `app/layout.tsx`(`viewport`). E2E는 `e2e/f01-app-shell.e2e.ts`의 "F-01 5번".
+
+**글꼴.** Pretendard는 jsDelivr CDN의 다이내믹 서브셋 CSS를 `<link>`로 불러온다 (design.md 1.4, T8: 자체 호스팅하지 않음). 다이내믹 서브셋은 한글 글꼴을 작은 조각 수십 개로 나누고 화면에 실제로 나온 글자가 든 조각만 받게 하는 방식이다. 받지 못하면 기기 기본 고딕으로 보인다.
+
+### 13. App Router의 레이아웃과 하단 탭 (F-01)
+
+**레이아웃은 화면을 옮겨도 다시 그려지지 않는다.** `app/layout.tsx`가 모든 화면을 감싸고, 화면을 옮기면 `children` 자리만 바뀐다. 하단 탭은 레이아웃에 한 번 놓인다. 그래서 레이아웃(서버 컴포넌트)은 "지금 어느 화면인지"를 알 수 없고, 알아야 하는 부품만 클라이언트 컴포넌트로 만들어 `usePathname()`으로 읽는다. `app/_components/bottom-tabs.tsx`가 그 하나다.
+
+**뒤로 가기는 만들 것이 없다.** 화면 4개가 주소 4개이고 탭이 `<Link>`라서 브라우저의 기록에 그대로 쌓인다 (F-01 3번).
+
+**지금 화면의 탭.** `aria-current="page"`를 붙이면 스크린리더가 "현재 페이지"로 읽는다. 모양(굵기, 색)도 이 속성에 걸었다 (`aria-[current=page]:font-bold`). 상태를 한 곳에만 적으면 보이는 것과 읽히는 것이 어긋나지 않는다.
+
+**Cache Components에서 `usePathname`과 `useSearchParams`.** 설치된 Next.js 문서에서 확인한 규칙이다.
+
+| 훅 | `<Suspense>`가 필요한가 |
+|---|---|
+| `usePathname` | 지금처럼 주소가 고정된 화면만 있으면 필요 없다. `[id]` 같은 동적 경로가 생기고 그 값을 빌드 때 모르면 필요하다 (없으면 빌드 실패) |
+| `useSearchParams` | 미리 만들어 두는 화면에서는 필요하다 (없으면 빌드 실패). 경계 안은 브라우저에서 그려지고, 그 전까지 fallback이 보인다 |
+
+지금 하단 탭은 `usePathname`만 써서 경계 없이 빌드된다. 레시피 수정 폼의 주소(F-09)나 보던 주를 탭에 싣는 일(F-12)이 들어오면 경계가 필요해진다. 그때 fallback을 "주를 싣지 않은 같은 탭"으로 두면 탭이 깜빡이지 않는다.
+
+**고정 대신 `sticky`.** 탭 막대는 `position: fixed`가 아니라 폭 480px 열 안의 `sticky bottom-0`이다. 열의 최소 높이가 화면 높이(`min-h-dvh`)라 내용이 짧아도 탭이 화면 아래에 붙고, 내용이 길면 스크롤하는 동안 아래에 머문다. 열 안에 있으므로 넓은 화면에서도 따로 가운데로 옮길 필요가 없고, 내용이 탭에 가려지지 않게 아래 여백을 따로 줄 필요도 없다.
+
+**아이폰 아래 안전 영역.** `env(safe-area-inset-bottom)`은 `<meta name="viewport">`에 `viewport-fit=cover`가 있어야 0이 아닌 값을 준다. Next.js에서는 `layout.tsx`의 `viewport.viewportFit`으로 넣는다. 실기기 확인은 F-11이다.
+
+**이 프로젝트에서 쓴 곳.** `app/layout.tsx`, `app/_components/bottom-tabs.tsx`, 화면별 `page.tsx` 4개.
+
+### 14. Playwright를 실제로 붙여 보니 (F-01)
+
+8번이 "왜 E2E인가"였다. 여기는 설정과 첫 테스트를 쓰며 정한 것이다. Playwright를 처음 보는 사람 기준으로 적는다.
+
+**구성 요소 세 가지.**
+
+- 테스트 러너(`@playwright/test`): `pnpm e2e`가 부르는 것. Vitest와 비슷하게 `test()`와 `expect()`를 쓴다.
+- 브라우저: 패키지와 따로 내려받는다. `pnpm exec playwright install --only-shell chromium`. 화면 없이 도는 Chromium(headless shell)만 받았다 (약 210MB, `~/Library/Caches/ms-playwright/`).
+- 설정 파일(`playwright.config.ts`): 어떤 조건으로 몇 번 돌릴지.
+
+**"프로젝트"가 폭 두 가지를 맡는다.** Playwright의 project는 "같은 테스트를 다른 조건으로 한 번 더"를 뜻한다. `width-360`(360 × 740)과 `width-430`(430 × 932) 두 개를 두어서 테스트 12개가 24번 돈다. 둘 다 터치와 모바일 뷰포트, 한국어, 한국 시간이다.
+
+**서버는 Playwright가 띄운다.** `webServer`에 명령을 적으면 테스트 전에 서버를 띄우고 끝나면 내린다. 개발 서버가 아니라 운영 빌드(`pnpm build && pnpm start`)로 돌린다 (Next.js 문서의 권고. 개발 모드는 화면을 요청할 때마다 그려서 `<Suspense>` 누락 같은 문제가 드러나지 않는다). 포트는 개발 서버와 겹치지 않게 3100이다.
+
+**Vitest와 섞이지 않게 하는 법.** Vitest의 기본 패턴은 `*.test.ts`와 `*.spec.ts`를 둘 다 잡는다. Playwright 문서의 예시 이름(`*.spec.ts`)을 그대로 쓰면 `pnpm test`가 E2E 파일을 집어 든다. 그래서 E2E 파일은 `e2e/*.e2e.ts`로 이름 짓고 `testMatch`에 그 패턴을 적었다. Vitest 쪽 설정은 건드리지 않았다.
+
+**찾는 기준은 역할과 이름.** `page.getByRole("navigation").getByRole("link", { name: "장보기" })`처럼 찾는다. 이 조회가 성공한다는 것이 곧 "링크에 이름이 붙어 있다"는 확인이다. 4번에서 적은 숨은 화면(`<Activity>`) 문제도 여기서 풀린다. 화면을 옮기면 이전 화면의 `<h1>`이 문서에 남아 있지만 `getByRole`은 숨은 요소를 빼고 찾는다.
+
+**화면 모드는 테스트가 정한다.** `test.use({ colorScheme: "dark" })`로 폰 설정을 흉내 내고, `page.emulateMedia({ colorScheme: "light" })`로 도중에 바꾼다. 색은 `toHaveCSS("background-color", "rgb(18, 20, 23)")`처럼 브라우저가 계산한 값으로 확인한다.
+
+**접근성 자동 검사.** `@axe-core/playwright`가 화면을 훑어 규칙 위반(이름 없는 링크, 대비 부족, 제목 구조 등)을 목록으로 돌려준다. 위반이 0개인지를 화면 4개 × 모드 2개에서 본다. 자동 검사가 잡는 것은 접근성 문제의 일부다. 키보드 조작은 `page.keyboard.press("Tab")`으로 따로 확인한다.
+
+**이 프로젝트에서 쓴 곳.** `playwright.config.ts`, `e2e/f01-app-shell.e2e.ts`, `package.json`의 `e2e` 명령.
+
+**이 프로젝트에 맞춘 점.** 브라우저는 Chromium 하나다. 아이폰의 Safari와 같은 엔진(WebKit)으로도 돌릴 수 있지만 내려받을 것과 도는 시간이 늘어서 넣지 않았다. 실제 폰 확인은 F-11이 맡는다. 한 번에 테스트 하나씩 돌게 했다 (`workers: 1`. F-02부터 DB 하나를 함께 쓴다).
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
 |---|---|---|
+| `@media (prefers-color-scheme: dark)`로 변수 한 벌 더 적기 | 다크 모드의 예전 방식 | `light-dark()`가 토큰 한 줄에 두 값을 둔다 (12번). 결과 CSS는 도구가 이 방식으로 풀어 준다 |
+| `next/font`로 글꼴 자체 호스팅 | 빌드할 때 글꼴을 받아 같은 주소에서 내려주는 방식 | 자체 호스팅을 하지 않기로 정해졌다 (T8). CDN `<link>` 한 줄이다 |
+| Playwright에 WebKit, Firefox 추가 | 같은 테스트를 다른 브라우저 엔진으로도 돌리기 | 1인용이고 실기기 확인(F-11)이 따로 있다. 필요하면 `projects`에 줄을 더하면 된다 |
 | TanStack Query | 서버 데이터를 브라우저에 캐시하는 라이브러리 | 서버 컴포넌트가 읽고 서버 액션 응답에 새 화면이 함께 온다 |
 | Zustand 같은 전역 스토어 | 컴포넌트 밖에 두는 상태 | 전역으로 둘 상태가 없다 |
 | React Hook Form, TanStack Form, Conform | 폼 상태와 검증을 맡는 라이브러리 | 폼이 2개다. React 내장 기능으로 시작한다 |
@@ -904,3 +1002,11 @@ be 절 2번이 캐시 모델을 설명했다. 화면 쪽에서 달라지는 것�
 - shadcn/ui 변경 기록. 2026-07 "Base UI as the Default". https://ui.shadcn.com/docs/changelog
 - Chrome, Page Lifecycle API, 2026-10-16 갱신. 탭의 상태들. https://developer.chrome.com/docs/web-platform/page-lifecycle-api
 - MDN `Referrer-Policy`. 기본 정책이 무엇을 보내는지. https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy
+
+F-01에서 더 읽은 것 (2026-11-28):
+
+- Tailwind CSS, Theme variables (머리말 v4.3). `--*: initial`로 기본 테마 전체를 지우는 법. https://tailwindcss.com/docs/theme
+- Tailwind CSS, Detecting classes in source files (머리말 v4.3). 기본으로 어떤 파일을 훑는지, `source(none)`과 `@source`. https://tailwindcss.com/docs/detecting-classes-in-source-files
+- MDN `light-dark()`, 수정일 2026-11-10. `color-scheme: light dark`가 있어야 동작한다. https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/light-dark
+- Playwright, Web server. `webServer`의 `command`, `url`, `reuseExistingServer`, `timeout`. https://playwright.dev/docs/test-webserver
+- 설치된 Next.js 16.4.6의 문서 (`node_modules/next/dist/docs/01-app/`): `03-api-reference/04-functions/use-pathname.md`와 `use-search-params.md`(Cache Components에서 `<Suspense>`가 필요한 조건), `03-api-reference/04-functions/generate-viewport.md`(`colorScheme`, `viewportFit`), `02-guides/preserving-ui-state.md`의 Testing 절(숨은 화면과 `getByRole`), `02-guides/testing/playwright.md`(운영 빌드로 돌리라는 권고)

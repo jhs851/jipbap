@@ -57,7 +57,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-브라우저에서 <http://localhost:3000>을 열면 첫 화면("Hello world!")이 보인다. 지금의 빈 앱은 DB를 읽지 않아서 `.env.local`에 값이 없어도 뜬다. DB를 쓰는 기능(B-02부터)에는 값이 필요하다.
+브라우저에서 <http://localhost:3000>을 열면 식단 화면이 보인다 (F-01까지는 화면 4개가 빈 틀이고 아래에 하단 탭이 있다). 지금의 앱은 DB를 읽지 않아서 `.env.local`에 값이 없어도 뜬다. DB를 쓰는 기능(B-02부터)에는 값이 필요하다.
 
 ```bash
 # 5. DB 연결 확인
@@ -86,11 +86,27 @@ pnpm db:seed
 | `pnpm lint` | 린트와 포맷 검사만 (Biome) |
 | `pnpm format` | Biome이 고칠 수 있는 것을 고친다 |
 | `pnpm test` | 테스트만 (Vitest) |
+| `pnpm e2e` | 화면 테스트 (Playwright E2E). 운영 빌드를 3100번 포트에 띄워 폭 360과 430 두 가지로 돌린다. `pnpm check`에는 들어 있지 않다. 처음 한 번은 아래 "화면 테스트 (E2E)"의 브라우저 내려받기가 필요하다 |
 | `pnpm db:check` | DB 연결 확인 (서버 인증서 검증 포함) |
 | `pnpm db:migrate` | 아직 적용하지 않은 DB 구조 변경(`db/migrations/`)을 적용한다 |
 | `pnpm db:seed` | 재료와 레시피 시드를 넣는다. 이미 있는 것은 건드리지 않는다 |
 | `pnpm db:verify` | 실제 DB에서 RLS, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 |
 | `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
+
+## 화면 테스트 (E2E)
+
+실제 브라우저(Chromium)를 띄워 화면을 눌러 보는 테스트다 (`docs/stack.md` F4). 테스트 파일은 `e2e/*.e2e.ts`, 설정은 `playwright.config.ts`다.
+
+```bash
+# 처음 한 번: 테스트용 브라우저를 내려받는다 (약 210MB, ~/Library/Caches/ms-playwright/ 에 들어간다)
+pnpm exec playwright install --only-shell chromium
+
+# 돌리기. 빌드와 서버 띄우기는 Playwright가 한다.
+pnpm e2e
+```
+
+- 3100번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
+- F-01의 테스트는 DB를 쓰지 않는다. DB를 쓰는 테스트(F-02부터)의 준비물은 B-21에서 이 문서에 더한다.
 
 ## 심바가 할 일
 
@@ -172,12 +188,13 @@ db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. 설명
 domain/   순수 함수와 타입. be가 쓴다 (지금은 값 종류만 있다. 설명은 docs/api.md)
 data/     서버 전용 데이터 접근 함수. be가 쓴다 (아직 없다)
 docs/     기획, 디자인, 스택, 결정 기록
+e2e/      화면 테스트 (Playwright). fe가 쓴다
 ```
 
 - `app/`에서는 `db/`와 DB 패키지를 직접 import하지 않는다. `data/`의 함수를 부른다. 린트가 막는다.
 - `AGENTS.md`는 Next.js가 관리하는 파일이다. 지우지 않는다. Next.js 코드를 쓸 때는 설치된 버전의 문서(`node_modules/next/dist/docs/`)를 본다.
 
-## 설치된 버전 (B-01 ~ B-04, 2026-11-28)
+## 설치된 버전 (B-01 ~ B-04, F-01, 2026-11-28)
 
 정확한 값은 `package.json`과 `pnpm-lock.yaml`이 기준이다. 버전은 범위(`^`) 없이 고정한다.
 
@@ -194,6 +211,10 @@ docs/     기획, 디자인, 스택, 결정 기록
 | drizzle-orm | 0.45.4 |
 | drizzle-kit | 0.31.11 |
 | @electric-sql/pglite | 0.6.0 |
+| lucide-react | 1.82.0 |
+| @playwright/test | 1.65.1 |
+| @axe-core/playwright | 4.14.1 |
 
 - `@electric-sql/pglite`는 0.6.1이 하루 전(2026-11-27)에 나왔지만 0.6.0(2026-11-23)을 넣었다. pnpm은 갓 나온 버전을 바로 받지 않게 하는 보호 장치(공급망 보호)가 있는데, 0.6.1을 버전까지 지정해 설치하자 pnpm이 `pnpm-workspace.yaml`에 그 버전을 예외(`minimumReleaseAgeExclude`)로 적어 넣었다. 예외를 남기지 않으려고 되돌리고 0.6.0을 골랐다.
+- `lucide-react`(아이콘)는 날마다 새 버전이 나온다. 설치한 날의 최신(1.83.0)은 나온 지 몇 시간밖에 안 돼서 하루 전 버전인 1.82.0을 넣었다 (`docs/stack.md` 10.9에서 조사한 버전이다). pnpm이 `pnpm-workspace.yaml`에 예외를 적어 넣지 않았다.
 - `drizzle-kit`이 끌고 오는 `esbuild`의 설치 스크립트는 실행하지 않는다 (`pnpm-workspace.yaml`의 `allowBuilds`). 실행하지 않아도 `pnpm db:generate`가 돈다.
