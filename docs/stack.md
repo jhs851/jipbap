@@ -136,6 +136,7 @@ TypeScript 7은 컴파일러를 Go로 다시 쓴 버전이다(7.0.2, 2026-07-08)
 - **막혔을 때 (심바 결정, 2026-11-28)**: B-01에서 가 조합이 막히면 be는 멈추고 보고한다. 자동으로 나(TypeScript 5.9 + ESLint)로 내려가지 않는다. "막힌다"는 다음 중 하나다: 빈 앱의 타입 검사가 통과하지 않는다, 린트가 통과하지 않는다, Next.js의 편집기용 TypeScript 플러그인이 동작하지 않는다.
 - 편집기 플러그인을 확인 항목에 넣은 것은 fe 검토(10.2의 T6)에서 왔다. 이 플러그인은 서버·클라이언트 경계의 흔한 실수를 편집기에서 알려 준다. TypeScript 7에서 도는지 be도 fe도 확인하지 못했다(9장). B-01에서 편집기를 열어 확인한다.
 - 린트 규칙이 화면 쪽 기준에 충분한지: fe가 검토해 충분하다고 답했다(5장, 10.5). B-01에서 켤 규칙은 12.1의 R6.
+- **B-01 확인 결과 (be, 2026-11-28)**: TypeScript 7.0.2 + Biome 2.6.9로 설치, 타입 검사(`tsc --noEmit`), 린트(`biome check`), 빌드(`next build`)는 통과했다. **Next.js의 편집기용 TypeScript 플러그인은 동작하지 않는다**(근거는 9장 첫 줄). 위 기준의 "막힌다"에 해당하므로 be는 B-01을 멈추고 보고했다. 심바의 다음 결정이 나올 때까지 이 조합 위에 작업을 더 쌓지 않는다. TypeScript 5.x나 ESLint로 바꾼 커밋은 없다.
 
 ### T7. 패키지 관리자
 
@@ -640,9 +641,9 @@ be와 fe는 대화할 수 없으므로 여기에 다 적는다. 심바 결정(T1
 
 | 무엇 | 어디까지 찾아봤나 | 영향 |
 |---|---|---|
-| TypeScript 7에서 Next.js의 편집기용 TypeScript 플러그인이 동작하는지 | Next.js 설치 문서와 `useTypeScriptCli` 문서를 읽음. 플러그인 언급 없음. Microsoft 발표 글도 Next.js를 언급하지 않음. fe도 검색에서 답을 찾지 못함 | T6. B-01에서 편집기로 확인한다. 동작하지 않으면 be는 멈추고 보고한다(심바 결정) |
-| `experimental.useTypeScriptCli`의 안정성 | 문서 본문은 "기본으로 켜져 있다"고 하고, 같은 문서 상단 배너는 "실험 기능, 운영에 권장하지 않음"이라고 함 | T6 가. B-01에서 빈 앱으로 확인 |
-| Biome 2.6의 Next.js·React·접근성 규칙 범위 | 2.4~2.5 변경 기록만 확인. 프레임워크별 규칙 묶음(domains)이 있다는 것까지 | T6 가, 5장 린트 규칙 |
+| TypeScript 7에서 Next.js의 편집기용 TypeScript 플러그인이 동작하는지 → **확인함 (B-01, 2026-11-28): 동작하지 않는다** | 같은 파일(서버 컴포넌트에서 `useState` 사용, 잘못된 `dynamic` 값, 허용되지 않는 export, 일반 타입 오류 1개)을 두 언어 서버에 열어 진단을 비교했다. 대조군인 TypeScript 6.0.3의 `tsserver` + 플러그인은 Next.js 진단 71001·71003·71002와 타입 오류 2322를 냈다. TypeScript 7.0.2의 언어 서버(`tsc --lsp --stdio`, 서버 이름 `typescript-go`)는 타입 오류 2322만 냈고 Next.js 진단은 하나도 내지 않았다. 플러그인을 읽었다는 로그도 없다. TypeScript 7 패키지에는 `lib/tsserver.js`가 없어서 Next.js 문서가 안내하는 "Use Workspace Version"으로 고를 대상도 없다. TypeScript 7.0 발표 글은 7.0에 프로그램용 API가 없고 7.1에 새 API가 온다고 적는다(7.1.0-beta는 2026-10-20). 실제 편집기 화면을 열어 본 것은 아니고 편집기가 쓰는 언어 서버에 직접 물어본 결과다 | T6의 "막힌다"에 해당한다. be는 B-01을 멈추고 보고했다. 심바 결정 대기 |
+| `experimental.useTypeScriptCli`의 안정성 → **확인함 (B-01)** | 설치된 16.4.6 문서(`node_modules/next/dist/docs/`)는 `next build`가 기본으로 프로젝트의 `tsc` 명령을 실행한다고 적고, 설정 없이 TypeScript 7.0.2로 빌드의 타입 검사가 통과했다("Finished TypeScript"). 같은 문서의 머리말에는 여전히 `version: experimental`이 붙어 있고 "동작이 바뀔 수 있다"고 적혀 있다 | T6. 빌드는 막히지 않는다 |
+| Biome 2.6의 Next.js·React·접근성 규칙 범위 → **확인함 (B-01)** | 10.5에 적힌 규칙 이름이 2.6.9에 전부 있다(`biome explain`으로 확인). 일부러 틀린 파일을 만들어 `noExplicitAny`, `noReactForwardRef`, `noBarrelFile`, `noReExportAll`, `noRestrictedImports`, `noNestedComponentDefinitions`, `useHookAtTopLevel`, `useExhaustiveDependencies`, `noImgElement`, `useAltText`, `useButtonType`, `useKeyWithClickEvents`, `noStaticElementInteractions`가 실제로 걸리는 것을 봤다. 2.6은 Markdown과 HTML도 검사하므로 `docs/`와 `*.md`는 대상에서 뺐다. 설정의 `recommended: true`는 2.6에서 `preset: "recommended"`로 이름이 바뀌었다 | T6, 5장 린트 규칙 |
 | Supabase 일시 정지: 서버에서 ORM으로 보낸 질의(풀러 경유)가 활동으로 세어지는지, 기준 수치, 예약 작업의 요청이 세어지는지 | 3.4.1의 "미확인인 것" 표에 찾아본 범위를 적었다. 공식 문서 5쪽, FAQ, 이용 정책, 약관, GitHub 토론 2건 | T9. 예약 작업(B-22)의 효과가 보장되지 않는 이유다 |
 | 정지된 Supabase 프로젝트에 풀러 주소로 접속할 때의 오류, 다시 켜는 데 걸리는 시간, 다시 켤 수 있는 기한(1년인지 90일인지) | 3.4.1. 공식 문서에는 "호스트 이름이 `NXDOMAIN`이 된다"는 한 문장만 있고 풀러에 대한 설명은 없다 | T9, 6장 9번, 오류 화면 문구 |
 | 서울의 Vercel 함수와 서울의 Supabase 사이, 폰에서 눌러 응답이 올 때까지의 실제 시간 | 양쪽 리전 문서에서 둘 다 AWS `ap-northeast-2`임을 확인. 실측 안 함 | B-19에서 폰으로 재 본다 |
