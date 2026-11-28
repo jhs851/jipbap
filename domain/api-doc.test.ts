@@ -100,3 +100,100 @@ describe("docs/api.md에 하루 판정, 교체 후보, 설정 함수가 있다 (
     }
   });
 });
+
+describe("B-20 11번: docs/api.md에 오늘과 보여줄 주 함수의 이름, 입력, 출력, 예시가 있다", () => {
+  const section = sectionOf("## 12. 오늘과 보여줄 주");
+
+  it("두 함수의 이름과 파일", () => {
+    expect(section).toContain("todayInKorea(now)");
+    expect(section).toContain("domain/today.ts");
+    expect(section).toContain("resolveWeekToShow(input)");
+    expect(section).toContain("domain/week-to-show.ts");
+  });
+
+  it("입력 항목과 예시", () => {
+    for (const field of ["weekInUrl", "pickedOn", "today"]) {
+      expect(section, field).toContain(`| \`${field}\` |`);
+    }
+    expect(section).toContain(
+      'todayInKorea(new Date("2026-12-05T15:00:00Z")); // "2026-12-06"',
+    );
+    expect(section).toContain("resolveWeekToShow({ weekInUrl:");
+  });
+
+  it("B-20 10번: 고른 날 값이 없거나 틀릴 때 무엇이 나오는지 적혀 있다", () => {
+    expect(section).toMatch(
+      /주는 있는데 `pickedOn`이 없거나 날짜 모양이 아니다.*오늘이 속한 주/,
+    );
+  });
+});
+
+describe("B-12 14번: docs/api.md 10장이 Q5 변경대로 고쳐져 있다", () => {
+  const section = sectionOf("## 10. 교체 후보와 외식·스킵 표시");
+
+  it("기준 벗어남인 날의 후보 규칙, 후보마다의 값, 간식을 함께 바꾸는 경우", () => {
+    expect(section).toContain("staysMissed: boolean");
+    expect(section).toContain('넣은 뒤의 "벗어난 정도"가 지금 이하다');
+    expect(section).toContain("**간식을 함께 바꾸는 경우**");
+    expect(section).toContain("**알아 둘 동작**");
+    expect(section).not.toContain(
+      "후보는 빈 배열이다. 규칙 5를 지키는 후보가 없기 때문이다",
+    );
+  });
+});
+
+describe("docs/api.md에 주간 식단과 끼니 변경 함수가 있다 (B-13, B-14)", () => {
+  it("함수 이름과 화면이 필요로 하는 값 (docs/design.md 9장)", () => {
+    for (const name of [
+      "getWeekPlanView(weekStart)",
+      "regenerateWeekPlan(weekStart)",
+      "confirmWeekPlan(weekStart)",
+      "saveMealSwap({ date, slot, recipeId })",
+      "saveMealOut({ date, slot, kind })",
+      "releaseMealOut({ date, slot })",
+      "standard: NutritionStandard",
+      "period: WeekPeriod",
+      "missedDayCount",
+      "swapCandidates",
+      "verdict: DayVerdict",
+    ]) {
+      expect(API_DOC, name).toContain(name);
+    }
+  });
+
+  it("거절 사유 코드가 전부 적혀 있다", async () => {
+    const { PLAN_CHANGE_REFUSALS } = await import("./plan-change.ts");
+    const section = sectionOf("## 13. 주간 식단");
+    for (const reason of PLAN_CHANGE_REFUSALS) {
+      expect(section, reason).toContain(`\`${reason}\``);
+    }
+  });
+});
+
+describe("B-21 3·7번: docs/api.md에 E2E 준비물이 있다", () => {
+  const section = sectionOf("## 15. E2E 준비물");
+
+  it("서버의 오늘과 브라우저의 시각을 같은 날짜로 맞추는 방법", () => {
+    for (const text of [
+      "E2E_TODAY",
+      "e2e-today",
+      "page.clock.setFixedTime",
+      "Vercel",
+    ]) {
+      expect(section, text).toContain(text);
+    }
+  });
+
+  it("테스트 시작 상태를 만드는 방법 (be가 준비 함수를 준다)", () => {
+    for (const text of [
+      "resetE2eDatabase()",
+      "insertE2eWeekPlan(spec)",
+      'status: "confirmed"',
+      '"eat_out"',
+      "readE2eServerEnv()",
+      "E2E_DATABASE_URL_SESSION",
+    ]) {
+      expect(section, text).toContain(text);
+    }
+  });
+});

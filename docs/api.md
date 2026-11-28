@@ -1,8 +1,9 @@
 # be가 fe에게 주는 것 (함수와 타입)
 
-- 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보)까지 반영했다.
-- 이 문서는 티켓이 끝날 때마다 늘어난다. 지금 있는 것은 **값의 규칙, 값 종류(타입), 테이블별 타입, 시드가 넣는 데이터, 쓰기 결과의 모양, 설정 읽기·저장, 식단 생성·하루 판정·교체 후보의 순수 함수**다. 주간 식단을 저장하고 불러오는 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
-- 화면이 지금 바로 쓸 수 있는 것: `getSettings`, `saveSettings`(7장), `judgeDay`(9장). 8장과 10장의 함수는 B-13·B-14의 `data/` 함수가 불러 쓰고, 화면은 그 결과를 받는다.
+- 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물)까지 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
+- 이 문서는 티켓이 끝날 때마다 늘어난다. 장보기, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
+- E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
 
 ## 1. 원칙
@@ -54,6 +55,8 @@ DB의 제약, 서버의 입력 검증, 화면의 선택 칸이 같은 목록을 
 | `domain/recipe.ts` | `LIGHT_DINNER_NAMES` | `string[]` | 가벼운 저녁 메뉴의 이름 (규칙 6) |
 | `domain/generate-week-plan.ts` | `GENERATE_REFUSALS` | `GenerateRefusal` | 식단을 만들지 못한 이유 (8장) |
 | `domain/settings-input.ts` | `SETTINGS_ERROR_CODES` | `SettingsErrorCode` | 설정 저장의 항목별 오류 코드 (7장) |
+| `domain/week-period.ts` | `WEEK_PERIODS` | `WeekPeriod` = `"past" \| "current" \| "future"` | 과거 주, 이번 주, 미래 주 (13장) |
+| `domain/plan-change.ts` | `PLAN_CHANGE_REFUSALS` | `PlanChangeRefusal` | 식단 쓰기가 거절되는 사유 (13·14장) |
 
 예시:
 
@@ -188,7 +191,7 @@ type SaveSettingsActionResult = SaveSettingsResult | UnexpectedFailure;
 ```
 
 - 읽기 함수는 실패하면 예외를 던지고, 화면은 오류 화면(`error.tsx`)이 된다.
-- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 생성의 3가지(8장), 교체 후보와 외식·스킵 표시의 `cheat_cell`(10장).
+- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 쓰기의 사유(13장의 표 한 곳에 모았다).
 
 ## 7. 설정 (B-05)
 
@@ -262,7 +265,7 @@ await saveSettings({ dailyKcal: "", dailyProteinG: 401, cheatWeekday: "sun", che
 
 ## 8. 식단 생성 (B-06 ~ B-11)
 
-`domain/`의 순수 함수다. DB에 접속하지 않고, 같은 입력과 같은 난수 시드면 항상 같은 식단이 나온다. 화면이 직접 부를 일은 없다. B-13의 `data/` 함수가 DB에서 입력을 모아 부르고 결과를 저장한다. 여기에는 그 함수가 주고받을 타입을 적는다.
+`domain/`의 순수 함수다. DB에 접속하지 않고, 같은 입력과 같은 난수 시드면 항상 같은 식단이 나온다. 화면이 직접 부를 일은 없다. 13장의 `regenerateWeekPlan`이 DB에서 입력을 모아 부르고 결과를 저장한다. 여기에는 그 함수가 주고받는 타입을 적는다.
 
 ### 함께 쓰는 타입
 
@@ -439,7 +442,7 @@ judgeDay(
 
 ## 10. 교체 후보와 외식·스킵 표시 (B-12, B-11 5번)
 
-둘 다 `domain/`의 순수 함수다. 화면은 후보 목록을 주간 식단과 함께 받는다 (R2, B-14 8번에서 `data/` 함수가 칸마다 붙여 준다). 저장은 B-14다.
+`domain/`의 순수 함수다. 화면은 후보 목록을 주간 식단과 함께 받는다 (R2, 13장의 `getWeekPlanView`가 칸마다 붙여 준다). 저장은 14장이다. 화면이 이 장의 함수를 직접 부를 일은 없다. 후보가 어떤 규칙으로 나오는지 알아 두려고 읽는다.
 
 ### `findSwapCandidates(input)` (`domain/swap-candidates.ts`)
 
@@ -463,20 +466,29 @@ type SwapCandidatesResult =
 type SwapCandidate = {
   recipeId: number;
   snackChange: { fromRecipeId: number; toRecipeId: number } | null;
+  staysMissed: boolean;   // 넣은 뒤에도 그 날이 기준 벗어남인지 (B-12 13번)
 };
 ```
 
-후보가 지키는 것 (Q5):
+후보가 지키는 것 (Q5, Q5 변경):
 
 - 같은 끼니 풀의 활성 레시피이고, 지금 들어 있는 레시피가 아니다.
 - 규칙 2: 전날과 다음 날의 점심·저녁에 같은 이름이 없다. 월요일은 앞 주 일요일, 일요일은 뒤 주 월요일과 비교한다.
 - 규칙 3: 같은 날의 다른 끼니(점심 ↔ 저녁)와 주 단백질이 겹치지 않는다.
-- 규칙 5: 넣은 뒤 그 날이 기준 충족이다. 지금 간식으로 안 되면 간식을 바꿔서 되는 경우까지 후보이고, 그때 `snackChange`에 바뀔 간식이 들어 있다. 바뀔 간식은 기준을 맞추는 활성 간식 가운데 하루 칼로리가 기준 칼로리에 가장 가까운 것이다.
-- 넣은 뒤에도 판정 제외인 날(치팅·외식·스킵이 남는 날)의 칸에는 규칙 5를 적용하지 않는다 (Q4).
+- 규칙 5는 그 날이 **지금** 어떤 상태인지에 따라 다르다.
+
+| 그 날의 지금 상태 | 후보가 되는 조건 | `staysMissed` |
+|---|---|---|
+| 기준 충족 | 넣은 뒤에도 기준 충족이다. 지금 간식으로 안 되면 간식을 바꿔서 되는 경우까지 후보이고, 그때 `snackChange`에 바뀔 간식이 들어 있다 (B-12 5·12번) | 항상 `false` |
+| 기준 벗어남 | 넣은 뒤 기준 충족이 되거나, 넣은 뒤의 "벗어난 정도"가 지금 이하다. 같은 경우도 후보다. 지금보다 멀어지는 레시피는 후보가 아니다 (B-12 11번) | 기준 충족이 되면 `false`, 여전히 벗어남이면 `true` |
+| 판정 제외 (넣은 뒤에도 치팅·외식·스킵이 남는 날) | 규칙 5를 적용하지 않는다 (Q4) | 항상 `false` |
+| 그 칸이 외식·스킵 (다시 채울 때) | 견줄 "지금"이 없어서 규칙 2·3을 지키는 레시피가 모두 나온다 | 넣은 뒤의 판정대로 |
+
+- "벗어난 정도"는 생성이 가장 가까운 조합을 고를 때 쓰는 값과 같다 (11장. 칼로리가 범위를 벗어난 비율과 단백질이 하한에 못 미친 비율을 더한 값).
+- **간식을 함께 바꾸는 경우** (B-12 14번): 간식은 **그 날을 기준 충족으로 만들 수 있을 때만** 함께 바꾼다. 바뀔 간식은 기준을 맞추는 활성 간식 가운데 하루 칼로리가 기준 칼로리에 가장 가까운 것이다. 기준 벗어남인 날에서도 같다: 후보를 넣고 간식을 바꾸면 기준 충족이 되는 경우에만 `snackChange`가 들어 있고 `staysMissed`는 `false`다. 넣어도 기준 벗어남으로 남는 후보(`staysMissed: true`)는 간식을 건드리지 않으며 `snackChange`는 항상 `null`이다. 그런 날의 간식은 간식 칸의 후보로 따로 바꾼다.
+- 간식 칸의 후보에는 규칙 2·3이 없다. 규칙 5만 위 표대로 본다.
 - 규칙 4와 규칙 6(가벼운 저녁)은 적용하지 않는다.
-- 간식 칸의 후보에는 규칙 2·3이 없다. 그 날을 기준 충족으로 만드는 간식만 나온다.
-- 순서는 풀에 적힌 순서다 (`recipes`의 순서). 무작위가 없어서 같은 입력이면 같은 목록이다.
-- **외식·스킵 칸**을 가리키면 "그 칸을 다시 채울 때 넣을 수 있는 레시피"가 같은 규칙으로 나온다. 표시를 해제할 때(B-14 4번) 쓴다.
+- **순서**: 넣으면 기준 충족이 되는 후보(`staysMissed: false`)가 먼저, 넣어도 기준 벗어남인 후보(`true`)가 그 뒤다. 각 묶음 안에서는 풀에 적힌 순서다 (`recipes`의 순서). `docs/design.md` 2.6 "기준 벗어남인 날의 교체" 2번의 순서 그대로라서 화면은 받은 순서대로 그리면 된다. 무작위가 없어서 같은 입력이면 같은 목록이다.
 
 ```ts
 findSwapCandidates({
@@ -487,22 +499,38 @@ findSwapCandidates({
   boundary: { previousSundayMenuNames: ["돼지 목살 구이 + 밥"], nextMondayMenuNames: [] },
 });
 // { ok: true, candidates: [
-//   { recipeId: 2, snackChange: null },   소고기 안심 + 밥
-//   { recipeId: 4, snackChange: null },   오징어볶음 + 밥
-//   { recipeId: 5, snackChange: null },   차돌박이 숙주볶음 + 밥
-//   { recipeId: 6, snackChange: null } ]  두부 김치찌개 + 밥
+//   { recipeId: 2, snackChange: null, staysMissed: false },   소고기 안심 + 밥
+//   { recipeId: 4, snackChange: null, staysMissed: false },   오징어볶음 + 밥
+//   { recipeId: 5, snackChange: null, staysMissed: false },   차돌박이 숙주볶음 + 밥
+//   { recipeId: 6, snackChange: null, staysMissed: false } ]  두부 김치찌개 + 밥
 // }
 // "돼지 목살 구이 + 밥"은 앞 주 일요일 저녁과 같은 이름이라 없다.
 
 // 간식이 함께 바뀌는 후보의 모양
-// { recipeId: 3, snackChange: { fromRecipeId: 19, toRecipeId: 16 } }
+// { recipeId: 3, snackChange: { fromRecipeId: 19, toRecipeId: 16 }, staysMissed: false }
 //   제육볶음 + 밥을 넣으면 셰이크 1스쿱 + 삶은 계란 → 셰이크 2스쿱 + 바나나
+
+// 기준 단백질 200 g에서 제육볶음(45 g) + 2스쿱 바나나 + 연어 구이인 날(150 g, 단백질 부족)의 점심 후보
+// { recipeId: 1, snackChange: null, staysMissed: true }   소고기 등심 + 밥 (165 g이 된다. 여전히 부족하지만 가까워진다)
 
 // 치팅 칸
 // { ok: false, reason: "cheat_cell" }
 ```
 
-**알아 둘 동작**: 하루 기준이 풀로는 맞출 수 없는 값이면(예: 단백질 200 g) 판정 대상 날의 점심·저녁 후보는 빈 배열이다. 규칙 5를 지키는 후보가 없기 때문이다. 화면은 `docs/design.md` 2.6의 "바꿀 수 있는 메뉴가 없습니다"를 보이게 된다.
+**알아 둘 동작**
+
+- 하루 기준이 풀로는 맞출 수 없는 값이면(예: 단백질 200 g) 판정 대상 날은 전부 기준 벗어남이다. 그 날의 후보는 "지금보다 멀어지지 않는 레시피"이고 전부 `staysMissed: true`다. 화면은 `docs/design.md` 2.6의 안내 상자("이 날은 어떤 메뉴로 바꿔도 하루 기준을 맞출 수 없습니다…")를 보이게 된다.
+- 그런 날에도 후보가 0개일 수 있다. 지금 메뉴가 이미 가장 가까운 선택일 때다 (예: 단백질이 가장 많은 점심이 들어 있을 때). 화면은 2.6의 "지금보다 멀어지지 않는 다른 메뉴가 없습니다" 쪽 문구를 보인다.
+- 기준 충족인 날의 후보는 예전과 같다. 넣으면 기준 벗어남이 되는 레시피는 간식을 바꿔도 안 되면 후보에 없다.
+
+### `chooseRefill(input)` (`domain/refill-meal.ts`)
+
+외식·스킵 표시를 해제할 때 그 칸에 넣을 레시피 하나를 고른다 (Q8, Q5 변경, N11). 입력은 `findSwapCandidates`와 같고 `target`이 외식·스킵 칸이다. 14장의 `releaseMealOut`이 쓴다.
+
+- 규칙 2·3을 지키는 레시피 가운데 **넣은 뒤 그 날의 벗어난 정도가 가장 작은 것**이다. 기준을 맞추는 레시피가 있으면 그 가운데서 나온다.
+- 같으면 간식을 바꾸지 않아도 되는 것, 그다음은 풀에서 앞선 것이다. 무작위가 없다.
+- 넣은 뒤에도 판정 제외인 날이면 규칙 2·3을 지키는 것 가운데 풀에서 앞선 것이다.
+- 출력은 `{ ok: true; candidate: SwapCandidate | null }` 또는 `{ ok: false; reason: "cheat_cell" }`다. `candidate`가 `null`이면 규칙 2·3을 지키는 레시피가 하나도 없다 (해제 거절).
 
 ### `markMealOut(plan, target, kind)` (`domain/mark-meal-out.ts`)
 
@@ -528,17 +556,406 @@ findSwapCandidates({
 - 아래 순서의 규칙을 지키려고 위 순서의 규칙을 깨지 않는다. 예: 두부 레시피를 넣으면 그 날 기준이 깨질 때는 두부를 넣지 않는다 (규칙 5 > 규칙 4). 일요일 저녁에 닭가슴살을 넣으면 닭이 한도를 더 넘길 때는 다른 저녁을 넣는다 (규칙 4 > 규칙 6).
 - "벗어난 정도"는 칼로리가 범위를 벗어난 비율과 단백질이 하한에 못 미친 비율을 더한 값이다.
 - 한 가지 한계: 규칙 4와 6을 맞추는 한 주를 찾는 일에는 탐색 횟수의 한도가 있다. 시드 풀 크기에서는 한도에 닿지 않아 항상 위 표대로다. 풀이 수십 개로 커지고 규칙 4를 지키는 한 주가 아주 드문 경우에는, 지킬 수 있는데도 규칙 4나 6을 한 단계 더 포기할 수 있다. 그때도 "반드시"와 규칙 5는 깨지지 않는다.
-- 교체 후보(10장)에는 규칙 2·3·5만 적용한다. 규칙 4와 6은 생성할 때만 본다 (Q5).
+- 교체 후보(10장)에는 규칙 2·3·5만 적용한다. 규칙 4와 6은 생성할 때만 본다 (Q5). 이미 기준 벗어남인 날의 후보와 외식·스킵 해제는 같은 "벗어난 정도"로 "지금보다 멀어지지 않는가", "어느 것이 가장 가까운가"를 잰다 (Q5 변경, N11).
 
-## 12. 아직 없는 것
+## 12. 오늘과 보여줄 주 (B-20)
+
+전부 `domain/`의 순수 함수다. 클라이언트 컴포넌트에서도 쓸 수 있다.
+
+### `todayInKorea(now)` (`domain/today.ts`)
+
+| | |
+|---|---|
+| 입력 | `now`: `Date` (현재 시각) |
+| 출력 | `string`. 그 시각의 한국 날짜 `YYYY-MM-DD` (S4) |
+
+```ts
+todayInKorea(new Date("2026-12-05T15:00:00Z")); // "2026-12-06" (한국 시간 12월 6일 0시)
+todayInKorea(new Date("2026-12-05T14:59:59Z")); // "2026-12-05"
+```
+
+- 실행하는 곳의 시간대와 상관없이 같은 값이 나온다. 서버(UTC)와 폰(한국 시간)이 같은 함수를 쓴다 (R3).
+- **브라우저**에서는 `todayInKorea(new Date())`를 쓴다. 오래 열어 둔 탭이 날짜가 바뀐 것을 알아차리는 데 쓴다.
+- **서버**에서는 이 함수를 직접 부르지 않고 `getToday()`(`data/today.ts`, 서버 전용, `Promise<string>`)를 쓴다. Cache Components에서 "지금"을 읽을 때 필요한 처리(`io()`)와 E2E의 오늘 고정(15장)이 그 안에 들어 있다. 다만 화면이 `getToday()`를 따로 부를 일은 거의 없다. `getWeekPlanView`의 결과에 `today`가 들어 있다 (13장).
+
+### `resolveWeekToShow(input)` (`domain/week-to-show.ts`)
+
+주소에 실린 주를 그대로 보여줄지, 오늘이 속한 주로 돌릴지 정한다 (N2, N6, F5).
+
+| 입력 항목 | 타입 | 뜻 |
+|---|---|---|
+| `weekInUrl` | `unknown` | 주소에 실린 주. 없으면 `null`이나 `undefined`. 주소에서 읽은 값을 검사 없이 그대로 넘긴다 |
+| `pickedOn` | `unknown` | 그 주를 고른 날 (그때의 한국 날짜). 주를 넘길 때 화면이 오늘 날짜를 함께 기록해 둔 값이다 |
+| `today` | `string` | 오늘 (한국 날짜) |
+
+출력: `string`. 보여줄 주의 월요일.
+
+| 경우 | 결과 |
+|---|---|
+| `pickedOn`이 오늘과 같고 `weekInUrl`이 날짜다 | 그 날짜가 속한 주의 월요일 (월요일이 아니어도 맞춘다) |
+| `pickedOn`이 오늘과 다르다 (날짜가 바뀌었다) | 오늘이 속한 주 |
+| `weekInUrl`이 없거나 날짜 모양이 아니다 (`"abc"`, `"2026-13-45"`, 빈 값, 배열) | 오늘이 속한 주. 오류를 내지 않는다 |
+| **주는 있는데 `pickedOn`이 없거나 날짜 모양이 아니다** (B-20 10번) | **오늘이 속한 주.** 같은 날에 골랐다고 확인할 수 없으면 날짜가 바뀐 것으로 본다. 주만 실린 옛 북마크는 오늘 주로 열린다 (N2) |
+
+```ts
+resolveWeekToShow({ weekInUrl: "2026-12-07", pickedOn: "2026-12-06", today: "2026-12-06" }); // "2026-12-07"
+resolveWeekToShow({ weekInUrl: "2026-12-14", pickedOn: "2026-12-02", today: "2026-12-03" }); // "2026-11-30"
+resolveWeekToShow({ weekInUrl: "2026-12-09", pickedOn: "2026-12-06", today: "2026-12-06" }); // "2026-12-07"
+resolveWeekToShow({ weekInUrl: "abc",        pickedOn: "2026-12-06", today: "2026-12-06" }); // "2026-11-30"
+resolveWeekToShow({ weekInUrl: null,         pickedOn: null,         today: "2026-12-06" }); // "2026-11-30"
+resolveWeekToShow({ weekInUrl: "2026-12-14", pickedOn: null,         today: "2026-12-06" }); // "2026-11-30"
+```
+
+- 값을 주소에 둘지 브라우저 저장소에 둘지는 fe가 정한다 (F-12). 어디에 두든 읽은 값을 이 함수에 넘기면 된다.
+- 결과는 항상 월요일이라 `getWeekPlanView`에 그대로 넘길 수 있다.
+
+### `resolveDayToShow(input)` (`domain/week-to-show.ts`)
+
+요일 줄에서 골라져 있을 날짜를 정한다 (N8, `docs/design.md` 1.2). 주와 같은 규칙이다. B-20의 인수 조건에는 없지만 같은 판단을 화면에서 다시 만들지 않게 함께 둔다.
+
+| 입력 항목 | 타입 | 뜻 |
+|---|---|---|
+| `weekStart` | `string` | 보여줄 주 (`resolveWeekToShow`의 결과) |
+| `dayInUrl` | `unknown` | 주소에 실린 고른 날짜 |
+| `pickedOn` | `unknown` | 그 요일을 고른 날 |
+| `today` | `string` | 오늘 |
+
+출력: `string`. `dayInUrl`이 오늘 고른 값이고 `weekStart` 주 안의 날짜면 그 날짜다. 아니면 그 주의 기본 요일이다: 이번 주는 오늘, 다른 주는 월요일.
+
+```ts
+resolveDayToShow({ weekStart: "2026-12-07", dayInUrl: "2026-12-10", pickedOn: "2026-12-06", today: "2026-12-06" }); // "2026-12-10"
+resolveDayToShow({ weekStart: "2026-11-30", dayInUrl: "2026-12-01", pickedOn: "2026-12-05", today: "2026-12-06" }); // "2026-12-06"
+resolveDayToShow({ weekStart: "2026-12-07", dayInUrl: null,         pickedOn: null,         today: "2026-12-06" }); // "2026-12-07"
+```
+
+### 날짜 계산 (`domain/date.ts`)
+
+| 함수 | 하는 일 | 예 |
+|---|---|---|
+| `weekStartOf(date)` | 그 날짜가 속한 주의 월요일 (B-13 2번) | `"2026-12-03"` → `"2026-11-30"`, `"2026-11-29"` → `"2026-11-23"` |
+| `addDays(date, days)` | 며칠 뒤(음수면 며칠 전). 이전 주는 `addDays(weekStart, -7)`, 다음 주는 `addDays(weekStart, 7)` | `("2026-11-30", 7)` → `"2026-12-07"` |
+| `weekDates(weekStart)` | 그 주의 7일 (월~일). 로딩 중에 요일 줄의 날짜를 먼저 그릴 때 쓴다 | |
+| `weekdayOf(date)` | 그 날짜의 요일 (`Weekday`) | `"2026-12-06"` → `"sun"` |
+| `isDateString(value)` | 있는 날짜의 `YYYY-MM-DD`인지 | `"2026-02-30"` → `false` |
+
+`isDateString`을 뺀 함수는 날짜 모양이 아닌 값을 받으면 예외를 던진다. 주소에서 읽은 값은 먼저 `resolveWeekToShow`·`resolveDayToShow`를 거친다.
+
+## 13. 주간 식단: 불러오기, 새로 짜기, 확정 (B-13)
+
+`data/week-plan.ts`. 서버 전용이다. 타입은 `domain/week-plan-view.ts`와 `domain/plan-change.ts`에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다.
+
+### `getWeekPlanView(weekStart)`
+
+| | |
+|---|---|
+| 입력 | `weekStart`: 그 주의 월요일 (`resolveWeekToShow`의 결과). 월요일 날짜가 아니면 예외를 던진다 |
+| 출력 | `Promise<WeekPlanView>` |
+| 실패 | DB 오류면 예외를 던진다 (오류 화면) |
+
+식단 화면이 한 주를 그리는 데 필요한 값이 한 번에 온다. 화면은 합계, 판정, 교체 후보, 과거 주 여부를 다시 계산하지 않는다.
+
+```ts
+type WeekPlanView = {
+  weekStart: string;            // 그 주의 월요일
+  today: string;                // 서버가 구한 오늘 (한국 날짜). 오늘 강조에 쓴다
+  period: WeekPeriod;           // "past" | "current" | "future". 과거 주는 보기 전용이다 (N1)
+  weeksFromToday: number;       // 이번 주 0, 다음 주 1, 지난주 -1, 3주 전 -3 (주 라벨에 쓴다)
+  standard: NutritionStandard;  // 설정의 지금 기준 { dailyKcal, dailyProteinG } (요약의 "기준 1,800 kcal · 165 g")
+  plan: null | {                // 저장된 식단이 없으면 null ("식단 없음". 오류가 아니다)
+    status: PlanStatus;         // "draft" | "confirmed"
+    days: readonly DayView[];   // 월~일 7일
+  };
+};
+
+type DayView = {
+  date: string;
+  weekday: Weekday;
+  verdict: DayVerdict;          // 하루 합계와 판정 (9장). 설정의 지금 기준으로 계산한 값이다 (Q11)
+  meals: readonly MealView[];   // 점심, 간식, 저녁 순서의 세 칸
+};
+
+type MealView = { date: string; slot: Slot; locked: MealLock | null } & (
+  | { kind: "recipe"; recipe: MealRecipeView; swapCandidates: readonly SwapCandidateView[] }
+  | { kind: "cheat" | "eat_out" | "skip"; recipe: null }
+);
+
+type MealLock = "past_week" | "cheat_cell";   // 그 칸을 바꿀 수 없는 이유. 바꿀 수 있으면 null
+type MealRecipeView = { id: number; name: string; kcal: number; proteinG: number };
+type SwapCandidateView = {
+  recipe: MealRecipeView;
+  snackChange: { from: MealRecipeView; to: MealRecipeView } | null;   // 간식이 함께 바뀌는 후보에만 있다
+  staysMissed: boolean;                                               // 넣은 뒤에도 그 날이 기준 벗어남인지 (10장)
+};
+```
+
+- `locked`: 과거 주의 칸은 전부 `"past_week"`다. 이번 주와 미래 주에서는 치팅 칸만 `"cheat_cell"`이고 나머지는 `null`이다. 화면은 `locked`가 `null`인 칸에만 버튼을 보이면 된다. 쓰기 함수가 그 칸에 돌려줄 거절 사유와 같은 값이다.
+- `swapCandidates`: 레시피 칸마다 온다 (R2). 내용과 순서는 10장의 `findSwapCandidates`와 같다. 없으면 빈 배열이다. 과거 주에서는 구하지 않아 항상 빈 배열이다. 교체 시트를 열 때 서버를 부르지 않는다. 쓰기 뒤에 화면을 다시 그리면 바뀐 식단 기준의 후보가 온다.
+- 외식·스킵 칸에는 후보가 없다. 해제하면 서버가 레시피를 골라 넣는다 (14장).
+- 식단이 없는 주도 `period`, `weeksFromToday`, `standard`, `today`는 온다.
+- 레시피가 나중에 비활성화됐어도 저장된 식단의 칸에는 그대로 온다 (S5).
+
+```ts
+const view = await getWeekPlanView("2026-11-30");   // 오늘이 2026-12-02일 때
+// {
+//   weekStart: "2026-11-30", today: "2026-12-02", period: "current", weeksFromToday: 0,
+//   standard: { dailyKcal: 1800, dailyProteinG: 165 },
+//   plan: { status: "draft", days: [
+//     { date: "2026-11-30", weekday: "mon",
+//       verdict: { kcal: 1685, proteinG: 161, status: "met", reasons: [] },
+//       meals: [
+//         { date: "2026-11-30", slot: "lunch", kind: "recipe", locked: null,
+//           recipe: { id: 2, name: "소고기 안심 + 밥", kcal: 650, proteinG: 53 },
+//           swapCandidates: [
+//             { recipe: { id: 1, name: "소고기 등심 + 밥", kcal: 720, proteinG: 60 }, snackChange: null, staysMissed: false },
+//             ... ] },
+//         { date: "2026-11-30", slot: "snack", kind: "recipe", locked: null, recipe: {...}, swapCandidates: [...] },
+//         { date: "2026-11-30", slot: "dinner", kind: "recipe", locked: null, recipe: {...}, swapCandidates: [...] },
+//       ] },
+//     { date: "2026-12-01", weekday: "tue", verdict: { kcal: 980, proteinG: 100, status: "excluded", reasons: [] },
+//       meals: [ ..., { date: "2026-12-01", slot: "dinner", kind: "eat_out", locked: null, recipe: null } ] },
+//     ...
+//     { date: "2026-12-06", weekday: "sun", verdict: { ..., status: "excluded", reasons: [] },
+//       meals: [ { date: "2026-12-06", slot: "lunch", kind: "cheat", locked: "cheat_cell", recipe: null }, ... ] },
+//   ] },
+// }
+
+await getWeekPlanView("2026-09-21");
+// { weekStart: "2026-09-21", today: "2026-12-02", period: "past", weeksFromToday: -10, standard: {...}, plan: null }
+```
+
+### `regenerateWeekPlan(weekStart)` (새로 짜기)
+
+| | |
+|---|---|
+| 입력 | `weekStart`: 그 주의 월요일 |
+| 출력 | `Promise<RegenerateWeekPlanResult>` |
+
+```ts
+type RegenerateWeekPlanResult =
+  | { ok: true; missedDayCount: number }   // 기준을 맞추지 못한 날의 수 (2.6의 알림 "{N}일")
+  | { ok: false; reason: "invalid_input" | "past_week" | "confirmed_week"
+                       | "lunch_recipes_too_few" | "dinner_recipes_too_few" | "not_enough_recipes" };
+```
+
+- 식단이 없는 주면 초안을 만들고, 초안이 있으면 새 결과로 바꾼다. 그 주의 식단은 항상 하나다.
+- 기존 초안의 외식·스킵 칸은 새 식단에서도 그대로다 (Q8). 치팅 칸은 지금 설정의 요일·끼니에 놓인다.
+- 앞 주 일요일과 뒤 주 월요일에 저장된 메뉴(초안이든 확정이든)와 겹치지 않게 짠다 (N3).
+- 이번 주와 모든 미래 주에서 된다. 과거 주(`past_week`)와 확정된 주(`confirmed_week`)는 거절한다. 거절되면 아무것도 바뀌지 않는다.
+- 난수 시드는 이 함수가 매번 새로 뽑는다. 누를 때마다 다른 식단이 나온다.
+- `missedDayCount`가 0이 아니면 2.6의 알림을 보인다. 기본 설정과 시드 풀이면 0이고, 기준 단백질을 200 g으로 두면 6이다.
+
+### `confirmWeekPlan(weekStart)` (확정)
+
+```ts
+type ConfirmWeekPlanResult =
+  | { ok: true }
+  | { ok: false; reason: "invalid_input" | "past_week" | "no_plan" };
+```
+
+- 초안을 확정으로 바꾼다. 칸은 바뀌지 않는다. 이미 확정된 주면 그대로 두고 `{ ok: true }`다 (두 번 눌려도 된다).
+
+```ts
+await regenerateWeekPlan("2026-12-07");   // { ok: true, missedDayCount: 0 }
+await confirmWeekPlan("2026-12-07");      // { ok: true }
+await regenerateWeekPlan("2026-12-07");   // { ok: false, reason: "confirmed_week" }
+await regenerateWeekPlan("2026-11-23");   // { ok: false, reason: "past_week" }  (오늘이 2026-12-02일 때)
+```
+
+### 식단 쓰기의 거절 사유와 문구
+
+13·14장의 쓰기 다섯 가지가 돌려주는 `reason`이다 (`domain/plan-change.ts`의 `PlanChangeRefusal`, 식단 생성의 `GenerateRefusal`). 문구는 `docs/design.md` 2.6의 표다.
+
+| `reason` | 언제 | 어느 함수 | 2.6의 문구 |
+|---|---|---|---|
+| `past_week` | 과거 주를 바꾸려 함 (N1) | 전부 | 지난 주는 보기 전용이라 바꿀 수 없습니다. |
+| `confirmed_week` | 확정된 주를 새로 짜려 함 (Q6) | 새로 짜기 | 확정한 주는 새로 짤 수 없습니다. |
+| `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes` | 레시피가 모자라 짤 수 없음 (8장) | 새로 짜기 | 점심(저녁) 레시피가 2개 이상…, 레시피가 모자라… |
+| `not_a_candidate` | 고른 레시피가 지금 식단에서는 후보가 아님 | 교체 | 이 메뉴로는 바꿀 수 없습니다. 식단이 달라졌습니다. … |
+| `no_recipe_fits` | 규칙 2·3을 지키는 레시피가 하나도 없음 | 해제 | 넣을 수 있는 메뉴가 없어 해제하지 못했습니다. … |
+| `cheat_cell` | 치팅 칸을 바꾸려 함 | 교체, 표시, 해제 | 표에 없다 ("지금은 할 수 없는 동작입니다…") |
+| `no_plan` | 그 주에 식단이 없음 | 확정, 교체, 표시, 해제 | 표에 없다 |
+| `not_recipe_cell` | 외식·스킵 칸을 교체하려 함 (해제가 먼저다) | 교체 | 표에 없다 |
+| `not_marked_out` | 외식·스킵이 아닌 칸을 해제하려 함 | 해제 | 표에 없다 |
+| `invalid_input` | 날짜, 끼니, 레시피 id의 모양이 틀림 | 전부 | 표에 없다 |
+
+"표에 없다"인 다섯은 화면이 막고 있어 보통 나오지 않는다. 다른 탭에서 상태가 바뀌었거나 누가 서버 액션을 직접 불렀을 때 나온다. 예상 못 한 오류(`"unexpected"`)는 6장대로 fe의 서버 액션이 만든다.
+
+## 14. 끼니 변경 저장 (B-14)
+
+`data/meal-change.ts`. 서버 전용이다. 세 함수 모두 입력은 객체 하나이고, 주는 날짜에서 구한다 (`weekStart`를 따로 넘기지 않는다).
+
+공통:
+
+- 함수 하나가 트랜잭션 하나다. 전부 저장되거나 전부 저장되지 않는다 (R7).
+- 확정된 주에서도 되고 확정 상태는 그대로다 (Q6). 과거 주는 `past_week`로 거절한다. 이번 주 안의 지난 날은 바꿀 수 있다 (N1).
+- 화면이 보낸 값을 믿지 않는다. 저장 직전에 지금 DB의 식단으로 다시 검사한다.
+- 저장한 뒤 화면을 다시 그리면 `getWeekPlanView`가 바뀐 합계, 판정, 후보를 준다. 식단을 바꾸면 장보기도 달라지므로 장보기 경로도 갱신 대상이다.
+
+### `saveMealSwap({ date, slot, recipeId })` (교체)
+
+```ts
+type SaveMealSwapResult =
+  | { ok: true; snackChange: { from: MealRecipeView; to: MealRecipeView } | null }
+  | { ok: false; reason: "invalid_input" | "past_week" | "no_plan" | "cheat_cell" | "not_recipe_cell" | "not_a_candidate" };
+```
+
+- `recipeId`는 그 칸의 `swapCandidates` 가운데 하나의 `recipe.id`다. 지금 식단에서 후보가 아니면 `not_a_candidate`다.
+- 간식이 함께 바뀌는 후보면 간식 칸도 같이 저장되고, `snackChange`에 무엇에서 무엇으로 바뀌었는지가 온다 (2.6의 "점심을 바꾸면서 간식도 바뀌었습니다: A → B"). 아니면 `null`이다.
+- 기준 벗어남인 날의 후보(`staysMissed: true`)도 같은 함수로 저장한다. 따로 알릴 값은 없다 (2.6: 고르기 전에 줄에서 이미 알렸다).
+
+```ts
+await saveMealSwap({ date: "2026-12-01", slot: "lunch", recipeId: 6 });
+// { ok: true, snackChange: {
+//     from: { id: 19, name: "셰이크 1스쿱 + 삶은 계란", kcal: 190, proteinG: 31 },
+//     to:   { id: 16, name: "셰이크 2스쿱 + 바나나",   kcal: 340, proteinG: 50 } } }
+
+await saveMealSwap({ date: "2026-12-01", slot: "lunch", recipeId: 3 });
+// { ok: false, reason: "not_a_candidate" }
+```
+
+### `saveMealOut({ date, slot, kind })` (외식·스킵 표시)
+
+```ts
+type SaveMealOutResult =
+  | { ok: true }
+  | { ok: false; reason: "invalid_input" | "past_week" | "no_plan" | "cheat_cell" };
+```
+
+- `kind`는 `"eat_out"` 또는 `"skip"`이다. 그 칸만 비우고 다른 20칸은 그대로다. 그 날은 판정 제외가 된다.
+- 이미 외식·스킵인 칸에 부르면 넘긴 `kind`로 저장된다 (같은 값이면 달라지는 것이 없다).
+
+### `releaseMealOut({ date, slot })` (외식·스킵 해제)
+
+```ts
+type ReleaseMealOutResult =
+  | { ok: true;
+      recipe: MealRecipeView;                                        // 자동으로 들어간 레시피
+      snackChange: { from: MealRecipeView; to: MealRecipeView } | null;
+      verdict: DayVerdict }                                          // 넣은 뒤 그 날의 합계와 판정
+  | { ok: false; reason: "invalid_input" | "past_week" | "no_plan" | "cheat_cell" | "not_marked_out" | "no_recipe_fits" };
+```
+
+- 들어가는 레시피는 10장의 `chooseRefill`이 고른다: 규칙 2·3을 지키는 것 가운데 넣은 뒤 그 날이 기준에 가장 가까운 것 (Q8, Q5 변경, N11).
+- 하루 기준을 맞추는 레시피가 없어도 거절하지 않는다. 그때 `verdict.status`가 `"missed"`다. 화면은 `verdict.status`로 2.6의 알림을 고른다: `"missed"`면 "메뉴를 다시 넣었습니다: {이름}. 이 날은 하루 기준을 맞추지 못했습니다.", 아니면 "메뉴를 다시 넣었습니다: {이름}".
+- 거절(`no_recipe_fits`)은 규칙 2·3을 지키는 레시피가 하나도 없을 때뿐이다. 칸은 외식·스킵 그대로다.
+- **해제할 때도 간식이 함께 바뀔 수 있다** (be가 정한 것). 지금 간식으로는 기준이 안 맞고 간식을 바꾸면 맞는 경우다. 외식·스킵이 있던 날은 판정 제외라서 그 날의 간식이 기준과 상관없이 들어가 있을 수 있기 때문에, 간식을 바꾸지 못하게 하면 기준을 맞출 수 있는 날을 못 맞추게 된다. 간식을 바꾸지 않아도 되는 레시피가 있으면 그쪽을 먼저 고른다. 바뀌었으면 `snackChange`에 온다. `docs/design.md` 2.6에는 해제 때 간식이 바뀐 경우의 문구가 없다 (designer에게 넘김. 그때까지는 교체의 간식 알림과 같은 자리에 같은 모양으로 보이면 된다).
+
+```ts
+await saveMealOut({ date: "2026-12-02", slot: "dinner", kind: "eat_out" });   // { ok: true }
+
+await releaseMealOut({ date: "2026-12-02", slot: "dinner" });
+// { ok: true,
+//   recipe: { id: 9, name: "연어 구이 + 밥", kcal: 675, proteinG: 55 },
+//   snackChange: null,
+//   verdict: { kcal: 1715, proteinG: 150, status: "met", reasons: [] } }
+
+// 기준 단백질 200 g일 때
+// { ok: true, recipe: { id: 15, name: "소고기 등심 + 밥", kcal: 755, proteinG: 65 }, snackChange: null,
+//   verdict: { kcal: 1795, proteinG: 160, status: "missed", reasons: ["protein_low"] } }
+```
+
+## 15. E2E 준비물 (B-21)
+
+Playwright 테스트(`e2e/`)가 쓰는 것이다. 앱 코드는 쓰지 않는다. DB를 준비하는 순서와 주의할 점은 README의 "화면 테스트 (E2E)"에 있다.
+
+### 환경 변수
+
+| 변수 | 어디에 두나 | 뜻 |
+|---|---|---|
+| `E2E_DATABASE_URL` | `.env.local` | E2E 테스트 전용 Supabase 프로젝트의 Transaction pooler 주소. 테스트 때 앱이 쓴다 |
+| `E2E_DATABASE_URL_SESSION` | `.env.local` | 같은 프로젝트의 Session pooler 주소. 준비·초기화가 쓴다 |
+| `E2E_TODAY` | `playwright.config.ts`의 `webServer.env` | 서버의 오늘을 고정하는 날짜 (`YYYY-MM-DD`) |
+
+### `playwright.config.ts`에 붙이는 법 (fe가 한다)
+
+```ts
+import { readE2eServerEnv } from "./db/e2e/server-env.ts";
+
+export default defineConfig({
+  // ...
+  webServer: {
+    command: `pnpm build && pnpm start --port ${PORT}`,
+    env: {
+      ...readE2eServerEnv(),     // DATABASE_URL, DATABASE_URL_SESSION을 E2E 테스트용 DB의 주소로 바꾼다
+      E2E_TODAY: "2026-12-06",   // 서버의 오늘
+    },
+    // ...
+  },
+});
+```
+
+- `readE2eServerEnv()`(`db/e2e/server-env.ts`)는 `.env.local`을 읽고 `{ DATABASE_URL, DATABASE_URL_SESSION }`을 돌려준다. **이것을 넣지 않으면 테스트 서버가 `.env.local`의 개발용 DB에 접속해 테스트가 개발용 DB에 식단을 쓴다.**
+- E2E용 주소가 없거나, 두 주소가 서로 다른 DB거나, 앱이 쓰는 DB(`DATABASE_URL`)와 같은 DB면 무엇을 해야 하는지 적힌 오류(`E2eDatabaseConfigError`)를 던져 `pnpm e2e`가 시작되지 않는다. DB를 쓰지 않는 테스트만 돌릴 때도 걸리므로, 그 경우를 살릴지는 fe가 정한다.
+- Playwright는 `.ts` 확장자를 붙인 import로 `db/e2e/`의 파일을 가져올 수 있다 (2026-11-28 확인).
+
+### 오늘 고정: 서버와 브라우저를 같은 날짜로 (B-21 1~3번)
+
+| 어디 | 방법 |
+|---|---|
+| 서버 | `webServer.env`의 `E2E_TODAY`. `getToday()`와 `getWeekPlanView().today`, 과거 주 판단이 전부 이 날짜를 쓴다. 주지 않으면 실제 한국 날짜다 |
+| 서버, 테스트 도중에 바꿀 때 | 쿠키 `e2e-today`. `E2E_TODAY`가 켜져 있을 때만 읽고, 그 브라우저의 요청에만 환경 변수의 날짜 대신 쓰인다. 날짜 모양이 아니면 무시한다 |
+| 브라우저 | Playwright의 시계 고정. `todayInKorea(new Date())`가 같은 날짜를 내게 한다 |
+
+```ts
+// 한 테스트 안에서 서버와 브라우저를 2026-12-02로 맞춘다
+await context.addCookies([{ name: "e2e-today", value: "2026-12-02", url: baseURL }]);
+await page.clock.setFixedTime(new Date("2026-12-02T12:00:00+09:00"));   // 한국 시간 정오
+
+// "날짜가 바뀐 뒤 돌아옴" (F-12 3번): 둘 다 2026-12-03으로 바꾼다
+await context.addCookies([{ name: "e2e-today", value: "2026-12-03", url: baseURL }]);
+await page.clock.setFixedTime(new Date("2026-12-03T12:00:00+09:00"));
+```
+
+- 테스트 전체가 한 날짜면 쿠키 없이 `E2E_TODAY`와 브라우저 시계만 맞추면 된다. 브라우저 시각은 자정 근처를 피해 한국 시간 정오로 둔다.
+- 쿠키와 환경 변수의 이름은 `data/fixed-today.ts`의 `FIXED_TODAY_COOKIE`, `FIXED_TODAY_ENV`다. 이 파일은 `server-only`가 아니라서 테스트 파일에서 가져다 쓸 수 있다.
+- **Vercel에서 도는 배포본은 `E2E_TODAY`도 쿠키도 읽지 않는다.** Vercel이 넣어 주는 `VERCEL`, `VERCEL_ENV`, `VERCEL_URL` 가운데 하나라도 있으면 실제 날짜를 쓴다.
+- `E2E_TODAY`의 값이 날짜 모양이 아니면 오늘을 구하는 순간 오류가 난다. 고정한 줄 알고 실제 날짜로 테스트가 도는 일을 막으려는 것이다.
+
+### 시작 상태 만들기 (B-21 4·7번)
+
+be가 준비 함수를 준다 (`db/e2e/prepare.ts`). 화면 조작으로 만들지 않는 이유: "새로 짜기"는 난수라 어떤 메뉴가 나올지 정해져 있지 않아서, 특정 메뉴와 합계를 확인하는 조건(F-02 2번 등)을 화면 조작으로는 만들 수 없다. 새로 짜기, 확정, 교체처럼 그 동작 자체를 확인하는 테스트는 화면 조작으로 한다.
+
+| 함수 | 하는 일 |
+|---|---|
+| `resetE2eDatabase()` | 모든 테이블을 비우고 시드를 다시 넣는다. 재료 23개, 레시피 19개, 설정 기본값, 식단 0개. 레시피 id는 시드 순서대로 1~19로 돌아간다. 명령으로는 `pnpm e2e:db:reset`이다 |
+| `insertE2eWeekPlan(spec)` | 메뉴 이름으로 적은 한 주를 넣는다. 규칙 검사를 하지 않고 적은 그대로 넣는다. 같은 주에 식단이 있으면 바꿔 넣는다 |
+
+```ts
+import { insertE2eWeekPlan, resetE2eDatabase } from "../db/e2e/prepare.ts";
+
+test.beforeEach(async () => {
+  await resetE2eDatabase();
+});
+
+test("F-02 2번: ...", async ({ page }) => {
+  // 확정된 주, 수요일 저녁이 외식인 주
+  await insertE2eWeekPlan({
+    weekStart: "2026-11-30",
+    status: "confirmed",          // 생략하면 "draft"
+    days: {                       // 요일마다 [점심, 간식, 저녁]. 메뉴 이름 또는 "cheat" | "eat_out" | "skip"
+      mon: ["소고기 안심 + 밥", "셰이크 2스쿱 + 바나나", "돼지 목살 구이 + 밥"],
+      tue: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "닭가슴살 스테이크 + 밥"],
+      wed: ["제육볶음 + 밥", "셰이크 2스쿱 + 바나나", "eat_out"],
+      thu: ["차돌박이 숙주볶음 + 밥", "셰이크 2스쿱 + 바나나", "대구 구이 + 밥"],
+      fri: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "소고기 등심 + 밥"],
+      sat: ["돼지 목살 구이 + 밥", "셰이크 2스쿱 + 바나나", "연어 구이 + 밥"],
+      sun: ["cheat", "셰이크 1스쿱 + 바나나", "닭가슴살 스테이크 + 밥"],
+    },
+  });
+  // ...
+});
+```
+
+- 두 함수 모두 E2E 테스트용 DB에만 접속한다. 주소 검사와 DB 안의 "E2E 테스트용" 표시 확인을 부를 때마다 거친다. 통과하지 못하면 아무것도 바꾸지 않고 예외를 던진다.
+- 설정을 바꾼 상태(예: 칼로리 2,000)는 설정 화면을 조작해 만든다. 준비 함수가 따로 필요해지면 be에게 요청한다.
+- DB 하나를 함께 쓰므로 E2E는 한 번에 하나씩 돌린다 (`workers: 1`).
+
+## 16. 아직 없는 것
 
 화면이 부를 함수는 아래 티켓에서 생기고, 그때 이 문서에 이름·입력·출력·예시를 적는다.
 
 | 무엇 | 티켓 |
 |---|---|
-| 주간 식단 불러오기·저장·확정, 끼니 변경 | B-13, B-14 |
 | 장보기 합산, 구매량, 쿠팡 링크, "집에 있음" 체크 | B-15 ~ B-17 |
 | 레시피 추가·수정·비활성화, 재료 목록 | B-18 |
-| "오늘"과 "보여줄 주" 순수 함수 | B-20 |
-| E2E 준비물 (오늘 고정, DB 초기화 명령) | B-21 |
 | 상시 재고 추가·해제 | B-23 |

@@ -19,7 +19,8 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `certs/supabase-ca.crt` | Supabase의 루트 인증서. 비밀 값이 아니다 |
 | `check-connection.ts` | 연결 확인 (`pnpm db:check`) |
 | `verify.ts` | 실제 DB에서만 볼 수 있는 것 확인 (`pnpm db:verify`) |
-| `testing/` | 테스트용 메모리 DB(PGlite)와 테스트 도우미 |
+| `testing/` | 테스트용 메모리 DB(PGlite)와 테스트 도우미. `insert-week-plan.ts`는 메뉴 이름으로 적은 한 주를 넣는다 (data/ 테스트와 E2E 준비 함수가 함께 쓴다) |
+| `e2e/` | E2E 테스트 전용 DB의 준비(`setup.ts`), 초기화(`reset.ts`), 안전장치(`e2e-target.ts`, `marker.ts`), Playwright가 부르는 준비 함수(`prepare.ts`, `server-env.ts`). 아래 "E2E 테스트 전용 DB" |
 
 ## 명령
 
@@ -30,6 +31,8 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `pnpm db:migrate` | 아직 적용하지 않은 SQL 파일을 순서대로 적용한다 | `DATABASE_URL_SESSION` |
 | `pnpm db:seed` | 재료 23개, 레시피 19개, 설정 기본값을 넣는다. 이미 있는 것은 건드리지 않는다 | `DATABASE_URL_SESSION` |
 | `pnpm db:verify` | RLS 상태, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 | 둘 다 |
+| `pnpm e2e:db:setup` | E2E 전용 DB에 테스트용 표시를 남기고 마이그레이션과 시드를 넣는다. 빈 DB이거나 이미 표시가 있는 DB에서만 돈다 | `E2E_DATABASE_URL_SESSION` |
+| `pnpm e2e:db:reset` | E2E 전용 DB의 모든 테이블을 비우고 시드를 다시 넣는다. 표시가 있는 DB에서만 돈다 | `E2E_DATABASE_URL_SESSION` |
 
 모든 명령은 `.env.local`을 읽는다. 여러 번 실행해도 된다.
 
@@ -100,6 +103,9 @@ DB 제약이 지키지 못하는 것 (테이블 둘을 함께 봐야 하는 규�
 - 단위가 있는 재료를 레시피에 연결할 때는 분량이 있어야 하고, 단위가 없는 재료는 분량이 없어야 한다.
 - `plan_items.date`가 그 식단의 주(월~일) 안에 있어야 한다.
 - 칸의 끼니와 레시피의 끼니가 같아야 한다. 치팅은 점심·저녁에만 둔다.
+- 한 식단의 칸은 항상 21개다 (7일 × 3끼).
+
+`data/`가 지키는 방법 (B-13, B-14): 식단을 쓰는 길은 `data/week-store.ts`의 `replaceWeekItems`(21칸 통째로)와 `setMealRecipe`·`setMealOut`(이미 있는 칸 하나 고치기)뿐이다. 통째로 쓸 때는 날짜가 그 주 안인지와 21칸인지를 검사하고, 칸 하나를 고칠 때는 `domain/`의 후보 계산을 거친 레시피만 넣는다. 식단을 바꾸는 트랜잭션은 첫 줄에서 잠금(`lockPlanWrites`)을 잡아 한 번에 하나씩 돈다.
 
 지우기:
 
@@ -124,6 +130,17 @@ RLS는 "이 계정은 이 표의 어느 줄을 볼 수 있나"를 Postgres가 �
 - 개발용 프로젝트에서 본 것 (2026-11-28): Data API가 쓰는 `anon` 계정에는 새 테이블의 읽기·쓰기 권한이 자동으로 주어져 있었다. 그래도 RLS 때문에 `anon`으로 읽으면 0줄이다. 즉 Data API가 켜져 있다면 테이블을 막고 있는 것은 RLS뿐이다.
 - 확인하는 법: `pnpm db:verify`. 메모리 DB에서는 `db/rls.test.ts`가 소유자 계정과 소유자가 아닌 계정을 만들어 같은 것을 검사한다.
 - `drizzle.__drizzle_migrations` 표(마이그레이션 기록)에는 RLS가 없다. `public` 스키마 밖이라 Data API의 대상이 아니다.
+
+## E2E 테스트 전용 DB (B-21)
+
+E2E 테스트는 DB를 매번 통째로 비운다. 그 명령이 개발용이나 운영용 DB에 닿지 않게 하는 것이 이 폴더(`e2e/`)의 일이다. 쓰는 사람용 설명은 README의 "화면 테스트 (E2E)", Playwright에서 쓰는 법은 `docs/api.md` 15장에 있다.
+
+- 접속은 `e2e/connect.ts`의 `connectE2e()` 하나로만 한다. `E2E_DATABASE_URL_SESSION`으로 접속하고, 그 전에 `e2e/e2e-target.ts`의 검사를 거친다: 변수가 있는지, 주소 모양인지, E2E 주소 두 개가 같은 DB인지, 앱이 쓰는 DB(`DATABASE_URL`, `DATABASE_URL_SESSION`)와 다른 DB인지, Vercel이 아닌지.
+- "같은 DB인지"는 Supabase 주소의 프로젝트 ref로 본다 (풀러 주소는 사용자 이름 `postgres.{ref}`, 직접 연결 주소는 호스트 `db.{ref}.supabase.co`). 포트가 달라도 같은 DB로 본다.
+- 접속한 뒤에는 DB 안의 표시를 본다 (`e2e/marker.ts`). 표시는 `e2e` 스키마의 `reset_marker` 표 한 줄이다. `public` 밖이라 Data API의 대상이 아니고 RLS도 켜 둔다. **마이그레이션 파일에 넣지 않는다.** 넣으면 모든 DB에 표시가 생겨 안전장치가 없어진다.
+- 표시를 만드는 조건은 "`public`에 테이블이 하나도 없고 마이그레이션 기록도 없는 DB"다. 그래서 이미 쓰고 있는 DB를 E2E용으로 바꿀 수 없다. 개발용 프로젝트에서 읽기만으로 확인한 값 (2026-11-28): 표시 없음, 빈 DB 아님(테이블 7개). 초기화 대상이 될 수 없는 상태다.
+- 초기화(`e2e/reset-database.ts`)는 `db/schema.ts`에 정의된 테이블 전부를 `TRUNCATE ... RESTART IDENTITY CASCADE`로 비우고 시드를 넣는다. 비우기와 시드가 트랜잭션 하나다. 번호가 1부터 다시 시작해서 레시피 id가 매번 1~19다. 테이블을 새로 만들면 자동으로 대상에 들어간다.
+- 새 마이그레이션 파일이 생기면 `pnpm e2e:db:reset`(과 테스트의 `resetE2eDatabase()`)이 비우기 전에 적용한다.
 
 ## 연결과 인증서
 
