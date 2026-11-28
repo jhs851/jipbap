@@ -1,0 +1,228 @@
+/**
+ * DB 스키마 (B-02). SPEC 7장의 테이블 7개.
+ *
+ * 이 파일을 고치면 `pnpm db:generate`가 달라진 만큼의 SQL을 db/migrations/에 만든다.
+ * 테이블을 직접 고치는 SQL은 손으로 쓰지 않는다. 만든 SQL 파일은 읽어 보고 커밋한다.
+ *
+ * - 정해진 값만 받는 컬럼은 text + CHECK 제약이다. 값 목록은 domain/에 있다.
+ * - 모든 테이블에 RLS를 켠다(정책 없음). 이유와 확인 방법은 db/README.md.
+ * - 나중에 user_id를 붙일 때 바꿀 곳은 db/README.md의 표에 테이블별로 적었다.
+ */
+import { type SQL, sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  date,
+  integer,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import {
+  INGREDIENT_CATEGORIES,
+  INGREDIENT_UNITS,
+} from "../domain/ingredient.ts";
+import { PLAN_ITEM_KINDS, PLAN_STATUSES } from "../domain/plan.ts";
+import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
+import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
+
+/** `컬럼 in ('a', 'b', ...)` 조건을 만든다. 값은 domain/의 고정 목록이고 사용자 입력이 아니다. */
+function isOneOf(column: AnyPgColumn, values: readonly string[]): SQL {
+  const list = values.map((value) => `'${value}'`).join(", ");
+  return sql`${column} in (${sql.raw(list)})`;
+}
+
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    slot: text("slot", { enum: SLOTS }).notNull(),
+    // 간식은 주 단백질이 없다(null). 점심과 저녁은 반드시 있다.
+    mainProtein: text("main_protein", { enum: MAIN_PROTEINS }),
+    kcal: integer("kcal").notNull(),
+    proteinG: integer("protein_g").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("recipes_slot_check", isOneOf(table.slot, SLOTS)),
+    check(
+      "recipes_main_protein_check",
+      isOneOf(table.mainProtein, MAIN_PROTEINS),
+    ),
+    check(
+      "recipes_main_protein_by_slot_check",
+      sql`(${table.slot} = 'snack') = (${table.mainProtein} is null)`,
+    ),
+    check("recipes_kcal_check", sql`${table.kcal} > 0`),
+    check("recipes_protein_g_check", sql`${table.proteinG} >= 0`),
+  ],
+).enableRLS();
+
+export const ingredients = pgTable(
+  "ingredients",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    category: text("category", { enum: INGREDIENT_CATEGORIES }).notNull(),
+    // 단위가 null이면 "분량을 정하지 않는 품목"이다 (김치, 다진마늘, 고추장, 올리브유, 소금·후추).
+    unit: text("unit", { enum: INGREDIENT_UNITS }),
+    isStaple: boolean("is_staple").notNull().default(false),
+    coupangQuery: text("coupang_query").notNull(),
+    // 살 수 있는 묶음 크기 목록 (단위 기준). 계란 {10,15}, 두부 {1}, 현미밥 {1}.
+    // null이면 필요량 그대로 산다. 올림 계산은 B-16.
+    packSize: integer("pack_size").array(),
+  },
+  (table) => [
+    unique("ingredients_name_unique").on(table.name),
+    check(
+      "ingredients_category_check",
+      isOneOf(table.category, INGREDIENT_CATEGORIES),
+    ),
+    check("ingredients_unit_check", isOneOf(table.unit, INGREDIENT_UNITS)),
+    // 분량을 정하지 않는 품목은 장보기에서 수량을 낼 수 없으므로 상시 재고여야 한다 (N5).
+    check(
+      "ingredients_unitless_is_staple_check",
+      sql`${table.unit} is not null or ${table.isStaple}`,
+    ),
+    check(
+      "ingredients_pack_size_check",
+      sql`${table.packSize} is null or (${table.unit} is not null and cardinality(${table.packSize}) > 0)`,
+    ),
+  ],
+).enableRLS();
+
+export const recipeIngredients = pgTable(
+  "recipe_ingredients",
+  {
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "restrict" }),
+    // 재료의 단위로 센 분량. 두부 반 모는 0.5. 분량을 정하지 않는 품목은 null이다.
+    amount: numeric("amount", { precision: 8, scale: 2, mode: "number" }),
+  },
+  (table) => [
+    primaryKey({
+      name: "recipe_ingredients_pk",
+      columns: [table.recipeId, table.ingredientId],
+    }),
+    check(
+      "recipe_ingredients_amount_check",
+      sql`${table.amount} is null or ${table.amount} > 0`,
+    ),
+  ],
+).enableRLS();
+
+export const weeklyPlans = pgTable(
+  "weekly_plans",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    // 그 주의 월요일. 코드에서는 YYYY-MM-DD 문자열로만 다룬다.
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    status: text("status", { enum: PLAN_STATUSES }).notNull().default("draft"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique("weekly_plans_week_start_unique").on(table.weekStart),
+    check("weekly_plans_status_check", isOneOf(table.status, PLAN_STATUSES)),
+    // isodow는 월요일이 1, 일요일이 7이다.
+    check(
+      "weekly_plans_week_start_is_monday_check",
+      sql`extract(isodow from ${table.weekStart}) = 1`,
+    ),
+  ],
+).enableRLS();
+
+export const planItems = pgTable(
+  "plan_items",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    planId: integer("plan_id")
+      .notNull()
+      .references(() => weeklyPlans.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot", { enum: SLOTS }).notNull(),
+    // 레시피는 지우지 않고 비활성화만 한다 (B-18). 식단에 쓰인 레시피를 지우려 하면 DB가 막는다.
+    recipeId: integer("recipe_id").references(() => recipes.id, {
+      onDelete: "restrict",
+    }),
+    kind: text("kind", { enum: PLAN_ITEM_KINDS }).notNull(),
+  },
+  (table) => [
+    // 한 식단의 같은 날 같은 끼니는 한 칸뿐이다.
+    unique("plan_items_plan_date_slot_unique").on(
+      table.planId,
+      table.date,
+      table.slot,
+    ),
+    check("plan_items_slot_check", isOneOf(table.slot, SLOTS)),
+    check("plan_items_kind_check", isOneOf(table.kind, PLAN_ITEM_KINDS)),
+    // kind가 recipe면 recipe_id가 있어야 하고, cheat/eat_out/skip이면 비어 있어야 한다.
+    check(
+      "plan_items_recipe_by_kind_check",
+      sql`(${table.kind} = 'recipe') = (${table.recipeId} is not null)`,
+    ),
+  ],
+).enableRLS();
+
+export const shoppingChecks = pgTable(
+  "shopping_checks",
+  {
+    planId: integer("plan_id")
+      .notNull()
+      .references(() => weeklyPlans.id, { onDelete: "cascade" }),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    haveAtHome: boolean("have_at_home").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "shopping_checks_pk",
+      columns: [table.planId, table.ingredientId],
+    }),
+  ],
+).enableRLS();
+
+export const settings = pgTable(
+  "settings",
+  {
+    // 설정은 한 줄뿐이다. id를 1로 고정해 두 번째 줄이 생기지 못하게 한다.
+    id: integer("id").primaryKey().default(1),
+    dailyKcal: integer("daily_kcal").notNull(),
+    dailyProteinG: integer("daily_protein_g").notNull(),
+    cheatWeekday: text("cheat_weekday", { enum: WEEKDAYS }).notNull(),
+    cheatSlot: text("cheat_slot", { enum: CHEAT_SLOTS }).notNull(),
+  },
+  (table) => [
+    check("settings_single_row_check", sql`${table.id} = 1`),
+    check("settings_daily_kcal_check", sql`${table.dailyKcal} > 0`),
+    check("settings_daily_protein_g_check", sql`${table.dailyProteinG} > 0`),
+    check(
+      "settings_cheat_weekday_check",
+      isOneOf(table.cheatWeekday, WEEKDAYS),
+    ),
+    check("settings_cheat_slot_check", isOneOf(table.cheatSlot, CHEAT_SLOTS)),
+  ],
+).enableRLS();
+
+/** 테이블 한 줄의 타입. db/와 data/ 안에서만 쓴다. 화면에는 domain/의 타입으로 골라 준다 (R1). */
+export type RecipeRow = typeof recipes.$inferSelect;
+export type IngredientRow = typeof ingredients.$inferSelect;
+export type RecipeIngredientRow = typeof recipeIngredients.$inferSelect;
+export type WeeklyPlanRow = typeof weeklyPlans.$inferSelect;
+export type PlanItemRow = typeof planItems.$inferSelect;
+export type ShoppingCheckRow = typeof shoppingChecks.$inferSelect;
+export type SettingsRow = typeof settings.$inferSelect;

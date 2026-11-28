@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs", "!.claude", "!**/*.md"]
+    "includes": ["**", "!docs", "!.claude", "!**/*.md", "!db/migrations"]
   },
   "formatter": {
     "enabled": true,

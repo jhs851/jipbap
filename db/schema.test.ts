@@ -1,0 +1,636 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  ingredients,
+  planItems,
+  recipeIngredients,
+  recipes,
+  settings,
+  shoppingChecks,
+  weeklyPlans,
+} from "./schema.ts";
+import { expectRejectedBy } from "./testing/expect-rejected.ts";
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from "./testing/test-database.ts";
+
+// 운영과 같은 마이그레이션 파일을 메모리 DB(PGlite)에 적용하고 검사한다.
+// 테스트끼리 영향을 주지 않도록 테스트마다 다른 이름과 다른 주를 쓴다.
+let test: TestDatabase;
+
+beforeAll(async () => {
+  test = await createTestDatabase();
+});
+
+afterAll(async () => {
+  await test.close();
+});
+
+async function insertRecipe(name: string) {
+  const [row] = await test.db
+    .insert(recipes)
+    .values({
+      name,
+      slot: "lunch",
+      mainProtein: "beef",
+      kcal: 700,
+      proteinG: 50,
+    })
+    .returning();
+  if (row === undefined) throw new Error("레시피를 넣지 못했다");
+  return row;
+}
+
+async function insertIngredient(name: string) {
+  const [row] = await test.db
+    .insert(ingredients)
+    .values({ name, category: "protein", unit: "g", coupangQuery: name })
+    .returning();
+  if (row === undefined) throw new Error("재료를 넣지 못했다");
+  return row;
+}
+
+async function insertPlan(weekStart: string) {
+  const [row] = await test.db
+    .insert(weeklyPlans)
+    .values({ weekStart })
+    .returning();
+  if (row === undefined) throw new Error("식단을 넣지 못했다");
+  return row;
+}
+
+describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7장의 컬럼이 생긴다", () => {
+  // SPEC 7장 데이터 모델 그대로 옮겨 적었다.
+  const SPEC_COLUMNS: Record<string, string[]> = {
+    recipes: [
+      "id",
+      "name",
+      "slot",
+      "main_protein",
+      "kcal",
+      "protein_g",
+      "is_active",
+      "created_at",
+    ],
+    ingredients: [
+      "id",
+      "name",
+      "category",
+      "unit",
+      "is_staple",
+      "coupang_query",
+      "pack_size",
+    ],
+    recipe_ingredients: ["recipe_id", "ingredient_id", "amount"],
+    weekly_plans: ["id", "week_start", "status", "created_at"],
+    plan_items: ["id", "plan_id", "date", "slot", "recipe_id", "kind"],
+    shopping_checks: ["plan_id", "ingredient_id", "have_at_home"],
+    settings: ["daily_kcal", "daily_protein_g", "cheat_weekday", "cheat_slot"],
+  };
+
+  it("public 스키마의 테이블은 정확히 7개다", async () => {
+    const result = await test.db.execute<{ table_name: string }>(
+      sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
+    );
+
+    expect(result.rows.map((row) => row.table_name)).toEqual(
+      Object.keys(SPEC_COLUMNS).sort(),
+    );
+  });
+
+  it.each(Object.entries(SPEC_COLUMNS))(
+    "%s 테이블에 SPEC의 컬럼이 모두 있다",
+    async (tableName, specColumns) => {
+      const result = await test.db.execute<{ column_name: string }>(
+        sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = ${tableName}`,
+      );
+      const actual = result.rows.map((row) => row.column_name);
+
+      expect(actual).toEqual(expect.arrayContaining(specColumns));
+    },
+  );
+
+  it("SPEC에 없는 컬럼은 settings.id 하나뿐이다 (설정을 한 줄로 고정하는 키)", async () => {
+    const result = await test.db.execute<{ name: string }>(
+      sql`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`,
+    );
+    const specNames = Object.entries(SPEC_COLUMNS).flatMap(([table, columns]) =>
+      columns.map((column) => `${table}.${column}`),
+    );
+    const extra = result.rows
+      .map((row) => row.name)
+      .filter((name) => !specNames.includes(name));
+
+    expect(extra).toEqual(["settings.id"]);
+  });
+});
+
+describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
+  it("recipes.slot은 lunch, dinner, snack을 받는다", async () => {
+    await test.db.insert(recipes).values([
+      {
+        name: "값-점심",
+        slot: "lunch",
+        mainProtein: "beef",
+        kcal: 1,
+        proteinG: 0,
+      },
+      {
+        name: "값-저녁",
+        slot: "dinner",
+        mainProtein: "pork",
+        kcal: 1,
+        proteinG: 0,
+      },
+      {
+        name: "값-간식",
+        slot: "snack",
+        mainProtein: null,
+        kcal: 1,
+        proteinG: 0,
+      },
+    ]);
+  });
+
+  it("recipes.slot에 다른 값(breakfast)은 거절된다", async () => {
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('아침', 'breakfast', 'beef', 500, 30)`,
+      ),
+      "recipes_slot_check",
+    );
+  });
+
+  it("plan_items.kind는 recipe, cheat, eat_out, skip을 받는다", async () => {
+    const recipe = await insertRecipe("kind-값-레시피");
+    const plan = await insertPlan("2026-01-05");
+
+    await test.db.insert(planItems).values([
+      {
+        planId: plan.id,
+        date: "2026-01-05",
+        slot: "lunch",
+        kind: "recipe",
+        recipeId: recipe.id,
+      },
+      { planId: plan.id, date: "2026-01-06", slot: "lunch", kind: "cheat" },
+      { planId: plan.id, date: "2026-01-07", slot: "lunch", kind: "eat_out" },
+      { planId: plan.id, date: "2026-01-08", slot: "lunch", kind: "skip" },
+    ]);
+  });
+
+  it("plan_items.kind에 다른 값(delivery)은 거절된다", async () => {
+    const plan = await insertPlan("2026-01-12");
+
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into plan_items (plan_id, date, slot, kind) values (${plan.id}, '2026-01-12', 'lunch', 'delivery')`,
+      ),
+      "plan_items_kind_check",
+    );
+  });
+
+  it("weekly_plans.status는 draft, confirmed를 받고 기본값은 draft다", async () => {
+    const draft = await insertPlan("2026-01-19");
+    const [confirmed] = await test.db
+      .insert(weeklyPlans)
+      .values({ weekStart: "2026-01-26", status: "confirmed" })
+      .returning();
+
+    expect(draft.status).toBe("draft");
+    expect(confirmed?.status).toBe("confirmed");
+  });
+
+  it("weekly_plans.status에 다른 값(done)은 거절된다", async () => {
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into weekly_plans (week_start, status) values ('2026-02-02', 'done')`,
+      ),
+      "weekly_plans_status_check",
+    );
+  });
+
+  it("이미 있는 줄을 허용되지 않는 값으로 고치는 것도 거절된다", async () => {
+    const plan = await insertPlan("2026-02-09");
+
+    await expectRejectedBy(
+      test.db.execute(
+        sql`update weekly_plans set status = 'done' where id = ${plan.id}`,
+      ),
+      "weekly_plans_status_check",
+    );
+  });
+});
+
+describe("B-02 3번: 같은 week_start로 weekly_plans를 두 개 만들 수 없다", () => {
+  it("두 번째 삽입이 거절되고 그 주의 식단은 하나로 남는다", async () => {
+    await insertPlan("2026-11-30");
+
+    await expectRejectedBy(
+      test.db.insert(weeklyPlans).values({ weekStart: "2026-11-30" }),
+      "weekly_plans_week_start_unique",
+    );
+    const rows = await test.db
+      .select()
+      .from(weeklyPlans)
+      .where(eq(weeklyPlans.weekStart, "2026-11-30"));
+    expect(rows).toHaveLength(1);
+  });
+
+  it("다른 주는 함께 저장된다", async () => {
+    await insertPlan("2026-12-07");
+    await insertPlan("2026-12-14");
+  });
+});
+
+describe("B-02 4번: plan_items.kind와 recipe_id의 짝", () => {
+  it("kind가 recipe인데 recipe_id가 없으면 거절된다", async () => {
+    const plan = await insertPlan("2026-03-02");
+
+    await expectRejectedBy(
+      test.db.insert(planItems).values({
+        planId: plan.id,
+        date: "2026-03-02",
+        slot: "lunch",
+        kind: "recipe",
+      }),
+      "plan_items_recipe_by_kind_check",
+    );
+  });
+
+  it.each(["cheat", "eat_out", "skip"] as const)(
+    "kind가 %s인데 recipe_id가 있으면 거절된다",
+    async (kind) => {
+      const recipe = await insertRecipe(`짝-${kind}`);
+      const [plan] = await test.db
+        .select()
+        .from(weeklyPlans)
+        .where(eq(weeklyPlans.weekStart, "2026-03-09"));
+      const planId = plan?.id ?? (await insertPlan("2026-03-09")).id;
+
+      await expectRejectedBy(
+        test.db.insert(planItems).values({
+          planId,
+          date: "2026-03-09",
+          slot: "dinner",
+          kind,
+          recipeId: recipe.id,
+        }),
+        "plan_items_recipe_by_kind_check",
+      );
+    },
+  );
+
+  it("레시피 칸을 외식으로 바꾸면서 recipe_id를 남겨 두면 거절된다", async () => {
+    const recipe = await insertRecipe("짝-수정");
+    const plan = await insertPlan("2026-03-16");
+    await test.db.insert(planItems).values({
+      planId: plan.id,
+      date: "2026-03-18",
+      slot: "dinner",
+      kind: "recipe",
+      recipeId: recipe.id,
+    });
+
+    await expectRejectedBy(
+      test.db
+        .update(planItems)
+        .set({ kind: "eat_out" })
+        .where(eq(planItems.planId, plan.id)),
+      "plan_items_recipe_by_kind_check",
+    );
+    await test.db
+      .update(planItems)
+      .set({ kind: "eat_out", recipeId: null })
+      .where(eq(planItems.planId, plan.id));
+  });
+});
+
+describe("B-02 7번: 재료의 단위", () => {
+  it.each(["g", "개", "모", "봉", "스쿱", "쪽"] as const)(
+    "단위 %s를 저장하고 그대로 읽는다",
+    async (unit) => {
+      const name = `단위-${unit}`;
+      await test.db
+        .insert(ingredients)
+        .values({ name, category: "protein", unit, coupangQuery: name });
+
+      const [row] = await test.db
+        .select()
+        .from(ingredients)
+        .where(eq(ingredients.name, name));
+      expect(row?.unit).toBe(unit);
+    },
+  );
+
+  it("목록에 없는 단위(kg)는 거절된다", async () => {
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into ingredients (name, category, unit, coupang_query) values ('단위-kg', 'protein', 'kg', '단위-kg')`,
+      ),
+      "ingredients_unit_check",
+    );
+  });
+
+  it("마늘 10쪽, 두부 0.5모 같은 분량을 저장하고 숫자로 읽는다 (Q9)", async () => {
+    const recipe = await insertRecipe("분량-레시피");
+    const [garlic] = await test.db
+      .insert(ingredients)
+      .values({
+        name: "분량-마늘",
+        category: "veg_seasoning",
+        unit: "쪽",
+        coupangQuery: "마늘",
+      })
+      .returning();
+    const [tofu] = await test.db
+      .insert(ingredients)
+      .values({
+        name: "분량-두부",
+        category: "protein",
+        unit: "모",
+        coupangQuery: "두부",
+      })
+      .returning();
+    if (garlic === undefined || tofu === undefined)
+      throw new Error("준비 실패");
+
+    await test.db.insert(recipeIngredients).values([
+      { recipeId: recipe.id, ingredientId: garlic.id, amount: 10 },
+      { recipeId: recipe.id, ingredientId: tofu.id, amount: 0.5 },
+    ]);
+
+    const rows = await test.db
+      .select({ amount: recipeIngredients.amount })
+      .from(recipeIngredients)
+      .where(eq(recipeIngredients.recipeId, recipe.id))
+      .orderBy(recipeIngredients.amount);
+    expect(rows.map((row) => row.amount)).toEqual([0.5, 10]);
+  });
+});
+
+describe("B-02: 그 밖에 DB가 지키는 것", () => {
+  it("날짜 컬럼은 YYYY-MM-DD 문자열로 읽힌다 (R1)", async () => {
+    const plan = await insertPlan("2026-04-06");
+    await test.db.insert(planItems).values({
+      planId: plan.id,
+      date: "2026-04-12",
+      slot: "lunch",
+      kind: "cheat",
+    });
+
+    const [item] = await test.db
+      .select()
+      .from(planItems)
+      .where(eq(planItems.planId, plan.id));
+    expect(plan.weekStart).toBe("2026-04-06");
+    expect(item?.date).toBe("2026-04-12");
+  });
+
+  it("week_start가 월요일이 아니면 거절된다", async () => {
+    await expectRejectedBy(
+      // 2026-12-02는 수요일이다.
+      test.db.insert(weeklyPlans).values({ weekStart: "2026-12-02" }),
+      "weekly_plans_week_start_is_monday_check",
+    );
+  });
+
+  it("한 식단의 같은 날 같은 끼니에 칸을 두 개 만들 수 없다", async () => {
+    const plan = await insertPlan("2026-04-13");
+    const cell = {
+      planId: plan.id,
+      date: "2026-04-13",
+      slot: "lunch",
+      kind: "skip",
+    } as const;
+    await test.db.insert(planItems).values(cell);
+
+    await expectRejectedBy(
+      test.db.insert(planItems).values(cell),
+      "plan_items_plan_date_slot_unique",
+    );
+  });
+
+  it("같은 이름의 재료를 두 번 만들 수 없다", async () => {
+    await insertIngredient("이름-중복");
+
+    await expectRejectedBy(
+      insertIngredient("이름-중복"),
+      "ingredients_name_unique",
+    );
+  });
+
+  it("간식에 주 단백질을 넣거나, 점심·저녁에서 주 단백질을 비우면 거절된다 (Q2)", async () => {
+    await expectRejectedBy(
+      test.db.insert(recipes).values({
+        name: "분류-간식",
+        slot: "snack",
+        mainProtein: "beef",
+        kcal: 200,
+        proteinG: 25,
+      }),
+      "recipes_main_protein_by_slot_check",
+    );
+    await expectRejectedBy(
+      test.db.insert(recipes).values({
+        name: "분류-저녁",
+        slot: "dinner",
+        mainProtein: null,
+        kcal: 600,
+        proteinG: 50,
+      }),
+      "recipes_main_protein_by_slot_check",
+    );
+  });
+
+  it("주 단백질에 5개 분류 밖의 값(lamb)은 거절된다", async () => {
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('양고기', 'lunch', 'lamb', 500, 30)`,
+      ),
+      "recipes_main_protein_check",
+    );
+  });
+
+  it("칼로리가 0 이하이거나 단백질이 음수면 거절된다", async () => {
+    await expectRejectedBy(
+      test.db.insert(recipes).values({
+        name: "숫자-칼로리",
+        slot: "lunch",
+        mainProtein: "beef",
+        kcal: 0,
+        proteinG: 10,
+      }),
+      "recipes_kcal_check",
+    );
+    await expectRejectedBy(
+      test.db.insert(recipes).values({
+        name: "숫자-단백질",
+        slot: "lunch",
+        mainProtein: "beef",
+        kcal: 100,
+        proteinG: -1,
+      }),
+      "recipes_protein_g_check",
+    );
+  });
+
+  it("단위가 없는 재료(분량을 정하지 않는 품목)는 상시 재고여야 한다 (N5)", async () => {
+    await test.db.insert(ingredients).values({
+      name: "단위없음-상시재고",
+      category: "veg_seasoning",
+      unit: null,
+      isStaple: true,
+      coupangQuery: "단위없음-상시재고",
+    });
+
+    await expectRejectedBy(
+      test.db.insert(ingredients).values({
+        name: "단위없음-일반",
+        category: "veg_seasoning",
+        unit: null,
+        isStaple: false,
+        coupangQuery: "단위없음-일반",
+      }),
+      "ingredients_unitless_is_staple_check",
+    );
+  });
+
+  it("분량은 비워 두거나 0보다 커야 한다", async () => {
+    const recipe = await insertRecipe("분량-검사");
+    const zero = await insertIngredient("분량-0");
+    const empty = await insertIngredient("분량-없음");
+
+    await expectRejectedBy(
+      test.db
+        .insert(recipeIngredients)
+        .values({ recipeId: recipe.id, ingredientId: zero.id, amount: 0 }),
+      "recipe_ingredients_amount_check",
+    );
+    await test.db
+      .insert(recipeIngredients)
+      .values({ recipeId: recipe.id, ingredientId: empty.id, amount: null });
+  });
+
+  it("한 레시피에 같은 재료를 두 줄 넣을 수 없다", async () => {
+    const recipe = await insertRecipe("재료-두줄");
+    const ingredient = await insertIngredient("재료-두줄");
+    const link = {
+      recipeId: recipe.id,
+      ingredientId: ingredient.id,
+      amount: 100,
+    };
+    await test.db.insert(recipeIngredients).values(link);
+
+    await expectRejectedBy(
+      test.db.insert(recipeIngredients).values(link),
+      "recipe_ingredients_pk",
+    );
+  });
+
+  it("구매 단위는 숫자 목록으로 저장된다 (계란 10구·15구)", async () => {
+    await test.db.insert(ingredients).values({
+      name: "묶음-계란",
+      category: "protein",
+      unit: "개",
+      coupangQuery: "계란",
+      packSize: [10, 15],
+    });
+
+    const [row] = await test.db
+      .select()
+      .from(ingredients)
+      .where(eq(ingredients.name, "묶음-계란"));
+    expect(row?.packSize).toEqual([10, 15]);
+  });
+
+  it("식단에 쓰인 레시피는 지울 수 없다", async () => {
+    const recipe = await insertRecipe("삭제-막힘");
+    const plan = await insertPlan("2026-04-20");
+    await test.db.insert(planItems).values({
+      planId: plan.id,
+      date: "2026-04-20",
+      slot: "lunch",
+      kind: "recipe",
+      recipeId: recipe.id,
+    });
+
+    await expectRejectedBy(
+      test.db.delete(recipes).where(eq(recipes.id, recipe.id)),
+      "plan_items_recipe_id_recipes_id_fk",
+    );
+  });
+
+  it("식단을 지우면 그 식단의 칸과 '집에 있음' 체크도 함께 지워진다", async () => {
+    const ingredient = await insertIngredient("함께-삭제");
+    const plan = await insertPlan("2026-04-27");
+    await test.db.insert(planItems).values({
+      planId: plan.id,
+      date: "2026-04-27",
+      slot: "lunch",
+      kind: "skip",
+    });
+    await test.db.insert(shoppingChecks).values({
+      planId: plan.id,
+      ingredientId: ingredient.id,
+      haveAtHome: true,
+    });
+
+    await test.db.delete(weeklyPlans).where(eq(weeklyPlans.id, plan.id));
+
+    expect(
+      await test.db
+        .select()
+        .from(planItems)
+        .where(eq(planItems.planId, plan.id)),
+    ).toEqual([]);
+    expect(
+      await test.db
+        .select()
+        .from(shoppingChecks)
+        .where(eq(shoppingChecks.planId, plan.id)),
+    ).toEqual([]);
+  });
+
+  it("한 식단의 같은 재료에 체크를 두 줄 만들 수 없다", async () => {
+    const ingredient = await insertIngredient("체크-두줄");
+    const plan = await insertPlan("2026-05-04");
+    const row = {
+      planId: plan.id,
+      ingredientId: ingredient.id,
+      haveAtHome: true,
+    };
+    await test.db.insert(shoppingChecks).values(row);
+
+    await expectRejectedBy(
+      test.db.insert(shoppingChecks).values(row),
+      "shopping_checks_pk",
+    );
+  });
+
+  it("설정은 한 줄뿐이고, 치팅 끼니에 간식은 저장되지 않는다 (Q11)", async () => {
+    const base = {
+      dailyKcal: 1800,
+      dailyProteinG: 165,
+      cheatWeekday: "sun",
+    } as const;
+
+    await expectRejectedBy(
+      test.db.execute(
+        sql`insert into settings (daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (1800, 165, 'sun', 'snack')`,
+      ),
+      "settings_cheat_slot_check",
+    );
+    await test.db.insert(settings).values({ ...base, cheatSlot: "lunch" });
+    await expectRejectedBy(
+      test.db.insert(settings).values({ ...base, cheatSlot: "dinner" }),
+      "settings_pkey",
+    );
+    await expectRejectedBy(
+      test.db.insert(settings).values({ ...base, id: 2, cheatSlot: "dinner" }),
+      "settings_single_row_check",
+    );
+    expect(await test.db.select().from(settings)).toHaveLength(1);
+  });
+});

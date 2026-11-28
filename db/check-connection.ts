@@ -3,9 +3,12 @@
  *
  * .env.local의 연결 주소 두 개로 각각 접속해 질의 하나를 보내고 성공/실패를 출력한다.
  * 연결 주소와 비밀번호는 출력하지 않는다. 호스트와 포트만 보여 준다.
+ * 서버 인증서를 검증하며 접속한다 (db/tls.ts). 인증서 파일이 없으면 접속하지 않고 실패한다.
  */
 import { Client } from "pg";
 import { readConnectionTarget } from "./connection-target.ts";
+import { describeError } from "./run-script.ts";
+import { readTlsOptions, type TlsOptions } from "./tls.ts";
 
 const CHECKS = [
   {
@@ -24,7 +27,10 @@ const CHECKS = [
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
-async function check(entry: (typeof CHECKS)[number]): Promise<boolean> {
+async function check(
+  entry: (typeof CHECKS)[number],
+  tls: TlsOptions | null,
+): Promise<boolean> {
   const label = `${entry.name} (${entry.usedBy})`;
   const target = readConnectionTarget(process.env[entry.name]);
 
@@ -42,6 +48,12 @@ async function check(entry: (typeof CHECKS)[number]): Promise<boolean> {
   }
 
   const where = `${target.host}:${target.port}`;
+  if (tls === null) {
+    console.log(
+      `[실패] ${label}: 인증서 파일이 없어 ${where} 에 접속하지 않았습니다.`,
+    );
+    return false;
+  }
   if (target.port !== entry.expectedPort) {
     console.log(
       `[주의] ${label}: 포트가 ${target.port}입니다. 이 변수에는 ${entry.mode}(포트 ${entry.expectedPort}) 주소가 들어가야 합니다.`,
@@ -55,10 +67,7 @@ async function check(entry: (typeof CHECKS)[number]): Promise<boolean> {
     password: target.password,
     database: target.database,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-    // 암호화(TLS)는 항상 쓴다. 서버 인증서 검증은 아직 하지 않는다.
-    // Supabase 풀러의 인증서는 Supabase 자체 CA가 서명해서 Node의 기본 CA로는 검증되지 않는다.
-    // CA 인증서를 받아 검증까지 하는 설정은 앱의 연결 코드를 만드는 B-02에서 정한다 (docs/stack.md 9장).
-    ssl: { rejectUnauthorized: false },
+    ssl: tls,
   });
   // 접속한 뒤에 끊긴 연결이 프로세스를 죽이지 않게 한다.
   client.on("error", () => {});
@@ -69,7 +78,9 @@ async function check(entry: (typeof CHECKS)[number]): Promise<boolean> {
       "select version() as version",
     );
     const version = result.rows[0]?.version.split(" ").slice(0, 2).join(" ");
-    console.log(`[성공] ${label}: ${where} 에 연결했습니다. ${version}`);
+    console.log(
+      `[성공] ${label}: ${where} 에 연결했습니다 (서버 인증서 검증함). ${version}`,
+    );
     return true;
   } catch (error) {
     console.log(
@@ -81,18 +92,19 @@ async function check(entry: (typeof CHECKS)[number]): Promise<boolean> {
   }
 }
 
-function describeError(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return "알 수 없는 오류";
+function readTlsOrReport(): TlsOptions | null {
+  try {
+    return readTlsOptions();
+  } catch (error) {
+    console.log(`[실패] 인증서: ${describeError(error)}`);
+    return null;
   }
-  const code =
-    "code" in error && typeof error.code === "string" ? error.code : null;
-  return code === null ? error.message : `${error.message} (${code})`;
 }
 
+const tls = readTlsOrReport();
 const results: boolean[] = [];
 for (const entry of CHECKS) {
-  results.push(await check(entry));
+  results.push(await check(entry, tls));
 }
 
 const failed = results.filter((ok) => !ok).length;

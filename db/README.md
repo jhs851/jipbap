@@ -1,0 +1,138 @@
+# db/
+
+DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 이 폴더를 import하지 않는다 (`data/`의 함수를 부른다).
+
+화면이 쓰는 타입과 값의 규칙은 [`docs/api.md`](../docs/api.md)에 있다. 이 문서는 DB를 고치는 사람이 읽는다.
+
+## 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `schema.ts` | 테이블 7개의 정의. **DB 구조를 바꿀 때 고치는 곳은 여기 하나다** |
+| `migrations/` | `schema.ts`에서 만들어 낸 SQL 파일과 그 기록. 손으로 고치지 않는다 |
+| `migrate.ts` | 아직 적용하지 않은 SQL 파일을 DB에 적용한다 (`pnpm db:migrate`) |
+| `seed/ingredients.ts`, `seed/recipes.ts` | 시드 값. SPEC 4장 그대로 |
+| `seed/seed-database.ts`, `seed.ts` | 시드를 DB에 넣는 함수와 그 실행 스크립트 (`pnpm db:seed`) |
+| `client.ts` | Drizzle 연결. 앱은 `getDb()`, 스크립트는 `connect()` |
+| `pg-pool.ts`, `connection-target.ts`, `tls.ts` | 환경 변수의 주소로 연결 풀 만들기, 주소 읽기, 인증서 검증 설정 |
+| `certs/supabase-ca.crt` | Supabase의 루트 인증서. 비밀 값이 아니다 |
+| `check-connection.ts` | 연결 확인 (`pnpm db:check`) |
+| `verify.ts` | 실제 DB에서만 볼 수 있는 것 확인 (`pnpm db:verify`) |
+| `testing/` | 테스트용 메모리 DB(PGlite)와 테스트 도우미 |
+
+## 명령
+
+| 명령 | 하는 일 | 어느 주소로 |
+|---|---|---|
+| `pnpm db:check` | 주소 두 개로 접속해 본다. 서버 인증서를 검증한다 | 둘 다 |
+| `pnpm db:generate` | `schema.ts`가 달라진 만큼의 SQL 파일을 `migrations/`에 만든다. DB에 접속하지 않는다 | 없음 |
+| `pnpm db:migrate` | 아직 적용하지 않은 SQL 파일을 순서대로 적용한다 | `DATABASE_URL_SESSION` |
+| `pnpm db:seed` | 재료 23개와 레시피 19개를 넣는다. 이미 있는 것은 건드리지 않는다 | `DATABASE_URL_SESSION` |
+| `pnpm db:verify` | RLS 상태, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 | 둘 다 |
+
+모든 명령은 `.env.local`을 읽는다. 여러 번 실행해도 된다.
+
+새 DB(예: 운영용 프로젝트)를 준비하는 순서:
+
+```bash
+pnpm db:check     # 접속되는지
+pnpm db:migrate   # 테이블 만들기
+pnpm db:seed      # 재료와 레시피 넣기
+pnpm db:verify    # RLS와 트랜잭션 확인
+```
+
+## DB 구조를 바꾸는 법 (마이그레이션)
+
+마이그레이션은 DB 구조의 변경을 순서 있는 SQL 파일로 남기는 것이다. 코드의 git 이력과 같은 역할을 DB 구조에 대해 한다.
+
+1. `schema.ts`를 고친다.
+2. `pnpm db:generate --name=무엇을_바꿨는지`를 실행한다. `migrations/`에 `0001_무엇을_바꿨는지.sql`이 생긴다.
+3. 생긴 SQL 파일을 읽어 본다. 컬럼을 지우거나 이름을 바꾸는 문장이 있으면 데이터가 사라지지 않는지 확인한다.
+4. `pnpm test`를 돌린다. 테스트는 `migrations/`의 파일을 처음부터 전부 메모리 DB에 적용하고 검사한다.
+5. `pnpm db:migrate`로 개발용 DB에 적용한다.
+6. `schema.ts`, SQL 파일, `migrations/meta/`를 함께 커밋한다.
+
+알아 둘 것:
+
+- **이미 적용한 SQL 파일은 고치지 않는다.** 고칠 것이 있으면 `schema.ts`를 다시 고쳐 새 파일을 만든다. 어느 파일까지 적용했는지는 DB 안의 `drizzle.__drizzle_migrations` 표에 기록되고, 이미 적용한 파일은 다시 실행되지 않는다.
+- 대시보드의 SQL 편집기로 테이블을 직접 고치지 않는다. 고치면 `schema.ts`와 DB가 어긋난다.
+- SQL 파일은 `drizzle-kit generate`가 만들고, 적용은 `db/migrate.ts`가 Drizzle의 `migrate()` 함수로 한다. `drizzle-kit migrate` 명령을 쓰지 않는 이유는 접속 설정(인증서 검증, 오류 문구)을 다른 스크립트와 한 곳에서 같이 쓰기 위해서다. 테스트의 메모리 DB도 같은 `migrate()` 함수로 같은 파일을 적용한다.
+- `migrations/`는 Biome의 검사 대상에서 뺐다 (도구가 만든 파일이다).
+
+## 테이블
+
+SPEC 7장의 7개다. SPEC에 없는 컬럼은 `settings.id` 하나뿐이다 (설정을 한 줄로 고정하는 키).
+
+| 테이블 | 한 줄이 뜻하는 것 | 키와 제약 |
+|---|---|---|
+| `recipes` | 레시피 하나 | `slot`은 lunch/dinner/snack. `main_protein`은 5개 분류 중 하나이고, 간식이면 비어 있고 점심·저녁이면 반드시 있다. `kcal` > 0, `protein_g` >= 0 |
+| `ingredients` | 재료 하나 | `name`은 고유. `category`는 3개 중 하나. `unit`은 g/개/모/봉/스쿱/쪽 중 하나이거나 비어 있다 |
+| `recipe_ingredients` | 레시피에 든 재료 한 줄 | (`recipe_id`, `ingredient_id`)가 키. `amount`는 비어 있거나 0보다 크다 |
+| `weekly_plans` | 한 주의 식단 | `week_start`는 고유하고 월요일이어야 한다. `status`는 draft/confirmed |
+| `plan_items` | 식단의 칸 하나 (어느 날 어느 끼니) | (`plan_id`, `date`, `slot`)이 고유. `kind`가 recipe면 `recipe_id`가 있어야 하고, cheat/eat_out/skip이면 비어 있어야 한다 |
+| `shopping_checks` | 그 식단에서 그 재료의 "집에 있음" 체크 | (`plan_id`, `ingredient_id`)가 키 |
+| `settings` | 설정. 한 줄뿐이다 | `id`는 1만 된다. `cheat_slot`은 lunch/dinner |
+
+be가 정한 표현 세 가지 (SPEC 7장이 초안이라 정해 두지 않은 부분):
+
+- **`ingredients.unit`이 비어 있으면(null) "분량을 정하지 않는 품목"이다.** 김치, 다진마늘, 고추장, 올리브유, 소금·후추가 그렇다. 이 품목이 레시피에 연결될 때는 `recipe_ingredients.amount`도 비어 있다. SPEC이 분량을 주지 않은 품목에 단위나 분량을 지어내지 않으려는 것이다. 단위가 없는 재료는 상시 재고(`is_staple`)여야 한다 (DB 제약). 설정 화면의 "해제 불가"와 레시피 폼의 "분량 없음"이 이 값으로 갈린다.
+- **`ingredients.pack_size`는 숫자 목록이다** (Postgres의 `integer[]`). 살 수 있는 묶음 크기를 재료 단위로 적는다. 계란 `{10,15}`, 두부 `{1}`, 현미밥 `{1}`. 비어 있으면 필요량 그대로 산다. 계란 판이 두 가지라 숫자 하나로는 담을 수 없었다. 올림 계산은 B-16이다.
+- **`settings.cheat_weekday`는 mon~sun 글자다.** 숫자로 두면 0이 일요일인지 월요일인지 헷갈린다.
+
+DB 제약이 지키지 못하는 것 (테이블 둘을 함께 봐야 하는 규칙). `data/` 함수가 지킨다:
+
+- 단위가 있는 재료를 레시피에 연결할 때는 분량이 있어야 하고, 단위가 없는 재료는 분량이 없어야 한다.
+- `plan_items.date`가 그 식단의 주(월~일) 안에 있어야 한다.
+- 칸의 끼니와 레시피의 끼니가 같아야 한다. 치팅은 점심·저녁에만 둔다.
+
+지우기:
+
+- 식단(`weekly_plans`)을 지우면 그 식단의 칸과 체크도 함께 지워진다 (`on delete cascade`).
+- 식단에 쓰인 레시피, 레시피에 쓰인 재료는 지울 수 없다 (`on delete restrict`). 레시피는 지우지 않고 비활성화한다 (B-18).
+
+## 시드
+
+- 재료 23개, 레시피 19개, 재료 연결 87줄. 값은 SPEC 4장 그대로이고, `db/seed/spec-match.test.ts`가 `SPEC.md`를 직접 읽어 시드와 비교한다. SPEC 4장의 표를 고치면 이 테스트가 실패하므로 시드도 함께 고친다.
+- "없는 것만 넣는다"가 규칙이다. 재료는 같은 이름이, 레시피는 같은 끼니의 같은 이름이 이미 있으면 건드리지 않는다. 그래서 앱에서 고친 값(쿠팡 검색어, 칼로리)이 시드를 다시 돌려도 되돌아가지 않는다.
+- 반대로, 시드 파일의 값을 고쳐도 이미 들어 있는 줄은 바뀌지 않는다. 앱에서 레시피 이름을 바꾼 뒤 시드를 다시 돌리면 원래 이름의 레시피가 새로 생긴다. 시드는 빈 DB를 채우는 용도다.
+- 설정 기본값은 여기에 없다. B-05에서 넣는다.
+
+## RLS (행 단위 보안)
+
+RLS는 "이 계정은 이 표의 어느 줄을 볼 수 있나"를 Postgres가 직접 막는 기능이다. 켜 두고 허용 규칙(정책)을 하나도 만들지 않으면 아무 줄도 보이지 않고 쓸 수도 없다.
+
+- 7개 테이블 모두 켜져 있고 정책은 없다. `schema.ts`의 `.enableRLS()`가 마이그레이션에 `ENABLE ROW LEVEL SECURITY`를 넣는다. **새 테이블을 만들 때도 `.enableRLS()`를 붙인다.**
+- 왜 켜나: Supabase는 테이블마다 REST 주소를 만들어 주는 기능(Data API)이 있다. 이 앱은 쓰지 않아서 대시보드에서 꺼 둔다. 누가 다시 켜도 테이블이 열리지 않게 하는 두 번째 잠금이 RLS다 (`docs/stack.md` 4.6).
+- 서버는 영향을 받지 않는다. 서버가 접속하는 `postgres` 계정은 테이블의 소유자이고, 소유자는 RLS를 건너뛴다. 개발용 프로젝트에서 확인한 값: `postgres`는 superuser가 아니고, RLS 건너뛰기 권한(`BYPASSRLS`)이 있고, 7개 테이블을 소유한다.
+- 개발용 프로젝트에서 본 것 (2026-11-28): Data API가 쓰는 `anon` 계정에는 새 테이블의 읽기·쓰기 권한이 자동으로 주어져 있었다. 그래도 RLS 때문에 `anon`으로 읽으면 0줄이다. 즉 Data API가 켜져 있다면 테이블을 막고 있는 것은 RLS뿐이다.
+- 확인하는 법: `pnpm db:verify`. 메모리 DB에서는 `db/rls.test.ts`가 소유자 계정과 소유자가 아닌 계정을 만들어 같은 것을 검사한다.
+- `drizzle.__drizzle_migrations` 표(마이그레이션 기록)에는 RLS가 없다. `public` 스키마 밖이라 Data API의 대상이 아니다.
+
+## 연결과 인증서
+
+- 주소는 환경 변수 두 개다. `DATABASE_URL`(트랜잭션 모드 풀러, 포트 6543)은 앱이, `DATABASE_URL_SESSION`(세션 모드 풀러, 포트 5432)은 마이그레이션과 시드가 쓴다.
+- 주소의 물음표 뒤 옵션(`sslmode` 등)은 읽지 않는다. TLS 설정은 `tls.ts` 한 곳에서 정한다.
+- 접속할 때 서버 인증서를 검증한다. `certs/supabase-ca.crt`를 믿을 인증 기관으로 넘긴다. 검증을 끄는 옵션은 없다. 파일이 없으면 무엇을 해야 하는지 알려 주고 접속하지 않는다.
+- 지금 들어 있는 인증서: Supabase Root 2021 CA, 만료 2031-04-26. Supabase가 인증서를 바꾸면 접속이 인증서 오류로 실패한다. 그때는 대시보드에서 새 파일을 받아 같은 경로에 덮어쓴다.
+- 앱의 연결 풀은 연결이 1개다. `db.transaction(async (tx) => ...)` 안에서는 반드시 `tx`로만 질의한다. 그 안에서 바깥의 `db`로 질의하면 하나뿐인 연결을 서로 기다리다 멈춘다.
+- 트랜잭션 모드 풀러에서는 이름 붙은 prepared statement를 쓸 수 없어서 Drizzle의 `.prepare()`를 쓰지 않는다.
+
+## 나중에 `user_id`를 붙일 때 바꿀 곳
+
+v1은 사용자가 한 명이라 `user_id`가 없다. v3에서 로그인을 붙일 때 테이블마다 바꿀 곳이다. 컬럼을 더하는 순서는 어디나 같다: (1) `user_id`를 비워 둘 수 있는 컬럼으로 추가, (2) 있던 줄에 첫 사용자의 값을 채움, (3) `not null`로 바꿈.
+
+| 테이블 | `user_id`를 직접 두나 | 바꿀 제약 | 그 밖에 |
+|---|---|---|---|
+| `recipes` | 둔다 | 없음 (이름이 고유하지 않다) | 시드를 사용자마다 넣을지, 공용 레시피를 둘지 정해야 한다 (SPEC 9장 v3 "레시피 풀 공유"). 시드의 "이미 있나" 검사(끼니 + 이름)에 사용자를 더한다 |
+| `ingredients` | 둔다 | `ingredients_name_unique`: (`name`) → (`user_id`, `name`) | 상시 재고 여부(`is_staple`)와 쿠팡 검색어가 사용자마다 달라진다. 시드의 `on conflict (name)`도 (`user_id`, `name`)으로 바꾼다 |
+| `recipe_ingredients` | 두지 않는다 | 없음 | `recipes`를 거쳐 사용자가 정해진다. 레시피와 재료가 같은 사용자의 것인지는 `data/` 함수가 검사한다 |
+| `weekly_plans` | 둔다 | `weekly_plans_week_start_unique`: (`week_start`) → (`user_id`, `week_start`) | B-02 3번의 "같은 주에 식단 하나"가 "사용자마다 같은 주에 하나"가 된다 |
+| `plan_items` | 두지 않는다 | 없음 | `weekly_plans`를 거쳐 사용자가 정해진다 |
+| `shopping_checks` | 두지 않는다 | 없음 | `weekly_plans`를 거쳐 사용자가 정해진다 |
+| `settings` | 둔다 | `settings_single_row_check`(`id = 1`)를 지우고, 키를 `id`에서 `user_id`로 바꾼다 | "한 줄뿐"이 "사용자마다 한 줄"이 된다. 가입할 때 기본값 한 줄을 넣는다 |
+
+테이블 밖에서 바뀌는 것:
+
+- `data/`의 모든 함수가 "누구의 데이터인가" 조건을 받는다. DB에 닿는 길이 `data/` 하나뿐이라 고칠 곳이 거기로 모인다 (`docs/stack.md` 4.5).
+- RLS에 정책을 만들지는 그때 정한다. 지금처럼 서버만 DB에 붙는다면 정책 없이 `data/`의 조건으로 충분하고, 브라우저가 Supabase에 직접 붙는 구조로 바꾼다면 사용자별 정책이 필요하다.
+- id는 1부터 오르는 숫자다. 다른 사용자의 id를 짐작할 수 있으므로, `data/` 함수는 id만 믿지 말고 항상 사용자 조건과 함께 조회한다.
