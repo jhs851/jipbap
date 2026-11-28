@@ -19,6 +19,7 @@
     "db:check": "node --env-file-if-exists=.env.local db/check-connection.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local db/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env.local db/seed.ts",
     "db:verify": "node --env-file-if-exists=.env.local db/verify.ts"
   },
   "dependencies": {
