@@ -11,8 +11,13 @@ import { readTlsOptions } from "./tls.ts";
 /**
  * - DATABASE_URL: 트랜잭션 모드 풀러 (포트 6543). 앱이 쓴다.
  * - DATABASE_URL_SESSION: 세션 모드 풀러 (포트 5432). 마이그레이션과 시드가 쓴다.
+ * - E2E_DATABASE_URL_SESSION: E2E 테스트용 DB의 세션 모드 풀러. db/e2e/의 준비·초기화 명령만 쓴다.
+ *   이 이름으로 접속하기 전에 반드시 db/e2e/e2e-target.ts의 검사를 거친다 (db/e2e/connect.ts).
  */
-export type ConnectionEnvName = "DATABASE_URL" | "DATABASE_URL_SESSION";
+export type ConnectionEnvName =
+  | "DATABASE_URL"
+  | "DATABASE_URL_SESSION"
+  | "E2E_DATABASE_URL_SESSION";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
