@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addDays, weekDates, weekdayOf } from "./date.ts";
+import {
+  addDays,
+  daysBetween,
+  isDateString,
+  weekDates,
+  weekdayOf,
+  weekStartOf,
+} from "./date.ts";
 
 describe("addDays", () => {
   it("달과 해를 넘긴다", () => {
@@ -43,5 +50,45 @@ describe("weekDates", () => {
 
   it("월요일이 아니면 오류다", () => {
     expect(() => weekDates("2026-12-01")).toThrow();
+  });
+});
+
+describe("weekStartOf", () => {
+  it("B-13 2번: 2026-12-03(목)의 주는 2026-11-30, 2026-11-29(일)의 주는 2026-11-23이다", () => {
+    expect(weekStartOf("2026-12-03")).toBe("2026-11-30");
+    expect(weekStartOf("2026-11-29")).toBe("2026-11-23");
+  });
+
+  it("월요일은 그 날짜 그대로이고, 일요일은 6일 전 월요일이다", () => {
+    expect(weekStartOf("2026-11-30")).toBe("2026-11-30");
+    expect(weekStartOf("2026-12-06")).toBe("2026-11-30");
+    expect(weekStartOf("2027-01-01")).toBe("2026-12-28");
+  });
+});
+
+describe("isDateString", () => {
+  it("있는 날짜의 YYYY-MM-DD만 참이다", () => {
+    expect(isDateString("2026-11-30")).toBe(true);
+    expect(isDateString("2028-02-29")).toBe(true);
+    for (const value of [
+      "2026-02-30",
+      "2026-13-01",
+      "2026-2-3",
+      "",
+      "abc",
+      null,
+      undefined,
+      20261130,
+    ]) {
+      expect(isDateString(value), String(value)).toBe(false);
+    }
+  });
+});
+
+describe("daysBetween", () => {
+  it("뒤 날짜에서 앞 날짜를 뺀 날 수다", () => {
+    expect(daysBetween("2026-11-30", "2026-12-07")).toBe(7);
+    expect(daysBetween("2026-12-07", "2026-11-30")).toBe(-7);
+    expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
   });
 });

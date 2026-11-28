@@ -22,6 +22,15 @@ function toUtcMs(date: string): number {
   return ms;
 }
 
+/** 있는 날짜를 가리키는 YYYY-MM-DD 문자열인지. 주소처럼 밖에서 온 값을 쓰기 전에 검사한다. */
+export function isDateString(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = DATE_PATTERN.exec(value);
+  if (match === null) return false;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return formatUtc(ms) === value;
+}
+
 /** 며칠 뒤(음수면 며칠 전)의 날짜. */
 export function addDays(date: string, days: number): string {
   return formatUtc(toUtcMs(date) + days * MS_PER_DAY);
@@ -32,6 +41,16 @@ export function weekdayOf(date: string): Weekday {
   // getUTCDay는 일요일이 0이다. WEEKDAYS는 월요일이 0이다.
   const sundayFirst = new Date(toUtcMs(date)).getUTCDay();
   return WEEKDAYS[(sundayFirst + 6) % 7];
+}
+
+/** 그 날짜가 속한 주의 월요일 (B-13 2번). 주는 월요일에 시작한다. */
+export function weekStartOf(date: string): string {
+  return addDays(date, -WEEKDAYS.indexOf(weekdayOf(date)));
+}
+
+/** 두 날짜 사이의 날 수 (to − from). to가 앞이면 음수다. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((toUtcMs(to) - toUtcMs(from)) / MS_PER_DAY);
 }
 
 /** 월요일 날짜를 받아 그 주의 7일(월~일)을 돌려준다. 월요일이 아니면 오류다. */
