@@ -1,23 +1,32 @@
 /**
- * 시드를 DB에 넣는다 (B-03 재료, B-04 레시피). 실제 DB와 테스트용 메모리 DB에 같은 함수를 쓴다.
+ * 시드를 DB에 넣는다 (B-03 재료, B-04 레시피, B-05 설정 기본값). 실제 DB와 테스트용 메모리 DB에 같은 함수를 쓴다.
  *
  * 여러 번 실행해도 중복이 생기지 않는다. "없는 것만 넣는다"가 규칙이다.
  * - 재료: 같은 이름이 이미 있으면 건드리지 않는다 (ingredients.name은 고유하다).
  * - 레시피: 같은 끼니에 같은 이름이 이미 있으면 그 레시피와 재료 연결을 건드리지 않는다.
- * 그래서 앱에서 고친 값(쿠팡 검색어, 칼로리 등)이 시드를 다시 돌려도 되돌아가지 않는다.
+ * - 설정: 설정 줄이 이미 있으면 건드리지 않는다 (설정은 한 줄뿐이다).
+ * 그래서 앱에서 고친 값(쿠팡 검색어, 칼로리, 설정 등)이 시드를 다시 돌려도 되돌아가지 않는다.
  *
  * 전체가 트랜잭션 하나다. 중간에 실패하면 아무것도 들어가지 않는다.
  */
 import type { Database } from "../database.ts";
-import { ingredients, recipeIngredients, recipes } from "../schema.ts";
+import {
+  ingredients,
+  recipeIngredients,
+  recipes,
+  settings,
+} from "../schema.ts";
 import { SEED_INGREDIENTS } from "./ingredients.ts";
 import { SEED_RECIPES } from "./recipes.ts";
+import { SEED_SETTINGS } from "./settings.ts";
 
 export type SeedResult = {
   /** 이번 실행에서 새로 넣은 재료 수. */
   ingredientsAdded: number;
   /** 이번 실행에서 새로 넣은 레시피 수. */
   recipesAdded: number;
+  /** 이번 실행에서 설정 기본값을 넣었는지. 설정 줄이 이미 있었으면 false다. */
+  settingsAdded: boolean;
 };
 
 export async function seedDatabase(db: Database): Promise<SeedResult> {
@@ -89,6 +98,16 @@ export async function seedDatabase(db: Database): Promise<SeedResult> {
       recipesAdded += 1;
     }
 
-    return { ingredientsAdded: addedIngredients.length, recipesAdded };
+    const addedSettings = await tx
+      .insert(settings)
+      .values(SEED_SETTINGS)
+      .onConflictDoNothing({ target: settings.id })
+      .returning({ id: settings.id });
+
+    return {
+      ingredientsAdded: addedIngredients.length,
+      recipesAdded,
+      settingsAdded: addedSettings.length > 0,
+    };
   });
 }

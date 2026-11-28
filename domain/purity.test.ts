@@ -35,10 +35,11 @@ describe("B-06 7번: domain/은 DB·네트워크 없이 돈다", () => {
     expect(testFiles.length).toBeGreaterThan(5);
   });
 
-  it("domain/의 코드는 같은 폴더의 파일만 import한다 (db/, 패키지, node: 모듈 없음)", () => {
+  it("domain/의 코드는 같은 폴더의 파일과 zod만 import한다 (db/, node: 모듈, 그 밖의 패키지 없음)", () => {
+    // zod는 입력 검증 라이브러리다 (docs/stack.md 3.7). 의존성이 없고 브라우저에서도 돈다.
     for (const path of sourceFiles) {
       for (const specifier of importsOf(path)) {
-        expect(specifier, path).toMatch(/^\.\/[a-z0-9-]+\.ts$/);
+        expect(specifier, path).toMatch(/^(\.\/[a-z0-9-]+\.ts|zod)$/);
       }
     }
   });

@@ -1,0 +1,66 @@
+import "server-only";
+
+/**
+ * 설정 읽기와 저장 (B-05). 서버 전용이다. 서버 컴포넌트와 서버 액션에서만 부른다.
+ *
+ * 설정은 한 줄뿐이다 (id = 1). 기본값은 시드(db/seed/settings.ts)가 넣는다.
+ * 테스트는 마지막 인자로 메모리 DB를 넘긴다. 앱에서는 인자를 생략하면 실제 DB를 쓴다.
+ */
+import { eq } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
+import type { Database } from "../db/database.ts";
+import { settings } from "../db/schema.ts";
+import type { Settings } from "../domain/settings.ts";
+import {
+  parseSettingsInput,
+  type SettingsFieldError,
+} from "../domain/settings-input.ts";
+
+/** 설정은 한 줄뿐이고 그 줄의 id다 (db/schema.ts의 settings_single_row_check). */
+const SETTINGS_ID = 1;
+
+export type SaveSettingsResult =
+  | { ok: true; settings: Settings }
+  /** invalid_input: 입력이 잘못돼 저장하지 않았다. errors에 항목마다 오류 코드가 하나씩 들어 있다. */
+  | { ok: false; reason: "invalid_input"; errors: SettingsFieldError[] };
+
+/**
+ * 설정을 읽는다. 설정 줄이 없으면(시드를 넣지 않은 DB) 오류를 던진다.
+ * 화면에서는 읽기 실패와 같이 오류 화면이 된다.
+ */
+export async function getSettings(db: Database = getDb()): Promise<Settings> {
+  const [row] = await db
+    .select({
+      dailyKcal: settings.dailyKcal,
+      dailyProteinG: settings.dailyProteinG,
+      cheatWeekday: settings.cheatWeekday,
+      cheatSlot: settings.cheatSlot,
+    })
+    .from(settings)
+    .where(eq(settings.id, SETTINGS_ID));
+  if (row === undefined) {
+    throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
+  }
+  return row;
+}
+
+/**
+ * 설정을 저장한다. 입력은 폼에서 온 값 그대로 넘겨도 된다 (숫자 항목은 숫자나 숫자 모양의 글자).
+ * 입력이 잘못되면 저장하지 않고 항목별 오류 코드를 돌려준다.
+ * 이미 저장된 식단은 건드리지 않는다. 바뀐 설정은 다음 생성부터 쓰인다 (Q11).
+ */
+export async function saveSettings(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<SaveSettingsResult> {
+  const parsed = parseSettingsInput(input);
+  if (!parsed.ok) {
+    return { ok: false, reason: "invalid_input", errors: parsed.errors };
+  }
+
+  await db
+    .insert(settings)
+    .values({ id: SETTINGS_ID, ...parsed.settings })
+    .onConflictDoUpdate({ target: settings.id, set: parsed.settings });
+  return { ok: true, settings: parsed.settings };
+}
