@@ -22,7 +22,11 @@ export function BottomTabs() {
   const pathname = usePathname();
 
   return (
-    <nav className="sticky bottom-0 border-line border-t bg-canvas pb-safe-area">
+    // 탭 막대의 스크린리더 이름은 "주요 화면" (docs/design.md 1.1)
+    <nav
+      aria-label="주요 화면"
+      className="sticky bottom-0 border-line border-t bg-canvas pb-safe-area"
+    >
       {/* -mt-px: 지금 화면 막대가 위 테두리에 겹쳐 놓이고, 막대 높이가 테두리 포함 56px이 된다 */}
       <ul className="-mt-px flex h-14">
         {TABS.map(({ href, label, Icon }) => {
@@ -33,7 +37,8 @@ export function BottomTabs() {
               <Link
                 href={href}
                 aria-current={isCurrent ? "page" : undefined}
-                className="relative flex h-full flex-col items-center justify-center gap-1 text-ink-muted text-micro aria-[current=page]:font-bold aria-[current=page]:text-accent"
+                // 포커스 테두리는 안쪽에 그린다: 아래쪽과 양 끝이 화면 끝이다 (1.7)
+                className="pressable focus-inset relative flex h-full flex-col items-center justify-center gap-1 text-ink-muted text-micro aria-[current=page]:font-bold aria-[current=page]:text-accent"
               >
                 {isCurrent && (
                   <span

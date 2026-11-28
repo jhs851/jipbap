@@ -26,10 +26,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <link rel="stylesheet" href={PRETENDARD_STYLESHEET} />
       </head>
-      <body className="bg-canvas font-sans text-body text-ink">
-        {/* 넓은 화면에서도 내용과 하단 탭이 폭 480px 열 안에 놓인다 (docs/design.md 1.1) */}
-        <div className="mx-auto flex min-h-dvh max-w-column flex-col">
-          <main className="flex-1">{children}</main>
+      <body className="break-keep bg-canvas font-sans text-body text-ink">
+        {/* 넓은 화면에서도 내용과 하단 탭이 폭 480px 열 안에 놓인다. 가로 모드에서는 좌우 안전 영역만큼 더 들인다 (docs/design.md 1.1) */}
+        <div className="mx-auto flex min-h-dvh max-w-column flex-col px-safe-area">
+          {/* 화면이 아래 고정 줄을 하단 탭 바로 위에 붙일 수 있게 세로 flex로 둔다 (식단 화면 2.1) */}
+          <main className="flex flex-1 flex-col">{children}</main>
           <BottomTabs />
         </div>
       </body>

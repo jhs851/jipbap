@@ -1177,6 +1177,96 @@ be 절 2번이 캐시 모델을 설명했다. 화면 쪽에서 달라지는 것�
 
 **이 프로젝트에 맞춘 점.** 브라우저는 Chromium 하나다. 아이폰의 Safari와 같은 엔진(WebKit)으로도 돌릴 수 있지만 내려받을 것과 도는 시간이 늘어서 넣지 않았다. 실제 폰 확인은 F-11이 맡는다. 한 번에 테스트 하나씩 돌게 했다 (`workers: 1`. F-02부터 DB 하나를 함께 쓴다).
 
+### 15. 서버 컴포넌트로 DB 읽기: 실제 흐름 (F-02)
+
+1·4번이 개념이었다. 여기는 식단 화면을 만들며 실제로 짠 모양이다. 파일은 전부 `app/(plan)/`에 있다 (괄호 폴더는 주소에 들어가지 않는 "라우트 그룹"이다. 주소는 그대로 `/`이고, 식단 화면 전용 파일을 한 폴더에 모으려고 썼다).
+
+**서버 컴포넌트는 `async` 함수다.** `week-plan.tsx`는 이렇게 생겼다.
+
+```tsx
+export async function WeekPlan({ weekStart, initialDay }) {
+  const view = await getWeekPlanView(weekStart); // be의 data/ 함수. 여기서 DB를 읽는다
+  return <WeekPlanBoard view={view} initialDay={initialDay} />;
+}
+```
+
+`useEffect`도, 로딩 상태 변수도, API 주소도 없다. 이 함수는 서버에서만 돌고, 브라우저에는 함수 코드가 아니라 **그린 결과**만 간다. 예전 SPA라면 "컴포넌트가 뜬다 → `useEffect`에서 `fetch('/api/week')` → 상태에 넣는다 → 다시 그린다"였던 것이 "그리기 전에 기다린다" 한 줄이 됐다.
+
+**서버에서 클라이언트로는 "값"만 넘어간다.** `WeekPlanBoard`는 `"use client"`가 붙은 클라이언트 컴포넌트다(요일을 누르는 상태가 있어서). 서버 컴포넌트가 여기에 넘기는 `view`는 네트워크를 건너가므로 JSON처럼 바꿀 수 있는 값이어야 한다. be가 날짜를 문자열로, DB 줄이 아니라 화면용으로 고른 평범한 객체로 주는 이유(R1)가 이것이다. 반대로 클라이언트 컴포넌트는 `data/`를 import할 수 없다 (`server-only`가 빌드에서 막는다). 그래서 "읽기는 서버 컴포넌트, 누르기는 클라이언트 컴포넌트"로 나뉘고, 둘은 props 하나로 이어진다.
+
+**Cache Components에서는 `<Suspense>` 경계가 필수다.** 이 설정에서 Next.js는 빌드할 때 화면을 최대한 미리 그려 둔다(정적 셸). 요청마다 다른 값(주소의 `searchParams`, 오늘 날짜, DB)을 읽는 부분은 미리 그릴 수 없으므로 `<Suspense>` 안에 있어야 하고, 없으면 빌드가 실패한다. 빌드 결과의 `◐ /`(Partial Prerender)가 "셸은 미리, 안쪽은 요청 때"라는 표시다. 식단 화면은 경계가 두 겹이다.
+
+| 경계 | 안에서 기다리는 것 | fallback |
+|---|---|---|
+| `page.tsx`의 바깥 경계 | 주소 읽기, 오늘 구하기 (`plan-screen.tsx`) | 날짜 없는 뼈대 (`plan-page-skeleton.tsx`). 아주 잠깐 보인다 |
+| `plan-screen.tsx`의 안쪽 경계 | DB 읽기 (`week-plan.tsx`) | 날짜가 들어간 뼈대 (`week-plan-skeleton.tsx`, design.md 2.7의 로딩) |
+
+두 겹으로 나눈 이유: 주와 요일 줄의 날짜는 DB 없이 정해지므로 DB를 기다리는 동안에도 먼저 보이게 하려는 것이다 (design.md 2.7 "주 이동 줄과 요일 줄의 요일·날짜는 바로 보인다").
+
+**`key`를 바꾸면 새 경계가 된다.** 안쪽 경계에 `key={weekStart}`를 붙였다. 주를 넘기면 key가 바뀌어 React가 "새 `<Suspense>`"로 보고 fallback(뼈대)부터 보인다. key가 없으면 React는 화면 이동(전환) 중에 이미 보이던 내용을 지키려고 앞 주의 메뉴를 새 날짜 아래에 남겨 둔다. 명세가 금지한 모습이다 (2.3).
+
+**읽기 실패는 `error.tsx`.** `getWeekPlanView`가 예외를 던지면 가장 가까운 `error.tsx`(`app/(plan)/error.tsx`)가 내용 자리를 대신 그린다. 레이아웃은 오류 경계 바깥이라 하단 탭은 남는다. Next.js 16.3부터 이 파일이 받는 다시 시도 함수의 이름은 `retry`다 (예전 글에는 `reset`). 운영 빌드에서는 서버 오류의 메시지가 브라우저로 가지 않고 "Minified React error #441"과 식별자만 간다(비밀이 새지 않게). 원인은 서버 로그에서 본다.
+
+**없는 주소는 `app/not-found.tsx`.** 루트 레이아웃 안에서 그려져서 하단 탭이 그대로 있다. 탭은 `usePathname()`이 `/abc`라 어느 것도 "현재 페이지"가 아니다 (F-01 6번).
+
+**이 프로젝트에서 쓴 곳.** `app/(plan)/page.tsx`, `plan-screen.tsx`, `week-plan.tsx`, `week-plan-board.tsx`, `error.tsx`, `app/not-found.tsx`.
+
+### 16. 서버 액션을 실제로 붙여 보니 (F-02)
+
+2번이 함정 목록이었다. 여기는 "새로 짜기"와 "확정" 두 개를 실제로 붙인 모양이다 (`app/(plan)/actions.ts`).
+
+**서버 액션 파일은 네 줄짜리 함수의 모음이다.** 파일 맨 위에 `"use server"`를 적으면 그 파일이 내보내는 `async` 함수가 전부 서버 액션이 된다. 브라우저에서 `regenerateWeekPlanAction(weekStart)`처럼 평범한 함수로 부르지만, 실제로는 Next.js가 이 호출을 POST 요청으로 바꿔 서버에서 실행하고 돌려준 값을 받아 온다. API 경로(`/api/...`)를 따로 만들지 않는다.
+
+```ts
+export async function regenerateWeekPlanAction(weekStart: string) {
+  try {
+    const result = await regenerateWeekPlan(weekStart); // be의 data/ 함수 하나
+    revalidatePath("/");          // 식단 화면을 다시 그리게
+    revalidatePath("/shopping");  // 식단이 바뀌면 장보기도 달라진다
+    return result;                // { ok: true, missedDayCount } 또는 { ok: false, reason }
+  } catch (error) {
+    unstable_rethrow(error);      // Next.js 내부 신호(화면 이동 등)는 삼키지 않는다
+    console.error(...);           // 서버 로그에 남긴다
+    return { ok: false, reason: "unexpected" };
+  }
+}
+```
+
+**응답 하나에 "결과 값"과 "새 화면"이 같이 온다.** `revalidatePath`를 부르면 Next.js가 같은 요청 안에서 지금 화면을 서버에서 다시 그려 결과 값과 함께 보낸다. 그래서 화면 쪽은 결과로 문구만 고르면 되고, 새 식단은 `WeekPlanBoard`의 `view` prop으로 저절로 들어온다. 예전처럼 "저장 → 성공하면 목록 다시 불러오기"를 쓰지 않는다. 이때 `WeekPlanBoard`의 `useState`(고른 요일)는 그대로 남는다. 같은 자리의 같은 컴포넌트에 새 props가 들어온 것이라서다. 명세의 "저장 동작은 고른 요일을 바꾸지 않는다"(2.6)가 따로 짠 코드 없이 지켜진다.
+
+**부르는 쪽은 `useTransition`.** 폼이 아니라 버튼이라 `startTransition(async () => { await 액션() })`으로 부른다. `isPending`이 "짜는 중…" 표시와 버튼 막기에 쓰인다. 주의 한 가지: `await` 뒤에서 상태를 바꿀 때는 다시 `startTransition`으로 감싸야 같은 전환에 묶인다 (React 19 문서의 알려진 제약).
+
+**실패는 두 겹으로 잡는다.** (1) DB가 예외를 던지면 서버 액션이 잡아 `unexpected`를 돌려준다. (2) 서버에 닿지도 못하면(연결 끊김) 브라우저 쪽 `await`가 예외를 던진다. 이것도 `try/catch`로 잡아 같은 "저장하지 못했습니다" 문구로 보인다. 잡지 않으면 전환 안의 예외라서 `error.tsx`로 올라가 화면 전체가 오류 화면이 된다 (V5가 막으려던 것).
+
+**확인한 방법.** 운영 빌드를 3101번 포트에 띄워 화면을 연 뒤, 서버만 틀린 DB 주소로 다시 띄우고 "새로 짜기"를 눌렀다. 화면은 그대로이고 버튼 줄 위에 실패 문구가 나왔으며, 서버 로그에 오류가 남았다. 이어서 새로고침하면 읽기가 실패해 오류 화면이 나왔다.
+
+**이 프로젝트에서 쓴 곳.** `app/(plan)/actions.ts`, `week-plan-board.tsx`의 `runAction`, `plan-notice.ts`(거절 코드 → design.md 문구).
+
+### 17. 주소에 주 싣기, 그리고 "누르면 바로" (F-02)
+
+**주소 모양.** `/?week=2026-12-07&day=2026-12-10&on=2026-12-06`. `week`는 보던 주, `day`는 고른 요일, `on`은 그 둘을 고른 날(한국 날짜)이다. 서버는 주소를 읽어 be의 `resolveWeekToShow`·`resolveDayToShow`에 그대로 넘긴다. `on`이 오늘과 다르면 두 함수가 주소를 버리고 오늘이 속한 주와 오늘을 돌려준다 (F5: 날짜가 바뀐 뒤 돌아오면 오늘 주). "고른 날"을 브라우저 저장소가 아니라 주소에 둔 이유: 서버가 처음부터 맞는 주를 그려서 옛 주가 깜빡 보였다 사라지는 일이 없고, 북마크에도 똑같이 통한다 (`docs/stack.md` 10.7). `on`에는 서버가 준 오늘을 쓴다. 브라우저 시계를 쓰면 서버와 브라우저의 날짜가 다를 때(자정 근처, 테스트의 날짜 고정) 서버가 주소를 버린다.
+
+**두 가지 주소 바꾸기.** 
+
+| 동작 | 방법 | 서버에 다녀오나 |
+|---|---|---|
+| 주 넘기기 | `router.replace(주소, { scroll: false })` | 간다. 새 주를 DB에서 읽어야 한다 |
+| 요일 고르기 | `window.history.replaceState(null, "", 주소)` | 안 간다. 한 주치를 이미 받아 두었다 |
+
+둘 다 `replace`라서 뒤로 가기 기록에 쌓이지 않는다 (design.md 1.1: 주를 10번 넘겨도 뒤로 가기 한 번이면 직전 화면). Next.js는 브라우저의 `history.replaceState`를 가로채 라우터와 맞춰 주므로, 주소만 바꾸고 서버에는 가지 않는 길로 쓸 수 있다 (Next.js "Linking and Navigating" 문서).
+
+**`useOptimistic`으로 날짜 먼저 바꾸기.** 주를 넘기면 서버 응답 전에 날짜 범위와 요일 줄의 날짜가 바로 바뀌어야 한다 (2.3). `week-navigation.tsx`에서 `useOptimistic(서버가 정한 주)`를 두고, 버튼을 누르면 같은 전환 안에서 `setShownWeek(다음 주)`와 `router.replace`를 함께 부른다. 전환이 끝날 때까지는 낙관적인 주가 보이고, 서버의 새 화면이 도착하면 그 값으로 맞춰진다. 그 사이에는 "보이는 주 ≠ 서버가 그린 주"이므로 앞 주의 내용 대신 뼈대를 보인다. 여러 번 빠르게 눌러도 매번 "지금 보이는 주"에서 한 주씩 움직인다. 3번에서 "체크박스에만 쓴다"고 적었던 훅인데, 여기서는 서버 데이터가 아니라 "화면에 보일 주"를 먼저 바꾸는 데 썼다.
+
+**주를 넘기는 함수는 context로.** "이번 주로" 버튼은 주 상태 줄 안, 즉 서버가 그린 내용 안쪽에 있다. 함수를 props로 내려 줄 수 없는 자리(서버 컴포넌트를 건너가야 한다)라서 `WeekNavigation`이 context로 내려준다 (`week-navigation-context.ts`). 서버 컴포넌트가 클라이언트 컴포넌트의 `children`으로 들어가도 그 안의 클라이언트 컴포넌트는 바깥 context를 읽을 수 있다.
+
+**이 프로젝트에서 쓴 곳.** `app/(plan)/plan-href.ts`, `week-navigation.tsx`, `week-plan-board.tsx`의 `selectDay`, `this-week-button.tsx`. 화면 이동 뒤에도 주를 실어 나르는 하단 탭은 F-12에서 한다.
+
+### 18. E2E가 쓰는 DB를 PC 안에 띄우기 (F-02)
+
+be가 만든 내장형 Postgres(PGlite)를 Playwright가 앱보다 먼저 띄운다. `playwright.config.ts`의 `webServer`를 배열로 바꿔 `pnpm e2e:db`(포트 54329)를 앞에 두고, 앱 서버의 `env`에 `...readE2eServerEnv()`와 `E2E_TODAY`를 넣었다. 앱 코드는 바뀌지 않는다. 앱이 읽는 `DATABASE_URL`만 테스트 때 그 주소로 바뀐다. 이것을 빼면 `next start`가 `.env.local`의 개발용 DB를 읽는다는 점이 가장 큰 함정이다. 테스트마다 `resetE2eDatabase()`로 시드 직후 상태로 되돌리고, 특정 메뉴가 든 주는 `insertE2eWeekPlan()`으로 넣는다. 날짜는 서버 쪽 쿠키(`e2e-today`)와 브라우저 쪽 `page.clock.setFixedTime()`을 같은 날로 맞춘다.
+
+**이 프로젝트에서 쓴 곳.** `playwright.config.ts`, `e2e/f02-week-plan.e2e.ts`.
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
@@ -1216,3 +1306,11 @@ F-01에서 더 읽은 것 (2026-11-28):
 - MDN `light-dark()`, 수정일 2026-11-10. `color-scheme: light dark`가 있어야 동작한다. https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/light-dark
 - Playwright, Web server. `webServer`의 `command`, `url`, `reuseExistingServer`, `timeout`. https://playwright.dev/docs/test-webserver
 - 설치된 Next.js 16.4.6의 문서 (`node_modules/next/dist/docs/01-app/`): `03-api-reference/04-functions/use-pathname.md`와 `use-search-params.md`(Cache Components에서 `<Suspense>`가 필요한 조건), `03-api-reference/04-functions/generate-viewport.md`(`colorScheme`, `viewportFit`), `02-guides/preserving-ui-state.md`의 Testing 절(숨은 화면과 `getByRole`), `02-guides/testing/playwright.md`(운영 빌드로 돌리라는 권고)
+
+F-02에서 더 읽은 것 (2026-11-29, 설치된 Next.js 16.4.6의 `node_modules/next/dist/docs/`):
+
+- Server Actions and Mutations. 응답 하나에 결과와 새 화면, 순서대로 보내기, `revalidatePath`·`refresh`. `01-app/02-guides/server-actions.md`
+- `error.js`의 `retry`. `01-app/03-api-reference/03-file-conventions/error.md`
+- `unstable_rethrow`. `01-app/03-api-reference/04-functions/unstable_rethrow.md`
+- Linking and Navigating의 `history.pushState`·`replaceState` 연동. `01-app/01-getting-started/04-linking-and-navigating.md`
+- Preserving UI state (Activity). `01-app/02-guides/preserving-ui-state.md`

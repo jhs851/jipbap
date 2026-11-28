@@ -27,8 +27,12 @@ const COLORS = {
   },
 } as const;
 
+function tabBar(page: Page) {
+  return page.getByRole("navigation", { name: "주요 화면" });
+}
+
 function tabLink(page: Page, name: string) {
-  return page.getByRole("navigation").getByRole("link", { name, exact: true });
+  return tabBar(page).getByRole("link", { name, exact: true });
 }
 
 // 지금 보이는 화면이 그 화면인지: 주소, 제목, "현재 페이지"로 알려지는 탭
@@ -37,9 +41,9 @@ async function expectScreen(page: Page, screen: Screen) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     screen.heading,
   );
-  await expect(
-    page.getByRole("navigation").locator('[aria-current="page"]'),
-  ).toHaveText(screen.tab);
+  await expect(tabBar(page).locator('[aria-current="page"]')).toHaveText(
+    screen.tab,
+  );
 }
 
 test("F-01 1번: 앱을 처음 열면 식단 화면이 나온다", async ({ page }) => {
@@ -95,12 +99,12 @@ test("F-01 4번, fe 공통: 폭 360과 430에서 가로 스크롤이 없고 하�
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 
     // 탭 막대: 높이 56px, 화면 아래 끝 (docs/design.md 1.1)
-    const bar = await page.getByRole("navigation").boundingBox();
+    const bar = await tabBar(page).boundingBox();
     expect(bar?.height).toBe(56);
     expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(viewport?.height);
 
     // 탭 4개가 순서대로 있고, 누르는 영역이 44 × 44px 이상이다 (1.5)
-    const links = page.getByRole("navigation").getByRole("link");
+    const links = tabBar(page).getByRole("link");
     await expect(links).toHaveText(SCREENS.map(({ tab }) => tab));
     for (const link of await links.all()) {
       const box = await link.boundingBox();
@@ -123,10 +127,7 @@ test.describe("F-01 5번: 화면 모드는 폰 설정을 따른다", () => {
     );
     await expect(page.locator("body")).toHaveCSS("color", colors.ink);
     await expect(tabLink(page, SHOPPING.tab)).toHaveCSS("color", colors.accent);
-    await expect(page.getByRole("navigation")).toHaveCSS(
-      "background-color",
-      colors.canvas,
-    );
+    await expect(tabBar(page)).toHaveCSS("background-color", colors.canvas);
   }
 
   test("어두운 화면 설정이면 어두운 벌, 밝은 화면으로 바꾸고 다시 로드하면 밝은 벌로 보인다", async ({
@@ -169,7 +170,8 @@ test.describe("F-01 5번: 화면 모드는 폰 설정을 따른다", () => {
 test("fe 공통: 하단 탭을 키보드(Tab, Enter)로 조작할 수 있고 포커스 테두리가 보인다", async ({
   page,
 }) => {
-  await page.goto("/");
+  // 탭 말고는 누르는 곳이 없는 화면에서 시작한다 (식단 화면은 주 이동 버튼이 먼저 잡힌다)
+  await page.goto(SETTINGS.path);
 
   await page.keyboard.press("Tab");
   await expect(tabLink(page, PLAN.tab)).toBeFocused();
@@ -177,10 +179,10 @@ test("fe 공통: 하단 탭을 키보드(Tab, Enter)로 조작할 수 있고 포
   const shoppingTab = tabLink(page, SHOPPING.tab);
   await expect(shoppingTab).toBeFocused();
 
-  // 포커스 테두리: 2px accent, 바깥 2px (docs/design.md 1.7)
+  // 포커스 테두리: 2px accent. 하단 탭은 화면 끝에 붙어 있어 안쪽에 그린다 (docs/design.md 1.7)
   await expect(shoppingTab).toHaveCSS("outline-style", "solid");
   await expect(shoppingTab).toHaveCSS("outline-width", "2px");
-  await expect(shoppingTab).toHaveCSS("outline-offset", "2px");
+  await expect(shoppingTab).toHaveCSS("outline-offset", "-2px");
 
   await page.keyboard.press("Enter");
 
@@ -205,3 +207,27 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
   });
 }
+
+test('F-01 6번: 없는 주소로 들어오면 "페이지를 찾을 수 없습니다"가 보이고, 식단 화면으로 갈 수 있다', async ({
+  page,
+}) => {
+  await page.goto("/abc");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "페이지를 찾을 수 없습니다" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("주소가 바뀌었거나 없는 화면입니다."),
+  ).toBeVisible();
+  // 하단 탭은 그대로 보이고, 어느 탭도 지금 화면이 아니다
+  await expect(tabBar(page).getByRole("link")).toHaveCount(4);
+  await expect(tabBar(page).locator('[aria-current="page"]')).toHaveCount(0);
+
+  await page.getByRole("link", { name: "식단 화면으로 가기" }).click();
+
+  // 주를 싣지 않은 주소라 오늘(E2E_TODAY 2026-12-02)이 속한 주가 열린다
+  await expectScreen(page, PLAN);
+  await expect(
+    page.getByRole("heading", { level: 2, name: "11.30(월) ~ 12.6(일)" }),
+  ).toBeVisible();
+});

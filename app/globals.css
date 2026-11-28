@@ -76,11 +76,14 @@
   --spacing-6: 1.5rem; /* 24. 체크박스 크기도 24 */
   --spacing-8: 2rem; /* 32 */
   /* 고정 크기 */
-  --spacing-5: 1.25rem; /* 20. 탭 아이콘 (1.1) */
+  --spacing-3\.5: 0.875rem; /* 14. 자물쇠 아이콘, 상태 표시의 check 아이콘 (1.8, 2.3) */
+  --spacing-5: 1.25rem; /* 20. 탭 아이콘 (1.1), 주 이동 화살표 (2.3), 끼니 카드 첫 줄 */
+  --spacing-7: 1.75rem; /* 28. 끼니 카드 둘째 줄 (2.4) */
   --spacing-11: 2.75rem; /* 44. 누르는 곳의 최소 크기, 보조 버튼 높이 */
   --spacing-12: 3rem; /* 48. 주 버튼과 입력 칸 높이 */
   --spacing-14: 3.5rem; /* 56. 하단 탭 높이 */
   --spacing-17: 4.25rem; /* 68. 요일 칸 높이 */
+  --spacing-19: 4.75rem; /* 76. 과거 주의 끼니 카드 높이 (2.7) */
   --spacing-31: 7.75rem; /* 124. 끼니 카드 높이 */
 
   /* 내용 열의 최대 폭 (1.1). 넓은 화면에서도 480px을 넘지 않는다 */
@@ -90,6 +93,22 @@
   --radius-card: 1rem; /* 16. 카드, 바텀 시트(위쪽), 확인 창 */
   --radius-control: 0.75rem; /* 12. 버튼, 입력 칸, 요일 칸, 안내 상자 */
   --radius-checkbox: 0.375rem; /* 6 */
+
+  /* 움직임 (1.7, 1.9). 움직임 줄이기를 켰으면 멈추도록 쓰는 쪽에서 `motion-safe:`를 붙인다 */
+  --animate-skeleton: skeleton-pulse 1.2s ease-in-out infinite;
+  --animate-spin: spin 1s linear infinite;
+
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }
 
 @layer base {
@@ -107,4 +126,65 @@
 /* 아이폰 아래 안전 영역만큼의 아래 여백 (1.1의 하단 탭). viewport-fit=cover는 app/layout.tsx에 있다 */
 @utility pb-safe-area {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*
+ * 폰을 가로로 돌렸을 때 노치와 둥근 모서리에 가려지지 않게 좌우 안전 영역만큼 안쪽 여백을 더한다 (1.1).
+ * 내용 열에 한 번 붙이면 내용, 아래 고정 줄, 하단 탭이 모두 "16px + 안전 영역"이 된다. 세로에서는 0이다.
+ */
+@utility px-safe-area {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* 식단 화면의 아래 고정 줄이 하단 탭(56px + 아래 안전 영역) 바로 위에 머문다 (2.1) */
+@utility bottom-above-tabs {
+  bottom: calc(var(--spacing-14) + env(safe-area-inset-bottom));
+}
+
+/* 포커스 테두리를 안쪽에 그린다 (1.7). 화면이나 시트 가장자리까지 4px이 안 되는 요소에 쓴다 */
+@utility focus-inset {
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/*
+ * 누름 표시 (1.7): 누르는 동안 투명도 0.7, 마우스를 올려놓으면 0.9. 바뀌는 데 100ms.
+ * 누를 수 없는 요소와 처리 중인 버튼(disabled)은 바뀌지 않는다. 움직임 줄이기를 켜면 100ms 없이 바로 바뀐다.
+ */
+@utility pressable {
+  transition: opacity 100ms;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+  }
+
+  &:active:not(:disabled) {
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* 보이는 크기가 44px보다 작은 버튼의 누르는 영역을 44 × 44px로 넓힌다 (1.5). 요소에 relative가 필요하다 */
+@utility hit-area-44 {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--spacing-11));
+    height: max(100%, var(--spacing-11));
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* 1.5px 테두리: 오늘 동그라미 (2.3), 체크박스 (1.6) */
+@utility border-1\.5 {
+  border-width: 1.5px;
 }

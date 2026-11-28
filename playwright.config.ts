@@ -1,4 +1,6 @@
 import { defineConfig } from "@playwright/test";
+import { LOCAL_E2E_PORT } from "./db/e2e/local-target.ts";
+import { readE2eServerEnv } from "./db/e2e/server-env.ts";
 
 // 개발 서버(3000)와 겹치지 않는 포트에서 E2E 전용 서버를 띄운다.
 const PORT = 3100;
@@ -36,11 +38,25 @@ export default defineConfig({
       use: { ...PHONE, viewport: { width: 430, height: 932 } },
     },
   ],
-  // 운영 빌드로 확인한다 (Next.js 문서의 권고). 이미 떠 있는 서버는 쓰지 않는다.
-  webServer: {
-    command: `pnpm build && pnpm start --port ${PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: false,
-    timeout: 180_000,
-  },
+  webServer: [
+    {
+      // 1. E2E용 로컬 DB (PGlite, 127.0.0.1:54329). 포트가 열리면 마이그레이션과 시드까지 끝난 것이다 (docs/api.md 15장)
+      command: "pnpm e2e:db",
+      port: LOCAL_E2E_PORT,
+      reuseExistingServer: false,
+    },
+    {
+      // 2. 앱. 운영 빌드로 확인한다 (Next.js 문서의 권고). 이미 떠 있는 서버는 쓰지 않는다.
+      command: `pnpm build && pnpm start --port ${PORT}`,
+      url: BASE_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      env: {
+        // 빼면 안 된다: 빼면 앱이 .env.local의 개발용 DB(Supabase)에 접속해 테스트가 개발용 DB에 식단을 쓴다
+        ...readE2eServerEnv(),
+        // 서버의 오늘. 테스트마다 쿠키 e2e-today로 바꿀 수 있다 (docs/api.md 15장)
+        E2E_TODAY: "2026-12-02",
+      },
+    },
+  ],
 });
