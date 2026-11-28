@@ -347,8 +347,8 @@ TypeScript 7은 컴파일러를 Go로 다시 쓴 버전이다(7.0.2, 2026-07-08)
   - 풀링은 DB 연결을 미리 만들어 두고 여러 요청이 돌려 쓰는 것이다. 풀러는 그 일을 하는 서버이고 Supabase는 DB 앞에 Supavisor라는 풀러를 둔다. 트랜잭션 모드는 트랜잭션 하나가 끝날 때마다 연결을 반납하고, 세션 모드는 접속해 있는 동안 연결 하나를 계속 쥔다.
   - 주소는 대시보드의 Connect 창에서 복사한다. 호스트의 `[번호]`는 풀러 묶음의 번호라서 리전 이름만으로 주소를 조합할 수 없다(문서).
   - 트랜잭션 모드에서는 이름을 붙여 미리 준비해 두는 질의(prepared statement)와, 트랜잭션이 끝난 뒤에도 이어지는 세션 상태를 쓸 수 없다. `pg`는 질의에 `name`을 주지 않으면 된다(문서). 그래서 Drizzle의 `.prepare()`는 쓰지 않는다.
-  - 앱의 연결 풀은 모듈 범위에서 한 번만 만들고 최대 연결 수를 1로, SSL을 필수로 둔다(문서가 서버리스 함수에 권하는 설정). Vercel 함수가 쉬러 들어가기 전에 놀고 있는 연결을 정리하도록 `@vercel/functions`의 `attachDatabasePool`에 풀을 넘긴다(Vercel 문서 2026-09-03, `pg`를 지원한다고 적혀 있다).
-  - 마이그레이션: `drizzle-kit generate`로 SQL 파일을 만들어 저장소에 커밋하고, `drizzle-kit migrate`로 적용한다. 마이그레이션은 DB 구조 변경을 순서 있는 파일로 남기는 것이다. 화면 코드의 git 이력과 같은 역할을 DB 구조에 대해 한다.
+  - 앱의 연결 풀은 모듈 범위에서 한 번만 만들고 최대 연결 수를 1로, SSL을 필수로 둔다(문서가 서버리스 함수에 권하는 설정). 암호화만 하지 않고 서버 인증서까지 검증한다(심바 결정 2026-11-28). Supabase의 루트 인증서를 `db/certs/supabase-ca.crt`에 두고 `db/tls.ts`가 읽어 `pg`에 넘긴다. 주소의 `sslmode` 옵션은 읽지 않고, 검증을 끄는 옵션은 두지 않았다(B-02). `attachDatabasePool`은 아직 붙이지 않았다. Vercel에서 확인할 수 있는 B-19에서 붙인다. Vercel 함수가 쉬러 들어가기 전에 놀고 있는 연결을 정리하도록 `@vercel/functions`의 `attachDatabasePool`에 풀을 넘긴다(Vercel 문서 2026-09-03, `pg`를 지원한다고 적혀 있다).
+  - 마이그레이션: `drizzle-kit generate`로 SQL 파일을 만들어 저장소에 커밋하고, `db/migrate.ts`(`pnpm db:migrate`)가 Drizzle의 `migrate()` 함수로 적용한다. 초안에는 `drizzle-kit migrate` 명령으로 적용한다고 적었는데 B-02에서 바꿨다. 같은 Drizzle이 같은 SQL 파일과 같은 기록 표(`drizzle.__drizzle_migrations`)를 쓰고, 달라지는 것은 누가 DB에 접속하느냐뿐이다. 스크립트로 하면 접속 설정(인증서 검증, 오류 문구)을 시드·연결 확인과 한 곳에서 같이 쓰고, 테스트의 메모리 DB도 같은 `migrate()` 함수로 같은 파일을 적용한다. 설명은 `db/README.md`. 마이그레이션은 DB 구조 변경을 순서 있는 파일로 남기는 것이다. 화면 코드의 git 이력과 같은 역할을 DB 구조에 대해 한다.
   - 시드: TypeScript 스크립트. 여러 번 실행해도 중복이 생기지 않게 만든다 (B-03 6번, B-04 8번).
 - **이유**
   - Drizzle의 질의는 SQL과 모양이 거의 같다. SQL이 약하다고 한 심바가 "이 코드가 어떤 SQL이 되는지"를 따라가기 쉽고, 생성된 마이그레이션도 그냥 SQL 파일이라 읽을 수 있다.
@@ -555,7 +555,7 @@ T4가 Supabase로 정해지며 새로 생긴 절이다. 4.2에서 말한 브라�
 | 무엇 | 내용 | 누가, 언제 |
 |---|---|---|
 | Data API 끄기 | Supabase는 테이블마다 REST 주소를 자동으로 만들어 준다(Data API). 이 앱은 쓰지 않는다. API 보안 문서는 "앱이 Supabase 클라이언트 라이브러리, REST, GraphQL을 전혀 쓰지 않으면 Data API를 끄라"고 하고, 끄면 권한이나 RLS 설정과 상관없이 자동 REST 주소가 응답하지 않는다고 한다. Drizzle 안내서도 Drizzle만 쓰면 꺼도 된다고 적는다 | 심바, 프로젝트를 만든 직후 (3.15) |
-| 테이블에 RLS 켜기 (정책은 두지 않음) | 누가 Data API를 다시 켜도 테이블이 열리지 않게 하는 두 번째 잠금이다. 문서에 따르면 대시보드 밖에서(마이그레이션 도구로) 만든 테이블은 RLS가 자동으로 켜지지 않는다. 서버는 테이블 소유 계정으로 접속하므로 RLS의 영향을 받지 않는다고 알고 있으나 이번에 문서로 확인하지 못했다(9장). B-02에서 마이그레이션에 넣고 앱의 읽기·쓰기가 그대로 되는지 PGlite와 개발용 프로젝트에서 확인한다 | be, B-02 |
+| 테이블에 RLS 켜기 (정책은 두지 않음) | 누가 Data API를 다시 켜도 테이블이 열리지 않게 하는 두 번째 잠금이다. 문서에 따르면 대시보드 밖에서(마이그레이션 도구로) 만든 테이블은 RLS가 자동으로 켜지지 않는다. 서버는 테이블 소유 계정으로 접속하므로 RLS의 영향을 받지 않는다고 알고 있으나 이번에 문서로 확인하지 못했다(9장). B-02에서 마이그레이션에 넣고 앱의 읽기·쓰기가 그대로 되는지 PGlite와 개발용 프로젝트에서 확인한다. **확인함 (B-02, 2026-11-28)**: 7개 테이블 모두 켜져 있고 서버의 읽기·쓰기는 그대로다(9장). 새 테이블을 만들 때도 `db/schema.ts`에서 `.enableRLS()`를 붙인다 | be, B-02 |
 | 공개용 키와 프로젝트 주소를 어디에도 넣지 않기 | 코드, 환경 변수, 문서에 Supabase의 API 키와 `https://[ref].supabase.co` 주소를 적지 않는다. 브라우저 묶음에 실릴 것이 없다 | be·fe, 항상 |
 | 비밀은 DB 연결 주소 하나 | 주소 안에 DB 비밀번호가 있다. 풀러 주소는 인터넷에 열려 있으므로 비밀번호가 유일한 잠금이다. 대시보드가 만들어 주는 긴 값을 쓴다 | 심바 (3.15) |
 | Supabase 계정 | 대시보드에 로그인하면 DB 전체를 다룰 수 있다. 2단계 인증을 권한다 | 심바 |
@@ -639,7 +639,7 @@ be와 fe는 대화할 수 없으므로 여기에 다 적는다. 심바 결정(T1
 
 ## 8. 버전 표
 
-2026-11-28에 npm 레지스트리에서 읽은 `latest` 버전과 배포 날짜다. **B-01에서 실제로 설치한 버전은 `package.json`이 기준이다**(같은 날이라 아래 표와 같다). 표에 없던 것: Tailwind는 `create-next-app` 16.4.6 템플릿대로 `@tailwindcss/postcss`가 아니라 `@tailwindcss/turbopack` 4.3.5 로더로 붙는다(`next.config.ts`). `@types/node` 26.6.11, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `@types/pg` 8.23.1. `drizzle-orm`, `drizzle-kit`, `zod`, `@electric-sql/pglite`, `@vercel/functions`는 처음 쓰는 티켓에서 그날의 최신 패치로 넣는다.
+2026-11-28에 npm 레지스트리에서 읽은 `latest` 버전과 배포 날짜다. **B-01에서 실제로 설치한 버전은 `package.json`이 기준이다**(같은 날이라 아래 표와 같다). 표에 없던 것: Tailwind는 `create-next-app` 16.4.6 템플릿대로 `@tailwindcss/postcss`가 아니라 `@tailwindcss/turbopack` 4.3.5 로더로 붙는다(`next.config.ts`). `@types/node` 26.6.11, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `@types/pg` 8.23.1. `drizzle-orm`, `drizzle-kit`, `zod`, `@electric-sql/pglite`, `@vercel/functions`는 처음 쓰는 티켓에서 그날의 최신 패치로 넣는다. B-02(2026-11-28)에서 `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, `@electric-sql/pglite` **0.6.0**을 넣었다. PGlite만 최신 패치(0.6.1)가 아니다. 0.6.1은 하루 전에 나온 버전이라 pnpm의 공급망 보호에 예외를 적어야 설치돼서, 예외를 만들지 않고 0.6.0(2026-11-23)을 골랐다.
 
 | 패키지 | 버전 | 날짜 | 비고 |
 |---|---|---|---|
@@ -673,13 +673,13 @@ be와 fe는 대화할 수 없으므로 여기에 다 적는다. 심바 결정(T1
 | 정지된 Supabase 프로젝트에 풀러 주소로 접속할 때의 오류, 다시 켜는 데 걸리는 시간, 다시 켤 수 있는 기한(1년인지 90일인지) | 3.4.1. 공식 문서에는 "호스트 이름이 `NXDOMAIN`이 된다"는 한 문장만 있고 풀러에 대한 설명은 없다 | T9, 6장 9번, 오류 화면 문구 |
 | 서울의 Vercel 함수와 서울의 Supabase 사이, 폰에서 눌러 응답이 올 때까지의 실제 시간 | 양쪽 리전 문서에서 둘 다 AWS `ap-northeast-2`임을 확인. 실측 안 함 | B-19에서 폰으로 재 본다 |
 | Vercel Marketplace의 Supabase 연동으로 무료 요금제를 쓸 수 있는지 | Supabase의 연동 문서를 읽음. 환경 변수 13개를 자동으로 넣고 요금이 Vercel 청구서로 간다는 것까지. 무료 가능 여부는 문서에 없음 | 없음. `NEXT_PUBLIC_SUPABASE_*`를 넣기 때문에 쓰지 않기로 했다 (3.12) |
-| 트랜잭션 모드 풀러에서 `pg`와 Drizzle이 문제없이 도는지: 묶음 트랜잭션(BEGIN~COMMIT), Drizzle이 이름 붙은 prepared statement를 쓰지 않는지, `pg`가 연결 주소의 `sslmode=require`를 어떻게 해석하는지(Supabase의 루트 인증서가 필요한지) | Supabase 연결 문서는 "트랜잭션이 끝나면 연결을 반납한다", "`pg`는 `name`을 빼라", "SSL은 require로"까지 말한다. 묶음 트랜잭션을 직접 다룬 문장은 없다. `pg`의 SSL 해석은 이번에 읽지 못했다 **B-01에서 일부 확인**: (1) `pg`가 쓰는 pg-connection-string 2.14.1은 `sslmode=require`를 "인증서까지 검증"으로 해석한다(패키지 README). (2) 서울 공용 풀러(포트 6543, 5432)가 내미는 인증서는 "Supabase Root 2021 CA"가 서명한 것이라 Node.js의 기본 CA로는 검증되지 않는다(`SELF_SIGNED_CERT_IN_CHAIN`. 로그인 없이 TLS 악수만 해서 확인). 그러니 검증까지 하려면 Supabase 대시보드(Database Settings의 SSL Configuration)에서 CA 인증서를 받아 코드에 알려 줘야 한다. (3) `pnpm db:check`는 주소의 `sslmode` 옵션을 읽지 않고, 암호화는 하되 인증서 검증은 하지 않는 설정으로 접속한다. 가짜 사용자로 풀러까지 TLS로 닿는 것은 확인했다. 묶음 트랜잭션과 prepared statement는 실제 주소가 없어 확인하지 못했다 | 3.5. **B-02에서 앱의 연결 코드를 만들 때 인증서 검증 방식을 정한다**(CA 인증서를 저장소에 두고 검증할지. CA 인증서는 비밀 값이 아니다). 나머지는 개발용 프로젝트 주소가 들어온 뒤 확인한다. 안 되면 Postgres.js로 바꾸고 보고한다 |
-| 테이블 소유 계정으로 접속하면 RLS를 켜도(정책 없음) 서버의 읽기·쓰기가 그대로 되는지 | Postgres의 일반 동작으로 알고 있으나 Supabase 문서에서 이 프로젝트의 접속 계정(`postgres`)에 대해 확인하지 못했다 | 4.6. B-02에서 확인. 안 되면 RLS 없이 Data API 끄기만 유지하고 보고한다 |
-| Supabase에서 새 테이블이 Data API에 자동 노출되는 기본값이 지금 어느 쪽인지 | 2026-04-28 변경 공지(자동 노출 중단 일정)와 오늘 읽은 API 보안 문서("바꾸는 중")가 다르게 읽힌다 | 4.6. Data API를 끄면 영향 없음 |
+| 트랜잭션 모드 풀러에서 `pg`와 Drizzle이 문제없이 도는지: 묶음 트랜잭션(BEGIN~COMMIT), Drizzle이 이름 붙은 prepared statement를 쓰지 않는지, `pg`가 연결 주소의 `sslmode=require`를 어떻게 해석하는지(Supabase의 루트 인증서가 필요한지) | Supabase 연결 문서는 "트랜잭션이 끝나면 연결을 반납한다", "`pg`는 `name`을 빼라", "SSL은 require로"까지 말한다. 묶음 트랜잭션을 직접 다룬 문장은 없다. `pg`의 SSL 해석은 이번에 읽지 못했다 **B-01에서 일부 확인**: (1) `pg`가 쓰는 pg-connection-string 2.14.1은 `sslmode=require`를 "인증서까지 검증"으로 해석한다(패키지 README). (2) 서울 공용 풀러(포트 6543, 5432)가 내미는 인증서는 "Supabase Root 2021 CA"가 서명한 것이라 Node.js의 기본 CA로는 검증되지 않는다(`SELF_SIGNED_CERT_IN_CHAIN`. 로그인 없이 TLS 악수만 해서 확인). 그러니 검증까지 하려면 Supabase 대시보드(Database Settings의 SSL Configuration)에서 CA 인증서를 받아 코드에 알려 줘야 한다. (3) `pnpm db:check`는 주소의 `sslmode` 옵션을 읽지 않고, 암호화는 하되 인증서 검증은 하지 않는 설정으로 접속한다. 가짜 사용자로 풀러까지 TLS로 닿는 것은 확인했다. 묶음 트랜잭션과 prepared statement는 실제 주소가 없어 확인하지 못했다 **B-02에서 확인함 (2026-11-28, 개발용 프로젝트)**: 인증서 검증을 켠 채로 두 풀러 모두 접속된다(`pnpm db:check`). 다른 CA를 주면 `SELF_SIGNED_CERT_IN_CHAIN`으로 거절된다. 트랜잭션 모드 풀러(연결 1개)에서 Drizzle의 묶음 트랜잭션이 돈다: 넣기 → 고치기 → 같은 트랜잭션 안에서 읽기 → 취소, 그리고 중간에 제약 위반으로 실패하면 앞의 쓰기까지 취소(`pnpm db:verify`). Drizzle은 `.prepare()`를 부르지 않으면 질의에 이름을 붙이지 않는다(`drizzle-orm/node-postgres/session.js`) | 3.5. 인증서 검증은 "CA 인증서를 저장소에 두고 검증한다"로 정해졌고(심바 결정) B-02에서 넣었다. `pg`를 그대로 쓴다 |
+| 테이블 소유 계정으로 접속하면 RLS를 켜도(정책 없음) 서버의 읽기·쓰기가 그대로 되는지 | Postgres의 일반 동작으로 알고 있으나 Supabase 문서에서 이 프로젝트의 접속 계정(`postgres`)에 대해 확인하지 못했다 **B-02에서 확인함 (2026-11-28)**: 그대로 된다. 개발용 프로젝트에서 `postgres`는 superuser가 아니고 `BYPASSRLS` 권한이 있으며 7개 테이블의 소유자다. RLS를 켠 상태로 마이그레이션, 시드, 읽기·쓰기가 전부 됐다. Postgres 문서도 "테이블 소유자는 보통 RLS를 건너뛴다", "정책이 없으면 기본은 전부 거절"이라고 적는다. 메모리 DB에서는 superuser가 아닌 소유자 계정을 만들어 같은 것을 테스트한다(`db/rls.test.ts`) | 4.6. RLS를 켠 채로 간다 |
+| Supabase에서 새 테이블이 Data API에 자동 노출되는 기본값이 지금 어느 쪽인지 | 2026-04-28 변경 공지(자동 노출 중단 일정)와 오늘 읽은 API 보안 문서("바꾸는 중")가 다르게 읽힌다 **B-02에서 본 것 (2026-11-28, 개발용 프로젝트)**: 마이그레이션으로 만든 테이블에 `anon` 계정의 읽기·쓰기 권한이 자동으로 주어져 있었다(`has_table_privilege`). 그 계정으로 읽으면 RLS 때문에 0줄이다. Data API 설정 화면의 값 자체는 be가 볼 수 없다 | 4.6. Data API를 끄면 영향 없음. 켜져 있다면 테이블을 막는 것은 RLS뿐이다 |
 | Supabase 무료 한도를 넘었을 때 청구되는 일이 정말 없는지 | 결제 FAQ와 DB 크기 문서는 "사용 제한이 걸린다"고만 한다. "무료는 청구되지 않는다"는 문장은 찾지 못했다. 요금 페이지의 지출 한도 설명은 Pro부터다 | 4.3. 사용량이 한도의 1%도 안 돼 영향 작음 |
 | Supabase의 DB 브랜치 기능이 무료 요금제에 있는지 | 이번에 확인하지 않았다 | T10(결정됨: 두 번째 프로젝트). 있었다면 선택지가 하나 더 있었다 |
 | `@electric-sql/pglite-socket` 0.3.1이 앱의 여러 연결을 받아 주는지와 안정성 | npm 레지스트리에서 버전과 날짜만 확인. 문서를 읽지 않았다 | 없음. T10의 다는 고르지 않았다 |
-| Supabase가 새 프로젝트에 주는 Postgres 버전과 PGlite 0.6이 담은 Postgres 버전이 같은지 | 확인하지 않았다 | 3.10의 한계. 개발용 프로젝트에 마이그레이션을 돌려 확인한다 |
+| Supabase가 새 프로젝트에 주는 Postgres 버전과 PGlite 0.6이 담은 Postgres 버전이 같은지 → **확인함 (B-02): 다르다** | 개발용 프로젝트는 PostgreSQL 17.12, PGlite 0.6.0은 PostgreSQL 19.0이다(각각 `select version()`). 같은 마이그레이션 파일과 시드가 양쪽에서 그대로 돌았고, 넣은 내용을 통째로 비교해 같았다 | 3.10의 한계. 메모리 DB가 더 새 버전이라, 새 버전에만 있는 문법을 쓰면 테스트는 통과하고 실제 DB에서 실패할 수 있다. 마이그레이션은 개발용 프로젝트에 먼저 적용해 본다 |
 | pnpm 12의 보안 기본값(의존성 설치 스크립트 차단, 새 버전 대기 시간) | 12.0 발표 글과 설정 목록 페이지에 기본값이 없음 B-01에서 본 것: `create-next-app`이 만든 `pnpm-workspace.yaml`에 `allowBuilds`(`sharp`, `unrs-resolver`의 설치 스크립트를 돌리지 않음)가 들어 있고, `pnpm install`이 "Lockfile passes supply-chain policies"를 출력한다. 기본값의 정확한 내용은 여전히 문서로 확인하지 못했다 | T7. 영향 작음 |
 | Safari의 Temporal 지원, 홈 화면에 추가한 웹앱이 7일 저장소 삭제에서 제외되는지 | 출처마다 다름. WebKit 버그 기록에서 명확한 답을 찾지 못함 | 3.8(Temporal 미사용 근거), T1 다 |
 | Turso의 서울·도쿄 리전 | 가격 페이지에 언급 없음 | 버린 대안 |
@@ -1137,6 +1137,12 @@ fe가 T3 (4)에 적은 "식단을 바꾸는 서버 액션은 장보기 경로도
 - Prisma 변경 기록. https://www.prisma.io/changelog
 - Turso 요금 https://turso.tech/pricing , Cloudflare D1 요금(2026-10-30) https://developers.cloudflare.com/d1/platform/pricing/
 - PGlite. https://pglite.dev/docs/about
+- B-02에서 읽은 것 (2026-11-28)
+  - PostgreSQL 문서, 행 단위 보안 정책(정책이 없으면 전부 거절, 테이블 소유자와 `BYPASSRLS` 계정은 건너뜀). https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+  - Drizzle 문서, RLS. v1에서는 `.enableRLS()` 대신 `pgTable.withRLS()`를 쓰라고 적혀 있다. 0.45에는 `.enableRLS()`가 있다(설치된 패키지의 타입으로 확인). https://orm.drizzle.team/docs/rls
+  - Drizzle 문서, 마이그레이션(`generate`, `migrate`, `push`, 코드에서 부르는 `migrate()` 함수). https://orm.drizzle.team/docs/migrations
+  - PostgreSQL 위키 "Don't Do This"(`serial` 대신 identity 컬럼, `timestamp` 대신 `timestamptz`). https://wiki.postgresql.org/wiki/Don%27t_Do_This
+  - Supabase 문서, Postgres 계정들(`anon`, `authenticated`가 Data API의 계정). `postgres` 계정이 RLS를 건너뛰는지는 이 문서에 없어 개발용 프로젝트에서 직접 확인했다. https://supabase.com/docs/guides/database/postgres/roles
 
 **배포**
 - Vercel Hobby 플랜, 2026-11-12. https://vercel.com/docs/plans/hobby

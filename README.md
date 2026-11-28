@@ -6,6 +6,8 @@
 - 어떻게 일하는지: [`TEAM.md`](TEAM.md)
 - 기술 스택과 그 이유: [`docs/stack.md`](docs/stack.md) (컨펌 기록은 11장)
 - 티켓과 인수 조건: [`docs/tickets.md`](docs/tickets.md)
+- be가 fe에게 주는 타입과 함수: [`docs/api.md`](docs/api.md)
+- DB 구조, 마이그레이션, 시드: [`db/README.md`](db/README.md)
 
 ## 이 저장소는 공개다
 
@@ -62,7 +64,15 @@ pnpm dev
 pnpm db:check
 ```
 
-연결 주소 두 개로 각각 접속해 보고 한 줄씩 `[성공]` 또는 `[실패]`를 출력한다. 주소와 비밀번호는 출력하지 않는다. 주소를 아직 넣지 않았으면 "주소가 없습니다"가 나온다.
+연결 주소 두 개로 각각 접속해 보고 한 줄씩 `[성공]` 또는 `[실패]`를 출력한다. 주소와 비밀번호는 출력하지 않는다. 주소를 아직 넣지 않았으면 "주소가 없습니다"가 나온다. 접속할 때 서버 인증서를 검증한다. 인증서 파일(`db/certs/supabase-ca.crt`)이 없으면 접속하지 않고 무엇을 해야 하는지 알려 준다.
+
+```bash
+# 6. 테이블을 만들고 시드(재료 23개, 레시피 19개)를 넣는다. 새 DB에 한 번 한다. 여러 번 해도 된다.
+pnpm db:migrate
+pnpm db:seed
+```
+
+개발용 Supabase 프로젝트에는 be가 2026-11-28에 이미 적용했다. DB 쪽 설명은 [`db/README.md`](db/README.md)에 있다.
 
 ## 명령
 
@@ -76,7 +86,11 @@ pnpm db:check
 | `pnpm lint` | 린트와 포맷 검사만 (Biome) |
 | `pnpm format` | Biome이 고칠 수 있는 것을 고친다 |
 | `pnpm test` | 테스트만 (Vitest) |
-| `pnpm db:check` | DB 연결 확인 |
+| `pnpm db:check` | DB 연결 확인 (서버 인증서 검증 포함) |
+| `pnpm db:migrate` | 아직 적용하지 않은 DB 구조 변경(`db/migrations/`)을 적용한다 |
+| `pnpm db:seed` | 재료와 레시피 시드를 넣는다. 이미 있는 것은 건드리지 않는다 |
+| `pnpm db:verify` | 실제 DB에서 RLS, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 |
+| `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
 
 ## 심바가 할 일
 
@@ -112,6 +126,15 @@ Supabase 대시보드에서 방금 만든 프로젝트를 열고 Connect 창을 
 
 넣은 뒤 `pnpm db:check`를 돌려 두 줄 모두 `[성공]`이 나오면 끝이다. `[실패]`가 나오면 출력된 문구를 그대로 be에게 알려 준다(문구에 비밀번호는 들어 있지 않다).
 
+### 4. Supabase 인증서 파일
+
+DB에 접속할 때 "상대가 진짜 Supabase 서버인지"를 인증서로 확인한다. 그 확인에 쓰는 파일이다.
+
+- **지금은 할 일이 없다.** 파일이 저장소의 `db/certs/supabase-ca.crt`에 커밋돼 있다 (Supabase Root 2021 CA, 만료 2031-04-26). 인증서는 누구에게나 공개된 파일이고 비밀 값이 아니다.
+- 다시 받아야 하는 때: `pnpm db:check`가 인증서 오류(`SELF_SIGNED_CERT_IN_CHAIN` 등)로 실패할 때다. Supabase가 인증서를 바꾼 것이다.
+- 받는 곳: Supabase 대시보드 > Project Settings > Database > SSL Configuration의 인증서 내려받기. 받은 파일(`prod-ca-2021.crt` 같은 이름)을 `db/certs/supabase-ca.crt`로 이름을 바꿔 덮어쓴다.
+- 인증서 검증을 끄고 접속하는 방법은 두지 않았다.
+
 ## 편집기에서 알아 둘 것
 
 이 프로젝트는 TypeScript 7을 쓴다. TypeScript 7의 언어 서버는 Next.js의 편집기용 플러그인을 읽지 않는다. 그래서 그 플러그인이 편집기에서 알려 주던 실수는 편집기에 표시되지 않는다 (`docs/stack.md` T6, 심바 결정).
@@ -145,8 +168,8 @@ curl -s http://localhost:3000/robots.txt
 
 ```
 app/      화면(라우트)과 서버 액션. fe가 쓴다
-db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다 (지금은 연결 확인만 있다)
-domain/   순수 함수와 타입. be가 쓴다 (아직 없다)
+db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. 설명은 db/README.md
+domain/   순수 함수와 타입. be가 쓴다 (지금은 값 종류만 있다. 설명은 docs/api.md)
 data/     서버 전용 데이터 접근 함수. be가 쓴다 (아직 없다)
 docs/     기획, 디자인, 스택, 결정 기록
 ```
@@ -154,7 +177,7 @@ docs/     기획, 디자인, 스택, 결정 기록
 - `app/`에서는 `db/`와 DB 패키지를 직접 import하지 않는다. `data/`의 함수를 부른다. 린트가 막는다.
 - `AGENTS.md`는 Next.js가 관리하는 파일이다. 지우지 않는다. Next.js 코드를 쓸 때는 설치된 버전의 문서(`node_modules/next/dist/docs/`)를 본다.
 
-## 설치된 버전 (B-01, 2026-11-28)
+## 설치된 버전 (B-01 ~ B-04, 2026-11-28)
 
 정확한 값은 `package.json`과 `pnpm-lock.yaml`이 기준이다. 버전은 범위(`^`) 없이 고정한다.
 
@@ -168,3 +191,9 @@ docs/     기획, 디자인, 스택, 결정 기록
 | babel-plugin-react-compiler | 1.0.0 |
 | vitest | 5.1.2 |
 | pg | 8.23.1 |
+| drizzle-orm | 0.45.4 |
+| drizzle-kit | 0.31.11 |
+| @electric-sql/pglite | 0.6.0 |
+
+- `@electric-sql/pglite`는 0.6.1이 하루 전(2026-11-27)에 나왔지만 0.6.0(2026-11-23)을 넣었다. pnpm은 갓 나온 버전을 바로 받지 않게 하는 보호 장치(공급망 보호)가 있는데, 0.6.1을 버전까지 지정해 설치하자 pnpm이 `pnpm-workspace.yaml`에 그 버전을 예외(`minimumReleaseAgeExclude`)로 적어 넣었다. 예외를 남기지 않으려고 되돌리고 0.6.0을 골랐다.
+- `drizzle-kit`이 끌고 오는 `esbuild`의 설치 스크립트는 실행하지 않는다 (`pnpm-workspace.yaml`의 `allowBuilds`). 실행하지 않아도 `pnpm db:generate`가 돈다.
