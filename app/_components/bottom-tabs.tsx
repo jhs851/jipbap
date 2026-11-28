@@ -1,0 +1,53 @@
+"use client";
+
+import { BookOpen, Calendar, Settings, ShoppingBag } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+// 순서는 왼쪽부터 식단 / 장보기 / 레시피 / 설정 (docs/design.md 1.1)
+const TABS = [
+  { href: "/", label: "식단", Icon: Calendar },
+  { href: "/shopping", label: "장보기", Icon: ShoppingBag },
+  { href: "/recipes", label: "레시피", Icon: BookOpen },
+  { href: "/settings", label: "설정", Icon: Settings },
+] as const;
+
+// 화면에 딸린 주소(레시피 폼 등)에서도 그 화면의 탭이 지금 화면이다 (docs/design.md 1.1)
+function isCurrentScreen(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function BottomTabs() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="sticky bottom-0 border-line border-t bg-canvas pb-safe-area">
+      {/* -mt-px: 지금 화면 막대가 위 테두리에 겹쳐 놓이고, 막대 높이가 테두리 포함 56px이 된다 */}
+      <ul className="-mt-px flex h-14">
+        {TABS.map(({ href, label, Icon }) => {
+          const isCurrent = isCurrentScreen(pathname, href);
+
+          return (
+            <li key={href} className="flex-1">
+              <Link
+                href={href}
+                aria-current={isCurrent ? "page" : undefined}
+                className="relative flex h-full flex-col items-center justify-center gap-1 text-ink-muted text-micro aria-[current=page]:font-bold aria-[current=page]:text-accent"
+              >
+                {isCurrent && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 border-accent border-t-3"
+                  />
+                )}
+                <Icon aria-hidden="true" className="size-5" />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

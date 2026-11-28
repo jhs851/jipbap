@@ -16,6 +16,7 @@
     "format": "biome check --write",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "e2e": "playwright test",
     "db:check": "node --env-file-if-exists=.env.local db/check-connection.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local db/migrate.ts",
@@ -24,14 +25,17 @@
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
+    "lucide-react": "1.82.0",
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.9",
     "@electric-sql/pglite": "0.6.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",

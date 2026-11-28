@@ -1,1 +1,110 @@
-@import "tailwindcss";
+/* 클래스는 app/ 안에서만 찾는다. docs/의 시안 HTML과 문서에 적힌 클래스 이름이 CSS에 섞여 들어가지 않게 한다 */
+@import "tailwindcss" source(none);
+@source "./";
+
+/*
+ * 디자인 토큰. 값의 원본은 docs/design.md 1장이고, 화면에 쓰는 값은 여기 한 곳에만 적는다.
+ *
+ * - 맨 위의 `--*: initial`이 Tailwind의 기본 값(색, 글자 크기, 간격, 모서리, 그림자 등)을
+ *   전부 지운다. 그래서 아래에 적지 않은 값은 클래스가 없다 (`bg-red-500`, `p-5`, `text-lg`,
+ *   `shadow-md`를 써도 스타일이 붙지 않는다).
+ * - 색은 `light-dark(밝은 화면, 어두운 화면)` 한 줄에 두 벌을 적는다. 어느 쪽이 보일지는
+ *   폰(브라우저)의 화면 모드 설정을 따른다 (V3). 컴포넌트에서 `dark:`로 나눠 적지 않는다.
+ * - 새 값이 필요하면 design.md에 있는지 먼저 본다. 없으면 여기에 더하지 말고 보고에 적는다.
+ */
+@theme {
+  --*: initial;
+
+  /* 색 (1.3). 토큰 14개 × 두 벌 */
+  --color-canvas: light-dark(#f4f5f7, #121417);
+  --color-surface: light-dark(#ffffff, #1c1f24);
+  --color-surface-muted: light-dark(#e9ecf0, #262a31);
+  --color-line: light-dark(#dde1e7, #2c3037);
+  --color-line-strong: light-dark(#6b7380, #8a919c);
+  --color-ink: light-dark(#16181d, #f2f3f5);
+  --color-ink-muted: light-dark(#5a6270, #a0a6b0);
+  --color-ink-disabled: light-dark(#9aa1ac, #6b7280);
+  --color-accent: light-dark(#3d4cc2, #a5b4fc);
+  --color-on-accent: light-dark(#ffffff, #121417);
+  --color-ok: light-dark(#17703c, #6fcf97);
+  --color-warn: light-dark(#a34a08, #f2a65a);
+  --color-danger: light-dark(#c62828, #ff8a80);
+  --color-scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
+
+  /* 글꼴 (1.4). Pretendard를 받지 못하면 기기 기본 고딕 */
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+
+  /* 글자 단계 (1.4): 크기 / 줄 높이 / 기본 굵기 */
+  --text-title-lg: 1.375rem; /* 22 */
+  --text-title-lg--line-height: 1.75rem; /* 28 */
+  --text-title-lg--font-weight: 700;
+  --text-title: 1.25rem; /* 20 */
+  --text-title--line-height: 1.75rem; /* 28 */
+  --text-title--font-weight: 700;
+  --text-heading: 1.0625rem; /* 17 */
+  --text-heading--line-height: 1.5rem; /* 24 */
+  --text-heading--font-weight: 700;
+  --text-body: 1rem; /* 16 */
+  --text-body--line-height: 1.5rem; /* 24 */
+  --text-body--font-weight: 400;
+  --text-label: 0.9375rem; /* 15 */
+  --text-label--line-height: 1.25rem; /* 20 */
+  --text-label--font-weight: 600;
+  --text-caption: 0.875rem; /* 14 */
+  --text-caption--line-height: 1.25rem; /* 20 */
+  --text-caption--font-weight: 400;
+  --text-micro: 0.75rem; /* 12 */
+  --text-micro--line-height: 1rem; /* 16 */
+  --text-micro--font-weight: 500;
+
+  /* 굵기 (1.4의 표에 나오는 네 가지) */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /*
+   * 간격과 크기 (1.5). 이름은 Tailwind의 관례대로 "px ÷ 4"다 (`p-4` = 16px, `h-14` = 56px).
+   * 기본 배수(`--spacing`)를 지웠으므로 아래에 적은 숫자만 클래스가 된다.
+   */
+  --spacing-0: 0;
+  /* 간격: 4px 배수 여섯 가지 */
+  --spacing-1: 0.25rem; /* 4 */
+  --spacing-2: 0.5rem; /* 8 */
+  --spacing-3: 0.75rem; /* 12 */
+  --spacing-4: 1rem; /* 16 */
+  --spacing-6: 1.5rem; /* 24. 체크박스 크기도 24 */
+  --spacing-8: 2rem; /* 32 */
+  /* 고정 크기 */
+  --spacing-5: 1.25rem; /* 20. 탭 아이콘 (1.1) */
+  --spacing-11: 2.75rem; /* 44. 누르는 곳의 최소 크기, 보조 버튼 높이 */
+  --spacing-12: 3rem; /* 48. 주 버튼과 입력 칸 높이 */
+  --spacing-14: 3.5rem; /* 56. 하단 탭 높이 */
+  --spacing-17: 4.25rem; /* 68. 요일 칸 높이 */
+  --spacing-31: 7.75rem; /* 124. 끼니 카드 높이 */
+
+  /* 내용 열의 최대 폭 (1.1). 넓은 화면에서도 480px을 넘지 않는다 */
+  --container-column: 30rem;
+
+  /* 모서리 (1.5). 알약 모양은 `rounded-full` */
+  --radius-card: 1rem; /* 16. 카드, 바텀 시트(위쪽), 확인 창 */
+  --radius-control: 0.75rem; /* 12. 버튼, 입력 칸, 요일 칸, 안내 상자 */
+  --radius-checkbox: 0.375rem; /* 6 */
+}
+
+@layer base {
+  :root {
+    /* light-dark()가 폰 설정을 따르게 하고, 선택 상자와 스크롤 막대 같은 기본 부품도 모드를 따르게 한다 (1.3) */
+    color-scheme: light dark;
+  }
+
+  /* 키보드 포커스 (1.7): 2px accent 테두리를 요소 바깥 2px에. 모든 누르는 곳에 보인다 */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+/* 아이폰 아래 안전 영역만큼의 아래 여백 (1.1의 하단 탭). viewport-fit=cover는 app/layout.tsx에 있다 */
+@utility pb-safe-area {
+  padding-bottom: env(safe-area-inset-bottom);
+}
