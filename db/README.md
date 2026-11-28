@@ -20,7 +20,7 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `check-connection.ts` | 연결 확인 (`pnpm db:check`) |
 | `verify.ts` | 실제 DB에서만 볼 수 있는 것 확인 (`pnpm db:verify`) |
 | `testing/` | 테스트용 메모리 DB(PGlite)와 테스트 도우미. `insert-week-plan.ts`는 메뉴 이름으로 적은 한 주를 넣는다 (data/ 테스트와 E2E 준비 함수가 함께 쓴다) |
-| `e2e/` | E2E 테스트 전용 DB의 준비(`setup.ts`), 초기화(`reset.ts`), 안전장치(`e2e-target.ts`, `marker.ts`), Playwright가 부르는 준비 함수(`prepare.ts`, `server-env.ts`). 아래 "E2E 테스트 전용 DB" |
+| `e2e/` | E2E 테스트용 로컬 DB: 서버(`local-server.ts`, `serve.ts`), 주소(`local-target.ts`), 초기화(`reset.ts`, `reset-database.ts`), 표시(`marker.ts`), Playwright가 부르는 준비 함수(`prepare.ts`, `server-env.ts`). 아래 "E2E 테스트용 로컬 DB" |
 
 ## 명령
 
@@ -31,10 +31,10 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `pnpm db:migrate` | 아직 적용하지 않은 SQL 파일을 순서대로 적용한다 | `DATABASE_URL_SESSION` |
 | `pnpm db:seed` | 재료 23개, 레시피 19개, 설정 기본값을 넣는다. 이미 있는 것은 건드리지 않는다 | `DATABASE_URL_SESSION` |
 | `pnpm db:verify` | RLS 상태, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 | 둘 다 |
-| `pnpm e2e:db:setup` | E2E 전용 DB에 테스트용 표시를 남기고 마이그레이션과 시드를 넣는다. 빈 DB이거나 이미 표시가 있는 DB에서만 돈다 | `E2E_DATABASE_URL_SESSION` |
-| `pnpm e2e:db:reset` | E2E 전용 DB의 모든 테이블을 비우고 시드를 다시 넣는다. 표시가 있는 DB에서만 돈다 | `E2E_DATABASE_URL_SESSION` |
+| `pnpm e2e:db` | E2E 테스트용 로컬 DB(PGlite)를 `127.0.0.1:54329`에 띄운다. 빈 DB에 표시, 마이그레이션, 시드를 넣고 접속을 받는다 | 없음 (Supabase에 접속하지 않는다) |
+| `pnpm e2e:db:reset` | 띄워 둔 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다 | 코드에 고정된 로컬 주소 |
 
-모든 명령은 `.env.local`을 읽는다. 여러 번 실행해도 된다.
+`db:`로 시작하는 명령은 `.env.local`을 읽는다. `e2e:`로 시작하는 명령은 읽지 않는다. 여러 번 실행해도 된다.
 
 새 DB(예: 운영용 프로젝트)를 준비하는 순서:
 
@@ -131,16 +131,19 @@ RLS는 "이 계정은 이 표의 어느 줄을 볼 수 있나"를 Postgres가 �
 - 확인하는 법: `pnpm db:verify`. 메모리 DB에서는 `db/rls.test.ts`가 소유자 계정과 소유자가 아닌 계정을 만들어 같은 것을 검사한다.
 - `drizzle.__drizzle_migrations` 표(마이그레이션 기록)에는 RLS가 없다. `public` 스키마 밖이라 Data API의 대상이 아니다.
 
-## E2E 테스트 전용 DB (B-21)
+## E2E 테스트용 로컬 DB (B-21)
 
-E2E 테스트는 DB를 매번 통째로 비운다. 그 명령이 개발용이나 운영용 DB에 닿지 않게 하는 것이 이 폴더(`e2e/`)의 일이다. 쓰는 사람용 설명은 README의 "화면 테스트 (E2E)", Playwright에서 쓰는 법은 `docs/api.md` 15장에 있다.
+E2E 테스트는 DB를 매번 통째로 비운다. 그래서 Supabase의 DB를 쓰지 않고 이 PC 안에서 도는 PGlite를 쓴다 (`docs/stack.md` T10, 심바 결정 2026-11-29). 쓰는 사람용 설명은 README의 "화면 테스트 (E2E)", Playwright에서 쓰는 법은 `docs/api.md` 15장에 있다.
 
-- 접속은 `e2e/connect.ts`의 `connectE2e()` 하나로만 한다. `E2E_DATABASE_URL_SESSION`으로 접속하고, 그 전에 `e2e/e2e-target.ts`의 검사를 거친다: 변수가 있는지, 주소 모양인지, E2E 주소 두 개가 같은 DB인지, 앱이 쓰는 DB(`DATABASE_URL`, `DATABASE_URL_SESSION`)와 다른 DB인지, Vercel이 아닌지.
-- "같은 DB인지"는 Supabase 주소의 프로젝트 ref로 본다 (풀러 주소는 사용자 이름 `postgres.{ref}`, 직접 연결 주소는 호스트 `db.{ref}.supabase.co`). 포트가 달라도 같은 DB로 본다.
-- 접속한 뒤에는 DB 안의 표시를 본다 (`e2e/marker.ts`). 표시는 `e2e` 스키마의 `reset_marker` 표 한 줄이다. `public` 밖이라 Data API의 대상이 아니고 RLS도 켜 둔다. **마이그레이션 파일에 넣지 않는다.** 넣으면 모든 DB에 표시가 생겨 안전장치가 없어진다.
-- 표시를 만드는 조건은 "`public`에 테이블이 하나도 없고 마이그레이션 기록도 없는 DB"다. 그래서 이미 쓰고 있는 DB를 E2E용으로 바꿀 수 없다. 개발용 프로젝트에서 읽기만으로 확인한 값 (2026-11-28): 표시 없음, 빈 DB 아님(테이블 7개). 초기화 대상이 될 수 없는 상태다.
+- **서버** (`e2e/local-server.ts`): PGlite는 프로세스 안에서 도는 Postgres라 원래는 다른 프로세스가 붙을 수 없다. PGlite가 주는 `execProtocolRaw`(Postgres 통신 규약의 메시지를 그대로 받아 처리하는 함수)에 TCP 소켓으로 들어온 메시지를 넘기고 답을 돌려보내는 작은 서버를 두었다. 앱(`next start`)과 테스트의 준비 함수가 각자의 프로세스에서 같은 DB에 붙는다. 새 패키지는 없다 (`@electric-sql/pglite-socket`은 PGlite 0.6.1을 요구해서 쓰지 않았다).
+- **연결 여러 개**: PGlite는 세션이 하나다. 한 소켓이 트랜잭션을 끝낼 때까지 다른 소켓의 메시지를 기다리게 해서 트랜잭션 단위로 번갈아 쓴다. 트랜잭션을 쥔 채 끊긴 소켓은 취소(rollback)하고 세션을 내놓는다. 테스트는 `e2e/local-server.test.ts`.
+- **주소** (`e2e/local-target.ts`): `127.0.0.1:54329`로 고정이다. 127.0.0.1에서만 듣기 때문에 다른 컴퓨터에서 접속할 수 없다. 인증이 없고(사용자 이름과 비밀번호를 보지 않는다) TLS도 없다. 테스트 데이터만 든 DB다.
+- **TLS 예외** (`tls.ts`의 `readTlsOptionsFor`): 앱의 연결은 서버 인증서를 항상 검증한다. 접속 대상의 호스트가 글자 그대로 `127.0.0.1`이고 포트가 `54329`일 때만 TLS 없이 붙는다. `localhost` 같은 이름, 다른 포트, Supabase 주소는 해당하지 않는다. 예외를 켜는 환경 변수는 없고, Vercel에서는 그 주소여도 걸리지 않는다. 테스트는 `e2e/local-target.test.ts`. 2026-11-29에 `pnpm db:check`로 개발용 연결이 여전히 인증서를 검증하는 것을 확인했다.
+- **초기화가 다른 DB를 지우지 못하는 이유**: (1) 준비 함수와 초기화 명령은 `e2e/connect.ts`의 `connectE2e()`로만 접속하고, 그 대상은 위 주소 하나다. 환경 변수를 읽지 않는다. (2) 접속한 뒤 DB 안의 표시(`e2e.reset_marker`, `e2e/marker.ts`)를 확인한다. 표시는 서버가 뜰 때 "테이블이 하나도 없는 빈 DB"에만 만든다. 같은 포트에 다른 Postgres가 떠 있어도 표시가 없으니 비우지 않는다. 표시는 **마이그레이션 파일에 넣지 않는다** (넣으면 모든 DB에 생긴다). (3) Vercel에서는 실행을 거부한다.
+- **바뀐 것 (2026-11-28 → 11-29)**: 처음에는 E2E 전용 Supabase 프로젝트를 전제로 "전용 환경 변수, 앱의 DB와 같은 주소면 거부, 빈 DB에만 표시를 만드는 준비 명령"을 두었다. DB가 PC 안으로 오면서 주소를 잘못 붙여 넣을 변수 자체가 없어져 앞의 두 가지와 준비 명령을 없앴다. 표시 확인과 Vercel 거부는 남겼다.
 - 초기화(`e2e/reset-database.ts`)는 `db/schema.ts`에 정의된 테이블 전부를 `TRUNCATE ... RESTART IDENTITY CASCADE`로 비우고 시드를 넣는다. 비우기와 시드가 트랜잭션 하나다. 번호가 1부터 다시 시작해서 레시피 id가 매번 1~19다. 테이블을 새로 만들면 자동으로 대상에 들어간다.
-- 새 마이그레이션 파일이 생기면 `pnpm e2e:db:reset`(과 테스트의 `resetE2eDatabase()`)이 비우기 전에 적용한다.
+- 새 마이그레이션 파일은 서버를 다시 띄울 때 적용된다 (띄울 때마다 처음부터 전부 적용한다).
+- 한계: 운영 Postgres(17)와 같은 프로그램이 아니고 풀러를 거치지 않는다. 마이그레이션을 진짜 Supabase에서 먼저 돌려 보는 일은 개발용 프로젝트에서 한다.
 
 ## 연결과 인증서
 

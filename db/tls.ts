@@ -7,9 +7,14 @@
  * CA 인증서는 누구에게나 공개된 파일이고 비밀 값이 아니다.
  *
  * 검증을 끄는 옵션은 없다. 파일이 없거나 잘못됐으면 접속하지 않고 실패한다.
+ *
+ * 예외는 하나다. E2E 테스트용 로컬 DB(이 PC 안의 127.0.0.1, 정해 둔 포트)에는 TLS 없이 접속한다 (readTlsOptionsFor).
+ * PC 밖으로 나가지 않는 연결이고 그 서버는 TLS를 하지 않는다. 주소가 글자 그대로 그 값일 때만 걸리므로
+ * Supabase 주소(개발용, 운영용)에는 걸릴 수 없고, Vercel에서는 그 주소여도 걸리지 않는다.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isLocalE2eTarget } from "./e2e/local-target.ts";
 
 /** 저장소 맨 위 폴더 기준의 인증서 경로. README의 "심바가 할 일" 4번과 같은 값이다. */
 export const CA_CERTIFICATE_PATH = "db/certs/supabase-ca.crt";
@@ -50,4 +55,15 @@ export function readTlsOptions(
   }
 
   return { ca, rejectUnauthorized: true };
+}
+
+/**
+ * 접속 대상에 맞는 TLS 설정. E2E 테스트용 로컬 DB면 false(TLS 없음), 그 밖의 모든 대상은 인증서 검증이다.
+ * `pg`의 ssl 옵션에 그대로 넘긴다.
+ */
+export function readTlsOptionsFor(
+  target: { host: string; port: number },
+  env: Record<string, string | undefined> = process.env,
+): TlsOptions | false {
+  return isLocalE2eTarget(target, env) ? false : readTlsOptions();
 }

@@ -1,10 +1,11 @@
 /**
  * "이 DB는 E2E 테스트용이라 통째로 비워도 된다"는 표시를 DB 안에 둔다 (B-21 5번).
  *
- * 주소만 보고는 그 DB가 테스트용인지 알 수 없다. 변수에 다른 프로젝트의 주소를 잘못 붙여 넣을 수 있다.
- * 그래서 허용 목록 방식으로 막는다. 초기화는 이 표시가 있는 DB에서만 돌고,
- * 표시는 준비 명령(pnpm e2e:db:setup)이 "테이블이 하나도 없는 빈 DB"에만 만든다.
- * 이미 테이블이 있는 DB(개발용, 운영용)는 표시를 얻을 길이 없어서 초기화 대상이 될 수 없다.
+ * 초기화는 이 표시가 있는 DB에서만 돈다. 표시는 E2E용 로컬 DB 서버(db/e2e/serve.ts)가 뜰 때
+ * "테이블이 하나도 없는 빈 DB"에만 만든다. 이미 테이블이 있는 DB는 표시를 얻을 길이 없다.
+ *
+ * 초기화의 접속 대상은 이 PC의 로컬 DB 하나로 고정이라(db/e2e/local-target.ts) Supabase의 DB에는 닿지 않는다.
+ * 이 표시는 그 위의 두 번째 잠금이다. 같은 포트에 다른 Postgres가 떠 있는 경우에도 그 DB를 비우지 않는다.
  *
  * 표시는 public 밖의 e2e 스키마에 둔다. 마이그레이션 파일에 넣지 않는다 (넣으면 모든 DB에 생긴다).
  * 초기화는 public의 테이블만 비우므로 표시는 남는다.
@@ -57,7 +58,7 @@ export async function createE2eMarker(db: Database): Promise<void> {
   if (!(await isEmptyDatabase(db))) {
     throw new NotE2eDatabaseError(
       "이 DB에는 이미 테이블이 있어서 E2E 테스트용으로 표시할 수 없습니다. 아무것도 바꾸지 않았습니다. " +
-        "E2E_DATABASE_URL_SESSION이 새로 만든 E2E 전용 Supabase 프로젝트의 주소인지 확인해 주세요.",
+        "표시는 E2E용 로컬 DB 서버(pnpm e2e:db)가 빈 DB에 스스로 만듭니다.",
     );
   }
   await db.transaction(async (tx) => {
@@ -82,7 +83,7 @@ export async function assertE2eMarker(db: Database): Promise<void> {
   if (await hasE2eMarker(db)) return;
   throw new NotE2eDatabaseError(
     "이 DB에는 E2E 테스트용 표시가 없어서 초기화를 거부합니다. 아무것도 지우지 않았습니다. " +
-      "E2E 전용 프로젝트를 새로 만들었다면 pnpm e2e:db:setup을 먼저 한 번 실행해 주세요. " +
-      "개발용이나 운영용 DB의 주소를 넣었다면 E2E_DATABASE_URL_SESSION을 고쳐 주세요.",
+      "초기화는 pnpm e2e:db로 띄운 E2E용 로컬 DB에서만 돕니다. " +
+      "같은 포트에 다른 Postgres가 떠 있지 않은지 확인해 주세요.",
   );
 }

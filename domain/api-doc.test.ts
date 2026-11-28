@@ -191,7 +191,8 @@ describe("B-21 3·7번: docs/api.md에 E2E 준비물이 있다", () => {
       'status: "confirmed"',
       '"eat_out"',
       "readE2eServerEnv()",
-      "E2E_DATABASE_URL_SESSION",
+      "pnpm e2e:db",
+      "LOCAL_E2E_PORT",
     ]) {
       expect(section, text).toContain(text);
     }

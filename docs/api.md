@@ -1,6 +1,6 @@
 # be가 fe에게 주는 것 (함수와 타입)
 
-- 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물)까지 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
+- 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
 - 이 문서는 티켓이 끝날 때마다 늘어난다. 장보기, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
@@ -856,37 +856,54 @@ await releaseMealOut({ date: "2026-12-02", slot: "dinner" });
 
 ## 15. E2E 준비물 (B-21)
 
-Playwright 테스트(`e2e/`)가 쓰는 것이다. 앱 코드는 쓰지 않는다. DB를 준비하는 순서와 주의할 점은 README의 "화면 테스트 (E2E)"에 있다.
+Playwright 테스트(`e2e/`)가 쓰는 것이다. 앱 코드는 쓰지 않는다. 사람이 읽을 설명은 README의 "화면 테스트 (E2E)"에 있다.
 
-### 환경 변수
+### E2E가 쓰는 DB
 
-| 변수 | 어디에 두나 | 뜻 |
+E2E용 DB는 **이 PC 안에서 도는 내장형 Postgres**(PGlite)다 (T10, 심바 결정 2026-11-29). Supabase에 접속하지 않는다. `pnpm e2e:db`가 `127.0.0.1:54329`에서 Postgres 서버처럼 접속을 받고, 앱은 평소와 같은 코드(`pg`, Drizzle)로 붙는다. 뜰 때마다 빈 DB에 마이그레이션과 시드를 넣고 시작하며, 끄면 데이터가 사라진다. 계정도 `.env.local`의 값도 필요 없다.
+
+| 환경 변수 | 어디에 두나 | 뜻 |
 |---|---|---|
-| `E2E_DATABASE_URL` | `.env.local` | E2E 테스트 전용 Supabase 프로젝트의 Transaction pooler 주소. 테스트 때 앱이 쓴다 |
-| `E2E_DATABASE_URL_SESSION` | `.env.local` | 같은 프로젝트의 Session pooler 주소. 준비·초기화가 쓴다 |
+| `DATABASE_URL`, `DATABASE_URL_SESSION` | `playwright.config.ts`의 `webServer.env` (`readE2eServerEnv()`가 준다) | 테스트 때 띄우는 앱이 E2E용 로컬 DB에 붙게 한다 |
 | `E2E_TODAY` | `playwright.config.ts`의 `webServer.env` | 서버의 오늘을 고정하는 날짜 (`YYYY-MM-DD`) |
 
 ### `playwright.config.ts`에 붙이는 법 (fe가 한다)
 
+`webServer`를 배열로 바꿔 DB 서버를 앞에, 앱 서버를 뒤에 둔다.
+
 ```ts
+import { LOCAL_E2E_PORT } from "./db/e2e/local-target.ts";
 import { readE2eServerEnv } from "./db/e2e/server-env.ts";
 
 export default defineConfig({
   // ...
-  webServer: {
-    command: `pnpm build && pnpm start --port ${PORT}`,
-    env: {
-      ...readE2eServerEnv(),     // DATABASE_URL, DATABASE_URL_SESSION을 E2E 테스트용 DB의 주소로 바꾼다
-      E2E_TODAY: "2026-12-06",   // 서버의 오늘
+  webServer: [
+    {
+      // 1. E2E용 로컬 DB. 포트가 열리면 마이그레이션과 시드까지 끝난 것이다.
+      command: "pnpm e2e:db",
+      port: LOCAL_E2E_PORT,          // 54329
+      reuseExistingServer: false,
     },
-    // ...
-  },
+    {
+      // 2. 앱. 지금 있는 설정에 env만 더한다.
+      command: `pnpm build && pnpm start --port ${PORT}`,
+      url: BASE_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      env: {
+        ...readE2eServerEnv(),       // DATABASE_URL, DATABASE_URL_SESSION을 E2E용 로컬 DB의 주소로 바꾼다
+        E2E_TODAY: "2026-12-06",     // 서버의 오늘
+      },
+    },
+  ],
 });
 ```
 
-- `readE2eServerEnv()`(`db/e2e/server-env.ts`)는 `.env.local`을 읽고 `{ DATABASE_URL, DATABASE_URL_SESSION }`을 돌려준다. **이것을 넣지 않으면 테스트 서버가 `.env.local`의 개발용 DB에 접속해 테스트가 개발용 DB에 식단을 쓴다.**
-- E2E용 주소가 없거나, 두 주소가 서로 다른 DB거나, 앱이 쓰는 DB(`DATABASE_URL`)와 같은 DB면 무엇을 해야 하는지 적힌 오류(`E2eDatabaseConfigError`)를 던져 `pnpm e2e`가 시작되지 않는다. DB를 쓰지 않는 테스트만 돌릴 때도 걸리므로, 그 경우를 살릴지는 fe가 정한다.
-- Playwright는 `.ts` 확장자를 붙인 import로 `db/e2e/`의 파일을 가져올 수 있다 (2026-11-28 확인).
+- **`...readE2eServerEnv()`를 빼면 안 된다.** 빼면 `next start`가 `.env.local`의 개발용 주소를 읽어 테스트가 개발용 DB(Supabase)에 식단을 쓴다.
+- `readE2eServerEnv()`는 고정된 값을 돌려줄 뿐이라 실패하지 않는다. DB를 쓰지 않는 F-01 테스트도 이 설정 그대로 돈다.
+- `reuseExistingServer: false`라서 54329번 포트에 무엇이 이미 떠 있으면(따로 띄워 둔 `pnpm e2e:db` 포함) `pnpm e2e`가 시작되지 않는다. 끄고 다시 돌린다.
+- 앱은 이 주소에만 TLS 없이 접속한다 (`db/tls.ts`). 주소가 글자 그대로 `127.0.0.1:54329`일 때만이고 Vercel에서는 걸리지 않는다. fe가 신경 쓸 것은 없다.
+- 위 구성(`webServer` 배열, `port`로 기다리기, `.ts` 확장자를 붙인 import)으로 임시 Playwright 테스트를 돌려 앱 서버가 이 DB에 읽고 쓰는 것을 확인했다 (2026-11-29).
 
 ### 오늘 고정: 서버와 브라우저를 같은 날짜로 (B-21 1~3번)
 
@@ -917,7 +934,7 @@ be가 준비 함수를 준다 (`db/e2e/prepare.ts`). 화면 조작으로 만들�
 
 | 함수 | 하는 일 |
 |---|---|
-| `resetE2eDatabase()` | 모든 테이블을 비우고 시드를 다시 넣는다. 재료 23개, 레시피 19개, 설정 기본값, 식단 0개. 레시피 id는 시드 순서대로 1~19로 돌아간다. 명령으로는 `pnpm e2e:db:reset`이다 |
+| `resetE2eDatabase()` | 모든 테이블을 비우고 시드를 다시 넣는다. 재료 23개, 레시피 19개, 설정 기본값, 식단 0개. 레시피 id는 시드 순서대로 1~19로 돌아간다. 0.1초 안쪽이라 테스트마다 불러도 된다. 명령으로는 `pnpm e2e:db:reset`이다 |
 | `insertE2eWeekPlan(spec)` | 메뉴 이름으로 적은 한 주를 넣는다. 규칙 검사를 하지 않고 적은 그대로 넣는다. 같은 주에 식단이 있으면 바꿔 넣는다 |
 
 ```ts
@@ -946,9 +963,10 @@ test("F-02 2번: ...", async ({ page }) => {
 });
 ```
 
-- 두 함수 모두 E2E 테스트용 DB에만 접속한다. 주소 검사와 DB 안의 "E2E 테스트용" 표시 확인을 부를 때마다 거친다. 통과하지 못하면 아무것도 바꾸지 않고 예외를 던진다.
+- 두 함수 모두 E2E용 로컬 DB(`127.0.0.1:54329`)에만 접속한다. 주소가 코드에 고정돼 있고 환경 변수를 읽지 않아서 Supabase의 DB에는 닿지 않는다. 접속한 뒤 DB 안의 "E2E 테스트용" 표시도 확인한다. 로컬 DB가 떠 있지 않으면 무엇을 해야 하는지 적힌 예외를 던진다.
 - 설정을 바꾼 상태(예: 칼로리 2,000)는 설정 화면을 조작해 만든다. 준비 함수가 따로 필요해지면 be에게 요청한다.
-- DB 하나를 함께 쓰므로 E2E는 한 번에 하나씩 돌린다 (`workers: 1`).
+- 로컬 DB 하나(포트 하나)를 함께 쓰므로 E2E는 한 번에 하나씩 돌린다 (`workers: 1`). 터미널 두 개에서 `pnpm e2e`를 동시에 돌릴 수 없다.
+- 테스트를 하나씩 손으로 돌려 볼 때: 한 터미널에 `pnpm e2e:db`를 띄워 두면 `pnpm e2e:db:reset`으로 초기화할 수 있다. 그 상태에서 `pnpm e2e`를 돌리려면 먼저 끈다.
 
 ## 16. 아직 없는 것
 

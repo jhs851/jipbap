@@ -1,0 +1,52 @@
+/**
+ * E2E 테스트용 로컬 DB 서버를 띄운다. `pnpm e2e:db`로 실행한다. 보통은 Playwright가 테스트를 시작할 때 띄운다.
+ *
+ * 띄울 때마다 빈 메모리 DB에서 시작한다: "E2E 테스트용" 표시 → 마이그레이션 → 시드 → 포트 열기.
+ * 포트가 열렸다면 준비가 끝난 것이다. 끄면(Ctrl+C) 데이터는 사라진다. 파일을 남기지 않는다.
+ */
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { MIGRATIONS_FOLDER } from "../migrations-folder.ts";
+import { runScript } from "../run-script.ts";
+import * as schema from "../schema.ts";
+import { seedDatabase } from "../seed/seed-database.ts";
+import { startLocalE2eServer } from "./local-server.ts";
+import {
+  isRunningOnVercel,
+  LOCAL_E2E_HOST,
+  LOCAL_E2E_PORT,
+} from "./local-target.ts";
+import { createE2eMarker } from "./marker.ts";
+
+await runScript("E2E용 로컬 DB", async () => {
+  if (isRunningOnVercel(process.env)) {
+    throw new Error("Vercel에서는 E2E용 DB를 띄우지 않습니다.");
+  }
+  const client = new PGlite();
+  const db = drizzle(client, { schema });
+  await createE2eMarker(db);
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  const seeded = await seedDatabase(db);
+
+  const server = await startLocalE2eServer(client, LOCAL_E2E_PORT).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EADDRINUSE") throw error;
+      throw new Error(
+        `${LOCAL_E2E_PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다. 먼저 띄워 둔 pnpm e2e:db가 있으면 끄고 다시 실행해 주세요.`,
+      );
+    },
+  );
+  console.log(
+    `[성공] E2E용 로컬 DB: ${LOCAL_E2E_HOST}:${server.port}에서 듣는 중 ` +
+      `(재료 ${seeded.ingredientsAdded}개, 레시피 ${seeded.recipesAdded}개, 식단 0개). 끄려면 Ctrl+C.`,
+  );
+
+  const stop = async () => {
+    await server.close();
+    await client.close();
+    process.exit(0);
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+});

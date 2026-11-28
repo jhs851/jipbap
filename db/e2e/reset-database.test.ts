@@ -163,7 +163,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
     const client = new PGlite();
     const db = drizzle(client, { schema });
     test = { client, db, close: () => client.close() };
-    // 준비 명령(pnpm e2e:db:setup)과 같은 순서: 빈 DB에 표시 → 마이그레이션 → 시드.
+    // 로컬 서버(db/e2e/serve.ts)가 뜰 때와 같은 순서: 빈 DB에 표시 → 마이그레이션 → 시드.
     await createE2eMarker(db);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     await fillWithUserData(test);
