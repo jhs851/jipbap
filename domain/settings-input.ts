@@ -35,6 +35,12 @@ export type SettingsFieldError = {
   code: SettingsErrorCode;
 };
 
+/** 설정 저장(data/settings.ts의 saveSettings)의 결과. */
+export type SaveSettingsResult =
+  | { ok: true; settings: Settings }
+  /** invalid_input: 입력이 잘못돼 저장하지 않았다. errors에 항목마다 오류 코드가 하나씩 들어 있다. */
+  | { ok: false; reason: "invalid_input"; errors: SettingsFieldError[] };
+
 export type ParseSettingsResult =
   | { ok: true; settings: Settings }
   | { ok: false; errors: SettingsFieldError[] };

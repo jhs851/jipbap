@@ -67,7 +67,7 @@ pnpm db:check
 연결 주소 두 개로 각각 접속해 보고 한 줄씩 `[성공]` 또는 `[실패]`를 출력한다. 주소와 비밀번호는 출력하지 않는다. 주소를 아직 넣지 않았으면 "주소가 없습니다"가 나온다. 접속할 때 서버 인증서를 검증한다. 인증서 파일(`db/certs/supabase-ca.crt`)이 없으면 접속하지 않고 무엇을 해야 하는지 알려 준다.
 
 ```bash
-# 6. 테이블을 만들고 시드(재료 23개, 레시피 19개)를 넣는다. 새 DB에 한 번 한다. 여러 번 해도 된다.
+# 6. 테이블을 만들고 시드(재료 23개, 레시피 19개, 설정 기본값)를 넣는다. 새 DB에 한 번 한다. 여러 번 해도 된다.
 pnpm db:migrate
 pnpm db:seed
 ```
@@ -185,8 +185,8 @@ curl -s http://localhost:3000/robots.txt
 ```
 app/      화면(라우트)과 서버 액션. fe가 쓴다
 db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. 설명은 db/README.md
-domain/   순수 함수와 타입. be가 쓴다 (지금은 값 종류만 있다. 설명은 docs/api.md)
-data/     서버 전용 데이터 접근 함수. be가 쓴다 (아직 없다)
+domain/   순수 함수와 타입. be가 쓴다 (값 종류, 식단 생성, 하루 판정, 교체 후보, 설정 입력 검증. 설명은 docs/api.md)
+data/     서버 전용 데이터 접근 함수. be가 쓴다 (지금은 설정 읽기·저장. 설명은 docs/api.md)
 docs/     기획, 디자인, 스택, 결정 기록
 e2e/      화면 테스트 (Playwright). fe가 쓴다
 ```
@@ -194,7 +194,7 @@ e2e/      화면 테스트 (Playwright). fe가 쓴다
 - `app/`에서는 `db/`와 DB 패키지를 직접 import하지 않는다. `data/`의 함수를 부른다. 린트가 막는다.
 - `AGENTS.md`는 Next.js가 관리하는 파일이다. 지우지 않는다. Next.js 코드를 쓸 때는 설치된 버전의 문서(`node_modules/next/dist/docs/`)를 본다.
 
-## 설치된 버전 (B-01 ~ B-04, F-01, 2026-11-28)
+## 설치된 버전 (B-01 ~ B-12, F-01, 2026-11-28)
 
 정확한 값은 `package.json`과 `pnpm-lock.yaml`이 기준이다. 버전은 범위(`^`) 없이 고정한다.
 
@@ -211,6 +211,7 @@ e2e/      화면 테스트 (Playwright). fe가 쓴다
 | drizzle-orm | 0.45.4 |
 | drizzle-kit | 0.31.11 |
 | @electric-sql/pglite | 0.6.0 |
+| zod | 4.6.7 |
 | lucide-react | 1.82.0 |
 | @playwright/test | 1.65.1 |
 | @axe-core/playwright | 4.14.1 |

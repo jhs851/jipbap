@@ -13,16 +13,11 @@ import { settings } from "../db/schema.ts";
 import type { Settings } from "../domain/settings.ts";
 import {
   parseSettingsInput,
-  type SettingsFieldError,
+  type SaveSettingsResult,
 } from "../domain/settings-input.ts";
 
 /** 설정은 한 줄뿐이고 그 줄의 id다 (db/schema.ts의 settings_single_row_check). */
 const SETTINGS_ID = 1;
-
-export type SaveSettingsResult =
-  | { ok: true; settings: Settings }
-  /** invalid_input: 입력이 잘못돼 저장하지 않았다. errors에 항목마다 오류 코드가 하나씩 들어 있다. */
-  | { ok: false; reason: "invalid_input"; errors: SettingsFieldError[] };
 
 /**
  * 설정을 읽는다. 설정 줄이 없으면(시드를 넣지 않은 DB) 오류를 던진다.
