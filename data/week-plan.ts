@@ -1,0 +1,151 @@
+import "server-only";
+
+/**
+ * 주간 식단 불러오기, 새로 짜기, 확정 (B-13). 서버 전용이다.
+ *
+ * - 쓰기 함수 하나가 사용자 동작 하나이고 DB 트랜잭션 하나다 (R7). 전부 저장되거나 전부 저장되지 않는다.
+ * - 규칙에 따른 거절은 값으로 돌려준다. 예외는 DB 연결 실패 같은 예상 못 한 오류뿐이다.
+ * - 과거 주는 보기 전용이다 (N1). "오늘"은 서버가 구한다 (data/today.ts).
+ * - 테스트는 db에 메모리 DB를, overrides에 오늘과 난수 시드를 넘긴다. 앱에서는 둘 다 생략한다.
+ */
+import { randomInt } from "node:crypto";
+import { getDb } from "../db/client.ts";
+import type { Database } from "../db/database.ts";
+import { isDateString, weekdayOf } from "../domain/date.ts";
+import { generateWeekPlan } from "../domain/generate-week-plan.ts";
+import type { FixedMeal } from "../domain/plan.ts";
+import type {
+  ConfirmWeekPlanResult,
+  RegenerateWeekPlanResult,
+} from "../domain/plan-change.ts";
+import { weekPeriodOf } from "../domain/week-period.ts";
+import {
+  buildWeekPlanView,
+  type WeekPlanView,
+} from "../domain/week-plan-view.ts";
+import { getSettings } from "./settings.ts";
+import { getToday } from "./today.ts";
+import {
+  loadRecipePool,
+  loadSavedWeek,
+  loadWeekBoundary,
+  lockPlanWrites,
+  replaceWeekItems,
+  setWeekStatus,
+} from "./week-store.ts";
+
+/** 테스트에서만 넘기는 값. */
+export type WeekPlanOverrides = {
+  /** 오늘 (YYYY-MM-DD). 생략하면 서버의 오늘이다. */
+  today?: string;
+  /** 식단 생성의 난수 시드. 생략하면 매번 새로 뽑는다. */
+  seed?: number;
+};
+
+/** 난수 시드의 범위 (32비트 부호 없는 정수). */
+const SEED_RANGE = 2 ** 32;
+
+function isWeekStart(value: unknown): value is string {
+  return isDateString(value) && weekdayOf(value) === "mon";
+}
+
+/**
+ * 한 주를 화면용으로 불러온다. 식단이 없는 주는 오류가 아니라 plan이 null인 결과다 (B-13 8번).
+ * weekStart는 월요일이어야 한다 (domain/week-to-show.ts의 resolveWeekToShow가 돌려준 값을 넘긴다).
+ * 월요일이 아니면 넘긴 쪽의 실수이므로 오류를 던진다.
+ */
+export async function getWeekPlanView(
+  weekStart: string,
+  db: Database = getDb(),
+  overrides: Pick<WeekPlanOverrides, "today"> = {},
+): Promise<WeekPlanView> {
+  if (!isWeekStart(weekStart)) {
+    throw new Error(`주의 시작은 월요일 날짜여야 한다: "${weekStart}"`);
+  }
+  const today = overrides.today ?? (await getToday());
+
+  // 질의 여러 개가 같은 순간의 DB를 보게 한다. 읽는 사이에 다른 요청이 식단을 바꿔도 섞인 결과가 나오지 않는다.
+  return db.transaction(
+    async (tx) =>
+      buildWeekPlanView({
+        weekStart,
+        today,
+        standard: await getSettings(tx),
+        recipes: await loadRecipePool(tx),
+        boundary: await loadWeekBoundary(tx, weekStart),
+        saved: await loadSavedWeek(tx, weekStart),
+      }),
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
+/**
+ * 새로 짜기. 그 주의 식단을 만들어 초안으로 저장한다. 그 주에 초안이 있으면 새 결과로 바꾼다.
+ * - 기존 초안의 외식·스킵 칸은 새 식단에서도 그대로다 (Q8).
+ * - 앞 주 일요일과 뒤 주 월요일의 저장된 메뉴를 규칙 2 검사에 넘긴다 (N3).
+ * - 과거 주와 확정된 주는 거절한다 (N1, Q6). 레시피가 모자라 만들 수 없으면 그 사유로 거절한다.
+ * 거절되면 아무것도 바뀌지 않는다.
+ */
+export async function regenerateWeekPlan(
+  weekStart: unknown,
+  db: Database = getDb(),
+  overrides: WeekPlanOverrides = {},
+): Promise<RegenerateWeekPlanResult> {
+  if (!isWeekStart(weekStart)) return { ok: false, reason: "invalid_input" };
+  const today = overrides.today ?? (await getToday());
+  if (weekPeriodOf(weekStart, today) === "past") {
+    return { ok: false, reason: "past_week" };
+  }
+  const seed = overrides.seed ?? randomInt(SEED_RANGE);
+
+  return db.transaction(async (tx) => {
+    await lockPlanWrites(tx);
+    const saved = await loadSavedWeek(tx, weekStart);
+    if (saved?.status === "confirmed") {
+      return { ok: false, reason: "confirmed_week" };
+    }
+
+    const fixedMeals: FixedMeal[] = [];
+    for (const item of saved?.plan.items ?? []) {
+      if (item.kind === "eat_out" || item.kind === "skip") {
+        fixedMeals.push({ date: item.date, slot: item.slot, kind: item.kind });
+      }
+    }
+    const generated = generateWeekPlan({
+      weekStart,
+      recipes: await loadRecipePool(tx),
+      settings: await getSettings(tx),
+      fixedMeals,
+      boundary: await loadWeekBoundary(tx, weekStart),
+      seed,
+    });
+    if (!generated.ok) return generated;
+
+    await replaceWeekItems(tx, generated.plan);
+    return { ok: true, missedDayCount: generated.missedDays.length };
+  });
+}
+
+/**
+ * 확정. 초안을 확정 상태로 바꾼다. 이미 확정된 주면 그대로 두고 성공으로 답한다.
+ * 과거 주와 식단이 없는 주는 거절한다.
+ */
+export async function confirmWeekPlan(
+  weekStart: unknown,
+  db: Database = getDb(),
+  overrides: Pick<WeekPlanOverrides, "today"> = {},
+): Promise<ConfirmWeekPlanResult> {
+  if (!isWeekStart(weekStart)) return { ok: false, reason: "invalid_input" };
+  const today = overrides.today ?? (await getToday());
+  if (weekPeriodOf(weekStart, today) === "past") {
+    return { ok: false, reason: "past_week" };
+  }
+
+  return db.transaction(async (tx) => {
+    await lockPlanWrites(tx);
+    const saved = await loadSavedWeek(tx, weekStart);
+    if (saved === null) return { ok: false, reason: "no_plan" };
+    await setWeekStatus(tx, saved.planId, "confirmed");
+    return { ok: true };
+  });
+}

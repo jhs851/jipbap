@@ -1,0 +1,229 @@
+import "server-only";
+
+/**
+ * 주간 식단을 DB에서 읽고 쓰는 질의. data/week-plan.ts와 data/meal-change.ts가 함께 쓴다.
+ * 화면이 직접 부르는 함수는 여기에 없다. 모든 함수는 트랜잭션(tx)이나 DB를 첫 인자로 받는다.
+ */
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { Database } from "../db/database.ts";
+import { planItems, recipes, weeklyPlans } from "../db/schema.ts";
+import { addDays, weekDates } from "../domain/date.ts";
+import {
+  DAY_SLOTS,
+  type MealRef,
+  type PlanItem,
+  type PlanStatus,
+  type WeekBoundary,
+  type WeekPlan,
+} from "../domain/plan.ts";
+import type { PoolRecipe } from "../domain/recipe.ts";
+
+/** 한 주의 칸 수 (7일 × 3끼). */
+const ITEMS_PER_WEEK = 21;
+
+/** 식단 쓰기를 한 줄로 세우는 잠금의 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다. */
+const PLAN_WRITE_LOCK = 7001;
+
+/**
+ * 식단을 바꾸는 트랜잭션의 첫 줄에서 부른다. 다른 식단 쓰기가 끝날 때까지 기다렸다가 진행한다.
+ *
+ * 쓰기는 "지금 식단을 읽고 → 규칙을 검사하고 → 저장"하는 순서다. 두 요청이 동시에 읽으면
+ * 서로의 변경을 모른 채 검사해서, 각자는 규칙을 지켰는데 합치면 어기는 식단이 남을 수 있다
+ * (예: 화요일과 수요일 점심을 동시에 같은 메뉴로 교체). 앞뒤 주의 경계까지 보므로 주 하나만 잠가서는 모자란다.
+ * 혼자 쓰는 앱이라 식단 쓰기 전체를 한 줄로 세워도 기다릴 일이 거의 없다.
+ *
+ * 잠금은 트랜잭션이 끝나면(성공이든 취소든) 저절로 풀린다. v3에서 user_id가 생기면 사용자별 번호로 나눈다.
+ */
+export async function lockPlanWrites(tx: Database): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${PLAN_WRITE_LOCK})`);
+}
+
+export type SavedWeek = {
+  planId: number;
+  status: PlanStatus;
+  plan: WeekPlan;
+};
+
+function slotOrder(item: PlanItem): number {
+  return DAY_SLOTS.indexOf(item.slot as (typeof DAY_SLOTS)[number]);
+}
+
+/** 그 주에 저장된 식단을 읽는다. 없으면 null이다. 칸은 날짜순, 같은 날은 점심·간식·저녁 순서다. */
+export async function loadSavedWeek(
+  tx: Database,
+  weekStart: string,
+): Promise<SavedWeek | null> {
+  const [row] = await tx
+    .select({ id: weeklyPlans.id, status: weeklyPlans.status })
+    .from(weeklyPlans)
+    .where(eq(weeklyPlans.weekStart, weekStart));
+  if (row === undefined) return null;
+
+  const rows = await tx
+    .select({
+      date: planItems.date,
+      slot: planItems.slot,
+      kind: planItems.kind,
+      recipeId: planItems.recipeId,
+    })
+    .from(planItems)
+    .where(eq(planItems.planId, row.id));
+  const items = rows
+    .map((item): PlanItem => {
+      const ref = { date: item.date, slot: item.slot };
+      if (item.kind !== "recipe") {
+        return { ...ref, kind: item.kind, recipeId: null };
+      }
+      if (item.recipeId === null) {
+        throw new Error(`레시피 칸에 레시피가 없다: ${item.date} ${item.slot}`);
+      }
+      return { ...ref, kind: "recipe", recipeId: item.recipeId };
+    })
+    .sort(
+      (a, b) => a.date.localeCompare(b.date) || slotOrder(a) - slotOrder(b),
+    );
+  if (items.length !== ITEMS_PER_WEEK) {
+    throw new Error(
+      `${weekStart} 주의 식단이 ${ITEMS_PER_WEEK}칸이 아니다: ${items.length}칸`,
+    );
+  }
+  return { planId: row.id, status: row.status, plan: { weekStart, items } };
+}
+
+/** 레시피 풀. 비활성 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5). id순이다. */
+export async function loadRecipePool(tx: Database): Promise<PoolRecipe[]> {
+  return tx
+    .select({
+      id: recipes.id,
+      name: recipes.name,
+      slot: recipes.slot,
+      mainProtein: recipes.mainProtein,
+      kcal: recipes.kcal,
+      proteinG: recipes.proteinG,
+      isActive: recipes.isActive,
+    })
+    .from(recipes)
+    .orderBy(asc(recipes.id));
+}
+
+/**
+ * 앞 주 일요일과 뒤 주 월요일의 점심·저녁 메뉴 이름 (규칙 2의 주 경계, B-13 6번).
+ * 그 주의 식단이 저장돼 있지 않으면 빈 배열이다. 초안이든 확정이든 저장된 식단이면 본다.
+ */
+export async function loadWeekBoundary(
+  tx: Database,
+  weekStart: string,
+): Promise<WeekBoundary> {
+  const previousSunday = addDays(weekStart, -1);
+  const nextMonday = addDays(weekStart, 7);
+  // 칸(plan_items)에는 레시피의 id만 있어서 이름을 얻으려면 레시피 표와 이어 붙인다 (join).
+  const rows = await tx
+    .select({ date: planItems.date, name: recipes.name })
+    .from(planItems)
+    .innerJoin(recipes, eq(planItems.recipeId, recipes.id))
+    .where(
+      and(
+        inArray(planItems.date, [previousSunday, nextMonday]),
+        inArray(planItems.slot, ["lunch", "dinner"]),
+      ),
+    )
+    .orderBy(asc(planItems.date), asc(planItems.id));
+  const namesOn = (date: string) =>
+    rows.filter((row) => row.date === date).map((row) => row.name);
+  return {
+    previousSundayMenuNames: namesOn(previousSunday),
+    nextMondayMenuNames: namesOn(nextMonday),
+  };
+}
+
+/**
+ * 그 주의 식단을 새 21칸으로 바꾼다. 식단 줄이 없으면 초안으로 만든다. 있으면 그 줄을 그대로 쓰고 칸만 바꾼다
+ * (같은 주에 식단은 하나뿐이다. 식단 줄을 지우지 않으므로 그 주의 "집에 있음" 체크는 건드리지 않는다).
+ */
+export async function replaceWeekItems(
+  tx: Database,
+  plan: WeekPlan,
+): Promise<void> {
+  // 칸의 날짜가 그 주 안에 있어야 한다는 규칙은 DB가 지키지 못해서 여기서 지킨다 (db/README.md).
+  const dates = weekDates(plan.weekStart);
+  if (
+    plan.items.length !== ITEMS_PER_WEEK ||
+    plan.items.some((item) => !dates.includes(item.date))
+  ) {
+    throw new Error(`${plan.weekStart} 주의 21칸이 아닌 식단은 저장할 수 없다`);
+  }
+
+  const [row] = await tx
+    .insert(weeklyPlans)
+    .values({ weekStart: plan.weekStart })
+    .onConflictDoUpdate({
+      target: weeklyPlans.weekStart,
+      set: { weekStart: plan.weekStart },
+    })
+    .returning({ id: weeklyPlans.id });
+  if (row === undefined) throw new Error("식단을 저장하지 못했다");
+
+  await tx.delete(planItems).where(eq(planItems.planId, row.id));
+  await tx.insert(planItems).values(
+    plan.items.map((item) => ({
+      planId: row.id,
+      date: item.date,
+      slot: item.slot,
+      kind: item.kind,
+      recipeId: item.recipeId,
+    })),
+  );
+}
+
+/** 칸 하나를 그 레시피로 바꾼다. */
+export async function setMealRecipe(
+  tx: Database,
+  planId: number,
+  target: MealRef,
+  recipeId: number,
+): Promise<void> {
+  await updateMeal(tx, planId, target, { kind: "recipe", recipeId });
+}
+
+/** 칸 하나를 외식 또는 스킵으로 바꾼다. */
+export async function setMealOut(
+  tx: Database,
+  planId: number,
+  target: MealRef,
+  kind: "eat_out" | "skip",
+): Promise<void> {
+  await updateMeal(tx, planId, target, { kind, recipeId: null });
+}
+
+async function updateMeal(
+  tx: Database,
+  planId: number,
+  target: MealRef,
+  values: Pick<PlanItem, "kind" | "recipeId">,
+): Promise<void> {
+  const updated = await tx
+    .update(planItems)
+    .set(values)
+    .where(
+      and(
+        eq(planItems.planId, planId),
+        eq(planItems.date, target.date),
+        eq(planItems.slot, target.slot),
+      ),
+    )
+    .returning({ id: planItems.id });
+  if (updated.length !== 1) {
+    throw new Error(`칸을 찾지 못했다: ${target.date} ${target.slot}`);
+  }
+}
+
+export async function setWeekStatus(
+  tx: Database,
+  planId: number,
+  status: PlanStatus,
+): Promise<void> {
+  await tx
+    .update(weeklyPlans)
+    .set({ status })
+    .where(eq(weeklyPlans.id, planId));
+}
