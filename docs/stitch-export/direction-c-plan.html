@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C - 식단 (요일 줄 + 하루 크게)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #121417;
+      color: #F2F3F5;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+      padding: 0;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[#121417] text-[#F2F3F5] flex justify-center min-h-screen">
+  <div class="w-full max-w-[360px] min-h-screen bg-[#121417] flex flex-col justify-between relative pb-[136px]">
+
+    <!-- Content Area -->
+    <div class="px-4 pt-5">
+
+      <!-- 1) 맨 위 주 이동 줄 -->
+      <div class="text-center mb-5">
+        <div class="flex items-center justify-center gap-3">
+          <button type="button" class="text-[#A0A6B0] hover:text-[#F2F3F5] text-lg px-2 select-none">‹</button>
+          <span class="text-base font-medium text-[#F2F3F5] tracking-tight">11.30(월) ~ 12.6(일)</span>
+          <button type="button" class="text-[#A0A6B0] hover:text-[#F2F3F5] text-lg px-2 select-none">›</button>
+        </div>
+        <div class="text-xs text-[#A0A6B0] mt-0.5 font-normal">이번 주 · 초안</div>
+      </div>
+
+      <!-- 2) 요일 줄 (칸 7개 가로 한 줄) -->
+      <div class="grid grid-cols-7 gap-1 mb-6">
+        <!-- 월 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">월</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">30</span>
+          <span class="text-xs text-[#6FCF97] font-bold">✓</span>
+        </div>
+        <!-- 화 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">화</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">1</span>
+          <span class="text-xs text-[#F2A65A] font-bold">!</span>
+        </div>
+        <!-- 수 (선택됨) -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl bg-[#A5B4FC] text-[#121417] shadow-sm">
+          <span class="text-xs font-medium text-[#121417]">수</span>
+          <span class="text-sm font-bold text-[#121417] my-0.5">2</span>
+          <span class="text-xs text-[#121417] font-black">✓</span>
+          <span class="text-[10px] font-semibold text-[#121417] leading-none mt-0.5">오늘</span>
+        </div>
+        <!-- 목 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">목</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">3</span>
+          <span class="text-xs text-[#6FCF97] font-bold">✓</span>
+        </div>
+        <!-- 금 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">금</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">4</span>
+          <span class="text-xs text-[#A0A6B0] font-bold">–</span>
+        </div>
+        <!-- 토 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">토</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">5</span>
+          <span class="text-xs text-[#6FCF97] font-bold">✓</span>
+        </div>
+        <!-- 일 -->
+        <div class="flex flex-col items-center justify-center min-h-[64px] py-1.5 rounded-xl border border-[#2C3037] bg-[#1C1F24]">
+          <span class="text-xs text-[#A0A6B0]">일</span>
+          <span class="text-sm font-semibold text-[#F2F3F5] my-0.5">6</span>
+          <span class="text-xs text-[#A0A6B0] font-bold">–</span>
+        </div>
+      </div>
+
+      <!-- 3) 고른 하루 요약 -->
+      <div class="mb-4">
+        <div class="flex items-baseline justify-between">
+          <div class="text-[18px] font-bold text-[#F2F3F5]">수 12.2 · 오늘</div>
+          <div class="text-sm text-[#A0A6B0] tabular-nums font-medium">1,765 kcal · 150 g</div>
+        </div>
+        <div class="text-sm font-semibold text-[#6FCF97] mt-1 flex items-center gap-1">
+          <span>✓</span>
+          <span>기준 충족</span>
+        </div>
+      </div>
+
+      <!-- 4) 끼니 카드 3장 -->
+      <div class="flex flex-col gap-3">
+        <!-- 점심 -->
+        <div class="bg-[#1C1F24] border border-[#2C3037] rounded-[16px] p-4 flex flex-col">
+          <span class="text-sm text-[#A0A6B0] font-normal mb-1">점심</span>
+          <h3 class="text-[20px] font-bold text-[#F2F3F5] leading-snug truncate mb-1">차돌박이 숙주볶음 + 밥</h3>
+          <p class="text-sm text-[#A0A6B0] tabular-nums mb-3.5">750 kcal · 단백질 45 g</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">교체</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">외식</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">스킵</button>
+          </div>
+        </div>
+
+        <!-- 간식 -->
+        <div class="bg-[#1C1F24] border border-[#2C3037] rounded-[16px] p-4 flex flex-col">
+          <span class="text-sm text-[#A0A6B0] font-normal mb-1">간식</span>
+          <h3 class="text-[20px] font-bold text-[#F2F3F5] leading-snug truncate mb-1">셰이크 2스쿱 + 바나나</h3>
+          <p class="text-sm text-[#A0A6B0] tabular-nums mb-3.5">340 kcal · 단백질 50 g</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">교체</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">외식</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">스킵</button>
+          </div>
+        </div>
+
+        <!-- 저녁 -->
+        <div class="bg-[#1C1F24] border border-[#2C3037] rounded-[16px] p-4 flex flex-col">
+          <span class="text-sm text-[#A0A6B0] font-normal mb-1">저녁</span>
+          <h3 class="text-[20px] font-bold text-[#F2F3F5] leading-snug truncate mb-1">연어 구이 + 밥</h3>
+          <p class="text-sm text-[#A0A6B0] tabular-nums mb-3.5">675 kcal · 단백질 55 g</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">교체</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">외식</button>
+            <button type="button" class="h-[44px] rounded-lg border border-[#2C3037] text-sm text-[#F2F3F5] font-medium hover:bg-[#2C3037]/40 flex items-center justify-center">스킵</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 5) 화면 아래 고정 영역 & 6) 하단 탭 바 -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[360px] bg-[#121417] border-t border-[#2C3037] z-20">
+
+      <!-- 하단 고정 버튼 2개 -->
+      <div class="px-4 py-2.5 flex items-center gap-2">
+        <button type="button" class="h-[48px] px-4 rounded-xl border border-[#2C3037] text-sm font-medium text-[#F2F3F5] hover:bg-[#1C1F24] whitespace-nowrap">
+          새로 짜기
+        </button>
+        <button type="button" class="h-[48px] flex-1 rounded-xl bg-[#A5B4FC] text-[#121417] text-base font-bold hover:bg-[#94a3e8] transition-colors flex items-center justify-center">
+          확정
+        </button>
+      </div>
+
+      <!-- 하단 탭 4개 -->
+      <nav class="border-t border-[#2C3037] bg-[#121417] flex justify-around items-center h-[56px] px-2">
+        <!-- 식단 (선택됨) -->
+        <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#A5B4FC]">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+          <span class="text-[11px] font-semibold">식단</span>
+        </a>
+
+        <!-- 장보기 -->
+        <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#A0A6B0] hover:text-[#F2F3F5]">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 01-8 0"></path>
+          </svg>
+          <span class="text-[11px] font-normal">장보기</span>
+        </a>
+
+        <!-- 레시피 -->
+        <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#A0A6B0] hover:text-[#F2F3F5]">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M4 19.5A2.5 2.5 0 016.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"></path>
+          </svg>
+          <span class="text-[11px] font-normal">레시피</span>
+        </a>
+
+        <!-- 설정 -->
+        <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#A0A6B0] hover:text-[#F2F3F5]">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"></path>
+          </svg>
+          <span class="text-[11px] font-normal">설정</span>
+        </a>
+      </nav>
+
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+  <meta name="shell-type" content="mobile_tab"/>
+  <title>B - 식단 (한 화면 주간 표)</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#1E3A8A',
+            bordercol: '#D5DAE1',
+            headerbg: '#F3F5F8',
+            maintext: '#111827',
+            subtext: '#5B6472',
+            success: '#15803D',
+            warning: '#B45309'
+          },
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'Apple SD Gothic Neo', 'Noto Sans KR', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFFFFF;
+      color: #111827;
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-white text-maintext min-h-screen flex flex-col justify-between select-none">
+
+  <!-- 메인 컨텐츠 영역 -->
+  <main class="w-full max-w-[360px] mx-auto px-2 pt-1 pb-2 flex-col flex flex-1">
+
+    <!-- 1) 맨 위 주 이동 줄 (높이 44px, 가운데 정렬) -->
+    <header class="h-[44px] flex items-center justify-center gap-2 flex-shrink-0">
+      <button type="button" aria-label="이전 주" class="w-8 h-8 flex items-center justify-center text-[18px] text-subtext active:opacity-60 cursor-pointer">
+        ‹
+      </button>
+      <div class="flex items-center gap-1.5">
+        <span class="text-[15px] font-bold text-maintext tracking-tight">11.30(월) ~ 12.6(일)</span>
+        <span class="text-[11px] text-subtext">이번 주 · 초안</span>
+      </div>
+      <button type="button" aria-label="다음 주" class="w-8 h-8 flex items-center justify-center text-[18px] text-subtext active:opacity-60 cursor-pointer">
+        ›
+      </button>
+    </header>
+
+    <!-- 2) 표 영역 -->
+    <!-- 전체 폭: 좌우 여백 8px(px-2), 남은 344px = 요일 40px + 점심 116px + 간식 72px + 저녁 116px -->
+    <div class="w-full border border-bordercol rounded-[4px] overflow-hidden flex flex-col bg-white">
+
+      <!-- 머리줄(바탕 #F3F5F8, 12px 보조 글자) -->
+      <div class="flex h-[28px] bg-headerbg border-b border-bordercol text-[12px] text-subtext items-center">
+        <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full flex items-center justify-center"></div>
+        <div class="w-[116px] flex-shrink-0 border-r border-bordercol h-full flex items-center justify-center font-medium">점심</div>
+        <div class="w-[72px] flex-shrink-0 border-r border-bordercol h-full flex items-center justify-center font-medium">간식</div>
+        <div class="w-[116px] flex-shrink-0 h-full flex items-center justify-center font-medium">저녁</div>
+      </div>
+
+      <!-- 요일 1: 월 11.30 -->
+      <div class="flex flex-col border-b border-bordercol">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <!-- 요일 칸 -->
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">월</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">11.30</span>
+          </div>
+          <!-- 점심 -->
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>소고기 안심</span>
+            <span>+ 밥</span>
+          </div>
+          <!-- 간식 -->
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>바나나</span>
+          </div>
+          <!-- 저녁 -->
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>돼지 목살</span>
+            <span>구이 + 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,685 kcal · 161 g</span>
+            <span class="text-success font-medium flex items-center gap-0.5">✓ 기준 충족</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 2: 화 12.1 -->
+      <div class="flex flex-col border-b border-bordercol">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">화</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.1</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>오징어볶음</span>
+            <span>+ 밥</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>1스쿱</span>
+            <span>바나나</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>소고기 등심</span>
+            <span>+ 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,625 kcal · 140 g</span>
+            <span class="text-warning font-medium flex items-center gap-0.5">! 단백질 부족</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 3: 수 12.2 (오늘: 왼쪽 3px 남색 세로선, 날짜 아래 "오늘") -->
+      <div class="flex flex-col border-b border-bordercol relative border-l-[3px] border-l-brand">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[37px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-0.5">
+            <span class="text-[13px] font-bold text-maintext leading-tight">수</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.2</span>
+            <span class="text-[10px] text-brand font-bold leading-none mt-0.5">오늘</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>차돌박이</span>
+            <span>숙주볶음 + 밥</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>바나나</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>연어 구이</span>
+            <span>+ 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[37px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,765 kcal · 150 g</span>
+            <span class="text-success font-medium flex items-center gap-0.5">✓ 기준 충족</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 4: 목 12.3 -->
+      <div class="flex flex-col border-b border-bordercol">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">목</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.3</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>돼지 목살</span>
+            <span>구이 + 밥</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>사과</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>닭가슴살</span>
+            <span>스테이크 + 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,705 kcal · 170 g</span>
+            <span class="text-success font-medium flex items-center gap-0.5">✓ 기준 충족</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 5: 금 12.4 -->
+      <div class="flex flex-col border-b border-bordercol">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">금</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.4</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>소고기 등심</span>
+            <span>+ 밥</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>바나나</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-subtext">
+            <span>외식</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,060 kcal · 110 g</span>
+            <span class="text-subtext font-medium flex items-center gap-0.5">– 판정 제외</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 6: 토 12.5 -->
+      <div class="flex flex-col border-b border-bordercol">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">토</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.5</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>두부 김치찌개</span>
+            <span>+ 밥</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>바나나</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>닭가슴살</span>
+            <span>스테이크 + 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">1,645 kcal · 165 g</span>
+            <span class="text-success font-medium flex items-center gap-0.5">✓ 기준 충족</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일 7: 일 12.6 -->
+      <div class="flex flex-col">
+        <!-- (가) 메뉴 줄 -->
+        <div class="flex min-h-[46px] items-stretch border-b border-bordercol">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol flex flex-col items-center justify-center py-1">
+            <span class="text-[13px] font-bold text-maintext leading-tight">일</span>
+            <span class="text-[11px] text-subtext tabular-nums leading-tight">12.6</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-subtext">
+            <span>치팅</span>
+          </div>
+          <div class="w-[72px] flex-shrink-0 border-r border-bordercol px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>2스쿱</span>
+            <span>바나나</span>
+          </div>
+          <div class="w-[116px] flex-shrink-0 px-1.5 py-1 flex flex-col justify-center text-[13px] leading-tight text-maintext">
+            <span>대구 구이</span>
+            <span>+ 밥</span>
+          </div>
+        </div>
+        <!-- (나) 합계 줄 -->
+        <div class="flex h-[24px] items-center">
+          <div class="w-[40px] flex-shrink-0 border-r border-bordercol h-full"></div>
+          <div class="flex-1 px-2 flex items-center justify-between text-[12px] h-full">
+            <span class="tabular-nums text-subtext font-medium">965 kcal · 108 g</span>
+            <span class="text-subtext font-medium flex items-center gap-0.5">– 판정 제외</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 3) 화면 아래 고정 버튼 영역 (하단 탭 바로 위) -->
+    <div class="w-full flex items-center gap-2 mt-3 mb-1">
+      <!-- 왼쪽 "새로 짜기" (테두리만 있는 보조 버튼) -->
+      <button type="button" class="w-[104px] h-[44px] rounded-[4px] border border-bordercol bg-white text-maintext text-[14px] font-medium flex items-center justify-center active:bg-headerbg cursor-pointer">
+        새로 짜기
+      </button>
+      <!-- 오른쪽 "확정" (남색 #1E3A8A 바탕에 흰 글자, 주 버튼, 더 넓게) -->
+      <button type="button" class="flex-1 h-[44px] rounded-[4px] bg-brand text-white text-[14px] font-medium flex items-center justify-center active:opacity-90 cursor-pointer">
+        확정
+      </button>
+    </div>
+
+  </main>
+
+  <!-- 4) 하단 탭 4개 (글자 라벨 필수, 단순한 선 아이콘): "식단" (선택됨, 남색), "장보기", "레시피", "설정" -->
+  <nav class="w-full max-w-[360px] mx-auto border-t border-bordercol bg-white flex items-center h-[56px] flex-shrink-0">
+    <!-- 탭 1: 식단 (선택됨, 남색) -->
+    <a href="#" class="flex-1 flex flex-col items-center justify-center text-brand">
+      <span class="material-symbols-outlined text-[20px] leading-none">calendar_today</span>
+      <span class="text-[11px] font-bold mt-1 leading-none">식단</span>
+    </a>
+    <!-- 탭 2: 장보기 -->
+    <a href="#" class="flex-1 flex flex-col items-center justify-center text-subtext hover:text-maintext">
+      <span class="material-symbols-outlined text-[20px] leading-none">shopping_basket</span>
+      <span class="text-[11px] mt-1 leading-none">장보기</span>
+    </a>
+    <!-- 탭 3: 레시피 -->
+    <a href="#" class="flex-1 flex flex-col items-center justify-center text-subtext hover:text-maintext">
+      <span class="material-symbols-outlined text-[20px] leading-none">menu_book</span>
+      <span class="text-[11px] mt-1 leading-none">레시피</span>
+    </a>
+    <!-- 탭 4: 설정 -->
+    <a href="#" class="flex-1 flex flex-col items-center justify-center text-subtext hover:text-maintext">
+      <span class="material-symbols-outlined text-[20px] leading-none">settings</span>
+      <span class="text-[11px] mt-1 leading-none">설정</span>
+    </a>
+  </nav>
+
+</body>
+</html>

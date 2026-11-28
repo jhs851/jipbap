@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A - 장보기 (하루 카드)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      box-sizing: border-box;
+    }
+    .num-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[#F6F1E7] text-[#2B2622] min-h-screen flex justify-center selection:bg-[#E4DCCB]">
+  <!-- Mobile Container (Max 360px viewport targeted) -->
+  <div class="w-full max-w-[360px] min-h-screen bg-[#F6F1E7] flex flex-col pb-24 relative">
+
+    <!-- 1) 맨 위 헤더 및 안내 영역 -->
+    <header class="pt-7 px-4 pb-4">
+      <h1 class="text-2xl font-bold tracking-tight text-[#2B2622] mb-1">장보기</h1>
+      <p class="text-[13px] text-[#6B6258] mb-1">11.30(월) ~ 12.6(일) 식단 · 확정됨</p>
+      <p class="text-[13px] font-medium text-[#2B2622] mb-2">살 것 16 · 재고 확인 6</p>
+      <p class="text-[12px] text-[#6B6258]">집에 있는 품목은 체크하면 목록에서 빠집니다.</p>
+    </header>
+
+    <!-- 2) 카테고리 3개 영역 -->
+    <main class="flex-1 px-4 space-y-5">
+
+      <!-- 카테고리: 단백질 -->
+      <section>
+        <h2 class="text-base font-bold text-[#2B2622] mb-2 px-0.5">단백질</h2>
+        <div class="bg-[#FFFDF8] border border-[#E4DCCB] rounded-[12px] overflow-hidden divide-y divide-[#E4DCCB]">
+
+          <!-- 목살 (펼쳐짐) -->
+          <div class="p-3">
+            <div class="flex items-center min-h-[48px] gap-2.5">
+              <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+              <div class="flex-1 min-w-0 pr-1">
+                <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">목살</span>
+              </div>
+              <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">530 g</span>
+              <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+            </div>
+            <!-- 펼쳐진 합산 내역 3줄 -->
+            <div class="mt-2 pl-[34px] space-y-1 text-[13px] text-[#6B6258] pb-1 border-t border-[#E4DCCB]/50 pt-2">
+              <p>월 저녁 · 돼지 목살 구이 + 밥 · 200 g</p>
+              <p>목 점심 · 돼지 목살 구이 + 밥 · 200 g</p>
+              <p>토 점심 · 두부 김치찌개 + 밥 · 130 g</p>
+            </div>
+          </div>
+
+          <!-- 등심 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">등심</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">400 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 닭가슴살 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">닭가슴살</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">360 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 손질 오징어 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">손질 오징어</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">250 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 차돌박이 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">차돌박이</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">200 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 대구 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">대구</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">200 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 연어 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">연어</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">180 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 안심 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">안심</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">150 g</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 두부 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">두부</span>
+              <span class="text-[13px] text-[#6B6258] block mt-0.5">필요 3.5모 → 4모 구매</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">4모</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 계란 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">계란</span>
+              <span class="text-[13px] text-[#6B6258] block mt-0.5">필요 7개 → 10구 1판 구매</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">10구 1판</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 단백질 파우더 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">단백질 파우더</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 카테고리: 탄수화물 -->
+      <section>
+        <h2 class="text-base font-bold text-[#2B2622] mb-2 px-0.5">탄수화물</h2>
+        <div class="bg-[#FFFDF8] border border-[#E4DCCB] rounded-[12px] overflow-hidden divide-y divide-[#E4DCCB]">
+
+          <!-- 현미밥 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">현미밥</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">12개</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 바나나 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">바나나</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">6개</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 사과 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">사과</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">1개</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 카테고리: 채소·양념 -->
+      <section>
+        <h2 class="text-base font-bold text-[#2B2622] mb-2 px-0.5">채소·양념</h2>
+        <div class="bg-[#FFFDF8] border border-[#E4DCCB] rounded-[12px] overflow-hidden divide-y divide-[#E4DCCB]">
+
+          <!-- 양파 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">양파</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">5개</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 마늘 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">마늘</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">20쪽</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 숙주 -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">숙주</span>
+            </div>
+            <span class="text-[16px] font-bold text-[#2B2622] num-tabular whitespace-nowrap">1봉</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 김치 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">김치</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 다진마늘 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">다진마늘</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 고추장 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">고추장</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 올리브유 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">올리브유</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+          <!-- 소금·후추 (재고 확인) -->
+          <div class="flex items-center min-h-[48px] p-3 gap-2.5">
+            <div class="w-6 h-6 rounded-[4px] border border-[#E4DCCB] bg-white flex-shrink-0"></div>
+            <div class="flex-1 min-w-0 pr-1">
+              <span class="text-[16px] font-medium text-[#2B2622] block leading-snug">소금·후추</span>
+            </div>
+            <span class="text-[13px] text-[#6B6258] border border-[#E4DCCB] rounded-[4px] px-2 py-0.5 whitespace-nowrap">재고 확인</span>
+            <button type="button" class="h-9 px-3 rounded-[6px] border border-[#E4DCCB] bg-transparent text-[13px] text-[#2B2622] font-medium hover:bg-[#F6F1E7]/50 flex items-center justify-center flex-shrink-0">쿠팡</button>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 3) 하단 고정 탭 바 4개 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[360px] bg-[#FFFDF8] border-t border-[#E4DCCB] z-50 flex items-center justify-around h-16 px-1">
+      <!-- 탭 1: 식단 -->
+      <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#6B6258] hover:text-[#2B2622]">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span class="text-[11px] font-medium">식단</span>
+      </a>
+
+      <!-- 탭 2: 장보기 (선택됨) -->
+      <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#2B2622]">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+        <span class="text-[11px] font-bold">장보기</span>
+      </a>
+
+      <!-- 탭 3: 레시피 -->
+      <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#6B6258] hover:text-[#2B2622]">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span class="text-[11px] font-medium">레시피</span>
+      </a>
+
+      <!-- 탭 4: 설정 -->
+      <a href="#" class="flex flex-col items-center justify-center flex-1 py-1 text-[#6B6258] hover:text-[#2B2622]">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span class="text-[11px] font-medium">설정</span>
+      </a>
+    </nav>
+
+  </div>
+</body>
+</html>
