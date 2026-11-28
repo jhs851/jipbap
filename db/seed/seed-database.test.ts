@@ -204,13 +204,18 @@ describe("B-03 재료 시드", () => {
     });
   });
 
-  it("5번: 목살의 쿠팡 검색어만 '돼지 목살 구이용'이고 나머지는 재료 이름이다 (Q10)", async () => {
+  it("5번: 쿠팡 검색어는 목살 '돼지 목살 구이용', 대구(또는 광어) '대구', 현미밥 '즉석 현미밥'이고 나머지 20개는 재료 이름이다 (Q10)", async () => {
     const rows = await allIngredients();
+    const changed: Record<string, string> = {
+      목살: "돼지 목살 구이용",
+      "대구(또는 광어)": "대구",
+      현미밥: "즉석 현미밥",
+    };
 
+    const sameAsName = rows.filter((row) => row.coupangQuery === row.name);
+    expect(sameAsName).toHaveLength(20);
     for (const row of rows) {
-      expect(row.coupangQuery, row.name).toBe(
-        row.name === "목살" ? "돼지 목살 구이용" : row.name,
-      );
+      expect(row.coupangQuery, row.name).toBe(changed[row.name] ?? row.name);
     }
   });
 

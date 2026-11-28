@@ -4,7 +4,9 @@
  * - 카테고리와 단위는 docs/tickets.md B-03의 3번·4번 그대로다.
  * - unit이 null인 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)는 SPEC이 분량을 정하지 않은 품목이다.
  *   단위와 분량을 지어내지 않는다.
- * - coupangQuery를 적지 않은 재료의 검색어는 재료 이름이다 (Q10). 목살만 SPEC 5장의 예시를 쓴다.
+ * - coupangQuery를 적지 않은 재료의 검색어는 재료 이름이다 (Q10). 따로 적은 것은 셋이다:
+ *   목살은 SPEC 5장의 예시 "돼지 목살 구이용", 대구(또는 광어)는 "대구", 현미밥은 "즉석 현미밥" (2026-11-28 심바 결정).
+ *   이미 시드가 들어간 DB의 대구와 현미밥은 마이그레이션 0001_seed_coupang_queries.sql이 고친다.
  * - packSize는 SPEC 5장-4의 구매 단위다: 계란은 10구/15구 판, 두부는 모 단위, 즉석 현미밥은 개수.
  */
 import type {
@@ -37,7 +39,13 @@ export const SEED_INGREDIENTS: readonly SeedIngredient[] = [
   { name: "차돌박이", category: "protein", unit: "g", isStaple: false },
   { name: "새우", category: "protein", unit: "g", isStaple: false },
   { name: "연어", category: "protein", unit: "g", isStaple: false },
-  { name: "대구(또는 광어)", category: "protein", unit: "g", isStaple: false },
+  {
+    name: "대구(또는 광어)",
+    category: "protein",
+    unit: "g",
+    isStaple: false,
+    coupangQuery: "대구",
+  },
   { name: "닭가슴살", category: "protein", unit: "g", isStaple: false },
   {
     name: "계란",
@@ -62,6 +70,7 @@ export const SEED_INGREDIENTS: readonly SeedIngredient[] = [
     category: "carb",
     unit: "개",
     isStaple: false,
+    coupangQuery: "즉석 현미밥",
     packSize: [1],
   },
   { name: "바나나", category: "carb", unit: "개", isStaple: false },
