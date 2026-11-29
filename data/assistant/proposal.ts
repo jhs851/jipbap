@@ -33,8 +33,11 @@ import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
 import { claudeAssistantTools, parseAssistantToolCall } from "./tools.ts";
 
-/** 문장의 최대 글자 수 (앞뒤 공백을 뗀 뒤). 말로 시키는 한두 문장에 넉넉한 값이다 (be 판단). */
-export const ASSISTANT_TEXT_MAX_LENGTH = 500;
+/**
+ * 입력의 최대 글자 수 (앞뒤 공백을 뗀 뒤, be 판단, docs/api-v2.md 10.8). 말로 시키는 문장과 붙여 넣는 레시피 글(B2-33)을
+ * 같은 입력칸·같은 주소로 받으므로 레시피 글이 들어가는 길이로 둔다. 한글 4,000자는 약 12 KB라 본문 상한(16 KB) 안이다.
+ */
+export const ASSISTANT_TEXT_MAX_LENGTH = 4_000;
 
 /** 한 문장에 AI를 부르는 최대 횟수 (B2-17 4번, 2026-11-29 컨펌). */
 export const MAX_ASSISTANT_CALLS = 4;

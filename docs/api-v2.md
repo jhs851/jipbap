@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-23·B2-34(재료별 쿠팡 상품과 채울 수량, 5.1·5.5), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-23·B2-34(재료별 쿠팡 상품과 채울 수량, 5.1·5.5), B2-15 9·10번(싫어하는 재료를 빼지 못한 초안, 4.1·10.4), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -215,6 +215,7 @@ type WeekPlanResponse =
 - 순서: `runApi` → `isWeekStart(weekStart)`(아니면 400 `invalid_input`) → `getTodayForApi(request)` → `getWeekPlanView(weekStart, 앱 DB, { today })` → `apiJson`. 본문이 없는 GET이라 `readJsonObjectBody`는 부르지 않는다.
 - **오늘은 앱용 API의 오늘이다.** Route Handler가 `getTodayForApi`의 값을 `overrides.today`로 넘긴다. 넘기지 않으면 `getWeekPlanView`가 웹용 `getToday()`(쿠키)를 읽어 `X-E2E-Today`가 걸리지 않는다 (7.2). `view.today`, `view.period`, `view.weeksFromToday`, 칸의 `locked: "past_week"`가 이 오늘로 정해진다.
 - 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다). `weekStart`, `today`, `period`, `weeksFromToday`, `standard`는 그때도 온다.
+- **(B2-15 9·10번에서 더함) `plan.dislikedNotExcluded`**: `"judge_failed" | "too_few_recipes" | null`. 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어졌으면 그 이유다(10.4). 앱은 초안 화면에서 "싫어하는 재료를 빼지 못함"을 알린다 (D2-08 4번). 손으로 새로 짠 식단과 그 밖의 식단은 `null`이다.
 - 하루 판정(`verdict`: 합계 `kcal`·`proteinG`, `status` `met | missed | excluded`, `reasons` `kcal_low | kcal_high | protein_low`의 배열), 21칸의 `kind`(`recipe | cheat | eat_out | skip`), 레시피 칸의 `recipe`(`id`, `name`, `kcal`, `proteinG`)와 `swapCandidates`, 칸의 `locked`(`past_week | cheat_cell | null`), 주의 `plan.status`(`draft | confirmed`), `period`(`past | current | future`)가 모두 온다 (B2-02 1·2·4번). 레시피가 아닌 칸은 `recipe: null`이다.
   - 판정 경계 (B2-02 5번): v1 `judgeDay`와 같다. 칼로리는 기준의 90% 이상 110% 이하가 충족이고 양 끝을 포함한다(기준 1,800이면 1,620·1,980 충족, 1,619 `kcal_low`, 1,981 `kcal_high`). 단백질은 기준의 90% 이상이 충족이다(165 g이면 148.5 g 충족, 148 g `protein_low`). 소수 오차 없이 `합계 × 10`과 `기준 × 9`(또는 `× 11`)를 비교한다. 판정은 읽을 때마다 지금 설정 기준으로 다시 한다.
 - 웹 식단 화면(`app/(plan)/week-plan.tsx`)과 같은 함수의 결과라 값이 같다. 테스트가 같은 DB 상태에서 `getWeekPlanView`의 결과(JSON을 거친 값)와 응답의 `view`를 통째로 비교한다 (B2-02 1번).
@@ -904,13 +905,16 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 |---|---|
 | `app/api/cron/sunday-draft/route.ts` | `GET /api/cron/sunday-draft`. `/api/cron/wake-db`와 같은 `CRON_SECRET` 검사(`cron-auth.ts`). 틀리면 401이고 DB에 닿지 않는다. 결과를 JSON으로 돌려주고, 생성이 거절되거나 예외면 500(Vercel 로그에 실패로 보이게). 앱이 부르는 API가 아니다 |
 | `data/sunday-draft.ts` | `createSundayDraft(deps, db, overrides)`. 흐름은 아래 |
-| `domain/sunday-draft.ts` | `sundayDraftWeekOf(today)`(오늘이 속한 주의 다음 주 월요일), AI 판정의 모양 `DislikedRecipeJudge`, `excludeRecipes`(판정 결과로 풀에서 뺌) |
+| `domain/sunday-draft.ts` | `sundayDraftWeekOf(today)`(오늘이 속한 주의 다음 주 월요일), AI 판정의 모양 `DislikedRecipeJudge`, `excludeRecipes`(판정 결과로 풀에서 뺌), 빼지 못한 이유 `DISLIKED_NOT_EXCLUDED_REASONS` |
 
 흐름 (한 번 실행 = 다음 주 초안 하나):
 1. 다음 주 식단이 이미 있으면(초안이든 확정이든) 아무것도 하지 않는다 → `{ ok: true, created: false, reason: "already_exists" }` (Q29, B2-15 3·4번). Vercel은 드물게 같은 작업을 두 번 부르는데, 이 덕분에 두 번째는 첫 초안을 덮지 않는다 (5번).
-2. 싫어하는 재료 판정 `judgeDisliked({ dislikedText, recipes })`를 **DB 트랜잭션 밖에서** 부른다. 넘기는 것: 설정의 문장(5.4)과 활성 레시피마다 id·이름·끼니·재료 이름. 받는 것: `{ ok: true, excludedRecipeIds }` 또는 `{ ok: false }`(판정 실패). 문장이 비어 있거나 판정 함수가 없으면 부르지 않고 빼는 것 없이 만든다 (`judged: false`). 예약 작업 주소는 `ANTHROPIC_API_KEY`가 있으면 Claude 판정기(`createDislikedRecipeJudge`)를 넘기고, 없으면 판정 없이 만든다 (로그에 경고 한 줄). 판정기는 문장과 레시피를 프롬프트로 보내고 구조화 출력으로 id 목록을 받는다. 모델이 거절하거나 형식이 틀리면 `{ ok: false }`, 호출이 실패하면 예외 → 둘 다 판정 실패다.
-3. 트랜잭션 안에서 다시 "이미 있는가"를 본 뒤(판정을 기다리는 사이 심바가 손으로 짰을 수 있다), 뺄 레시피를 비활성으로 친 풀과 평가 이력(B2-14), 기억해 둔 일정(4.8, B2-32)으로 생성해 초안으로 저장한다 → `{ ok: true, created: true, missedDayCount, judged, excludedRecipeIds, rememberedApplied, rememberedUnapplied }`. 규칙 1·2·3·7·치팅 고정과 주 경계(규칙 2)는 생성이 지킨다 (2번).
-4. 생성이 거절되면 `{ ok: false, reason }`(`lunch_recipes_too_few` 등)이고 아무것도 저장하지 않는다. 그 주는 "식단 없음"으로 남고 심바가 새로 짜기(4.2)로 만들 수 있다 (8번). 수동 새로 짜기는 싫어하는 재료를 보지 않는다 (Q21 그대로).
+2. 싫어하는 재료 판정 `judgeDisliked({ dislikedText, recipes })`를 **DB 트랜잭션 밖에서** 부른다. 넘기는 것: 설정의 문장(5.4)과 활성 레시피마다 id·이름·끼니·재료 이름. 받는 것: `{ ok: true, excludedRecipeIds }` 또는 `{ ok: false }`(판정 실패). 문장이 비어 있으면(공백뿐 포함) 부르지 않고 빼는 것 없이 만들며 알릴 것도 없다 (`judged: false`, `dislikedNotExcluded: null`). 예약 작업 주소는 `ANTHROPIC_API_KEY`가 있으면 Claude 판정기(`createDislikedRecipeJudge`)를 넘기고, 없으면 넘기지 않는다 (로그에 경고 한 줄). **(B2-15 9번에서 바꿈) 문장이 있는데 판정기가 없으면(서버에 AI 키가 없음) 판정 실패와 같다.** 판정기는 문장과 레시피를 프롬프트로 보내고 구조화 출력으로 id 목록을 받는다. 모델이 거절하거나 형식이 틀리면 `{ ok: false }`, 호출이 실패하면 예외 → 둘 다 판정 실패다.
+3. 트랜잭션 안에서 다시 "이미 있는가"를 본 뒤(판정을 기다리는 사이 심바가 손으로 짰으면 그 식단을 덮지 않고 `already_exists`로 끝난다, 12번), 뺄 레시피를 비활성으로 친 풀과 평가 이력(B2-14), 기억해 둔 일정(4.8, B2-32)으로 생성해 초안으로 저장한다 → `{ ok: true, created: true, missedDayCount, judged, excludedRecipeIds, dislikedNotExcluded, rememberedApplied, rememberedUnapplied }`. 규칙 1·2·3·7·치팅 고정과 주 경계(규칙 2)는 생성이 지킨다 (2번).
+   - **판정 실패 (9번, 172행)**: 빼는 레시피 없이 만들고 `dislikedNotExcluded: { reason: "judge_failed" }`.
+   - **(B2-15 10번에서 바꿈, 194행) 빼고 나니 생성이 거절될 때**(점심·저녁 활성 레시피가 2개 미만이 되는 등): **빼지 않은 풀로 다시 만들어** 초안을 저장하고 `dislikedNotExcluded: { reason: "too_few_recipes", refusal: "lunch_recipes_too_few" 등, skippedRecipeIds: [빼려던 레시피] }`. 이때 `excludedRecipeIds`는 빈 배열이다. 같은 시드라 빼지 않은 풀로 처음부터 만든 식단과 같다.
+   - 이유(`judge_failed`·`too_few_recipes`)는 식단(`weekly_plans.disliked_not_excluded`, 마이그레이션 `0011_plan_disliked_not_excluded.sql`)에 남아 **앱용 API로 그 주를 읽으면 `plan.dislikedNotExcluded`로 온다** (4.1). 앱은 초안 화면에서 알린다 (D2-08 4번, F2-22 7번).
+4. 빼지 않은 풀로도 생성이 거절되면 `{ ok: false, reason }`(`lunch_recipes_too_few` 등)이고 아무것도 저장하지 않는다. 그 주는 "식단 없음"으로 남고 심바가 새로 짜기(4.2)로 만들 수 있다 (8번). 수동 새로 짜기는 싫어하는 재료를 보지 않는다 (Q21 그대로).
 
 **예약 시각과 Vercel Hobby 제약** (Vercel 문서 "Cron Jobs" 2026-09-16, "Usage & Pricing" 2026-07-15, "Managing Cron Jobs" 2026-08-11, 2026-11-29 확인):
 - 시각은 UTC로 적는다. 한국 일요일 15시 = **`0 6 * * 0`**.
@@ -922,8 +926,9 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 - Vercel Hobby 함수의 최대 실행 시간은 확인하지 못했다 (**미확인**). 판정 호출 하나(effort low)가 그 안에 끝나야 한다. 키를 넣은 뒤 첫 실행의 로그로 걸린 시간을 본다.
 
 **정한 것과 남은 것**
-- **판정이 실패했을 때** (`whenJudgeFails`): **결정됨 (2026-11-29): 빼지 않고 만든다** (`proceed_without_exclusion`). 예약 작업 주소가 이 값을 넘긴다. `skip_draft`도 구현·테스트돼 있다.
-- **빼고 나서 레시피가 모자랄 때**: 점심(저녁) 활성 레시피가 2개 미만이 되면 생성이 `lunch_recipes_too_few`(`dinner_recipes_too_few`)로 거절되고 초안이 생기지 않는다. 2개 이상 남으면 초안은 만들어진다. 시드 풀로 재 본 값(시드 1~100): 점심을 2개(안심·제육)만 남겨도, 저녁을 2개(연어·대구)만 남겨도 기준을 못 맞춘 날은 0일이었다(규칙 4·9가 대신 느슨해진다). 규칙 1·2·3을 지킬 수 없으면 `not_enough_recipes`다. 시드 19개는 싫어하는 재료 조건에 맞춰져 있어 판정이 시드에서 많이 뺄 가능성은 낮다 (새로 추가한 레시피가 대상). 거절됐을 때 빼지 않고 다시 만들지(대체) 여부는 정하지 않았다 — 지금은 만들지 않는다.
+- **판정이 실패했을 때**: **결정됨 (2026-11-29, 172행): 빼지 않고 만든다.** (B2-15 9번에서 바꿈) 고를 수 있던 `whenJudgeFails`(`skip_draft`)는 지웠다. 결정이 하나라 선택지를 두지 않는다.
+- **빼고 나서 레시피가 모자랄 때**: **결정됨 (194행, 리더십 판단): 빼지 않은 풀로 다시 만든다** (위 3번). 2개 이상 남으면 뺀 풀로 만들어진다. 시드 풀로 재 본 값(시드 1~100): 점심을 2개(안심·제육)만 남겨도, 저녁을 2개(연어·대구)만 남겨도 기준을 못 맞춘 날은 0일이었다(규칙 4·9가 대신 느슨해진다). 규칙 1·2·3을 지킬 수 없으면 `not_enough_recipes`다. 시드 19개는 싫어하는 재료 조건에 맞춰져 있어 판정이 시드에서 많이 뺄 가능성은 낮다 (새로 추가한 레시피가 대상). 빼지 않은 풀로도 거절되는 것은 활성 레시피 자체가 모자랄 때뿐이다.
+- **"빼지 못함" 표시가 바뀌는 때**: 일요일 초안이 적는다. 손으로 새로 짜면(4.2, 대화 입력의 새로 짜기 포함) 지운다(손으로 짠 식단은 일요일 초안이 아니다). 새로 짜기가 거절되면 그대로다. 확정·교체·외식 표시는 바꾸지 않는다 (그 초안의 사실이라서).
 
 ### 10.5 T1 대화 입력: AI 도구 호출 구조 개요 (B2-17 ~ B2-22)
 
@@ -937,8 +942,8 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 ② POST /api/assistant/proposals/apply   Authorization: Bearer <unlockKey>
    { actions: [①에서 받은 것 중 원하는 줄만] }                       AI 서비스를 부르지 않는다
    ← { ok: true, applied: [...] } | { ok: false, reason, rejected: [...] }
-③ POST /api/assistant/recipe-drafts   Authorization: Bearer <unlockKey>   (A2, B2-22)
-   { text: "닭갈비 추가해 줘" } ← { ok: true, draft: RecipeFormInput & { ... } }   저장은 기존 POST /api/recipes
+③ (B2-19에서 바꿈, 10.8) 레시피 초안(A2, B2-22·B2-33)도 ①과 같은 주소로 받는다. 따로 주소(recipe-drafts)를 두지 않는다
+   ← { ok: true, recipeDraft: { ... } }   저장은 기존 POST /api/recipes
 ```
 
 - **도구는 기존 `domain/`·`data/` 함수의 얇은 포장이다** (decisions 118행). 두 종류로 나눈다:
@@ -1021,7 +1026,7 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 
 ```ts
 // 본문 (Authorization: Bearer <unlockKey>)
-{ text: string;              // 앞뒤 공백을 뗀 뒤 1~500자
+{ text: string;              // 앞뒤 공백을 뗀 뒤 1~4,000자 (10.8)
   viewedWeek: string;        // 앱에서 보고 있는 주의 월요일 (Q44)
   selectedDay: string | null }
 // 결과 (모두 200, 저장하지 않는다)
@@ -1047,6 +1052,21 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 - **Claude 호출** (`askClaudeAssistant`): `claude-opus-5-5`, `output_config.effort: "medium"`(13.2 추정의 가정), `max_tokens` 16,000, 도구 `strict: true`, `tool_choice` 기본(auto, Opus 5.5는 강제 선택을 받지 않는다), 지시문에 `cache_control`(도구 + 지시문이 캐시 앞부분). 응답 내용은 고치지 않고 다음 요청에 되돌려 보낸다(생각 블록 포함). SDK의 `APIError`와 키 없음은 `ai_failed`, `stop_reason`이 `refusal`·`max_tokens`여도 `ai_failed`. 로그에는 사용 토큰 수만 남긴다.
 - **아침에 실제 호출로 확인할 것** (B2-19 7·11·12번, 비용은 호출마다 기록): ① "수요일 저녁 회식, 토요일 점심 외식"이 고르기·외식 두 줄 + 새로 짜기가 되는지, ② "토요일 점심 외식"(eat_out), "금요일 저녁은 굶을래"(skip), "회식"·"약속 있어"(null) 읽기의 예, ③ "언젠가 외식"이 not_understood이고 호출이 4번 안인지, ④ 보고 있는 주의 요일 해석(Q44), ⑤ 프롬프트 캐시가 두 번째 호출부터 읽히는지(`cache_read_input_tokens`). 서버 쪽 대체 모델(`fallbacks`, 베타)은 켜지 않았다. 켤지는 확인 뒤 정한다 (13.6).
 - **잠금 (B2-16 2번)**: 잠금을 풀지 않은 요청은 403이고 AI 호출 함수가 불리지 않는다는 것을 실제 API(route.test.ts)로 확인했다.
+
+### 10.8 입력칸 하나로 받는 주소 하나 (be 판단, 2026-11-30)
+
+디자인 명세(v2) 19.1은 말로 시키는 문장과 레시피 글·링크를 **같은 입력칸**에서 받는다. 앱이 보내기 전에 어느 쪽인지 알 수 없으므로(“닭갈비 추가해 줘”는 짧고 링크도 없다) **서버 주소도 하나** `POST /api/assistant/proposals`로 둔다.
+
+| 선택지 | 판단 |
+|---|---|
+| **다) 주소 하나, 서버가 나눈다 (고름)** | 앱은 늘 같은 주소로 보낸다. 서버가 (1) 글에 `http://`·`https://` 주소가 있으면 AI 도구 루프를 건너뛰고 바로 레시피 초안 길로, (2) 아니면 지금의 도구 루프에서 AI가 레시피 추가 도구를 부르면 그 자리에서 루프를 끝내고 레시피 초안 길로 간다. 앱 쪽 요청은 한 번이다 |
+| 가) proposals가 `use_recipe_draft`를 돌려주면 앱이 recipe-drafts로 다시 보냄 | 앱이 같은 글을 두 번 보내고 기다림이 두 번이다(D2-12의 기다리는 표시·실패가 하나 더). 서버가 이미 아는 것을 앱에 넘겨 다시 시키는 것이라 버렸다 |
+| 나) 앱이 링크·긴 글이면 recipe-drafts로 보냄 | 짧은 "닭갈비 추가해 줘"를 앱이 가를 수 없어 결국 가)가 함께 필요하다. 앱에 나누는 규칙이 생겨 서버와 어긋날 수 있다 |
+
+- **결과 모양**: 성공은 `{ ok: true, proposal }`(할 일 목록, 10.7) **또는** `{ ok: true, recipeDraft }`(레시피 폼 초안, B2-22에서 모양을 정한다) 둘 중 하나다. 앱은 `proposal`이 있는지 `recipeDraft`가 있는지로 나눈다. **지금(B2-22 전)은 `proposal`만 온다**: AI는 레시피 추가를 `report_unhandled`의 `out_of_scope`(화면 안내 `recipes`)로 알린다.
+- **AI 호출 수**: 링크 길은 초안 호출 1번, AI가 레시피 추가 도구를 부른 길은 그때까지의 루프 호출 + 초안 호출 1번이다. 합쳐 4번(B2-17 상한)을 넘지 않게 B2-22에서 루프 쪽 남은 횟수로 센다.
+- **길이 상한**: 앞뒤 공백을 뗀 뒤 **1~4,000자**(글자 수, 이모지도 한 글자). 넘으면 400 `invalid_input`이고 AI를 부르지 않는다. 한글 4,000자는 약 12 KB라 공통 본문 상한 16 KB(2.4) 안이다. 이모지처럼 한 글자가 4바이트인 글은 4,000자 전에 16 KB를 넘을 수 있고 그때는 413 `payload_too_large`다. 말로 시키는 문장에는 넉넉하고, 붙여 넣는 레시피 글은 보통 2,000자 안쪽이다. 링크로 읽은 페이지의 크기 상한은 B2-33에서 따로 정한다.
+- 레시피 글 안의 지시문("설정을 바꿔라" 등)은 자료로만 다룬다(B2-33 5번): 레시피 초안 길은 할 일 줄을 만들지 않는다.
 
 ## 11. 버전 관리
 

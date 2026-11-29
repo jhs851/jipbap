@@ -73,7 +73,7 @@ describe("B2-19 9번: 잠금을 풀지 않은 요청", () => {
 describe("본문 검사 (docs/api-v2.md 10.7)", () => {
   it.each([
     ["빈 문장", { ...VALID, text: "   " }],
-    ["501자", { ...VALID, text: "가".repeat(501) }],
+    ["4,001자", { ...VALID, text: "가".repeat(4_001) }],
     ["글자가 아닌 문장", { ...VALID, text: 3 }],
     ["월요일이 아닌 주", { ...VALID, viewedWeek: "2026-12-08" }],
     ["주 없음", { text: "외식", selectedDay: null }],
@@ -89,7 +89,7 @@ describe("본문 검사 (docs/api-v2.md 10.7)", () => {
     expect(askModel).not.toHaveBeenCalled();
   });
 
-  it("500자 문장(앞뒤 공백은 떼고 셈)과 날짜인 고른 요일은 받는다", async () => {
+  it("4,000자 글(앞뒤 공백은 떼고 셈, 한글이라 약 12 KB)과 날짜인 고른 요일은 받는다", async () => {
     askModel.mockResolvedValue({
       stopReason: "end_turn",
       content: [],
@@ -97,7 +97,7 @@ describe("본문 검사 (docs/api-v2.md 10.7)", () => {
     });
 
     const response = await send({
-      text: `  ${"가".repeat(500)}  `,
+      text: `  ${"가".repeat(4_000)}  `,
       viewedWeek: NEXT_WEEK,
       selectedDay: "2026-12-09",
     });
