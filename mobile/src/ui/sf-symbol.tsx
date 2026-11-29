@@ -16,7 +16,10 @@ export type SfSymbolName =
   | "checkmark.circle.fill"
   | "xmark"
   | "checkmark"
-  | "arrow.up.right.square";
+  | "arrow.up.right.square"
+  | "chevron.up.chevron.down"
+  | "plus"
+  | "minus.circle.fill";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -42,6 +45,9 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   xmark: "×",
   checkmark: "✓",
   "arrow.up.right.square": "↗",
+  "chevron.up.chevron.down": "↕",
+  plus: "+",
+  "minus.circle.fill": "−",
 };
 
 type SfSymbolProps = {

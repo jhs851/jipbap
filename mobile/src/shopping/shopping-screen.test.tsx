@@ -13,7 +13,7 @@ import {
   createFakeServer,
   type FakeServer,
   installFakeServer,
-} from "../plan/testing/fake-server";
+} from "../testing/fake-server";
 import { exampleShoppingList } from "./testing/shopping-fixtures";
 
 // 기기에 기억하는 파일 (보던 주, 쿠팡 "열어봄"). 테스트마다 비운다.

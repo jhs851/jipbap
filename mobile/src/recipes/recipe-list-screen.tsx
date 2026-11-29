@@ -1,0 +1,116 @@
+import { router, Stack } from "expo-router";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { REFRESH_FAILED } from "../plan/plan-messages";
+import { space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { LoadError } from "../ui/load-error";
+import { NoticeLine } from "../ui/notice-line";
+import { ReadableScroll } from "../ui/readable-scroll";
+import { LIST_SLOT_ORDER } from "./recipe-format";
+import { RecipeListEmpty } from "./recipe-list-empty";
+import { RecipeListSkeleton } from "./recipe-list-skeleton";
+import { RecipeSlotGroup } from "./recipe-slot-group";
+import { useRecipeList } from "./use-recipe-list";
+
+/**
+ * 레시피 목록 (docs/design-v2.md 4.1, 4.2, F2-10). 큰 제목, 오른쪽 위 `plus`(레시피 추가).
+ * 칸을 누르면 수정 폼, `plus`를 누르면 추가 폼으로 밀어 들어간다. 넓은 배치에서도 한 칸이다 (4.8).
+ */
+export function RecipeListScreen() {
+  const colors = useColors();
+  const query = useRecipeList();
+  const [pulling, setPulling] = useState(false);
+  const view = query.data;
+
+  useEffect(() => {
+    if (view === undefined && !query.isError) {
+      AccessibilityInfo.announceForAccessibility("불러오는 중");
+    }
+  }, [view, query.isError]);
+
+  async function refresh() {
+    setPulling(true);
+    await query.refetch();
+    setPulling(false);
+  }
+
+  const addRecipe = () => router.push("/recipes/new");
+  const toolbar = (
+    <Stack.Toolbar placement="right" tintColor={colors.accent}>
+      <Stack.Toolbar.Button
+        icon="plus"
+        accessibilityLabel="레시피 추가"
+        tintColor={colors.accent}
+        onPress={addRecipe}
+      >
+        레시피 추가
+      </Stack.Toolbar.Button>
+    </Stack.Toolbar>
+  );
+
+  if (view === undefined) {
+    return (
+      <>
+        {toolbar}
+        <ReadableScroll
+          testID="recipes-screen"
+          onRefresh={query.isError ? refresh : undefined}
+          refreshing={pulling}
+        >
+          {query.isError ? (
+            <LoadError
+              onRetry={() => query.refetch()}
+              retrying={query.isFetching}
+            />
+          ) : (
+            <RecipeListSkeleton />
+          )}
+        </ReadableScroll>
+      </>
+    );
+  }
+
+  const total = view.groups.reduce((sum, group) => sum + group.totalCount, 0);
+
+  return (
+    <>
+      {toolbar}
+      <ReadableScroll
+        testID="recipes-screen"
+        onRefresh={refresh}
+        refreshing={pulling}
+      >
+        {query.isError && (
+          <View style={styles.notice}>
+            <NoticeLine
+              kind="failure"
+              text={REFRESH_FAILED}
+              action={{ label: "다시 시도", onPress: () => query.refetch() }}
+            />
+          </View>
+        )}
+        {total === 0 ? (
+          <RecipeListEmpty onAdd={addRecipe} />
+        ) : (
+          LIST_SLOT_ORDER.map((slot) => {
+            const group = view.groups.find(
+              (candidate) => candidate.slot === slot,
+            );
+            return group === undefined ? null : (
+              <RecipeSlotGroup
+                key={slot}
+                group={group}
+                onOpen={(recipeId) => router.push(`/recipes/${recipeId}`)}
+              />
+            );
+          })
+        )}
+      </ReadableScroll>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+});

@@ -1,0 +1,315 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { router, Stack, usePreventRemove } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
+import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { SAVE_FAILED } from "../plan/plan-messages";
+import { haptic, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { KeyboardDoneBar } from "../ui/keyboard-done-bar";
+import { LoadError } from "../ui/load-error";
+import { NoticeLine } from "../ui/notice-line";
+import { ReadableScroll } from "../ui/readable-scroll";
+import { RecipeActiveGroup } from "./recipe-active-group";
+import {
+  draftFromRecipe,
+  emptyDraft,
+  emptyLine,
+  type RecipeDraft,
+  toFormInput,
+} from "./recipe-draft";
+import {
+  firstErrorKey,
+  invalidNotice,
+  NO_ERRORS,
+  type RecipeFormErrors,
+  toFormErrors,
+} from "./recipe-errors";
+import { RecipeForm } from "./recipe-form";
+import { RecipeFormSkeleton } from "./recipe-form-skeleton";
+import { RecipeFormToolbar } from "./recipe-form-toolbar";
+import { RecipeNotFound } from "./recipe-not-found";
+import {
+  addRecipe,
+  INGREDIENTS_QUERY_KEY,
+  recipeQueryKey,
+  setRecipeActive,
+  updateRecipe,
+  useFormIngredients,
+  useRecipeEdit,
+} from "./recipe-requests";
+import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
+
+const NOT_FOUND =
+  "레시피를 찾을 수 없습니다. 목록으로 돌아가 다시 열어 주세요.";
+const SLOT_LOCKED =
+  "지금은 할 수 없는 동작입니다. 목록으로 돌아가 다시 열어 주세요.";
+
+type RecipeFormScreenProps =
+  | { mode: "add" }
+  | { mode: "edit"; recipeId: string };
+
+/**
+ * 레시피 추가·수정 화면 (docs/design-v2.md 4.3~4.7, F2-11). 목록에서 밀어 들어온다.
+ * - 오른쪽 위 저장. 저장 중에는 입력·뒤로 가기·쓸기를 막는다. 성공하면 목록으로 돌아간다 (진동 success).
+ * - 고친 것이 있으면 뒤로 가기·쓸기·레시피 탭 다시 누르기가 입력 버리기 경고창을 띄운다.
+ * - 다른 탭에 다녀와도 화면이 남으므로 입력값과 오류 문구가 그대로다 (decisions.md 91행).
+ */
+export function RecipeFormScreen(props: RecipeFormScreenProps) {
+  const colors = useColors();
+  const queryClient = useQueryClient();
+  const recipeId = props.mode === "edit" ? props.recipeId : null;
+  const ingredientsQuery = useFormIngredients(props.mode === "add");
+  const editQuery = useRecipeEdit(recipeId);
+
+  const [draft, setDraft] = useState<RecipeDraft | null>(null);
+  const [initial, setInitial] = useState<string | null>(null);
+  const [errors, setErrors] = useState<RecipeFormErrors>(NO_ERRORS);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [activeBusy, setActiveBusy] = useState(false);
+  const [activeFailure, setActiveFailure] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+  const sectionY = useRef(new Map<string, number>());
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const nextLineId = useRef(1);
+
+  const edit = editQuery.data;
+  const ingredients: readonly RecipeFormIngredient[] | undefined =
+    props.mode === "add" ? ingredientsQuery.data : edit?.ingredients;
+
+  // 불러온 값으로 한 번만 채운다 (다시 불러와도 입력하던 값을 덮지 않는다)
+  useEffect(() => {
+    if (draft !== null) return;
+    const loaded =
+      props.mode === "add"
+        ? ingredientsQuery.data === undefined
+          ? null
+          : emptyDraft()
+        : edit === undefined || edit === null
+          ? null
+          : draftFromRecipe(edit.recipe);
+    if (loaded === null) return;
+    nextLineId.current = loaded.lines.length;
+    setDraft(loaded);
+    setInitial(JSON.stringify(loaded));
+  }, [draft, props.mode, ingredientsQuery.data, edit]);
+
+  // 새 재료 묶음이나 맨 위 오류 칸이 그려진 뒤 그 자리로 스크롤한다 (4.4의 5, 4.5)
+  useEffect(() => {
+    if (scrollTarget === null) return;
+    const y = sectionY.current.get(scrollTarget);
+    if (y === undefined) return;
+    scrollRef.current?.scrollTo({ y, animated: true });
+    setScrollTarget(null);
+  });
+
+  useEffect(() => {
+    if (leaving) router.back();
+  }, [leaving]);
+
+  const dirty = draft !== null && JSON.stringify(draft) !== initial;
+  usePreventRemove(
+    (dirty || saving || activeBusy) && !leaving && !discarding,
+    ({ repeat }) => {
+      if (saving || activeBusy) return; // 저장 중에는 떠나지 않는다 (4.6)
+      Alert.alert(
+        "입력한 내용을 버릴까요?",
+        "저장하지 않은 내용이 사라집니다.",
+        [
+          { text: "계속 입력", style: "cancel" },
+          {
+            text: "버리기",
+            style: "destructive",
+            onPress: () => {
+              setDiscarding(true);
+              repeat();
+            },
+          },
+        ],
+      );
+    },
+  );
+
+  function refreshAfterSave() {
+    queryClient.invalidateQueries({ queryKey: RECIPE_LIST_QUERY_KEY });
+    queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY });
+    if (recipeId !== null) {
+      queryClient.invalidateQueries({ queryKey: recipeQueryKey(recipeId) });
+    }
+    // 레시피 이름·쿠팡 검색어는 식단과 장보기에도 보인다
+    queryClient.invalidateQueries({ queryKey: ["week-plan"] });
+    queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
+  }
+
+  async function save() {
+    if (draft === null || ingredients === undefined) return;
+    setSaving(true);
+    setNotice(null);
+    setActiveFailure(null);
+    const input = toFormInput(draft, ingredients, props.mode === "add");
+    const outcome =
+      props.mode === "add"
+        ? await addRecipe(input)
+        : await updateRecipe(props.recipeId, input);
+    setSaving(false);
+    if (outcome.kind === "success") {
+      refreshAfterSave();
+      haptic.success();
+      setLeaving(true);
+      return;
+    }
+    haptic.error();
+    if (outcome.kind === "unexpected") {
+      setNotice(SAVE_FAILED);
+      return;
+    }
+    const refusal = outcome.body;
+    if (refusal.reason === "invalid_input") {
+      const formErrors = toFormErrors(refusal, draft.lines);
+      setErrors(formErrors);
+      setNotice(invalidNotice(refusal));
+      setScrollTarget(firstErrorKey(formErrors, draft.lines));
+      return;
+    }
+    setErrors(NO_ERRORS);
+    setNotice(refusal.reason === "not_found" ? NOT_FOUND : SLOT_LOCKED);
+  }
+
+  async function toggleActive() {
+    if (edit === undefined || edit === null || recipeId === null) return;
+    setActiveBusy(true);
+    setActiveFailure(null);
+    const outcome = await setRecipeActive(recipeId, !edit.recipe.isActive);
+    setActiveBusy(false);
+    if (outcome.kind === "success") {
+      refreshAfterSave();
+      haptic.success();
+      setLeaving(true);
+      return;
+    }
+    haptic.error();
+    setActiveFailure(
+      outcome.kind === "rejected" && outcome.body.reason === "not_found"
+        ? NOT_FOUND
+        : SAVE_FAILED,
+    );
+  }
+
+  const title = props.mode === "add" ? "레시피 추가" : "레시피 수정";
+  const loadFailed =
+    props.mode === "add" ? ingredientsQuery.isError : editQuery.isError;
+  const notFound = props.mode === "edit" && edit === null;
+
+  const header = (
+    <>
+      <Stack.Screen
+        options={{ title, gestureEnabled: !saving && !activeBusy }}
+      />
+      {draft !== null && ingredients !== undefined && !notFound && (
+        <RecipeFormToolbar
+          saving={saving}
+          disabled={activeBusy}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+
+  if (notFound) {
+    return (
+      <>
+        {header}
+        <ReadableScroll testID="recipe-form-screen">
+          <RecipeNotFound />
+        </ReadableScroll>
+      </>
+    );
+  }
+  if (draft === null || ingredients === undefined) {
+    const retry = () =>
+      props.mode === "add" ? ingredientsQuery.refetch() : editQuery.refetch();
+    return (
+      <>
+        {header}
+        <ReadableScroll testID="recipe-form-screen">
+          {loadFailed ? (
+            <LoadError
+              onRetry={retry}
+              retrying={
+                props.mode === "add"
+                  ? ingredientsQuery.isFetching
+                  : editQuery.isFetching
+              }
+            />
+          ) : (
+            <RecipeFormSkeleton />
+          )}
+        </ReadableScroll>
+      </>
+    );
+  }
+
+  const busy = saving || activeBusy;
+
+  return (
+    <>
+      {header}
+      <ScrollView
+        ref={scrollRef}
+        testID="recipe-form-screen"
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: colors.canvas }}
+      >
+        <RecipeForm
+          mode={props.mode}
+          draft={draft}
+          ingredients={ingredients}
+          errors={errors}
+          disabled={busy}
+          onChange={setDraft}
+          onAddLine={() => {
+            const key = `line-${nextLineId.current}`;
+            nextLineId.current += 1;
+            setDraft({ ...draft, lines: [...draft.lines, emptyLine(key)] });
+            setScrollTarget(key);
+          }}
+          onSectionLayout={(key, y) => sectionY.current.set(key, y)}
+          notice={
+            notice === null ? null : (
+              <View style={styles.notice}>
+                <NoticeLine kind="failure" text={notice} />
+              </View>
+            )
+          }
+          activeGroup={
+            props.mode === "edit" && edit ? (
+              <RecipeActiveGroup
+                isActive={edit.recipe.isActive}
+                busy={activeBusy}
+                disabled={saving}
+                failure={activeFailure}
+                onToggle={toggleActive}
+              />
+            ) : null
+          }
+        />
+      </ScrollView>
+      <KeyboardDoneBar />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+});

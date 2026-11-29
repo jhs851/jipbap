@@ -1,13 +1,23 @@
 import { Stack } from "expo-router";
 
-/** 레시피 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1). */
+/**
+ * 레시피 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1).
+ * 목록은 큰 제목, 추가·수정 폼은 밀어 들어오는 화면(작은 제목, 뒤로 버튼 `‹ 레시피`, 4.3).
+ */
 export default function RecipesLayout() {
   return (
-    <Stack>
-      {/* 큰 제목 (스크롤하면 작은 제목으로 접힌다. docs/design-v2.md 1.1) */}
+    <Stack screenOptions={{ headerBackTitle: "레시피" }}>
       <Stack.Screen
         name="index"
         options={{ title: "레시피", headerLargeTitleEnabled: true }}
+      />
+      <Stack.Screen
+        name="new"
+        options={{ title: "레시피 추가", headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="[id]"
+        options={{ title: "레시피 수정", headerLargeTitleEnabled: false }}
       />
     </Stack>
   );

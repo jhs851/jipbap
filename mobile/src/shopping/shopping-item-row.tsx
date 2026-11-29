@@ -13,12 +13,12 @@ import { duration, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { CircleCheck } from "../ui/circle-check";
 import { NoticeLine } from "../ui/notice-line";
+import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { useReduceMotion } from "../ui/use-reduce-motion";
 import { CoupangButton } from "./coupang-button";
 import { formatPurchase, formatUsage, neededLineOf } from "./shopping-format";
 import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
-import { StockCheckPill } from "./stock-check-pill";
 
 type ShoppingItemRowProps = {
   item: ShoppingItemView;
@@ -73,7 +73,7 @@ export function ShoppingItemRow({
 
   const quantity =
     amount === null ? (
-      <StockCheckPill />
+      <OutlinePill label="재고 확인" />
     ) : (
       <Text style={[styles.amount, { color: colors.ink }]}>{amount}</Text>
     );

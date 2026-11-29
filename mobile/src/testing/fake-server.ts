@@ -2,19 +2,24 @@
  * 식단 화면 테스트의 가짜 서버. 앱이 부르는 두 API만 흉내 낸다:
  * `GET /api/week-to-show` (docs/api-v2.md 3장, 판단은 v1 domain 함수 그대로)와 `GET /api/weeks/{weekStart}/plan` (4.1).
  */
-import { weekDates, weekStartOf } from "../../../../domain/date.ts";
-import type { Slot } from "../../../../domain/recipe.ts";
-import type { ShoppingListView } from "../../../../domain/shopping-list-view.ts";
+import { weekDates, weekStartOf } from "../../../domain/date.ts";
+import type { Slot } from "../../../domain/recipe.ts";
+import {
+  buildRecipeListView,
+  type RecipeDetail,
+  type RecipeFormIngredient,
+} from "../../../domain/recipe-pool-view.ts";
+import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import {
   resolveDayToShow,
   resolveWeekToShow,
-} from "../../../../domain/week-to-show.ts";
+} from "../../../domain/week-to-show.ts";
 import {
   type DaySpec,
   makeWeekPlanView,
   recipeIdOf,
   type WeekSpec,
-} from "./plan-fixtures";
+} from "../plan/testing/plan-fixtures";
 
 export const BASE_URL = "http://plan-test.local";
 
@@ -37,6 +42,15 @@ export type FakeServer = {
   shopping: Record<string, ShoppingListView["list"]>;
   /** true면 장보기 읽기가 500 */
   failShopping: boolean;
+  /** 레시피 풀과 폼용 재료 (레시피 화면) */
+  recipes: RecipeDetail[];
+  ingredients: RecipeFormIngredient[];
+  /** true면 레시피 목록 읽기가 500 */
+  failRecipes: boolean;
+  /** 레시피 저장(추가·수정)이 돌려줄 거절 본문 (없으면 저장된다) */
+  recipeRefusal: Record<string, unknown> | null;
+  /** 받은 레시피 저장 본문 */
+  savedRecipeBodies: unknown[];
   /** 외식·스킵 해제 때 들어갈 메뉴와 결과 (없으면 no_recipe_fits) */
   releaseWith: {
     name: string;
@@ -67,6 +81,11 @@ export function createFakeServer(today: string): FakeServer {
     missedDayCount: 0,
     releaseWith: null,
     shopping: {},
+    recipes: [],
+    ingredients: [],
+    failRecipes: false,
+    recipeRefusal: null,
+    savedRecipeBodies: [],
     failShopping: false,
     calls: [],
   };
@@ -104,6 +123,30 @@ export function installFakeServer(server: FakeServer): void {
           return json(200, { ok: false, reason: server.refuseWith });
         }
         return json(200, write(server, method, url.pathname, init?.body));
+      }
+      if (url.pathname === "/api/recipes") {
+        if (server.failRecipes) {
+          return json(500, { ok: false, reason: "unexpected" });
+        }
+        return json(200, {
+          ok: true,
+          view: buildRecipeListView(server.recipes),
+        });
+      }
+      if (url.pathname === "/api/ingredients") {
+        return json(200, { ok: true, view: server.ingredients });
+      }
+      const recipeRead = /^\/api\/recipes\/([^/]+)$/.exec(url.pathname);
+      if (recipeRead !== null) {
+        const recipe = server.recipes.find(
+          (candidate) => String(candidate.id) === recipeRead[1],
+        );
+        return json(
+          200,
+          recipe === undefined
+            ? { ok: false, reason: "not_found" }
+            : { ok: true, view: { recipe, ingredients: server.ingredients } },
+        );
       }
       const shopping = /^\/api\/weeks\/([\d-]+)\/shopping-list$/.exec(
         url.pathname,
@@ -217,6 +260,9 @@ function write(
             },
     };
   }
+  if (path.startsWith("/api/recipes")) {
+    return writeRecipe(server, method, path, body);
+  }
   const check = /^\/api\/weeks\/([\d-]+)\/shopping-checks\/(\d+)$/.exec(path);
   if (method === "PUT" && check !== null) {
     const weekStart = check[1] ?? "";
@@ -303,6 +349,57 @@ function write(
     };
   }
   return { ok: false, reason: "unknown_endpoint" };
+}
+
+/** 레시피 쓰기 흉내: 추가, 수정, 비활성화 (docs/api-v2.md 5.3). 검사는 recipeRefusal로 정한다 */
+function writeRecipe(
+  server: FakeServer,
+  method: string,
+  path: string,
+  body: BodyInit | null | undefined,
+): unknown {
+  const input = JSON.parse(String(body)) as Record<string, unknown>;
+  const active = /^\/api\/recipes\/(\d+)\/active$/.exec(path);
+  if (active !== null) {
+    const recipe = server.recipes.find((item) => item.id === Number(active[1]));
+    if (recipe === undefined) return { ok: false, reason: "not_found" };
+    const isActive = input.isActive === true;
+    server.recipes = server.recipes.map((item) =>
+      item === recipe ? { ...item, isActive } : item,
+    );
+    return { ok: true, isActive };
+  }
+  server.savedRecipeBodies.push(input);
+  if (server.recipeRefusal !== null) return server.recipeRefusal;
+  const fields = {
+    name: String(input.name),
+    mainProtein: (input.mainProtein ?? null) as RecipeDetail["mainProtein"],
+    kcal: Number(input.kcal),
+    proteinG: Number(input.proteinG),
+  };
+  const update = /^\/api\/recipes\/(\d+)$/.exec(path);
+  if (method === "PUT" && update !== null) {
+    const id = Number(update[1]);
+    server.recipes = server.recipes.map((item) =>
+      item.id === id ? { ...item, ...fields } : item,
+    );
+    return { ok: true, recipeId: id };
+  }
+  const id = Math.max(0, ...server.recipes.map((item) => item.id)) + 1;
+  server.recipes = [
+    ...server.recipes,
+    {
+      id,
+      slot: input.slot as RecipeDetail["slot"],
+      ...fields,
+      carbG: null,
+      fatG: null,
+      carbFatEstimated: false,
+      isActive: true,
+      lines: [],
+    },
+  ];
+  return { ok: true, recipeId: id };
 }
 
 const DEFAULT_SNACK = {

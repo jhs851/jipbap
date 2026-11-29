@@ -1,0 +1,137 @@
+/**
+ * 레시피 폼이 들고 있는 입력값과, 그것을 be의 입력(RecipeFormInput)으로 바꾸는 함수 (docs/design-v2.md 4.4·4.5, docs/api-v2.md 5.3. 웹 app/recipes/_form/recipe-draft.ts와 같은 규칙).
+ * 검사는 하지 않는다. 저장을 누르면 서버가 검사한다 (4.4).
+ */
+import type {
+  IngredientCategory,
+  IngredientUnit,
+} from "../../../domain/ingredient.ts";
+import type { MainProtein, Slot } from "../../../domain/recipe.ts";
+import type {
+  RecipeFormInput,
+  RecipeLineInput,
+} from "../../../domain/recipe-input.ts";
+import type {
+  RecipeDetail,
+  RecipeFormIngredient,
+} from "../../../domain/recipe-pool-view.ts";
+
+/** 재료 선택 칸의 값: 고르지 않음(""), 새 재료 만들기("new"), 기존 재료의 id */
+export const NEW_INGREDIENT = "new";
+
+export type LineDraft = {
+  /** 화면에서 줄을 가리키는 고정 이름. 줄을 지우거나 더해도 바뀌지 않는다 (오류 문구의 자리, 포커스) */
+  key: string;
+  choice: string;
+  amount: string;
+  /** 기존 재료의 "고치기"를 눌렀는지. 누른 줄만 검색어를 보낸다 */
+  isEditingQuery: boolean;
+  /** 기존 재료의 고친 검색어, 또는 새 재료의 검색어 */
+  coupangQuery: string;
+  newName: string;
+  category: IngredientCategory | "";
+  unit: IngredientUnit | "";
+};
+
+export type RecipeDraft = {
+  slot: Slot | "";
+  name: string;
+  mainProtein: MainProtein | "";
+  kcal: string;
+  proteinG: string;
+  lines: LineDraft[];
+};
+
+export function emptyLine(key: string): LineDraft {
+  return {
+    key,
+    choice: "",
+    amount: "",
+    isEditingQuery: false,
+    coupangQuery: "",
+    newName: "",
+    category: "",
+    unit: "",
+  };
+}
+
+/** 추가 폼: 아무것도 고르지 않았고 빈 재료 카드 1장으로 시작한다 (4.3) */
+export function emptyDraft(): RecipeDraft {
+  return {
+    slot: "",
+    name: "",
+    mainProtein: "",
+    kcal: "",
+    proteinG: "",
+    lines: [emptyLine("line-0")],
+  };
+}
+
+/** 수정 폼: 저장된 값으로 채운다. 재료 줄은 be가 준 순서(재료 id순) 그대로다 (2026-11-29 결정) */
+export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
+  return {
+    slot: recipe.slot,
+    name: recipe.name,
+    mainProtein: recipe.mainProtein ?? "",
+    kcal: String(recipe.kcal),
+    proteinG: String(recipe.proteinG),
+    lines: recipe.lines.map((line, index) => ({
+      ...emptyLine(`line-${index}`),
+      choice: String(line.ingredientId),
+      amount: line.amount === null ? "" : String(line.amount),
+    })),
+  };
+}
+
+/** 선택 칸에서 고른 기존 재료. 고르지 않았거나 새 재료면 undefined */
+export function chosenIngredient(
+  line: LineDraft,
+  ingredients: readonly RecipeFormIngredient[],
+) {
+  if (line.choice === "" || line.choice === NEW_INGREDIENT) return undefined;
+  return ingredients.find((item) => String(item.id) === line.choice);
+}
+
+function toLineInput(
+  line: LineDraft,
+  ingredients: readonly RecipeFormIngredient[],
+): RecipeLineInput {
+  if (line.choice === NEW_INGREDIENT) {
+    return {
+      kind: "new",
+      name: line.newName,
+      category: line.category || null,
+      unit: line.unit || null,
+      coupangQuery: line.coupangQuery,
+      amount: line.amount,
+    };
+  }
+  const ingredient = chosenIngredient(line, ingredients);
+  return {
+    kind: "existing",
+    ingredientId: line.choice || null,
+    // 분량을 정하지 않는 재료는 고르기 전에 적던 분량이 남아 있어도 언제나 비워 보낸다 (4.4)
+    amount: ingredient?.noAmount ? null : line.amount,
+    // "고치기"를 누른 줄만 보낸다. 생략하면 지금 검색어 그대로다
+    ...(line.isEditingQuery ? { coupangQuery: line.coupangQuery } : {}),
+  };
+}
+
+/**
+ * 폼의 값을 be의 입력으로 바꾼다. 수정에서는 슬롯을 보내지 않는다 (L2: 바꿀 수 없다).
+ * 간식이면 주 단백질을 보내지 않는다 (화면에 그 칸이 없다).
+ */
+export function toFormInput(
+  draft: RecipeDraft,
+  ingredients: readonly RecipeFormIngredient[],
+  includeSlot: boolean,
+): RecipeFormInput {
+  return {
+    ...(includeSlot ? { slot: draft.slot || null } : {}),
+    name: draft.name,
+    mainProtein: draft.slot === "snack" ? null : draft.mainProtein || null,
+    kcal: draft.kcal,
+    proteinG: draft.proteinG,
+    ingredients: draft.lines.map((line) => toLineInput(line, ingredients)),
+  };
+}

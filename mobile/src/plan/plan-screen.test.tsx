@@ -12,7 +12,7 @@ import {
   createFakeServer,
   type FakeServer,
   installFakeServer,
-} from "./testing/fake-server";
+} from "../testing/fake-server";
 
 // 기기에 기억하는 파일 (expo-file-system). 테스트마다 비운다.
 jest.mock("expo-file-system", () => {

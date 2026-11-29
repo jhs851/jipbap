@@ -1,0 +1,72 @@
+import { Children, Fragment, type ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { font, radius, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+
+type FormGroupProps = {
+  /** 머리말 (footnote inkMuted, 묶음과 8, 좌우 32) */
+  header?: string;
+  /** 꼬리말 (footnote inkMuted, 묶음과 8) */
+  footer?: string;
+  children: ReactNode;
+  testID?: string;
+};
+
+/**
+ * 묶음 목록 (docs/design-v2.md 1.7, iOS inset grouped): 화면 좌우 16 안쪽 surface 바탕 둥근 사각형, 칸 사이 가장 얇은 구분선.
+ * 묶음과 묶음 사이 24 (머리말이 있으면 앞 묶음 → 24 → 머리말 → 8 → 묶음).
+ */
+export function FormGroup({
+  header,
+  footer,
+  children,
+  testID,
+}: FormGroupProps) {
+  const colors = useColors();
+  const rows = Children.toArray(children);
+  return (
+    <View style={styles.section} testID={testID}>
+      {header !== undefined && (
+        <Text
+          accessibilityRole="header"
+          style={[styles.caption, styles.header, { color: colors.inkMuted }]}
+        >
+          {header}
+        </Text>
+      )}
+      <View style={[styles.group, { backgroundColor: colors.surface }]}>
+        {rows.map((row, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 칸 순서가 곧 자리다
+          <Fragment key={index}>
+            {index > 0 && (
+              <View
+                style={[styles.separator, { backgroundColor: colors.line }]}
+              />
+            )}
+            {row}
+          </Fragment>
+        ))}
+      </View>
+      {footer !== undefined && (
+        <Text
+          style={[styles.caption, styles.footer, { color: colors.inkMuted }]}
+        >
+          {footer}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginTop: space.lg },
+  caption: { ...font.footnote, paddingHorizontal: space.md * 2 },
+  header: { marginBottom: space.xs },
+  footer: { marginTop: space.xs },
+  group: {
+    marginHorizontal: space.md,
+    borderRadius: radius.group,
+    overflow: "hidden",
+  },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
+});

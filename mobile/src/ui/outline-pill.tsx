@@ -3,13 +3,14 @@ import { borderWidth, font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 
 /**
- * 재고 확인 알약 (docs/design-v2.md 3.3): caption1 ink, 테두리 1 lineStrong, 안쪽 좌우 8·위아래 2, 모서리 반지름 = 높이의 절반.
+ * 알약 표시 (docs/design-v2.md 3.3 재고 확인, 4.1 비활성): caption1 ink, 테두리 1 lineStrong,
+ * 안쪽 좌우 8·위아래 2, 모서리 반지름 = 높이의 절반.
  */
-export function StockCheckPill() {
+export function OutlinePill({ label }: { label: string }) {
   const colors = useColors();
   return (
     <View style={[styles.pill, { borderColor: colors.lineStrong }]}>
-      <Text style={[styles.text, { color: colors.ink }]}>재고 확인</Text>
+      <Text style={[styles.text, { color: colors.ink }]}>{label}</Text>
     </View>
   );
 }

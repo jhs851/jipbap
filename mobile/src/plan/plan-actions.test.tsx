@@ -9,13 +9,13 @@ import {
   within,
 } from "expo-router/testing-library";
 import { Alert } from "react-native";
-import { showOptionsSheet } from "../ui/show-options-sheet";
-import type { PlanHeaderToolbar } from "./plan-header-toolbar";
 import {
   createFakeServer,
   type FakeServer,
   installFakeServer,
-} from "./testing/fake-server";
+} from "../testing/fake-server";
+import { showOptionsSheet } from "../ui/show-options-sheet";
+import type { PlanHeaderToolbar } from "./plan-header-toolbar";
 
 // 기기에 기억하는 파일 (expo-file-system). 이 테스트는 기억을 보지 않으므로 비어 있게 둔다.
 jest.mock("expo-file-system", () => ({

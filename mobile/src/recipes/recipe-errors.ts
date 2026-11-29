@@ -1,0 +1,121 @@
+/**
+ * 입력 거절의 오류 코드를 문구로 바꾼다 (docs/design-v2.md 4.5 = v1 docs/design.md 4.4의 표 그대로).
+ * 재료 줄의 오류는 줄 번호 대신 줄의 고정 이름(key)에 붙인다 (다음 저장 전에 줄을 지우거나 더해도 문구가 엉뚱한 줄로 가지 않게).
+ */
+import type {
+  RecipeErrorCode,
+  RecipeField,
+  RecipeInputRefusal,
+  RecipeLineField,
+} from "../../../domain/recipe-input.ts";
+import type { LineDraft } from "./recipe-draft";
+
+const UNKNOWN_CODE = "이 항목을 확인해 주세요.";
+const KCAL_INVALID = "칼로리는 1 이상의 숫자로 입력해 주세요.";
+const PROTEIN_INVALID = "단백질은 0 이상의 숫자로 입력해 주세요.";
+const AMOUNT_INVALID = "분량은 0보다 큰 숫자로 입력해 주세요.";
+
+type Messages = Partial<Record<RecipeErrorCode, string>>;
+
+const FIELD_MESSAGES: Record<RecipeField, Messages> = {
+  slot: { required: "슬롯을 골라 주세요." },
+  name: { required: "이름을 입력해 주세요." },
+  mainProtein: { required: "주 단백질을 골라 주세요." },
+  kcal: {
+    required: "칼로리를 입력해 주세요.",
+    not_integer: KCAL_INVALID,
+    out_of_range: KCAL_INVALID,
+  },
+  proteinG: {
+    required: "단백질을 입력해 주세요.",
+    not_integer: PROTEIN_INVALID,
+    out_of_range: PROTEIN_INVALID,
+  },
+  ingredients: { required: "재료를 1개 이상 넣어 주세요." },
+};
+
+const LINE_MESSAGES: Record<RecipeLineField, Messages> = {
+  ingredient: {
+    required: "재료를 골라 주세요.",
+    duplicate: "같은 재료가 이미 있습니다. 한 줄로 합쳐 주세요.",
+  },
+  amount: {
+    required: AMOUNT_INVALID,
+    not_number: AMOUNT_INVALID,
+    out_of_range: AMOUNT_INVALID,
+    too_precise: "분량은 소수 둘째 자리까지 입력해 주세요.",
+    not_allowed: "이 재료는 분량을 정하지 않습니다. 다시 저장해 주세요.",
+  },
+  newName: {
+    required: "새 재료의 이름을 입력해 주세요.",
+    name_taken: "같은 이름의 재료가 이미 있습니다. 목록에서 골라 주세요.",
+    duplicate: "같은 이름의 새 재료가 위 줄에 있습니다. 한 줄로 합쳐 주세요.",
+  },
+  category: {
+    required: "카테고리를 골라 주세요.",
+    invalid_choice: "카테고리를 골라 주세요.",
+  },
+  unit: {
+    required: "단위를 골라 주세요.",
+    invalid_choice: "단위를 골라 주세요.",
+  },
+  coupangQuery: {},
+};
+
+export type FieldMessages = Partial<Record<RecipeField, string>>;
+export type LineMessages = Partial<Record<RecipeLineField, string>>;
+
+export type RecipeFormErrors = {
+  fields: FieldMessages;
+  /** 줄의 key → 항목별 문구 */
+  lines: Record<string, LineMessages>;
+};
+
+export const NO_ERRORS: RecipeFormErrors = { fields: {}, lines: {} };
+
+export function toFormErrors(
+  refusal: RecipeInputRefusal,
+  lines: readonly LineDraft[],
+): RecipeFormErrors {
+  const fields: FieldMessages = {};
+  for (const { field, code } of refusal.errors) {
+    fields[field] = FIELD_MESSAGES[field][code] ?? UNKNOWN_CODE;
+  }
+  const byLine: Record<string, LineMessages> = {};
+  for (const { line, field, code } of refusal.lineErrors) {
+    const key = lines[line]?.key;
+    if (key === undefined) continue;
+    byLine[key] = {
+      ...byLine[key],
+      [field]: LINE_MESSAGES[field][code] ?? UNKNOWN_CODE,
+    };
+  }
+  return { fields, lines: byLine };
+}
+
+/** 폼 맨 위의 실패 알림 (4.5) */
+export function invalidNotice(refusal: RecipeInputRefusal): string {
+  const count = refusal.errors.length + refusal.lineErrors.length;
+  return `입력을 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`;
+}
+
+/** 화면 위에서 아래 순서의 맨 위 오류 자리 (스크롤·포커스 대상). 레시피 항목 → 재료 0개 → 재료 줄 */
+export function firstErrorKey(
+  errors: RecipeFormErrors,
+  lines: readonly LineDraft[],
+): string | null {
+  const order: RecipeField[] = [
+    "slot",
+    "name",
+    "mainProtein",
+    "kcal",
+    "proteinG",
+    "ingredients",
+  ];
+  const field = order.find((name) => errors.fields[name] !== undefined);
+  if (field !== undefined) return field;
+  const line = lines.find(
+    (candidate) => errors.lines[candidate.key] !== undefined,
+  );
+  return line === undefined ? null : line.key;
+}

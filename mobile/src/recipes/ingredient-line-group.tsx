@@ -1,0 +1,272 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  INGREDIENT_CATEGORIES,
+  INGREDIENT_UNITS,
+  type IngredientCategory,
+  type IngredientUnit,
+} from "../../../domain/ingredient.ts";
+import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { CATEGORY_LABELS } from "../shopping/shopping-format";
+import { font, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { FormFieldError } from "../ui/form-field-error";
+import { FormGroup } from "../ui/form-group";
+import { NumberInputRow } from "../ui/number-input-row";
+import { SelectRow } from "../ui/select-row";
+import { SfSymbol } from "../ui/sf-symbol";
+import { TextButton } from "../ui/text-button";
+import { TextInputRow } from "../ui/text-input-row";
+import {
+  chosenIngredient,
+  type LineDraft,
+  NEW_INGREDIENT,
+} from "./recipe-draft";
+import type { LineMessages } from "./recipe-errors";
+
+type IngredientLineGroupProps = {
+  /** 1부터 센 번호 (머리말 "재료 {n}") */
+  number: number;
+  line: LineDraft;
+  ingredients: readonly RecipeFormIngredient[];
+  errors: LineMessages;
+  disabled: boolean;
+  onChange: (patch: Partial<LineDraft>) => void;
+  onRemove: () => void;
+};
+
+/**
+ * 재료 묶음 하나 (docs/design-v2.md 4.4의 4).
+ * 기존 재료: 재료 → 분량(또는 분량 없음 · 상시 재고) → 쿠팡 검색어(고치기) → 재료 빼기.
+ * 새 재료: 재료(새 재료) → 새 재료 이름 → 카테고리 → 단위 → 쿠팡 검색어 → 분량 → 재료 빼기.
+ */
+export function IngredientLineGroup({
+  number,
+  line,
+  ingredients,
+  errors,
+  disabled,
+  onChange,
+  onRemove,
+}: IngredientLineGroupProps) {
+  const colors = useColors();
+  const prefix = `재료 ${number}`;
+  const isNew = line.choice === NEW_INGREDIENT;
+  const chosen = chosenIngredient(line, ingredients);
+  const choiceLabel = isNew ? "새 재료" : (chosen?.name ?? null);
+  const unit = isNew ? line.unit || null : (chosen?.unit ?? null);
+
+  const choiceRow = (
+    <SelectRow
+      key="ingredient"
+      label="재료"
+      accessibilityLabel={`${prefix} 재료`}
+      valueLabel={choiceLabel}
+      disabled={disabled}
+      invalid={errors.ingredient !== undefined}
+      options={[
+        { label: "새 재료 만들기", value: NEW_INGREDIENT, icon: "plus" },
+        ...ingredients.map((item) => ({
+          label: item.name,
+          value: String(item.id),
+        })),
+      ]}
+      onSelect={(choice) =>
+        onChange({ choice, isEditingQuery: false, coupangQuery: "" })
+      }
+    />
+  );
+
+  const amountRow =
+    chosen?.noAmount === true ? (
+      <View key="amount" style={styles.staticRow}>
+        <Text style={[styles.label, { color: colors.ink }]}>분량</Text>
+        <Text style={[styles.staticValue, { color: colors.inkMuted }]}>
+          분량 없음 · 상시 재고
+        </Text>
+      </View>
+    ) : (
+      <NumberInputRow
+        key="amount"
+        label="분량"
+        accessibilityLabel={`${prefix} 분량`}
+        value={line.amount}
+        onChangeText={(amount) => onChange({ amount })}
+        unit={unit}
+        decimal
+        editable={!disabled}
+        invalid={errors.amount !== undefined}
+      />
+    );
+
+  const removeLabel =
+    chosen !== undefined ? `${chosen.name} 빼기` : `${prefix} 빼기`;
+  const removeRow = (
+    <Pressable
+      key="remove"
+      accessibilityRole="button"
+      accessibilityLabel={removeLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onRemove}
+      style={({ pressed }) => [
+        styles.actionRow,
+        pressed && { backgroundColor: colors.surfaceMuted },
+      ]}
+    >
+      <SfSymbol
+        name="minus.circle.fill"
+        size={font.body.fontSize}
+        color={colors.danger}
+      />
+      <Text style={[styles.actionText, { color: colors.danger }]}>
+        재료 빼기
+      </Text>
+    </Pressable>
+  );
+
+  const rows = isNew
+    ? [
+        choiceRow,
+        errorRow("ingredient", errors.ingredient),
+        <TextInputRow
+          key="newName"
+          accessibilityLabel={`${prefix} 새 재료 이름`}
+          placeholder="새 재료 이름"
+          value={line.newName}
+          onChangeText={(newName) => onChange({ newName })}
+          editable={!disabled}
+          invalid={errors.newName !== undefined}
+        />,
+        errorRow("newName", errors.newName),
+        <SelectRow
+          key="category"
+          label="카테고리"
+          accessibilityLabel={`${prefix} 카테고리`}
+          valueLabel={
+            line.category === "" ? null : CATEGORY_LABELS[line.category]
+          }
+          disabled={disabled}
+          invalid={errors.category !== undefined}
+          options={INGREDIENT_CATEGORIES.map((category) => ({
+            label: CATEGORY_LABELS[category],
+            value: category,
+          }))}
+          onSelect={(category) =>
+            onChange({ category: category as IngredientCategory })
+          }
+        />,
+        errorRow("category", errors.category),
+        <SelectRow
+          key="unit"
+          label="단위"
+          accessibilityLabel={`${prefix} 단위`}
+          valueLabel={line.unit === "" ? null : line.unit}
+          disabled={disabled}
+          invalid={errors.unit !== undefined}
+          options={INGREDIENT_UNITS.map((item) => ({
+            label: item,
+            value: item,
+          }))}
+          onSelect={(picked) => onChange({ unit: picked as IngredientUnit })}
+        />,
+        errorRow("unit", errors.unit),
+        <TextInputRow
+          key="coupangQuery"
+          accessibilityLabel={`${prefix} 쿠팡 검색어`}
+          placeholder="비우면 재료 이름으로 검색"
+          value={line.coupangQuery}
+          onChangeText={(coupangQuery) => onChange({ coupangQuery })}
+          editable={!disabled}
+        />,
+        amountRow,
+        errorRow("amount", errors.amount),
+        removeRow,
+      ]
+    : [
+        choiceRow,
+        errorRow("ingredient", errors.ingredient),
+        amountRow,
+        errorRow("amount", errors.amount),
+        ...(chosen === undefined
+          ? []
+          : line.isEditingQuery
+            ? [
+                <TextInputRow
+                  key="coupangQuery"
+                  accessibilityLabel={`${prefix} 쿠팡 검색어`}
+                  placeholder="쿠팡 검색어"
+                  value={line.coupangQuery}
+                  onChangeText={(coupangQuery) => onChange({ coupangQuery })}
+                  editable={!disabled}
+                  autoFocus
+                />,
+                <Text
+                  key="queryHelp"
+                  style={[styles.help, { color: colors.inkMuted }]}
+                >
+                  이 재료를 쓰는 모든 레시피의 장보기 링크에 적용됩니다. 비우면
+                  재료 이름으로 검색합니다.
+                </Text>,
+              ]
+            : [
+                <View key="coupangQuery" style={styles.staticRow}>
+                  <Text style={[styles.label, { color: colors.ink }]}>
+                    쿠팡 검색어
+                  </Text>
+                  <Text
+                    style={[styles.staticValue, { color: colors.inkMuted }]}
+                  >
+                    {chosen.coupangQuery}
+                  </Text>
+                  <TextButton
+                    label="고치기"
+                    textStyle="subheadline"
+                    onPress={() =>
+                      onChange({
+                        isEditingQuery: true,
+                        coupangQuery: chosen.coupangQuery,
+                      })
+                    }
+                  />
+                </View>,
+              ]),
+        removeRow,
+      ];
+
+  return (
+    <FormGroup header={prefix} testID={`ingredient-line-${line.key}`}>
+      {rows.filter((row) => row !== null)}
+    </FormGroup>
+  );
+}
+
+function errorRow(key: string, message: string | undefined) {
+  return message === undefined ? null : (
+    <FormFieldError key={`${key}-error`} message={message} />
+  );
+}
+
+const styles = StyleSheet.create({
+  staticRow: {
+    minHeight: size.row,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingHorizontal: space.md,
+  },
+  label: { ...font.body },
+  staticValue: { ...font.body, flex: 1, textAlign: "right" },
+  actionRow: {
+    minHeight: size.row,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingHorizontal: space.md,
+  },
+  actionText: { ...font.body },
+  help: {
+    ...font.footnote,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+});
