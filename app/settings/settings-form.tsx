@@ -1,6 +1,5 @@
 "use client";
 
-import { Info } from "lucide-react";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { Settings } from "@/domain/settings";
 import type {
@@ -18,6 +17,7 @@ import { CheatSlotChoice } from "./cheat-slot-choice";
 import { NumberField } from "./number-field";
 import { SettingsCard } from "./settings-card";
 import { type SettingsFormValues, toFormValues } from "./settings-form-values";
+import { SettingsGuideBox } from "./settings-guide-box";
 import {
   fieldErrorText,
   SETTINGS_INVALID_NOTICE,
@@ -177,17 +177,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
           onValueChange={(value) => change("cheatSlot", value)}
         />
       </SettingsCard>
-      <p className="flex items-start gap-2 rounded-control bg-surface-muted p-3 text-caption text-ink-muted">
-        {/* 아이콘을 첫 줄 글자 높이(20)의 가운데에 둔다 */}
-        <span className="flex h-5 shrink-0 items-center">
-          <Info aria-hidden="true" className="size-4" />
-        </span>
-        <span>
-          설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다. 다음에 새로 짤
-          때부터 반영됩니다. 하루 합계의 상태 표시는 바뀐 기준으로 바로 다시
-          판정됩니다.
-        </span>
-      </p>
+      <SettingsGuideBox />
       <div className="flex flex-col gap-2">
         <button
           type="submit"
