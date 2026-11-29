@@ -1,0 +1,37 @@
+# F2-09 1번(v1 F-07 1·2·4번): 목살을 집에 있음으로 체크하면 집에 있음 묶음으로 가고, 해제하면 돌아온다. 합산 내역을 펼치고 접는다.
+# 2번(진동)은 실기기 확인이다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-08.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-09 1번 집에 있음 체크와 합산 내역
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨'
+    timeout: 20000
+# 합산 내역 펼치기·접기
+- tapOn: "목살 .*, 합산 내역"
+- assertVisible: '월 점심 · 제육볶음 \+ 밥 · .*'
+- takeScreenshot: f2-09-1-breakdown
+- tapOn: "목살 .*, 합산 내역"
+- assertNotVisible: '월 점심 · 제육볶음 \+ 밥 · .*'
+# 체크하면 집에 있음 묶음으로
+- tapOn: "목살 집에 있음"
+- scrollUntilVisible:
+    element: "집에 있음 1"
+    direction: DOWN
+- takeScreenshot: f2-09-1-checked
+# 앱을 다시 열어도 남는다 (서버 저장)
+- stopApp
+- launchApp
+- tapOn: "장보기"
+- scrollUntilVisible:
+    element: "집에 있음 1"
+    direction: DOWN
+# 해제하면 돌아온다
+- tapOn: "목살 집에 있음"
+- assertNotVisible: "집에 있음 1"

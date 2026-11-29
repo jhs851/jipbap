@@ -1,0 +1,62 @@
+/**
+ * 장보기 화면의 표시용 글자 (docs/design-v2.md 3.3 = v1 docs/design.md 3.3·1.11). 값은 서버가 준 그대로 쓰고 다시 계산하지 않는다.
+ * 판 표기인지는 재료 이름이 아니라 `purchase.packs`가 있는지로만 가른다.
+ */
+import type {
+  IngredientCategory,
+  IngredientUnit,
+} from "../../../domain/ingredient.ts";
+import type { Purchase } from "../../../domain/purchase.ts";
+import type { ShoppingUsage } from "../../../domain/shopping-breakdown.ts";
+import { formatNumber, SLOT_LABELS, WEEKDAY_SHORT } from "../plan/plan-format";
+
+export const CATEGORY_LABELS: Record<IngredientCategory, string> = {
+  protein: "단백질",
+  carb: "탄수화물",
+  veg_seasoning: "채소·양념",
+};
+
+/** 소수는 필요한 자리까지만 (`3.5모`). 서버 값은 소수 둘째 자리까지다 */
+function formatDecimal(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  const [whole = "0", fraction] = String(rounded).split(".");
+  const grouped = formatNumber(Number(whole));
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}
+
+/** 수량: g만 띄운다 (`530 g`, `4모`, `12개`, `20쪽`) */
+export function formatAmount(amount: number, unit: IngredientUnit): string {
+  const number = formatDecimal(amount);
+  return unit === "g" ? `${number} g` : `${number}${unit}`;
+}
+
+/** 살 양: 판이 있으면 `10구 1판 + 15구 1판`, 없으면 수량 */
+export function formatPurchase(
+  purchase: Purchase,
+  unit: IngredientUnit,
+): string {
+  if (purchase.packs === null) return formatAmount(purchase.amount, unit);
+  return purchase.packs
+    .map((pack) => `${pack.size}구 ${pack.count}판`)
+    .join(" + ");
+}
+
+/** 필요량 줄: 필요량과 구매량이 다를 때만 (`필요 3.5모 → 4모 구매`) */
+export function neededLineOf(
+  neededAmount: number,
+  purchase: Purchase,
+  unit: IngredientUnit,
+): string | null {
+  if (neededAmount === purchase.amount) return null;
+  return `필요 ${formatAmount(neededAmount, unit)} → ${formatPurchase(purchase, unit)} 구매`;
+}
+
+/** 합산 내역 한 줄: `월 저녁 · 돼지 목살 구이 + 밥 · 200 g`. 분량이 없으면 끝의 분량을 뺀다 */
+export function formatUsage(
+  usage: ShoppingUsage,
+  unit: IngredientUnit | null,
+): string {
+  const meal = `${WEEKDAY_SHORT[usage.weekday]} ${SLOT_LABELS[usage.slot]} · ${usage.recipeName}`;
+  if (usage.amount === null || unit === null) return meal;
+  return `${meal} · ${formatAmount(usage.amount, unit)}`;
+}

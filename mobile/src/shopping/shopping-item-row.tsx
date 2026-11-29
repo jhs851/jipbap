@@ -1,0 +1,173 @@
+import type { Ref } from "react";
+import {
+  type HostInstance,
+  LayoutAnimation,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
+import { duration, font, fontScale, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { CircleCheck } from "../ui/circle-check";
+import { NoticeLine } from "../ui/notice-line";
+import { SfSymbol } from "../ui/sf-symbol";
+import { useReduceMotion } from "../ui/use-reduce-motion";
+import { CoupangButton } from "./coupang-button";
+import { formatPurchase, formatUsage, neededLineOf } from "./shopping-format";
+import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
+import { StockCheckPill } from "./stock-check-pill";
+
+type ShoppingItemRowProps = {
+  item: ShoppingItemView;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  opened: boolean;
+  onOpenCoupang: () => void;
+  readOnly: boolean;
+  onCheck: () => void;
+  notice: string | null;
+  checkRef: Ref<HostInstance>;
+};
+
+/**
+ * 살 목록의 품목 칸 (docs/design-v2.md 3.3): 체크 + 이름 + 살 양(또는 재고 확인) + 펼침 화살표,
+ * 필요량 줄, 펼친 합산 내역, 쿠팡 버튼(폭 전체). 칸 안쪽 위아래 12·좌우 16.
+ */
+export function ShoppingItemRow({
+  item,
+  expanded,
+  onToggleExpanded,
+  opened,
+  onOpenCoupang,
+  readOnly,
+  onCheck,
+  notice,
+  checkRef,
+}: ShoppingItemRowProps) {
+  const colors = useColors();
+  const reduceMotion = useReduceMotion();
+  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const amount =
+    item.kind === "quantity" ? formatPurchase(item.purchase, item.unit) : null;
+  const needed =
+    item.kind === "quantity"
+      ? neededLineOf(item.neededAmount, item.purchase, item.unit)
+      : null;
+  const expandable = item.usages.length > 0;
+
+  function toggle() {
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(
+          duration.fold,
+          LayoutAnimation.Types.easeInEaseOut,
+          LayoutAnimation.Properties.opacity,
+        ),
+      );
+    }
+    onToggleExpanded();
+  }
+
+  const quantity =
+    amount === null ? (
+      <StockCheckPill />
+    ) : (
+      <Text style={[styles.amount, { color: colors.ink }]}>{amount}</Text>
+    );
+
+  const head = (
+    <View style={[styles.head, stacked && styles.headStacked]}>
+      <Text style={[styles.name, { color: colors.ink }]}>{item.name}</Text>
+      <View style={styles.headEnd}>
+        {quantity}
+        {expandable && (
+          <SfSymbol
+            name={expanded ? "chevron.up" : "chevron.down"}
+            size={size.iconSmall}
+            color={colors.inkMuted}
+          />
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.row} testID={`shopping-item-${item.ingredientId}`}>
+      <View style={styles.firstLine}>
+        <CircleCheck
+          ref={checkRef}
+          label={`${item.name} 집에 있음`}
+          checked={false}
+          disabled={readOnly}
+          onPress={onCheck}
+        />
+        {expandable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name} ${amount ?? "재고 확인"}, 합산 내역`}
+            accessibilityState={{ expanded }}
+            onPress={toggle}
+            style={styles.headPress}
+          >
+            {head}
+          </Pressable>
+        ) : (
+          <View style={styles.headPress}>{head}</View>
+        )}
+      </View>
+      {needed !== null && (
+        <Text style={[styles.sub, styles.indent, { color: colors.inkMuted }]}>
+          {needed}
+        </Text>
+      )}
+      {expanded &&
+        item.usages.map((usage) => (
+          <Text
+            key={`${usage.date}-${usage.slot}`}
+            style={[styles.sub, styles.indent, { color: colors.inkMuted }]}
+          >
+            {formatUsage(usage, item.unit)}
+          </Text>
+        ))}
+      {notice !== null && (
+        <View style={styles.notice}>
+          <NoticeLine kind="failure" text={notice} />
+        </View>
+      )}
+      <View style={styles.button}>
+        <CoupangButton
+          itemName={item.name}
+          opened={opened}
+          onPress={onOpenCoupang}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { paddingVertical: space.sm, paddingHorizontal: space.md },
+  firstLine: {
+    minHeight: FIRST_LINE_MIN_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  headPress: { flex: 1 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+  },
+  headStacked: { flexDirection: "column", alignItems: "flex-start" },
+  name: { ...font.headline, flexGrow: 1, flexShrink: 1 },
+  headEnd: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  amount: { ...font.headline, fontVariant: ["tabular-nums"] },
+  sub: { ...font.subheadline, marginTop: space.xxs },
+  indent: { marginLeft: NAME_INDENT },
+  notice: { marginTop: space.xxs },
+  button: { marginTop: space.xs },
+});

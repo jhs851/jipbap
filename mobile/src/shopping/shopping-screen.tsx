@@ -1,0 +1,140 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { REFRESH_FAILED } from "../plan/plan-messages";
+import { space } from "../theme/tokens";
+import { LoadError } from "../ui/load-error";
+import { NoticeLine } from "../ui/notice-line";
+import { ReadableScroll } from "../ui/readable-scroll";
+import { useViewedWeek } from "../viewed-week/viewed-week-context";
+import { NoConfirmedPlan } from "./no-confirmed-plan";
+import { ShoppingHeader } from "./shopping-header";
+import { ShoppingListBoard } from "./shopping-list-board";
+import { ShoppingSkeleton } from "./shopping-skeleton";
+import { useShoppingChecks } from "./use-shopping-checks";
+import { useShoppingList } from "./use-shopping-list";
+
+/**
+ * 장보기 화면 (docs/design-v2.md 3장, F2-08·F2-09). 보던 주의 목록이다 (식단 탭과 같은 주, 1.3·3.1).
+ * 구매량·합산 내역·쿠팡 주소는 서버 값 그대로 그린다. 넓은 배치에서도 한 칸이다 (3.9).
+ */
+export function ShoppingScreen() {
+  const { viewed, phase, retry } = useViewedWeek();
+  const query = useShoppingList(viewed?.weekStart ?? null);
+  const checks = useShoppingChecks(viewed?.weekStart ?? "");
+  const [pulling, setPulling] = useState(false);
+  const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
+  const errorAtRef = useRef(0);
+  const clearRef = useRef(checks.clearNotices);
+  const view = query.data;
+  const loading = viewed !== null && view === undefined && !query.isError;
+
+  useEffect(() => {
+    errorAtRef.current = query.errorUpdatedAt;
+    clearRef.current = checks.clearNotices;
+  });
+
+  useEffect(() => {
+    if (loading) AccessibilityInfo.announceForAccessibility("불러오는 중");
+  }, [loading]);
+
+  // 화면을 떠나면 알림 줄을 지운다 (1.11)
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setDismissedErrorAt(errorAtRef.current);
+        clearRef.current();
+      },
+      [],
+    ),
+  );
+
+  async function refresh() {
+    setPulling(true);
+    await query.refetch();
+    setPulling(false);
+  }
+
+  if (viewed === null && phase === "failed") {
+    return (
+      <ReadableScroll testID="shopping-screen" onRefresh={retry}>
+        <LoadError onRetry={retry} retrying={false} />
+      </ReadableScroll>
+    );
+  }
+  if (view === undefined && query.isError) {
+    return (
+      <ReadableScroll
+        testID="shopping-screen"
+        onRefresh={refresh}
+        refreshing={pulling}
+      >
+        <LoadError
+          onRetry={() => query.refetch()}
+          retrying={query.isFetching}
+        />
+      </ReadableScroll>
+    );
+  }
+  if (view === undefined) {
+    return (
+      <ReadableScroll testID="shopping-screen">
+        <ShoppingSkeleton />
+      </ReadableScroll>
+    );
+  }
+
+  const refreshFailed =
+    query.isError && query.errorUpdatedAt !== dismissedErrorAt;
+  const items = view.list?.categories.flatMap((category) => category.items);
+  const counts =
+    items === undefined
+      ? null
+      : {
+          buy: items.filter(
+            (item) => item.kind === "quantity" && !checks.haveAtHomeOf(item),
+          ).length,
+          stock: items.filter(
+            (item) => item.kind === "stock_check" && !checks.haveAtHomeOf(item),
+          ).length,
+          home: items.filter((item) => checks.haveAtHomeOf(item)).length,
+        };
+
+  return (
+    <ReadableScroll
+      testID="shopping-screen"
+      onRefresh={refresh}
+      refreshing={pulling}
+    >
+      {refreshFailed && (
+        <View style={styles.notice}>
+          <NoticeLine
+            kind="failure"
+            text={REFRESH_FAILED}
+            action={{ label: "다시 시도", onPress: () => query.refetch() }}
+          />
+        </View>
+      )}
+      <ShoppingHeader view={view} counts={counts} />
+      {view.list === null ? (
+        <NoConfirmedPlan past={view.period === "past"} />
+      ) : (
+        <ShoppingListBoard
+          // 주나 오늘이 바뀌면 펼친 합산 내역을 남기지 않는다
+          key={`${view.weekStart}/${view.today}`}
+          weekStart={view.weekStart}
+          today={view.today}
+          categories={view.list.categories}
+          readOnly={view.period === "past"}
+          haveAtHomeOf={checks.haveAtHomeOf}
+          noticeOf={checks.noticeOf}
+          onToggleCheck={checks.toggle}
+        />
+      )}
+    </ReadableScroll>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+});

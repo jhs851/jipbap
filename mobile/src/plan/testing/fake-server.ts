@@ -4,6 +4,7 @@
  */
 import { weekDates, weekStartOf } from "../../../../domain/date.ts";
 import type { Slot } from "../../../../domain/recipe.ts";
+import type { ShoppingListView } from "../../../../domain/shopping-list-view.ts";
 import {
   resolveDayToShow,
   resolveWeekToShow,
@@ -32,6 +33,10 @@ export type FakeServer = {
   refuseWith: string | null;
   /** 새로 짜기가 돌려줄 기준을 못 맞춘 날 수 */
   missedDayCount: number;
+  /** 주마다 장보기 목록 (없으면 확정된 식단 없음) */
+  shopping: Record<string, ShoppingListView["list"]>;
+  /** true면 장보기 읽기가 500 */
+  failShopping: boolean;
   /** 외식·스킵 해제 때 들어갈 메뉴와 결과 (없으면 no_recipe_fits) */
   releaseWith: {
     name: string;
@@ -61,6 +66,8 @@ export function createFakeServer(today: string): FakeServer {
     refuseWith: null,
     missedDayCount: 0,
     releaseWith: null,
+    shopping: {},
+    failShopping: false,
     calls: [],
   };
 }
@@ -97,6 +104,26 @@ export function installFakeServer(server: FakeServer): void {
           return json(200, { ok: false, reason: server.refuseWith });
         }
         return json(200, write(server, method, url.pathname, init?.body));
+      }
+      const shopping = /^\/api\/weeks\/([\d-]+)\/shopping-list$/.exec(
+        url.pathname,
+      );
+      if (shopping !== null) {
+        if (server.failShopping) {
+          return json(500, { ok: false, reason: "unexpected" });
+        }
+        const weekStart = shopping[1] ?? "";
+        const plan = makeWeekPlanView(weekStart, server.today, null);
+        return json(200, {
+          ok: true,
+          view: {
+            weekStart,
+            today: server.today,
+            period: plan.period,
+            weeksFromToday: plan.weeksFromToday,
+            list: server.shopping[weekStart] ?? null,
+          },
+        });
       }
       const match = /^\/api\/weeks\/([\d-]+)\/plan$/.exec(url.pathname);
       if (match !== null) {
@@ -189,6 +216,25 @@ function write(
               },
             },
     };
+  }
+  const check = /^\/api\/weeks\/([\d-]+)\/shopping-checks\/(\d+)$/.exec(path);
+  if (method === "PUT" && check !== null) {
+    const weekStart = check[1] ?? "";
+    const ingredientId = Number(check[2]);
+    const { haveAtHome } = JSON.parse(String(body)) as { haveAtHome: boolean };
+    const list = server.shopping[weekStart];
+    if (list === null || list === undefined) {
+      return { ok: false, reason: "no_confirmed_plan" };
+    }
+    server.shopping[weekStart] = {
+      categories: list.categories.map((category) => ({
+        ...category,
+        items: category.items.map((item) =>
+          item.ingredientId === ingredientId ? { ...item, haveAtHome } : item,
+        ),
+      })),
+    };
+    return { ok: true };
   }
   const out = /^\/api\/meals\/([\d-]+)\/(lunch|snack|dinner)\/out$/.exec(path);
   if (out !== null) {

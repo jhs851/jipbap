@@ -1,0 +1,35 @@
+# F2-08 1번(v1 F-06 1·7·8번, F-13 1~4번)·3번: 장보기 탭은 보던 주의 목록. 세 묶음, 쿠팡 버튼을 누르면 앱 밖으로 열리고
+# 돌아오면 "열어봄". 수요일 저녁을 외식으로 둔 주에는 연어가 없다. 2번(쿠팡 앱으로 넘어감)은 실기기 확인이다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-08.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-08 1번 3번 장보기 목록과 열어봄
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨'
+    timeout: 20000
+- assertVisible: "단백질"
+- assertVisible: "목살 집에 있음"
+- assertNotVisible: "연어.*"
+- takeScreenshot: f2-08-1-list
+- assertNotVisible: ".*열어봄.*"
+- tapOn: "목살 쿠팡에서 찾기"
+# 쿠팡(시뮬레이터에서는 Safari)에 다녀온다
+- launchApp
+- extendedWaitUntil:
+    visible: "목살 열어봄, 쿠팡에서 다시 찾기"
+    timeout: 20000
+- assertVisible: "목살 집에 있음"
+- takeScreenshot: f2-08-1-opened
+# 앱을 완전히 닫았다 열어도 같은 날이면 남는다 (F-13 3번)
+- stopApp
+- launchApp
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: "목살 열어봄, 쿠팡에서 다시 찾기"
+    timeout: 20000

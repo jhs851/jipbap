@@ -547,9 +547,12 @@ describe("F2-03 공통: 로딩·오류·다시 불러오기 (design-v2 1.11, 2.1
     server.failWeekToShow = true;
     await renderRouter(APP_DIR);
 
-    await screen.findByText("화면을 불러오지 못했습니다");
+    // 식단·장보기 탭이 모두 오류 화면이다. 식단 쪽(먼저 그려진 것)의 다시 시도를 누른다
+    await screen.findAllByText("화면을 불러오지 못했습니다");
     server.failWeekToShow = false;
-    await fireEvent.press(screen.getByRole("button", { name: "다시 시도" }));
+    await fireEvent.press(
+      screen.getAllByRole("button", { name: "다시 시도" })[0],
+    );
     await screen.findByTestId("day-row");
   });
 
