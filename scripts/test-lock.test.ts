@@ -138,10 +138,19 @@ function runLocked(command: string[]) {
   return { child, done };
 }
 
+/** 그 pid가 잠금을 잡을 때까지 기다린다 (고정 시간 대신. 맥이 바쁠 때 node가 늦게 떠도 순서가 바뀌지 않게). */
+async function waitUntilHeldBy(pid: number | undefined, timeoutMs = 10_000) {
+  const until = Date.now() + timeoutMs;
+  while (readOwner(lockPath)?.pid !== pid) {
+    if (Date.now() > until) throw new Error(`잠금을 잡지 못했다: pid ${pid}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 describe("명령 감싸기 (실제 프로세스)", () => {
   it("두 번째 명령은 첫 번째가 끝난 뒤에 돌고, 끝나면 잠금이 풀린다", async () => {
     const first = runLocked(["sh", "-c", "sleep 1; echo first-done"]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitUntilHeldBy(first.child.pid);
     const second = runLocked(["sh", "-c", "echo second-ran"]);
     const [a, b] = await Promise.all([first.done, second.done]);
     expect(a.code).toBe(0);
@@ -160,12 +169,35 @@ describe("명령 감싸기 (실제 프로세스)", () => {
 
   it("SIGINT(Ctrl+C)로 끝나도 잠금을 푼다", async () => {
     const run = runLocked(["sleep", "5"]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(readOwner(lockPath)?.pid).toBe(run.child.pid);
+    await waitUntilHeldBy(run.child.pid);
     run.child.kill("SIGINT");
     await run.done;
     expect(readOwner(lockPath)).toBeNull();
   });
+
+  it("기다리는 중에 Ctrl+C면 그냥 끝나고, 앞 사람의 잠금은 그대로다", async () => {
+    const holder = runLocked(["sleep", "3"]);
+    await waitUntilHeldBy(holder.child.pid);
+    const waiter = runLocked(["sh", "-c", "echo should-not-run"]);
+    // 기다린다는 줄이 나올 때까지 (잠금을 못 잡고 기다리는 중)
+    const until = Date.now() + 10_000;
+    let output = "";
+    waiter.child.stdout.on("data", (chunk) => {
+      output += chunk;
+    });
+    while (!output.includes("기다립니다") && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    waiter.child.kill("SIGINT");
+    const result = await waiter.done;
+
+    expect(result.code).toBe(130);
+    expect(result.output).not.toContain("should-not-run");
+    expect(readOwner(lockPath)?.pid).toBe(holder.child.pid);
+    holder.child.kill("SIGINT");
+    await holder.done;
+    expect(readOwner(lockPath)).toBeNull();
+  }, 15_000);
 
   it("잠금 안에서 다시 감싸면 기다리지 않고 바로 돈다", async () => {
     const nested = `node ${SCRIPT} sh -c 'echo nested-ran'`;

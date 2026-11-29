@@ -15,7 +15,7 @@
  *   다른 작업 폴더(git worktree)에서 돌려도 같은 잠금을 본다. git에는 들어가지 않는다.
  * - Node 내장 모듈만 쓴다. 고정 E2E DB 주소 안전장치(db/e2e/local-target.ts)는 건드리지 않는다.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import {
   linkSync,
   readFileSync,
@@ -168,22 +168,45 @@ function formatStartedAt(date: Date): string {
   return date.toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });
 }
 
-/** 명령을 자식 프로세스로 돌리고 종료 코드를 돌려준다. Ctrl+C 등은 자식에게 넘기고 자식이 끝나기를 기다린다. */
+const SIGNAL_EXIT_CODES: Record<string, number> = {
+  SIGHUP: 129,
+  SIGINT: 130,
+  SIGTERM: 143,
+};
+
+/**
+ * 신호(Ctrl+C 등)를 처음부터 끝까지 한 곳에서 받는다. 단계마다 처리기를 갈아 끼우면 그 사이에 온 신호가
+ * 기본 동작(바로 종료)으로 처리돼 잠금이 남는다 (잠금을 잡은 직후·자식을 띄우기 직전에 Ctrl+C).
+ * - 자식이 돌고 있으면 자식에게 넘기고, 자식이 끝나기를 기다린다 (그 뒤 잠금을 푼다).
+ * - 아직 자식이 없으면(기다리는 중, 잡은 직후) 바로 끝낸다. "exit" 처리기가 내 잠금이면 푼다.
+ */
+function handleSignals(getChild: () => ChildProcess | null): void {
+  const onSignal = (signal: NodeJS.Signals) => {
+    const child = getChild();
+    if (
+      child !== null &&
+      child.exitCode === null &&
+      child.signalCode === null
+    ) {
+      child.kill(signal);
+      return;
+    }
+    process.exit(SIGNAL_EXIT_CODES[signal] ?? 1);
+  };
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, onSignal);
+  }
+}
+
+/** 명령을 자식 프로세스로 돌리고 종료 코드를 돌려준다. */
 function runChild(
   command: string,
   args: readonly string[],
   env: NodeJS.ProcessEnv,
+  onSpawn: (child: ChildProcess) => void,
 ): Promise<number> {
   const child = spawn(command, args, { stdio: "inherit", env });
-  const forward = (signal: NodeJS.Signals) => {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill(signal);
-    }
-  };
-  // 터미널의 Ctrl+C는 자식에게도 직접 간다. 여기서는 바로 죽지 않고, 자식이 끝난 뒤 잠금을 푼다.
-  process.on("SIGINT", forward);
-  process.on("SIGTERM", forward);
-  process.on("SIGHUP", forward);
+  onSpawn(child);
   return new Promise<number>((resolve) => {
     child.on("error", (error) => {
       console.error(
@@ -193,7 +216,7 @@ function runChild(
     });
     child.on("exit", (code, signal) => {
       if (code !== null) resolve(code);
-      else resolve(signal === "SIGINT" ? 130 : 1);
+      else resolve(signal === null ? 1 : (SIGNAL_EXIT_CODES[signal] ?? 1));
     });
   });
 }
@@ -206,8 +229,14 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   const lockPath = process.env.JIPBAP_TEST_LOCK_PATH ?? DEFAULT_LOCK_PATH;
 
+  let child: ChildProcess | null = null;
+  handleSignals(() => child);
+  const track = (spawned: ChildProcess) => {
+    child = spawned;
+  };
+
   if (isInsideHeldLock(lockPath, process.env)) {
-    return runChild(command, args, process.env);
+    return runChild(command, args, process.env, track);
   }
 
   const owner: LockOwner = {
@@ -217,24 +246,18 @@ async function main(argv: readonly string[]): Promise<number> {
     cwd: process.cwd(),
   };
 
-  // 기다리는 중의 Ctrl+C는 잠금 없이 그냥 끝난다
-  const stopWaiting = () => process.exit(130);
-  process.once("SIGINT", stopWaiting);
-  process.once("SIGTERM", stopWaiting);
-  process.once("SIGHUP", stopWaiting);
-  await acquire(lockPath, owner);
-  process.off("SIGINT", stopWaiting);
-  process.off("SIGTERM", stopWaiting);
-  process.off("SIGHUP", stopWaiting);
-
-  // 어떻게 끝나도(정상 종료, 오류, process.exit) 내 잠금을 푼다. SIGKILL로 죽으면 다음 사람이 죽은 pid를 보고 치운다.
+  // 어떻게 끝나도(정상 종료, 오류, 신호로 process.exit) 내 잠금이면 푼다. 잡기 전에 걸어 둔다:
+  // 남의 잠금은 release가 건드리지 않는다. SIGKILL로 죽으면 다음 사람이 죽은 pid를 보고 치운다.
   process.once("exit", () => release(lockPath, process.pid));
+  await acquire(lockPath, owner);
   console.log(`[테스트 잠금] 잡았습니다: ${owner.command}`);
 
-  return runChild(command, args, {
-    ...process.env,
-    [HELD_ENV]: String(process.pid),
-  });
+  return runChild(
+    command,
+    args,
+    { ...process.env, [HELD_ENV]: String(process.pid) },
+    track,
+  );
 }
 
 if (import.meta.main) {
