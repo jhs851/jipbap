@@ -4,4 +4,4 @@
 --   빈 문장인 줄만 바꾼다. 시드를 넣기 전의 빈 DB에서는 바뀌는 줄이 없고, 그 뒤에 넣는 시드가 같은 문장으로 들어간다.
 ALTER TABLE "settings" ADD COLUMN "disliked_ingredients" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "settings" ADD CONSTRAINT "settings_disliked_ingredients_length_check" CHECK (char_length("settings"."disliked_ingredients") <= 500);--> statement-breakpoint
-UPDATE "settings" SET "disliked_ingredients" = '김치·양파·마늘·김을 제외한 대부분의 채소. 풀에 새 레시피를 추가할 때 이 조건을 지킨다. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외) 앱이 막지는 않고, 레시피 폼에 안내 문구만 둔다.' WHERE "disliked_ingredients" = '';
+UPDATE "settings" SET "disliked_ingredients" = '김치·양파·마늘·김을 제외한 대부분의 채소. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외)' WHERE "disliked_ingredients" = '';

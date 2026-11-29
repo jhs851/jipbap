@@ -29,9 +29,9 @@ const { GET, PUT: PUT_SETTINGS } = await import("../route.ts");
 const TODAY = "2026-12-02";
 const THIS_WEEK = "2026-11-30";
 
-/** SPEC 3장 "싫어하는 재료:" 줄의 이름표 뒤 문장 (글자 그대로). */
+/** SPEC 3장 "싫어하는 재료:" 줄의 취향 부분 (글자 그대로. 앱 동작 설명은 뺀다, 2026-11-29 심바 결정). */
 const SPEC_SENTENCE =
-  "김치·양파·마늘·김을 제외한 대부분의 채소. 풀에 새 레시피를 추가할 때 이 조건을 지킨다. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외) 앱이 막지는 않고, 레시피 폼에 안내 문구만 둔다.";
+  "김치·양파·마늘·김을 제외한 대부분의 채소. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외)";
 
 const V1_DEFAULTS = {
   dailyKcal: 1800,
@@ -51,20 +51,25 @@ function saveText(body: unknown) {
 }
 
 describe("B2-12 1번: 데이터 반영 직후의 문장", () => {
-  it("앱용 API로 설정을 읽으면 싫어하는 재료 문장이 SPEC 3장의 문장과 글자 그대로 같다", async () => {
+  it("앱용 API로 설정을 읽으면 싫어하는 재료 문장이 SPEC 3장 문장의 취향 부분과 글자 그대로 같다", async () => {
     expect(await readSettings()).toEqual({
       ok: true,
       view: { ...V1_DEFAULTS, dislikedIngredients: SPEC_SENTENCE },
     });
   });
 
-  it("SPEC.md 3장의 줄과 같다 (SPEC을 고치면 이 테스트가 알린다)", async () => {
+  it("SPEC.md 3장의 줄에서 앱 동작 설명을 뺀 문장이다 (SPEC을 고치면 이 테스트가 알린다)", async () => {
     const { readFileSync } = await import("node:fs");
     const line = readFileSync("SPEC.md", "utf8")
       .split("\n")
       .find((text) => text.startsWith("싫어하는 재료: "));
 
-    expect(line?.slice("싫어하는 재료: ".length)).toBe(SPEC_SENTENCE);
+    expect(
+      line
+        ?.slice("싫어하는 재료: ".length)
+        .replace(" 풀에 새 레시피를 추가할 때 이 조건을 지킨다.", "")
+        .replace(" 앱이 막지는 않고, 레시피 폼에 안내 문구만 둔다.", ""),
+    ).toBe(SPEC_SENTENCE);
   });
 });
 

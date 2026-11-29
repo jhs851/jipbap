@@ -474,7 +474,7 @@ PUT /api/staples/<김치 id>   { "isStaple": false }
 
 **싫어하는 재료 문장 (B2-12, D1).** 코드: `app/api/settings/disliked-ingredients/route.ts`, `data/settings.ts`의 `getSettingsView`·`saveDislikedIngredients`, 검사 `domain/disliked-ingredients.ts`. 응답 타입 `SaveDislikedIngredientsResponse`.
 
-- `GET /api/settings`의 `view`에 `dislikedIngredients: string`이 더해졌다 (B2-12에서 바꿈. 앱이 읽던 네 항목은 그대로다). 데이터 반영(마이그레이션 `0002_disliked_ingredients.sql`과 시드) 직후의 값은 SPEC 3장 "싫어하는 재료:" 줄의 이름표 뒤 문장 글자 그대로다.
+- `GET /api/settings`의 `view`에 `dislikedIngredients: string`이 더해졌다 (B2-12에서 바꿈. 앱이 읽던 네 항목은 그대로다). 데이터 반영(마이그레이션 `0002_disliked_ingredients.sql`과 시드) 직후의 값은 SPEC 3장 "싫어하는 재료:" 줄의 취향 부분 글자 그대로다 (같은 줄의 앱 동작 설명은 넣지 않는다, 2026-11-29 심바 결정).
 - 저장 본문은 `{ text }` 하나다. **앞뒤 공백을 떼고 저장**하고, **빈 문장도 저장된다.** 길이 상한은 **500자**(앞뒤 공백을 뗀 뒤 글자 수, 이모지도 한 글자. DB 검사 `settings_disliked_ingredients_length_check`와 같은 값)다.
 - 거절: `invalid_input` + `errors: [{ field: "text", code }]`. `code`는 `not_text`(글자가 아님, 빠짐·`null` 포함) 또는 `too_long`(500자 초과).
 - v1 설정 저장(`PUT /api/settings`, 웹 설정 화면)은 이 문장을 바꾸지 않고, 이 저장도 v1 네 항목을 바꾸지 않는다 (B2-12 3번).
@@ -483,7 +483,7 @@ PUT /api/staples/<김치 id>   { "isStaple": false }
 ```
 GET /api/settings
 → 200 { "ok": true, "view": { "dailyKcal": 1800, "dailyProteinG": 165, "cheatWeekday": "sun", "cheatSlot": "lunch",
-        "dislikedIngredients": "김치·양파·마늘·김을 제외한 대부분의 채소. 풀에 새 레시피를 추가할 때 이 조건을 지킨다. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외) 앱이 막지는 않고, 레시피 폼에 안내 문구만 둔다." } }
+        "dislikedIngredients": "김치·양파·마늘·김을 제외한 대부분의 채소. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외)" } }
 PUT /api/settings/disliked-ingredients   { "text": "오이, 가지" }
 → 200 { "ok": true, "dislikedIngredients": "오이, 가지" }
 PUT /api/settings/disliked-ingredients   { "text": "<501자>" }
