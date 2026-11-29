@@ -1296,6 +1296,30 @@ be가 만든 내장형 Postgres(PGlite)를 Playwright가 앱보다 먼저 띄운
 
 **이 프로젝트에서 쓴 곳.** `playwright.config.ts`, `e2e/f02-week-plan.e2e.ts`.
 
+### 19. 헤드리스 부품으로 바텀 시트와 확인 창 만들기 (F-03, F-04)
+
+**무엇인가.** Base UI(`@base-ui/react` 1.9.0, 2026-10-09 배포)의 `Drawer`(바텀 시트)와 `AlertDialog`(확인 창)를 썼다. 부품은 동작만 준다: 포커스를 창 안에 가두기, 뒤 화면 스크롤 잠그기, Esc로 닫기, 아래로 밀어 닫기, 닫은 뒤 포커스를 누른 버튼으로 돌려주기, 역할과 이름(`dialog`, `alertdialog`, 제목과 연결). 모양은 전부 design.md의 토큰으로 직접 입혔다. `Drawer.Root > Portal > Backdrop + Viewport > Popup > Content`처럼 조각을 맞춰 쓰는 합성 방식이다.
+
+**왜 요즘 이렇게 하나.** 예전에는 바텀 시트에 vaul을 많이 썼는데 2024-12 이후 배포가 없다. shadcn/ui도 2026-07에 바탕을 Base UI로 바꿨다. 시트를 손으로 만들면 포커스 가두기와 스크롤 잠금, 화면 낭독기용 속성을 빠뜨리기 쉽다. 그것만 빌리고 모양은 내 것으로 두는 것이 헤드리스 방식이다 (6번, `docs/stack.md` F2).
+
+**예전 방식과의 차이.** 움직임도 CSS로 직접 쓴다. 부품이 열리고 닫히는 순간 `data-starting-style`, `data-ending-style` 속성을 붙여 주고, 손가락으로 끄는 거리를 `--drawer-swipe-movement-y` 변수로 준다. 그래서 "아래에서 200ms 동안 올라온다"는 `translate-y-full`과 `transition` 두 줄이다 (`app/globals.css`의 `sheet-motion`).
+
+**알아 둘 점.** 확인 창의 첫 포커스는 `initialFocus`에 "취소" 버튼의 ref를 넘겨 정했다 (design.md 1.10). 바텀 시트는 첫 포커스를 부품에 맡겼다. 터치 기기에서는 시트 자체에 포커스가 놓이기도 해서 E2E는 "포커스가 시트 안에 있다"로 확인한다.
+
+**이 프로젝트에서 쓴 곳.** `app/(plan)/swap-sheet.tsx`, `app/(plan)/regenerate-confirm-dialog.tsx`.
+
+### 20. 시트가 열렸는지를 주소에 두기: `history.pushState` (F-04)
+
+**무엇인가.** 교체 시트를 열면 `window.history.pushState`로 주소에 `swap=lunch`를 더한다. 닫을 때는 `history.back()`으로 그 기록을 되돌린다. Next.js(설치된 16.4 문서 기준)는 브라우저의 `pushState`·`replaceState`가 라우터와 이어져서 `useSearchParams`가 바뀐 주소를 읽고, 서버에는 다녀오지 않는다 (`node_modules/next/dist/docs/01-app/01-getting-started/04-linking-and-navigating.md`의 Native History API).
+
+**왜 이렇게 하나.** design.md가 "브라우저 뒤로 가기로 닫힌다", "열린 주소로 다시 로드하면 열린 채"를 요구한다. 열림 상태를 컴포넌트 안에만 두면 둘 다 안 되고, Next.js가 지나온 화면을 숨긴 채 보존하므로 다른 화면에 다녀왔을 때 열린 채로 남을 수도 있다 (`docs/stack.md` 10.2의 T3). 주소에 두면 세 가지가 한 번에 풀린다. `router.push`도 되지만 그러면 서버에 다녀와 시트가 늦게 열린다.
+
+**예전 방식과의 차이.** 예전에는 주소를 바꾸려면 `router.push`로 서버에 다녀오거나, 라우터 밖에서 `pushState`를 불러 라우터가 모르는 기록을 만들었다. 지금은 문서가 `pushState` 직접 호출을 안내한다.
+
+**알아 둘 점.** 시트가 열린 주소로 다시 로드된 경우에는 되돌릴 기록이 없어서, 닫을 때 `replaceState`로 주소에서 `swap`만 뺀다. 확인 창은 주소에 싣지 않았다(명세에 다시 로드 때 열린 채라는 요구가 없다). 대신 열 때 같은 주소로 기록을 하나 쌓고 `popstate`를 들어 뒤로 가기로 닫히게 했다.
+
+**이 프로젝트에서 쓴 곳.** `app/(plan)/week-plan-board.tsx`(`openSheet`, `closeSheet`), `app/(plan)/plan-href.ts`, `app/(plan)/regenerate-confirm-dialog.tsx`.
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |

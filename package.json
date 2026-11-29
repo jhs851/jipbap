@@ -26,6 +26,7 @@
     "e2e:db:reset": "node db/e2e/reset.ts"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.82.0",
     "next": "16.4.6",

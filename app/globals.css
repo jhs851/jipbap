@@ -75,6 +75,8 @@
   --spacing-4: 1rem; /* 16 */
   --spacing-6: 1.5rem; /* 24. 체크박스 크기도 24 */
   --spacing-8: 2rem; /* 32 */
+  /* 고정 크기 (계속) */
+  --spacing-9: 2.25rem; /* 36. 바텀 시트 손잡이 막대의 폭 (1.10) */
   /* 고정 크기 */
   --spacing-3\.5: 0.875rem; /* 14. 자물쇠 아이콘, 상태 표시의 check 아이콘 (1.8, 2.3) */
   --spacing-5: 1.25rem; /* 20. 탭 아이콘 (1.1), 주 이동 화살표 (2.3), 끼니 카드 첫 줄 */
@@ -187,4 +189,36 @@
 /* 1.5px 테두리: 오늘 동그라미 (2.3), 체크박스 (1.6) */
 @utility border-1\.5 {
   border-width: 1.5px;
+}
+
+/* 확인 창의 폭 (1.10): 화면 폭에서 좌우 16px씩 뺀 값, 최대 320px */
+@utility w-dialog {
+  width: min(100% - 2 * var(--spacing-4), 20rem);
+}
+
+/*
+ * 바텀 시트의 움직임 (1.7, 1.10): 아래에서 올라오고 내려가는 데 200ms, 덮개도 같이.
+ * 손가락으로 끄는 동안에는 손가락을 바로 따라가고(Base UI가 주는 --drawer-swipe-movement-y), 움직임 줄이기를 켜면 바로 바뀐다.
+ */
+@utility sheet-motion {
+  transform: translateY(var(--drawer-swipe-movement-y, 0));
+  transition:
+    transform 200ms,
+    translate 200ms;
+
+  &[data-swiping] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility scrim-motion {
+  transition: opacity 200ms;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }

@@ -14,6 +14,8 @@ interface PlanBottomBarProps {
   /** 그 주의 식단 상태. 식단이 없으면 null */
   status: PlanStatus | null;
   busyAction: PlanAction | null;
+  /** 이 화면의 다른 저장(끼니 카드, 교체)이 진행 중이라 누를 수 없음 */
+  disabled: boolean;
   notice: PlanNotice | null;
   onDismissNotice: () => void;
   onAction: (action: PlanAction) => void;
@@ -22,18 +24,18 @@ interface PlanBottomBarProps {
 /**
  * 아래 고정 영역 (docs/design.md 2.5): 알림 줄 자리 → 버튼 줄. 하단 탭 바로 위에 머문다.
  * 처리 중에는 버튼 글자가 바뀌고 같은 줄의 버튼을 모두 누를 수 없다 (1.6).
- *
- * 초안이 있는 주의 "새로 짜기"는 확인 창(F-03 2번)이 붙기 전이라 누를 수 없게 둔다.
+ * 초안이 있는 주의 "새로 짜기"는 확인 창을 거친다 (그 판단은 부르는 쪽이 한다).
  */
 export function PlanBottomBar({
   period,
   status,
   busyAction,
+  disabled,
   notice,
   onDismissNotice,
   onAction,
 }: PlanBottomBarProps) {
-  const isBusy = busyAction !== null;
+  const isBusy = busyAction !== null || disabled;
 
   return (
     <div className="sticky bottom-above-tabs mt-auto bg-canvas">
@@ -71,9 +73,15 @@ export function PlanBottomBar({
             <button
               type="button"
               className={`${SECONDARY_BUTTON} h-12`}
-              disabled
+              disabled={isBusy}
+              aria-busy={busyAction === "regenerate"}
+              onClick={() => onAction("regenerate")}
             >
-              새로 짜기
+              {busyAction === "regenerate" ? (
+                <BusyLabel>짜는 중…</BusyLabel>
+              ) : (
+                "새로 짜기"
+              )}
             </button>
             <button
               type="button"

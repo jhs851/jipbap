@@ -11,10 +11,15 @@
  */
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { releaseMealOut, saveMealOut, saveMealSwap } from "@/data/meal-change";
 import { confirmWeekPlan, regenerateWeekPlan } from "@/data/week-plan";
+import type { MealRef } from "@/domain/plan";
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
+  ReleaseMealOutResult,
+  SaveMealOutResult,
+  SaveMealSwapResult,
 } from "@/domain/plan-change";
 import type { UnexpectedFailure } from "@/domain/write-result";
 
@@ -55,6 +60,51 @@ export async function confirmWeekPlanAction(
   } catch (error) {
     unstable_rethrow(error);
     console.error("[식단] 확정을 저장하지 못했습니다", error);
+    return UNEXPECTED_FAILURE;
+  }
+}
+
+/** 끼니 교체 (docs/api.md 14장). recipeId는 그 칸의 교체 후보 가운데 하나다 */
+export async function swapMealAction(
+  input: MealRef & { recipeId: number },
+): Promise<SaveMealSwapResult | UnexpectedFailure> {
+  try {
+    const result = await saveMealSwap(input);
+    refreshPlanScreens();
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[식단] 교체를 저장하지 못했습니다", error);
+    return UNEXPECTED_FAILURE;
+  }
+}
+
+/** 외식·스킵 표시 (docs/api.md 14장) */
+export async function markMealOutAction(
+  input: MealRef & { kind: "eat_out" | "skip" },
+): Promise<SaveMealOutResult | UnexpectedFailure> {
+  try {
+    const result = await saveMealOut(input);
+    refreshPlanScreens();
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[식단] 외식·스킵 표시를 저장하지 못했습니다", error);
+    return UNEXPECTED_FAILURE;
+  }
+}
+
+/** 외식·스킵 해제. 넣을 메뉴는 서버가 고른다 (docs/api.md 14장) */
+export async function releaseMealOutAction(
+  input: MealRef,
+): Promise<ReleaseMealOutResult | UnexpectedFailure> {
+  try {
+    const result = await releaseMealOut(input);
+    refreshPlanScreens();
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[식단] 외식·스킵 해제를 저장하지 못했습니다", error);
     return UNEXPECTED_FAILURE;
   }
 }
