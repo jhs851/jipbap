@@ -13,7 +13,7 @@ export function FormFieldError({ message }: { message: string }) {
     <View style={styles.row} accessible accessibilityLabel={message}>
       <SfSymbol
         name="exclamationmark.circle.fill"
-        size={font.footnote.fontSize}
+        textStyle="footnote"
         color={colors.danger}
       />
       <Text style={[styles.text, { color: colors.danger }]}>{message}</Text>

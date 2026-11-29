@@ -1,5 +1,6 @@
 import { SymbolView } from "expo-symbols";
-import { Text } from "react-native";
+import { Text, useWindowDimensions } from "react-native";
+import { font } from "../theme/tokens";
 import { nativeAvailability } from "./native-availability";
 
 /** 이 앱이 쓰는 SF Symbols 이름 (docs/design-v2.md 1.8의 목록 안에서만). */
@@ -57,12 +58,35 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
 
 type SfSymbolProps = {
   name: SfSymbolName;
-  size: number;
   color: string;
-};
+} & (
+  | {
+      /** 고정 크기 (1.6 표의 고정 크기 토큰: `size.iconSmall` 13, `size.iconButton` 20, `size.iconState` 32 등) */
+      size: number;
+      textStyle?: never;
+      maxFontScale?: never;
+    }
+  | {
+      /**
+       * 글자 옆 아이콘 (1.6 `size.icon.inline`: 글자와 같은 크기, 글자 스타일에 맞춰 커진다).
+       * 크기는 그 글자 스타일의 크기 × 기기의 글자 배율이다.
+       */
+      textStyle: keyof typeof font;
+      /** 곁의 글자에 배율 한도가 있으면 같은 한도 (요일 줄 1.3) */
+      maxFontScale?: number;
+      size?: never;
+    }
+);
 
 /** SF Symbols 아이콘 하나 (1.8). 뜻은 둘레의 글자나 버튼 이름이 맡으므로 VoiceOver는 읽지 않는다. */
-export function SfSymbol({ name, size, color }: SfSymbolProps) {
+export function SfSymbol(props: SfSymbolProps) {
+  const { name, color } = props;
+  const scale = useWindowDimensions().fontScale;
+  const size =
+    props.textStyle === undefined
+      ? props.size
+      : font[props.textStyle].fontSize *
+        Math.min(scale, props.maxFontScale ?? scale);
   if (symbolsAvailable) {
     return (
       <SymbolView
@@ -80,7 +104,8 @@ export function SfSymbol({ name, size, color }: SfSymbolProps) {
     <Text
       accessible={false}
       importantForAccessibility="no"
-      style={{ color, fontSize: size, lineHeight: size }}
+      allowFontScaling={false}
+      style={{ color, fontSize: size }}
     >
       {glyph}
     </Text>

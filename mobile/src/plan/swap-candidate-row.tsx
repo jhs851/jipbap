@@ -73,7 +73,7 @@ export function SwapCandidateRow({
           <View style={styles.snack}>
             <SfSymbol
               name="info.circle.fill"
-              size={font.footnote.fontSize}
+              textStyle="footnote"
               color={colors.warn}
             />
             <Text style={[styles.snackText, { color: colors.warn }]}>

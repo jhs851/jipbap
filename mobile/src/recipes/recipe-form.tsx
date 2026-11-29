@@ -208,11 +208,7 @@ export function RecipeForm({
               pressed && { backgroundColor: colors.surfaceMuted },
             ]}
           >
-            <SfSymbol
-              name="plus"
-              size={font.body.fontSize}
-              color={colors.accent}
-            />
+            <SfSymbol name="plus" textStyle="body" color={colors.accent} />
             <Text style={[styles.body, { color: colors.accent }]}>
               재료 추가
             </Text>

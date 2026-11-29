@@ -47,11 +47,7 @@ export function NoticeLine({ kind, text, action }: NoticeLineProps) {
         {icon === null ? (
           <ActivityIndicator size="small" color={colors[color]} />
         ) : (
-          <SfSymbol
-            name={icon}
-            size={font.footnote.fontSize}
-            color={colors[color]}
-          />
+          <SfSymbol name={icon} textStyle="footnote" color={colors[color]} />
         )}
         <Text style={[styles.text, { color: colors[color] }]}>{text}</Text>
       </View>

@@ -29,7 +29,7 @@ export function MealRatingMark({ rating }: MealRatingMarkProps) {
       <View style={styles.value}>
         <SfSymbol
           name={ICONS[rating]}
-          size={font.subheadline.fontSize}
+          textStyle="subheadline"
           color={colors.ink}
         />
         <Text style={[styles.label, { color: colors.ink }]}>

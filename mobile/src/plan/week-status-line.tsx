@@ -46,7 +46,7 @@ export function WeekStatusLine({
         {past && (
           <SfSymbol
             name="lock.fill"
-            size={font.subheadline.fontSize}
+            textStyle="subheadline"
             color={colors.inkMuted}
           />
         )}

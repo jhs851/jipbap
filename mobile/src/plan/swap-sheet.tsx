@@ -187,7 +187,7 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
             >
               <SfSymbol
                 name="info.circle.fill"
-                size={font.footnote.fontSize}
+                textStyle="footnote"
                 color={colors.inkMuted}
               />
               <Text style={[styles.guideText, { color: colors.inkMuted }]}>

@@ -115,7 +115,7 @@ export function IngredientLineGroup({
     >
       <SfSymbol
         name="minus.circle.fill"
-        size={font.body.fontSize}
+        textStyle="body"
         color={colors.danger}
       />
       <Text style={[styles.actionText, { color: colors.danger }]}>

@@ -99,7 +99,7 @@ export function SelectRow({
           systemName={
             invalid ? "exclamationmark.circle.fill" : "chevron.up.chevron.down"
           }
-          size={invalid ? font.body.fontSize : size.iconSmall}
+          size={invalid ? font.body.fontSize * scale : size.iconSmall}
           color={invalid ? colors.danger : colors.inkMuted}
         />
       </HStack>
@@ -191,7 +191,7 @@ export function SelectRow({
         {invalid ? (
           <SfSymbol
             name="exclamationmark.circle.fill"
-            size={font.body.fontSize}
+            textStyle="body"
             color={colors.danger}
           />
         ) : (

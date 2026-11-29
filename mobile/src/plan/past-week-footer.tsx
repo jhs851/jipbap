@@ -8,11 +8,7 @@ export function PastWeekFooter() {
   const colors = useColors();
   return (
     <View style={styles.row}>
-      <SfSymbol
-        name="lock.fill"
-        size={font.footnote.fontSize}
-        color={colors.inkMuted}
-      />
+      <SfSymbol name="lock.fill" textStyle="footnote" color={colors.inkMuted} />
       <Text style={[styles.text, { color: colors.inkMuted }]}>
         지난 주는 보기 전용입니다. 메뉴를 바꿀 수 없습니다.
       </Text>

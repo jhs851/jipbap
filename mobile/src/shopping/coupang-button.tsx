@@ -41,7 +41,7 @@ export function CoupangButton({
         {opened && (
           <SfSymbol
             name="checkmark"
-            size={font.headline.fontSize}
+            textStyle="headline"
             color={colors.inkMuted}
           />
         )}
@@ -56,7 +56,7 @@ export function CoupangButton({
         {!opened && (
           <SfSymbol
             name="arrow.up.right.square"
-            size={font.headline.fontSize}
+            textStyle="headline"
             color={colors.accent}
           />
         )}

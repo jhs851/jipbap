@@ -55,7 +55,7 @@ export function TextInputRow({
       {invalid && (
         <SfSymbol
           name="exclamationmark.circle.fill"
-          size={font.body.fontSize}
+          textStyle="body"
           color={colors.danger}
         />
       )}
