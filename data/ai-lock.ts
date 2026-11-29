@@ -34,7 +34,8 @@ export type UnlockAiOverrides = {
 
 /**
  * 코드로 AI 잠금을 푼다. input은 { code }다. 코드가 글자가 아니면 틀린 코드로 센다.
- * 서버에 코드(AI_LOCK_CODE)가 없으면 설정 실수이므로 오류를 던진다 (500, 로그로 알 수 있게).
+ * 서버에 코드(AI_LOCK_CODE)가 없거나 비어 있으면 설정 실수다: 어떤 코드로도 풀지 않고 not_configured로 거절한다.
+ * 틀린 시도로 세지 않고(DB에 닿지 않는다), 로그에 경고 한 줄을 남긴다 (B2-16 8번. 전에는 500이었다).
  */
 export async function unlockAi(
   input: unknown,
@@ -45,7 +46,10 @@ export async function unlockAi(
   const now = overrides.now ?? new Date();
   const code = readServerCode(env);
   if (code === null) {
-    throw new Error("AI_LOCK_CODE가 없어 AI 잠금을 풀 수 없습니다.");
+    console.warn(
+      "[AI 잠금] 잠금 풀기: 서버에 AI_LOCK_CODE가 없거나 비어 있어 풀 수 없음",
+    );
+    return { ok: false, reason: "not_configured" };
   }
   const received = (input as { code?: unknown } | null)?.code;
   const windowStart = new Date(

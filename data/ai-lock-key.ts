@@ -23,10 +23,10 @@ function sameText(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
-/** 서버의 코드. 비어 있으면 null이다. */
+/** 서버의 코드. 없거나 비어 있으면(공백뿐인 값 포함) null이다. unlockKey는 이 값 그대로로 만든다. */
 export function readServerCode(env: NodeJS.ProcessEnv): string | null {
   const code = env.AI_LOCK_CODE;
-  return code === undefined || code === "" ? null : code;
+  return code === undefined || code.trim() === "" ? null : code;
 }
 
 /** 코드로 unlockKey를 만든다. */
@@ -34,13 +34,16 @@ export function unlockKeyOf(code: string): string {
   return createHmac("sha256", code).update(UNLOCK_KEY_PURPOSE).digest("hex");
 }
 
-/** 받은 코드가 서버의 코드와 같은가. 서버에 코드가 없으면 false. */
+/**
+ * 받은 코드가 서버의 코드와 같은가. 서버에 코드가 없으면 false.
+ * 앞뒤 공백은 양쪽 다 떼고 비교한다(붙여 넣기에 딸려 오는 공백, Vercel에 넣을 때 딸려 온 줄바꿈). 대소문자는 구분한다.
+ */
 export function isServerCode(
   received: string,
   env: NodeJS.ProcessEnv,
 ): boolean {
   const code = readServerCode(env);
-  return code !== null && sameText(received, code);
+  return code !== null && sameText(received.trim(), code.trim());
 }
 
 /** `Authorization: Bearer <unlockKey>` 머리글이 지금 서버의 코드로 만든 값과 맞는가. */

@@ -98,17 +98,20 @@ describe("B2-16 1번: 잠금 풀기", () => {
     });
   });
 
-  it("서버에 코드가 없으면 잠금 풀기는 500 unexpected이고, 어떤 값도 풀려 있지 않다", async () => {
+  it("서버에 코드가 비면 잠금 풀기는 서버 오류가 아니라 200 not_configured이고, 어떤 값도 풀려 있지 않다 (B2-16 8번)", async () => {
     vi.stubEnv("AI_LOCK_CODE", CODE);
     quiet();
     const key = await unlockKeyOfCode(CODE);
     vi.stubEnv("AI_LOCK_CODE", "");
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const response = await unlock(CODE);
 
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ ok: false, reason: "unexpected" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
     expect(await statusWith(key)).toEqual({ ok: true, unlocked: false });
   });
 
@@ -241,4 +244,115 @@ describe("B2-16 7번 (Q-API6): 10분 안에 10번 틀리면 맞는 코드도 거
     });
     expect(await statusWith(key)).toEqual({ ok: true, unlocked: true });
   });
+});
+
+describe("B2-16 8번 (구현 뒤 추가된 조건, 경계)", () => {
+  const start = new Date("2026-12-02T03:00:00Z");
+  const at = (milliseconds: number) => new Date(start.getTime() + milliseconds);
+  const MINUTE = 60_000;
+
+  it("10번째 틀림까지는 wrong_code이고, 그 뒤(11번째)부터 틀린 코드도 맞는 코드도 too_many_attempts다", async () => {
+    vi.stubEnv("AI_LOCK_CODE", CODE);
+    quiet();
+    for (let i = 1; i <= 10; i += 1) {
+      expect(
+        await unlockAi({ code: `wrong-${i}` }, test.db, { now: at(i * 1000) }),
+      ).toEqual({ ok: false, reason: "wrong_code" });
+    }
+    for (const code of ["wrong-11", CODE]) {
+      expect(await unlockAi({ code }, test.db, { now: at(11_000) })).toEqual({
+        ok: false,
+        reason: "too_many_attempts",
+      });
+    }
+  });
+
+  it("창의 끝: 첫 틀림에서 정확히 10분인 때는 아직 세고(멈춤), 10분이 1밀리초 지나면 세지 않는다(풀림)", async () => {
+    vi.stubEnv("AI_LOCK_CODE", CODE);
+    quiet();
+    // 첫 틀림은 0분, 나머지 9번은 5분에
+    await unlockAi({ code: "wrong" }, test.db, { now: at(0) });
+    for (let i = 0; i < 9; i += 1) {
+      await unlockAi({ code: "wrong" }, test.db, { now: at(5 * MINUTE) });
+    }
+
+    expect(
+      await unlockAi({ code: CODE }, test.db, { now: at(10 * MINUTE) }),
+    ).toEqual({ ok: false, reason: "too_many_attempts" });
+    expect(
+      await unlockAi({ code: CODE }, test.db, { now: at(10 * MINUTE + 1) }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["앞뒤 공백", `  ${CODE}  `],
+    ["끝 줄바꿈(붙여 넣기)", `${CODE}\n`],
+    ["앞 탭", `\t${CODE}`],
+  ])(
+    "%s이 붙은 맞는 코드는 풀린다 (앞뒤 공백을 떼고 비교)",
+    async (_label, code) => {
+      vi.stubEnv("AI_LOCK_CODE", CODE);
+      quiet();
+      const expected = await unlockKeyOfCode(CODE);
+
+      expect(await (await unlock(code)).json()).toEqual({
+        ok: true,
+        unlockKey: expected,
+      });
+    },
+  );
+
+  it("가운데 공백이 낀 코드와 대소문자만 다른 코드는 틀린 코드다 (대소문자를 구분한다)", async () => {
+    vi.stubEnv("AI_LOCK_CODE", CODE);
+    quiet();
+    const middle = `${CODE.slice(0, 5)} ${CODE.slice(5)}`;
+
+    for (const code of [CODE.toUpperCase(), middle]) {
+      expect(await (await unlock(code)).json()).toEqual({
+        ok: false,
+        reason: "wrong_code",
+      });
+    }
+  });
+
+  it("서버 코드 끝에 줄바꿈이 딸려 들어가 있어도(Vercel에 붙여 넣기) 그 코드로 풀리고, 받은 값으로 AI 잠금 검사를 통과한다", async () => {
+    vi.stubEnv("AI_LOCK_CODE", `${CODE}\n`);
+    quiet();
+
+    const body = await (await unlock(CODE)).json();
+
+    expect(body).toMatchObject({ ok: true });
+    expect(await statusWith(body.unlockKey)).toEqual({
+      ok: true,
+      unlocked: true,
+    });
+  });
+
+  it.each([
+    ["없음", undefined],
+    ["빈 값", ""],
+    ["공백뿐", "   "],
+  ])(
+    "서버 코드가 %s이면 어떤 코드로도 풀리지 않고 200 not_configured다. 틀린 시도로 세지 않아, 코드를 넣은 뒤 바로 풀린다",
+    async (_label, value) => {
+      vi.stubEnv("AI_LOCK_CODE", value);
+      quiet();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      for (const code of [CODE, "", "   ", value ?? "x"]) {
+        for (let i = 0; i < 6; i += 1) {
+          const response = await unlock(code);
+          expect(response.status).toBe(200);
+          expect(await response.json()).toEqual({
+            ok: false,
+            reason: "not_configured",
+          });
+        }
+      }
+      expect(await statusWith("")).toEqual({ ok: true, unlocked: false });
+
+      vi.stubEnv("AI_LOCK_CODE", CODE);
+      expect(await (await unlock(CODE)).json()).toMatchObject({ ok: true });
+    },
+  );
 });

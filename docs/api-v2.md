@@ -741,7 +741,7 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 
 | 파일 | 하는 일 |
 |---|---|
-| `app/api/ai-lock/unlock/route.ts` | `POST /api/ai-lock/unlock` 본문 `{ code }`. 결과 `UnlockAiResponse`: 200 `{ ok: true, unlockKey }` / 200 `{ ok: false, reason: "wrong_code" }` / 429 `too_many_attempts` / 서버에 코드가 없으면 500 `unexpected` |
+| `app/api/ai-lock/unlock/route.ts` | `POST /api/ai-lock/unlock` 본문 `{ code }`. 결과 `UnlockAiResponse`: 200 `{ ok: true, unlockKey }` / 200 `{ ok: false, reason: "wrong_code" }` / 429 `too_many_attempts` / 서버에 코드가 없거나 비면(공백뿐 포함) 200 `{ ok: false, reason: "not_configured" }` (B2-16 8번에서 바꿈. 전에는 500) |
 | `app/api/ai-lock/status/route.ts` | `GET /api/ai-lock/status`, `Authorization: Bearer <unlockKey>` → `{ ok: true, unlocked }` (`AiLockStatusResponse`). 머리글이 없거나 맞지 않아도 거절이 아니라 `unlocked: false` |
 | `app/api/_shared/ai-guard.ts` | `runAiApi(request, work)`: AI를 부르는 Route Handler(B2-17 이후, `/api/assistant/...`)는 `runApi` 대신 이것으로 감싼다. 값이 맞지 않으면 403 `ai_locked`를 돌려주고 `work`(AI 서비스 호출)를 부르지 않는다 (B2-16 2번). 다른 API는 감싸지 않는다 (6번) |
 | `data/ai-lock-key.ts` | `unlockKey` 만들기·검사 (9.2). DB를 쓰지 않는다 |
@@ -750,6 +750,12 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 
 - 서버의 코드는 환경 변수 **`AI_LOCK_CODE`** (Vercel Production. `.env.example`에는 이름만). 만드는 법과 바꾸는 법은 README "AI 잠금 코드".
 - 코드가 글자가 아니면 틀린 코드로 센다. 멈춘 동안(too_many_attempts)의 시도는 실패로 세지 않는다 (막힌 시간이 늘어나지 않는다). 10분이 지난 실패 기록은 다음 시도 때 지운다.
+- **(B2-16 8번에서 정함) 경계와 비교 규칙**
+  - 10분 안의 틀림은 10번째까지 `wrong_code`로 받고, 그 뒤(11번째)부터는 틀린 코드도 맞는 코드도 `too_many_attempts`다. 9번 틀린 뒤 맞는 코드는 풀린다.
+  - 창의 끝: 틀린 기록은 **정확히 10분이 된 때까지** 센다. 10분이 1밀리초라도 지나면 세지 않는다 (지금 시각 − 10분보다 이른 기록만 지운다).
+  - 받은 코드와 서버 코드는 **앞뒤 공백(줄바꿈·탭 포함)을 떼고** 비교한다. 붙여 넣기나 Vercel에 넣을 때 딸려 오는 공백 때문이다. 가운데 공백은 그대로 비교한다. `unlockKey`는 서버 코드 원래 값으로 만든다 (뗀 값이 아니다. 이미 푼 기기가 다시 잠기지 않게).
+  - **대소문자를 구분한다.** 대소문자만 다른 코드는 틀린 코드이고 틀린 시도로 센다 (코드는 README 8-1의 무작위 값이라 사람이 대소문자를 바꿔 칠 일이 없다).
+  - 서버에 코드가 없거나 비어 있으면(공백뿐 포함) 어떤 코드로도 풀리지 않고 200 `not_configured`다. 틀린 시도로 세지 않고 DB에 닿지 않는다. 로그에 `[AI 잠금] 잠금 풀기: 서버에 AI_LOCK_CODE가 없거나 비어 있어 풀 수 없음` 한 줄. 이때 `GET /api/ai-lock/status`와 AI API는 어떤 값으로도 잠겨 있다. **앱 문구는 아직 없다** (designer·fe: 화면 명세에 없는 사유라 2.2대로 예상 못 한 오류로 보인다).
 - 로그에는 `[AI 잠금] 잠금 풀기: 맞음 | 틀림 | 제한`만 남는다. 코드와 `unlockKey`는 남기지 않는다.
 - 2번의 "AI 서비스 호출 기록에 그 요청이 없다"는 지금은 AI API가 없어 `runAiApi`가 `work`를 부르지 않는 것으로 확인한다 (`app/api/_shared/ai-guard.test.ts`). B2-17 이후 AI API가 생기면 그 티켓에서 실제 API로 다시 확인한다.
 
@@ -759,6 +765,7 @@ POST /api/ai-lock/unlock   { "code": "<틀린 코드>" }
 POST /api/ai-lock/unlock   { "code": "<맞는 코드>" }
 → 200 { "ok": true, "unlockKey": "<64자 16진수>" }
 (10분 안에 10번 틀린 뒤) → 429 { "ok": false, "reason": "too_many_attempts" }
+(서버에 AI_LOCK_CODE가 없음) → 200 { "ok": false, "reason": "not_configured" }
 GET /api/ai-lock/status    Authorization: Bearer <unlockKey>
 → 200 { "ok": true, "unlocked": true }
 POST /api/assistant/...    (unlockKey 없음)

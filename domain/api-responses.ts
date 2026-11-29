@@ -269,9 +269,15 @@ export type ClearMealRatingResponse =
   | InvalidPathRejection
   | UnexpectedFailure;
 
-/** `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). 틀린 코드는 200 wrong_code, 시도 제한은 429 too_many_attempts. */
+/**
+ * `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). 틀린 코드는 200 wrong_code, 서버에 코드가 없으면 200 not_configured,
+ * 시도 제한은 429 too_many_attempts.
+ */
 export type UnlockAiResponse =
-  | Extract<UnlockAiResult, { ok: true } | { reason: "wrong_code" }>
+  | Extract<
+      UnlockAiResult,
+      { ok: true } | { reason: "wrong_code" | "not_configured" }
+    >
   | (ApiLayerRejection & { reason: "too_many_attempts" })
   | WriteRequestRejection
   | UnexpectedFailure;
