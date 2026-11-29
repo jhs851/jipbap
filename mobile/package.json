@@ -13,6 +13,7 @@
     "e2e": "maestro test .maestro"
   },
   "dependencies": {
+    "@expo/ui": "58.0.30",
     "@tanstack/react-query": "5.108.4",
     "expo": "58.1.0",
     "expo-application": "58.1.2",
