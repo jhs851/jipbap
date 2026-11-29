@@ -6,6 +6,7 @@ import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { NotificationGroup } from "./notification-group";
 import { SettingsForm } from "./settings-form";
 import { useSettings, useStaples } from "./settings-requests";
 import { SettingsSkeleton } from "./settings-skeleton";
@@ -88,6 +89,7 @@ export function SettingsScreen() {
       <View key={visit}>
         <SettingsForm settings={settings.data} />
         <StapleGroup view={staples.data} />
+        <NotificationGroup />
       </View>
     </ReadableScroll>
   );
