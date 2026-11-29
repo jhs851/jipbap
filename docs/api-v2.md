@@ -894,7 +894,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 | `propose_mark_meal_out` | `date`, `slot`, `kind: "eat_out" \| "skip" \| null` | `mark_meal_out` | `saveMealOut` (`data/meal-change.ts`) | `invalid_input`, `past_week`, `no_plan`, `cheat_cell`. 적용 때만 `out_kind_not_chosen` |
 | `propose_swap_meal` | `date`, `slot`, `recipeId` | `swap_meal` | `saveMealSwap` | `…`, `not_recipe_cell`, `not_a_candidate` |
 | `propose_release_meal_out` | `date`, `slot` | `release_meal_out` | `releaseMealOut` | `…`, `not_marked_out`, `no_recipe_fits` |
-| `propose_regenerate_week` | `weekStart` | `regenerate_week` (+ 서버가 정한 `seed`) | `regenerateWeekPlan` (`data/week-plan.ts`) | `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes` |
+| `propose_regenerate_week` | `weekStart` | `regenerate_week` (+ 서버가 정한 `seed`, `keepPastDays: false`) | `regenerateWeekPlan` (`data/week-plan.ts`) | `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes` |
 | `propose_confirm_week` | `weekStart` | `confirm_week` | `confirmWeekPlan` | `past_week`, `no_plan` |
 | `propose_shopping_check` | `weekStart`, `ingredientId`, `haveAtHome` | `set_shopping_check` | `saveShoppingCheck` (`data/shopping-list.ts`) | `past_week`, `no_confirmed_plan`, `unknown_ingredient`. 그 주 목록에 없는 품목은 `not_on_shopping_list` (새 이름, B2-20 3번) |
 | `propose_rate_meal` | `date`, `slot`, `rating: "again" \| "meh" \| null` | `rate_meal` | `saveMealRating`, `null`이면 `clearMealRating` (`data/meal-rating.ts`) | `past_week`, `future_meal`, `snack_not_rated`, `no_plan`, `cheat_cell`, `not_recipe_cell` |
@@ -944,6 +944,7 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 - **외식·스킵을 고르지 않은 줄 (v2 Q43 B)**: `kind: null`. 미리 보기는 외식으로 계산한다 (외식과 스킵은 칸·합계·장보기에 같은 변화). 앱이 확인 화면에서 고른 값을 넣어 적용해야 하고, `null` 그대로 적용하면 `out_kind_not_chosen`이다 (`runAssistantAction`의 `mode: "apply"`).
 - **새로 짜기의 시드 (B2-18 5번)**: 도구가 시드를 뽑아 줄(`regenerate_week.seed`)에 싣는다. 같은 상태에서 그 줄을 적용하면 `regenerateWeekPlan`이 같은 시드로 같은 식단을 만들어, 확인 화면에 보인 새 메뉴가 칸마다 그대로 저장된다 (테스트: 시드 1~5와 무작위 시드에서 미리 본 메뉴 = 저장된 메뉴). 미리 본 뒤 상태가 바뀌었으면(다른 칸 교체, 레시피 비활성화, 평가 변화) 같은 시드라도 다른 식단이 나올 수 있다. 그런 줄을 거절하는 것은 B2-21 3번(`changed_since_proposal`)이 한다: 줄의 `change[].cells[].before`가 "목록을 만들 때의 칸"이다.
 - 해제(`release_meal_out`)와 교체 후보는 무작위가 아니어서 같은 상태면 같은 메뉴다.
+- **오늘보다 앞선 날 그대로 두기 (B2-19 13번, v2 Q61 A)**: `regenerate_week.keepPastDays`가 참이면 `regenerateWeekPlan(weekStart, db, overrides, { keepPastDays: true })`가 오늘보다 앞선 날의 세 칸(먹은 끼니, 평가)을 그대로 두고 오늘과 그 뒤만 새로 짠다. 생성(`generateWeekPlan`의 `keptItems`)은 그대로 둔 날을 한 주의 규칙(2의 이웃한 날, 4, 6, 9, 평가)에 함께 넣고, 그대로 둔 날끼리의 규칙 2·3과 주 경계는 따지지 않는다(이미 먹은 사실). 비활성 레시피여도, 치팅 설정이 바뀌었어도 그대로다. 대화 예외 뒤에 서버가 붙이는 새로 짜기 줄만 참이고, 도구로 시킨 새로 짜기와 화면의 버튼(4.2)은 지금처럼 주 전체를 짠다. 미래 주와 월요일(오늘이 첫날)은 그대로 둘 날이 없어 같다.
 
 ## 11. 버전 관리
 

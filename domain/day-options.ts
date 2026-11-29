@@ -7,6 +7,7 @@
  *   간식은 그 날의 합계에만 영향을 주므로 점심과 저녁이 정해지면 따로 고를 수 있다.
  */
 import { distanceFromStandard, type NutritionTotals } from "./day-verdict.ts";
+import type { PlanItem } from "./plan.ts";
 import type { PoolRecipe, Slot } from "./recipe.ts";
 import type { NutritionStandard } from "./settings.ts";
 import type { DayLayout } from "./week-layout.ts";
@@ -118,4 +119,39 @@ export function buildDayOptions(
     }
   }
   return options;
+}
+
+/**
+ * 그대로 둘 날(v2 Q61 A)의 조합 하나. 저장된 칸 그대로이고 규칙 1·3은 따지지 않는다 (이미 먹은 사실이다).
+ * 비활성 레시피여도 그대로 둔다. 비용(규칙 5)은 다른 날과 같은 방법으로 센다: 점심·저녁·간식이 다 레시피일 때만 판정 대상 날이다.
+ * 풀에 없는 레시피 id면 넘긴 쪽의 실수이므로 오류를 던진다.
+ */
+export function buildKeptDayOption(
+  items: readonly PlanItem[],
+  recipes: readonly PoolRecipe[],
+  standard: NutritionStandard,
+): DayOption {
+  const recipeOf = (slot: Slot): PoolRecipe | null => {
+    const item = items.find((candidate) => candidate.slot === slot);
+    if (item === undefined || item.kind !== "recipe") return null;
+    const recipe = recipes.find((candidate) => candidate.id === item.recipeId);
+    if (recipe === undefined) {
+      throw new Error(`그대로 둘 칸의 레시피가 풀에 없다: ${item.recipeId}`);
+    }
+    return recipe;
+  };
+  const lunch = recipeOf("lunch");
+  const dinner = recipeOf("dinner");
+  const snack = recipeOf("snack");
+  const snacks = snack === null ? [] : [snack];
+  if (lunch === null || dinner === null || snack === null) {
+    return { lunch, dinner, snacks, cost: NO_COST };
+  }
+  const { distance } = findClosestSnacks(lunch, dinner, snacks, standard);
+  return {
+    lunch,
+    dinner,
+    snacks,
+    cost: { missedDays: distance === 0 ? 0 : 1, distance },
+  };
 }

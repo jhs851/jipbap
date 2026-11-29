@@ -35,7 +35,7 @@ import type { MealRecipeView } from "./week-plan-view.ts";
  * - swap_meal: saveMealSwap. recipeId는 그 칸의 교체 후보여야 한다.
  * - release_meal_out: releaseMealOut. 넣을 메뉴는 함수가 정한다 (같은 상태면 늘 같은 메뉴).
  * - regenerate_week: regenerateWeekPlan. seed는 미리 보기 때 정해 줄에 싣는다. 같은 상태에서 같은 seed로 적용하면
- *   미리 보기에서 보인 메뉴가 칸마다 그대로 저장된다 (B2-18 5번).
+ *   미리 보기에서 보인 메뉴가 칸마다 그대로 저장된다 (B2-18 5번). keepPastDays면 오늘보다 앞선 날은 그대로다 (v2 Q61 A).
  * - confirm_week: confirmWeekPlan.
  * - set_shopping_check: saveShoppingCheck. 그 주 장보기 목록에 있는 품목만 받는다.
  * - rate_meal: saveMealRating. rating이 null이면 clearMealRating(지우기).
@@ -49,7 +49,13 @@ export type AssistantAction =
     }
   | { type: "swap_meal"; date: string; slot: Slot; recipeId: number }
   | { type: "release_meal_out"; date: string; slot: Slot }
-  | { type: "regenerate_week"; weekStart: string; seed: number }
+  | {
+      type: "regenerate_week";
+      weekStart: string;
+      seed: number;
+      /** 오늘보다 앞선 날을 그대로 둔다 (v2 Q61 A). 대화 예외 뒤 붙는 새로 짜기 줄만 참이다. */
+      keepPastDays: boolean;
+    }
   | { type: "confirm_week"; weekStart: string }
   | {
       type: "set_shopping_check";

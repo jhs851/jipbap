@@ -90,12 +90,16 @@ export async function getWeekPlanView(
  * - 기존 초안의 외식·스킵 칸은 새 식단에서도 그대로다 (Q8).
  * - 앞 주 일요일과 뒤 주 월요일의 저장된 메뉴를 규칙 2 검사에 넘긴다 (N3).
  * - 과거 주와 확정된 주는 거절한다 (N1, Q6). 레시피가 모자라 만들 수 없으면 그 사유로 거절한다.
+ * - options.keepPastDays가 참이면 오늘보다 앞선 날의 칸(먹은 끼니·평가)을 그대로 두고 오늘과 그 뒤만 새로 짠다
+ *   (v2 Q61 A: 대화로 예외를 넣은 뒤의 "나머지 새로 짜기", B2-19 13번). 한 주의 규칙에는 그대로 둔 날도 센다.
+ *   식단이 없는 주나 미래 주는 그대로 둘 날이 없어 지금과 같다. 화면의 새로 짜기 버튼은 이 옵션을 쓰지 않는다.
  * 거절되면 아무것도 바뀌지 않는다.
  */
 export async function regenerateWeekPlan(
   weekStart: unknown,
   db: Database = getDb(),
   overrides: WeekPlanOverrides = {},
+  options: { keepPastDays?: boolean } = {},
 ): Promise<RegenerateWeekPlanResult> {
   if (!isWeekStart(weekStart)) return { ok: false, reason: "invalid_input" };
   const today = overrides.today ?? (await getToday());
@@ -124,6 +128,10 @@ export async function regenerateWeekPlan(
         ? await loadRememberedForNewPlan(tx, weekStart, settings)
         : null;
     fixedMeals.push(...(remembered?.fixedMeals ?? []));
+    const keptItems =
+      options.keepPastDays === true
+        ? (saved?.plan.items ?? []).filter((item) => item.date < today)
+        : [];
     const generated = generateWeekPlan({
       weekStart,
       recipes: await loadRecipePool(tx),
@@ -133,6 +141,7 @@ export async function regenerateWeekPlan(
       seed,
       // 평가는 우선순위 맨 끝으로 반영한다 (B2-14, v2 Q12·Q53)
       menuRatings: await getMenuRatingHistory(tx),
+      keptItems,
     });
     if (!generated.ok) return generated;
 

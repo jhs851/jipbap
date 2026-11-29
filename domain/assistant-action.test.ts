@@ -141,7 +141,12 @@ describe("B2-18 weekStartOfAction", () => {
         WEEK,
       ],
       [
-        { type: "regenerate_week", weekStart: "2026-12-07", seed: 1 },
+        {
+          type: "regenerate_week",
+          weekStart: "2026-12-07",
+          seed: 1,
+          keepPastDays: false,
+        },
         "2026-12-07",
       ],
       [

@@ -14,7 +14,13 @@
  * - 규칙 5를 맞추는 조합이 없는 날은 가장 가까운 조합으로 채우고 missedDays에 사유와 함께 넣는다.
  * - 평가(v2 A3)는 그 모든 규칙 다음, 맨 끝이다 (v2 Q53). 규칙을 덜 지키게 만들지 않는다.
  */
-import { buildDayOptions, type DayOption } from "./day-options.ts";
+
+import { weekDates } from "./date.ts";
+import {
+  buildDayOptions,
+  buildKeptDayOption,
+  type DayOption,
+} from "./day-options.ts";
 import { type JudgedDay, judgeWeekPlan } from "./judge-week-plan.ts";
 import { type MenuRatingCount, menuWeightsOf } from "./meal-rating.ts";
 import {
@@ -49,6 +55,13 @@ export type GenerateWeekPlanInput = {
    * 생략하거나 비어 있으면 평가를 보지 않고, 같은 입력·같은 시드면 평가 전과 결과가 같다.
    */
   menuRatings?: readonly MenuRatingCount[];
+  /**
+   * 그대로 둘 날의 칸 (v2 Q61 A, B2-19 13번). 이번 주 초안을 대화 예외 뒤 새로 짤 때 오늘보다 앞선 날(먹은 끼니·평가)을 고정한다.
+   * 날마다 세 칸(점심·간식·저녁)을 모두 넘긴다. 넘긴 날은 칸이 그대로 나오고(비활성 레시피여도, 치팅 설정이 바뀌었어도),
+   * 한 주 전체의 규칙(2의 이웃한 날, 4, 6, 9, 평가)에는 그 날의 메뉴가 함께 들어간다. 그대로 둔 날끼리의 규칙 2·3은 이미 먹은 사실이라 따지지 않는다.
+   * 생략하거나 비어 있으면 지금과 같다 (같은 입력·같은 시드면 같은 결과).
+   */
+  keptItems?: readonly PlanItem[];
 };
 
 /**
@@ -137,17 +150,51 @@ function toDayItems(
   );
 }
 
+/** 그대로 둘 날을 날짜별 세 칸으로 묶는다. 그 주 밖의 날짜나 세 칸이 아닌 날은 넘긴 쪽의 실수다. */
+function groupKeptDays(
+  weekStart: string,
+  keptItems: readonly PlanItem[],
+): Map<string, PlanItem[]> {
+  const dates = weekDates(weekStart);
+  const byDate = new Map<string, PlanItem[]>();
+  for (const item of keptItems) {
+    if (!dates.includes(item.date)) {
+      throw new Error(`그대로 둘 칸이 ${weekStart} 주 밖이다: "${item.date}"`);
+    }
+    byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
+  }
+  for (const [date, items] of byDate) {
+    const slots = items.map((item) => item.slot).sort();
+    if (slots.join() !== [...DAY_SLOTS].sort().join()) {
+      throw new Error(`그대로 둘 날은 세 칸을 모두 넘긴다: ${date}`);
+    }
+  }
+  return byDate;
+}
+
 export function generateWeekPlan(
   input: GenerateWeekPlanInput,
 ): GenerateWeekPlanResult {
   const { weekStart, recipes, settings, fixedMeals, boundary, seed } = input;
   const random = createRandom(seed);
+  const kept = groupKeptDays(weekStart, input.keptItems ?? []);
 
-  const layout = layoutWeek(weekStart, settings, fixedMeals);
-  const dayOptions = layout.map((day) =>
-    buildDayOptions(day, recipes, settings),
-  );
-  const graph = buildWeekGraph(dayOptions, boundary);
+  const layout = layoutWeek(weekStart, settings, fixedMeals).map((day) => {
+    const items = kept.get(day.date);
+    if (items === undefined) return day;
+    // 그대로 둘 날은 저장된 칸의 종류 그대로다 (치팅 설정이 그 뒤 바뀌었어도)
+    const kinds = { ...day.kinds };
+    for (const item of items) kinds[item.slot] = item.kind;
+    return { ...day, kinds };
+  });
+  const dayOptions = layout.map((day) => {
+    const items = kept.get(day.date);
+    return items === undefined
+      ? buildDayOptions(day, recipes, settings)
+      : [buildKeptDayOption(items, recipes, settings)];
+  });
+  const keptDays = layout.map((day) => kept.has(day.date));
+  const graph = buildWeekGraph(dayOptions, boundary, keptDays);
   if (graph === null) {
     return { ok: false, reason: explainRefusal(layout, recipes) };
   }

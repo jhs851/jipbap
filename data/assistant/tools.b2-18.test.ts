@@ -389,6 +389,7 @@ describe("B2-18 3번: 도구는 저장하지 않고 바뀌는 칸·합계·장�
       type: "regenerate_week",
       weekStart: THIS_WEEK,
       seed: 7,
+      keepPastDays: false,
     });
     expect(preview.outcome).toMatchObject({ ok: true });
     const week = weekChangeOf(result);

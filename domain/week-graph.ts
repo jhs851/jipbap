@@ -30,14 +30,19 @@ function sharesAny(a: readonly string[], b: readonly string[]): boolean {
   return a.some((name) => b.includes(name));
 }
 
-/** 앞 주 일요일, 뒤 주 월요일과 메뉴가 겹치는 조합을 월요일과 일요일에서 뺀다. */
+/**
+ * 앞 주 일요일, 뒤 주 월요일과 메뉴가 겹치는 조합을 월요일과 일요일에서 뺀다.
+ * 그대로 둘 날(keptDays)은 빼지 않는다 (이미 먹은 사실, v2 Q61 A).
+ */
 function removeBoundaryClashes(
   days: readonly (readonly DayOption[])[],
   boundary: WeekBoundary,
+  keptDays: readonly boolean[],
 ): DayOption[][] {
   const lastDay = days.length - 1;
   return days.map((options, day) =>
     options.filter((option) => {
+      if (keptDays[day] === true) return true;
       const names = menuNamesOf(option);
       if (day === 0 && sharesAny(names, boundary.previousSundayMenuNames)) {
         return false;
@@ -95,8 +100,12 @@ function indexesWhere<T>(
 export function buildWeekGraph(
   dayOptions: readonly (readonly DayOption[])[],
   boundary: WeekBoundary,
+  /** keptDays[요일] = 그대로 둘 날인가 (v2 Q61 A). 그대로 둘 이웃한 두 날 사이는 규칙 2를 따지지 않는다. 생략하면 없음. */
+  keptDays: readonly boolean[] = [],
 ): WeekGraph | null {
-  const days = removeBoundaryClashes(dayOptions, boundary);
+  const days = removeBoundaryClashes(dayOptions, boundary, keptDays);
+  const bothKept = (day: number) =>
+    keptDays[day] === true && keptDays[day + 1] === true;
   const lastDay = days.length - 1;
 
   // 이웃한 날끼리 이름을 여러 번 비교하므로 조합마다 메뉴 이름을 한 번만 꺼내 둔다.
@@ -119,7 +128,8 @@ export function buildWeekGraph(
         tomorrow,
         (_, nextIndex) =>
           tomorrowCosts[nextIndex] !== null &&
-          !sharesAny(menuNames[day][index], menuNames[day + 1][nextIndex]),
+          (bothKept(day) ||
+            !sharesAny(menuNames[day][index], menuNames[day + 1][nextIndex])),
       );
       const cheapest = cheapestOf(reachable.map((next) => tomorrowCosts[next]));
       if (cheapest === null) {

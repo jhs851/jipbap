@@ -147,6 +147,8 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
       type: "regenerate_week",
       weekStart: input.weekStart,
       seed: (context.seed ?? newRegenerateSeed)(),
+      // 사용자가 "다시 짜 줘"라고 시킨 새로 짜기는 화면의 버튼과 같다. 예외 뒤에 붙는 줄(B2-19)은 서버가 따로 만든다.
+      keepPastDays: false,
     }),
   }),
   defineTool({

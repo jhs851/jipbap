@@ -97,10 +97,12 @@ export async function runAssistantAction(
     case "release_meal_out":
       return releaseMealOut({ date: action.date, slot: action.slot }, tx, at);
     case "regenerate_week":
-      return regenerateWeekPlan(action.weekStart, tx, {
-        today: options.today,
-        seed: action.seed,
-      });
+      return regenerateWeekPlan(
+        action.weekStart,
+        tx,
+        { today: options.today, seed: action.seed },
+        { keepPastDays: action.keepPastDays },
+      );
     case "confirm_week":
       return confirmWeekPlan(action.weekStart, tx, at);
     case "set_shopping_check": {
