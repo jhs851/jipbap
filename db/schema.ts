@@ -22,6 +22,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
@@ -205,9 +206,16 @@ export const settings = pgTable(
     dailyProteinG: integer("daily_protein_g").notNull(),
     cheatWeekday: text("cheat_weekday", { enum: WEEKDAYS }).notNull(),
     cheatSlot: text("cheat_slot", { enum: CHEAT_SLOTS }).notNull(),
+    // v2 D1 싫어하는 재료 (B2-12): 자유 문장 한 칸. 식단 생성에는 쓰지 않는다 (v2 Q21, Q32).
+    // v1 설정 저장(saveSettings)은 이 칸을 건드리지 않는다. 비어 있을 수 있다.
+    dislikedIngredients: text("disliked_ingredients").notNull().default(""),
   },
   (table) => [
     check("settings_single_row_check", sql`${table.id} = 1`),
+    check(
+      "settings_disliked_ingredients_length_check",
+      sql`char_length(${table.dislikedIngredients}) <= ${sql.raw(String(DISLIKED_INGREDIENTS_MAX_LENGTH))}`,
+    ),
     check("settings_daily_kcal_check", sql`${table.dailyKcal} > 0`),
     check("settings_daily_protein_g_check", sql`${table.dailyProteinG} > 0`),
     check(

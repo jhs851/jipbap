@@ -18,7 +18,7 @@ import {
 } from "../schema.ts";
 import { SEED_INGREDIENTS } from "./ingredients.ts";
 import { SEED_RECIPES } from "./recipes.ts";
-import { SEED_SETTINGS } from "./settings.ts";
+import { SEED_DISLIKED_INGREDIENTS, SEED_SETTINGS } from "./settings.ts";
 
 export type SeedResult = {
   /** 이번 실행에서 새로 넣은 재료 수. */
@@ -100,7 +100,10 @@ export async function seedDatabase(db: Database): Promise<SeedResult> {
 
     const addedSettings = await tx
       .insert(settings)
-      .values(SEED_SETTINGS)
+      .values({
+        ...SEED_SETTINGS,
+        dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+      })
       .onConflictDoNothing({ target: settings.id })
       .returning({ id: settings.id });
 

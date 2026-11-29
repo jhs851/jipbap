@@ -30,13 +30,22 @@ async function read(): Promise<SettingsSuccess> {
   return response.json();
 }
 
+/** 읽은 설정에서 v1 네 항목만 고른다 (B2-12가 더한 싫어하는 재료 문장은 disliked-ingredients/route.test.ts가 본다). */
+function v1Of(view: SettingsSuccess["view"]) {
+  const { dailyKcal, dailyProteinG, cheatWeekday, cheatSlot } = view;
+  return { dailyKcal, dailyProteinG, cheatWeekday, cheatSlot };
+}
+
 function save(body: unknown) {
   return PUT(jsonRequest("PUT", "/api/settings", body));
 }
 
 describe("B2-08 1번: 기본 설정", () => {
   it("1,800 kcal, 165 g, 치팅 일요일 점심이 온다", async () => {
-    expect(await read()).toEqual({ ok: true, view: DEFAULTS });
+    const body = await read();
+
+    expect(body.ok).toBe(true);
+    expect(v1Of(body.view)).toEqual(DEFAULTS);
   });
 });
 
@@ -58,7 +67,7 @@ describe("B2-08 2번: 칼로리·단백질의 허용 범위 (v1 L3)", () => {
         reason: "invalid_input",
         errors: [{ field, code }],
       });
-      expect((await read()).view).toEqual(DEFAULTS);
+      expect(v1Of((await read()).view)).toEqual(DEFAULTS);
     },
   );
 
@@ -73,7 +82,7 @@ describe("B2-08 2번: 칼로리·단백질의 허용 범위 (v1 L3)", () => {
     const response = await save(expected);
 
     expect(await response.json()).toEqual({ ok: true, settings: expected });
-    expect((await read()).view).toEqual(expected);
+    expect(v1Of((await read()).view)).toEqual(expected);
   });
 });
 
@@ -86,7 +95,7 @@ describe("B2-08 3번: 치팅 끼니 (v1 Q11)", () => {
       reason: "invalid_input",
       errors: [{ field: "cheatSlot", code: "invalid_choice" }],
     });
-    expect((await read()).view).toEqual(DEFAULTS);
+    expect(v1Of((await read()).view)).toEqual(DEFAULTS);
   });
 
   it("저녁으로 바꾸면 저장된다", async () => {
@@ -133,7 +142,7 @@ describe("저장은 v1 네 항목만 쓴다 (docs/api-v2.md 5.4)", () => {
     );
 
     expect(response.status).toBe(415);
-    expect((await read()).view).toEqual(DEFAULTS);
+    expect(v1Of((await read()).view)).toEqual(DEFAULTS);
   });
 
   it("DB에 닿지 못하면 500 unexpected다", async () => {

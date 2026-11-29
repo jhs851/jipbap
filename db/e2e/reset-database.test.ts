@@ -15,6 +15,7 @@ import {
   weeklyPlans,
 } from "../schema.ts";
 import { seedDatabase } from "../seed/seed-database.ts";
+import { SEED_DISLIKED_INGREDIENTS } from "../seed/settings.ts";
 import { insertWeekPlan } from "../testing/insert-week-plan.ts";
 import {
   createTestDatabase,
@@ -200,6 +201,8 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
         dailyProteinG: 165,
         cheatWeekday: "sun",
         cheatSlot: "lunch",
+        // v2 D1 싫어하는 재료 문장도 시드 값으로 돌아온다 (B2-12)
+        dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
       },
     ]);
     const [links] = await test.db

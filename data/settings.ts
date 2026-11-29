@@ -10,7 +10,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { settings } from "../db/schema.ts";
-import type { Settings } from "../domain/settings.ts";
+import {
+  parseDislikedIngredientsInput,
+  type SaveDislikedIngredientsResult,
+} from "../domain/disliked-ingredients.ts";
+import type { Settings, SettingsView } from "../domain/settings.ts";
 import {
   parseSettingsInput,
   type SaveSettingsResult,
@@ -58,4 +62,51 @@ export async function saveSettings(
     .values({ id: SETTINGS_ID, ...parsed.settings })
     .onConflictDoUpdate({ target: settings.id, set: parsed.settings });
   return { ok: true, settings: parsed.settings };
+}
+
+/**
+ * 앱용 API의 설정 읽기 (GET /api/settings, B2-12). v1 네 항목에 싫어하는 재료 문장을 더한다.
+ * 웹 화면과 식단 생성은 지금처럼 getSettings(네 항목)를 쓴다.
+ */
+export async function getSettingsView(
+  db: Database = getDb(),
+): Promise<SettingsView> {
+  const [row] = await db
+    .select({
+      dailyKcal: settings.dailyKcal,
+      dailyProteinG: settings.dailyProteinG,
+      cheatWeekday: settings.cheatWeekday,
+      cheatSlot: settings.cheatSlot,
+      dislikedIngredients: settings.dislikedIngredients,
+    })
+    .from(settings)
+    .where(eq(settings.id, SETTINGS_ID));
+  if (row === undefined) {
+    throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
+  }
+  return row;
+}
+
+/**
+ * 싫어하는 재료 문장을 저장한다 (B2-12 2번). input은 { text }다. 앞뒤 공백을 떼고, 빈 문장도 저장한다.
+ * 글자가 아니거나 최대 길이(domain/disliked-ingredients.ts)를 넘으면 저장하지 않고 항목별 오류 코드를 돌려준다.
+ * v1 네 항목은 건드리지 않는다. 반대로 saveSettings도 이 문장을 건드리지 않는다 (3번).
+ * 설정 줄이 없으면(시드를 넣지 않은 DB) 오류를 던진다. 네 항목의 기본값을 여기서 정하지 않기 위해서다.
+ */
+export async function saveDislikedIngredients(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<SaveDislikedIngredientsResult> {
+  const parsed = parseDislikedIngredientsInput(input);
+  if (!parsed.ok) return parsed;
+
+  const updated = await db
+    .update(settings)
+    .set({ dislikedIngredients: parsed.text })
+    .where(eq(settings.id, SETTINGS_ID))
+    .returning({ id: settings.id });
+  if (updated.length === 0) {
+    throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
+  }
+  return { ok: true, dislikedIngredients: parsed.text };
 }

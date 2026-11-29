@@ -32,3 +32,12 @@ export type Settings = NutritionStandard & {
   cheatWeekday: Weekday;
   cheatSlot: CheatSlot;
 };
+
+/**
+ * 앱용 API가 돌려주는 설정 (GET /api/settings, B2-12). v1 Settings에 v2 항목을 더했다.
+ * 식단 생성·판정은 Settings만 받는다. 더한 항목은 생성에 쓰지 않는다 (v2 Q21, Q32).
+ */
+export type SettingsView = Settings & {
+  /** 싫어하는 재료 자유 문장 (D1). 비어 있을 수 있다. */
+  dislikedIngredients: string;
+};

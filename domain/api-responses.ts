@@ -9,6 +9,8 @@
  * 본문이 JSON이고 `ok === false`이며 `reason`이 그 엔드포인트의 거절 사유 목록 안에 있으면 거절이다.
  * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
  */
+
+import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
@@ -26,7 +28,7 @@ import type {
   RecipeFormIngredient,
   RecipeListView,
 } from "./recipe-pool-view.ts";
-import type { Settings } from "./settings.ts";
+import type { SettingsView } from "./settings.ts";
 import type { SaveSettingsResult } from "./settings-input.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { ShoppingListView } from "./shopping-list-view.ts";
@@ -203,8 +205,11 @@ export type SetRecipeActiveResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 getSettings의 결과(v1 네 항목) 그대로다. */
-export type SettingsSuccess = ViewSuccess<Settings>;
+/**
+ * `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 네 항목에 싫어하는 재료 문장(B2-12)을 더한 값이다
+ * (data/settings.ts의 getSettingsView).
+ */
+export type SettingsSuccess = ViewSuccess<SettingsView>;
 
 export type SettingsResponse = SettingsSuccess | UnexpectedFailure;
 
@@ -222,5 +227,11 @@ export type StapleSettingsResponse = StapleSettingsSuccess | UnexpectedFailure;
 /** `PUT /api/staples/{ingredientId}` (B2-08, 5.4). 해제할 수 없는 품목은 not_removable이다. */
 export type SetStapleIngredientResponse =
   | SetStapleIngredientResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/settings/disliked-ingredients` 싫어하는 재료 문장 (B2-12, 5.4). */
+export type SaveDislikedIngredientsResponse =
+  | SaveDislikedIngredientsResult
   | WriteRequestRejection
   | UnexpectedFailure;

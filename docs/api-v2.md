@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. 9장 이후(v2 기능)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-12(싫어하는 재료 문장, 5.4)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -440,10 +440,11 @@ GET /api/recipes/99999, GET /api/recipes/abc
 
 | API | 본문 | 결과 |
 |---|---|---|
-| `GET /api/settings` | - | `{ ok: true, view: Settings }` |
+| `GET /api/settings` | - | `{ ok: true, view: SettingsView }` (`Settings` + `dislikedIngredients`, B2-12) |
 | `PUT /api/settings` | `{ dailyKcal, dailyProteinG, cheatWeekday, cheatSlot }` 네 항목 | `SaveSettingsResult` (`errors`로 항목별 코드, B2-08 2·3번) |
 | `GET /api/staples` | - | `{ ok: true, view: StapleSettingsView }` |
 | `PUT /api/staples/{ingredientId}` | `{ isStaple: boolean }` | `SetStapleIngredientResult` (`not_removable` 등, B2-08 4번) |
+| `PUT /api/settings/disliked-ingredients` | `{ text: string }` | `SaveDislikedIngredientsResult` (B2-12) |
 
 **구현됨 (B2-08).** 코드: `app/api/settings/route.ts`(GET, PUT), `app/api/staples/route.ts`(GET), `app/api/staples/[ingredientId]/route.ts`(PUT). 응답 타입 `SettingsSuccess`·`SettingsResponse`, `SaveSettingsResponse`, `StapleSettingsSuccess`·`StapleSettingsResponse`, `SetStapleIngredientResponse`.
 
@@ -465,6 +466,24 @@ PUT /api/staples/<양파 id>   { "isStaple": true }
 → 200 { "ok": true, "isStaple": true }
 PUT /api/staples/<김치 id>   { "isStaple": false }
 → 200 { "ok": false, "reason": "not_removable" }
+```
+
+**싫어하는 재료 문장 (B2-12, D1).** 코드: `app/api/settings/disliked-ingredients/route.ts`, `data/settings.ts`의 `getSettingsView`·`saveDislikedIngredients`, 검사 `domain/disliked-ingredients.ts`. 응답 타입 `SaveDislikedIngredientsResponse`.
+
+- `GET /api/settings`의 `view`에 `dislikedIngredients: string`이 더해졌다 (B2-12에서 바꿈. 앱이 읽던 네 항목은 그대로다). 데이터 반영(마이그레이션 `0002_disliked_ingredients.sql`과 시드) 직후의 값은 SPEC 3장 "싫어하는 재료:" 줄의 이름표 뒤 문장 글자 그대로다.
+- 저장 본문은 `{ text }` 하나다. **앞뒤 공백을 떼고 저장**하고, **빈 문장도 저장된다.** 길이 상한은 **500자**(앞뒤 공백을 뗀 뒤 글자 수, 이모지도 한 글자. DB 검사 `settings_disliked_ingredients_length_check`와 같은 값)다.
+- 거절: `invalid_input` + `errors: [{ field: "text", code }]`. `code`는 `not_text`(글자가 아님, 빠짐·`null` 포함) 또는 `too_long`(500자 초과).
+- v1 설정 저장(`PUT /api/settings`, 웹 설정 화면)은 이 문장을 바꾸지 않고, 이 저장도 v1 네 항목을 바꾸지 않는다 (B2-12 3번).
+- 이 문장은 식단 생성·교체 후보에 쓰이지 않는다 (B2-12 4번, v2 Q21, Q32).
+
+```
+GET /api/settings
+→ 200 { "ok": true, "view": { "dailyKcal": 1800, "dailyProteinG": 165, "cheatWeekday": "sun", "cheatSlot": "lunch",
+        "dislikedIngredients": "김치·양파·마늘·김을 제외한 대부분의 채소. 풀에 새 레시피를 추가할 때 이 조건을 지킨다. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외) 앱이 막지는 않고, 레시피 폼에 안내 문구만 둔다." } }
+PUT /api/settings/disliked-ingredients   { "text": "오이, 가지" }
+→ 200 { "ok": true, "dislikedIngredients": "오이, 가지" }
+PUT /api/settings/disliked-ingredients   { "text": "<501자>" }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "text", "code": "too_long" } ] }
 ```
 
 - **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
@@ -584,7 +603,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 |---|---|---|
 | A3 평가 저장·지우기 (B2-13) | `PUT /api/meals/{date}/{slot}/rating` `{ rating: "again" \| "meh" }`, `DELETE` 같은 주소 | 평가는 `WeekPlanView`의 레시피 칸에 `rating` 항목으로 더해 온다. 메뉴별 이력은 B2-13 4번의 결정(이름 단위인지 레시피 단위인지) 뒤 정한다. 평가 저장은 AI 잠금 밖이다 |
 | A4 탄수·지방 (B2-10·11) | 레시피 입력·결과에 `carbG`, `fatG` (`number \| null`), `DayVerdict`에 하루 합계 | 웹 레시피 폼이 이 항목을 보내지 않아도 지워지지 않게, `updateRecipe`는 "보내지 않은 항목은 그대로"로 처리한다 (B2-10 2번) |
-| 설정의 탄수·지방 기준(Q40), D1 문장 (B2-12) | `PUT /api/settings/nutrition-extra` `{ dailyCarbG, dailyFatG }`, `PUT /api/settings/disliked-ingredients` `{ text }` | `GET /api/settings`의 `view`에 항목을 더한다. `PUT /api/settings`(v1 네 항목)와 따로 둬서 웹 저장이 지우지 않는다 (5.4) |
+| 설정의 탄수·지방 기준(Q40), D1 문장 (B2-12) | `PUT /api/settings/nutrition-extra` `{ dailyCarbG, dailyFatG }`, `PUT /api/settings/disliked-ingredients` `{ text }` | `GET /api/settings`의 `view`에 항목을 더한다. `PUT /api/settings`(v1 네 항목)와 따로 둬서 웹 저장이 지우지 않는다 (5.4). **D1 문장은 구현됨 (B2-12, 5.4)** |
 
 ### 10.2 위젯 데이터 (I2, F2-15·16)
 
