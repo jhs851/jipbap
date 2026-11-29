@@ -123,6 +123,57 @@ describe("B2-12 2번: 문장을 바꿔 저장한다", () => {
     expect((await readSettings()).view.dislikedIngredients).toBe(max);
   });
 
+  describe("5번 (구현 뒤 추가된 조건, 경계)", () => {
+    const FIVE_HUNDRED = "가".repeat(500);
+
+    it("앞뒤 공백을 뗀 뒤 500자면 저장되고(공백 포함 504자), 501자면 too_long이다", async () => {
+      expect(
+        await (await saveText({ text: `  ${FIVE_HUNDRED}\n\t` })).json(),
+      ).toEqual({ ok: true, dislikedIngredients: FIVE_HUNDRED });
+
+      expect(
+        await (await saveText({ text: ` ${FIVE_HUNDRED}나 ` })).json(),
+      ).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [{ field: "text", code: "too_long" }],
+      });
+      expect((await readSettings()).view.dislikedIngredients).toBe(
+        FIVE_HUNDRED,
+      );
+    });
+
+    it("이모지가 섞인 500자(이모지를 한 글자로 셈)는 DB 검사까지 통과해 그대로 저장된다. 501자는 too_long", async () => {
+      // 🥒(4바이트, UTF-16 두 칸)와 한글을 섞은 500글자. DB의 char_length와 서버의 글자 셈이 같아야 저장된다.
+      const mixed = "오🥒".repeat(250);
+      expect([...mixed]).toHaveLength(500);
+      expect(mixed.length).toBe(750);
+
+      expect(await (await saveText({ text: mixed })).json()).toEqual({
+        ok: true,
+        dislikedIngredients: mixed,
+      });
+      expect((await readSettings()).view.dislikedIngredients).toBe(mixed);
+
+      expect(await (await saveText({ text: `${mixed}🥒` })).json()).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [{ field: "text", code: "too_long" }],
+      });
+    });
+
+    it.each([["   "], ["\n\t  \n"], ["\u3000"]])(
+      "공백만 있는 문장(%j)은 빈 문장으로 저장된다",
+      async (text) => {
+        expect(await (await saveText({ text })).json()).toEqual({
+          ok: true,
+          dislikedIngredients: "",
+        });
+        expect((await readSettings()).view.dislikedIngredients).toBe("");
+      },
+    );
+  });
+
   it.each([[{}], [{ text: null }], [{ text: 3 }]])(
     "문장이 글자가 아니면(%j) 거절 사유 not_text가 오고 저장되지 않는다",
     async (body) => {
