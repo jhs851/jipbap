@@ -118,8 +118,14 @@ function shoppingFirstLine(page: Page, name: string) {
     .locator(".min-h-8");
 }
 
-function dayCell(page: Page, name: RegExp) {
-  return main(page).getByRole("button", { name });
+/**
+ * 요일 줄의 칸 하나 (읽기용 날짜, 예: "12월 5일 토요일"). 칸 이름은 "{요일} {날짜 숫자}[ 상태 글자], {읽기용 날짜}, ..."이다
+ * (design.md 1.8). 같은 날짜를 이름에 가진 날 이동 버튼("토 12.5, 이전 날, …")과 구분하려고 형식을 맞춰 찾는다.
+ */
+function dayCell(page: Page, date: string) {
+  return main(page).getByRole("button", {
+    name: new RegExp(`^\\S+ \\d+(?: \\S+)?, ${date}`),
+  });
 }
 
 function mealNames(page: Page) {
@@ -251,11 +257,11 @@ test("F-10 3번: 치팅 끼니는 점심·저녁뿐이고, 토요일 저녁으�
     .click();
   await expect(page.getByText("이번 주 · 초안")).toBeVisible();
 
-  await dayCell(page, /12월 5일 토요일/).click();
+  await dayCell(page, "12월 5일 토요일").click();
   await expect(mealNames(page)).toHaveCount(3);
   await expect(mealNames(page).nth(2)).toHaveText("치팅밀");
   await expect(mealNames(page).nth(0)).not.toHaveText("치팅밀");
-  await dayCell(page, /12월 6일 일요일/).click();
+  await dayCell(page, "12월 6일 일요일").click();
   await expect(mealNames(page)).toHaveCount(3);
   await expect(mealNames(page).nth(0)).not.toHaveText("치팅밀");
 
@@ -263,7 +269,7 @@ test("F-10 3번: 치팅 끼니는 점심·저녁뿐이고, 토요일 저녁으�
   await page.goto("/?week=2026-12-07&day=2026-12-13&on=2026-12-02");
   await expect(mealNames(page)).toHaveCount(3);
   await expect(mealNames(page).nth(0)).toHaveText("치팅밀");
-  await dayCell(page, /12월 12일 토요일/).click();
+  await dayCell(page, "12월 12일 토요일").click();
   await expect(mealNames(page).nth(2)).not.toHaveText("치팅밀");
 });
 

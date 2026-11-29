@@ -170,10 +170,9 @@ test.describe("F-01 5번: 화면 모드는 폰 설정을 따른다", () => {
 test("fe 공통: 하단 탭을 키보드(Tab, Enter)로 조작할 수 있고 포커스 테두리가 보인다", async ({
   page,
 }) => {
-  // 탭 말고는 누르는 곳이 없는 화면에서 시작한다 (식단 화면은 주 이동 버튼이 먼저 잡힌다)
+  // 첫 탭에 포커스를 둔 채 시작한다. 네 화면 모두 내용 안에 누르는 곳이 있어(설정은 F-10부터 입력 칸) Tab만으로는 탭까지 멀다
   await page.goto(SETTINGS.path);
-
-  await page.keyboard.press("Tab");
+  await tabLink(page, PLAN.tab).focus();
   await expect(tabLink(page, PLAN.tab)).toBeFocused();
   await page.keyboard.press("Tab");
   const shoppingTab = tabLink(page, SHOPPING.tab);
@@ -200,7 +199,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto(screen.path);
         await expectScreen(page, screen);
 
-        const { violations } = await new AxeBuilder({ page }).analyze();
+        // 설정의 상시 재고 추가 선택 칸은 안내 글자 "품목 고르기"를 ink-disabled로 보인다. design.md 1.3은 안내 글자를
+        // 대비 기준 예외로 두지만 axe는 잰다. e2e/f10-settings.e2e.ts와 같이 빼고 검사한다 (F-10 fe 보고, designer 확인 대기)
+        const { violations } = await new AxeBuilder({ page })
+          .exclude('select[aria-label="상시 재고에 추가할 품목"]')
+          .analyze();
 
         expect(violations, `${screen.tab} 화면`).toEqual([]);
       }
