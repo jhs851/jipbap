@@ -26,8 +26,14 @@ import type {
   RecipeFormIngredient,
   RecipeListView,
 } from "./recipe-pool-view.ts";
+import type { Settings } from "./settings.ts";
+import type { SaveSettingsResult } from "./settings-input.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { ShoppingListView } from "./shopping-list-view.ts";
+import type {
+  SetStapleIngredientResult,
+  StapleSettingsView,
+} from "./staple-settings.ts";
 import type { WeekPlanView } from "./week-plan-view.ts";
 // 예상 못 한 오류(HTTP 500)의 본문은 v1 서버 액션의 값과 같은 UnexpectedFailure다.
 import type { UnexpectedFailure } from "./write-result.ts";
@@ -194,5 +200,27 @@ export type UpdateRecipeResponse =
 /** `PUT /api/recipes/{recipeId}/active` (B2-07, 5.3). */
 export type SetRecipeActiveResponse =
   | SetRecipeActiveResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 getSettings의 결과(v1 네 항목) 그대로다. */
+export type SettingsSuccess = ViewSuccess<Settings>;
+
+export type SettingsResponse = SettingsSuccess | UnexpectedFailure;
+
+/** `PUT /api/settings` (B2-08, 5.4). 항목별 오류는 invalid_input + errors로 온다. */
+export type SaveSettingsResponse =
+  | SaveSettingsResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/staples`의 성공 본문 (B2-08, 5.4). view는 v1 getStapleSettingsView의 결과 그대로다. */
+export type StapleSettingsSuccess = ViewSuccess<StapleSettingsView>;
+
+export type StapleSettingsResponse = StapleSettingsSuccess | UnexpectedFailure;
+
+/** `PUT /api/staples/{ingredientId}` (B2-08, 5.4). 해제할 수 없는 품목은 not_removable이다. */
+export type SetStapleIngredientResponse =
+  | SetStapleIngredientResult
   | WriteRequestRejection
   | UnexpectedFailure;

@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-07 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단), 5.1 ~ 5.3(장보기, 레시피). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. 9장 이후(v2 기능)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -445,13 +445,35 @@ GET /api/recipes/99999, GET /api/recipes/abc
 | `GET /api/staples` | - | `{ ok: true, view: StapleSettingsView }` |
 | `PUT /api/staples/{ingredientId}` | `{ isStaple: boolean }` | `SetStapleIngredientResult` (`not_removable` 등, B2-08 4번) |
 
+**구현됨 (B2-08).** 코드: `app/api/settings/route.ts`(GET, PUT), `app/api/staples/route.ts`(GET), `app/api/staples/[ingredientId]/route.ts`(PUT). 응답 타입 `SettingsSuccess`·`SettingsResponse`, `SaveSettingsResponse`, `StapleSettingsSuccess`·`StapleSettingsResponse`, `SetStapleIngredientResponse`.
+
+- `PUT /api/settings`는 본문에서 네 항목(`dailyKcal`, `dailyProteinG`, `cheatWeekday`, `cheatSlot`)만 골라 `saveSettings`에 넘긴다. 다른 항목은 무시하고, 빠진 항목은 `required`다. 허용 범위(칼로리 1,000~5,000, 단백질 30~400, 경계 포함)를 벗어나면 `out_of_range`, 정수가 아니면(1800.5) `not_integer`, 치팅 끼니가 간식이면 `invalid_choice`다 (B2-08 2·3번).
+- `{ingredientId}`는 5.2와 같은 `readPathId`로 읽는다 (양의 정수 숫자가 아니면 400 `invalid_input`). 해제할 수 없는 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)의 해제는 `not_removable`이다 (B2-08 4번, v1 N5). 추가한 품목은 5.1에서 `kind: "stock_check"`로 온다.
+- 이 API들은 오늘과 상관없어 오늘을 구하지 않는다.
+
+```
+GET /api/settings
+→ 200 { "ok": true, "view": { "dailyKcal": 1800, "dailyProteinG": 165, "cheatWeekday": "sun", "cheatSlot": "lunch" } }
+PUT /api/settings   { "dailyKcal": 999, "dailyProteinG": 165, "cheatWeekday": "sun", "cheatSlot": "lunch" }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "dailyKcal", "code": "out_of_range" } ] }
+PUT /api/settings   { "dailyKcal": 1000, ... }
+→ 200 { "ok": true, "settings": { "dailyKcal": 1000, "dailyProteinG": 165, "cheatWeekday": "sun", "cheatSlot": "lunch" } }
+GET /api/staples
+→ 200 { "ok": true, "view": { "staples": [ { "id": <id>, "name": "김치", "removable": false }, ..., { "id": <id>, "name": "단백질 파우더", "removable": true } ],
+                               "options": [ ..., { "id": <id>, "name": "양파" }, ... ] } }
+PUT /api/staples/<양파 id>   { "isStaple": true }
+→ 200 { "ok": true, "isStaple": true }
+PUT /api/staples/<김치 id>   { "isStaple": false }
+→ 200 { "ok": false, "reason": "not_removable" }
+```
+
 - **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
 
 ## 6. 캐시 (웹과 함께 있는 동안 주의)
 
 - **앱은 Next.js의 캐시와 무관하다.** `revalidatePath`·`use cache`는 웹 화면(서버 컴포넌트)을 다시 그리는 장치다. 앱은 매번 API를 부르고, 앱 안의 캐시(예: TanStack Query 같은 것)는 fe가 정한다.
 - **API 응답은 아무 데도 저장되지 않게 한다.** 모든 응답에 `Cache-Control: no-store`를 붙인다. Vercel CDN은 `s-maxage`가 있어야 저장하므로 기본으로도 저장하지 않지만, 폰의 네트워크 층이나 중간 장치가 GET 응답을 재사용하지 못하게 명시한다. 로그인 없는 API라 "캐시된 응답은 요청 제한(8장)과 검사를 거치지 않는다"(Next.js BFF 가이드 Security 절)는 점도 이유다.
-- **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. B2-02의 `/api/weeks/[weekStart]/plan`도 `ƒ` (2026-11-29). 새 GET을 더하는 티켓마다 다시 본다.
+- **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. B2-02 ~ B2-08의 새 API(`/api/weeks/[weekStart]/plan`, `.../shopping-list`, `/api/recipes`, `/api/recipes/[recipeId]`, `/api/ingredients`, `/api/settings`, `/api/staples` 등)도 모두 `ƒ` (2026-11-29). 새 GET을 더하는 티켓마다 다시 본다.
 - **웹과 함께 있는 동안 (F2-30 전)**
   - 웹의 `data/` 읽기에는 `use cache`가 없다 (2026-11-29 기준 `grep` 결과 0건). 웹 화면은 요청마다 DB를 읽으므로, **앱에서 바꾼 것은 웹을 새로 열거나 다시 불러오면 바로 보인다.** 그래서 앱용 쓰기 API는 `revalidatePath`를 부르지 않는다.
   - 이미 열려 있는 웹 탭은 다시 불러오기 전까지 옛 화면이다. 서로 다른 탭·기기의 동시 사용은 v1에서도 범위 밖이었다 (`docs/api.md` 17장).
