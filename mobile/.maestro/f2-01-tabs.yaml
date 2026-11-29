@@ -1,0 +1,23 @@
+# F2-01 1번·2번: 앱을 처음 열면 식단 탭, 탭 4개 사이를 오간다.
+appId: com.jhs851.jipbap
+name: F2-01 1번 2번 탭 이동
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "plan-screen"
+- tapOn: "장보기"
+- assertVisible:
+    id: "shopping-screen"
+- takeScreenshot: f2-01-shopping
+- tapOn: "레시피"
+- assertVisible:
+    id: "recipes-screen"
+- tapOn: "설정"
+- assertVisible:
+    id: "settings-screen"
+- takeScreenshot: f2-01-settings
+- tapOn: "식단"
+- assertVisible:
+    id: "plan-screen"
+- takeScreenshot: f2-01-plan

@@ -10,6 +10,7 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --filter mobile check` | 타입 검사(`tsc`, TypeScript 7) + 린트(Biome, `mobile/biome.json`) + 앱 테스트(Jest, `jest-expo`) |
+| `pnpm --filter mobile e2e` | Maestro 흐름(`mobile/.maestro/`)을 이 맥의 시뮬레이터에서 돌린다. 먼저 `eas build -p ios --profile simulator`로 받은 앱을 시뮬레이터에 설치해 둔다(`xcrun simctl install <기기> <app.app>`). Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
 | `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
 
 ## 빌드 종류와 서버 주소 (F2-01 5번)

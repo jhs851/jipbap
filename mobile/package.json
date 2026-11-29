@@ -9,7 +9,8 @@
     "lint": "biome check",
     "format": "biome check --write",
     "test": "jest",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "e2e": "maestro test .maestro"
   },
   "dependencies": {
     "expo": "58.1.0",
