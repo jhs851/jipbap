@@ -41,6 +41,10 @@ describe("B-06 7번: domain/은 DB·네트워크 없이 돈다", () => {
     expect(testFiles.length).toBeGreaterThan(5);
   });
 
+  it("R1: 앱이 import type하는 API 응답 타입 파일(domain/api-responses.ts)도 이 검사 대상이다 (docs/stack-v2.md F.9)", () => {
+    expect(sourceFiles).toContain(resolve(DOMAIN_DIR, "api-responses.ts"));
+  });
+
   it("domain/의 코드는 같은 폴더의 파일과 zod만 import한다 (db/, node: 모듈, 그 밖의 패키지 없음)", () => {
     // zod는 입력 검증 라이브러리다 (docs/stack.md 3.7). 의존성이 없고 브라우저에서도 돈다.
     for (const path of sourceFiles) {

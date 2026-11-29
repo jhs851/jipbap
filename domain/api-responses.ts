@@ -1,0 +1,62 @@
+/**
+ * 앱용 JSON API(docs/api-v2.md)의 응답 타입과 API 층의 거절 사유 (B2-01, R1).
+ *
+ * 앱(mobile/)과 쿠팡 확장이 이 파일을 `import type`으로 가져간다. TypeScript는 타입만 가져와도
+ * 이 파일이 import하는 파일을 따라가 검사하므로, 이 파일은 domain/ 안의 파일만 import한다
+ * (db/, data/, server-only, Next 없음. domain/purity.test.ts가 지킨다. docs/stack-v2.md F.9 R1).
+ *
+ * 앱이 응답을 나누는 법 (docs/api-v2.md 2.2): HTTP 상태가 아니라 본문으로 나눈다.
+ * 본문이 JSON이고 `ok === false`이며 `reason`이 그 엔드포인트의 거절 사유 목록 안에 있으면 거절이다.
+ * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
+ */
+// 예상 못 한 오류(HTTP 500)의 본문은 v1 서버 액션의 값과 같은 UnexpectedFailure다.
+import type { UnexpectedFailure } from "./write-result.ts";
+
+/**
+ * API 층이 data/ 함수를 부르기 전에 거절하는 사유 (docs/api-v2.md 2.3). HTTP 상태는 4xx다.
+ * - invalid_input: 주소의 값이 모양이 틀림(예: 주 "abc"), 또는 본문이 JSON 객체가 아님. data/의 invalid_input과 같은 이름이다
+ * - unsupported_media_type: 쓰기 요청인데 Content-Type이 application/json이 아님
+ * - payload_too_large: 본문이 16 KB를 넘음
+ * - unknown_endpoint: API 문서에 없는 주소
+ *
+ * AI 잠금의 사유(ai_locked, wrong_code, too_many_attempts)는 B2-16에서 더한다.
+ */
+export const API_LAYER_REJECTION_REASONS = [
+  "invalid_input",
+  "unsupported_media_type",
+  "payload_too_large",
+  "unknown_endpoint",
+] as const;
+
+export type ApiLayerRejectionReason =
+  (typeof API_LAYER_REJECTION_REASONS)[number];
+
+/** API 층의 거절 본문. */
+export type ApiLayerRejection = {
+  ok: false;
+  reason: ApiLayerRejectionReason;
+};
+
+/** `GET /api/today`의 성공 본문 (docs/api-v2.md 3장). */
+export type TodaySuccess = {
+  ok: true;
+  /** 서버의 오늘 (한국 날짜, YYYY-MM-DD). */
+  today: string;
+  /** 오늘이 속한 주의 월요일. */
+  weekStart: string;
+};
+
+export type TodayResponse = TodaySuccess | UnexpectedFailure;
+
+/** `GET /api/week-to-show`의 성공 본문 (docs/api-v2.md 3장). */
+export type WeekToShowSuccess = {
+  ok: true;
+  /** 서버의 오늘 (한국 날짜). */
+  today: string;
+  /** 보여줄 주의 월요일 (v1 resolveWeekToShow의 결과). */
+  weekStart: string;
+  /** 골라져 있을 날짜 (v1 resolveDayToShow의 결과). 항상 weekStart의 주 안이다. */
+  day: string;
+};
+
+export type WeekToShowResponse = WeekToShowSuccess | UnexpectedFailure;

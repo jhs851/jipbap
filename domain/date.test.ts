@@ -3,6 +3,7 @@ import {
   addDays,
   daysBetween,
   isDateString,
+  isWeekStart,
   weekDates,
   weekdayOf,
   weekStartOf,
@@ -81,6 +82,27 @@ describe("isDateString", () => {
       20261130,
     ]) {
       expect(isDateString(value), String(value)).toBe(false);
+    }
+  });
+});
+
+describe("isWeekStart (B2-01 3번)", () => {
+  it("월요일 날짜만 참이다", () => {
+    expect(isWeekStart("2026-11-30")).toBe(true);
+    expect(isWeekStart("2026-12-07")).toBe(true);
+    for (const value of [
+      "abc",
+      "2026-12-06",
+      "2026-12-01",
+      "2026-02-30",
+      "2026-11-30T00:00:00Z",
+      " 2026-11-30",
+      "",
+      null,
+      undefined,
+      ["2026-11-30"],
+    ]) {
+      expect(isWeekStart(value), String(value)).toBe(false);
     }
   });
 });

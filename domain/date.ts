@@ -31,6 +31,14 @@ export function isDateString(value: unknown): value is string {
   return formatUtc(ms) === value;
 }
 
+/**
+ * 주를 가리키는 값(그 주의 월요일 날짜)인지. 주소처럼 밖에서 온 값을 쓰기 전에 검사한다.
+ * 월요일이 아닌 날짜, 없는 날짜, 글자가 아닌 값은 false다 (B2-01 3번: 앱용 API가 주 값 "abc"를 거절할 때 쓴다).
+ */
+export function isWeekStart(value: unknown): value is string {
+  return isDateString(value) && weekdayOf(value) === "mon";
+}
+
 /** 며칠 뒤(음수면 며칠 전)의 날짜. */
 export function addDays(date: string, days: number): string {
   return formatUtc(toUtcMs(date) + days * MS_PER_DAY);

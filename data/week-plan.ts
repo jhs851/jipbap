@@ -11,7 +11,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import { isDateString, weekdayOf } from "../domain/date.ts";
+import { isWeekStart } from "../domain/date.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { FixedMeal } from "../domain/plan.ts";
 import type {
@@ -44,10 +44,6 @@ export type WeekPlanOverrides = {
 
 /** 난수 시드의 범위 (32비트 부호 없는 정수). */
 const SEED_RANGE = 2 ** 32;
-
-function isWeekStart(value: unknown): value is string {
-  return isDateString(value) && weekdayOf(value) === "mon";
-}
 
 /**
  * 한 주를 화면용으로 불러온다. 식단이 없는 주는 오류가 아니라 plan이 null인 결과다 (B-13 8번).

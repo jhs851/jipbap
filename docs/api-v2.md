@@ -1,0 +1,473 @@
+# 앱용 JSON API (v2)
+
+- 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
+- 구현 상태: **B2-01 구현됨** — 2장의 공통 층(2.6)과 3장(`/api/today`, `/api/week-to-show`). 4장 이후는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-01에서 바꿈)"으로 적었다.
+- 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
+- 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
+- 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
+- 컨펌이 필요했던 선택은 맨 아래 12장에 있다. 모두 be 추천안대로 정해졌다.
+
+---
+
+## 1. 한눈에 보기
+
+```
+Expo 앱 ─┐                     ┌─ app/api/**/route.ts (Route Handler, 새로 생김)  ─┐
+         ├─ HTTPS + JSON ──▶  Next.js 서버                                       ├─▶ data/ ─▶ db/
+Chrome ──┘    (Vercel)         └─ app/**/actions.ts (v1 서버 액션, 웹 화면, 그대로) ┘      │
+확장                                                                                   domain/ (순수 함수, 타입)
+```
+
+- 앱용 API는 **Next.js Route Handler로 만든 REST 모양의 JSON API**다 (12장 Q-API1 추천). 새 라이브러리를 넣지 않는다.
+- Route Handler 하나는 v1 서버 액션처럼 **`data/` 함수 하나만 부른다** (v1 R7: 사용자 동작 하나 = `data/` 함수 하나 = 트랜잭션 하나). 검증·판정·저장은 전부 `data/`가 한다. Route Handler는 "주소와 본문에서 값을 꺼내 넘기고, 결과를 JSON으로 돌려주는" 얇은 층이다.
+- **웹을 걷어내기 전까지 웹 서버 액션과 앱용 API는 같은 `data/` 함수를 불러 같은 결과를 낸다** (B2-00 7번). 웹 서버 액션은 고치지 않는다 (122행).
+- 타입은 `domain/`에 이미 있는 것(`WeekPlanView`, `SaveMealSwapResult` 등)을 그대로 쓴다. 앱은 같은 저장소(`mobile/`)에서 `domain/`을 `import type`으로 가져간다 (Q-API2 A). **엔드포인트별 응답 타입은 `domain/api-responses.ts`에 모은다** (fe 요청 R1. 이 파일은 `domain/` 안만 import하고 `domain/purity.test.ts`가 지킨다).
+
+## 2. 공통 규칙
+
+### 2.1 값의 규칙
+
+`docs/api.md` 2장과 **같다** (B2-00 4번). 다시 적으면:
+
+| 무엇 | 규칙 |
+|---|---|
+| 날짜 | `YYYY-MM-DD` 문자열. 시각·`Date`로 주고받지 않는다 |
+| 주 | 그 주의 월요일 날짜 문자열 |
+| 요일, 끼니, 분류, 상태 | `docs/api.md` 3장의 영어 글자 값 (`"sun"`, `"lunch"`, `"beef"`, `"draft"`) |
+| 칼로리·단백질 | 정수 number |
+| 분량 | number (소수 가능) |
+| 없는 값 | `null` (`undefined`, 빈 문자열을 쓰지 않는다. JSON에는 `undefined`가 없으므로 항목을 빼지도 않는다) |
+| id | 정수 number. 받은 그대로 돌려보낸다 |
+| 오늘 | 서버가 한국 날짜로 정한다 (v1 S4). 앱이 보내는 "오늘"은 받지 않는다 |
+
+### 2.2 응답 본문: 모든 응답에 `ok`가 있다
+
+| 경우 | HTTP 상태 | 본문 | 앱이 할 일 |
+|---|---|---|---|
+| 성공 (읽기) | 200 | `{ ok: true, ...화면용 값 }` (4장 이후 엔드포인트마다) | 그린다 |
+| 성공 (쓰기) | 200 | `data/` 함수의 결과 그대로 (`{ ok: true, ... }`) | 결과를 알린다 |
+| **규칙에 따른 거절** (`data/`가 돌려준 거절) | **200** | `data/` 함수의 결과 그대로 (`{ ok: false, reason, ... }`) | `reason`으로 화면 명세(v2)의 문구를 고른다 |
+| API 층의 거절 (AI 잠금, 요청 제한, 잘못된 요청 형식) | 4xx (2.3 표) | `{ ok: false, reason }` | `reason`으로 문구를 고른다 |
+| 예상 못 한 오류 (DB 연결 실패 등) | 500 | `{ ok: false, reason: "unexpected" }` | 읽기면 오류 화면, 쓰기면 저장 실패 문구 (V5) |
+| 서버에 닿지 못함 (비행기 모드, 시간 초과), 본문이 JSON이 아님 (Vercel이 낸 오류 페이지 등) | - | - | `unexpected`와 똑같이 다룬다 |
+
+- **거절과 예상 못 한 오류의 구분** (B2-00 3번, v1 V5): 본문을 JSON으로 읽어 `ok === false`이고 `reason`이 그 엔드포인트의 거절 사유 목록(이 문서와 `domain/`의 목록) 안에 있으면 **거절**, 그 밖의 모든 경우(500, 네트워크 실패, JSON 아님, 모르는 `reason`)는 **예상 못 한 오류**다. HTTP 상태로 나누지 않고 본문으로 나눈다. 그래서 2.3의 4xx를 앱이 따로 외울 필요가 없다.
+- `data/`의 거절을 200으로 두는 이유: v1 서버 액션이 화면에 돌려주는 값과 **글자 하나까지 같은 JSON**이 되고, 사유 코드마다 HTTP 상태를 고르는 표를 따로 관리하지 않는다 (12장 Q-API3에서 4xx 안과 비교).
+- 거절 사유 코드는 **`data/` 함수의 사유 코드(R4)와 같은 이름**이다 (B2-00 2번). 새로 만드는 이름은 API 층의 것(2.3)뿐이다.
+- 예상 못 한 오류는 Route Handler가 잡아 서버 로그에 남기고(값과 비밀은 남기지 않는다) 500으로 바꾼다. v1 `docs/stack.md` 12.2의 1번과 같다.
+- 읽기의 성공 본문은 `{ ok: true, view: ... }` 모양이다. `view`의 타입은 v1 `data/` 읽기 함수의 반환 타입 그대로다.
+
+### 2.3 API 층의 거절 사유 (새 이름)
+
+`data/` 함수가 부르기 전에 Route Handler가 거절하는 경우다.
+
+| `reason` | HTTP | 언제 |
+|---|---|---|
+| `invalid_input` | 400 | 주소의 값이 모양이 틀림 (예: 주 `"abc"`, 월요일이 아닌 주, 날짜가 아닌 칸 날짜, 끼니가 `"brunch"`), 본문이 JSON 객체가 아님. **`data/`의 `invalid_input`과 같은 이름이다** (B2-01 3번). 본문 안의 항목별 오류(설정, 레시피)는 `data/`가 검사해 200 + `errors`로 온다 |
+| `unsupported_media_type` | 415 | 쓰기 요청인데 `Content-Type: application/json`이 아님 (8.3의 방어) |
+| `payload_too_large` | 413 | 본문이 16 KB를 넘음 |
+| `unknown_endpoint` | 404 | 이 문서에 없는 `/api/...` 주소 (`app/api/[...path]/route.ts`). 레시피의 `not_found`(200, 5.3)와 섞이지 않게 이름을 달리 둔다 |
+| `ai_locked` | 403 | AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (9장, B2-16 2번) |
+| `wrong_code` | 200 | 잠금 풀기에서 코드가 틀림 (9장. 규칙에 따른 거절이라 200) |
+| `too_many_attempts` | 429 | 잠금 풀기를 짧은 시간에 너무 많이 틀림 (9.3, B2-16 7번) |
+| ~~`rate_limited`~~ | - | **(B2-01에서 뺌)** 요청 제한(8.2)은 Vercel 방화벽이 함수 앞에서 끊으므로 우리 코드가 이 본문을 낼 일이 없다. 방화벽의 429는 우리 JSON이 아니다 → 앱은 `unexpected`로 다룬다 |
+
+- **구현된 것 (B2-01)**: `invalid_input`, `unsupported_media_type`, `payload_too_large`, `unknown_endpoint`. 목록은 `domain/api-responses.ts`의 `API_LAYER_REJECTION_REASONS`, 상태는 `app/api/_shared/api-json.ts`의 표다. AI 잠금의 세 사유(`ai_locked`, `wrong_code`, `too_many_attempts`)는 B2-16에서 더한다.
+
+### 2.4 주소, 메서드, 머리글
+
+- 주소는 `/api/` 아래다. 이미 있는 `/api/cron/wake-db`(B-22)와 같은 자리다.
+- 읽기는 `GET`, 바꾸기는 `PUT`(바뀐 뒤의 값을 통째로 보냄. 같은 요청을 두 번 보내도 결과가 같다), 새로 만들기·동작은 `POST`, 표시 해제는 `DELETE`.
+- **`POST`·`PUT`은 언제나 `Content-Type: application/json`과 JSON 객체 본문 하나다. 본문이 필요 없는 동작(새로 짜기, 확정)도 `{}`를 보낸다** (B2-01에서 명확히 함). 본문 없는 POST는 다른 웹사이트의 폼으로도 보낼 수 있어서 막는다 (8.3). 검사 순서: Content-Type이 아니면 415 → 16 KB 초과면 413 → JSON 객체가 아니면(빈 본문, 배열, `null` 포함) 400 `invalid_input`. `charset` 같은 덧붙임(`application/json; charset=utf-8`)은 받는다.
+- `GET`·`DELETE`는 본문이 없다. 보내도 읽지 않는다 (`DELETE`는 브라우저가 항상 사전 확인을 하므로 다른 사이트가 보낼 수 없다).
+- 엔드포인트에 없는 메서드(예: `POST /api/today`)는 Next.js가 **405와 빈 본문**을 돌려준다. JSON이 아니므로 앱은 `unexpected`로 다룬다 (2.2). `OPTIONS`는 Next.js가 자동으로 204 + `Allow`를 돌려주고 CORS 허용 머리글은 없다 (2026-11-29 로컬 `next start`로 확인).
+- 응답에는 항상 `Content-Type: application/json`과 `Cache-Control: no-store`가 붙는다 (6장).
+- 앱이 보내는 머리글: `X-Jipbap-Client: ios/<앱 빌드 번호>` 또는 `chrome-extension/<버전>`. 서버는 로그에만 쓰고 판단에 쓰지 않는다 (어느 빌드가 부른 요청인지 알기 위해. 10장 버전 관리).
+- AI를 부르는 API에만 `Authorization: Bearer <잠금 풀기 값>`을 보낸다 (9장).
+- 로그인이 없으므로 그 밖의 인증 머리글은 없다 (8장).
+
+### 2.5 v1 함수 ↔ 앱용 API 대응표 (B2-00 1번)
+
+`docs/api.md` 머리말에 적힌 화면별 함수 전부다.
+
+| 화면 | v1 `data/` 함수 | 앱용 API | 절 |
+|---|---|---|---|
+| 식단 | `resolveWeekToShow`, `resolveDayToShow` (domain 순수 함수) + `getToday` | `GET /api/today`, `GET /api/week-to-show` | 3 |
+| 식단 | `getWeekPlanView` | `GET /api/weeks/{weekStart}/plan` | 4.1 |
+| 식단 | `regenerateWeekPlan` | `POST /api/weeks/{weekStart}/plan/regenerate` | 4.2 |
+| 식단 | `confirmWeekPlan` | `POST /api/weeks/{weekStart}/plan/confirm` | 4.3 |
+| 식단 | `saveMealSwap` | `PUT /api/meals/{date}/{slot}/recipe` | 4.4 |
+| 식단 | `saveMealOut` | `PUT /api/meals/{date}/{slot}/out` | 4.5 |
+| 식단 | `releaseMealOut` | `DELETE /api/meals/{date}/{slot}/out` | 4.6 |
+| 장보기 | `getShoppingListView` | `GET /api/weeks/{weekStart}/shopping-list` | 5.1 |
+| 장보기 | `saveShoppingCheck` | `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` | 5.2 |
+| 레시피 | `getRecipeListView` | `GET /api/recipes` | 5.3 |
+| 레시피 | `getRecipeFormIngredients` | `GET /api/ingredients` | 5.3 |
+| 레시피 | `getRecipeEditView` | `GET /api/recipes/{recipeId}` | 5.3 |
+| 레시피 | `addRecipe` | `POST /api/recipes` | 5.3 |
+| 레시피 | `updateRecipe` | `PUT /api/recipes/{recipeId}` | 5.3 |
+| 레시피 | `setRecipeActive` | `PUT /api/recipes/{recipeId}/active` | 5.3 |
+| 설정 | `getSettings` | `GET /api/settings` | 5.4 |
+| 설정 | `saveSettings` | `PUT /api/settings` | 5.4 |
+| 설정 | `getStapleSettingsView` | `GET /api/staples` | 5.4 |
+| 설정 | `setStapleIngredient` | `PUT /api/staples/{ingredientId}` | 5.4 |
+
+대응하는 API가 **없는** v1 함수와 그 이유:
+
+| 함수 | 이유 |
+|---|---|
+| `db/e2e/prepare.ts`의 `resetE2eDatabase`, `insertE2eWeekPlan`, `updateE2eSettings` | 테스트 준비물이다. API로 열면 운영에서 누구나 DB를 지울 수 있다. 앱 테스트도 지금처럼 함수로 직접 부른다 (7장) |
+| `wakeDatabase` | 예약 작업 전용이고 이미 `/api/cron/wake-db`가 있다 |
+| `domain/`의 순수 함수 (생성, 판정, 합산, 교체 후보, 날짜 계산) | 앱에서 다시 계산하지 않는다 (F2 공통 조건). 결과는 읽기 API의 `view`에 들어 있다. 날짜 계산(`addDays` 등)은 앱이 `domain/date.ts`를 그대로 가져다 써도 된다 (Q-API2) |
+
+### 2.6 공통 층의 코드 (B2-01)
+
+| 파일 | 하는 일 |
+|---|---|
+| `domain/api-responses.ts` | API 층 거절 사유 목록과 응답 타입(`TodayResponse`, `WeekToShowResponse` 등). 앱이 `import type`한다 (R1). 새 엔드포인트의 응답 타입도 여기에 더한다 |
+| `domain/date.ts`의 `isWeekStart(value)` | 주 값(월요일 날짜)인지. 주소의 `{weekStart}` 검사에 쓴다. `"abc"`, 월요일이 아닌 날, 없는 날짜는 `false` |
+| `app/api/_shared/api-json.ts` | `apiJson(body)`(200, data/ 결과 그대로), `rejectAtApiLayer(reason)`(2.3의 4xx), `unexpectedFailure()`(500). 모두 `Cache-Control: no-store`, CORS 허용 없음 |
+| `app/api/_shared/run-api.ts` | `runApi(request, work)`: 예외를 잡아 500 `unexpected`로 바꾸고 로그에 메서드·경로·`X-Jipbap-Client`(64자까지)만 남긴다. 질의 문자열·본문·`Authorization`은 남기지 않는다. Next 내부 오류는 `unstable_rethrow`로 다시 던진다 |
+| `app/api/_shared/json-body.ts` | `readJsonObjectBody(request)`: 2.4의 쓰기 본문 검사. `{ ok: true, body }` 또는 `{ ok: false, reason }` |
+| `app/api/[...path]/route.ts` | 없는 주소 → 404 `unknown_endpoint`. 정해진 주소(`/api/today`, `/api/cron/wake-db` 등)가 먼저 맞는다 |
+
+B2-02 이후 Route Handler의 모양 (예: 4.2):
+
+```ts
+export async function POST(request: Request, ctx: RouteContext<"/api/weeks/[weekStart]/plan/regenerate">) {
+  return runApi(request, async () => {
+    const { weekStart } = await ctx.params;
+    if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");   // B2-01 3번: "abc"가 500이 되지 않게
+    const body = await readJsonObjectBody(request);
+    if (!body.ok) return rejectAtApiLayer(body.reason);
+    return apiJson(await regenerateWeekPlan(weekStart));                       // data/ 함수 하나, 결과 그대로 200
+  });
+}
+```
+
+## 3. 오늘과 보여줄 주 (B2-01)
+
+### `GET /api/today`
+
+```ts
+// 응답
+{ ok: true; today: string; weekStart: string }   // 한국 날짜, 그 주의 월요일
+```
+
+```
+GET /api/today          (서버가 UTC 2026-12-05 16:00, 한국 2026-12-06 01:00)
+→ 200 { "ok": true, "today": "2026-12-06", "weekStart": "2026-11-30" }
+```
+
+- 타입: `TodayResponse` (`domain/api-responses.ts`). 코드: `app/api/today/route.ts`.
+- 거절이 없다. 실패는 500 `unexpected`뿐이다 (예: 테스트 서버의 `E2E_TODAY`가 날짜 모양이 아님).
+
+### `GET /api/week-to-show?week=&day=&pickedOn=`
+
+v1 `resolveWeekToShow`·`resolveDayToShow`에 서버의 오늘을 넣어 돌린다. 세 값은 모두 생략할 수 있고, 모양이 틀려도 거절하지 않는다 (v1과 같이 "오늘 주"로 돌아간다).
+
+| 질의 값 | 뜻 | 웹 주소에서 |
+|---|---|---|
+| `week` | 보던 주 (월요일이 아니면 그 날짜가 속한 주로 맞춘다) | `week` |
+| `day` | 고른 요일의 날짜 | `day` |
+| `pickedOn` | 위 두 값을 고른 날 (그때의 서버 `today`) | `on` |
+
+- **(B2-01에서 바꿈)** 설계 초안의 `weekPickedOn`·`dayPickedOn` 두 값을 `pickedOn` 하나로 합쳤다. v1 웹도 주와 요일에 같은 "고른 날" 하나(`on`)를 쓰고, `resolveWeekToShow`·`resolveDayToShow`에 같은 값을 넣는다. 둘을 따로 둬야 할 경우가 생기면 항목을 더한다 (11장).
+- 앱은 사용자가 주·요일을 고를 때 그 순간의 `today`(이 API나 `/api/today`가 준 값)를 `pickedOn`으로 기억해 둔다.
+
+```ts
+{ ok: true; today: string; weekStart: string; day: string }   // WeekToShowResponse
+```
+
+```
+GET /api/week-to-show?week=2026-12-07&pickedOn=2026-12-06      (오늘 2026-12-06)
+→ { "ok": true, "today": "2026-12-06", "weekStart": "2026-12-07", "day": "2026-12-07" }
+GET /api/week-to-show?week=2026-12-07&pickedOn=2026-12-05      (날짜가 바뀌었다)
+→ { "ok": true, "today": "2026-12-06", "weekStart": "2026-11-30", "day": "2026-12-06" }
+GET /api/week-to-show?week=2026-12-07&day=2026-12-10&pickedOn=2026-12-06
+→ { "ok": true, "today": "2026-12-06", "weekStart": "2026-12-07", "day": "2026-12-10" }
+GET /api/week-to-show?week=abc&pickedOn=2026-12-06              (모양이 틀림: 거절하지 않는다)
+→ { "ok": true, "today": "2026-12-06", "weekStart": "2026-11-30", "day": "2026-12-06" }
+```
+
+- 앱이 이 판단을 `domain/week-to-show.ts`로 직접 해도 결과는 같다. 그때도 `today`는 이 API의 값을 써야 한다 (폰 시계가 아니라 서버의 오늘. E2E 오늘 고정이 앱에도 걸리게 하려면 필요하다, 7.2).
+
+## 4. 식단 (B2-02 ~ B2-05)
+
+`{weekStart}`는 월요일 날짜, `{date}`는 칸의 날짜, `{slot}`은 `lunch | snack | dinner`다. 모양이 틀리면 400 `invalid_input` (2.3). **v1 `getWeekPlanView`는 월요일이 아니면 예외를 던지므로 Route Handler가 먼저 `isWeekStart`로 검사해야 한다** (2.6). 검사하지 않으면 "abc"가 500이 된다 (B2-01 3번).
+
+### 4.1 `GET /api/weeks/{weekStart}/plan`
+
+```ts
+{ ok: true; view: WeekPlanView }   // domain/week-plan-view.ts, docs/api.md 13장 그대로
+```
+
+- 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다).
+- 하루 판정(`verdict`: 합계, 상태, 사유), 21칸의 `kind`, 레시피 칸의 이름·칼로리·단백질·교체 후보, `locked`, `period`가 모두 온다 (B2-02 1·2·4번). 웹 식단 화면과 같은 함수의 결과라 값이 같다.
+- v2 티켓이 더하는 값(A3 평가, A4 탄수·지방)은 이 `view`에 **항목을 더하는** 방식으로 들어간다 (10장). 각 티켓에서 이 절을 고친다.
+
+### 4.2 `POST /api/weeks/{weekStart}/plan/regenerate`
+
+본문 없음 (`{}`). 결과는 `RegenerateWeekPlanResult` 그대로. 거절: `invalid_input`, `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes`.
+
+```
+POST /api/weeks/2026-12-07/plan/regenerate   {}
+→ 200 { "ok": true, "missedDayCount": 0 }
+(확정 뒤) → 200 { "ok": false, "reason": "confirmed_week" }
+```
+
+### 4.3 `POST /api/weeks/{weekStart}/plan/confirm`
+
+본문 `{}` (2.4). `ConfirmWeekPlanResult`. 거절: `invalid_input`, `past_week`, `no_plan`. 두 번 불러도 `ok`.
+
+### 4.4 `PUT /api/meals/{date}/{slot}/recipe` (교체)
+
+```ts
+// 본문
+{ recipeId: number }      // 그 칸 view의 swapCandidates[].recipe.id
+// 결과: SaveMealSwapResult  { ok: true; snackChange: {...} | null } | { ok: false; reason }
+```
+
+거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`, `not_recipe_cell`, `not_a_candidate`. 교체 후보 목록을 따로 읽는 API는 없다. 4.1의 `view`에 칸마다 들어 있다 (B2-04 1·3번: 후보가 없으면 빈 배열).
+
+### 4.5 `PUT /api/meals/{date}/{slot}/out` (외식·스킵 표시)
+
+```ts
+{ kind: "eat_out" | "skip" }   // 결과: SaveMealOutResult
+```
+
+거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`.
+
+### 4.6 `DELETE /api/meals/{date}/{slot}/out` (해제)
+
+본문 없음. 결과 `ReleaseMealOutResult` (들어간 레시피, 간식 변화, 그 날 판정). 거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`, `not_marked_out`, `no_recipe_fits`.
+
+## 5. 장보기, 레시피, 설정 (B2-06 ~ B2-08)
+
+### 5.1 `GET /api/weeks/{weekStart}/shopping-list`
+
+`{ ok: true; view: ShoppingListView }` (`docs/api.md` 17장). 확정된 식단이 없으면 `view.list === null` (B2-06 5번). 구매량, 쿠팡 검색 주소, 합산 내역, "집에 있음" 상태가 들어 있다.
+
+**쿠팡 Chrome 확장도 이 API를 그대로 쓴다** (B2-00 5번). 확장 전용 API를 따로 두지 않는다. Q51 추천안("다음 주가 확정이면 다음 주, 아니면 이번 주")은 확장이 `GET /api/today`로 이번 주를 받고, 다음 주 목록을 읽어 `list`가 `null`이면 이번 주를 읽는 두 번의 요청으로 된다. 확장에서 체크를 바꾸지 않는다면(Q20 추천안) 확장이 쓰는 것은 이 읽기와 `/api/today` 둘뿐이다.
+
+### 5.2 `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}`
+
+```ts
+{ haveAtHome: boolean }   // 바뀐 뒤의 값. 결과: SaveShoppingCheckResult
+```
+
+거절: `invalid_input`, `past_week`, `no_confirmed_plan`, `unknown_ingredient`.
+
+- **연속 저장의 순서 (fe 주의)**: v1은 Next.js가 서버 액션을 한 줄로 세워 보내서 "마지막에 누른 값이 남는다"(`docs/api.md` 17장). **앱의 `fetch`는 줄을 세우지 않는다.** 같은 품목을 빠르게 두 번 누르면 두 요청이 동시에 떠나고 늦게 도착한 쪽이 남을 수 있다. 앱이 품목마다 "앞 요청이 끝나면 마지막 값만 보내기"를 해야 v1과 같은 동작이다. 외식 표시·교체처럼 같은 칸에 연달아 보내는 쓰기도 같다. 서버 쪽에서 막지 않는다 (사용자 1명, 다시 누르면 바로잡힘. v1 결정과 같은 수준).
+
+### 5.3 레시피
+
+| API | 본문 | 결과 (`domain/recipe-input.ts`, `recipe-pool-view.ts`) |
+|---|---|---|
+| `GET /api/recipes` | - | `{ ok: true, view: RecipeListView }` |
+| `GET /api/ingredients` | - | `{ ok: true, view: RecipeFormIngredient[] }` |
+| `GET /api/recipes/{recipeId}` | - | `{ ok: true, view: RecipeEditView }` 또는 200 `{ ok: false, reason: "not_found" }` (B2-07 7번. `getRecipeEditView`의 `null`을 이 값으로 바꾼다. 숫자가 아닌 id도 `not_found`로 v1과 같게 둔다) |
+| `POST /api/recipes` | `RecipeFormInput` | `AddRecipeResult` |
+| `PUT /api/recipes/{recipeId}` | `RecipeFormInput` (재료 줄은 바뀐 뒤 전체) | `UpdateRecipeResult` (`slot_locked`, `not_found` 포함) |
+| `PUT /api/recipes/{recipeId}/active` | `{ isActive: boolean }` | `SetRecipeActiveResult` |
+
+- 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
+- 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
+- 레시피 지우기 API는 없다 (v1 B-18 8번).
+
+### 5.4 설정
+
+| API | 본문 | 결과 |
+|---|---|---|
+| `GET /api/settings` | - | `{ ok: true, view: Settings }` |
+| `PUT /api/settings` | `{ dailyKcal, dailyProteinG, cheatWeekday, cheatSlot }` 네 항목 | `SaveSettingsResult` (`errors`로 항목별 코드, B2-08 2·3번) |
+| `GET /api/staples` | - | `{ ok: true, view: StapleSettingsView }` |
+| `PUT /api/staples/{ingredientId}` | `{ isStaple: boolean }` | `SetStapleIngredientResult` (`not_removable` 등, B2-08 4번) |
+
+- **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
+
+## 6. 캐시 (웹과 함께 있는 동안 주의)
+
+- **앱은 Next.js의 캐시와 무관하다.** `revalidatePath`·`use cache`는 웹 화면(서버 컴포넌트)을 다시 그리는 장치다. 앱은 매번 API를 부르고, 앱 안의 캐시(예: TanStack Query 같은 것)는 fe가 정한다.
+- **API 응답은 아무 데도 저장되지 않게 한다.** 모든 응답에 `Cache-Control: no-store`를 붙인다. Vercel CDN은 `s-maxage`가 있어야 저장하므로 기본으로도 저장하지 않지만, 폰의 네트워크 층이나 중간 장치가 GET 응답을 재사용하지 못하게 명시한다. 로그인 없는 API라 "캐시된 응답은 요청 제한(8장)과 검사를 거치지 않는다"(Next.js BFF 가이드 Security 절)는 점도 이유다.
+- **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. 새 GET을 더하는 티켓마다 다시 본다.
+- **웹과 함께 있는 동안 (F2-30 전)**
+  - 웹의 `data/` 읽기에는 `use cache`가 없다 (2026-11-29 기준 `grep` 결과 0건). 웹 화면은 요청마다 DB를 읽으므로, **앱에서 바꾼 것은 웹을 새로 열거나 다시 불러오면 바로 보인다.** 그래서 앱용 쓰기 API는 `revalidatePath`를 부르지 않는다.
+  - 이미 열려 있는 웹 탭은 다시 불러오기 전까지 옛 화면이다. 서로 다른 탭·기기의 동시 사용은 v1에서도 범위 밖이었다 (`docs/api.md` 17장).
+  - **규칙**: 나중에 누가 `data/` 읽기에 `use cache`를 붙이면, 그 데이터를 바꾸는 앱용 쓰기 API도 웹 서버 액션과 같은 무효화(`updateTag`·`revalidateTag`·`revalidatePath`)를 해야 한다. 붙이지 않는 것이 v2 be의 기본이다.
+  - 반대 방향(웹에서 바꾼 것이 앱에 보이는가)은 앱이 다시 부르면 바로 보인다. 위젯 반영 시점은 F2-16 3번(fe)이 정한다.
+
+## 7. 테스트 (be 테스트, 앱 테스트가 쓸 서버와 DB)
+
+### 7.1 be가 쓰는 테스트
+
+- **Route Handler마다 단위 테스트**: v1 B-22의 모양(`route.ts`는 한 줄, 판단은 `handleXxx(request, deps)` 함수)을 따른다. `deps`에 PGlite 메모리 DB를 쓰는 `data/` 함수를 넣어, 실제 HTTP 서버 없이 `new Request(...)`를 넘기고 `Response`의 상태와 JSON을 검사한다. 테스트 이름에 티켓·조건 번호를 적는다 (`B2-02 1번` 등, v1 규칙 그대로).
+- **"웹과 같은 결과" 검사** (B2-02 1번, B2-06 1번 "웹 화면이 같은 주에 보여 주는 값과 같다"): 같은 DB 상태에서 `data/` 함수의 반환값과 API 응답의 `view`가 같은지 비교한다. 화면을 띄우지 않는다.
+- `pnpm check`(타입 검사·린트·Vitest)에 들어간다. 따로 서버를 띄우지 않는다.
+
+### 7.2 앱 테스트·수동 확인이 쓸 서버 (v1 PGlite E2E DB 재사용)
+
+앱 테스트 방식 자체는 fe의 F2-00이다. be가 주는 것은 v1 B-21과 같은 "테스트 서버 + 테스트 DB + 오늘 고정"이다.
+
+| 무엇 | 어떻게 |
+|---|---|
+| DB | v1 그대로 `pnpm e2e:db` (PC 안의 PGlite, `127.0.0.1:54329`, 뜰 때마다 마이그레이션 + 시드). 새 DB를 만들지 않는다 |
+| 서버 | v1 그대로 `pnpm build && pnpm start` + `readE2eServerEnv()` + `E2E_TODAY`. 앱용 API도 같은 서버에 있다 |
+| 시작 상태 | v1 `db/e2e/prepare.ts`의 `resetE2eDatabase`·`insertE2eWeekPlan`·`updateE2eSettings`를 앱 테스트도 Node 쪽에서 직접 부른다 (API로 열지 않는다, 2.5) |
+| 테스트 도중 오늘 바꾸기 | v1은 브라우저 쿠키 `e2e-today`다. 앱은 쿠키를 다루기 번거로워서 **머리글 `X-E2E-Today: YYYY-MM-DD`를 같은 조건으로 받는다**: `E2E_TODAY`가 켜져 있을 때만, Vercel에서는 절대 읽지 않는다 (`data/fixed-today.ts`의 조건 그대로). **구현 (B2-01 4번)**: `data/today.ts`의 `getTodayForApi(request)`. 앱용 API는 모두 이 함수로 오늘을 구한다. 머리글 이름은 `FIXED_TODAY_HEADER`. 날짜 모양이 아니면 무시하고 `E2E_TODAY`를 쓴다. 웹 쿠키 경로(`getToday()`)는 그대로다. 앱용 API는 쿠키를 읽지 않는다 |
+| iOS 시뮬레이터 | 맥의 `127.0.0.1:<앱 서버 포트>`로 바로 닿는다 |
+| 실기기 | 맥의 LAN 주소로 서버에 닿아야 해서 `pnpm start -H 0.0.0.0`이 필요하다. DB(54329)는 서버만 붙으므로 그대로 `127.0.0.1`이다. 같은 와이파이의 다른 기기도 이 서버를 부를 수 있다는 점만 알고 쓴다 (테스트 DB라 잃을 것은 없다) |
+
+- **웹 E2E와 같은 DB 하나를 쓴다.** 웹 E2E와 앱 테스트를 동시에 돌리지 않는다 (v1 `workers: 1`과 같은 이유. 포트 54329 하나).
+- 개발용 빌드가 부르는 "개발용 서버"(F2-01 5번)는 로컬 `pnpm dev`(개발용 Supabase DB) 또는 Vercel Preview(개발용 DB, decisions 83행)다. 운영 DB를 쓰는 서버는 운영 빌드만 부른다.
+
+### 7.3 웹 E2E가 깨지지 않는 이유 (be 공통 조건)
+
+- 새 코드는 `app/api/` 아래 새 Route Handler와 `data/`·`domain/`의 **새 함수·새 항목**뿐이다. v1 함수의 이름·입력·결과 모양은 바꾸지 않는다. 결과에 항목을 더할 때는 웹 화면이 읽지 않는 항목만 더한다.
+- `proxy.ts`의 `matcher`는 `/recipes/:id`뿐이라 `/api/`를 거치지 않는다. Route Handler는 화면 경로(`page.tsx`)와 다른 자리라 충돌하지 않는다 (Next 문서 "Route Resolution": `app/page.js`와 `app/api/route.js`는 함께 있을 수 있다).
+- 요청 제한(8.2)은 Vercel 운영 배포의 방화벽 설정이라 로컬 E2E에는 걸리지 않는다. 잠금 풀기 실패 횟수 기록(9.3)은 AI 잠금 API에만 있다.
+- 각 B2 티켓 끝에 `pnpm e2e`를 지금처럼 돌려 통과를 확인한다.
+
+## 8. 로그인 없는 공개 API: 위험과 최소 방어
+
+### 8.1 받아들이는 위험 (B2-00 6번)
+
+- **로그인이 없어 주소를 아는 누구나 이 API를 부를 수 있다.** 식단·장보기·레시피·설정을 읽고 바꿀 수 있다. 웹 화면과 서버 액션이 v1부터 그랬던 것과 같은 수준이다.
+- 근거: 2026-11-29 결정(decisions.md 117행) "로그인과 사용자별 데이터는 v3. v2의 보호는 AI 기능에만 거는 비밀 코드 잠금". `docs/v2-plan.md` 1장 "남는 위험"의 첫 줄이 이 API를 가리킨다. 운영 주소와 저장소는 공개다 (SPEC 1장).
+- 데이터가 망가지면 되돌릴 백업이 없다 (v1 `docs/stack.md` 7장, 무료 Supabase에 자동 백업 없음). 이 위험은 v1과 같고 API로 새로 커지지는 않는다 (서버 액션도 이미 공개 진입점이다).
+
+### 8.2 최소 방어 1: 요청 제한 (함수 호출 한도 보호)
+
+- **새로 생기는 위험**: Vercel Hobby는 월 함수 호출 100만 회를 넘으면 **기능이 최대 30일 멈춘다** (v1 `docs/stack.md` 7장). 공개 API를 누가 반복해서 부르면 심바의 앱·웹·예약 작업이 함께 멈출 수 있다.
+- **방어**: Vercel 방화벽(WAF)의 요청 제한 규칙 하나를 `/api/`에 건다. Hobby에서도 된다: 프로젝트당 1개, IP 기준, 고정 창 10초~10분, 넘으면 429 (Vercel "WAF Rate Limiting", 2026-08-28). 함수가 돌기 전에 끊기므로 함수 호출 수에 들어가지 않는다.
+- 값: **IP당 60초에 120회** (`/api/cron/`은 제외 조건, Q-API5 컨펌). 심바 혼자 일요일에 쓰는 양(화면 하나에 요청 1~3회)의 수십 배라 정상 사용에는 걸리지 않는다. 값은 심바가 대시보드에서 바꾼다. 코드에 들어가지 않는다. **만드는 순서는 README "심바가 할 일" 7번**이다 (먼저 Log로 걸어 보고 429로 바꾼다).
+- 한계: IP를 바꿔 가며 부르는 공격은 못 막는다. 데이터 보호가 아니라 "한도 소진으로 전체가 멈추는 것"을 늦추는 장치다.
+- 코드에서 세는 방식(서버 메모리 카운터)은 쓰지 않는다. Vercel 함수는 인스턴스가 여러 개이고 다시 뜨면 0이 된다 (Next 16.4.6 BFF 가이드 "Rate limiting").
+
+### 8.3 최소 방어 2: 다른 웹사이트가 심바의 브라우저로 부르는 길 막기
+
+- 앱(네이티브 `fetch`)과 확장(호스트 권한을 가진 확장 화면·서비스 워커)은 브라우저의 CORS 검사를 받지 않는다. 그래서 **CORS 허용 머리글(`Access-Control-Allow-Origin`)을 붙이지 않는다.** 붙이지 않으면 아무 웹사이트의 스크립트가 심바의 브라우저에서 이 API의 응답을 읽을 수 없다.
+- 쓰기 요청은 **`Content-Type: application/json`만 받는다** (아니면 415). 다른 사이트의 폼 전송이나 `text/plain` 요청은 브라우저가 사전 확인(preflight) 없이 보낼 수 있는데, JSON 형식을 요구하면 브라우저가 먼저 허락을 묻고, CORS 허용이 없으니 본 요청이 나가지 않는다.
+- 본문은 16 KB까지 받는다 (413). 레시피 하나가 가장 큰 본문이고 1 KB 안쪽이다.
+- 확장 쪽 메모 (fe의 F2-27): Chrome 확장의 **콘텐츠 스크립트**(쿠팡 페이지 안에서 도는 코드)는 쿠팡 페이지 출처로 요청을 보내 위 규칙에 막힌다. 서버 호출은 확장의 서비스 워커나 사이드 패널 같은 확장 화면에서 한다. (이 동작은 Chrome 확장 문서의 "Cross-origin network requests" 기준. 이번에 원문 날짜는 확인하지 않았다, **미확인**)
+
+### 8.4 v3 로그인을 붙이기 쉽게
+
+- 주소에 사용자를 넣지 않는다 (`/api/users/{id}/...` 아님). v3에서는 `Authorization` 머리글로 누구인지 알고, `data/` 함수가 `user_id`를 받는다. 주소와 본문 모양은 그대로다.
+- AI 잠금의 `Authorization: Bearer`는 v3에서 로그인 토큰과 자리가 겹친다. v3 때 잠금 값을 `X-Jipbap-AI-Key` 같은 다른 머리글로 옮길지 정한다 (v2-plan Q22가 v3로 옮겨 간 자리).
+
+## 9. AI 잠금 (K1, B2-16) 검증 방식
+
+### 9.1 흐름
+
+```
+설정 화면에서 코드 입력
+  → POST /api/ai-lock/unlock  { code }
+  ← { ok: true, unlockKey }            (틀리면 200 { ok: false, reason: "wrong_code" })
+앱은 unlockKey를 기기의 보안 저장소에 둔다 (코드 자체는 저장하지 않는다, F2-23 5번)
+AI를 부르는 API
+  → POST /api/assistant/...  Authorization: Bearer <unlockKey>
+  ← 맞지 않으면 403 { ok: false, reason: "ai_locked" }, AI 서비스는 부르지 않는다 (B2-16 2번)
+GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlocked: boolean }
+```
+
+### 9.2 `unlockKey`를 무엇으로 만드나
+
+- **`unlockKey = HMAC-SHA256(키: AI_LOCK_CODE, 내용: "jipbap-ai-unlock-v1")`** 을 16진수로 쓴 값. `AI_LOCK_CODE`는 Vercel Production 환경 변수다 (`.env.example`에는 이름만, B2-16 5번).
+- 서버는 받은 값과 지금 환경 변수로 다시 계산한 값을 v1 `cron-auth.ts`와 같은 방식(해시 + `timingSafeEqual`)으로 비교한다. **DB에 아무것도 저장하지 않는다.**
+- Q24 A(한 번 풀면 그 기기에서 계속): 값에 만료가 없다 (B2-16 3번).
+- Q26 A(코드를 바꾸면 모두 다시 잠김): 환경 변수를 바꾸고 재배포하면 계산 결과가 달라져 옛 `unlockKey`가 모두 맞지 않는다 (B2-16 4번). 따로 지울 목록이 없다.
+- 코드 대신 이 값을 기기에 두는 이유: 기기에서 값이 새어도 코드 자체는 드러나지 않는다(바꾸면 끝). 화면에 코드를 다시 보일 일도 없다.
+- 버린 대안: 무작위 토큰을 발급해 DB에 저장(기기별로 끌 수 있지만 사용자 1명에 표·정리 작업이 생긴다), 매 요청에 코드 자체를 보냄(기기에 코드를 저장해야 한다).
+
+### 9.3 코드 맞히기 막기 (B2-16 7번)
+
+1. **주 방어는 코드의 길이다.** 코드는 사람이 외우는 숫자 4~6자리가 아니라 **무작위 20자 이상**(예: 영문 소문자+숫자 24자 ≈ 124비트)으로 만들어 둔다. 한 번 넣고 기기에 남으므로(Q24 A) 길어도 손일이 한 번이다. 이 길이면 초당 수천 번을 시도해도 맞힐 수 없다. 만드는 법(비밀번호 관리자의 생성기 등)은 B2-16 README에 적는다.
+2. **실패 횟수 제한 (모두에게 하나의 창)**: DB에 실패 기록 표를 두고, **10분 동안 틀린 시도가 10번**이면 그 뒤 10분 동안 잠금 풀기 API 전체가 `429 too_many_attempts`를 돌려준다 (맞는 코드도 거절). IP별이 아니라 전체로 세는 이유: IP를 바꾸는 공격에도 시도 속도의 상한이 고정되고, 사용자가 1명이라 다른 사람이 갇히는 문제가 없다. 대가: 누가 일부러 틀리면 심바도 10분간 새 기기를 풀 수 없다. 이미 푼 기기의 AI 사용(9.1의 `unlockKey` 검사)에는 영향이 없다.
+3. 요청 제한(8.2)의 IP당 상한이 그 앞에 한 번 더 있다.
+4. 로그에는 "틀림/맞음/제한"만 남기고 받은 코드는 남기지 않는다.
+
+- 숫자(10번/10분)는 B2-16 7번이 요구하는 대로 이 문서에 적힌 값이고, 테스트(PGlite)가 그대로 확인한다. 코드에서 세지 않고 DB에서 세는 것은 8.2와 같은 이유다(인스턴스가 여러 개).
+- 버린 대안: Upstash Redis 요청 제한(외부 서비스 가입과 비밀 값이 하나 더 생긴다), Vercel 방화벽 규칙만 쓰기(Hobby는 요청 제한 규칙이 1개라 8.2에 쓰면 남는 것이 없고, 실패한 응답만 세는 조건은 Pro 이상이다).
+
+## 10. v2 기능별 엔드포인트 초안 (모양은 각 티켓에서 확정)
+
+### 10.1 A3 평가, A4 탄수·지방, D1 싫어하는 재료
+
+| 기능 | 초안 | 메모 |
+|---|---|---|
+| A3 평가 저장·지우기 (B2-13) | `PUT /api/meals/{date}/{slot}/rating` `{ rating: "again" \| "meh" }`, `DELETE` 같은 주소 | 평가는 `WeekPlanView`의 레시피 칸에 `rating` 항목으로 더해 온다. 메뉴별 이력은 B2-13 4번의 결정(이름 단위인지 레시피 단위인지) 뒤 정한다. 평가 저장은 AI 잠금 밖이다 |
+| A4 탄수·지방 (B2-10·11) | 레시피 입력·결과에 `carbG`, `fatG` (`number \| null`), `DayVerdict`에 하루 합계 | 웹 레시피 폼이 이 항목을 보내지 않아도 지워지지 않게, `updateRecipe`는 "보내지 않은 항목은 그대로"로 처리한다 (B2-10 2번) |
+| 설정의 탄수·지방 기준(Q40), D1 문장 (B2-12) | `PUT /api/settings/nutrition-extra` `{ dailyCarbG, dailyFatG }`, `PUT /api/settings/disliked-ingredients` `{ text }` | `GET /api/settings`의 `view`에 항목을 더한다. `PUT /api/settings`(v1 네 항목)와 따로 둬서 웹 저장이 지우지 않는다 (5.4) |
+
+### 10.2 위젯 데이터 (I2, F2-15·16)
+
+- **위젯은 서버를 직접 부르지 않는다** (fe 결정, `docs/stack-v2.md` fe 절). 앱이 받은 `GET /api/weeks/{weekStart}/plan`의 값(날마다 `verdict` 포함, fe 요청 R2)에서 오늘 하루를 골라 위젯과 함께 쓰는 저장소에 둔다. 그래서 **위젯 전용 API는 두지 않는다** (앞 초안의 `GET /api/today/summary`는 위젯용으로는 만들지 않는다).
+- "앱 밖(웹·확장)에서 바뀐 것이 위젯에 언제 반영되나"(F2-16 3번)는 앱이 다음에 이 API를 부를 때다. 시점은 fe가 스택 문서(v2)에 적는다.
+
+### 10.3 푸시·알림 (I1): 서버가 필요한가
+
+- 두 알림(일요일 초안 준비·확정, 끼니 뒤 평가 요청, v2-Q6)은 **정해진 시각의 알림이라 기기 안 로컬 알림이 기본**이다 (fe 결론 F2-00 2번을 기다린다). 로컬 알림이면 서버는 아무것도 하지 않는다 (B2-09 하지 않음).
+- be 쪽에서 본 판단 거리 (fe에게 넘김):
+  - "다음 주가 이미 확정이면 일요일 알림을 보내지 않는다"(Q42)를 기기에서 판단하려면 앱이 알림 시각 전에 다음 주 상태를 알아야 한다. 앱이 열릴 때마다(그리고 확정할 때) 다음 일요일 알림을 다시 예약·취소하는 방식이면 서버가 필요 없다. 앱을 일주일 내내 안 열면 판단이 늦을 수 있다.
+  - **Vercel Hobby의 예약 작업은 정시가 아니다.** "매일 1시"로 걸면 1:00~1:59 사이 아무 때나 돈다 (Vercel "Usage & Pricing for Cron Jobs", 2026-07-15). 서버 발송으로 하면 알림이 최대 59분 늦는다. 또 작업 하나는 하루 한 번까지다 (점심·저녁 평가 요청이면 작업 2개. 프로젝트당 100개라 개수는 문제없다).
+- 서버 발송이 필요해지면(B2-09) 초안: `PUT /api/devices/{installationId}` `{ pushToken, platform: "ios" }`(같은 기기는 한 줄, B2-09 1번), 개발용 `POST /api/devices/{installationId}/test-push`, 발송은 `/api/cron/...` 예약 작업이 Expo 푸시 서비스로 보낸다 (`expo-server-sdk` 8.0.0, 2026-10-22). 이때 로그인 없는 기기 등록 API를 누가 불러도 심바 기기에 알림이 더 갈 뿐이라 위험은 작다.
+
+### 10.4 P1 일요일 초안 예약 작업 (B2-15)
+
+- **`GET /api/cron/sunday-draft`**: `/api/cron/wake-db`와 같은 방식(`vercel.json`의 `crons`, `CRON_SECRET` 머리글 검사, `handle...(request, deps)` 모양). 앱이 부르는 API가 아니다.
+- 일정: Vercel Cron은 **UTC**다. 한국 일요일 09시면 `0 0 * * 0`. Hobby의 ±59분 때문에 실제로는 09:00~09:59 사이에 돈다. **로컬 알림(I1)은 작업 시각의 다음 정시 이후(예: 10시)로 두면 "초안이 만들어지기 전에 알림이 오지 않는다"(F2-22 1번)가 지켜진다.** 시각 자체는 Q28(심바)이다.
+- 하는 일: 새 `data/` 함수 하나(예: `createNextWeekDraftIfMissing(today)`)를 부른다. 다음 주 식단이 없을 때만 v1 `regenerateWeekPlan`과 같은 생성으로 초안을 만들고, 이미 있으면(초안·확정 모두) 아무것도 하지 않는다 (Q29 A, B2-15 3·4번). 같은 날 두 번 돌아도 두 번째는 "이미 있음"이다 (B2-15 5번. v1이 이미 "그 주의 식단은 항상 하나"를 DB 제약으로 지킨다).
+- 실패하면 아무것도 저장되지 않고, 앱에서 다음 주로 넘기면 "식단 없음"과 새로 짜기 버튼이 보인다 (B2-15 8번. 4.2를 손으로 부르면 된다).
+
+### 10.5 T1 대화 입력: AI 도구 호출 구조 개요 (B2-17 ~ B2-22)
+
+모델·서비스·비용은 B2-17에서 따로 제안한다. 여기서는 **API의 모양과 경계**만 적는다.
+
+```
+① POST /api/assistant/proposals   Authorization: Bearer <unlockKey>
+   { text: "수요일 저녁 회식, 토요일 점심 외식", viewedWeek: "2026-12-07", selectedDay: "2026-12-09" }
+   서버: 잠금 검사 → AI 서비스에 문장 + 도구 목록 → AI가 도구를 부름(왕복 상한은 B2-17) → 할 일 목록
+   ← { ok: true, proposal: { actions: [...], notes: [...] } }      DB는 바뀌지 않는다
+② POST /api/assistant/proposals/apply   Authorization: Bearer <unlockKey>
+   { actions: [①에서 받은 것 중 원하는 줄만] }                       AI 서비스를 부르지 않는다
+   ← { ok: true, applied: [...] } | { ok: false, reason, rejected: [...] }
+③ POST /api/assistant/recipe-drafts   Authorization: Bearer <unlockKey>   (A2, B2-22)
+   { text: "닭갈비 추가해 줘" } ← { ok: true, draft: RecipeFormInput & { ... } }   저장은 기존 POST /api/recipes
+```
+
+- **도구는 기존 `domain/`·`data/` 함수의 얇은 포장이다** (decisions 118행). 두 종류로 나눈다:
+  - 읽기 도구: 그 주 식단(`getWeekPlanView`), 장보기(`getShoppingListView`), 레시피 목록, 오늘.
+  - 제안 도구: "외식 표시하면", "이 후보로 교체하면", "해제하면" 등. **저장하지 않고** 지금 식단에 순수 함수(`markMealOut`, `findSwapCandidates`, `chooseRefill`, 장보기 합산)를 적용해 "바뀌는 칸·장보기 변화"만 계산한다 (B2-18 3번). 규칙에 어긋나면 기존 함수의 거절 사유 코드를 그대로 돌려준다 (B2-18 2번).
+  - AI에게 "저장" 도구는 없다. 저장은 ②에서 사람이 확인한 뒤에만 일어난다 (Q8).
+- **할 일 한 줄의 모양 (초안)**: `{ type: "mark_out", date, slot, kind, expected: { kind: "recipe", recipeId: 9 } }`처럼 **목록을 만들 때 그 칸이 어땠는지(`expected`)**를 함께 싣는다. ②는 지금 DB의 그 칸이 `expected`와 다르면 그 줄을 `changed_since_proposal`로 거절한다 (B2-21 3번). 나머지 줄을 함께 취소할지 나머지만 적용할지는 B2-21에서 정해 이 문서에 적는다.
+- ②는 **한 번의 적용이 하나의 트랜잭션**이다 (B2-21 4번). 줄마다 기존 `data/` 쓰기 함수(`saveMealOut`, `saveMealSwap`, `releaseMealOut`, `regenerateWeekPlan`, `confirmWeekPlan`, `saveShoppingCheck`, 평가 저장)를 같은 트랜잭션 안에서 부른다. 지금 이 함수들은 `db`를 인자로 받으므로 트랜잭션 객체를 넘기는 방식을 B2-21에서 확인한다 (Drizzle의 트랜잭션 안 트랜잭션은 savepoint가 된다. 확인 전이라 **미확인**).
+- AI 서비스 비밀 키는 Vercel 환경 변수에만 둔다 (B2-17 3번). 앱으로 나가지 않는다.
+- 문장·결과는 서버 로그에 남기지 않는다 (사용자 입력. 남겨야 할 것은 B2-17에서 정한다).
+- 같은 도구 목록을 나중에 MCP 입구로 여는 일(decisions 121행, backlog)은 ①의 도구 정의를 그대로 쓸 수 있게, 도구 정의를 Route Handler가 아니라 `data/` 옆의 한 곳에 모은다.
+
+## 11. 버전 관리
+
+- **주소에 버전을 넣지 않는다** (`/api/v1/...` 아님). 대신 규칙: **항목은 더하기만 한다.** 이미 있는 항목의 이름·뜻·타입을 바꾸거나 빼지 않는다. 앱은 모르는 항목을 무시한다.
+- 꼭 바꿔야 하면 그 엔드포인트만 새 주소로 만들고, 옛 주소는 모든 앱 빌드가 새 주소로 넘어간 뒤(TestFlight 빌드는 90일 뒤 만료, F2-02) 지운다.
+- 서버는 `X-Jipbap-Client` 머리글로 어느 빌드가 부르는지 로그에서 본다 (2.4).
+- 사용자 1명이고 앱을 심바가 직접 올리므로 "옛 앱이 오래 남는" 문제가 작다. 그래서 버전 경로의 관리 비용을 들이지 않는다 (12장 Q-API4).
+- 이 문서의 모양이 바뀌면 같은 커밋에서 이 문서를 고친다 (be 공통 조건).
+
+---
+
+## 12. 심바가 정할 것 (옵션과 be 추천)
+
+| # | 질문 | 선택지 | be 추천과 이유 |
+|---|---|---|---|
+| Q-API1 | API를 무엇으로 만드나 | A) **Next Route Handler로 REST 모양 JSON API**, 새 라이브러리 없음. 타입은 `domain/` 타입을 공유 / B) **oRPC**(1.16.7, 2026-11-28): 함수를 정의하면 타입 있는 클라이언트와 REST 주소·OpenAPI 문서가 함께 생긴다. Next Route Handler 하나에 붙는다 / C) **tRPC**(11.32.2, 2026-11-27): 타입 공유가 가장 매끄럽지만 주소가 RPC 모양(`/api/trpc/plan.get?input=...`)이고 OpenAPI를 기본으로 내지 않는다 | **A**. 엔드포인트가 20개 남짓이고 `data/` 함수와 결과 타입이 이미 있어 라이브러리가 대신해 줄 일이 적다. 이미 있는 `/api/cron/wake-db`와 같은 방식이라 새로 배울 것이 HTTP 기본뿐이고, 확장·`curl`·Vercel 로그에서 주소가 그대로 읽힌다. B는 "요즘 방식"으로 가장 앞선 후보지만 **2.0이 베타 53번째(2026-11-23)까지 와 있어 곧 큰 버전이 바뀐다.** 앱 쪽 타입 실수를 잡아 주는 이점이 커지면(엔드포인트가 많이 늘면) B로 옮길 수 있다: `data/` 함수가 그대로라 Route Handler만 바뀐다. C는 앱과 서버가 같은 저장소일 때만 이점이 있고 확장·문서 쪽이 약하다 |
+| Q-API2 | 앱이 타입을 어떻게 가져가나 (fe F2-00의 저장소 구조와 맞물림) | A) **같은 저장소(pnpm workspace)**: 앱이 `domain/`의 타입(과 날짜 같은 순수 함수)을 직접 import / B) 앱 저장소 따로: be가 API 문서와 함께 타입 파일을 손으로 복사해 준다 / C) 따로 + 서버가 OpenAPI 문서를 내고 앱이 그걸로 타입을 만든다(openapi-typescript 7.13.0) | **A**. 이미 순수하게 지켜지는 `domain/`(순수성 테스트가 있다)을 그대로 쓰고, 타입이 어긋날 길이 없다. 대가: `domain/`이 `./x.ts`처럼 확장자를 붙여 import하고 Zod를 쓰는데, 이 파일들을 Expo 번들러(Metro)가 그대로 읽는지는 **미확인**이다(fe 확인). B는 복사본이 곧 어긋난다. C는 OpenAPI를 만들 도구가 하나 더 필요하다(Q-API1이 B면 자동으로 생긴다). 저장소 구조 자체는 fe가 정한다 |
+| Q-API3 | `data/`의 규칙 거절을 HTTP 몇으로 내나 | A) **200 + `{ ok: false, reason }`** (v1 서버 액션 결과와 같은 JSON) / B) 사유마다 4xx(400·404·409·422) + 같은 본문 | **A**. 사유 코드가 20개 가까이 되는데 B는 코드마다 상태를 고르는 표를 하나 더 관리한다. 앱은 어느 쪽이든 본문의 `reason`으로 나누므로(2.2) 앱 쪽 일이 같다. B의 이점은 Vercel 로그·방화벽에서 거절이 상태 코드로 보이는 것인데, 실패 응답을 세는 방화벽 조건은 Pro 이상이라 지금 쓸 데가 없다 |
+| Q-API4 | 버전 관리 | A) **주소에 버전 없음, 항목은 더하기만** / B) `/api/v1/` 경로 버전 | **A**. 사용자 1명, 앱을 심바가 직접 올린다. B는 "제품 v2의 API v1"처럼 이름이 헷갈리고 옛 경로를 같이 돌보는 비용이 든다 |
+| Q-API5 | 공개 API의 최소 방어 | A) **Vercel 방화벽 요청 제한 1개(`/api/`, IP당 60초 120회) + CORS 허용 없음 + 쓰기는 JSON만** / B) A 없이 v1처럼 아무 장치 없음 / C) A + Upstash Redis로 코드 안에서도 제한 | **A**. 돈·데이터를 지키는 장치는 아니지만, Hobby의 월 100만 호출을 누가 소진해 **웹·앱·예약 작업이 최대 30일 멈추는 것**을 늦춘다. 대시보드 설정 한 번이고 코드·비용이 없다(Hobby 포함 100만 요청). C는 외부 가입과 비밀 값이 하나 더 생긴다 |
+| Q-API6 | AI 잠금 코드 맞히기 막기 (B2-16 7번) | A) **무작위 20자 이상 코드 + DB에서 전체 실패 10번/10분이면 10분간 잠금 풀기 중지** / B) A의 긴 코드만 / C) IP별 실패 제한 | **A**. 긴 코드만으로도 맞힐 수 없지만, B2-16 7번이 "몇 번까지 받는지"를 정해 테스트하라고 하므로 숫자가 있는 장치가 하나 있어야 한다. C는 IP를 바꾸면 무력하다. 대가: 누가 일부러 틀리면 심바도 10분간 **새 기기**를 풀 수 없다(이미 푼 기기는 그대로) |
+
+**fe와 맞춰야 하는 것** (fe 동의 기록 자리, B2-00 8번): 2.2의 거절·예상 못 한 오류 구분, 5.2의 연속 저장 순서, 7.2의 `X-E2E-Today` 머리글, 8.3의 확장 호출 위치, 10.3 로컬 알림 결론, Q-API2.
+
+- fe 동의: 2.2·5.2·7.2·10.3·Q-API2 동의 (fe 보고 2026-11-29, 근거 `docs/stack-v2.md` fe 절 F.9). 8.3 확장 호출 위치는 쿠팡 PC 확장 착수 때 fe가 확인 (리더십 기록)
+- 심바 컨펌: 2026-11-29, Q-API1~6 모두 be 추천대로 (`docs/decisions.md` 같은 날 행)

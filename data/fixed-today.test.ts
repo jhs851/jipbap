@@ -87,4 +87,13 @@ describe("서버의 getToday는 고정 값과 한국 시간 계산만 쓴다", (
     expect(source).toContain("return todayInKorea(new Date());");
     expect(source).toContain("await io();");
   });
+
+  it("앱용 API의 getTodayForApi는 쿠키 대신 머리글 X-E2E-Today를 같은 readFixedToday로 읽는다 (B2-01 4번)", () => {
+    const source = readFileSync(
+      resolve(process.cwd(), "data/today.ts"),
+      "utf8",
+    );
+    expect(source).toContain("request.headers.get(FIXED_TODAY_HEADER)");
+    expect(source).toContain("readFixedToday(process.env, header)");
+  });
 });

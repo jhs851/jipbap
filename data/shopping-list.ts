@@ -16,7 +16,7 @@ import {
   shoppingChecks,
   weeklyPlans,
 } from "../db/schema.ts";
-import { isDateString, weekdayOf } from "../domain/date.ts";
+import { isWeekStart } from "../domain/date.ts";
 import type {
   SaveShoppingCheckInput,
   SaveShoppingCheckResult,
@@ -36,10 +36,6 @@ export type ShoppingListOverrides = {
   /** 오늘 (YYYY-MM-DD). 생략하면 서버의 오늘이다. */
   today?: string;
 };
-
-function isWeekStart(value: unknown): value is string {
-  return isDateString(value) && weekdayOf(value) === "mon";
-}
 
 /** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. */
 async function loadShoppingIngredients(

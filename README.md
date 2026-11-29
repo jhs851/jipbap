@@ -335,6 +335,46 @@ Supabase는 일시 정지 약 1주 전에 경고 메일을 보낸다 (1번에서
 2. 이미 정지됐으면 프로젝트 화면의 **Resume project**를 누른다. 다시 켜지는 데 걸리는 시간은 문서에 없다. 켜진 뒤 앱을 열어 식단 화면이 나오는지 본다.
 3. **리더십에 보고한다.** 경고 메일이 왔다는 것은 이 예약 작업이 효과가 없었다는 뜻이다. 대비책(Supabase Pro로 올리기 등, `docs/stack.md` T9의 다)을 다시 정해야 한다.
 
+### 7. 앱용 API 요청 제한 (B2-01)
+
+v2부터 iOS 앱과 쿠팡 확장이 부르는 JSON API가 `/api/` 아래에 열린다 (`docs/api-v2.md`). 로그인이 없어 주소를 아는 누구나 부를 수 있다. 누가 이 주소를 반복해서 부르면 Hobby 요금제의 **월 함수 호출 100만 회**가 바닥나 웹·앱·예약 작업이 **최대 30일 멈출 수 있다.** Vercel 방화벽(WAF)의 요청 제한 규칙 하나로 이를 늦춘다. 방화벽은 함수가 돌기 전에 끊으므로 끊긴 요청은 함수 호출 수에 들어가지 않는다. 코드와 비용은 없다 (Hobby는 규칙 1개, 허용 요청 100만 회 포함).
+
+- 값: **IP 하나당 60초에 120회**, `/api/cron/`은 제외 (`docs/api-v2.md` 8.2, 2026-11-29 심바 컨펌). 심바 혼자 쓰는 양의 수십 배라 정상 사용에는 걸리지 않는다.
+- 언제: **앱용 API가 든 배포(B2-01 커밋)가 운영에 나간 뒤 아무 때나.** 규칙은 배포 없이 바로 적용된다. 앱을 TestFlight로 쓰기 전에는 만들어 둔다.
+- 한계: IP를 바꿔 가며 부르는 공격은 못 막는다. 데이터를 지키는 장치가 아니다.
+
+#### 7-1. 규칙 만들기 (처음에는 "기록만")
+
+1. Vercel 대시보드에서 집밥 프로젝트를 열고 왼쪽 사이드바의 **Firewall**을 누른다.
+2. 오른쪽 위 **Configure**를 누르고 **+ New Rule**을 누른다. (화면에 따라 **⋯** > **Configure**, **Add New...** > **Rule**로 보일 수 있다.)
+3. 이름: `앱 API 요청 제한`
+4. **Configure** 칸의 **If** 조건 두 줄을 **AND**로 잇는다.
+   - **Request Path** / **Starts with** / `/api/`
+   - **Request Path** / **Does not start with** / `/api/cron/` (예약 작업이 막히지 않게. Vercel 문서가 예약 작업 경로를 이렇게 빼라고 안내한다)
+5. **Then**에서 **Rate Limit**을 고른다. 처음이면 **Rate Limiting Pricing** 안내 창이 뜨는데 **Continue**를 누른다.
+6. 방식은 **Fixed Window**, **Time Window** `60s`, **Request Limit** `120`, 세는 기준(key)은 **IP**.
+7. 한도를 넘었을 때의 동작은 우선 **Log**를 고른다 (막지 않고 기록만 한다. Vercel 문서의 권장 순서).
+8. **Save Rule** → 오른쪽 위 **Review Changes** → **Publish**.
+
+#### 7-2. 하루쯤 지켜본 뒤 막기로 바꾸기
+
+1. **Firewall** 첫 화면의 트래픽 목록에서 이 규칙을 골라, 앱을 평소처럼 쓰는 동안 걸린 요청이 없는지 본다. 심바의 사용으로 걸린 기록이 있으면 be에게 알려 준다 (값을 다시 정한다).
+2. 문제가 없으면 **Configure**에서 이 규칙을 열어 동작을 **Too Many Requests (429)**로 바꾸고 **Save Rule** → **Review Changes** → **Publish**.
+3. 확인: PC 터미널에서 아래를 돌리면 앞쪽 120번 안팎은 `200`, 그 뒤는 `429`가 나온다. 1분 뒤에는 다시 `200`이다. (`<운영 주소>`는 Vercel의 Production 주소.)
+
+   ```bash
+   for i in $(seq 1 130); do curl -s -o /dev/null -w "%{http_code}\n" https://<운영 주소>/api/today; done | sort | uniq -c
+   ```
+
+   - 카운터는 Vercel 리전마다 따로 센다 (Vercel 문서). 한국에서 부르면 한 리전이라 위 숫자대로 나온다.
+   - 이 확인은 120회 남짓의 함수 호출을 쓴다. 한 번만 한다.
+
+#### 7-3. 만든 뒤 알아 둘 것
+
+- 앱은 이 429를 "예상 못 한 오류"로 다룬다 (본문이 앱용 API의 JSON이 아니다). 1분 뒤 다시 시도하면 된다.
+- `/api/cron/wake-db` 예약 작업(6번)은 제외 조건 덕분에 이 규칙에 걸리지 않는다. 6-2의 로그 확인에서 `200`이 계속 나오는지 한 번 본다.
+- 출처 (2026-11-29 확인): Vercel "WAF Rate Limiting" (2026-08-28) https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting , "WAF Custom Rules" (2026-09-10, 예약 작업 경로 제외) https://vercel.com/docs/vercel-firewall/vercel-waf/custom-rules , "Rule Configuration Reference" (조건 이름 Starts with / Does not start with) https://vercel.com/docs/vercel-firewall/vercel-waf/rule-configuration
+
 ## 편집기에서 알아 둘 것
 
 이 프로젝트는 TypeScript 7을 쓴다. TypeScript 7의 언어 서버는 Next.js의 편집기용 플러그인을 읽지 않는다. 그래서 그 플러그인이 편집기에서 알려 주던 실수는 편집기에 표시되지 않는다 (`docs/stack.md` T6, 심바 결정).
@@ -367,7 +407,7 @@ curl -s http://localhost:3000/robots.txt
 ## 폴더
 
 ```
-app/      화면(라우트)과 서버 액션. fe가 쓴다. 예외로 app/api/cron/(예약 작업 주소)은 be가 쓴다
+app/      화면(라우트)과 서버 액션. fe가 쓴다. 예외로 app/api/(예약 작업 주소와 앱용 JSON API, docs/api-v2.md)는 be가 쓴다
 db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. 설명은 db/README.md
 domain/   순수 함수와 타입. be가 쓴다 (값 종류, 식단 생성, 하루 판정, 교체 후보, 오늘과 보여줄 주, 화면용 주간 식단, 설정 입력 검증. 설명은 docs/api.md)
 data/     서버 전용 데이터 접근 함수. be가 쓴다 (설정, 오늘, 주간 식단 불러오기·새로 짜기·확정, 끼니 변경. 설명은 docs/api.md)

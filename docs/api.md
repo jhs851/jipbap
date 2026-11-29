@@ -650,8 +650,9 @@ resolveDayToShow({ weekStart: "2026-12-07", dayInUrl: null,         pickedOn: nu
 | `weekDates(weekStart)` | 그 주의 7일 (월~일). 로딩 중에 요일 줄의 날짜를 먼저 그릴 때 쓴다 | |
 | `weekdayOf(date)` | 그 날짜의 요일 (`Weekday`) | `"2026-12-06"` → `"sun"` |
 | `isDateString(value)` | 있는 날짜의 `YYYY-MM-DD`인지 | `"2026-02-30"` → `false` |
+| `isWeekStart(value)` | 주 값(월요일 날짜)인지. 앱용 API가 주소의 주를 검사할 때 쓴다 (B2-01, `docs/api-v2.md` 2.6) | `"2026-11-30"` → `true`, `"2026-12-06"`·`"abc"` → `false` |
 
-`isDateString`을 뺀 함수는 날짜 모양이 아닌 값을 받으면 예외를 던진다. 주소에서 읽은 값은 먼저 `resolveWeekToShow`·`resolveDayToShow`를 거친다.
+`isDateString`·`isWeekStart`를 뺀 함수는 날짜 모양이 아닌 값을 받으면 예외를 던진다. 주소에서 읽은 값은 먼저 `resolveWeekToShow`·`resolveDayToShow`를 거친다.
 
 ## 13. 주간 식단: 불러오기, 새로 짜기, 확정 (B-13)
 
@@ -924,6 +925,7 @@ export default defineConfig({
 |---|---|
 | 서버 | `webServer.env`의 `E2E_TODAY`. `getToday()`와 `getWeekPlanView().today`, 과거 주 판단이 전부 이 날짜를 쓴다. 주지 않으면 실제 한국 날짜다 |
 | 서버, 테스트 도중에 바꿀 때 | 쿠키 `e2e-today`. `E2E_TODAY`가 켜져 있을 때만 읽고, 그 브라우저의 요청에만 환경 변수의 날짜 대신 쓰인다. 날짜 모양이 아니면 무시한다 |
+| 앱용 API(v2), 테스트 도중에 바꿀 때 | 머리글 `X-E2E-Today` (`FIXED_TODAY_HEADER`). 쿠키와 같은 조건(고정이 켜졌을 때만, Vercel에서는 안 읽음)이고 `data/today.ts`의 `getTodayForApi(request)`가 읽는다. `docs/api-v2.md` 7.2 |
 | 브라우저 | Playwright의 시계 고정. `todayInKorea(new Date())`가 같은 날짜를 내게 한다 |
 
 ```ts
