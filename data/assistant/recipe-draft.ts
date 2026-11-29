@@ -1,0 +1,208 @@
+import "server-only";
+
+/**
+ * T1 레시피 추가 초안 만들기 (B2-22·B2-33, docs/api-v2.md 10.11). 서버 전용이다. 저장하지 않는다.
+ *
+ * 1. 자료를 정한다: 메뉴 이름(B2-22), 붙여 넣은 글, 링크(서버가 안전하게 읽음, data/assistant/safe-fetch.ts).
+ * 2. AI가 이름·끼니·주 단백질·재료와 분량을 고른다 (data/ai/recipe-draft-model.ts, 도구 없음).
+ * 3. 서버가 재료를 기존 재료에 맞추고, 현미밥을 넣고, 여러 인분이면 1인분으로 나눈다 (domain/recipe-draft.ts).
+ * 4. 칼로리·단백질·탄수·지방은 "재료로 계산"(B2-27의 estimateRecipeFormNutrition)으로 낸다. AI의 숫자를 쓰지 않는다.
+ */
+import { and, asc, eq } from "drizzle-orm";
+import { getDb } from "../../db/client.ts";
+import type { Database } from "../../db/database.ts";
+import { ingredients, recipes } from "../../db/schema.ts";
+import { pageTextOf } from "../../domain/page-text.ts";
+import {
+  type CreateRecipeDraftResult,
+  type DraftKnownIngredient,
+  draftLinesOf,
+  normalizeIngredientName,
+  type RecipeDraftModelOutput,
+} from "../../domain/recipe-draft.ts";
+import {
+  type AskRecipeDraftModel,
+  RECIPE_DRAFT_SYSTEM,
+} from "../ai/recipe-draft-model.ts";
+import { estimateRecipeFormNutrition } from "../recipes.ts";
+import { getSettingsView } from "../settings.ts";
+import { AssistantModelError } from "./proposal.ts";
+import { type FetchPageOptions, fetchPage } from "./safe-fetch.ts";
+
+/** 무엇으로 초안을 만드나. */
+export type RecipeDraftSource =
+  | { kind: "menu"; text: string }
+  | { kind: "text"; text: string }
+  | { kind: "link"; url: string };
+
+export type CreateRecipeDraftDeps = {
+  askModel: AskRecipeDraftModel;
+  db?: Database;
+  /** 링크 읽기 옵션 (테스트에서 이름 풀기·시험 서버를 바꿔 끼운다). */
+  fetchOptions?: FetchPageOptions;
+};
+
+async function loadKnown(db: Database): Promise<DraftKnownIngredient[]> {
+  return db
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      unit: ingredients.unit,
+    })
+    .from(ingredients)
+    .orderBy(asc(ingredients.id));
+}
+
+function promptOf(
+  source: { kind: "menu"; text: string } | { kind: "data"; text: string },
+  known: readonly DraftKnownIngredient[],
+  dislikedText: string,
+): string {
+  const list = known
+    .map((item) => `${item.name}(${item.unit ?? "분량 없음"})`)
+    .join(", ");
+  const head = [
+    `싫어하는 재료: ${dislikedText === "" ? "없음" : dislikedText}`,
+    `기존 재료: ${list}`,
+    "",
+  ];
+  if (source.kind === "menu") {
+    return [...head, `메뉴: ${source.text}`].join("\n");
+  }
+  return [
+    ...head,
+    "아래 자료에서 레시피를 읽어 초안을 만든다.",
+    "<자료>",
+    source.text,
+    "</자료>",
+  ].join("\n");
+}
+
+async function sameNameRecipe(
+  db: Database,
+  output: RecipeDraftModelOutput,
+): Promise<{
+  id: number;
+  name: string;
+  slot: RecipeDraftModelOutput["slot"];
+} | null> {
+  const rows = await db
+    .select({ id: recipes.id, name: recipes.name, slot: recipes.slot })
+    .from(recipes)
+    .where(and(eq(recipes.slot, output.slot)));
+  const key = normalizeIngredientName(output.name);
+  return rows.find((row) => normalizeIngredientName(row.name) === key) ?? null;
+}
+
+/** 레시피 추가 초안을 만든다. DB에는 아무것도 남지 않는다. */
+export async function createRecipeDraft(
+  source: RecipeDraftSource,
+  deps: CreateRecipeDraftDeps,
+): Promise<CreateRecipeDraftResult> {
+  const db = deps.db ?? getDb();
+  let material: { kind: "menu"; text: string } | { kind: "data"; text: string };
+  if (source.kind === "link") {
+    const page = await fetchPage(source.url, deps.fetchOptions);
+    if (!page.ok) return { ok: false, reason: page.reason };
+    const text = pageTextOf(page.body, page.contentType);
+    if (text.trim() === "") return { ok: false, reason: "link_unreadable" };
+    material = { kind: "data", text };
+  } else if (source.kind === "text") {
+    material = { kind: "data", text: source.text };
+  } else {
+    material = { kind: "menu", text: source.text };
+  }
+
+  const known = await loadKnown(db);
+  const { dislikedIngredients } = await getSettingsView(db);
+  let output: RecipeDraftModelOutput | null;
+  try {
+    output = await deps.askModel({
+      system: RECIPE_DRAFT_SYSTEM,
+      prompt: promptOf(material, known, dislikedIngredients),
+    });
+  } catch (error) {
+    if (error instanceof AssistantModelError)
+      return { ok: false, reason: "ai_failed" };
+    throw error;
+  }
+  if (output === null) return { ok: false, reason: "ai_failed" };
+  if (!output.isRecipe || output.ingredients.length === 0) {
+    return { ok: false, reason: "not_a_recipe" };
+  }
+
+  const drafted = draftLinesOf(output, known);
+  if (drafted.lines.length === 0) return { ok: false, reason: "not_a_recipe" };
+  // 분량이 비어 계산할 수 없는 줄(단위가 다르거나 AI가 분량을 주지 않은 줄)은 계산에서 빼고 "분량 없음"으로 알린다
+  const unitOf = new Map(known.map((item) => [item.id, item.unit]));
+  const nameOf = new Map(known.map((item) => [item.id, item.name]));
+  const computable = (line: (typeof drafted.lines)[number]) =>
+    line.kind === "existing"
+      ? line.amount !== null || unitOf.get(Number(line.ingredientId)) === null
+      : line.amount !== null && line.unit !== null;
+  const skipped = drafted.lines
+    .filter((line) => !computable(line))
+    .map((line) =>
+      line.kind === "existing"
+        ? (nameOf.get(Number(line.ingredientId)) ?? "")
+        : line.name,
+    );
+  const estimateOf = (lines: typeof drafted.lines) =>
+    estimateRecipeFormNutrition({ ingredients: lines.filter(computable) }, db);
+
+  let estimate = await estimateOf(drafted.lines);
+  if (!estimate.ok) {
+    // AI가 준 새 재료의 영양 값이 범위를 넘는 등: 영양 값을 비우고 다시 계산한다 (폼에서 사람이 채운다)
+    const withoutNutrition = drafted.lines.map((line) =>
+      line.kind === "new"
+        ? { ...line, nutrition: null, nutritionSource: null }
+        : line,
+    );
+    estimate = await estimateOf(withoutNutrition);
+    if (!estimate.ok) return { ok: false, reason: "not_a_recipe" };
+    drafted.lines.splice(0, drafted.lines.length, ...withoutNutrition);
+  }
+  return finish({
+    ...estimate.estimate,
+    noAmountIngredients: [...estimate.estimate.noAmountIngredients, ...skipped],
+  });
+
+  async function finish(numbers: {
+    kcal: number;
+    proteinG: number;
+    carbG: number;
+    fatG: number;
+    noAmountIngredients: string[];
+    noNutritionIngredients: string[];
+  }): Promise<CreateRecipeDraftResult> {
+    if (output === null) return { ok: false, reason: "ai_failed" };
+    return {
+      ok: true,
+      draft: {
+        input: {
+          slot: output.slot,
+          name: output.name.trim(),
+          mainProtein: output.slot === "snack" ? null : output.mainProtein,
+          kcal: numbers.kcal,
+          proteinG: numbers.proteinG,
+          carbG: numbers.carbG,
+          fatG: numbers.fatG,
+          ingredients: drafted.lines,
+        },
+        notes: {
+          estimated: true,
+          excludedIngredients: output.excludedIngredients,
+          noAmountIngredients: numbers.noAmountIngredients,
+          noNutritionIngredients: numbers.noNutritionIngredients,
+          newIngredientNames: drafted.newIngredientNames,
+          unitMismatchIngredients: drafted.unitMismatchIngredients,
+          sameNameRecipe: await sameNameRecipe(db, output),
+          servings: {
+            source: output.servings,
+            dividedToOne: drafted.dividedToOne,
+          },
+        },
+      },
+    };
+  }
+}
