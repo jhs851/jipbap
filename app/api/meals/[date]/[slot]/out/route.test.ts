@@ -3,12 +3,14 @@ import {
   getRecipeListView,
   setRecipeActive,
 } from "../../../../../../data/recipes.ts";
-import { getShoppingListView } from "../../../../../../data/shopping-list.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
 } from "../../../../../../data/testing/route-test-database.ts";
-import type { WeekPlanSuccess } from "../../../../../../domain/api-responses.ts";
+import type {
+  ShoppingListSuccess,
+  WeekPlanSuccess,
+} from "../../../../../../domain/api-responses.ts";
 import type { MealView } from "../../../../../../domain/week-plan-view.ts";
 import {
   apiRequest,
@@ -17,7 +19,7 @@ import {
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-05 앱용 API: 외식/스킵 표시와 해제. 실제 route.ts의 PUT·DELETE를 부르고, 식단은 B2-02의 실제 route.ts(GET)로,
-// 확정은 B2-03의 실제 route.ts(POST)로 한다. 앱의 DB만 메모리 DB로 바꿔 끼운다 (docs/api-v2.md 7.1). 오늘은 2026-12-02(수)다.
+// 확정은 B2-03, 장보기는 B2-06의 실제 route.ts로 한다. 앱의 DB만 메모리 DB로 바꿔 끼운다 (docs/api-v2.md 7.1). 오늘은 2026-12-02(수)다.
 
 vi.mock(
   "../../../../../../db/client.ts",
@@ -29,6 +31,9 @@ const { PUT, DELETE } = await import("./route.ts");
 const { GET } = await import("../../../../weeks/[weekStart]/plan/route.ts");
 const { POST: CONFIRM } = await import(
   "../../../../weeks/[weekStart]/plan/confirm/route.ts"
+);
+const { GET: GET_SHOPPING } = await import(
+  "../../../../weeks/[weekStart]/shopping-list/route.ts"
 );
 
 const TODAY = "2026-12-02";
@@ -86,9 +91,11 @@ function mealOf(body: WeekPlanSuccess, date: string, slot: string): MealView {
 }
 
 async function shoppingNames(weekStart = THIS_WEEK): Promise<string[]> {
-  const { list } = await getShoppingListView(weekStart, test.db, {
-    today: TODAY,
-  });
+  const response = await GET_SHOPPING(
+    apiRequest("GET", `/api/weeks/${weekStart}/shopping-list`),
+    routeParams({ weekStart }),
+  );
+  const { list } = ((await response.json()) as ShoppingListSuccess).view;
   if (list === null) throw new Error("확정된 식단이 있어야 한다");
   return list.categories.flatMap((category) =>
     category.items.map((item) => item.name),
