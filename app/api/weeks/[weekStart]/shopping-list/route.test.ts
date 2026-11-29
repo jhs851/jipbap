@@ -453,3 +453,28 @@ describe("B2-06 6번 (구현 뒤 추가된 조건): 모든 끼니가 외식·스
     ]);
   });
 });
+
+describe("B2-25 9번 (구현 뒤 추가된 조건): 필요량 0 g인 g 품목", () => {
+  it("목살이 드는 끼니를 모두 외식으로 두면 목살은 목록에 없다 (0 g 품목에 무게를 붙이는 일이 없다)", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: {
+        ...B15_DAYS,
+        mon: ["eat_out", SNACK, "연어 구이 + 밥"],
+        tue: ["eat_out", SNACK, "연어 구이 + 밥"],
+        wed: ["eat_out", SNACK, "연어 구이 + 밥"],
+      },
+    });
+
+    const { list } = (await read(THIS_WEEK)).view;
+    if (list === null) throw new Error("확정된 식단이 있어야 한다");
+    const items = list.categories.flatMap((group) => [...group.items]);
+    expect(items.map((item) => item.name)).not.toContain("목살");
+    for (const item of items) {
+      if (item.kind === "quantity") {
+        expect(item.neededAmount, item.name).toBeGreaterThan(0);
+      }
+    }
+  });
+});

@@ -457,6 +457,7 @@ DELETE /api/remembered-meals/2026-12-11/lunch
 - 순서: `runApi` → `isWeekStart`(아니면 400 `invalid_input`) → `getTodayForApi` → `getShoppingListViewForApp(weekStart, 앱 DB, { today })` → `apiJson({ ok: true, view })`.
 - **(B2-25에서 바꿈) 쿠팡 검색어에 무게가 붙는다.** `getShoppingListViewForApp`은 웹 장보기 화면의 `getShoppingListView`와 같고, **g 단위 일반 품목의 `coupangUrl` 검색어 끝에만** 판매 단계 무게를 붙인다 (`domain/coupang-weight.ts`, v2 Q54~Q57).
   - 단계: 300g·500g·1kg 중 필요량의 90% 이상인 가장 작은 단계. 1 kg을 넘으면 1kg. 예: 150 g·330 g → `300g`, 380 g·510 g → `500g`, 1,050 g·1,400 g → `1kg` (Q54 나, Q55 A).
+  - 경계 (B2-25 9번): 50 g → `300g`(가장 작은 단계), 333 g → `300g`(300 ≥ 299.7), 334 g → `500g`(300 < 300.6), 555 g → `500g`, 556 g → `1kg`. 필요량이 0 g이 되는 g 품목(쓰이는 끼니가 모두 외식·스킵)은 목록에 없으므로 무게를 붙일 일이 없다.
   - 붙이지 않는 것: 개·모·봉·쪽·스쿱 품목(계란, 두부, 현미밥, 양파, 마늘, 숙주, 단백질 파우더), 상시 재고(`stock_check`), 저장된 검색어에 이미 무게가 있는 재료(예: `"닭가슴살 1kg"`. 숫자 뒤에 g·kg·그램·킬로가 오면 무게로 본다) (Q56 A).
   - **웹 장보기 화면의 링크는 v1 그대로다** (Q57 A). 그래서 B2-06 1번의 "웹과 같은 값"은 g 단위 품목의 `coupangUrl`을 뺀 나머지가 같다는 뜻이 됐다. 테스트가 그 둘을 비교한다.
   - 쿠팡 확장(5.1 위)도 이 API를 쓰므로 같은 검색어가 된다.
