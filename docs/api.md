@@ -1469,11 +1469,11 @@ type RecipeLineField = "ingredient" | "amount" | "coupangQuery" | "newName" | "c
 | 줄 `ingredient` | `duplicate` | 같은 재료가 앞 줄에 이미 있음 (뒤 줄에 온다) | 같은 재료가 이미 있습니다. 한 줄로 합쳐 주세요. |
 | 줄 `ingredient` | `unknown_ingredient` | 그런 재료가 없음 | 표에 없다 |
 | 줄 `amount` | `required` / `not_number` / `out_of_range` | 비었음 / 숫자가 아님 / 0 이하이거나 999,999.99 초과 | 분량은 0보다 큰 숫자로 입력해 주세요. |
-| 줄 `amount` | `too_precise` | 소수 셋째 자리 이상 (`0.333`). DB가 소수 둘째 자리까지 저장한다 | 표에 없다 |
-| 줄 `amount` | `not_allowed` | 분량을 정하지 않는 재료(`noAmount`)에 분량이 있음 | 표에 없다 (화면에 입력 칸이 없다) |
+| 줄 `amount` | `too_precise` | 소수 셋째 자리 이상 (`0.333`). DB가 소수 둘째 자리까지 저장한다 | 분량은 소수 둘째 자리까지 입력해 주세요. |
+| 줄 `amount` | `not_allowed` | 분량을 정하지 않는 재료(`noAmount`)에 분량이 있음 | 이 재료는 분량을 정하지 않습니다. 다시 저장해 주세요. (입력 칸이 없으므로 카드의 `분량 없음 · 상시 재고` 아래. 화면은 이런 줄의 분량을 늘 비워 보내 보통은 나오지 않는다) |
 | 줄 `newName` | `required` | 새 재료 이름이 비었음 | 새 재료의 이름을 입력해 주세요. |
 | 줄 `newName` | `name_taken` | 기존 재료와 같은 이름 | 같은 이름의 재료가 이미 있습니다. 목록에서 골라 주세요. |
-| 줄 `newName` | `duplicate` | 앞 줄의 새 재료와 같은 이름 | 같은 재료가 이미 있습니다. 한 줄로 합쳐 주세요. (4.4에 따로 없다. 같은 재료 두 줄과 같은 상황이다) |
+| 줄 `newName` | `duplicate` | 앞 줄의 새 재료와 같은 이름 | 같은 이름의 새 재료가 위 줄에 있습니다. 한 줄로 합쳐 주세요. |
 | 줄 `category` | `required` / `invalid_choice` | 고르지 않음 / 3개가 아님 | 카테고리를 골라 주세요. |
 | 줄 `unit` | `required` / `invalid_choice` | 고르지 않음 / 6개가 아님 | 단위를 골라 주세요. |
 | 줄 `coupangQuery` | `not_text` | 글자가 아님 | 표에 없다 |
