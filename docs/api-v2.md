@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-04 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1 ~ 4.4(한 주 읽기, 새로 짜기, 확정, 교체). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-05 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -312,9 +312,28 @@ PUT /api/meals/2026-12-01/brunch/recipe
 
 거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`.
 
+**구현됨 (B2-05).** 코드: `app/api/meals/[date]/[slot]/out/route.ts`의 `PUT`. 응답 타입 `SaveMealOutResponse`. 칸은 주소에서만 가져오고(4.4와 같은 `readMealPath`) 본문에서는 `kind`만 쓴다. `kind`가 두 값이 아니면 `data/`가 200 `invalid_input`으로 거절한다. 표시한 칸에만 쓰이던 재료는 그 주를 확정한 뒤 5.1에서 빠진다 (B2-05 1번, SPEC 규칙 7).
+
+```
+PUT /api/meals/2026-12-02/dinner/out   { "kind": "eat_out" }
+→ 200 { "ok": true }
+PUT /api/meals/2026-12-06/lunch/out    { "kind": "skip" }     (치팅 칸)
+→ 200 { "ok": false, "reason": "cheat_cell" }
+```
+
 ### 4.6 `DELETE /api/meals/{date}/{slot}/out` (해제)
 
 본문 없음. 결과 `ReleaseMealOutResult` (들어간 레시피, 간식 변화, 그 날 판정). 거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`, `not_marked_out`, `no_recipe_fits`.
+
+**구현됨 (B2-05).** 같은 파일의 `DELETE`. 응답 타입 `ReleaseMealOutResponse`. 넣을 메뉴가 없으면 `no_recipe_fits`이고 칸은 외식·스킵 그대로다 (B2-05 2번, v1 Q8).
+
+```
+DELETE /api/meals/2026-12-02/dinner/out
+→ 200 { "ok": true, "recipe": { "id": <id>, "name": "대구 구이 + 밥", "kcal": <kcal>, "proteinG": <g> },
+        "snackChange": null, "verdict": { "kcal": <합계>, "proteinG": <합계>, "status": "met", "reasons": [] } }
+(넣을 메뉴가 없을 때)
+→ 200 { "ok": false, "reason": "no_recipe_fits" }
+```
 
 ## 5. 장보기, 레시피, 설정 (B2-06 ~ B2-08)
 

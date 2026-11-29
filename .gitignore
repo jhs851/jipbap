@@ -10,9 +10,9 @@ node_modules/
 
 # 빌드 결과와 Next.js가 만드는 파일
 .next/
-out/
-build/
-dist/
+/out/
+/build/
+/dist/
 next-env.d.ts
 *.tsbuildinfo
 
