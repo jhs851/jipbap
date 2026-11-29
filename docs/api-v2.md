@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-05 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-06 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단), 5.1·5.2(장보기). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -341,6 +341,31 @@ DELETE /api/meals/2026-12-02/dinner/out
 
 `{ ok: true; view: ShoppingListView }` (`docs/api.md` 17장). 확정된 식단이 없으면 `view.list === null` (B2-06 5번). 구매량, 쿠팡 검색 주소, 합산 내역, "집에 있음" 상태가 들어 있다.
 
+**구현됨 (B2-06).** 코드: `app/api/weeks/[weekStart]/shopping-list/route.ts`. 응답 타입 `ShoppingListSuccess`·`ShoppingListResponse`.
+
+- 순서: `runApi` → `isWeekStart`(아니면 400 `invalid_input`) → `getTodayForApi` → `getShoppingListView(weekStart, 앱 DB, { today })` → `apiJson({ ok: true, view })`.
+- 웹 장보기 화면과 같은 함수의 결과라 값이 같다. 테스트가 `view` 전체를 `getShoppingListView`의 결과와 비교한다 (B2-06 1번).
+- 과거 주도 읽힌다 (`view.period === "past"`, 보기 전용). `today`·`period`·`weeksFromToday`는 앱용 API의 오늘로 정해진다.
+
+```
+GET /api/weeks/2026-11-30/shopping-list      (v1 B-15 1번의 확정 식단)
+→ 200 { "ok": true, "view": { "weekStart": "2026-11-30", "today": "2026-12-02", "period": "current", "weeksFromToday": 0,
+    "list": { "categories": [
+      { "category": "protein", "items": [
+        { "ingredientId": <id>, "name": "목살", "category": "protein", "kind": "quantity", "unit": "g",
+          "neededAmount": 510, "purchase": { "amount": 510, "packs": null },
+          "coupangUrl": "https://www.coupang.com/np/search?q=...(돼지 목살 구이용)", "haveAtHome": false,
+          "usages": [ { "date": "2026-11-30", "slot": "lunch", "recipeName": "제육볶음 + 밥", "amount": 180, ... }, ... ] },
+        ... ] },
+      { "category": "carb", ... }, { "category": "veg_seasoning", ... } ] } } }
+(두부 1.5모, 계란 18개)
+→ 두부 "purchase": { "amount": 2, "packs": null }, 계란 "purchase": { "amount": 20, "packs": [ { "size": 10, "count": 2 } ] }
+GET /api/weeks/2026-12-07/shopping-list      (식단 없음 또는 초안뿐)
+→ 200 { "ok": true, "view": { "weekStart": "2026-12-07", "today": "2026-12-02", "period": "future", "weeksFromToday": 1, "list": null } }
+```
+
+(`<id>`, `...`는 줄인 자리다. `usages` 항목의 나머지 값과 쿠팡 주소의 정확한 모양은 `docs/api.md` 17장.)
+
 **쿠팡 Chrome 확장도 이 API를 그대로 쓴다** (B2-00 5번). 확장 전용 API를 따로 두지 않는다. Q51 추천안("다음 주가 확정이면 다음 주, 아니면 이번 주")은 확장이 `GET /api/today`로 이번 주를 받고, 다음 주 목록을 읽어 `list`가 `null`이면 이번 주를 읽는 두 번의 요청으로 된다. 확장에서 체크를 바꾸지 않는다면(Q20 추천안) 확장이 쓰는 것은 이 읽기와 `/api/today` 둘뿐이다.
 
 ### 5.2 `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}`
@@ -350,6 +375,21 @@ DELETE /api/meals/2026-12-02/dinner/out
 ```
 
 거절: `invalid_input`, `past_week`, `no_confirmed_plan`, `unknown_ingredient`.
+
+**구현됨 (B2-06).** 코드: `app/api/weeks/[weekStart]/shopping-checks/[ingredientId]/route.ts`. 응답 타입 `SaveShoppingCheckResponse`.
+
+- 주와 재료 id는 주소에서만 가져온다. 재료 id는 양의 정수를 10진 숫자로만 적은 값만 받고(`app/api/_shared/path-id.ts`의 `readPathId`. `"abc"`, `"0"`, `"1.5"`, `"012"`는 안 된다), 아니면 400 `invalid_input`이다. 5.4의 `{ingredientId}`도 같다. 그런 재료가 없으면 `data/`의 `unknown_ingredient`(200)다.
+- `haveAtHome`이 참/거짓이 아니면 `data/`가 200 `invalid_input`으로 거절한다.
+- 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단).
+
+```
+PUT /api/weeks/2026-11-30/shopping-checks/<목살 id>   { "haveAtHome": true }
+→ 200 { "ok": true }
+PUT /api/weeks/2026-11-23/shopping-checks/<목살 id>   { "haveAtHome": true }     (과거 주)
+→ 200 { "ok": false, "reason": "past_week" }
+PUT /api/weeks/2026-11-30/shopping-checks/abc
+→ 400 { "ok": false, "reason": "invalid_input" }
+```
 
 - **연속 저장의 순서 (fe 주의)**: v1은 Next.js가 서버 액션을 한 줄로 세워 보내서 "마지막에 누른 값이 남는다"(`docs/api.md` 17장). **앱의 `fetch`는 줄을 세우지 않는다.** 같은 품목을 빠르게 두 번 누르면 두 요청이 동시에 떠나고 늦게 도착한 쪽이 남을 수 있다. 앱이 품목마다 "앞 요청이 끝나면 마지막 값만 보내기"를 해야 v1과 같은 동작이다. 외식 표시·교체처럼 같은 칸에 연달아 보내는 쓰기도 같다. 서버 쪽에서 막지 않는다 (사용자 1명, 다시 누르면 바로잡힘. v1 결정과 같은 수준).
 
@@ -397,7 +437,7 @@ DELETE /api/meals/2026-12-02/dinner/out
 - **Route Handler마다 단위 테스트**: 실제 `route.ts`의 `GET`·`POST` 등을 직접 부른다. 실제 HTTP 서버 없이 `new Request(...)`와 `{ params: Promise.resolve({...}) }`를 넘기고 `Response`의 상태와 JSON을 검사한다. 테스트 이름에 티켓·조건 번호를 적는다 (`B2-02 1번` 등, v1 규칙 그대로).
   - **(B2-02에서 바꿈)** 설계 초안의 `handleXxx(request, deps)` 모양 대신, 테스트가 `vi.mock`으로 `db/client.ts`의 `getDb`만 PGlite 메모리 DB(마이그레이션 + 시드)로 바꿔 끼운다. `route.ts`가 `data/` 함수를 부르는 줄 자체(오늘을 `overrides.today`로 넘기는지 등)까지 테스트에 걸리고, Route Handler에 테스트용 인자를 더하지 않아도 된다. 오늘은 웹 E2E와 같은 `E2E_TODAY`로 고정한다.
   - 정해진 주소의 `route.ts`를 직접 부르므로, 주소가 맞지 않아 `/api/[...path]`의 404 `unknown_endpoint`로 빠지는 경우와 섞이지 않는다.
-  - 준비물 (B2-03에서 만듦): `data/testing/route-test-database.ts`(`appDbMock`, `setUpRouteTestDatabase({ today })`: 메모리 DB를 띄우고 테스트마다 시드 직후로 되돌리고 오늘을 고정한다. `insertWeekPlan`, `disconnect`(500 확인용)를 준다)와 `app/api/_shared/testing/route-request.ts`(`apiRequest`, `jsonRequest`, `routeParams`). `app/`에서 `db/`를 import하지 못하게 한 린트 규칙(`biome.json`) 때문에 db/testing의 준비물은 `data/testing` 쪽 파일이 대신 부른다. B2-02에서 쓰던 `biome-ignore`는 이 파일로 옮기며 없앴다.
+  - 준비물 (B2-03에서 만듦): `data/testing/route-test-database.ts`(`setUpRouteTestDatabase({ today })`: 메모리 DB를 띄우고 테스트마다 식단·레시피·재료를 지우고 시드를 다시 넣고 오늘을 고정한다. id가 테스트마다 바뀌므로 id는 목록에서 찾는다. `insertWeekPlan`, `recipeId`, `disconnect`(500 확인용)를 준다), `data/testing/app-db-mock.ts`(`vi.mock`의 factory가 돌려줄 `appDbMock`. import가 없는 파일이어야 순환이 생기지 않는다)와 `app/api/_shared/testing/route-request.ts`(`apiRequest`, `jsonRequest`, `routeParams`). `app/`에서 `db/`를 import하지 못하게 한 린트 규칙(`biome.json`) 때문에 db/testing의 준비물은 `data/testing` 쪽 파일이 대신 부른다. B2-02에서 쓰던 `biome-ignore`는 이 파일로 옮기며 없앴다.
 - **"웹과 같은 결과" 검사** (B2-02 1번, B2-06 1번 "웹 화면이 같은 주에 보여 주는 값과 같다"): 같은 DB 상태에서 `data/` 함수의 반환값과 API 응답의 `view`가 같은지 비교한다. 화면을 띄우지 않는다.
 - `pnpm check`(타입 검사·린트·Vitest)에 들어간다. 따로 서버를 띄우지 않는다.
 

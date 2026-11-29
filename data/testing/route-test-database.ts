@@ -13,6 +13,14 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
+  ingredients,
+  recipes,
+  settings,
+  weeklyPlans,
+} from "../../db/schema.ts";
+import { seedDatabase } from "../../db/seed/seed-database.ts";
+import { SEED_SETTINGS } from "../../db/seed/settings.ts";
+import {
   type DaySpec,
   insertWeekPlan,
   type WeekPlanSpec,
@@ -22,10 +30,23 @@ import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { getRecipeListView } from "../recipes.ts";
 import { connectAppDb } from "./app-db-mock.ts";
-import { createSeededDatabase, restoreSeededState } from "./seeded-database.ts";
+import { createSeededDatabase } from "./seeded-database.ts";
 
 /** 메뉴 이름으로 적은 한 주 (월~일, 하루는 [점심, 간식, 저녁]). 칸에는 메뉴 이름이나 "cheat" / "eat_out" / "skip"을 적는다. */
 export type WeekDays = Record<Weekday, DaySpec>;
+
+/**
+ * 시드 직후 상태로 되돌린다. 앱용 API 테스트는 레시피·재료를 더하고 고치므로(B2-07) 식단·레시피·재료를 지우고
+ * 시드를 다시 넣는다 (data/recipes.b18.test.ts와 같은 방법). 그래서 id는 테스트마다 바뀐다. id는 목록에서 찾아 쓴다.
+ * 레시피 삭제는 앱의 기능이 아니다. 테스트 준비에서만 지운다.
+ */
+async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
+  await db.delete(weeklyPlans);
+  await db.delete(recipes);
+  await db.delete(ingredients);
+  await seedDatabase(db);
+  await db.update(settings).set(SEED_SETTINGS);
+}
 
 export type RouteTestDatabase = {
   /** 테스트 DB. 시작 상태를 만들거나 data/ 함수로 직접 비교할 때 쓴다. */
@@ -39,7 +60,7 @@ export type RouteTestDatabase = {
 };
 
 /**
- * 파일마다 메모리 DB를 한 번 띄우고, 테스트마다 시드 직후 상태로 되돌린다.
+ * 파일마다 메모리 DB를 한 번 띄우고, 테스트마다 시드 직후 상태로 되돌린다 (resetToSeed).
  * 서버의 오늘은 웹 E2E와 같은 방법(E2E_TODAY)으로 today에 고정한다. Vercel 표시 변수는 지운다(고정이 꺼지지 않게).
  */
 export function setUpRouteTestDatabase(options: {
@@ -56,7 +77,7 @@ export function setUpRouteTestDatabase(options: {
   });
 
   beforeEach(async () => {
-    await restoreSeededState(current());
+    await resetToSeed(current().db);
     connectAppDb(current().db);
     vi.stubEnv("VERCEL", undefined);
     vi.stubEnv("VERCEL_ENV", undefined);

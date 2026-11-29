@@ -16,6 +16,8 @@ import type {
   SaveMealOutResult,
   SaveMealSwapResult,
 } from "./plan-change.ts";
+import type { SaveShoppingCheckResult } from "./shopping-check.ts";
+import type { ShoppingListView } from "./shopping-list-view.ts";
 import type { WeekPlanView } from "./week-plan-view.ts";
 // 예상 못 한 오류(HTTP 500)의 본문은 v1 서버 액션의 값과 같은 UnexpectedFailure다.
 import type { UnexpectedFailure } from "./write-result.ts";
@@ -125,4 +127,21 @@ export type SaveMealOutResponse =
 export type ReleaseMealOutResponse =
   | ReleaseMealOutResult
   | InvalidPathRejection
+  | UnexpectedFailure;
+
+/**
+ * `GET /api/weeks/{weekStart}/shopping-list`의 성공 본문 (B2-06, 5.1).
+ * view는 웹 장보기 화면이 쓰는 v1 getShoppingListView의 결과 그대로다. 확정된 식단이 없으면 view.list가 null이다.
+ */
+export type ShoppingListSuccess = ViewSuccess<ShoppingListView>;
+
+export type ShoppingListResponse =
+  | ShoppingListSuccess
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` "집에 있음" 체크 (B2-06, 5.2). */
+export type SaveShoppingCheckResponse =
+  | SaveShoppingCheckResult
+  | WriteRequestRejection
   | UnexpectedFailure;
