@@ -1108,6 +1108,65 @@ POST /api/assistant/proposals/apply
 → 200 { "ok": false, "reason": "rejected", "rejected": [ { "index": 0, "reason": "out_kind_not_chosen" } ] }
 ```
 
+### 10.10 T1 묻는 말에 답하기 (B2-30, Q33 C)
+
+**구현됨 (B2-30).** 같은 주소 `POST /api/assistant/proposals`(10.7)로 받는다. 따로 주소를 두지 않는다. 코드: 읽기 도구 `data/assistant/read-tools.ts`, 답 검사 `domain/assistant-answer.ts`, 흐름 `data/assistant/proposal.ts`. 테스트 `data/assistant/answer.b2-30.test.ts`, `domain/assistant-answer.test.ts`, `app/api/assistant/proposals/answer.b2-30.test.ts` (AI는 가짜 대본. 실제 호출 없음).
+
+```ts
+// 결과 (10.7의 proposal에 한 칸을 더했다)
+{ ok: true, proposal: { lines, notes, answer: string | null } }   // 질문이 없거나 답을 못 냈으면 null
+```
+
+- **읽기 도구 6개** (기존 읽기 함수의 얇은 포장. 저장하지 않는다. 과거 주도 읽는다, B2-30 10번):
+
+| 도구 | 입력 | 감싼 함수 | 주는 것 |
+|---|---|---|---|
+| `read_week_plan` | `{ weekStart }` | `getWeekPlanView` (4.1) | 하루 기준, 날마다 판정(`status`, `reasons`)·합계(kcal·단백질·탄수·지방)·세 끼(메뉴, 칸 종류, 평가), `missedDays`·`excludedDays`·`metDays`. 식단 없음은 `plan: null` |
+| `read_shopping_list` | `{ weekStart }` | `getShoppingListViewForApp` (5.1) | 품목마다 필요량·단위·살 양·묶음·집에 있음. 확정된 식단이 없으면 `list: null` |
+| `read_recipes` | `{}` | `getRecipeListView` (5.3) | 레시피마다 이름·끼니·kcal·단백질·탄수·지방·활성 |
+| `read_meal_ratings` | `{}` | `getMenuRatingHistory` (4.7) | 메뉴마다 또 먹을래·별로 횟수 |
+| `read_remembered_meals` | `{ weekStart }` | `getRememberedMeals` (4.8) | 기억해 둔 외식·스킵 |
+| `read_settings` | `{}` | `getSettingsView` (5.4) | 하루 기준 네 값, 치팅 칸, 싫어하는 재료 문장 |
+
+- **답은 `answer_question({ text })` 도구로 받는다** (be 판단). AI가 글로 쓴 끝맺음은 답이 아니다. 답(과 `report_unhandled`)만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다. 그래서 질문 하나는 보통 AI 호출 2번(읽기 → 답)이고, 4번째 호출이 답만 내도 받는다(4번 상한 안, B2-17 4번). 답을 두 번 내면 나중 답이 남는다.
+- **답 검사 (B2-30 6번, be 판단)**: 답에 나온 숫자는 모두 이번 문장에서 AI에게 보여 준 글(읽기 도구 결과, 문맥, 사용자 문장)에 있어야 한다. 없는 숫자가 하나라도 있으면 답을 내보내지 않고 `answer_unverified` 사유가 온다. 세어서 말하는 0~7의 정수(날 수·끼니 수)는 예외다. 날짜(`12월 9일`)의 숫자는 읽은 날짜에서 나오므로 통과한다. 빈 답(공백뿐)과 1,000자를 넘는 답도 `answer_unverified`다.
+  - **한계**: 숫자가 읽은 값 **어딘가에** 있는지만 본다. 다른 칸의 값을 잘못 가져다 쓴 답(예: 금요일 값을 수요일이라고 함)은 막지 못한다. 그래서 지시문이 "읽은 값을 그대로 쓰고 계산해서 새 숫자를 만들지 않는다"를 요구한다. 오류였던 읽기 결과(월요일이 아닌 주 등)는 근거가 되지 않는다.
+- **판정에서 빠진 날**: `read_week_plan`의 `missedDays`만 기준을 못 맞춘 날이다. 외식·스킵·치팅이 있어 판정에서 빠진 날(`excludedDays`)은 모자란 날로 답하지 않는다. 모자란 날이 없으면 "없음"을 분명히 말하게 한다(지시문). 식단이 없으면 "식단 없음", 장보기 목록이 없으면(확정 전) "확정된 식단이 없어 목록이 없다"를 말하게 한다 (B2-30 3·9·10번).
+- **할 일과 함께일 때 (B2-30 7번, be 판단)**: 답은 **적용 전**, 지금 저장된 값 기준이다. 읽기 도구는 DB를 읽고, 제안 도구의 미리 보기는 되돌리므로 섞이지 않는다. 예: "수요일 저녁 외식하고 이번 주 단백질 모자란 날 알려 줘" → 줄(외식, 나머지 새로 짜기)과 함께 "지금 식단에서 모자란 날은 수요일·금요일"이 온다. 앱은 답이 적용 전 기준이라고 보여 준다 (F2-36 3번).
+- **답할 수 없는 질문 (B2-30 5번)**: 날씨, 만드는 법(레시피에 만드는 법이 없다), 앱 밖의 일은 AI가 `report_unhandled(reason: "unanswerable_question", quote)`로 알리고 답은 `null`이다. 질문은 더 이상 `out_of_scope`가 아니다.
+- 잠금을 풀지 않은 요청은 10.7과 같이 403 `ai_locked`이고 AI를 부르지 않는다 (B2-30 8번).
+
+```
+POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?", "viewedWeek": "2026-12-07", "selectedDay": null }
+(AI: read_week_plan { weekStart: "2026-12-07" } → answer_question)
+→ 200 { "ok": true, "proposal": { "lines": [], "notes": [],
+        "answer": "이번 주 단백질이 모자란 날은 수요일(12월 9일, 118 g)과 금요일(12월 11일, 125 g)이에요." } }
+(답의 숫자가 읽은 값에 없음) → 200 { "ok": true, "proposal": { "lines": [], "notes": [ { "reason": "answer_unverified", ... } ], "answer": null } }
+"내일 비 와?" → 200 { "ok": true, "proposal": { "lines": [], "notes": [ { "reason": "unanswerable_question", "quote": "내일 비 와?", ... } ], "answer": null } }
+```
+
+### 10.10 링크 읽기 보안 (B2-33 4·10번, be 판단, 2026-11-30)
+
+**구현됨 (링크 읽기와 글자 꺼내기).** 코드: `data/assistant/safe-fetch.ts`의 `fetchPage`, 글자 꺼내기 `domain/page-text.ts`의 `pageTextOf`. 테스트: `data/assistant/safe-fetch.test.ts`(이 PC의 시험 서버, 이름 풀기는 바꿔 끼움, 바깥 인터넷에 나가지 않음), `domain/page-text.test.ts`. 레시피 초안(B2-22)에 붙이는 일은 B2-22·B2-33 나머지에서 한다. 위험과 막는 법의 풀이는 `docs/learning.md` be 49.
+
+**막는 범위** (하나라도 걸리면 요청을 보내지 않는다):
+
+| 검사 | 받는 것 | 거절 사유 |
+|---|---|---|
+| 주소 모양 | `http:`·`https:`, 기본 포트(80·443), 아이디·비밀번호 없음. `new URL`로 읽은 결과로 판단한다(`2130706433`·`0x7f.1`·`127.1` 같은 표기는 127.0.0.1로 바뀐 뒤 검사된다) | `invalid_url` (`file:`, `ftp:`, `javascript:`, `:8080`, `user:pass@`, 주소가 아닌 글) |
+| 닿을 곳 | 이름을 풀어 **풀린 IP가 전부** 공개 주소일 때만. 막는 IP: IPv4 `0/8, 10/8, 100.64/10, 127/8, 169.254/16(메타데이터 169.254.169.254), 172.16/12, 192.0.0/24, 192.0.2/24, 192.88.99/24, 192.168/16, 198.18/15, 198.51.100/24, 203.0.113/24, 224/4, 240/4(255.255.255.255 포함)`, IPv6 `::/128, ::1, ::ffff:0:0/96(IPv4를 품은 주소는 그 IPv4로 검사), 64:ff9b::/96, 64:ff9b:1::/48, 100::/64, 2001::/32(Teredo), 2001:db8::/32, 2002::/16(6to4), fc00::/7, fe80::/10, ff00::/8` (IANA 특수 용도 주소 표) | `blocked_address` (풀 수 없는 이름 포함) |
+| DNS rebinding | 검사한 **그 IP로 연결한다** (`http.request`의 `lookup`을 바꿔 끼움). 연결할 때 이름을 다시 풀지 않는다. HTTPS 인증서는 원래 이름으로 확인 | (위와 같음) |
+| 넘겨주기 | 직접 따라가며 **3번까지**, 매번 위 검사를 다시 한다 | `too_many_redirects`, 내부로 넘겨주면 `blocked_address`·`invalid_url` |
+| 시간 | 넘겨주기를 합쳐 **8초** | `timeout` |
+| 응답 | 2xx만 (401·403 로그인·접근 거부, 404, 5xx, 연결 실패) | `link_unreadable` |
+| 형식 | `text/html`, `application/xhtml+xml`, `text/plain`만 (형식이 없으면 거절) | `unsupported_content` (PDF, 그림 등) |
+| 크기 | 본문 **1 MB**(압축을 푼 뒤, gzip·deflate·br을 풀며 센다. 압축 폭탄 막기). 상한과 같은 크기까지 받는다 | `too_large` |
+
+- 읽은 페이지는 JSON-LD의 schema.org Recipe가 있으면 그것을(이름·분량·재료·만드는 법), 없으면 스크립트·스타일·주석·head를 걷어 낸 본문 글자를 쓴다. **12,000자**에서 자른다.
+- 읽은 글자는 **지시가 아니라 자료**다 (B2-33 5번). 레시피 초안 AI 호출에 자료로만 넘기고 도구를 주지 않는다. 그래서 페이지 안의 "설정을 바꿔라"는 할 일 줄이 되지 않는다 (B2-22에서 테스트).
+- 잠금을 풀지 않은 요청은 링크를 읽기 전에 403이다 (`runAiApi`가 먼저 돈다, B2-33 6번).
+- 이 사유들이 레시피 초안 결과의 "링크를 읽지 못함" 사유와 문구 코드로 어떻게 바뀌는지는 B2-33 나머지에서 적는다.
+
 ## 11. 버전 관리
 
 - **주소에 버전을 넣지 않는다** (`/api/v1/...` 아님). 대신 규칙: **항목은 더하기만 한다.** 이미 있는 항목의 이름·뜻·타입을 바꾸거나 빼지 않는다. 앱은 모르는 항목을 무시한다.

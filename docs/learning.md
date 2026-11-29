@@ -942,6 +942,33 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** Anthropic 문서 "Tool use overview" https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview , "Structured outputs"(strict 도구와 스키마 제한) https://platform.claude.com/docs/en/build-with-claude/structured-outputs , PostgreSQL 문서 "SAVEPOINT" https://www.postgresql.org/docs/current/sql-savepoint.html
 
+### 49. 서버가 사용자가 준 주소를 대신 부를 때: SSRF와 막는 법 (B2-33)
+
+**무엇인가.** 레시피 링크를 보내면 서버가 그 페이지를 읽는다. 이때 서버는 사용자 대신 "아무 주소에나" 요청을 보내는 기계가 된다. 주소가 바깥 공개 사이트면 괜찮지만, 서버 **안쪽**을 가리키면 문제가 된다. 서버는 바깥에서는 닿지 않는 곳에 닿을 수 있기 때문이다.
+- `http://127.0.0.1:5432` 같은 그 컴퓨터 자신, `http://10.x.x.x`·`192.168.x.x` 같은 사설 망의 다른 기계
+- `http://169.254.169.254/` 같은 **클라우드 메타데이터 주소**: 클라우드 서버 안에서만 열리는 주소로, 서버의 임시 비밀 키를 알려 주는 곳이 있다
+이렇게 바깥 사람이 서버를 시켜 안쪽을 들여다보게 하는 공격을 SSRF(Server-Side Request Forgery, 서버 쪽 요청 위조)라 한다. 프런트엔드로 치면 "내 브라우저가 아니라 서버의 브라우저로 사내망을 여는 것"이다.
+
+**왜 주소 글자만 봐서는 못 막나.** 같은 곳을 쓰는 방법이 많다.
+- 숫자 하나 `http://2130706433/`, 16진수 `http://0x7f.1/`, 줄인 `http://127.1/`가 모두 127.0.0.1이다. IPv6로 `http://[::1]/`, IPv4를 품은 `http://[::ffff:127.0.0.1]/`도 같다.
+- 공개 사이트처럼 보이는 이름(`recipes.example.com`)을 공격자가 자기 DNS에서 127.0.0.1로 풀리게 할 수 있다.
+- **DNS rebinding**: 검사할 때는 공개 IP로, 몇 초 뒤 실제로 연결할 때는 내부 IP로 풀리게 하는 수법이다. "검사 → 연결" 사이에 이름을 다시 풀면 뚫린다.
+- 공개 페이지가 내부 주소로 **넘겨주기(redirect)**를 해도 따라가면 뚫린다.
+
+**이 프로젝트가 막는 법** (`data/assistant/safe-fetch.ts`, Node 내장 모듈만, `docs/api-v2.md` 10.10).
+1. 주소 모양: `http`·`https`만(`file:`·`ftp:` 거절), 기본 포트 80·443만, 주소 안의 아이디·비밀번호 거절. 브라우저와 같은 URL 해석기(`new URL`)가 위의 여러 표기를 한 가지(127.0.0.1)로 바꿔 주므로, 그 결과로 판단한다.
+2. 이름을 IP로 풀고, **풀린 IP가 전부** 공개 주소일 때만 간다. 막는 범위는 IANA의 특수 용도 주소 표(이 컴퓨터, 사설, 공유 CGNAT, 링크 로컬·메타데이터, 문서용, 멀티캐스트, 예약과 IPv6의 같은 범위)이고 Node의 `net.BlockList`로 검사한다.
+3. **검사한 그 IP로 연결한다.** `http.request`의 `lookup`을 바꿔 끼워, 연결할 때 이름을 다시 풀지 않게 한다. 그래서 rebinding이 통하지 않는다. HTTPS 인증서는 원래 이름으로 확인한다.
+4. 넘겨주기는 직접 따라가며 3번까지만, 매번 1~3을 다시 검사한다.
+5. 크기(압축을 푼 뒤 1 MB)·시간(8초)·형식(HTML·글자만, PDF·그림 거절) 상한. 작게 압축했다가 풀면 커지는 본문(압축 폭탄)도 푼 크기로 센다.
+6. 읽은 내용은 **지시가 아니라 자료**다. 페이지에 "설정을 바꿔라"가 적혀 있어도 AI는 레시피 초안만 만들고 도구·할 일 줄을 만들 수 없다(프롬프트 인젝션 막기).
+
+**예전 방식과 다른 점.** 예전에는 "주소에 localhost·127이 들어 있으면 거절" 같은 글자 검사를 흔히 했다. 위의 표기 바꾸기와 rebinding 때문에 지금은 "풀린 IP로 판단하고 그 IP로 연결"이 기본이다(OWASP SSRF 막기 안내).
+
+**테스트하는 법.** 바깥 인터넷에 나가지 않는다. 이 PC에 시험 서버를 띄우고 이름 풀기를 바꿔 끼워, 막아야 할 주소마다 "요청이 하나도 나가지 않았다"(`http.request`가 불리지 않음, 시험 서버가 받은 요청 0개)를 확인한다 (`data/assistant/safe-fetch.test.ts`).
+
+**더 읽을 것.** OWASP "Server Side Request Forgery Prevention Cheat Sheet" https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html , IANA "IPv4 Special-Purpose Address Registry" https://www.iana.org/assignments/iana-ipv4-special-registry/ 와 IPv6 판, Node.js `net.BlockList` 문서 https://nodejs.org/api/net.html#class-netblocklist
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
