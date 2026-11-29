@@ -27,3 +27,4 @@ SPEC v1에 없어서 티켓에 넣지 않았다. SPEC v2·v3에 이미 있는 �
 - 장보기 "담았음" 체크를 따로 만들어 DB에 저장하기. v1은 브라우저에만 기억하는 "열어봄" 표시로 대신한다 (designer 제기, `docs/design-direction.md` 9장 결정 4의 선택지 3)
 - 앱 안에서 밝은 화면과 어두운 화면을 직접 고르는 설정. v1은 폰 설정만 따른다 (po, `docs/tickets.md` D-01 5번)
 - 모든 응답의 `Referrer-Policy` 헤더, 폰트·아이콘 자체 호스팅. 심바가 v1에는 적용하지 않기로 정했다 (fe 제기, `docs/decisions.md` T8 보강 행)
+- DB 깨우기 예약 작업을 Vercel Cron Jobs(legacy 표시)에서 Schedules로 옮기기. v1은 Cron Jobs (be 제기, `docs/decisions.md` 2026-11-29 B-22 행)
