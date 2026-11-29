@@ -9,6 +9,10 @@
  * 본문이 JSON이고 `ok === false`이며 `reason`이 그 엔드포인트의 거절 사유 목록 안에 있으면 거절이다.
  * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
  */
+import type {
+  ConfirmWeekPlanResult,
+  RegenerateWeekPlanResult,
+} from "./plan-change.ts";
 import type { WeekPlanView } from "./week-plan-view.ts";
 // 예상 못 한 오류(HTTP 500)의 본문은 v1 서버 액션의 값과 같은 UnexpectedFailure다.
 import type { UnexpectedFailure } from "./write-result.ts";
@@ -62,17 +66,42 @@ export type WeekToShowSuccess = {
 
 export type WeekToShowResponse = WeekToShowSuccess | UnexpectedFailure;
 
+/** 읽기 API의 성공 본문 (docs/api-v2.md 2.2). view의 타입은 v1 data/ 읽기 함수의 반환 타입 그대로다. */
+export type ViewSuccess<View> = {
+  ok: true;
+  view: View;
+};
+
+/** 주소의 값(주, 칸 날짜, 끼니, id)이 모양이 틀려 거절됨 (400). */
+export type InvalidPathRejection = ApiLayerRejection & {
+  reason: "invalid_input";
+};
+
+/** 쓰기 요청(POST, PUT)이 API 층에서 거절됨: 주소 값이나 본문 모양(400), Content-Type(415), 크기(413). */
+export type WriteRequestRejection = ApiLayerRejection & {
+  reason: "invalid_input" | "unsupported_media_type" | "payload_too_large";
+};
+
 /**
  * `GET /api/weeks/{weekStart}/plan`의 성공 본문 (B2-02, docs/api-v2.md 4.1).
  * view는 웹 식단 화면이 쓰는 v1 getWeekPlanView의 결과 그대로다. 식단이 없는 주는 view.plan이 null이다.
  */
-export type WeekPlanSuccess = {
-  ok: true;
-  view: WeekPlanView;
-};
+export type WeekPlanSuccess = ViewSuccess<WeekPlanView>;
 
 /** 주 값이 월요일 날짜가 아니면 400 invalid_input이다. */
 export type WeekPlanResponse =
   | WeekPlanSuccess
-  | (ApiLayerRejection & { reason: "invalid_input" })
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `POST /api/weeks/{weekStart}/plan/regenerate` (B2-03, 4.2). 성공·규칙 거절은 data/ 결과 그대로다. */
+export type RegenerateWeekPlanResponse =
+  | RegenerateWeekPlanResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/weeks/{weekStart}/plan/confirm` (B2-03, 4.3). */
+export type ConfirmWeekPlanResponse =
+  | ConfirmWeekPlanResult
+  | WriteRequestRejection
   | UnexpectedFailure;

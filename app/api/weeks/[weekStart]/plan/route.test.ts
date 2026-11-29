@@ -1,42 +1,29 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { saveSettings } from "../../../../../data/settings.ts";
 import {
-  createSeededDatabase,
-  restoreSeededState,
-} from "../../../../../data/testing/seeded-database.ts";
+  setUpRouteTestDatabase,
+  type WeekDays,
+} from "../../../../../data/testing/route-test-database.ts";
 import {
   getWeekPlanView,
   regenerateWeekPlan,
 } from "../../../../../data/week-plan.ts";
-// biome-ignore-start lint/style/noRestrictedImports: 테스트의 시작 상태(메뉴 이름으로 적은 한 주)를 넣는 준비물이다. 화면 코드는 db/를 쓰지 않는다.
-import {
-  type DaySpec,
-  insertWeekPlan,
-} from "../../../../../db/testing/insert-week-plan.ts";
-// biome-ignore-end lint/style/noRestrictedImports: 위와 같다
 import type { WeekPlanSuccess } from "../../../../../domain/api-responses.ts";
-import type { Weekday } from "../../../../../domain/settings.ts";
+import {
+  apiRequest,
+  routeParams,
+} from "../../../_shared/testing/route-request.ts";
 
 // B2-02 앱용 API: 한 주 식단 읽기. 실제 route.ts의 GET을 부른다 (서버를 띄우지 않는다, docs/api-v2.md 7.1).
 // 앱의 DB(getDb)만 메모리 DB(PGlite, 마이그레이션 + 시드)로 바꿔 끼운다. 오늘은 E2E와 같은 방법(E2E_TODAY)으로 고정한다.
 // 날짜와 기대값은 docs/tickets-v2.md B2-02에서 옮겨 적었다. 오늘은 2026-12-02(수)다.
 
-const app = vi.hoisted(() => ({ db: undefined as unknown }));
-vi.mock("../../../../../db/client.ts", () => ({
-  getDb: () => {
-    if (app.db === undefined) throw new Error("DB에 닿지 못했다 (테스트)");
-    return app.db;
-  },
-}));
+vi.mock(
+  "../../../../../db/client.ts",
+  async () =>
+    (await import("../../../../../data/testing/route-test-database.ts"))
+      .appDbMock,
+);
 
 const { GET } = await import("./route.ts");
 
@@ -53,7 +40,7 @@ const MOKSAL = "돼지 목살 구이 + 밥";
  * 월요일은 티켓 1번의 세 끼 (저녁 목살은 저녁 레시피라 695 kcal / 58 g).
  * 화요일 점심 외식, 수요일 저녁 스킵, 일요일 점심 치팅(설정 기본값).
  */
-const DAYS: Record<Weekday, DaySpec> = {
+const DAYS: WeekDays = {
   mon: [ANSIM, BANANA_2, MOKSAL],
   tue: ["eat_out", "셰이크 2스쿱 + 사과", "닭가슴살 스테이크 + 밥"],
   wed: ["오징어볶음 + 밥", BANANA_2, "skip"],
@@ -63,38 +50,13 @@ const DAYS: Record<Weekday, DaySpec> = {
   sun: ["cheat", "셰이크 1스쿱 + 바나나", "닭가슴살 스테이크 + 밥"],
 };
 
-let test: Awaited<ReturnType<typeof createSeededDatabase>>;
+const test = setUpRouteTestDatabase({ today: TODAY });
 
-beforeAll(async () => {
-  test = await createSeededDatabase();
-});
-
-beforeEach(async () => {
-  await restoreSeededState(test);
-  app.db = test.db;
-  vi.stubEnv("VERCEL", undefined);
-  vi.stubEnv("VERCEL_ENV", undefined);
-  vi.stubEnv("VERCEL_URL", undefined);
-  vi.stubEnv("E2E_TODAY", TODAY);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-});
-
-afterAll(async () => {
-  await test.close();
-});
-
-function request(
-  weekStart: string,
-  headers: Record<string, string> = {},
-): [Request, { params: Promise<{ weekStart: string }> }] {
+function request(weekStart: string, headers: Record<string, string> = {}) {
   return [
-    new Request(`http://localhost/api/weeks/${weekStart}/plan`, { headers }),
-    { params: Promise.resolve({ weekStart }) },
-  ];
+    apiRequest("GET", `/api/weeks/${weekStart}/plan`, headers),
+    routeParams({ weekStart }),
+  ] as const;
 }
 
 /** 200이고 저장 금지인 성공 본문을 읽는다. */
@@ -124,7 +86,7 @@ async function webView(weekStart: string, today = TODAY) {
 
 describe("B2-02 1번: 월요일 안심·2스쿱 바나나·목살", () => {
   it("월요일 합계 1,685 kcal / 161 g, 상태 기준 충족(met)이 온다", async () => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
 
     const monday = daysOf(await read(THIS_WEEK))[0];
 
@@ -138,7 +100,7 @@ describe("B2-02 1번: 월요일 안심·2스쿱 바나나·목살", () => {
   });
 
   it("view 전체가 웹 식단 화면이 같은 주에 받는 값(getWeekPlanView)과 같다", async () => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
 
     const body = await read(THIS_WEEK);
 
@@ -148,7 +110,7 @@ describe("B2-02 1번: 월요일 안심·2스쿱 바나나·목살", () => {
 
 describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상태, 과거 주 여부", () => {
   it("21칸 각각의 kind와 레시피 칸의 메뉴 이름·칼로리·단백질이 온다", async () => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
 
     const days = daysOf(await read(THIS_WEEK));
     const cells = days.flatMap((day) => day.meals);
@@ -175,7 +137,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
   });
 
   it("7일의 상태가 온다: 외식·스킵·치팅이 있는 날은 판정 제외(excluded)", async () => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
 
     const days = daysOf(await read(THIS_WEEK));
 
@@ -194,7 +156,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
     ["draft", undefined],
     ["confirmed", "confirmed"],
   ] as const)("주 상태 %s가 온다", async (expected, status) => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, status, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, status, days: DAYS });
 
     expect((await read(THIS_WEEK)).view.plan?.status).toBe(expected);
   });
@@ -206,7 +168,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
   ])(
     "%s 주는 period %s, weeksFromToday %i다",
     async (weekStart, period, weeks) => {
-      await insertWeekPlan(test.db, { weekStart, days: DAYS });
+      await test.insertWeekPlan({ weekStart, days: DAYS });
 
       const { view } = await read(weekStart);
 
@@ -216,7 +178,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
   );
 
   it("과거 주의 칸은 모두 past_week로 잠기고 교체 후보가 없다 (보기 전용)", async () => {
-    await insertWeekPlan(test.db, { weekStart: LAST_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: LAST_WEEK, days: DAYS });
 
     const cells = daysOf(await read(LAST_WEEK)).flatMap((day) => day.meals);
 
@@ -229,7 +191,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
   });
 
   it("오늘은 앱용 API의 오늘이다: 머리글 X-E2E-Today로 날짜를 넘기면 이번 주가 과거 주가 된다 (B2-01 4번)", async () => {
-    await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
 
     const { view } = await read(THIS_WEEK, { "X-E2E-Today": "2026-12-08" });
 
@@ -302,7 +264,7 @@ describe("주 값의 모양이 틀림 (B2-01 3번, docs/api-v2.md 2.3)", () => {
 
 describe("예상 못 한 오류 (docs/api-v2.md 2.2)", () => {
   it("DB에 닿지 못하면 500 unexpected다", async () => {
-    app.db = undefined;
+    test.disconnect();
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await GET(...request(THIS_WEEK));

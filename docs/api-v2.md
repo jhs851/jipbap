@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01·B2-02 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1(`GET /api/weeks/{weekStart}/plan`). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-03 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1 ~ 4.3(한 주 읽기, 새로 짜기, 확정). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -247,7 +247,13 @@ GET /api/weeks/abc/plan, /api/weeks/2026-12-01/plan(화요일)
 
 ### 4.2 `POST /api/weeks/{weekStart}/plan/regenerate`
 
-본문 없음 (`{}`). 결과는 `RegenerateWeekPlanResult` 그대로. 거절: `invalid_input`, `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes`.
+**구현됨 (B2-03).** 코드: `app/api/weeks/[weekStart]/plan/regenerate/route.ts`. 응답 타입 `RegenerateWeekPlanResponse`.
+
+본문 `{}` (2.4). 결과는 `RegenerateWeekPlanResult` 그대로. 거절: `invalid_input`, `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes`. API 층 거절은 2.3 (`invalid_input` 400, `unsupported_media_type` 415, `payload_too_large` 413).
+
+- 초안의 외식·스킵 칸은 새 식단에서도 남는다 (B2-03 2번, v1 Q8). 나머지 칸은 새로 채운다.
+- 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단). 난수 시드는 요청마다 새로 뽑는다 (앱은 시드를 보내지 않는다).
+- 결과에 식단은 없다. 이어서 4.1로 읽는다.
 
 ```
 POST /api/weeks/2026-12-07/plan/regenerate   {}
@@ -257,7 +263,16 @@ POST /api/weeks/2026-12-07/plan/regenerate   {}
 
 ### 4.3 `POST /api/weeks/{weekStart}/plan/confirm`
 
-본문 `{}` (2.4). `ConfirmWeekPlanResult`. 거절: `invalid_input`, `past_week`, `no_plan`. 두 번 불러도 `ok`.
+**구현됨 (B2-03).** 코드: `app/api/weeks/[weekStart]/plan/confirm/route.ts`. 응답 타입 `ConfirmWeekPlanResponse`.
+
+본문 `{}` (2.4). `ConfirmWeekPlanResult`. 거절: `invalid_input`, `past_week`, `no_plan`. 두 번 불러도 `ok`. 확정한 주에 4.2를 부르면 `confirmed_week`다 (B2-03 3번).
+
+```
+POST /api/weeks/2026-11-30/plan/confirm   {}
+→ 200 { "ok": true }
+POST /api/weeks/2026-11-23/plan/confirm   {}        (오늘 2026-12-02, 과거 주)
+→ 200 { "ok": false, "reason": "past_week" }
+```
 
 ### 4.4 `PUT /api/meals/{date}/{slot}/recipe` (교체)
 
@@ -341,9 +356,9 @@ POST /api/weeks/2026-12-07/plan/regenerate   {}
 ### 7.1 be가 쓰는 테스트
 
 - **Route Handler마다 단위 테스트**: 실제 `route.ts`의 `GET`·`POST` 등을 직접 부른다. 실제 HTTP 서버 없이 `new Request(...)`와 `{ params: Promise.resolve({...}) }`를 넘기고 `Response`의 상태와 JSON을 검사한다. 테스트 이름에 티켓·조건 번호를 적는다 (`B2-02 1번` 등, v1 규칙 그대로).
-  - **(B2-02에서 바꿈)** 설계 초안의 `handleXxx(request, deps)` 모양 대신, 테스트가 `vi.mock`으로 `db/client.ts`의 `getDb`만 PGlite 메모리 DB(마이그레이션 + 시드, `data/testing/seeded-database.ts`)로 바꿔 끼운다. `route.ts`가 `data/` 함수를 부르는 줄 자체(오늘을 `overrides.today`로 넘기는지 등)까지 테스트에 걸리고, Route Handler에 테스트용 인자를 더하지 않아도 된다. 오늘은 웹 E2E와 같은 `E2E_TODAY`로 고정한다.
+  - **(B2-02에서 바꿈)** 설계 초안의 `handleXxx(request, deps)` 모양 대신, 테스트가 `vi.mock`으로 `db/client.ts`의 `getDb`만 PGlite 메모리 DB(마이그레이션 + 시드)로 바꿔 끼운다. `route.ts`가 `data/` 함수를 부르는 줄 자체(오늘을 `overrides.today`로 넘기는지 등)까지 테스트에 걸리고, Route Handler에 테스트용 인자를 더하지 않아도 된다. 오늘은 웹 E2E와 같은 `E2E_TODAY`로 고정한다.
   - 정해진 주소의 `route.ts`를 직접 부르므로, 주소가 맞지 않아 `/api/[...path]`의 404 `unknown_endpoint`로 빠지는 경우와 섞이지 않는다.
-  - `app/`에서 `db/`를 import하지 못하게 한 린트 규칙(`biome.json`)이 있다. 테스트 시작 상태를 넣는 `db/testing/insert-week-plan.ts`만 `biome-ignore-start`/`end`로 그 import 한 곳을 열어 둔다.
+  - 준비물 (B2-03에서 만듦): `data/testing/route-test-database.ts`(`appDbMock`, `setUpRouteTestDatabase({ today })`: 메모리 DB를 띄우고 테스트마다 시드 직후로 되돌리고 오늘을 고정한다. `insertWeekPlan`, `disconnect`(500 확인용)를 준다)와 `app/api/_shared/testing/route-request.ts`(`apiRequest`, `jsonRequest`, `routeParams`). `app/`에서 `db/`를 import하지 못하게 한 린트 규칙(`biome.json`) 때문에 db/testing의 준비물은 `data/testing` 쪽 파일이 대신 부른다. B2-02에서 쓰던 `biome-ignore`는 이 파일로 옮기며 없앴다.
 - **"웹과 같은 결과" 검사** (B2-02 1번, B2-06 1번 "웹 화면이 같은 주에 보여 주는 값과 같다"): 같은 DB 상태에서 `data/` 함수의 반환값과 API 응답의 `view`가 같은지 비교한다. 화면을 띄우지 않는다.
 - `pnpm check`(타입 검사·린트·Vitest)에 들어간다. 따로 서버를 띄우지 않는다.
 

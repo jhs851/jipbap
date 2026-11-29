@@ -1,0 +1,93 @@
+/**
+ * 앱용 API(app/api/**\/route.ts) 테스트의 DB 준비물 (docs/api-v2.md 7.1).
+ *
+ * 테스트는 실제 route.ts를 부르고, 앱의 DB(db/client.ts의 getDb)만 메모리 DB(PGlite, 마이그레이션 + 시드)로 바꿔 끼운다.
+ * app/ 아래의 테스트는 린트 규칙상 db/를 import하지 못한다(화면 코드 규칙). 그래서 db/testing의 준비물을 이 파일이 대신 부른다.
+ *
+ * 쓰는 법 (테스트 파일마다. vi.mock은 그 파일 맨 위로 끌어올려지므로 이 파일 안에서 대신 부를 수 없다):
+ *
+ *   vi.mock("<상대 경로>/db/client.ts", async () =>
+ *     (await import("<상대 경로>/data/testing/route-test-database.ts")).appDbMock);
+ *   const { GET } = await import("./route.ts");
+ *   const test = setUpRouteTestDatabase({ today: "2026-12-02" });
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import {
+  type DaySpec,
+  insertWeekPlan,
+  type WeekPlanSpec,
+} from "../../db/testing/insert-week-plan.ts";
+import type { TestDatabase } from "../../db/testing/test-database.ts";
+import type { Weekday } from "../../domain/settings.ts";
+import { createSeededDatabase, restoreSeededState } from "./seeded-database.ts";
+
+/** 메뉴 이름으로 적은 한 주 (월~일, 하루는 [점심, 간식, 저녁]). 칸에는 메뉴 이름이나 "cheat" / "eat_out" / "skip"을 적는다. */
+export type WeekDays = Record<Weekday, DaySpec>;
+
+let connected: TestDatabase["db"] | undefined;
+
+/** vi.mock의 db/client.ts 자리에 넣는 값. 테스트 DB가 없으면(disconnect 뒤) DB에 닿지 못한 것처럼 던진다. */
+export const appDbMock = {
+  getDb: () => {
+    if (connected === undefined) {
+      throw new Error("DB에 닿지 못했다 (테스트)");
+    }
+    return connected;
+  },
+};
+
+export type RouteTestDatabase = {
+  /** 테스트 DB. 시작 상태를 만들거나 data/ 함수로 직접 비교할 때 쓴다. */
+  readonly db: TestDatabase["db"];
+  /** 메뉴 이름으로 적은 한 주를 규칙 검사 없이 넣는다 (db/testing/insert-week-plan.ts). */
+  insertWeekPlan(spec: WeekPlanSpec): Promise<void>;
+  /** 이 테스트 동안 앱의 DB에 닿지 못하게 한다 (500 unexpected 확인용). 다음 테스트에서 다시 붙는다. */
+  disconnect(): void;
+};
+
+/**
+ * 파일마다 메모리 DB를 한 번 띄우고, 테스트마다 시드 직후 상태로 되돌린다.
+ * 서버의 오늘은 웹 E2E와 같은 방법(E2E_TODAY)으로 today에 고정한다. Vercel 표시 변수는 지운다(고정이 꺼지지 않게).
+ */
+export function setUpRouteTestDatabase(options: {
+  today: string;
+}): RouteTestDatabase {
+  let test: TestDatabase | undefined;
+  const current = (): TestDatabase => {
+    if (test === undefined) throw new Error("테스트 DB가 아직 없다");
+    return test;
+  };
+
+  beforeAll(async () => {
+    test = await createSeededDatabase();
+  });
+
+  beforeEach(async () => {
+    await restoreSeededState(current());
+    connected = current().db;
+    vi.stubEnv("VERCEL", undefined);
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("VERCEL_URL", undefined);
+    vi.stubEnv("E2E_TODAY", options.today);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    connected = undefined;
+    await test?.close();
+  });
+
+  return {
+    get db() {
+      return current().db;
+    },
+    insertWeekPlan: (spec) => insertWeekPlan(current().db, spec),
+    disconnect: () => {
+      connected = undefined;
+    },
+  };
+}
