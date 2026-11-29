@@ -81,11 +81,17 @@ const REPORT_TOOL_NAME = "report_unhandled";
 const ReportInput = z
   .object({
     reason: z
-      .enum(["not_understood", "out_of_scope"])
+      .enum(["not_understood", "out_of_scope", "not_on_shopping_list"])
       .describe(
-        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일",
+        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일, not_on_shopping_list: 보고 있는 주의 장보기 품목에 없는 품목",
       ),
-    quote: z.string().describe("그 부분의 문장 조각"),
+    quote: z.string().describe("그 부분의 문장 조각 (품목이면 품목 이름)"),
+    screen: z
+      .enum(["plan", "shopping", "recipes", "settings"])
+      .nullable()
+      .describe(
+        "out_of_scope일 때 그 일을 할 수 있는 앱 화면. 쿠팡 주문·장보기는 shopping, 레시피 추가·수정은 recipes, 기준·치팅·싫어하는 재료·잠금 코드 넣기는 settings. 없으면 null",
+      ),
   })
   .strict();
 
@@ -115,21 +121,56 @@ function targetKey(request: AssistantActionRequest): string {
   }
 }
 
+/** 사유 하나. 빈 칸은 null로 채운다. */
+function note(
+  reason: AssistantProposalNote["reason"],
+  fields: Partial<Omit<AssistantProposalNote, "reason">> = {},
+): AssistantProposalNote {
+  return {
+    reason,
+    date: null,
+    slot: null,
+    weekStart: null,
+    ingredientId: null,
+    quote: null,
+    screen: null,
+    ...fields,
+  };
+}
+
 function noteFor(
   request: AssistantActionRequest,
   reason: AssistantProposalNote["reason"],
 ): AssistantProposalNote {
-  const isWeek =
-    request.type === "regenerate_week" ||
-    request.type === "confirm_week" ||
-    request.type === "set_shopping_check";
-  return {
-    reason,
-    date: isWeek ? null : request.date,
-    slot: isWeek ? null : request.slot,
-    weekStart: isWeek ? request.weekStart : null,
-    quote: null,
-  };
+  switch (request.type) {
+    case "regenerate_week":
+    case "confirm_week":
+      return note(reason, { weekStart: request.weekStart });
+    case "set_shopping_check":
+      return note(reason, {
+        weekStart: request.weekStart,
+        ingredientId: request.ingredientId,
+      });
+    default:
+      return note(reason, { date: request.date, slot: request.slot });
+  }
+}
+
+/**
+ * 줄의 순서 (위에서부터 적용한다). 칸 바꾸기와 평가 → 새로 짜기 → 확정 → 장보기 체크.
+ * 새로 짜기는 예외 칸을 남겨야 하므로 예외 뒤, 확정은 바뀐 식단 뒤, 장보기 체크는 확정된 목록 뒤다. 같은 단계 안은 말한 순서다.
+ */
+function phaseOf(request: AssistantActionRequest): number {
+  switch (request.type) {
+    case "regenerate_week":
+      return 1;
+    case "confirm_week":
+      return 2;
+    case "set_shopping_check":
+      return 3;
+    default:
+      return 0;
+  }
 }
 
 /** AI에게 돌려줄 도구 결과. 줄의 세부는 필요 없다 (토큰을 아낀다). */
@@ -197,13 +238,15 @@ async function runToolLoop(
       if (use.name === REPORT_TOOL_NAME) {
         const parsed = ReportInput.safeParse(use.input);
         if (parsed.success) {
-          reported.push({
-            reason: parsed.data.reason,
-            date: null,
-            slot: null,
-            weekStart: null,
-            quote: parsed.data.quote,
-          });
+          reported.push(
+            note(parsed.data.reason, {
+              quote: parsed.data.quote,
+              screen:
+                parsed.data.reason === "out_of_scope"
+                  ? parsed.data.screen
+                  : null,
+            }),
+          );
         }
         results.push({
           type: "tool_result",
@@ -262,7 +305,11 @@ function noticesOf(
   request: AssistantActionRequest,
   isRestRegeneration: boolean,
 ): AssistantLineNotice[] {
-  if (isRestRegeneration) return ["swapped_meals_may_change"];
+  if (request.type === "regenerate_week") {
+    return isRestRegeneration
+      ? ["swapped_meals_may_change", "keeps_out_meals"]
+      : ["keeps_out_meals"];
+  }
   if (
     (request.type === "mark_meal_out" ||
       request.type === "remember_meal_out") &&
@@ -282,54 +329,62 @@ export async function createAssistantProposal(
   const loop = await runToolLoop(input, deps);
   if (!loop.ok) return loop;
 
-  // v2 Q9 B: 예외(표시)가 든 초안 주는 끝에 나머지 새로 짜기 한 줄. 확정된 주와 기억해 두기(식단 없음)는 붙이지 않는다.
-  const exceptionWeeks = [
-    ...new Set(
-      loop.requests
-        .filter((request) => request.type === "mark_meal_out")
-        .map(weekStartOfAction),
-    ),
-  ];
-  const restRegenerations: AssistantActionRequest[] = [];
+  // v2 Q9 B: 예외(표시)가 든 초안 주는 새로 짜기 한 줄. 확정된 주와 기억해 두기(식단 없음)는 붙이지 않는다.
+  // 사용자가 같은 주를 다시 짜 달라고도 했으면 그 줄 하나로 합치고, 예외 뒤라 오늘보다 앞선 날은 그대로 둔다 (Q61 A).
+  const exceptionWeeks = new Set(
+    loop.requests
+      .filter((request) => request.type === "mark_meal_out")
+      .map(weekStartOfAction),
+  );
+  const rest = new Set<string>();
+  const requests = loop.requests.map((request) => {
+    if (request.type !== "regenerate_week") return request;
+    if (!exceptionWeeks.has(request.weekStart)) return request;
+    rest.add(request.weekStart);
+    return { ...request, keepPastDays: true };
+  });
   for (const weekStart of exceptionWeeks) {
+    if (rest.has(weekStart)) continue;
     if ((await loadSavedWeek(deps.db, weekStart))?.status !== "draft") continue;
-    restRegenerations.push({
+    rest.add(weekStart);
+    requests.push({
       type: "regenerate_week",
       weekStart,
       seed: (deps.seed ?? newRegenerateSeed)(),
       keepPastDays: true,
     });
   }
+  const ordered = requests
+    .map((request, index) => ({ request, index }))
+    .sort(
+      (a, b) => phaseOf(a.request) - phaseOf(b.request) || a.index - b.index,
+    )
+    .map(({ request }) => request);
 
-  const requests = [...loop.requests, ...restRegenerations];
   const previews = await previewAssistantActions(
-    requests,
+    ordered,
     { today: deps.today },
     deps.db,
   );
   const lines: AssistantProposalLine[] = [];
   const notes: AssistantProposalNote[] = [...loop.notes];
-  previews.forEach((preview, index) => {
-    const isRest = index >= loop.requests.length;
+  for (const preview of previews) {
     if (!preview.outcome.ok) {
       notes.push(noteFor(preview.action, preview.outcome.reason));
-      return;
+      continue;
     }
+    const isRest =
+      preview.action.type === "regenerate_week" &&
+      rest.has(preview.action.weekStart);
     lines.push({
       id: `line-${lines.length + 1}`,
       preview,
       notices: noticesOf(preview.action, isRest),
     });
-  });
+  }
 
   if (lines.length === 0 && notes.length === 0) {
-    notes.push({
-      reason: "not_understood",
-      date: null,
-      slot: null,
-      weekStart: null,
-      quote: null,
-    });
+    notes.push(note("not_understood"));
   }
   return { ok: true, proposal: { lines, notes } };
 }

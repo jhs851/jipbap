@@ -1022,7 +1022,7 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 
 ### 10.7 T1 문장 → 할 일 목록 `POST /api/assistant/proposals` (B2-19)
 
-**구현됨 (B2-19, 2026-11-30). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
+**구현됨 (B2-19·B2-20, 2026-11-30). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
 
 ```ts
 // 본문 (Authorization: Bearer <unlockKey>)
@@ -1038,12 +1038,14 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 - **줄** `{ id: "line-1", preview: AssistantActionPreview(10.6), notices }`. `notices`:
   - `choose_out_kind`: 외식인지 스킵인지 문장에 없다(회식·약속). 확인 화면에서 고른다 (v2 Q43 B). 그 줄의 `kind`는 `null`이고, 미리 보기의 변화는 외식으로 계산한 것이다.
   - `swapped_meals_may_change`: 예외 뒤에 서버가 붙인 나머지 새로 짜기 줄이다. 교체해 둔 끼니도 바뀐다 (v2 Q9 B). 오늘보다 앞선 날은 그대로다 (v2 Q61 A, 10.6).
-- **사유** `{ reason, date, slot, weekStart, quote }`: 줄이 되지 못한 것. `reason`은 기존 함수의 거절 사유 그대로(`cheat_cell`, `past_week`, `no_plan`, `not_a_candidate`, `no_recipe_fits`, `too_far_ahead`, `lunch_recipes_too_few` 등)와 `no_candidates`(후보 없음), `not_understood`(날짜·끼니를 알아듣지 못함), `out_of_scope`(식단 칸과 상관없는 일). 가리킨 칸이나 주가 함께 온다. `quote`는 AI가 짚은 문장 조각이다(not_understood·out_of_scope만).
+  - `keeps_out_meals` (B2-20 1번): 모든 새로 짜기 줄에 붙는다. 외식·스킵 칸은 그대로 남는다는 안내다. 사용자가 "다시 짜 줘"라고 시킨 줄은 이것만, 예외 뒤의 줄은 위의 것과 둘 다다.
+- **사유** `{ reason, date, slot, weekStart, ingredientId, quote, screen }` (B2-20에서 `ingredientId`·`screen`을 더함): 줄이 되지 못한 것. `reason`은 기존 함수의 거절 사유 그대로(`cheat_cell`, `past_week`, `no_plan`, `not_a_candidate`, `no_recipe_fits`, `too_far_ahead`, `lunch_recipes_too_few` 등)와 `no_candidates`(후보 없음), `not_understood`(날짜·끼니를 알아듣지 못함), `out_of_scope`(식단 칸과 상관없는 일). 가리킨 칸이나 주가 함께 온다. `quote`는 AI가 짚은 문장 조각이다(AI가 `report_unhandled`로 알린 사유만. `not_on_shopping_list`면 품목 이름). `ingredientId`는 장보기 체크 줄의 재료. `screen`은 `out_of_scope`일 때 그 일을 할 수 있는 화면(`plan | shopping | recipes | settings`, 없으면 `null`. B2-20 5번의 "화면에서 하는 방법" 문구 코드, 예: 쿠팡 주문 → `shopping`, 잠금 코드 바꾸기 → `null`).
 - **흐름**
-  1. 문맥을 만든다: 오늘, 이번 주·다음 주·보고 있는 주의 날짜표(요일 → 날짜), 고른 요일, 보고 있는 주의 21칸(레시피 id·이름, 바꿀 수 없음, 교체 후보), 활성 레시피 id·이름. 날짜 계산은 AI가 하지 않고 날짜표에서 고른다.
+  1. 문맥을 만든다: 오늘, 이번 주·다음 주·보고 있는 주의 날짜표(요일 → 날짜), 고른 요일, 보고 있는 주의 21칸(레시피 id·이름, 바꿀 수 없음, 교체 후보), 보고 있는 주가 확정이면 장보기 품목(재료 id·이름·집에 있음, B2-20 3번), 활성 레시피 id·이름. 날짜 계산은 AI가 하지 않고 날짜표에서 고른다. 장보기 목록에 없는 품목은 AI가 `report_unhandled`의 `not_on_shopping_list`로 알리고(품목 이름이 `quote`), 목록에 없는 재료 id로 체크를 부르면 할 일 단계가 `not_on_shopping_list`로 거절한다(`ingredientId`가 온다).
   2. 지시문(`ASSISTANT_SYSTEM`, 늘 같은 글자) + 도구 8개(10.6의 7개 + `report_unhandled`) + 문맥과 문장으로 Claude를 부른다. AI가 부른 도구는 줄마다 앞서 받은 줄 위에서 미리 본다. 결과(`{ ok, action }` 또는 `{ ok: false, reason }`)를 도구 결과로 돌려주고, AI가 도구 없이 끝낼 때까지 되풀이한다.
   3. **AI 호출은 한 문장에 4번까지** (B2-17 4번). 4번째 응답도 도구를 부르면 `too_many_steps`이고 목록은 없다. 같은 칸(주)을 두 번 시키면 나중 것만 남는다.
-  4. 예외(외식·스킵 표시) 줄이 든 주가 **초안이면** 목록 끝에 그 주의 새로 짜기 줄을 하나 붙인다(`keepPastDays: true`, 시드는 서버가 뽑는다). 확정된 주와 기억해 두기 줄은 붙이지 않는다 (B2-19 2·10번).
+  4. 예외(외식·스킵 표시) 줄이 든 주가 **초안이면** 목록 끝에 그 주의 새로 짜기 줄을 하나 붙인다(`keepPastDays: true`, 시드는 서버가 뽑는다). 확정된 주와 기억해 두기 줄은 붙이지 않는다 (B2-19 2·10번). 사용자가 같은 주를 다시 짜 달라고도 했으면 그 줄 하나로 합치고 `keepPastDays: true`로 바꾼다 (B2-20).
+  4-1. **줄의 순서 (B2-20)**: 칸 바꾸기(표시·교체·해제·기억해 두기)와 평가 → 새로 짜기 → 확정 → 장보기 체크. 같은 단계 안은 AI가 부른 순서다. 새로 짜기는 예외 칸을 남겨야 하고, 확정은 바뀐 식단 뒤, 장보기 체크는 확정된 목록이 있어야 해서다. 적용(B2-21)도 이 순서다.
   5. 전체 목록을 위에서부터 한 번에 미리 돌려 보고(10.6) 줄과 사유로 나눈다. 새로 짜기 줄이 거절되면 그 사유(예: `lunch_recipes_too_few`)만 오고 예외 줄은 남는다 (14번).
   6. 줄도 사유도 없으면 `not_understood` 하나.
 - **하려는 일의 정하기** (미리 보기 트랜잭션 안에서, `domain/assistant-action.ts`의 `AssistantActionRequest`):

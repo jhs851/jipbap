@@ -179,7 +179,7 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
           seed: 7,
           keepPastDays: true,
         },
-        ["swapped_meals_may_change"],
+        ["swapped_meals_may_change", "keeps_out_meals"],
       ],
     ]);
     // 예외 줄마다 바뀌는 칸과 장보기 변화: 수요일 저녁 대구는 그 끼니에만 쓰여 빠진다
@@ -287,6 +287,8 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
         slot: null,
         weekStart: NEXT_WEEK,
         quote: null,
+        ingredientId: null,
+        screen: null,
       },
     ]);
   });
@@ -339,6 +341,8 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
           slot: "lunch",
           weekStart: null,
           quote: null,
+          ingredientId: null,
+          screen: null,
         },
       ],
     });
@@ -364,6 +368,8 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
         slot: "lunch",
         weekStart: null,
         quote: null,
+        ingredientId: null,
+        screen: null,
       },
     ]);
   });
@@ -420,6 +426,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
           slot: null,
           weekStart: null,
           quote: null,
+          ingredientId: null,
+          screen: null,
         },
       ],
     });
@@ -430,11 +438,15 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
     const model = scriptedModel([
       {
         name: "report_unhandled",
-        input: { reason: "not_understood", quote: "언젠가 외식" },
+        input: { reason: "not_understood", quote: "언젠가 외식", screen: null },
       },
       {
         name: "report_unhandled",
-        input: { reason: "out_of_scope", quote: "쿠팡에서 주문해 줘" },
+        input: {
+          reason: "out_of_scope",
+          quote: "쿠팡에서 주문해 줘",
+          screen: "shopping",
+        },
       },
     ]);
 
@@ -445,6 +457,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         slot: null,
         weekStart: null,
         quote: "언젠가 외식",
+        ingredientId: null,
+        screen: null,
       },
       {
         reason: "out_of_scope",
@@ -452,6 +466,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         slot: null,
         weekStart: null,
         quote: "쿠팡에서 주문해 줘",
+        ingredientId: null,
+        screen: "shopping",
       },
     ]);
   });

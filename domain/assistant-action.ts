@@ -419,8 +419,12 @@ export type AssistantActionPreview = {
  * - choose_out_kind: 외식인지 스킵인지 문장에 없어 확인 화면에서 골라야 한다 (v2 Q43 B). kind가 null인 줄이다.
  * - swapped_meals_may_change: 예외 뒤에 서버가 붙인 "나머지 새로 짜기" 줄이다. 교체해 둔 끼니도 바뀐다 (v2 Q9 B).
  *   오늘보다 앞선 날은 그대로다 (v2 Q61 A).
+ * - keeps_out_meals: 새로 짜기 줄이다. 외식·스킵 칸은 그대로 남는다 (B2-20 1번, v1 Q8). 모든 새로 짜기 줄에 붙는다.
  */
-export type AssistantLineNotice = "choose_out_kind" | "swapped_meals_may_change";
+export type AssistantLineNotice =
+  | "choose_out_kind"
+  | "swapped_meals_may_change"
+  | "keeps_out_meals";
 
 export type AssistantProposalLine = {
   /** 목록 안에서만 쓰는 이름 (line-1, line-2, …). 화면의 줄 키. */
@@ -430,11 +434,18 @@ export type AssistantProposalLine = {
 };
 
 /**
+ * 할 수 없는 일을 화면에서 하는 곳 (B2-20 5번의 "화면에서 하는 방법" 문구 코드). 없으면 null.
+ * plan: 식단 탭, shopping: 장보기 탭(쿠팡 링크 포함), recipes: 레시피 탭, settings: 설정 탭.
+ */
+export type AssistantScreenHint = "plan" | "shopping" | "recipes" | "settings";
+
+/**
  * 줄이 되지 못한 것 (사유).
- * - 기존 함수와 할 일 단계의 거절 사유 (cheat_cell, past_week, no_plan, not_a_candidate, no_candidates, too_far_ahead, …)
+ * - 기존 함수와 할 일 단계의 거절 사유 (cheat_cell, past_week, no_plan, not_a_candidate, no_candidates, too_far_ahead,
+ *   confirmed_week, not_on_shopping_list, future_meal, …)
  * - not_understood: 날짜나 끼니를 알아듣지 못함 (B2-19 7번). 할 일도 사유도 없을 때도 이것이다
- * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29, 질문은 B2-30이 맡을 때까지)
- * 가리키는 칸이나 주가 있으면 함께 온다. quote는 AI가 짚은 문장 조각(not_understood·out_of_scope만).
+ * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29, 질문은 B2-30이 맡을 때까지). screen에 화면 안내
+ * 가리키는 칸·주·재료가 있으면 함께 온다. quote는 AI가 짚은 문장 조각(AI가 알린 사유만, 예: 장보기에 없는 품목 이름).
  */
 export type AssistantProposalNote = {
   reason:
@@ -444,7 +455,9 @@ export type AssistantProposalNote = {
   date: string | null;
   slot: Slot | null;
   weekStart: string | null;
+  ingredientId: number | null;
   quote: string | null;
+  screen: AssistantScreenHint | null;
 };
 
 export type AssistantProposal = {

@@ -17,6 +17,7 @@ import {
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { getRecipeListView } from "../recipes.ts";
+import { getShoppingListViewForApp } from "../shopping-list.ts";
 import { getWeekPlanView } from "../week-plan.ts";
 
 /** 바꾸지 않는다: 바꾸면 캐시가 다시 쓰인다. 바꿀 때는 테스트의 예시 문장도 함께 본다. */
@@ -33,8 +34,10 @@ export const ASSISTANT_SYSTEM = [
   "- 끼니를 다른 메뉴로 바꾸는 말은 propose_swap_meal이다. 메뉴를 말하면 그 레시피 id를 넣고(교체 후보가 아니어도 그대로), '다른 걸로'처럼 메뉴를 말하지 않으면 recipeId null.",
   "- 외식·스킵 칸을 다시 집밥으로 돌리는 말(집에서 먹을래)은 propose_release_meal_out이다.",
   "- 예외(외식·스킵) 뒤에 나머지를 새로 짜는 일은 서버가 알아서 붙인다. 그 때문에 propose_regenerate_week를 부르지 않는다. 사용자가 다시 짜 달라고 직접 말할 때만 부른다.",
-  "- 장보기 품목이 집에 있다는 말은 propose_shopping_check, 먹은 끼니가 좋았다·별로였다는 말은 propose_rate_meal이다.",
-  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(설정, 레시피 고치기, 질문, 주문 등)은 report_unhandled(reason out_of_scope)로 알린다.",
+  "- 한 주를 다시 짜 달라는 말은 propose_regenerate_week, 확정하라는 말은 propose_confirm_week이다. 주를 말하지 않으면 '보고 있는 주'다.",
+  "- 장보기 품목이 집에 있다는 말은 문맥의 '보고 있는 주의 장보기 품목'에서 그 품목의 재료 id로 propose_shopping_check(haveAtHome true)를 부른다. 없다·다 썼다는 말은 haveAtHome false. 목록에 없는 품목은 report_unhandled(reason not_on_shopping_list, quote에 품목 이름)로 알린다.",
+  "- 먹은 끼니가 좋았다·또 먹고 싶다는 말은 propose_rate_meal(rating again), 별로였다·맛없었다는 말은 rating meh, 평가를 지워 달라는 말은 rating null이다.",
+  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(쿠팡 주문, 설정 바꾸기, 레시피 추가·고치기, 질문, 잠금 코드 등)은 report_unhandled(reason out_of_scope)로 알리고, 그 일을 할 수 있는 앱 화면을 screen에 넣는다(없으면 null).",
   "",
   "날짜 고르기 (문맥의 날짜표만 쓴다. 직접 계산하지 않는다)",
   "- 요일만 말하면 '보고 있는 주'의 그 요일이다.",
@@ -121,6 +124,19 @@ export async function buildAssistantContext(
         );
       }
     }
+  }
+
+  if (view.plan?.status === "confirmed") {
+    const shopping = await getShoppingListViewForApp(viewedWeek, db, { today });
+    const items = (shopping.list?.categories ?? []).flatMap((group) =>
+      group.items.map(
+        (item) =>
+          `#${item.ingredientId} ${item.name}${item.haveAtHome ? " (집에 있음)" : ""}`,
+      ),
+    );
+    lines.push("", `보고 있는 주의 장보기 품목: ${items.join(", ")}`);
+  } else {
+    lines.push("", "보고 있는 주의 장보기 품목: 없음 (확정된 식단이 없다)");
   }
 
   lines.push("", "활성 레시피:");
