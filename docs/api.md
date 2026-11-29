@@ -2,9 +2,11 @@
 
 - 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. 2026-11-29에 B-24(규칙 9: 한 주 메뉴 반복 2번까지)를 8·10·11장에 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
 - 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다. 같은 날 B-16(구매량, 쿠팡 링크, 합산 내역, 장보기 화면이 부르는 `getShoppingListView`)을 17장에 더했다. 장보기 읽기 함수는 B-17에서 B-16으로 옮겨 왔다 (2026-11-29 심바 결정). 같은 날 B-17("집에 있음" 체크 저장 `saveShoppingCheck`)을 17장에, E2E용 설정 바꾸기 `updateE2eSettings`를 15장에 더했다.
-- 이 문서는 티켓이 끝날 때마다 늘어난다. 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- 같은 날 B-18(레시피 목록·추가·수정·비활성화, 레시피 폼의 재료 목록)을 18장에 더했다.
+- 이 문서는 티켓이 끝날 때마다 늘어난다. 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
 - **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`와 "집에 있음" 체크를 저장하는 `saveShoppingCheck`(17장).
+- **레시피 화면이 쓰는 것**: 읽기 `getRecipeListView`·`getRecipeFormIngredients`·`getRecipeEditView`, 쓰기 `addRecipe`·`updateRecipe`·`setRecipeActive`(18장).
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
 
@@ -59,6 +61,7 @@ DB의 제약, 서버의 입력 검증, 화면의 선택 칸이 같은 목록을 
 | `domain/settings-input.ts` | `SETTINGS_ERROR_CODES` | `SettingsErrorCode` | 설정 저장의 항목별 오류 코드 (7장) |
 | `domain/week-period.ts` | `WEEK_PERIODS` | `WeekPeriod` = `"past" \| "current" \| "future"` | 과거 주, 이번 주, 미래 주 (13장) |
 | `domain/plan-change.ts` | `PLAN_CHANGE_REFUSALS` | `PlanChangeRefusal` | 식단 쓰기가 거절되는 사유 (13·14장) |
+| `domain/recipe-input.ts` | `RECIPE_ERROR_CODES` | `RecipeErrorCode` | 레시피 저장의 항목별·재료 줄별 오류 코드 (18장) |
 
 예시:
 
@@ -193,7 +196,7 @@ type SaveSettingsActionResult = SaveSettingsResult | UnexpectedFailure;
 ```
 
 - 읽기 함수는 실패하면 예외를 던지고, 화면은 오류 화면(`error.tsx`)이 된다.
-- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 쓰기의 사유(13장의 표 한 곳에 모았다), "집에 있음" 체크 저장의 사유(17장).
+- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 쓰기의 사유(13장의 표 한 곳에 모았다), "집에 있음" 체크 저장의 사유(17장), 레시피 쓰기의 `invalid_input`·`not_found`·`slot_locked`(18장).
 
 ## 7. 설정 (B-05)
 
@@ -1152,7 +1155,7 @@ type ShoppingUsage = {
 - 장보기 목록이 달라지는 쓰기와 그때 다시 그릴 경로:
   - 식단 쓰기 다섯 가지(13·14장): 이미 `app/(plan)/actions.ts`가 `/shopping`을 `revalidatePath`한다. 그대로 두면 된다.
   - "집에 있음" 체크 저장(B-17): `/shopping`만 다시 그린다 (아래 `saveShoppingCheck`의 "서버 액션" 참고).
-  - 재료의 쿠팡 검색어 수정, 레시피 수정·비활성화(B-18), 상시 재고 추가·해제(B-23): 장보기 목록이 달라진다. 그 서버 액션도 `/shopping`을 갱신 대상에 넣는다.
+  - 재료의 쿠팡 검색어 수정, 레시피 추가·수정·비활성화(B-18, 18장의 "서버 액션"), 상시 재고 추가·해제(B-23): 장보기 목록이 달라진다. 그 서버 액션도 `/shopping`을 갱신 대상에 넣는다.
 - 쿠팡에서 돌아와 페이지가 다시 로드되면 이 함수가 다시 불린다. 체크 상태는 DB에서, "열어봄"은 브라우저 저장소에서 오므로(3.4) 둘 다 남는다.
 
 ```ts
@@ -1281,11 +1284,334 @@ await saveShoppingCheck({ weekStart: "2026-12-07", ingredientId: 3, haveAtHome: 
 | `coupangSearchUrl(query, ingredientName)` | `domain/coupang-link.ts` | 쿠팡 검색 링크. 검색어가 비어 있으면 재료 이름으로 찾는다 (Q10) |
 | `shoppingBreakdown(plan, recipes, recipeIngredients)` | `domain/shopping-breakdown.ts` | 재료별 합산 내역 |
 
-## 18. 아직 없는 것
+## 18. 레시피 풀 (B-18)
+
+이 장에서 절 번호만 적은 것(4.1, 4.4 등)은 `docs/design.md`의 절이다.
+
+레시피 화면이 부르는 함수는 모두 `data/recipes.ts`에 있다 (서버 전용). 타입은 `domain/recipe-pool-view.ts`(읽기)와 `domain/recipe-input.ts`(쓰기의 입력·결과·오류 코드)에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다. 삭제 함수는 없다 (B-18 8번).
+
+| 화면 | 함수 | 하는 일 |
+|---|---|---|
+| 목록 (4.1, F-08) | `getRecipeListView()` | 슬롯 묶음 3개와 묶음마다 활성 수·전체 수 |
+| 추가 폼 (4.3, F-09) | `getRecipeFormIngredients()` | 재료 선택 칸의 재료 전부 |
+| 수정 폼 (4.3, F-09) | `getRecipeEditView(recipeId)` | 레시피, 재료 줄, 재료 선택 칸을 한 번에. 없는 레시피면 `null` |
+| 추가 저장 | `addRecipe(input)` | 레시피, 재료 연결, 새 재료, 고친 쿠팡 검색어를 한 번에 저장 |
+| 수정 저장 | `updateRecipe(input)` | 위와 같다. 슬롯은 바꿀 수 없다 (L2) |
+| 식단에 쓰기 카드 (4.5) | `setRecipeActive({ recipeId, isActive })` | 비활성화·다시 활성화만 저장 |
+
+**레시피를 바꾸면 어디에 반영되나 (SPEC 3장 "레시피 수정·비활성화", S5)**
+
+저장된 식단의 칸은 레시피의 id만 가리킨다. 그래서:
+
+| 바꾼 것 | 저장된 식단 (초안·확정, 과거 주 포함) | 새로 짜기·교체 후보·외식 해제 | 장보기 (확정된 주) |
+|---|---|---|---|
+| 칼로리·단백질·이름 수정 | 칸은 그대로이고 **고친 값으로** 보이고 하루 합계·판정도 고친 값으로 계산된다 (B-18 3번) | 고친 값으로 고른다 | 해당 없음 |
+| 재료·분량 수정 | 칸은 그대로 | 해당 없음 | **고친 재료와 분량으로** 합산된다 |
+| 쿠팡 검색어 수정 | 해당 없음 | 해당 없음 | 그 재료를 쓰는 모든 품목의 링크가 바뀐다 (B-18 7번) |
+| 비활성화 | 칸에 **그대로 남는다**. 화면에 비활성 표시는 없다 | **빠진다** (B-18 4번). 그 레시피로 교체하는 저장은 `not_a_candidate`로 거절된다 | 남은 칸의 재료는 그대로 합산된다 |
+| 다시 활성화 | 그대로 | 다시 나온다 (B-18 5번) | 그대로 |
+
+- 활성 레시피가 끼니마다 2개 미만이 되면 새로 짜기가 `lunch_recipes_too_few` / `dinner_recipes_too_few`로 거절된다 (8장). 비활성화 자체는 막지 않는다.
+
+### `getRecipeListView()`
+
+| | |
+|---|---|
+| 입력 | 없음 |
+| 출력 | `Promise<RecipeListView>` |
+| 실패 | DB 오류면 예외 (4.2의 "오류") |
+
+```ts
+type RecipeListView = {
+  groups: readonly RecipeSlotGroup[];   // 항상 3개: lunch, dinner, snack 순서
+};
+
+type RecipeSlotGroup = {
+  slot: Slot;
+  activeCount: number;                  // 묶음 제목 줄의 `활성 7 / 전체 8`
+  totalCount: number;
+  recipes: readonly RecipeListItem[];   // 만든 순서. 활성 여부로 자리가 바뀌지 않는다. 0개일 수 있다 (4.2)
+};
+
+type RecipeListItem = {
+  id: number;
+  name: string;
+  slot: Slot;
+  mainProtein: MainProtein | null;      // 간식은 null (`340 kcal · 단백질 50 g`)
+  kcal: number;
+  proteinG: number;
+  isActive: boolean;                    // false면 4.1의 "비활성" 표시
+};
+```
+
+- 레시피가 0개여도 묶음은 3개 온다. 4.2의 "빈 목록"은 세 묶음의 `totalCount`가 모두 0일 때다.
+- 추가한 레시피는 그 묶음의 맨 뒤에 온다.
+
+### `getRecipeFormIngredients()`
+
+| | |
+|---|---|
+| 입력 | 없음 |
+| 출력 | `Promise<RecipeFormIngredient[]>`. 이름 가나다순 (4.3의 선택 칸 순서) |
+
+```ts
+type RecipeFormIngredient = {
+  id: number;                    // 재료 줄의 ingredientId로 돌려보낸다
+  name: string;
+  category: IngredientCategory;
+  unit: IngredientUnit | null;   // 분량 입력 칸 옆의 단위 글자. noAmount면 null
+  noAmount: boolean;             // true면 분량 입력 칸 대신 `분량 없음 · 상시 재고` (B-18 11번)
+  coupangQuery: string;          // `쿠팡 검색어: 돼지 목살 구이용`
+};
+```
+
+- `noAmount`가 `true`인 재료는 N5의 고정 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)뿐이다. 단백질 파우더, 그리고 설정에서 상시 재고로 추가한 양파 같은 재료는 `false`이고 분량을 받는다 (B-18 12번, B-23 9번, 2026-11-29 결정). 화면은 상시 재고 여부가 아니라 이 값으로 분량 칸을 가린다.
+- 새 재료는 항상 단위가 있으므로 `noAmount: false`다.
+
+### `getRecipeEditView(recipeId)`
+
+| | |
+|---|---|
+| 입력 | `recipeId`: 레시피 id. 주소의 글자(`"12"`)를 그대로 넘겨도 된다 |
+| 출력 | `Promise<RecipeEditView \| null>`. 그런 레시피가 없거나 id가 양의 정수가 아니면 `null` (4.5의 "레시피를 찾을 수 없습니다", F-09 9번) |
+| 실패 | DB 오류면 예외 (4.5의 "수정 폼 읽기 실패") |
+
+```ts
+type RecipeEditView = {
+  recipe: RecipeDetail;
+  ingredients: readonly RecipeFormIngredient[];   // getRecipeFormIngredients()와 같다
+};
+
+type RecipeDetail = RecipeListItem & {
+  lines: readonly { ingredientId: number; amount: number | null }[];   // 재료 id순. 분량 없는 재료는 null
+};
+```
+
+- 재료 줄의 순서는 재료 id순이다 (시드 재료의 순서: 단백질 → 탄수화물 → 채소·양념, 새로 만든 재료는 뒤). 레시피에 줄 순서를 따로 저장하지 않으므로 저장한 뒤 다시 열면 이 순서로 정리돼 있다.
+- 줄의 재료 이름·단위·검색어는 `ingredients`에서 `ingredientId`로 찾는다.
+
+### `addRecipe(input)` (추가)
+
+| | |
+|---|---|
+| 입력 | `RecipeFormInput`. 폼의 값 그대로 넘겨도 된다 (숫자 항목은 숫자나 숫자 모양의 글자, 빈 칸은 `""`이나 `null`) |
+| 출력 | `Promise<AddRecipeResult>` |
+| 실패 | 입력이 잘못되면 값(`invalid_input`), DB 오류는 예외 (6장) |
+
+```ts
+type RecipeFormInput = {
+  slot?: string | null;            // "lunch" | "dinner" | "snack". 수정에서는 생략해도 된다
+  name: string;                    // 최대 40자. 앞뒤 공백은 지운다
+  mainProtein: string | null;      // MAIN_PROTEINS 중 하나. 간식은 null이나 ""
+  kcal: string | number | null;    // 1 이상의 정수
+  proteinG: string | number | null;   // 0 이상의 정수
+  ingredients: readonly RecipeLineInput[];   // 1줄 이상. 화면의 재료 카드 순서 그대로
+};
+
+type RecipeLineInput =
+  | {
+      kind: "existing";                          // 선택 칸에서 기존 재료를 골랐거나, 아직 고르지 않은 카드
+      ingredientId: number | string | null;      // 고르지 않았으면 null. 선택 칸의 글자 값("12")도 된다
+      amount: string | number | null;            // noAmount 재료면 null이나 ""
+      coupangQuery?: string | null;              // "고치기"로 검색어를 바꿨을 때만. 생략·null이면 그대로, ""이면 재료 이름
+    }
+  | {
+      kind: "new";                               // `+ 새 재료 만들기`
+      name: string;
+      category: string | null;                   // INGREDIENT_CATEGORIES 중 하나
+      unit: string | null;                       // INGREDIENT_UNITS 중 하나
+      coupangQuery: string | null;               // 비우면 재료 이름 (Q10)
+      amount: string | number | null;
+    };
+
+type AddRecipeResult =
+  | { ok: true; recipeId: number }
+  | RecipeInputRefusal;
+
+type RecipeInputRefusal = {
+  ok: false;
+  reason: "invalid_input";
+  errors: RecipeFieldError[];         // 레시피 항목의 오류
+  lineErrors: RecipeLineError[];      // 재료 줄의 오류
+};
+
+type RecipeFieldError = { field: RecipeField; code: RecipeErrorCode };
+type RecipeLineError = { line: number; field: RecipeLineField; code: RecipeErrorCode };   // line은 ingredients 배열의 번호 (0부터)
+
+type RecipeField = "slot" | "name" | "mainProtein" | "kcal" | "proteinG" | "ingredients";
+type RecipeLineField = "ingredient" | "amount" | "coupangQuery" | "newName" | "category" | "unit";
+```
+
+- 새 레시피는 활성이다. 새 재료는 상시 재고가 아니고 구매 묶음이 없다 (필요량 그대로 산다).
+- 새 재료와 고친 검색어는 레시피와 같은 트랜잭션에서 저장된다. 거절되면 새 재료도 생기지 않는다.
+- 고친 검색어는 그 재료를 쓰는 **모든** 레시피의 장보기 링크에 적용된다 (4.3의 도움말).
+- 싫어하는 재료(예: 새 재료 "브로콜리")는 막지 않는다 (S3).
+- 한 항목(한 줄의 한 칸)에 오류는 하나만 온다. 하나라도 잘못되면 아무것도 저장하지 않는다.
+- 4.4의 실패 알림 `고칠 곳이 {N}곳`의 N은 `errors.length + lineErrors.length`다.
+
+**오류 코드와 4.4의 문구** (`RECIPE_ERROR_CODES`, `domain/recipe-input.ts`)
+
+| `field` | `code` | 상황 | 4.4의 문구 |
+|---|---|---|---|
+| `slot` | `required` | 고르지 않음 | 슬롯을 골라 주세요. |
+| `slot` | `invalid_choice` | 점심·저녁·간식이 아님 | 표에 없다 |
+| `name` | `required` | 비어 있음 (공백만 포함) | 이름을 입력해 주세요. |
+| `name` | `too_long` | 40자 초과 | 표에 없다 (입력 칸이 40자에서 막는다) |
+| `mainProtein` | `required` | 점심·저녁인데 고르지 않음 | 주 단백질을 골라 주세요. |
+| `mainProtein` | `invalid_choice` | 5개 분류가 아님 | 표에 없다 |
+| `mainProtein` | `not_allowed` | 간식인데 값이 있음 | 표에 없다 (화면은 간식이면 보내지 않는다) |
+| `kcal` | `required` | 비어 있음 | 칼로리를 입력해 주세요. |
+| `kcal` | `not_integer` / `out_of_range` | 숫자·정수가 아님 / 0 이하 | 칼로리는 1 이상의 숫자로 입력해 주세요. |
+| `proteinG` | `required` | 비어 있음 | 단백질을 입력해 주세요. |
+| `proteinG` | `not_integer` / `out_of_range` | 숫자·정수가 아님 / 음수 | 단백질은 0 이상의 숫자로 입력해 주세요. |
+| `ingredients` | `required` | 재료가 0줄 | 재료를 1개 이상 넣어 주세요. |
+| 줄 `ingredient` | `required` | 재료를 고르지 않음 | 재료를 골라 주세요. |
+| 줄 `ingredient` | `duplicate` | 같은 재료가 앞 줄에 이미 있음 (뒤 줄에 온다) | 같은 재료가 이미 있습니다. 한 줄로 합쳐 주세요. |
+| 줄 `ingredient` | `unknown_ingredient` | 그런 재료가 없음 | 표에 없다 |
+| 줄 `amount` | `required` / `not_number` / `out_of_range` | 비었음 / 숫자가 아님 / 0 이하이거나 999,999.99 초과 | 분량은 0보다 큰 숫자로 입력해 주세요. |
+| 줄 `amount` | `too_precise` | 소수 셋째 자리 이상 (`0.333`). DB가 소수 둘째 자리까지 저장한다 | 표에 없다 |
+| 줄 `amount` | `not_allowed` | 분량을 정하지 않는 재료(`noAmount`)에 분량이 있음 | 표에 없다 (화면에 입력 칸이 없다) |
+| 줄 `newName` | `required` | 새 재료 이름이 비었음 | 새 재료의 이름을 입력해 주세요. |
+| 줄 `newName` | `name_taken` | 기존 재료와 같은 이름 | 같은 이름의 재료가 이미 있습니다. 목록에서 골라 주세요. |
+| 줄 `newName` | `duplicate` | 앞 줄의 새 재료와 같은 이름 | 같은 재료가 이미 있습니다. 한 줄로 합쳐 주세요. (4.4에 따로 없다. 같은 재료 두 줄과 같은 상황이다) |
+| 줄 `category` | `required` / `invalid_choice` | 고르지 않음 / 3개가 아님 | 카테고리를 골라 주세요. |
+| 줄 `unit` | `required` / `invalid_choice` | 고르지 않음 / 6개가 아님 | 단위를 골라 주세요. |
+| 줄 `coupangQuery` | `not_text` | 글자가 아님 | 표에 없다 |
+| `name`, 줄 `newName` | `not_text` | 글자가 아님 | 표에 없다 |
+
+- "표에 없다"는 화면이 그대로 값을 보내면 나오지 않는 경우다. 나오면 4.4의 맨 아래 줄 **이 항목을 확인해 주세요.**를 그 항목 아래에 보인다.
+- 분량이 `noAmount`가 아닌 재료에서 비었으면 상시 재고 품목이어도 `required`다 (단백질 파우더, 상시 재고로 추가한 양파. B-18 12번).
+- `parseRecipeInput(input, known)`(`domain/recipe-input.ts`)은 순수 함수라 화면에서 미리 검사하는 데 써도 된다. `known`은 `getRecipeFormIngredients()`의 값을 넘기면 된다. 저장 여부는 서버가 정한다.
+
+```ts
+await addRecipe({
+  slot: "dinner", name: "테스트 닭다리", mainProtein: "chicken", kcal: "700", proteinG: "60",
+  ingredients: [
+    { kind: "existing", ingredientId: 10, amount: "200" },            // 닭가슴살 200 g
+    { kind: "existing", ingredientId: 13, amount: "1" },              // 현미밥 1개
+    { kind: "existing", ingredientId: 16, amount: null },             // 김치 (noAmount)
+    { kind: "new", name: "부채살", category: "protein", unit: "g", coupangQuery: "", amount: "100" },
+  ],
+});
+// { ok: true, recipeId: 20 }   (부채살의 검색어는 "부채살")
+
+await addRecipe({
+  slot: "dinner", name: "", mainProtein: "chicken", kcal: "0", proteinG: "60",
+  ingredients: [
+    { kind: "existing", ingredientId: 10, amount: "" },
+    { kind: "existing", ingredientId: null, amount: null },
+  ],
+});
+// { ok: false, reason: "invalid_input",
+//   errors: [{ field: "name", code: "required" }, { field: "kcal", code: "out_of_range" }],
+//   lineErrors: [{ line: 0, field: "amount", code: "required" }, { line: 1, field: "ingredient", code: "required" }] }
+// (id 값은 예다. 실제 DB의 id에 뜻을 두지 않는다)
+```
+
+### `updateRecipe(input)` (수정)
+
+| | |
+|---|---|
+| 입력 | `RecipeFormInput & { recipeId: number }`. 재료 줄은 **바뀐 뒤의 전체 줄**을 보낸다 (보내지 않은 재료는 레시피에서 빠진다) |
+| 출력 | `Promise<UpdateRecipeResult>` |
+
+```ts
+type UpdateRecipeResult =
+  | { ok: true; recipeId: number }
+  | RecipeInputRefusal                                    // addRecipe와 같다
+  | { ok: false; reason: "not_found" | "slot_locked" };
+```
+
+| `reason` | 언제 | 화면 |
+|---|---|---|
+| `invalid_input` | 입력이 잘못됨 | 4.4 (addRecipe와 같다) |
+| `slot_locked` | 지금과 다른 `slot`을 보냄 (L2, B-18 10번). 아무것도 바뀌지 않는다 | 표에 없다. 수정 폼은 슬롯을 바꿀 수 없어 나오지 않는다 |
+| `not_found` | 그런 레시피가 없음 | 표에 없다. 다른 탭에서 볼 일이 없는 상황이다. "지금은 할 수 없는 동작입니다…"(13장 표 아래 문단과 같다) |
+
+- `slot`은 생략하거나 지금 슬롯을 그대로 보낸다. 주 단백질 검사는 지금 슬롯 기준이다.
+- 활성 여부는 이 함수가 바꾸지 않는다.
+
+```ts
+await updateRecipe({ recipeId: 2, name: "소고기 안심 + 밥", mainProtein: "beef", kcal: "680", proteinG: "53",
+  ingredients: [ /* getRecipeEditView의 lines를 폼에서 고친 것 */ ] });
+// { ok: true, recipeId: 2 }   이 레시피가 든 저장된 식단의 하루 합계도 680으로 계산된다
+
+await updateRecipe({ recipeId: 2, slot: "dinner", /* ... */ });
+// { ok: false, reason: "slot_locked" }
+```
+
+### `setRecipeActive({ recipeId, isActive })` (비활성화·다시 활성화)
+
+| | |
+|---|---|
+| 입력 | `recipeId`: 레시피 id. `isActive`: 바뀐 뒤의 값 (비활성화는 `false`, 다시 활성화는 `true`) |
+| 출력 | `Promise<SetRecipeActiveResult>` |
+
+```ts
+type SetRecipeActiveResult =
+  | { ok: true; isActive: boolean }
+  | { ok: false; reason: "invalid_input" | "not_found" };   // isActive가 참/거짓이 아님 / 그런 레시피가 없음
+```
+
+- 폼의 다른 입력은 저장하지 않는다 (4.5). 같은 값으로 다시 불러도 `ok`다.
+- 두 거절 사유는 4.5의 표에 없다. 화면이 받은 값을 그대로 보내면 나오지 않는다.
+
+```ts
+await setRecipeActive({ recipeId: 2, isActive: false });   // { ok: true, isActive: false }
+await setRecipeActive({ recipeId: 2, isActive: true });    // { ok: true, isActive: true }
+```
+
+**서버 액션 (fe가 F-08·F-09에서 만든다)**
+
+17장의 `saveShoppingCheckAction`과 같은 모양으로 얇게 둔다: `data/` 함수 하나를 부르고, 화면을 다시 그리게 하고, 결과를 돌려준다. 세 쓰기 모두 같은 경로를 다시 그린다.
+
+```ts
+"use server";
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { addRecipe, setRecipeActive, updateRecipe } from "@/data/recipes";
+import type { AddRecipeResult, RecipeFormInput, SetRecipeActiveInput, SetRecipeActiveResult, UpdateRecipeResult } from "@/domain/recipe-input";
+import type { UnexpectedFailure } from "@/domain/write-result";
+
+function refreshRecipeScreens() {
+  revalidatePath("/recipes", "layout");   // 목록과 그 아래의 추가·수정 폼 주소 전부
+  revalidatePath("/");                    // 식단 화면: 칸의 칼로리·이름, 하루 합계, 교체 후보
+  revalidatePath("/shopping");            // 장보기: 재료·분량, 쿠팡 검색어
+}
+
+export async function updateRecipeAction(
+  input: RecipeFormInput & { recipeId: number },
+): Promise<UpdateRecipeResult | UnexpectedFailure> {
+  try {
+    const result = await updateRecipe(input);
+    refreshRecipeScreens();
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);                                  // docs/stack.md 12.2의 2번
+    console.error("[레시피] 수정을 저장하지 못했습니다", error);   // 12.2의 1번
+    return { ok: false, reason: "unexpected" };
+  }
+}
+// addRecipeAction(input: RecipeFormInput), setRecipeActiveAction(input: SetRecipeActiveInput)도 같은 모양
+```
+
+- **`revalidatePath` 대상은 `/recipes`(layout), `/`, `/shopping` 셋이다.** `"layout"`을 붙이면 `/recipes` 아래의 폼 주소(주소는 fe가 정한다)까지 함께 다시 그린다. 식단 화면과 장보기는 주가 주소의 값이라 경로 하나로 모든 주가 갱신된다.
+- 거절(`ok: false`)일 때는 아무것도 바뀌지 않았으므로 다시 그리지 않아도 된다. 위 예시처럼 늘 불러도 틀리지는 않는다.
+- **저장 실패 (V5)**: 예상 못 한 오류면 `{ ok: false, reason: "unexpected" }`. 폼은 입력하던 값(재료 줄 포함)을 그대로 두고 알림 줄에 1.9의 문구를 보인다. 비활성화·다시 활성화는 "식단에 쓰기" 카드 안에 보인다 (4.5의 표).
+- 저장이 성공하면 목록으로 돌아간다 (4.5). 이동(`redirect`)을 서버 액션 안에서 할지 화면에서 할지는 fe가 정한다. 서버 액션 안에서 `redirect`를 부르면 그 신호를 `unstable_rethrow`가 다시 던진다.
+
+### 함께 쓰는 순수 함수
+
+| 함수 | 파일 | 하는 일 |
+|---|---|---|
+| `parseRecipeInput(input, known)` | `domain/recipe-input.ts` | 입력 검사. `addRecipe`·`updateRecipe`가 저장 전에 부른다 |
+| `buildRecipeListView(recipes)` | `domain/recipe-pool-view.ts` | 슬롯 묶음 3개로 나눈다 |
+| `buildRecipeFormIngredients(rows)` | `domain/recipe-pool-view.ts` | 재료를 가나다순으로 고르고 `noAmount`를 붙인다 |
+
+## 19. 아직 없는 것
 
 화면이 부를 함수는 아래 티켓에서 생기고, 그때 이 문서에 이름·입력·출력·예시를 적는다.
 
 | 무엇 | 티켓 |
 |---|---|
-| 레시피 추가·수정·비활성화, 재료 목록 | B-18 |
 | 상시 재고 추가·해제 | B-23 |

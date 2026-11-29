@@ -288,10 +288,10 @@ describe("B-16: docs/api.md에 장보기 화면 함수의 이름, 입력, 출력
     );
   });
 
-  it("18장: 장보기 읽기 함수가 '리더십 확인 중'으로 남아 있지 않다", () => {
+  it("19장: 장보기 읽기 함수가 '리더십 확인 중'으로 남아 있지 않다", () => {
     expect(API_DOC).not.toContain("B-16 또는 B-17");
-    // B-17이 끝나 체크 저장이 17장에 들어갔으므로 18장의 "아직 없는 것"에서 빠졌다.
-    expect(sectionOf("## 18. 아직 없는 것")).not.toContain("| B-17 |");
+    // B-17이 끝나 체크 저장이 17장에 들어갔으므로 맨 끝 "아직 없는 것"에서 빠졌다.
+    expect(sectionOf("## 19. 아직 없는 것")).not.toContain("| B-17 |");
   });
 });
 
@@ -323,5 +323,51 @@ describe("docs/api.md 15장에 E2E 설정 바꾸기 준비 함수가 있다", ()
   it("updateE2eSettings", () => {
     const section = sectionOf("## 15. E2E 준비물");
     expect(section).toContain("updateE2eSettings(patch)");
+  });
+});
+
+describe("B-18: docs/api.md 18장에 레시피 함수의 이름, 입력, 출력, 예시와 서버 액션 사용법이 있다", () => {
+  const section = sectionOf("## 18. 레시피 풀");
+
+  it("함수 이름과 파일", () => {
+    for (const name of [
+      "getRecipeListView()",
+      "getRecipeFormIngredients()",
+      "getRecipeEditView(recipeId)",
+      "addRecipe(input)",
+      "updateRecipe(input)",
+      "setRecipeActive({ recipeId, isActive })",
+      "data/recipes.ts",
+      "domain/recipe-input.ts",
+      "domain/recipe-pool-view.ts",
+    ]) {
+      expect(section, name).toContain(name);
+    }
+  });
+
+  it("오류 코드를 모두 적었다", async () => {
+    const { RECIPE_ERROR_CODES } = await import("./recipe-input.ts");
+    for (const code of RECIPE_ERROR_CODES) {
+      expect(section, code).toContain(`\`${code}\``);
+    }
+    for (const reason of ["invalid_input", "not_found", "slot_locked"]) {
+      expect(section, reason).toContain(reason);
+    }
+  });
+
+  it("noAmount와 재료 줄 번호", () => {
+    expect(section).toContain("noAmount: boolean");
+    expect(section).toContain("line: number");
+  });
+
+  it("서버 액션: unexpected와 revalidatePath 대상", () => {
+    expect(section).toContain('reason: "unexpected"');
+    expect(section).toContain('revalidatePath("/recipes", "layout")');
+    expect(section).toContain('revalidatePath("/")');
+    expect(section).toContain('revalidatePath("/shopping")');
+  });
+
+  it("19장에서 B-18이 빠졌다", () => {
+    expect(sectionOf("## 19. 아직 없는 것")).not.toContain("| B-18 |");
   });
 });

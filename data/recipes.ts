@@ -1,0 +1,328 @@
+import "server-only";
+
+/**
+ * 레시피 풀의 읽기와 쓰기 (B-18). 서버 전용이다.
+ *
+ * - 읽기: getRecipeListView(목록), getRecipeFormIngredients(추가 폼의 재료 선택 칸), getRecipeEditView(수정 폼).
+ * - 쓰기: addRecipe(추가), updateRecipe(수정), setRecipeActive(비활성화·다시 활성화). 삭제는 없다 (B-18 8번).
+ * - 쓰기 하나가 트랜잭션 하나다 (R7). 레시피, 재료 연결, 새 재료, 고친 쿠팡 검색어가 전부 저장되거나 전부 저장되지 않는다.
+ * - 규칙에 따른 거절은 값으로 돌려준다. 예외는 DB 연결 실패 같은 예상 못 한 오류뿐이다 (V5).
+ * - 저장된 식단은 레시피의 id만 가리킨다. 그래서 수정한 칼로리·재료는 저장된 식단의 하루 합계와 장보기에 그대로 반영되고,
+ *   비활성화한 레시피도 저장된 식단에는 남는다 (S5). 새 생성과 교체 후보는 활성 레시피만 쓴다 (domain/).
+ * - 테스트는 마지막 인자로 메모리 DB를 넘긴다. 앱에서는 생략한다.
+ */
+import { asc, eq, sql } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
+import type { Database } from "../db/database.ts";
+import { ingredients, recipeIngredients, recipes } from "../db/schema.ts";
+import {
+  type AddRecipeResult,
+  type KnownIngredient,
+  type ParsedRecipe,
+  parseRecipeInput,
+  type SetRecipeActiveResult,
+  type UpdateRecipeResult,
+} from "../domain/recipe-input.ts";
+import {
+  buildRecipeFormIngredients,
+  buildRecipeListView,
+  type RecipeEditView,
+  type RecipeFormIngredient,
+  type RecipeListItem,
+  type RecipeListView,
+} from "../domain/recipe-pool-view.ts";
+
+/**
+ * 레시피 쓰기를 한 줄로 세우는 잠금의 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다
+ * (식단 쓰기의 7001과 겹치지 않게 했다. data/week-store.ts).
+ * 새 재료 이름이 겹치는지 확인하고 넣는 사이에 다른 요청이 같은 이름을 넣지 못하게 한다.
+ */
+const RECIPE_WRITE_LOCK = 7002;
+
+async function lockRecipeWrites(tx: Database): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${RECIPE_WRITE_LOCK})`);
+}
+
+/** 양의 정수나 그런 글자("12")를 id로 읽는다. 아니면 null. */
+function readRecipeId(value: unknown): number | null {
+  const number = typeof value === "string" ? Number(value.trim()) : value;
+  if (
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    number <= 0
+  ) {
+    return null;
+  }
+  return number;
+}
+
+const recipeColumns = {
+  id: recipes.id,
+  name: recipes.name,
+  slot: recipes.slot,
+  mainProtein: recipes.mainProtein,
+  kcal: recipes.kcal,
+  proteinG: recipes.proteinG,
+  isActive: recipes.isActive,
+};
+
+async function loadFormIngredients(
+  tx: Database,
+): Promise<RecipeFormIngredient[]> {
+  const rows = await tx
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      category: ingredients.category,
+      unit: ingredients.unit,
+      coupangQuery: ingredients.coupangQuery,
+    })
+    .from(ingredients);
+  return buildRecipeFormIngredients(rows);
+}
+
+async function loadKnownIngredients(tx: Database): Promise<KnownIngredient[]> {
+  return tx
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      unit: ingredients.unit,
+    })
+    .from(ingredients);
+}
+
+/** 레시피 목록. 슬롯 묶음 3개(점심, 저녁, 간식)이고 묶음 안은 만든 순서다. 비활성 레시피도 들어 있다. */
+export async function getRecipeListView(
+  db: Database = getDb(),
+): Promise<RecipeListView> {
+  const rows: RecipeListItem[] = await db
+    .select(recipeColumns)
+    .from(recipes)
+    // 만든 순서. 시드 19개는 한 트랜잭션에서 들어가 created_at이 같으므로 id로 가린다.
+    .orderBy(asc(recipes.createdAt), asc(recipes.id));
+  return buildRecipeListView(rows);
+}
+
+/** 추가 폼의 재료 선택 칸에 넣을 재료 전부. 이름 가나다순이고 재료마다 분량을 정하지 않는 품목인지가 온다 (B-18 11번). */
+export async function getRecipeFormIngredients(
+  db: Database = getDb(),
+): Promise<RecipeFormIngredient[]> {
+  return loadFormIngredients(db);
+}
+
+/**
+ * 수정 폼에 채울 레시피와 재료 선택 칸. 그런 레시피가 없으면 null이다 (docs/design.md 4.5의 "레시피를 찾을 수 없습니다").
+ * recipeId는 주소의 글자("12")를 그대로 넘겨도 된다. 양의 정수가 아니면 null이다.
+ */
+export async function getRecipeEditView(
+  recipeId: unknown,
+  db: Database = getDb(),
+): Promise<RecipeEditView | null> {
+  const id = readRecipeId(recipeId);
+  if (id === null) return null;
+
+  return db.transaction(
+    async (tx) => {
+      const [recipe] = await tx
+        .select(recipeColumns)
+        .from(recipes)
+        .where(eq(recipes.id, id));
+      if (recipe === undefined) return null;
+      const lines = await tx
+        .select({
+          ingredientId: recipeIngredients.ingredientId,
+          amount: recipeIngredients.amount,
+        })
+        .from(recipeIngredients)
+        .where(eq(recipeIngredients.recipeId, id))
+        .orderBy(asc(recipeIngredients.ingredientId));
+      return {
+        recipe: { ...recipe, lines },
+        ingredients: await loadFormIngredients(tx),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
+/**
+ * 재료 줄을 저장한다: 새 재료를 만들고, 고친 쿠팡 검색어를 저장하고, 레시피의 재료 연결을 줄 그대로 바꾼다.
+ * 새 재료는 상시 재고가 아니고 구매 묶음이 없다 (필요량 그대로 산다).
+ */
+async function saveLines(
+  tx: Database,
+  recipeId: number,
+  parsed: ParsedRecipe,
+): Promise<void> {
+  const links: {
+    recipeId: number;
+    ingredientId: number;
+    amount: number | null;
+  }[] = [];
+  for (const line of parsed.lines) {
+    if (line.kind === "new") {
+      const [created] = await tx
+        .insert(ingredients)
+        .values({
+          name: line.name,
+          category: line.category,
+          unit: line.unit,
+          isStaple: false,
+          coupangQuery: line.coupangQuery,
+          packSize: null,
+        })
+        .returning({ id: ingredients.id });
+      if (created === undefined) throw new Error("새 재료를 넣지 못했다");
+      links.push({ recipeId, ingredientId: created.id, amount: line.amount });
+      continue;
+    }
+    if (line.coupangQuery !== null) {
+      await tx
+        .update(ingredients)
+        .set({ coupangQuery: line.coupangQuery })
+        .where(eq(ingredients.id, line.ingredientId));
+    }
+    links.push({
+      recipeId,
+      ingredientId: line.ingredientId,
+      amount: line.amount,
+    });
+  }
+
+  await tx
+    .delete(recipeIngredients)
+    .where(eq(recipeIngredients.recipeId, recipeId));
+  await tx.insert(recipeIngredients).values(links);
+}
+
+/**
+ * 레시피를 추가한다. 새 레시피는 활성이다 (B-18 1번).
+ * 입력이 잘못되면 아무것도 저장하지 않고 항목별·재료 줄별 오류 코드를 돌려준다 (2·12번).
+ * 재료 줄에서 새 재료를 만들거나(6번) 기존 재료의 쿠팡 검색어를 고칠 수 있다(7번).
+ */
+export async function addRecipe(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<AddRecipeResult> {
+  return db.transaction(async (tx) => {
+    await lockRecipeWrites(tx);
+    const parsed = parseRecipeInput(input, await loadKnownIngredients(tx));
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        reason: "invalid_input",
+        errors: parsed.errors,
+        lineErrors: parsed.lineErrors,
+      };
+    }
+
+    const { recipe } = parsed;
+    const [created] = await tx
+      .insert(recipes)
+      .values({
+        name: recipe.name,
+        slot: recipe.slot,
+        mainProtein: recipe.mainProtein,
+        kcal: recipe.kcal,
+        proteinG: recipe.proteinG,
+      })
+      .returning({ id: recipes.id });
+    if (created === undefined) throw new Error("레시피를 넣지 못했다");
+    await saveLines(tx, created.id, recipe);
+    return { ok: true, recipeId: created.id };
+  });
+}
+
+/**
+ * 레시피를 수정한다. input은 addRecipe의 입력에 recipeId를 더한 것이다.
+ *
+ * - 슬롯은 바꿀 수 없다 (L2, 10번). slot을 생략하면 지금 슬롯이다. 다른 슬롯을 보내면 slot_locked로 거절한다.
+ * - 재료 연결은 보낸 줄 그대로 바뀐다 (보내지 않은 재료는 빠진다).
+ * - 활성 여부는 이 함수가 바꾸지 않는다 (setRecipeActive).
+ * - 저장된 식단은 레시피를 id로 가리키므로 고친 값이 그 식단의 하루 합계와 장보기에도 반영된다 (3번, S5).
+ * - 거절되면 아무것도 바뀌지 않는다.
+ */
+export async function updateRecipe(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<UpdateRecipeResult> {
+  const raw =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const recipeId = readRecipeId(raw.recipeId);
+  if (recipeId === null) return { ok: false, reason: "not_found" };
+
+  return db.transaction(async (tx) => {
+    await lockRecipeWrites(tx);
+    const [stored] = await tx
+      .select({ id: recipes.id, slot: recipes.slot })
+      .from(recipes)
+      .where(eq(recipes.id, recipeId))
+      .for("update");
+    if (stored === undefined) return { ok: false, reason: "not_found" };
+    if (
+      raw.slot !== undefined &&
+      raw.slot !== null &&
+      raw.slot !== stored.slot
+    ) {
+      return { ok: false, reason: "slot_locked" };
+    }
+
+    const parsed = parseRecipeInput(
+      { ...raw, slot: stored.slot },
+      await loadKnownIngredients(tx),
+    );
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        reason: "invalid_input",
+        errors: parsed.errors,
+        lineErrors: parsed.lineErrors,
+      };
+    }
+
+    const { recipe } = parsed;
+    await tx
+      .update(recipes)
+      .set({
+        name: recipe.name,
+        mainProtein: recipe.mainProtein,
+        kcal: recipe.kcal,
+        proteinG: recipe.proteinG,
+      })
+      .where(eq(recipes.id, recipeId));
+    await saveLines(tx, recipeId, recipe);
+    return { ok: true, recipeId };
+  });
+}
+
+/**
+ * 비활성화(isActive: false)나 다시 활성화(true)를 저장한다. input은 { recipeId, isActive }다.
+ * 폼의 다른 입력은 저장하지 않는다 (docs/design.md 4.5).
+ * 비활성 레시피는 새 생성과 교체 후보에서 빠지고, 저장된 식단에는 그대로 남는다 (4·5번, S5).
+ * 같은 값으로 다시 불러도 ok다.
+ */
+export async function setRecipeActive(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<SetRecipeActiveResult> {
+  const raw =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const recipeId = readRecipeId(raw.recipeId);
+  if (recipeId === null) return { ok: false, reason: "not_found" };
+  if (typeof raw.isActive !== "boolean") {
+    return { ok: false, reason: "invalid_input" };
+  }
+  const isActive = raw.isActive;
+
+  const updated = await db
+    .update(recipes)
+    .set({ isActive })
+    .where(eq(recipes.id, recipeId))
+    .returning({ id: recipes.id });
+  if (updated.length === 0) return { ok: false, reason: "not_found" };
+  return { ok: true, isActive };
+}

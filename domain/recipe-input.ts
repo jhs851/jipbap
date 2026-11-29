@@ -1,0 +1,471 @@
+/**
+ * 레시피 추가·수정의 입력 검증 (B-18 2·6·9·12번, L2). 서버(data/recipes.ts)가 저장 전에 이 함수로 검사한다.
+ * 순수 함수라 화면에서 미리 검사하는 데 써도 된다. 저장 여부는 서버가 정한다.
+ *
+ * - 폼에서 온 값은 글자일 수 있으므로 숫자 항목은 숫자와 "숫자 모양의 글자"를 둘 다 받는다 (설정 저장과 같다).
+ * - 오류는 문구가 아니라 코드다 (R4). 화면은 코드로 docs/design.md 4.4의 문구를 고른다.
+ * - 재료 줄의 오류에는 몇 번째 줄인지(0부터 센 배열 번호)가 함께 온다.
+ * - 분량 없이 저장할 수 있는 재료는 단위가 없는 재료(N5의 고정 5개: 김치, 다진마늘, 고추장, 올리브유, 소금·후추)뿐이다.
+ *   양파처럼 나중에 상시 재고가 된 재료도 단위가 있으므로 분량을 받는다 (2026-11-29 결정).
+ * - 싫어하는 재료는 막지 않는다 (S3).
+ */
+import {
+  INGREDIENT_CATEGORIES,
+  INGREDIENT_UNITS,
+  type IngredientCategory,
+  type IngredientUnit,
+} from "./ingredient.ts";
+import { MAIN_PROTEINS, type MainProtein, SLOTS, type Slot } from "./recipe.ts";
+
+/** 레시피 이름의 최대 글자 수 (docs/design.md 4.3). */
+export const RECIPE_NAME_MAX_LENGTH = 40;
+
+/** DB integer 컬럼의 최댓값. 칼로리·단백질이 이보다 크면 DB에 넣을 수 없다. */
+const INTEGER_MAX = 2_147_483_647;
+
+/** 분량의 최댓값과 소수 자리 수. recipe_ingredients.amount가 numeric(8,2)다. */
+const AMOUNT_MAX = 999_999.99;
+const AMOUNT_DECIMALS = 2;
+
+/**
+ * 오류 코드. 화면은 이 코드로 docs/design.md 4.4의 문구를 고른다. 표에 없는 조합은 "이 항목을 확인해 주세요."다.
+ * - required: 비어 있음 (고르지 않음 포함)
+ * - not_text: 글자가 아님 (화면이 보낸 값이면 나오지 않는다)
+ * - too_long: 너무 김 (레시피 이름 40자)
+ * - not_integer: 숫자가 아니거나 정수가 아님 (칼로리, 단백질)
+ * - not_number: 숫자가 아님 (분량)
+ * - too_precise: 소수 셋째 자리 이상이 있음 (분량은 소수 둘째 자리까지)
+ * - out_of_range: 범위 밖. 칼로리는 1 이상, 단백질은 0 이상, 분량은 0보다 큼
+ * - invalid_choice: 고를 수 없는 값 (슬롯, 주 단백질, 카테고리, 단위)
+ * - not_allowed: 이 경우에는 값을 넣을 수 없음 (간식의 주 단백질, 분량을 정하지 않는 재료의 분량)
+ * - duplicate: 같은 재료가 앞 줄에 이미 있음 (기존 재료는 같은 재료, 새 재료는 같은 이름)
+ * - name_taken: 새 재료의 이름이 기존 재료와 같음
+ * - unknown_ingredient: 그런 재료가 없음
+ */
+export const RECIPE_ERROR_CODES = [
+  "required",
+  "not_text",
+  "too_long",
+  "not_integer",
+  "not_number",
+  "too_precise",
+  "out_of_range",
+  "invalid_choice",
+  "not_allowed",
+  "duplicate",
+  "name_taken",
+  "unknown_ingredient",
+] as const;
+export type RecipeErrorCode = (typeof RECIPE_ERROR_CODES)[number];
+
+/** 레시피 자체의 항목. ingredients는 재료가 0개일 때의 오류 자리다 (재료 묶음 제목 아래). */
+export type RecipeField =
+  | "slot"
+  | "name"
+  | "mainProtein"
+  | "kcal"
+  | "proteinG"
+  | "ingredients";
+
+/**
+ * 재료 줄 하나의 항목.
+ * - ingredient: 기존 재료 선택 칸
+ * - amount: 분량
+ * - coupangQuery: 쿠팡 검색어 (기존 재료의 고치기, 새 재료)
+ * - newName, category, unit: 새 재료 만들기의 입력 칸
+ */
+export type RecipeLineField =
+  | "ingredient"
+  | "amount"
+  | "coupangQuery"
+  | "newName"
+  | "category"
+  | "unit";
+
+export type RecipeFieldError = { field: RecipeField; code: RecipeErrorCode };
+
+export type RecipeLineError = {
+  /** 재료 줄의 번호. 보낸 ingredients 배열의 번호 그대로다 (0부터). */
+  line: number;
+  field: RecipeLineField;
+  code: RecipeErrorCode;
+};
+
+/**
+ * 레시피 폼이 보내는 값 (addRecipe, updateRecipe의 입력). 폼의 값 그대로 넘겨도 된다.
+ * 숫자 항목은 숫자나 숫자 모양의 글자, 비어 있으면 빈 글자나 null.
+ */
+export type RecipeFormInput = {
+  /** 추가에서만 쓴다. 수정에서는 생략하거나 지금 슬롯을 그대로 보낸다 (L2). */
+  slot?: string | null;
+  name: string;
+  /** 간식이면 null이나 빈 글자. */
+  mainProtein: string | null;
+  kcal: string | number | null;
+  proteinG: string | number | null;
+  ingredients: readonly RecipeLineInput[];
+};
+
+/** 재료 줄 하나. 기존 재료를 골랐거나(existing), 새 재료를 만든다(new). */
+export type RecipeLineInput =
+  | {
+      kind: "existing";
+      /** 고르지 않았으면 null. 선택 칸의 글자 값("12")도 받는다. */
+      ingredientId: number | string | null;
+      /** 분량을 정하지 않는 재료면 null이나 빈 글자로 둔다. */
+      amount: string | number | null;
+      /**
+       * 그 재료의 쿠팡 검색어를 고칠 때만 넣는다. 생략하거나 null이면 지금 검색어 그대로다.
+       * 빈 글자면 재료 이름이 검색어가 된다 (Q10). 이 재료를 쓰는 모든 레시피의 장보기 링크에 적용된다.
+       */
+      coupangQuery?: string | null;
+    }
+  | {
+      kind: "new";
+      name: string;
+      category: string | null;
+      unit: string | null;
+      /** 비우면 재료 이름이 검색어가 된다 (Q10). */
+      coupangQuery: string | null;
+      amount: string | number | null;
+    };
+
+/** 검증에 쓰는 기존 재료. data/가 DB에서 읽어 넘긴다 (화면의 RecipeFormIngredient도 이 모양을 포함한다). */
+export type KnownIngredient = {
+  id: number;
+  name: string;
+  unit: IngredientUnit | null;
+};
+
+/** 검증을 통과한 재료 줄. */
+export type ParsedRecipeLine =
+  | {
+      kind: "existing";
+      ingredientId: number;
+      /** 분량을 정하지 않는 재료면 null. */
+      amount: number | null;
+      /** 고칠 검색어. 고치지 않으면 null. */
+      coupangQuery: string | null;
+    }
+  | {
+      kind: "new";
+      name: string;
+      category: IngredientCategory;
+      unit: IngredientUnit;
+      coupangQuery: string;
+      amount: number;
+    };
+
+export type ParsedRecipe = {
+  slot: Slot;
+  name: string;
+  mainProtein: MainProtein | null;
+  kcal: number;
+  proteinG: number;
+  lines: readonly ParsedRecipeLine[];
+};
+
+export type ParseRecipeResult =
+  | { ok: true; recipe: ParsedRecipe }
+  | {
+      ok: false;
+      errors: RecipeFieldError[];
+      lineErrors: RecipeLineError[];
+    };
+
+/** 입력 거절. errors는 레시피 항목, lineErrors는 재료 줄의 오류다. 둘 중 하나는 비어 있지 않다. */
+export type RecipeInputRefusal = {
+  ok: false;
+  reason: "invalid_input";
+  errors: RecipeFieldError[];
+  lineErrors: RecipeLineError[];
+};
+
+/**
+ * 레시피 추가(addRecipe)의 결과.
+ * recipeId는 새 레시피의 id다. 화면은 목록으로 돌아가면 되므로 쓰지 않아도 된다.
+ */
+export type AddRecipeResult =
+  | { ok: true; recipeId: number }
+  | RecipeInputRefusal;
+
+/**
+ * 레시피 수정(updateRecipe)의 결과.
+ * - not_found: 그런 레시피가 없다 (id가 양의 정수가 아닌 경우 포함)
+ * - slot_locked: 슬롯을 바꾸려 했다 (L2). 아무것도 바뀌지 않는다
+ */
+export type UpdateRecipeResult =
+  | { ok: true; recipeId: number }
+  | RecipeInputRefusal
+  | { ok: false; reason: "not_found" | "slot_locked" };
+
+/** 비활성화·다시 활성화(setRecipeActive)의 입력. */
+export type SetRecipeActiveInput = { recipeId: number; isActive: boolean };
+
+/**
+ * 비활성화·다시 활성화(setRecipeActive)의 결과.
+ * - invalid_input: isActive가 참/거짓이 아니다
+ * - not_found: 그런 레시피가 없다
+ */
+export type SetRecipeActiveResult =
+  | { ok: true; isActive: boolean }
+  | { ok: false; reason: "invalid_input" | "not_found" };
+
+type Parsed<T> = { ok: true; value: T } | { ok: false; code: RecipeErrorCode };
+
+function fail(code: RecipeErrorCode): { ok: false; code: RecipeErrorCode } {
+  return { ok: false, code };
+}
+
+function isBlank(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === "string" && value.trim() === "")
+  );
+}
+
+/** 글자 하나. 앞뒤 공백을 지운다. 비어 있으면 required다. */
+function readRequiredText(value: unknown): Parsed<string> {
+  if (isBlank(value)) return fail("required");
+  if (typeof value !== "string") return fail("not_text");
+  return { ok: true, value: value.trim() };
+}
+
+/** 고르는 값 하나. 비어 있으면 required, 목록에 없으면 invalid_choice다. */
+function readChoice<T extends string>(
+  value: unknown,
+  choices: readonly T[],
+): Parsed<T> {
+  if (isBlank(value)) return fail("required");
+  const choice = choices.find((item) => item === value);
+  return choice === undefined
+    ? fail("invalid_choice")
+    : { ok: true, value: choice };
+}
+
+/** 숫자나 숫자 모양의 글자를 숫자로 읽는다. 비어 있으면 undefined, 읽을 수 없으면 NaN이다. */
+function toNumber(value: unknown): number | undefined {
+  if (isBlank(value)) return undefined;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return Number(value.trim());
+  return Number.NaN;
+}
+
+function readInteger(value: unknown, min: number): Parsed<number> {
+  const number = toNumber(value);
+  if (number === undefined) return fail("required");
+  if (!Number.isInteger(number)) return fail("not_integer");
+  if (number < min || number > INTEGER_MAX) return fail("out_of_range");
+  return { ok: true, value: number };
+}
+
+function readAmount(value: unknown): Parsed<number> {
+  const number = toNumber(value);
+  if (number === undefined) return fail("required");
+  if (!Number.isFinite(number)) return fail("not_number");
+  if (number <= 0 || number > AMOUNT_MAX) return fail("out_of_range");
+  const scaled = number * 10 ** AMOUNT_DECIMALS;
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-9) return fail("too_precise");
+  return { ok: true, value: number };
+}
+
+/** 선택 칸의 재료 id. 양의 정수나 그런 글자("12")다. */
+function readIngredientId(value: unknown): Parsed<number> {
+  if (isBlank(value)) return fail("required");
+  const number = typeof value === "string" ? Number(value.trim()) : value;
+  if (
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    number <= 0
+  ) {
+    return fail("unknown_ingredient");
+  }
+  return { ok: true, value: number };
+}
+
+/** 쿠팡 검색어. 비어 있으면 재료 이름이다 (Q10). */
+function readCoupangQuery(value: unknown, name: string): Parsed<string> {
+  if (isBlank(value)) return { ok: true, value: name };
+  if (typeof value !== "string") return fail("not_text");
+  return { ok: true, value: value.trim() };
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function normalizeName(name: string): string {
+  return name.trim();
+}
+
+/**
+ * 레시피 폼의 입력을 검사한다. 통과하면 저장할 값을, 아니면 항목별·재료 줄별 오류를 돌려준다.
+ * 한 항목에 오류는 하나만 나온다. 객체가 아닌 입력은 모든 항목이 빈 것으로 본다.
+ * known은 지금 DB에 있는 재료 전부다 (재료 id 확인, 분량을 정하는 재료인지, 새 재료 이름이 겹치는지에 쓴다).
+ */
+export function parseRecipeInput(
+  input: unknown,
+  known: readonly KnownIngredient[],
+): ParseRecipeResult {
+  const raw = recordOf(input);
+  const errors: RecipeFieldError[] = [];
+  const lineErrors: RecipeLineError[] = [];
+
+  const slot = readChoice(raw.slot, SLOTS);
+  if (!slot.ok) errors.push({ field: "slot", code: slot.code });
+
+  const name = readRequiredText(raw.name);
+  if (!name.ok) errors.push({ field: "name", code: name.code });
+  else if ([...name.value].length > RECIPE_NAME_MAX_LENGTH) {
+    errors.push({ field: "name", code: "too_long" });
+  }
+
+  // 간식은 주 단백질이 없다. 점심·저녁은 반드시 있다 (DB 제약 recipes_main_protein_by_slot_check와 같다).
+  let mainProtein: MainProtein | null = null;
+  if (slot.ok && slot.value === "snack") {
+    if (!isBlank(raw.mainProtein)) {
+      errors.push({ field: "mainProtein", code: "not_allowed" });
+    }
+  } else {
+    const parsed = readChoice(raw.mainProtein, MAIN_PROTEINS);
+    if (parsed.ok) mainProtein = parsed.value;
+    // 슬롯을 고르지 않았으면 "주 단백질을 골라 주세요"는 아직 띄우지 않는다. 고를 수 없는 값만 알린다.
+    else if (slot.ok || parsed.code === "invalid_choice") {
+      errors.push({ field: "mainProtein", code: parsed.code });
+    }
+  }
+
+  const kcal = readInteger(raw.kcal, 1);
+  if (!kcal.ok) errors.push({ field: "kcal", code: kcal.code });
+
+  const proteinG = readInteger(raw.proteinG, 0);
+  if (!proteinG.ok) errors.push({ field: "proteinG", code: proteinG.code });
+
+  const rawLines = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+  if (rawLines.length === 0) {
+    errors.push({ field: "ingredients", code: "required" });
+  }
+
+  const knownById = new Map(known.map((item) => [item.id, item]));
+  const knownNames = new Set(known.map((item) => normalizeName(item.name)));
+  const usedIds = new Set<number>();
+  const usedNewNames = new Set<string>();
+  const lines: ParsedRecipeLine[] = [];
+
+  rawLines.forEach((rawLine: unknown, line) => {
+    const before = lineErrors.length;
+    const lineError = (field: RecipeLineField, code: RecipeErrorCode) => {
+      lineErrors.push({ line, field, code });
+    };
+    const item = recordOf(rawLine);
+
+    if (item.kind === "new") {
+      const newName = readRequiredText(item.name);
+      if (!newName.ok) lineError("newName", newName.code);
+      else if (knownNames.has(newName.value)) {
+        lineError("newName", "name_taken");
+      } else if (usedNewNames.has(newName.value)) {
+        lineError("newName", "duplicate");
+      }
+      if (newName.ok) usedNewNames.add(newName.value);
+
+      const category = readChoice(item.category, INGREDIENT_CATEGORIES);
+      if (!category.ok) lineError("category", category.code);
+      const unit = readChoice(item.unit, INGREDIENT_UNITS);
+      if (!unit.ok) lineError("unit", unit.code);
+      const query = readCoupangQuery(
+        item.coupangQuery,
+        newName.ok ? newName.value : "",
+      );
+      if (!query.ok) lineError("coupangQuery", query.code);
+      const amount = readAmount(item.amount);
+      if (!amount.ok) lineError("amount", amount.code);
+
+      if (
+        lineErrors.length === before &&
+        newName.ok &&
+        category.ok &&
+        unit.ok &&
+        query.ok &&
+        amount.ok
+      ) {
+        lines.push({
+          kind: "new",
+          name: newName.value,
+          category: category.value,
+          unit: unit.value,
+          coupangQuery: query.value,
+          amount: amount.value,
+        });
+      }
+      return;
+    }
+
+    // kind가 "existing"이 아니거나 없는 줄은 재료를 고르지 않은 줄로 본다.
+    const id = readIngredientId(
+      item.kind === "existing" ? item.ingredientId : null,
+    );
+    if (!id.ok) {
+      lineError("ingredient", id.code);
+      return;
+    }
+    const ingredient = knownById.get(id.value);
+    if (ingredient === undefined) {
+      lineError("ingredient", "unknown_ingredient");
+      return;
+    }
+    if (usedIds.has(ingredient.id)) lineError("ingredient", "duplicate");
+    usedIds.add(ingredient.id);
+
+    // 단위가 없는 재료(N5의 고정 5개)만 분량 없이 들어간다. 나머지는 상시 재고여도 분량이 있어야 한다.
+    let amount: number | null = null;
+    if (ingredient.unit === null) {
+      if (!isBlank(item.amount)) lineError("amount", "not_allowed");
+    } else {
+      const parsed = readAmount(item.amount);
+      if (parsed.ok) amount = parsed.value;
+      else lineError("amount", parsed.code);
+    }
+
+    let coupangQuery: string | null = null;
+    if (item.coupangQuery !== undefined && item.coupangQuery !== null) {
+      const query = readCoupangQuery(item.coupangQuery, ingredient.name);
+      if (query.ok) coupangQuery = query.value;
+      else lineError("coupangQuery", query.code);
+    }
+
+    if (lineErrors.length === before) {
+      lines.push({
+        kind: "existing",
+        ingredientId: ingredient.id,
+        amount,
+        coupangQuery,
+      });
+    }
+  });
+
+  if (
+    errors.length > 0 ||
+    lineErrors.length > 0 ||
+    !slot.ok ||
+    !name.ok ||
+    !kcal.ok ||
+    !proteinG.ok
+  ) {
+    return { ok: false, errors, lineErrors };
+  }
+  return {
+    ok: true,
+    recipe: {
+      slot: slot.value,
+      name: name.value,
+      mainProtein,
+      kcal: kcal.value,
+      proteinG: proteinG.value,
+      lines,
+    },
+  };
+}
