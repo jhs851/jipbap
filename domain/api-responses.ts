@@ -12,6 +12,9 @@
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
+  ReleaseMealOutResult,
+  SaveMealOutResult,
+  SaveMealSwapResult,
 } from "./plan-change.ts";
 import type { WeekPlanView } from "./week-plan-view.ts";
 // 예상 못 한 오류(HTTP 500)의 본문은 v1 서버 액션의 값과 같은 UnexpectedFailure다.
@@ -104,4 +107,22 @@ export type RegenerateWeekPlanResponse =
 export type ConfirmWeekPlanResponse =
   | ConfirmWeekPlanResult
   | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/meals/{date}/{slot}/recipe` 교체 (B2-04, 4.4). 간식이 함께 바뀌면 snackChange에 들어 있다. */
+export type SaveMealSwapResponse =
+  | SaveMealSwapResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/meals/{date}/{slot}/out` 외식·스킵 표시 (B2-05, 4.5). */
+export type SaveMealOutResponse =
+  | SaveMealOutResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/meals/{date}/{slot}/out` 해제 (B2-05, 4.6). 본문이 없어 API 층 거절은 주소 값(400)뿐이다. */
+export type ReleaseMealOutResponse =
+  | ReleaseMealOutResult
+  | InvalidPathRejection
   | UnexpectedFailure;

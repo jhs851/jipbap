@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-03 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1 ~ 4.3(한 주 읽기, 새로 짜기, 확정). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-04 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1 ~ 4.4(한 주 읽기, 새로 짜기, 확정, 교체). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -283,6 +283,26 @@ POST /api/weeks/2026-11-23/plan/confirm   {}        (오늘 2026-12-02, 과거 �
 ```
 
 거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`, `not_recipe_cell`, `not_a_candidate`. 교체 후보 목록을 따로 읽는 API는 없다. 4.1의 `view`에 칸마다 들어 있다 (B2-04 1·3번: 후보가 없으면 빈 배열).
+
+**구현됨 (B2-04).** 코드: `app/api/meals/[date]/[slot]/recipe/route.ts`. 응답 타입 `SaveMealSwapResponse`.
+
+- 주소의 칸 값 검사(`app/api/meals/[date]/[slot]/meal-path.ts`의 `readMealPath`): 없는 날짜, `lunch | snack | dinner`가 아닌 끼니는 400 `invalid_input`. 4.5·4.6도 같은 검사를 쓴다.
+- **칸은 주소에서만 가져온다.** 본문에 `date`·`slot`을 넣어도 쓰지 않는다. 본문에서 쓰는 것은 `recipeId`뿐이다.
+- `recipeId`가 정수가 아니면 `data/`가 200 `invalid_input`으로 거절한다 (주소가 아니라 본문 항목이라서, 2.3).
+- 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단).
+
+```
+PUT /api/meals/2026-12-01/lunch/recipe   { "recipeId": 5 }
+→ 200 { "ok": true, "snackChange": null }
+(간식이 함께 바뀔 때)
+→ 200 { "ok": true, "snackChange": {
+    "from": { "id": <id>, "name": "셰이크 1스쿱 + 삶은 계란", "kcal": 190, "proteinG": 31 },
+    "to":   { "id": <id>, "name": "셰이크 2스쿱 + 바나나", "kcal": 340, "proteinG": 50 } } }
+PUT /api/meals/2026-12-06/lunch/recipe   (치팅 칸)
+→ 200 { "ok": false, "reason": "cheat_cell" }
+PUT /api/meals/2026-12-01/brunch/recipe
+→ 400 { "ok": false, "reason": "invalid_input" }
+```
 
 ### 4.5 `PUT /api/meals/{date}/{slot}/out` (외식·스킵 표시)
 

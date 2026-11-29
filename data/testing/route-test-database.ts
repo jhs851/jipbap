@@ -18,7 +18,9 @@ import {
   type WeekPlanSpec,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
+import { getRecipeListView } from "../recipes.ts";
 import { createSeededDatabase, restoreSeededState } from "./seeded-database.ts";
 
 /** 메뉴 이름으로 적은 한 주 (월~일, 하루는 [점심, 간식, 저녁]). 칸에는 메뉴 이름이나 "cheat" / "eat_out" / "skip"을 적는다. */
@@ -41,6 +43,8 @@ export type RouteTestDatabase = {
   readonly db: TestDatabase["db"];
   /** 메뉴 이름으로 적은 한 주를 규칙 검사 없이 넣는다 (db/testing/insert-week-plan.ts). */
   insertWeekPlan(spec: WeekPlanSpec): Promise<void>;
+  /** 그 슬롯에서 그 이름인 레시피의 id. 없으면 던진다. */
+  recipeId(slot: Slot, name: string): Promise<number>;
   /** 이 테스트 동안 앱의 DB에 닿지 못하게 한다 (500 unexpected 확인용). 다음 테스트에서 다시 붙는다. */
   disconnect(): void;
 };
@@ -86,6 +90,14 @@ export function setUpRouteTestDatabase(options: {
       return current().db;
     },
     insertWeekPlan: (spec) => insertWeekPlan(current().db, spec),
+    recipeId: async (slot, name) => {
+      const { groups } = await getRecipeListView(current().db);
+      const found = groups
+        .find((group) => group.slot === slot)
+        ?.recipes.find((recipe) => recipe.name === name);
+      if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
+      return found.id;
+    },
     disconnect: () => {
       connected = undefined;
     },
