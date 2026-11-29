@@ -507,6 +507,7 @@ GET /api/weeks/2026-12-07/shopping-list      (식단 없음 또는 초안뿐)
 - 주와 재료 id는 주소에서만 가져온다. 재료 id는 양의 정수를 10진 숫자로만 적은 값만 받고(`app/api/_shared/path-id.ts`의 `readPathId`. `"abc"`, `"0"`, `"1.5"`, `"012"`는 안 된다), 아니면 400 `invalid_input`이다. 5.4의 `{ingredientId}`도 같다. 그런 재료가 없으면 `data/`의 `unknown_ingredient`(200)다.
 - `haveAtHome`이 참/거짓이 아니면 `data/`가 200 `invalid_input`으로 거절한다.
 - 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단).
+- **그 주 목록에 없는 재료 (B2-06 6번, 2026-11-30 심바 결정 A)**: v1 B-17 5번 그대로 저장하고 `{ ok: true }`다(거절하지 않는다). 목록에는 보이지 않다가, 그 재료가 다시 식단에 들어오면(외식 해제 등) 체크된 채로 보인다. 없는 재료 id는 `unknown_ingredient`, 초안뿐인 주는 `no_confirmed_plan`이다. 대화 입력(10.7)의 장보기 체크는 따로 목록에 없는 품목을 `not_on_shopping_list`로 거절한다.
 
 ```
 PUT /api/weeks/2026-11-30/shopping-checks/<목살 id>   { "haveAtHome": true }

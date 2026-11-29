@@ -246,3 +246,60 @@ describe("그 밖의 거절", () => {
     expect(response.status).toBe(415);
   });
 });
+
+describe("B2-06 6번 (구현 뒤 추가된 조건, 심바 결정 A: v1 B-17 5번 그대로)", () => {
+  it("그 주 장보기 목록에 없는 재료도 체크하면 저장되고 ok다. 목록에는 보이지 않다가, 그 재료가 식단에 들어오면 체크된 채로 보인다", async () => {
+    // 목살이 드는 점심 세 끼를 외식으로 둔 확정 주: 목살은 목록에 없다
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: {
+        ...DAYS,
+        mon: ["eat_out", SNACK, "연어 구이 + 밥"],
+        tue: ["eat_out", SNACK, "연어 구이 + 밥"],
+        wed: ["eat_out", SNACK, "연어 구이 + 밥"],
+      },
+    });
+    const names = (await read(THIS_WEEK)).view.list?.categories
+      .flatMap((group) => group.items)
+      .map((item) => item.name);
+    expect(names).not.toContain("목살");
+    const pork = (await getRecipeFormIngredients(test.db)).find(
+      (ingredient) => ingredient.name === "목살",
+    );
+    if (pork === undefined) throw new Error("목살이 없다");
+
+    const response = await check(THIS_WEEK, pork.id, { haveAtHome: true });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    // 같은 체크를 두 번 보내도 같다
+    expect(
+      await (await check(THIS_WEEK, pork.id, { haveAtHome: true })).json(),
+    ).toEqual({ ok: true });
+
+    // 화요일 점심 외식을 풀어 목살이 든 메뉴가 들어오면 목살이 체크된 채로 보인다
+    const { DELETE: RELEASE } = await import(
+      "../../../../meals/[date]/[slot]/out/route.ts"
+    );
+    const { setRecipeActive, getRecipeListView } = await import(
+      "../../../../../../data/recipes.ts"
+    );
+    // 해제할 때 들어갈 점심을 "돼지 목살 구이 + 밥"만 남겨 목살이 들어오게 한다
+    const { groups } = await getRecipeListView(test.db);
+    for (const recipe of groups.find((group) => group.slot === "lunch")
+      ?.recipes ?? []) {
+      if (recipe.name !== "돼지 목살 구이 + 밥") {
+        await setRecipeActive(
+          { recipeId: recipe.id, isActive: false },
+          test.db,
+        );
+      }
+    }
+    const released = await RELEASE(
+      apiRequest("DELETE", "/api/meals/2026-12-01/lunch/out"),
+      routeParams({ date: "2026-12-01", slot: "lunch" }),
+    );
+    expect((await released.json()).ok).toBe(true);
+    expect(haveAtHomeOf(await read(THIS_WEEK), "목살")).toBe(true);
+  });
+});
