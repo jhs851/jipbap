@@ -323,6 +323,57 @@ describe("B2-10 1번: 탄수화물·지방을 넣어 추가한다 (v2 A4)", () =
   );
 });
 
+describe("B2-10 6번 (구현 뒤 추가된 조건, 경계): 탄수·지방의 양 끝과 바로 바깥", () => {
+  /** 상한은 DB 정수 칸의 최댓값이다 (칼로리·단백질과 같은 v1 규칙, API 문서(v2) 5.3). */
+  const UPPER = 2_147_483_647;
+
+  async function addWith(extra: Record<string, unknown>) {
+    return (await add({ ...(await drumstickInput()), ...extra })).json();
+  }
+
+  it.each([
+    ["하한 0", 0],
+    ["상한", UPPER],
+  ])(
+    "%s(%d)은 탄수·지방 모두 저장되고 그대로 읽힌다",
+    async (_label, value) => {
+      const body = await addWith({ carbG: value, fatG: value });
+      expect(body).toMatchObject({ ok: true });
+      const dinner = (await readList()).view.groups.find(
+        (group) => group.slot === "dinner",
+      );
+      expect(
+        dinner?.recipes.find((recipe) => recipe.id === body.recipeId),
+      ).toMatchObject({ carbG: value, fatG: value, carbFatEstimated: false });
+    },
+  );
+
+  it.each([
+    ["carbG", -1, "out_of_range"],
+    ["carbG", UPPER + 1, "out_of_range"],
+    ["carbG", 40.5, "not_integer"],
+    ["carbG", "40.5", "not_integer"],
+    ["fatG", -1, "out_of_range"],
+    ["fatG", UPPER + 1, "out_of_range"],
+    ["fatG", 40.5, "not_integer"],
+  ] as const)(
+    "%s %j는 저장되지 않고 그 항목에 %s가 온다",
+    async (field, value, code) => {
+      const before = await readList();
+      const other = field === "carbG" ? "fatG" : "carbG";
+      expect(await addWith({ [field]: value, [other]: 20 })).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [],
+        lineErrors: [],
+        carbFatErrors: [{ field, code }],
+        lineNutritionErrors: [],
+      });
+      expect(await readList()).toEqual(before);
+    },
+  );
+});
+
 describe("B2-26: 새 재료를 만들 때 영양 값과 출처를 함께 저장한다", () => {
   async function addWithNewIngredient(newLine: Record<string, unknown>) {
     const input = await drumstickInput();

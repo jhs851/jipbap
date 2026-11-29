@@ -555,7 +555,7 @@ POST /api/recipes/nutrition-estimate
   - 앱은 `carbFatEstimated`가 `true`면 "추정" 표시를 붙인다. 하루 합계에도 `estimated`가 온다 (4.1).
 - 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문에 `carbG`, `fatG`를 넣는다. 숫자나 숫자 모양의 글자, 비우면 `null`이나 빈 글자.
   - **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 값 없음이다.** v1 웹 레시피 폼은 이 두 항목을 보내지 않으므로 웹에서 칼로리만 고쳐도 지워지지 않는다 (B2-10 2번).
-  - 거절: `invalid_input`의 **새 항목 `carbFatErrors: [{ field: "carbG" | "fatG", code }]`** (`code`는 `not_integer`, `out_of_range`). v1 `errors`(RecipeField)와 따로 둔다. v1 웹 폼이 RecipeField마다 문구 표를 두고 있어 그 목록을 넓히면 웹이 깨지기 때문이다. `carbFatErrors`는 거절이면 늘 있다(빈 배열 포함). `errors`, `lineErrors`, `carbFatErrors` 셋 중 하나는 비어 있지 않다.
+  - 거절: `invalid_input`의 **새 항목 `carbFatErrors: [{ field: "carbG" | "fatG", code }]`** (`code`는 `not_integer`, `out_of_range`). **허용 범위 (B2-10 6번에서 적음)**: 0 이상 2,147,483,647 이하의 정수(경계 포함, 칼로리·단백질과 같은 v1 규칙: 상한은 DB 정수 칸의 최댓값). -1과 2,147,483,648은 `out_of_range`, 소수(`40.5`, `"40.5"`)는 반올림하지 않고 `not_integer`다. v1 `errors`(RecipeField)와 따로 둔다. v1 웹 폼이 RecipeField마다 문구 표를 두고 있어 그 목록을 넓히면 웹이 깨지기 때문이다. `carbFatErrors`는 거절이면 늘 있다(빈 배열 포함). `errors`, `lineErrors`, `carbFatErrors` 셋 중 하나는 비어 있지 않다.
 - 식단 생성·교체 후보·하루 판정에는 쓰지 않는다 (B2-10 4번, v2 Q10). 하루 합계는 B2-11에서 `WeekPlanView`에 더한다.
 
 ```
