@@ -315,7 +315,8 @@ describe("B-17: docs/api.md에 체크 저장 함수와 서버 액션 사용법�
 
   it("서버 액션: unexpected와 revalidatePath 대상", () => {
     expect(section).toContain('reason: "unexpected"');
-    expect(section).toContain('revalidatePath("/shopping")');
+    expect(section).toContain('if (result.ok) revalidatePath("/shopping");');
+    expect(section).not.toMatch(/^ {4}revalidatePath\("\/shopping"\);$/m);
   });
 });
 

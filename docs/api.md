@@ -1248,7 +1248,7 @@ export async function saveShoppingCheckAction(
 ): Promise<SaveShoppingCheckResult | UnexpectedFailure> {
   try {
     const result = await saveShoppingCheck(input);
-    revalidatePath("/shopping");
+    if (result.ok) revalidatePath("/shopping");   // 저장 성공일 때만 다시 그린다
     return result;
   } catch (error) {
     unstable_rethrow(error);                     // Next.js의 내부 신호는 삼키지 않는다 (docs/stack.md 12.2의 2번)
@@ -1259,6 +1259,7 @@ export async function saveShoppingCheckAction(
 ```
 
 - **`revalidatePath` 대상은 `/shopping` 하나다.** 체크는 식단 화면(`/`)에 보이지 않으므로 식단 화면은 갱신하지 않는다. 주는 주소의 값이라 경로 하나로 모든 주가 갱신된다.
+- **다시 그리는 것은 저장 성공(`ok: true`)일 때만이다.** 거절(`past_week` 등)은 DB를 바꾸지 않으므로 다시 그릴 것이 없다. 거절 때 다시 그리면, 날짜가 바뀐 뒤 누른 경우 화면이 오늘의 주로 넘어가 카드 안 거절 문구를 보일 자리가 사라진다 (F-07 E2E로 재현됨). `unexpected`도 다시 그리지 않는다.
 - **저장 실패 (V5)**: 예상 못 한 오류면 서버 액션이 `{ ok: false, reason: "unexpected" }`를 돌려준다. 화면은 오류 화면으로 바뀌지 않고, 3.5대로 품목을 원래 자리와 상태로 되돌린 뒤 그 카드 안에 1.9의 저장 실패 문구를 보인다. 규칙에 따른 거절(`past_week` 등)도 같은 자리에 보인다 (문구만 다르다).
 - 체크 직후 품목을 먼저 옮겨 보이는 것(3.5)은 화면의 일이다. 서버는 `ok: true` 뒤에 바뀐 목록을 다시 주지 않는다. 다시 그린 화면이 `getShoppingListView`로 저장된 상태를 받는다.
 
