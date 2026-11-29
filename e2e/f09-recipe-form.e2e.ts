@@ -373,23 +373,50 @@ test("F-09 8번(수정): 소고기 안심 + 밥의 수정 폼에서 슬롯은 �
   expect(result.violations).toEqual([]);
 });
 
-test("F-09 9번: 없는 레시피의 수정 주소로 들어오면 레시피를 찾을 수 없습니다가 보인다", async ({
+test("F-09 9번: 숫자인데 없는 레시피의 수정 주소로 들어오면 레시피를 찾을 수 없습니다가 보인다", async ({
   page,
 }) => {
-  for (const url of ["/recipes/9999", "/recipes/abc"]) {
-    await page.goto(url);
-    await expect(
-      main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
-    ).toBeVisible();
-    // 하단 탭에서 레시피가 지금 화면이다
-    await expect(
-      page
-        .getByRole("navigation", { name: "주요 화면" })
-        .getByRole("link", { name: "레시피" }),
-    ).toHaveAttribute("aria-current", "page");
-  }
+  await page.goto("/recipes/9999");
+  await expect(
+    main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
+  ).toBeVisible();
+  // 하단 탭에서 레시피가 지금 화면이다
+  await expect(
+    page
+      .getByRole("navigation", { name: "주요 화면" })
+      .getByRole("link", { name: "레시피" }),
+  ).toHaveAttribute("aria-current", "page");
   await main(page).getByRole("link", { name: "레시피 목록으로" }).click();
   await expect(page).toHaveURL(/\/recipes$/);
+});
+
+test("F-09 9번: 레시피 수정 주소의 id가 숫자가 아니면 HTTP 404로 일반 404 화면이 보인다 (2026-11-29 심바 결정)", async ({
+  page,
+}) => {
+  for (const url of ["/recipes/edit", "/recipes/abc", "/recipes/1.5"]) {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(404);
+    // 기존 응답 헤더(검색 엔진 제외)는 그대로다
+    expect(response?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "페이지를 찾을 수 없습니다",
+      }),
+    ).toBeVisible();
+    await expect(
+      main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
+    ).toHaveCount(0);
+    // 주소창은 들어온 주소 그대로다
+    await expect(page).toHaveURL(new RegExp(`${url.replace(".", "\\.")}$`));
+    // 하단 탭은 그대로 보이고, 레시피 아래 주소라 "레시피" 탭이 지금 화면이다 (2026-11-29 심바 결정)
+    const tabs = page.getByRole("navigation", { name: "주요 화면" });
+    await expect(tabs.getByRole("link")).toHaveCount(4);
+    await expect(tabs.getByRole("link", { name: "레시피" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
 });
 
 test("fe 공통 (4.3, 1.6): 레시피 폼의 입력·선택 칸은 안쪽 왼쪽 12, 오른쪽 48이고 화살표는 20px로 오른쪽 끝에서 12다", async ({
