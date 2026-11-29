@@ -180,7 +180,7 @@ test("F-09 3번: 칼로리를 비우고 저장하면 저장되지 않고 칼로�
   await expect(main(page).getByRole("alert")).toHaveText(
     "입력을 확인해 주세요. 고칠 곳이 1곳 있습니다.",
   );
-  await expect(page).toHaveURL(/\/recipes\/edit\?id=\d+$/);
+  await expect(page).toHaveURL(/\/recipes\/\d+$/);
 
   // 저장되지 않았다
   await page.goto("/recipes");
@@ -376,11 +376,7 @@ test("F-09 8번(수정): 소고기 안심 + 밥의 수정 폼에서 슬롯은 �
 test("F-09 9번: 없는 레시피의 수정 주소로 들어오면 레시피를 찾을 수 없습니다가 보인다", async ({
   page,
 }) => {
-  for (const url of [
-    "/recipes/edit?id=9999",
-    "/recipes/edit?id=abc",
-    "/recipes/edit",
-  ]) {
+  for (const url of ["/recipes/9999", "/recipes/abc"]) {
     await page.goto(url);
     await expect(
       main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
@@ -394,6 +390,56 @@ test("F-09 9번: 없는 레시피의 수정 주소로 들어오면 레시피를 
   }
   await main(page).getByRole("link", { name: "레시피 목록으로" }).click();
   await expect(page).toHaveURL(/\/recipes$/);
+});
+
+test("fe 공통: 옛 수정 주소(/recipes/edit?id=N)는 새 주소(/recipes/N)로 보내고, id가 없으면 레시피 목록으로 보낸다", async ({
+  page,
+}) => {
+  await openEdit(page, "점심", "소고기 안심 + 밥");
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  expect(id).toMatch(/^\d+$/);
+
+  await page.goto(`/recipes/edit?id=${id}`);
+  await expect(page).toHaveURL(new RegExp(`/recipes/${id}$`));
+  await expect(
+    main(page).getByRole("heading", { level: 1, name: "레시피 수정" }),
+  ).toBeVisible();
+
+  await page.goto("/recipes/edit?id=9999");
+  await expect(page).toHaveURL(/\/recipes\/9999$/);
+  await expect(
+    main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
+  ).toBeVisible();
+
+  await page.goto("/recipes/edit");
+  await expect(page).toHaveURL(/\/recipes$/);
+});
+
+test("fe 공통: 수정 주소에서도 하단 탭은 높이 56이고 레시피가 지금 화면이며, 다른 탭으로 갈 수 있다", async ({
+  page,
+}) => {
+  await openEdit(page, "점심", "소고기 안심 + 밥");
+  const tabs = page.getByRole("navigation", { name: "주요 화면" });
+  expect((await tabs.boundingBox())?.height).toBe(56);
+  await expect(tabs.getByRole("link", { name: "레시피" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  // 처음 들어와도(새로고침) 같다
+  await page.reload();
+  await expect(tabs.getByRole("link", { name: "레시피" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect((await tabs.boundingBox())?.height).toBe(56);
+
+  await tabs.getByRole("link", { name: "설정" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(tabs.getByRole("link", { name: "설정" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("F-09 공통: 분량 없는 재료는 분량 칸 대신 글자가 보이고, 고르기 전에 적던 분량이 있어도 저장된다", async ({
@@ -429,7 +475,7 @@ test("F-09 공통: 저장이 예상 못 한 오류로 실패하면 화면과 입
   const restore = await failSaves(page);
   await saveButton(page).click();
   await expect(main(page).getByRole("alert")).toHaveText(SAVE_FAILED);
-  await expect(page).toHaveURL(/\/recipes\/edit\?id=\d+$/);
+  await expect(page).toHaveURL(/\/recipes\/\d+$/);
   await expect(field(page, "칼로리")).toHaveValue("680");
   await expect(lineCards(page).last().getByLabel("양파 분량")).toHaveValue("1");
   await expect(saveButton(page)).toBeEnabled();
@@ -468,7 +514,7 @@ test("F-09 공통: 고친 것이 있을 때 취소하면 확인 창이 뜨고, �
   await expect(dialog).toBeVisible();
   await page.goBack();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/\/recipes\/edit\?id=\d+$/);
+  await expect(page).toHaveURL(/\/recipes\/\d+$/);
   await expect(field(page, "칼로리")).toHaveValue("999");
 
   // 버리기: 목록으로 돌아가고 저장되지 않았다. 다시 열면 저장된 값이다

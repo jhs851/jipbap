@@ -196,7 +196,7 @@ test("F-08 공통: 비활성화가 예상 못 한 오류로 실패하면 카드 
     .filter({ hasText: "식단에 쓰기" });
   await expect(activeCard.getByRole("alert")).toHaveText(SAVE_FAILED);
   // 화면은 그대로, 입력하던 값도 그대로, 활성 상태도 그대로
-  await expect(page).toHaveURL(/\/recipes\/edit\?id=\d+$/);
+  await expect(page).toHaveURL(/\/recipes\/\d+$/);
   await expect(main(page).getByLabel("이름")).toHaveValue(
     "제육볶음 + 밥 (고치는 중)",
   );

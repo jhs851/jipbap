@@ -1,58 +1,19 @@
-"use client";
+import { Suspense } from "react";
+import { CurrentTabBar } from "./current-tab-bar";
+import { TabBar } from "./tab-bar";
 
-import { BookOpen, Calendar, Settings, ShoppingBag } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-
-// 순서는 왼쪽부터 식단 / 장보기 / 레시피 / 설정 (docs/design.md 1.1)
-const TABS = [
-  { href: "/", label: "식단", Icon: Calendar },
-  { href: "/shopping", label: "장보기", Icon: ShoppingBag },
-  { href: "/recipes", label: "레시피", Icon: BookOpen },
-  { href: "/settings", label: "설정", Icon: Settings },
-] as const;
-
-// 화면에 딸린 주소(레시피 폼 등)에서도 그 화면의 탭이 지금 화면이다 (docs/design.md 1.1)
-function isCurrentScreen(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
+/**
+ * 하단 탭 (docs/design.md 1.1). 루트 레이아웃에 있어 모든 화면에 보인다.
+ *
+ * 경로에 빌드 때 알 수 없는 값이 있는 화면(레시피 수정 `/recipes/12`)에서는 지금 주소(usePathname)를 미리 만들어 두는
+ * 화면(정적 셸)에서 알 수 없어 그 부분이 멈춘다. 그래서 주소를 읽는 쪽을 <Suspense>로 감싸고, 기다리는 동안에는 지금 화면 표시만
+ * 없는 같은 막대를 보인다 (자리와 높이가 같아 화면이 흔들리지 않는다). 주소를 아는 화면에서는 기다리지 않는다
+ * (node_modules/next/dist/docs/01-app/03-api-reference/04-functions/use-pathname.md의 Cache Components).
+ */
 export function BottomTabs() {
-  const pathname = usePathname();
-
   return (
-    // 탭 막대의 스크린리더 이름은 "주요 화면" (docs/design.md 1.1)
-    <nav
-      aria-label="주요 화면"
-      className="sticky bottom-0 border-line border-t bg-canvas pb-safe-area"
-    >
-      {/* -mt-px: 지금 화면 막대가 위 테두리에 겹쳐 놓이고, 막대 높이가 테두리 포함 56px이 된다 */}
-      <ul className="-mt-px flex h-14">
-        {TABS.map(({ href, label, Icon }) => {
-          const isCurrent = isCurrentScreen(pathname, href);
-
-          return (
-            <li key={href} className="flex-1">
-              <Link
-                href={href}
-                aria-current={isCurrent ? "page" : undefined}
-                // 포커스 테두리는 안쪽에 그린다: 아래쪽과 양 끝이 화면 끝이다 (1.7)
-                className="pressable focus-inset relative flex h-full flex-col items-center justify-center gap-1 text-ink-muted text-micro aria-[current=page]:font-bold aria-[current=page]:text-accent"
-              >
-                {isCurrent && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-0 border-accent border-t-3"
-                  />
-                )}
-                <Icon aria-hidden="true" className="size-5" />
-                {label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <Suspense fallback={<TabBar pathname={null} />}>
+      <CurrentTabBar />
+    </Suspense>
   );
 }
