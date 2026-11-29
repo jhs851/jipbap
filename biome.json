@@ -13,7 +13,8 @@
       "!.claude",
       "!**/*.md",
       "!db/migrations",
-      "!mobile"
+      "!mobile",
+      "!extension"
     ]
   },
   "formatter": {
