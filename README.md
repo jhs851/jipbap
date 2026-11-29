@@ -238,12 +238,23 @@ pnpm db:prod:setup
 | 어디 | 무엇을 | 왜 |
 |---|---|---|
 | **Environment Variables** | 맨 위의 **Enable access to System Environment Variables**를 켠다 (켜져 있으면 그대로) | B-19 6번. 앱이 "Vercel에서 돈다"는 것을 `VERCEL` 변수로 알아야 테스트용 날짜 고정(`E2E_TODAY`)을 무시한다 (B-21 2번) |
-| **Environment Variables** | `DATABASE_URL`을 추가한다. Type은 **Secret**, 값은 운영용 프로젝트 Connect 창의 **Transaction pooler** 주소(포트 6543)이고 `[YOUR-PASSWORD]`를 운영용 비밀번호로 바꾼 것. 환경은 **Production만** 고른다 (Preview, Development는 끈다) | 앱이 읽는 주소는 이것 하나다. Preview에 운영 주소가 들어가면 시험 중인 코드가 운영 데이터를 바꾼다 (`docs/stack.md` 3.12) |
+| **Environment Variables** | `DATABASE_URL`을 **두 번** 추가한다. 이름은 같고 환경과 값이 다르다. Type은 둘 다 **Secret**. 아래 "`DATABASE_URL` 두 개 넣기"를 따른다 | 앱이 읽는 주소는 이것 하나다. 운영 배포(Production)는 운영용 DB를, 미리보기 배포(Preview)는 개발용 DB를 쓴다 (`docs/stack.md` 3.12, 심바 결정 2026-11-29). Preview에 운영 주소가 들어가면 시험 중인 코드가 운영 데이터를 바꾼다 |
 | **Environment Variables** | 목록에 `E2E_TODAY`가 **없는지** 본다. 넣지 않는다 | B-19 6번. 테스트 전용 값이다 |
 | **Environment Variables** | `DATABASE_URL_SESSION`은 넣지 않는다 | 앱은 이 변수를 읽지 않는다. 마이그레이션과 시드는 PC에서 5-2로 한다. 쓰지 않는 비밀을 늘리지 않는다 |
 | **Functions** | **Function Regions**에 Seoul(`icn1`)이 보이는지 본다 | 저장소의 `vercel.json`이 정한다. DB(Supabase 서울)와 같은 곳에서 돌게 하려는 것이다 (`docs/stack.md` 3.12) |
 | **Build and Deployment** | **Node.js Version**은 손대지 않는다 | `package.json`의 `engines`(26.x)가 이 설정보다 우선한다 |
 | **Deployment Protection** | 기본값(Standard Protection) 그대로 둔다 | 운영 주소(`….vercel.app`)는 로그인 없이 열린다. 배포마다 생기는 개별 주소와 미리보기만 Vercel 로그인을 요구한다. 이 앱의 접근 제한 없음(Q12)과 맞는다 |
+
+**`DATABASE_URL` 두 개 넣기** (헷갈리기 쉬우니 하나씩 넣고 저장한다)
+
+| 순서 | 환경 체크 | 값을 복사할 Supabase 프로젝트 | 복사할 주소 | 비밀번호 자리에 넣을 것 |
+|---|---|---|---|---|
+| 1 | **Production만** (Preview, Development 끔) | **운영용** 프로젝트 (5-1에서 만든 것) | Connect 창의 Transaction pooler (포트 6543) | 운영용 비밀번호 |
+| 2 | **Preview만** (Production, Development 끔) | **개발용** 프로젝트 (`.env.local`에 넣은 것) | Connect 창의 Transaction pooler (포트 6543). `.env.local`의 `DATABASE_URL` 값과 같다 | 개발용 비밀번호 |
+
+- Supabase 대시보드 왼쪽 위의 프로젝트 이름으로 지금 어느 프로젝트의 Connect 창인지 확인하고 복사한다. 브라우저 주소의 `/project/` 뒤 글자가 5-2에서 출력된 "대상 프로젝트"와 같으면 운영용이다.
+- 저장한 뒤 목록에서 `DATABASE_URL` 두 줄이 각각 Production, Preview로 표시되는지 본다. 한 줄에 Production과 Preview가 함께 붙어 있으면 잘못 넣은 것이다. 지우고 다시 넣는다.
+- Development 환경에는 넣지 않는다. PC의 개발 서버는 `.env.local`을 쓴다.
 
 `CRON_SECRET`은 지금 넣지 않는다 (B-22에서 한다).
 
@@ -264,7 +275,7 @@ pnpm db:prod:setup
    ```
 
    첫 명령은 `x-robots-tag: noindex, nofollow`, 둘째 명령은 `content="noindex, nofollow"`가 든 `<meta name="robots" …>` 줄을 출력해야 한다. `robots.txt`에는 `Disallow: /`가 없어야 한다.
-4. **설정 (B-19 6번)**: 5-4 표의 첫 줄과 셋째 줄 상태 그대로인지 한 번 더 본다.
+4. **설정 (B-19 6번)**: 5-4 표의 첫 줄(시스템 환경 변수 켜짐)과 셋째 줄(`E2E_TODAY` 없음) 상태 그대로인지, `DATABASE_URL`이 Production(운영용)과 Preview(개발용) 두 줄인지 한 번 더 본다.
 5. **빌드 로그**: Deployments > 그 배포 > Build Logs에서 Node.js 26과 pnpm 12가 쓰였는지 본다. 다른 버전이면 be에게 알려 준다 (아래 "배포에서 아직 확인하지 못한 것").
 
 #### 배포에서 아직 확인하지 못한 것
