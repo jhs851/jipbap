@@ -460,6 +460,7 @@ DELETE /api/remembered-meals/2026-12-11/lunch
   - 붙이지 않는 것: 개·모·봉·쪽·스쿱 품목(계란, 두부, 현미밥, 양파, 마늘, 숙주, 단백질 파우더), 상시 재고(`stock_check`), 저장된 검색어에 이미 무게가 있는 재료(예: `"닭가슴살 1kg"`. 숫자 뒤에 g·kg·그램·킬로가 오면 무게로 본다) (Q56 A).
   - **웹 장보기 화면의 링크는 v1 그대로다** (Q57 A). 그래서 B2-06 1번의 "웹과 같은 값"은 g 단위 품목의 `coupangUrl`을 뺀 나머지가 같다는 뜻이 됐다. 테스트가 그 둘을 비교한다.
   - 쿠팡 확장(5.1 위)도 이 API를 쓰므로 같은 검색어가 된다.
+- 모든 끼니가 외식·스킵인 확정 주(치팅 칸은 그대로)는 상시 재고 6개만 `stock_check`로 오고 합산 내역은 비어 있다. 묶음 3개는 빈 묶음도 들어 있다 (B2-06 6번).
 - 과거 주도 읽힌다 (`view.period === "past"`, 보기 전용). `today`·`period`·`weeksFromToday`는 앱용 API의 오늘로 정해진다.
 - **(B2-23·B2-34에서 더함) 품목마다 `coupangProduct`가 온다.** 재료에 쿠팡 상품을 저장해 두었으면(5.5) `{ url, unitAmount, fillQuantity }`, 아니면 `null`이다. `coupangUrl`(검색)은 저장해도 그대로 온다. 타입은 `ShoppingItemView.coupangProduct`(`domain/coupang-product.ts`의 `ShoppingCoupangProduct`).
   - `url`: 저장할 때 맞춘 상품 화면 주소 (5.5). `unitAmount`: 상품 1개의 양(그 재료의 단위). 단위가 없는 재료(김치 등)만 `null`.

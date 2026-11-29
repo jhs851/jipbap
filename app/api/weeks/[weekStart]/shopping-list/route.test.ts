@@ -410,3 +410,46 @@ describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~6번, v2 Q54~Q57
     );
   });
 });
+
+describe("B2-06 6번 (구현 뒤 추가된 조건): 모든 끼니가 외식·스킵인 확정 주", () => {
+  it("장보기에는 상시 재고 6개만 오고, 모두 재고 확인(stock_check)이며 합산 내역이 비어 있다", async () => {
+    const OUT = ["eat_out", "skip", "eat_out"] as const;
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: {
+        mon: OUT,
+        tue: OUT,
+        wed: OUT,
+        thu: OUT,
+        fri: OUT,
+        sat: OUT,
+        // 일요일 점심은 치팅 칸이라 외식·스킵으로 표시할 수 없다 (치팅은 재료가 없다)
+        sun: ["cheat", "skip", "eat_out"],
+      },
+    });
+
+    const { list } = (await read(THIS_WEEK)).view;
+    if (list === null) throw new Error("확정된 식단이 있어야 한다");
+    const items = list.categories.flatMap((group) => [...group.items]);
+    expect(items.map((item) => item.name).sort()).toEqual(
+      [
+        "고추장",
+        "김치",
+        "다진마늘",
+        "단백질 파우더",
+        "소금·후추",
+        "올리브유",
+      ].sort(),
+    );
+    for (const item of items) {
+      expect(item.kind, item.name).toBe("stock_check");
+      expect(item.usages, item.name).toEqual([]);
+    }
+    expect(list.categories.map((group) => group.category)).toEqual([
+      "protein",
+      "carb",
+      "veg_seasoning",
+    ]);
+  });
+});
