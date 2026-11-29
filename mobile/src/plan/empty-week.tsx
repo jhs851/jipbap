@@ -1,0 +1,50 @@
+import { StyleSheet, Text, View } from "react-native";
+import { font, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { PrimaryButton } from "../ui/primary-button";
+
+type EmptyWeekProps = {
+  past: boolean;
+  /** 새로 짜기 (F2-04에서 단다) */
+  onRegenerate?: () => void;
+};
+
+/**
+ * 식단 없는 주의 빈 화면 (docs/design-v2.md 2.10). 요약·끼니 자리에 온다.
+ * 이번·미래 주는 주 버튼 "새로 짜기", 과거 주는 버튼이 없다.
+ */
+export function EmptyWeek({ past, onRegenerate }: EmptyWeekProps) {
+  const colors = useColors();
+  return (
+    <View style={styles.container} testID="empty-week">
+      <Text
+        accessibilityRole="header"
+        style={[styles.title, { color: colors.ink }]}
+      >
+        {past ? "이 주에는 식단이 없습니다" : "이 주는 아직 식단이 없습니다"}
+      </Text>
+      <Text style={[styles.body, { color: colors.inkMuted }]}>
+        {past
+          ? "지난 주는 보기 전용이라 새로 짤 수 없습니다."
+          : "새로 짜기를 누르면 일주일 식단이 만들어집니다."}
+      </Text>
+      {!past && (
+        <View style={styles.button}>
+          <PrimaryButton label="새로 짜기" onPress={onRegenerate} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: "center",
+    paddingHorizontal: space.md,
+    paddingVertical: space.xl,
+    gap: space.xs,
+  },
+  title: { ...font.title2, textAlign: "center" },
+  body: { ...font.body, textAlign: "center" },
+  button: { alignSelf: "stretch", marginTop: space.lg - space.xs },
+});

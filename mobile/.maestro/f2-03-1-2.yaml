@@ -1,0 +1,32 @@
+# F2-03 1번·2번: 오늘이 2026-12-06(일)일 때 앱을 처음 열면 11.30 주, 일요일이 오늘로 골라져 있다.
+# 월요일(안심·2스쿱 바나나·목살)을 고르면 1,685 kcal / 161 g, 기준 충족. 다음 주로 한 번 → 12.7 ~ 12.13 주.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-03.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-03 1번 2번 처음 열면 오늘 주, 하루 합계, 다음 주
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주 · 확정됨"
+    timeout: 20000
+- assertVisible: '11.30\(월\) ~ 12.6\(일\)'
+- assertVisible:
+    text: "일 6 제외, 12월 6일 일요일, 오늘, 판정 제외"
+    selected: true
+- takeScreenshot: f2-03-2-sunday
+- tapOn: "월 30, 11월 30일 월요일, 기준 충족"
+- assertVisible:
+    text: "월 30, 11월 30일 월요일, 기준 충족"
+    selected: true
+- assertVisible: "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g"
+- assertVisible: '점심, 소고기 안심 \+ 밥, 650 kcal, 단백질 53 g'
+- assertVisible: '저녁, 돼지 목살 구이 \+ 밥, .*'
+- takeScreenshot: f2-03-1-monday
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주 · 초안"
+    timeout: 20000
+- assertVisible: '12.7\(월\) ~ 12.13\(일\)'
+- assertVisible:
+    text: "월 7, 12월 7일 월요일.*"
+    selected: true

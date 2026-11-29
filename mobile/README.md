@@ -40,3 +40,27 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 5. `npx eas-cli@27.11.0 build -p ios --profile development` — 처음에는 Apple 계정 로그인과 인증서·프로비저닝 프로파일 생성을 묻는다. 묻는 대로 Apple 계정으로 로그인하고 "EAS가 만들기"를 고른다. 번들 ID를 물으면 리더십이 정한 값을 넣는다.
 6. 빌드가 끝나면(무료 요금제는 대기가 길 수 있다) 터미널의 QR 코드 또는 주소를 아이폰 카메라로 열어 설치한다.
 7. 맥에서 `pnpm --filter mobile start`를 띄우고 아이폰에서 앱을 열면 Metro에 붙는다 (같은 와이파이).
+
+## Maestro 흐름 돌리기 (F2-03부터: 서버와 DB가 필요한 흐름)
+
+F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E(`pnpm e2e`)와 같은 DB(포트 54329)를 쓰므로 **동시에 돌리지 않는다** (`docs/api-v2.md` 7.2). 시작 전에 `lsof -nP -iTCP:3100 -iTCP:54329 -sTCP:LISTEN`으로 비어 있는지 본다.
+
+1. E2E용 DB: `pnpm e2e:db` (따로 띄워 둔다)
+2. 서버: `pnpm build` 뒤 `DATABASE_URL=… DATABASE_URL_SESSION=… E2E_TODAY=2026-12-06 pnpm start --port 3100` (주소 값은 `db/e2e/server-env.ts`, 흐름마다 오늘이 다르면 그 흐름 파일 머리말을 본다)
+3. 시작 상태: `node e2e/app-prepare/f2-03.ts`
+4. `maestro test mobile/.maestro/f2-03-1-2.yaml` (흐름마다 3번부터 다시)
+
+### 네이티브가 그대로일 때 새 빌드 없이 JS만 바꾼 시뮬레이터 앱 만들기
+
+EAS 시뮬레이터 빌드(`.app`)의 JS 번들만 바꿔 끼운다. 네이티브 모듈을 더한 변경에는 쓸 수 없다 (그때는 새 EAS 빌드).
+
+```sh
+cd mobile
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 npx expo export:embed --platform ios --dev false \
+  --entry-file node_modules/expo-router/entry.js --bundle-output <작업 폴더>/main.jsbundle --assets-dest <작업 폴더>
+<저장소>/node_modules/.pnpm/hermes-compiler@*/node_modules/hermes-compiler/hermesc/osx-bin/hermesc \
+  -emit-binary -O -out <작업 폴더>/main.hbc <작업 폴더>/main.jsbundle
+cp <작업 폴더>/main.hbc <복사한 app.app>/main.jsbundle && cp -R <작업 폴더>/assets/. <복사한 app.app>/assets/
+codesign --force --deep --sign - <복사한 app.app>
+xcrun simctl install <기기> <복사한 app.app>
+```

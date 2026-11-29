@@ -1,0 +1,47 @@
+# F2-03 3번·4번·5번: 초안인 주에만 7일 훑어보기. 7줄, 점심·저녁, 치팅·외식 표시, 상태 글자, 간식 없음. 접고 펼친다.
+# 확정된 주와 식단 없는 주에는 없다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-03.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-03 3번 4번 5번 초안 훑어보기
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주 · 확정됨"
+    timeout: 20000
+# 5번: 확정된 주에는 없다
+- assertNotVisible: "초안 훑어보기"
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주 · 초안"
+    timeout: 20000
+# 3번: 요일을 누르지 않은 채 7줄
+- assertVisible: "초안 훑어보기"
+- assertVisible: '월 12.7, 12월 7일 월요일, [^,]+(, [^,]+)?, 점심 제육볶음 \+ 밥, 저녁 연어 구이 \+ 밥'
+- assertVisible: '화 12.8, 12월 8일 화요일, .*'
+- assertVisible: '수 12.9, 12월 9일 수요일, 판정 제외, 점심 두부 김치찌개 \+ 밥, 저녁 외식'
+- takeScreenshot: f2-03-3-review-top
+- scrollUntilVisible:
+    element: '일 12.13, 12월 13일 일요일, 판정 제외, 점심 치팅밀, 저녁 닭가슴살 스테이크 \+ 밥'
+    direction: DOWN
+- assertVisible: '목 12.10, 12월 10일 목요일, .*'
+- assertVisible: '금 12.11, 12월 11일 금요일, .*'
+- assertVisible: '토 12.12, 12월 12일 토요일, .*'
+- assertNotVisible: '.*셰이크.*'
+- takeScreenshot: f2-03-3-review-bottom
+- scrollUntilVisible:
+    element: "초안 훑어보기"
+    direction: UP
+# 4번: 접으면 줄이 안 보이고 펼치면 다시 보인다
+- tapOn: "초안 훑어보기"
+- assertNotVisible: '월 12.7, 12월 7일 월요일, .*점심 제육볶음.*'
+- takeScreenshot: f2-03-4-folded
+- tapOn: "초안 훑어보기"
+- assertVisible: '월 12.7, 12월 7일 월요일, .*점심 제육볶음.*'
+# 5번: 식단 없는 주에는 없다
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "2주 뒤 · 식단 없음"
+    timeout: 20000
+- assertNotVisible: "초안 훑어보기"
+- assertVisible: "이 주는 아직 식단이 없습니다"

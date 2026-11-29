@@ -1,0 +1,45 @@
+import { Fragment } from "react";
+import { StyleSheet, View } from "react-native";
+import type { MealView } from "../../../domain/week-plan-view.ts";
+import { radius, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { MealRow } from "./meal-row";
+
+type MealGroupProps = {
+  meals: readonly MealView[];
+  readOnly: boolean;
+};
+
+/**
+ * 끼니 묶음 (docs/design-v2.md 2.6, 1.7 묶음 목록): 점심·간식·저녁 세 칸을 surface 바탕 둥근 사각형 하나에.
+ * 칸 사이 구분선은 가장 얇은 선이고 글자 시작점(왼쪽 16)부터 오른쪽 끝까지.
+ */
+export function MealGroup({ meals, readOnly }: MealGroupProps) {
+  const colors = useColors();
+  return (
+    <View style={[styles.group, { backgroundColor: colors.surface }]}>
+      {meals.map((meal, index) => (
+        <Fragment key={meal.slot}>
+          {index > 0 && (
+            <View
+              style={[styles.separator, { backgroundColor: colors.line }]}
+            />
+          )}
+          <MealRow meal={meal} readOnly={readOnly} />
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: {
+    marginHorizontal: space.md,
+    borderRadius: radius.group,
+    overflow: "hidden",
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: space.md,
+  },
+});

@@ -1,0 +1,52 @@
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { font, radius, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { FadePressable } from "./fade-pressable";
+
+type SecondaryButtonProps = {
+  label: string;
+  onPress: () => void;
+  /** 처리 중이면 이 글자와 처리 중 표시가 보이고 누를 수 없다 (1.7 "처리 중인 버튼") */
+  busyLabel?: string;
+  busy?: boolean;
+};
+
+/** 보조 버튼: 폭 전체, 높이 50, 바탕 surfaceMuted, 글자 accent headline (docs/design-v2.md 1.7). */
+export function SecondaryButton({
+  label,
+  onPress,
+  busyLabel,
+  busy = false,
+}: SecondaryButtonProps) {
+  const colors = useColors();
+  return (
+    <FadePressable
+      accessibilityRole="button"
+      accessibilityLabel={busy ? busyLabel : label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
+    >
+      <View style={styles.row}>
+        {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
+        <Text style={[styles.label, { color: colors.accent }]}>
+          {busy ? busyLabel : label}
+        </Text>
+      </View>
+    </FadePressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    alignSelf: "stretch",
+    minHeight: size.buttonLarge,
+    borderRadius: radius.control,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  label: { ...font.headline, textAlign: "center" },
+});
