@@ -11,7 +11,11 @@ import {
   SAVE_FAILED,
 } from "./plan-messages";
 import { usePlanNotices } from "./plan-notices-context";
-import { PLAN_WRITE_KEY, refreshAfterPlanWrite } from "./plan-refresh";
+import {
+  PLAN_WRITE_KEY,
+  refreshAfterPlanWrite,
+  whenNoPlanWrite,
+} from "./plan-refresh";
 import { markMealOut, releaseMealOut } from "./plan-writes";
 
 export type OutKind = "eat_out" | "skip";
@@ -98,9 +102,9 @@ export function useMealOutActions(weekStart: string) {
 
   return {
     markOut: (date: string, slot: Slot, kind: OutKind) =>
-      mark.mutate({ date, slot, kind }),
+      whenNoPlanWrite(queryClient, () => mark.mutate({ date, slot, kind })),
     releaseOut: (date: string, slot: Slot, kind: OutKind) =>
-      release.mutate({ date, slot, kind }),
+      whenNoPlanWrite(queryClient, () => release.mutate({ date, slot, kind })),
     /** 저장 중인 칸 ("…" 자리에 처리 중 표시) */
     savingMeal: pending,
   };
