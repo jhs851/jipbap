@@ -117,3 +117,32 @@ describe("B2-01 4번: 웹 E2E와 같은 방법(B-21)으로 오늘을 고정한�
     expect(await response.json()).toEqual({ ok: false, reason: "unexpected" });
   });
 });
+
+describe("B2-01 6번 (구현 뒤 추가된 조건): 연도가 넘어가는 주와 한국 자정 경계", () => {
+  it("서버가 UTC 2027-01-02 15:00(한국 2027-01-03 00:00)이면 오늘은 2027-01-03(일)이고 그 주의 월요일은 2026-12-28이다", async () => {
+    vi.setSystemTime(new Date("2027-01-02T15:00:00Z"));
+    expect(await (await GET(request())).json()).toEqual({
+      ok: true,
+      today: "2027-01-03",
+      weekStart: "2026-12-28",
+    });
+  });
+
+  it("1초 전(UTC 2027-01-02 14:59:59, 한국 2027-01-02 23:59:59)은 아직 2027-01-02(토)이고 주는 같다", async () => {
+    vi.setSystemTime(new Date("2027-01-02T14:59:59Z"));
+    expect(await (await GET(request())).json()).toEqual({
+      ok: true,
+      today: "2027-01-02",
+      weekStart: "2026-12-28",
+    });
+  });
+
+  it("다음 주는 2027-01-04다: 한국 2027-01-04 00:00(UTC 2027-01-03 15:00)이 되면 그 주의 월요일이 2027-01-04다", async () => {
+    vi.setSystemTime(new Date("2027-01-03T15:00:00Z"));
+    expect(await (await GET(request())).json()).toEqual({
+      ok: true,
+      today: "2027-01-04",
+      weekStart: "2027-01-04",
+    });
+  });
+});
