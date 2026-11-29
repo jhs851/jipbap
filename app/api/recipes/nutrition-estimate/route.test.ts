@@ -165,3 +165,103 @@ describe("B2-28 2번: 반영한 재료 값으로 계산한다", () => {
     });
   });
 });
+
+describe("B2-27 7번 (구현 뒤 추가된 조건): 계산의 경계", () => {
+  async function body(ingredients: unknown) {
+    const response = await estimate(ingredients);
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+
+  it("재료가 하나도 없으면 네 값 0과 빈 목록이다", async () => {
+    expect(await body([])).toEqual({
+      ok: true,
+      estimate: {
+        kcal: 0,
+        proteinG: 0,
+        carbG: 0,
+        fatG: 0,
+        noAmountIngredients: [],
+        noNutritionIngredients: [],
+      },
+    });
+  });
+
+  it.each([
+    ["분량 0", 0, "out_of_range"],
+    ["음수 분량", -100, "out_of_range"],
+    ["소수 셋째 자리", 0.005, "too_precise"],
+  ])(
+    "%s는 거절 사유 코드가 오고 계산하지 않는다 (레시피 폼의 분량 검사와 같다)",
+    async (_label, amount, code) => {
+      expect(
+        await body([
+          {
+            kind: "existing",
+            ingredientId: await ingredientId("등심"),
+            amount,
+          },
+        ]),
+      ).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        lineErrors: [{ line: 0, field: "amount", code }],
+        lineNutritionErrors: [],
+      });
+    },
+  );
+
+  it("아주 큰 분량(등심 10,000 g)은 큰 값 그대로다: 100 g당 309 / 18.60 / 0 / 24.45 × 100", async () => {
+    expect(
+      (
+        await body([
+          {
+            kind: "existing",
+            ingredientId: await ingredientId("등심"),
+            amount: 10000,
+          },
+        ])
+      ).estimate,
+    ).toMatchObject({ kcal: 30900, proteinG: 1860, carbG: 0, fatG: 2445 });
+  });
+
+  it("분량 상한(999,999.99 g)도 계산된다", async () => {
+    const result = await body([
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("등심"),
+        amount: 999_999.99,
+      },
+    ]);
+    // 309 × 9,999.9999 = 3,089,999.97 → 3,090,000
+    expect(result.estimate.kcal).toBe(3_090_000);
+  });
+
+  it("반올림 경계: 합계가 x.5면 올린다 (현미밥 1개당 175 / 3 / 39 / 1, 0.5개 → 87.5 / 1.5 / 19.5 / 0.5)", async () => {
+    const rice = await ingredientId("현미밥");
+    expect(
+      (await body([{ kind: "existing", ingredientId: rice, amount: 0.5 }]))
+        .estimate,
+    ).toMatchObject({ kcal: 88, proteinG: 2, carbG: 20, fatG: 1 });
+    expect(
+      (await body([{ kind: "existing", ingredientId: rice, amount: 1.5 }]))
+        .estimate,
+    ).toMatchObject({ kcal: 263, proteinG: 5, carbG: 59, fatG: 2 });
+  });
+
+  it("여러 줄의 소수 값도 다 더한 뒤 한 번 반올림한다 (등심 1.5 g 4.635 kcal + 계란 0.5개 34 kcal = 38.635 → 39)", async () => {
+    const result = await body([
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("등심"),
+        amount: 1.5,
+      },
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("계란"),
+        amount: 0.5,
+      },
+    ]);
+    expect(result.estimate.kcal).toBe(39);
+  });
+});
