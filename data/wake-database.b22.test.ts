@@ -113,6 +113,7 @@ describe("wakeDatabase", () => {
       "plan_items",
       "recipe_ingredients",
       "recipes",
+      "remembered_meals",
       "settings",
       "shopping_checks",
       "weekly_plans",

@@ -16,6 +16,7 @@ import {
   aiUnlockFailures,
   ingredients,
   recipes,
+  rememberedMeals,
   settings,
   weeklyPlans,
 } from "../../db/schema.ts";
@@ -47,6 +48,7 @@ export type WeekDays = Record<Weekday, DaySpec>;
  */
 async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
   await db.delete(aiUnlockFailures);
+  await db.delete(rememberedMeals);
   await db.delete(weeklyPlans);
   await db.delete(recipes);
   await db.delete(ingredients);

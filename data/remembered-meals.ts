@@ -1,0 +1,153 @@
+import "server-only";
+
+/**
+ * v2 4-B 기억해 둔 일정: 저장·읽기·지우기와, 식단을 처음 만들 때 반영하기 (B2-31·B2-32, domain/remembered-meal.ts).
+ * 서버 전용이다. 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다.
+ *
+ * - 기억해 두기(rememberMealOut)는 대화 입력의 적용(B2-21)이 부른다. 앱용 API로는 열지 않는다 (po 판단: 앱은 보고 지우기만).
+ * - 읽기와 지우기는 앱용 API로 연다 (docs/api-v2.md 4.8).
+ * - 반영(applyRememberedMeals)은 식단을 처음 만드는 두 길(새로 짜기 data/week-plan.ts, 일요일 초안 data/sunday-draft.ts)이
+ *   같은 트랜잭션 안에서 부른다.
+ */
+import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
+import type { Database } from "../db/database.ts";
+import { rememberedMeals } from "../db/schema.ts";
+import { isDateString, weekStartOf } from "../domain/date.ts";
+import type { FixedMeal, MealRef } from "../domain/plan.ts";
+import { SLOTS, type Slot } from "../domain/recipe.ts";
+import {
+  type ForgetRememberedMealResult,
+  type RememberedMeal,
+  type RememberMealOutResult,
+  rememberLockOf,
+  splitRememberedForPlan,
+} from "../domain/remembered-meal.ts";
+import type { Settings } from "../domain/settings.ts";
+import { getSettings } from "./settings.ts";
+import { getToday } from "./today.ts";
+import { loadSavedWeek, lockPlanWrites } from "./week-store.ts";
+
+export type RememberedMealOverrides = {
+  /** 오늘 (YYYY-MM-DD). 생략하면 서버의 오늘이다. */
+  today?: string;
+};
+
+function readTarget(input: unknown): MealRef | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { date, slot } = input as Record<string, unknown>;
+  if (!isDateString(date)) return null;
+  if (!SLOTS.some((known) => known === slot)) return null;
+  return { date, slot: slot as Slot };
+}
+
+/**
+ * 외식·스킵을 기억해 둔다 (B2-31 1·2·4·5번). input은 { date, slot, kind: "eat_out" | "skip" }이다.
+ * 같은 끼니를 다시 기억하면 바뀐다 (한 끼니에 한 줄). 식단 만들기와 줄을 세우려고 식단 쓰기 잠금을 잡는다.
+ * 지난 날짜의 기억(이제 쓸 일이 없는 것)은 이때 함께 치운다.
+ */
+export async function rememberMealOut(
+  input: unknown,
+  db: Database = getDb(),
+  overrides: RememberedMealOverrides = {},
+): Promise<RememberMealOutResult> {
+  const target = readTarget(input);
+  const kind = (input as { kind?: unknown } | null)?.kind;
+  if (target === null || (kind !== "eat_out" && kind !== "skip")) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  const today = overrides.today ?? (await getToday());
+
+  return db.transaction(async (tx): Promise<RememberMealOutResult> => {
+    await lockPlanWrites(tx);
+    const lock = rememberLockOf(target, today, await getSettings(tx));
+    if (lock !== null) return { ok: false, reason: lock };
+    const weekStart = weekStartOf(target.date);
+    if ((await loadSavedWeek(tx, weekStart)) !== null) {
+      return { ok: false, reason: "plan_exists" };
+    }
+    await tx.delete(rememberedMeals).where(lt(rememberedMeals.date, today));
+    await tx
+      .insert(rememberedMeals)
+      .values({ ...target, weekStart, kind, unappliedReason: null })
+      .onConflictDoUpdate({
+        target: [rememberedMeals.date, rememberedMeals.slot],
+        set: { kind, unappliedReason: null, createdAt: sql`now()` },
+      });
+    return { ok: true };
+  });
+}
+
+/** 기억 하나를 지운다 (B2-31 3번). 반영하지 못한 것(unappliedReason)도 지운다. 없던 끼니도 ok다. */
+export async function forgetRememberedMeal(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<ForgetRememberedMealResult> {
+  const target = readTarget(input);
+  if (target === null) return { ok: false, reason: "invalid_input" };
+  await db.delete(rememberedMeals).where(atMeal(target));
+  return { ok: true };
+}
+
+/** 그 주의 기억 전부. 날짜순, 같은 날은 점심·간식·저녁 순서다. */
+export async function getRememberedMeals(
+  weekStart: string,
+  db: Database = getDb(),
+): Promise<RememberedMeal[]> {
+  const rows = await db
+    .select({
+      date: rememberedMeals.date,
+      slot: rememberedMeals.slot,
+      kind: rememberedMeals.kind,
+      unappliedReason: rememberedMeals.unappliedReason,
+    })
+    .from(rememberedMeals)
+    .where(eq(rememberedMeals.weekStart, weekStart))
+    .orderBy(asc(rememberedMeals.date));
+  return rows.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot),
+  );
+}
+
+const SLOT_ORDER: readonly Slot[] = ["lunch", "snack", "dinner"];
+
+function atMeal(meal: MealRef) {
+  return and(
+    eq(rememberedMeals.date, meal.date),
+    eq(rememberedMeals.slot, meal.slot),
+  );
+}
+
+/**
+ * 그 주 식단을 처음 만들 때의 기억 (B2-32). 아직 반영 전인 기억을 고정 끼니로 돌려주고,
+ * 저장이 끝난 뒤 settle()을 부르면 반영한 기억은 지우고 반영하지 못한 기억에는 이유를 단다.
+ * 같은 트랜잭션 안에서 부른다. 생성이 거절돼 settle()을 부르지 않으면 기억은 그대로 남는다 (B2-32 4번).
+ */
+export async function loadRememberedForNewPlan(
+  tx: Database,
+  weekStart: string,
+  settings: Pick<Settings, "cheatWeekday" | "cheatSlot">,
+): Promise<{
+  fixedMeals: FixedMeal[];
+  unapplied: MealRef[];
+  settle: () => Promise<void>;
+}> {
+  const pending = (await getRememberedMeals(weekStart, tx)).filter(
+    (meal) => meal.unappliedReason === null,
+  );
+  const { fixedMeals, unapplied } = splitRememberedForPlan(pending, settings);
+  const settle = async () => {
+    for (const meal of fixedMeals) {
+      await tx.delete(rememberedMeals).where(atMeal(meal));
+    }
+    for (const meal of unapplied) {
+      await tx
+        .update(rememberedMeals)
+        .set({ unappliedReason: "cheat_cell" })
+        .where(atMeal(meal));
+    }
+  };
+  return { fixedMeals, unapplied, settle };
+}

@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -274,6 +274,7 @@ GET /api/weeks/abc/plan, /api/weeks/2026-12-01/plan(화요일)
 - 초안의 외식·스킵 칸은 새 식단에서도 남는다 (B2-03 2번, v1 Q8). 나머지 칸은 새로 채운다.
 - 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단). 난수 시드는 요청마다 새로 뽑는다 (앱은 시드를 보내지 않는다).
 - 결과에 식단은 없다. 이어서 4.1로 읽는다.
+- **기억해 둔 일정 (B2-32)**: 그 주에 식단이 없을 때(처음 만들 때)는 기억해 둔 외식·스킵(4.8)을 그 칸에 넣는다.
 - **평가 반영 (B2-14, v2 Q12·Q53)**: 새로 짜기는 메뉴별 평가 이력(4.7의 `getMenuRatingHistory`)을 생성에 넘긴다. 우선순위는 **맨 끝**(규칙 5 > 4 > 6 > 9 > 평가)이다.
   - 생성(`domain/generate-week-plan.ts`의 입력 `menuRatings`)은 지금처럼 규칙 5·4·6·9를 가장 잘 지키는 한 주를 찾은 뒤, **그와 같은 수준으로 규칙을 지키는 한 주들 가운데서만**(같은 규칙 4·6 단계, 규칙 9 초과가 그 이하, 최대 30개) 메뉴 무게에 비례해 하나를 고른다. 그래서 평가 때문에 다른 규칙을 덜 지키는 일은 없다 (B2-14 3번).
   - 메뉴 무게 = 2^(또 먹을래 − 별로), ±4에서 멈춤 (`domain/meal-rating.ts`의 `menuWeightsOf`). 별로 2번이면 그 메뉴가 나오는 한 주의 무게가 1/4이 된다. 무게는 0이 되지 않는다: **빈도만 바꾸고 빼지 않는다**. 레시피를 비활성화하지도 않는다 (B2-14 4번, Q12).
@@ -391,6 +392,46 @@ PUT /api/meals/2026-12-01/snack/rating    { "rating": "again" }
 → 200 { "ok": false, "reason": "snack_not_rated" }
 DELETE /api/meals/2026-12-01/dinner/rating
 → 200 { "ok": true }
+```
+
+### 4.8 기억해 둔 일정 (B2-31·B2-32, v2 4-B, Q30 B)
+
+**구현됨 (B2-31·B2-32).** 다음 주 식단이 아직 없을 때 대화로 말한 외식·스킵을 기억해 두었다가, 그 주 식단을 **처음** 만들 때 그 칸을 외식·스킵으로 둔다. 코드: `domain/remembered-meal.ts`, `data/remembered-meals.ts`, 표 `remembered_meals`(마이그레이션 `0009_remembered_meals.sql`).
+
+| API | 결과 |
+|---|---|
+| `GET /api/weeks/{weekStart}/remembered-meals` | `{ ok: true, view: RememberedMeal[] }` (`RememberedMealsResponse`). 날짜순, 같은 날은 점심·간식·저녁. 없으면 빈 배열 |
+| `DELETE /api/remembered-meals/{date}/{slot}` | `{ ok: true }` (`ForgetRememberedMealResponse`). 기억이 없던 끼니도 ok. 칸 모양이 틀리면 400 `invalid_input` |
+
+```ts
+type RememberedMeal = { date: string; slot: "lunch" | "snack" | "dinner"; kind: "eat_out" | "skip";
+                        unappliedReason: "cheat_cell" | null };   // null: 아직 반영 전
+```
+
+- **기억이 생기는 길은 대화 입력의 적용(B2-21)뿐이다** (po 판단: 앱은 보고 지우기만). 그래서 기억해 두기 API는 없고, 서버 함수 `rememberMealOut({ date, slot, kind }, db, { today })`를 B2-21이 부른다. 결과 `RememberMealOutResult`, 거절 사유:
+  - `invalid_input`: 모양이 틀림 (kind는 `eat_out`·`skip`만)
+  - `past_meal`: 오늘보다 앞의 끼니 (오늘의 끼니는 된다)
+  - `too_far_ahead`: 다음 주보다 뒤의 주 (**다음 주까지만 기억**, po 판단. 오늘이 월요일이면 다음 주 일요일까지)
+  - `plan_exists`: 그 주에 이미 식단(초안·확정)이 있음. 그때는 그 칸을 바로 외식·스킵으로 표시한다 (4.5)
+  - `cheat_cell`: 지금 설정의 치팅 칸
+  - 같은 끼니를 다시 기억하면 바뀐다 (한 끼니에 한 줄, B2-31 2번). 지난 날짜의 기억은 이때 함께 치운다.
+- **식단 읽기(4.1)와 따로 읽는다** (B2-31 6번, be 판단). 4.1의 `view` 모양을 바꾸지 않아 앱의 기존 화면·가짜 서버가 그대로이고, 식단 없음 화면만 이 API를 한 번 더 부르면 된다.
+- **반영 (B2-32)**: 그 주에 식단이 없는 상태에서 일요일 초안(10.4)이나 새로 짜기(4.2)가 식단을 만들 때, 아직 반영 전인 기억을 고정 끼니(규칙 7)로 넣는다. 같은 트랜잭션에서
+  - 반영한 기억은 지운다 (그 주의 기억은 빈다, B2-32 1·2번).
+  - 그사이 설정의 치팅 칸이 된 기억은 반영하지 않고(치팅이 이긴다) `unappliedReason: "cheat_cell"`을 달아 남긴다. 앱이 알리고(D2-19 3번) 사람이 지운다 (B2-32 3번).
+  - 생성이 거절되면 아무것도 저장하지 않고 기억도 그대로다 (B2-32 4번).
+  - 이미 식단이 있는 주를 다시 짜면 기억이 아니라 그 초안의 외식·스킵 칸이 남는다 (Q8 그대로). 일요일 초안은 이미 있는 주를 건드리지 않는다 (B2-32 2·5번).
+  - 일요일 초안의 결과(예약 작업 로그)에 `rememberedApplied`(반영 수)와 `rememberedUnapplied`(반영하지 못한 끼니)가 온다. 새로 짜기(4.2)의 결과 모양은 바꾸지 않았다 — 반영하지 못한 기억은 위 GET으로 본다.
+
+```
+(오늘 2026-12-06, 2026-12-07 주 식단 없음, B2-21이 2026-12-09 저녁 외식·2026-12-11 점심 스킵을 기억해 둠)
+GET /api/weeks/2026-12-07/remembered-meals
+→ 200 { "ok": true, "view": [ { "date": "2026-12-09", "slot": "dinner", "kind": "eat_out", "unappliedReason": null },
+                              { "date": "2026-12-11", "slot": "lunch", "kind": "skip", "unappliedReason": null } ] }
+DELETE /api/remembered-meals/2026-12-11/lunch
+→ 200 { "ok": true }
+(일요일 15시 초안이 만들어진 뒤) GET /api/weeks/2026-12-07/remembered-meals
+→ 200 { "ok": true, "view": [] }
 ```
 
 ## 5. 장보기, 레시피, 설정 (B2-06 ~ B2-08)
@@ -792,7 +833,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 흐름 (한 번 실행 = 다음 주 초안 하나):
 1. 다음 주 식단이 이미 있으면(초안이든 확정이든) 아무것도 하지 않는다 → `{ ok: true, created: false, reason: "already_exists" }` (Q29, B2-15 3·4번). Vercel은 드물게 같은 작업을 두 번 부르는데, 이 덕분에 두 번째는 첫 초안을 덮지 않는다 (5번).
 2. 싫어하는 재료 판정 `judgeDisliked({ dislikedText, recipes })`를 **DB 트랜잭션 밖에서** 부른다. 넘기는 것: 설정의 문장(5.4)과 활성 레시피마다 id·이름·끼니·재료 이름. 받는 것: `{ ok: true, excludedRecipeIds }` 또는 `{ ok: false }`(판정 실패). 문장이 비어 있거나 판정 함수가 없으면 부르지 않고 빼는 것 없이 만든다 (`judged: false`). 예약 작업 주소는 `ANTHROPIC_API_KEY`가 있으면 Claude 판정기(`createDislikedRecipeJudge`)를 넘기고, 없으면 판정 없이 만든다 (로그에 경고 한 줄). 판정기는 문장과 레시피를 프롬프트로 보내고 구조화 출력으로 id 목록을 받는다. 모델이 거절하거나 형식이 틀리면 `{ ok: false }`, 호출이 실패하면 예외 → 둘 다 판정 실패다.
-3. 트랜잭션 안에서 다시 "이미 있는가"를 본 뒤(판정을 기다리는 사이 심바가 손으로 짰을 수 있다), 뺄 레시피를 비활성으로 친 풀과 평가 이력(B2-14)으로 생성해 초안으로 저장한다 → `{ ok: true, created: true, missedDayCount, judged, excludedRecipeIds }`. 규칙 1·2·3·7·치팅 고정과 주 경계(규칙 2)는 생성이 지킨다 (2번).
+3. 트랜잭션 안에서 다시 "이미 있는가"를 본 뒤(판정을 기다리는 사이 심바가 손으로 짰을 수 있다), 뺄 레시피를 비활성으로 친 풀과 평가 이력(B2-14), 기억해 둔 일정(4.8, B2-32)으로 생성해 초안으로 저장한다 → `{ ok: true, created: true, missedDayCount, judged, excludedRecipeIds, rememberedApplied, rememberedUnapplied }`. 규칙 1·2·3·7·치팅 고정과 주 경계(규칙 2)는 생성이 지킨다 (2번).
 4. 생성이 거절되면 `{ ok: false, reason }`(`lunch_recipes_too_few` 등)이고 아무것도 저장하지 않는다. 그 주는 "식단 없음"으로 남고 심바가 새로 짜기(4.2)로 만들 수 있다 (8번). 수동 새로 짜기는 싫어하는 재료를 보지 않는다 (Q21 그대로).
 
 **예약 시각과 Vercel Hobby 제약** (Vercel 문서 "Cron Jobs" 2026-09-16, "Usage & Pricing" 2026-07-15, "Managing Cron Jobs" 2026-08-11, 2026-11-29 확인):

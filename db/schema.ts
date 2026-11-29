@@ -317,6 +317,46 @@ export const mealRatings = pgTable(
   ],
 ).enableRLS();
 
+/** 기억해 둔 일정의 종류와 반영하지 못한 이유 (domain/remembered-meal.ts와 같은 값). */
+const REMEMBERED_MEAL_KINDS = ["eat_out", "skip"] as const;
+const REMEMBERED_UNAPPLIED_REASONS = ["cheat_cell"] as const;
+
+/**
+ * v2 4-B 기억해 둔 일정 (B2-31, v2 Q30 B). 다음 주 식단이 없을 때 말한 외식·스킵을 그 주 식단을 처음 만들 때까지 둔다.
+ * 끼니(날짜·끼니)마다 하나다. 식단을 만들며 반영하면 지우고, 반영하지 못한 것은 unapplied_reason을 달아 남긴다 (B2-32).
+ * week_start는 date가 속한 주의 월요일이다 (주 단위로 읽고 지우기 위해 같이 둔다).
+ */
+export const rememberedMeals = pgTable(
+  "remembered_meals",
+  {
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot", { enum: SLOTS }).notNull(),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    kind: text("kind", { enum: REMEMBERED_MEAL_KINDS }).notNull(),
+    unappliedReason: text("unapplied_reason", {
+      enum: REMEMBERED_UNAPPLIED_REASONS,
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "remembered_meals_pk",
+      columns: [table.date, table.slot],
+    }),
+    check("remembered_meals_slot_check", isOneOf(table.slot, SLOTS)),
+    check(
+      "remembered_meals_kind_check",
+      isOneOf(table.kind, REMEMBERED_MEAL_KINDS),
+    ),
+    check(
+      "remembered_meals_unapplied_reason_check",
+      isOneOf(table.unappliedReason, REMEMBERED_UNAPPLIED_REASONS),
+    ),
+  ],
+).enableRLS();
+
 /**
  * AI 잠금 풀기의 틀린 시도 기록 (B2-16 7번, docs/api-v2.md 9.3). 10분 동안 10번 틀리면 그 뒤 잠금 풀기를 멈춘다.
  * 받은 코드는 남기지 않는다. 시각만 남기고, 10분이 지난 줄은 다음 시도 때 지운다.

@@ -24,6 +24,7 @@ import {
   type WeekPlanView,
 } from "../domain/week-plan-view.ts";
 import { getMenuRatingHistory, loadMealRatings } from "./meal-rating.ts";
+import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
@@ -110,16 +111,23 @@ export async function regenerateWeekPlan(
       return { ok: false, reason: "confirmed_week" };
     }
 
+    const settings = await getSettings(tx);
     const fixedMeals: FixedMeal[] = [];
     for (const item of saved?.plan.items ?? []) {
       if (item.kind === "eat_out" || item.kind === "skip") {
         fixedMeals.push({ date: item.date, slot: item.slot, kind: item.kind });
       }
     }
+    // 그 주를 처음 만들 때는 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
+    const remembered =
+      saved === null
+        ? await loadRememberedForNewPlan(tx, weekStart, settings)
+        : null;
+    fixedMeals.push(...(remembered?.fixedMeals ?? []));
     const generated = generateWeekPlan({
       weekStart,
       recipes: await loadRecipePool(tx),
-      settings: await getSettings(tx),
+      settings,
       fixedMeals,
       boundary: await loadWeekBoundary(tx, weekStart),
       seed,
@@ -129,6 +137,7 @@ export async function regenerateWeekPlan(
     if (!generated.ok) return generated;
 
     await replaceWeekItems(tx, generated.plan);
+    await remembered?.settle();
     return { ok: true, missedDayCount: generated.missedDays.length };
   });
 }

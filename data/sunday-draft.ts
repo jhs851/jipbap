@@ -21,6 +21,7 @@ import {
   type GenerateRefusal,
   generateWeekPlan,
 } from "../domain/generate-week-plan.ts";
+import type { MealRef } from "../domain/plan.ts";
 import {
   type DislikedJudgeRecipe,
   type DislikedRecipeJudge,
@@ -28,6 +29,7 @@ import {
   sundayDraftWeekOf,
 } from "../domain/sunday-draft.ts";
 import { getMenuRatingHistory } from "./meal-rating.ts";
+import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
@@ -66,6 +68,10 @@ export type SundayDraftResult =
       /** 판정을 했는가. false면 빼는 레시피 없이 만들었다. */
       judged: boolean;
       excludedRecipeIds: readonly number[];
+      /** 외식·스킵으로 반영한 기억해 둔 일정의 수 (B2-32). */
+      rememberedApplied: number;
+      /** 치팅 칸이라 반영하지 못한 기억 (B2-32 3번). 기억에는 이유가 달려 남는다. */
+      rememberedUnapplied: readonly MealRef[];
     }
   | {
       ok: true;
@@ -142,11 +148,14 @@ export async function createSundayDraft(
     if ((await loadSavedWeek(tx, weekStart)) !== null) {
       return { ok: true, created: false, weekStart, reason: "already_exists" };
     }
+    const settings = await getSettings(tx);
+    // 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
+    const remembered = await loadRememberedForNewPlan(tx, weekStart, settings);
     const generated = generateWeekPlan({
       weekStart,
       recipes: excludeRecipes(await loadRecipePool(tx), excludedRecipeIds),
-      settings: await getSettings(tx),
-      fixedMeals: [],
+      settings,
+      fixedMeals: remembered.fixedMeals,
       boundary: await loadWeekBoundary(tx, weekStart),
       seed,
       menuRatings: await getMenuRatingHistory(tx),
@@ -155,6 +164,7 @@ export async function createSundayDraft(
       return { ok: false, weekStart, reason: generated.reason };
     }
     await replaceWeekItems(tx, generated.plan);
+    await remembered.settle();
     return {
       ok: true,
       created: true,
@@ -162,6 +172,8 @@ export async function createSundayDraft(
       missedDayCount: generated.missedDays.length,
       judged: judgment.kind === "excluded",
       excludedRecipeIds,
+      rememberedApplied: remembered.fixedMeals.length,
+      rememberedUnapplied: remembered.unapplied,
     };
   });
 }

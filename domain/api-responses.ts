@@ -35,6 +35,10 @@ import type {
   RecipeFormIngredient,
   RecipeListView,
 } from "./recipe-pool-view.ts";
+import type {
+  ForgetRememberedMealResult,
+  RememberedMeal,
+} from "./remembered-meal.ts";
 import type { SettingsView } from "./settings.ts";
 import type { SaveSettingsResult } from "./settings-input.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
@@ -282,4 +286,18 @@ export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };
 export type EstimateRecipeNutritionResponse =
   | EstimateRecipeNutritionResult
   | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/weeks/{weekStart}/remembered-meals` 기억해 둔 일정 (B2-31, 4.8). 날짜순, 같은 날은 점심·간식·저녁. */
+export type RememberedMealsSuccess = ViewSuccess<readonly RememberedMeal[]>;
+
+export type RememberedMealsResponse =
+  | RememberedMealsSuccess
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/remembered-meals/{date}/{slot}` (B2-31, 4.8). */
+export type ForgetRememberedMealResponse =
+  | ForgetRememberedMealResult
+  | InvalidPathRejection
   | UnexpectedFailure;
