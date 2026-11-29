@@ -1,0 +1,104 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AssistantModelError } from "../assistant/proposal.ts";
+
+// B2-19: 대화 입력의 Claude 호출 모양. 실제 API는 부르지 않는다 (SDK의 messages.create를 가짜로 바꾼다).
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("./claude.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./claude.ts")>();
+  return {
+    ...actual,
+    getClaudeClient: () => ({ messages: { create } }),
+    logAiUsage: vi.fn(),
+  };
+});
+
+const { askClaudeAssistant } = await import("./assistant-model.ts");
+
+const REQUEST = {
+  system: "지시문",
+  tools: [
+    {
+      name: "propose_confirm_week",
+      description: "확정",
+      input_schema: { type: "object" as const, properties: {} },
+      strict: true,
+    },
+  ],
+  messages: [{ role: "user" as const, content: "문맥\n\n문장: 확정" }],
+};
+
+afterEach(() => {
+  create.mockReset();
+  vi.unstubAllEnvs();
+});
+
+describe("askClaudeAssistant", () => {
+  it("Opus 5.5, effort medium, max_tokens 16,000, 지시문 캐시로 부르고 도구 부르기를 꺼내 준다", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    const content = [
+      { type: "thinking", thinking: "", signature: "sig" },
+      {
+        type: "tool_use",
+        id: "toolu_1",
+        name: "propose_confirm_week",
+        input: { weekStart: "2026-12-07" },
+      },
+    ];
+    create.mockResolvedValue({
+      stop_reason: "tool_use",
+      content,
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
+
+    const reply = await askClaudeAssistant(REQUEST);
+
+    expect(create).toHaveBeenCalledWith({
+      model: "claude-opus-5-5",
+      max_tokens: 16_000,
+      output_config: { effort: "medium" },
+      system: [
+        { type: "text", text: "지시문", cache_control: { type: "ephemeral" } },
+      ],
+      tools: REQUEST.tools,
+      messages: REQUEST.messages,
+    });
+    expect(reply).toEqual({
+      stopReason: "tool_use",
+      // 다음 요청에 그대로 되돌려 보낸다 (생각 블록 포함)
+      content,
+      toolUses: [
+        {
+          id: "toolu_1",
+          name: "propose_confirm_week",
+          input: { weekStart: "2026-12-07" },
+        },
+      ],
+    });
+  });
+
+  it("키가 없으면 부르지 않고 AssistantModelError다", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(askClaudeAssistant(REQUEST)).rejects.toBeInstanceOf(
+      AssistantModelError,
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("AI 서비스 오류(SDK의 APIError)는 AssistantModelError로 바꾸고, 그 밖의 예외는 그대로 던진다", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    create.mockRejectedValueOnce(
+      new Anthropic.APIError(529, undefined, "overloaded", undefined),
+    );
+    await expect(askClaudeAssistant(REQUEST)).rejects.toBeInstanceOf(
+      AssistantModelError,
+    );
+
+    create.mockRejectedValueOnce(new TypeError("버그"));
+    await expect(askClaudeAssistant(REQUEST)).rejects.toBeInstanceOf(TypeError);
+  });
+});

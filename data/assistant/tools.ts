@@ -18,8 +18,8 @@ import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import type {
-  AssistantAction,
   AssistantActionPreview,
+  AssistantActionRequest,
 } from "../../domain/assistant-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
@@ -29,7 +29,7 @@ export type AssistantToolContext = {
   /** 앱용 API의 오늘 (getTodayForApi). */
   today: string;
   /** 같은 문장에서 이미 받아들인 줄. 새 줄은 이 줄들을 적용한 상태 위에서 미리 본다. */
-  pending: readonly AssistantAction[];
+  pending: readonly AssistantActionRequest[];
   db?: Database;
   /** 테스트에서 새로 짜기 시드를 고정할 때만. */
   seed?: () => number;
@@ -55,14 +55,17 @@ const WeekStartText = z
 const MealSlot = z.enum(["lunch", "snack", "dinner"]).describe("끼니");
 const PositiveId = z.number().int().positive();
 
+/** 할 일을 만들 때 쓰는 것: 새로 짜기 시드만. */
+type ToolActionContext = Pick<AssistantToolContext, "seed">;
+
 type ToolSpec<Schema extends z.ZodType> = {
   name: string;
   description: string;
   input: Schema;
   toAction: (
     input: z.infer<Schema>,
-    context: AssistantToolContext,
-  ) => AssistantAction;
+    context: ToolActionContext,
+  ) => AssistantActionRequest;
 };
 
 /** 도구 하나의 정의. 타입을 지운 모양으로 목록에 넣는다. */
@@ -70,7 +73,10 @@ type AssistantTool = {
   name: string;
   description: string;
   input: z.ZodType;
-  toAction: (input: unknown, context: AssistantToolContext) => AssistantAction;
+  toAction: (
+    input: unknown,
+    context: ToolActionContext,
+  ) => AssistantActionRequest;
 };
 
 function defineTool<Schema extends z.ZodType>(
@@ -92,7 +98,7 @@ const COMMON_NOTE =
 export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   defineTool({
     name: "propose_mark_meal_out",
-    description: `끼니 하나를 외식이나 스킵으로 표시하는 줄을 만든다 (기존 saveMealOut). 문장에 외식인지 굶는지(스킵)가 드러나지 않으면(예: 회식, 약속) kind를 null로 둔다. 치팅 칸은 cheat_cell로 거절된다. ${COMMON_NOTE}`,
+    description: `끼니 하나를 외식이나 스킵으로 표시하는 줄을 만든다 (기존 saveMealOut). 문장에 외식인지 굶는지(스킵)가 드러나지 않으면(예: 회식, 약속) kind를 null로 둔다. 식단이 아직 없는 다음 주의 끼니면 서버가 "기억해 두기" 줄(rememberMealOut)로 바꾼다. 치팅 칸은 cheat_cell, 지난 끼니는 past_week·past_meal, 식단이 없는 이번 주는 no_plan, 다음 주보다 뒤는 too_far_ahead로 거절된다. ${COMMON_NOTE}`,
     input: z
       .object({
         date: DateText,
@@ -112,13 +118,13 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_swap_meal",
-    description: `레시피 칸 하나를 그 칸의 교체 후보 레시피로 바꾸는 줄을 만든다 (기존 saveMealSwap). 후보가 아니면 not_a_candidate, 외식·스킵 칸이면 not_recipe_cell, 치팅 칸이면 cheat_cell로 거절된다. 간식이 함께 바뀔 수 있다. ${COMMON_NOTE}`,
+    description: `레시피 칸 하나를 그 칸의 교체 후보 레시피로 바꾸는 줄을 만든다 (기존 saveMealSwap). 사용자가 메뉴를 말하면 그 레시피 id를 그대로 넣는다(후보가 아니어도). 후보가 아니면 not_a_candidate, 후보가 없으면 no_candidates, 외식·스킵 칸이면 not_recipe_cell, 치팅 칸이면 cheat_cell로 거절된다. 간식이 함께 바뀔 수 있다. ${COMMON_NOTE}`,
     input: z
       .object({
         date: DateText,
         slot: MealSlot,
-        recipeId: PositiveId.describe(
-          "바꿔 넣을 레시피 id (그 칸의 교체 후보)",
+        recipeId: PositiveId.nullable().describe(
+          "바꿔 넣을 레시피 id. 메뉴를 말하지 않고 '다른 걸로'면 null (그 칸의 첫 교체 후보가 들어간다)",
         ),
       })
       .strict(),
@@ -218,18 +224,32 @@ export async function runAssistantTool(
   input: unknown,
   context: AssistantToolContext,
 ): Promise<AssistantToolResult> {
-  const tool = ASSISTANT_TOOLS.find((other) => other.name === name);
-  if (tool === undefined) return { ok: false, reason: "unknown_tool" };
-  const parsed = tool.input.safeParse(input);
-  if (!parsed.success) return { ok: false, reason: "invalid_input" };
-
-  const action = tool.toAction(parsed.data, context);
+  const parsed = parseAssistantToolCall(name, input, context);
+  if (!parsed.ok) return parsed;
   const previews = await previewAssistantActions(
-    [...context.pending, action],
+    [...context.pending, parsed.request],
     { today: context.today },
     context.db ?? getDb(),
   );
   const preview = previews.at(-1);
   if (preview === undefined) throw new Error("미리 보기 결과가 없다");
   return { ok: true, preview };
+}
+
+/** 도구 이름과 입력을 하려는 일 하나로 바꾼다. 미리 보지 않는다 (대화 루프가 쌓인 줄과 함께 미리 본다). */
+export function parseAssistantToolCall(
+  name: string,
+  input: unknown,
+  context: ToolActionContext,
+):
+  | { ok: true; request: AssistantActionRequest }
+  | { ok: false; reason: "unknown_tool" | "invalid_input" } {
+  const tool = ASSISTANT_TOOLS.find((other) => other.name === name);
+  if (tool === undefined) return { ok: false, reason: "unknown_tool" };
+  const parsed = tool.input.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "invalid_input" };
+  return {
+    ok: true,
+    request: tool.toAction(parsed.data, context),
+  };
 }

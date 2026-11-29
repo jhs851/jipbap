@@ -18,6 +18,7 @@ const empty: WeekSnapshot = {
   needs: [],
   checked: [],
   ratings: [],
+  remembered: [],
 };
 
 const salmon = { id: 9, name: "연어 구이 + 밥", kcal: 610, proteinG: 48 };
@@ -85,6 +86,7 @@ describe("B2-18 diffWeekSnapshots", () => {
       ],
       checks: [],
       ratings: [],
+      remembered: [],
     });
   });
 

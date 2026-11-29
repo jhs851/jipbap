@@ -1,18 +1,21 @@
-import { eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { ingredients } from "../../db/schema.ts";
+import { ingredients, recipes } from "../../db/schema.ts";
 import {
   type DaySpec,
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
-import type {
-  AssistantAction,
-  WeekChange,
+import {
+  type AssistantAction,
+  type AssistantActionRequest,
+  isResolvedAction,
+  type WeekChange,
 } from "../../domain/assistant-action.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import type { WeekPlanView } from "../../domain/week-plan-view.ts";
 import { saveMealRating } from "../meal-rating.ts";
+import { getRememberedMeals } from "../remembered-meals.ts";
 import { getShoppingListViewForApp } from "../shopping-list.ts";
 import {
   createSeededDatabase,
@@ -238,14 +241,155 @@ describe("B2-18 2번: 규칙을 어기는 줄은 기존 함수의 거절 사유�
       ),
     );
     expect(past.outcome).toEqual({ ok: false, reason: "past_week" });
+    // 오늘이 든 주(이번 주)에 식단이 없으면 no_plan (식단 없음, 먼저 새로 짜기. B2-19 8번)
     const none = previewOf(
+      await runAssistantTool(
+        "propose_mark_meal_out",
+        { date: THU, slot: "dinner", kind: "eat_out" },
+        context(),
+      ),
+    );
+    expect(none.outcome).toEqual({ ok: false, reason: "no_plan" });
+  });
+});
+
+describe("B2-19 8번 (v2 Q30 B): 식단이 없는 뒤 주의 외식·스킵은 기억해 두기 줄이 된다", () => {
+  it("다음 주에 식단이 없으면 remember_meal_out으로 정해지고, 기억 변화가 오며 DB에는 남지 않는다", async () => {
+    const result = await runAssistantTool(
+      "propose_mark_meal_out",
+      { date: "2026-12-09", slot: "dinner", kind: null },
+      context(),
+    );
+    const preview = previewOf(result);
+    expect(preview.action).toEqual({
+      type: "remember_meal_out",
+      date: "2026-12-09",
+      slot: "dinner",
+      kind: null,
+    });
+    expect(preview.outcome).toEqual({ ok: true });
+    expect(weekChangeOf(result)).toMatchObject({
+      weekStart: "2026-12-07",
+      status: null,
+      cells: [],
+      remembered: [
+        { date: "2026-12-09", slot: "dinner", before: null, after: "eat_out" },
+      ],
+    });
+    expect(await getRememberedMeals("2026-12-07", test.db)).toEqual([]);
+  });
+
+  it("다음 주보다 뒤의 주는 too_far_ahead (다음 주까지만 기억), 다음 주의 치팅 칸은 cheat_cell", async () => {
+    const far = previewOf(
+      await runAssistantTool(
+        "propose_mark_meal_out",
+        { date: "2026-12-16", slot: "dinner", kind: "eat_out" },
+        context(),
+      ),
+    );
+    expect(far.outcome).toEqual({ ok: false, reason: "too_far_ahead" });
+    const cheat = previewOf(
+      await runAssistantTool(
+        "propose_mark_meal_out",
+        { date: "2026-12-13", slot: "lunch", kind: "eat_out" },
+        context(),
+      ),
+    );
+    expect(cheat.outcome).toEqual({ ok: false, reason: "cheat_cell" });
+  });
+
+  it("다음 주에 식단이 있으면 기억이 아니라 바로 표시 줄이다", async () => {
+    await givenWeek({ weekStart: "2026-12-07" });
+    const preview = previewOf(
       await runAssistantTool(
         "propose_mark_meal_out",
         { date: "2026-12-09", slot: "dinner", kind: "eat_out" },
         context(),
       ),
     );
-    expect(none.outcome).toEqual({ ok: false, reason: "no_plan" });
+    expect(preview.action.type).toBe("mark_meal_out");
+    expect(preview.outcome).toEqual({ ok: true });
+  });
+
+  it("기억해 두기 줄을 고르지 않은 채(kind null) 적용하면 out_kind_not_chosen, 고르면 저장된다", async () => {
+    const action = {
+      type: "remember_meal_out",
+      date: "2026-12-09",
+      slot: "dinner",
+      kind: null,
+    } as const;
+    expect(
+      await test.db.transaction((tx) =>
+        runAssistantAction(tx, action, { today: TODAY, mode: "apply" }),
+      ),
+    ).toEqual({ ok: false, reason: "out_kind_not_chosen" });
+    expect(
+      await test.db.transaction((tx) =>
+        runAssistantAction(
+          tx,
+          { ...action, kind: "skip" },
+          { today: TODAY, mode: "apply" },
+        ),
+      ),
+    ).toEqual({ ok: true });
+    expect(await getRememberedMeals("2026-12-07", test.db)).toMatchObject([
+      { date: "2026-12-09", slot: "dinner", kind: "skip" },
+    ]);
+  });
+});
+
+describe('B2-19 3번: "다른 걸로" 교체 (recipeId null)', () => {
+  it("그 칸의 첫 교체 후보로 정해진다", async () => {
+    await givenWeek();
+    const tueLunch = (await view()).plan?.days[1]?.meals[0];
+    if (tueLunch?.kind !== "recipe") throw new Error("레시피 칸이 아니다");
+    const first = tueLunch.swapCandidates[0];
+    if (first === undefined) throw new Error("후보가 없다");
+
+    const preview = previewOf(
+      await runAssistantTool(
+        "propose_swap_meal",
+        { date: TUE, slot: "lunch", recipeId: null },
+        context(),
+      ),
+    );
+    expect(preview.action).toEqual({
+      type: "swap_meal",
+      date: TUE,
+      slot: "lunch",
+      recipeId: first.recipe.id,
+    });
+    expect(preview.outcome).toMatchObject({ ok: true });
+  });
+
+  it("후보가 없으면 no_candidates, 치팅 칸은 cheat_cell, 외식 칸은 not_recipe_cell, 식단 없는 칸은 no_plan", async () => {
+    // 활성 점심 레시피를 두부 김치찌개 하나만 남기면 화요일 점심(두부 김치찌개)의 교체 후보가 없다
+    await givenWeek({ days: { wed: ["제육볶음 + 밥", BANANA_2, "eat_out"] } });
+    await test.db
+      .update(recipes)
+      .set({ isActive: false })
+      .where(
+        and(
+          eq(recipes.slot, "lunch"),
+          notInArray(recipes.name, ["두부 김치찌개 + 밥"]),
+        ),
+      );
+    const cases: [string, string, string][] = [
+      [TUE, "lunch", "no_candidates"],
+      [SUN, "lunch", "cheat_cell"],
+      [WED, "dinner", "not_recipe_cell"],
+      ["2026-12-09", "lunch", "no_plan"],
+    ];
+    for (const [date, slot, reason] of cases) {
+      const preview = previewOf(
+        await runAssistantTool(
+          "propose_swap_meal",
+          { date, slot, recipeId: null },
+          context(),
+        ),
+      );
+      expect(preview.outcome, `${date} ${slot}`).toEqual({ ok: false, reason });
+    }
   });
 });
 
@@ -307,7 +451,7 @@ describe("B2-18 3번: 도구는 저장하지 않고 바뀌는 칸·합계·장�
     expect(weekChangeOf(result).cells[0]?.after?.kind).toBe("eat_out");
 
     const outcome = await test.db.transaction((tx) =>
-      runAssistantAction(tx, previewOf(result).action, {
+      runAssistantAction(tx, resolved(previewOf(result).action), {
         today: TODAY,
         mode: "apply",
       }),
@@ -563,7 +707,10 @@ describe("B2-18 5번: 새로 짜기 미리 보기의 메뉴가 적용 때 저장
 
     // B2-21의 적용과 같은 길: 같은 줄을 기존 함수로, 이번에는 커밋한다
     const outcome = await test.db.transaction((tx) =>
-      runAssistantAction(tx, preview.action, { today: TODAY, mode: "apply" }),
+      runAssistantAction(tx, resolved(preview.action), {
+        today: TODAY,
+        mode: "apply",
+      }),
     );
     expect(outcome).toEqual(preview.outcome);
 
@@ -588,7 +735,7 @@ describe("B2-18 5번: 새로 짜기 미리 보기의 메뉴가 적용 때 저장
           cell.after?.recipe?.name ?? cell.after?.kind ?? "";
       }
       await test.db.transaction((tx) =>
-        runAssistantAction(tx, previewOf(result).action, {
+        runAssistantAction(tx, resolved(previewOf(result).action), {
           today: TODAY,
           mode: "apply",
         }),
@@ -780,3 +927,9 @@ describe("B2-18 경계: 상태와 값의 끝", () => {
     expect(weekChangeOf(result).cells).toHaveLength(1);
   });
 });
+
+/** 미리 본 줄을 적용용 할 일로 꺼낸다 (정해지지 않은 줄이면 테스트 실패). */
+function resolved(request: AssistantActionRequest): AssistantAction {
+  if (!isResolvedAction(request)) throw new Error("정해지지 않은 줄이다");
+  return request;
+}

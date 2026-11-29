@@ -16,6 +16,7 @@ import { createRecipeLookup } from "../../domain/recipe-lookup.ts";
 import { buildShoppingList } from "../../domain/shopping-list.ts";
 import { toMealRecipeView } from "../../domain/week-plan-view.ts";
 import { loadMealRatings } from "../meal-rating.ts";
+import { getRememberedMeals } from "../remembered-meals.ts";
 import { getSettings } from "../settings.ts";
 import {
   loadCheckedIngredientIds,
@@ -29,6 +30,9 @@ export async function loadWeekSnapshot(
   weekStart: string,
 ): Promise<WeekSnapshot> {
   const saved = await loadSavedWeek(tx, weekStart);
+  const remembered = (await getRememberedMeals(weekStart, tx)).map(
+    ({ date, slot, kind }) => ({ date, slot, kind }),
+  );
   if (saved === null) {
     return {
       weekStart,
@@ -38,6 +42,7 @@ export async function loadWeekSnapshot(
       needs: [],
       checked: [],
       ratings: [],
+      remembered,
     };
   }
   const recipes = await loadRecipePool(tx);
@@ -102,5 +107,6 @@ export async function loadWeekSnapshot(
     needs,
     checked,
     ratings,
+    remembered,
   };
 }

@@ -11,6 +11,7 @@
  */
 
 import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
+import type { CreateAssistantProposalResult } from "./assistant-action.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
   RemoveCoupangProductResult,
@@ -303,6 +304,16 @@ export type UnlockAiResponse =
 
 /** `GET /api/ai-lock/status` (B2-16, 9.1). Authorization: Bearer <unlockKey>를 보낸다. */
 export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
+
+/**
+ * `POST /api/assistant/proposals` 문장 → 할 일 목록 (B2-19, 10.7). Authorization: Bearer <unlockKey>를 보낸다.
+ * 저장하지 않는다. 잠금을 풀지 않았으면 403 ai_locked, 본문 모양이 틀리면 400 invalid_input (AI를 부르지 않는다).
+ */
+export type AssistantProposalResponse =
+  | CreateAssistantProposalResult
+  | (ApiLayerRejection & { reason: "ai_locked" })
+  | WriteRequestRejection
+  | UnexpectedFailure;
 
 /** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). */
 export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };

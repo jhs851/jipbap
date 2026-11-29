@@ -25,6 +25,7 @@ import type {
   SaveMealSwapResult,
 } from "./plan-change.ts";
 import type { Slot } from "./recipe.ts";
+import type { RememberMealOutResult } from "./remembered-meal.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { MealRecipeView } from "./week-plan-view.ts";
 
@@ -39,6 +40,8 @@ import type { MealRecipeView } from "./week-plan-view.ts";
  * - confirm_week: confirmWeekPlan.
  * - set_shopping_check: saveShoppingCheck. 그 주 장보기 목록에 있는 품목만 받는다.
  * - rate_meal: saveMealRating. rating이 null이면 clearMealRating(지우기).
+ * - remember_meal_out: rememberMealOut (B2-31). 식단이 아직 없는 다음 주의 외식·스킵을 기억해 둔다 (v2 Q30 B, B2-19 8번).
+ *   kind가 null이면 mark_meal_out과 같다: 미리 보기는 외식으로, 고르지 않은 채 적용하면 거절.
  */
 export type AssistantAction =
   | {
@@ -63,18 +66,37 @@ export type AssistantAction =
       ingredientId: number;
       haveAtHome: boolean;
     }
-  | { type: "rate_meal"; date: string; slot: Slot; rating: MealRating | null };
+  | { type: "rate_meal"; date: string; slot: Slot; rating: MealRating | null }
+  | {
+      type: "remember_meal_out";
+      date: string;
+      slot: Slot;
+      kind: "eat_out" | "skip" | null;
+    };
 
 export type AssistantActionType = AssistantAction["type"];
+
+/**
+ * 도구가 만든 "하려는 일" (B2-19). 미리 보기 트랜잭션 안에서 그때의 상태로 할 일 한 줄(AssistantAction)로 정해진다.
+ * - swap_meal의 recipeId가 null이면 "다른 걸로": 그 칸의 첫 교체 후보로 정한다. 후보가 없으면 no_candidates.
+ * - mark_meal_out의 칸이 오늘이 든 주보다 뒤이고 그 주에 식단이 없으면 remember_meal_out으로 정한다 (v2 Q30 B).
+ *   오늘이 든 주에 식단이 없으면 그대로 두어 no_plan(식단 없음, 먼저 새로 짜기)이 된다 (B2-19 8번).
+ * 그 밖은 할 일 그대로다.
+ */
+export type AssistantActionRequest =
+  | Exclude<AssistantAction, { type: "swap_meal" }>
+  | { type: "swap_meal"; date: string; slot: Slot; recipeId: number | null };
 
 /**
  * 할 일 단계에서 더해진 거절 (기존 함수의 거절 사유에 없는 것만).
  * - out_kind_not_chosen: 외식·스킵을 고르지 않은 줄(kind null)을 적용하려 함 (v2 Q43 B).
  * - not_on_shopping_list: 그 주 장보기 목록에 없는 품목을 체크하려 함 (B2-20 3번).
+ * - no_candidates: "다른 걸로" 교체인데 그 칸의 교체 후보가 없음 (B2-19 3번).
  */
 export type AssistantActionRefusal =
   | "out_kind_not_chosen"
-  | "not_on_shopping_list";
+  | "not_on_shopping_list"
+  | "no_candidates";
 
 /** 할 일 한 줄을 돌린 결과. 기존 함수의 결과 그대로이고, 위 거절 두 개만 더해졌다. */
 export type AssistantActionOutcome =
@@ -86,10 +108,20 @@ export type AssistantActionOutcome =
   | SaveShoppingCheckResult
   | SaveMealRatingResult
   | ClearMealRatingResult
+  | RememberMealOutResult
   | { ok: false; reason: AssistantActionRefusal };
 
+/** 하려는 일이 이미 정해진 할 일인가 ("다른 걸로" 교체가 아님). 적용(B2-21)은 정해진 할 일만 받는다. */
+export function isResolvedAction(
+  request: AssistantActionRequest,
+): request is AssistantAction {
+  return request.type !== "swap_meal" || request.recipeId !== null;
+}
+
 /** 할 일이 건드리는 주 (그 주의 월요일). */
-export function weekStartOfAction(action: AssistantAction): string {
+export function weekStartOfAction(
+  action: AssistantAction | AssistantActionRequest,
+): string {
   switch (action.type) {
     case "regenerate_week":
     case "confirm_week":
@@ -132,6 +164,12 @@ export type WeekSnapshot = {
   checked: readonly { ingredientId: number; name: string }[];
   /** 칸의 지금 레시피에 붙은 평가 (화면에 보이는 평가). */
   ratings: readonly { date: string; slot: Slot; rating: MealRating }[];
+  /** 기억해 둔 일정 (B2-31). 식단이 없는 주에만 생긴다. */
+  remembered: readonly {
+    date: string;
+    slot: Slot;
+    kind: "eat_out" | "skip";
+  }[];
 };
 
 export type CellChange = {
@@ -176,6 +214,13 @@ export type WeekChange = {
     slot: Slot;
     before: MealRating | null;
     after: MealRating | null;
+  }[];
+  /** 기억해 둔 일정의 변화 (B2-31). null은 기억 없음. */
+  remembered: readonly {
+    date: string;
+    slot: Slot;
+    before: "eat_out" | "skip" | null;
+    after: "eat_out" | "skip" | null;
   }[];
 };
 
@@ -297,6 +342,27 @@ function diffRatings(before: WeekSnapshot, after: WeekSnapshot) {
   return changes;
 }
 
+function diffRemembered(before: WeekSnapshot, after: WeekSnapshot) {
+  const was = new Map(before.remembered.map((item) => [cellKey(item), item]));
+  const now = new Map(after.remembered.map((item) => [cellKey(item), item]));
+  const order = [...after.remembered, ...before.remembered].map(cellKey);
+  const keys = [...new Set(order)];
+  const changes: WeekChange["remembered"][number][] = [];
+  for (const key of keys) {
+    const a = was.get(key);
+    const b = now.get(key);
+    if (a?.kind === b?.kind) continue;
+    const ref = (b ?? a) as { date: string; slot: Slot };
+    changes.push({
+      date: ref.date,
+      slot: ref.slot,
+      before: a?.kind ?? null,
+      after: b?.kind ?? null,
+    });
+  }
+  return changes;
+}
+
 /**
  * 한 주의 앞뒤 상태를 비교한다. 바뀐 것이 없으면 null이다.
  * 같은 주의 스냅숏 두 개를 넘긴다 (주가 다르면 넘긴 쪽의 실수다).
@@ -322,13 +388,15 @@ export function diffWeekSnapshots(
     shopping: diffNeeds(before, after),
     checks: diffChecks(before, after),
     ratings: diffRatings(before, after),
+    remembered: diffRemembered(before, after),
   };
   const empty =
     change.status === null &&
     cells.length === 0 &&
     change.shopping.length === 0 &&
     change.checks.length === 0 &&
-    change.ratings.length === 0;
+    change.ratings.length === 0 &&
+    change.remembered.length === 0;
   return empty ? null : change;
 }
 
@@ -337,8 +405,58 @@ export function diffWeekSnapshots(
  * 앱의 확인 화면이 그릴 값이라 domain/에 둔다 (앱이 import type 한다).
  */
 export type AssistantActionPreview = {
-  action: AssistantAction;
+  /** 성공한 줄은 정해진 할 일이다 (교체의 recipeId가 숫자, 뒤 주의 외식이 기억해 두기로). 거절된 줄은 받은 그대로일 수 있다. */
+  action: AssistantActionRequest;
   outcome: AssistantActionOutcome;
   /** 이 줄 때문에 바뀐 주들 (이 줄 바로 앞 상태와 비교). 바뀐 것이 없으면 빈 배열. */
   change: readonly WeekChange[] | null;
 };
+
+// ── 문장 하나의 할 일 목록 (B2-19, docs/api-v2.md 10.7) ──────────────────────
+
+/**
+ * 줄에 붙는 안내 코드.
+ * - choose_out_kind: 외식인지 스킵인지 문장에 없어 확인 화면에서 골라야 한다 (v2 Q43 B). kind가 null인 줄이다.
+ * - swapped_meals_may_change: 예외 뒤에 서버가 붙인 "나머지 새로 짜기" 줄이다. 교체해 둔 끼니도 바뀐다 (v2 Q9 B).
+ *   오늘보다 앞선 날은 그대로다 (v2 Q61 A).
+ */
+export type AssistantLineNotice = "choose_out_kind" | "swapped_meals_may_change";
+
+export type AssistantProposalLine = {
+  /** 목록 안에서만 쓰는 이름 (line-1, line-2, …). 화면의 줄 키. */
+  id: string;
+  preview: AssistantActionPreview;
+  notices: readonly AssistantLineNotice[];
+};
+
+/**
+ * 줄이 되지 못한 것 (사유).
+ * - 기존 함수와 할 일 단계의 거절 사유 (cheat_cell, past_week, no_plan, not_a_candidate, no_candidates, too_far_ahead, …)
+ * - not_understood: 날짜나 끼니를 알아듣지 못함 (B2-19 7번). 할 일도 사유도 없을 때도 이것이다
+ * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29, 질문은 B2-30이 맡을 때까지)
+ * 가리키는 칸이나 주가 있으면 함께 온다. quote는 AI가 짚은 문장 조각(not_understood·out_of_scope만).
+ */
+export type AssistantProposalNote = {
+  reason:
+    | Extract<AssistantActionOutcome, { ok: false }>["reason"]
+    | "not_understood"
+    | "out_of_scope";
+  date: string | null;
+  slot: Slot | null;
+  weekStart: string | null;
+  quote: string | null;
+};
+
+export type AssistantProposal = {
+  lines: readonly AssistantProposalLine[];
+  notes: readonly AssistantProposalNote[];
+};
+
+/**
+ * 문장 → 할 일 목록의 결과. 저장하지 않는다.
+ * - too_many_steps: AI 호출 4번(B2-17 상한) 안에 끝나지 않음
+ * - ai_failed: AI 서비스 오류·거절·키 없음. 기존 화면으로 할 수 있다 (D2-12 2번)
+ */
+export type CreateAssistantProposalResult =
+  | { ok: true; proposal: AssistantProposal }
+  | { ok: false; reason: "too_many_steps" | "ai_failed" };

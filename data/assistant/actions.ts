@@ -20,18 +20,25 @@ import {
   type AssistantAction,
   type AssistantActionOutcome,
   type AssistantActionPreview,
+  type AssistantActionRequest,
   diffWeekSnapshots,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
-import { isWeekStart } from "../../domain/date.ts";
+import { isDateString, isWeekStart, weekStartOf } from "../../domain/date.ts";
+import type { Slot } from "../../domain/recipe.ts";
 import { releaseMealOut, saveMealOut, saveMealSwap } from "../meal-change.ts";
 import { clearMealRating, saveMealRating } from "../meal-rating.ts";
+import { rememberMealOut } from "../remembered-meals.ts";
 import {
   getShoppingListViewForApp,
   saveShoppingCheck,
 } from "../shopping-list.ts";
-import { confirmWeekPlan, regenerateWeekPlan } from "../week-plan.ts";
-import { lockPlanWrites } from "../week-store.ts";
+import {
+  confirmWeekPlan,
+  getWeekPlanView,
+  regenerateWeekPlan,
+} from "../week-plan.ts";
+import { loadSavedWeek, lockPlanWrites } from "../week-store.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 난수 시드의 범위 (data/week-plan.ts와 같은 32비트 부호 없는 정수). */
@@ -124,6 +131,20 @@ export async function runAssistantAction(
       }
       return saveShoppingCheck(input, tx, at);
     }
+    case "remember_meal_out": {
+      if (action.kind === null && options.mode === "apply") {
+        return { ok: false, reason: "out_kind_not_chosen" };
+      }
+      return rememberMealOut(
+        {
+          date: action.date,
+          slot: action.slot,
+          kind: action.kind ?? "eat_out",
+        },
+        tx,
+        at,
+      );
+    }
     case "rate_meal":
       if (action.rating === null) {
         return clearMealRating(
@@ -138,6 +159,78 @@ export async function runAssistantAction(
         at,
       );
   }
+}
+
+type Resolved =
+  | { ok: true; action: AssistantAction }
+  | { ok: false; outcome: Extract<AssistantActionOutcome, { ok: false }> };
+
+/** "다른 걸로" 교체: 그 칸의 첫 교체 후보 (화면의 교체 시트 맨 위와 같다). */
+async function resolveAnySwap(
+  tx: Database,
+  target: { date: string; slot: Slot },
+  today: string,
+): Promise<Resolved> {
+  if (!isDateString(target.date)) {
+    return { ok: false, outcome: { ok: false, reason: "invalid_input" } };
+  }
+  const view = await getWeekPlanView(weekStartOf(target.date), tx, { today });
+  if (view.period === "past") {
+    return { ok: false, outcome: { ok: false, reason: "past_week" } };
+  }
+  const meal = view.plan?.days
+    .flatMap((day) => day.meals)
+    .find((other) => other.date === target.date && other.slot === target.slot);
+  if (meal === undefined) {
+    return { ok: false, outcome: { ok: false, reason: "no_plan" } };
+  }
+  if (meal.kind === "cheat") {
+    return { ok: false, outcome: { ok: false, reason: "cheat_cell" } };
+  }
+  if (meal.kind !== "recipe") {
+    return { ok: false, outcome: { ok: false, reason: "not_recipe_cell" } };
+  }
+  const first = meal.swapCandidates[0];
+  if (first === undefined) {
+    return { ok: false, outcome: { ok: false, reason: "no_candidates" } };
+  }
+  return {
+    ok: true,
+    action: {
+      type: "swap_meal",
+      date: target.date,
+      slot: meal.slot,
+      recipeId: first.recipe.id,
+    },
+  };
+}
+
+/**
+ * 하려는 일을 지금 상태(tx)로 할 일 한 줄로 정한다 (domain/assistant-action.ts의 AssistantActionRequest).
+ * B2-21의 적용은 정해진 할 일만 받으므로 이 단계를 거치지 않는다.
+ */
+async function resolveRequest(
+  tx: Database,
+  request: AssistantActionRequest,
+  today: string,
+): Promise<Resolved> {
+  if (request.type === "swap_meal") {
+    if (request.recipeId !== null) {
+      return { ok: true, action: { ...request, recipeId: request.recipeId } };
+    }
+    return resolveAnySwap(tx, request, today);
+  }
+  if (request.type === "mark_meal_out" && isDateString(request.date)) {
+    const weekStart = weekStartOf(request.date);
+    if (
+      weekStart > weekStartOf(today) &&
+      (await loadSavedWeek(tx, weekStart)) === null
+    ) {
+      // 식단이 아직 없는 뒤 주: 기억해 두기 (v2 Q30 B). 다음 주보다 뒤면 rememberMealOut이 too_far_ahead로 거절한다
+      return { ok: true, action: { ...request, type: "remember_meal_out" } };
+    }
+  }
+  return { ok: true, action: request };
 }
 
 /** 미리 보기를 마치고 트랜잭션을 되돌리기 위해 던지는 값. 바깥으로 나가지 않는다. */
@@ -155,7 +248,7 @@ class PreviewRollback extends Error {
  * 줄의 날짜·주가 틀린 모양이어도 예외가 아니라 그 함수의 invalid_input 거절이다.
  */
 export async function previewAssistantActions(
-  actions: readonly AssistantAction[],
+  actions: readonly AssistantActionRequest[],
   options: { today: string },
   db: Database = getDb(),
 ): Promise<AssistantActionPreview[]> {
@@ -183,7 +276,17 @@ export async function previewAssistantActions(
         );
       let before = await snapshotAll();
       const previews: AssistantActionPreview[] = [];
-      for (const action of actions) {
+      for (const request of actions) {
+        const resolved = await resolveRequest(tx, request, options.today);
+        if (!resolved.ok) {
+          previews.push({
+            action: request,
+            outcome: resolved.outcome,
+            change: null,
+          });
+          continue;
+        }
+        const { action } = resolved;
         const outcome = await runAssistantAction(tx, action, {
           today: options.today,
           mode: "preview",

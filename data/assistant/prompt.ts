@@ -1,0 +1,135 @@
+import "server-only";
+
+/**
+ * T1 대화 입력의 지시문(시스템 프롬프트)과 문맥 (B2-19, docs/api-v2.md 10.7). 서버 전용이다.
+ *
+ * - 지시문은 늘 같은 글자다 (도구 정의와 함께 프롬프트 캐시의 앞부분). 날짜·식단 같은 바뀌는 값은 넣지 않는다.
+ * - 문맥(오늘, 보고 있는 주, 그 주의 칸과 교체 후보, 활성 레시피)은 사용자 메시지에 붙인다.
+ * - 날짜를 문장에서 고르는 일은 AI가 하지만, 날짜표를 문맥으로 줘서 계산을 맡기지 않는다 (Q44: 요일만 말하면 보고 있는 주).
+ */
+import type { Database } from "../../db/database.ts";
+import {
+  addDays,
+  weekDates,
+  weekdayOf,
+  weekStartOf,
+} from "../../domain/date.ts";
+import type { Slot } from "../../domain/recipe.ts";
+import type { Weekday } from "../../domain/settings.ts";
+import { getRecipeListView } from "../recipes.ts";
+import { getWeekPlanView } from "../week-plan.ts";
+
+/** 바꾸지 않는다: 바꾸면 캐시가 다시 쓰인다. 바꿀 때는 테스트의 예시 문장도 함께 본다. */
+export const ASSISTANT_SYSTEM = [
+  "너는 집밥 식단 앱의 대화 입력이다. 사용자 한 사람의 한국어 문장을 받아, 앱이 할 일을 도구로 제안한다.",
+  "도구는 저장하지 않는다. 네가 부른 도구의 결과가 확인 화면의 줄이 되고, 사용자가 확인해야 저장된다.",
+  "",
+  "할 일 고르기",
+  "- 문장에 든 일마다 도구를 하나씩 부른다. 여러 개를 한 번에 불러도 된다.",
+  "- 외식·회식·약속·굶기처럼 끼니를 비우는 말은 propose_mark_meal_out이다.",
+  "  - 밖에서 사 먹는다(외식, 배달, 밖에서 먹음): kind eat_out.",
+  "  - 먹지 않는다(굶음, 안 먹음, 건너뜀, 스킵): kind skip.",
+  "  - 회식, 약속, 모임처럼 외식인지 굶는지 문장에 없으면 kind null. 짐작해서 고르지 않는다.",
+  "- 끼니를 다른 메뉴로 바꾸는 말은 propose_swap_meal이다. 메뉴를 말하면 그 레시피 id를 넣고(교체 후보가 아니어도 그대로), '다른 걸로'처럼 메뉴를 말하지 않으면 recipeId null.",
+  "- 외식·스킵 칸을 다시 집밥으로 돌리는 말(집에서 먹을래)은 propose_release_meal_out이다.",
+  "- 예외(외식·스킵) 뒤에 나머지를 새로 짜는 일은 서버가 알아서 붙인다. 그 때문에 propose_regenerate_week를 부르지 않는다. 사용자가 다시 짜 달라고 직접 말할 때만 부른다.",
+  "- 장보기 품목이 집에 있다는 말은 propose_shopping_check, 먹은 끼니가 좋았다·별로였다는 말은 propose_rate_meal이다.",
+  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(설정, 레시피 고치기, 질문, 주문 등)은 report_unhandled(reason out_of_scope)로 알린다.",
+  "",
+  "날짜 고르기 (문맥의 날짜표만 쓴다. 직접 계산하지 않는다)",
+  "- 요일만 말하면 '보고 있는 주'의 그 요일이다.",
+  "- '이번 주', '다음 주'는 오늘이 든 주를 기준으로 한다. '오늘', '내일', '어제'도 오늘 기준이다.",
+  "- 끼니를 말하지 않았을 때: 회식·술자리·저녁 약속은 저녁(dinner), 점심 약속은 점심(lunch). 그 밖에는 정할 수 없는 것이다.",
+  "- 간식(snack)은 사용자가 간식이라고 말할 때만 쓴다.",
+  "",
+  "도구를 다 부른 뒤에는 짧게 끝낸다. 사용자에게 보여 줄 긴 답은 쓰지 않는다. 거절된 도구 결과(reason)는 그대로 두면 서버가 사용자에게 알린다. 다른 칸이나 다른 메뉴로 바꿔서 다시 시도하지 않는다.",
+].join("\n");
+
+const WEEKDAY_NAMES: Record<Weekday, string> = {
+  mon: "월",
+  tue: "화",
+  wed: "수",
+  thu: "목",
+  fri: "금",
+  sat: "토",
+  sun: "일",
+};
+
+const SLOT_NAMES: Record<Slot, string> = {
+  lunch: "점심",
+  snack: "간식",
+  dinner: "저녁",
+};
+
+function dateTable(label: string, weekStart: string): string {
+  const days = weekDates(weekStart)
+    .map((date) => `${WEEKDAY_NAMES[weekdayOf(date)]} ${date}`)
+    .join(", ");
+  return `${label}: ${days}`;
+}
+
+export type AssistantContextInput = {
+  today: string;
+  /** 앱에서 보고 있는(마지막으로 본) 주의 월요일 (Q44). */
+  viewedWeek: string;
+  /** 앱에서 고른 요일의 날짜. 없으면 null. */
+  selectedDay: string | null;
+};
+
+/** 사용자 메시지 앞에 붙일 문맥. 보고 있는 주의 칸·교체 후보와 활성 레시피 목록이 든다. */
+export async function buildAssistantContext(
+  input: AssistantContextInput,
+  db: Database,
+): Promise<string> {
+  const { today, viewedWeek, selectedDay } = input;
+  const thisWeek = weekStartOf(today);
+  const view = await getWeekPlanView(viewedWeek, db, { today });
+  const recipeList = await getRecipeListView(db);
+
+  const lines: string[] = [
+    `오늘: ${today} (${WEEKDAY_NAMES[weekdayOf(today)]})`,
+    dateTable("이번 주(오늘이 든 주)", thisWeek),
+    dateTable("다음 주", addDays(thisWeek, 7)),
+    dateTable("보고 있는 주", viewedWeek),
+    `고른 요일: ${selectedDay ?? "없음"}`,
+    "",
+  ];
+
+  if (view.plan === null) {
+    lines.push("보고 있는 주의 식단: 없음");
+  } else {
+    lines.push(
+      `보고 있는 주의 식단 (${view.plan.status === "draft" ? "초안" : "확정"}):`,
+    );
+    for (const day of view.plan.days) {
+      for (const meal of day.meals) {
+        const where = `${meal.date}(${WEEKDAY_NAMES[day.weekday]}) ${SLOT_NAMES[meal.slot]}`;
+        if (meal.kind !== "recipe") {
+          lines.push(`- ${where}: ${meal.kind}`);
+          continue;
+        }
+        const candidates = meal.swapCandidates
+          .map(
+            (candidate) => `#${candidate.recipe.id} ${candidate.recipe.name}`,
+          )
+          .join(", ");
+        const lock =
+          meal.locked === null ? "" : ` [바꿀 수 없음: ${meal.locked}]`;
+        lines.push(
+          `- ${where}: #${meal.recipe.id} ${meal.recipe.name}${lock}` +
+            (candidates === "" ? "" : ` (교체 후보: ${candidates})`),
+        );
+      }
+    }
+  }
+
+  lines.push("", "활성 레시피:");
+  for (const group of recipeList.groups) {
+    const names = group.recipes
+      .filter((recipe) => recipe.isActive)
+      .map((recipe) => `#${recipe.id} ${recipe.name}`)
+      .join(", ");
+    lines.push(`- ${SLOT_NAMES[group.slot]}: ${names}`);
+  }
+  return lines.join("\n");
+}
