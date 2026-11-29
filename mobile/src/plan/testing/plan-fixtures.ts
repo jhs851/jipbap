@@ -226,6 +226,7 @@ export function makeWeekPlanView(
     ...header,
     plan: {
       status: spec.status,
+      dislikedNotExcluded: null,
       days: weekDates(weekStart).map((date, index) =>
         dayOf(date, spec.days?.[index] ?? {}, today, period === "past"),
       ),
