@@ -693,7 +693,10 @@ describe("design-v2 2.12 넓은 배치 (iPhone Duo 안쪽 화면): 두 칸", () 
     await fireEvent.press(
       within(weekColumn).getByTestId("draft-review-2026-12-05"),
     );
-    expect(within(dayColumn).getByText("토 12.5")).toBeOnTheScreen();
+    // 하루 칸은 고른 날마다 새로 그려진다 (맨 위에서 시작, 2.12)
+    expect(
+      within(screen.getByTestId("plan-day-column")).getByText("토 12.5"),
+    ).toBeOnTheScreen();
   });
 
   it("창 폭이 600보다 좁으면(바깥 화면 등) 한 칸이다", async () => {

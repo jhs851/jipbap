@@ -1,17 +1,12 @@
-import type { ReactNode, Ref } from "react";
-import {
-  RefreshControl,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  View,
-} from "react-native";
+import type { ReactNode } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 
 type WidePlanLayoutProps = {
-  dayScrollRef: Ref<ScrollViewInstance>;
+  /** 고른 날. 바뀌면 하루 칸을 새로 그려 맨 위에서 시작한다 (2.12 "하루 칸은 맨 위로") */
+  dayKey: string;
   weekSection: ReactNode;
   daySection: ReactNode;
   refreshing: boolean;
@@ -24,7 +19,7 @@ type WidePlanLayoutProps = {
  * 어느 칸에서 당겨도 그 주 전체를 다시 읽는다. VoiceOver는 주 칸 → 하루 칸 순서로 읽는다.
  */
 export function WidePlanLayout({
-  dayScrollRef,
+  dayKey,
   weekSection,
   daySection,
   refreshing,
@@ -56,7 +51,7 @@ export function WidePlanLayout({
         {weekSection}
       </ScrollView>
       <ScrollView
-        ref={dayScrollRef}
+        key={dayKey}
         testID="plan-day-column"
         style={styles.column}
         contentInsetAdjustmentBehavior="automatic"

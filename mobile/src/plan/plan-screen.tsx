@@ -44,7 +44,6 @@ export function PlanScreen() {
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const errorAtRef = useRef(0);
   const narrowScrollRef = useRef<ScrollViewInstance>(null);
-  const wideDayScrollRef = useRef<ScrollViewInstance>(null);
   const dayRowYRef = useRef(0);
   const contentHeightRef = useRef(0);
   const viewportHeightRef = useRef(0);
@@ -133,16 +132,9 @@ export function PlanScreen() {
     pickDay(date);
     notices.clearNotices();
     setDismissedErrorAt(query.errorUpdatedAt);
-    if (wide) {
-      // 넓은 배치: 하루 칸만 맨 위로. 주 칸은 스크롤하지 않는다 (2.12)
-      scrollContentYBelowHeader(
-        wideDayScrollRef.current,
-        0,
-        headerHeight,
-        0,
-        !reduceMotion,
-      );
-    } else if (from === "review") {
+    // 넓은 배치: 하루 칸은 고른 날마다 새로 그려 맨 위(막대 바로 아래)에서 시작한다 (WidePlanLayout의 dayKey).
+    // 계산으로 스크롤하면 Duo 안쪽 화면에서 막대 높이가 맞지 않아 위쪽이 막대에 가려졌다 (2026-11-29 실기기). 주 칸은 그대로다 (2.12)
+    if (!wide && from === "review") {
       // 좁은 배치: 요일 줄이 내비게이션 막대 바로 아래 + 8에 오게 (2.4, 8장 7번)
       scrollContentYBelowHeader(
         narrowScrollRef.current,
@@ -220,7 +212,7 @@ export function PlanScreen() {
       <>
         {toolbar}
         <WidePlanLayout
-          dayScrollRef={wideDayScrollRef}
+          dayKey={viewed.day}
           weekSection={weekSection}
           daySection={
             <PlanDaySection
