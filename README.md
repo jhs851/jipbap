@@ -86,7 +86,7 @@ pnpm db:seed
 | `pnpm lint` | 린트와 포맷 검사만 (Biome) |
 | `pnpm format` | Biome이 고칠 수 있는 것을 고친다 |
 | `pnpm test` | 테스트만 (Vitest) |
-| `pnpm e2e` | 화면 테스트 (Playwright E2E). 운영 빌드를 3100번 포트에 띄워 폭 360과 430 두 가지로 돌린다. `pnpm check`에는 들어 있지 않다. 처음 한 번은 아래 "화면 테스트 (E2E)"의 브라우저 내려받기가 필요하다 |
+| `pnpm e2e` | 화면 테스트 (Playwright E2E). 운영 빌드를 3100번 포트에 띄워 폭 360과 430 두 가지로 돌린다. 테스트 잠금을 잡고 돈다(아래). `pnpm check`에는 들어 있지 않다. 처음 한 번은 아래 "화면 테스트 (E2E)"의 브라우저 내려받기가 필요하다 |
 | `pnpm db:check` | DB 연결 확인 (서버 인증서 검증 포함) |
 | `pnpm db:migrate` | 아직 적용하지 않은 DB 구조 변경(`db/migrations/`)을 적용한다 |
 | `pnpm db:seed` | 재료와 레시피 시드를 넣는다. 이미 있는 것은 건드리지 않는다 |
@@ -109,6 +109,8 @@ pnpm e2e
 ```
 
 - 3100번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
+- **테스트 잠금**: `pnpm e2e`와 `pnpm --filter mobile e2e`(Maestro)는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금은 다음 사람이 자동으로 치운다.
+- 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm e2e`·`pnpm --filter mobile e2e`는 기다리지 않는다.
 - DB를 쓰는 테스트(F-02부터)도 따로 준비할 것이 없다. 아래의 로컬 DB를 Playwright가 함께 띄운다.
 
 ### E2E가 쓰는 DB (B-21)

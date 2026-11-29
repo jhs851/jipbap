@@ -1,0 +1,242 @@
+/**
+ * 테스트 실행 잠금 (docs/decisions.md 2026-11-29 "테스트 충돌 … 공용 잠금").
+ *
+ * 웹 E2E(`pnpm e2e`, Playwright: 앱 3100·PGlite 54329 고정)와 앱 E2E(`pnpm --filter mobile e2e`, Maestro: 시뮬레이터 하나)는
+ * 같은 포트·기기를 써서 둘 이상의 역할이 동시에 돌리면 서로 깨진다. 그래서 둘 다 이 스크립트로 감싸 **잠금 하나**를 잡고 돈다.
+ *
+ *   node scripts/test-lock.ts <명령> [인자...]      (루트에서는 `pnpm test:lock <명령> …`)
+ *
+ * - 잠금이 비어 있으면 잡고 명령을 돌린다. 명령이 끝나면(성공·실패·Ctrl+C 모두) 푼다.
+ * - 누가 잡고 있으면 "누가(명령, pid, 시작 시각) 잡고 있다"를 한 줄 출력하고, 풀릴 때까지 기다렸다가 돈다.
+ * - 잡은 프로세스가 죽어 남은 잠금(pid가 살아 있지 않음)은 자동으로 치운다.
+ * - 잠금 안에서 다시 이 스크립트를 부르면(예: `pnpm test:lock zsh` 안에서 `pnpm --filter mobile e2e`) 기다리지 않고 그대로 돈다.
+ *   잡은 프로세스가 자식에게 환경 변수 JIPBAP_TEST_LOCK_PID로 자기 pid를 넘기고, 잠금 파일의 pid와 같을 때만 통과시킨다.
+ * - 잠금 파일은 저장소 밖, 이 맥 사용자의 임시 폴더(os.tmpdir())에 둔다. 포트·시뮬레이터는 맥 전체에 하나라서
+ *   다른 작업 폴더(git worktree)에서 돌려도 같은 잠금을 본다. git에는 들어가지 않는다.
+ * - Node 내장 모듈만 쓴다. 고정 E2E DB 주소 안전장치(db/e2e/local-target.ts)는 건드리지 않는다.
+ */
+import { spawn } from "node:child_process";
+import {
+  linkSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+/** 잠금 파일 하나. 이 맥의 모든 집밥 E2E가 같은 파일을 본다. */
+export const DEFAULT_LOCK_PATH = join(tmpdir(), "jipbap-test.lock");
+
+/** 잠금을 잡은 프로세스가 자식에게 넘기는 환경 변수. 값은 잡은 프로세스의 pid. */
+export const HELD_ENV = "JIPBAP_TEST_LOCK_PID";
+
+/** 잠금 파일에 적는 것: 누가 잡았는지. */
+export type LockOwner = {
+  pid: number;
+  command: string;
+  startedAt: string;
+  cwd: string;
+};
+
+type Alive = (pid: number) => boolean;
+
+/** 기다리는 동안 다시 보는 간격. */
+const DEFAULT_POLL_MS = 2_000;
+
+export function isProcessAlive(pid: number): boolean {
+  try {
+    // 신호 0은 아무것도 보내지 않고 "있는지"만 본다. 다른 사용자의 프로세스면 EPERM이다 (살아 있음).
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+export function readOwner(lockPath: string): LockOwner | null {
+  let text: string;
+  try {
+    text = readFileSync(lockPath, "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text) as Partial<LockOwner>;
+    return typeof parsed.pid === "number" ? (parsed as LockOwner) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 잠금을 한 번 잡아 본다. 잡았으면 null, 남이 잡고 있으면 그 주인을 돌려준다.
+ *
+ * 내용을 다 쓴 임시 파일을 잠금 이름으로 hard link 한다. link는 이미 있으면 EEXIST로 실패하는 원자적 동작이라
+ * 두 프로세스가 동시에 잡는 일이 없고, 남이 "쓰다 만 빈 잠금 파일"을 보는 일도 없다.
+ * 주인의 pid가 죽어 있거나 내용을 읽을 수 없는 파일이면 치우고 다시 잡는다.
+ */
+export function tryAcquire(
+  lockPath: string,
+  owner: LockOwner,
+  alive: Alive = isProcessAlive,
+): LockOwner | null {
+  const draft = `${lockPath}.${owner.pid}.tmp`;
+  writeFileSync(draft, JSON.stringify(owner));
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        linkSync(draft, lockPath);
+        return null;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const current = readOwner(lockPath);
+      if (current !== null && alive(current.pid)) return current;
+      removeIfUnchanged(lockPath, current);
+    }
+    const current = readOwner(lockPath);
+    if (current === null) {
+      throw new Error(`테스트 잠금을 잡지 못했습니다: ${lockPath}`);
+    }
+    return current;
+  } finally {
+    unlinkSync(draft);
+  }
+}
+
+/** 죽은 주인의 잠금을 치운다. 그 사이 다른 프로세스가 새로 잡았으면(내용이 바뀜) 건드리지 않는다. */
+function removeIfUnchanged(lockPath: string, stale: LockOwner | null): void {
+  const now = readOwner(lockPath);
+  if (now?.pid === stale?.pid && now?.startedAt === stale?.startedAt) {
+    rmSync(lockPath, { force: true });
+  }
+}
+
+/** 내가 잡은 잠금만 푼다 (남의 잠금을 지우지 않는다). */
+export function release(lockPath: string, pid: number): void {
+  if (readOwner(lockPath)?.pid === pid) rmSync(lockPath, { force: true });
+}
+
+/**
+ * 이미 잠금 안에서 도는 중인지. 부모가 넘긴 pid가 지금 잠금 파일의 주인이고 살아 있을 때만 그렇다.
+ * 환경 변수만 남고 잠금이 풀린 경우(예: 잠금을 잡았던 셸이 끝남)는 다시 잡는다.
+ */
+export function isInsideHeldLock(
+  lockPath: string,
+  env: Readonly<Record<string, string | undefined>>,
+  alive: Alive = isProcessAlive,
+): boolean {
+  const held = Number(env[HELD_ENV]);
+  if (!Number.isInteger(held) || held <= 0) return false;
+  const owner = readOwner(lockPath);
+  return owner?.pid === held && alive(held);
+}
+
+export function describeOwner(owner: LockOwner): string {
+  return `${owner.command} (pid ${owner.pid}, ${owner.startedAt} 시작, ${owner.cwd})`;
+}
+
+/** 잠금을 잡을 때까지 기다린다. 기다리는 주인이 바뀔 때마다 한 줄 알린다. */
+export async function acquire(
+  lockPath: string,
+  owner: LockOwner,
+  options: {
+    log?: (line: string) => void;
+    pollMs?: number;
+    alive?: Alive;
+  } = {},
+): Promise<void> {
+  const log = options.log ?? console.log;
+  const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
+  let announced: string | null = null;
+  for (;;) {
+    const holder = tryAcquire(lockPath, owner, options.alive);
+    if (holder === null) return;
+    const line = describeOwner(holder);
+    if (line !== announced) {
+      log(`[테스트 잠금] 다른 테스트가 끝날 때까지 기다립니다: ${line}`);
+      announced = line;
+    }
+    await sleep(pollMs);
+  }
+}
+
+function formatStartedAt(date: Date): string {
+  return date.toLocaleString("sv-SE", { timeZone: "Asia/Seoul" });
+}
+
+/** 명령을 자식 프로세스로 돌리고 종료 코드를 돌려준다. Ctrl+C 등은 자식에게 넘기고 자식이 끝나기를 기다린다. */
+function runChild(
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<number> {
+  const child = spawn(command, args, { stdio: "inherit", env });
+  const forward = (signal: NodeJS.Signals) => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill(signal);
+    }
+  };
+  // 터미널의 Ctrl+C는 자식에게도 직접 간다. 여기서는 바로 죽지 않고, 자식이 끝난 뒤 잠금을 푼다.
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+  process.on("SIGHUP", forward);
+  return new Promise<number>((resolve) => {
+    child.on("error", (error) => {
+      console.error(
+        `[테스트 잠금] 명령을 시작하지 못했습니다: ${command} (${error.message})`,
+      );
+      resolve(127);
+    });
+    child.on("exit", (code, signal) => {
+      if (code !== null) resolve(code);
+      else resolve(signal === "SIGINT" ? 130 : 1);
+    });
+  });
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const [command, ...args] = argv;
+  if (command === undefined) {
+    console.error("쓰는 법: node scripts/test-lock.ts <명령> [인자...]");
+    return 2;
+  }
+  const lockPath = process.env.JIPBAP_TEST_LOCK_PATH ?? DEFAULT_LOCK_PATH;
+
+  if (isInsideHeldLock(lockPath, process.env)) {
+    return runChild(command, args, process.env);
+  }
+
+  const owner: LockOwner = {
+    pid: process.pid,
+    command: [command, ...args].join(" "),
+    startedAt: formatStartedAt(new Date()),
+    cwd: process.cwd(),
+  };
+
+  // 기다리는 중의 Ctrl+C는 잠금 없이 그냥 끝난다
+  const stopWaiting = () => process.exit(130);
+  process.once("SIGINT", stopWaiting);
+  process.once("SIGTERM", stopWaiting);
+  process.once("SIGHUP", stopWaiting);
+  await acquire(lockPath, owner);
+  process.off("SIGINT", stopWaiting);
+  process.off("SIGTERM", stopWaiting);
+  process.off("SIGHUP", stopWaiting);
+
+  // 어떻게 끝나도(정상 종료, 오류, process.exit) 내 잠금을 푼다. SIGKILL로 죽으면 다음 사람이 죽은 pid를 보고 치운다.
+  process.once("exit", () => release(lockPath, process.pid));
+  console.log(`[테스트 잠금] 잡았습니다: ${owner.command}`);
+
+  return runChild(command, args, {
+    ...process.env,
+    [HELD_ENV]: String(process.pid),
+  });
+}
+
+if (import.meta.main) {
+  process.exitCode = await main(process.argv.slice(2));
+}

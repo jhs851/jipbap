@@ -54,6 +54,8 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 
 F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E(`pnpm e2e`)와 같은 DB(포트 54329)를 쓰므로 **동시에 돌리지 않는다** (`docs/api-v2.md` 7.2). 시작 전에 `lsof -nP -iTCP:3100 -iTCP:54329 -sTCP:LISTEN`으로 비어 있는지 본다.
 
+**테스트 잠금**: 아래 1~4번은 루트에서 `pnpm test:lock zsh`로 연 셸 안에서 하고 끝나면 `exit`한다. 그동안 다른 역할의 `pnpm e2e`·`pnpm --filter mobile e2e`는 기다린다. `pnpm --filter mobile e2e`는 혼자서도 잠금을 잡는다 (루트 README "화면 테스트 (E2E)").
+
 1. E2E용 DB: `pnpm e2e:db` (따로 띄워 둔다)
 2. 서버: `pnpm build` 뒤 `DATABASE_URL=… DATABASE_URL_SESSION=… E2E_TODAY=2026-12-06 pnpm start --port 3100` (주소 값은 `db/e2e/server-env.ts`, 흐름마다 오늘이 다르면 그 흐름 파일 머리말을 본다)
 3. 시작 상태: 흐름마다 `e2e/app-prepare/`의 같은 번호 스크립트 (예: `node e2e/app-prepare/f2-03.ts`)
