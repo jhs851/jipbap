@@ -7,7 +7,7 @@
  * 쓰는 법 (테스트 파일마다. vi.mock은 그 파일 맨 위로 끌어올려지므로 이 파일 안에서 대신 부를 수 없다):
  *
  *   vi.mock("<상대 경로>/db/client.ts", async () =>
- *     (await import("<상대 경로>/data/testing/route-test-database.ts")).appDbMock);
+ *     (await import("<상대 경로>/data/testing/app-db-mock.ts")).appDbMock);
  *   const { GET } = await import("./route.ts");
  *   const test = setUpRouteTestDatabase({ today: "2026-12-02" });
  */
@@ -21,22 +21,11 @@ import type { TestDatabase } from "../../db/testing/test-database.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { getRecipeListView } from "../recipes.ts";
+import { connectAppDb } from "./app-db-mock.ts";
 import { createSeededDatabase, restoreSeededState } from "./seeded-database.ts";
 
 /** 메뉴 이름으로 적은 한 주 (월~일, 하루는 [점심, 간식, 저녁]). 칸에는 메뉴 이름이나 "cheat" / "eat_out" / "skip"을 적는다. */
 export type WeekDays = Record<Weekday, DaySpec>;
-
-let connected: TestDatabase["db"] | undefined;
-
-/** vi.mock의 db/client.ts 자리에 넣는 값. 테스트 DB가 없으면(disconnect 뒤) DB에 닿지 못한 것처럼 던진다. */
-export const appDbMock = {
-  getDb: () => {
-    if (connected === undefined) {
-      throw new Error("DB에 닿지 못했다 (테스트)");
-    }
-    return connected;
-  },
-};
 
 export type RouteTestDatabase = {
   /** 테스트 DB. 시작 상태를 만들거나 data/ 함수로 직접 비교할 때 쓴다. */
@@ -68,7 +57,7 @@ export function setUpRouteTestDatabase(options: {
 
   beforeEach(async () => {
     await restoreSeededState(current());
-    connected = current().db;
+    connectAppDb(current().db);
     vi.stubEnv("VERCEL", undefined);
     vi.stubEnv("VERCEL_ENV", undefined);
     vi.stubEnv("VERCEL_URL", undefined);
@@ -81,7 +70,7 @@ export function setUpRouteTestDatabase(options: {
   });
 
   afterAll(async () => {
-    connected = undefined;
+    connectAppDb(undefined);
     await test?.close();
   });
 
@@ -98,8 +87,6 @@ export function setUpRouteTestDatabase(options: {
       if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
       return found.id;
     },
-    disconnect: () => {
-      connected = undefined;
-    },
+    disconnect: () => connectAppDb(undefined),
   };
 }

@@ -21,8 +21,7 @@ import {
 vi.mock(
   "../../../../../../db/client.ts",
   async () =>
-    (await import("../../../../../../data/testing/route-test-database.ts"))
-      .appDbMock,
+    (await import("../../../../../../data/testing/app-db-mock.ts")).appDbMock,
 );
 
 const { PUT } = await import("./route.ts");
