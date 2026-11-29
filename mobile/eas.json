@@ -4,11 +4,17 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "node": "26.13.1",
+      "pnpm": "12.23.0"
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal"
     },
     "simulator": {
+      "extends": "base",
       "ios": {
         "simulator": true
       },
@@ -17,6 +23,7 @@
       }
     },
     "production": {
+      "extends": "base",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://jipbap.vercel.app"
