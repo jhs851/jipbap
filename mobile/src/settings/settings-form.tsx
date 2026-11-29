@@ -24,6 +24,8 @@ type SettingsFormProps = {
 
 type Notice = { kind: "done" | "failure"; text: string };
 
+const SETTINGS_WRITE_KEY = ["settings-write"] as const;
+
 /**
  * 설정의 저장 단추가 맡는 부분 (docs/design-v2.md 5.1~5.3, 13.7): 하루 영양 기준, 치팅밀, 안내 상자, 저장 단추와 그 알림 줄.
  * - 저장 단추를 눌러야 저장된다. 바뀐 것이 없으면 요청 없이 완료로 본다 (13.7).
@@ -57,6 +59,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   }
 
   const write = useMutation({
+    mutationKey: SETTINGS_WRITE_KEY,
     mutationFn: saveSettings,
     onSuccess: (outcome, sent) => {
       if (outcome.kind === "success") {
@@ -91,6 +94,8 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   });
 
   function save() {
+    // 빠르게 두 번 누르면 한 번만 (단추의 처리 중 표시는 다음 그리기 때 반영된다)
+    if (queryClient.isMutating({ mutationKey: SETTINGS_WRITE_KEY }) > 0) return;
     setNotice(null);
     if (dirty) {
       write.mutate(draft);

@@ -24,6 +24,8 @@ type StapleGroupProps = {
 /** 진행 중인 일: 추가(add) 또는 해제할 품목 id */
 type Busy = "add" | number | null;
 
+const STAPLE_WRITE_KEY = ["staple-write"] as const;
+
 type StapleWrite = { ingredientId: number; isStaple: boolean; at: Busy };
 
 /**
@@ -38,6 +40,7 @@ export function StapleGroup({ view }: StapleGroupProps) {
     null,
   );
   const write = useMutation({
+    mutationKey: STAPLE_WRITE_KEY,
     mutationFn: ({ ingredientId, isStaple }: StapleWrite) =>
       setStaple(ingredientId, isStaple),
     onMutate: () => setFailure(null),
@@ -63,8 +66,11 @@ export function StapleGroup({ view }: StapleGroupProps) {
     },
   });
   const busy: Busy = write.isPending ? (write.variables?.at ?? null) : null;
-  const change = (ingredientId: number, isStaple: boolean, at: Busy) =>
+  function change(ingredientId: number, isStaple: boolean, at: Busy) {
+    // 하나가 진행되는 동안 이 묶음의 다른 추가·해제는 받지 않는다 (5.4. 빠르게 두 번 누름도 여기서 막는다)
+    if (queryClient.isMutating({ mutationKey: STAPLE_WRITE_KEY }) > 0) return;
     write.mutate({ ingredientId, isStaple, at });
+  }
 
   const failureLine = (at: Busy) =>
     failure?.at === at ? (

@@ -448,3 +448,39 @@ describe("F2-12 2번 로딩과 오류", () => {
     await screen.findByLabelText("칼로리");
   });
 });
+
+describe("F2-12 공통 조건: 빠르게 두 번 누름", () => {
+  it("저장을 빠르게 두 번 누르면 한 번만 저장한다", async () => {
+    useServer();
+    await openSettings();
+    await fireEvent.changeText(kcal(), "2000");
+
+    await save();
+    await save();
+
+    await screen.findByText("저장했습니다.");
+    expect(server.savedSettingsBodies).toHaveLength(1);
+  });
+
+  it("해제를 빠르게 두 번 누르면 한 번만 보낸다", async () => {
+    useServer();
+    await openSettings();
+    let respond = () => {};
+    server.hold = new Promise((resolve) => {
+      respond = resolve;
+    });
+    const release = screen.getByRole("button", {
+      name: "단백질 파우더 상시 재고 해제",
+    });
+
+    await fireEvent.press(release);
+    await fireEvent.press(release);
+    server.hold = null;
+    await act(async () => respond());
+
+    await waitFor(() => expect(screen.queryByText("단백질 파우더")).toBeNull());
+    expect(
+      server.calls.filter((call) => call === "PUT /api/staples/6"),
+    ).toHaveLength(1);
+  });
+});
