@@ -41,6 +41,9 @@ const DEFAULT_MEALS: Record<Slot, MealSpec> = {
 /** 탄수·지방(A4, B2-10·11). F2-03 화면은 쓰지 않으므로 값 없음으로 둔다. */
 const NO_CARB_FAT = { carbG: null, fatG: null, estimated: false } as const;
 
+/** 평가(A3, B2-13). F2-03 화면은 쓰지 않으므로 평가 없음으로 둔다. */
+const NO_RATING = { rating: null, ratingLock: null } as const;
+
 let nextId = 1;
 
 function mealOf(
@@ -53,6 +56,7 @@ function mealOf(
     return {
       date,
       slot,
+      ...NO_RATING,
       kind: spec,
       recipe: null,
       locked: past ? "past_week" : spec === "cheat" ? "cheat_cell" : null,
@@ -62,6 +66,7 @@ function mealOf(
   return {
     date,
     slot,
+    ...NO_RATING,
     kind: "recipe",
     recipe: { id: nextId, ...spec },
     locked: past ? "past_week" : null,
