@@ -26,9 +26,15 @@ export function PlanPageSkeleton() {
       <div className="mt-3 px-4">
         <div className={`h-12 rounded-control ${BLOCK}`} />
         <div className="mt-2 flex flex-col gap-2">
-          <div className={`h-31 rounded-card ${BLOCK}`} />
-          <div className={`h-31 rounded-card ${BLOCK}`} />
-          <div className={`h-31 rounded-card ${BLOCK}`} />
+          <div
+            className={`box-content h-31 rounded-card border border-transparent ${BLOCK}`}
+          />
+          <div
+            className={`box-content h-31 rounded-card border border-transparent ${BLOCK}`}
+          />
+          <div
+            className={`box-content h-31 rounded-card border border-transparent ${BLOCK}`}
+          />
         </div>
       </div>
     </div>
