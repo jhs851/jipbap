@@ -927,6 +927,21 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** Vercel "Managing Cron Jobs" (2026-08-11) https://vercel.com/docs/cron-jobs/manage-cron-jobs , Vercel "Usage & Pricing for Cron Jobs" (2026-07-15) https://vercel.com/docs/cron-jobs/usage-and-pricing , 설치된 Next.js 문서 `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`의 "With Cache Components".
 
+### 48. 도구를 부르는 AI(tool use)와 "미리 돌려 보고 되돌리기" (B2-17, B2-18)
+
+**무엇인가.** 도구 부르기(tool use, function calling)는 AI에게 "부를 수 있는 함수 목록"(이름, 설명, 입력 JSON 스키마)을 함께 보내는 방식이다. AI는 답 대신 "이 도구를 이 입력으로 불러 달라"(`tool_use` 블록)를 돌려주고, **실제로 함수를 돌리는 것은 우리 서버**다. 서버가 결과를 `tool_result`로 다시 보내면 AI가 이어서 다음 도구를 부르거나 답을 낸다. 이 주고받기 한 번을 "왕복"이라 하고, 집밥은 한 문장에 4번까지로 막았다 (B2-17 4번). 프런트엔드로 치면 AI가 이벤트를 "발행"하고 우리 코드가 핸들러를 돌리는 구조다. AI는 DB에도 키에도 직접 닿지 않는다.
+
+**왜 요즘 이렇게 하나, 예전과 무엇이 다른가.** 예전에는 AI에게 "JSON으로 답해"라고 글로 부탁하고 답을 파싱했다. 모양이 틀리기 쉬웠다. 지금은 두 가지 장치가 있다. (1) **strict 도구**(`strict: true`): 입력이 스키마에 맞는 것을 API가 보장한다. 대신 스키마가 단순해야 한다(모든 항목 필수, 없을 수 있으면 `null`, 숫자 범위 같은 조건은 못 씀). 그래서 검사는 서버가 Zod로 한 번 더 한다. (2) **규칙 계산은 AI가 아니라 기존 함수**가 한다(decisions 118행). AI는 "무엇을 할지"만 고르고, "해도 되는지"는 `saveMealOut` 같은 기존 함수가 판단한다. 그래서 AI가 규칙을 잘못 이해해도 치팅 칸 외식은 `cheat_cell`로 막힌다.
+
+**이 프로젝트에서 한 것: 미리 돌려 보고 되돌리기(dry run).** AI가 한 일은 사람이 확인한 뒤 적용한다(v2 Q8). 그러려면 도구가 "적용하면 무엇이 바뀌는지"를 저장하지 않고 보여 줘야 한다. 방법이 둘 있었다.
+- 버린 방법: 순수 함수(외식 표시, 교체 후보 찾기)를 지금 식단에 따로 적용해 계산한다. 저장 함수와 같은 판단을 한 벌 더 갖게 되어, 둘이 어긋나면 "확인 화면에 보인 것 ≠ 적용된 것"이 된다.
+- 고른 방법: **DB 트랜잭션 안에서 진짜 저장 함수를 돌리고, 바뀐 상태를 읽은 뒤 트랜잭션을 되돌린다(rollback).** 트랜잭션은 "전부 아니면 전무"라서 되돌리면 DB에는 아무것도 남지 않는다. 저장 함수가 안에서 또 트랜잭션을 열면 Drizzle이 savepoint(트랜잭션 안의 작은 되돌림 지점)로 바꿔 주므로 함수를 고치지 않아도 된다. 무작위가 들어가는 새로 짜기는 시드를 줄에 실어, 적용 때 같은 시드로 같은 식단이 나오게 했다 (B2-18 5번).
+- 대가: 미리 보기마다 쓰기 질의가 돌았다가 되돌려진다. 혼자 쓰는 앱이고 줄이 몇 개라 문제없다.
+
+**쓴 곳.** `data/assistant/tools.ts`(도구 7개와 Claude용 정의), `data/assistant/actions.ts`(줄 돌리기 `runAssistantAction`, 미리 보기 `previewAssistantActions`), `data/assistant/week-snapshot.ts`, `domain/assistant-action.ts`(줄 타입, 앞뒤 비교), `docs/api-v2.md` 10.6.
+
+**더 읽을 것.** Anthropic 문서 "Tool use overview" https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview , "Structured outputs"(strict 도구와 스키마 제한) https://platform.claude.com/docs/en/build-with-claude/structured-outputs , PostgreSQL 문서 "SAVEPOINT" https://www.postgresql.org/docs/current/sql-savepoint.html
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |

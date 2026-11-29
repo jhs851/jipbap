@@ -1,0 +1,234 @@
+import "server-only";
+
+/**
+ * T1 대화 입력의 AI 도구 (B2-18, docs/api-v2.md 10.6). 서버 전용이다.
+ *
+ * - 도구는 매주 동작 7개다: 외식·스킵 표시, 교체, 해제, 새로 짜기, 확정, 장보기 "집에 있음", 평가.
+ *   설정·레시피 도구는 B2-29, 읽기 도구는 B2-30, 기억해 둔 일정은 B2-31이다.
+ * - 도구 하나 = 할 일 한 줄(domain/assistant-action.ts)을 만들어 **미리 돌려 보기만** 한다 (previewAssistantActions).
+ *   AI에게 저장 도구는 없다. 저장은 사람이 확인한 뒤 B2-21의 적용에서만 일어난다 (v2-Q8).
+ * - 같은 대화에서 앞서 받아들인 줄(context.pending)이 있으면 그 위에서 돌려 본다 (예: 외식 두 개 뒤 새로 짜기).
+ * - 도구 정의는 Route Handler가 아니라 여기 한 곳에 둔다. 나중에 MCP 입구를 열 때 그대로 쓴다 (decisions 121행).
+ * - 입력 스키마는 Zod로 쓰고, Claude에게는 SDK의 변환(zodOutputFormat의 JSON 스키마, 숫자 범위 같은 지원 안 되는 조건을 뺀 것)을
+ *   strict: true로 보낸다. 받은 입력은 Zod로 다시 검사한다 (strict여도 서버에서 한 번 더 본다).
+ */
+import type Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import { getDb } from "../../db/client.ts";
+import type { Database } from "../../db/database.ts";
+import type { AssistantAction } from "../../domain/assistant-action.ts";
+import { isDateString, isWeekStart } from "../../domain/date.ts";
+import {
+  type AssistantActionPreview,
+  newRegenerateSeed,
+  previewAssistantActions,
+} from "./actions.ts";
+
+/** 도구를 부를 때 서버가 넘기는 것. AI가 정하지 않는다. */
+export type AssistantToolContext = {
+  /** 앱용 API의 오늘 (getTodayForApi). */
+  today: string;
+  /** 같은 문장에서 이미 받아들인 줄. 새 줄은 이 줄들을 적용한 상태 위에서 미리 본다. */
+  pending: readonly AssistantAction[];
+  db?: Database;
+  /** 테스트에서 새로 짜기 시드를 고정할 때만. */
+  seed?: () => number;
+};
+
+/**
+ * 도구 결과.
+ * - ok true: 줄 하나를 미리 본 결과. preview.outcome.ok가 false면 기존 함수의 거절(사유 코드 그대로)이고 줄이 되지 않는다.
+ * - ok false: 도구 단계의 거절. unknown_tool(없는 도구 이름), invalid_input(입력 모양이 틀림).
+ */
+export type AssistantToolResult =
+  | { ok: true; preview: AssistantActionPreview }
+  | { ok: false; reason: "unknown_tool" | "invalid_input" };
+
+const DateText = z
+  .string()
+  .describe("칸의 날짜 YYYY-MM-DD (한국 날짜)")
+  .refine(isDateString);
+const WeekStartText = z
+  .string()
+  .describe("그 주의 월요일 날짜 YYYY-MM-DD")
+  .refine(isWeekStart);
+const MealSlot = z.enum(["lunch", "snack", "dinner"]).describe("끼니");
+const PositiveId = z.number().int().positive();
+
+type ToolSpec<Schema extends z.ZodType> = {
+  name: string;
+  description: string;
+  input: Schema;
+  toAction: (
+    input: z.infer<Schema>,
+    context: AssistantToolContext,
+  ) => AssistantAction;
+};
+
+/** 도구 하나의 정의. 타입을 지운 모양으로 목록에 넣는다. */
+type AssistantTool = {
+  name: string;
+  description: string;
+  input: z.ZodType;
+  toAction: (input: unknown, context: AssistantToolContext) => AssistantAction;
+};
+
+function defineTool<Schema extends z.ZodType>(
+  spec: ToolSpec<Schema>,
+): AssistantTool {
+  return {
+    name: spec.name,
+    description: spec.description,
+    input: spec.input,
+    toAction: (input, context) =>
+      spec.toAction(input as z.infer<Schema>, context),
+  };
+}
+
+const COMMON_NOTE =
+  "저장하지 않고 적용하면 무엇이 바뀌는지만 계산한다. 사용자가 확인 화면에서 적용해야 저장된다. 거절되면 reason 코드가 온다.";
+
+/** 매주 동작 도구 7개 (B2-18 1번). 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
+export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
+  defineTool({
+    name: "propose_mark_meal_out",
+    description: `끼니 하나를 외식이나 스킵으로 표시하는 줄을 만든다 (기존 saveMealOut). 문장에 외식인지 굶는지(스킵)가 드러나지 않으면(예: 회식, 약속) kind를 null로 둔다. 치팅 칸은 cheat_cell로 거절된다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        date: DateText,
+        slot: MealSlot,
+        kind: z
+          .enum(["eat_out", "skip"])
+          .nullable()
+          .describe("eat_out: 밖에서 먹음, skip: 먹지 않음, null: 문장에 없음"),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "mark_meal_out",
+      date: input.date,
+      slot: input.slot,
+      kind: input.kind,
+    }),
+  }),
+  defineTool({
+    name: "propose_swap_meal",
+    description: `레시피 칸 하나를 그 칸의 교체 후보 레시피로 바꾸는 줄을 만든다 (기존 saveMealSwap). 후보가 아니면 not_a_candidate, 외식·스킵 칸이면 not_recipe_cell, 치팅 칸이면 cheat_cell로 거절된다. 간식이 함께 바뀔 수 있다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        date: DateText,
+        slot: MealSlot,
+        recipeId: PositiveId.describe(
+          "바꿔 넣을 레시피 id (그 칸의 교체 후보)",
+        ),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "swap_meal",
+      date: input.date,
+      slot: input.slot,
+      recipeId: input.recipeId,
+    }),
+  }),
+  defineTool({
+    name: "propose_release_meal_out",
+    description: `외식·스킵으로 표시된 칸을 해제하는 줄을 만든다 (기존 releaseMealOut). 들어갈 메뉴는 규칙에 맞게 서버가 고르고 결과에 온다. 넣을 메뉴가 없으면 no_recipe_fits, 표시된 칸이 아니면 not_marked_out. ${COMMON_NOTE}`,
+    input: z.object({ date: DateText, slot: MealSlot }).strict(),
+    toAction: (input) => ({
+      type: "release_meal_out",
+      date: input.date,
+      slot: input.slot,
+    }),
+  }),
+  defineTool({
+    name: "propose_regenerate_week",
+    description: `한 주를 새로 짜는 줄을 만든다 (기존 regenerateWeekPlan). 외식·스킵 칸은 남고 나머지 칸(교체해 둔 칸 포함)이 새 메뉴로 바뀐다. 확정된 주는 confirmed_week, 과거 주는 past_week. 결과의 바뀌는 칸과 새 메뉴가 적용하면 그대로 저장된다. ${COMMON_NOTE}`,
+    input: z.object({ weekStart: WeekStartText }).strict(),
+    toAction: (input, context) => ({
+      type: "regenerate_week",
+      weekStart: input.weekStart,
+      seed: (context.seed ?? newRegenerateSeed)(),
+    }),
+  }),
+  defineTool({
+    name: "propose_confirm_week",
+    description: `한 주의 초안을 확정하는 줄을 만든다 (기존 confirmWeekPlan). 식단이 없으면 no_plan, 과거 주는 past_week. ${COMMON_NOTE}`,
+    input: z.object({ weekStart: WeekStartText }).strict(),
+    toAction: (input) => ({ type: "confirm_week", weekStart: input.weekStart }),
+  }),
+  defineTool({
+    name: "propose_shopping_check",
+    description: `확정된 주의 장보기 품목 하나에 "집에 있음" 체크(haveAtHome true)나 해제(false)를 하는 줄을 만든다 (기존 saveShoppingCheck). 그 주 장보기 목록에 없는 품목은 not_on_shopping_list, 확정된 식단이 없으면 no_confirmed_plan. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        weekStart: WeekStartText,
+        ingredientId: PositiveId.describe("장보기 품목의 재료 id"),
+        haveAtHome: z.boolean(),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "set_shopping_check",
+      weekStart: input.weekStart,
+      ingredientId: input.ingredientId,
+      haveAtHome: input.haveAtHome,
+    }),
+  }),
+  defineTool({
+    name: "propose_rate_meal",
+    description: `먹은 끼니(이번 주의 오늘과 지난 날의 점심·저녁 레시피 칸)에 평가를 남기는 줄을 만든다 (기존 saveMealRating, rating null이면 clearMealRating으로 지움). again: 또 먹을래, meh: 별로. 미래 끼니는 future_meal, 간식은 snack_not_rated, 과거 주는 past_week. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        date: DateText,
+        slot: MealSlot,
+        rating: z.enum(["again", "meh"]).nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "rate_meal",
+      date: input.date,
+      slot: input.slot,
+      rating: input.rating,
+    }),
+  }),
+];
+
+/** Claude Messages API에 보낼 도구 정의 (strict: true). 매번 같은 값이라 캐시 앞부분에 둘 수 있다. */
+export function claudeAssistantTools(): Anthropic.Tool[] {
+  return ASSISTANT_TOOLS.map((tool) => {
+    const { schema } = zodOutputFormat(tool.input);
+    if (schema.type !== "object") {
+      throw new Error(`도구 입력은 객체여야 한다: ${tool.name}`);
+    }
+    return {
+      name: tool.name,
+      description: tool.description,
+      input_schema: schema as Anthropic.Tool.InputSchema,
+      strict: true,
+    };
+  });
+}
+
+/**
+ * 도구 하나를 부른다. AI가 보낸 이름과 입력을 받아 줄 하나를 미리 본다. DB에는 아무것도 남지 않는다.
+ * AI 서비스 없이 테스트가 직접 부른다 (B2-18 4번).
+ */
+export async function runAssistantTool(
+  name: string,
+  input: unknown,
+  context: AssistantToolContext,
+): Promise<AssistantToolResult> {
+  const tool = ASSISTANT_TOOLS.find((other) => other.name === name);
+  if (tool === undefined) return { ok: false, reason: "unknown_tool" };
+  const parsed = tool.input.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "invalid_input" };
+
+  const action = tool.toAction(parsed.data, context);
+  const previews = await previewAssistantActions(
+    [...context.pending, action],
+    { today: context.today },
+    context.db ?? getDb(),
+  );
+  const preview = previews.at(-1);
+  if (preview === undefined) throw new Error("미리 보기 결과가 없다");
+  return { ok: true, preview };
+}

@@ -37,8 +37,8 @@ export type ShoppingListOverrides = {
   today?: string;
 };
 
-/** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. */
-async function loadShoppingIngredients(
+/** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. data/assistant/도 쓴다. */
+export async function loadShoppingIngredients(
   tx: Database,
 ): Promise<ShoppingViewIngredient[]> {
   return tx
@@ -55,7 +55,7 @@ async function loadShoppingIngredients(
     .orderBy(asc(ingredients.id));
 }
 
-async function loadRecipeIngredients(
+export async function loadRecipeIngredients(
   tx: Database,
 ): Promise<RecipeIngredientAmount[]> {
   return tx
@@ -68,7 +68,7 @@ async function loadRecipeIngredients(
 }
 
 /** 그 식단에서 "집에 있음"으로 체크된 재료의 id. */
-async function loadCheckedIngredientIds(
+export async function loadCheckedIngredientIds(
   tx: Database,
   planId: number,
 ): Promise<number[]> {

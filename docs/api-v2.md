@@ -826,13 +826,76 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 
 - **도구는 기존 `domain/`·`data/` 함수의 얇은 포장이다** (decisions 118행). 두 종류로 나눈다:
   - 읽기 도구: 그 주 식단(`getWeekPlanView`), 장보기(`getShoppingListView`), 레시피 목록, 오늘.
-  - 제안 도구: "외식 표시하면", "이 후보로 교체하면", "해제하면" 등. **저장하지 않고** 지금 식단에 순수 함수(`markMealOut`, `findSwapCandidates`, `chooseRefill`, 장보기 합산)를 적용해 "바뀌는 칸·장보기 변화"만 계산한다 (B2-18 3번). 규칙에 어긋나면 기존 함수의 거절 사유 코드를 그대로 돌려준다 (B2-18 2번).
+  - 제안 도구: "외식 표시하면", "이 후보로 교체하면", "해제하면" 등. **저장하지 않고** "바뀌는 칸·장보기 변화"만 계산한다 (B2-18 3번). 규칙에 어긋나면 기존 함수의 거절 사유 코드를 그대로 돌려준다 (B2-18 2번). **(B2-18에서 바꿈)** 순수 함수를 따로 적용하지 않고 기존 쓰기 함수를 트랜잭션 안에서 돌린 뒤 되돌린다. 구현과 이유는 10.6.
+  - (B2-18에서 정리) 읽기 도구는 B2-30, 설정·레시피 제안 도구는 B2-29, 기억해 둔 일정은 B2-31이 연다. B2-18은 매주 동작 제안 도구 7개만이다.
   - AI에게 "저장" 도구는 없다. 저장은 ②에서 사람이 확인한 뒤에만 일어난다 (Q8).
 - **할 일 한 줄의 모양 (초안)**: `{ type: "mark_out", date, slot, kind, expected: { kind: "recipe", recipeId: 9 } }`처럼 **목록을 만들 때 그 칸이 어땠는지(`expected`)**를 함께 싣는다. ②는 지금 DB의 그 칸이 `expected`와 다르면 그 줄을 `changed_since_proposal`로 거절한다 (B2-21 3번). 나머지 줄을 함께 취소할지 나머지만 적용할지는 B2-21에서 정해 이 문서에 적는다.
-- ②는 **한 번의 적용이 하나의 트랜잭션**이다 (B2-21 4번). 줄마다 기존 `data/` 쓰기 함수(`saveMealOut`, `saveMealSwap`, `releaseMealOut`, `regenerateWeekPlan`, `confirmWeekPlan`, `saveShoppingCheck`, 평가 저장)를 같은 트랜잭션 안에서 부른다. 지금 이 함수들은 `db`를 인자로 받으므로 트랜잭션 객체를 넘기는 방식을 B2-21에서 확인한다 (Drizzle의 트랜잭션 안 트랜잭션은 savepoint가 된다. 확인 전이라 **미확인**).
+- ②는 **한 번의 적용이 하나의 트랜잭션**이다 (B2-21 4번). 줄마다 기존 `data/` 쓰기 함수(`saveMealOut`, `saveMealSwap`, `releaseMealOut`, `regenerateWeekPlan`, `confirmWeekPlan`, `saveShoppingCheck`, 평가 저장)를 같은 트랜잭션 안에서 부른다. **(B2-18에서 확인)** 트랜잭션 객체를 `db` 인자로 넘기면 된다. 함수 안의 `db.transaction`은 savepoint가 된다 (설치된 drizzle-orm 0.45.4의 `PgliteTransaction`·`NodePgTransaction.transaction` 코드, PGlite 테스트로 확인). 줄 하나를 돌리는 함수는 `runAssistantAction`(10.6)이다.
 - AI 서비스 비밀 키는 Vercel 환경 변수에만 둔다 (B2-17 3번). 앱으로 나가지 않는다.
 - 문장·결과는 서버 로그에 남기지 않는다 (사용자 입력. 남겨야 할 것은 B2-17에서 정한다).
 - 같은 도구 목록을 나중에 MCP 입구로 여는 일(decisions 121행, backlog)은 ①의 도구 정의를 그대로 쓸 수 있게, 도구 정의를 Route Handler가 아니라 `data/` 옆의 한 곳에 모은다.
+
+### 10.6 T1 매주 동작 도구 (B2-18)
+
+**구현됨 (B2-18).** 코드: 도구 정의 `data/assistant/tools.ts`, 줄 돌리기·미리 보기 `data/assistant/actions.ts`, 주 상태 읽기 `data/assistant/week-snapshot.ts`, 줄과 변화의 타입·비교 `domain/assistant-action.ts`(앱이 `import type`). 테스트 `data/assistant/tools.b2-18.test.ts`. 아직 API 주소는 없다 (① ②는 B2-19·B2-21). AI 서비스를 부르지 않는다.
+
+**도구 목록과 부르는 기존 함수 (B2-18 1번).** 도구 하나가 할 일 한 줄(`AssistantAction`)을 만든다. 이름이 모두 `propose_`로 시작하는 것은 "저장하지 않는 제안"이라는 것을 모델에게도 이름으로 알리기 위해서다.
+
+| 도구 | 입력 (모두 필수, 없을 수 있는 값은 `null`) | 할 일 `type` | 부르는 기존 함수 | 거절 사유 (기존 함수 그대로) |
+|---|---|---|---|---|
+| `propose_mark_meal_out` | `date`, `slot`, `kind: "eat_out" \| "skip" \| null` | `mark_meal_out` | `saveMealOut` (`data/meal-change.ts`) | `invalid_input`, `past_week`, `no_plan`, `cheat_cell`. 적용 때만 `out_kind_not_chosen` |
+| `propose_swap_meal` | `date`, `slot`, `recipeId` | `swap_meal` | `saveMealSwap` | `…`, `not_recipe_cell`, `not_a_candidate` |
+| `propose_release_meal_out` | `date`, `slot` | `release_meal_out` | `releaseMealOut` | `…`, `not_marked_out`, `no_recipe_fits` |
+| `propose_regenerate_week` | `weekStart` | `regenerate_week` (+ 서버가 정한 `seed`) | `regenerateWeekPlan` (`data/week-plan.ts`) | `past_week`, `confirmed_week`, `lunch_recipes_too_few`, `dinner_recipes_too_few`, `not_enough_recipes` |
+| `propose_confirm_week` | `weekStart` | `confirm_week` | `confirmWeekPlan` | `past_week`, `no_plan` |
+| `propose_shopping_check` | `weekStart`, `ingredientId`, `haveAtHome` | `set_shopping_check` | `saveShoppingCheck` (`data/shopping-list.ts`) | `past_week`, `no_confirmed_plan`, `unknown_ingredient`. 그 주 목록에 없는 품목은 `not_on_shopping_list` (새 이름, B2-20 3번) |
+| `propose_rate_meal` | `date`, `slot`, `rating: "again" \| "meh" \| null` | `rate_meal` | `saveMealRating`, `null`이면 `clearMealRating` (`data/meal-rating.ts`) | `past_week`, `future_meal`, `snack_not_rated`, `no_plan`, `cheat_cell`, `not_recipe_cell` |
+
+- 도구 단계의 거절은 둘뿐이다: `unknown_tool`(없는 이름), `invalid_input`(입력이 Zod 검사를 통과하지 못함, 예: `"12월 2일"`, 월요일이 아닌 `weekStart`). 그 밖은 기존 함수가 판단한다.
+- **식단을 저장하는 길은 기존 함수뿐이다 (2번).** 도구는 기존 함수를 부를 뿐 규칙을 따로 판단하지 않는다. 치팅 칸 외식 → `cheat_cell`, 후보가 아닌 메뉴로 교체(전날과 같은 메뉴, 규칙 2) → `not_a_candidate`.
+- 새로 더한 거절 이름은 둘(`out_kind_not_chosen`, `not_on_shopping_list`)이고 `domain/assistant-action.ts`의 `AssistantActionRefusal`에 있다.
+- Claude에 보내는 정의는 `claudeAssistantTools()`: Zod 스키마를 SDK의 `zodOutputFormat`과 같은 변환(지원되지 않는 숫자 범위 등을 뺌)으로 JSON 스키마로 바꾸고 `strict: true`. 받은 입력은 서버가 Zod로 다시 검사한다. 순서와 내용이 늘 같아 캐시 앞부분에 둘 수 있다.
+
+**저장하지 않고 미리 돌려 보기 (3번).** `previewAssistantActions(actions, { today }, db)`:
+
+1. 트랜잭션 하나를 열고 식단 쓰기 잠금을 잡는다 (실제 쓰기와 한 줄로 선다).
+2. 줄들이 건드리는 주의 상태(`WeekSnapshot`: 21칸, 하루 판정, 확정했다고 친 장보기 필요량, "집에 있음" 체크, 평가)를 읽는다.
+3. 줄마다 `runAssistantAction`(위 표의 기존 함수)을 **실제로 돌리고** 다시 상태를 읽어 앞뒤를 비교한다 (`diffWeekSnapshots`). 거절된 줄은 아무것도 바꾸지 않은 것이고 다음 줄은 그 상태에서 돈다.
+4. 끝나면 트랜잭션을 되돌린다. DB에는 아무것도 남지 않는다 (테스트가 미리 보기 전후의 `getWeekPlanView`를 통째로 비교한다).
+
+- **왜 기존 함수를 돌리고 되돌리나 (버린 대안: 순수 함수를 따로 적용)**: 10.5 초안은 `markMealOut`·`findSwapCandidates` 같은 순수 함수를 지금 식단에 적용해 계산하려 했다. 그러면 기존 쓰기 함수와 같은 판단을 한 벌 더 갖게 되고(과거 주, 식단 없음, 간식 함께 바뀜, 해제 메뉴 고르기, 평가 가능 칸), 둘이 어긋나면 "확인 화면에 보인 것과 적용된 것이 다르다"가 된다 (5번). 실제 함수를 돌리면 거절 사유와 결과가 적용 때와 같은 코드에서 나온다. 대가: 미리 보기 한 번에 쓰기 질의가 돌고 되돌려진다 (사용자 1명, 줄 몇 개라 무시할 만하다). 되돌린 쓰기도 id 번호(시퀀스)는 소비한다 (뜻 없는 번호라 문제없다).
+- **줄마다의 변화** `change: WeekChange[]` (바뀐 주만):
+
+| 항목 | 뜻 |
+|---|---|
+| `status` | 상태가 바뀌었을 때만 `{ before, after }` (`null` = 식단 없음, `draft`, `confirmed`) |
+| `cells[]` | 바뀐 칸 `{ date, slot, before, after }`. 칸 상태는 `{ date, slot, kind, recipe: { id, name, kcal, proteinG } \| null }`. 식단이 없던 주면 `before: null`. 간식이 함께 바뀌면 간식 칸도 들어 있다 |
+| `days[]` | 바뀐 칸이 있는 날의 판정 `{ date, before, after }` (4.1의 `verdict`와 같은 모양) |
+| `shopping[]` | 장보기 필요량 변화 `{ ingredientId, name, unit, before, after }`. `after: null`이면 목록에서 빠짐, `before: null`이면 새로 생김. **초안인 주도 "확정하면 이 목록"으로 계산한다** (B2-19 1번의 초안 주 "빠지는 재료"). 상시 재고(수량 없음)는 빠진다. 구매 단위로 올리기 전 필요량이다 |
+| `checks[]` | "집에 있음" 변화 `{ ingredientId, name, before, after }` |
+| `ratings[]` | 칸에 보이는 평가의 변화 `{ date, slot, before, after }` |
+
+```
+propose_mark_meal_out { date: "2026-12-03", slot: "dinner", kind: "eat_out" }     (오늘 2026-12-02, 초안)
+→ { ok: true, preview: {
+    action: { type: "mark_meal_out", date: "2026-12-03", slot: "dinner", kind: "eat_out" },
+    outcome: { ok: true },
+    change: [ { weekStart: "2026-11-30", status: null,
+      cells: [ { date: "2026-12-03", slot: "dinner",
+                 before: { kind: "recipe", recipe: { id: <id>, name: "대구 구이 + 밥", ... }, ... },
+                 after:  { kind: "eat_out", recipe: null, ... } } ],
+      days: [ { date: "2026-12-03", before: { kcal: <합계>, ... }, after: { kcal: <줄어든 합계>, ... } } ],
+      shopping: [ { name: "대구(또는 광어)", unit: "g", before: 200, after: null },
+                  { name: "현미밥", unit: "개", before: <n>, after: <n − 1> }, ... ],
+      checks: [], ratings: [] } ] } }
+propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }      (치팅 칸)
+→ { ok: true, preview: { action: {...}, outcome: { ok: false, reason: "cheat_cell" }, change: null } }
+```
+
+- **앞서 받아들인 줄 위에서 (`context.pending`)**: 같은 문장에서 이미 줄이 된 것들을 먼저 돌린 상태 위에서 새 줄을 미리 본다. 결과는 마지막 줄의 것만 돌려준다. 예: 외식 두 줄 뒤의 새로 짜기(v2 Q9 B)는 그 두 칸을 바꾸지 않고, 바뀌는 칸의 `before`는 외식 두 줄을 적용한 뒤의 칸이다. 새로 짜기 줄을 목록 끝에 하나 붙이는 일은 B2-19가 한다.
+- **외식·스킵을 고르지 않은 줄 (v2 Q43 B)**: `kind: null`. 미리 보기는 외식으로 계산한다 (외식과 스킵은 칸·합계·장보기에 같은 변화). 앱이 확인 화면에서 고른 값을 넣어 적용해야 하고, `null` 그대로 적용하면 `out_kind_not_chosen`이다 (`runAssistantAction`의 `mode: "apply"`).
+- **새로 짜기의 시드 (B2-18 5번)**: 도구가 시드를 뽑아 줄(`regenerate_week.seed`)에 싣는다. 같은 상태에서 그 줄을 적용하면 `regenerateWeekPlan`이 같은 시드로 같은 식단을 만들어, 확인 화면에 보인 새 메뉴가 칸마다 그대로 저장된다 (테스트: 시드 1~5와 무작위 시드에서 미리 본 메뉴 = 저장된 메뉴). 미리 본 뒤 상태가 바뀌었으면(다른 칸 교체, 레시피 비활성화, 평가 변화) 같은 시드라도 다른 식단이 나올 수 있다. 그런 줄을 거절하는 것은 B2-21 3번(`changed_since_proposal`)이 한다: 줄의 `change[].cells[].before`가 "목록을 만들 때의 칸"이다.
+- 해제(`release_meal_out`)와 교체 후보는 무작위가 아니어서 같은 상태면 같은 메뉴다.
 
 ## 11. 버전 관리
 
