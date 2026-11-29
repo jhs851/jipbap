@@ -129,3 +129,39 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
     expect(response.status).toBe(415);
   });
 });
+
+describe("B2-28 2번: 반영한 재료 값으로 계산한다", () => {
+  it('"소고기 안심 + 밥"의 재료(안심 150 g, 현미밥 1개, 김치, 계란 1개)로 계산하면 9장 값 × 분량의 합이고, 분량 없는 재료에 김치가 온다', async () => {
+    const response = await estimate([
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("안심"),
+        amount: 150,
+      },
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("현미밥"),
+        amount: 1,
+      },
+      {
+        kind: "existing",
+        ingredientId: await ingredientId("김치"),
+        amount: null,
+      },
+      { kind: "existing", ingredientId: await ingredientId("계란"), amount: 1 },
+    ]);
+
+    // 안심 100 g당 205 / 19.17 / 0 / 13.14 × 1.5 + 현미밥 175 / 3 / 39 / 1 + 계란 1개 68 / 6.46 / 0.40 / 4.13
+    expect(await response.json()).toEqual({
+      ok: true,
+      estimate: {
+        kcal: Math.round(205 * 1.5 + 175 + 68),
+        proteinG: Math.round(19.17 * 1.5 + 3 + 6.46),
+        carbG: Math.round(0 + 39 + 0.4),
+        fatG: Math.round(13.14 * 1.5 + 1 + 4.13),
+        noAmountIngredients: ["김치"],
+        noNutritionIngredients: [],
+      },
+    });
+  });
+});

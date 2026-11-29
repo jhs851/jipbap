@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26·B2-27(재료 영양 칸, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -477,6 +477,7 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
   - 네 값은 **다 넣거나 다 비운다.** 일부만 넣으면 빈 칸이 `required`. 다 비우면 값 없음으로 저장되고 재료와 레시피는 그대로 저장된다 (B2-26 2번). 값이 없으면 출처도 저장하지 않는다.
   - 범위: 0 이상, kcal 10,000 이하, 단백질·탄수·지방 1,000 g 이하, 소수 둘째 자리까지 (`out_of_range`, `too_precise`, `not_number`). 출처 500자 이하 (`too_long`, `not_text`).
   - 거절 항목: **새 항목 `lineNutritionErrors: [{ line, field: "kcal" | "proteinG" | "carbG" | "fatG" | "nutritionSource", code }]`**. v1 `lineErrors`와 따로 둔다 (`carbFatErrors`와 같은 이유: v1 웹 폼의 문구 표). 거절이면 늘 있다(빈 배열 포함).
+- **재료 18개의 값 (B2-28)**: 단위가 있는 시드 재료 18개에 `docs/v2-nutrition.md` 9장(PO2-02)의 값과 9-4의 출처 문장이 들어 있다 (`db/seed/ingredient-nutrition.ts`. 이미 시드가 든 DB는 마이그레이션 `0008_seed_ingredient_nutrition.sql`). 두부는 곰곰 만능두부 표기값(1모 295 / 25 / 9.8 / 17), 단백질 파우더는 버프 초코맛 표기값(근사)·1스쿱 30 g(116 / 20 / 4.67 / 1.33)이다. 이 18개는 앱에서 바뀌지 않으므로 늘 9장 값으로 맞춘다 (9장이 바로잡히면 새 마이그레이션으로 다시 반영). 시드 19개 레시피의 칼로리·단백질·탄수·지방과 추정 표시는 그대로다 (B2-28 3번).
 - **기존 재료의 영양 값은 앱에서 바뀌지 않는다 (Q58 B, B2-26 3번).** 기존 재료 줄(`kind: "existing"`)이나 검색어 고치기에 `nutrition`·`nutritionSource`를 넣어 보내도 **거절하지 않고 그 항목만 무시**하며 나머지(분량, 검색어, 레시피)는 저장한다. 값을 바로잡는 길은 po·be의 데이터 반영(B2-28)뿐이다. v1 웹 폼은 이 항목을 보내지 않으므로 웹 저장도 값을 지우지 않는다 (6번).
 
 **재료로 계산 (B2-27).** `POST /api/recipes/nutrition-estimate` 본문 `{ ingredients: RecipeLineInput[] }`(레시피 폼의 재료 줄 그대로). 코드: `app/api/recipes/nutrition-estimate/route.ts`, `data/recipes.ts`의 `estimateRecipeFormNutrition`, 계산 `domain/recipe-nutrition.ts`의 `estimateRecipeNutrition`(순수 함수), 줄 검사 `domain/recipe-input.ts`의 `parseNutritionEstimateInput`. 응답 타입 `EstimateRecipeNutritionResponse`.

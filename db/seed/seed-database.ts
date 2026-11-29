@@ -16,6 +16,7 @@ import {
   recipes,
   settings,
 } from "../schema.ts";
+import { SEED_INGREDIENT_NUTRITION } from "./ingredient-nutrition.ts";
 import { SEED_INGREDIENTS } from "./ingredients.ts";
 import {
   roundCarbFat,
@@ -54,14 +55,25 @@ export async function seedDatabase(db: Database): Promise<SeedResult> {
     const addedIngredients = await tx
       .insert(ingredients)
       .values(
-        SEED_INGREDIENTS.map((ingredient) => ({
-          name: ingredient.name,
-          category: ingredient.category,
-          unit: ingredient.unit,
-          isStaple: ingredient.isStaple,
-          coupangQuery: ingredient.coupangQuery ?? ingredient.name,
-          packSize: ingredient.packSize ?? null,
-        })),
+        SEED_INGREDIENTS.map((ingredient) => {
+          // 재료 영양 값과 출처 (B2-28). 단위가 없는 5개는 없다
+          const nutrition = SEED_INGREDIENT_NUTRITION.find(
+            (entry) => entry.name === ingredient.name,
+          );
+          return {
+            name: ingredient.name,
+            category: ingredient.category,
+            unit: ingredient.unit,
+            isStaple: ingredient.isStaple,
+            coupangQuery: ingredient.coupangQuery ?? ingredient.name,
+            packSize: ingredient.packSize ?? null,
+            nutritionKcal: nutrition?.nutrition.kcal ?? null,
+            nutritionProteinG: nutrition?.nutrition.proteinG ?? null,
+            nutritionCarbG: nutrition?.nutrition.carbG ?? null,
+            nutritionFatG: nutrition?.nutrition.fatG ?? null,
+            nutritionSource: nutrition?.source ?? null,
+          };
+        }),
       )
       .onConflictDoNothing({ target: ingredients.name })
       .returning({ id: ingredients.id });
