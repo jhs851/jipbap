@@ -219,7 +219,7 @@ settings
 ## 8. 기술 스택
 
 - 스택은 2026-11-28에 컨펌됐다. 기준은 `docs/stack.md` 11장이다. 요약: Next.js 풀스택(서버 컴포넌트 + 서버 액션), Supabase 무료(서울)를 DB 호스팅으로만 쓰고 서버에서 Drizzle로 접근, TypeScript 7 + Biome, pnpm, Tailwind CSS 4, 헤드리스 Base UI, Vercel 배포.
-- 화면은 Playwright E2E 테스트를 저장소에 남긴다. 개발·E2E용 DB는 운영과 분리한 Supabase 두 번째 프로젝트다.
+- 화면은 Playwright E2E 테스트를 저장소에 남긴다. 개발용 DB는 운영과 분리한 Supabase 두 번째 프로젝트이고, E2E 테스트용 DB는 PC에서 도는 내장형 Postgres다 (2026-11-29 변경).
 - Supabase 무료 프로젝트의 일시 정지에 대비해 하루 한 번 DB를 깨우는 예약 작업을 둔다.
 - 운영 주소는 숨기지 않는다. 검색 엔진에서만 제외한다 (noindex 등). 비밀 값(DB 연결 주소, 비밀번호 등)은 저장소에 넣지 않는다.
 - 식단 생성 로직은 UI와 분리된 순수 함수로 작성하고 단위 테스트를 붙인다 (규칙 2~6 검증).
