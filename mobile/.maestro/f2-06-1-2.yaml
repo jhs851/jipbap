@@ -1,0 +1,39 @@
+# F2-06 1번(v1 F-05 1·3~5번)·2번: "…" 메뉴의 외식·스킵 표시, 스킵은 외식과 다른 글자, 해제하면 메뉴가 다시 들어감, 치팅 칸에는 메뉴 없음.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-06.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-06 1번 2번 외식과 스킵
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+# 2번: 메뉴에 외식과 스킵이 있다
+- tapOn: "저녁 바꾸기"
+- assertVisible: "외식으로 표시"
+- assertVisible: "스킵으로 표시"
+- takeScreenshot: f2-06-2-menu
+- tapOn: "외식으로 표시"
+- extendedWaitUntil:
+    visible: "저녁, 외식, 장보기에서 빠짐"
+    timeout: 20000
+- assertVisible: "수 2 제외, 12월 2일 수요일.*"
+# 3번: 스킵은 다른 글자
+- tapOn: "점심 바꾸기"
+- tapOn: "스킵으로 표시"
+- extendedWaitUntil:
+    visible: "점심, 스킵, 장보기에서 빠짐"
+    timeout: 20000
+- takeScreenshot: f2-06-1-marked
+# 4번: 해제하면 메뉴가 다시 들어간다
+- tapOn: "저녁 바꾸기"
+- tapOn: "외식 해제"
+- extendedWaitUntil:
+    notVisible: "저녁, 외식, 장보기에서 빠짐"
+    timeout: 20000
+- assertVisible: "메뉴를 다시 넣었습니다: .*"
+- takeScreenshot: f2-06-1-released
+# 5번: 치팅 칸에는 메뉴가 없다
+- tapOn: "일 6( \\S+)?, 12월 6일 일요일.*"
+- assertNotVisible: "점심 바꾸기"

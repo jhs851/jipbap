@@ -19,6 +19,7 @@ import { REFRESH_FAILED } from "./plan-messages";
 import { usePlanNotices } from "./plan-notices-context";
 import { scrollContentYBelowHeader } from "./plan-scroll";
 import { PlanWeekSection } from "./plan-week-section";
+import { useMealOutActions } from "./use-meal-out-actions";
 import { usePlanBusy } from "./use-plan-busy";
 import { useWeekActions } from "./use-week-actions";
 import { useWeekPlan } from "./use-week-plan";
@@ -56,6 +57,7 @@ export function PlanScreen() {
     weekStart: viewed?.weekStart ?? "",
     onRegenerated: () => setReviewExpanded(true),
   });
+  const outActions = useMealOutActions(viewed?.weekStart ?? "");
 
   const view = query.data;
   const loading = viewed !== null && view === undefined && !query.isError;
@@ -192,6 +194,14 @@ export function PlanScreen() {
     onSwap: (date: string, slot: Slot) => {
       notices.clearNotices();
       router.push({ pathname: "/swap", params: { date, slot } });
+    },
+    onMarkOut: outActions.markOut,
+    onReleaseOut: outActions.releaseOut,
+    savingOf: (date: string, slot: Slot) => {
+      const saving = outActions.savingMeal;
+      return saving !== null && saving.date === date && saving.slot === slot
+        ? saving.action
+        : null;
     },
   };
 

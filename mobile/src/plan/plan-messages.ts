@@ -65,3 +65,21 @@ export const SWAP_EMPTY_BODY =
   "이틀 연속 금지, 같은 날 단백질 겹침, 하루 기준을 모두 지키는 다른 메뉴가 없습니다. 지금 메뉴가 그대로 유지됩니다.";
 export const SWAP_EMPTY_BODY_MISSED =
   "이틀 연속 금지와 같은 날 단백질 겹침을 지키면서 하루 기준에서 지금보다 멀어지지 않는 다른 메뉴가 없습니다. 지금 메뉴가 그대로 유지됩니다.";
+
+/** 외식·스킵 해제 (2.7) */
+export function releasedNotice(menuName: string): string {
+  return `메뉴를 다시 넣었습니다: ${menuName}`;
+}
+export function releasedMissedNotice(menuName: string): string {
+  return `메뉴를 다시 넣었습니다: ${menuName}. 이 날은 하루 기준을 맞추지 못했습니다.`;
+}
+export function releaseSnackChangedNotice(
+  slotLabel: string,
+  outLabel: string,
+  from: string,
+  to: string,
+): string {
+  return `${slotLabel} ${outLabel}을 해제하면서 간식도 바뀌었습니다: ${from} → ${to}`;
+}
+export const NO_RECIPE_FITS =
+  "넣을 수 있는 메뉴가 없어 해제하지 못했습니다. 앞뒤 날이나 같은 날 다른 끼니의 메뉴를 교체한 뒤 다시 시도해 주세요.";

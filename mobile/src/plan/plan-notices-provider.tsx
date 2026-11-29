@@ -22,7 +22,10 @@ export function PlanNoticesProvider({ children }: { children: ReactNode }) {
     mealNotice: (date: string, slot: Slot) =>
       mealNotices[`${date}|${slot}`] ?? null,
     setMealNotice: (date, slot, notice) =>
-      setMealNotices({ [`${date}|${slot}`]: notice }),
+      setMealNotices((current) => ({
+        ...current,
+        [`${date}|${slot}`]: notice,
+      })),
     clearNotices: () => {
       setWeekNoticeState(null);
       setMealNotices({});

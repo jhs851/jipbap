@@ -389,7 +389,7 @@ describe("F2-05 끼니 교체", () => {
     await fireEvent.press(screen.getByRole("button", { name: "점심 바꾸기" }));
 
     expect(showOptionsSheetMock).toHaveBeenCalledWith(
-      ["교체"],
+      ["교체", "외식으로 표시", "스킵으로 표시"],
       expect.any(Function),
     );
   });
@@ -599,5 +599,155 @@ describe("design-v2 2.10 이미 받은 적 있는 주로 넘길 때", () => {
     await screen.findByText(
       "새로 불러오지 못했습니다. 지금 보이는 내용은 마지막으로 불러온 것입니다.",
     );
+  });
+});
+
+describe("F2-06 외식/스킵", () => {
+  async function openMenuAndPick(slotLabel: string, index: number) {
+    pickFromActionSheet(index);
+    await fireEvent.press(
+      screen.getByRole("button", { name: `${slotLabel} 바꾸기` }),
+    );
+  }
+
+  it("2번: 레시피 칸의 … 메뉴에 외식과 스킵이 있다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await openApp();
+
+    await fireEvent.press(screen.getByRole("button", { name: "저녁 바꾸기" }));
+
+    expect(showOptionsSheetMock).toHaveBeenCalledWith(
+      ["교체", "외식으로 표시", "스킵으로 표시"],
+      expect.any(Function),
+    );
+  });
+
+  it("1번 (v1 F-05 1번): 수요일 저녁을 외식으로 표시하면 외식 모양이 되고 그 날은 판정 제외, 진동 light", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await openApp();
+
+    await openMenuAndPick("저녁", 1);
+
+    expect(server.calls).toContain("PUT /api/meals/2026-12-02/dinner/out");
+    await within(screen.getByTestId("meal-dinner")).findByText("외식");
+    expect(
+      within(screen.getByTestId("meal-dinner")).getByText("장보기에서 빠짐"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("– 판정 제외 · 치팅·외식·스킵이 있는 날"),
+    ).toBeOnTheScreen();
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(
+      Haptics.ImpactFeedbackStyle.Light,
+    );
+  });
+
+  it("1번 (v1 F-05 3번): 스킵은 외식과 다른 글자로 보인다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await openApp();
+
+    await openMenuAndPick("점심", 2);
+
+    await within(screen.getByTestId("meal-lunch")).findByText("스킵");
+    expect(
+      within(screen.getByTestId("meal-lunch")).queryByText("외식"),
+    ).toBeNull();
+  });
+
+  it("1번 (v1 F-05 4번): 해제하면 메뉴가 다시 들어가고 완료 알림. 넣을 메뉴가 없으면 문구와 함께 외식으로 남는다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = {
+      status: "confirmed",
+      days: { 2: { dinner: "eat_out" } },
+    };
+    await openApp();
+
+    // 넣을 메뉴가 없음
+    await openMenuAndPick("저녁", 0);
+    await screen.findByText(
+      "넣을 수 있는 메뉴가 없어 해제하지 못했습니다. 앞뒤 날이나 같은 날 다른 끼니의 메뉴를 교체한 뒤 다시 시도해 주세요.",
+    );
+    expect(
+      within(screen.getByTestId("meal-dinner")).getByText("외식"),
+    ).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Error,
+    );
+
+    // 넣을 메뉴가 있음
+    server.releaseWith = { name: "대구 구이 + 밥", kcal: 625, proteinG: 58 };
+    expect(showOptionsSheetMock).toHaveBeenLastCalledWith(
+      ["외식 해제"],
+      expect.any(Function),
+    );
+    await openMenuAndPick("저녁", 0);
+    await screen.findByText("메뉴를 다시 넣었습니다: 대구 구이 + 밥");
+    expect(server.calls).toContain("DELETE /api/meals/2026-12-02/dinner/out");
+    expect(
+      within(screen.getByTestId("meal-dinner")).getByText("대구 구이 + 밥"),
+    ).toBeOnTheScreen();
+  });
+
+  it("1번 (v1 F-05 6번): 해제한 뒤 그 날이 기준 벗어남이면 알림 문구가 바뀌고, 간식이 바뀌면 간식 칸에도 알림, 진동 warning", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = {
+      status: "confirmed",
+      days: { 2: { dinner: "skip" } },
+    };
+    server.releaseWith = {
+      name: "연어 구이 + 밥",
+      kcal: 680,
+      proteinG: 45,
+      missed: true,
+      snackTo: "셰이크 2스쿱 + 사과",
+    };
+    await openApp();
+
+    await openMenuAndPick("저녁", 0);
+
+    await screen.findByText(
+      "메뉴를 다시 넣었습니다: 연어 구이 + 밥. 이 날은 하루 기준을 맞추지 못했습니다.",
+    );
+    expect(
+      screen.getByText(
+        "저녁 스킵을 해제하면서 간식도 바뀌었습니다: 셰이크 2스쿱 + 바나나 → 셰이크 2스쿱 + 사과",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("! 단백질 부족")).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Warning,
+    );
+  });
+
+  it("1번 (v1 F-05 5번): 치팅 칸에는 외식/스킵 단추가 없다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = {
+      status: "confirmed",
+      days: { 6: { lunch: "cheat" } },
+    };
+    await openApp();
+    await fireEvent.press(dayCell("일 6"));
+
+    expect(screen.queryByRole("button", { name: "점심 바꾸기" })).toBeNull();
+  });
+
+  it("표시가 예상 못 한 오류로 실패하면 칸은 그대로이고 그 칸 안에 저장 실패 문구", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await openApp();
+    server.failWrites = true;
+
+    await openMenuAndPick("저녁", 1);
+
+    await within(screen.getByTestId("meal-dinner")).findByText(
+      "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+    );
+    expect(
+      within(screen.getByTestId("meal-dinner")).getByText(
+        "돼지 목살 구이 + 밥",
+      ),
+    ).toBeOnTheScreen();
   });
 });

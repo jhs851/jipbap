@@ -13,6 +13,9 @@ type MealGroupProps = {
   busy: boolean;
   noticeOf: (slot: Slot) => Notice | null;
   onSwap: (slot: Slot) => void;
+  onMarkOut: (slot: Slot, kind: "eat_out" | "skip") => void;
+  onReleaseOut: (slot: Slot, kind: "eat_out" | "skip") => void;
+  savingOf: (slot: Slot) => "mark" | "release" | "swap" | null;
 };
 
 /**
@@ -25,6 +28,9 @@ export function MealGroup({
   busy,
   noticeOf,
   onSwap,
+  onMarkOut,
+  onReleaseOut,
+  savingOf,
 }: MealGroupProps) {
   const colors = useColors();
   return (
@@ -42,6 +48,11 @@ export function MealGroup({
             busy={busy}
             notice={noticeOf(meal.slot)}
             onSwap={() => onSwap(meal.slot)}
+            onMarkOut={(kind) => onMarkOut(meal.slot, kind)}
+            onReleaseOut={() =>
+              onReleaseOut(meal.slot, meal.kind === "skip" ? "skip" : "eat_out")
+            }
+            saving={savingOf(meal.slot)}
           />
         </Fragment>
       ))}

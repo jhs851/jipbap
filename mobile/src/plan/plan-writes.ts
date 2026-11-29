@@ -5,6 +5,8 @@
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
+  ReleaseMealOutResult,
+  SaveMealOutResult,
   SaveMealSwapResult,
 } from "../../../domain/plan-change.ts";
 import type { Slot } from "../../../domain/recipe.ts";
@@ -36,6 +38,22 @@ const SWAP_REASONS = [
   "not_recipe_cell",
   "not_a_candidate",
 ] as const satisfies readonly Refusal<SaveMealSwapResult>["reason"][];
+
+const MARK_OUT_REASONS = [
+  "invalid_input",
+  "past_week",
+  "no_plan",
+  "cheat_cell",
+] as const satisfies readonly Refusal<SaveMealOutResult>["reason"][];
+
+const RELEASE_OUT_REASONS = [
+  "invalid_input",
+  "past_week",
+  "no_plan",
+  "cheat_cell",
+  "not_marked_out",
+  "no_recipe_fits",
+] as const satisfies readonly Refusal<ReleaseMealOutResult>["reason"][];
 
 export type RegenerateOutcome = ApiResult<
   Success<RegenerateWeekPlanResult>,
@@ -75,5 +93,38 @@ export function saveMealSwap(
     method: "PUT",
     body: { recipeId },
     rejectionReasons: SWAP_REASONS,
+  });
+}
+
+export type MarkOutOutcome = ApiResult<
+  Success<SaveMealOutResult>,
+  Refusal<SaveMealOutResult>
+>;
+export type ReleaseOutOutcome = ApiResult<
+  Success<ReleaseMealOutResult>,
+  Refusal<ReleaseMealOutResult>
+>;
+
+/** 외식·스킵 표시 (4.5) */
+export function markMealOut(
+  date: string,
+  slot: Slot,
+  kind: "eat_out" | "skip",
+): Promise<MarkOutOutcome> {
+  return requestApi(`/api/meals/${date}/${slot}/out`, {
+    method: "PUT",
+    body: { kind },
+    rejectionReasons: MARK_OUT_REASONS,
+  });
+}
+
+/** 외식·스킵 해제: 규칙을 지키는 메뉴가 자동으로 들어간다 (4.6) */
+export function releaseMealOut(
+  date: string,
+  slot: Slot,
+): Promise<ReleaseOutOutcome> {
+  return requestApi(`/api/meals/${date}/${slot}/out`, {
+    method: "DELETE",
+    rejectionReasons: RELEASE_OUT_REASONS,
   });
 }

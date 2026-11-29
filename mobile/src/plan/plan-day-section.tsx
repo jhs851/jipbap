@@ -27,6 +27,9 @@ type PlanDaySectionProps = {
   onRegenerate: () => void;
   noticeOf: (date: string, slot: Slot) => Notice | null;
   onSwap: (date: string, slot: Slot) => void;
+  onMarkOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
+  onReleaseOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
+  savingOf: (date: string, slot: Slot) => "mark" | "release" | "swap" | null;
 };
 
 /**
@@ -43,6 +46,9 @@ export function PlanDaySection({
   onRegenerate,
   noticeOf,
   onSwap,
+  onMarkOut,
+  onReleaseOut,
+  savingOf,
 }: PlanDaySectionProps) {
   const { fontScale } = useWindowDimensions();
   if (view === undefined) {
@@ -96,6 +102,9 @@ export function PlanDaySection({
           busy={busy}
           noticeOf={(slot) => noticeOf(day.date, slot)}
           onSwap={(slot) => onSwap(day.date, slot)}
+          onMarkOut={(slot, kind) => onMarkOut(day.date, slot, kind)}
+          onReleaseOut={(slot, kind) => onReleaseOut(day.date, slot, kind)}
+          savingOf={(slot) => savingOf(day.date, slot)}
         />
       </View>
       {past && <PastWeekFooter />}

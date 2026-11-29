@@ -32,6 +32,14 @@ export type FakeServer = {
   refuseWith: string | null;
   /** 새로 짜기가 돌려줄 기준을 못 맞춘 날 수 */
   missedDayCount: number;
+  /** 외식·스킵 해제 때 들어갈 메뉴와 결과 (없으면 no_recipe_fits) */
+  releaseWith: {
+    name: string;
+    kcal: number;
+    proteinG: number;
+    missed?: boolean;
+    snackTo?: string;
+  } | null;
   calls: string[];
 };
 
@@ -52,6 +60,7 @@ export function createFakeServer(today: string): FakeServer {
     failWrites: false,
     refuseWith: null,
     missedDayCount: 0,
+    releaseWith: null,
     calls: [],
   };
 }
@@ -179,6 +188,72 @@ function write(
                 proteinG: 50,
               },
             },
+    };
+  }
+  const out = /^\/api\/meals\/([\d-]+)\/(lunch|snack|dinner)\/out$/.exec(path);
+  if (out !== null) {
+    const date = out[1] ?? "";
+    const slot = (out[2] ?? "lunch") as Slot;
+    const weekStart = weekStartOf(date);
+    const week = server.weeks[weekStart];
+    if (week === null || week === undefined)
+      return { ok: false, reason: "no_plan" };
+    const index = weekDates(weekStart).indexOf(date);
+    const day = week.days?.[index] ?? {};
+    const setDay = (next: DaySpec) => {
+      server.weeks[weekStart] = {
+        ...week,
+        days: { ...week.days, [index]: next },
+      };
+    };
+    if (method === "PUT") {
+      const { kind } = JSON.parse(String(body)) as { kind: "eat_out" | "skip" };
+      setDay({ ...day, [slot]: kind });
+      return { ok: true };
+    }
+    const release = server.releaseWith;
+    if (release === null) return { ok: false, reason: "no_recipe_fits" };
+    const oldSnack = typeof day.snack === "object" ? day.snack : DEFAULT_SNACK;
+    setDay({
+      ...day,
+      [slot]: {
+        name: release.name,
+        kcal: release.kcal,
+        proteinG: release.proteinG,
+      },
+      ...(release.snackTo === undefined
+        ? {}
+        : { snack: { name: release.snackTo, kcal: 340, proteinG: 50 } }),
+      verdict: release.missed
+        ? { status: "missed", reasons: ["protein_low"] }
+        : undefined,
+    });
+    return {
+      ok: true,
+      recipe: {
+        id: recipeIdOf(release.name),
+        name: release.name,
+        kcal: release.kcal,
+        proteinG: release.proteinG,
+      },
+      snackChange:
+        release.snackTo === undefined
+          ? null
+          : {
+              from: { id: recipeIdOf(oldSnack.name), ...oldSnack },
+              to: {
+                id: recipeIdOf(release.snackTo),
+                name: release.snackTo,
+                kcal: 340,
+                proteinG: 50,
+              },
+            },
+      verdict: {
+        kcal: 0,
+        proteinG: 0,
+        status: release.missed ? "missed" : "met",
+        reasons: release.missed ? ["protein_low"] : [],
+      },
     };
   }
   return { ok: false, reason: "unknown_endpoint" };

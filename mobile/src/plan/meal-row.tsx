@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import type { MealView } from "../../../domain/week-plan-view.ts";
 import { type ColorToken, font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
-import { MealMenu } from "./meal-menu";
+import { MealMenu, type MealMenuItem } from "./meal-menu";
 import { formatNutrition, forReader, SLOT_LABELS } from "./plan-format";
 import type { Notice } from "./plan-notices-context";
 
@@ -20,7 +20,19 @@ type MealRowProps = {
   notice: Notice | null;
   /** 교체 시트를 연다 (F2-05) */
   onSwap: () => void;
+  /** 외식·스킵으로 표시 (F2-06) */
+  onMarkOut: (kind: "eat_out" | "skip") => void;
+  /** 외식·스킵 해제 (F2-06) */
+  onReleaseOut: () => void;
+  /** 이 칸의 저장이 진행 중이면 그 동작 ("…" 자리에 처리 중 표시, 2.6·2.7) */
+  saving: "mark" | "release" | "swap" | null;
 };
+
+const SAVING_READER = {
+  mark: "표시 중",
+  release: "해제 중",
+  swap: "저장 중",
+} as const;
 
 /** kind별 둘째·셋째 줄 (docs/design-v2.md 2.6 표) */
 function linesOf(meal: MealView): {
@@ -58,10 +70,52 @@ export function MealRow({
   busy,
   notice,
   onSwap,
+  onMarkOut,
+  onReleaseOut,
+  saving,
 }: MealRowProps) {
   const colors = useColors();
   const slot = SLOT_LABELS[meal.slot];
   const { name, nameColor, detail } = linesOf(meal);
+
+  function menuOf() {
+    if (saving !== null) {
+      return (
+        <View style={styles.buttonSlot}>
+          <ActivityIndicator accessibilityLabel={SAVING_READER[saving]} />
+        </View>
+      );
+    }
+    // 치팅 칸은 "…" 자리를 비워 둔다 (2.6)
+    if (meal.kind === "cheat") return <View style={styles.buttonSlot} />;
+    const items: MealMenuItem[] =
+      meal.kind === "recipe"
+        ? [
+            {
+              label: "교체",
+              icon: "arrow.triangle.2.circlepath",
+              onPress: onSwap,
+            },
+            {
+              label: "외식으로 표시",
+              icon: "fork.knife",
+              onPress: () => onMarkOut("eat_out"),
+            },
+            {
+              label: "스킵으로 표시",
+              icon: "forward.end",
+              onPress: () => onMarkOut("skip"),
+            },
+          ]
+        : [
+            {
+              label: meal.kind === "eat_out" ? "외식 해제" : "스킵 해제",
+              icon: "arrow.uturn.backward",
+              onPress: onReleaseOut,
+            },
+          ];
+    return <MealMenu label={`${slot} 바꾸기`} disabled={busy} items={items} />;
+  }
 
   return (
     <View style={styles.row} testID={`meal-${meal.slot}`}>
@@ -84,23 +138,7 @@ export function MealRow({
           </View>
         )}
       </View>
-      {!readOnly &&
-        (meal.kind === "recipe" ? (
-          <MealMenu
-            label={`${slot} 바꾸기`}
-            disabled={busy}
-            items={[
-              {
-                label: "교체",
-                icon: "arrow.triangle.2.circlepath",
-                onPress: onSwap,
-              },
-            ]}
-          />
-        ) : (
-          // 치팅 칸은 "…" 자리를 비워 둔다 (2.6). 외식·스킵의 해제 메뉴는 F2-06에서 단다.
-          <View style={styles.emptyButtonSlot} />
-        ))}
+      {!readOnly && menuOf()}
     </View>
   );
 }
@@ -119,6 +157,10 @@ const styles = StyleSheet.create({
   slot: { ...font.footnote },
   name: { ...font.headline },
   detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },
-  emptyButtonSlot: { width: size.moreButton },
+  buttonSlot: {
+    width: size.moreButton,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   notice: { marginTop: space.xxs },
 });
