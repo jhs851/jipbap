@@ -291,7 +291,7 @@ describe("B-16: docs/api.md에 장보기 화면 함수의 이름, 입력, 출력
   it("19장: 장보기 읽기 함수가 '리더십 확인 중'으로 남아 있지 않다", () => {
     expect(API_DOC).not.toContain("B-16 또는 B-17");
     // B-17이 끝나 체크 저장이 17장에 들어갔으므로 맨 끝 "아직 없는 것"에서 빠졌다.
-    expect(sectionOf("## 19. 아직 없는 것")).not.toContain("| B-17 |");
+    expect(sectionOf("## 20. 아직 없는 것")).not.toContain("| B-17 |");
   });
 });
 
@@ -368,6 +368,42 @@ describe("B-18: docs/api.md 18장에 레시피 함수의 이름, 입력, 출력,
   });
 
   it("19장에서 B-18이 빠졌다", () => {
-    expect(sectionOf("## 19. 아직 없는 것")).not.toContain("| B-18 |");
+    expect(sectionOf("## 20. 아직 없는 것")).not.toContain("| B-18 |");
+  });
+});
+
+describe("B-23: docs/api.md 19장에 상시 재고 함수의 이름, 입력, 출력, 예시와 서버 액션 사용법이 있다", () => {
+  const section = sectionOf("## 19. 상시 재고 품목");
+
+  it("함수 이름과 파일", () => {
+    for (const name of [
+      "getStapleSettingsView()",
+      "setStapleIngredient({ ingredientId, isStaple })",
+      "data/staples.ts",
+      "domain/staple-settings.ts",
+      "removable: boolean",
+    ]) {
+      expect(section, name).toContain(name);
+    }
+  });
+
+  it("거절 사유", () => {
+    for (const reason of [
+      "not_removable",
+      "unknown_ingredient",
+      "invalid_input",
+    ]) {
+      expect(section, reason).toContain(`\`${reason}\``);
+    }
+  });
+
+  it("서버 액션: unexpected와 revalidatePath 대상", () => {
+    expect(section).toContain('reason: "unexpected"');
+    expect(section).toContain('revalidatePath("/settings")');
+    expect(section).toContain('revalidatePath("/shopping")');
+  });
+
+  it("20장에서 B-23이 빠졌다", () => {
+    expect(sectionOf("## 20. 아직 없는 것")).not.toContain("| B-23 |");
   });
 });

@@ -3,10 +3,12 @@
 - 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. 2026-11-29에 B-24(규칙 9: 한 주 메뉴 반복 2번까지)를 8·10·11장에 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
 - 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다. 같은 날 B-16(구매량, 쿠팡 링크, 합산 내역, 장보기 화면이 부르는 `getShoppingListView`)을 17장에 더했다. 장보기 읽기 함수는 B-17에서 B-16으로 옮겨 왔다 (2026-11-29 심바 결정). 같은 날 B-17("집에 있음" 체크 저장 `saveShoppingCheck`)을 17장에, E2E용 설정 바꾸기 `updateE2eSettings`를 15장에 더했다.
 - 같은 날 B-18(레시피 목록·추가·수정·비활성화, 레시피 폼의 재료 목록)을 18장에 더했다.
-- 이 문서는 티켓이 끝날 때마다 늘어난다. 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- 같은 날 B-23(설정 화면의 상시 재고 품목 추가·해제)을 19장에 더했다.
+- 이 문서는 티켓이 끝날 때마다 늘어난다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
 - **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`와 "집에 있음" 체크를 저장하는 `saveShoppingCheck`(17장).
 - **레시피 화면이 쓰는 것**: 읽기 `getRecipeListView`·`getRecipeFormIngredients`·`getRecipeEditView`, 쓰기 `addRecipe`·`updateRecipe`·`setRecipeActive`(18장).
+- **설정 화면이 쓰는 것**: 영양 기준·치팅밀의 `getSettings`·`saveSettings`(7장), 상시 재고 카드의 `getStapleSettingsView`·`setStapleIngredient`(19장).
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
 
@@ -1608,10 +1610,129 @@ export async function updateRecipeAction(
 | `buildRecipeListView(recipes)` | `domain/recipe-pool-view.ts` | 슬롯 묶음 3개로 나눈다 |
 | `buildRecipeFormIngredients(rows)` | `domain/recipe-pool-view.ts` | 재료를 가나다순으로 고르고 `noAmount`를 붙인다 |
 
-## 19. 아직 없는 것
+## 19. 상시 재고 품목 (B-23)
 
-화면이 부를 함수는 아래 티켓에서 생기고, 그때 이 문서에 이름·입력·출력·예시를 적는다.
+이 장에서 절 번호만 적은 것(5.5, 1.9)은 `docs/design.md`의 절이다.
 
-| 무엇 | 티켓 |
+설정 화면의 "상시 재고 품목" 카드(5.5, F-10)가 부르는 함수는 `data/staples.ts`에 있다 (서버 전용). 타입과 순수 함수는 `domain/staple-settings.ts`에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다. 영양 기준·치팅밀의 `getSettings`·`saveSettings`(7장)와는 따로다. 카드는 누를 때마다 바로 저장하고, 위쪽의 저장 버튼은 상시 재고를 저장하지 않는다 (5.5).
+
+| 카드의 자리 | 함수 | 하는 일 |
+|---|---|---|
+| 품목 줄과 추가 줄의 선택 칸 | `getStapleSettingsView()` | 상시 재고 품목(해제할 수 있는지 포함)과 추가할 수 있는 재료를 한 번에 |
+| `추가` 버튼 | `setStapleIngredient({ ingredientId, isStaple: true })` | 상시 재고로 추가 |
+| `해제` 버튼 | `setStapleIngredient({ ingredientId, isStaple: false })` | 상시 재고에서 해제 |
+
+**상시 재고를 바꾸면 어디에 반영되나**
+
+| 화면 | 반영 |
 |---|---|
-| 상시 재고 추가·해제 | B-23 |
+| 장보기 (확정된 주 전부. 과거 주 포함) | 바뀐다. 장보기는 읽을 때마다 지금의 상시 재고로 합산한다. 추가한 품목은 수량 없이 `kind: "stock_check"`("재고 확인"), 해제한 품목은 `kind: "quantity"`로 수량과 구매량이 나온다 (B-23 3·4·6번) |
+| 저장된 식단, "집에 있음" 체크 | 바뀌지 않는다 (B-23 8번). 양파를 체크해 둔 주에 양파를 추가했다가 해제해도 체크는 그대로다 |
+| 레시피 폼의 재료 목록 (`getRecipeFormIngredients`, 18장) | **바뀌지 않는다.** `noAmount`는 상시 재고 여부가 아니라 재료의 단위로 정한다. 양파를 상시 재고로 추가해도 `noAmount: false`이고, 레시피에 양파를 넣을 때 분량이 비면 `required`로 거절된다 (B-23 9번, B-18 11·12번, 2026-11-29 결정). 분량을 정하지 않는 품목은 N5의 고정 5개뿐이다 |
+| 식단 화면 | 상시 재고를 보여 주지 않는다. 생성·교체 후보에도 쓰이지 않는다 |
+
+### `getStapleSettingsView()`
+
+| | |
+|---|---|
+| 입력 | 없음 |
+| 출력 | `Promise<StapleSettingsView>` |
+| 실패 | DB 오류면 예외 (설정 화면의 읽기 실패) |
+
+```ts
+type StapleSettingsView = {
+  staples: readonly StapleItem[];    // 해제할 수 없는 5개가 먼저(재료 순서), 그 뒤에 해제할 수 있는 품목(이름 가나다순) (5.5)
+  options: readonly StapleOption[];  // 추가 줄의 선택 칸. 상시 재고가 아닌 재료 전부, 이름 가나다순
+};
+
+type StapleItem = {
+  id: number;           // 해제할 때 ingredientId로 돌려보낸다
+  name: string;
+  removable: boolean;   // false면 `lock` + `해제 불가`, true면 `해제` 버튼
+};
+
+type StapleOption = { id: number; name: string };
+```
+
+- 시드 직후: `staples`는 김치, 다진마늘, 고추장, 올리브유, 소금·후추(모두 `removable: false`), 단백질 파우더(`removable: true`) 6개. `options`는 17개이고 양파가 있다 (B-23 1·2번).
+- 해제할 수 없는 품목은 단위가 없는 재료(분량을 정하지 않는 5개)뿐이다. 레시피 화면에서 새로 만든 재료는 늘 단위가 있으므로, 상시 재고로 추가해도 해제할 수 있다.
+- 레시피 화면에서 새 재료를 만들면 `options`에 나타난다 (새 재료는 상시 재고가 아니다. 18장).
+
+### `setStapleIngredient({ ingredientId, isStaple })` (추가·해제)
+
+| | |
+|---|---|
+| 입력 | `ingredientId`: 재료 id. 선택 칸의 글자 값(`"12"`)을 그대로 넘겨도 된다. `isStaple`: 바뀐 뒤의 값 (추가는 `true`, 해제는 `false`) |
+| 출력 | `Promise<SetStapleIngredientResult>` |
+| 실패 | 규칙에 따른 거절은 값, DB 오류는 예외 (6장) |
+
+```ts
+type SetStapleIngredientInput = { ingredientId: number; isStaple: boolean };
+
+type SetStapleIngredientResult =
+  | { ok: true; isStaple: boolean }
+  | { ok: false; reason: "invalid_input" | "unknown_ingredient" | "not_removable" };
+```
+
+| `reason` | 언제 | 화면 |
+|---|---|---|
+| `not_removable` | 분량을 정하지 않는 5개를 해제하려 함 (B-23 5번, N5). 상시 재고 그대로다 | 5.5에 없다. 그 품목에는 `해제` 버튼이 없어 나오지 않는다 |
+| `unknown_ingredient` | 그런 재료가 없음. 아무것도 바뀌지 않는다 (B-23 7번) | 5.5에 없다. 화면이 받은 id를 그대로 보내면 나오지 않는다 |
+| `invalid_input` | id가 양의 정수가 아니거나 `isStaple`이 참/거짓이 아님 | 5.5에 없다 |
+
+- 이미 그 상태면 바뀌는 것 없이 `ok`다: 이미 상시 재고인 품목을 다시 추가, 상시 재고가 아닌 품목을 해제 (B-23 7번). 상시 재고는 재료마다 참/거짓 한 칸이라 두 번 눌러도 중복 줄이 생기지 않는다.
+- 5.5에 없는 세 거절이 나오면 저장 실패 자리(추가는 추가 줄 아래, 해제는 그 품목 줄 아래)에 13장 표 아래 문단과 같이 "지금은 할 수 없는 동작입니다…"로 보이면 된다. 품목 줄은 하기 전 그대로다.
+
+```ts
+const onion = view.options.find((option) => option.name === "양파")!;
+await setStapleIngredient({ ingredientId: onion.id, isStaple: true });    // { ok: true, isStaple: true }
+await setStapleIngredient({ ingredientId: onion.id, isStaple: false });   // { ok: true, isStaple: false }
+
+const kimchi = view.staples.find((item) => item.name === "김치")!;         // removable: false
+await setStapleIngredient({ ingredientId: kimchi.id, isStaple: false });
+// { ok: false, reason: "not_removable" }  (김치는 상시 재고 그대로)
+```
+
+**서버 액션 (fe가 F-10에서 만든다)**
+
+17장의 `saveShoppingCheckAction`과 같은 모양으로 얇게 둔다: `setStapleIngredient` 하나를 부르고, 화면을 다시 그리게 하고, 결과를 돌려준다.
+
+```ts
+"use server";
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { setStapleIngredient } from "@/data/staples";
+import type { SetStapleIngredientInput, SetStapleIngredientResult } from "@/domain/staple-settings";
+import type { UnexpectedFailure } from "@/domain/write-result";
+
+export async function setStapleIngredientAction(
+  input: SetStapleIngredientInput,
+): Promise<SetStapleIngredientResult | UnexpectedFailure> {
+  try {
+    const result = await setStapleIngredient(input);
+    revalidatePath("/settings");   // 상시 재고 카드의 품목 줄과 선택 칸
+    revalidatePath("/shopping");   // "재고 확인" ↔ 수량
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);                                         // docs/stack.md 12.2의 2번
+    console.error("[설정] 상시 재고를 저장하지 못했습니다", error);   // 12.2의 1번
+    return { ok: false, reason: "unexpected" };
+  }
+}
+```
+
+- **`revalidatePath` 대상은 `/settings`와 `/shopping` 둘이다.** 장보기는 주가 주소의 값이라 경로 하나로 모든 주가 갱신된다.
+- **`/recipes`(레시피 폼)와 `/`(식단)는 갱신하지 않는다.** 레시피 폼의 `noAmount`와 `분량 없음 · 상시 재고` 표시는 재료의 단위로 정해서 상시 재고를 바꿔도 달라지지 않는다 (위 표). 식단 화면은 상시 재고를 보여 주지 않는다.
+- 거절(`ok: false`)일 때는 아무것도 바뀌지 않았으므로 다시 그리지 않아도 된다. 위 예시처럼 늘 불러도 틀리지는 않는다.
+- **저장 실패 (V5)**: 예상 못 한 오류면 `{ ok: false, reason: "unexpected" }`. 5.5대로 추가는 추가 줄 아래, 해제는 그 품목 줄 아래에 1.9의 문구를 보인다. 품목 줄은 하기 전 그대로이고 선택 칸에 골라 둔 값도 남는다.
+
+### 함께 쓰는 순수 함수
+
+| 함수 | 파일 | 하는 일 |
+|---|---|---|
+| `buildStapleSettingsView(rows)` | `domain/staple-settings.ts` | 재료를 품목 줄과 선택 칸으로 나누고 순서를 정한다. `getStapleSettingsView`가 쓴다 |
+| `isRemovableStaple(unit)` | `domain/staple-settings.ts` | 해제할 수 있는지 (단위가 있으면 `true`). `setStapleIngredient`도 이것으로 판단한다 |
+
+## 20. 아직 없는 것
+
+화면이 부를 함수는 모두 이 문서에 있다. 새 티켓에서 화면이 부를 함수가 생기면 그 티켓에서 이 문서에 이름·입력·출력·예시를 적는다.
