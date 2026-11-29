@@ -21,6 +21,7 @@ import {
   type AssistantActionOutcome,
   type AssistantActionPreview,
   type AssistantActionRequest,
+  basisPartOf,
   diffWeekSnapshots,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
@@ -283,6 +284,7 @@ export async function previewAssistantActions(
             action: request,
             outcome: resolved.outcome,
             change: null,
+            basis: null,
           });
           continue;
         }
@@ -292,7 +294,7 @@ export async function previewAssistantActions(
           mode: "preview",
         });
         if (!outcome.ok) {
-          previews.push({ action, outcome, change: null });
+          previews.push({ action, outcome, change: null, basis: null });
           continue;
         }
         const after = await snapshotAll();
@@ -301,7 +303,21 @@ export async function previewAssistantActions(
             diffWeekSnapshots(snapshot, after[index] ?? snapshot),
           )
           .filter((week) => week !== null);
-        previews.push({ action, outcome, change });
+        const index = weekStarts.indexOf(weekStartOfAction(action));
+        const weekBefore = before[index];
+        const weekAfter = after[index];
+        if (weekBefore === undefined || weekAfter === undefined) {
+          throw new Error(`미리 본 주가 아니다: ${weekStartOfAction(action)}`);
+        }
+        previews.push({
+          action,
+          outcome,
+          change,
+          basis: {
+            before: basisPartOf(action, weekBefore),
+            after: basisPartOf(action, weekAfter),
+          },
+        });
         before = after;
       }
       throw new PreviewRollback(previews);

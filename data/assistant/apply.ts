@@ -1,0 +1,189 @@
+import "server-only";
+
+/**
+ * T1 할 일 목록 적용 (B2-21, docs/api-v2.md 10.9). 서버 전용이다. AI를 부르지 않는다.
+ *
+ * - 확인 화면에서 남긴 줄들을 받은 순서대로, **트랜잭션 하나에서** 기존 쓰기 함수로 저장한다 (runAssistantAction, 4번).
+ * - 줄마다 미리 볼 때의 기준(basis)과 지금 상태를 비교한다 (domain/assistant-action.ts의 AssistantLineBasis).
+ *   돌리기 직전 상태가 다르면(목록을 만든 뒤 바뀜, 앞 줄을 뺌) 또는 돌린 결과가 미리 본 것과 다르면 changed_since_proposal.
+ * - **한 줄이라도 거절되면 아무 줄도 저장하지 않는다** (함께 취소, 3번). 거절된 줄들과 사유를 모두 돌려준다.
+ *   외식·스킵을 고르지 않은 줄(kind null)이 있으면 DB에 닿기 전에 거절한다 (8번).
+ * - 예상 못 한 오류는 예외다. 트랜잭션이 통째로 되돌려진다.
+ */
+import { z } from "zod";
+import { getDb } from "../../db/client.ts";
+import type { Database } from "../../db/database.ts";
+import {
+  type ApplyAssistantActionsResult,
+  type ApplyLine,
+  type ApplyRejection,
+  type AssistantAction,
+  basisPartOf,
+  weekStartOfAction,
+} from "../../domain/assistant-action.ts";
+import { isDateString, isWeekStart } from "../../domain/date.ts";
+import { lockPlanWrites } from "../week-store.ts";
+import { runAssistantAction } from "./actions.ts";
+import { loadWeekSnapshot } from "./week-snapshot.ts";
+
+/** 한 번에 적용할 수 있는 줄 수. 한 문장의 목록은 몇 줄이다 (be 판단). */
+export const MAX_APPLY_LINES = 30;
+
+const Slot = z.enum(["lunch", "snack", "dinner"]);
+const DateText = z.string().refine(isDateString);
+const WeekStartText = z.string().refine(isWeekStart);
+const Id = z.number().int().positive();
+const OutKind = z.enum(["eat_out", "skip"]).nullable();
+
+/** 적용이 받는 할 일 (정해진 할 일만. "다른 걸로" 교체처럼 정해지지 않은 줄은 받지 않는다). */
+const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("mark_meal_out"),
+      date: DateText,
+      slot: Slot,
+      kind: OutKind,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("swap_meal"),
+      date: DateText,
+      slot: Slot,
+      recipeId: Id,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("release_meal_out"),
+      date: DateText,
+      slot: Slot,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("regenerate_week"),
+      weekStart: WeekStartText,
+      seed: z.number().int().nonnegative(),
+      keepPastDays: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal("confirm_week"), weekStart: WeekStartText })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_shopping_check"),
+      weekStart: WeekStartText,
+      ingredientId: Id,
+      haveAtHome: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("rate_meal"),
+      date: DateText,
+      slot: Slot,
+      rating: z.enum(["again", "meh"]).nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("remember_meal_out"),
+      date: DateText,
+      slot: Slot,
+      kind: OutKind,
+    })
+    .strict(),
+]);
+
+const LinesSchema = z
+  .array(
+    z
+      .object({
+        action: ActionSchema,
+        basis: z.object({ before: z.string(), after: z.string() }).strict(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(MAX_APPLY_LINES);
+
+/** 본문의 lines를 읽는다. 모양이 틀리면 null. */
+export function readApplyLines(input: unknown): ApplyLine[] | null {
+  const parsed = LinesSchema.safeParse(input);
+  return parsed.success ? parsed.data : null;
+}
+
+/** 되돌리기 위해 던지는 값. 바깥으로 나가지 않는다. */
+class ApplyRollback extends Error {
+  readonly rejected: ApplyRejection[];
+  constructor(rejected: ApplyRejection[]) {
+    super("적용을 되돌린다");
+    this.rejected = rejected;
+  }
+}
+
+function needsOutKind(action: AssistantAction): boolean {
+  return (
+    (action.type === "mark_meal_out" || action.type === "remember_meal_out") &&
+    action.kind === null
+  );
+}
+
+/**
+ * 할 일 목록을 적용한다. lines는 readApplyLines로 읽은 것이다.
+ * 전부 저장되거나 전부 저장되지 않는다.
+ */
+export async function applyAssistantActions(
+  lines: readonly ApplyLine[],
+  options: { today: string },
+  db: Database = getDb(),
+): Promise<ApplyAssistantActionsResult> {
+  if (lines.length === 0 || lines.length > MAX_APPLY_LINES) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  const unchosen = lines.flatMap((line, index) =>
+    needsOutKind(line.action)
+      ? [{ index, reason: "out_kind_not_chosen" as const }]
+      : [],
+  );
+  if (unchosen.length > 0) {
+    return { ok: false, reason: "rejected", rejected: unchosen };
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      await lockPlanWrites(tx);
+      const rejected: ApplyRejection[] = [];
+      for (const [index, line] of lines.entries()) {
+        const { action, basis } = line;
+        const weekStart = weekStartOfAction(action);
+        const before = await loadWeekSnapshot(tx, weekStart);
+        if (basisPartOf(action, before) !== basis.before) {
+          rejected.push({ index, reason: "changed_since_proposal" });
+          continue;
+        }
+        const outcome = await runAssistantAction(tx, action, {
+          today: options.today,
+          mode: "apply",
+        });
+        if (!outcome.ok) {
+          rejected.push({ index, reason: outcome.reason });
+          continue;
+        }
+        const after = await loadWeekSnapshot(tx, weekStart);
+        if (basisPartOf(action, after) !== basis.after) {
+          rejected.push({ index, reason: "changed_since_proposal" });
+        }
+      }
+      if (rejected.length > 0) throw new ApplyRollback(rejected);
+    });
+  } catch (error) {
+    if (error instanceof ApplyRollback) {
+      return { ok: false, reason: "rejected", rejected: error.rejected };
+    }
+    throw error;
+  }
+  return { ok: true, applied: lines.length };
+}

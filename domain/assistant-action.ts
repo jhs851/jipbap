@@ -410,7 +410,79 @@ export type AssistantActionPreview = {
   outcome: AssistantActionOutcome;
   /** 이 줄 때문에 바뀐 주들 (이 줄 바로 앞 상태와 비교). 바뀐 것이 없으면 빈 배열. */
   change: readonly WeekChange[] | null;
+  /** 적용 때 "목록을 만든 뒤 바뀜"을 가리는 값 (B2-21). 거절된 줄은 null. 앱은 적용할 때 줄과 함께 그대로 돌려보낸다. */
+  basis: AssistantLineBasis | null;
 };
+
+// ── 적용의 기준 (B2-21, docs/api-v2.md 10.9) ──────────────────────────────
+
+/**
+ * 줄 하나가 미리 볼 때 본 상태. before는 그 줄을 돌리기 직전, after는 돌린 직후의 "그 줄이 건드리는 부분"이다.
+ * 적용은 같은 자리에서 지금 상태로 다시 만들어 글자 그대로 비교한다. 다르면 changed_since_proposal로 거절한다.
+ * - before가 다르면: 목록을 만든 뒤 그 칸(주)이 바뀌었거나, 앞 줄을 빼고 적용했다 (예: 예외 줄을 뺀 새로 짜기, 디자인 16.5 "함께 빠짐").
+ * - after가 다르면: 같은 줄인데 결과가 달라졌다 (레시피·설정·평가가 바뀌어 새로 짜기·해제가 다른 메뉴를 고름). 확인 화면과 다른 것을 저장하지 않는다.
+ * 외식과 스킵은 같은 값으로 본다: 고르기 줄(kind null)을 미리 볼 때는 외식으로 계산하고 적용 때 고른 값을 쓰기 때문이다.
+ */
+export type AssistantLineBasis = { before: string; after: string };
+
+function cellToken(snapshot: WeekSnapshot, date: string, slot: Slot): string {
+  if (snapshot.status === null) return "none";
+  const cell = snapshot.cells.find(
+    (other) => other.date === date && other.slot === slot,
+  );
+  if (cell === undefined) return "none";
+  const kind =
+    cell.kind === "eat_out" || cell.kind === "skip" ? "out" : cell.kind;
+  return `${kind}:${cell.recipe?.id ?? ""}`;
+}
+
+const DAY_SLOT_ORDER: readonly Slot[] = ["lunch", "snack", "dinner"];
+
+/** 줄이 건드리는 부분을 글자 하나로. 같은 상태면 같은 글자다. */
+export function basisPartOf(
+  action: AssistantAction,
+  snapshot: WeekSnapshot,
+): string {
+  switch (action.type) {
+    case "mark_meal_out":
+    case "swap_meal":
+    case "release_meal_out":
+      // 간식이 함께 바뀌는 교체·해제가 있어 그 날 세 칸을 본다
+      return JSON.stringify(
+        DAY_SLOT_ORDER.map((slot) => cellToken(snapshot, action.date, slot)),
+      );
+    case "rate_meal":
+      return JSON.stringify([
+        cellToken(snapshot, action.date, action.slot),
+        snapshot.ratings.find(
+          (item) => item.date === action.date && item.slot === action.slot,
+        )?.rating ?? null,
+      ]);
+    case "regenerate_week":
+      return JSON.stringify([
+        snapshot.status,
+        snapshot.cells.map((cell) => cellToken(snapshot, cell.date, cell.slot)),
+      ]);
+    case "confirm_week":
+      return JSON.stringify([snapshot.status]);
+    case "set_shopping_check":
+      return JSON.stringify([
+        snapshot.status,
+        snapshot.checked.some(
+          (item) => item.ingredientId === action.ingredientId,
+        ),
+      ]);
+    case "remember_meal_out":
+      return JSON.stringify([
+        snapshot.status,
+        snapshot.remembered.some(
+          (item) => item.date === action.date && item.slot === action.slot,
+        )
+          ? "out"
+          : null,
+      ]);
+  }
+}
 
 // ── 문장 하나의 할 일 목록 (B2-19, docs/api-v2.md 10.7) ──────────────────────
 
@@ -473,3 +545,27 @@ export type AssistantProposal = {
 export type CreateAssistantProposalResult =
   | { ok: true; proposal: AssistantProposal }
   | { ok: false; reason: "too_many_steps" | "ai_failed" };
+
+// ── 적용 (B2-21, docs/api-v2.md 10.9) ───────────────────────────────────────
+
+/** 적용할 줄 하나: 미리 본 할 일(고르기 줄은 고른 값을 넣은 것)과 그 기준. */
+export type ApplyLine = { action: AssistantAction; basis: AssistantLineBasis };
+
+/** 거절된 줄. index는 받은 목록에서의 순서(0부터). */
+export type ApplyRejection = {
+  index: number;
+  reason:
+    | "changed_since_proposal"
+    | Extract<AssistantActionOutcome, { ok: false }>["reason"];
+};
+
+/**
+ * 적용의 결과. 한 줄이라도 거절되면 아무것도 저장하지 않고 거절된 줄을 모두 돌려준다 (함께 취소).
+ * - changed_since_proposal: 목록을 만든 뒤 그 칸·주가 바뀌었거나, 앞 줄을 빼서 상태가 달라졌거나, 결과가 미리 본 것과 다름
+ * - out_kind_not_chosen: 외식·스킵을 고르지 않은 줄 (DB에 닿기 전에 거절)
+ * - 그 밖: 기존 함수의 거절 사유 그대로
+ */
+export type ApplyAssistantActionsResult =
+  | { ok: true; applied: number }
+  | { ok: false; reason: "invalid_input" }
+  | { ok: false; reason: "rejected"; rejected: ApplyRejection[] };

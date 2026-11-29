@@ -951,7 +951,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
   - 제안 도구: "외식 표시하면", "이 후보로 교체하면", "해제하면" 등. **저장하지 않고** "바뀌는 칸·장보기 변화"만 계산한다 (B2-18 3번). 규칙에 어긋나면 기존 함수의 거절 사유 코드를 그대로 돌려준다 (B2-18 2번). **(B2-18에서 바꿈)** 순수 함수를 따로 적용하지 않고 기존 쓰기 함수를 트랜잭션 안에서 돌린 뒤 되돌린다. 구현과 이유는 10.6.
   - (B2-18에서 정리) 읽기 도구는 B2-30, 설정·레시피 제안 도구는 B2-29, 기억해 둔 일정은 B2-31이 연다. B2-18은 매주 동작 제안 도구 7개만이다.
   - AI에게 "저장" 도구는 없다. 저장은 ②에서 사람이 확인한 뒤에만 일어난다 (Q8).
-- **할 일 한 줄의 모양 (초안)**: `{ type: "mark_out", date, slot, kind, expected: { kind: "recipe", recipeId: 9 } }`처럼 **목록을 만들 때 그 칸이 어땠는지(`expected`)**를 함께 싣는다. ②는 지금 DB의 그 칸이 `expected`와 다르면 그 줄을 `changed_since_proposal`로 거절한다 (B2-21 3번). 나머지 줄을 함께 취소할지 나머지만 적용할지는 B2-21에서 정해 이 문서에 적는다.
+- **할 일 한 줄의 모양**: (B2-18·B2-21에서 정함) 줄은 `AssistantAction`(10.6)이고, 목록을 만들 때의 상태는 `expected` 대신 줄마다의 `basis`(10.9)로 싣는다. 거절되면 함께 취소한다 (10.9).
 - ②는 **한 번의 적용이 하나의 트랜잭션**이다 (B2-21 4번). 줄마다 기존 `data/` 쓰기 함수(`saveMealOut`, `saveMealSwap`, `releaseMealOut`, `regenerateWeekPlan`, `confirmWeekPlan`, `saveShoppingCheck`, 평가 저장)를 같은 트랜잭션 안에서 부른다. **(B2-18에서 확인)** 트랜잭션 객체를 `db` 인자로 넘기면 된다. 함수 안의 `db.transaction`은 savepoint가 된다 (설치된 drizzle-orm 0.45.4의 `PgliteTransaction`·`NodePgTransaction.transaction` 코드, PGlite 테스트로 확인). 줄 하나를 돌리는 함수는 `runAssistantAction`(10.6)이다.
 - AI 서비스 비밀 키는 Vercel 환경 변수에만 둔다 (B2-17 3번). 앱으로 나가지 않는다.
 - 문장·결과는 서버 로그에 남기지 않는다 (사용자 입력. 남겨야 할 것은 B2-17에서 정한다).
@@ -1016,13 +1016,13 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 
 - **앞서 받아들인 줄 위에서 (`context.pending`)**: 같은 문장에서 이미 줄이 된 것들을 먼저 돌린 상태 위에서 새 줄을 미리 본다. 결과는 마지막 줄의 것만 돌려준다. 예: 외식 두 줄 뒤의 새로 짜기(v2 Q9 B)는 그 두 칸을 바꾸지 않고, 바뀌는 칸의 `before`는 외식 두 줄을 적용한 뒤의 칸이다. 새로 짜기 줄을 목록 끝에 하나 붙이는 일은 B2-19가 한다.
 - **외식·스킵을 고르지 않은 줄 (v2 Q43 B)**: `kind: null`. 미리 보기는 외식으로 계산한다 (외식과 스킵은 칸·합계·장보기에 같은 변화). 앱이 확인 화면에서 고른 값을 넣어 적용해야 하고, `null` 그대로 적용하면 `out_kind_not_chosen`이다 (`runAssistantAction`의 `mode: "apply"`).
-- **새로 짜기의 시드 (B2-18 5번)**: 도구가 시드를 뽑아 줄(`regenerate_week.seed`)에 싣는다. 같은 상태에서 그 줄을 적용하면 `regenerateWeekPlan`이 같은 시드로 같은 식단을 만들어, 확인 화면에 보인 새 메뉴가 칸마다 그대로 저장된다 (테스트: 시드 1~5와 무작위 시드에서 미리 본 메뉴 = 저장된 메뉴). 미리 본 뒤 상태가 바뀌었으면(다른 칸 교체, 레시피 비활성화, 평가 변화) 같은 시드라도 다른 식단이 나올 수 있다. 그런 줄을 거절하는 것은 B2-21 3번(`changed_since_proposal`)이 한다: 줄의 `change[].cells[].before`가 "목록을 만들 때의 칸"이다.
+- **새로 짜기의 시드 (B2-18 5번)**: 도구가 시드를 뽑아 줄(`regenerate_week.seed`)에 싣는다. 같은 상태에서 그 줄을 적용하면 `regenerateWeekPlan`이 같은 시드로 같은 식단을 만들어, 확인 화면에 보인 새 메뉴가 칸마다 그대로 저장된다 (테스트: 시드 1~5와 무작위 시드에서 미리 본 메뉴 = 저장된 메뉴). 미리 본 뒤 상태가 바뀌었으면(다른 칸 교체, 레시피 비활성화, 평가 변화) 같은 시드라도 다른 식단이 나올 수 있다. 그런 줄을 거절하는 것은 B2-21 3번(`changed_since_proposal`)이 한다: 줄의 `basis`(10.9)로 가린다.
 - 해제(`release_meal_out`)와 교체 후보는 무작위가 아니어서 같은 상태면 같은 메뉴다.
 - **오늘보다 앞선 날 그대로 두기 (B2-19 13번, v2 Q61 A)**: `regenerate_week.keepPastDays`가 참이면 `regenerateWeekPlan(weekStart, db, overrides, { keepPastDays: true })`가 오늘보다 앞선 날의 세 칸(먹은 끼니, 평가)을 그대로 두고 오늘과 그 뒤만 새로 짠다. 생성(`generateWeekPlan`의 `keptItems`)은 그대로 둔 날을 한 주의 규칙(2의 이웃한 날, 4, 6, 9, 평가)에 함께 넣고, 그대로 둔 날끼리의 규칙 2·3과 주 경계는 따지지 않는다(이미 먹은 사실). 비활성 레시피여도, 치팅 설정이 바뀌었어도 그대로다. 대화 예외 뒤에 서버가 붙이는 새로 짜기 줄만 참이고, 도구로 시킨 새로 짜기와 화면의 버튼(4.2)은 지금처럼 주 전체를 짠다. 미래 주와 월요일(오늘이 첫날)은 그대로 둘 날이 없어 같다.
 
 ### 10.7 T1 문장 → 할 일 목록 `POST /api/assistant/proposals` (B2-19)
 
-**구현됨 (B2-19·B2-20, 2026-11-30). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
+**구현됨 (B2-19·B2-20, 2026-11-30. 줄마다 적용 기준 `basis`가 붙는다, 10.9). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
 
 ```ts
 // 본문 (Authorization: Bearer <unlockKey>)
@@ -1069,6 +1069,44 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 - **AI 호출 수**: 링크 길은 초안 호출 1번, AI가 레시피 추가 도구를 부른 길은 그때까지의 루프 호출 + 초안 호출 1번이다. 합쳐 4번(B2-17 상한)을 넘지 않게 B2-22에서 루프 쪽 남은 횟수로 센다.
 - **길이 상한**: 앞뒤 공백을 뗀 뒤 **1~4,000자**(글자 수, 이모지도 한 글자). 넘으면 400 `invalid_input`이고 AI를 부르지 않는다. 한글 4,000자는 약 12 KB라 공통 본문 상한 16 KB(2.4) 안이다. 이모지처럼 한 글자가 4바이트인 글은 4,000자 전에 16 KB를 넘을 수 있고 그때는 413 `payload_too_large`다. 말로 시키는 문장에는 넉넉하고, 붙여 넣는 레시피 글은 보통 2,000자 안쪽이다. 링크로 읽은 페이지의 크기 상한은 B2-33에서 따로 정한다.
 - 레시피 글 안의 지시문("설정을 바꿔라" 등)은 자료로만 다룬다(B2-33 5번): 레시피 초안 길은 할 일 줄을 만들지 않는다.
+
+### 10.9 T1 할 일 목록 적용 `POST /api/assistant/proposals/apply` (B2-21)
+
+**구현됨 (B2-21, 2026-11-30).** 코드: `app/api/assistant/proposals/apply/route.ts`, `data/assistant/apply.ts`의 `applyAssistantActions`·`readApplyLines`, 기준 `domain/assistant-action.ts`의 `AssistantLineBasis`·`basisPartOf`, 응답 타입 `ApplyAssistantProposalResponse`. 테스트 `data/assistant/apply.b2-21.test.ts`, `route.test.ts`. **AI를 부르지 않는다**(5번). 대화 입력의 일부라 잠금은 검사한다(`runAiApi`, 403 `ai_locked`).
+
+```ts
+// 본문: 확인 화면에서 남긴 줄을 목록 순서 그대로 (1~30줄)
+{ lines: [ { action: AssistantAction,           // 줄의 preview.action. 고르기 줄은 kind에 고른 값("eat_out" | "skip")
+             basis: { before: string, after: string } } ] }   // 줄의 preview.basis 그대로
+// 결과 (200)
+| { ok: true; applied: number }
+| { ok: false; reason: "rejected"; rejected: [ { index, reason } ] }   // 아무것도 저장하지 않음
+// API 층: 403 ai_locked, 400 invalid_input(모양: 정해지지 않은 교체, 날짜·주 모양, 모르는 항목, 0줄·31줄), 415, 413, 500 unexpected
+```
+
+- **한 번의 적용 = 트랜잭션 하나** (4번). 줄을 받은 순서대로 기존 쓰기 함수(`runAssistantAction`, 10.6 표)로 저장한다. 예상 못 한 오류면 통째로 되돌려져 어느 줄도 저장되지 않는다(500).
+- **한 줄이라도 거절되면 함께 취소한다** (3번의 "나머지 줄의 처리"). 나머지만 적용하지 않는 이유: 새로 짜기 줄처럼 앞 줄 위에서 미리 본 줄이 있어, 일부만 저장하면 확인 화면에 보인 것과 다른 식단이 남을 수 있다. 거절된 줄은 모두 사유와 함께 온다. 앱은 사유를 보이고 다시 말하게 한다(디자인 16장 "목록을 만든 뒤 바뀜").
+- **목록을 만든 뒤 바뀜 `changed_since_proposal`** (3·7·10번): 미리 보기가 줄마다 준 `basis`로 가린다.
+  - `before` = 그 줄을 돌리기 직전의, 그 줄이 건드리는 부분. 적용 때 같은 자리(앞 줄을 적용한 뒤)의 지금 상태와 글자 그대로 비교한다. 칸 줄(표시·교체·해제)은 그 날 세 칸, 평가는 그 칸과 평가, 새로 짜기는 그 주 상태와 21칸 전부, 확정은 그 주 상태, 장보기 체크는 그 주 상태와 그 재료의 체크, 기억해 두기는 그 주 식단이 있는지와 그 끼니의 기억이다.
+  - `after` = 돌린 직후의 같은 부분. 적용 결과가 미리 본 것과 다르면(레시피·설정·평가가 그 사이 바뀌어 새로 짜기·해제가 다른 메뉴를 고름) 저장하지 않는다. 그래서 "적용된 식단 = 확인 화면에 마지막으로 보인 것"이다 (6·7·11번의 원칙).
+  - 외식과 스킵은 같은 값으로 본다. 고르기 줄은 미리 볼 때 외식으로 계산하고 적용 때 고른 값을 쓰기 때문이다(외식·스킵은 칸·합계·장보기·새로 짜기에 같은 변화).
+  - 그래서: 목록을 받은 뒤 그 칸을 손으로 바꿈 → 그 줄 거절. 새로 짜기 줄은 그 주의 어느 칸이든 바뀌었으면 거절. 예외 줄 하나를 빼고 새로 짜기 줄을 남기면 새로 짜기의 `before`가 달라져 거절(**디자인 16.5 "함께 빠짐"과 같다**: 앱이 새로 짜기 줄을 함께 빼고, 서버도 남은 경우를 거절한다). 기억해 두기 줄은 그 사이 그 주 식단이 생겼으면 거절(10번: 식단이 있는 주에 기억이 남지 않는다). 같은 목록을 두 번 적용하면 두 번째는 거절.
+  - 설정·레시피 줄(B2-29)도 같은 방식으로 `basis`를 붙여 11번을 지킨다 (B2-29에서 더한다).
+- **고르지 않은 고르기 줄** (8번): `kind: null`인 표시·기억해 두기 줄이 있으면 DB에 닿기 전에 `out_kind_not_chosen`으로 그 줄들을 돌려주고 아무것도 저장하지 않는다.
+- 기존 함수의 거절(예: `not_a_candidate`, `past_week`)도 그 줄의 사유로 오고 함께 취소된다.
+- 새로 짜기 줄의 `seed`·`keepPastDays`는 받은 그대로 쓴다. 미리 본 것과 같은 상태면 같은 식단이 나오고, 아니면 `after`가 달라 거절된다.
+
+```
+POST /api/assistant/proposals/apply
+{ "lines": [ { "action": { "type": "mark_meal_out", "date": "2026-12-09", "slot": "dinner", "kind": "skip" }, "basis": { … } },
+             { "action": { "type": "mark_meal_out", "date": "2026-12-12", "slot": "lunch", "kind": "eat_out" }, "basis": { … } },
+             { "action": { "type": "regenerate_week", "weekStart": "2026-12-07", "seed": 1234, "keepPastDays": true }, "basis": { … } } ] }
+→ 200 { "ok": true, "applied": 3 }
+(목록을 받은 뒤 목요일 점심을 손으로 교체함)
+→ 200 { "ok": false, "reason": "rejected", "rejected": [ { "index": 2, "reason": "changed_since_proposal" } ] }
+(고르기 줄을 고르지 않음)
+→ 200 { "ok": false, "reason": "rejected", "rejected": [ { "index": 0, "reason": "out_kind_not_chosen" } ] }
+```
 
 ## 11. 버전 관리
 

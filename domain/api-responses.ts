@@ -11,7 +11,10 @@
  */
 
 import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
-import type { CreateAssistantProposalResult } from "./assistant-action.ts";
+import type {
+  ApplyAssistantActionsResult,
+  CreateAssistantProposalResult,
+} from "./assistant-action.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
   RemoveCoupangProductResult,
@@ -311,6 +314,16 @@ export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
  */
 export type AssistantProposalResponse =
   | CreateAssistantProposalResult
+  | (ApiLayerRejection & { reason: "ai_locked" })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/assistant/proposals/apply` 할 일 목록 적용 (B2-21, 10.9). Authorization: Bearer <unlockKey>를 보낸다.
+ * AI를 부르지 않는다. 거절은 200 `rejected`(아무것도 저장 안 함), 본문 모양이 틀리면 400 invalid_input.
+ */
+export type ApplyAssistantProposalResponse =
+  | Exclude<ApplyAssistantActionsResult, { reason: "invalid_input" }>
   | (ApiLayerRejection & { reason: "ai_locked" })
   | WriteRequestRejection
   | UnexpectedFailure;
