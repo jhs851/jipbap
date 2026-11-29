@@ -388,8 +388,9 @@ describe("F2-05 끼니 교체", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "점심 바꾸기" }));
 
+    // 오늘 점심이라 먹은 뒤 평가 구획이 이어진다 (F2-18)
     expect(showOptionsSheetMock).toHaveBeenCalledWith(
-      ["교체", "외식으로 표시", "스킵으로 표시"],
+      ["교체", "외식으로 표시", "스킵으로 표시", "또 먹을래", "별로"],
       expect.any(Function),
     );
   });
@@ -610,7 +611,7 @@ describe("F2-06 외식/스킵", () => {
     );
   }
 
-  it("2번: 레시피 칸의 … 메뉴에 외식과 스킵이 있다", async () => {
+  it("2번: 레시피 칸의 … 메뉴에 외식과 스킵이 있다 (오늘 저녁이라 그 아래 먹은 뒤 평가 구획도, F2-18)", async () => {
     useServer("2026-12-02");
     server.weeks["2026-11-30"] = { status: "confirmed" };
     await openApp();
@@ -618,7 +619,7 @@ describe("F2-06 외식/스킵", () => {
     await fireEvent.press(screen.getByRole("button", { name: "저녁 바꾸기" }));
 
     expect(showOptionsSheetMock).toHaveBeenCalledWith(
-      ["교체", "외식으로 표시", "스킵으로 표시"],
+      ["교체", "외식으로 표시", "스킵으로 표시", "또 먹을래", "별로"],
       expect.any(Function),
     );
   });

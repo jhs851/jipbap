@@ -1,10 +1,11 @@
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
+import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { MealView } from "../../../domain/week-plan-view.ts";
 import { radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { MealRow } from "./meal-row";
+import { MealRow, type MealSaving } from "./meal-row";
 import type { Notice } from "./plan-notices-context";
 
 type MealGroupProps = {
@@ -15,7 +16,8 @@ type MealGroupProps = {
   onSwap: (slot: Slot) => void;
   onMarkOut: (slot: Slot, kind: "eat_out" | "skip") => void;
   onReleaseOut: (slot: Slot, kind: "eat_out" | "skip") => void;
-  savingOf: (slot: Slot) => "mark" | "release" | "swap" | null;
+  onRate: (slot: Slot, rating: MealRating | null) => void;
+  savingOf: (slot: Slot) => MealSaving | null;
 };
 
 /**
@@ -30,6 +32,7 @@ export function MealGroup({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onRate,
   savingOf,
 }: MealGroupProps) {
   const colors = useColors();
@@ -52,6 +55,7 @@ export function MealGroup({
             onReleaseOut={() =>
               onReleaseOut(meal.slot, meal.kind === "skip" ? "skip" : "eat_out")
             }
+            onRate={(rating) => onRate(meal.slot, rating)}
             saving={savingOf(meal.slot)}
           />
         </Fragment>

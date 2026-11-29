@@ -1,4 +1,5 @@
 import { StyleSheet, useWindowDimensions, View } from "react-native";
+import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { radius, space } from "../theme/tokens";
@@ -6,6 +7,7 @@ import { SkeletonBlock } from "../ui/skeleton-block";
 import { DaySummary } from "./day-summary";
 import { EmptyWeek } from "./empty-week";
 import { MealGroup } from "./meal-group";
+import type { MealSaving } from "./meal-row";
 import { PastWeekFooter } from "./past-week-footer";
 import type { Notice } from "./plan-notices-context";
 import {
@@ -29,7 +31,8 @@ type PlanDaySectionProps = {
   onSwap: (date: string, slot: Slot) => void;
   onMarkOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
   onReleaseOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
-  savingOf: (date: string, slot: Slot) => "mark" | "release" | "swap" | null;
+  onRate: (date: string, slot: Slot, rating: MealRating | null) => void;
+  savingOf: (date: string, slot: Slot) => MealSaving | null;
 };
 
 /**
@@ -48,6 +51,7 @@ export function PlanDaySection({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onRate,
   savingOf,
 }: PlanDaySectionProps) {
   const { fontScale } = useWindowDimensions();
@@ -104,6 +108,7 @@ export function PlanDaySection({
           onSwap={(slot) => onSwap(day.date, slot)}
           onMarkOut={(slot, kind) => onMarkOut(day.date, slot, kind)}
           onReleaseOut={(slot, kind) => onReleaseOut(day.date, slot, kind)}
+          onRate={(slot, rating) => onRate(day.date, slot, rating)}
           savingOf={(slot) => savingOf(day.date, slot)}
         />
       </View>

@@ -10,6 +10,11 @@ import {
   weekStartOf,
 } from "../../../../domain/date.ts";
 import type { DayVerdict } from "../../../../domain/day-verdict.ts";
+import {
+  type MealRating,
+  type RatingLock,
+  ratingLockByDate,
+} from "../../../../domain/meal-rating.ts";
 import type { PlanStatus } from "../../../../domain/plan.ts";
 import type { Slot } from "../../../../domain/recipe.ts";
 import type { WeekPeriod } from "../../../../domain/week-period.ts";
@@ -20,7 +25,7 @@ import type {
 } from "../../../../domain/week-plan-view.ts";
 
 type MealSpec =
-  | { name: string; kcal: number; proteinG: number }
+  | { name: string; kcal: number; proteinG: number; rating?: MealRating }
   | "cheat"
   | "eat_out"
   | "skip";
@@ -42,7 +47,8 @@ export type DaySpec = {
   candidates?: Partial<Record<Slot, readonly CandidateSpec[]>>;
 };
 
-const DEFAULT_MEALS: Record<Slot, MealSpec> = {
+/** 적지 않은 칸의 메뉴 (가짜 서버의 평가 저장도 이 값을 쓴다) */
+export const DEFAULT_MEALS: Record<Slot, MealSpec> = {
   lunch: { name: "소고기 안심 + 밥", kcal: 650, proteinG: 53 },
   snack: { name: "셰이크 2스쿱 + 바나나", kcal: 340, proteinG: 50 },
   dinner: { name: "돼지 목살 구이 + 밥", kcal: 695, proteinG: 58 },
@@ -51,8 +57,22 @@ const DEFAULT_MEALS: Record<Slot, MealSpec> = {
 /** 탄수·지방(A4, B2-10·11). F2-03 화면은 쓰지 않으므로 값 없음으로 둔다. */
 const NO_CARB_FAT = { carbG: null, fatG: null, estimated: false } as const;
 
-/** 평가(A3, B2-13). F2-03 화면은 쓰지 않으므로 평가 없음으로 둔다. */
-const NO_RATING = { rating: null, ratingLock: null } as const;
+/**
+ * 평가할 수 없는 이유 (A3, B2-13). 서버가 칸마다 주는 값을 서버와 같은 판단(domain/meal-rating.ts)으로 만든다.
+ * 앱은 이 값을 그대로 쓰고 날짜로 다시 판단하지 않는다 (design-v2 12.2).
+ */
+function ratingLockFor(
+  date: string,
+  slot: Slot,
+  spec: MealSpec,
+  today: string,
+): RatingLock | null {
+  const byDate = ratingLockByDate({ date, slot }, today);
+  if (byDate !== null) return byDate;
+  if (spec === "cheat") return "cheat_cell";
+  if (typeof spec === "string") return "not_recipe_cell";
+  return null;
+}
 
 /** 레시피 이름마다 같은 id (교체 요청의 recipeId로 다시 찾는다) */
 const recipeIds = new Map<string, number>();
@@ -96,38 +116,49 @@ function mealOf(
   date: string,
   slot: Slot,
   spec: MealSpec,
+  today: string,
   past: boolean,
   candidates: readonly ReturnType<typeof candidateOf>[] = [],
 ): MealView {
+  const ratingLock = ratingLockFor(date, slot, spec, today);
   if (typeof spec === "string") {
     return {
       date,
       slot,
-      ...NO_RATING,
+      rating: null,
+      ratingLock,
       kind: spec,
       recipe: null,
       locked: past ? "past_week" : spec === "cheat" ? "cheat_cell" : null,
     };
   }
+  const { rating = null, ...recipe } = spec;
   return {
     date,
     slot,
-    ...NO_RATING,
+    rating,
+    ratingLock,
     kind: "recipe",
-    recipe: { id: recipeIdOf(spec.name), ...spec },
+    recipe: { id: recipeIdOf(recipe.name), ...recipe },
     locked: past ? "past_week" : null,
     swapCandidates: past ? [] : candidates,
     carbFat: NO_CARB_FAT,
   };
 }
 
-function dayOf(date: string, spec: DaySpec, past: boolean): DayView {
+function dayOf(
+  date: string,
+  spec: DaySpec,
+  today: string,
+  past: boolean,
+): DayView {
   const snack = spec.snack ?? DEFAULT_MEALS.snack;
   const meals = (["lunch", "snack", "dinner"] as const).map((slot) =>
     mealOf(
       date,
       slot,
       spec[slot] ?? DEFAULT_MEALS[slot],
+      today,
       past,
       (spec.candidates?.[slot] ?? []).map((candidate) =>
         candidateOf(candidate, snack),
@@ -196,7 +227,7 @@ export function makeWeekPlanView(
     plan: {
       status: spec.status,
       days: weekDates(weekStart).map((date, index) =>
-        dayOf(date, spec.days?.[index] ?? {}, period === "past"),
+        dayOf(date, spec.days?.[index] ?? {}, today, period === "past"),
       ),
     },
   };

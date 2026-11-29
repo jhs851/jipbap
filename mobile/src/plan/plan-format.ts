@@ -4,6 +4,7 @@
  * 요일·며칠 뒤 계산은 be의 domain/date.ts를 쓴다 (docs/api-v2.md 2.5: 앱이 그대로 가져다 써도 된다).
  */
 import { addDays, weekdayOf } from "../../../domain/date.ts";
+import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { Weekday } from "../../../domain/settings.ts";
 
@@ -21,6 +22,12 @@ export const SLOT_LABELS: Record<Slot, string> = {
   lunch: "점심",
   snack: "간식",
   dinner: "저녁",
+};
+
+/** 먹은 뒤 평가의 글자 (12.2, 12.3) */
+export const RATING_LABELS: Record<MealRating, string> = {
+  again: "또 먹을래",
+  meh: "별로",
 };
 
 function splitDate(date: string) {

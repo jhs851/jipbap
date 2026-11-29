@@ -83,3 +83,13 @@ export function releaseSnackChangedNotice(
 }
 export const NO_RECIPE_FITS =
   "넣을 수 있는 메뉴가 없어 해제하지 못했습니다. 앞뒤 날이나 같은 날 다른 끼니의 메뉴를 교체한 뒤 다시 시도해 주세요.";
+
+/** 먹은 뒤 평가 (12.2, 12.4) */
+export const RATING_SECTION_TITLE = "먹은 뒤 평가";
+export const CLEAR_RATING = "평가 지우기";
+const FUTURE_MEAL = "아직 지나지 않은 끼니는 평가할 수 없습니다.";
+
+/** 평가 거절 문구 (12.4 표): past_week는 2.9와 같고, 그 밖은 2.9의 "그 밖" 문구 */
+export function ratingRefusalMessage(reason: string): string {
+  return reason === "future_meal" ? FUTURE_MEAL : refusalMessage(reason);
+}

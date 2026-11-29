@@ -1,0 +1,90 @@
+# F2-18 1~3번: 식단 화면 끼니 "…" 메뉴의 "먹은 뒤 평가" (docs/design-v2.md 12장).
+# 1번 화요일 저녁 "별로" → 셋째 줄 끝 평가 표시, 앱이 다시 나타나도·다시 켜도 남음. 2번 "또 먹을래"로 바꾸고 "평가 지우기".
+# 3번 목요일(미래)·간식·외식·치팅·과거 주에는 평가 항목이 없다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-02, `node e2e/app-prepare/f2-18.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-18 1번 2번 3번 먹은 뒤 평가
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "화 1( \\S+)?, 12월 1일 화요일.*"
+# 1번: 평가 구획에서 별로
+- tapOn: "저녁 바꾸기"
+- assertVisible: "먹은 뒤 평가"
+- assertVisible: "또 먹을래"
+- assertNotVisible: "평가 지우기"
+- takeScreenshot: f2-18-1-menu
+- tapOn: "별로"
+- extendedWaitUntil:
+    visible: '저녁, 연어 구이 \+ 밥, .*, 평가 별로'
+    timeout: 20000
+- takeScreenshot: f2-18-1-rated
+# 앱이 다시 나타나도 남는다 (홈으로 갔다가 돌아옴)
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: '저녁, 연어 구이 \+ 밥, .*, 평가 별로'
+    timeout: 20000
+# 앱을 완전히 닫았다 열어도 남는다 (서버에 저장됨)
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "화 1( \\S+)?, 12월 1일 화요일.*"
+- assertVisible: '저녁, 연어 구이 \+ 밥, .*, 평가 별로'
+# 2번: 또 먹을래로 바꾸고 지운다
+- tapOn: "저녁 바꾸기"
+- assertVisible: "평가 지우기"
+- takeScreenshot: f2-18-2-menu-rated
+- tapOn: "또 먹을래"
+- extendedWaitUntil:
+    visible: '저녁, 연어 구이 \+ 밥, .*, 평가 또 먹을래'
+    timeout: 20000
+- takeScreenshot: f2-18-2-changed
+- tapOn: "저녁 바꾸기"
+- tapOn: "평가 지우기"
+- extendedWaitUntil:
+    notVisible: '저녁, 연어 구이 \+ 밥, .*, 평가 .*'
+    timeout: 20000
+- assertVisible: '저녁, 연어 구이 \+ 밥, .*'
+- takeScreenshot: f2-18-2-cleared
+# 메뉴 밖(내비게이션 막대 제목 자리)을 눌러 메뉴만 닫는다
+# 3번: 목요일(미래)에는 평가 항목이 없다
+- tapOn: "목 3( \\S+)?, 12월 3일 목요일.*"
+- tapOn: "점심 바꾸기"
+- assertVisible: "외식으로 표시"
+- assertNotVisible: "먹은 뒤 평가"
+- takeScreenshot: f2-18-3-future
+- tapOn:
+    point: 50%, 6%
+# 오늘(수) 간식에는 평가 항목이 없다 (Q37)
+- tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+- tapOn: "간식 바꾸기"
+- assertVisible: "외식으로 표시"
+- assertNotVisible: "먹은 뒤 평가"
+- tapOn:
+    point: 50%, 6%
+# 외식 칸(월 점심)은 해제 항목만
+- tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
+- tapOn: "점심 바꾸기"
+- assertVisible: "외식 해제"
+- assertNotVisible: "먹은 뒤 평가"
+- tapOn:
+    point: 50%, 6%
+# 치팅 칸(일 점심)은 "…" 자체가 없다
+- tapOn: "일 6( \\S+)?, 12월 6일 일요일.*"
+- assertNotVisible: "점심 바꾸기"
+# 과거 주는 "…" 자체가 없다
+- tapOn: "이전 주"
+- extendedWaitUntil:
+    visible: "지난주, .*"
+    timeout: 20000
+- tapOn: "월 23( \\S+)?, 11월 23일 월요일.*"
+- assertNotVisible: "점심 바꾸기"
+- assertNotVisible: "저녁 바꾸기"
+- takeScreenshot: f2-18-3-past-week

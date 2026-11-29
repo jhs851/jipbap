@@ -16,6 +16,7 @@ import {
 } from "../../../domain/week-to-show.ts";
 import {
   type DaySpec,
+  DEFAULT_MEALS,
   makeWeekPlanView,
   recipeIdOf,
   type WeekSpec,
@@ -263,6 +264,10 @@ function write(
   if (path.startsWith("/api/recipes")) {
     return writeRecipe(server, method, path, body);
   }
+  const rating = /^\/api\/meals\/([\d-]+)\/(lunch|dinner)\/rating$/.exec(path);
+  if (rating !== null) {
+    return writeRating(server, method, rating[1] ?? "", rating[2] ?? "", body);
+  }
   const check = /^\/api\/weeks\/([\d-]+)\/shopping-checks\/(\d+)$/.exec(path);
   if (method === "PUT" && check !== null) {
     const weekStart = check[1] ?? "";
@@ -349,6 +354,45 @@ function write(
     };
   }
   return { ok: false, reason: "unknown_endpoint" };
+}
+
+/**
+ * 평가 저장·지우기 흉내 (docs/api-v2.md 4.7). 거절 판단은 화면이 막는 칸이라 refuseWith로 정한다.
+ * 평가는 그 칸의 지금 메뉴에 붙인다 (교체·해제로 메뉴가 바뀌면 평가가 없어진다).
+ */
+function writeRating(
+  server: FakeServer,
+  method: string,
+  date: string,
+  slot: string,
+  body: BodyInit | null | undefined,
+): unknown {
+  const weekStart = weekStartOf(date);
+  const week = server.weeks[weekStart];
+  if (week === null || week === undefined) {
+    return { ok: false, reason: "no_plan" };
+  }
+  const index = weekDates(weekStart).indexOf(date);
+  const day = week.days?.[index] ?? {};
+  const mealSlot = slot as "lunch" | "dinner";
+  const meal = day[mealSlot] ?? DEFAULT_MEALS[mealSlot];
+  if (typeof meal !== "object") return { ok: false, reason: "not_recipe_cell" };
+  const rating =
+    method === "PUT"
+      ? (JSON.parse(String(body)) as { rating: "again" | "meh" }).rating
+      : undefined;
+  const { rating: _old, ...menu } = meal;
+  server.weeks[weekStart] = {
+    ...week,
+    days: {
+      ...week.days,
+      [index]: {
+        ...day,
+        [mealSlot]: rating === undefined ? menu : { ...menu, rating },
+      },
+    },
+  };
+  return rating === undefined ? { ok: true } : { ok: true, rating };
 }
 
 /** 레시피 쓰기 흉내: 추가, 수정, 비활성화 (docs/api-v2.md 5.3). 검사는 recipeRefusal로 정한다 */

@@ -1,7 +1,13 @@
 /**
- * 식단 화면의 저장 API (docs/api-v2.md 4.2 새로 짜기, 4.3 확정, 4.4 교체).
+ * 식단 화면의 저장 API (docs/api-v2.md 4.2 새로 짜기, 4.3 확정, 4.4 교체, 4.5·4.6 외식·스킵, 4.7 평가).
  * 거절 사유 목록은 API 문서의 목록 그대로다. 목록 밖의 사유와 500·네트워크 실패는 예상 못 한 오류다 (2.2).
  */
+
+import type {
+  ClearMealRatingResult,
+  MealRating,
+  SaveMealRatingResult,
+} from "../../../domain/meal-rating.ts";
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
@@ -126,5 +132,49 @@ export function releaseMealOut(
   return requestApi(`/api/meals/${date}/${slot}/out`, {
     method: "DELETE",
     rejectionReasons: RELEASE_OUT_REASONS,
+  });
+}
+
+/** 평가 저장·지우기의 거절 사유 (4.7). 두 동작이 같은 목록이다 */
+const RATING_REASONS = [
+  "invalid_input",
+  "past_week",
+  "future_meal",
+  "snack_not_rated",
+  "no_plan",
+  "cheat_cell",
+  "not_recipe_cell",
+] as const satisfies readonly Refusal<SaveMealRatingResult>["reason"][];
+
+export type SaveRatingOutcome = ApiResult<
+  Success<SaveMealRatingResult>,
+  Refusal<SaveMealRatingResult>
+>;
+export type ClearRatingOutcome = ApiResult<
+  Success<ClearMealRatingResult>,
+  Refusal<ClearMealRatingResult>
+>;
+
+/** 먹은 뒤 평가 저장. 다시 부르면 바뀐다 (4.7) */
+export function saveMealRating(
+  date: string,
+  slot: Slot,
+  rating: MealRating,
+): Promise<SaveRatingOutcome> {
+  return requestApi(`/api/meals/${date}/${slot}/rating`, {
+    method: "PUT",
+    body: { rating },
+    rejectionReasons: RATING_REASONS,
+  });
+}
+
+/** 먹은 뒤 평가 지우기 (4.7) */
+export function clearMealRating(
+  date: string,
+  slot: Slot,
+): Promise<ClearRatingOutcome> {
+  return requestApi(`/api/meals/${date}/${slot}/rating`, {
+    method: "DELETE",
+    rejectionReasons: RATING_REASONS,
   });
 }

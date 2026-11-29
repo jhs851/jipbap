@@ -20,6 +20,7 @@ import { usePlanNotices } from "./plan-notices-context";
 import { scrollContentYBelowHeader } from "./plan-scroll";
 import { PlanWeekSection } from "./plan-week-section";
 import { useMealOutActions } from "./use-meal-out-actions";
+import { useMealRatingActions } from "./use-meal-rating-actions";
 import { usePlanBusy } from "./use-plan-busy";
 import { useWeekActions } from "./use-week-actions";
 import { useWeekPlan } from "./use-week-plan";
@@ -27,7 +28,7 @@ import { WidePlanLayout } from "./wide-plan-layout";
 
 /**
  * 식단 화면 (docs/design-v2.md 2장): 주 이동, 요일 줄, 고른 하루, 하루 합계, (초안이면) 7일 훑어보기 (F2-03),
- * 새로 짜기·확정 (F2-04), 끼니 "…" → 교체 시트 (F2-05).
+ * 새로 짜기·확정 (F2-04), 끼니 "…" → 교체 시트 (F2-05), 외식·스킵 (F2-06), 먹은 뒤 평가 (F2-18).
  * 합계·판정·과거 주 여부는 서버 값(`GET /api/weeks/{weekStart}/plan`)을 그대로 그린다.
  * 배치는 창 크기로 고른다: 좁은 배치(한 줄 스크롤) / 넓은 배치(2.12 두 칸). 바뀌어도 보던 주·고른 요일·훑어보기 접힘은 그대로다.
  */
@@ -57,6 +58,7 @@ export function PlanScreen() {
     onRegenerated: () => setReviewExpanded(true),
   });
   const outActions = useMealOutActions(viewed?.weekStart ?? "");
+  const ratingActions = useMealRatingActions(viewed?.weekStart ?? "");
 
   const view = query.data;
   const loading = viewed !== null && view === undefined && !query.isError;
@@ -189,10 +191,15 @@ export function PlanScreen() {
     },
     onMarkOut: outActions.markOut,
     onReleaseOut: outActions.releaseOut,
+    onRate: ratingActions.rateMeal,
     savingOf: (date: string, slot: Slot) => {
       const saving = outActions.savingMeal;
-      return saving !== null && saving.date === date && saving.slot === slot
-        ? saving.action
+      if (saving !== null && saving.date === date && saving.slot === slot) {
+        return saving.action;
+      }
+      const rating = ratingActions.ratingMeal;
+      return rating !== null && rating.date === date && rating.slot === slot
+        ? "rate"
         : null;
     },
   };

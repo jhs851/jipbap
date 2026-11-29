@@ -19,7 +19,9 @@ export type SfSymbolName =
   | "arrow.up.right.square"
   | "chevron.up.chevron.down"
   | "plus"
-  | "minus.circle.fill";
+  | "minus.circle.fill"
+  | "hand.thumbsup.fill"
+  | "hand.thumbsdown.fill";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -48,6 +50,9 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "chevron.up.chevron.down": "↕",
   plus: "+",
   "minus.circle.fill": "−",
+  // 평가 표시(12.3)는 곁의 글자("또 먹을래"·"별로")가 뜻을 맡아 임시 글자를 두지 않는다
+  "hand.thumbsup.fill": "",
+  "hand.thumbsdown.fill": "",
 };
 
 type SfSymbolProps = {

@@ -1,10 +1,18 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { MealView } from "../../../domain/week-plan-view.ts";
 import { type ColorToken, font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
-import { MealMenu, type MealMenuItem } from "./meal-menu";
-import { formatNutrition, forReader, SLOT_LABELS } from "./plan-format";
+import { MealMenu, type MealMenuSection } from "./meal-menu";
+import { MealRatingMark } from "./meal-rating-mark";
+import {
+  formatNutrition,
+  forReader,
+  RATING_LABELS,
+  SLOT_LABELS,
+} from "./plan-format";
+import { CLEAR_RATING, RATING_SECTION_TITLE } from "./plan-messages";
 import type { Notice } from "./plan-notices-context";
 
 /** 칸 오른쪽 안쪽 여백 (2.6: 12) */
@@ -24,15 +32,53 @@ type MealRowProps = {
   onMarkOut: (kind: "eat_out" | "skip") => void;
   /** 외식·스킵 해제 (F2-06) */
   onReleaseOut: () => void;
+  /** 먹은 뒤 평가 저장·바꾸기, null이면 지우기 (F2-18) */
+  onRate: (rating: MealRating | null) => void;
   /** 이 칸의 저장이 진행 중이면 그 동작 ("…" 자리에 처리 중 표시, 2.6·2.7) */
-  saving: "mark" | "release" | "swap" | null;
+  saving: MealSaving | null;
 };
 
 const SAVING_READER = {
   mark: "표시 중",
   release: "해제 중",
   swap: "저장 중",
+  rate: "평가 저장 중",
 } as const;
+
+export type MealSaving = keyof typeof SAVING_READER;
+
+/**
+ * 평가할 수 있는 칸(서버의 ratingLock이 null)의 "먹은 뒤 평가" 구획 (12.2 표). 앱이 날짜로 다시 판단하지 않는다.
+ * 이미 고른 값을 다시 고르면 아무것도 하지 않는다. 평가가 있으면 "평가 지우기"가 붙는다.
+ */
+function ratingSectionOf(
+  meal: MealView,
+  onRate: (rating: MealRating | null) => void,
+): MealMenuSection | null {
+  if (meal.ratingLock !== null) return null;
+  const choose = (rating: MealRating) => ({
+    checked: meal.rating === rating,
+    onPress: () => {
+      if (meal.rating !== rating) onRate(rating);
+    },
+  });
+  return {
+    title: RATING_SECTION_TITLE,
+    items: [
+      { label: RATING_LABELS.again, icon: "hand.thumbsup", ...choose("again") },
+      { label: RATING_LABELS.meh, icon: "hand.thumbsdown", ...choose("meh") },
+      ...(meal.rating === null
+        ? []
+        : [
+            {
+              label: CLEAR_RATING,
+              icon: "xmark.circle" as const,
+              onPress: () => onRate(null),
+            },
+          ]),
+    ],
+  };
+}
 
 /** kind별 둘째·셋째 줄 (docs/design-v2.md 2.6 표) */
 function linesOf(meal: MealView): {
@@ -72,11 +118,16 @@ export function MealRow({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onRate,
   saving,
 }: MealRowProps) {
   const colors = useColors();
   const slot = SLOT_LABELS[meal.slot];
   const { name, nameColor, detail } = linesOf(meal);
+  // 평가 표시는 레시피 칸에만 붙는다. 평가할 수 없게 된 칸(과거 주 등)도 있으면 그대로 보인다 (12.3)
+  const rating = meal.kind === "recipe" ? meal.rating : null;
+  const readerParts = [slot, name, detail];
+  if (rating !== null) readerParts.push(`평가 ${RATING_LABELS[rating]}`);
 
   function menuOf() {
     if (saving !== null) {
@@ -88,49 +139,61 @@ export function MealRow({
     }
     // 치팅 칸은 "…" 자리를 비워 둔다 (2.6)
     if (meal.kind === "cheat") return <View style={styles.buttonSlot} />;
-    const items: MealMenuItem[] =
+    const sections: MealMenuSection[] =
       meal.kind === "recipe"
         ? [
             {
-              label: "교체",
-              icon: "arrow.triangle.2.circlepath",
-              onPress: onSwap,
-            },
-            {
-              label: "외식으로 표시",
-              icon: "fork.knife",
-              onPress: () => onMarkOut("eat_out"),
-            },
-            {
-              label: "스킵으로 표시",
-              icon: "forward.end",
-              onPress: () => onMarkOut("skip"),
+              items: [
+                {
+                  label: "교체",
+                  icon: "arrow.triangle.2.circlepath",
+                  onPress: onSwap,
+                },
+                {
+                  label: "외식으로 표시",
+                  icon: "fork.knife",
+                  onPress: () => onMarkOut("eat_out"),
+                },
+                {
+                  label: "스킵으로 표시",
+                  icon: "forward.end",
+                  onPress: () => onMarkOut("skip"),
+                },
+              ],
             },
           ]
         : [
             {
-              label: meal.kind === "eat_out" ? "외식 해제" : "스킵 해제",
-              icon: "arrow.uturn.backward",
-              onPress: onReleaseOut,
+              items: [
+                {
+                  label: meal.kind === "eat_out" ? "외식 해제" : "스킵 해제",
+                  icon: "arrow.uturn.backward",
+                  onPress: onReleaseOut,
+                },
+              ],
             },
           ];
-    return <MealMenu label={`${slot} 바꾸기`} disabled={busy} items={items} />;
+    const ratingSection = ratingSectionOf(meal, onRate);
+    if (ratingSection !== null) sections.push(ratingSection);
+    return (
+      <MealMenu label={`${slot} 바꾸기`} disabled={busy} sections={sections} />
+    );
   }
 
   return (
     <View style={styles.row} testID={`meal-${meal.slot}`}>
       <View style={styles.text}>
-        <View
-          accessible
-          accessibilityLabel={forReader([slot, name, detail].join(", "))}
-        >
+        <View accessible accessibilityLabel={forReader(readerParts.join(", "))}>
           <Text style={[styles.slot, { color: colors.inkMuted }]}>{slot}</Text>
           <Text style={[styles.name, { color: colors[nameColor] }]}>
             {name}
           </Text>
-          <Text style={[styles.detail, { color: colors.inkMuted }]}>
-            {detail}
-          </Text>
+          <View style={styles.detailLine}>
+            <Text style={[styles.detail, { color: colors.inkMuted }]}>
+              {detail}
+            </Text>
+            {rating !== null && <MealRatingMark rating={rating} />}
+          </View>
         </View>
         {notice !== null && (
           <View style={styles.notice}>
@@ -156,6 +219,8 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   slot: { ...font.footnote },
   name: { ...font.headline },
+  // 평가 표시가 한 줄에 다 들어가지 않으면 평가 표시만 다음 줄로 (12.3)
+  detailLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },
   buttonSlot: {
     width: size.moreButton,
