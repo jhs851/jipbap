@@ -1,0 +1,75 @@
+/**
+ * 장보기 합산 내역 (B-16 7·9번, SPEC 5장-7): 재료마다 어느 날 어느 끼니의 어느 메뉴에 얼마나 쓰이는지.
+ * DB도 화면도 모르는 순수 함수다.
+ */
+import { weekdayOf } from "./date.ts";
+import { DAY_SLOTS, type PlanItem, type WeekPlan } from "./plan.ts";
+import type { Slot } from "./recipe.ts";
+import type { Weekday } from "./settings.ts";
+import type { RecipeIngredientAmount } from "./shopping-list.ts";
+
+/** 합산 내역 한 줄 = 한 끼. 화면에는 "월 점심 · 제육볶음 + 밥 · 180 g"으로 보인다. */
+export type ShoppingUsage = {
+  date: string;
+  weekday: Weekday;
+  slot: Slot;
+  recipeName: string;
+  /** 재료의 단위로 센 분량. 분량을 정하지 않는 품목(김치 등)은 null이다. */
+  amount: number | null;
+};
+
+/** 레시피 id와 이름. 식단에 든 레시피가 모두 있어야 한다 (비활성 레시피 포함). */
+export type ShoppingRecipeName = {
+  id: number;
+  name: string;
+};
+
+function slotOrder(item: PlanItem): number {
+  return DAY_SLOTS.indexOf(item.slot as (typeof DAY_SLOTS)[number]);
+}
+
+/** 날짜순, 같은 날은 점심·간식·저녁 순서. 넘겨받은 칸의 순서에 기대지 않는다. */
+function inMealOrder(items: readonly PlanItem[]): PlanItem[] {
+  return [...items].sort(
+    (a, b) => a.date.localeCompare(b.date) || slotOrder(a) - slotOrder(b),
+  );
+}
+
+/**
+ * 식단의 레시피 칸마다 재료 줄을 모은다. 재료 id → 내역.
+ * 순서는 식단의 칸 순서(날짜순, 같은 날은 점심·간식·저녁)다. 치팅·외식·스킵 칸은 줄이 없다.
+ */
+export function shoppingBreakdown(
+  plan: WeekPlan,
+  recipes: readonly ShoppingRecipeName[],
+  recipeIngredients: readonly RecipeIngredientAmount[],
+): Map<number, ShoppingUsage[]> {
+  const names = new Map(recipes.map((recipe) => [recipe.id, recipe.name]));
+  const byRecipe = new Map<number, RecipeIngredientAmount[]>();
+  for (const row of recipeIngredients) {
+    const rows = byRecipe.get(row.recipeId) ?? [];
+    rows.push(row);
+    byRecipe.set(row.recipeId, rows);
+  }
+
+  const usages = new Map<number, ShoppingUsage[]>();
+  for (const item of inMealOrder(plan.items)) {
+    if (item.kind !== "recipe") continue;
+    const recipeName = names.get(item.recipeId);
+    if (recipeName === undefined) {
+      throw new Error(`레시피 목록에 없는 레시피다: id ${item.recipeId}`);
+    }
+    for (const row of byRecipe.get(item.recipeId) ?? []) {
+      const lines = usages.get(row.ingredientId) ?? [];
+      lines.push({
+        date: item.date,
+        weekday: weekdayOf(item.date),
+        slot: item.slot,
+        recipeName,
+        amount: row.amount,
+      });
+      usages.set(row.ingredientId, lines);
+    }
+  }
+  return usages;
+}

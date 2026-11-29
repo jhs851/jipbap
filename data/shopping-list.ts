@@ -1,0 +1,117 @@
+import "server-only";
+
+/**
+ * 장보기 목록 불러오기 (B-16, B-17 7번). 서버 전용이다.
+ *
+ * - 화면이 부르는 읽기 함수는 getShoppingListView 하나다. 합산, 구매량, 쿠팡 링크, 합산 내역,
+ *   저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
+ * - "집에 있음" 체크를 저장하는 함수는 B-17에서 이 파일에 더한다. 이 파일은 체크를 읽기만 한다.
+ * - 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다. 앱에서는 둘 다 생략한다.
+ */
+import { and, asc, eq } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
+import type { Database } from "../db/database.ts";
+import {
+  ingredients,
+  recipeIngredients,
+  shoppingChecks,
+} from "../db/schema.ts";
+import { isDateString, weekdayOf } from "../domain/date.ts";
+import type { RecipeIngredientAmount } from "../domain/shopping-list.ts";
+import {
+  buildShoppingListView,
+  type ShoppingListView,
+  type ShoppingViewIngredient,
+} from "../domain/shopping-list-view.ts";
+import { getToday } from "./today.ts";
+import { loadRecipePool, loadSavedWeek } from "./week-store.ts";
+
+/** 테스트에서만 넘기는 값. */
+export type ShoppingListOverrides = {
+  /** 오늘 (YYYY-MM-DD). 생략하면 서버의 오늘이다. */
+  today?: string;
+};
+
+/** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. */
+async function loadShoppingIngredients(
+  tx: Database,
+): Promise<ShoppingViewIngredient[]> {
+  return tx
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      category: ingredients.category,
+      unit: ingredients.unit,
+      isStaple: ingredients.isStaple,
+      coupangQuery: ingredients.coupangQuery,
+      packSize: ingredients.packSize,
+    })
+    .from(ingredients)
+    .orderBy(asc(ingredients.id));
+}
+
+async function loadRecipeIngredients(
+  tx: Database,
+): Promise<RecipeIngredientAmount[]> {
+  return tx
+    .select({
+      recipeId: recipeIngredients.recipeId,
+      ingredientId: recipeIngredients.ingredientId,
+      amount: recipeIngredients.amount,
+    })
+    .from(recipeIngredients);
+}
+
+/** 그 식단에서 "집에 있음"으로 체크된 재료의 id. */
+async function loadCheckedIngredientIds(
+  tx: Database,
+  planId: number,
+): Promise<number[]> {
+  const rows = await tx
+    .select({ ingredientId: shoppingChecks.ingredientId })
+    .from(shoppingChecks)
+    .where(
+      and(
+        eq(shoppingChecks.planId, planId),
+        eq(shoppingChecks.haveAtHome, true),
+      ),
+    );
+  return rows.map((row) => row.ingredientId);
+}
+
+/**
+ * 한 주의 장보기 목록을 화면용으로 불러온다.
+ * 확정된 식단이 없는 주(식단이 없거나 초안뿐)는 오류가 아니라 list가 null인 결과다.
+ * weekStart는 월요일이어야 한다 (domain/week-to-show.ts의 resolveWeekToShow가 돌려준 값을 넘긴다).
+ * 월요일이 아니면 넘긴 쪽의 실수이므로 오류를 던진다.
+ */
+export async function getShoppingListView(
+  weekStart: string,
+  db: Database = getDb(),
+  overrides: ShoppingListOverrides = {},
+): Promise<ShoppingListView> {
+  if (!isDateString(weekStart) || weekdayOf(weekStart) !== "mon") {
+    throw new Error(`주의 시작은 월요일 날짜여야 한다: "${weekStart}"`);
+  }
+  const today = overrides.today ?? (await getToday());
+
+  // 질의 여러 개가 같은 순간의 DB를 보게 한다. 읽는 사이에 식단이나 체크가 바뀌어도 섞인 결과가 나오지 않는다.
+  return db.transaction(
+    async (tx) => {
+      const saved = await loadSavedWeek(tx, weekStart);
+      return buildShoppingListView({
+        weekStart,
+        today,
+        saved,
+        ingredients: await loadShoppingIngredients(tx),
+        recipeIngredients: await loadRecipeIngredients(tx),
+        recipes: await loadRecipePool(tx),
+        checkedIngredientIds:
+          saved === null
+            ? []
+            : await loadCheckedIngredientIds(tx, saved.planId),
+      });
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}

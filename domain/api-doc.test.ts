@@ -249,3 +249,47 @@ describe("B-15: docs/api.md에 장보기 합산 함수의 이름, 입력, 출력
     }
   });
 });
+
+describe("B-16: docs/api.md에 장보기 화면 함수의 이름, 입력, 출력, 실패, 캐시 주의, 예시가 있다", () => {
+  const section = sectionOf("## 17. 장보기 화면");
+
+  it("함수 이름과 파일, 출력 타입의 항목", () => {
+    for (const text of [
+      "getShoppingListView(weekStart)",
+      "data/shopping-list.ts",
+      "domain/shopping-list-view.ts",
+      "period: WeekPeriod",
+      "list: null",
+      "coupangUrl: string",
+      "usages: readonly ShoppingUsage[]",
+      "haveAtHome: boolean",
+      "purchase: Purchase",
+      "packs: readonly PackCount[] | null",
+    ]) {
+      expect(section, text).toContain(text);
+    }
+  });
+
+  it("실패 값과 캐시·다시 그리기 주의", () => {
+    for (const text of [
+      "| 실패 |",
+      "'use cache'",
+      "<Suspense>",
+      "revalidatePath",
+      "/shopping",
+    ]) {
+      expect(section, text).toContain(text);
+    }
+  });
+
+  it("예시", () => {
+    expect(section).toContain(
+      'const view = await getShoppingListView("2026-11-30");',
+    );
+  });
+
+  it("18장: 장보기 읽기 함수가 '리더십 확인 중'으로 남아 있지 않다", () => {
+    expect(API_DOC).not.toContain("B-16 또는 B-17");
+    expect(sectionOf("## 18. 아직 없는 것")).toContain("| B-17 |");
+  });
+});

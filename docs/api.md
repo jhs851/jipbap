@@ -1,9 +1,10 @@
 # be가 fe에게 주는 것 (함수와 타입)
 
 - 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. 2026-11-29에 B-24(규칙 9: 한 주 메뉴 반복 2번까지)를 8·10·11장에 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
-- 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다.
-- 이 문서는 티켓이 끝날 때마다 늘어난다. 장보기 화면이 부를 `data/` 함수, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다. 같은 날 B-16(구매량, 쿠팡 링크, 합산 내역, 장보기 화면이 부르는 `getShoppingListView`)을 17장에 더했다. 장보기 읽기 함수는 B-17에서 B-16으로 옮겨 왔다 (2026-11-29 심바 결정).
+- 이 문서는 티켓이 끝날 때마다 늘어난다. "집에 있음" 체크 저장, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
+- **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`(17장). 체크 저장은 B-17에서 생긴다.
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
 
@@ -977,7 +978,7 @@ test("F-02 2번: ...", async ({ page }) => {
 
 ## 16. 장보기 합산 (B-15)
 
-`domain/shopping-list.ts`. 순수 함수라 DB에 접속하지 않는다. **화면이 직접 부를 일은 없다.** 장보기 화면이 부를 `data/` 함수가 DB에서 입력을 모아 이 함수를 부르고, 구매량·쿠팡 링크·합산 내역(B-16)과 "집에 있음" 체크(B-17)를 붙여 화면에 준다. 여기에는 화면이 받게 될 품목의 뼈대를 미리 보라고 적는다. B-16과 B-17이 끝나면 품목에 값이 더 붙는다.
+`domain/shopping-list.ts`. 순수 함수라 DB에 접속하지 않는다. **화면이 직접 부를 일은 없다.** 장보기 화면이 부르는 `getShoppingListView`(17장)가 DB에서 입력을 모아 이 함수를 부르고, 구매량·쿠팡 링크·합산 내역·"집에 있음" 체크를 붙여 화면에 준다. 화면이 받는 품목의 모양은 17장의 `ShoppingItemView`다. 이 장의 `ShoppingItem`은 그 뼈대다.
 
 ### `buildShoppingList(input)`
 
@@ -1007,7 +1008,7 @@ type BuildShoppingListResult =
 **합산 규칙**
 
 - 레시피 칸의 재료만 더한다. 치팅·외식·스킵 칸은 아무것도 더하지 않는다 (규칙 7, B-15 7·8번). 외식으로 표시하면 그 끼니의 재료가 바로 빠진다.
-- `neededAmount`는 재료의 단위로 센 합계다. 구매 단위로 올리기 **전** 값이다 (두부 1.5모, 계란 13개). 올린 값(구매량)은 B-16에서 따로 붙는다. 소수 둘째 자리까지다.
+- `neededAmount`는 재료의 단위로 센 합계다. 구매 단위로 올리기 **전** 값이다 (두부 1.5모, 계란 13개). 올린 값(구매량)은 17장의 `purchase`다. 소수 둘째 자리까지다.
 - 양파는 1끼당 1개, 마늘(통마늘)은 1끼당 10쪽이다. 다진마늘은 마늘과 다른 재료이고 상시 재고다 (Q9).
 - **상시 재고 품목**(`isStaple`이 참)은 쓰였는지와 관계없이 항상 `"stock_check"`로 들어 있다. 식단에 쓰인 양이 있어도 수량을 주지 않는다. 설정에서 양파를 상시 재고로 바꾸면 양파도 `"stock_check"`이고, 단백질 파우더를 해제하면 스쿱 수 합계(`"quantity"`)가 된다 (B-15 6번, B-23).
 - **일반 품목**은 식단에 쓰인 것만 들어 있다. 양파가 든 메뉴가 없으면 양파 품목이 없다.
@@ -1039,14 +1040,163 @@ buildShoppingList({ saved: { status: "draft", plan }, ingredients, recipeIngredi
 // { ok: false, reason: "no_confirmed_plan" }
 ```
 
-## 17. 아직 없는 것
+## 17. 장보기 화면: 목록 불러오기 (B-16)
+
+이 장에서 절 번호만 적은 것(3.3, 3.6 등)은 `docs/design.md`의 절이다.
+
+장보기 화면이 부르는 함수는 `getShoppingListView` 하나다 (`data/shopping-list.ts`, 서버 전용). 타입은 `domain/shopping-list-view.ts`, `domain/purchase.ts`, `domain/shopping-breakdown.ts`에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다. 16장의 합산에 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부를 붙여 한 번에 준다. 화면은 이 값을 다시 계산하지 않는다.
+
+### `getShoppingListView(weekStart)`
+
+| | |
+|---|---|
+| 입력 | `weekStart`: 그 주의 월요일 (`resolveWeekToShow`의 결과. 식단 화면과 같은 주). 월요일 날짜가 아니면 예외를 던진다 |
+| 출력 | `Promise<ShoppingListView>` |
+| 실패 | DB 오류면 예외를 던진다 (오류 화면, 3.6의 "오류"). 확정된 식단이 없는 주는 실패가 아니라 `list: null`이다 |
+
+```ts
+type ShoppingListView = {
+  weekStart: string;            // 그 주의 월요일
+  today: string;                // 서버가 구한 오늘 (한국 날짜)
+  period: WeekPeriod;           // "past" | "current" | "future". "past"면 보기 전용이다 (3.7, L4)
+  weeksFromToday: number;       // 이번 주 0, 다음 주 1, 지난주 -1 (주 라벨)
+  list: null | {                // 확정된 식단이 없으면(식단이 없거나 초안뿐) null. 3.6의 "확정된 식단 없음"
+    categories: readonly ShoppingCategoryView[];   // 항상 3개: 단백질, 탄수화물, 채소·양념 순서
+  };
+};
+
+type ShoppingCategoryView = { category: IngredientCategory; items: readonly ShoppingItemView[] };
+
+type ShoppingItemView = {
+  ingredientId: number;         // "집에 있음" 체크를 저장할 때(B-17) 돌려보낼 값
+  name: string;
+  category: IngredientCategory;
+  coupangUrl: string;           // 쿠팡 검색 링크. 모든 품목에 있다
+  usages: readonly ShoppingUsage[];   // 합산 내역. 0줄이면 펼칠 수 없다 (3.3)
+  haveAtHome: boolean;          // 저장된 "집에 있음" 체크. 체크한 적이 없으면 false
+} & (
+  | { kind: "quantity"; unit: IngredientUnit; neededAmount: number; purchase: Purchase }   // 일반 품목
+  | { kind: "stock_check"; unit: IngredientUnit | null }                                   // 상시 재고 ("재고 확인")
+);
+
+type Purchase = {
+  amount: number;                         // 사는 양 (재료의 단위). 계란 10구 1판 + 15구 1판이면 25
+  packs: readonly PackCount[] | null;     // 계란처럼 묶음 크기가 1보다 큰 재료만. 크기 오름차순
+};
+type PackCount = { size: number; count: number };   // 10구 2판 = { size: 10, count: 2 }
+
+type ShoppingUsage = {
+  date: string;
+  weekday: Weekday;
+  slot: Slot;
+  recipeName: string;
+  amount: number | null;        // 재료의 단위로 센 분량. 김치처럼 분량을 정하지 않는 품목은 null
+};
+```
+
+**구매량 (`purchase`, B-16 1~5번)**
+
+| 재료 | 규칙 | 예 |
+|---|---|---|
+| 계란 (10구·15구 판) | 판을 섞어 남는 개수가 가장 적은 조합, 같으면 판 수가 적은 조합. `packs`에 조합이 온다 | 8 → `[{10,1}]`, 12 → `[{15,1}]`, 18 → `[{10,2}]`, 21 → `[{10,1},{15,1}]`, 30 → `[{15,2}]` |
+| 두부(모), 현미밥(개) | 정수로 올린다. `packs`는 `null` | 두부 1.5모 → `amount: 2` |
+| 그 밖 (고기·생선 g, 숙주 봉, 바나나·사과·양파 개, 마늘 쪽) | 필요량 그대로. `packs`는 `null` | 양파 3개 → `amount: 3` |
+
+- 어느 재료가 어떤 묶음인지는 DB의 `ingredients.pack_size`가 정한다. 화면은 재료 이름으로 분기하지 않고 `packs`가 있는지만 본다.
+- 3.3의 필요량 줄(`필요 3.5모 → 4모 구매`)은 `neededAmount`와 `purchase.amount`가 다를 때 보인다. 계란은 `packs`가 있으면 `{size}구 {count}판`을 ` + `로 이어 쓴다 (`필요 21개 → 10구 1판 + 15구 1판 구매`). 계란 15개처럼 수가 같아도 판으로 적을지는 3.3에 없다. 정해지면 화면에서 `packs`만으로 고를 수 있다.
+- 첫 줄의 살 양은 `packs`가 있으면 판 표기, 없으면 `purchase.amount` + `unit`이다 (1.11의 수량 표기).
+- 상시 재고 품목(`stock_check`)에는 필요량도 구매량도 없다.
+
+**쿠팡 링크 (`coupangUrl`, B-16 6번)**
+
+- `https://www.coupang.com/np/search?q={검색어}`. 파라미터는 `q` 하나이고 검색어는 URL 인코딩돼 있다. 검색어는 재료마다 DB에 저장된 값이다 (목살 → `돼지 목살 구이용`).
+- be는 링크 문자열만 준다. 새 탭으로 여는 것(`target="_blank"`)은 화면이 한다. `rel="noreferrer"`는 요구하지 않는다 (T8).
+- 쿠팡에 요청을 보내는 코드는 없다 (B-16 8번, 테스트가 검사한다).
+
+**합산 내역 (`usages`, B-16 7·9번)**
+
+- 한 줄에 한 끼다. 날짜순, 같은 날은 점심·간식·저녁 순서다. 치팅·외식·스킵 칸은 줄이 없다.
+- 3.3의 한 줄 `월 저녁 · 돼지 목살 구이 + 밥 · 200 g`은 `weekday`, `slot`, `recipeName`, `amount` + 품목의 `unit`으로 만든다. `amount`가 `null`이면 분량을 빼고 `월 점심 · 제육볶음 + 밥`으로 적는다.
+- 일반 품목은 줄의 `amount`를 더하면 `neededAmount`다.
+- 상시 재고 품목도 식단에 쓰였으면 줄이 있다 (단백질 파우더는 `2` + `unit` `"스쿱"`). 쓰이지 않았으면 빈 배열이고 펼칠 수 없다.
+
+**"집에 있음" 체크 (`haveAtHome`)**
+
+- 체크한 품목도 원래 카테고리의 원래 자리에 들어 있다. 3.2의 "집에 있음 {N}" 묶음과 개수 줄(`살 것 · 재고 확인 · 집에 있음`)은 화면이 `haveAtHome`과 `kind`로 나눠 센다. 체크 직후 서버를 기다리지 않고 옮겨 보이는 것(3.5)도 화면의 일이다.
+- 체크는 주마다 따로다. 체크한 재료가 외식 표시 등으로 식단에서 사라지면 그 품목은 목록에 없다 (오류가 아니다).
+- 체크를 저장하는 함수는 B-17에서 이 파일에 생긴다. 이 함수는 저장된 값을 읽기만 한다.
+
+**과거 주 (`period: "past"`, L4)**
+
+- 목록과 그 주에 저장해 둔 체크가 그대로 온다. 화면은 체크박스를 누를 수 없게 하고 3.7의 문구를 보인다. 합산 내역 펼치기와 쿠팡 링크는 그대로 된다.
+- 확정된 식단이 없는 과거 주도 `list: null`이다. 본문 문구만 3.7대로 바꾼다.
+
+**캐시와 다시 그리기 (Next.js 16, Cache Components)**
+
+- 이 함수는 부를 때마다 DB를 읽는다. `'use cache'`를 붙이지 않는다 (`docs/stack.md` T3: v1은 캐시 지정을 쓰지 않는다). 서버 컴포넌트에서 `await getShoppingListView(weekStart)`로 부르면 된다.
+- 안에서 `getToday()`(요청마다 계산, `io()`)를 부르므로 이 값을 읽는 컴포넌트는 `<Suspense>` 안에 둔다. 식단 화면의 `getWeekPlanView`와 같다. 3.6의 "로딩" 뼈대가 그 `fallback`이다.
+- 장보기 목록이 달라지는 쓰기와 그때 다시 그릴 경로:
+  - 식단 쓰기 다섯 가지(13·14장): 이미 `app/(plan)/actions.ts`가 `/shopping`을 `revalidatePath`한다. 그대로 두면 된다.
+  - "집에 있음" 체크 저장(B-17): 장보기 화면 자신을 다시 그린다.
+  - 재료의 쿠팡 검색어 수정, 레시피 수정·비활성화(B-18), 상시 재고 추가·해제(B-23): 장보기 목록이 달라진다. 그 서버 액션도 `/shopping`을 갱신 대상에 넣는다.
+- 쿠팡에서 돌아와 페이지가 다시 로드되면 이 함수가 다시 불린다. 체크 상태는 DB에서, "열어봄"은 브라우저 저장소에서 오므로(3.4) 둘 다 남는다.
+
+```ts
+const view = await getShoppingListView("2026-11-30");   // 오늘이 2026-12-02, 그 주가 확정됨
+// {
+//   weekStart: "2026-11-30", today: "2026-12-02", period: "current", weeksFromToday: 0,
+//   list: { categories: [
+//     { category: "protein", items: [
+//       { ingredientId: 3, name: "목살", category: "protein", kind: "quantity", unit: "g",
+//         neededAmount: 510, purchase: { amount: 510, packs: null },
+//         coupangUrl: "https://www.coupang.com/np/search?q=%EB%8F%BC%EC%A7%80%20%EB%AA%A9%EC%82%B4%20%EA%B5%AC%EC%9D%B4%EC%9A%A9",
+//         usages: [
+//           { date: "2026-11-30", weekday: "mon", slot: "lunch", recipeName: "제육볶음 + 밥", amount: 180 },
+//           { date: "2026-12-01", weekday: "tue", slot: "lunch", recipeName: "돼지 목살 구이 + 밥", amount: 200 },
+//           { date: "2026-12-02", weekday: "wed", slot: "lunch", recipeName: "두부 김치찌개 + 밥", amount: 130 },
+//         ],
+//         haveAtHome: true },
+//       { ingredientId: 10, name: "계란", kind: "quantity", unit: "개",
+//         neededAmount: 21, purchase: { amount: 25, packs: [{ size: 10, count: 1 }, { size: 15, count: 1 }] }, ... },
+//       { ingredientId: 11, name: "두부", kind: "quantity", unit: "모",
+//         neededAmount: 3.5, purchase: { amount: 4, packs: null }, ... },
+//       …,
+//       { ingredientId: 12, name: "단백질 파우더", kind: "stock_check", unit: "스쿱",
+//         usages: [{ date: "2026-11-30", weekday: "mon", slot: "snack", recipeName: "셰이크 2스쿱 + 바나나", amount: 2 }, …],
+//         haveAtHome: false, ... },
+//     ] },
+//     { category: "carb", items: [...] },
+//     { category: "veg_seasoning", items: [
+//       …,
+//       { ingredientId: 16, name: "김치", kind: "stock_check", unit: null,
+//         usages: [{ date: "2026-11-30", weekday: "mon", slot: "lunch", recipeName: "제육볶음 + 밥", amount: null }, …], ... },
+//       { ingredientId: 22, name: "올리브유", kind: "stock_check", unit: null, usages: [], ... },
+//     ] },
+//   ] },
+// }
+// (id 값은 예다. 실제 DB의 id에 뜻을 두지 않는다)
+
+await getShoppingListView("2026-12-07");   // 다음 주가 초안뿐이거나 식단이 없음
+// { weekStart: "2026-12-07", today: "2026-12-02", period: "future", weeksFromToday: 1, list: null }
+```
+
+### 함께 쓰는 순수 함수
+
+화면이 직접 부를 일은 없다. `getShoppingListView`가 쓴다.
+
+| 함수 | 파일 | 하는 일 |
+|---|---|---|
+| `buildShoppingListView(input)` | `domain/shopping-list-view.ts` | 16장의 `buildShoppingList` 결과에 아래 셋과 체크 상태, 과거 주 여부를 붙인다 |
+| `purchaseOf(neededAmount, packSizes)` | `domain/purchase.ts` | 필요량을 구매량으로 올린다 |
+| `coupangSearchUrl(query, ingredientName)` | `domain/coupang-link.ts` | 쿠팡 검색 링크. 검색어가 비어 있으면 재료 이름으로 찾는다 (Q10) |
+| `shoppingBreakdown(plan, recipes, recipeIngredients)` | `domain/shopping-breakdown.ts` | 재료별 합산 내역 |
+
+## 18. 아직 없는 것
 
 화면이 부를 함수는 아래 티켓에서 생기고, 그때 이 문서에 이름·입력·출력·예시를 적는다.
 
 | 무엇 | 티켓 |
 |---|---|
-| 장보기 구매량, 쿠팡 링크, 합산 내역 (16장의 품목에 붙는다) | B-16 |
-| 장보기 화면이 부를 `data/` 읽기 함수 (주 하나의 목록, 과거 주 여부) | B-16 또는 B-17 (리더십 확인 중) |
-| "집에 있음" 체크 저장 | B-17 |
+| "집에 있음" 체크 저장 (읽기는 17장의 `getShoppingListView`에 이미 있다) | B-17 |
 | 레시피 추가·수정·비활성화, 재료 목록 | B-18 |
 | 상시 재고 추가·해제 | B-23 |

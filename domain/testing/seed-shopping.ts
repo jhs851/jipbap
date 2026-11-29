@@ -8,6 +8,7 @@ import type {
   RecipeIngredientAmount,
   ShoppingIngredient,
 } from "../shopping-list.ts";
+import type { ShoppingViewIngredient } from "../shopping-list-view.ts";
 import { SEED_POOL } from "./seed-pool.ts";
 
 /** 시드 재료 23개. id는 시드 파일의 순서대로 1부터다. */
@@ -49,3 +50,11 @@ export function withStaple(
     ingredient.name === name ? { ...ingredient, isStaple } : ingredient,
   );
 }
+
+/** 시드 재료 23개에 쿠팡 검색어와 구매 묶음 크기를 붙인 것 (장보기 화면 값, B-16). id는 SEED_SHOPPING_INGREDIENTS와 같다. */
+export const SEED_VIEW_INGREDIENTS: readonly ShoppingViewIngredient[] =
+  SEED_INGREDIENTS.map((ingredient, index) => ({
+    ...SEED_SHOPPING_INGREDIENTS[index],
+    coupangQuery: ingredient.coupangQuery ?? ingredient.name,
+    packSize: ingredient.packSize ?? null,
+  }));
