@@ -37,7 +37,21 @@ export const DAY_STATUS_TEXT: Record<DayStatusKind, string> = {
   excluded: "판정 제외 · 치팅·외식·스킵이 있는 날",
 };
 
-/** 요일 칸의 스크린리더 문장에 넣는 상태 (1.8의 예: "12월 1일 화요일, 단백질 부족") */
+/**
+ * 요일 칸에 보이는 상태 글자 (1.8의 둘째 열). 기호(✓, –, 화살표)는 빼고 글자만이다.
+ * 스크린리더 이름의 맨 앞에 보이는 글자로 넣는다 (WCAG 2.5.3). 기호뿐인 칸은 null.
+ */
+export const DAY_STATUS_SHORT_TEXT: Record<DayStatusKind, string | null> = {
+  met: null,
+  kcal_low: "칼",
+  kcal_high: "칼",
+  protein_low: "단",
+  kcal_low_protein_low: "칼단",
+  kcal_high_protein_low: "칼단",
+  excluded: "제외",
+};
+
+/** 요일 칸의 스크린리더 문장에 넣는 상태 (1.8의 예: "화 1 단, 12월 1일 화요일, 단백질 부족") */
 export const DAY_STATUS_READER_TEXT: Record<DayStatusKind, string> = {
   met: "기준 충족",
   kcal_low: "칼로리 부족",

@@ -215,11 +215,22 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
       const result = await swapMealAction({ ...target, recipeId }).catch(
         () => UNEXPECTED,
       );
+      // 저장하는 동안 브라우저 뒤로 가기로 시트가 닫혔을 수 있다 (1.10). 그 기록은 이미 되돌려졌다
+      const isSheetStillOpen =
+        new URLSearchParams(window.location.search).get(
+          PLAN_SEARCH_PARAMS.swap,
+        ) === target.slot;
+      if (!isSheetStillOpen) hasSheetHistoryEntry.current = false;
       startTransition(() => {
         const failure = swapFailureNoticeOf(result);
         if (failure !== null) {
-          // 시트는 열린 채, "지금 메뉴" 줄 아래에 문구 (2.6). 기존 메뉴는 그대로다
-          setSheetNotice(failure);
+          if (isSheetStillOpen) {
+            // 시트는 열린 채, "지금 메뉴" 줄 아래에 문구 (2.6). 기존 메뉴는 그대로다
+            setSheetNotice(failure);
+          } else {
+            // 시트가 닫혔으면 교체하려던 끼니 카드 안, 버튼 아래 (1.10, 2.6 표)
+            setCardNotices([{ ...target, notice: failure }]);
+          }
           return;
         }
         if (result.ok && result.snackChange !== null) {
@@ -231,7 +242,7 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
             },
           ]);
         }
-        closeSheet();
+        if (isSheetStillOpen) closeSheet();
       });
     });
   }
@@ -248,7 +259,7 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
     });
   }
 
-  function releaseMealOut(target: MealRef) {
+  function releaseMealOut(target: MealRef, releasedKind: MealOutKind) {
     startSave({ type: "card", meal: target, busy: "release" }, async () => {
       const result = await releaseMealOutAction(target).catch(() => UNEXPECTED);
       const notices: CardNotice[] = [
@@ -258,7 +269,11 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
         notices.push({
           date: target.date,
           slot: "snack",
-          notice: releaseSnackNoticeOf(target.slot, result.snackChange),
+          notice: releaseSnackNoticeOf(
+            target.slot,
+            releasedKind,
+            result.snackChange,
+          ),
         });
       }
       startTransition(() => setCardNotices(notices));
@@ -314,8 +329,8 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
                 onMarkOut={(kind) =>
                   markMealOut({ date: meal.date, slot: meal.slot }, kind)
                 }
-                onRelease={() =>
-                  releaseMealOut({ date: meal.date, slot: meal.slot })
+                onRelease={(kind) =>
+                  releaseMealOut({ date: meal.date, slot: meal.slot }, kind)
                 }
               />
             ))}

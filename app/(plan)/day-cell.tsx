@@ -1,5 +1,9 @@
 import { weekdayOf } from "@/domain/date";
-import { DAY_STATUS_READER_TEXT, type DayStatusKind } from "./day-status";
+import {
+  DAY_STATUS_READER_TEXT,
+  DAY_STATUS_SHORT_TEXT,
+  type DayStatusKind,
+} from "./day-status";
 import { DayStatusMark } from "./day-status-mark";
 import { dayOfMonth, formatDayForReader, WEEKDAY_SHORT } from "./plan-format";
 
@@ -23,7 +27,20 @@ export function DayCell({
   status,
   onSelect,
 }: DayCellProps) {
+  // 보이는 글자로 시작한다: "화 1 단, 12월 1일 화요일, 단백질 부족" (1.8)
+  const shortText =
+    status === "none" || status === "loading"
+      ? null
+      : DAY_STATUS_SHORT_TEXT[status];
+  const visibleText = [
+    WEEKDAY_SHORT[weekdayOf(date)],
+    dayOfMonth(date),
+    shortText,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
   const readerText = [
+    visibleText,
     formatDayForReader(date),
     isToday && "오늘",
     status === "none" && "식단 없음",

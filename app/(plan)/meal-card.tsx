@@ -2,10 +2,10 @@ import type { MealView } from "@/domain/week-plan-view";
 import { SECONDARY_BUTTON } from "../_components/button-class";
 import { AlertLine } from "./alert-line";
 import { BusyLabel } from "./busy-label";
-import { formatNutrition, SLOT_LABELS } from "./plan-format";
+import { formatNutrition, MEAL_OUT_LABELS, SLOT_LABELS } from "./plan-format";
 import type { PlanNotice } from "./plan-notice";
 
-export type MealOutKind = "eat_out" | "skip";
+export type MealOutKind = keyof typeof MEAL_OUT_LABELS;
 
 /** 이 카드에서 저장 중인 동작 */
 export type MealCardBusy = MealOutKind | "release";
@@ -20,10 +20,9 @@ interface MealCardProps {
   notices: readonly PlanNotice[];
   onSwap: () => void;
   onMarkOut: (kind: MealOutKind) => void;
-  onRelease: () => void;
+  /** 해제하려는 칸의 종류(외식·스킵)를 함께 넘긴다 */
+  onRelease: (kind: MealOutKind) => void;
 }
-
-const OUT_LABELS = { eat_out: "외식", skip: "스킵" } as const;
 
 const CARD_ACTION = `${SECONDARY_BUTTON} h-11`;
 
@@ -71,7 +70,7 @@ export function MealCard({
         className={`min-h-7 text-title ${isRecipe ? "text-ink" : "text-ink-muted"}`}
       >
         {meal.kind === "recipe" && meal.recipe.name}
-        {outKind !== null && OUT_LABELS[outKind]}
+        {outKind !== null && MEAL_OUT_LABELS[outKind]}
         {meal.kind === "cheat" && "치팅밀"}
       </p>
       {canChange && meal.kind === "recipe" && (
@@ -98,9 +97,9 @@ export function MealCard({
                 <BusyLabel>표시 중…</BusyLabel>
               ) : (
                 <>
-                  <span aria-hidden="true">{OUT_LABELS[kind]}</span>
+                  <span aria-hidden="true">{MEAL_OUT_LABELS[kind]}</span>
                   <span className="sr-only">
-                    {slot} {OUT_LABELS[kind]}으로 표시
+                    {slot} {MEAL_OUT_LABELS[kind]}으로 표시
                   </span>
                 </>
               )}
@@ -114,15 +113,15 @@ export function MealCard({
           className={CARD_ACTION}
           disabled={isDisabled}
           aria-busy={busy === "release"}
-          onClick={onRelease}
+          onClick={() => onRelease(outKind)}
         >
           {busy === "release" ? (
             <BusyLabel>해제 중…</BusyLabel>
           ) : (
             <>
-              <span aria-hidden="true">{OUT_LABELS[outKind]} 해제</span>
+              <span aria-hidden="true">{MEAL_OUT_LABELS[outKind]} 해제</span>
               <span className="sr-only">
-                {slot} {OUT_LABELS[outKind]} 해제
+                {slot} {MEAL_OUT_LABELS[outKind]} 해제
               </span>
             </>
           )}

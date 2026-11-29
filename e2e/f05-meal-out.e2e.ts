@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { insertE2eWeekPlan, resetE2eDatabase } from "../db/e2e/prepare.ts";
+import {
+  insertE2eWeekPlan,
+  resetE2eDatabase,
+  updateE2eSettings,
+} from "../db/e2e/prepare.ts";
 
 /**
  * F-05 이번 주 식단: 외식/스킵 표시와 해제.
@@ -78,7 +82,10 @@ test("F-05 1번, 4번: 저녁을 외식으로 표시하면 외식 표시가 남�
     page.getByText("판정 제외 · 치팅·외식·스킵이 있는 날"),
   ).toBeVisible();
   await expect(
-    dayCell(page, /^12월 2일 수요일, 오늘, 판정 제외, 선택됨/),
+    dayCell(
+      page,
+      /^\S+ \d+(?: \S+)?, 12월 2일 수요일, 오늘, 판정 제외, 선택됨/,
+    ),
   ).toBeVisible();
 
   await page.reload();
@@ -96,7 +103,10 @@ test("F-05 1번, 4번: 저녁을 외식으로 표시하면 외식 표시가 남�
     page.getByText("판정 제외 · 치팅·외식·스킵이 있는 날"),
   ).toHaveCount(0);
   await expect(
-    dayCell(page, /^12월 2일 수요일, 오늘, 기준 충족, 선택됨/),
+    dayCell(
+      page,
+      /^\S+ \d+(?: \S+)?, 12월 2일 수요일, 오늘, 기준 충족, 선택됨/,
+    ),
   ).toBeVisible();
 });
 
@@ -129,6 +139,39 @@ test("F-05 2번: 외식으로 표시하고 확정한 주의 장보기에 그 끼
   await expect(
     page.getByRole("checkbox", { name: "연어 집에 있음" }),
   ).toHaveCount(0);
+});
+
+test("F-05 4번: 해제하면서 간식도 바뀌면 간식 카드에 design.md 2.6의 문구가 보인다", async ({
+  page,
+}) => {
+  // 수요일: 점심 차돌박이 숙주볶음, 간식 셰이크 1스쿱 + 삶은 계란, 저녁 외식. 해제하면 하루 기준을 맞추려고 간식도 바뀐다
+  await insertE2eWeekPlan({
+    weekStart: "2026-11-30",
+    status: "draft",
+    days: {
+      mon: ["제육볶음 + 밥", "셰이크 2스쿱 + 바나나", "돼지 목살 구이 + 밥"],
+      tue: [
+        "두부 김치찌개 + 밥",
+        "셰이크 2스쿱 + 바나나",
+        "닭가슴살 스테이크 + 밥",
+      ],
+      wed: ["차돌박이 숙주볶음 + 밥", "셰이크 1스쿱 + 삶은 계란", "eat_out"],
+      thu: ["소고기 안심 + 밥", "셰이크 2스쿱 + 바나나", "대구 구이 + 밥"],
+      fri: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "소고기 등심 + 밥"],
+      sat: ["돼지 목살 구이 + 밥", "셰이크 2스쿱 + 바나나", "eat_out"],
+      sun: ["cheat", "셰이크 1스쿱 + 바나나", "닭가슴살 스테이크 + 밥"],
+    },
+  });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "저녁 외식 해제" }).click();
+  await expect(card(page, 1).getByRole("status")).toHaveText(
+    "저녁 외식을 해제하면서 간식도 바뀌었습니다: 셰이크 1스쿱 + 삶은 계란 → 셰이크 2스쿱 + 바나나",
+  );
+  await expect(mealNames(page).nth(1)).toHaveText("셰이크 2스쿱 + 바나나");
+  await expect(card(page, 2).getByRole("status")).toHaveText(
+    /^메뉴를 다시 넣었습니다: /,
+  );
 });
 
 test("F-05 3번: 스킵은 외식과 다른 글자로 보인다", async ({ page }) => {
@@ -172,7 +215,7 @@ test("F-05 4번: 넣을 메뉴가 없으면 해제가 거절되고 문구가 보
 test("F-05 5번: 치팅 칸에는 외식·스킵 버튼이 없다", async ({ page }) => {
   await insertE2eWeekPlan(WEEK_1130);
   await page.goto("/");
-  await dayCell(page, /^12월 6일 일요일/).click();
+  await dayCell(page, /^\S+ \d+(?: \S+)?, 12월 6일 일요일/).click();
   await expect(card(page, 0).getByRole("button")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "점심 외식으로 표시" }),
@@ -182,8 +225,34 @@ test("F-05 5번: 치팅 칸에는 외식·스킵 버튼이 없다", async ({ pag
   ).toBeVisible();
 });
 
-// 설정 화면(F-10)이 생기면 기준 단백질 200 g으로 바꿔 확인한다 (fe가 손으로 확인한 결과는 보고에 있다)
-test.fixme("F-05 6번: 기준 단백질 200 g에서 외식을 해제하면 거절되지 않고 메뉴가 들어가며 기준 벗어남과 사유가 보인다", () => {});
+test("F-05 6번: 기준 단백질 200 g에서 외식을 해제하면 거절되지 않고 메뉴가 들어가며 기준 벗어남과 사유가 보인다", async ({
+  page,
+}) => {
+  await updateE2eSettings({ dailyProteinG: 200 });
+  await insertE2eWeekPlan({
+    ...WEEK_1130,
+    days: {
+      ...WEEK_1130.days,
+      wed: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "eat_out"],
+    },
+  });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "저녁 외식 해제" }).click();
+  await expect(card(page, 2).getByRole("status")).toHaveText(
+    /^메뉴를 다시 넣었습니다: .+ \+ 밥\. 이 날은 하루 기준을 맞추지 못했습니다\.$/,
+  );
+  await expect(mealNames(page).nth(2)).not.toHaveText("외식");
+  await expect(
+    main(page).getByText(/^!\s*(?:칼로리 \S+ · )?단백질 부족$/),
+  ).toBeVisible();
+  await expect(
+    dayCell(
+      page,
+      /^수 2 (?:단|칼단), 12월 2일 수요일, 오늘, .*단백질 부족, 선택됨/,
+    ),
+  ).toBeVisible();
+});
 
 test("fe 공통: 표시 중에는 버튼 글자가 바뀌고 누를 수 없다. 저장이 실패하면 카드는 그대로이고 문구가 보인다", async ({
   page,

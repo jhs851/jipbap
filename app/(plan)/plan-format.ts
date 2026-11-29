@@ -23,6 +23,9 @@ export const SLOT_LABELS: Record<Slot, string> = {
   dinner: "저녁",
 };
 
+/** 외식·스킵 칸의 글자 (2.4). 끼니 카드와 알림 문구가 함께 쓴다 */
+export const MEAL_OUT_LABELS = { eat_out: "외식", skip: "스킵" } as const;
+
 const numberFormat = new Intl.NumberFormat("ko-KR");
 
 function splitDate(date: string) {

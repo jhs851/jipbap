@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { insertE2eWeekPlan, resetE2eDatabase } from "../db/e2e/prepare.ts";
+import {
+  insertE2eWeekPlan,
+  resetE2eDatabase,
+  updateE2eSettings,
+} from "../db/e2e/prepare.ts";
 
 /**
  * F-03 이번 주 식단: 새로 짜기와 확정.
@@ -65,11 +69,13 @@ test("F-03 1번: 식단이 없는 이번 주에서 새로 짜면 7일 모두 채
   await regenerateButton(page).click();
   await expect(page.getByText("이번 주 · 초안")).toBeVisible();
   // 고른 요일은 그대로 오늘(수)이다 (2.6)
-  await expect(dayCell(page, /^12월 2일 수요일, 오늘, .*선택됨/)).toBeVisible();
+  await expect(
+    dayCell(page, /^\S+ \d+(?: \S+)?, 12월 2일 수요일, 오늘, .*선택됨/),
+  ).toBeVisible();
 
   const before: string[][] = [];
   for (const name of DAY_NAMES) {
-    const cell = dayCell(page, new RegExp(`^${name}`));
+    const cell = dayCell(page, new RegExp(`^\\S+ \\d+(?: \\S+)?, ${name}`));
     await expect(cell).not.toHaveAccessibleName(/식단 없음/);
     await cell.click();
     await expect(mealNames(page)).toHaveCount(3);
@@ -82,7 +88,7 @@ test("F-03 1번: 식단이 없는 이번 주에서 새로 짜면 7일 모두 채
 
   await page.reload();
   for (const [index, name] of DAY_NAMES.entries()) {
-    await dayCell(page, new RegExp(`^${name}`)).click();
+    await dayCell(page, new RegExp(`^\\S+ \\d+(?: \\S+)?, ${name}`)).click();
     await expect(mealNames(page)).toHaveText(before[index]);
   }
 });
@@ -92,7 +98,7 @@ test("F-03 2번: 초안이 있는 주를 새로 짜면 확인 창이 뜨고, 확
 }) => {
   await insertE2eWeekPlan(DRAFT_1130);
   await page.goto("/");
-  await dayCell(page, /^12월 4일 금요일/).click();
+  await dayCell(page, /^\S+ \d+(?: \S+)?, 12월 4일 금요일/).click();
 
   // 확인 창: 제목, 본문, 포커스는 "취소"
   await regenerateButton(page).click();
@@ -127,9 +133,11 @@ test("F-03 2번: 초안이 있는 주를 새로 짜면 확인 창이 뜨고, 확
   await expect(regenerateButton(page)).toHaveText("새로 짜기");
 
   // 고른 요일(금)은 그대로이고, 외식 칸과 스킵 칸은 남는다 (Q8)
-  await expect(dayCell(page, /^12월 4일 금요일, .*선택됨/)).toBeVisible();
+  await expect(
+    dayCell(page, /^\S+ \d+(?: \S+)?, 12월 4일 금요일, .*선택됨/),
+  ).toBeVisible();
   await expect(mealNames(page).nth(2)).toHaveText("외식");
-  await dayCell(page, /^12월 5일 토요일/).click();
+  await dayCell(page, /^\S+ \d+(?: \S+)?, 12월 5일 토요일/).click();
   await expect(mealNames(page).nth(2)).toHaveText("스킵");
   await expect(page.getByText("이번 주 · 초안")).toBeVisible();
 });
@@ -229,8 +237,34 @@ test("F-03 5번: 짜는 동안 로딩 표시가 보이고 두 번 누를 수 없
   await expect(regenerateButton(page)).toBeEnabled();
 });
 
-// 설정 화면(F-10)이 생기면 기준 단백질 200 g으로 바꿔 확인한다 (docs/api.md 15장: 설정은 화면 조작으로)
-test.fixme("F-03 6번: 기준을 못 맞춘 날이 요일 줄에서 기준 벗어남으로 보이고 사유가 글자로 보인다", () => {});
+test("F-03 6번: 기준을 못 맞춘 날이 요일 줄에서 기준 벗어남으로 보이고 사유가 글자로 보인다", async ({
+  page,
+}) => {
+  // 기준 단백질 200 g(하한 180 g)은 시드 풀로 맞출 수 없다. 치팅이 있는 일요일을 뺀 6일이 단백질 부족이다 (B-13 13번)
+  await updateE2eSettings({ dailyProteinG: 200 });
+  await page.goto("/");
+  await regenerateButton(page).click();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "기준을 맞추지 못한 날" }),
+  ).toHaveText(
+    "기준을 맞추지 못한 날이 6일 있습니다. 가장 가까운 메뉴로 채웠습니다. 요일 줄에 표시된 날을 확인해 주세요.",
+  );
+  for (const name of DAY_NAMES.slice(0, 6)) {
+    await expect(
+      dayCell(
+        page,
+        new RegExp(`^\\S+ \\d+ (?:단|칼단), ${name}, .*단백질 부족`),
+      ),
+    ).toBeVisible();
+  }
+  await expect(
+    dayCell(page, /^일 6 제외, 12월 6일 일요일, 판정 제외/),
+  ).toBeVisible();
+
+  await dayCell(page, /^\S+ \d+ \S+, 12월 1일 화요일/).click();
+  await expect(main(page).getByText(/^!\s*단백질 부족$/)).toBeVisible();
+});
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`fe 공통: 확인 창 접근성 자동 검사 (${colorScheme === "dark" ? "어두운" : "밝은"} 화면)`, () => {

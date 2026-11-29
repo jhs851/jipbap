@@ -11,7 +11,8 @@ import type {
 import type { Slot } from "@/domain/recipe";
 import type { SnackChangeView } from "@/domain/week-plan-view";
 import type { UnexpectedFailure } from "@/domain/write-result";
-import { SLOT_LABELS } from "./plan-format";
+import type { MealOutKind } from "./meal-card";
+import { MEAL_OUT_LABELS, SLOT_LABELS } from "./plan-format";
 
 export type NoticeTone = "failure" | "warning" | "done";
 
@@ -120,16 +121,17 @@ export function swapSnackNoticeOf(
 }
 
 /**
- * 외식·스킵을 해제하면서 간식이 함께 바뀌었을 때 간식 카드 안에 보일 알림.
- * design.md에 문구가 없다 (docs/api.md 14장: 교체의 간식 알림과 같은 자리, 같은 모양). fe가 정한 임시 문구다.
+ * 외식·스킵을 해제하면서 간식이 함께 바뀌었을 때 간식 카드 안에 보일 알림 (2.6 외식·스킵 4번).
+ * 예: "저녁 외식을 해제하면서 간식도 바뀌었습니다: 셰이크 1스쿱 + 삶은 계란 → 셰이크 2스쿱 + 바나나"
  */
 export function releaseSnackNoticeOf(
   slot: Slot,
+  releasedKind: MealOutKind,
   snackChange: SnackChangeView,
 ): PlanNotice {
   return {
     tone: "warning",
-    text: `${SLOT_LABELS[slot]}에 메뉴를 다시 넣으면서 간식도 바뀌었습니다: ${snackChange.from.name} → ${snackChange.to.name}`,
+    text: `${SLOT_LABELS[slot]} ${MEAL_OUT_LABELS[releasedKind]}을 해제하면서 간식도 바뀌었습니다: ${snackChange.from.name} → ${snackChange.to.name}`,
   };
 }
 
