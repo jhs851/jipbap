@@ -242,6 +242,39 @@ describe("B2-13 3번: 평가할 수 없는 끼니는 거절 사유 코드가 온
   });
 });
 
+describe("B2-13 6번 (구현 뒤 추가된 조건, 경계): 주의 첫날·마지막 날과 주가 바뀐 다음 날", () => {
+  it("오늘이 2026-12-06(일)이면 그날 저녁(오늘)과 같은 주 첫날 2026-11-30(월) 점심이 둘 다 저장된다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    const onSunday = { "X-E2E-Today": SUN };
+
+    expect(await (await rate(SUN, "dinner", "again", onSunday)).json()).toEqual(
+      { ok: true, rating: "again" },
+    );
+    expect(await (await rate(MON, "lunch", "meh", onSunday)).json()).toEqual({
+      ok: true,
+      rating: "meh",
+    });
+    expect((await mealOf(SUN, "dinner")).rating).toBe("again");
+    expect((await mealOf(MON, "lunch")).rating).toBe("meh");
+  });
+
+  it("오늘이 2026-12-07(월)이면 전날 2026-12-06(일) 저녁은 과거 주라 past_week이고 저장되지 않는다. 지우기도 같다 (예외 없음, 심바 결정)", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    const nextMonday = { "X-E2E-Today": "2026-12-07" };
+
+    expect(
+      await (await rate(SUN, "dinner", "again", nextMonday)).json(),
+    ).toEqual({ ok: false, reason: "past_week" });
+    const cleared = await DELETE(
+      apiRequest("DELETE", `/api/meals/${SUN}/dinner/rating`, nextMonday),
+      routeParams({ date: SUN, slot: "dinner" }),
+    );
+    expect(await cleared.json()).toEqual({ ok: false, reason: "past_week" });
+    // 경계는 주가 바뀌는 자정이다 (일요일이 오늘이면 저장된다: 위 테스트)
+    expect((await mealOf(SUN, "dinner")).rating).toBeNull();
+  });
+});
+
 describe("B2-13 4번: 메뉴별 평가 이력 (getMenuRatingHistory)", () => {
   it('"연어 구이 + 밥"의 "별로" 횟수와 "또 먹을래" 횟수가 온다', async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
