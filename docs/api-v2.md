@@ -359,6 +359,8 @@ PUT /api/meals/2026-12-06/lunch/out    { "kind": "skip" }     (치팅 칸)
 → 200 { "ok": false, "reason": "cheat_cell" }
 ```
 
+- **경계 (B2-05 4번)**: 이미 외식인 칸에 `skip`을 보내면 스킵으로 바뀐다(반대도 같다). 같은 표시를 다시 보내도 `ok`이고 바뀌는 것이 없다. 과거 주의 칸은 표시도 해제도 `past_week`다 (v1 N1). 확정된 주의 칸도 표시·해제할 수 있고 주는 확정 그대로이며, 장보기(5.1)는 읽을 때마다 지금 칸으로 합산하므로 바로 반영된다. 표시가 없는 레시피 칸을 해제하면 `not_marked_out`이다 (4.6).
+
 ### 4.6 `DELETE /api/meals/{date}/{slot}/out` (해제)
 
 본문 없음. 결과 `ReleaseMealOutResult` (들어간 레시피, 간식 변화, 그 날 판정). 거절: `invalid_input`, `past_week`, `no_plan`, `cheat_cell`, `not_marked_out`, `no_recipe_fits`.

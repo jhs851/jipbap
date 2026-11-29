@@ -311,3 +311,51 @@ describe("그 밖의 거절", () => {
     expect(response.status).toBe(415);
   });
 });
+
+describe("B2-05 4번 (구현 뒤 추가된 조건): 표시를 바꾸기, 확정된 주", () => {
+  it("이미 외식인 칸에 스킵 표시를 부르면 스킵으로 바뀐다. 다시 외식으로도 바뀐다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    await markOut(WED, "dinner", { kind: "eat_out" });
+
+    expect(
+      await (await markOut(WED, "dinner", { kind: "skip" })).json(),
+    ).toEqual({ ok: true });
+    expect(mealOf(await readWeek(), WED, "dinner").kind).toBe("skip");
+    expect(
+      await (await markOut(WED, "dinner", { kind: "eat_out" })).json(),
+    ).toEqual({ ok: true });
+    expect(mealOf(await readWeek(), WED, "dinner").kind).toBe("eat_out");
+  });
+
+  it("같은 표시를 두 번 불러도 ok이고 한 번 부른 것과 같다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    await markOut(WED, "dinner", { kind: "skip" });
+    const once = await readWeek();
+    expect(
+      await (await markOut(WED, "dinner", { kind: "skip" })).json(),
+    ).toEqual({ ok: true });
+    expect(await readWeek()).toEqual(once);
+  });
+
+  it("확정된 주의 칸도 표시하면 장보기에 바로 반영되고(연어가 빠짐), 해제하면 레시피 칸으로 돌아온다. 주는 확정 그대로다", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: DAYS,
+    });
+    expect(await shoppingNames()).toContain("연어");
+
+    expect(
+      await (await markOut(WED, "dinner", { kind: "eat_out" })).json(),
+    ).toEqual({ ok: true });
+    expect(await shoppingNames()).not.toContain("연어");
+
+    const released = await (await release(WED, "dinner")).json();
+    expect(released.ok).toBe(true);
+    const after = await readWeek();
+    expect(after.view.plan?.status).toBe("confirmed");
+    const meal = mealOf(after, WED, "dinner");
+    expect(meal.kind).toBe("recipe");
+    expect(meal.recipe?.name).toBe(released.recipe.name);
+  });
+});
