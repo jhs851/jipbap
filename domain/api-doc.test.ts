@@ -225,3 +225,27 @@ describe("B-21 3·7번: docs/api.md에 E2E 준비물이 있다", () => {
     }
   });
 });
+
+describe("B-15: docs/api.md에 장보기 합산 함수의 이름, 입력, 출력, 예시가 있다", () => {
+  const section = sectionOf("## 16. 장보기 합산");
+
+  it("함수 이름, 파일, 입력 항목", () => {
+    expect(section).toContain("buildShoppingList(input)");
+    expect(section).toContain("domain/shopping-list.ts");
+    for (const field of ["saved", "ingredients", "recipeIngredients"]) {
+      expect(section, field).toContain(`| \`${field}\` |`);
+    }
+  });
+
+  it("출력의 품목 종류와 거절 사유, 예시", () => {
+    for (const text of [
+      'kind: "quantity"',
+      'kind: "stock_check"',
+      "neededAmount",
+      "no_confirmed_plan",
+      "const result = buildShoppingList({",
+    ]) {
+      expect(section, text).toContain(text);
+    }
+  });
+});

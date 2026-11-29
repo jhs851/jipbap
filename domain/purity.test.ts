@@ -21,6 +21,12 @@ function importsOf(path: string): string[] {
   return [...source.matchAll(/\bfrom\s+"([^"]+)"/g)].map((match) => match[1]);
 }
 
+/** domain/의 테스트가 가져다 쓸 수 있는 시드 파일. 값만 담고 DB에 접속하지 않는다 (아래에서 검사한다). */
+const SEED_VALUE_FILES = [
+  "../../db/seed/recipes.ts",
+  "../../db/seed/ingredients.ts",
+];
+
 const allFiles = listFiles(DOMAIN_DIR);
 const sourceFiles = allFiles.filter(
   (path) => !path.endsWith(".test.ts") && !path.includes("/testing/"),
@@ -44,12 +50,12 @@ describe("B-06 7번: domain/은 DB·네트워크 없이 돈다", () => {
     }
   });
 
-  it("domain/의 테스트는 domain/, vitest, 파일 읽기, 값만 담은 시드 파일만 import한다", () => {
+  it("domain/의 테스트는 domain/, vitest, 파일 읽기, 값만 담은 시드 파일(레시피, 재료)만 import한다", () => {
     const allowed = [
       /^\.\.?\/[a-z0-9-./]+\.ts$/,
       /^vitest$/,
       /^node:(fs|path)$/,
-      /^\.\.\/\.\.\/db\/seed\/recipes\.ts$/,
+      /^\.\.\/\.\.\/db\/seed\/(recipes|ingredients)\.ts$/,
     ];
     for (const path of testFiles) {
       for (const specifier of importsOf(path)) {
@@ -58,15 +64,19 @@ describe("B-06 7번: domain/은 DB·네트워크 없이 돈다", () => {
           `${path}: "${specifier}"`,
         ).toBe(true);
         if (specifier.includes("/db/")) {
-          expect(specifier, path).toBe("../../db/seed/recipes.ts");
+          expect(SEED_VALUE_FILES, path).toContain(specifier);
         }
       }
     }
   });
 
-  it("시드 파일(db/seed/recipes.ts)은 DB 연결을 import하지 않는다", () => {
-    const seedImports = importsOf(resolve(process.cwd(), "db/seed/recipes.ts"));
-    expect(seedImports).toEqual(["../../domain/recipe.ts"]);
+  it("시드 파일(db/seed/recipes.ts, db/seed/ingredients.ts)은 DB 연결을 import하지 않는다", () => {
+    expect(importsOf(resolve(process.cwd(), "db/seed/recipes.ts"))).toEqual([
+      "../../domain/recipe.ts",
+    ]);
+    expect(importsOf(resolve(process.cwd(), "db/seed/ingredients.ts"))).toEqual(
+      ["../../domain/ingredient.ts"],
+    );
   });
 
   it("domain/의 코드는 Math.random, Date.now, 인자 없는 new Date()를 쓰지 않는다 (같은 입력이면 같은 결과)", () => {

@@ -1,7 +1,8 @@
 # be가 fe에게 주는 것 (함수와 타입)
 
 - 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. 2026-11-29에 B-24(규칙 9: 한 주 메뉴 반복 2번까지)를 8·10·11장에 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
-- 이 문서는 티켓이 끝날 때마다 늘어난다. 장보기, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다.
+- 이 문서는 티켓이 끝날 때마다 늘어난다. 장보기 화면이 부를 `data/` 함수, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
@@ -974,12 +975,78 @@ test("F-02 2번: ...", async ({ page }) => {
 - 로컬 DB 하나(포트 하나)를 함께 쓰므로 E2E는 한 번에 하나씩 돌린다 (`workers: 1`). 터미널 두 개에서 `pnpm e2e`를 동시에 돌릴 수 없다.
 - 테스트를 하나씩 손으로 돌려 볼 때: 한 터미널에 `pnpm e2e:db`를 띄워 두면 `pnpm e2e:db:reset`으로 초기화할 수 있다. 그 상태에서 `pnpm e2e`를 돌리려면 먼저 끈다.
 
-## 16. 아직 없는 것
+## 16. 장보기 합산 (B-15)
+
+`domain/shopping-list.ts`. 순수 함수라 DB에 접속하지 않는다. **화면이 직접 부를 일은 없다.** 장보기 화면이 부를 `data/` 함수가 DB에서 입력을 모아 이 함수를 부르고, 구매량·쿠팡 링크·합산 내역(B-16)과 "집에 있음" 체크(B-17)를 붙여 화면에 준다. 여기에는 화면이 받게 될 품목의 뼈대를 미리 보라고 적는다. B-16과 B-17이 끝나면 품목에 값이 더 붙는다.
+
+### `buildShoppingList(input)`
+
+| 입력 | 타입 | 뜻 |
+|---|---|---|
+| `saved` | `{ status: PlanStatus; plan: WeekPlan } \| null` | 그 주에 저장된 식단. 없으면 `null` |
+| `ingredients` | `ShoppingIngredient[]` | 재료 전부 (`id`, `name`, `category`, `unit`, `isStaple`). 이 순서가 묶음 안 품목의 순서가 된다 |
+| `recipeIngredients` | `RecipeIngredientAmount[]` | 레시피별 재료와 분량 (`recipeId`, `ingredientId`, `amount`). DB의 `recipe_ingredients` 그대로 |
+
+```ts
+// domain/shopping-list.ts
+type ShoppingItem = {
+  ingredientId: number;
+  name: string;
+  category: IngredientCategory;            // "protein" | "carb" | "veg_seasoning"
+} & (
+  | { kind: "quantity"; unit: IngredientUnit; neededAmount: number }   // 일반 품목. 필요량 = 분량 합계
+  | { kind: "stock_check" }                                            // 상시 재고 품목. 수량 없이 "재고 확인"
+);
+type ShoppingCategoryGroup = { category: IngredientCategory; items: readonly ShoppingItem[] };
+type ShoppingList = { weekStart: string; categories: readonly ShoppingCategoryGroup[] };
+type BuildShoppingListResult =
+  | { ok: true; list: ShoppingList }
+  | { ok: false; reason: "no_confirmed_plan" };   // 식단이 없거나 초안뿐 (B-15 9번)
+```
+
+**합산 규칙**
+
+- 레시피 칸의 재료만 더한다. 치팅·외식·스킵 칸은 아무것도 더하지 않는다 (규칙 7, B-15 7·8번). 외식으로 표시하면 그 끼니의 재료가 바로 빠진다.
+- `neededAmount`는 재료의 단위로 센 합계다. 구매 단위로 올리기 **전** 값이다 (두부 1.5모, 계란 13개). 올린 값(구매량)은 B-16에서 따로 붙는다. 소수 둘째 자리까지다.
+- 양파는 1끼당 1개, 마늘(통마늘)은 1끼당 10쪽이다. 다진마늘은 마늘과 다른 재료이고 상시 재고다 (Q9).
+- **상시 재고 품목**(`isStaple`이 참)은 쓰였는지와 관계없이 항상 `"stock_check"`로 들어 있다. 식단에 쓰인 양이 있어도 수량을 주지 않는다. 설정에서 양파를 상시 재고로 바꾸면 양파도 `"stock_check"`이고, 단백질 파우더를 해제하면 스쿱 수 합계(`"quantity"`)가 된다 (B-15 6번, B-23).
+- **일반 품목**은 식단에 쓰인 것만 들어 있다. 양파가 든 메뉴가 없으면 양파 품목이 없다.
+
+**순서**
+
+- `categories`는 항상 3개이고 순서는 단백질 → 탄수화물 → 채소·양념(`INGREDIENT_CATEGORIES`)이다. 품목이 없는 묶음도 빈 `items`로 들어 있다. 묶음을 숨길지는 화면이 정한다 (`docs/design.md` 3.2의 5번).
+- 묶음 안에서는 일반 품목이 먼저, 그 뒤에 상시 재고 품목이 온다. 각각의 순서는 재료 순서(시드 순서)다. `docs/design.md` 3.2의 "일반 품목이 먼저(be가 준 순서)"가 이 순서다.
+
+**오류 (넘긴 쪽의 실수라 예외를 던진다)**: 식단에 든 재료가 `ingredients`에 없을 때, 상시 재고가 아닌 재료의 분량이 `null`일 때. DB 제약과 레시피 저장 검증이 막는 경우다.
+
+```ts
+const result = buildShoppingList({
+  saved: { status: "confirmed", plan },   // 월 점심 제육볶음, 화 점심 돼지 목살 구이, 수 점심 두부 김치찌개, …
+  ingredients,
+  recipeIngredients,
+});
+// result.list.categories[0]   (id 값은 예다. 실제 DB의 id에 뜻을 두지 않는다)
+// {
+//   category: "protein",
+//   items: [
+//     { ingredientId: 3, name: "목살", category: "protein", kind: "quantity", unit: "g", neededAmount: 510 },
+//     …,
+//     { ingredientId: 12, name: "단백질 파우더", category: "protein", kind: "stock_check" },
+//   ],
+// }
+
+buildShoppingList({ saved: { status: "draft", plan }, ingredients, recipeIngredients });
+// { ok: false, reason: "no_confirmed_plan" }
+```
+
+## 17. 아직 없는 것
 
 화면이 부를 함수는 아래 티켓에서 생기고, 그때 이 문서에 이름·입력·출력·예시를 적는다.
 
 | 무엇 | 티켓 |
 |---|---|
-| 장보기 합산, 구매량, 쿠팡 링크, "집에 있음" 체크 | B-15 ~ B-17 |
+| 장보기 구매량, 쿠팡 링크, 합산 내역 (16장의 품목에 붙는다) | B-16 |
+| 장보기 화면이 부를 `data/` 읽기 함수 (주 하나의 목록, 과거 주 여부) | B-16 또는 B-17 (리더십 확인 중) |
+| "집에 있음" 체크 저장 | B-17 |
 | 레시피 추가·수정·비활성화, 재료 목록 | B-18 |
 | 상시 재고 추가·해제 | B-23 |

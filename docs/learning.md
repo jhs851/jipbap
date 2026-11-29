@@ -883,6 +883,20 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** 사전식 순서: <https://en.wikipedia.org/wiki/Lexicographic_order>. 가지치기와 한정(branch and bound): <https://en.wikipedia.org/wiki/Branch_and_bound>. 비둘기집 원리: <https://en.wikipedia.org/wiki/Pigeonhole_principle>. 뮤테이션 테스트: <https://en.wikipedia.org/wiki/Mutation_testing>.
 
+### 38. 합산을 SQL이 아니라 순수 함수로, 그리고 소수 더하기의 오차 (B-15)
+
+**무엇을 했나.** 장보기 목록(재료별 필요량 합계)을 `domain/shopping-list.ts`의 `buildShoppingList`로 만들었다. DB에서 식단 21칸, 재료, 레시피별 재료를 그대로 읽어 넘기면 함수가 더하고 묶는다.
+
+- **SQL로 더할 수도 있다.** `plan_items`와 `recipe_ingredients`를 잇고(join) 재료별로 묶어(`group by ingredient_id`) `sum(amount)`를 구하면 한 번의 질의로 끝난다. 데이터가 크면 이쪽이 맞다. DB가 더하면 줄을 서버로 옮기지 않아도 되기 때문이다.
+- **그래도 코드로 더한 이유.** (1) 한 주는 21칸, 재료는 23개라 옮길 양이 작다. (2) "상시 재고는 안 쓰여도 항상 나온다", "치팅·외식 칸은 빼고", "상시 재고는 수량 대신 재고 확인" 같은 규칙이 SQL에 들어가면 질의가 길어지고, 테스트하려면 DB를 띄워야 한다. 순수 함수면 DB 없이 0.4초 안에 30개 테스트가 돈다 (29번). (3) B-16의 구매 단위 올림(계란 10구·15구 판 고르기)과 합산 내역은 어차피 코드에서 해야 해서, 합산까지 코드에 두면 한곳에서 읽힌다.
+- **입력을 DB 줄 모양 그대로 받는다.** `recipeIngredients`는 `recipe_ingredients` 테이블의 줄(`recipeId`, `ingredientId`, `amount`) 그대로다. 함수 쪽에서 레시피별로 묶는 일을 한다. 그래서 `data/`의 읽기 함수는 테이블을 읽어 넘기기만 하면 된다.
+- **소수 더하기의 오차.** 컴퓨터는 소수를 2진수로 저장해서 0.1을 정확히 담지 못한다. `0.1 + 0.1 + 0.1`은 `0.30000000000000004`다 (JavaScript뿐 아니라 거의 모든 언어가 같다. IEEE 754라는 표준 때문이다). 두부 반 모(0.5)처럼 2진수로 딱 떨어지는 값은 괜찮지만, 레시피 폼에서 0.3모 같은 값을 넣으면 화면에 긴 숫자가 보일 수 있다. DB는 분량을 소수 둘째 자리까지(`numeric(8, 2)`) 저장하므로 합계도 둘째 자리에서 반올림했다. 돈 계산처럼 정확해야 하면 정수(예: 0.01모 단위)로 바꿔 더하는 방법이 있지만, 여기서는 둘째 자리까지면 충분하다.
+- **테스트가 잡는지 확인했다** (37번과 같은 방법). 상시 재고를 "쓰였을 때만" 내도록 바꾸면 7개, 초안도 합산하게 바꾸면 1개, 반올림을 빼면 1개, 묶음 안 순서를 섞으면 1개의 테스트가 실패했다.
+
+**이 프로젝트에서 쓴 곳.** `domain/shopping-list.ts`, 테스트 `domain/shopping-list.b15.test.ts`, 시드에서 재료를 가져오는 도우미 `domain/testing/seed-shopping.ts`. 문서는 `docs/api.md` 16장.
+
+**더 읽을 것.** 부동소수점 오차를 쉽게 설명한 페이지: <https://0.30000000000000004.com/>. MDN `Number.EPSILON`과 소수 비교: <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON>. Postgres 집계 함수(`sum`, `group by`): <https://www.postgresql.org/docs/current/tutorial-agg.html>.
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
