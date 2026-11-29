@@ -80,6 +80,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const sectionY = useRef(new Map<string, number>());
   const scrollRef = useRef<ScrollViewInstance>(null);
   const nextLineId = useRef(1);
+  // 저장·비활성화 중인지 (빠르게 두 번 누르면 한 번만: 누를 수 없음 표시는 다음 그리기 때 반영되므로 바로 알 수 있는 값으로 막는다)
+  const writing = useRef(false);
 
   const edit = editQuery.data;
   const ingredients: readonly RecipeFormIngredient[] | undefined =
@@ -150,7 +152,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   }
 
   async function save() {
-    if (draft === null || ingredients === undefined) return;
+    if (draft === null || ingredients === undefined || writing.current) return;
+    writing.current = true;
     setSaving(true);
     setNotice(null);
     setActiveFailure(null);
@@ -159,6 +162,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       props.mode === "add"
         ? await addRecipe(input)
         : await updateRecipe(props.recipeId, input);
+    writing.current = false;
     setSaving(false);
     if (outcome.kind === "success") {
       refreshAfterSave();
@@ -185,9 +189,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
 
   async function toggleActive() {
     if (edit === undefined || edit === null || recipeId === null) return;
+    if (writing.current) return;
+    writing.current = true;
     setActiveBusy(true);
     setActiveFailure(null);
     const outcome = await setRecipeActive(recipeId, !edit.recipe.isActive);
+    writing.current = false;
     setActiveBusy(false);
     if (outcome.kind === "success") {
       refreshAfterSave();

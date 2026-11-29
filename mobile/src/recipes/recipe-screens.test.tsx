@@ -383,6 +383,23 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
   });
 });
 
+describe("F2-11 공통 조건: 빠르게 두 번 누름", () => {
+  it("저장을 빠르게 두 번 누르면 한 번만 저장한다", async () => {
+    useServer();
+    await openEdit(11);
+    await fireEvent.changeText(formField("칼로리"), "682");
+    const save = screen.getByRole("button", { name: "막대 저장" });
+
+    await fireEvent.press(save);
+    await fireEvent.press(save);
+
+    await screen.findByRole("header", { name: "점심" });
+    expect(
+      server.calls.filter((call) => call === "PUT /api/recipes/11"),
+    ).toHaveLength(1);
+  });
+});
+
 describe("F2-11 3번 / 4.6 떠나기", () => {
   it("입력하던 중 설정 탭에 다녀와도 값이 남는다", async () => {
     useServer();
