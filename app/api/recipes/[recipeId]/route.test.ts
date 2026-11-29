@@ -25,7 +25,7 @@ vi.mock(
 );
 
 const { GET, PUT } = await import("./route.ts");
-const { GET: GET_LIST } = await import("../route.ts");
+const { GET: GET_LIST, POST } = await import("../route.ts");
 const { GET: GET_SHOPPING } = await import(
   "../../weeks/[weekStart]/shopping-list/route.ts"
 );
@@ -297,8 +297,92 @@ describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
       carbFatErrors: [{ field: "fatG", code: "out_of_range" }],
     });
     expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: 39,
+      fatG: 33,
+      carbFatEstimated: true,
+    });
+  });
+});
+
+describe("B2-11: 탄수·지방 추정 표시 (2026-11-29 심바 결정)", () => {
+  it("시드 레시피는 추정으로 표시된다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+
+    expect((await readEdit(id)).view.recipe).toMatchObject({
+      carbG: 39,
+      fatG: 33,
+      carbFatEstimated: true,
+    });
+  });
+
+  it("앱에서 탄수·지방을 고쳐 저장하면 추정이 아닌 값이 된다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    await update(id, { ...formOf(view), carbG: 45, fatG: 33 });
+
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: 45,
+      fatG: 33,
+      carbFatEstimated: false,
+    });
+  });
+
+  it("같은 값을 그대로 보내 저장하면(폼을 열고 칼로리만 고침) 추정 표시가 그대로다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    await update(id, { ...formOf(view), carbG: 39, fatG: 33, kcal: 660 });
+
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      kcal: 660,
+      carbFatEstimated: true,
+    });
+  });
+
+  it("v1 웹 레시피 폼(탄수·지방을 보내지 않음)으로 고쳐도 추정 표시가 그대로다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    await updateRecipe({ ...formOf(view), recipeId: id, kcal: 660 }, test.db);
+
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: 39,
+      fatG: 33,
+      carbFatEstimated: true,
+    });
+  });
+
+  it("값을 비워도 추정이 아니게 된다 (값 없음)", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    await update(id, { ...formOf(view), carbG: null, fatG: null });
+
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
       carbG: null,
       fatG: null,
+      carbFatEstimated: false,
+    });
+  });
+
+  it("앱에서 새로 추가한 레시피는 추정이 아니다", async () => {
+    const { view } = await readEdit(await test.recipeId("lunch", ANSIM));
+    const added = await (
+      await POST(
+        jsonRequest("POST", "/api/recipes", {
+          ...formOf(view),
+          name: "테스트 점심",
+          carbG: 50,
+          fatG: 20,
+        }),
+      )
+    ).json();
+
+    expect((await readEdit(added.recipeId)).view.recipe).toMatchObject({
+      carbG: 50,
+      fatG: 20,
+      carbFatEstimated: false,
     });
   });
 });

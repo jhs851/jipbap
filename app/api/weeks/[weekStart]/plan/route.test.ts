@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  getRecipeEditView,
+  updateRecipe,
+} from "../../../../../data/recipes.ts";
 import { saveSettings } from "../../../../../data/settings.ts";
 import {
   setUpRouteTestDatabase,
@@ -210,6 +214,7 @@ describe("B2-02 3번: 식단이 없는 주", () => {
       period: "future",
       weeksFromToday: 1,
       standard: { dailyKcal: 1800, dailyProteinG: 165 },
+      carbFatStandard: { dailyCarbG: 150, dailyFatG: 50 },
       plan: null,
     });
   });
@@ -270,5 +275,91 @@ describe("예상 못 한 오류 (docs/api-v2.md 2.2)", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false, reason: "unexpected" });
+  });
+});
+
+describe("B2-11 하루 탄수·지방 합계 (v2 A4, Q10·Q41)", () => {
+  it("2번: 월요일 안심·2스쿱 바나나·목살이면 월요일 탄수·지방 합계가 세 레시피 값의 합과 같고 추정으로 표시된다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+
+    const monday = daysOf(await read(THIS_WEEK))[0];
+    const recipes = monday.meals.flatMap((meal) =>
+      meal.kind === "recipe" ? [meal.carbFat] : [],
+    );
+
+    // 세 레시피의 PO2-01 값(반올림한 정수): 안심 39 / 33, 2스쿱 바나나 31 / 1, 저녁 목살 52 / 33
+    expect(recipes).toEqual([
+      { carbG: 39, fatG: 33, estimated: true },
+      { carbG: 31, fatG: 1, estimated: true },
+      { carbG: 52, fatG: 33, estimated: true },
+    ]);
+    expect(monday.carbFat).toEqual({ carbG: 122, fatG: 67, estimated: true });
+    // 판정은 칼로리·단백질만 본다 (Q10)
+    expect(monday.verdict).toEqual({
+      kcal: 1685,
+      proteinG: 161,
+      status: "met",
+      reasons: [],
+    });
+  });
+
+  it("3번 (Q41): 그 날 레시피 하나의 탄수 값이 비어 있으면 그 날 탄수 합계는 null(값 없음)이고, 지방은 더한다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    const id = await test.recipeId("snack", BANANA_2);
+    const edit = await getRecipeEditView(id, test.db);
+    if (edit === null) throw new Error("레시피가 있어야 한다");
+    await updateRecipe(
+      {
+        recipeId: id,
+        name: edit.recipe.name,
+        mainProtein: edit.recipe.mainProtein,
+        kcal: edit.recipe.kcal,
+        proteinG: edit.recipe.proteinG,
+        carbG: null,
+        ingredients: edit.recipe.lines.map((line) => ({
+          kind: "existing" as const,
+          ingredientId: line.ingredientId,
+          amount: line.amount,
+        })),
+      },
+      test.db,
+    );
+
+    const monday = daysOf(await read(THIS_WEEK))[0];
+
+    expect(monday.carbFat).toEqual({ carbG: null, fatG: 67, estimated: true });
+  });
+
+  it("4번: 치팅·외식·스킵 칸은 합계에 더하지 않는다 (화 점심 외식, 수 저녁 스킵, 일 점심 치팅)", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+
+    const days = daysOf(await read(THIS_WEEK));
+    const sumOfRecipeCells = (index: number) =>
+      days[index].meals.reduce(
+        (total, meal) =>
+          meal.kind === "recipe"
+            ? {
+                carbG: total.carbG + (meal.carbFat.carbG ?? 0),
+                fatG: total.fatG + (meal.carbFat.fatG ?? 0),
+              }
+            : total,
+        { carbG: 0, fatG: 0 },
+      );
+
+    for (const index of [1, 2, 6]) {
+      expect(days[index].meals.some((meal) => meal.kind !== "recipe")).toBe(
+        true,
+      );
+      expect(days[index].carbFat).toMatchObject(sumOfRecipeCells(index));
+    }
+    // 화요일: 외식 점심을 빼고 2스쿱 사과 29 / 1 + 닭가슴살 42 / 18
+    expect(days[1].carbFat).toEqual({ carbG: 71, fatG: 19, estimated: true });
+  });
+
+  it("설정의 하루 탄수·지방 기준이 view에 온다 (기본 150 / 50)", async () => {
+    expect((await read(NEXT_WEEK)).view.carbFatStandard).toEqual({
+      dailyCarbG: 150,
+      dailyFatG: 50,
+    });
   });
 });

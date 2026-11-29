@@ -3,6 +3,12 @@
  * data/week-plan.ts의 getWeekPlanView가 DB에서 재료를 모아 buildWeekPlanView로 만든다.
  * 화면은 이 값을 그리기만 한다. 합계, 판정, 교체 후보, 과거 주 여부를 화면에서 다시 계산하지 않는다.
  */
+import type { CarbFatStandard } from "./carb-fat-standard.ts";
+import {
+  type CarbFatTotals,
+  type RecipeCarbFat,
+  sumCarbFat,
+} from "./carb-fat-totals.ts";
 import { weekDates, weekdayOf } from "./date.ts";
 import { type DayVerdict, judgeDay } from "./day-verdict.ts";
 import type {
@@ -58,6 +64,8 @@ export type MealView = MealRef & { locked: MealLock | null } & (
         recipe: MealRecipeView;
         /** 교체 후보 (R2). 없으면 빈 배열이다. 과거 주에서는 구하지 않아 항상 빈 배열이다. */
         swapCandidates: readonly SwapCandidateView[];
+        /** 그 레시피의 탄수·지방 (v2 A4, B2-11). 값 없음은 null, 추정치면 estimated. 웹 화면은 읽지 않는다. */
+        carbFat: RecipeCarbFat;
       }
     | { kind: Exclude<PlanItemKind, "recipe">; recipe: null }
   );
@@ -67,6 +75,11 @@ export type DayView = {
   weekday: Weekday;
   /** 하루 합계와 판정. 설정의 지금 기준으로 계산한 값이다 (Q11). */
   verdict: DayVerdict;
+  /**
+   * 하루 탄수·지방 합계 (v2 A4, B2-11). 레시피 칸만 더하고, 값 없는 레시피가 있으면 그 영양소는 null("값 없음", Q41).
+   * 보여 주기만 한다. verdict(판정)에는 들어가지 않는다 (Q10). 웹 화면은 읽지 않는다.
+   */
+  carbFat: CarbFatTotals;
   /** 점심, 간식, 저녁 순서의 세 칸. */
   meals: readonly MealView[];
 };
@@ -82,6 +95,8 @@ export type WeekPlanView = {
   weeksFromToday: number;
   /** 설정의 지금 하루 기준. */
   standard: NutritionStandard;
+  /** 설정의 하루 탄수·지방 기준 (v2 A4, B2-10·11). 보여 주기만 한다. 웹 화면은 읽지 않는다. */
+  carbFatStandard: CarbFatStandard;
   /** 그 주에 저장된 식단. 없으면 null이다 ("식단 없음"). */
   plan: {
     status: PlanStatus;
@@ -99,6 +114,11 @@ export type BuildWeekPlanViewInput = {
   boundary: WeekBoundary;
   /** 저장된 식단. 없으면 null. */
   saved: { status: PlanStatus; plan: WeekPlan } | null;
+  /** 탄수·지방 (v2 A4, B2-11): 설정의 하루 기준과 레시피 id별 값. 식단에 든 레시피가 모두 있어야 한다. */
+  carbFat: {
+    standard: CarbFatStandard;
+    byRecipeId: ReadonlyMap<number, RecipeCarbFat>;
+  };
 };
 
 function toRecipeView(recipe: PoolRecipe): MealRecipeView {
@@ -159,10 +179,15 @@ function toMealView(
         boundary: input.boundary,
       });
   const candidates = found?.ok === true ? found.candidates : [];
+  const carbFat = input.carbFat.byRecipeId.get(item.recipeId);
+  if (carbFat === undefined) {
+    throw new Error(`탄수·지방 값을 받지 못한 레시피다: id ${item.recipeId}`);
+  }
   return {
     ...ref,
     kind: "recipe",
     recipe: toRecipeView(findRecipe(item.recipeId)),
+    carbFat,
     locked,
     swapCandidates: candidates.map((candidate) => ({
       recipe: toRecipeView(findRecipe(candidate.recipeId)),
@@ -188,6 +213,9 @@ function toDayView(
       ),
       standard,
     ),
+    carbFat: sumCarbFat(
+      meals.flatMap((meal) => (meal.kind === "recipe" ? [meal.carbFat] : [])),
+    ),
     meals,
   };
 }
@@ -203,6 +231,10 @@ export function buildWeekPlanView(input: BuildWeekPlanViewInput): WeekPlanView {
     standard: {
       dailyKcal: standard.dailyKcal,
       dailyProteinG: standard.dailyProteinG,
+    },
+    carbFatStandard: {
+      dailyCarbG: input.carbFat.standard.dailyCarbG,
+      dailyFatG: input.carbFat.standard.dailyFatG,
     },
   };
   if (saved === null) return { ...header, plan: null };

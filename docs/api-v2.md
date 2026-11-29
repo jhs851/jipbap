@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10(탄수·지방 칸, 5.3·5.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -245,6 +245,26 @@ GET /api/weeks/abc/plan, /api/weeks/2026-12-01/plan(화요일)
 (`<id>`, `<합계>`, `...`는 줄인 자리다. 실제 값은 DB에서 온다.)
 - v2 티켓이 더하는 값(A3 평가, A4 탄수·지방)은 이 `view`에 **항목을 더하는** 방식으로 들어간다 (10장). 각 티켓에서 이 절을 고친다.
 
+**탄수·지방 (B2-11에서 더함, v2 A4).** 웹 화면은 읽지 않는 항목이다.
+
+| 자리 | 항목 | 뜻 |
+|---|---|---|
+| `view` | `carbFatStandard: { dailyCarbG, dailyFatG }` | 설정의 하루 기준 (5.4, 기본 150 / 50) |
+| 레시피 칸 (`kind: "recipe"`) | `carbFat: { carbG: number \| null, fatG: number \| null, estimated: boolean }` | 그 레시피의 값. `null`은 값 없음, `estimated`는 추정치(5.3) |
+| 하루 (`days[]`) | `carbFat: { carbG, fatG, estimated }` | 하루 합계. **레시피 칸만 더한다** (치팅·외식·스킵은 더하지 않는다, B2-11 4번). **더할 레시피 중 하나라도 값이 없으면 그 영양소의 합계는 `null`("값 없음")** 이다. 아는 값만 더한 숫자를 내지 않는다 (B2-11 3번, Q41). 탄수와 지방은 따로 판단한다. 더한 레시피 중 하나라도 추정치면 `estimated: true` |
+
+- **보여 주기만 한다.** `verdict`(상태·사유)는 지금처럼 칼로리·단백질만 본다. 식단 생성·교체 후보에도 쓰지 않는다 (v2 Q10). 하루 합계를 기준과 비교한 "기준 충족" 같은 판정은 없다. 기준 대비 표시는 fe·designer가 `carbFatStandard`로 그린다.
+- 레시피 칸이 하나도 없는 날(세 칸 모두 외식 등)의 합계는 `0`이다 (칼로리 합계와 같다).
+
+```
+"days": [ { "date": "2026-11-30", "weekday": "mon",
+  "verdict": { "kcal": 1685, "proteinG": 161, "status": "met", "reasons": [] },
+  "carbFat": { "carbG": 122, "fatG": 67, "estimated": true },
+  "meals": [ { "slot": "lunch", "kind": "recipe", "recipe": { ... "name": "소고기 안심 + 밥" ... },
+               "carbFat": { "carbG": 39, "fatG": 33, "estimated": true }, ... }, ... ] }, ... ]
+(2스쿱 바나나의 탄수를 비웠을 때) → "carbFat": { "carbG": null, "fatG": 67, "estimated": true }
+```
+
 ### 4.2 `POST /api/weeks/{weekStart}/plan/regenerate`
 
 **구현됨 (B2-03).** 코드: `app/api/weeks/[weekStart]/plan/regenerate/route.ts`. 응답 타입 `RegenerateWeekPlanResponse`.
@@ -414,7 +434,10 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 
 **탄수화물·지방 (B2-10, v2 A4).** 레시피에 `carbG`, `fatG`(0 이상의 정수 g, 모르면 `null` = "값 없음". 0과 다르다)가 생겼다.
 
-- 읽기: `RecipeListItem`(목록)과 `RecipeDetail`(수정용 읽기)에 `carbG: number | null`, `fatG: number | null`이 더해졌다. 지금 시드 19개는 모두 `null`이다 (값은 B2-11에서 PO2-01 조사 뒤에 넣는다).
+- 읽기: `RecipeListItem`(목록)과 `RecipeDetail`(수정용 읽기)에 `carbG: number | null`, `fatG: number | null`, `carbFatEstimated: boolean`이 더해졌다.
+- **시드 19개의 값과 추정 표시 (B2-11, 2026-11-29 심바 결정).** 시드 19개에는 PO2-01 조사값(`docs/v2-plan.md` 7.5.1, USDA 날것 재료 기준, 양념·기름 빠짐)을 **반올림한 정수**로 넣었고 `carbFatEstimated: true`다. 값은 `db/seed/recipe-carb-fat.ts`. 이미 시드가 든 DB에는 마이그레이션 `0004_seed_carb_fat.sql`이 같은 값을 넣는다 (끼니·이름이 시드와 같고 값이 비어 있는 줄만, 다시 실행해도 같다).
+  - **추정 표시가 꺼지는 때**: 수정(`PUT /api/recipes/{recipeId}`)에서 보낸 `carbG`나 `fatG`가 저장된 값과 **다르면** `false`가 된다 (비우는 것도 포함). 같은 값을 그대로 보내면(폼을 열고 칼로리만 고침) 그대로다. v1 웹 폼은 이 항목을 보내지 않으므로 그대로다. 앱에서 새로 추가한 레시피는 `false`다.
+  - 앱은 `carbFatEstimated`가 `true`면 "추정" 표시를 붙인다. 하루 합계에도 `estimated`가 온다 (4.1).
 - 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문에 `carbG`, `fatG`를 넣는다. 숫자나 숫자 모양의 글자, 비우면 `null`이나 빈 글자.
   - **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 값 없음이다.** v1 웹 레시피 폼은 이 두 항목을 보내지 않으므로 웹에서 칼로리만 고쳐도 지워지지 않는다 (B2-10 2번).
   - 거절: `invalid_input`의 **새 항목 `carbFatErrors: [{ field: "carbG" | "fatG", code }]`** (`code`는 `not_integer`, `out_of_range`). v1 `errors`(RecipeField)와 따로 둔다. v1 웹 폼이 RecipeField마다 문구 표를 두고 있어 그 목록을 넓히면 웹이 깨지기 때문이다. `carbFatErrors`는 거절이면 늘 있다(빈 배열 포함). `errors`, `lineErrors`, `carbFatErrors` 셋 중 하나는 비어 있지 않다.

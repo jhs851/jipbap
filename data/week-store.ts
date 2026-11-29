@@ -7,6 +7,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { planItems, recipes, weeklyPlans } from "../db/schema.ts";
+import type { RecipeCarbFat } from "../domain/carb-fat-totals.ts";
 import { addDays, weekDates } from "../domain/date.ts";
 import {
   DAY_SLOTS,
@@ -104,6 +105,28 @@ export async function loadRecipePool(tx: Database): Promise<PoolRecipe[]> {
     })
     .from(recipes)
     .orderBy(asc(recipes.id));
+}
+
+/**
+ * 레시피 id별 탄수·지방 (v2 A4, B2-11). 화면용 식단의 칸·하루 합계에 쓴다. 식단 생성은 읽지 않는다 (v2 Q10).
+ * 비활성 레시피도 넣는다 (저장된 식단에 남아 있을 수 있다).
+ */
+export async function loadRecipeCarbFat(
+  tx: Database,
+): Promise<Map<number, RecipeCarbFat>> {
+  const rows = await tx
+    .select({
+      id: recipes.id,
+      carbG: recipes.carbG,
+      fatG: recipes.fatG,
+      estimated: recipes.carbFatEstimated,
+    })
+    .from(recipes);
+  return new Map(
+    rows.map(
+      ({ id, ...carbFat }) => [id, carbFat] satisfies [number, RecipeCarbFat],
+    ),
+  );
 }
 
 /**

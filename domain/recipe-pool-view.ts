@@ -17,6 +17,11 @@ export type RecipeListItem = {
   /** 탄수화물·지방 g (v2 A4, B2-10). 모르면 null("값 없음")이다. 웹 화면은 읽지 않는다. */
   carbG: number | null;
   fatG: number | null;
+  /**
+   * 탄수·지방이 추정치인가 (B2-11). 시드 19개는 PO2-01 추정치라 true다. 앱은 true면 "추정" 표시를 붙인다.
+   * 앱에서 탄수·지방을 바꿔 저장하면 false가 된다.
+   */
+  carbFatEstimated: boolean;
   isActive: boolean;
 };
 

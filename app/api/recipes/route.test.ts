@@ -101,9 +101,10 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
       mainProtein: "beef",
       kcal: 650,
       proteinG: 53,
-      // 탄수·지방은 아직 값 없음이다 (B2-10. 시드 값은 B2-11에서 넣는다)
-      carbG: null,
-      fatG: null,
+      // 탄수·지방은 PO2-01 추정치(39.4 / 32.6 g의 반올림)이고 추정으로 표시된다 (B2-11)
+      carbG: 39,
+      fatG: 33,
+      carbFatEstimated: true,
       isActive: true,
     });
     const snack = view.groups[2].recipes[0];

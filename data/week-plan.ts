@@ -23,9 +23,10 @@ import {
   buildWeekPlanView,
   type WeekPlanView,
 } from "../domain/week-plan-view.ts";
-import { getSettings } from "./settings.ts";
+import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
+  loadRecipeCarbFat,
   loadRecipePool,
   loadSavedWeek,
   loadWeekBoundary,
@@ -70,6 +71,10 @@ export async function getWeekPlanView(
         recipes: await loadRecipePool(tx),
         boundary: await loadWeekBoundary(tx, weekStart),
         saved: await loadSavedWeek(tx, weekStart),
+        carbFat: {
+          standard: await getSettingsView(tx),
+          byRecipeId: await loadRecipeCarbFat(tx),
+        },
       }),
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

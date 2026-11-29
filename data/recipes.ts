@@ -65,6 +65,7 @@ const recipeColumns = {
   proteinG: recipes.proteinG,
   carbG: recipes.carbG,
   fatG: recipes.fatG,
+  carbFatEstimated: recipes.carbFatEstimated,
   isActive: recipes.isActive,
 };
 
@@ -248,6 +249,17 @@ export async function addRecipe(
  * - 저장된 식단은 레시피를 id로 가리키므로 고친 값이 그 식단의 하루 합계와 장보기에도 반영된다 (3번, S5).
  * - 거절되면 아무것도 바뀌지 않는다.
  */
+/** 수정 입력이 저장된 탄수·지방 값을 바꾸는가. 보내지 않은 항목(undefined)은 바꾸지 않는 것이다. */
+function changesCarbFat(
+  recipe: { carbG: number | null | undefined; fatG: number | null | undefined },
+  stored: { carbG: number | null; fatG: number | null },
+): boolean {
+  return (
+    (recipe.carbG !== undefined && recipe.carbG !== stored.carbG) ||
+    (recipe.fatG !== undefined && recipe.fatG !== stored.fatG)
+  );
+}
+
 export async function updateRecipe(
   input: unknown,
   db: Database = getDb(),
@@ -262,7 +274,12 @@ export async function updateRecipe(
   return db.transaction(async (tx) => {
     await lockRecipeWrites(tx);
     const [stored] = await tx
-      .select({ id: recipes.id, slot: recipes.slot })
+      .select({
+        id: recipes.id,
+        slot: recipes.slot,
+        carbG: recipes.carbG,
+        fatG: recipes.fatG,
+      })
       .from(recipes)
       .where(eq(recipes.id, recipeId))
       .for("update");
@@ -300,6 +317,8 @@ export async function updateRecipe(
         // 보내지 않은 탄수·지방은 지금 값 그대로 둔다. v1 웹 레시피 폼은 이 항목을 보내지 않는다 (B2-10 2번)
         ...(recipe.carbG === undefined ? {} : { carbG: recipe.carbG }),
         ...(recipe.fatG === undefined ? {} : { fatG: recipe.fatG }),
+        // 값을 고쳤으면 더는 추정치가 아니다 (B2-11). 같은 값을 그대로 보낸 저장은 표시를 그대로 둔다.
+        ...(changesCarbFat(recipe, stored) ? { carbFatEstimated: false } : {}),
       })
       .where(eq(recipes.id, recipeId));
     await saveLines(tx, recipeId, recipe);

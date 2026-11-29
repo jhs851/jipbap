@@ -50,6 +50,9 @@ export const recipes = pgTable(
     // v2 A4 탄수화물·지방 (B2-10). 모르면 null("값 없음")이다. 0과 다르다. 식단 생성·판정에는 쓰지 않는다 (v2 Q10).
     carbG: integer("carb_g"),
     fatG: integer("fat_g"),
+    // 탄수·지방이 추정치인가 (B2-11, 2026-11-29 심바 결정). 시드 19개는 PO2-01 추정치라 true로 들어가고,
+    // 앱에서 값을 고치면 false가 된다. 앱은 true면 "추정" 표시를 붙인다.
+    carbFatEstimated: boolean("carb_fat_estimated").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

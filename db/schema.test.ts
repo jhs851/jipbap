@@ -90,12 +90,13 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
   };
   /**
    * SPEC 7장(v1 초안) 밖에서 v2가 더한 컬럼. SPEC 9장 v2의 "싫어하는 재료: 설정에 자유 문장 한 칸"(B2-12)과
-   * "탄수·지방 값 보강"(B2-10: 레시피의 탄수·지방, 설정의 하루 기준, v2 Q40).
+   * "탄수·지방 값 보강"(B2-10: 레시피의 탄수·지방, 설정의 하루 기준, v2 Q40. B2-11: 추정치 표시).
    */
   const V2_COLUMNS = [
     "settings.disliked_ingredients",
     "recipes.carb_g",
     "recipes.fat_g",
+    "recipes.carb_fat_estimated",
     "settings.daily_carb_g",
     "settings.daily_fat_g",
   ];

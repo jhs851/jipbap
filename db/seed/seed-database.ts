@@ -17,12 +17,28 @@ import {
   settings,
 } from "../schema.ts";
 import { SEED_INGREDIENTS } from "./ingredients.ts";
-import { SEED_RECIPES } from "./recipes.ts";
+import {
+  roundCarbFat,
+  SEED_RECIPE_CARB_FAT,
+  type SeedRecipeCarbFat,
+} from "./recipe-carb-fat.ts";
+import { SEED_RECIPES, type SeedRecipe } from "./recipes.ts";
 import {
   SEED_CARB_FAT_STANDARD,
   SEED_DISLIKED_INGREDIENTS,
   SEED_SETTINGS,
 } from "./settings.ts";
+
+/** 시드 레시피의 탄수·지방 추정치. 19개 모두 있어야 한다 (없으면 시드 파일끼리 어긋난 것이라 던진다). */
+function carbFatOf(recipe: SeedRecipe): SeedRecipeCarbFat {
+  const found = SEED_RECIPE_CARB_FAT.find(
+    (entry) => entry.slot === recipe.slot && entry.name === recipe.name,
+  );
+  if (found === undefined) {
+    throw new Error(`시드 레시피 "${recipe.name}"의 탄수·지방 값이 없습니다.`);
+  }
+  return found;
+}
 
 export type SeedResult = {
   /** 이번 실행에서 새로 넣은 재료 수. */
@@ -70,6 +86,7 @@ export async function seedDatabase(db: Database): Promise<SeedResult> {
         continue;
       }
 
+      const carbFat = carbFatOf(recipe);
       const [inserted] = await tx
         .insert(recipes)
         .values({
@@ -78,6 +95,10 @@ export async function seedDatabase(db: Database): Promise<SeedResult> {
           mainProtein: recipe.mainProtein,
           kcal: recipe.kcal,
           proteinG: recipe.proteinG,
+          // 탄수·지방은 PO2-01 추정치다 (B2-11, recipe-carb-fat.ts)
+          carbG: roundCarbFat(carbFat.carbG),
+          fatG: roundCarbFat(carbFat.fatG),
+          carbFatEstimated: true,
         })
         .returning({ id: recipes.id });
       if (inserted === undefined) {
