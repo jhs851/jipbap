@@ -22,6 +22,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             neededAmount: 510,
             purchase: { amount: 510, packs: null },
             coupangUrl: `${COUPANG}${encodeURIComponent("돼지 목살 구이용 500g")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [
               {
@@ -49,6 +50,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             neededAmount: 1.5,
             purchase: { amount: 2, packs: null },
             coupangUrl: `${COUPANG}${encodeURIComponent("두부")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [
               {
@@ -69,6 +71,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             neededAmount: 18,
             purchase: { amount: 20, packs: [{ size: 10, count: 2 }] },
             coupangUrl: `${COUPANG}${encodeURIComponent("계란")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [],
           },
@@ -79,6 +82,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             kind: "stock_check",
             unit: "스쿱",
             coupangUrl: `${COUPANG}${encodeURIComponent("단백질 파우더")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [],
           },
@@ -96,6 +100,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             neededAmount: 12,
             purchase: { amount: 12, packs: null },
             coupangUrl: `${COUPANG}${encodeURIComponent("현미밥")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [],
           },
@@ -111,6 +116,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
             kind: "stock_check",
             unit: null,
             coupangUrl: `${COUPANG}${encodeURIComponent("다진마늘")}`,
+            coupangProduct: null,
             haveAtHome: false,
             usages: [],
           },
