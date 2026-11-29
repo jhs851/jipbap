@@ -407,3 +407,75 @@ describe("F2-08 공통: 로딩·오류 (design-v2 3.7)", () => {
     await screen.findByText("이번 주 · 11.30(월) ~ 12.6(일) · 확정됨");
   });
 });
+
+describe("F2-08 4번 (구현 뒤 추가된 조건) 품목이 많은 주, 긴 이름, 상시 재고만 남은 주", () => {
+  it("품목 26개: 모두 그려지고 맨 아래 품목까지 있다. 가장 긴 재료 이름은 자르지 않는다", async () => {
+    useServer("2026-12-02");
+    const list = exampleShoppingList();
+    const [protein] = list.categories;
+    const template = protein?.items[1];
+    if (protein === undefined || template === undefined) throw new Error();
+    const longName =
+      "국내산 무항생제 돼지 앞다리살 수육용 덩어리 (껍데기 포함)";
+    const many = Array.from({ length: 22 }, (_, index) => ({
+      ...template,
+      ingredientId: 100 + index,
+      name: index === 21 ? longName : `재료 ${index + 1}`,
+    }));
+    protein.items = [...protein.items, ...many];
+    server.shopping["2026-11-30"] = list;
+    await openShopping();
+
+    const total = list.categories.reduce(
+      (sum, category) => sum + category.items.length,
+      0,
+    );
+    expect(total).toBeGreaterThanOrEqual(25);
+    for (const category of list.categories) {
+      for (const item of category.items) {
+        expect(
+          screen.getByRole("checkbox", { name: `${item.name} 집에 있음` }),
+        ).toBeOnTheScreen();
+      }
+    }
+    const longText = screen.getByText(longName);
+    expect(longText.props.numberOfLines).toBeUndefined();
+  });
+
+  it("모든 끼니가 외식·스킵인 확정 주: 상시 재고 6개만 재고 확인으로 보인다", async () => {
+    useServer("2026-12-02");
+    const list = exampleShoppingList();
+    const staple = list.categories
+      .flatMap((category) => category.items)
+      .find((item) => item.kind === "stock_check");
+    if (staple === undefined) throw new Error();
+    const names = [
+      "단백질 파우더",
+      "김치",
+      "다진마늘",
+      "고추장",
+      "올리브유",
+      "소금·후추",
+    ];
+    server.shopping["2026-11-30"] = {
+      ...list,
+      categories: [
+        {
+          category: "veg_seasoning",
+          items: names.map((name, index) => ({
+            ...staple,
+            ingredientId: 200 + index,
+            name,
+            category: "veg_seasoning" as const,
+          })),
+        },
+      ],
+    };
+    await openShopping();
+
+    expect(screen.getAllByText("재고 확인")).toHaveLength(6);
+    for (const name of names) {
+      expect(screen.getByText(name)).toBeOnTheScreen();
+    }
+  });
+});
