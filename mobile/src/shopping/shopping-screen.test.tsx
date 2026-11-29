@@ -479,3 +479,33 @@ describe("F2-08 4번 (구현 뒤 추가된 조건) 품목이 많은 주, 긴 이
     }
   });
 });
+
+describe("F2-09 3번 (구현 뒤 추가된 조건) 빠르게 여러 번 누름", () => {
+  it("같은 체크를 세 번 빠르게 누르면 마지막 누름(체크)이 화면과 서버에 같게 남는다", async () => {
+    useServer("2026-12-02");
+    server.shopping["2026-11-30"] = exampleShoppingList();
+    await openShopping();
+    let release = () => {};
+    server.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    await fireEvent.press(checkOf("목살"));
+    await fireEvent.press(checkOf("목살"));
+    await fireEvent.press(checkOf("목살"));
+
+    server.hold = null;
+    await act(async () => release());
+    await waitFor(() =>
+      expect(
+        server.shopping["2026-11-30"]?.categories[0]?.items[0]?.haveAtHome,
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("at-home-1")).toBeOnTheScreen(),
+    );
+    expect(
+      server.calls.filter((call) => call.startsWith("PUT")).length,
+    ).toBeLessThanOrEqual(2);
+  });
+});
