@@ -114,3 +114,30 @@ export function dayOf(week: readonly ReadDay[], weekday: Weekday): ReadDay {
   if (found === undefined) throw new Error(`없는 요일: ${weekday}`);
   return found;
 }
+
+/** 규칙 9: 한 주 점심·저녁의 메뉴 이름별 횟수. 점심과 저녁의 같은 이름은 합쳐 센다. 간식은 세지 않는다. */
+export function countWeekMenus(week: readonly ReadDay[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const day of week) {
+    for (const name of menuNamesOf(day)) {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/** 규칙 9 위반: 한 주에 3번 이상 나온 메뉴 이름과 그 횟수. */
+export function findOverusedMenus(week: readonly ReadDay[]): string[] {
+  return [...countWeekMenus(week)]
+    .filter(([, count]) => count > 2)
+    .map(([name, count]) => `${name}: ${count}번`);
+}
+
+/** 규칙 9를 넘긴 정도: 메뉴마다 2번을 넘긴 횟수의 합. 같은 메뉴가 4번이면 2다. */
+export function countRepeatExcess(week: readonly ReadDay[]): number {
+  let excess = 0;
+  for (const count of countWeekMenus(week).values()) {
+    excess += Math.max(0, count - 2);
+  }
+  return excess;
+}

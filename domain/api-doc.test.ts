@@ -75,6 +75,33 @@ describe("B-10 7번: docs/api.md에 규칙 우선순위가 있다", () => {
   });
 });
 
+describe("B-24 10번: docs/api.md에 규칙 9의 뜻, 우선순위, 양보될 때의 동작이 있다", () => {
+  it("8장: 규칙 9의 뜻 (2번까지, 점심·저녁 합쳐, 간식 제외)", () => {
+    const section = sectionOf("## 8. 식단 생성");
+    expect(section).toMatch(/\| 9 \| .*2번까지.*합쳐 세고.*간식은 세지 않는다/);
+  });
+
+  it("11장: 규칙 6 다음 순서가 규칙 9이고, 양보될 때 거절·표시·missedDays 영향이 없다", () => {
+    const section = sectionOf("## 11. 규칙의 우선순위");
+    const rule6 = section.indexOf("| 3 | 규칙 6");
+    const rule9 = section.indexOf("| 4 | 규칙 9");
+    expect(rule9).toBeGreaterThan(rule6);
+    const row = section.slice(rule9, section.indexOf("\n", rule9));
+    expect(row).toContain("거절하지 않고");
+    expect(row).toContain("표시하지 않으며");
+    expect(row).toContain("`missedDays`에도 영향이 없다");
+  });
+
+  it("10장·11장: 교체 후보에는 규칙 9를 적용하지 않는다", () => {
+    expect(sectionOf("## 10. 교체 후보")).toContain(
+      "규칙 9(한 주 메뉴 반복 2번까지)는 적용하지 않는다",
+    );
+    expect(sectionOf("## 11. 규칙의 우선순위")).toContain(
+      "규칙 4·6·9는 생성할 때만 본다",
+    );
+  });
+});
+
 describe("docs/api.md에 하루 판정, 교체 후보, 설정 함수가 있다 (B-08, B-12, B-05)", () => {
   it("함수 이름", () => {
     for (const name of [

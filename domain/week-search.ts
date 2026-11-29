@@ -1,10 +1,12 @@
 /**
  * 길들의 묶음(week-graph.ts)에서 한 주를 하나 고른다. 식단 생성의 셋째 단계다.
- * 여기서 규칙 4(단백질 고르게)와 규칙 6(일요일 가벼운 저녁)을 맞춘다.
+ * 여기서 규칙 4(단백질 고르게), 규칙 6(일요일 가벼운 저녁), 규칙 9(메뉴 반복 상한)를 맞춘다.
  *
- * 우선순위는 규칙 4 > 규칙 6이다 (Q4). 그래서 조건을 엄한 것부터 차례로 느슨하게 하며 찾는다.
+ * 우선순위는 규칙 4 > 규칙 6 > 규칙 9다 (Q4, 규칙 해석의 우선순위). 그래서 조건을 엄한 것부터 차례로 느슨하게 하며 찾는다.
  *   규칙 4 위반 0 + 가벼운 저녁 → 규칙 4 위반 0 → 위반 1 + 가벼운 저녁 → 위반 1 → …
  * 처음으로 길을 찾은 단계에서 끝낸다.
+ * 규칙 9는 한 단계 안에서 맞춘다: 그 단계에서 길을 하나 찾으면, 그 길보다 반복이 적은 길이 있는지
+ * 반복 초과 0부터 차례로 찾아보고 가장 적은 것을 고른다. 그래서 규칙 9 때문에 규칙 4나 6이 한 단계 더 느슨해지는 일은 없다.
  *
  * 한 단계 안에서는 두 가지 방법을 차례로 쓴다.
  * 1. 고르게 뽑기(samplePath): 길 하나하나가 같은 확률로 나오게 뽑아 보고 조건을 지키면 받는다.
@@ -30,6 +32,12 @@ type Tier = {
   requiresLightDinner: boolean;
 };
 
+/** 한 단계의 조건에 규칙 9의 상한을 더한 것. */
+type Limits = Tier & {
+  /** 규칙 9 초과(2번을 넘긴 반복의 합)를 몇까지 받아들일지. 무한대면 보지 않는다. */
+  maxRepeatExcess: number;
+};
+
 /** pathCounts[요일][조합 번호] = 그 조합에서 일요일까지 가는 길의 수. */
 type PathCounts = readonly (readonly number[])[];
 
@@ -40,8 +48,25 @@ type Search = {
   proteinIndexes: readonly (readonly (readonly number[])[])[];
   /** 풀에 있는 분류의 수. */
   proteinCount: number;
+  /** nameIndexes[요일][조합 번호] = 그 조합의 점심·저녁 메뉴 이름이 묶음 전체의 이름 목록에서 몇 번째인지. */
+  nameIndexes: readonly (readonly (readonly number[])[])[];
+  /** 묶음에 나오는 서로 다른 메뉴 이름의 수. */
+  nameCount: number;
+  /** 규칙 9 초과의 하한 (minimumRepeatExcess). */
+  minRepeatExcess: number;
   random: Random;
 };
+
+/** 규칙 9: 한 주 점심·저녁에서 같은 메뉴 이름이 나올 수 있는 최대 횟수. */
+const MAX_PER_MENU = 2;
+
+/** 2번을 넘긴 반복의 합. 같은 메뉴가 4번 나왔으면 2다. 뒤로 갈수록 늘기만 한다. */
+function countRepeatExcess(nameTally: readonly number[]): number {
+  return nameTally.reduce(
+    (excess, count) => excess + Math.max(0, count - MAX_PER_MENU),
+    0,
+  );
+}
 
 /** 고르게 뽑기를 한 단계에서 몇 번까지 해 볼지. */
 const SAMPLE_ATTEMPTS = 40;
@@ -74,6 +99,28 @@ function listProteinIndexes(
     .filter((index) => index >= 0);
 }
 
+/** 묶음에 나오는 점심·저녁 메뉴 이름마다 번호를 붙인다. 간식은 세지 않는다. */
+function listNameIndexes(graph: WeekGraph): {
+  nameIndexes: number[][][];
+  nameCount: number;
+} {
+  const numbers = new Map<string, number>();
+  const numberOf = (name: string): number => {
+    const known = numbers.get(name);
+    if (known !== undefined) return known;
+    numbers.set(name, numbers.size);
+    return numbers.size - 1;
+  };
+  const nameIndexes = graph.days.map((options) =>
+    options.map((option) =>
+      [option.lunch, option.dinner]
+        .filter((recipe) => recipe !== null)
+        .map((recipe) => numberOf(recipe.name)),
+    ),
+  );
+  return { nameIndexes, nameCount: numbers.size };
+}
+
 function addToTally(
   tally: ProteinTally,
   proteinIndexes: readonly number[],
@@ -89,6 +136,18 @@ function tallyPath(search: Search, path: readonly number[]): number[] {
     tally = addToTally(tally, search.proteinIndexes[day][option]);
   });
   return tally;
+}
+
+function tallyNames(search: Search, path: readonly number[]): number[] {
+  let tally: number[] = new Array(search.nameCount).fill(0);
+  path.forEach((option, day) => {
+    tally = addToTally(tally, search.nameIndexes[day][option]);
+  });
+  return tally;
+}
+
+function repeatExcessOf(search: Search, path: readonly number[]): number {
+  return countRepeatExcess(tallyNames(search, path));
 }
 
 /**
@@ -134,16 +193,21 @@ function samplePath(search: Search, pathCounts: PathCounts): number[] {
   return path;
 }
 
-/** 고르게 뽑은 길 가운데 규칙 4 조건을 지키는 것이 나오면 돌려준다. 정해진 횟수 안에 안 나오면 null이다. */
+/** 고르게 뽑은 길 가운데 규칙 4·9 조건을 지키는 것이 나오면 돌려준다. 정해진 횟수 안에 안 나오면 null이다. */
 function sampleSatisfyingPath(
   search: Search,
-  tier: Tier,
+  limits: Limits,
   pathCounts: PathCounts,
 ): number[] | null {
   for (let attempt = 0; attempt < SAMPLE_ATTEMPTS; attempt++) {
     const path = samplePath(search, pathCounts);
     const violations = countBalanceViolations(tallyPath(search, path));
-    if (violations <= tier.maxBalanceViolations) return path;
+    if (
+      violations <= limits.maxBalanceViolations &&
+      repeatExcessOf(search, path) <= limits.maxRepeatExcess
+    ) {
+      return path;
+    }
   }
   return null;
 }
@@ -151,12 +215,12 @@ function sampleSatisfyingPath(
 /**
  * 되짚어 가며 찾기 (backtracking).
  * 월요일부터 조합을 하나씩 골라 내려가다가 조건을 지킬 수 없게 되면 한 칸 물러나 다른 조합을 고른다.
- * 끝까지 가 봤는데 길이 없던 자리(요일, 조합, 그때까지의 단백질 횟수)는 적어 두고 다시 들어가지 않는다.
+ * 끝까지 가 봤는데 길이 없던 자리(요일, 조합, 그때까지의 단백질 횟수와 메뉴 횟수)는 적어 두고 다시 들어가지 않는다.
  * 길이 있으면 요일별 조합 번호를, 없으면(또는 정해진 수만큼 뒤져도 못 찾으면) null을 돌려준다.
  */
 function findPath(
   search: Search,
-  tier: Tier,
+  limits: Limits,
   pathCounts: PathCounts,
 ): number[] | null {
   const { graph } = search;
@@ -164,23 +228,34 @@ function findPath(
   const deadEnds = new Set<string>();
   let visits = 0;
 
+  // 규칙 9를 보지 않을 때는 메뉴 횟수를 적지 않는다. 같은 자리를 더 많이 "길 없음"으로 묶을 수 있다.
+  const tracksNames = Number.isFinite(limits.maxRepeatExcess);
+
   const extend = (
     day: number,
     option: number,
     tallyBefore: ProteinTally,
+    namesBefore: readonly number[],
   ): number[] | null => {
     visits += 1;
     // 이 단계의 일요일 저녁 조건에 닿을 길이 없는 조합에는 들어가지 않는다.
     if (pathCounts[day][option] === 0) return null;
     const tally = addToTally(tallyBefore, search.proteinIndexes[day][option]);
     // 4회를 넘긴 횟수는 뒤로 갈수록 늘기만 하므로 여기서 이미 넘었으면 더 볼 필요가 없다.
-    if (countOverLimit(tally) > tier.maxBalanceViolations) return null;
+    if (countOverLimit(tally) > limits.maxBalanceViolations) return null;
+    const names = tracksNames
+      ? addToTally(namesBefore, search.nameIndexes[day][option])
+      : namesBefore;
+    // 규칙 9 초과도 뒤로 갈수록 늘기만 한다.
+    if (tracksNames && countRepeatExcess(names) > limits.maxRepeatExcess) {
+      return null;
+    }
     if (day === lastDay) {
       const violations = countBalanceViolations(tally);
-      return violations <= tier.maxBalanceViolations ? [option] : null;
+      return violations <= limits.maxBalanceViolations ? [option] : null;
     }
 
-    const key = `${day}:${option}:${tally.join(",")}`;
+    const key = `${day}:${option}:${tally.join(",")}:${names.join(",")}`;
     if (deadEnds.has(key)) return null;
 
     for (const next of shuffled(
@@ -188,7 +263,7 @@ function findPath(
       search.random,
     )) {
       if (visits >= MAX_SEARCH_VISITS) return null;
-      const rest = extend(day + 1, next, tally);
+      const rest = extend(day + 1, next, tally, names);
       if (rest !== null) return [option, ...rest];
     }
     // 한도 때문에 멈춘 것이면 "길이 없다"고 확정한 것이 아니므로 적지 않는다.
@@ -197,9 +272,12 @@ function findPath(
   };
 
   const emptyTally: number[] = new Array(search.proteinCount).fill(0);
+  const emptyNames: number[] = tracksNames
+    ? new Array(search.nameCount).fill(0)
+    : [];
   for (const start of shuffled(graph.starts, search.random)) {
     if (visits >= MAX_SEARCH_VISITS) return null;
-    const found = extend(0, start, emptyTally);
+    const found = extend(0, start, emptyTally, emptyNames);
     if (found !== null) return found;
   }
   return null;
@@ -236,6 +314,62 @@ function hasAnyPath(graph: WeekGraph, pathCounts: PathCounts): boolean {
 }
 
 /**
+ * 규칙 9 초과가 적어도 얼마일지. 점심(저녁) 칸이 그 끼니에 놓일 수 있는 메뉴 이름 수의 2배보다 많으면 그만큼은 반드시 넘는다.
+ * 이보다 작은 초과로는 찾아볼 필요가 없어서, 지킬 수 없는 게 뻔한 찾기(끝까지 뒤져야 "없음"이 나온다)를 건너뛴다.
+ * 점심과 저녁에 같은 이름이 있으면 두 끼니의 초과가 겹칠 수 있어 더하지 않고 큰 쪽을 쓴다.
+ */
+function minimumRepeatExcess(graph: WeekGraph): number {
+  const bound = (meal: "lunch" | "dinner") => {
+    const names = new Set<string>();
+    let filled = 0;
+    for (const options of graph.days) {
+      for (const option of options) {
+        const recipe = option[meal];
+        if (recipe !== null) names.add(recipe.name);
+      }
+      // 같은 날의 조합은 채우는 칸이 모두 같으므로 첫 조합만 보면 된다.
+      if (options[0]?.[meal] != null) filled += 1;
+    }
+    return Math.max(0, filled - MAX_PER_MENU * names.size);
+  };
+  return Math.max(bound("lunch"), bound("dinner"));
+}
+
+function findWithin(
+  search: Search,
+  limits: Limits,
+  pathCounts: PathCounts,
+): number[] | null {
+  return (
+    sampleSatisfyingPath(search, limits, pathCounts) ??
+    findPath(search, limits, pathCounts)
+  );
+}
+
+/**
+ * 한 단계(규칙 4·6의 조건) 안에서 규칙 9 초과가 가장 적은 길을 찾는다. 그 단계에 길이 없으면 null이다.
+ * 먼저 규칙 9를 보지 않고 길을 하나 찾아 초과의 상한을 얻는다. 그 길의 초과가 0이 아니면 0부터 그보다 하나 작은 값까지 차례로 더 엄하게 찾아본다.
+ */
+function findFewestRepeats(
+  search: Search,
+  tier: Tier,
+  pathCounts: PathCounts,
+): number[] | null {
+  const within = (maxRepeatExcess: number) =>
+    findWithin(search, { ...tier, maxRepeatExcess }, pathCounts);
+
+  // 규칙 9를 보지 않는 찾기는 "길 없음"을 넓게 묶을 수 있어 빠르다. 길이 없는 단계는 여기서 바로 넘긴다.
+  const any = within(Number.POSITIVE_INFINITY);
+  if (any === null) return null;
+  const anyExcess = repeatExcessOf(search, any);
+  for (let excess = search.minRepeatExcess; excess < anyExcess; excess++) {
+    const fewer = within(excess);
+    if (fewer !== null) return fewer;
+  }
+  return any;
+}
+
+/**
  * 한 주를 고른다. 요일별 조합 번호를 돌려준다.
  * poolProteins는 풀의 활성 점심·저녁 레시피에 있는 주 단백질 분류다 (규칙 4의 "1회 이상" 대상).
  */
@@ -244,12 +378,16 @@ export function searchWeek(
   poolProteins: readonly MainProtein[],
   random: Random,
 ): number[] {
+  const { nameIndexes, nameCount } = listNameIndexes(graph);
   const search: Search = {
     graph,
     proteinIndexes: graph.days.map((options) =>
       options.map((option) => listProteinIndexes(option, poolProteins)),
     ),
     proteinCount: poolProteins.length,
+    nameIndexes,
+    nameCount,
+    minRepeatExcess: minimumRepeatExcess(graph),
     random,
   };
   const lightPathCounts = countPathsToEnd(graph, true);
@@ -260,9 +398,7 @@ export function searchWeek(
       ? lightPathCounts
       : allPathCounts;
     if (!hasAnyPath(graph, pathCounts)) continue;
-    const path =
-      sampleSatisfyingPath(search, tier, pathCounts) ??
-      findPath(search, tier, pathCounts);
+    const path = findFewestRepeats(search, tier, pathCounts);
     if (path !== null) return path;
   }
   throw new Error("길이 있는 묶음에서는 마지막 단계가 반드시 길을 찾는다");
