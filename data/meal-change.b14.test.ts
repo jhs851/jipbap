@@ -620,6 +620,9 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
       kind: "cheat",
       recipe: null,
       locked: "cheat_cell",
+      // v2 A3 평가 (B2-13): 치팅 칸은 평가할 수 없다. 오늘(수)보다 뒤라 미래 끼니가 먼저 걸린다
+      rating: null,
+      ratingLock: "future_meal",
     });
   });
 

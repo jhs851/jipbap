@@ -234,9 +234,10 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
     expect(await hasE2eMarker(test.db)).toBe(true);
   });
 
-  it("비우는 대상은 db/schema.ts의 테이블 7개 전부다", () => {
+  it("비우는 대상은 db/schema.ts의 테이블 전부다 (B-02의 7개와 v2의 평가 표)", () => {
     expect(listAppTableNames().sort()).toEqual([
       "ingredients",
+      "meal_ratings",
       "plan_items",
       "recipe_ingredients",
       "recipes",

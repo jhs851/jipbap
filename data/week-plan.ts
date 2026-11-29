@@ -23,6 +23,7 @@ import {
   buildWeekPlanView,
   type WeekPlanView,
 } from "../domain/week-plan-view.ts";
+import { loadMealRatings } from "./meal-rating.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
@@ -63,19 +64,22 @@ export async function getWeekPlanView(
 
   // 질의 여러 개가 같은 순간의 DB를 보게 한다. 읽는 사이에 다른 요청이 식단을 바꿔도 섞인 결과가 나오지 않는다.
   return db.transaction(
-    async (tx) =>
-      buildWeekPlanView({
+    async (tx) => {
+      const saved = await loadSavedWeek(tx, weekStart);
+      return buildWeekPlanView({
         weekStart,
         today,
         standard: await getSettings(tx),
         recipes: await loadRecipePool(tx),
         boundary: await loadWeekBoundary(tx, weekStart),
-        saved: await loadSavedWeek(tx, weekStart),
+        saved,
         carbFat: {
           standard: await getSettingsView(tx),
           byRecipeId: await loadRecipeCarbFat(tx),
         },
-      }),
+        ratings: saved === null ? [] : await loadMealRatings(tx, saved.planId),
+      });
+    },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
 }

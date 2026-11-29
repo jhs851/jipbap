@@ -100,14 +100,25 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "settings.daily_carb_g",
     "settings.daily_fat_g",
   ];
+  /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13). */
+  const V2_TABLES: Record<string, string[]> = {
+    meal_ratings: [
+      "plan_id",
+      "date",
+      "slot",
+      "recipe_id",
+      "rating",
+      "rated_at",
+    ],
+  };
 
-  it("public 스키마의 테이블은 정확히 7개다", async () => {
+  it("public 스키마의 테이블은 SPEC 7장의 7개와 v2가 더한 테이블뿐이다", async () => {
     const result = await test.db.execute<{ table_name: string }>(
       sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
     );
 
     expect(result.rows.map((row) => row.table_name)).toEqual(
-      Object.keys(SPEC_COLUMNS).sort(),
+      [...Object.keys(SPEC_COLUMNS), ...Object.keys(V2_TABLES)].sort(),
     );
   });
 
@@ -127,8 +138,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     const result = await test.db.execute<{ name: string }>(
       sql`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`,
     );
-    const specNames = Object.entries(SPEC_COLUMNS).flatMap(([table, columns]) =>
-      columns.map((column) => `${table}.${column}`),
+    const specNames = Object.entries({ ...SPEC_COLUMNS, ...V2_TABLES }).flatMap(
+      ([table, columns]) => columns.map((column) => `${table}.${column}`),
     );
     const extra = result.rows
       .map((row) => row.name)

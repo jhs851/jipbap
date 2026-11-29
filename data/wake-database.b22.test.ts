@@ -102,12 +102,13 @@ describe("wakeDatabase", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("이 작업을 위한 테이블이 없다. public의 테이블은 B-02의 7개뿐이다", async () => {
+  it("이 작업을 위한 테이블이 없다. public의 테이블은 B-02의 7개와 v2의 평가 표(B2-13)뿐이다", async () => {
     const before = await publicTables();
     await wakeDatabase(test.db);
     expect(await publicTables()).toEqual(before);
     expect(before).toEqual([
       "ingredients",
+      "meal_ratings",
       "plan_items",
       "recipe_ingredients",
       "recipes",

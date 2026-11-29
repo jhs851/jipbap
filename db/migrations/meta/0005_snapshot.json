@@ -1,0 +1,740 @@
+{
+  "id": "416d4be3-864f-43fe-86f5-c2f0d1179cc6",
+  "prevId": "401a399e-fd8a-4dff-9e77-a135995ce517",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.ingredients": {
+      "name": "ingredients",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "ingredients_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_staple": {
+          "name": "is_staple",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "coupang_query": {
+          "name": "coupang_query",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_size": {
+          "name": "pack_size",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ingredients_name_unique": {
+          "name": "ingredients_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ingredients_category_check": {
+          "name": "ingredients_category_check",
+          "value": "\"ingredients\".\"category\" in ('protein', 'carb', 'veg_seasoning')"
+        },
+        "ingredients_unit_check": {
+          "name": "ingredients_unit_check",
+          "value": "\"ingredients\".\"unit\" in ('g', '개', '모', '봉', '스쿱', '쪽')"
+        },
+        "ingredients_unitless_is_staple_check": {
+          "name": "ingredients_unitless_is_staple_check",
+          "value": "\"ingredients\".\"unit\" is not null or \"ingredients\".\"is_staple\""
+        },
+        "ingredients_pack_size_check": {
+          "name": "ingredients_pack_size_check",
+          "value": "\"ingredients\".\"pack_size\" is null or (\"ingredients\".\"unit\" is not null and cardinality(\"ingredients\".\"pack_size\") > 0)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.meal_ratings": {
+      "name": "meal_ratings",
+      "schema": "",
+      "columns": {
+        "plan_id": {
+          "name": "plan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "name": "rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rated_at": {
+          "name": "rated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "meal_ratings_plan_id_weekly_plans_id_fk": {
+          "name": "meal_ratings_plan_id_weekly_plans_id_fk",
+          "tableFrom": "meal_ratings",
+          "tableTo": "weekly_plans",
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "meal_ratings_recipe_id_recipes_id_fk": {
+          "name": "meal_ratings_recipe_id_recipes_id_fk",
+          "tableFrom": "meal_ratings",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "meal_ratings_pk": {
+          "name": "meal_ratings_pk",
+          "columns": [
+            "plan_id",
+            "date",
+            "slot"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "meal_ratings_slot_check": {
+          "name": "meal_ratings_slot_check",
+          "value": "\"meal_ratings\".\"slot\" in ('lunch', 'dinner')"
+        },
+        "meal_ratings_rating_check": {
+          "name": "meal_ratings_rating_check",
+          "value": "\"meal_ratings\".\"rating\" in ('again', 'meh')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.plan_items": {
+      "name": "plan_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "plan_items_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "plan_items_plan_id_weekly_plans_id_fk": {
+          "name": "plan_items_plan_id_weekly_plans_id_fk",
+          "tableFrom": "plan_items",
+          "tableTo": "weekly_plans",
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "plan_items_recipe_id_recipes_id_fk": {
+          "name": "plan_items_recipe_id_recipes_id_fk",
+          "tableFrom": "plan_items",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_items_plan_date_slot_unique": {
+          "name": "plan_items_plan_date_slot_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "plan_id",
+            "date",
+            "slot"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "plan_items_slot_check": {
+          "name": "plan_items_slot_check",
+          "value": "\"plan_items\".\"slot\" in ('lunch', 'dinner', 'snack')"
+        },
+        "plan_items_kind_check": {
+          "name": "plan_items_kind_check",
+          "value": "\"plan_items\".\"kind\" in ('recipe', 'cheat', 'eat_out', 'skip')"
+        },
+        "plan_items_recipe_by_kind_check": {
+          "name": "plan_items_recipe_by_kind_check",
+          "value": "(\"plan_items\".\"kind\" = 'recipe') = (\"plan_items\".\"recipe_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.recipe_ingredients": {
+      "name": "recipe_ingredients",
+      "schema": "",
+      "columns": {
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ingredient_id": {
+          "name": "ingredient_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recipe_ingredients_recipe_id_recipes_id_fk": {
+          "name": "recipe_ingredients_recipe_id_recipes_id_fk",
+          "tableFrom": "recipe_ingredients",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipe_ingredients_ingredient_id_ingredients_id_fk": {
+          "name": "recipe_ingredients_ingredient_id_ingredients_id_fk",
+          "tableFrom": "recipe_ingredients",
+          "tableTo": "ingredients",
+          "columnsFrom": [
+            "ingredient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "recipe_ingredients_pk": {
+          "name": "recipe_ingredients_pk",
+          "columns": [
+            "recipe_id",
+            "ingredient_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recipe_ingredients_amount_check": {
+          "name": "recipe_ingredients_amount_check",
+          "value": "\"recipe_ingredients\".\"amount\" is null or \"recipe_ingredients\".\"amount\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.recipes": {
+      "name": "recipes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "recipes_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "main_protein": {
+          "name": "main_protein",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kcal": {
+          "name": "kcal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "protein_g": {
+          "name": "protein_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "carb_g": {
+          "name": "carb_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fat_g": {
+          "name": "fat_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carb_fat_estimated": {
+          "name": "carb_fat_estimated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recipes_slot_check": {
+          "name": "recipes_slot_check",
+          "value": "\"recipes\".\"slot\" in ('lunch', 'dinner', 'snack')"
+        },
+        "recipes_main_protein_check": {
+          "name": "recipes_main_protein_check",
+          "value": "\"recipes\".\"main_protein\" in ('beef', 'pork', 'chicken', 'seafood', 'tofu')"
+        },
+        "recipes_main_protein_by_slot_check": {
+          "name": "recipes_main_protein_by_slot_check",
+          "value": "(\"recipes\".\"slot\" = 'snack') = (\"recipes\".\"main_protein\" is null)"
+        },
+        "recipes_kcal_check": {
+          "name": "recipes_kcal_check",
+          "value": "\"recipes\".\"kcal\" > 0"
+        },
+        "recipes_protein_g_check": {
+          "name": "recipes_protein_g_check",
+          "value": "\"recipes\".\"protein_g\" >= 0"
+        },
+        "recipes_carb_g_check": {
+          "name": "recipes_carb_g_check",
+          "value": "\"recipes\".\"carb_g\" >= 0"
+        },
+        "recipes_fat_g_check": {
+          "name": "recipes_fat_g_check",
+          "value": "\"recipes\".\"fat_g\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.settings": {
+      "name": "settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "daily_kcal": {
+          "name": "daily_kcal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_protein_g": {
+          "name": "daily_protein_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cheat_weekday": {
+          "name": "cheat_weekday",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cheat_slot": {
+          "name": "cheat_slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disliked_ingredients": {
+          "name": "disliked_ingredients",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "daily_carb_g": {
+          "name": "daily_carb_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 150
+        },
+        "daily_fat_g": {
+          "name": "daily_fat_g",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 50
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "settings_single_row_check": {
+          "name": "settings_single_row_check",
+          "value": "\"settings\".\"id\" = 1"
+        },
+        "settings_disliked_ingredients_length_check": {
+          "name": "settings_disliked_ingredients_length_check",
+          "value": "char_length(\"settings\".\"disliked_ingredients\") <= 500"
+        },
+        "settings_daily_kcal_check": {
+          "name": "settings_daily_kcal_check",
+          "value": "\"settings\".\"daily_kcal\" > 0"
+        },
+        "settings_daily_protein_g_check": {
+          "name": "settings_daily_protein_g_check",
+          "value": "\"settings\".\"daily_protein_g\" > 0"
+        },
+        "settings_daily_carb_g_check": {
+          "name": "settings_daily_carb_g_check",
+          "value": "\"settings\".\"daily_carb_g\" > 0"
+        },
+        "settings_daily_fat_g_check": {
+          "name": "settings_daily_fat_g_check",
+          "value": "\"settings\".\"daily_fat_g\" > 0"
+        },
+        "settings_cheat_weekday_check": {
+          "name": "settings_cheat_weekday_check",
+          "value": "\"settings\".\"cheat_weekday\" in ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')"
+        },
+        "settings_cheat_slot_check": {
+          "name": "settings_cheat_slot_check",
+          "value": "\"settings\".\"cheat_slot\" in ('lunch', 'dinner')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.shopping_checks": {
+      "name": "shopping_checks",
+      "schema": "",
+      "columns": {
+        "plan_id": {
+          "name": "plan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ingredient_id": {
+          "name": "ingredient_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "have_at_home": {
+          "name": "have_at_home",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shopping_checks_plan_id_weekly_plans_id_fk": {
+          "name": "shopping_checks_plan_id_weekly_plans_id_fk",
+          "tableFrom": "shopping_checks",
+          "tableTo": "weekly_plans",
+          "columnsFrom": [
+            "plan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "shopping_checks_ingredient_id_ingredients_id_fk": {
+          "name": "shopping_checks_ingredient_id_ingredients_id_fk",
+          "tableFrom": "shopping_checks",
+          "tableTo": "ingredients",
+          "columnsFrom": [
+            "ingredient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "shopping_checks_pk": {
+          "name": "shopping_checks_pk",
+          "columns": [
+            "plan_id",
+            "ingredient_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.weekly_plans": {
+      "name": "weekly_plans",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "weekly_plans_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "weekly_plans_week_start_unique": {
+          "name": "weekly_plans_week_start_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "week_start"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "weekly_plans_status_check": {
+          "name": "weekly_plans_status_check",
+          "value": "\"weekly_plans\".\"status\" in ('draft', 'confirmed')"
+        },
+        "weekly_plans_week_start_is_monday_check": {
+          "name": "weekly_plans_week_start_is_monday_check",
+          "value": "extract(isodow from \"weekly_plans\".\"week_start\") = 1"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

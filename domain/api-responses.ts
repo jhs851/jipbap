@@ -13,6 +13,10 @@
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
+  ClearMealRatingResult,
+  SaveMealRatingResult,
+} from "./meal-rating.ts";
+import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
   ReleaseMealOutResult,
@@ -241,4 +245,16 @@ export type SaveDislikedIngredientsResponse =
 export type SaveCarbFatStandardResponse =
   | SaveCarbFatStandardResult
   | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/meals/{date}/{slot}/rating` 평가 저장 (B2-13, 4.7). */
+export type SaveMealRatingResponse =
+  | SaveMealRatingResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/meals/{date}/{slot}/rating` 평가 지우기 (B2-13, 4.7). 본문이 없어 API 층 거절은 주소 값(400)뿐이다. */
+export type ClearMealRatingResponse =
+  | ClearMealRatingResult
+  | InvalidPathRejection
   | UnexpectedFailure;

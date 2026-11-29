@@ -36,6 +36,13 @@
       "when": 1795953594184,
       "tag": "0004_seed_carb_fat",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795954092325,
+      "tag": "0005_meal_ratings",
+      "breakpoints": true
     }
   ]
 }

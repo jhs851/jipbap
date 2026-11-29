@@ -20,6 +20,7 @@ const db = drizzle(client, { schema });
 
 const TABLES = [
   "ingredients",
+  "meal_ratings",
   "plan_items",
   "recipe_ingredients",
   "recipes",
@@ -48,7 +49,7 @@ afterAll(async () => {
 });
 
 describe("RLS: 마이그레이션이 모든 테이블에 켠다 (정책 없음)", () => {
-  it("7개 테이블 모두 RLS가 켜져 있다", async () => {
+  it("모든 테이블(SPEC 7장의 7개 + v2 meal_ratings)에 RLS가 켜져 있다", async () => {
     const result = await db.execute<{ name: string; enabled: boolean }>(
       sql`select c.relname as name, c.relrowsecurity as enabled
           from pg_class c join pg_namespace n on n.oid = c.relnamespace

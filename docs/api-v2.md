@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13(먹은 뒤 평가, 4.7), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -355,6 +355,37 @@ DELETE /api/meals/2026-12-02/dinner/out
 → 200 { "ok": false, "reason": "no_recipe_fits" }
 ```
 
+### 4.7 `PUT`·`DELETE /api/meals/{date}/{slot}/rating` (먹은 뒤 평가, B2-13, v2 A3)
+
+**구현됨 (B2-13).** 코드: `app/api/meals/[date]/[slot]/rating/route.ts`, `data/meal-rating.ts`, 판단 `domain/meal-rating.ts`. 응답 타입 `SaveMealRatingResponse`, `ClearMealRatingResponse`. AI 잠금 밖이다.
+
+```ts
+// PUT 본문
+{ rating: "again" | "meh" }     // again: 또 먹을래, meh: 별로
+// PUT 결과: SaveMealRatingResult   { ok: true; rating } | { ok: false; reason }
+// DELETE 본문 없음. 결과: ClearMealRatingResult   { ok: true } | { ok: false; reason }
+```
+
+- **평가할 수 있는 칸**: 이번 주의 오늘과 지난 날의 **점심·저녁 레시피 칸** (v2 Q37·Q38). 한 끼에 평가 하나다. 다시 `PUT`하면 바뀌고, `DELETE`로 지운다. 평가가 없는 칸을 지워도 `ok`다.
+- **거절** (200, 판단 순서대로): `invalid_input`(평가 값이 두 값이 아님), `past_week`(과거 주, 보기 전용), `future_meal`(오늘보다 뒤), `snack_not_rated`(간식, Q37), `no_plan`, `cheat_cell`, `not_recipe_cell`(외식·스킵). 주소의 칸 모양이 틀리면 400 `invalid_input` (4.4와 같은 `readMealPath`).
+- 오늘은 `getTodayForApi`의 값을 넘긴다.
+- **평가는 그 칸에 그때 있던 레시피에 붙는다.** 칸의 레시피가 나중에 바뀌면(교체, 새로 짜기) 그 평가는 칸에 보이지 않고 이력에도 세지 않는다. 같은 레시피로 돌아오면 다시 보인다. 식단을 지우면 평가도 지워진다. 레시피는 비활성화만 되므로 평가가 남는다 (B2-13 5번).
+- **4.1의 칸에 더해진 항목 (B2-13에서 더함)**: 모든 칸에 `rating: "again" | "meh" | null`(그 칸의 지금 레시피에 붙은 평가)과 `ratingLock`(평가할 수 없는 이유: `past_week | future_meal | snack_not_rated | cheat_cell | not_recipe_cell`, 평가할 수 있으면 `null`)이 온다. 앱은 `ratingLock === null`인 칸에만 평가 단추를 그린다. 웹 화면은 읽지 않는다.
+- **메뉴별 이력** (B2-13 4번): `data/meal-rating.ts`의 `getMenuRatingHistory()` → `[{ name, again, meh }]`. **레시피 이름으로 묶는다**: 점심 "돼지 목살 구이 + 밥"과 저녁 "돼지 목살 구이 + 밥"은 같은 메뉴로 센다 (SPEC 3장 규칙 2·9가 메뉴 이름 기준이다). 이름을 고치면 새 이름으로 센다. 평가가 없는 메뉴는 목록에 없다. 지금은 B2-14(생성 반영)가 쓰는 서버 함수이고 앱용 API는 없다. 화면에 필요해지면 `GET /api/ratings/menus`로 연다.
+- 평가가 생성·교체 후보에 쓰이는 방법은 B2-14에서 정한다 (Q12: "별로"는 빈도만 낮춘다).
+
+```
+PUT /api/meals/2026-12-01/dinner/rating   { "rating": "meh" }       (오늘 2026-12-02, 화요일 저녁 연어 구이)
+→ 200 { "ok": true, "rating": "meh" }
+GET /api/weeks/2026-11-30/plan → 화요일 저녁 칸 { ..., "kind": "recipe", "recipe": { "name": "연어 구이 + 밥", ... }, "rating": "meh", "ratingLock": null }
+PUT /api/meals/2026-12-03/lunch/rating    { "rating": "meh" }       (목요일, 미래)
+→ 200 { "ok": false, "reason": "future_meal" }
+PUT /api/meals/2026-12-01/snack/rating    { "rating": "again" }
+→ 200 { "ok": false, "reason": "snack_not_rated" }
+DELETE /api/meals/2026-12-01/dinner/rating
+→ 200 { "ok": true }
+```
+
 ## 5. 장보기, 레시피, 설정 (B2-06 ~ B2-08)
 
 ### 5.1 `GET /api/weeks/{weekStart}/shopping-list`
@@ -660,7 +691,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 
 | 기능 | 초안 | 메모 |
 |---|---|---|
-| A3 평가 저장·지우기 (B2-13) | `PUT /api/meals/{date}/{slot}/rating` `{ rating: "again" \| "meh" }`, `DELETE` 같은 주소 | 평가는 `WeekPlanView`의 레시피 칸에 `rating` 항목으로 더해 온다. 메뉴별 이력은 B2-13 4번의 결정(이름 단위인지 레시피 단위인지) 뒤 정한다. 평가 저장은 AI 잠금 밖이다 |
+| A3 평가 저장·지우기 (B2-13) | `PUT /api/meals/{date}/{slot}/rating` `{ rating: "again" \| "meh" }`, `DELETE` 같은 주소 | **구현됨 (B2-13, 4.7).** 평가는 `WeekPlanView`의 칸에 `rating`·`ratingLock`으로 온다. 메뉴별 이력은 이름 단위다. 평가 저장은 AI 잠금 밖이다 |
 | A4 탄수·지방 (B2-10·11) | 레시피 입력·결과에 `carbG`, `fatG` (`number \| null`), `DayVerdict`에 하루 합계 | 웹 레시피 폼이 이 항목을 보내지 않아도 지워지지 않게, `updateRecipe`는 "보내지 않은 항목은 그대로"로 처리한다 (B2-10 2번). **레시피 칸과 설정 기준은 구현됨 (B2-10, 5.3·5.4). 하루 합계는 B2-11** |
 | 설정의 탄수·지방 기준(Q40), D1 문장 (B2-12) | `PUT /api/settings/nutrition-extra` `{ dailyCarbG, dailyFatG }`, `PUT /api/settings/disliked-ingredients` `{ text }` | `GET /api/settings`의 `view`에 항목을 더한다. `PUT /api/settings`(v1 네 항목)와 따로 둬서 웹 저장이 지우지 않는다 (5.4). **D1 문장은 구현됨 (B2-12, 5.4)** |
 

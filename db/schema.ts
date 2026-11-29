@@ -27,6 +27,7 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
 } from "../domain/ingredient.ts";
+import { MEAL_RATINGS, RATEABLE_SLOTS } from "../domain/meal-rating.ts";
 import { PLAN_ITEM_KINDS, PLAN_STATUSES } from "../domain/plan.ts";
 import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
@@ -239,6 +240,38 @@ export const settings = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * v2 A3 먹은 뒤 평가 (B2-13). 한 식단의 한 칸(날짜·끼니)에 평가 하나다. 다시 평가하면 바뀐다 (v2 Q38).
+ * recipe_id는 평가할 때 그 칸에 있던 레시피다. 칸의 레시피가 바뀌면 그 평가는 보이지 않고 세지 않는다 (domain/meal-rating.ts).
+ * 식단을 지우면 함께 지워진다. 레시피는 지우지 않고 비활성화만 하므로 평가가 남는다 (B2-13 5번).
+ */
+export const mealRatings = pgTable(
+  "meal_ratings",
+  {
+    planId: integer("plan_id")
+      .notNull()
+      .references(() => weeklyPlans.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot", { enum: RATEABLE_SLOTS }).notNull(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "restrict" }),
+    rating: text("rating", { enum: MEAL_RATINGS }).notNull(),
+    ratedAt: timestamp("rated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "meal_ratings_pk",
+      columns: [table.planId, table.date, table.slot],
+    }),
+    // 간식은 평가하지 않는다 (v2 Q37)
+    check("meal_ratings_slot_check", isOneOf(table.slot, RATEABLE_SLOTS)),
+    check("meal_ratings_rating_check", isOneOf(table.rating, MEAL_RATINGS)),
+  ],
+).enableRLS();
+
 /** 테이블 한 줄의 타입. db/와 data/ 안에서만 쓴다. 화면에는 domain/의 타입으로 골라 준다 (R1). */
 export type RecipeRow = typeof recipes.$inferSelect;
 export type IngredientRow = typeof ingredients.$inferSelect;
@@ -247,3 +280,4 @@ export type WeeklyPlanRow = typeof weeklyPlans.$inferSelect;
 export type PlanItemRow = typeof planItems.$inferSelect;
 export type ShoppingCheckRow = typeof shoppingChecks.$inferSelect;
 export type SettingsRow = typeof settings.$inferSelect;
+export type MealRatingRow = typeof mealRatings.$inferSelect;

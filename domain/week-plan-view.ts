@@ -11,6 +11,13 @@ import {
 } from "./carb-fat-totals.ts";
 import { weekDates, weekdayOf } from "./date.ts";
 import { type DayVerdict, judgeDay } from "./day-verdict.ts";
+import {
+  type MealRating,
+  type RatingLock,
+  ratingLockOf,
+  ratingOf,
+  type StoredMealRating,
+} from "./meal-rating.ts";
 import type {
   MealRef,
   PlanItem,
@@ -58,7 +65,18 @@ export type SwapCandidateView = {
  */
 export type MealLock = "past_week" | "cheat_cell";
 
-export type MealView = MealRef & { locked: MealLock | null } & (
+/**
+ * 칸의 평가 (v2 A3, B2-13). 웹 화면은 읽지 않는다.
+ * - rating: 그 칸의 지금 레시피에 붙은 평가. 없으면 null
+ * - ratingLock: 평가할 수 없는 이유 (domain/meal-rating.ts). 평가할 수 있으면 null
+ */
+type MealRatingView = {
+  rating: MealRating | null;
+  ratingLock: RatingLock | null;
+};
+
+export type MealView = MealRef & { locked: MealLock | null } & MealRatingView &
+  (
     | {
         kind: "recipe";
         recipe: MealRecipeView;
@@ -119,6 +137,8 @@ export type BuildWeekPlanViewInput = {
     standard: CarbFatStandard;
     byRecipeId: ReadonlyMap<number, RecipeCarbFat>;
   };
+  /** 그 식단에 저장된 평가 (v2 A3, B2-13). */
+  ratings: readonly StoredMealRating[];
 };
 
 function toRecipeView(recipe: PoolRecipe): MealRecipeView {
@@ -155,7 +175,12 @@ function toMealView(
   isPast: boolean,
   findRecipe: RecipeLookup,
 ): MealView {
-  const ref: MealRef = { date: item.date, slot: item.slot };
+  const ref: MealRef & MealRatingView = {
+    date: item.date,
+    slot: item.slot,
+    rating: ratingOf(item, input.ratings),
+    ratingLock: ratingLockOf(item, input.today),
+  };
   if (item.kind === "cheat") {
     return {
       ...ref,
