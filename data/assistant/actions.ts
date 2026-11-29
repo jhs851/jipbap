@@ -19,8 +19,8 @@ import type { Database } from "../../db/database.ts";
 import {
   type AssistantAction,
   type AssistantActionOutcome,
+  type AssistantActionPreview,
   diffWeekSnapshots,
-  type WeekChange,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
 import { isWeekStart } from "../../domain/date.ts";
@@ -137,14 +137,6 @@ export async function runAssistantAction(
       );
   }
 }
-
-/** 할 일 한 줄을 미리 돌려 본 결과. 거절된 줄은 change가 null이다. */
-export type AssistantActionPreview = {
-  action: AssistantAction;
-  outcome: AssistantActionOutcome;
-  /** 이 줄 때문에 바뀐 주들 (이 줄 바로 앞 상태와 비교). 바뀐 것이 없으면 빈 배열. */
-  change: readonly WeekChange[] | null;
-};
 
 /** 미리 보기를 마치고 트랜잭션을 되돌리기 위해 던지는 값. 바깥으로 나가지 않는다. */
 class PreviewRollback extends Error {

@@ -17,13 +17,12 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
-import type { AssistantAction } from "../../domain/assistant-action.ts";
+import type {
+  AssistantAction,
+  AssistantActionPreview,
+} from "../../domain/assistant-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
-import {
-  type AssistantActionPreview,
-  newRegenerateSeed,
-  previewAssistantActions,
-} from "./actions.ts";
+import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 
 /** 도구를 부를 때 서버가 넘기는 것. AI가 정하지 않는다. */
 export type AssistantToolContext = {

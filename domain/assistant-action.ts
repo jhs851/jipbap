@@ -325,3 +325,14 @@ export function diffWeekSnapshots(
     change.ratings.length === 0;
   return empty ? null : change;
 }
+
+/**
+ * 할 일 한 줄을 미리 돌려 본 결과 (data/assistant/actions.ts의 previewAssistantActions). 거절된 줄은 change가 null이다.
+ * 앱의 확인 화면이 그릴 값이라 domain/에 둔다 (앱이 import type 한다).
+ */
+export type AssistantActionPreview = {
+  action: AssistantAction;
+  outcome: AssistantActionOutcome;
+  /** 이 줄 때문에 바뀐 주들 (이 줄 바로 앞 상태와 비교). 바뀐 것이 없으면 빈 배열. */
+  change: readonly WeekChange[] | null;
+};
