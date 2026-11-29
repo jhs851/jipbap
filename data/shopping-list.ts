@@ -1,11 +1,10 @@
 import "server-only";
 
 /**
- * 장보기 목록 불러오기 (B-16, B-17 7번). 서버 전용이다.
+ * 장보기 화면의 읽기와 쓰기 (B-16, B-17). 서버 전용이다.
  *
- * - 화면이 부르는 읽기 함수는 getShoppingListView 하나다. 합산, 구매량, 쿠팡 링크, 합산 내역,
- *   저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
- * - "집에 있음" 체크를 저장하는 함수는 B-17에서 이 파일에 더한다. 이 파일은 체크를 읽기만 한다.
+ * - 읽기: getShoppingListView. 합산, 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
+ * - 쓰기: saveShoppingCheck. "집에 있음" 체크와 해제를 저장한다. 과거 주는 거절한다 (L4).
  * - 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다. 앱에서는 둘 다 생략한다.
  */
 import { and, asc, eq } from "drizzle-orm";
@@ -15,14 +14,20 @@ import {
   ingredients,
   recipeIngredients,
   shoppingChecks,
+  weeklyPlans,
 } from "../db/schema.ts";
 import { isDateString, weekdayOf } from "../domain/date.ts";
+import type {
+  SaveShoppingCheckInput,
+  SaveShoppingCheckResult,
+} from "../domain/shopping-check.ts";
 import type { RecipeIngredientAmount } from "../domain/shopping-list.ts";
 import {
   buildShoppingListView,
   type ShoppingListView,
   type ShoppingViewIngredient,
 } from "../domain/shopping-list-view.ts";
+import { weekPeriodOf } from "../domain/week-period.ts";
 import { getToday } from "./today.ts";
 import { loadRecipePool, loadSavedWeek } from "./week-store.ts";
 
@@ -31,6 +36,10 @@ export type ShoppingListOverrides = {
   /** 오늘 (YYYY-MM-DD). 생략하면 서버의 오늘이다. */
   today?: string;
 };
+
+function isWeekStart(value: unknown): value is string {
+  return isDateString(value) && weekdayOf(value) === "mon";
+}
 
 /** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. */
 async function loadShoppingIngredients(
@@ -90,7 +99,7 @@ export async function getShoppingListView(
   db: Database = getDb(),
   overrides: ShoppingListOverrides = {},
 ): Promise<ShoppingListView> {
-  if (!isDateString(weekStart) || weekdayOf(weekStart) !== "mon") {
+  if (!isWeekStart(weekStart)) {
     throw new Error(`주의 시작은 월요일 날짜여야 한다: "${weekStart}"`);
   }
   const today = overrides.today ?? (await getToday());
@@ -114,4 +123,78 @@ export async function getShoppingListView(
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
+}
+
+function readCheckInput(input: unknown): SaveShoppingCheckInput | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { weekStart, ingredientId, haveAtHome } = input as Record<
+    string,
+    unknown
+  >;
+  if (!isWeekStart(weekStart)) return null;
+  if (typeof ingredientId !== "number" || !Number.isSafeInteger(ingredientId))
+    return null;
+  if (ingredientId <= 0) return null;
+  if (typeof haveAtHome !== "boolean") return null;
+  return { weekStart, ingredientId, haveAtHome };
+}
+
+/**
+ * "집에 있음" 체크(haveAtHome: true)나 해제(false)를 저장한다 (B-17). input은 { weekStart, ingredientId, haveAtHome }다.
+ *
+ * - 체크는 식단(주)마다 따로다. 같은 재료를 다른 주에서 체크해도 서로 영향이 없다 (3번).
+ * - 상시 재고 품목도 일반 품목과 같은 방식으로 저장한다 (4번).
+ * - 과거 주는 저장하지 않고 past_week로 거절한다. 저장돼 있던 체크는 그대로다 (6번, L4). 이번 주와 미래 주는 저장한다.
+ * - 확정된 식단이 없는 주(목록이 없는 주)는 no_confirmed_plan으로 거절한다.
+ * - 그 주의 목록에 지금 없는 재료(외식 표시로 빠진 재료 등)여도 재료가 있으면 저장한다.
+ *   목록은 식단에 있는 품목만 보이므로 화면에 나타나지 않고, 그 재료가 다시 식단에 들어오면 체크된 채로 보인다.
+ * - 같은 값으로 다시 부르면 달라지는 것 없이 ok다.
+ * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/api.md 6장, V5).
+ */
+export async function saveShoppingCheck(
+  input: unknown,
+  db: Database = getDb(),
+  overrides: ShoppingListOverrides = {},
+): Promise<SaveShoppingCheckResult> {
+  const checkInput = readCheckInput(input);
+  if (checkInput === null) return { ok: false, reason: "invalid_input" };
+  const { weekStart, ingredientId, haveAtHome } = checkInput;
+
+  const today = overrides.today ?? (await getToday());
+  if (weekPeriodOf(weekStart, today) === "past") {
+    return { ok: false, reason: "past_week" };
+  }
+
+  return db.transaction(async (tx) => {
+    const [plan] = await tx
+      .select({ id: weeklyPlans.id })
+      .from(weeklyPlans)
+      .where(
+        and(
+          eq(weeklyPlans.weekStart, weekStart),
+          eq(weeklyPlans.status, "confirmed"),
+        ),
+      )
+      // 확인과 저장 사이에 식단이 지워지거나 바뀌지 않게 그 줄을 잡아 둔다.
+      .for("share");
+    if (plan === undefined) return { ok: false, reason: "no_confirmed_plan" };
+
+    const [ingredient] = await tx
+      .select({ id: ingredients.id })
+      .from(ingredients)
+      .where(eq(ingredients.id, ingredientId))
+      .for("share");
+    if (ingredient === undefined) {
+      return { ok: false, reason: "unknown_ingredient" };
+    }
+
+    await tx
+      .insert(shoppingChecks)
+      .values({ planId: plan.id, ingredientId, haveAtHome })
+      .onConflictDoUpdate({
+        target: [shoppingChecks.planId, shoppingChecks.ingredientId],
+        set: { haveAtHome },
+      });
+    return { ok: true };
+  });
 }

@@ -1,10 +1,10 @@
 # be가 fe에게 주는 것 (함수와 타입)
 
 - 작성: be. 2026-11-28에 B-02(DB 스키마), B-03·B-04(시드), B-05(설정), B-06~B-12(식단 생성, 하루 판정, 교체 후보), B-20(오늘과 보여줄 주), B-13(주간 식단 불러오기·새로 짜기·확정), B-14(끼니 변경 저장), B-21(E2E 준비물. 2026-11-29에 E2E용 DB를 PC의 내장형 Postgres로 바꿨다)까지 반영했다. 2026-11-29에 B-24(규칙 9: 한 주 메뉴 반복 2번까지)를 8·10·11장에 반영했다. B-12는 Q5 변경(기준 벗어남인 날의 후보, 11~14번)을 반영했다.
-- 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다. 같은 날 B-16(구매량, 쿠팡 링크, 합산 내역, 장보기 화면이 부르는 `getShoppingListView`)을 17장에 더했다. 장보기 읽기 함수는 B-17에서 B-16으로 옮겨 왔다 (2026-11-29 심바 결정).
-- 이 문서는 티켓이 끝날 때마다 늘어난다. "집에 있음" 체크 저장, 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
+- 2026-11-29에 B-15(장보기 합산의 순수 함수)를 16장에 더했다. 같은 날 B-16(구매량, 쿠팡 링크, 합산 내역, 장보기 화면이 부르는 `getShoppingListView`)을 17장에 더했다. 장보기 읽기 함수는 B-17에서 B-16으로 옮겨 왔다 (2026-11-29 심바 결정). 같은 날 B-17("집에 있음" 체크 저장 `saveShoppingCheck`)을 17장에, E2E용 설정 바꾸기 `updateE2eSettings`를 15장에 더했다.
+- 이 문서는 티켓이 끝날 때마다 늘어난다. 레시피, 상시 재고 함수는 아직 없다. 맨 아래 "아직 없는 것"에 어느 티켓에서 생기는지 적었다.
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
-- **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`(17장). 체크 저장은 B-17에서 생긴다.
+- **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`와 "집에 있음" 체크를 저장하는 `saveShoppingCheck`(17장).
 - E2E 테스트의 준비물(오늘 고정, DB 초기화, 시작 상태 만들기)은 15장에 있다.
 - DB를 고치는 사람이 읽을 내용(마이그레이션, RLS, `user_id`)은 [`db/README.md`](../db/README.md)에 있다.
 
@@ -193,7 +193,7 @@ type SaveSettingsActionResult = SaveSettingsResult | UnexpectedFailure;
 ```
 
 - 읽기 함수는 실패하면 예외를 던지고, 화면은 오류 화면(`error.tsx`)이 된다.
-- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 쓰기의 사유(13장의 표 한 곳에 모았다).
+- 거절 사유 코드는 함수마다 아래 장에 적는다. 지금 있는 것: 설정 저장의 `invalid_input`(7장), 식단 쓰기의 사유(13장의 표 한 곳에 모았다), "집에 있음" 체크 저장의 사유(17장).
 
 ## 7. 설정 (B-05)
 
@@ -944,6 +944,7 @@ be가 준비 함수를 준다 (`db/e2e/prepare.ts`). 화면 조작으로 만들�
 |---|---|
 | `resetE2eDatabase()` | 모든 테이블을 비우고 시드를 다시 넣는다. 재료 23개, 레시피 19개, 설정 기본값, 식단 0개. 레시피 id는 시드 순서대로 1~19로 돌아간다. 0.1초 안쪽이라 테스트마다 불러도 된다. 명령으로는 `pnpm e2e:db:reset`이다 |
 | `insertE2eWeekPlan(spec)` | 메뉴 이름으로 적은 한 주를 넣는다. 규칙 검사를 하지 않고 적은 그대로 넣는다. 같은 주에 식단이 있으면 바꿔 넣는다 |
+| `updateE2eSettings(patch)` | 설정의 일부 항목만 바꾼다 (예: 기준 단백질 200 g). 적지 않은 항목은 지금 값 그대로다. 바뀐 뒤의 설정 전체(`Settings`)를 돌려준다. 설정 화면에서 저장할 수 없는 값(7장의 범위 밖 등)이면 아무것도 바꾸지 않고 예외를 던진다 |
 
 ```ts
 import { insertE2eWeekPlan, resetE2eDatabase } from "../db/e2e/prepare.ts";
@@ -972,7 +973,20 @@ test("F-02 2번: ...", async ({ page }) => {
 ```
 
 - 두 함수 모두 E2E용 로컬 DB(`127.0.0.1:54329`)에만 접속한다. 주소가 코드에 고정돼 있고 환경 변수를 읽지 않아서 Supabase의 DB에는 닿지 않는다. 접속한 뒤 DB 안의 "E2E 테스트용" 표시도 확인한다. 로컬 DB가 떠 있지 않으면 무엇을 해야 하는지 적힌 예외를 던진다.
-- 설정을 바꾼 상태(예: 칼로리 2,000)는 설정 화면을 조작해 만든다. 준비 함수가 따로 필요해지면 be에게 요청한다.
+- 설정을 바꾼 상태는 `updateE2eSettings`로 만든다. `resetE2eDatabase()`가 설정을 기본값(1,800 kcal / 165 g, 일요일 점심 치팅)으로 되돌리므로, 바꾼 설정은 그 테스트 안에서만 남는다. 설정 화면 자체(저장, 오류 문구)를 확인하는 테스트는 화면 조작으로 한다.
+
+```ts
+import { insertE2eWeekPlan, resetE2eDatabase, updateE2eSettings } from "../db/e2e/prepare.ts";
+
+test("기준 단백질 200 g일 때 해제하면 기준 벗어남 알림", async ({ page }) => {
+  await updateE2eSettings({ dailyProteinG: 200 });                   // 나머지 세 항목은 기본값 그대로
+  // await updateE2eSettings({ dailyKcal: 2000, cheatWeekday: "sat", cheatSlot: "dinner" });   // 여러 항목도 된다
+  await insertE2eWeekPlan({ /* ... */ });
+  // ...
+});
+```
+
+- 식단보다 먼저 바꾸든 나중에 바꾸든 저장된 식단은 그대로다 (Q11). 치팅 칸은 `insertE2eWeekPlan`에 적은 대로 들어가므로, 치팅 요일을 바꿨으면 식단의 `"cheat"` 자리도 맞춰 적는다.
 - 로컬 DB 하나(포트 하나)를 함께 쓰므로 E2E는 한 번에 하나씩 돌린다 (`workers: 1`). 터미널 두 개에서 `pnpm e2e`를 동시에 돌릴 수 없다.
 - 테스트를 하나씩 손으로 돌려 볼 때: 한 터미널에 `pnpm e2e:db`를 띄워 두면 `pnpm e2e:db:reset`으로 초기화할 수 있다. 그 상태에서 `pnpm e2e`를 돌리려면 먼저 끈다.
 
@@ -1124,7 +1138,7 @@ type ShoppingUsage = {
 
 - 체크한 품목도 원래 카테고리의 원래 자리에 들어 있다. 3.2의 "집에 있음 {N}" 묶음과 개수 줄(`살 것 · 재고 확인 · 집에 있음`)은 화면이 `haveAtHome`과 `kind`로 나눠 센다. 체크 직후 서버를 기다리지 않고 옮겨 보이는 것(3.5)도 화면의 일이다.
 - 체크는 주마다 따로다. 체크한 재료가 외식 표시 등으로 식단에서 사라지면 그 품목은 목록에 없다 (오류가 아니다).
-- 체크를 저장하는 함수는 B-17에서 이 파일에 생긴다. 이 함수는 저장된 값을 읽기만 한다.
+- 체크를 저장하는 함수는 아래 `saveShoppingCheck`다. 이 함수는 저장된 값을 읽기만 한다.
 
 **과거 주 (`period: "past"`, L4)**
 
@@ -1137,7 +1151,7 @@ type ShoppingUsage = {
 - 안에서 `getToday()`(요청마다 계산, `io()`)를 부르므로 이 값을 읽는 컴포넌트는 `<Suspense>` 안에 둔다. 식단 화면의 `getWeekPlanView`와 같다. 3.6의 "로딩" 뼈대가 그 `fallback`이다.
 - 장보기 목록이 달라지는 쓰기와 그때 다시 그릴 경로:
   - 식단 쓰기 다섯 가지(13·14장): 이미 `app/(plan)/actions.ts`가 `/shopping`을 `revalidatePath`한다. 그대로 두면 된다.
-  - "집에 있음" 체크 저장(B-17): 장보기 화면 자신을 다시 그린다.
+  - "집에 있음" 체크 저장(B-17): `/shopping`만 다시 그린다 (아래 `saveShoppingCheck`의 "서버 액션" 참고).
   - 재료의 쿠팡 검색어 수정, 레시피 수정·비활성화(B-18), 상시 재고 추가·해제(B-23): 장보기 목록이 달라진다. 그 서버 액션도 `/shopping`을 갱신 대상에 넣는다.
 - 쿠팡에서 돌아와 페이지가 다시 로드되면 이 함수가 다시 불린다. 체크 상태는 DB에서, "열어봄"은 브라우저 저장소에서 오므로(3.4) 둘 다 남는다.
 
@@ -1180,6 +1194,82 @@ await getShoppingListView("2026-12-07");   // 다음 주가 초안뿐이거나 �
 // { weekStart: "2026-12-07", today: "2026-12-02", period: "future", weeksFromToday: 1, list: null }
 ```
 
+### `saveShoppingCheck({ weekStart, ingredientId, haveAtHome })` ("집에 있음" 체크 저장, B-17)
+
+`data/shopping-list.ts`, 서버 전용. 체크(`haveAtHome: true`)와 해제(`false`)를 같은 함수로 저장한다. 결과 타입은 `domain/shopping-check.ts`에 있다.
+
+| | |
+|---|---|
+| 입력 | 객체 하나. `weekStart`: `getShoppingListView`가 준 `view.weekStart` 그대로. `ingredientId`: 그 품목의 `ingredientId` 그대로. `haveAtHome`: 저장할 상태 (체크하면 `true`, 해제하면 `false`. "뒤집기"가 아니라 바뀐 뒤의 값을 보낸다) |
+| 출력 | `Promise<SaveShoppingCheckResult>` |
+| 실패 | 규칙에 따른 거절은 값(`{ ok: false, reason }`), DB 오류는 예외 (6장) |
+
+```ts
+type SaveShoppingCheckInput = { weekStart: string; ingredientId: number; haveAtHome: boolean };
+
+type SaveShoppingCheckResult =
+  | { ok: true }
+  | { ok: false; reason: "invalid_input" | "past_week" | "no_confirmed_plan" | "unknown_ingredient" };
+```
+
+| `reason` | 언제 | 화면 (`docs/design.md`) |
+|---|---|---|
+| `past_week` | 과거 주의 체크·해제 (L4, B-17 6번). 저장돼 있던 체크는 그대로다 | 3.7의 "체크가 규칙에 따라 거절됐을 때": 품목을 원래 자리와 상태로 되돌리고 카드 안에 **지난 주의 목록은 보기 전용이라 바꿀 수 없습니다.** |
+| `no_confirmed_plan` | 그 주에 확정된 식단이 없음 (식단이 없거나 초안뿐. 목록이 `list: null`인 경우) | 표에 없다. 화면이 막고 있어 보통 나오지 않는다 |
+| `unknown_ingredient` | 그런 재료가 없음 | 표에 없다 |
+| `invalid_input` | 주가 월요일 날짜가 아님, 재료 id가 양의 정수가 아님, `haveAtHome`이 참/거짓이 아님 | 표에 없다 |
+
+- "표에 없다"인 셋은 다른 탭에서 상태가 바뀌었거나 누가 서버 액션을 직접 불렀을 때만 나온다. 식단 쓰기와 같이 "지금은 할 수 없는 동작입니다…"로 보이면 된다 (13장 표 아래 문단과 같다). 품목은 3.5처럼 원래 자리와 상태로 돌아간다.
+- 과거 주 판단은 서버의 오늘로 한다 (`getToday()`, E2E에서는 `E2E_TODAY`·`e2e-today` 쿠키). 이번 주 안의 지난 날이 있어도 이번 주는 저장된다. 미래 주도 확정돼 있으면 저장된다.
+- 체크는 주(식단)마다 따로다. 다른 주의 같은 재료에는 영향이 없다 (B-17 3번).
+- 상시 재고 품목(`kind: "stock_check"`)도 같은 방식으로 저장한다 (B-17 4번).
+- 그 주의 목록에 지금 없는 재료(외식 표시로 빠진 재료)여도 재료가 있으면 저장되고 `ok`다. 목록에는 식단에 있는 품목만 나오므로 보이지 않고, 그 재료가 다시 식단에 들어오면 체크된 채로 보인다. 체크해 둔 재료가 식단에서 빠져도 오류가 나지 않는다 (B-17 5번).
+- 같은 값으로 다시 불러도 `ok`이고 달라지는 것은 없다. 빠르게 여러 번 눌러 요청이 겹쳐도 마지막에 도착한 값이 남는다. 화면은 마지막으로 보낸 값을 기준으로 보이면 된다.
+
+**서버 액션 (fe가 F-07에서 만든다)**
+
+13·14장의 식단 쓰기와 같은 모양으로 얇게 둔다: `saveShoppingCheck` 하나를 부르고, 장보기 화면을 다시 그리게 하고, 결과를 돌려준다.
+
+```ts
+"use server";
+import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { saveShoppingCheck } from "@/data/shopping-list";
+import type { SaveShoppingCheckInput, SaveShoppingCheckResult } from "@/domain/shopping-check";
+import type { UnexpectedFailure } from "@/domain/write-result";
+
+export async function saveShoppingCheckAction(
+  input: SaveShoppingCheckInput,
+): Promise<SaveShoppingCheckResult | UnexpectedFailure> {
+  try {
+    const result = await saveShoppingCheck(input);
+    revalidatePath("/shopping");
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);                     // Next.js의 내부 신호는 삼키지 않는다 (docs/stack.md 12.2의 2번)
+    console.error("[장보기] 집에 있음 체크를 저장하지 못했습니다", error);   // 12.2의 1번
+    return { ok: false, reason: "unexpected" };
+  }
+}
+```
+
+- **`revalidatePath` 대상은 `/shopping` 하나다.** 체크는 식단 화면(`/`)에 보이지 않으므로 식단 화면은 갱신하지 않는다. 주는 주소의 값이라 경로 하나로 모든 주가 갱신된다.
+- **저장 실패 (V5)**: 예상 못 한 오류면 서버 액션이 `{ ok: false, reason: "unexpected" }`를 돌려준다. 화면은 오류 화면으로 바뀌지 않고, 3.5대로 품목을 원래 자리와 상태로 되돌린 뒤 그 카드 안에 1.9의 저장 실패 문구를 보인다. 규칙에 따른 거절(`past_week` 등)도 같은 자리에 보인다 (문구만 다르다).
+- 체크 직후 품목을 먼저 옮겨 보이는 것(3.5)은 화면의 일이다. 서버는 `ok: true` 뒤에 바뀐 목록을 다시 주지 않는다. 다시 그린 화면이 `getShoppingListView`로 저장된 상태를 받는다.
+
+```ts
+await saveShoppingCheck({ weekStart: "2026-11-30", ingredientId: 3, haveAtHome: true });    // { ok: true }
+await saveShoppingCheck({ weekStart: "2026-11-30", ingredientId: 3, haveAtHome: false });   // { ok: true } (해제)
+
+// 오늘이 2026-12-02. 지난주는 보기 전용
+await saveShoppingCheck({ weekStart: "2026-11-23", ingredientId: 3, haveAtHome: false });
+// { ok: false, reason: "past_week" }  (2026-11-23 주에 저장된 목살 체크는 그대로다)
+
+// 다음 주가 초안뿐
+await saveShoppingCheck({ weekStart: "2026-12-07", ingredientId: 3, haveAtHome: true });
+// { ok: false, reason: "no_confirmed_plan" }
+```
+
 ### 함께 쓰는 순수 함수
 
 화면이 직접 부를 일은 없다. `getShoppingListView`가 쓴다.
@@ -1197,6 +1287,5 @@ await getShoppingListView("2026-12-07");   // 다음 주가 초안뿐이거나 �
 
 | 무엇 | 티켓 |
 |---|---|
-| "집에 있음" 체크 저장 (읽기는 17장의 `getShoppingListView`에 이미 있다) | B-17 |
 | 레시피 추가·수정·비활성화, 재료 목록 | B-18 |
 | 상시 재고 추가·해제 | B-23 |
