@@ -4,7 +4,11 @@ import type { Slot } from "../../../domain/recipe.ts";
 import { haptic } from "../theme/tokens";
 import { ratingRefusalMessage, SAVE_FAILED } from "./plan-messages";
 import { usePlanNotices } from "./plan-notices-context";
-import { PLAN_WRITE_KEY, refreshAfterPlanWrite } from "./plan-refresh";
+import {
+  PLAN_WRITE_KEY,
+  refreshAfterPlanWrite,
+  whenNoPlanWrite,
+} from "./plan-refresh";
 import { clearMealRating, saveMealRating } from "./plan-writes";
 
 /** 고른 평가. null이면 평가 지우기 */
@@ -44,7 +48,7 @@ export function useMealRatingActions(weekStart: string) {
 
   return {
     rateMeal: (date: string, slot: Slot, rating: MealRating | null) =>
-      rate.mutate({ date, slot, rating }),
+      whenNoPlanWrite(queryClient, () => rate.mutate({ date, slot, rating })),
     /** 평가를 저장 중인 칸 ("…" 자리에 처리 중 표시) */
     ratingMeal: rate.isPending ? rate.variables : null,
   };

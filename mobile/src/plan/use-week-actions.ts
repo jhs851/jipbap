@@ -10,7 +10,11 @@ import {
   SAVE_FAILED,
 } from "./plan-messages";
 import { usePlanNotices } from "./plan-notices-context";
-import { PLAN_WRITE_KEY, refreshAfterPlanWrite } from "./plan-refresh";
+import {
+  PLAN_WRITE_KEY,
+  refreshAfterPlanWrite,
+  whenNoPlanWrite,
+} from "./plan-refresh";
 import { confirmWeekPlan, regenerateWeekPlan } from "./plan-writes";
 
 type WeekActionsOptions = {
@@ -85,18 +89,20 @@ export function useWeekActions({
 
   return {
     /** 식단이 없는 주: 확인 없이 바로 (2.7 새로 짜기 1) */
-    regenerateNow: () => regenerate.mutate(),
+    regenerateNow: () =>
+      whenNoPlanWrite(queryClient, () => regenerate.mutate()),
     /** 초안이 있는 주: 경고창으로 확인한 뒤 (2.7 새로 짜기 2) */
     regenerateWithConfirm: () =>
       Alert.alert(REGENERATE_CONFIRM.title, REGENERATE_CONFIRM.body, [
         { text: REGENERATE_CONFIRM.cancel, style: "cancel" },
         {
           text: REGENERATE_CONFIRM.proceed,
-          onPress: () => regenerate.mutate(),
+          onPress: () =>
+            whenNoPlanWrite(queryClient, () => regenerate.mutate()),
         },
       ]),
     regenerating: regenerate.isPending,
-    confirm: () => confirm.mutate(),
+    confirm: () => whenNoPlanWrite(queryClient, () => confirm.mutate()),
     confirming: confirm.isPending,
   };
 }

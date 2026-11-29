@@ -17,3 +17,13 @@ export async function refreshAfterPlanWrite(
     queryKey: weekPlanQueryKey(weekStart),
   });
 }
+
+/**
+ * 진행 중인 쓰기가 없을 때만 run을 부른다 (2.7 "한 번에 하나", 공통 조건 "빠르게 두 번 누르면 한 번만").
+ * 단추의 누를 수 없음 표시는 다음 그리기 때 반영되므로, 그 사이에 들어온 두 번째 누름을 여기서 막는다.
+ * useMutation의 mutate는 부른 자리에서 바로 진행 중으로 기록되어 isMutating이 곧바로 센다.
+ */
+export function whenNoPlanWrite(queryClient: QueryClient, run: () => void) {
+  if (queryClient.isMutating({ mutationKey: PLAN_WRITE_KEY }) > 0) return;
+  run();
+}
