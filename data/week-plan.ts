@@ -23,7 +23,7 @@ import {
   buildWeekPlanView,
   type WeekPlanView,
 } from "../domain/week-plan-view.ts";
-import { loadMealRatings } from "./meal-rating.ts";
+import { getMenuRatingHistory, loadMealRatings } from "./meal-rating.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
@@ -123,6 +123,8 @@ export async function regenerateWeekPlan(
       fixedMeals,
       boundary: await loadWeekBoundary(tx, weekStart),
       seed,
+      // 평가는 우선순위 맨 끝으로 반영한다 (B2-14, v2 Q12·Q53)
+      menuRatings: await getMenuRatingHistory(tx),
     });
     if (!generated.ok) return generated;
 

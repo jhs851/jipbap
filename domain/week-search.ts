@@ -13,6 +13,11 @@
  *    조건을 지키는 길이 많을 때는 몇 번 안에 끝나고, 특정 요일에 특정 메뉴가 몰리지 않는다.
  * 2. 되짚어 가며 찾기(findPath): 뽑기로 못 찾았을 때 길을 차근차근 뒤진다.
  *    조건을 지키는 길이 드물어도 찾아내고, 다 뒤졌으면 "없다"고 확정한다.
+ *
+ * 평가(v2 A3, B2-14)는 우선순위 맨 끝이다 (5 > 4 > 6 > 9 > 평가, v2 Q53).
+ * 위 방법으로 길을 하나 찾은 뒤, 그 길과 같은 단계(규칙 4·6)이고 규칙 9 초과도 그 이하인 길을 몇 개 더 뽑아
+ * 메뉴 무게(menuWeights)에 비례하는 확률로 하나를 고른다. 그래서 평가 때문에 규칙 5·4·6·9가 한 단계라도 느슨해지는 일은 없다.
+ * 무게가 없으면(평가가 하나도 없으면) 이 단계를 건너뛴다. 평가 전과 같은 입력·같은 시드면 결과가 똑같다.
  */
 import type { DayOption } from "./day-options.ts";
 import {
@@ -54,6 +59,8 @@ type Search = {
   nameCount: number;
   /** 규칙 9 초과의 하한 (minimumRepeatExcess). */
   minRepeatExcess: number;
+  /** nameWeights[이름 번호] = 그 메뉴가 한 번 나올 때 곱할 무게 (평가, B2-14). 평가가 없는 메뉴는 1. */
+  nameWeights: readonly number[];
   random: Random;
 };
 
@@ -103,6 +110,7 @@ function listProteinIndexes(
 function listNameIndexes(graph: WeekGraph): {
   nameIndexes: number[][][];
   nameCount: number;
+  names: string[];
 } {
   const numbers = new Map<string, number>();
   const numberOf = (name: string): number => {
@@ -118,7 +126,7 @@ function listNameIndexes(graph: WeekGraph): {
         .map((recipe) => numberOf(recipe.name)),
     ),
   );
-  return { nameIndexes, nameCount: numbers.size };
+  return { nameIndexes, nameCount: numbers.size, names: [...numbers.keys()] };
 }
 
 function addToTally(
@@ -369,16 +377,60 @@ function findFewestRepeats(
   return any;
 }
 
+/** 평가를 반영할 때 같은 단계에서 더 뽑아 볼 길의 수 (찾은 길까지 합친 최대 후보 수). */
+const RATING_CANDIDATES = 30;
+
+/** 길 하나의 무게: 길에 나오는 점심·저녁 메뉴의 무게를 모두 곱한다. */
+function pathWeight(search: Search, path: readonly number[]): number {
+  let weight = 1;
+  path.forEach((option, day) => {
+    for (const name of search.nameIndexes[day][option]) {
+      weight *= search.nameWeights[name];
+    }
+  });
+  return weight;
+}
+
+/**
+ * 평가 반영 (맨 끝 우선순위). found와 같은 단계(tier)이고 규칙 9 초과가 found 이하인 길을 더 뽑아,
+ * 길의 무게에 비례해 하나를 고른다. 더 뽑지 못하면 found 그대로다.
+ */
+function preferRatedPath(
+  search: Search,
+  tier: Tier,
+  pathCounts: PathCounts,
+  found: number[],
+): number[] {
+  const limits: Limits = {
+    ...tier,
+    maxRepeatExcess: repeatExcessOf(search, found),
+  };
+  const candidates = new Map<string, number[]>([[found.join(","), found]]);
+  for (let attempt = 1; attempt < RATING_CANDIDATES; attempt++) {
+    const path = sampleSatisfyingPath(search, limits, pathCounts);
+    if (path === null) break;
+    candidates.set(path.join(","), path);
+  }
+  const paths = [...candidates.values()];
+  return pickWeighted(
+    paths,
+    paths.map((path) => pathWeight(search, path)),
+    search.random,
+  );
+}
+
 /**
  * 한 주를 고른다. 요일별 조합 번호를 돌려준다.
  * poolProteins는 풀의 활성 점심·저녁 레시피에 있는 주 단백질 분류다 (규칙 4의 "1회 이상" 대상).
+ * menuWeights는 메뉴 이름별 무게다 (평가, B2-14). 비어 있으면 평가를 보지 않는다.
  */
 export function searchWeek(
   graph: WeekGraph,
   poolProteins: readonly MainProtein[],
   random: Random,
+  menuWeights: ReadonlyMap<string, number> = new Map(),
 ): number[] {
-  const { nameIndexes, nameCount } = listNameIndexes(graph);
+  const { nameIndexes, nameCount, names } = listNameIndexes(graph);
   const search: Search = {
     graph,
     proteinIndexes: graph.days.map((options) =>
@@ -388,6 +440,7 @@ export function searchWeek(
     nameIndexes,
     nameCount,
     minRepeatExcess: minimumRepeatExcess(graph),
+    nameWeights: names.map((name) => menuWeights.get(name) ?? 1),
     random,
   };
   const lightPathCounts = countPathsToEnd(graph, true);
@@ -399,7 +452,10 @@ export function searchWeek(
       : allPathCounts;
     if (!hasAnyPath(graph, pathCounts)) continue;
     const path = findFewestRepeats(search, tier, pathCounts);
-    if (path !== null) return path;
+    if (path === null) continue;
+    return menuWeights.size === 0
+      ? path
+      : preferRatedPath(search, tier, pathCounts, path);
   }
   throw new Error("길이 있는 묶음에서는 마지막 단계가 반드시 길을 찾는다");
 }

@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { countBalanceViolations } from "./protein-balance.ts";
+import { LIGHT_DINNER_NAMES, MAIN_PROTEINS } from "./recipe.ts";
+import { generateRepeatedly } from "./testing/generation-fixtures.ts";
+import {
+  countRepeatExcess,
+  countWeekMenus,
+  countWeekProteins,
+  dayOf,
+  findRepeatedMenus,
+  findSameProteinDays,
+  findWrongSlotMeals,
+  readWeek,
+} from "./testing/read-week.ts";
+import { SEED_POOL } from "./testing/seed-pool.ts";
+
+// B2-14 A3 평가를 생성에 반영 (v2 Q12: 빈도만 바꾼다, Q53: 우선순위 맨 끝 5 > 4 > 6 > 9 > 평가).
+// 생성 반복 검사(난수 시드 1~100)를 평가 전과 후에 같은 입력으로 돌려 비교한다.
+
+const SALMON = "연어 구이 + 밥";
+// 평가 전·후의 나온 횟수 (100개 식단의 점심·저녁 합. 2026-11-29 이 테스트로 잰 값)
+const BEFORE_SALMON = 138;
+const AFTER_SALMON = 79;
+const BEFORE_COD = 119;
+const AFTER_COD = 171;
+const COD = "대구 구이 + 밥";
+
+const BEFORE = generateRepeatedly();
+const SALMON_MEH_2 = generateRepeatedly({
+  menuRatings: [{ name: SALMON, again: 0, meh: 2 }],
+});
+const COD_AGAIN_2 = generateRepeatedly({
+  menuRatings: [{ name: COD, again: 2, meh: 0 }],
+});
+
+function weeksOf(generated: typeof BEFORE) {
+  return generated.map((result) => readWeek(result.plan, SEED_POOL));
+}
+
+/** 100개 식단에서 그 메뉴가 점심·저녁에 나온 횟수의 합. */
+function appearances(generated: typeof BEFORE, name: string): number {
+  return weeksOf(generated).reduce(
+    (sum, week) => sum + (countWeekMenus(week).get(name) ?? 0),
+    0,
+  );
+}
+
+/** 규칙 5·4·6·9를 지킨 개수 (100개 식단 전체). */
+function softRulePasses(generated: typeof BEFORE) {
+  const weeks = weeksOf(generated);
+  return {
+    rule5MetDays: generated.reduce(
+      (sum, result) =>
+        sum + result.days.filter((day) => day.verdict.status === "met").length,
+      0,
+    ),
+    rule4BalancedWeeks: weeks.filter(
+      (week) =>
+        countBalanceViolations(
+          MAIN_PROTEINS.map((protein) => countWeekProteins(week)[protein]),
+        ) === 0,
+    ).length,
+    rule6LightSundays: weeks.filter((week) => {
+      const dinner = dayOf(week, "sun").dinner.recipe;
+      return dinner === null || LIGHT_DINNER_NAMES.includes(dinner.name);
+    }).length,
+    rule9Weeks: weeks.filter((week) => countRepeatExcess(week) === 0).length,
+  };
+}
+
+describe('B2-14 1번 (Q12): "연어 구이 + 밥"에 "별로" 2번', () => {
+  it("100개 식단에서 연어 구이가 나온 횟수가 평가 전보다 적다 (평가 전 138번 → 평가 후 79번)", () => {
+    expect(appearances(BEFORE, SALMON)).toBe(BEFORE_SALMON);
+    expect(appearances(SALMON_MEH_2, SALMON)).toBe(AFTER_SALMON);
+    expect(AFTER_SALMON).toBeLessThan(BEFORE_SALMON);
+  });
+});
+
+describe('B2-14 2번 (Q12): "대구 구이 + 밥"에 "또 먹을래" 2번', () => {
+  it("100개 식단에서 대구 구이가 나온 횟수가 평가 전보다 많다 (평가 전 119번 → 평가 후 171번)", () => {
+    expect(appearances(BEFORE, COD)).toBe(BEFORE_COD);
+    expect(appearances(COD_AGAIN_2, COD)).toBe(AFTER_COD);
+    expect(AFTER_COD).toBeGreaterThan(BEFORE_COD);
+  });
+});
+
+describe("B2-14 3번: 평가가 있어도 규칙은 그대로 지킨다", () => {
+  it.each([
+    ["연어 별로 2번", SALMON_MEH_2],
+    ["대구 또 먹을래 2번", COD_AGAIN_2],
+  ])(
+    "%s: 규칙 1·2·3·7과 치팅 고정을 100개 모두 지킨다",
+    (_label, generated) => {
+      for (const week of weeksOf(generated)) {
+        expect(findWrongSlotMeals(week)).toEqual([]);
+        expect(findRepeatedMenus(week)).toEqual([]);
+        expect(findSameProteinDays(week)).toEqual([]);
+        expect(dayOf(week, "sun").lunch.kind).toBe("cheat");
+      }
+    },
+  );
+
+  it.each([
+    ["연어 별로 2번", SALMON_MEH_2],
+    ["대구 또 먹을래 2번", COD_AGAIN_2],
+  ])(
+    "%s: 규칙 5·4·6·9의 통과 개수가 평가 전보다 줄지 않는다 (Q53: 평가는 맨 끝)",
+    (_label, generated) => {
+      const before = softRulePasses(BEFORE);
+      const after = softRulePasses(generated);
+
+      expect(after.rule5MetDays).toBeGreaterThanOrEqual(before.rule5MetDays);
+      expect(after.rule4BalancedWeeks).toBeGreaterThanOrEqual(
+        before.rule4BalancedWeeks,
+      );
+      expect(after.rule6LightSundays).toBeGreaterThanOrEqual(
+        before.rule6LightSundays,
+      );
+      expect(after.rule9Weeks).toBeGreaterThanOrEqual(before.rule9Weeks);
+    },
+  );
+});
+
+describe("평가가 없으면 평가 전과 같다", () => {
+  it("빈 평가 이력이면 같은 시드의 식단이 그대로다", () => {
+    const empty = generateRepeatedly({ menuRatings: [] });
+
+    expect(empty.map((result) => result.plan)).toEqual(
+      BEFORE.map((result) => result.plan),
+    );
+  });
+
+  it("별로와 또 먹을래가 같은 수면(차이 0) 무게가 없어 평가 전과 같다", () => {
+    const even = generateRepeatedly({
+      menuRatings: [{ name: SALMON, again: 1, meh: 1 }],
+    });
+
+    expect(even.map((result) => result.plan)).toEqual(
+      BEFORE.map((result) => result.plan),
+    );
+  });
+});
+
+describe("B2-14 4번 (Q12): 별로가 많아도 빼지 않는다", () => {
+  it('"별로" 10번인 메뉴도 100개 식단에 나온다 (무게가 0이 되지 않는다)', () => {
+    const generated = generateRepeatedly({
+      menuRatings: [{ name: SALMON, again: 0, meh: 10 }],
+    });
+
+    expect(appearances(generated, SALMON)).toBeGreaterThan(0);
+  });
+});

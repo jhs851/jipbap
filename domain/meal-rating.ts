@@ -127,3 +127,26 @@ export function ratingOf(
   );
   return found?.rating ?? null;
 }
+
+/**
+ * 평가를 생성의 메뉴 무게로 바꾼다 (B2-14, v2 Q12·Q53). 한 주에 그 메뉴가 한 번 나올 때마다 곱하는 값이다.
+ * - 무게 = 2^(또 먹을래 횟수 − 별로 횟수). 별로 2번이면 1/4, 또 먹을래 2번이면 4. 평가가 같으면(차이 0) 1이라 넣지 않는다.
+ * - 차이는 ±4에서 멈춘다 (1/16 ~ 16). 별로가 아무리 많아도 무게가 0이 되지 않는다: 빈도만 낮추고 빼지 않는다 (Q12).
+ * - 생성은 규칙 5·4·6·9를 모두 같은 수준으로 지키는 길들 가운데서만 이 무게로 고른다 (domain/week-search.ts, Q53).
+ */
+export const RATING_WEIGHT_BASE = 2;
+export const RATING_WEIGHT_MAX_STEPS = 4;
+
+export function menuWeightsOf(
+  history: readonly MenuRatingCount[],
+): Map<string, number> {
+  const weights = new Map<string, number>();
+  for (const menu of history) {
+    const steps = Math.max(
+      -RATING_WEIGHT_MAX_STEPS,
+      Math.min(RATING_WEIGHT_MAX_STEPS, menu.again - menu.meh),
+    );
+    if (steps !== 0) weights.set(menu.name, RATING_WEIGHT_BASE ** steps);
+  }
+  return weights;
+}
