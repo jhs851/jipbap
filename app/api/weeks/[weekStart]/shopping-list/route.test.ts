@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { getShoppingListView } from "../../../../../data/shopping-list.ts";
+import {
+  getRecipeEditView,
+  getRecipeFormIngredients,
+  updateRecipe,
+} from "../../../../../data/recipes.ts";
+import {
+  getShoppingListView,
+  getShoppingListViewForApp,
+} from "../../../../../data/shopping-list.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
@@ -107,8 +115,9 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
       purchase: { amount: 510, packs: null },
       haveAtHome: false,
     });
+    // B2-25 2번 (Q54·Q55): 앱용 API는 g 단위 품목의 검색어에 판매 단계 무게를 붙인다
     expect(new URL(pork.coupangUrl).searchParams.get("q")).toBe(
-      "돼지 목살 구이용",
+      "돼지 목살 구이용 500g",
     );
     expect(
       pork.usages.map((usage) => [
@@ -141,7 +150,7 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
     );
   });
 
-  it("view 전체가 웹 장보기 화면이 같은 주에 받는 값(getShoppingListView)과 같다", async () => {
+  it("view 전체가 getShoppingListViewForApp의 결과와 같고, 웹 장보기 화면의 값(getShoppingListView)과는 g 단위 품목의 쿠팡 주소만 다르다 (B2-25)", async () => {
     await test.insertWeekPlan({
       weekStart: THIS_WEEK,
       status: "confirmed",
@@ -149,11 +158,23 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
     });
 
     const body = await read(THIS_WEEK);
+    const app = await getShoppingListViewForApp(THIS_WEEK, test.db, {
+      today: TODAY,
+    });
     const web = await getShoppingListView(THIS_WEEK, test.db, {
       today: TODAY,
     });
 
-    expect(body).toEqual({ ok: true, view: JSON.parse(JSON.stringify(web)) });
+    expect(body).toEqual({ ok: true, view: JSON.parse(JSON.stringify(app)) });
+    const withoutGramLinks = (view: typeof web) =>
+      view.list?.categories.flatMap((group) =>
+        group.items.map((item) =>
+          item.kind === "quantity" && item.unit === "g"
+            ? { ...item, coupangUrl: "(무게가 붙는 주소)" }
+            : item,
+        ),
+      );
+    expect(withoutGramLinks(app)).toEqual(withoutGramLinks(web));
   });
 });
 
@@ -247,5 +268,145 @@ describe("요청 모양이 틀림", () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false, reason: "unexpected" });
+  });
+});
+
+/** 장보기 품목의 쿠팡 검색어(q 값). */
+function queryOf(item: ShoppingItemView): string | null {
+  return new URL(item.coupangUrl).searchParams.get("q");
+}
+
+describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~6번, v2 Q54~Q57)", () => {
+  it("2번: 목살 510 g이 필요한 확정 식단(v1 B-15 1번)이면 목살 검색어가 '돼지 목살 구이용 500g'이다", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: B15_DAYS,
+    });
+
+    const pork = itemOf(await read(THIS_WEEK), "목살");
+
+    expect(pork).toMatchObject({ neededAmount: 510 });
+    expect(queryOf(pork)).toBe("돼지 목살 구이용 500g");
+  });
+
+  it("2·3번: g 단위 일반 품목은 모두 필요량에 맞는 단계가 붙는다 (연어 7끼 1,260 g → 1kg 등)", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: B15_DAYS,
+    });
+
+    const body = await read(THIS_WEEK);
+
+    expect(queryOf(itemOf(body, "연어"))).toBe("연어 1kg");
+    for (const item of itemsOf(body)) {
+      if (item.kind === "quantity" && item.unit === "g") {
+        expect(queryOf(item), item.name).toMatch(/ (300g|500g|1kg)$/);
+      }
+    }
+  });
+
+  it("4번 (Q56): 개·모·봉·쪽·스쿱 품목과 상시 재고 6개의 검색어는 저장된 검색어 그대로다", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: TOFU_EGG_DAYS,
+    });
+    const stored = new Map(
+      (await getRecipeFormIngredients(test.db)).map((ingredient) => [
+        ingredient.name,
+        ingredient.coupangQuery,
+      ]),
+    );
+
+    const items = itemsOf(await read(THIS_WEEK));
+    const unchanged = items.filter(
+      (item) => item.kind === "stock_check" || item.unit !== "g",
+    );
+
+    expect(unchanged.map((item) => item.name)).toEqual(
+      expect.arrayContaining([
+        "계란",
+        "두부",
+        "현미밥",
+        "김치",
+        "단백질 파우더",
+      ]),
+    );
+    expect(
+      unchanged.filter((item) => item.kind === "stock_check"),
+    ).toHaveLength(6);
+    for (const item of unchanged) {
+      expect(queryOf(item), item.name).toBe(stored.get(item.name));
+    }
+  });
+
+  it("5번 (Q56): 닭가슴살 검색어를 '닭가슴살 1kg'으로 고쳐 두면 540 g이 필요한 주에도 무게가 두 번 붙지 않는다", async () => {
+    const chicken = "닭가슴살 스테이크 + 밥";
+    const id = await test.recipeId("dinner", chicken);
+    const edit = await getRecipeEditView(id, test.db);
+    if (edit === null) throw new Error("레시피가 있어야 한다");
+    const chickenId = edit.ingredients.find(
+      (ingredient) => ingredient.name === "닭가슴살",
+    )?.id;
+    const saved = await updateRecipe(
+      {
+        recipeId: id,
+        name: edit.recipe.name,
+        mainProtein: edit.recipe.mainProtein,
+        kcal: edit.recipe.kcal,
+        proteinG: edit.recipe.proteinG,
+        ingredients: edit.recipe.lines.map((line) => ({
+          kind: "existing" as const,
+          ingredientId: line.ingredientId,
+          amount: line.amount,
+          ...(line.ingredientId === chickenId
+            ? { coupangQuery: "닭가슴살 1kg" }
+            : {}),
+        })),
+      },
+      test.db,
+    );
+    expect(saved.ok).toBe(true);
+    const day = ["소고기 안심 + 밥", SNACK, chicken] as const;
+    const other = ["소고기 안심 + 밥", SNACK, "연어 구이 + 밥"] as const;
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: {
+        mon: day,
+        tue: day,
+        wed: day,
+        thu: other,
+        fri: other,
+        sat: other,
+        sun: ["cheat", SNACK, "연어 구이 + 밥"],
+      },
+    });
+
+    const breast = itemOf(await read(THIS_WEEK), "닭가슴살");
+
+    expect(breast).toMatchObject({ kind: "quantity", neededAmount: 540 });
+    expect(queryOf(breast)).toBe("닭가슴살 1kg");
+  });
+
+  it("6번 (Q57): 웹 장보기 화면의 값(getShoppingListView)은 v1 그대로 '돼지 목살 구이용'이다", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      status: "confirmed",
+      days: B15_DAYS,
+    });
+
+    const web = await getShoppingListView(THIS_WEEK, test.db, {
+      today: TODAY,
+    });
+    const pork = web.list?.categories
+      .flatMap((group) => group.items)
+      .find((item) => item.name === "목살");
+
+    expect(new URL(pork?.coupangUrl ?? "").searchParams.get("q")).toBe(
+      "돼지 목살 구이용",
+    );
   });
 });

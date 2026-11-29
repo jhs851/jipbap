@@ -95,6 +95,28 @@ export async function getShoppingListView(
   db: Database = getDb(),
   overrides: ShoppingListOverrides = {},
 ): Promise<ShoppingListView> {
+  return loadShoppingListView(weekStart, db, overrides, false);
+}
+
+/**
+ * 앱용 API(GET /api/weeks/{weekStart}/shopping-list)와 쿠팡 확장이 쓰는 장보기 목록 (B2-25).
+ * getShoppingListView와 같고, g 단위 일반 품목의 쿠팡 검색어에 판매 단계 무게("500g")가 붙는다 (domain/coupang-weight.ts).
+ * 웹 장보기 화면은 지금처럼 getShoppingListView를 쓴다 (v2 Q57 A).
+ */
+export async function getShoppingListViewForApp(
+  weekStart: string,
+  db: Database = getDb(),
+  overrides: ShoppingListOverrides = {},
+): Promise<ShoppingListView> {
+  return loadShoppingListView(weekStart, db, overrides, true);
+}
+
+async function loadShoppingListView(
+  weekStart: string,
+  db: Database,
+  overrides: ShoppingListOverrides,
+  weightInCoupangQuery: boolean,
+): Promise<ShoppingListView> {
   if (!isWeekStart(weekStart)) {
     throw new Error(`주의 시작은 월요일 날짜여야 한다: "${weekStart}"`);
   }
@@ -115,6 +137,7 @@ export async function getShoppingListView(
           saved === null
             ? []
             : await loadCheckedIngredientIds(tx, saved.planId),
+        weightInCoupangQuery,
       });
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

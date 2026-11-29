@@ -7,6 +7,7 @@
  * 화면은 이 값을 그리기만 한다. 구매량, 링크, 과거 주 여부를 화면에서 다시 계산하지 않는다.
  */
 import { coupangSearchUrl } from "./coupang-link.ts";
+import { coupangQueryWithWeight } from "./coupang-weight.ts";
 import type { IngredientCategory, IngredientUnit } from "./ingredient.ts";
 import { type Purchase, purchaseOf } from "./purchase.ts";
 import {
@@ -96,19 +97,41 @@ export type BuildShoppingListViewInput = {
   recipes: readonly ShoppingRecipeName[];
   /** 그 주에 "집에 있음"으로 체크된 재료의 id. 목록에 없는 재료의 id가 섞여 있어도 된다 (B-17 5번). */
   checkedIngredientIds: readonly number[];
+  /**
+   * 쿠팡 검색어에 무게("500g")를 붙이는가 (B2-25, domain/coupang-weight.ts). 앱용 API·쿠팡 확장만 true다.
+   * 생략하면 false: 웹 장보기 화면의 링크는 v1 그대로다 (Q57 A).
+   */
+  weightInCoupangQuery?: boolean;
 };
+
+function coupangUrlOf(
+  item: ShoppingItem,
+  ingredient: ShoppingViewIngredient,
+  weightInQuery: boolean,
+): string {
+  if (!weightInQuery) {
+    return coupangSearchUrl(ingredient.coupangQuery, ingredient.name);
+  }
+  const query = coupangQueryWithWeight({
+    query: ingredient.coupangQuery,
+    ingredientName: ingredient.name,
+    item,
+  });
+  return coupangSearchUrl(query, ingredient.name);
+}
 
 function toItemView(
   item: ShoppingItem,
   ingredient: ShoppingViewIngredient,
   usages: readonly ShoppingUsage[],
   haveAtHome: boolean,
+  weightInQuery: boolean,
 ): ShoppingItemView {
   const base: ShoppingItemViewBase = {
     ingredientId: item.ingredientId,
     name: item.name,
     category: item.category,
-    coupangUrl: coupangSearchUrl(ingredient.coupangQuery, ingredient.name),
+    coupangUrl: coupangUrlOf(item, ingredient, weightInQuery),
     usages,
     haveAtHome,
   };
@@ -171,6 +194,7 @@ export function buildShoppingListView(
             ingredient,
             usages.get(item.ingredientId) ?? [],
             checked.has(item.ingredientId),
+            input.weightInCoupangQuery ?? false,
           );
         }),
       })),

@@ -150,7 +150,8 @@ describe("B2-07 6번: 기존 재료 '등심'의 검색어를 고치면 장보기
         .find((other) => other.name === "등심");
       return new URL(item?.coupangUrl ?? "").searchParams.get("q");
     };
-    expect(await sirloinLink()).toBe("등심");
+    // 앱용 API의 링크라 판매 단계 무게가 붙는다 (B2-25: 등심 7끼 1,400 g → 1kg)
+    expect(await sirloinLink()).toBe("등심 1kg");
 
     const id = await test.recipeId("dinner", SIRLOIN);
     const { view } = await readEdit(id);
@@ -168,7 +169,7 @@ describe("B2-07 6번: 기존 재료 '등심'의 검색어를 고치면 장보기
     });
 
     expect(await response.json()).toEqual({ ok: true, recipeId: id });
-    expect(await sirloinLink()).toBe("소고기 등심 구이용");
+    expect(await sirloinLink()).toBe("소고기 등심 구이용 1kg");
   });
 });
 

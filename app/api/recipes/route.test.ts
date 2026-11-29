@@ -212,8 +212,9 @@ describe("B2-07 6번: 새 재료와 함께 저장하면 장보기 링크가 그 
       .flatMap((group) => group.items)
       .find((item) => item.name === "부채살");
     expect(flank).toMatchObject({ kind: "quantity", neededAmount: 1400 });
+    // 앱용 API의 링크라 판매 단계 무게가 붙는다 (B2-25: 1,400 g → 1kg)
     expect(new URL(flank?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "소고기 부채살 구이용",
+      "소고기 부채살 구이용 1kg",
     );
     // 다음 폼부터 선택 칸에 나온다
     expect(await ingredientId("부채살")).toEqual(expect.any(Number));

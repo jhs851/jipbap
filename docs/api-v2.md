@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-12(싫어하는 재료 문장, 5.4)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-12(싫어하는 재료 문장, 5.4)와 B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -343,8 +343,12 @@ DELETE /api/meals/2026-12-02/dinner/out
 
 **구현됨 (B2-06).** 코드: `app/api/weeks/[weekStart]/shopping-list/route.ts`. 응답 타입 `ShoppingListSuccess`·`ShoppingListResponse`.
 
-- 순서: `runApi` → `isWeekStart`(아니면 400 `invalid_input`) → `getTodayForApi` → `getShoppingListView(weekStart, 앱 DB, { today })` → `apiJson({ ok: true, view })`.
-- 웹 장보기 화면과 같은 함수의 결과라 값이 같다. 테스트가 `view` 전체를 `getShoppingListView`의 결과와 비교한다 (B2-06 1번).
+- 순서: `runApi` → `isWeekStart`(아니면 400 `invalid_input`) → `getTodayForApi` → `getShoppingListViewForApp(weekStart, 앱 DB, { today })` → `apiJson({ ok: true, view })`.
+- **(B2-25에서 바꿈) 쿠팡 검색어에 무게가 붙는다.** `getShoppingListViewForApp`은 웹 장보기 화면의 `getShoppingListView`와 같고, **g 단위 일반 품목의 `coupangUrl` 검색어 끝에만** 판매 단계 무게를 붙인다 (`domain/coupang-weight.ts`, v2 Q54~Q57).
+  - 단계: 300g·500g·1kg 중 필요량의 90% 이상인 가장 작은 단계. 1 kg을 넘으면 1kg. 예: 150 g·330 g → `300g`, 380 g·510 g → `500g`, 1,050 g·1,400 g → `1kg` (Q54 나, Q55 A).
+  - 붙이지 않는 것: 개·모·봉·쪽·스쿱 품목(계란, 두부, 현미밥, 양파, 마늘, 숙주, 단백질 파우더), 상시 재고(`stock_check`), 저장된 검색어에 이미 무게가 있는 재료(예: `"닭가슴살 1kg"`. 숫자 뒤에 g·kg·그램·킬로가 오면 무게로 본다) (Q56 A).
+  - **웹 장보기 화면의 링크는 v1 그대로다** (Q57 A). 그래서 B2-06 1번의 "웹과 같은 값"은 g 단위 품목의 `coupangUrl`을 뺀 나머지가 같다는 뜻이 됐다. 테스트가 그 둘을 비교한다.
+  - 쿠팡 확장(5.1 위)도 이 API를 쓰므로 같은 검색어가 된다.
 - 과거 주도 읽힌다 (`view.period === "past"`, 보기 전용). `today`·`period`·`weeksFromToday`는 앱용 API의 오늘로 정해진다.
 
 ```
@@ -354,7 +358,7 @@ GET /api/weeks/2026-11-30/shopping-list      (v1 B-15 1번의 확정 식단)
       { "category": "protein", "items": [
         { "ingredientId": <id>, "name": "목살", "category": "protein", "kind": "quantity", "unit": "g",
           "neededAmount": 510, "purchase": { "amount": 510, "packs": null },
-          "coupangUrl": "https://www.coupang.com/np/search?q=...(돼지 목살 구이용)", "haveAtHome": false,
+          "coupangUrl": "https://www.coupang.com/np/search?q=...(돼지 목살 구이용 500g)", "haveAtHome": false,
           "usages": [ { "date": "2026-11-30", "slot": "lunch", "recipeName": "제육볶음 + 밥", "amount": 180, ... }, ... ] },
         ... ] },
       { "category": "carb", ... }, { "category": "veg_seasoning", ... } ] } } }
