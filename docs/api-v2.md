@@ -1023,7 +1023,7 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 
 ### 10.7 T1 문장 → 할 일 목록 `POST /api/assistant/proposals` (B2-19)
 
-**구현됨 (B2-19·B2-20, 2026-11-30. 줄마다 적용 기준 `basis`가 붙는다, 10.9). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
+**구현됨 (B2-19·B2-20, 2026-11-30. 줄마다 적용 기준 `basis`가 붙는다, 10.9). 실제 Claude 호출로 확인함 (아래 확인 기록, 약 $0.27).** 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
 
 ```ts
 // 본문 (Authorization: Bearer <unlockKey>)
@@ -1053,7 +1053,22 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
   - 교체에서 메뉴를 말하지 않으면(`recipeId: null`, "다른 걸로") 그 칸의 **첫 교체 후보**로 정한다. 없으면 `no_candidates` (3번).
   - 외식·스킵의 칸이 **오늘이 든 주보다 뒤**이고 그 주에 식단이 없으면 **기억해 두기**(`remember_meal_out`, B2-31의 `rememberMealOut`) 줄로 정한다 (v2 Q30 B, 8번). 다음 주보다 뒤면 `too_far_ahead`. 오늘이 든 주에 식단이 없으면 표시 줄 그대로라 `no_plan`(식단 없음, 먼저 새로 짜기)이다. 기억해 두기 줄의 변화는 `change[].remembered`에 온다.
 - **Claude 호출** (`askClaudeAssistant`): `claude-opus-5-5`, `output_config.effort: "medium"`(13.2 추정의 가정), `max_tokens` 16,000, 도구 `strict: true`, `tool_choice` 기본(auto, Opus 5.5는 강제 선택을 받지 않는다), 지시문에 `cache_control`(도구 + 지시문이 캐시 앞부분). 응답 내용은 고치지 않고 다음 요청에 되돌려 보낸다(생각 블록 포함). SDK의 `APIError`와 키 없음은 `ai_failed`, `stop_reason`이 `refusal`·`max_tokens`여도 `ai_failed`. 로그에는 사용 토큰 수만 남긴다.
-- **아침에 실제 호출로 확인할 것** (B2-19 7·11·12번, 비용은 호출마다 기록): ① "수요일 저녁 회식, 토요일 점심 외식"이 고르기·외식 두 줄 + 새로 짜기가 되는지, ② "토요일 점심 외식"(eat_out), "금요일 저녁은 굶을래"(skip), "회식"·"약속 있어"(null) 읽기의 예, ③ "언젠가 외식"이 not_understood이고 호출이 4번 안인지, ④ 보고 있는 주의 요일 해석(Q44), ⑤ 프롬프트 캐시가 두 번째 호출부터 읽히는지(`cache_read_input_tokens`). 서버 쪽 대체 모델(`fallbacks`, 베타)은 켜지 않았다. 켤지는 확인 뒤 정한다 (13.6).
+- **실제 호출 확인 (2026-11-30, 로컬 개발용 키, 커밋 d9f040d의 코드, DB는 메모리 PGlite, be)**: 문장 9개, 호출 18번(문장마다 2번: 도구 → 끝), **약 $0.27** (토큰 수 × 가격표로 셈: 입력 $4, 캐시 쓰기 $5, 캐시 읽기 $0.20, 출력 $20 / 100만 토큰. 실제 청구는 Console에서 본다). strict 도구 스키마(널 가능 숫자·enum)를 API가 그대로 받았다. 지시문은 고치지 않았다.
+
+| # | 오늘 / 보고 있는 주 | 문장 | 결과 (줄·사유) | 판정 |
+|---|---|---|---|---|
+| 1 | 12-06 / 12-07 초안 | 수요일 저녁 회식, 토요일 점심 외식 | 12-09 저녁 `kind: null`(고르기), 12-12 점심 eat_out, 12-07 주 새로 짜기(keepPastDays) | B2-19 1·2번 맞음 |
+| 2 | 12-06 / 12-07 확정 | 금요일 저녁은 굶을래, 목요일 저녁에 약속 있어 | 12-11 저녁 **skip**, 12-10 저녁 **null**(약속 → 고르기). 확정이라 새로 짜기 없음 | 11번(읽기의 예)·10번 맞음 |
+| 3 | 12-06 / 12-07 | 언젠가 외식 | 줄 없음, `not_understood`(quote "언젠가 외식"), 호출 2번 | 7번 맞음 |
+| 4 | 12-01 / 12-07 (11-30·12-07 주 모두 식단 있음) | 목요일 저녁 외식 | **12-10** 저녁 eat_out (+ 새로 짜기) | 12번(Q44) 맞음 |
+| 5 | 12-06 / 12-07 확정 | 화요일 점심 다른 걸로 | 12-08 점심 교체 줄 (AI가 문맥의 교체 후보 id를 골라 넣음, null 대신) | 3번 맞음 |
+| 6 | 12-02 / 11-30 확정 | 계란이랑 두부 있어, 치즈도 있어 | 계란·두부 체크 두 줄, 치즈는 `not_on_shopping_list`(quote "치즈") | B2-20 3번 맞음 |
+| 7 | 12-02 / 11-30 | 어제 저녁 별로였어 | 12-01 저녁 meh | B2-20 4번 맞음 |
+| 8 | 12-06 / 12-07 | 쿠팡에서 주문해 줘 | `out_of_scope`, screen `shopping` | B2-20 5번 맞음 |
+| 9 | 12-06 / 11-30 (12-07 주 식단 없음) | 다음 주 수요일 회식, 금요일 점심 외식 | 기억해 두기 12-09 저녁 null, 12-11 점심 eat_out. 새로 짜기 없음 | 8번 맞음 |
+
+- 프롬프트 캐시: 첫 호출이 지시문·도구 5,026토큰을 캐시에 쓰고, 그 뒤 17번 모두 5,026토큰을 캐시에서 읽었다(`cache_read_input_tokens`). 문장 하나는 보통 입력 약 2,300~3,000 + 캐시 읽기 5,026, 출력 100~500토큰, **약 $0.025~0.05**로 13.2의 추정(약 $0.13)보다 싸다(왕복이 2번이고 캐시가 맞아서).
+- 서버 쪽 대체 모델(`fallbacks`, 베타)은 켜지 않았다. 9문장 모두 거절(`refusal`) 없이 끝났다. 켤지는 리더십에 올린다 (13.6).
 - **잠금 (B2-16 2번)**: 잠금을 풀지 않은 요청은 403이고 AI 호출 함수가 불리지 않는다는 것을 실제 API(route.test.ts)로 확인했다.
 
 ### 10.8 입력칸 하나로 받는 주소 하나 (be 판단, 2026-11-30)
