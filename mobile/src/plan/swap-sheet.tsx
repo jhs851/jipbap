@@ -24,7 +24,11 @@ import {
   snackChangedNotice,
 } from "./plan-messages";
 import { type Notice, usePlanNotices } from "./plan-notices-context";
-import { PLAN_WRITE_KEY, refreshAfterPlanWrite } from "./plan-refresh";
+import {
+  PLAN_WRITE_KEY,
+  refreshAfterPlanWrite,
+  whenNoPlanWrite,
+} from "./plan-refresh";
 import { saveMealSwap } from "./plan-writes";
 import { SwapCandidateRow } from "./swap-candidate-row";
 import { useWeekPlan } from "./use-week-plan";
@@ -209,7 +213,9 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                   saving={savingId === candidate.recipe.id}
                   disabled={saving}
                   onPress={() =>
-                    swap.mutate({ slot, recipeId: candidate.recipe.id })
+                    whenNoPlanWrite(queryClient, () =>
+                      swap.mutate({ slot, recipeId: candidate.recipe.id }),
+                    )
                   }
                 />
               </Fragment>
