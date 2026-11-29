@@ -29,6 +29,7 @@ import type {
 import type { PoolRecipe } from "./recipe.ts";
 import { createRecipeLookup, type RecipeLookup } from "./recipe-lookup.ts";
 import type { NutritionStandard, Weekday } from "./settings.ts";
+import type { DislikedNotExcludedReason } from "./sunday-draft.ts";
 import { findSwapCandidates, type SwapCandidate } from "./swap-candidates.ts";
 import {
   type WeekPeriod,
@@ -118,6 +119,12 @@ export type WeekPlanView = {
   /** 그 주에 저장된 식단. 없으면 null이다 ("식단 없음"). */
   plan: {
     status: PlanStatus;
+    /**
+     * 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어졌으면 그 이유 (B2-15 9·10번, D2-08 4번). 앱이 초안 화면에서 알린다.
+     * judge_failed: 판정 실패(AI 오류·키 없음 등), too_few_recipes: 빼면 레시피가 모자라 빼지 않음. 알릴 것이 없으면 null.
+     * 손으로 새로 짜면 null이 된다. 확정·교체·외식 표시는 바꾸지 않는다.
+     */
+    dislikedNotExcluded: DislikedNotExcludedReason | null;
     /** 월~일 7일. */
     days: readonly DayView[];
   } | null;
@@ -131,7 +138,11 @@ export type BuildWeekPlanViewInput = {
   recipes: readonly PoolRecipe[];
   boundary: WeekBoundary;
   /** 저장된 식단. 없으면 null. */
-  saved: { status: PlanStatus; plan: WeekPlan } | null;
+  saved: {
+    status: PlanStatus;
+    plan: WeekPlan;
+    dislikedNotExcluded: DislikedNotExcludedReason | null;
+  } | null;
   /** 탄수·지방 (v2 A4, B2-11): 설정의 하루 기준과 레시피 id별 값. 식단에 든 레시피가 모두 있어야 한다. */
   carbFat: {
     standard: CarbFatStandard;
@@ -277,5 +288,12 @@ export function buildWeekPlanView(input: BuildWeekPlanViewInput): WeekPlanView {
       standard,
     ),
   );
-  return { ...header, plan: { status: saved.status, days } };
+  return {
+    ...header,
+    plan: {
+      status: saved.status,
+      dislikedNotExcluded: saved.dislikedNotExcluded,
+      days,
+    },
+  };
 }

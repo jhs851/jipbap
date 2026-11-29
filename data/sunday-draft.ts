@@ -7,8 +7,12 @@ import { randomInt } from "node:crypto";
  * 흐름 (한 번 실행 = 다음 주 초안 하나):
  * 1. 다음 주 식단이 이미 있으면 아무것도 하지 않는다 (v2 Q29, B2-15 3·4·5번).
  * 2. 싫어하는 재료 판정(AI)을 부른다 (v2 Q32). DB 트랜잭션 밖에서 부른다 (AI 호출은 길 수 있다).
- *    판정이 없거나(B2-17 전) 문장이 비어 있으면 빼는 레시피 없이 만든다.
- * 3. 트랜잭션 안에서 다시 "이미 있는가"를 보고(그사이 심바가 손으로 짰을 수 있다), 평가를 반영해(B2-14) 생성하고 초안으로 저장한다.
+ *    문장이 비어 있으면 부르지 않고 빼는 것 없이 만든다. 판정이 없거나(서버에 AI 키가 없음) 실패하면
+ *    빼는 것 없이 만들고 judge_failed를 남긴다 (172행, B2-15 9번).
+ * 3. 트랜잭션 안에서 다시 "이미 있는가"를 보고(그사이 심바가 손으로 짰을 수 있다, 12번), 평가를 반영해(B2-14) 생성하고 초안으로 저장한다.
+ *    뺀 풀로 생성이 거절되면 빼지 않은 풀로 다시 만들고 too_few_recipes를 남긴다 (194행, 10번).
+ *    빼지 않은 풀로도 거절되면 아무것도 저장하지 않는다 (다음 주는 "식단 없음", 8번).
+ * 남긴 이유는 식단(weekly_plans.disliked_not_excluded)에 있어 앱용 API로 그 주를 읽으면 온다 (4.1의 plan.dislikedNotExcluded).
  *
  * Vercel 예약 실행은 실패해도 다시 부르지 않고, 드물게 두 번 부를 수 있다. 1번 덕분에 두 번 불러도 초안은 하나다.
  * 실패하면 다음 주는 "식단 없음"으로 남고 심바가 새로 짜기로 만들 수 있다 (B2-15 8번).
@@ -38,19 +42,12 @@ import {
   loadWeekBoundary,
   lockPlanWrites,
   replaceWeekItems,
+  setDislikedNotExcluded,
 } from "./week-store.ts";
 
-/**
- * 판정이 실패했을 때(judge가 ok: false) 어떻게 할지. **리더십 결정 대기** (B2-15 보고).
- * - proceed_without_exclusion: 빼지 않고 만든다 (초안은 생기지만 싫어하는 재료가 든 레시피가 들어갈 수 있다)
- * - skip_draft: 만들지 않는다 (다음 주는 "식단 없음", 심바가 손으로 짠다)
- */
-export type WhenJudgeFails = "proceed_without_exclusion" | "skip_draft";
-
 export type SundayDraftDeps = {
-  /** 싫어하는 재료 판정. 생략하면 판정하지 않는다 (B2-17 전). */
+  /** 싫어하는 재료 판정. 서버에 AI 키가 없으면 생략한다 (그때 문장이 있으면 judge_failed). */
   judgeDisliked?: DislikedRecipeJudge;
-  whenJudgeFails: WhenJudgeFails;
 };
 
 /** 테스트에서만 넘기는 값. */
@@ -59,15 +56,30 @@ export type SundayDraftOverrides = {
   seed?: number;
 };
 
+/**
+ * 싫어하는 재료를 빼지 못한 사실과 이유 (실행 결과, 예약 작업 로그). 식단에는 reason만 남는다.
+ * too_few_recipes는 뺀 풀로 생성이 거절된 사유(refusal)와 빼려던 레시피(skippedRecipeIds)를 함께 준다.
+ */
+export type DislikedNotExcluded =
+  | { reason: "judge_failed" }
+  | {
+      reason: "too_few_recipes";
+      refusal: GenerateRefusal;
+      skippedRecipeIds: readonly number[];
+    };
+
 export type SundayDraftResult =
   | {
       ok: true;
       created: true;
       weekStart: string;
       missedDayCount: number;
-      /** 판정을 했는가. false면 빼는 레시피 없이 만들었다. */
+      /** 판정을 했는가 (판정이 ok를 돌려줌). false면 문장이 비었거나 판정이 실패했다. */
       judged: boolean;
+      /** 실제로 뺀 레시피. 10번처럼 빼지 않고 만들었으면 빈 배열이다. */
       excludedRecipeIds: readonly number[];
+      /** 싫어하는 재료를 빼지 못했으면 그 이유 (B2-15 9·10번). 뺄 것이 없었거나 뺐으면 null. */
+      dislikedNotExcluded: DislikedNotExcluded | null;
       /** 외식·스킵으로 반영한 기억해 둔 일정의 수 (B2-32). */
       rememberedApplied: number;
       /** 치팅 칸이라 반영하지 못한 기억 (B2-32 3번). 기억에는 이유가 달려 남는다. */
@@ -77,8 +89,8 @@ export type SundayDraftResult =
       ok: true;
       created: false;
       weekStart: string;
-      /** already_exists: 이미 식단이 있다 (Q29). judge_failed: 판정이 실패했고 skip_draft였다. */
-      reason: "already_exists" | "judge_failed";
+      /** 이미 식단이 있다 (Q29, 12번). */
+      reason: "already_exists";
     }
   | { ok: false; weekStart: string; reason: GenerateRefusal };
 
@@ -106,9 +118,10 @@ type Judgment =
   | { kind: "failed" };
 
 async function judge(db: Database, deps: SundayDraftDeps): Promise<Judgment> {
-  if (deps.judgeDisliked === undefined) return { kind: "none" };
   const { dislikedIngredients } = await getSettingsView(db);
   if (dislikedIngredients.trim() === "") return { kind: "none" };
+  // 문장은 있는데 판정할 수 없다 (서버에 AI 키가 없음): 판정 실패와 같다 (B2-15 9번)
+  if (deps.judgeDisliked === undefined) return { kind: "failed" };
   try {
     const result = await deps.judgeDisliked({
       dislikedText: dislikedIngredients,
@@ -136,34 +149,53 @@ export async function createSundayDraft(
   }
 
   const judgment = await judge(db, deps);
-  if (judgment.kind === "failed" && deps.whenJudgeFails === "skip_draft") {
-    return { ok: true, created: false, weekStart, reason: "judge_failed" };
-  }
-  const excludedRecipeIds = judgment.kind === "excluded" ? judgment.ids : [];
+  const wantedExclusions = judgment.kind === "excluded" ? judgment.ids : [];
   const seed = overrides.seed ?? randomInt(SEED_RANGE);
 
   return db.transaction(async (tx): Promise<SundayDraftResult> => {
     await lockPlanWrites(tx);
-    // 판정을 기다리는 사이에 심바가 손으로 짰을 수 있다
+    // 판정을 기다리는 사이에 심바가 손으로 짰을 수 있다 (12번)
     if ((await loadSavedWeek(tx, weekStart)) !== null) {
       return { ok: true, created: false, weekStart, reason: "already_exists" };
     }
     const settings = await getSettings(tx);
     // 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
     const remembered = await loadRememberedForNewPlan(tx, weekStart, settings);
-    const generated = generateWeekPlan({
-      weekStart,
-      recipes: excludeRecipes(await loadRecipePool(tx), excludedRecipeIds),
-      settings,
-      fixedMeals: remembered.fixedMeals,
-      boundary: await loadWeekBoundary(tx, weekStart),
-      seed,
-      menuRatings: await getMenuRatingHistory(tx),
-    });
+    const pool = await loadRecipePool(tx);
+    const generateFrom = async (recipes: typeof pool) =>
+      generateWeekPlan({
+        weekStart,
+        recipes,
+        settings,
+        fixedMeals: remembered.fixedMeals,
+        boundary: await loadWeekBoundary(tx, weekStart),
+        seed,
+        menuRatings: await getMenuRatingHistory(tx),
+      });
+
+    let generated = await generateFrom(excludeRecipes(pool, wantedExclusions));
+    let excludedRecipeIds = wantedExclusions;
+    let dislikedNotExcluded: DislikedNotExcluded | null =
+      judgment.kind === "failed" ? { reason: "judge_failed" } : null;
+    if (!generated.ok && wantedExclusions.length > 0) {
+      // 빼고 나니 만들 수 없다: 빼지 않은 풀로 다시 만든다 (194행, 10번)
+      dislikedNotExcluded = {
+        reason: "too_few_recipes",
+        refusal: generated.reason,
+        skippedRecipeIds: wantedExclusions,
+      };
+      excludedRecipeIds = [];
+      generated = await generateFrom(pool);
+    }
     if (!generated.ok) {
       return { ok: false, weekStart, reason: generated.reason };
     }
     await replaceWeekItems(tx, generated.plan);
+    await setDislikedNotExcluded(
+      tx,
+      weekStart,
+      dislikedNotExcluded?.reason ?? null,
+    );
     await remembered.settle();
     return {
       ok: true,
@@ -172,6 +204,7 @@ export async function createSundayDraft(
       missedDayCount: generated.missedDays.length,
       judged: judgment.kind === "excluded",
       excludedRecipeIds,
+      dislikedNotExcluded,
       rememberedApplied: remembered.fixedMeals.length,
       rememberedUnapplied: remembered.unapplied,
     };

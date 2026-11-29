@@ -18,6 +18,7 @@ import {
   type WeekPlan,
 } from "../domain/plan.ts";
 import type { PoolRecipe } from "../domain/recipe.ts";
+import type { DislikedNotExcludedReason } from "../domain/sunday-draft.ts";
 
 /** 한 주의 칸 수 (7일 × 3끼). */
 const ITEMS_PER_WEEK = 21;
@@ -43,6 +44,8 @@ export type SavedWeek = {
   planId: number;
   status: PlanStatus;
   plan: WeekPlan;
+  /** 일요일 초안이 싫어하는 재료를 빼지 못한 이유 (B2-15 9·10번). 없으면 null. */
+  dislikedNotExcluded: DislikedNotExcludedReason | null;
 };
 
 function slotOrder(item: PlanItem): number {
@@ -55,7 +58,11 @@ export async function loadSavedWeek(
   weekStart: string,
 ): Promise<SavedWeek | null> {
   const [row] = await tx
-    .select({ id: weeklyPlans.id, status: weeklyPlans.status })
+    .select({
+      id: weeklyPlans.id,
+      status: weeklyPlans.status,
+      dislikedNotExcluded: weeklyPlans.dislikedNotExcluded,
+    })
     .from(weeklyPlans)
     .where(eq(weeklyPlans.weekStart, weekStart));
   if (row === undefined) return null;
@@ -88,7 +95,12 @@ export async function loadSavedWeek(
       `${weekStart} 주의 식단이 ${ITEMS_PER_WEEK}칸이 아니다: ${items.length}칸`,
     );
   }
-  return { planId: row.id, status: row.status, plan: { weekStart, items } };
+  return {
+    planId: row.id,
+    status: row.status,
+    plan: { weekStart, items },
+    dislikedNotExcluded: row.dislikedNotExcluded,
+  };
 }
 
 /** 레시피 풀. 비활성 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5). id순이다. */
@@ -163,6 +175,21 @@ export async function loadWeekBoundary(
  * 그 주의 식단을 새 21칸으로 바꾼다. 식단 줄이 없으면 초안으로 만든다. 있으면 그 줄을 그대로 쓰고 칸만 바꾼다
  * (같은 주에 식단은 하나뿐이다. 식단 줄을 지우지 않으므로 그 주의 "집에 있음" 체크는 건드리지 않는다).
  */
+/**
+ * 그 주의 식단에 "싫어하는 재료를 빼지 못함"의 이유를 적거나(일요일 초안) 비운다(손으로 새로 짜기) (B2-15 9·10번).
+ * 식단이 저장된 뒤에 부른다.
+ */
+export async function setDislikedNotExcluded(
+  tx: Database,
+  weekStart: string,
+  reason: DislikedNotExcludedReason | null,
+): Promise<void> {
+  await tx
+    .update(weeklyPlans)
+    .set({ dislikedNotExcluded: reason })
+    .where(eq(weeklyPlans.weekStart, weekStart));
+}
+
 export async function replaceWeekItems(
   tx: Database,
   plan: WeekPlan,

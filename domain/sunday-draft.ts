@@ -7,10 +7,24 @@
  * - 싫어하는 재료(자유 문장)가 든 레시피는 이 초안에서만 뺀다 (v2 Q32). 문장 해석은 AI가 한다:
  *   AI 판정은 DislikedRecipeJudge 모양으로 끼우고, 결과는 "뺄 레시피 id 목록"이다.
  *   수동 새로 짜기(4.2)에는 쓰지 않는다 (Q21 그대로).
- *   AI 연결은 B2-17(AI 서비스 컨펌) 뒤다. 그 전에는 판정 없이 만든다 (judged: false).
+ * - 싫어하는 재료를 빼지 못해도 초안은 만든다 (172·194행). 판정이 실패했거나(AI 서비스 오류, 답의 형식이 틀림,
+ *   서버에 AI 키가 없음) 빼고 나니 생성이 거절되면 빼지 않은 풀로 만들고, 그 사실을 식단에 남겨 앱이 알린다 (B2-15 9·10번).
  */
 import { addDays, weekStartOf } from "./date.ts";
 import type { PoolRecipe, Slot } from "./recipe.ts";
+
+/**
+ * 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어진 이유 (B2-15 9·10번). 식단에 남겨 앱이 알린다 (D2-08 4번).
+ * - judge_failed: 판정을 하지 못했다 (AI 서비스 오류, 답의 형식이 틀림, 서버에 AI 키가 없음).
+ * - too_few_recipes: 판정은 했지만 빼고 나니 생성이 거절됐다 (점심·저녁 활성 레시피가 2개 미만 등). 빼지 않은 풀로 만들었다.
+ * 문장이 비어 있어 뺄 것이 없을 때는 이유가 없다 (null).
+ */
+export const DISLIKED_NOT_EXCLUDED_REASONS = [
+  "judge_failed",
+  "too_few_recipes",
+] as const;
+export type DislikedNotExcludedReason =
+  (typeof DISLIKED_NOT_EXCLUDED_REASONS)[number];
 
 /** 초안을 만드는 주: 오늘이 속한 주의 다음 주 월요일. 일요일 2026-12-06이면 2026-12-07이다. */
 export function sundayDraftWeekOf(today: string): string {
@@ -27,8 +41,8 @@ export type DislikedJudgeRecipe = {
 
 /**
  * 싫어하는 재료 판정 (AI, B2-17 이후). 문장과 활성 레시피를 받아, 문장에 걸리는 레시피의 id를 돌려준다.
- * - ok: false는 판정을 하지 못했다는 뜻이다 (AI 서비스 실패, 시간 초과, 잠금 등). 그때 초안을 어떻게 할지는
- *   data/sunday-draft.ts의 whenJudgeFails가 정한다 (리더십 결정 대기).
+ * - ok: false는 판정을 하지 못했다는 뜻이다 (AI 서비스 실패, 시간 초과, 답의 형식이 틀림 등).
+ *   그때는 빼지 않고 만들고 judge_failed를 남긴다 (172행, B2-15 9번).
  * - 돌려준 id 중 활성 레시피가 아닌 것은 무시한다.
  */
 export type DislikedRecipeJudge = (input: {

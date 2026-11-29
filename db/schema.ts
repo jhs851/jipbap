@@ -36,6 +36,7 @@ import { MEAL_RATINGS, RATEABLE_SLOTS } from "../domain/meal-rating.ts";
 import { PLAN_ITEM_KINDS, PLAN_STATUSES } from "../domain/plan.ts";
 import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
+import { DISLIKED_NOT_EXCLUDED_REASONS } from "../domain/sunday-draft.ts";
 
 /** `컬럼 in ('a', 'b', ...)` 조건을 만든다. 값은 domain/의 고정 목록이고 사용자 입력이 아니다. */
 function isOneOf(column: AnyPgColumn, values: readonly string[]): SQL {
@@ -189,10 +190,18 @@ export const weeklyPlans = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // v2 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어진 이유 (B2-15 9·10번). 손으로 새로 짜면 비운다. null이면 알릴 것 없음.
+    dislikedNotExcluded: text("disliked_not_excluded", {
+      enum: DISLIKED_NOT_EXCLUDED_REASONS,
+    }),
   },
   (table) => [
     unique("weekly_plans_week_start_unique").on(table.weekStart),
     check("weekly_plans_status_check", isOneOf(table.status, PLAN_STATUSES)),
+    check(
+      "weekly_plans_disliked_not_excluded_check",
+      isOneOf(table.dislikedNotExcluded, DISLIKED_NOT_EXCLUDED_REASONS),
+    ),
     // isodow는 월요일이 1, 일요일이 7이다.
     check(
       "weekly_plans_week_start_is_monday_check",

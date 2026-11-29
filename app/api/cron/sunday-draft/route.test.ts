@@ -32,7 +32,7 @@ describe("GET /api/cron/sunday-draft", () => {
     expect(createSundayDraft).not.toHaveBeenCalled();
   });
 
-  it("키가 있으면 판정기를 넘기고, 판정이 실패해도 빼지 않고 만들게 한다 (2026-11-29 심바 결정)", async () => {
+  it("키가 있으면 판정기를 넘긴다 (판정이 실패해도 빼지 않고 만드는 것은 data/가 한다, 172행)", async () => {
     vi.stubEnv("CRON_SECRET", SECRET);
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
     vi.spyOn(console, "info").mockImplementation(() => {});
@@ -43,6 +43,9 @@ describe("GET /api/cron/sunday-draft", () => {
       missedDayCount: 0,
       judged: true,
       excludedRecipeIds: [],
+      dislikedNotExcluded: null,
+      rememberedApplied: 0,
+      rememberedUnapplied: [],
     });
 
     const response = await GET(request(`Bearer ${SECRET}`));
@@ -50,11 +53,10 @@ describe("GET /api/cron/sunday-draft", () => {
     expect(response.status).toBe(200);
     expect(createSundayDraft).toHaveBeenCalledWith({
       judgeDisliked: expect.any(Function),
-      whenJudgeFails: "proceed_without_exclusion",
     });
   });
 
-  it("키가 없으면 판정 없이 초안 만들기를 부르고 결과를 200으로 돌려준다", async () => {
+  it("키가 없으면 판정기 없이 초안 만들기를 부르고(문장이 있으면 judge_failed로 만든다) 결과를 200으로 돌려준다", async () => {
     vi.stubEnv("CRON_SECRET", SECRET);
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.spyOn(console, "info").mockImplementation(() => {});
@@ -73,7 +75,6 @@ describe("GET /api/cron/sunday-draft", () => {
     expect(await response.json()).toMatchObject({ reason: "already_exists" });
     expect(createSundayDraft).toHaveBeenCalledWith({
       judgeDisliked: undefined,
-      whenJudgeFails: "proceed_without_exclusion",
     });
   });
 

@@ -20,7 +20,7 @@ const SUNDAY = "2026-12-06";
 const NEXT_WEEK = "2026-12-07";
 const WED_DINNER = `2026-12-09 dinner`;
 const FRI_LUNCH = `2026-12-11 lunch`;
-const NO_JUDGE = { whenJudgeFails: "proceed_without_exclusion" } as const;
+const NO_JUDGE = {} as const;
 
 let test: TestDatabase;
 

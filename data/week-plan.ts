@@ -34,6 +34,7 @@ import {
   loadWeekBoundary,
   lockPlanWrites,
   replaceWeekItems,
+  setDislikedNotExcluded,
   setWeekStatus,
 } from "./week-store.ts";
 
@@ -146,6 +147,8 @@ export async function regenerateWeekPlan(
     if (!generated.ok) return generated;
 
     await replaceWeekItems(tx, generated.plan);
+    // 손으로 짠 식단은 일요일 초안이 아니다. "싫어하는 재료를 빼지 못함" 안내를 지운다 (B2-15 9·10번)
+    await setDislikedNotExcluded(tx, weekStart, null);
     await remembered?.settle();
     return { ok: true, missedDayCount: generated.missedDays.length };
   });

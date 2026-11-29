@@ -16,7 +16,9 @@ import type { TestDatabase } from "../db/testing/test-database.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { Weekday } from "../domain/settings.ts";
 import type { DislikedRecipeJudge } from "../domain/sunday-draft.ts";
+import { saveMealOut } from "./meal-change.ts";
 import { getMenuRatingHistory, saveMealRating } from "./meal-rating.ts";
+import { setRecipeActive } from "./recipes.ts";
 import { getSettings, saveDislikedIngredients } from "./settings.ts";
 import { createSundayDraft } from "./sunday-draft.ts";
 import {
@@ -24,7 +26,11 @@ import {
   restoreSeededState,
 } from "./testing/seeded-database.ts";
 import { cellsOf, menuOf } from "./testing/week-cells.ts";
-import { getWeekPlanView } from "./week-plan.ts";
+import {
+  confirmWeekPlan,
+  getWeekPlanView,
+  regenerateWeekPlan,
+} from "./week-plan.ts";
 import { loadRecipePool, loadWeekBoundary } from "./week-store.ts";
 
 // B2-15 일요일 초안 예약 작업의 골격 (v2 P1, Q28·Q29·Q32). 싫어하는 재료 판정(AI)은 가짜 판정으로 끼워 본다.
@@ -49,7 +55,8 @@ const THIS_WEEK_DAYS: Record<Weekday, DaySpec> = {
   sun: ["cheat", BANANA_2, "연어 구이 + 밥"],
 };
 
-const NO_JUDGE = { whenJudgeFails: "proceed_without_exclusion" } as const;
+/** 판정기가 없는 실행 (서버에 AI 키가 없음). 문장이 있으면 judge_failed로 빼지 않고 만든다 (9번). */
+const NO_JUDGE = {} as const;
 
 let test: TestDatabase;
 
@@ -210,7 +217,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
     for (const seed of [1, 2, 3, 4, 5]) {
       await restoreSeededState(test);
       const result = await createSundayDraft(
-        { judgeDisliked: judge, whenJudgeFails: "skip_draft" },
+        { judgeDisliked: judge },
         test.db,
         { ...at, seed },
       );
@@ -233,17 +240,52 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
     ).toMatchObject({ ingredientNames: expect.arrayContaining(["숙주"]) });
   });
 
-  it("문장이 비어 있으면 판정을 부르지 않는다", async () => {
+  it("9번: 문장이 비어 있으면 판정을 부르지 않고 빼는 것 없이 만든다. 알릴 것이 없다 (null)", async () => {
     await saveDislikedIngredients({ text: "" }, test.db);
     const judge = vi.fn<DislikedRecipeJudge>();
 
+    expect(
+      await createSundayDraft({ judgeDisliked: judge }, test.db, at),
+    ).toMatchObject({
+      created: true,
+      judged: false,
+      dislikedNotExcluded: null,
+    });
+
+    expect(judge).not.toHaveBeenCalled();
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBeNull();
+  });
+
+  it("9번: 문장이 공백뿐이어도 비어 있는 것과 같다", async () => {
+    await saveDislikedIngredients({ text: "   " }, test.db);
+    expect(await createSundayDraft(NO_JUDGE, test.db, at)).toMatchObject({
+      created: true,
+      dislikedNotExcluded: null,
+    });
+  });
+
+  it("9번: 서버에 AI 키가 없으면(판정기 없음) 문장이 있을 때 judge_failed로 빼지 않고 만든다", async () => {
+    expect(await createSundayDraft(NO_JUDGE, test.db, at)).toMatchObject({
+      created: true,
+      judged: false,
+      excludedRecipeIds: [],
+      dislikedNotExcluded: { reason: "judge_failed" },
+    });
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBe(
+      "judge_failed",
+    );
+  });
+
+  it("판정이 레시피를 뺐으면 알릴 것이 없다 (null)", async () => {
+    const salmon = await recipeIdOf("dinner", "연어 구이 + 밥");
     await createSundayDraft(
-      { judgeDisliked: judge, whenJudgeFails: "skip_draft" },
+      {
+        judgeDisliked: async () => ({ ok: true, excludedRecipeIds: [salmon] }),
+      },
       test.db,
       at,
     );
-
-    expect(judge).not.toHaveBeenCalled();
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBeNull();
   });
 
   it.each([
@@ -255,50 +297,81 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
       },
     ],
   ])(
-    "판정이 실패(%s)하면 whenJudgeFails대로: skip_draft는 만들지 않고, proceed_without_exclusion은 빼지 않고 만든다",
+    "9번: 판정이 실패(%s)하면 빼는 레시피 없이 초안을 만들고, 결과와 식단에 judge_failed가 남는다",
     async (_label, failing) => {
       vi.spyOn(console, "error").mockImplementation(() => {});
 
       expect(
-        await createSundayDraft(
-          { judgeDisliked: failing, whenJudgeFails: "skip_draft" },
-          test.db,
-          at,
-        ),
-      ).toEqual({
-        ok: true,
-        created: false,
-        weekStart: NEXT_WEEK,
-        reason: "judge_failed",
+        await createSundayDraft({ judgeDisliked: failing }, test.db, at),
+      ).toMatchObject({
+        created: true,
+        judged: false,
+        excludedRecipeIds: [],
+        dislikedNotExcluded: { reason: "judge_failed" },
       });
-      expect((await nextWeekView()).plan).toBeNull();
-
-      expect(
-        await createSundayDraft(
-          {
-            judgeDisliked: failing,
-            whenJudgeFails: "proceed_without_exclusion",
-          },
-          test.db,
-          at,
-        ),
-      ).toMatchObject({ created: true, judged: false, excludedRecipeIds: [] });
+      expect((await nextWeekView()).plan?.dislikedNotExcluded).toBe(
+        "judge_failed",
+      );
       vi.restoreAllMocks();
     },
   );
 
-  it("빼고 나서 점심이 1개만 남으면 만들지 못하고(lunch_recipes_too_few) 다음 주는 식단 없음으로 남는다 (8번과 같은 상태)", async () => {
+  it("10번: 빼고 나서 점심이 1개만 남으면 빼지 않은 풀로 초안을 만들고, too_few_recipes와 그 이유(lunch_recipes_too_few)가 남는다", async () => {
     const lunches = (await loadRecipePool(test.db))
       .filter((recipe) => recipe.slot === "lunch")
       .map((recipe) => recipe.id);
+    const wanted = lunches.slice(1);
+
+    const result = await createSundayDraft(
+      {
+        judgeDisliked: async () => ({ ok: true, excludedRecipeIds: wanted }),
+      },
+      test.db,
+      { ...at, seed: 4 },
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      created: true,
+      judged: true,
+      excludedRecipeIds: [],
+      dislikedNotExcluded: {
+        reason: "too_few_recipes",
+        refusal: "lunch_recipes_too_few",
+        skippedRecipeIds: wanted,
+      },
+    });
+    const view = await nextWeekView();
+    expect(view.plan?.status).toBe("draft");
+    expect(view.plan?.dislikedNotExcluded).toBe("too_few_recipes");
+    // 빼지 않은 풀과 같은 시드로 만든 식단과 같다
+    const expected = generateWeekPlan({
+      weekStart: NEXT_WEEK,
+      recipes: await loadRecipePool(test.db),
+      settings: await getSettings(test.db),
+      fixedMeals: [],
+      boundary: await loadWeekBoundary(test.db, NEXT_WEEK),
+      seed: 4,
+      menuRatings: await getMenuRatingHistory(test.db),
+    });
+    if (!expected.ok) throw new Error("생성돼야 한다");
+    expect(cellsOf(view)).toEqual(expected.plan.items);
+  });
+
+  it("10번: 빼지 않은 풀로도 거절되면(활성 점심 1개) 만들지 않고 다음 주는 식단 없음으로 남는다 (8번과 같은 상태)", async () => {
+    const lunches = (await loadRecipePool(test.db)).filter(
+      (recipe) => recipe.slot === "lunch",
+    );
+    for (const recipe of lunches.slice(1)) {
+      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+    }
 
     const result = await createSundayDraft(
       {
         judgeDisliked: async () => ({
           ok: true,
-          excludedRecipeIds: lunches.slice(1),
+          excludedRecipeIds: [lunches[0].id],
         }),
-        whenJudgeFails: "skip_draft",
       },
       test.db,
       at,
@@ -321,7 +394,6 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
     const result = await createSundayDraft(
       {
         judgeDisliked: async () => ({ ok: true, excludedRecipeIds: excluded }),
-        whenJudgeFails: "skip_draft",
       },
       test.db,
       { ...at, seed: 1 },
@@ -337,5 +409,92 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
         .map((meal) => meal.recipe?.name),
     );
     expect([...lunchNames].every((name) => keep.has(name ?? ""))).toBe(true);
+  });
+});
+
+describe('B2-15 9·10번: "싫어하는 재료를 빼지 못함" 표시가 남는 동안', () => {
+  async function draftWithJudgeFailed() {
+    await createSundayDraft(NO_JUDGE, test.db, { ...at, seed: 5 });
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBe(
+      "judge_failed",
+    );
+  }
+
+  it("확정해도, 칸을 외식으로 표시해도 남는다 (그 초안의 사실이라서)", async () => {
+    await draftWithJudgeFailed();
+    const marked = await saveMealOut(
+      { date: "2026-12-09", slot: "dinner", kind: "eat_out" },
+      test.db,
+      at,
+    );
+    expect(marked).toEqual({ ok: true });
+    expect(await confirmWeekPlan(NEXT_WEEK, test.db, at)).toEqual({ ok: true });
+    const plan = (await nextWeekView()).plan;
+    expect(plan?.status).toBe("confirmed");
+    expect(plan?.dislikedNotExcluded).toBe("judge_failed");
+  });
+
+  it("손으로 새로 짜면 지워진다 (손으로 짠 식단은 일요일 초안이 아니다)", async () => {
+    await draftWithJudgeFailed();
+    const result = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+      ...at,
+      seed: 6,
+    });
+    expect(result.ok).toBe(true);
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBeNull();
+  });
+
+  it("손으로 새로 짜기가 거절되면 표시는 그대로다", async () => {
+    await draftWithJudgeFailed();
+    const lunches = (await loadRecipePool(test.db)).filter(
+      (recipe) => recipe.slot === "lunch",
+    );
+    for (const recipe of lunches.slice(1)) {
+      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+    }
+    expect(await regenerateWeekPlan(NEXT_WEEK, test.db, at)).toEqual({
+      ok: false,
+      reason: "lunch_recipes_too_few",
+    });
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBe(
+      "judge_failed",
+    );
+  });
+
+  it("다른 주의 식단에는 표시가 없다", async () => {
+    await draftWithJudgeFailed();
+    const thisWeek = await getWeekPlanView(THIS_WEEK, test.db, at);
+    expect(thisWeek.plan?.dislikedNotExcluded).toBeNull();
+  });
+});
+
+describe("B2-15 12번: AI 판정을 기다리는 사이 심바가 손으로 짬", () => {
+  it("예약 작업은 그 식단을 덮지 않고 already_exists로 끝난다 (3번과 같은 결과)", async () => {
+    let manual: Awaited<ReturnType<typeof getWeekPlanView>> | undefined;
+    const judge: DislikedRecipeJudge = async () => {
+      // 판정이 도는 동안 앱에서 새로 짜기
+      const regenerated = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+        ...at,
+        seed: 9,
+      });
+      expect(regenerated.ok).toBe(true);
+      manual = await nextWeekView();
+      return { ok: true, excludedRecipeIds: [] };
+    };
+
+    expect(
+      await createSundayDraft({ judgeDisliked: judge }, test.db, {
+        ...at,
+        seed: 1,
+      }),
+    ).toEqual({
+      ok: true,
+      created: false,
+      weekStart: NEXT_WEEK,
+      reason: "already_exists",
+    });
+    expect(manual).toBeDefined();
+    expect(await nextWeekView()).toEqual(manual);
+    expect((await nextWeekView()).plan?.dislikedNotExcluded).toBeNull();
   });
 });

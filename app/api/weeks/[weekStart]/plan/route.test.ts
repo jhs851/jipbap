@@ -408,3 +408,52 @@ describe("B2-11 하루 탄수·지방 합계 (v2 A4, Q10·Q41)", () => {
     });
   });
 });
+
+describe("B2-15 9·10번 (구현 뒤 추가·바뀐 조건): 일요일 초안이 싫어하는 재료를 빼지 못했으면 앱용 API로 읽을 때 그 사실이 온다", () => {
+  it("판정 실패로 만든 초안은 plan.dislikedNotExcluded가 judge_failed다", async () => {
+    const { createSundayDraft } = await import(
+      "../../../../../data/sunday-draft.ts"
+    );
+    const result = await createSundayDraft(
+      { judgeDisliked: async () => ({ ok: false }) },
+      test.db,
+      { today: "2026-12-06", seed: 2 },
+    );
+    expect(result).toMatchObject({ ok: true, created: true });
+
+    const body = await read(NEXT_WEEK);
+    expect(body.view.plan?.status).toBe("draft");
+    expect(body.view.plan?.dislikedNotExcluded).toBe("judge_failed");
+  });
+
+  it("빼고 나니 레시피가 모자라 빼지 않고 만든 초안은 too_few_recipes다", async () => {
+    const { createSundayDraft } = await import(
+      "../../../../../data/sunday-draft.ts"
+    );
+    const { groups } = await (
+      await import("../../../../../data/recipes.ts")
+    ).getRecipeListView(test.db);
+    const lunchIds = (
+      groups.find((group) => group.slot === "lunch")?.recipes ?? []
+    ).map((recipe) => recipe.id);
+    await createSundayDraft(
+      {
+        judgeDisliked: async () => ({
+          ok: true,
+          excludedRecipeIds: lunchIds.slice(1),
+        }),
+      },
+      test.db,
+      { today: "2026-12-06", seed: 2 },
+    );
+
+    expect((await read(NEXT_WEEK)).view.plan?.dislikedNotExcluded).toBe(
+      "too_few_recipes",
+    );
+  });
+
+  it("그 밖의 식단(손으로 짠 식단, 넣어 둔 식단)은 null이다", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    expect((await read(THIS_WEEK)).view.plan?.dislikedNotExcluded).toBeNull();
+  });
+});

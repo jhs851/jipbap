@@ -5,8 +5,9 @@
  *   값이 없거나 틀리면 401이고 DB에 닿지 않는다.
  * - data/의 createSundayDraft를 부른다. 다음 주 식단이 이미 있으면 아무것도 하지 않는다 (v2 Q29).
  * - vercel.json의 crons가 일요일 UTC 06시(한국 15시, Hobby는 그 한 시간 안 어딘가)에 부른다 (v2 Q28).
- * - 싫어하는 재료 판정(v2 Q32)은 Claude API로 한다 (data/ai/disliked-judge.ts). 키(ANTHROPIC_API_KEY)가 없으면
- *   판정 없이 만든다. 판정이 실패해도 빼지 않고 만든다 (2026-11-29 심바 결정).
+ * - 싫어하는 재료 판정(v2 Q32)은 Claude API로 한다 (data/ai/disliked-judge.ts). 키(ANTHROPIC_API_KEY)가 없거나
+ *   판정이 실패하면 빼지 않고 만들고, 빼고 나니 레시피가 모자라도 빼지 않고 만든다 (172·194행, B2-15 9·10번).
+ *   그 사실은 식단에 남아 앱이 알린다(4.1 plan.dislikedNotExcluded). 로그에도 남긴다.
  * - 로그에는 결과(만듦/이미 있음/거절 사유)만 남긴다. 응답은 저장되지 않게 한다.
  */
 import { hasAiKey } from "../../../../data/ai/claude.ts";
@@ -34,14 +35,17 @@ export async function GET(request: Request): Promise<Response> {
     }
     const result = await createSundayDraft({
       judgeDisliked: hasAiKey() ? createDislikedRecipeJudge() : undefined,
-      whenJudgeFails: "proceed_without_exclusion",
     });
     console.info(
       `[일요일 초안] ${result.weekStart}: ${
         !result.ok
           ? `만들지 못함 (${result.reason})`
           : result.created
-            ? `만듦 (기준 못 맞춘 날 ${result.missedDayCount}일)`
+            ? `만듦 (기준 못 맞춘 날 ${result.missedDayCount}일${
+                result.dislikedNotExcluded === null
+                  ? ""
+                  : `, 싫어하는 재료를 빼지 못함: ${result.dislikedNotExcluded.reason}`
+              })`
             : `만들지 않음 (${result.reason})`
       }`,
     );
