@@ -8,11 +8,13 @@ import {
   createQueryClient,
 } from "../api/query-client";
 import { WindowSizeBadge } from "../dev/window-size-badge";
+import { registerWindowSizeBadgeMenuItem } from "../dev/window-size-badge-toggle";
 import { useNavigationTheme } from "../navigation/use-navigation-theme";
 import { useColors } from "../theme/use-colors";
 import { ViewedWeekProvider } from "../viewed-week/viewed-week-provider";
 
 connectAppStateToQueryFocus();
+registerWindowSizeBadgeMenuItem();
 
 /**
  * 앱의 뼈대: 시스템 탭 바 하나에 탭 4개 (docs/design-v2.md 1.1).

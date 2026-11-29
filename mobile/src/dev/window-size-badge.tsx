@@ -9,10 +9,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { font, layout, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { useWindowSizeBadgeVisible } from "./window-size-badge-toggle";
 
 /**
  * 개발용 빌드에서만 보이는 창 크기 표시 (docs/design-v2.md 8장 13·14번: iPhone Duo의 실제 pt를 잰다).
  * 운영 빌드에는 나오지 않는다: 부르는 쪽이 `__DEV__`일 때만 그린다.
+ * 기본은 숨김이다 (막대 단추를 가리므로). 개발 메뉴의 "크기 표시 켜기/끄기"로 켠다 (window-size-badge-toggle.ts).
  *
  * - 창: `useWindowDimensions()` (접고 펼 때마다 다시 그린다)
  * - 화면: `Dimensions.get("screen")` (창과 다르면 레일·Split View 등으로 창이 화면보다 작다는 뜻)
@@ -23,11 +25,14 @@ import { useColors } from "../theme/use-colors";
  * 누르지 못하게 둔다(pointerEvents="none"). 밑의 화면을 막지 않는다.
  */
 export function WindowSizeBadge() {
+  const visible = useWindowSizeBadgeVisible();
   const window = useWindowDimensions();
   const screen = Dimensions.get("screen");
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const wide = window.width - insets.left - insets.right >= layout.wideAtWidth;
+
+  if (!visible) return null;
 
   const lines = [
     `창 ${round(window.width)} × ${round(window.height)} pt`,
