@@ -133,7 +133,10 @@ describe("F2-03 1번 (v1 F-02 1번) 요일 줄과 고른 하루의 세 끼", () 
     expect(screen.getByText("스킵")).toBeOnTheScreen();
 
     await fireEvent.press(dayCell("일 6"));
-    expect(screen.getByText("치팅밀")).toBeOnTheScreen();
+    // 설정 탭(테스트에서는 함께 그려진다)의 머리말 "치팅밀"과 구분한다
+    expect(
+      within(screen.getByTestId("plan-screen")).getByText("치팅밀"),
+    ).toBeOnTheScreen();
     expect(
       screen.getByText("자유 메뉴 · 요일과 끼니는 설정에서"),
     ).toBeOnTheScreen();
@@ -724,5 +727,62 @@ describe("design-v2 2.10 로딩", () => {
     await act(async () => release());
     await screen.findByText("이번 주 · 식단 없음");
     expect(screen.queryByTestId("plan-initial-skeleton")).toBeNull();
+  });
+});
+
+describe("F2-03 7번 (구현 뒤 추가된 조건) 연도를 넘는 주", () => {
+  it("오늘 2027-01-03(일): 이번 주는 2026.12.28(월) ~ 2027.1.3(일), 다음 주는 2027-01-04 주, 앞 주는 2026-12-21 주", async () => {
+    useServer("2027-01-03");
+    await openApp();
+    expect(screen.getByText("2026.12.28(월) ~ 2027.1.3(일)")).toBeOnTheScreen();
+    expect(dayCell("일 3").props.accessibilityLabel).toContain("오늘");
+
+    await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
+    await screen.findByText("다음 주 · 식단 없음");
+    expect(screen.getByText("1.4(월) ~ 1.10(일)")).toBeOnTheScreen();
+    expect(server.calls).toContain("GET /api/weeks/2027-01-04/plan");
+
+    await fireEvent.press(screen.getByRole("button", { name: "이전 주" }));
+    await fireEvent.press(screen.getByRole("button", { name: "이전 주" }));
+    await screen.findByText("지난주 · 식단 없음 · 보기 전용");
+    expect(
+      screen.getByText("2026.12.21(월) ~ 2026.12.27(일)"),
+    ).toBeOnTheScreen();
+    expect(server.calls).toContain("GET /api/weeks/2026-12-21/plan");
+  });
+});
+
+describe("F2-03 8번 (구현 뒤 추가된 조건) 가장 긴 메뉴 이름과 기준을 못 맞춘 날", () => {
+  // 레시피 이름 최대 길이 40자 (v1 L2, 레시피 폼 maxLength)
+  const LONGEST =
+    "가나다라마바사아자차카타파하 소고기 안심 스테이크와 구운 채소 + 현미밥";
+
+  it("고른 하루와 7일 검토 목록에서 이름을 자르지 않고 그대로 보이고, 사유가 글자로 보인다", async () => {
+    expect(LONGEST.length).toBeLessThanOrEqual(40);
+    useServer("2026-12-02");
+    server.weeks["2026-12-07"] = {
+      status: "draft",
+      days: {
+        2: {
+          lunch: { name: LONGEST, kcal: 650, proteinG: 40 },
+          verdict: { status: "missed", reasons: ["protein_low"] },
+        },
+      },
+    };
+    await openApp();
+    await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
+    await screen.findByText("다음 주 · 초안");
+
+    const row = screen.getByTestId("draft-review-2026-12-09");
+    expect(within(row).getByText(LONGEST)).toBeOnTheScreen();
+    expect(within(row).getByText(LONGEST).props.numberOfLines).toBeUndefined();
+    expect(row.props.accessibilityLabel).toContain("단백질 부족");
+
+    await fireEvent.press(row);
+    expect(screen.getByText("! 단백질 부족")).toBeOnTheScreen();
+    const names = screen.getAllByText(LONGEST);
+    for (const name of names) {
+      expect(name.props.numberOfLines).toBeUndefined();
+    }
   });
 });
