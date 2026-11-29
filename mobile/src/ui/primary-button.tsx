@@ -1,4 +1,4 @@
-import { StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "./fade-pressable";
@@ -6,18 +6,47 @@ import { FadePressable } from "./fade-pressable";
 type PrimaryButtonProps = {
   label: string;
   onPress?: () => void;
+  /** 누를 수 없음: 바탕 surfaceMuted, 글자 inkDisabled (1.7) */
+  disabled?: boolean;
+  /** 처리 중: 처리 중 표시 + 이 글자, 누를 수 없다 (1.7) */
+  busy?: boolean;
+  busyLabel?: string;
 };
 
 /** 주 버튼: 폭 전체, 높이 50, 바탕 accent, 글자 onAccent headline (docs/design-v2.md 1.7). */
-export function PrimaryButton({ label, onPress }: PrimaryButtonProps) {
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled = false,
+  busy = false,
+  busyLabel,
+}: PrimaryButtonProps) {
   const colors = useColors();
+  const inactive = disabled || busy;
+  const text = busy ? (busyLabel ?? label) : label;
   return (
     <FadePressable
       accessibilityRole="button"
+      accessibilityLabel={text}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
       onPress={onPress}
-      style={[styles.button, { backgroundColor: colors.accent }]}
+      style={[
+        styles.button,
+        { backgroundColor: inactive ? colors.surfaceMuted : colors.accent },
+      ]}
     >
-      <Text style={[styles.label, { color: colors.onAccent }]}>{label}</Text>
+      <View style={styles.row}>
+        {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
+        <Text
+          style={[
+            styles.label,
+            { color: inactive ? colors.inkDisabled : colors.onAccent },
+          ]}
+        >
+          {text}
+        </Text>
+      </View>
     </FadePressable>
   );
 }
@@ -31,5 +60,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.md,
   },
+  row: { flexDirection: "row", alignItems: "center", gap: space.xs },
   label: { ...font.headline, textAlign: "center" },
 });

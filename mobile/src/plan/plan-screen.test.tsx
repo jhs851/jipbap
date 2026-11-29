@@ -42,6 +42,11 @@ const { __files: storedFiles } = jest.requireMock<{
   __files: Map<string, string>;
 }>("expo-file-system");
 
+// 네이티브 부품(SF Symbols, @expo/ui 메뉴)이 없는 빌드처럼 그린다. 메뉴는 "…" 단추 + 동작 시트로 보인다.
+jest.mock("../ui/native-availability", () => ({
+  nativeAvailability: { symbols: false, expoUi: false },
+}));
+
 // 창 크기. 기본은 작은 화면(375 × 667)의 좁은 배치다. 넓은 배치 테스트만 바꾼다.
 const windowSize = { width: 375, height: 667, scale: 2, fontScale: 1 };
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({

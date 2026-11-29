@@ -1,7 +1,9 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, type ScrollViewInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Slot } from "../../../domain/recipe.ts";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
@@ -11,17 +13,20 @@ import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import { NarrowPlanLayout } from "./narrow-plan-layout";
 import { PlanDaySection } from "./plan-day-section";
 import { PlanFallbackScroll } from "./plan-fallback-scroll";
+import { PlanHeaderToolbar } from "./plan-header-toolbar";
 import { PlanInitialSkeleton } from "./plan-initial-skeleton";
+import { REFRESH_FAILED } from "./plan-messages";
+import { usePlanNotices } from "./plan-notices-context";
 import { scrollContentYBelowHeader } from "./plan-scroll";
 import { PlanWeekSection } from "./plan-week-section";
+import { usePlanBusy } from "./use-plan-busy";
+import { useWeekActions } from "./use-week-actions";
 import { useWeekPlan } from "./use-week-plan";
 import { WidePlanLayout } from "./wide-plan-layout";
 
-const REFRESH_FAILED =
-  "새로 불러오지 못했습니다. 지금 보이는 내용은 마지막으로 불러온 것입니다.";
-
 /**
- * 식단 화면 (docs/design-v2.md 2장, F2-03): 주 이동, 요일 줄, 고른 하루, 하루 합계, (초안이면) 7일 훑어보기.
+ * 식단 화면 (docs/design-v2.md 2장): 주 이동, 요일 줄, 고른 하루, 하루 합계, (초안이면) 7일 훑어보기 (F2-03),
+ * 새로 짜기·확정 (F2-04), 끼니 "…" → 교체 시트 (F2-05).
  * 합계·판정·과거 주 여부는 서버 값(`GET /api/weeks/{weekStart}/plan`)을 그대로 그린다.
  * 배치는 창 크기로 고른다: 좁은 배치(한 줄 스크롤) / 넓은 배치(2.12 두 칸). 바뀌어도 보던 주·고른 요일·훑어보기 접힘은 그대로다.
  */
@@ -40,6 +45,17 @@ export function PlanScreen() {
   const narrowScrollRef = useRef<ScrollViewInstance>(null);
   const wideDayScrollRef = useRef<ScrollViewInstance>(null);
   const dayRowYRef = useRef(0);
+  const contentHeightRef = useRef(0);
+  const viewportHeightRef = useRef(0);
+  // 화면 안의 아래 안전 영역 = 탭 바가 차지하는 높이 (iOS가 스크롤 내용 아래에 더하는 여백)
+  const screenInsets = useSafeAreaInsets();
+  const notices = usePlanNotices();
+  const clearNoticesRef = useRef(notices.clearNotices);
+  const busy = usePlanBusy();
+  const actions = useWeekActions({
+    weekStart: viewed?.weekStart ?? "",
+    onRegenerated: () => setReviewExpanded(true),
+  });
 
   const view = query.data;
   const loading = viewed !== null && view === undefined && !query.isError;
@@ -52,8 +68,19 @@ export function PlanScreen() {
     if (loading) AccessibilityInfo.announceForAccessibility("불러오는 중");
   }, [loading]);
 
+  useEffect(() => {
+    clearNoticesRef.current = notices.clearNotices;
+  });
+
+  // 화면을 떠나면 알림 줄과 칸 안 알림을 지운다 (1.11 "화면을 떠나면")
   useFocusEffect(
-    useCallback(() => () => setDismissedErrorAt(errorAtRef.current), []),
+    useCallback(
+      () => () => {
+        setDismissedErrorAt(errorAtRef.current);
+        clearNoticesRef.current();
+      },
+      [],
+    ),
   );
 
   async function refresh() {
@@ -90,8 +117,19 @@ export function PlanScreen() {
     query.isError &&
     query.errorUpdatedAt !== dismissedErrorAt;
 
+  const weekNotice =
+    notices.weekNotice?.weekStart === viewed.weekStart
+      ? notices.weekNotice
+      : null;
+
+  function handleGoToWeek(weekStart: string) {
+    notices.clearNotices();
+    goToWeek(weekStart);
+  }
+
   function handlePickDay(date: string, from: "day-row" | "review") {
     pickDay(date);
+    notices.clearNotices();
     setDismissedErrorAt(query.errorUpdatedAt);
     if (wide) {
       // 넓은 배치: 하루 칸만 맨 위로. 주 칸은 스크롤하지 않는다 (2.12)
@@ -110,6 +148,11 @@ export function PlanScreen() {
         headerHeight,
         space.xs,
         !reduceMotion,
+        {
+          contentHeight: contentHeightRef.current,
+          viewportHeight: viewportHeightRef.current,
+          bottomInset: screenInsets.bottom,
+        },
       );
     }
   }
@@ -121,7 +164,9 @@ export function PlanScreen() {
       selectedDay={viewed.day}
       view={view}
       notice={
-        refreshFailed ? (
+        weekNotice !== null ? (
+          <NoticeLine kind={weekNotice.kind} text={weekNotice.text} />
+        ) : refreshFailed ? (
           <NoticeLine
             kind="failure"
             text={REFRESH_FAILED}
@@ -131,7 +176,7 @@ export function PlanScreen() {
       }
       reviewExpanded={reviewExpanded}
       onToggleReview={() => setReviewExpanded((expanded) => !expanded)}
-      onGoToWeek={goToWeek}
+      onGoToWeek={handleGoToWeek}
       onPickDay={handlePickDay}
       onDayRowLayout={(y) => {
         dayRowYRef.current = y;
@@ -139,39 +184,74 @@ export function PlanScreen() {
     />
   );
 
+  const dayActions = {
+    busy,
+    regenerating: actions.regenerating,
+    onRegenerate: actions.regenerateNow,
+    noticeOf: notices.mealNotice,
+    onSwap: (date: string, slot: Slot) => {
+      notices.clearNotices();
+      router.push({ pathname: "/swap", params: { date, slot } });
+    },
+  };
+
+  const toolbar = (
+    <PlanHeaderToolbar
+      view={view}
+      busy={busy}
+      confirming={actions.confirming}
+      onRegenerate={actions.regenerateWithConfirm}
+      onConfirm={actions.confirm}
+    />
+  );
+
   if (wide) {
     return (
-      <WidePlanLayout
-        dayScrollRef={wideDayScrollRef}
+      <>
+        {toolbar}
+        <WidePlanLayout
+          dayScrollRef={wideDayScrollRef}
+          weekSection={weekSection}
+          daySection={
+            <PlanDaySection
+              view={view}
+              selectedDay={viewed.day}
+              today={viewed.today}
+              topGap={space.xs}
+              {...dayActions}
+            />
+          }
+          refreshing={pulling}
+          onRefresh={refresh}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {toolbar}
+      <NarrowPlanLayout
+        scrollRef={narrowScrollRef}
         weekSection={weekSection}
         daySection={
           <PlanDaySection
             view={view}
             selectedDay={viewed.day}
             today={viewed.today}
-            topGap={space.xs}
+            topGap={space.md}
+            {...dayActions}
           />
         }
         refreshing={pulling}
         onRefresh={refresh}
+        onContentHeight={(height) => {
+          contentHeightRef.current = height;
+        }}
+        onViewportHeight={(height) => {
+          viewportHeightRef.current = height;
+        }}
       />
-    );
-  }
-
-  return (
-    <NarrowPlanLayout
-      scrollRef={narrowScrollRef}
-      weekSection={weekSection}
-      daySection={
-        <PlanDaySection
-          view={view}
-          selectedDay={viewed.day}
-          today={viewed.today}
-          topGap={space.md}
-        />
-      }
-      refreshing={pulling}
-      onRefresh={refresh}
-    />
+    </>
   );
 }

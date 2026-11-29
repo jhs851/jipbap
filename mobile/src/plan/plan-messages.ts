@@ -1,0 +1,67 @@
+/**
+ * 식단 화면의 문구 (docs/design-v2.md 1.11, 2.7, 2.9). 문구는 명세의 굵은 글자 그대로다.
+ */
+
+/** 저장이 예상 못 한 오류로 실패했을 때 (1.11, 모든 화면이 같은 문장) */
+export const SAVE_FAILED = "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+
+/** 다시 불러오기가 실패했을 때 (1.11) */
+export const REFRESH_FAILED =
+  "새로 불러오지 못했습니다. 지금 보이는 내용은 마지막으로 불러온 것입니다.";
+
+/** 규칙에 따른 거절 (2.9 표). 표에 따로 없는 사유는 OTHER_REFUSAL */
+const REFUSALS: Record<string, string> = {
+  confirmed_week: "확정한 주는 새로 짤 수 없습니다.",
+  past_week: "지난 주는 보기 전용이라 바꿀 수 없습니다.",
+  lunch_recipes_too_few:
+    "점심 레시피가 2개 이상 있어야 식단을 짤 수 있습니다. 레시피 화면에서 확인해 주세요.",
+  dinner_recipes_too_few:
+    "저녁 레시피가 2개 이상 있어야 식단을 짤 수 있습니다. 레시피 화면에서 확인해 주세요.",
+  not_enough_recipes:
+    "레시피가 모자라 식단을 짤 수 없습니다. 레시피 화면에서 활성 레시피를 확인해 주세요.",
+  not_a_candidate:
+    "이 메뉴로는 바꿀 수 없습니다. 식단이 달라졌습니다. 시트를 닫고 다시 열어 주세요.",
+};
+
+const OTHER_REFUSAL =
+  "지금은 할 수 없는 동작입니다. 화면을 아래로 당겨 새로 고친 뒤 다시 시도해 주세요.";
+
+export function refusalMessage(reason: string): string {
+  return REFUSALS[reason] ?? OTHER_REFUSAL;
+}
+
+/** 새로 짜기 (2.7) */
+export const REGENERATING = "식단을 짜는 중…";
+export function missedDaysNotice(count: number): string {
+  return `기준을 맞추지 못한 날이 ${count}일 있습니다. 가장 가까운 메뉴로 채웠습니다. 요일 줄에 표시된 날을 확인해 주세요.`;
+}
+export const REGENERATE_CONFIRM = {
+  title: "식단을 새로 짤까요?",
+  body: "지금 초안의 메뉴가 모두 바뀝니다. 외식·스킵으로 표시한 끼니는 그대로 남습니다.",
+  cancel: "취소",
+  proceed: "새로 짜기",
+} as const;
+
+/** 확정 (2.7) */
+export const CONFIRMED = "확정했습니다. 장보기 목록이 만들어졌습니다.";
+export const CONFIRMED_WEEK_SUBTITLE = "확정한 주는 새로 짤 수 없습니다";
+
+/** 교체 (2.7, 2.8) */
+export function snackChangedNotice(
+  slotLabel: string,
+  from: string,
+  to: string,
+): string {
+  return `${slotLabel}을 바꾸면서 간식도 바뀌었습니다: ${from} → ${to}`;
+}
+export const SWAP_HELP =
+  "이틀 연속 금지, 같은 날 단백질 겹침, 하루 기준을 지키는 메뉴만 나옵니다.";
+export const SWAP_HELP_MISSED =
+  "이틀 연속 금지와 같은 날 단백질 겹침을 지키고, 하루 기준에서 지금보다 멀어지지 않는 메뉴만 나옵니다.";
+export const SWAP_ALL_STAY_MISSED =
+  "이 날은 어떤 메뉴로 바꿔도 하루 기준을 맞출 수 없습니다. 지금보다 기준에서 멀어지지 않는 메뉴만 나옵니다.";
+export const SWAP_EMPTY_TITLE = "바꿀 수 있는 메뉴가 없습니다";
+export const SWAP_EMPTY_BODY =
+  "이틀 연속 금지, 같은 날 단백질 겹침, 하루 기준을 모두 지키는 다른 메뉴가 없습니다. 지금 메뉴가 그대로 유지됩니다.";
+export const SWAP_EMPTY_BODY_MISSED =
+  "이틀 연속 금지와 같은 날 단백질 겹침을 지키면서 하루 기준에서 지금보다 멀어지지 않는 다른 메뉴가 없습니다. 지금 메뉴가 그대로 유지됩니다.";

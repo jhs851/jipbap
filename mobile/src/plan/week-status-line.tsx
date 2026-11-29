@@ -1,14 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
-import { font, size, space } from "../theme/tokens";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { font, size, skeleton, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
 import { SkeletonBlock } from "../ui/skeleton-block";
 import { TextButton } from "../ui/text-button";
-
-/** 주 상태 줄의 높이 (2.2, 2.3). 1.15 토큰 목록에는 없는 값이다. */
-const LINE_HEIGHT = 32;
-/** 로딩 뼈대 크기 (2.10: 높이 20, 폭 160) */
-const SKELETON = { height: 20, width: 160 } as const;
 
 type WeekStatusLineProps = {
   /** 불러오는 중이면 null */
@@ -29,10 +24,14 @@ export function WeekStatusLine({
   onGoToThisWeek,
 }: WeekStatusLineProps) {
   const colors = useColors();
+  const { fontScale } = useWindowDimensions();
   if (text === null) {
     return (
       <View style={[styles.line, styles.centered]}>
-        <SkeletonBlock width={SKELETON.width} height={SKELETON.height} />
+        <SkeletonBlock
+          width={skeleton.lineWidth}
+          height={font.subheadline.lineHeight * fontScale}
+        />
       </View>
     );
   }
@@ -57,7 +56,7 @@ export function WeekStatusLine({
         <TextButton
           label="이번 주로"
           onPress={onGoToThisWeek}
-          verticalHitSlop={(size.hit - LINE_HEIGHT) / 2}
+          verticalHitSlop={(size.hit - size.weekStatus) / 2}
         />
       )}
     </View>
@@ -66,7 +65,7 @@ export function WeekStatusLine({
 
 const styles = StyleSheet.create({
   line: {
-    minHeight: LINE_HEIGHT,
+    minHeight: size.weekStatus,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: space.md,

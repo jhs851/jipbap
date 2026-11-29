@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import type { Slot } from "../../../domain/recipe.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { radius, space } from "../theme/tokens";
 import { SkeletonBlock } from "../ui/skeleton-block";
@@ -6,9 +7,11 @@ import { DaySummary } from "./day-summary";
 import { EmptyWeek } from "./empty-week";
 import { MealGroup } from "./meal-group";
 import { PastWeekFooter } from "./past-week-footer";
-
-/** 로딩 뼈대의 높이 (2.10: 요약 49, 끼니 묶음 228). 1.15 토큰 목록에는 없는 값이다. */
-const SKELETON = { summary: 49, meals: 228 } as const;
+import type { Notice } from "./plan-notices-context";
+import {
+  daySummarySkeletonHeight,
+  MEAL_GROUP_SKELETON_HEIGHT,
+} from "./plan-skeleton-sizes";
 
 type PlanDaySectionProps = {
   /** 불러오는 중이면 undefined */
@@ -17,6 +20,13 @@ type PlanDaySectionProps = {
   today: string;
   /** 위 간격: 좁은 배치는 요일 줄 아래 16, 넓은 배치의 하루 칸은 위 8 (2.2, 2.12) */
   topGap: number;
+  /** 저장이 진행 중 (2.7 한 번에 하나) */
+  busy: boolean;
+  /** 새로 짜기 진행 중 (빈 화면의 버튼이 처리 중 표시) */
+  regenerating: boolean;
+  onRegenerate: () => void;
+  noticeOf: (date: string, slot: Slot) => Notice | null;
+  onSwap: (date: string, slot: Slot) => void;
 };
 
 /**
@@ -28,17 +38,26 @@ export function PlanDaySection({
   selectedDay,
   today,
   topGap,
+  busy,
+  regenerating,
+  onRegenerate,
+  noticeOf,
+  onSwap,
 }: PlanDaySectionProps) {
+  const { fontScale } = useWindowDimensions();
   if (view === undefined) {
     return (
       <View style={[styles.section, { paddingTop: topGap }]}>
         <View style={styles.inset}>
-          <SkeletonBlock width="100%" height={SKELETON.summary} />
+          <SkeletonBlock
+            width="100%"
+            height={daySummarySkeletonHeight(fontScale)}
+          />
         </View>
         <View style={[styles.inset, styles.meals]}>
           <SkeletonBlock
             width="100%"
-            height={SKELETON.meals}
+            height={MEAL_GROUP_SKELETON_HEIGHT}
             borderRadius={radius.group}
           />
         </View>
@@ -47,7 +66,14 @@ export function PlanDaySection({
   }
 
   if (view.plan === null) {
-    return <EmptyWeek past={view.period === "past"} />;
+    return (
+      <EmptyWeek
+        past={view.period === "past"}
+        disabled={busy}
+        regenerating={regenerating}
+        onRegenerate={onRegenerate}
+      />
+    );
   }
 
   const day = view.plan.days.find(
@@ -64,7 +90,13 @@ export function PlanDaySection({
         standard={view.standard}
       />
       <View style={styles.meals}>
-        <MealGroup meals={day.meals} readOnly={past} />
+        <MealGroup
+          meals={day.meals}
+          readOnly={past}
+          busy={busy}
+          noticeOf={(slot) => noticeOf(day.date, slot)}
+          onSwap={(slot) => onSwap(day.date, slot)}
+        />
       </View>
       {past && <PastWeekFooter />}
     </View>

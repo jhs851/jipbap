@@ -68,8 +68,9 @@ export const fontScale = {
   dayRowMax: 1.3,
 } as const;
 
-/** 간격 (1.6). 4의 배수만 쓴다. */
+/** 간격 (1.6). 4의 배수만 쓴다. 예외는 xxxs 2 하나(요일 칸 안의 줄 사이에만). */
 export const space = {
+  xxxs: 2,
   xxs: 4,
   xs: 8,
   sm: 12,
@@ -90,12 +91,31 @@ export const size = {
   buttonLarge: 50,
   row: 44,
   weekNav: 44,
+  weekStatus: 32,
   dayCell: 68,
+  /** 요일 칸 날짜 원의 최소 지름. 지름 = max(24, 날짜 글자 줄 높이 + space.xxs) */
+  dateCircle: 24,
+  overviewRow: 56,
+  /** 초안 훑어보기 왼쪽 열 폭. 글자 배율을 곱한다 */
+  overviewDateColumn: 72,
   mealRow: 76,
   check: 24,
   moreButton: 32,
+  iconSmall: 13,
   iconButton: 20,
   iconState: 32,
+} as const;
+
+/** 테두리 두께 (1.6). 구분선은 StyleSheet.hairlineWidth이고 토큰이 아니다. */
+export const borderWidth = {
+  control: 1,
+  ring: 1.5,
+} as const;
+
+/** 로딩 뼈대의 폭 (1.6). 높이는 그 자리 글자의 줄 높이 × 글자 배율, 덩어리 자리는 계산식. */
+export const skeleton = {
+  lineWidth: 160,
+  dayStatusWidth: 24,
 } as const;
 
 /** 화면 폭에 따른 배치 (1.16, iPhone Duo). */

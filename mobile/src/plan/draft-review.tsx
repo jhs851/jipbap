@@ -13,9 +13,6 @@ import { SfSymbol } from "../ui/sf-symbol";
 import { useReduceMotion } from "../ui/use-reduce-motion";
 import { DraftReviewRow } from "./draft-review-row";
 
-/** 펼치기·접기 아이콘 크기 (2.4: 13). 1.15 토큰 목록에는 없는 값이다. */
-const CHEVRON_SIZE = 13;
-
 type DraftReviewProps = {
   days: readonly DayView[];
   expanded: boolean;
@@ -67,7 +64,7 @@ export function DraftReview({
         <Text style={[styles.title, { color: colors.ink }]}>초안 훑어보기</Text>
         <SfSymbol
           name={expanded ? "chevron.up" : "chevron.down"}
-          size={CHEVRON_SIZE}
+          size={size.iconSmall}
           color={colors.inkMuted}
         />
       </Pressable>

@@ -1,20 +1,31 @@
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
+import type { Slot } from "../../../domain/recipe.ts";
 import type { MealView } from "../../../domain/week-plan-view.ts";
 import { radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { MealRow } from "./meal-row";
+import type { Notice } from "./plan-notices-context";
 
 type MealGroupProps = {
   meals: readonly MealView[];
   readOnly: boolean;
+  busy: boolean;
+  noticeOf: (slot: Slot) => Notice | null;
+  onSwap: (slot: Slot) => void;
 };
 
 /**
  * 끼니 묶음 (docs/design-v2.md 2.6, 1.7 묶음 목록): 점심·간식·저녁 세 칸을 surface 바탕 둥근 사각형 하나에.
  * 칸 사이 구분선은 가장 얇은 선이고 글자 시작점(왼쪽 16)부터 오른쪽 끝까지.
  */
-export function MealGroup({ meals, readOnly }: MealGroupProps) {
+export function MealGroup({
+  meals,
+  readOnly,
+  busy,
+  noticeOf,
+  onSwap,
+}: MealGroupProps) {
   const colors = useColors();
   return (
     <View style={[styles.group, { backgroundColor: colors.surface }]}>
@@ -25,7 +36,13 @@ export function MealGroup({ meals, readOnly }: MealGroupProps) {
               style={[styles.separator, { backgroundColor: colors.line }]}
             />
           )}
-          <MealRow meal={meal} readOnly={readOnly} />
+          <MealRow
+            meal={meal}
+            readOnly={readOnly}
+            busy={busy}
+            notice={noticeOf(meal.slot)}
+            onSwap={() => onSwap(meal.slot)}
+          />
         </Fragment>
       ))}
     </View>

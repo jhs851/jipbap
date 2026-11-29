@@ -15,12 +15,35 @@ export function scrollContentYBelowHeader(
   headerHeight: number,
   gap: number,
   animated: boolean,
+  end?: ScrollEnd,
 ): void {
   if (scrollView === null) return;
   scrollView.measureInWindow((_x, top) => {
+    const target = top + contentY - (headerHeight + gap);
     scrollView.scrollTo({
-      y: top + contentY - (headerHeight + gap),
+      y: end === undefined ? target : Math.min(target, maxOffsetOf(end)),
       animated,
     });
   });
+}
+
+/**
+ * 스크롤 끝 (docs/design-v2.md 1.6 "스크롤 끝의 아래 여백", 2.4): 내용이 짧아 목표에 못 가면 끝에서 멈춘다.
+ * 끝은 iOS가 아래에 더한 여백(탭 바 높이 = 화면 안의 아래 안전 영역)까지 포함한 곳이라, 그 자리에서
+ * 마지막 덩어리의 아래 여백 24가 탭 바 위 끝에서 잡힌다.
+ * React Native의 scrollTo는 이 여백을 모르고 내용 높이에서 멈추므로(scrollToOverflowEnabled를 켜야 넘어간다),
+ * 끝을 직접 계산해 그 이상 가지 않게 한다.
+ */
+export type ScrollEnd = {
+  contentHeight: number;
+  viewportHeight: number;
+  bottomInset: number;
+};
+
+function maxOffsetOf({
+  contentHeight,
+  viewportHeight,
+  bottomInset,
+}: ScrollEnd): number {
+  return contentHeight + bottomInset - viewportHeight;
 }

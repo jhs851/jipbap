@@ -1,0 +1,30 @@
+# F2-05 1번(v1 F-04 1·2번)·2번: 월요일 점심 제육볶음이면 화요일 점심 교체 후보에 제육볶음이 없다. 후보를 고르면 바뀐다.
+# 칸 안에 교체 버튼이 늘 보이지 않고 "…" 메뉴에 있다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-05.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-05 1번 2번 끼니 교체
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "화 1( \\S+)?, 12월 1일 화요일.*"
+- assertVisible: '점심, 소고기 안심 \+ 밥, .*'
+- assertNotVisible: "교체"
+- tapOn: "점심 바꾸기"
+- tapOn: "교체"
+- extendedWaitUntil:
+    visible: "점심 교체"
+    timeout: 10000
+- assertVisible: '화 12.1 · 지금 메뉴: 소고기 안심 \+ 밥'
+- assertNotVisible: '제육볶음 \+ 밥, .*'
+- takeScreenshot: f2-05-1-sheet
+- tapOn:
+    id: "swap-candidate-.*"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "점심 교체"
+    timeout: 20000
+- assertNotVisible: '점심, 소고기 안심 \+ 밥, .*'
+- takeScreenshot: f2-05-1-swapped

@@ -5,15 +5,24 @@ import { PrimaryButton } from "../ui/primary-button";
 
 type EmptyWeekProps = {
   past: boolean;
-  /** 새로 짜기 (F2-04에서 단다) */
-  onRegenerate?: () => void;
+  /** 다른 저장이 진행 중이면 누를 수 없다 (2.7) */
+  disabled: boolean;
+  /** 짜는 중: 처리 중 표시 + "짜는 중…" (2.7) */
+  regenerating: boolean;
+  /** 새로 짜기: 확인 없이 바로 (2.7) */
+  onRegenerate: () => void;
 };
 
 /**
  * 식단 없는 주의 빈 화면 (docs/design-v2.md 2.10). 요약·끼니 자리에 온다.
  * 이번·미래 주는 주 버튼 "새로 짜기", 과거 주는 버튼이 없다.
  */
-export function EmptyWeek({ past, onRegenerate }: EmptyWeekProps) {
+export function EmptyWeek({
+  past,
+  disabled,
+  regenerating,
+  onRegenerate,
+}: EmptyWeekProps) {
   const colors = useColors();
   return (
     <View style={styles.container} testID="empty-week">
@@ -30,7 +39,13 @@ export function EmptyWeek({ past, onRegenerate }: EmptyWeekProps) {
       </Text>
       {!past && (
         <View style={styles.button}>
-          <PrimaryButton label="새로 짜기" onPress={onRegenerate} />
+          <PrimaryButton
+            label="새로 짜기"
+            busyLabel="짜는 중…"
+            busy={regenerating}
+            disabled={disabled}
+            onPress={onRegenerate}
+          />
         </View>
       )}
     </View>

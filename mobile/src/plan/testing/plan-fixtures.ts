@@ -25,11 +25,21 @@ type MealSpec =
   | "eat_out"
   | "skip";
 
+/** 교체 후보 하나 (서버의 swapCandidates). snackTo가 있으면 간식이 함께 바뀌는 후보 */
+export type CandidateSpec = {
+  name: string;
+  kcal: number;
+  proteinG: number;
+  staysMissed?: boolean;
+  snackTo?: string;
+};
+
 export type DaySpec = {
   lunch?: MealSpec;
   snack?: MealSpec;
   dinner?: MealSpec;
   verdict?: Partial<DayVerdict>;
+  candidates?: Partial<Record<Slot, readonly CandidateSpec[]>>;
 };
 
 const DEFAULT_MEALS: Record<Slot, MealSpec> = {
@@ -44,13 +54,50 @@ const NO_CARB_FAT = { carbG: null, fatG: null, estimated: false } as const;
 /** 평가(A3, B2-13). F2-03 화면은 쓰지 않으므로 평가 없음으로 둔다. */
 const NO_RATING = { rating: null, ratingLock: null } as const;
 
-let nextId = 1;
+/** 레시피 이름마다 같은 id (교체 요청의 recipeId로 다시 찾는다) */
+const recipeIds = new Map<string, number>();
+export function recipeIdOf(name: string): number {
+  const known = recipeIds.get(name);
+  if (known !== undefined) return known;
+  const id = recipeIds.size + 1;
+  recipeIds.set(name, id);
+  return id;
+}
+
+function candidateOf(candidate: CandidateSpec, snackFrom: MealSpec) {
+  const from =
+    typeof snackFrom === "string"
+      ? null
+      : { id: recipeIdOf(snackFrom.name), ...snackFrom };
+  return {
+    recipe: {
+      id: recipeIdOf(candidate.name),
+      name: candidate.name,
+      kcal: candidate.kcal,
+      proteinG: candidate.proteinG,
+    },
+    snackChange:
+      candidate.snackTo === undefined || from === null
+        ? null
+        : {
+            from,
+            to: {
+              id: recipeIdOf(candidate.snackTo),
+              name: candidate.snackTo,
+              kcal: 0,
+              proteinG: 0,
+            },
+          },
+    staysMissed: candidate.staysMissed ?? false,
+  };
+}
 
 function mealOf(
   date: string,
   slot: Slot,
   spec: MealSpec,
   past: boolean,
+  candidates: readonly ReturnType<typeof candidateOf>[] = [],
 ): MealView {
   if (typeof spec === "string") {
     return {
@@ -62,22 +109,30 @@ function mealOf(
       locked: past ? "past_week" : spec === "cheat" ? "cheat_cell" : null,
     };
   }
-  nextId += 1;
   return {
     date,
     slot,
     ...NO_RATING,
     kind: "recipe",
-    recipe: { id: nextId, ...spec },
+    recipe: { id: recipeIdOf(spec.name), ...spec },
     locked: past ? "past_week" : null,
-    swapCandidates: [],
+    swapCandidates: past ? [] : candidates,
     carbFat: NO_CARB_FAT,
   };
 }
 
 function dayOf(date: string, spec: DaySpec, past: boolean): DayView {
+  const snack = spec.snack ?? DEFAULT_MEALS.snack;
   const meals = (["lunch", "snack", "dinner"] as const).map((slot) =>
-    mealOf(date, slot, spec[slot] ?? DEFAULT_MEALS[slot], past),
+    mealOf(
+      date,
+      slot,
+      spec[slot] ?? DEFAULT_MEALS[slot],
+      past,
+      (spec.candidates?.[slot] ?? []).map((candidate) =>
+        candidateOf(candidate, snack),
+      ),
+    ),
   );
   const totals = meals.reduce(
     (sum, meal) =>

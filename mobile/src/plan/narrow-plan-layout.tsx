@@ -13,6 +13,9 @@ type NarrowPlanLayoutProps = {
   daySection: ReactNode;
   refreshing: boolean;
   onRefresh: () => void;
+  /** 스크롤 끝을 계산하려고 내용 높이와 보이는 높이를 알린다 (plan-scroll.ts) */
+  onContentHeight: (height: number) => void;
+  onViewportHeight: (height: number) => void;
 };
 
 /**
@@ -25,6 +28,8 @@ export function NarrowPlanLayout({
   daySection,
   refreshing,
   onRefresh,
+  onContentHeight,
+  onViewportHeight,
 }: NarrowPlanLayoutProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -33,6 +38,10 @@ export function NarrowPlanLayout({
       ref={scrollRef}
       testID="plan-screen"
       contentInsetAdjustmentBehavior="automatic"
+      // 탭 바 높이만큼의 아래 여백까지 코드로 스크롤할 수 있게 (끝은 plan-scroll.ts가 계산해 막는다)
+      scrollToOverflowEnabled
+      onContentSizeChange={(_width, height) => onContentHeight(height)}
+      onLayout={(event) => onViewportHeight(event.nativeEvent.layout.height)}
       style={{ backgroundColor: colors.canvas }}
       contentContainerStyle={{
         paddingLeft: insets.left,

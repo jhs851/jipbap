@@ -7,25 +7,33 @@ import { SfSymbol } from "../ui/sf-symbol";
 type MoreButtonProps = {
   /** `점심 바꾸기` */
   label: string;
-  onPress?: () => void;
+  onPress: () => void;
+  /** 다른 저장이 진행 중이면 누를 수 없는 모양 (2.7 "한 번에 하나") */
+  disabled: boolean;
 };
 
 /**
- * 끼니 칸의 "…" 단추 (docs/design-v2.md 1.7, 2.6): 지름 32 동그라미, 바탕 surfaceMuted, ellipsis 17 ink, 누르는 영역 44.
- * 메뉴(교체, 외식, 스킵)는 F2-05·F2-06에서 단다.
+ * 끼니 칸의 "…" 단추 모양 (docs/design-v2.md 1.7, 2.6): 지름 32 동그라미, 바탕 surfaceMuted, ellipsis 17 ink, 누르는 영역 44.
+ * 시스템 메뉴(@expo/ui)가 없는 빌드에서 쓰는 대신 그리기다 (meal-menu.tsx).
  */
-export function MoreButton({ label, onPress }: MoreButtonProps) {
+export function MoreButton({ label, onPress, disabled }: MoreButtonProps) {
   const colors = useColors();
   const slop = (size.hit - size.moreButton) / 2;
   return (
     <FadePressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       hitSlop={slop}
       style={[styles.circle, { backgroundColor: colors.surfaceMuted }]}
     >
-      <SfSymbol name="ellipsis" size={font.body.fontSize} color={colors.ink} />
+      <SfSymbol
+        name="ellipsis"
+        size={font.body.fontSize}
+        color={disabled ? colors.inkDisabled : colors.ink}
+      />
     </FadePressable>
   );
 }

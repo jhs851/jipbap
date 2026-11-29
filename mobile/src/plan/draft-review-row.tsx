@@ -11,6 +11,7 @@ import {
   font,
   fontScale,
   fontWeight,
+  size,
   space,
 } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -21,14 +22,6 @@ import {
   dayStatusKindOf,
 } from "./day-status";
 import { formatDayForReader, formatDayShort, SLOT_LABELS } from "./plan-format";
-
-/** 2.4의 값 가운데 1.15 토큰 목록에 없는 것 (보고에 적었다) */
-const ROW = {
-  /** 날 칸 최소 높이 */
-  minHeight: 56,
-  /** 왼쪽 열(날짜·상태) 폭 */
-  dateColumnWidth: 72,
-} as const;
 
 /** 메뉴 이름. 외식·스킵·치팅은 고정 낱말을 inkMuted로 (2.4) */
 function menuOf(meal: MealView | undefined): {
@@ -60,7 +53,8 @@ type DraftReviewRowProps = {
  */
 export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
   const colors = useColors();
-  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const scale = useWindowDimensions().fontScale;
+  const stacked = scale >= fontScale.stackAt;
   const kind = dayStatusKindOf(day.verdict);
   const lunch = menuOf(day.meals.find((meal) => meal.slot === "lunch"));
   const dinner = menuOf(day.meals.find((meal) => meal.slot === "dinner"));
@@ -85,7 +79,12 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
-      <View style={!stacked && styles.dateColumn}>
+      <View
+        style={
+          // 왼쪽 열 폭은 글자 배율을 곱한다. 1.5 이상은 두 열을 쌓으므로 쓰지 않는다 (2.4)
+          stacked ? null : { width: size.overviewDateColumn * scale }
+        }
+      >
         <Text style={[styles.date, { color: colors.ink }]}>
           {formatDayShort(day.date)}
         </Text>
@@ -114,13 +113,12 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: ROW.minHeight,
+    minHeight: size.overviewRow,
     flexDirection: "row",
     paddingVertical: space.xs,
     paddingHorizontal: space.md,
   },
   stacked: { flexDirection: "column" },
-  dateColumn: { width: ROW.dateColumnWidth },
   date: {
     ...font.subheadline,
     fontWeight: fontWeight.semibold,

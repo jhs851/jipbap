@@ -1,6 +1,6 @@
-import { requireOptionalNativeModule } from "expo";
 import { SymbolView } from "expo-symbols";
 import { Text } from "react-native";
+import { nativeAvailability } from "./native-availability";
 
 /** 이 앱이 쓰는 SF Symbols 이름 (docs/design-v2.md 1.8의 목록 안에서만). */
 export type SfSymbolName =
@@ -13,14 +13,15 @@ export type SfSymbolName =
   | "exclamationmark.triangle"
   | "exclamationmark.circle.fill"
   | "info.circle.fill"
-  | "checkmark.circle.fill";
+  | "checkmark.circle.fill"
+  | "xmark";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
  * 2026-11-29의 개발용·시뮬레이터 빌드에는 없다 (그 뒤에 package.json에 더했다). 새 EAS 빌드를 설치하면 true가 된다.
  * 없는 빌드에서 SymbolView를 그리면 "Unimplemented component" 상자가 나오므로 그리지 않는다.
  */
-const symbolsAvailable = requireOptionalNativeModule("SymbolModule") !== null;
+const symbolsAvailable = nativeAvailability.symbols;
 
 /**
  * 새 빌드 전까지 보이는 임시 글자. 명세의 아이콘이 아니다 (보고에 적었다). 새 빌드를 설치하면 쓰이지 않는다.
@@ -36,6 +37,7 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "exclamationmark.circle.fill": "!",
   "info.circle.fill": "i",
   "checkmark.circle.fill": "✓",
+  xmark: "×",
 };
 
 type SfSymbolProps = {

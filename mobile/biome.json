@@ -24,7 +24,11 @@
         "noReactNativeRawText": {
           "level": "error",
           "options": {
-            "skip": ["NativeTabs.Trigger.Label"]
+            "skip": [
+              "NativeTabs.Trigger.Label",
+              "Stack.Toolbar.Button",
+              "Stack.Toolbar.MenuAction"
+            ]
           }
         }
       },

@@ -26,6 +26,15 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 - `EXPO_PUBLIC_`이 붙은 값은 앱 안에 그대로 들어가 누구나 볼 수 있다. 비밀 값은 넣지 않는다.
 - 개발용 빌드의 서버 주소: `mobile/.env.example`을 `mobile/.env.local`로 복사하고 `EXPO_PUBLIC_API_BASE_URL=http://<맥의 이름>.local:3000`을 넣는다(맥의 이름은 시스템 설정 > 일반 > 공유 > 로컬 호스트 이름). 루트에서 `pnpm dev`를 띄운다. 아이폰과 맥이 같은 와이파이여야 한다.
 
+## 지금 쓰는 빌드
+
+| 빌드 | 언제 | 들어 있는 네이티브 모듈 (새로 더한 것) | 받는 곳 |
+|---|---|---|---|
+| 개발용 (아이폰) | 2026-11-29 (F2-04·F2-05 앞) | expo-symbols(SF Symbols), @expo/ui(시스템 메뉴) | EAS 빌드 `db69c87a-d840-46ec-8fcb-9d3e1f5eaa06` |
+| 시뮬레이터 (Maestro) | 같은 날 | 같다 | EAS 빌드 `4a6ea612-76b7-468d-90a5-9e90e5ea40f6` |
+
+네이티브 모듈(새 `expo-*` 패키지, `app.json`의 plugins·infoPlist)을 바꾸면 두 빌드를 다시 만든다. JS만 바꾸면 그대로 쓴다.
+
 ## 개발용 빌드를 아이폰에 설치하는 순서 (심바)
 
 처음 한 번만 하는 것:
@@ -47,8 +56,15 @@ F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E
 
 1. E2E용 DB: `pnpm e2e:db` (따로 띄워 둔다)
 2. 서버: `pnpm build` 뒤 `DATABASE_URL=… DATABASE_URL_SESSION=… E2E_TODAY=2026-12-06 pnpm start --port 3100` (주소 값은 `db/e2e/server-env.ts`, 흐름마다 오늘이 다르면 그 흐름 파일 머리말을 본다)
-3. 시작 상태: `node e2e/app-prepare/f2-03.ts`
+3. 시작 상태: 흐름마다 `e2e/app-prepare/`의 같은 번호 스크립트 (예: `node e2e/app-prepare/f2-03.ts`)
 4. `maestro test mobile/.maestro/f2-03-1-2.yaml` (흐름마다 3번부터 다시)
+
+| 흐름 | 시작 상태 스크립트 | 서버의 오늘 |
+|---|---|---|
+| `f2-01-tabs.yaml` | 필요 없음 | - |
+| `f2-03-1-2.yaml`, `f2-03-3-5.yaml` | `e2e/app-prepare/f2-03.ts` | 2026-12-06 |
+| `f2-04-1-3.yaml` | `e2e/app-prepare/f2-04.ts` | 2026-12-06 |
+| `f2-05-1-2.yaml` | `e2e/app-prepare/f2-05.ts` | 2026-12-06 |
 
 ### 네이티브가 그대로일 때 새 빌드 없이 JS만 바꾼 시뮬레이터 앱 만들기
 

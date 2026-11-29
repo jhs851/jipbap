@@ -2,12 +2,18 @@
  * 식단 화면 테스트의 가짜 서버. 앱이 부르는 두 API만 흉내 낸다:
  * `GET /api/week-to-show` (docs/api-v2.md 3장, 판단은 v1 domain 함수 그대로)와 `GET /api/weeks/{weekStart}/plan` (4.1).
  */
-import { weekStartOf } from "../../../../domain/date.ts";
+import { weekDates, weekStartOf } from "../../../../domain/date.ts";
+import type { Slot } from "../../../../domain/recipe.ts";
 import {
   resolveDayToShow,
   resolveWeekToShow,
 } from "../../../../domain/week-to-show.ts";
-import { makeWeekPlanView, type WeekSpec } from "./plan-fixtures";
+import {
+  type DaySpec,
+  makeWeekPlanView,
+  recipeIdOf,
+  type WeekSpec,
+} from "./plan-fixtures";
 
 export const BASE_URL = "http://plan-test.local";
 
@@ -20,6 +26,12 @@ export type FakeServer = {
   failWeekToShow: boolean;
   /** 있으면 응답을 이 약속이 풀릴 때까지 미룬다 (로딩 상태를 보기 위해) */
   hold: Promise<void> | null;
+  /** 쓰기 API가 500을 낸다 */
+  failWrites: boolean;
+  /** 쓰기 API가 이 사유로 거절한다 */
+  refuseWith: string | null;
+  /** 새로 짜기가 돌려줄 기준을 못 맞춘 날 수 */
+  missedDayCount: number;
   calls: string[];
 };
 
@@ -37,50 +49,146 @@ export function createFakeServer(today: string): FakeServer {
     failPlan: false,
     failWeekToShow: false,
     hold: null,
+    failWrites: false,
+    refuseWith: null,
+    missedDayCount: 0,
     calls: [],
   };
 }
 
 export function installFakeServer(server: FakeServer): void {
   process.env.EXPO_PUBLIC_API_BASE_URL = BASE_URL;
-  globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    server.calls.push(`${url.pathname}${url.search}`);
-    if (server.hold !== null) await server.hold;
-    if (url.pathname === "/api/week-to-show") {
-      if (server.failWeekToShow)
-        return json(500, { ok: false, reason: "unexpected" });
-      const params = url.searchParams;
-      const weekStart = resolveWeekToShow({
-        weekInUrl: params.get("week"),
-        pickedOn: params.get("pickedOn"),
-        today: server.today,
-      });
-      const day = resolveDayToShow({
-        weekStart,
-        dayInUrl: params.get("day"),
-        pickedOn: params.get("pickedOn"),
-        today: server.today,
-      });
-      return json(200, { ok: true, today: server.today, weekStart, day });
-    }
-    const match = /^\/api\/weeks\/([\d-]+)\/plan$/.exec(url.pathname);
-    if (match !== null) {
-      if (server.failPlan)
-        return json(500, { ok: false, reason: "unexpected" });
-      const weekStart = match[1] ?? "";
-      return json(200, {
-        ok: true,
-        view: makeWeekPlanView(
+  globalThis.fetch = jest.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? "GET";
+      server.calls.push(`${method} ${url.pathname}${url.search}`);
+      if (server.hold !== null) await server.hold;
+      if (url.pathname === "/api/week-to-show") {
+        if (server.failWeekToShow)
+          return json(500, { ok: false, reason: "unexpected" });
+        const params = url.searchParams;
+        const weekStart = resolveWeekToShow({
+          weekInUrl: params.get("week"),
+          pickedOn: params.get("pickedOn"),
+          today: server.today,
+        });
+        const day = resolveDayToShow({
           weekStart,
-          server.today,
-          server.weeks[weekStart] ?? null,
-        ),
-      });
-    }
-    return json(404, { ok: false, reason: "unknown_endpoint" });
-  }) as typeof fetch;
+          dayInUrl: params.get("day"),
+          pickedOn: params.get("pickedOn"),
+          today: server.today,
+        });
+        return json(200, { ok: true, today: server.today, weekStart, day });
+      }
+      if (method !== "GET") {
+        if (server.failWrites)
+          return json(500, { ok: false, reason: "unexpected" });
+        if (server.refuseWith !== null) {
+          return json(200, { ok: false, reason: server.refuseWith });
+        }
+        return json(200, write(server, method, url.pathname, init?.body));
+      }
+      const match = /^\/api\/weeks\/([\d-]+)\/plan$/.exec(url.pathname);
+      if (match !== null) {
+        if (server.failPlan)
+          return json(500, { ok: false, reason: "unexpected" });
+        const weekStart = match[1] ?? "";
+        return json(200, {
+          ok: true,
+          view: makeWeekPlanView(
+            weekStart,
+            server.today,
+            server.weeks[weekStart] ?? null,
+          ),
+        });
+      }
+      return json(404, { ok: false, reason: "unknown_endpoint" });
+    },
+  ) as typeof fetch;
 }
+
+/** 쓰기 API 흉내: 새로 짜기, 확정, 교체 (docs/api-v2.md 4.2~4.4) */
+function write(
+  server: FakeServer,
+  method: string,
+  path: string,
+  body: BodyInit | null | undefined,
+): unknown {
+  const regenerate = /^\/api\/weeks\/([\d-]+)\/plan\/regenerate$/.exec(path);
+  if (method === "POST" && regenerate !== null) {
+    const weekStart = regenerate[1] ?? "";
+    const previous = server.weeks[weekStart];
+    server.weeks[weekStart] = { status: "draft", days: previous?.days };
+    return { ok: true, missedDayCount: server.missedDayCount };
+  }
+  const confirm = /^\/api\/weeks\/([\d-]+)\/plan\/confirm$/.exec(path);
+  if (method === "POST" && confirm !== null) {
+    const weekStart = confirm[1] ?? "";
+    const previous = server.weeks[weekStart];
+    if (previous === null || previous === undefined) {
+      return { ok: false, reason: "no_plan" };
+    }
+    server.weeks[weekStart] = { ...previous, status: "confirmed" };
+    return { ok: true };
+  }
+  const swap = /^\/api\/meals\/([\d-]+)\/(lunch|snack|dinner)\/recipe$/.exec(
+    path,
+  );
+  if (method === "PUT" && swap !== null) {
+    const date = swap[1] ?? "";
+    const slot = (swap[2] ?? "lunch") as Slot;
+    const { recipeId } = JSON.parse(String(body)) as { recipeId: number };
+    const weekStart = weekStartOf(date);
+    const week = server.weeks[weekStart];
+    const index = weekDates(weekStart).indexOf(date);
+    const day = week?.days?.[index] ?? {};
+    const candidate = day.candidates?.[slot]?.find(
+      (option) => recipeIdOf(option.name) === recipeId,
+    );
+    if (week === null || week === undefined || candidate === undefined) {
+      return { ok: false, reason: "not_a_candidate" };
+    }
+    const oldSnack = typeof day.snack === "object" ? day.snack : DEFAULT_SNACK;
+    const nextDay: DaySpec = {
+      ...day,
+      [slot]: {
+        name: candidate.name,
+        kcal: candidate.kcal,
+        proteinG: candidate.proteinG,
+      },
+      ...(candidate.snackTo === undefined
+        ? {}
+        : { snack: { name: candidate.snackTo, kcal: 340, proteinG: 50 } }),
+    };
+    server.weeks[weekStart] = {
+      ...week,
+      days: { ...week.days, [index]: nextDay },
+    };
+    return {
+      ok: true,
+      snackChange:
+        candidate.snackTo === undefined
+          ? null
+          : {
+              from: { id: recipeIdOf(oldSnack.name), ...oldSnack },
+              to: {
+                id: recipeIdOf(candidate.snackTo),
+                name: candidate.snackTo,
+                kcal: 340,
+                proteinG: 50,
+              },
+            },
+    };
+  }
+  return { ok: false, reason: "unknown_endpoint" };
+}
+
+const DEFAULT_SNACK = {
+  name: "셰이크 2스쿱 + 바나나",
+  kcal: 340,
+  proteinG: 50,
+};
 
 export function thisWeekOf(server: FakeServer): string {
   return weekStartOf(server.today);

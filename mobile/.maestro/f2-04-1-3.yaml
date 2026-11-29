@@ -1,0 +1,50 @@
+# F2-04 1번(v1 F-03 1~4번)·3번: 식단 없는 주의 새로 짜기, 초안 새로 짜기(경고창), 확정, 확정 뒤 새로 짜기 못 함, 장보기로.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts` (mobile/README.md)
+# 2번(진동)은 시뮬레이터에 진동이 없어 실기기 확인이다.
+appId: com.jhs851.jipbap
+name: F2-04 1번 3번 새로 짜기와 확정
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+- assertVisible: "이 주는 아직 식단이 없습니다"
+# 막대 단추는 식단이 없으면 없다
+- assertNotVisible: "확정"
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "이번 주, 초안"
+    timeout: 30000
+- assertVisible: "초안 훑어보기"
+- takeScreenshot: f2-04-1-generated
+# 초안 새로 짜기: 식단 메뉴 → 새로 짜기 → 경고창
+- tapOn: "식단 메뉴"
+- tapOn: "새로 짜기"
+- assertVisible: "식단을 새로 짤까요?"
+- assertVisible: "지금 초안의 메뉴가 모두 바뀝니다. 외식·스킵으로 표시한 끼니는 그대로 남습니다."
+- takeScreenshot: f2-04-1-alert
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "이번 주, 초안"
+    timeout: 30000
+# 3번: 확정은 오른쪽 위 하나. 누르면 훑어보기가 사라진다
+- tapOn: "확정"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- assertVisible: "확정했습니다. 장보기 목록이 만들어졌습니다."
+- assertNotVisible: "초안 훑어보기"
+- takeScreenshot: f2-04-3-confirmed
+# 확정된 주: 새로 짜기는 누를 수 없다
+- tapOn: "식단 메뉴"
+- assertVisible:
+    text: "새로 짜기.*"
+    enabled: false
+- takeScreenshot: f2-04-1-menu-disabled
+- tapOn:
+    point: 50%, 50%
+# 장보기로 가면 장보기 탭
+- tapOn: "장보기"
+- assertVisible:
+    id: "shopping-screen"

@@ -1,0 +1,105 @@
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import type { SwapCandidateView } from "../../../domain/week-plan-view.ts";
+import { font, fontWeight, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { SfSymbol } from "../ui/sf-symbol";
+import { formatNutrition, forReader } from "./plan-format";
+
+type SwapCandidateRowProps = {
+  candidate: SwapCandidateView;
+  /** 기준 벗어남인 날: 판정 줄을 붙인다 (2.8) */
+  showJudgement: boolean;
+  saving: boolean;
+  disabled: boolean;
+  onPress: () => void;
+};
+
+/**
+ * 교체 후보 한 줄 (docs/design-v2.md 2.8): 이름, 영양, (기준 벗어남인 날) 판정 줄, (간식이 함께 바뀌면) 간식 줄.
+ * 줄 전체가 누르는 영역이고, 누르면 확인 없이 바로 저장한다. 저장 중에는 오른쪽 끝에 처리 중 표시.
+ */
+export function SwapCandidateRow({
+  candidate,
+  showJudgement,
+  saving,
+  disabled,
+  onPress,
+}: SwapCandidateRowProps) {
+  const colors = useColors();
+  const { recipe, snackChange, staysMissed } = candidate;
+  const nutrition = formatNutrition(recipe.kcal, recipe.proteinG);
+  const judgement = staysMissed ? "! 넣어도 기준 벗어남" : "✓ 넣으면 기준 충족";
+  const snackLine =
+    snackChange === null ? null : `간식도 함께 바뀜 → ${snackChange.to.name}`;
+  const readerParts = [recipe.name, nutrition];
+  if (showJudgement) readerParts.push(judgement.slice(2));
+  if (snackLine !== null) readerParts.push(snackLine);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={forReader(readerParts.join(", "))}
+      accessibilityState={{ disabled, busy: saving }}
+      disabled={disabled}
+      onPress={onPress}
+      testID={`swap-candidate-${recipe.id}`}
+      style={({ pressed }) => [
+        styles.row,
+        pressed && { backgroundColor: colors.surfaceMuted },
+      ]}
+    >
+      <View style={styles.text}>
+        <Text style={[styles.name, { color: colors.ink }]}>{recipe.name}</Text>
+        <Text style={[styles.detail, { color: colors.inkMuted }]}>
+          {nutrition}
+        </Text>
+        {showJudgement && (
+          <Text
+            style={[
+              styles.judgement,
+              { color: staysMissed ? colors.warn : colors.ok },
+            ]}
+          >
+            {judgement}
+          </Text>
+        )}
+        {snackLine !== null && (
+          <View style={styles.snack}>
+            <SfSymbol
+              name="info.circle.fill"
+              size={font.footnote.fontSize}
+              color={colors.warn}
+            />
+            <Text style={[styles.snackText, { color: colors.warn }]}>
+              {snackLine}
+            </Text>
+          </View>
+        )}
+      </View>
+      {saving && <ActivityIndicator accessibilityLabel="저장 중" />}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: size.hit,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  text: { flex: 1 },
+  name: { ...font.headline },
+  detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },
+  judgement: { ...font.subheadline, fontWeight: fontWeight.semibold },
+  snack: { flexDirection: "row", alignItems: "flex-start", gap: space.xxs },
+  snackText: { ...font.footnote, flex: 1 },
+});
