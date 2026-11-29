@@ -1,0 +1,49 @@
+/* 작은 창 (design-v2 20.9): 폭 320, 안쪽 16. 값은 tokens.css만 쓴다 */
+html,
+body {
+  margin: 0;
+  background: var(--jipbap-surface);
+  color: var(--jipbap-ink);
+  font-family: var(--jipbap-font-family);
+}
+
+.popup {
+  width: 320px;
+  padding: var(--jipbap-space-md);
+}
+
+.popup-title {
+  margin: 0;
+  font-size: var(--jipbap-body-size);
+  line-height: var(--jipbap-body-line);
+  font-weight: 600;
+}
+
+/* 제목과 본문 사이는 명세 없음: 앱 빈 화면(2.10)의 8을 따랐다 */
+.popup-body {
+  margin: var(--jipbap-space-xs) 0 0;
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* "주 버튼 모양" (design-v2 1.7): 폭 전체, 높이 50, 바탕 accent, 글자 onAccent 17/600, 모서리 ext.radius.control. 위 간격은 앱 빈 화면의 24 */
+.popup-button {
+  margin-top: var(--jipbap-space-lg);
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: var(--jipbap-radius-control);
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  font: inherit;
+  font-size: var(--jipbap-title-size);
+  line-height: var(--jipbap-title-line);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.popup-button:focus-visible {
+  outline: 2px solid var(--jipbap-accent);
+  outline-offset: 2px;
+}

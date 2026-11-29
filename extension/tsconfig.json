@@ -1,0 +1,10 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "erasableSyntaxOnly": true,
+    // WXT 기본은 켜져 있지만, 타입을 가져오는 domain/은 루트 설정(꺼짐)에 맞춰 쓰여 있다.
+    // 켜 두면 domain/ 파일이 이 검사에서 오류가 난다 (mobile/tsconfig.json도 이 값을 켜지 않는다).
+    "noUncheckedIndexedAccess": false
+  }
+}

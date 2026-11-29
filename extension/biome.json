@@ -1,0 +1,82 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "root": true,
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!**/*.md", "!.output", "!.wxt"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noNestedComponentDefinitions": "error"
+      },
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noReactForwardRef": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "pg": "확장은 DB에 접속하지 않는다. 서버의 앱용 API(docs/api-v2.md)를 부른다.",
+              "drizzle-orm": "확장은 DB에 접속하지 않는다. 서버의 앱용 API(docs/api-v2.md)를 부른다.",
+              "server-only": "서버 전용 코드는 확장에 들어오지 않는다.",
+              "next": "확장은 Next.js를 쓰지 않는다."
+            },
+            "patterns": [
+              {
+                "group": [
+                  "**/db/**",
+                  "**/data/**",
+                  "**/app/api/**",
+                  "**/mobile/**",
+                  "next/**"
+                ],
+                "message": "확장은 서버 코드(db/, data/, app/api/)와 앱(mobile/)을 import하지 않는다. domain/의 타입과 날짜 함수만 쓴다 (docs/stack-v2.md 쿠팡 확장 절 E.3). E2E(e2e/, playwright.config.ts)만 db/e2e/의 준비 함수를 쓴다."
+              }
+            ]
+          }
+        }
+      }
+    },
+    "domains": {
+      "react": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["e2e/**", "playwright.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ],
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 packages:
   - mobile
+  - extension
 
 allowBuilds:
   "@parcel/watcher": false

@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { activeTabStatusOf, isCoupangUrl } from "./tab-status.ts";
+
+describe("F2-28 6번 · design-v2 20.9: 아이콘을 눌렀을 때의 안내", () => {
+  it.each([
+    ["https://www.example.com/", null, "not-coupang"],
+    [undefined, null, "not-coupang"],
+    ["https://www.coupang.com/vp/products/1", "failed", "failed"],
+    ["https://www.coupang.com/np/checkout", "hidden", "hidden"],
+    ["https://www.coupang.com/", null, "not-coupang"],
+  ] as const)("%s (%s) → %s", (url, status, expected) => {
+    expect(activeTabStatusOf(url, status)).toBe(expected);
+  });
+
+  it("쿠팡 주소는 www.coupang.com 출처만", () => {
+    expect(isCoupangUrl("https://www.coupang.com/np/search?q=x")).toBe(true);
+    expect(isCoupangUrl("https://m.coupang.com/")).toBe(false);
+    expect(isCoupangUrl("https://www.coupang.com.evil.example/")).toBe(false);
+    expect(isCoupangUrl("not a url")).toBe(false);
+  });
+});

@@ -1,0 +1,439 @@
+/*
+ * 끼워 넣은 목록의 모양 (docs/design-v2.md 20.2~20.4, 20.8, 20.10). 그림자 DOM 안에만 들어간다.
+ * 값은 tokens.css의 --jipbap- 토큰만 쓴다. 숫자를 바로 쓴 곳은 명세에 그 숫자가 적힌 부품 크기다(손잡이 안 간격 2·4, 판 머리 48 등).
+ * 명세에 없는 값을 쓴 곳은 "명세 없음"이라고 적었다 (F2-28 보고에 모아 올린다).
+ */
+/* 글꼴·글자색은 :host가 아니라 맨 바깥 div에 준다. :host는 `all: initial !important`로 지워 두었고,
+   !important라 :host에 다시 주는 값이 지는다 (2026-11-30 가짜 페이지에서 확인) */
+.overlay {
+  font-family: var(--jipbap-font-family);
+  color: var(--jipbap-ink);
+  font-size: var(--jipbap-body-size);
+  line-height: var(--jipbap-body-line);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+p,
+h2,
+h3,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--jipbap-accent);
+  outline-offset: 2px;
+}
+
+/* ---- 손잡이 (20.2) ---- */
+
+.handle-area {
+  position: fixed;
+  right: 0;
+  top: var(--jipbap-handle-top);
+  z-index: var(--jipbap-z-index);
+  display: flex;
+  align-items: center;
+  gap: var(--jipbap-space-xs);
+}
+
+.handle {
+  width: var(--jipbap-handle-width);
+  height: var(--jipbap-handle-height);
+  border-radius: var(--jipbap-radius-box) 0 0 var(--jipbap-radius-box);
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.handle-label {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  font-weight: 600;
+}
+
+.handle-count {
+  margin-top: var(--jipbap-space-xxxs);
+  min-height: var(--jipbap-small-line);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 손잡이 왼쪽 말풍선 (20.2 좁은 창). 꼬리는 오른쪽 가운데에서 손잡이를 가리킨다 */
+.bubble {
+  position: relative;
+  max-width: 280px;
+  padding: var(--jipbap-space-sm);
+  background: var(--jipbap-surface);
+  border: 1px solid var(--jipbap-line);
+  border-radius: var(--jipbap-radius-box);
+  box-shadow: var(--jipbap-panel-shadow);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--jipbap-surface);
+  border-top: 1px solid var(--jipbap-line);
+  border-right: 1px solid var(--jipbap-line);
+  transform: rotate(45deg);
+}
+
+/* ---- 판 (20.2·20.3) ---- */
+
+.panel {
+  position: fixed;
+  right: 0;
+  top: var(--jipbap-panel-top);
+  bottom: var(--jipbap-panel-bottom);
+  z-index: var(--jipbap-z-index);
+  width: var(--jipbap-panel-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--jipbap-surface);
+  border: 1px solid var(--jipbap-line);
+  border-right: 0;
+  border-radius: var(--jipbap-radius-panel) 0 0 var(--jipbap-radius-panel);
+  box-shadow: var(--jipbap-panel-shadow);
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform var(--jipbap-duration-slide) ease,
+    visibility 0s linear 0s;
+}
+
+.panel-hidden {
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform var(--jipbap-duration-slide) ease,
+    visibility 0s linear var(--jipbap-duration-slide);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel-hidden {
+    transition: none;
+  }
+}
+
+.head {
+  height: 48px;
+  padding: 0 var(--jipbap-space-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+
+.head-title {
+  font-size: var(--jipbap-title-size);
+  line-height: var(--jipbap-title-line);
+  font-weight: 600;
+}
+
+.round-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--jipbap-surface-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.week-row {
+  height: 40px;
+  margin: 0 var(--jipbap-space-md);
+  background: var(--jipbap-canvas);
+  border-radius: var(--jipbap-radius-box);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.week-button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  font-size: var(--jipbap-title-size);
+  line-height: var(--jipbap-title-line);
+  border-radius: var(--jipbap-radius-control);
+  transition: background var(--jipbap-duration-hover);
+}
+
+.week-button:hover {
+  background: var(--jipbap-surface-muted);
+}
+
+.week-line {
+  flex: 1;
+  text-align: center;
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts {
+  margin: var(--jipbap-space-xs) var(--jipbap-space-md) 0;
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+/* 결과 알림 (20.7·20.8). 안쪽 여백은 명세 없음: 말풍선의 안쪽 12를 따랐다 */
+.notice {
+  margin: var(--jipbap-space-xs) var(--jipbap-space-md) 0;
+  padding: var(--jipbap-space-sm);
+  border: 1px solid;
+  border-radius: var(--jipbap-radius-box);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--jipbap-space-xs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  flex: none;
+}
+
+.notice-danger {
+  background: var(--jipbap-danger-bg);
+  border-color: var(--jipbap-danger);
+  color: var(--jipbap-danger);
+}
+
+.notice-text {
+  flex: 1;
+}
+
+.notice-close {
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  flex: none;
+}
+
+.text-button {
+  margin-top: var(--jipbap-space-xxs);
+  color: var(--jipbap-accent);
+  font-weight: 600;
+}
+
+/* 5번부터 판 안에서 스크롤. 끝에 닿아도 쿠팡 페이지로 넘어가지 않는다 */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--jipbap-space-md);
+}
+
+.guide {
+  margin: var(--jipbap-space-sm) var(--jipbap-space-md) 0;
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* 안내 줄 뒤 구분선. 위아래 여백은 명세 없음: 카테고리 제목의 위 16이 간격을 맡는다 */
+.divider {
+  margin: var(--jipbap-space-sm) 0 0;
+  border: 0;
+  border-top: 1px solid var(--jipbap-line);
+}
+
+.category-title {
+  margin: var(--jipbap-space-md) var(--jipbap-space-md) var(--jipbap-space-xxs);
+  font-size: var(--jipbap-body-size);
+  line-height: var(--jipbap-body-line);
+  font-weight: 600;
+}
+
+/* ---- 품목 줄 (20.4) ---- */
+
+.item {
+  min-height: 56px;
+  padding: 10px var(--jipbap-space-xs) 10px var(--jipbap-space-md);
+  border-bottom: 1px solid var(--jipbap-line);
+}
+
+.item-first {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--jipbap-space-xs);
+}
+
+.item-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.item-amount {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  flex: none;
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  padding: var(--jipbap-space-xxxs) var(--jipbap-space-xs);
+  border: 1px solid var(--jipbap-line-strong);
+  border-radius: 999px;
+}
+
+.item-second {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 집에 있음 (20.3 7번, 20.4) ---- */
+
+/* 제목 줄의 위아래 여백은 명세 없음: 카테고리 제목과 같게 위 16 아래 4 */
+.home-toggle {
+  width: 100%;
+  margin-top: var(--jipbap-space-md);
+  padding: 0 var(--jipbap-space-md) var(--jipbap-space-xxs);
+  display: flex;
+  align-items: center;
+  gap: var(--jipbap-space-xxs);
+  font-weight: 600;
+  color: var(--jipbap-ink-muted);
+}
+
+.home-item {
+  min-height: 40px;
+  padding: 0 var(--jipbap-space-xs) 0 var(--jipbap-space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--jipbap-space-xs);
+  color: var(--jipbap-ink-muted);
+  border-bottom: 1px solid var(--jipbap-line);
+}
+
+.home-check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.home-amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 빈 화면·오류 (20.8) ---- */
+
+/* 제목 → 본문 → 단추 사이는 명세 없음: 앱 빈 화면(2.10)의 8·24를 따랐다 */
+.message {
+  padding: var(--jipbap-space-xl) var(--jipbap-space-md);
+  text-align: center;
+}
+
+.message-title {
+  font-weight: 600;
+}
+
+.message-body {
+  margin-top: var(--jipbap-space-xs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* 다시 시도: 높이 36, 바탕 surfaceMuted, 글자 accent. 좌우 안쪽과 모서리는 명세 없음: 저장 칸 버튼의 12·8을 따랐다 */
+.retry-button {
+  margin-top: var(--jipbap-space-lg);
+  height: 36px;
+  padding: 0 var(--jipbap-space-sm);
+  border-radius: var(--jipbap-radius-control);
+  background: var(--jipbap-surface-muted);
+  color: var(--jipbap-accent);
+  font-weight: 600;
+}
+
+/* ---- 읽는 중 뼈대 (20.8) ---- */
+
+.skeleton {
+  padding: var(--jipbap-space-md);
+}
+
+.skeleton-counts,
+.skeleton-row {
+  background: var(--jipbap-surface-muted);
+  border-radius: var(--jipbap-radius-control);
+  animation: jipbap-blink 1.2s ease-in-out infinite;
+}
+
+.skeleton-counts {
+  width: 200px;
+  height: 18px;
+}
+
+.skeleton-row {
+  height: 56px;
+  margin-top: var(--jipbap-space-xs);
+}
+
+@keyframes jipbap-blink {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-counts,
+  .skeleton-row {
+    animation: none;
+  }
+}
