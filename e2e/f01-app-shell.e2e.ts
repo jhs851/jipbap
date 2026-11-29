@@ -199,11 +199,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto(screen.path);
         await expectScreen(page, screen);
 
-        // 설정의 상시 재고 추가 선택 칸은 안내 글자 "품목 고르기"를 ink-disabled로 보인다. design.md 1.3은 안내 글자를
-        // 대비 기준 예외로 두지만 axe는 잰다. e2e/f10-settings.e2e.ts와 같이 빼고 검사한다 (F-10 fe 보고, designer 확인 대기)
-        const { violations } = await new AxeBuilder({ page })
-          .exclude('select[aria-label="상시 재고에 추가할 품목"]')
-          .analyze();
+        const { violations } = await new AxeBuilder({ page }).analyze();
 
         expect(violations, `${screen.tab} 화면`).toEqual([]);
       }

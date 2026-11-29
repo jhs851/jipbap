@@ -18,6 +18,7 @@ interface SelectFieldProps {
 /**
  * 선택 칸 (docs/design.md 1.6): 입력 칸과 같은 모양에 오른쪽 화살표(chevron-down 16). 네이티브 선택 요소다.
  * 화살표는 글자 아이콘과 같은 16px로 두고 칸 오른쪽 여백 16 안에 놓는다.
+ * 처음 값은 모두 value ""다 (주 단백질·카테고리·단위의 `고르기`, 재료의 `재료 고르기`).
  */
 export function SelectField({
   id,
@@ -45,7 +46,8 @@ export function SelectField({
           aria-describedby={error === undefined ? undefined : errorId}
           value={value}
           onChange={(event) => onChange(event.currentTarget.value)}
-          className={`${controlClass(error !== undefined)} appearance-none pr-12`}
+          // 처음 값(value "": `고르기`, `재료 고르기`)이면 ink-muted다 (1.3). 펼친 목록의 항목은 ink로 둔다
+          className={`${controlClass(error !== undefined)} appearance-none pr-12 *:text-ink ${value === "" ? "text-ink-muted" : "text-ink"}`}
         >
           {children}
         </select>

@@ -1,6 +1,12 @@
 "use client";
 
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  useLayoutEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import type { IngredientCategory } from "@/domain/ingredient";
 import type {
   ShoppingCategoryView,
@@ -70,6 +76,10 @@ const CATEGORY_TITLES: Record<IngredientCategory, string> = {
  *
  * 품목이 다른 묶음으로 옮겨지면 체크박스가 새로 그려져 포커스를 잃는다. 키보드로 이어 쓸 수 있게
  * 옮겨진 자리의 같은 체크박스로 포커스를 옮긴다 (화면은 스크롤하지 않는다).
+ *
+ * 화면을 떠나면(하단 탭, 뒤로 가기) 카드 안의 저장 실패 문구를 지운다 (1.9 "화면을 떠나면의 뜻"). Next가 떠난 화면을
+ * 숨겨 두었다(Activity) 돌아오면 그대로 보이므로 숨겨질 때 도는 정리 함수에서 비운다. "열어봄" 표시는 브라우저에 기억하는
+ * 값이라 남는다 (3.4).
  */
 export function ShoppingListBoard({
   weekStart,
@@ -85,6 +95,10 @@ export function ShoppingListBoard({
   const coupang = useOpenedCoupang(weekStart, today);
   // 다음에 새로 그려질 때 포커스를 줄 체크박스의 재료 id
   const focusAfterMove = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    return () => setNotices(new Map());
+  }, []);
 
   const toBuy = shownCategories
     .map((group) => ({

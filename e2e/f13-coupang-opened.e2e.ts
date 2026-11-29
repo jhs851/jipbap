@@ -170,6 +170,24 @@ test('F-13 3번: "열어봄"을 단 뒤 새로고침해도 목살 카드의 표�
   await expect(openedLinks(page)).toHaveCount(1);
 });
 
+test('fe 공통 (1.9): 하단 탭으로 떠났다 돌아와도 "열어봄" 표시는 남는다', async ({
+  context,
+  page,
+}) => {
+  await insertE2eWeekPlan(WEEK_1130);
+  await page.goto("/shopping");
+  await openAndComeBack(context, page, coupangLink(page, "목살"));
+  await expectOpened(page, "목살");
+
+  const tabs = page.getByRole("navigation", { name: "주요 화면" });
+  await tabs.getByRole("link", { name: "설정" }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await tabs.getByRole("link", { name: "장보기" }).click();
+  await expect(page).toHaveURL(/\/shopping/);
+  await expectOpened(page, "목살");
+  await expect(openedLinks(page)).toHaveCount(1);
+});
+
 test('F-13 4번: "열어봄"인 목살은 살 목록에 그대로 있고 "집에 있음" 체크와 개수 줄이 바뀌지 않는다', async ({
   context,
   page,

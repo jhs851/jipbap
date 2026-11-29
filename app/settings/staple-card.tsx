@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import type {
   SetStapleIngredientResult,
   StapleSettingsView,
@@ -33,6 +33,7 @@ type StapleTarget = "add" | number;
  * - 저장은 한 번에 하나씩: 진행 중에는 이 카드의 추가·해제 버튼을 모두 누를 수 없다.
  * - 실패 문구는 추가는 추가 줄 아래, 해제는 그 품목 줄 아래에 나온다. 선택 칸에 골라 둔 값은 그대로 남는다.
  * - 성공하면 해제한 줄이나 누른 추가 버튼이 사라지거나 누를 수 없게 되므로, 키보드 포커스를 선택 칸으로 옮긴다.
+ * - 화면을 떠나면 실패 문구와 선택 칸에 골라 둔 값을 버린다 (1.9. 숨겨질 때 도는 정리 함수, settings-form.tsx와 같다).
  */
 export function StapleCard({ view }: StapleCardProps) {
   const [selectedId, setSelectedId] = useState("");
@@ -45,6 +46,13 @@ export function StapleCard({ view }: StapleCardProps) {
   const selectRef = useRef<HTMLSelectElement>(null);
 
   const locked = busyTarget !== null;
+
+  useLayoutEffect(() => {
+    return () => {
+      setSelectedId("");
+      setNotice(null);
+    };
+  }, []);
 
   function noticeAt(target: StapleTarget): PlanNotice | null {
     return notice !== null && notice.target === target ? notice.notice : null;
@@ -108,8 +116,8 @@ export function StapleCard({ view }: StapleCardProps) {
               aria-label="상시 재고에 추가할 품목"
               value={selectedId}
               onChange={(event) => setSelectedId(event.currentTarget.value)}
-              // 품목을 고르기 전에는 안내 글자(품목 고르기)라 ink-disabled다 (1.3)
-              className={`${fieldClass(false)} appearance-none ${selectedId === "" ? "text-ink-disabled" : "text-ink"}`}
+              // 품목을 고르기 전의 처음 값(품목 고르기)은 ink-muted다 (1.3)
+              className={`${fieldClass(false)} appearance-none ${selectedId === "" ? "text-ink-muted" : "text-ink"}`}
             >
               <option value="" disabled>
                 품목 고르기

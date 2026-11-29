@@ -1,7 +1,7 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { Settings } from "@/domain/settings";
 import type {
   SaveSettingsResult,
@@ -47,9 +47,13 @@ const FIELD_ORDER: readonly SettingsField[] = [
  *   항목 문구는 입력하는 도중에 지우지 않고 다시 저장할 때 다시 검사한다 (4.4와 같은 모양).
  * - 예상 못 한 오류면 버튼 아래에 1.9의 문구만 나오고 항목 아래에는 아무것도 붙지 않는다. 입력하던 값은 그대로다 (V5).
  * - "저장했습니다."는 값을 다시 고치기 시작하면 사라진다.
+ * - 화면을 떠나면(하단 탭, 뒤로 가기) 알림 줄, 항목 오류, 저장하지 않은 입력값을 버린다 (1.9 "화면을 떠나면의 뜻").
+ *   Next는 떠난 화면을 지우지 않고 숨겨 두었다(Activity) 돌아오면 그대로 보이므로, 숨겨질 때 도는 정리 함수에서 비운다
+ *   (node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md).
  */
 export function SettingsForm({ settings }: SettingsFormProps) {
-  const [values, setValues] = useState(() => toFormValues(settings));
+  // null이면 저장된 값(settings) 그대로다. 입력을 고치기 시작하면 그 값을 담는다
+  const [edited, setEdited] = useState<SettingsFormValues | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<PlanNotice | null>(null);
   const [isSaving, startSaving] = useTransition();
@@ -57,6 +61,16 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   const proteinRef = useRef<HTMLInputElement>(null);
   const weekdayRef = useRef<HTMLSelectElement>(null);
   const slotRef = useRef<HTMLInputElement>(null);
+
+  const values = edited ?? toFormValues(settings);
+
+  useLayoutEffect(() => {
+    return () => {
+      setEdited(null);
+      setErrors({});
+      setNotice(null);
+    };
+  }, []);
 
   function errorOf(field: SettingsField): string | null {
     const code = errors[field];
@@ -67,7 +81,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
     field: K,
     value: SettingsFormValues[K],
   ) {
-    setValues((current) => ({ ...current, [field]: value }));
+    setEdited({ ...values, [field]: value });
     if (notice?.tone === "done") setNotice(null);
   }
 
@@ -83,7 +97,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
 
   function showResult(result: SaveSettingsResult | UnexpectedFailure) {
     if (result.ok) {
-      setValues(toFormValues(result.settings));
+      setEdited(toFormValues(result.settings));
       setErrors({});
       setNotice(SETTINGS_SAVED_NOTICE);
       return;
@@ -118,9 +132,10 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   }
 
   return (
+    // 덩어리(카드, 안내 상자, 저장 버튼) 사이 16, 저장 버튼과 그 알림 줄 사이 8 (5.1)
     <form
       noValidate
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         save();
@@ -173,17 +188,19 @@ export function SettingsForm({ settings }: SettingsFormProps) {
           판정됩니다.
         </span>
       </p>
-      <button
-        type="submit"
-        className={`${PRIMARY_BUTTON} w-full`}
-        disabled={isSaving}
-        aria-busy={isSaving}
-      >
-        {isSaving ? <BusyLabel>저장 중…</BusyLabel> : "저장"}
-      </button>
-      {notice !== null && (
-        <AlertLine tone={notice.tone}>{notice.text}</AlertLine>
-      )}
+      <div className="flex flex-col gap-2">
+        <button
+          type="submit"
+          className={`${PRIMARY_BUTTON} w-full`}
+          disabled={isSaving}
+          aria-busy={isSaving}
+        >
+          {isSaving ? <BusyLabel>저장 중…</BusyLabel> : "저장"}
+        </button>
+        {notice !== null && (
+          <AlertLine tone={notice.tone}>{notice.text}</AlertLine>
+        )}
+      </div>
     </form>
   );
 }

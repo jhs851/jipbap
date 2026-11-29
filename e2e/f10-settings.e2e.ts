@@ -386,6 +386,83 @@ test("fe 공통: 상시 재고 추가·해제가 실패하면 그 자리에 저�
   await expect(releaseButton(page, "단백질 파우더")).toBeVisible();
 });
 
+/** 하단 탭으로 장보기에 갔다가 설정으로 돌아온다. 떠난 화면은 숨겨진 채 남아 있다가 다시 보인다 (Activity) */
+async function leaveAndReturn(page: Page) {
+  const tabs = page.getByRole("navigation", { name: "주요 화면" });
+  await tabs.getByRole("link", { name: "장보기" }).click();
+  await expect(page).toHaveURL(/\/shopping/);
+  await tabs.getByRole("link", { name: "설정" }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await expect(kcalInput(page)).toBeVisible();
+}
+
+test("fe 공통 (1.9): 하단 탭으로 떠났다 돌아오면 알림 줄, 항목 오류, 저장하지 않은 입력값, 추가 선택 칸이 처음 상태다", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+
+  // 완료 알림은 떠나면 사라진다
+  await saveNutrition(page, "2000", "165");
+  await expect(main(page).getByRole("status")).toHaveText("저장했습니다.");
+  await leaveAndReturn(page);
+  await expect(main(page).getByText("저장했습니다.")).toHaveCount(0);
+  await expect(kcalInput(page)).toHaveValue("2000");
+
+  // 거절된 입력과 그 오류, 저장하지 않은 치팅밀, 골라 둔 추가 품목은 떠나면 저장된 값과 처음 값으로 돌아간다
+  await saveNutrition(page, "0", "401");
+  await expect(main(page).getByRole("alert")).toHaveText(
+    "입력을 확인해 주세요.",
+  );
+  await tapLabel(slotChoice(page, "저녁"));
+  await addSelect(page).selectOption({ label: "양파" });
+  await leaveAndReturn(page);
+  await expect(kcalInput(page)).toHaveValue("2000");
+  await expect(proteinInput(page)).toHaveValue("165");
+  await expect(kcalInput(page)).not.toHaveAttribute("aria-invalid", "true");
+  await expect(proteinInput(page)).not.toHaveAttribute("aria-invalid", "true");
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+  await expect(slotChoice(page, "점심")).toBeChecked();
+  await expect(addSelect(page).locator("option:checked")).toHaveText(
+    "품목 고르기",
+  );
+  await expect(addButton(page)).toBeDisabled();
+});
+
+test("fe 공통 (1.9): 상시 재고 저장 실패 문구는 하단 탭으로 떠났다 돌아오면 사라진다", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const restore = await failSaves(page);
+  await releaseButton(page, "단백질 파우더").click();
+  await expect(stapleRow(page, "단백질 파우더").getByRole("alert")).toHaveText(
+    SAVE_FAILED,
+  );
+  await restore();
+
+  await leaveAndReturn(page);
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+  await expect(releaseButton(page, "단백질 파우더")).toBeVisible();
+});
+
+test("fe 공통 (1.3): 추가 줄 선택 칸의 처음 값은 ink-muted이고, 품목을 고르면 ink다", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const colorOf = (token: string) =>
+    page.evaluate((name) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(--color-${name})`;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, token);
+
+  await expect(addSelect(page)).toHaveCSS("color", await colorOf("ink-muted"));
+  await addSelect(page).selectOption({ label: "양파" });
+  await expect(addSelect(page)).toHaveCSS("color", await colorOf("ink"));
+});
+
 test("fe 공통: 키보드(Enter, Space, 화살표)로 값을 고치고 저장하며, 끼니를 화살표로 고르고 해제를 누를 수 있다. 포커스 테두리가 보인다", async ({
   page,
 }) => {
@@ -452,14 +529,9 @@ for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`fe 공통: 설정 화면 접근성 자동 검사 (${colorScheme === "dark" ? "어두운" : "밝은"} 화면)`, () => {
     test.use({ colorScheme });
 
-    /**
-     * 추가 줄의 선택 칸은 고르기 전에 안내 글자 "품목 고르기"를 ink-disabled로 보인다. design.md 1.3은 안내 글자를
-     * 대비 기준 예외로 두지만 axe는 선택 칸의 글자도 대비를 잰다. 그래서 그 선택 칸만 빼고 검사한다 (fe 보고에 적음).
-     */
+    // 추가 줄 선택 칸의 처음 값 "품목 고르기"도 ink-muted라 대비 검사에서 빼지 않는다 (design.md 1.3)
     function axe(page: Page) {
-      return new AxeBuilder({ page }).exclude(
-        'select[aria-label="상시 재고에 추가할 품목"]',
-      );
+      return new AxeBuilder({ page });
     }
 
     test("평소 화면과 입력 오류가 난 화면에서 axe 위반이 없다", async ({

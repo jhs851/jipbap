@@ -60,7 +60,7 @@ export function TextField({
           inputMode={inputMode}
           maxLength={maxLength}
           autoComplete="off"
-          className={`${controlClass(error !== undefined)} tabular-nums ${unit === undefined ? "" : "pr-12"}`}
+          className={`${controlClass(error !== undefined)} text-ink tabular-nums ${unit === undefined ? "" : "pr-12"}`}
         />
         {unit !== undefined && (
           <span

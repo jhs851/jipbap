@@ -17,7 +17,8 @@ export async function SettingsScreen() {
   ]);
 
   return (
-    <div className="flex flex-col gap-2 pb-6">
+    // 덩어리 사이 16, 상시 재고 카드 아래 24를 두고 하단 탭이 시작된다 (5.1)
+    <div className="flex flex-col gap-4 pb-6">
       <SettingsForm settings={settings} />
       <StapleCard view={stapleView} />
     </div>

@@ -391,6 +391,29 @@ test("fe 공통 (V5, 3.5): 저장이 실패하면 원래 자리와 상태로 돌
   await allowAgain();
 });
 
+test("fe 공통 (1.9): 카드 안의 저장 실패 문구는 하단 탭으로 떠났다 돌아오면 사라진다", async ({
+  page,
+}) => {
+  await insertE2eWeekPlan(WEEK_1130);
+  await page.goto("/shopping");
+
+  const allowSaves = await failSaves(page);
+  await tap(checkbox(page, "목살"));
+  await expect(cardIn(page, "단백질", "목살").getByRole("alert")).toHaveText(
+    SAVE_FAILED,
+  );
+  await allowSaves();
+
+  const tabs = page.getByRole("navigation", { name: "주요 화면" });
+  await tabs.getByRole("link", { name: "설정" }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await tabs.getByRole("link", { name: "장보기" }).click();
+  await expect(page).toHaveURL(/\/shopping/);
+  await expect(checkbox(page, "목살")).toBeVisible();
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+  await expect(checkbox(page, "목살")).not.toBeChecked();
+});
+
 test("fe 공통: 집에 있음 카드는 최소 높이 56이고, 이름이 길거나 알림이 붙어도 체크박스는 첫 줄 자리에 있다 (3.5)", async ({
   page,
 }) => {
