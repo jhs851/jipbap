@@ -368,6 +368,7 @@ describe("B-23 9번 (B-18 11·12번, 2026-11-29 결정): 상시 재고로 추가
       errors: [],
       lineErrors: [{ line: 1, field: "amount", code: "required" }],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     });
 
     await setStaple("양파", false);

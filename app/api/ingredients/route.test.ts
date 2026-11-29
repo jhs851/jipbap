@@ -39,3 +39,18 @@ describe("GET /api/ingredients (B2-07 6번이 쓰는 폼용 재료 목록)", () 
     ).toBe(true);
   });
 });
+
+describe("B2-26 1번: 폼용 재료 목록의 영양 값과 출처", () => {
+  it("재료마다 nutrition(기준 분량 포함)과 nutritionSource가 온다. 값이 없는 재료는 null이다 (0이 아니다)", async () => {
+    const body: RecipeFormIngredientsSuccess = await (
+      await GET(apiRequest("GET", "/api/ingredients"))
+    ).json();
+
+    for (const ingredient of body.view) {
+      expect(ingredient, ingredient.name).toHaveProperty("nutrition");
+      expect(ingredient, ingredient.name).toHaveProperty("nutritionSource");
+    }
+    const kimchi = body.view.find((ingredient) => ingredient.name === "김치");
+    expect(kimchi).toMatchObject({ nutrition: null });
+  });
+});

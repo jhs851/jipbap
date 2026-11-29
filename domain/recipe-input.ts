@@ -15,6 +15,13 @@ import {
   type IngredientCategory,
   type IngredientUnit,
 } from "./ingredient.ts";
+import {
+  type IngredientNutrition,
+  NUTRITION_FIELDS,
+  NUTRITION_LIMITS,
+  NUTRITION_SOURCE_MAX_LENGTH,
+  type NutritionField,
+} from "./ingredient-nutrition.ts";
 import { MAIN_PROTEINS, type MainProtein, SLOTS, type Slot } from "./recipe.ts";
 
 /** 레시피 이름의 최대 글자 수 (docs/design.md 4.3). */
@@ -92,6 +99,16 @@ export type CarbFatField = "carbG" | "fatG";
 
 export type CarbFatFieldError = { field: CarbFatField; code: RecipeErrorCode };
 
+/**
+ * 새 재료 줄의 영양 칸 오류 (v2 1-D, B2-26). v1 RecipeLineField와 따로 둔다 (carbFatErrors와 같은 이유: 웹 폼의 문구 표).
+ * field: kcal·proteinG·carbG·fatG 또는 출처 nutritionSource.
+ */
+export type RecipeLineNutritionError = {
+  line: number;
+  field: NutritionField | "nutritionSource";
+  code: RecipeErrorCode;
+};
+
 export type RecipeLineError = {
   /** 재료 줄의 번호. 보낸 ingredients 배열의 번호 그대로다 (0부터). */
   line: number;
@@ -143,6 +160,18 @@ export type RecipeLineInput =
       /** 비우면 재료 이름이 검색어가 된다 (Q10). */
       coupangQuery: string | null;
       amount: string | number | null;
+      /**
+       * 새 재료의 기준 분량당 영양 (v2 1-D, B2-26). g 재료는 100 g당, 그 밖은 1단위당. 네 값을 다 넣거나 다 비운다.
+       * 생략하거나 null이면 값 없음. 기존 재료 줄에는 이 항목이 없다: 기존 재료의 영양 값은 앱에서 바꾸지 않는다 (Q58 B).
+       */
+      nutrition?: {
+        kcal: string | number | null;
+        proteinG: string | number | null;
+        carbG: string | number | null;
+        fatG: string | number | null;
+      } | null;
+      /** 영양 값의 출처 글 (예: "직접 입력"). 비워도 된다. 영양 값이 없으면 저장하지 않는다. */
+      nutritionSource?: string | null;
     };
 
 /** 검증에 쓰는 기존 재료. data/가 DB에서 읽어 넘긴다 (화면의 RecipeFormIngredient도 이 모양을 포함한다). */
@@ -169,6 +198,10 @@ export type ParsedRecipeLine =
       unit: IngredientUnit;
       coupangQuery: string;
       amount: number;
+      /** 기준 분량당 영양. 값 없음이면 null. */
+      nutrition: IngredientNutrition | null;
+      /** 출처 글. 영양 값이 없거나 비웠으면 null. */
+      nutritionSource: string | null;
     };
 
 export type ParsedRecipe = {
@@ -190,11 +223,13 @@ export type ParseRecipeResult =
       errors: RecipeFieldError[];
       lineErrors: RecipeLineError[];
       carbFatErrors: CarbFatFieldError[];
+      lineNutritionErrors: RecipeLineNutritionError[];
     };
 
 /**
- * 입력 거절. errors는 레시피 항목, lineErrors는 재료 줄, carbFatErrors는 탄수·지방 칸(v2, B2-10)의 오류다.
- * 셋 중 하나는 비어 있지 않다. 비어 있어도 항목은 늘 있다 (빈 배열).
+ * 입력 거절. errors는 레시피 항목, lineErrors는 재료 줄, carbFatErrors는 탄수·지방 칸(v2, B2-10),
+ * lineNutritionErrors는 새 재료 줄의 영양 칸(v2, B2-26)의 오류다.
+ * 넷 중 하나는 비어 있지 않다. 비어 있어도 항목은 늘 있다 (빈 배열).
  */
 export type RecipeInputRefusal = {
   ok: false;
@@ -202,6 +237,7 @@ export type RecipeInputRefusal = {
   errors: RecipeFieldError[];
   lineErrors: RecipeLineError[];
   carbFatErrors: CarbFatFieldError[];
+  lineNutritionErrors: RecipeLineNutritionError[];
 };
 
 /**
@@ -326,6 +362,70 @@ function readCoupangQuery(value: unknown, name: string): Parsed<string> {
   return { ok: true, value: value.trim() };
 }
 
+/** 영양 값 하나: 0 이상, 상한 이하, 소수 둘째 자리까지. */
+function readNutritionValue(value: unknown, max: number): Parsed<number> {
+  const number = toNumber(value);
+  if (number === undefined) return fail("required");
+  if (!Number.isFinite(number)) return fail("not_number");
+  if (number < 0 || number > max) return fail("out_of_range");
+  const scaled = number * 10 ** NUTRITION_LIMITS.decimals;
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-9) return fail("too_precise");
+  return { ok: true, value: number };
+}
+
+/**
+ * 새 재료 줄의 영양 값과 출처 (B2-26). 네 값이 모두 비었으면 값 없음(null)이고, 일부만 있으면 빈 칸이 required다.
+ * 영양 값이 없으면 출처는 저장하지 않는다.
+ */
+function readNewIngredientNutrition(item: Record<string, unknown>):
+  | { ok: true; nutrition: IngredientNutrition | null; source: string | null }
+  | {
+      ok: false;
+      errors: {
+        field: NutritionField | "nutritionSource";
+        code: RecipeErrorCode;
+      }[];
+    } {
+  const raw = recordOf(item.nutrition);
+  if (NUTRITION_FIELDS.every((field) => isBlank(raw[field]))) {
+    return { ok: true, nutrition: null, source: null };
+  }
+  const errors: {
+    field: NutritionField | "nutritionSource";
+    code: RecipeErrorCode;
+  }[] = [];
+  const values: Partial<IngredientNutrition> = {};
+  for (const field of NUTRITION_FIELDS) {
+    const max =
+      field === "kcal" ? NUTRITION_LIMITS.kcal : NUTRITION_LIMITS.grams;
+    const parsed = readNutritionValue(raw[field], max);
+    if (parsed.ok) values[field] = parsed.value;
+    else errors.push({ field, code: parsed.code });
+  }
+  let source: string | null = null;
+  const rawSource = item.nutritionSource;
+  if (!isBlank(rawSource)) {
+    if (typeof rawSource !== "string") {
+      errors.push({ field: "nutritionSource", code: "not_text" });
+    } else if ([...rawSource.trim()].length > NUTRITION_SOURCE_MAX_LENGTH) {
+      errors.push({ field: "nutritionSource", code: "too_long" });
+    } else {
+      source = rawSource.trim();
+    }
+  }
+  if (errors.length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    nutrition: {
+      kcal: values.kcal ?? 0,
+      proteinG: values.proteinG ?? 0,
+      carbG: values.carbG ?? 0,
+      fatG: values.fatG ?? 0,
+    },
+    source,
+  };
+}
+
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
@@ -395,6 +495,7 @@ export function parseRecipeInput(
   const usedIds = new Set<number>();
   const usedNewNames = new Set<string>();
   const lines: ParsedRecipeLine[] = [];
+  const lineNutritionErrors: RecipeLineNutritionError[] = [];
 
   rawLines.forEach((rawLine: unknown, line) => {
     const before = lineErrors.length;
@@ -424,6 +525,12 @@ export function parseRecipeInput(
       if (!query.ok) lineError("coupangQuery", query.code);
       const amount = readAmount(item.amount);
       if (!amount.ok) lineError("amount", amount.code);
+      const nutrition = readNewIngredientNutrition(item);
+      if (!nutrition.ok) {
+        for (const error of nutrition.errors) {
+          lineNutritionErrors.push({ line, ...error });
+        }
+      }
 
       if (
         lineErrors.length === before &&
@@ -431,7 +538,8 @@ export function parseRecipeInput(
         category.ok &&
         unit.ok &&
         query.ok &&
-        amount.ok
+        amount.ok &&
+        nutrition.ok
       ) {
         lines.push({
           kind: "new",
@@ -440,6 +548,8 @@ export function parseRecipeInput(
           unit: unit.value,
           coupangQuery: query.value,
           amount: amount.value,
+          nutrition: nutrition.nutrition,
+          nutritionSource: nutrition.source,
         });
       }
       return;
@@ -492,6 +602,7 @@ export function parseRecipeInput(
     errors.length > 0 ||
     lineErrors.length > 0 ||
     carbFatErrors.length > 0 ||
+    lineNutritionErrors.length > 0 ||
     !slot.ok ||
     !name.ok ||
     !kcal.ok ||
@@ -499,7 +610,13 @@ export function parseRecipeInput(
     !carbG.ok ||
     !fatG.ok
   ) {
-    return { ok: false, errors, lineErrors, carbFatErrors };
+    return {
+      ok: false,
+      errors,
+      lineErrors,
+      carbFatErrors,
+      lineNutritionErrors,
+    };
   }
   return {
     ok: true,
@@ -514,4 +631,116 @@ export function parseRecipeInput(
       lines,
     },
   };
+}
+
+/** 재료로 계산(B2-27)에 넘길 줄 하나: 이름, 단위, 분량(없으면 null), 기준 분량당 영양(없으면 null). */
+export type NutritionEstimateLine = {
+  name: string;
+  unit: IngredientUnit | null;
+  amount: number | null;
+  nutrition: IngredientNutrition | null;
+};
+
+/** 재료로 계산의 입력 검사에 쓰는 기존 재료: 영양 값을 함께 가진다. */
+export type KnownIngredientWithNutrition = KnownIngredient & {
+  nutrition: IngredientNutrition | null;
+};
+
+export type ParseNutritionEstimateResult =
+  | { ok: true; lines: NutritionEstimateLine[] }
+  | {
+      ok: false;
+      lineErrors: RecipeLineError[];
+      lineNutritionErrors: RecipeLineNutritionError[];
+    };
+
+/**
+ * 재료로 계산(B2-27)의 입력 검사. input은 { ingredients: RecipeLineInput[] }로, 레시피 폼의 재료 줄 그대로다.
+ * 레시피 저장(parseRecipeInput)과 같은 줄 규칙을 쓰되, 계산에 필요한 것만 본다:
+ * - 기존 재료 줄: 재료 id, 분량 (단위가 없는 재료는 분량 없음). 영양 값은 DB 값이다 (보낸 값이 있어도 쓰지 않는다, Q58 B).
+ * - 새 재료 줄: 이름, 단위, 분량, 아직 저장하지 않은 영양 값 (B2-27 4번). 이름 겹침·카테고리·검색어는 보지 않는다 (저장이 아니므로).
+ * 재료가 0개면 빈 목록이다 (합계 0).
+ */
+export function parseNutritionEstimateInput(
+  input: unknown,
+  known: readonly KnownIngredientWithNutrition[],
+): ParseNutritionEstimateResult {
+  const raw = recordOf(input);
+  const rawLines = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+  const knownById = new Map(known.map((item) => [item.id, item]));
+  const lineErrors: RecipeLineError[] = [];
+  const lineNutritionErrors: RecipeLineNutritionError[] = [];
+  const lines: NutritionEstimateLine[] = [];
+
+  rawLines.forEach((rawLine: unknown, line) => {
+    const before = lineErrors.length + lineNutritionErrors.length;
+    const lineError = (field: RecipeLineField, code: RecipeErrorCode) => {
+      lineErrors.push({ line, field, code });
+    };
+    const item = recordOf(rawLine);
+
+    if (item.kind === "new") {
+      const name = readRequiredText(item.name);
+      if (!name.ok) lineError("newName", name.code);
+      const unit = readChoice(item.unit, INGREDIENT_UNITS);
+      if (!unit.ok) lineError("unit", unit.code);
+      const amount = readAmount(item.amount);
+      if (!amount.ok) lineError("amount", amount.code);
+      const nutrition = readNewIngredientNutrition(item);
+      if (!nutrition.ok) {
+        for (const error of nutrition.errors) {
+          lineNutritionErrors.push({ line, ...error });
+        }
+      }
+      if (
+        lineErrors.length + lineNutritionErrors.length === before &&
+        name.ok &&
+        unit.ok &&
+        amount.ok &&
+        nutrition.ok
+      ) {
+        lines.push({
+          name: name.value,
+          unit: unit.value,
+          amount: amount.value,
+          nutrition: nutrition.nutrition,
+        });
+      }
+      return;
+    }
+
+    const id = readIngredientId(
+      item.kind === "existing" ? item.ingredientId : null,
+    );
+    if (!id.ok) {
+      lineError("ingredient", id.code);
+      return;
+    }
+    const ingredient = knownById.get(id.value);
+    if (ingredient === undefined) {
+      lineError("ingredient", "unknown_ingredient");
+      return;
+    }
+    let amount: number | null = null;
+    if (ingredient.unit === null) {
+      if (!isBlank(item.amount)) lineError("amount", "not_allowed");
+    } else {
+      const parsed = readAmount(item.amount);
+      if (parsed.ok) amount = parsed.value;
+      else lineError("amount", parsed.code);
+    }
+    if (lineErrors.length + lineNutritionErrors.length === before) {
+      lines.push({
+        name: ingredient.name,
+        unit: ingredient.unit,
+        amount,
+        nutrition: ingredient.nutrition,
+      });
+    }
+  });
+
+  if (lineErrors.length > 0 || lineNutritionErrors.length > 0) {
+    return { ok: false, lineErrors, lineNutritionErrors };
+  }
+  return { ok: true, lines };
 }

@@ -3,6 +3,11 @@
  * data/recipes.ts가 DB에서 읽은 값을 이 함수로 화면용으로 고른다 (R1). 클라이언트 컴포넌트도 타입을 가져다 쓸 수 있다.
  */
 import type { IngredientCategory, IngredientUnit } from "./ingredient.ts";
+import {
+  type IngredientNutrition,
+  type NutritionBasis,
+  nutritionBasisOf,
+} from "./ingredient-nutrition.ts";
 import { type MainProtein, SLOTS, type Slot } from "./recipe.ts";
 
 /** 목록의 레시피 한 줄 (docs/design.md 4.1). */
@@ -53,6 +58,13 @@ export type RecipeFormIngredient = {
   noAmount: boolean;
   /** 지금 쿠팡 검색어 (`쿠팡 검색어: 돼지 목살 구이용`). */
   coupangQuery: string;
+  /**
+   * 기준 분량당 영양 (v2 1-D, B2-26). 값이 없으면 null("값 없음", 0이 아니다). 웹 화면은 읽지 않는다.
+   * basis는 기준 분량이다: g 재료는 { amount: 100, unit: "g" }, 그 밖은 { amount: 1, unit }. 단위가 없는 5개는 늘 null이다.
+   */
+  nutrition: (IngredientNutrition & { basis: NutritionBasis }) | null;
+  /** 영양 값의 출처 글. 없으면 null. */
+  nutritionSource: string | null;
 };
 
 /** 수정 폼에 채울 레시피의 재료 줄 하나. */
@@ -100,16 +112,26 @@ export function buildRecipeFormIngredients(
     category: IngredientCategory;
     unit: IngredientUnit | null;
     coupangQuery: string;
+    nutrition: IngredientNutrition | null;
+    nutritionSource: string | null;
   }[],
 ): RecipeFormIngredient[] {
   return rows
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      unit: row.unit,
-      noAmount: row.unit === null,
-      coupangQuery: row.coupangQuery,
-    }))
+    .map((row) => {
+      const basis = nutritionBasisOf(row.unit);
+      return {
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        unit: row.unit,
+        noAmount: row.unit === null,
+        coupangQuery: row.coupangQuery,
+        nutrition:
+          basis === null || row.nutrition === null
+            ? null
+            : { ...row.nutrition, basis },
+        nutritionSource: row.nutritionSource,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 }

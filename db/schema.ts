@@ -27,6 +27,10 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
 } from "../domain/ingredient.ts";
+import {
+  NUTRITION_LIMITS,
+  NUTRITION_SOURCE_MAX_LENGTH,
+} from "../domain/ingredient-nutrition.ts";
 import { MEAL_RATINGS, RATEABLE_SLOTS } from "../domain/meal-rating.ts";
 import { PLAN_ITEM_KINDS, PLAN_STATUSES } from "../domain/plan.ts";
 import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
@@ -89,6 +93,30 @@ export const ingredients = pgTable(
     // 살 수 있는 묶음 크기 목록 (단위 기준). 계란 {10,15}, 두부 {1}, 현미밥 {1}.
     // null이면 필요량 그대로 산다. 올림 계산은 B-16.
     packSize: integer("pack_size").array(),
+    // v2 1-D 재료 영양 (B2-26). 기준 분량(g 재료 100 g, 그 밖 1단위)당 값. 네 값은 다 있거나 다 없다.
+    // 단위가 없는 재료는 갖지 않는다. 식단 생성·장보기에는 쓰지 않는다 (domain/ingredient-nutrition.ts).
+    nutritionKcal: numeric("nutrition_kcal", {
+      precision: 8,
+      scale: 2,
+      mode: "number",
+    }),
+    nutritionProteinG: numeric("nutrition_protein_g", {
+      precision: 8,
+      scale: 2,
+      mode: "number",
+    }),
+    nutritionCarbG: numeric("nutrition_carb_g", {
+      precision: 8,
+      scale: 2,
+      mode: "number",
+    }),
+    nutritionFatG: numeric("nutrition_fat_g", {
+      precision: 8,
+      scale: 2,
+      mode: "number",
+    }),
+    // 영양 값의 출처 글 (예: 식약처 표준데이터 항목과 날짜, "직접 입력"). 값이 없으면 보통 비어 있다.
+    nutritionSource: text("nutrition_source"),
   },
   (table) => [
     unique("ingredients_name_unique").on(table.name),
@@ -105,6 +133,23 @@ export const ingredients = pgTable(
     check(
       "ingredients_pack_size_check",
       sql`${table.packSize} is null or (${table.unit} is not null and cardinality(${table.packSize}) > 0)`,
+    ),
+    // 영양 네 값은 다 있거나 다 없다
+    check(
+      "ingredients_nutrition_all_or_none_check",
+      sql`(${table.nutritionKcal} is null) = (${table.nutritionProteinG} is null) and (${table.nutritionKcal} is null) = (${table.nutritionCarbG} is null) and (${table.nutritionKcal} is null) = (${table.nutritionFatG} is null)`,
+    ),
+    check(
+      "ingredients_nutrition_unit_check",
+      sql`${table.unit} is not null or ${table.nutritionKcal} is null`,
+    ),
+    check(
+      "ingredients_nutrition_range_check",
+      sql`${table.nutritionKcal} is null or (${table.nutritionKcal} between 0 and ${sql.raw(String(NUTRITION_LIMITS.kcal))} and ${table.nutritionProteinG} between 0 and ${sql.raw(String(NUTRITION_LIMITS.grams))} and ${table.nutritionCarbG} between 0 and ${sql.raw(String(NUTRITION_LIMITS.grams))} and ${table.nutritionFatG} between 0 and ${sql.raw(String(NUTRITION_LIMITS.grams))})`,
+    ),
+    check(
+      "ingredients_nutrition_source_length_check",
+      sql`char_length(${table.nutritionSource}) <= ${sql.raw(String(NUTRITION_SOURCE_MAX_LENGTH))}`,
     ),
   ],
 ).enableRLS();

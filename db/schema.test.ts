@@ -97,6 +97,11 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "recipes.carb_g",
     "recipes.fat_g",
     "recipes.carb_fat_estimated",
+    "ingredients.nutrition_kcal",
+    "ingredients.nutrition_protein_g",
+    "ingredients.nutrition_carb_g",
+    "ingredients.nutrition_fat_g",
+    "ingredients.nutrition_source",
     "settings.daily_carb_g",
     "settings.daily_fat_g",
   ];

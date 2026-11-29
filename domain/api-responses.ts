@@ -29,6 +29,7 @@ import type {
   SetRecipeActiveResult,
   UpdateRecipeResult,
 } from "./recipe-input.ts";
+import type { EstimateRecipeNutritionResult } from "./recipe-nutrition.ts";
 import type {
   RecipeEditView,
   RecipeFormIngredient,
@@ -276,3 +277,9 @@ export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
 
 /** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). */
 export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };
+
+/** `POST /api/recipes/nutrition-estimate` 재료로 계산 (B2-27, 5.3). */
+export type EstimateRecipeNutritionResponse =
+  | EstimateRecipeNutritionResult
+  | WriteRequestRejection
+  | UnexpectedFailure;

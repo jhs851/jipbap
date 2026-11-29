@@ -295,6 +295,7 @@ describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
       errors: [],
       lineErrors: [],
       carbFatErrors: [{ field: "fatG", code: "out_of_range" }],
+      lineNutritionErrors: [],
     });
     expect(await listItem("lunch", ANSIM)).toMatchObject({
       carbG: 39,

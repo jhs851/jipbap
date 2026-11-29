@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26·B2-27(재료 영양 칸, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -469,6 +469,41 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 - 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
 - 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
 - 레시피 지우기 API는 없다 (v1 B-18 8번).
+
+**재료 영양 칸 (B2-26, v2 1-D, decisions.md 158·164행).** 재료마다 기준 분량당 kcal·단백질·탄수·지방과 출처를 둔다 (`domain/ingredient-nutrition.ts`, 마이그레이션 `0007_ingredient_nutrition.sql`). "재료로 계산"(아래)에만 쓰고, 식단 생성·판정·장보기에는 쓰지 않는다.
+
+- 읽기: `GET /api/ingredients`와 수정용 읽기의 `ingredients[]`(`RecipeFormIngredient`)에 `nutrition: { kcal, proteinG, carbG, fatG, basis: { amount, unit } } | null`과 `nutritionSource: string | null`이 더해졌다. **기준 분량** `basis`는 g 재료 `{ amount: 100, unit: "g" }`, 그 밖 `{ amount: 1, unit }`(1개·1모 등). 값이 없으면 `null`("값 없음", 0이 아니다). 단위가 없는 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)는 늘 `null`이다 (DB 검사 `ingredients_nutrition_unit_check`가 막는다).
+- 저장: **새 재료 줄(`kind: "new"`)에만** `nutrition: { kcal, proteinG, carbG, fatG }`(숫자나 숫자 모양의 글자)과 `nutritionSource`(비워도 됨)를 넣는다.
+  - 네 값은 **다 넣거나 다 비운다.** 일부만 넣으면 빈 칸이 `required`. 다 비우면 값 없음으로 저장되고 재료와 레시피는 그대로 저장된다 (B2-26 2번). 값이 없으면 출처도 저장하지 않는다.
+  - 범위: 0 이상, kcal 10,000 이하, 단백질·탄수·지방 1,000 g 이하, 소수 둘째 자리까지 (`out_of_range`, `too_precise`, `not_number`). 출처 500자 이하 (`too_long`, `not_text`).
+  - 거절 항목: **새 항목 `lineNutritionErrors: [{ line, field: "kcal" | "proteinG" | "carbG" | "fatG" | "nutritionSource", code }]`**. v1 `lineErrors`와 따로 둔다 (`carbFatErrors`와 같은 이유: v1 웹 폼의 문구 표). 거절이면 늘 있다(빈 배열 포함).
+- **기존 재료의 영양 값은 앱에서 바뀌지 않는다 (Q58 B, B2-26 3번).** 기존 재료 줄(`kind: "existing"`)이나 검색어 고치기에 `nutrition`·`nutritionSource`를 넣어 보내도 **거절하지 않고 그 항목만 무시**하며 나머지(분량, 검색어, 레시피)는 저장한다. 값을 바로잡는 길은 po·be의 데이터 반영(B2-28)뿐이다. v1 웹 폼은 이 항목을 보내지 않으므로 웹 저장도 값을 지우지 않는다 (6번).
+
+**재료로 계산 (B2-27).** `POST /api/recipes/nutrition-estimate` 본문 `{ ingredients: RecipeLineInput[] }`(레시피 폼의 재료 줄 그대로). 코드: `app/api/recipes/nutrition-estimate/route.ts`, `data/recipes.ts`의 `estimateRecipeFormNutrition`, 계산 `domain/recipe-nutrition.ts`의 `estimateRecipeNutrition`(순수 함수), 줄 검사 `domain/recipe-input.ts`의 `parseNutritionEstimateInput`. 응답 타입 `EstimateRecipeNutritionResponse`.
+
+```ts
+// 결과
+{ ok: true; estimate: { kcal; proteinG; carbG; fatG;            // 정수 (다 더한 뒤 반올림)
+                        noAmountIngredients: string[];          // 분량이 없어 뺀 재료 (김치 등)
+                        noNutritionIngredients: string[] } }    // 영양 값이 없어 뺀 재료
+| { ok: false; reason: "invalid_input"; lineErrors; lineNutritionErrors }
+```
+
+- 계산: g 재료는 100 g당 값 × 분량 ÷ 100, 그 밖은 1단위당 값 × 분량 (소수 분량도 곱한다: 두부 0.5모). 합계는 **다 더한 뒤 정수로 반올림**한다 (레시피 칸이 정수라서).
+- 기존 재료는 DB의 영양 값을 쓰고(줄에 보낸 값은 무시), **아직 저장하지 않은 새 재료는 그 줄의 `nutrition` 값**으로 계산한다 (B2-27 4번). 새 재료 줄은 이름·단위·분량·영양 값만 검사한다 (이름 겹침·카테고리·검색어는 저장이 아니므로 보지 않는다).
+- **아무것도 저장하지 않는다** (5번). 레시피의 칼로리·단백질·탄수·지방 칸에 넣는 것은 앱이고, 사람이 고쳐 저장한다. 빠진 재료 목록은 이 결과에만 있고 저장하지 않는다 (Q59 A).
+- AI를 부르지 않아 AI 잠금과 상관없다 (6번). 계산이지만 본문이 있어 POST이고, 2.4의 Content-Type·크기 검사를 똑같이 한다.
+
+```
+POST /api/recipes/nutrition-estimate
+{ "ingredients": [ { "kind": "existing", "ingredientId": <등심>, "amount": 200 },
+                   { "kind": "existing", "ingredientId": <현미밥>, "amount": 1 },
+                   { "kind": "existing", "ingredientId": <김치>, "amount": null } ] }
+→ 200 { "ok": true, "estimate": { "kcal": 793, "proteinG": 40, "carbG": 39, "fatG": 50,
+                                   "noAmountIngredients": ["김치"], "noNutritionIngredients": [] } }
+```
+
+(예시 숫자는 B2-28 값으로 낸 것: 등심 100 g당 309 / 18.60 / 0 / 24.45 × 2 + 현미밥 175 / 3 / 39 / 1.)
 
 **탄수화물·지방 (B2-10, v2 A4).** 레시피에 `carbG`, `fatG`(0 이상의 정수 g, 모르면 `null` = "값 없음". 0과 다르다)가 생겼다.
 

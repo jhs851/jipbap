@@ -316,8 +316,138 @@ describe("B2-10 1번: 탄수화물·지방을 넣어 추가한다 (v2 A4)", () =
         errors: [],
         lineErrors: [],
         carbFatErrors: [{ field: "carbG", code }],
+        lineNutritionErrors: [],
       });
       expect(await readList()).toEqual(before);
     },
   );
+});
+
+describe("B2-26: 새 재료를 만들 때 영양 값과 출처를 함께 저장한다", () => {
+  async function addWithNewIngredient(newLine: Record<string, unknown>) {
+    const input = await drumstickInput();
+    return add({
+      ...input,
+      name: "테스트 닭다리 구이 + 밥",
+      ingredients: [
+        {
+          kind: "new",
+          name: "테스트 닭다리",
+          category: "protein",
+          unit: "g",
+          coupangQuery: null,
+          amount: 150,
+          ...newLine,
+        },
+        input.ingredients[1],
+      ],
+    });
+  }
+
+  async function formIngredient(name: string) {
+    const body: RecipeFormIngredientsSuccess = await (
+      await GET_INGREDIENTS(apiRequest("GET", "/api/ingredients"))
+    ).json();
+    return body.view.find((ingredient) => ingredient.name === name);
+  }
+
+  it("2번: 100 g당 180·18·0·12와 출처 '직접 입력'을 보내면 재료 목록에 그 값과 출처가 온다", async () => {
+    const response = await addWithNewIngredient({
+      nutrition: { kcal: 180, proteinG: 18, carbG: 0, fatG: 12 },
+      nutritionSource: "직접 입력",
+    });
+
+    expect(await response.json()).toMatchObject({ ok: true });
+    expect(await formIngredient("테스트 닭다리")).toMatchObject({
+      nutrition: {
+        kcal: 180,
+        proteinG: 18,
+        carbG: 0,
+        fatG: 12,
+        basis: { amount: 100, unit: "g" },
+      },
+      nutritionSource: "직접 입력",
+    });
+  });
+
+  it("2번: 영양 칸을 비워 보내도 재료와 레시피는 저장되고 값 없음(null)이다", async () => {
+    const response = await addWithNewIngredient({
+      nutrition: { kcal: "", proteinG: null, carbG: "", fatG: null },
+      nutritionSource: "직접 입력",
+    });
+
+    expect(await response.json()).toMatchObject({ ok: true });
+    expect(await formIngredient("테스트 닭다리")).toMatchObject({
+      nutrition: null,
+      nutritionSource: null,
+    });
+  });
+
+  it("개 단위 새 재료의 기준 분량은 1개다", async () => {
+    await addWithNewIngredient({
+      unit: "개",
+      amount: 2,
+      nutrition: { kcal: 90.5, proteinG: 7.25, carbG: 1, fatG: 6 },
+    });
+
+    expect((await formIngredient("테스트 닭다리"))?.nutrition).toEqual({
+      kcal: 90.5,
+      proteinG: 7.25,
+      carbG: 1,
+      fatG: 6,
+      basis: { amount: 1, unit: "개" },
+    });
+  });
+
+  it.each([
+    [
+      { kcal: -1, proteinG: 18, carbG: 0, fatG: 12 },
+      [{ field: "kcal", code: "out_of_range" }],
+    ],
+    [
+      { kcal: 10001, proteinG: 18, carbG: 0, fatG: 12 },
+      [{ field: "kcal", code: "out_of_range" }],
+    ],
+    [
+      { kcal: 180, proteinG: 1001, carbG: 0, fatG: 12 },
+      [{ field: "proteinG", code: "out_of_range" }],
+    ],
+    [
+      { kcal: 180, proteinG: 18.125, carbG: 0, fatG: 12 },
+      [{ field: "proteinG", code: "too_precise" }],
+    ],
+    [
+      { kcal: 180, proteinG: 18, carbG: "", fatG: 12 },
+      [{ field: "carbG", code: "required" }],
+    ],
+  ])(
+    "4번: 영양 값 %j는 저장되지 않고 그 칸의 거절 사유가 온다",
+    async (nutrition, errors) => {
+      const before = await readList();
+
+      const response = await addWithNewIngredient({ nutrition });
+
+      expect(await response.json()).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [],
+        lineErrors: [],
+        carbFatErrors: [],
+        lineNutritionErrors: errors.map((error) => ({ line: 0, ...error })),
+      });
+      expect(await readList()).toEqual(before);
+      expect(await formIngredient("테스트 닭다리")).toBeUndefined();
+    },
+  );
+
+  it("출처가 500자를 넘으면 too_long이다", async () => {
+    const response = await addWithNewIngredient({
+      nutrition: { kcal: 180, proteinG: 18, carbG: 0, fatG: 12 },
+      nutritionSource: "가".repeat(501),
+    });
+
+    expect((await response.json()).lineNutritionErrors).toEqual([
+      { line: 0, field: "nutritionSource", code: "too_long" },
+    ]);
+  });
 });

@@ -319,6 +319,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
       ],
       lineErrors: [],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -376,6 +377,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
       errors: [],
       lineErrors: [{ line: 2, field: "ingredient", code: "required" }],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     });
   });
 
@@ -680,6 +682,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
       ok: false,
       lineErrors: [{ line: 2, field: "newName", code: "name_taken" }],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -783,6 +786,8 @@ describe("B-18 8번: 레시피 삭제 기능이 없다", () => {
   it("data/recipes.ts가 내보내는 함수에 삭제가 없다", () => {
     expect(Object.keys(recipeData).sort()).toEqual([
       "addRecipe",
+      // 재료로 계산 (B2-27): 레시피에 아무것도 저장하지 않는다
+      "estimateRecipeFormNutrition",
       "getRecipeEditView",
       "getRecipeFormIngredients",
       "getRecipeListView",
@@ -951,6 +956,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
       errors: [],
       lineErrors: [{ line: 2, field: "amount", code }],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   }

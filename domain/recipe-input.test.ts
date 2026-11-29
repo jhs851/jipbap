@@ -117,6 +117,9 @@ describe("통과하는 입력", () => {
         unit: "g",
         coupangQuery: "부채살",
         amount: 200,
+        // 영양 값을 보내지 않은 새 재료는 값 없음이다 (B2-26)
+        nutrition: null,
+        nutritionSource: null,
       },
     ]);
   });

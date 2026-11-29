@@ -15,14 +15,20 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { ingredients, recipeIngredients, recipes } from "../db/schema.ts";
+import type { IngredientNutrition } from "../domain/ingredient-nutrition.ts";
 import {
   type AddRecipeResult,
   type KnownIngredient,
   type ParsedRecipe,
+  parseNutritionEstimateInput,
   parseRecipeInput,
   type SetRecipeActiveResult,
   type UpdateRecipeResult,
 } from "../domain/recipe-input.ts";
+import {
+  type EstimateRecipeNutritionResult,
+  estimateRecipeNutrition,
+} from "../domain/recipe-nutrition.ts";
 import {
   buildRecipeFormIngredients,
   buildRecipeListView,
@@ -79,9 +85,37 @@ async function loadFormIngredients(
       category: ingredients.category,
       unit: ingredients.unit,
       coupangQuery: ingredients.coupangQuery,
+      kcal: ingredients.nutritionKcal,
+      proteinG: ingredients.nutritionProteinG,
+      carbG: ingredients.nutritionCarbG,
+      fatG: ingredients.nutritionFatG,
+      nutritionSource: ingredients.nutritionSource,
     })
     .from(ingredients);
-  return buildRecipeFormIngredients(rows);
+  return buildRecipeFormIngredients(rows.map(withNutrition));
+}
+
+/** DB의 영양 네 칸을 하나로 묶는다. 네 칸은 다 있거나 다 없다 (DB 검사). */
+function withNutrition<
+  Row extends {
+    kcal: number | null;
+    proteinG: number | null;
+    carbG: number | null;
+    fatG: number | null;
+  },
+>(
+  row: Row,
+): Omit<Row, "kcal" | "proteinG" | "carbG" | "fatG"> & {
+  nutrition: IngredientNutrition | null;
+} {
+  const { kcal, proteinG, carbG, fatG, ...rest } = row;
+  return {
+    ...rest,
+    nutrition:
+      kcal === null || proteinG === null || carbG === null || fatG === null
+        ? null
+        : { kcal, proteinG, carbG, fatG },
+  };
 }
 
 async function loadKnownIngredients(tx: Database): Promise<KnownIngredient[]> {
@@ -173,6 +207,13 @@ async function saveLines(
           isStaple: false,
           coupangQuery: line.coupangQuery,
           packSize: null,
+          // 영양 값은 새 재료를 만들 때만 저장한다 (B2-26, Q58 B)
+          nutritionKcal: line.nutrition?.kcal ?? null,
+          nutritionProteinG: line.nutrition?.proteinG ?? null,
+          nutritionCarbG: line.nutrition?.carbG ?? null,
+          nutritionFatG: line.nutrition?.fatG ?? null,
+          nutritionSource:
+            line.nutrition === null ? null : line.nutritionSource,
         })
         .returning({ id: ingredients.id });
       if (created === undefined) throw new Error("새 재료를 넣지 못했다");
@@ -217,6 +258,7 @@ export async function addRecipe(
         errors: parsed.errors,
         lineErrors: parsed.lineErrors,
         carbFatErrors: parsed.carbFatErrors,
+        lineNutritionErrors: parsed.lineNutritionErrors,
       };
     }
 
@@ -303,6 +345,7 @@ export async function updateRecipe(
         errors: parsed.errors,
         lineErrors: parsed.lineErrors,
         carbFatErrors: parsed.carbFatErrors,
+        lineNutritionErrors: parsed.lineNutritionErrors,
       };
     }
 
@@ -354,4 +397,36 @@ export async function setRecipeActive(
     .returning({ id: recipes.id });
   if (updated.length === 0) return { ok: false, reason: "not_found" };
   return { ok: true, isActive };
+}
+
+/**
+ * 재료로 계산 (B2-27). input은 { ingredients: RecipeLineInput[] }로, 레시피 폼의 재료 줄 그대로다.
+ * 기존 재료는 DB의 영양 값을, 아직 저장하지 않은 새 재료는 줄에 넣은 영양 값을 쓴다 (4번).
+ * 레시피와 재료에 아무것도 저장하지 않는다 (5번). 읽기만 하므로 트랜잭션 하나에서 읽는다.
+ */
+export async function estimateRecipeFormNutrition(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<EstimateRecipeNutritionResult> {
+  const rows = await db
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      unit: ingredients.unit,
+      kcal: ingredients.nutritionKcal,
+      proteinG: ingredients.nutritionProteinG,
+      carbG: ingredients.nutritionCarbG,
+      fatG: ingredients.nutritionFatG,
+    })
+    .from(ingredients);
+  const parsed = parseNutritionEstimateInput(input, rows.map(withNutrition));
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      reason: "invalid_input",
+      lineErrors: parsed.lineErrors,
+      lineNutritionErrors: parsed.lineNutritionErrors,
+    };
+  }
+  return { ok: true, estimate: estimateRecipeNutrition(parsed.lines) };
 }
