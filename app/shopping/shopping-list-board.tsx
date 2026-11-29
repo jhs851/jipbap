@@ -1,15 +1,48 @@
+"use client";
+
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import type { IngredientCategory } from "@/domain/ingredient";
 import type {
   ShoppingCategoryView,
   ShoppingItemView,
 } from "@/domain/shopping-list-view";
+import { type PlanNotice, SAVE_FAILED_NOTICE } from "../(plan)/plan-notice";
+import { saveShoppingCheckAction } from "./actions";
 import { AtHomeItemCard } from "./at-home-item-card";
+import { checkNoticeOf } from "./check-notice";
 import { ItemGroup } from "./item-group";
 import { ShoppingItemCard } from "./shopping-item-card";
 
 interface ShoppingListBoardProps {
+  /** 그 주의 월요일 (view.weekStart). 체크를 저장할 때 그대로 돌려보낸다 */
+  weekStart: string;
   categories: readonly ShoppingCategoryView[];
   isPast: boolean;
+}
+
+type CheckChange = { ingredientId: number; haveAtHome: boolean };
+
+function withCheck(
+  categories: readonly ShoppingCategoryView[],
+  { ingredientId, haveAtHome }: CheckChange,
+): readonly ShoppingCategoryView[] {
+  return categories.map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      item.ingredientId === ingredientId ? { ...item, haveAtHome } : item,
+    ),
+  }));
+}
+
+function withNotice(
+  notices: ReadonlyMap<number, PlanNotice>,
+  ingredientId: number,
+  notice: PlanNotice | null,
+): ReadonlyMap<number, PlanNotice> {
+  const next = new Map(notices);
+  if (notice === null) next.delete(ingredientId);
+  else next.set(ingredientId, notice);
+  return next;
 }
 
 const CATEGORY_TITLES: Record<IngredientCategory, string> = {
@@ -25,26 +58,78 @@ const CATEGORY_TITLES: Record<IngredientCategory, string> = {
  * - 체크한 품목(haveAtHome)은 살 목록에서 빠져 맨 아래 "집에 있음" 묶음에 살 목록 순서대로 모인다.
  * - 체크하지 않은 품목이 없는 묶음은 제목까지 숨긴다. 전 품목이 체크됐으면 "살 것이 없습니다".
  *
- * 체크박스는 체크 저장(F-07)이 붙기 전이라 모두 누를 수 없다.
+ * "집에 있음" 체크 (3.5): 누르면 서버를 기다리지 않고 바로 옮겨 보인다(useOptimistic). 저장이 거절되거나
+ * 실패하면 품목이 원래 자리와 상태로 돌아가고 그 카드 안에 문구가 나온다. 저장 중에도 다른 체크박스를 누를 수 있다
+ * (마지막으로 보낸 값이 남는다, docs/api.md 17장). 과거 주는 누를 수 없다 (3.7).
+ *
+ * 품목이 다른 묶음으로 옮겨지면 체크박스가 새로 그려져 포커스를 잃는다. 키보드로 이어 쓸 수 있게
+ * 옮겨진 자리의 같은 체크박스로 포커스를 옮긴다 (화면은 스크롤하지 않는다).
  */
 export function ShoppingListBoard({
+  weekStart,
   categories,
   isPast,
 }: ShoppingListBoardProps) {
-  const toBuy = categories
+  const [shownCategories, showCheck] = useOptimistic(categories, withCheck);
+  const [notices, setNotices] = useState<ReadonlyMap<number, PlanNotice>>(
+    () => new Map(),
+  );
+  const [, startTransition] = useTransition();
+  // 다음에 새로 그려질 때 포커스를 줄 체크박스의 재료 id
+  const focusAfterMove = useRef<number | null>(null);
+
+  const toBuy = shownCategories
     .map((group) => ({
       category: group.category,
       items: group.items.filter((item) => !item.haveAtHome),
     }))
     .filter((group) => group.items.length > 0);
-  const atHome: ShoppingItemView[] = categories.flatMap((group) =>
+  const atHome: ShoppingItemView[] = shownCategories.flatMap((group) =>
     group.items.filter((item) => item.haveAtHome),
   );
   const unchecked = toBuy.flatMap((group) => group.items);
   const buyCount = unchecked.filter((item) => item.kind === "quantity").length;
   const stockCount = unchecked.length - buyCount;
-  // F-07에서 과거 주가 아닐 때 누를 수 있게 한다 (3.5, 3.7)
-  const checkDisabled = true;
+
+  function changeCheck(ingredientId: number, haveAtHome: boolean) {
+    focusAfterMove.current = ingredientId;
+    setNotices((current) => withNotice(current, ingredientId, null));
+    startTransition(async () => {
+      showCheck({ ingredientId, haveAtHome });
+      let notice: PlanNotice | null;
+      try {
+        notice = checkNoticeOf(
+          await saveShoppingCheckAction({
+            weekStart,
+            ingredientId,
+            haveAtHome,
+          }),
+        );
+      } catch {
+        // 서버에 닿지 못했을 때(연결 끊김 등)도 저장 실패로 보인다 (V5)
+        notice = SAVE_FAILED_NOTICE;
+      }
+      // 실패하면 품목이 원래 자리로 돌아가며 다시 그려진다. 그 체크박스로 포커스를 돌려준다
+      if (notice !== null) focusAfterMove.current = ingredientId;
+      startTransition(() => {
+        setNotices((current) => withNotice(current, ingredientId, notice));
+      });
+    });
+  }
+
+  function checkboxRef(ingredientId: number) {
+    return (element: HTMLInputElement | null) => {
+      if (
+        element === null ||
+        focusAfterMove.current !== ingredientId ||
+        document.activeElement === element
+      ) {
+        return;
+      }
+      focusAfterMove.current = null;
+      element.focus({ preventScroll: true });
+    };
+  }
 
   return (
     <>
@@ -73,7 +158,12 @@ export function ShoppingListBoard({
               <ShoppingItemCard
                 key={item.ingredientId}
                 item={item}
-                checkDisabled={checkDisabled}
+                checkDisabled={isPast}
+                notice={notices.get(item.ingredientId) ?? null}
+                onCheckedChange={(checked) =>
+                  changeCheck(item.ingredientId, checked)
+                }
+                checkboxRef={checkboxRef(item.ingredientId)}
               />
             ))}
           </ItemGroup>
@@ -85,7 +175,12 @@ export function ShoppingListBoard({
             <AtHomeItemCard
               key={item.ingredientId}
               item={item}
-              checkDisabled={checkDisabled}
+              checkDisabled={isPast}
+              notice={notices.get(item.ingredientId) ?? null}
+              onCheckedChange={(checked) =>
+                changeCheck(item.ingredientId, checked)
+              }
+              checkboxRef={checkboxRef(item.ingredientId)}
             />
           ))}
         </ItemGroup>

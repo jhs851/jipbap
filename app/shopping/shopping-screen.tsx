@@ -37,7 +37,11 @@ export async function ShoppingScreen({ searchParams }: ShoppingScreenProps) {
           planHref={planHref({ week: view.weekStart, pickedOn: view.today })}
         />
       ) : (
-        <ShoppingListBoard categories={view.list.categories} isPast={isPast} />
+        <ShoppingListBoard
+          weekStart={view.weekStart}
+          categories={view.list.categories}
+          isPast={isPast}
+        />
       )}
     </div>
   );

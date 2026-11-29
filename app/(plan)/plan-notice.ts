@@ -27,8 +27,8 @@ export const SAVE_FAILED_NOTICE: PlanNotice = {
   text: "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
 };
 
-/** 2.6 표의 "여기에 없는 거절" */
-const OTHER_REFUSAL_NOTICE: PlanNotice = {
+/** 2.6 표의 "여기에 없는 거절". 장보기의 표에 없는 거절도 같은 문구다 (docs/api.md 17장) */
+export const OTHER_REFUSAL_NOTICE: PlanNotice = {
   tone: "failure",
   text: "지금은 할 수 없는 동작입니다. 화면을 새로고침한 뒤 다시 시도해 주세요.",
 };
