@@ -39,6 +39,7 @@ export async function ShoppingScreen({ searchParams }: ShoppingScreenProps) {
       ) : (
         <ShoppingListBoard
           weekStart={view.weekStart}
+          today={view.today}
           categories={view.list.categories}
           isPast={isPast}
         />

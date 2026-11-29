@@ -21,6 +21,9 @@ interface ShoppingItemCardProps {
   notice: PlanNotice | null;
   onCheckedChange: (checked: boolean) => void;
   checkboxRef?: Ref<HTMLInputElement>;
+  /** 오늘 이 주에서 쿠팡 버튼을 누른 품목인지 ("열어봄", 3.4) */
+  coupangOpened: boolean;
+  onCoupangOpen: () => void;
 }
 
 /**
@@ -37,6 +40,8 @@ export function ShoppingItemCard({
   notice,
   onCheckedChange,
   checkboxRef,
+  coupangOpened,
+  onCoupangOpen,
 }: ShoppingItemCardProps) {
   const amount =
     item.kind === "quantity" ? (
@@ -110,7 +115,12 @@ export function ShoppingItemCard({
           <AlertLine tone={notice.tone}>{notice.text}</AlertLine>
         </div>
       )}
-      <CoupangLink itemName={item.name} href={item.coupangUrl} />
+      <CoupangLink
+        itemName={item.name}
+        href={item.coupangUrl}
+        opened={coupangOpened}
+        onOpen={onCoupangOpen}
+      />
     </li>
   );
 }

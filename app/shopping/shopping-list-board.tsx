@@ -12,10 +12,13 @@ import { AtHomeItemCard } from "./at-home-item-card";
 import { checkNoticeOf } from "./check-notice";
 import { ItemGroup } from "./item-group";
 import { ShoppingItemCard } from "./shopping-item-card";
+import { useOpenedCoupang } from "./use-opened-coupang";
 
 interface ShoppingListBoardProps {
   /** 그 주의 월요일 (view.weekStart). 체크를 저장할 때 그대로 돌려보낸다 */
   weekStart: string;
+  /** 서버의 오늘 (view.today). "열어봄" 표시를 날짜가 바뀌면 지우는 데 쓴다 (3.4, N7) */
+  today: string;
   categories: readonly ShoppingCategoryView[];
   isPast: boolean;
 }
@@ -62,11 +65,15 @@ const CATEGORY_TITLES: Record<IngredientCategory, string> = {
  * 실패하면 품목이 원래 자리와 상태로 돌아가고 그 카드 안에 문구가 나온다. 저장 중에도 다른 체크박스를 누를 수 있다
  * (마지막으로 보낸 값이 남는다, docs/api.md 17장). 과거 주는 누를 수 없다 (3.7).
  *
+ * 쿠팡 "열어봄" 표시 (3.4): 브라우저에만 기억한다(useOpenedCoupang). 주마다 따로이고 날짜가 바뀌면 지운다.
+ * "집에 있음" 체크와는 따로라 품목을 옮기지 않고 개수 줄에도 영향이 없다.
+ *
  * 품목이 다른 묶음으로 옮겨지면 체크박스가 새로 그려져 포커스를 잃는다. 키보드로 이어 쓸 수 있게
  * 옮겨진 자리의 같은 체크박스로 포커스를 옮긴다 (화면은 스크롤하지 않는다).
  */
 export function ShoppingListBoard({
   weekStart,
+  today,
   categories,
   isPast,
 }: ShoppingListBoardProps) {
@@ -75,6 +82,7 @@ export function ShoppingListBoard({
     () => new Map(),
   );
   const [, startTransition] = useTransition();
+  const coupang = useOpenedCoupang(weekStart, today);
   // 다음에 새로 그려질 때 포커스를 줄 체크박스의 재료 id
   const focusAfterMove = useRef<number | null>(null);
 
@@ -164,6 +172,8 @@ export function ShoppingListBoard({
                   changeCheck(item.ingredientId, checked)
                 }
                 checkboxRef={checkboxRef(item.ingredientId)}
+                coupangOpened={coupang.opened.has(item.ingredientId)}
+                onCoupangOpen={() => coupang.markOpened(item.ingredientId)}
               />
             ))}
           </ItemGroup>
