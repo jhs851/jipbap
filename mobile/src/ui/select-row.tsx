@@ -6,16 +6,25 @@ import {
   Menu,
   Spacer,
   Text as UiText,
+  VStack,
 } from "@expo/ui/swift-ui";
 import {
   foregroundStyle,
   frame,
   padding,
+  accessibilityLabel as uiAccessibilityLabel,
+  accessibilityValue as uiAccessibilityValue,
   font as uiFont,
 } from "@expo/ui/swift-ui/modifiers";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { font, size, space } from "../theme/tokens";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { nativeAvailability } from "./native-availability";
 import { SfSymbol } from "./sf-symbol";
@@ -28,12 +37,14 @@ export type SelectOption = {
 };
 
 type SelectRowProps = {
-  /** 칸 왼쪽 라벨 */
+  /** 칸 왼쪽 라벨. 빈 글자면 라벨 없이 값이 왼쪽에서 시작한다 (상시 재고의 추가 칸, 5.4) */
   label: string;
   /** VoiceOver 이름. 기본은 라벨 (재료 묶음 안에서는 앞에 "재료 {n}"을 붙인다, 4.4) */
   accessibilityLabel?: string;
-  /** 지금 값의 글자. 고르지 않았으면 null (`고르기`, inkMuted) */
+  /** 지금 값의 글자. 고르지 않았으면 null (emptyLabel, inkMuted) */
   valueLabel: string | null;
+  /** 고르지 않았을 때의 글자. 기본 `고르기` (상시 재고 추가 칸은 `품목 고르기`, 5.4) */
+  emptyLabel?: string;
   options: readonly SelectOption[];
   onSelect: (value: string) => void;
   disabled?: boolean;
@@ -50,6 +61,7 @@ export function SelectRow({
   label,
   accessibilityLabel,
   valueLabel,
+  emptyLabel = "고르기",
   options,
   onSelect,
   disabled = false,
@@ -57,50 +69,83 @@ export function SelectRow({
   testID,
 }: SelectRowProps) {
   const colors = useColors();
-  const shown = valueLabel ?? "고르기";
+  const scale = useWindowDimensions().fontScale;
+  const shown = valueLabel ?? emptyLabel;
   const valueColor = valueLabel === null ? colors.inkMuted : colors.ink;
+  const hasLabel = label !== "";
+  const name = accessibilityLabel ?? label;
+  // 글자 배율 1.5 이상이면 값이 라벨 아래 줄로 와서 왼쪽에서 시작한다 (1.5 쌓기 규칙, 4.4·5.1)
+  const stacked = hasLabel && scale >= fontScale.stackAt;
 
   if (nativeAvailability.expoUi && !disabled) {
+    const nativeLabel = (
+      <UiText
+        modifiers={[uiFont({ textStyle: "body" }), foregroundStyle(colors.ink)]}
+      >
+        {label}
+      </UiText>
+    );
+    const nativeValue = (
+      <HStack>
+        <UiText
+          modifiers={[
+            uiFont({ textStyle: "body" }),
+            foregroundStyle(valueColor),
+          ]}
+        >
+          {shown}
+        </UiText>
+        <Image
+          systemName={
+            invalid ? "exclamationmark.circle.fill" : "chevron.up.chevron.down"
+          }
+          size={invalid ? font.body.fontSize : size.iconSmall}
+          color={invalid ? colors.danger : colors.inkMuted}
+        />
+      </HStack>
+    );
     return (
       <Host matchContents={{ vertical: true }} style={styles.host}>
         <Menu
+          modifiers={[uiAccessibilityLabel(name), uiAccessibilityValue(shown)]}
           label={
-            <HStack
-              modifiers={[
-                frame({
-                  minHeight: size.row,
-                  maxWidth: Number.POSITIVE_INFINITY,
-                }),
-                padding({ leading: space.md, trailing: space.md }),
-              ]}
-            >
-              <UiText
+            stacked ? (
+              <VStack
+                alignment="leading"
+                spacing={space.xxs}
                 modifiers={[
-                  uiFont({ textStyle: "body" }),
-                  foregroundStyle(colors.ink),
+                  frame({
+                    minHeight: size.row,
+                    maxWidth: Number.POSITIVE_INFINITY,
+                    alignment: "leading",
+                  }),
+                  padding({
+                    leading: space.md,
+                    trailing: space.md,
+                    top: space.xs,
+                    bottom: space.xs,
+                  }),
                 ]}
               >
-                {label}
-              </UiText>
-              <Spacer />
-              <UiText
+                {nativeLabel}
+                {nativeValue}
+              </VStack>
+            ) : (
+              <HStack
                 modifiers={[
-                  uiFont({ textStyle: "body" }),
-                  foregroundStyle(valueColor),
+                  frame({
+                    minHeight: size.row,
+                    maxWidth: Number.POSITIVE_INFINITY,
+                  }),
+                  padding({ leading: space.md, trailing: space.md }),
                 ]}
               >
-                {shown}
-              </UiText>
-              <Image
-                systemName={
-                  invalid
-                    ? "exclamationmark.circle.fill"
-                    : "chevron.up.chevron.down"
-                }
-                size={invalid ? font.body.fontSize : size.iconSmall}
-                color={invalid ? colors.danger : colors.inkMuted}
-              />
-            </HStack>
+                {hasLabel && nativeLabel}
+                {hasLabel && <Spacer />}
+                {nativeValue}
+                {!hasLabel && <Spacer />}
+              </HStack>
+            )
           }
         >
           {options.map((option) => (
@@ -119,7 +164,7 @@ export function SelectRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${accessibilityLabel ?? label}, ${shown}`}
+      accessibilityLabel={`${name}, ${shown}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       testID={testID}
@@ -134,11 +179,14 @@ export function SelectRow({
       }
       style={({ pressed }) => [
         styles.row,
+        stacked && styles.rowStacked,
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
-      <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-      <View style={styles.value}>
+      {hasLabel && (
+        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+      )}
+      <View style={[styles.value, (stacked || !hasLabel) && styles.valueStart]}>
         <Text style={[styles.valueText, { color: valueColor }]}>{shown}</Text>
         {invalid ? (
           <SfSymbol
@@ -167,6 +215,12 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
   },
+  rowStacked: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: space.xxs,
+    paddingVertical: space.xs,
+  },
   label: { ...font.body },
   value: {
     flex: 1,
@@ -175,5 +229,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: space.xxs,
   },
+  valueStart: { justifyContent: "flex-start" },
   valueText: { ...font.body, flexShrink: 1, textAlign: "right" },
 });

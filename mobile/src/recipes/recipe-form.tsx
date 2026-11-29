@@ -109,6 +109,7 @@ export function RecipeForm({
         <FormGroup header="레시피">
           <TextInputRow
             accessibilityLabel="이름"
+            testID="recipe-name"
             placeholder="예: 닭가슴살 스테이크 + 밥"
             value={draft.name}
             onChangeText={(name) => set({ name })}

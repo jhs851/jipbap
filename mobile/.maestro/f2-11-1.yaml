@@ -1,0 +1,65 @@
+# F2-11 1번(v1 F-09 1·2·3·8번): 추가 폼에서 슬롯·이름·주 단백질·칼로리·단백질·재료를 넣어 저장하면 목록 저녁 묶음에 나온다.
+# 수정 폼에서 칼로리를 680으로 고쳐 저장하면 목록에 680. 칼로리를 비우면 저장되지 않고 오류 문구.
+# 2번(왼쪽 가장자리 쓸기)은 실기기 확인이다.
+# 시작 상태: `node e2e/app-prepare/f2-10.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-11 1번 레시피 추가와 수정
+---
+- launchApp:
+    clearState: true
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 8 / 전체 8"
+    timeout: 20000
+# 추가
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 10000
+- tapOn: "저녁"
+- tapOn:
+    id: "recipe-name"
+- inputText: "테스트 닭다리"
+- tapOn: "주 단백질.*"
+- tapOn: "닭"
+- tapOn: "칼로리"
+- inputText: "700"
+- tapOn: "단백질"
+- inputText: "60"
+- tapOn: "완료"
+- tapOn: "재료 1 재료.*"
+- tapOn: "닭가슴살"
+- tapOn: "분량"
+- inputText: "200"
+- tapOn: "완료"
+- takeScreenshot: f2-11-1-add
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "활성 8 / 전체 8"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "테스트 닭다리, 닭, 700 kcal, 단백질 60 g"
+    direction: DOWN
+# 수정: 칼로리를 비우면 거절, 680이면 저장
+- scrollUntilVisible:
+    element: '소고기 안심 \+ 밥, .*'
+    direction: UP
+- tapOn: '소고기 안심 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요."
+    timeout: 20000
+- tapOn: "칼로리"
+- eraseText: 5
+- tapOn: "완료"
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: ".*칼로리를 입력해 주세요.*"
+    timeout: 20000
+- takeScreenshot: f2-11-1-error
+- tapOn: "칼로리"
+- inputText: "680"
+- tapOn: "완료"
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: '소고기 안심 \+ 밥, 소, 680 kcal, 단백질 53 g'
+    timeout: 20000

@@ -18,6 +18,7 @@ type TextInputRowProps = {
 
 /**
  * 글자 입력 칸 (docs/design-v2.md 1.7): 라벨 없이 칸 전체가 입력, 안내 글자 inkMuted. 높이 최소 44.
+ * 글자가 길면 칸이 높아지며 줄을 바꾼다 (1.5 "말줄임으로 자르지 않는다").
  * 오류가 있으면 오른쪽 끝에 exclamationmark.circle.fill 17 danger.
  */
 export function TextInputRow({
@@ -43,6 +44,11 @@ export function TextInputRow({
         maxLength={maxLength}
         editable={editable}
         autoFocus={autoFocus}
+        // 긴 글자는 말줄임 없이 줄을 바꾼다 (1.5). 줄 바꿈 키는 입력을 끝낸다
+        multiline
+        submitBehavior="blurAndSubmit"
+        returnKeyType="done"
+        scrollEnabled={false}
         testID={testID}
         style={[styles.input, { color: colors.ink }]}
       />

@@ -12,7 +12,6 @@ import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { KeyboardDoneBar } from "../ui/keyboard-done-bar";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
@@ -305,7 +304,6 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           }
         />
       </ScrollView>
-      <KeyboardDoneBar />
     </>
   );
 }

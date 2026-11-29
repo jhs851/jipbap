@@ -1,0 +1,44 @@
+# F2-10 1번(v1 F-08 1~3번): 시드 직후 점심 8, 저녁 7, 간식 4개가 슬롯별로 보이고, 제육볶음을 비활성화하면
+# 비활성으로 구분돼 보이며, 다시 활성화하면 돌아온다. 3번(Duo 안쪽 화면 한 칸)은 실기기 확인이다.
+# 시작 상태: `node e2e/app-prepare/f2-10.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-10 1번 레시피 목록과 비활성화
+---
+- launchApp:
+    clearState: true
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 8 / 전체 8"
+    timeout: 20000
+- assertVisible: '소고기 안심 \+ 밥, 소, 650 kcal, 단백질 53 g'
+- scrollUntilVisible:
+    element: "활성 7 / 전체 7"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "활성 4 / 전체 4"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "활성 8 / 전체 8"
+    direction: UP
+- takeScreenshot: f2-10-1-list
+- tapOn: '제육볶음 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요."
+    timeout: 20000
+- scrollUntilVisible:
+    element: "비활성화"
+    direction: DOWN
+- tapOn: "비활성화"
+- extendedWaitUntil:
+    visible: "활성 7 / 전체 8"
+    timeout: 20000
+- assertVisible: '제육볶음 \+ 밥, 비활성, .*'
+- takeScreenshot: f2-10-1-inactive
+- tapOn: '제육볶음 \+ 밥, 비활성, .*'
+- scrollUntilVisible:
+    element: "다시 활성화"
+    direction: DOWN
+- tapOn: "다시 활성화"
+- extendedWaitUntil:
+    visible: "활성 8 / 전체 8"
+    timeout: 20000

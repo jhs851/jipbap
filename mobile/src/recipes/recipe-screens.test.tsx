@@ -83,6 +83,10 @@ function useServer() {
   installFakeServer(server);
 }
 
+/** 폼의 입력 칸 (테스트에서는 탭 화면이 모두 그려져 설정 화면의 같은 이름 칸과 구분한다) */
+const form = () => within(screen.getByTestId("recipe-form-screen"));
+const formField = (label: string) => form().getByLabelText(label);
+
 /** 목록에서 고르기: 다음에 열리는 시트에서 이 글자의 항목을 고른다 */
 function pickNext(label: string) {
   showOptionsSheetMock.mockImplementationOnce((labels, onPick) =>
@@ -194,14 +198,14 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     await screen.findByRole("button", { name: "막대 저장" });
 
     // 8번: 추가 폼은 슬롯을 고른다
-    await fireEvent.press(screen.getByRole("button", { name: "저녁" }));
+    await fireEvent.press(form().getByRole("button", { name: "저녁" }));
     await fireEvent.changeText(screen.getByLabelText("이름"), "테스트 닭다리");
     pickNext("닭");
     await fireEvent.press(
       screen.getByRole("button", { name: "주 단백질, 고르기" }),
     );
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "700");
-    await fireEvent.changeText(screen.getByLabelText("단백질"), "60");
+    await fireEvent.changeText(formField("칼로리"), "700");
+    await fireEvent.changeText(formField("단백질"), "60");
     pickNext("현미밥");
     await fireEvent.press(
       screen.getByRole("button", { name: "재료 1 재료, 고르기" }),
@@ -241,9 +245,9 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
         "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요.",
       ),
     ).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "저녁" })).toBeNull();
+    expect(form().queryByRole("button", { name: "저녁" })).toBeNull();
 
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "680");
+    await fireEvent.changeText(formField("칼로리"), "680");
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
@@ -263,7 +267,7 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
       carbFatErrors: [],
     };
     await openEdit(11);
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "");
+    await fireEvent.changeText(formField("칼로리"), "");
 
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
@@ -370,12 +374,12 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     useServer();
     server.failWrites = true;
     await openEdit(11);
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "681");
+    await fireEvent.changeText(formField("칼로리"), "681");
 
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
-    expect(screen.getByLabelText("칼로리").props.value).toBe("681");
+    expect(formField("칼로리").props.value).toBe("681");
   });
 });
 
@@ -383,12 +387,12 @@ describe("F2-11 3번 / 4.6 떠나기", () => {
   it("입력하던 중 설정 탭에 다녀와도 값이 남는다", async () => {
     useServer();
     await openEdit(11);
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "690");
+    await fireEvent.changeText(formField("칼로리"), "690");
 
     await act(async () => router.navigate("/settings"));
     await act(async () => router.navigate("/recipes/11"));
 
-    expect(screen.getByLabelText("칼로리").props.value).toBe("690");
+    expect(formField("칼로리").props.value).toBe("690");
   });
 
   it("고친 것이 있는데 돌아가려 하면 경고창, 버리기를 눌러야 목록으로 간다", async () => {
@@ -400,7 +404,7 @@ describe("F2-11 3번 / 4.6 떠나기", () => {
         queueMicrotask(() => buttons?.[1]?.onPress?.());
       });
     await openEdit(11);
-    await fireEvent.changeText(screen.getByLabelText("칼로리"), "690");
+    await fireEvent.changeText(formField("칼로리"), "690");
 
     await act(async () => router.back());
 
