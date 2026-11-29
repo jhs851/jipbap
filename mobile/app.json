@@ -13,7 +13,35 @@
         "ITSAppUsesNonExemptEncryption": false
       }
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "TodayMeals",
+              "displayName": "오늘 식단",
+              "description": "오늘 세 끼와 하루 합계, 다음 끼니를 봅니다.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemSmall",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
