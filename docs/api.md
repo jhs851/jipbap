@@ -1263,6 +1263,13 @@ export async function saveShoppingCheckAction(
 - **저장 실패 (V5)**: 예상 못 한 오류면 서버 액션이 `{ ok: false, reason: "unexpected" }`를 돌려준다. 화면은 오류 화면으로 바뀌지 않고, 3.5대로 품목을 원래 자리와 상태로 되돌린 뒤 그 카드 안에 1.9의 저장 실패 문구를 보인다. 규칙에 따른 거절(`past_week` 등)도 같은 자리에 보인다 (문구만 다르다).
 - 체크 직후 품목을 먼저 옮겨 보이는 것(3.5)은 화면의 일이다. 서버는 `ok: true` 뒤에 바뀐 목록을 다시 주지 않는다. 다시 그린 화면이 `getShoppingListView`로 저장된 상태를 받는다.
 
+**연속 저장의 순서**: 같은 품목을 빠르게 여러 번 바꿔도 보통은 마지막에 누른 값이 DB에 남는다. Next.js는 한 클라이언트의 서버 액션을 줄 세워 하나씩 보낸다. 앞 요청이 끝나야 다음 요청이 출발한다(`node_modules/next/dist/docs/01-app/02-guides/server-actions.md` 26–32줄). 이 줄 세우기는 기본 구현인 `client/app-call-server.js`의 `sequential-call-server`가 한다. `experimental.concurrentRouterQueue`를 켜지 않는 한 그대로다. 저장은 "바뀐 뒤의 값"으로 덮어쓰므로 도착 순서가 곧 결과다. 다만 아래 두 경우에는 앞 요청과 뒤 요청이 서버에서 겹쳐 앞의 값이 남을 수 있다.
+
+- (a) 화면 이동이 끼어들 때: 저장 중에 다른 화면으로 가거나 뒤로·앞으로 가면, 진행 중이던 요청을 기다리지 않고 다음 요청이 출발한다.
+- (b) 네트워크가 중간에 끊길 때: 클라이언트는 실패로 처리하고 다음 요청을 보내는데, 서버는 앞 요청을 아직 처리하고 있을 수 있다.
+
+여러 탭·기기에서 동시에 바꾸는 경우는 클라이언트가 달라 줄 세우기 밖이며 v1 범위 밖이다. v1은 위 두 경우를 받아들인다. 다시 누르면 바로잡힌다 (`docs/decisions.md` 2026-11-29).
+
 ```ts
 await saveShoppingCheck({ weekStart: "2026-11-30", ingredientId: 3, haveAtHome: true });    // { ok: true }
 await saveShoppingCheck({ weekStart: "2026-11-30", ingredientId: 3, haveAtHome: false });   // { ok: true } (해제)
