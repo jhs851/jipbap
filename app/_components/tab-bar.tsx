@@ -18,10 +18,12 @@ function isCurrentScreen(pathname: string, href: string) {
 interface TabBarProps {
   /** 지금 주소. null이면 아직 모른다(하단 탭을 불러오는 동안): 지금 화면 표시 없이 같은 자리와 높이로 그린다 */
   pathname: string | null;
+  /** 탭 링크에 붙여 실어 나를 검색 파라미터 (보던 주와 고른 요일, docs/design.md 1.2). 빈 문자열이면 붙이지 않는다 */
+  query?: string;
 }
 
 /** 하단 탭 막대의 모양 (docs/design.md 1.1). 지금 주소는 받아서 쓴다 (bottom-tabs.tsx) */
-export function TabBar({ pathname }: TabBarProps) {
+export function TabBar({ pathname, query = "" }: TabBarProps) {
   return (
     // 탭 막대의 스크린리더 이름은 "주요 화면" (docs/design.md 1.1)
     <nav
@@ -37,7 +39,7 @@ export function TabBar({ pathname }: TabBarProps) {
           return (
             <li key={href} className="flex-1">
               <Link
-                href={href}
+                href={query === "" ? href : `${href}?${query}`}
                 aria-current={isCurrent ? "page" : undefined}
                 // 포커스 테두리는 안쪽에 그린다: 아래쪽과 양 끝이 화면 끝이다 (1.7)
                 className="pressable focus-inset relative flex h-full flex-col items-center justify-center gap-1 text-ink-muted text-micro aria-[current=page]:font-bold aria-[current=page]:text-accent"

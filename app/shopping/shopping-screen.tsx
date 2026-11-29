@@ -1,6 +1,7 @@
 import { getShoppingListView } from "@/data/shopping-list";
 import { getToday } from "@/data/today";
 import { resolveWeekToShow } from "@/domain/week-to-show";
+import { DayChangeWatcher } from "../_components/day-change-watcher";
 import { PLAN_SEARCH_PARAMS, planHref } from "../(plan)/plan-href";
 import { NoConfirmedPlan } from "./no-confirmed-plan";
 import { ShoppingListBoard } from "./shopping-list-board";
@@ -30,6 +31,8 @@ export async function ShoppingScreen({ searchParams }: ShoppingScreenProps) {
 
   return (
     <div className="pb-6">
+      {/* 열어 둔 탭이 날짜가 바뀐 뒤 그대로 나타나면 오늘이 속한 주로 다시 불러온다 (F5, F-12 4번) */}
+      <DayChangeWatcher today={view.today} />
       <ShoppingWeekLine view={view} />
       {view.list === null ? (
         <NoConfirmedPlan
@@ -38,6 +41,8 @@ export async function ShoppingScreen({ searchParams }: ShoppingScreenProps) {
         />
       ) : (
         <ShoppingListBoard
+          // 주나 오늘이 바뀌면 앞 화면의 저장 실패 문구를 남기지 않는다 (날짜가 바뀐 뒤 돌아옴, F5)
+          key={`${view.weekStart}/${view.today}`}
           weekStart={view.weekStart}
           today={view.today}
           categories={view.list.categories}
