@@ -10,6 +10,7 @@
  * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
  */
 
+import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
@@ -51,14 +52,18 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unsupported_media_type: 쓰기 요청인데 Content-Type이 application/json이 아님
  * - payload_too_large: 본문이 16 KB를 넘음
  * - unknown_endpoint: API 문서에 없는 주소
+ * - ai_locked: AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (403, B2-16 2번)
+ * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
  *
- * AI 잠금의 사유(ai_locked, wrong_code, too_many_attempts)는 B2-16에서 더한다.
+ * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
  */
 export const API_LAYER_REJECTION_REASONS = [
   "invalid_input",
   "unsupported_media_type",
   "payload_too_large",
   "unknown_endpoint",
+  "ai_locked",
+  "too_many_attempts",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -258,3 +263,16 @@ export type ClearMealRatingResponse =
   | ClearMealRatingResult
   | InvalidPathRejection
   | UnexpectedFailure;
+
+/** `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). 틀린 코드는 200 wrong_code, 시도 제한은 429 too_many_attempts. */
+export type UnlockAiResponse =
+  | Extract<UnlockAiResult, { ok: true } | { reason: "wrong_code" }>
+  | (ApiLayerRejection & { reason: "too_many_attempts" })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/ai-lock/status` (B2-16, 9.1). Authorization: Bearer <unlockKey>를 보낸다. */
+export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
+
+/** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). */
+export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };

@@ -21,6 +21,8 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   unsupported_media_type: 415,
   payload_too_large: 413,
   unknown_endpoint: 404,
+  ai_locked: 403,
+  too_many_attempts: 429,
 };
 
 /** 본문 하나를 JSON 응답으로 만든다. 성공과 data/의 규칙 거절은 200이다. */

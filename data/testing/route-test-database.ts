@@ -13,6 +13,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
+  aiUnlockFailures,
   ingredients,
   recipes,
   settings,
@@ -45,6 +46,7 @@ export type WeekDays = Record<Weekday, DaySpec>;
  * 레시피 삭제는 앱의 기능이 아니다. 테스트 준비에서만 지운다.
  */
 async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
+  await db.delete(aiUnlockFailures);
   await db.delete(weeklyPlans);
   await db.delete(recipes);
   await db.delete(ingredients);

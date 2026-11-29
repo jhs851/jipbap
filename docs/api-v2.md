@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13(먹은 뒤 평가, 4.7), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13(먹은 뒤 평가, 4.7), B2-16(AI 잠금, 9장), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -72,7 +72,7 @@ Chrome ──┘    (Vercel)         └─ app/**/actions.ts (v1 서버 액션,
 | `too_many_attempts` | 429 | 잠금 풀기를 짧은 시간에 너무 많이 틀림 (9.3, B2-16 7번) |
 | ~~`rate_limited`~~ | - | **(B2-01에서 뺌)** 요청 제한(8.2)은 Vercel 방화벽이 함수 앞에서 끊으므로 우리 코드가 이 본문을 낼 일이 없다. 방화벽의 429는 우리 JSON이 아니다 → 앱은 `unexpected`로 다룬다 |
 
-- **구현된 것 (B2-01)**: `invalid_input`, `unsupported_media_type`, `payload_too_large`, `unknown_endpoint`. 목록은 `domain/api-responses.ts`의 `API_LAYER_REJECTION_REASONS`, 상태는 `app/api/_shared/api-json.ts`의 표다. AI 잠금의 세 사유(`ai_locked`, `wrong_code`, `too_many_attempts`)는 B2-16에서 더한다.
+- **구현된 것 (B2-01, B2-16)**: `invalid_input`, `unsupported_media_type`, `payload_too_large`, `unknown_endpoint`, `ai_locked`(403), `too_many_attempts`(429). 목록은 `domain/api-responses.ts`의 `API_LAYER_REJECTION_REASONS`, 상태는 `app/api/_shared/api-json.ts`의 표다. `wrong_code`는 잠금 풀기의 규칙 거절이라 이 목록이 아니라 200 본문(`UnlockAiResult`)이다 (B2-16에서 정리).
 
 ### 2.4 주소, 메서드, 머리글
 
@@ -652,6 +652,34 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 - AI 잠금의 `Authorization: Bearer`는 v3에서 로그인 토큰과 자리가 겹친다. v3 때 잠금 값을 `X-Jipbap-AI-Key` 같은 다른 머리글로 옮길지 정한다 (v2-plan Q22가 v3로 옮겨 간 자리).
 
 ## 9. AI 잠금 (K1, B2-16) 검증 방식
+
+**구현됨 (B2-16).** 코드:
+
+| 파일 | 하는 일 |
+|---|---|
+| `app/api/ai-lock/unlock/route.ts` | `POST /api/ai-lock/unlock` 본문 `{ code }`. 결과 `UnlockAiResponse`: 200 `{ ok: true, unlockKey }` / 200 `{ ok: false, reason: "wrong_code" }` / 429 `too_many_attempts` / 서버에 코드가 없으면 500 `unexpected` |
+| `app/api/ai-lock/status/route.ts` | `GET /api/ai-lock/status`, `Authorization: Bearer <unlockKey>` → `{ ok: true, unlocked }` (`AiLockStatusResponse`). 머리글이 없거나 맞지 않아도 거절이 아니라 `unlocked: false` |
+| `app/api/_shared/ai-guard.ts` | `runAiApi(request, work)`: AI를 부르는 Route Handler(B2-17 이후, `/api/assistant/...`)는 `runApi` 대신 이것으로 감싼다. 값이 맞지 않으면 403 `ai_locked`를 돌려주고 `work`(AI 서비스 호출)를 부르지 않는다 (B2-16 2번). 다른 API는 감싸지 않는다 (6번) |
+| `data/ai-lock-key.ts` | `unlockKey` 만들기·검사 (9.2). DB를 쓰지 않는다 |
+| `data/ai-lock.ts` | `unlockAi`: 코드 비교와 틀린 시도 제한 (9.3). 표 `ai_unlock_failures`(시각만, 마이그레이션 `0006`) |
+| `domain/ai-lock.ts` | `UnlockAiResult`, `AiLockStatus`, 제한 숫자(10분, 10번) |
+
+- 서버의 코드는 환경 변수 **`AI_LOCK_CODE`** (Vercel Production. `.env.example`에는 이름만). 만드는 법과 바꾸는 법은 README "AI 잠금 코드".
+- 코드가 글자가 아니면 틀린 코드로 센다. 멈춘 동안(too_many_attempts)의 시도는 실패로 세지 않는다 (막힌 시간이 늘어나지 않는다). 10분이 지난 실패 기록은 다음 시도 때 지운다.
+- 로그에는 `[AI 잠금] 잠금 풀기: 맞음 | 틀림 | 제한`만 남는다. 코드와 `unlockKey`는 남기지 않는다.
+- 2번의 "AI 서비스 호출 기록에 그 요청이 없다"는 지금은 AI API가 없어 `runAiApi`가 `work`를 부르지 않는 것으로 확인한다 (`app/api/_shared/ai-guard.test.ts`). B2-17 이후 AI API가 생기면 그 티켓에서 실제 API로 다시 확인한다.
+
+```
+POST /api/ai-lock/unlock   { "code": "<틀린 코드>" }
+→ 200 { "ok": false, "reason": "wrong_code" }
+POST /api/ai-lock/unlock   { "code": "<맞는 코드>" }
+→ 200 { "ok": true, "unlockKey": "<64자 16진수>" }
+(10분 안에 10번 틀린 뒤) → 429 { "ok": false, "reason": "too_many_attempts" }
+GET /api/ai-lock/status    Authorization: Bearer <unlockKey>
+→ 200 { "ok": true, "unlocked": true }
+POST /api/assistant/...    (unlockKey 없음)
+→ 403 { "ok": false, "reason": "ai_locked" }
+```
 
 ### 9.1 흐름
 

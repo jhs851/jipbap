@@ -43,6 +43,13 @@
       "when": 1795954092325,
       "tag": "0005_meal_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795954623113,
+      "tag": "0006_ai_unlock_failures",
+      "breakpoints": true
     }
   ]
 }

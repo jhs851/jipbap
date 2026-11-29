@@ -272,6 +272,15 @@ export const mealRatings = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * AI 잠금 풀기의 틀린 시도 기록 (B2-16 7번, docs/api-v2.md 9.3). 10분 동안 10번 틀리면 그 뒤 잠금 풀기를 멈춘다.
+ * 받은 코드는 남기지 않는다. 시각만 남기고, 10분이 지난 줄은 다음 시도 때 지운다.
+ */
+export const aiUnlockFailures = pgTable("ai_unlock_failures", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  failedAt: timestamp("failed_at", { withTimezone: true }).notNull(),
+}).enableRLS();
+
 /** 테이블 한 줄의 타입. db/와 data/ 안에서만 쓴다. 화면에는 domain/의 타입으로 골라 준다 (R1). */
 export type RecipeRow = typeof recipes.$inferSelect;
 export type IngredientRow = typeof ingredients.$inferSelect;
