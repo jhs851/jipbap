@@ -40,7 +40,7 @@ const WEEK_1130: WeekSpec = {
   },
 };
 
-const OPENED_TEXT = "열어봄 · 다시 찾기";
+const OPENED_TEXT = "열어봄 · 쿠팡에서 다시 찾기";
 const STORAGE_KEY = "jipbap:coupang-opened";
 
 async function setToday(context: BrowserContext, page: Page, date: string) {
@@ -79,7 +79,9 @@ function coupangLink(page: Page, name: string) {
 }
 
 function openedLinks(page: Page) {
-  return main(page).getByRole("link", { name: /, 열어봄, / });
+  return main(page).getByRole("link", {
+    name: / 열어봄, 쿠팡에서 다시 찾기, /,
+  });
 }
 
 function countLine(page: Page) {
@@ -104,7 +106,7 @@ async function openAndComeBack(
 async function expectOpened(page: Page, name: string) {
   const link = coupangLink(page, name);
   await expect(link).toHaveAccessibleName(
-    `${name}, 열어봄, 쿠팡에서 다시 찾기, 새 탭`,
+    `${name} 열어봄, 쿠팡에서 다시 찾기, 새 탭`,
   );
   await expect(link).toHaveText(OPENED_TEXT);
 }
