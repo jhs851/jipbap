@@ -912,6 +912,21 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** 설치된 Next 문서 `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md`(파일 추적, `outputFileTracingIncludes`). Vercel 함수 리전: <https://vercel.com/docs/functions/configuring-functions/region>.
 
+### 40. 예약 작업이 부르는 주소 만들기: 비밀 헤더, 캐시, 로그 (B-22)
+
+**무엇인가.** Vercel의 예약 실행(Cron Jobs)은 정해진 시각에 앱의 주소 하나를 `GET`으로 부른다. 그 주소는 인터넷에 열린 보통 주소라서, 누가 불렀는지는 주소 쪽에서 가려야 한다. Vercel은 프로젝트 환경 변수 `CRON_SECRET`의 값을 `Authorization: Bearer <값>` 헤더에 실어 보내고, 주소는 그 헤더가 자기 환경 변수와 같은지 본다. 이 프로젝트의 주소는 `/api/cron/wake-db`이고, 맞으면 DB의 표 두 개에서 한 줄씩 읽는다.
+
+**왜 요즘 이렇게 하나, 예전과 무엇이 다른가.**
+- 예전에는 서버에 crontab을 걸고 서버 안에서 스크립트를 돌렸다. 서버리스에서는 상시 켜진 서버가 없어서, 플랫폼이 "주소를 불러 주는" 방식으로 바뀌었다. 그래서 예약 작업도 보통 Route Handler(주소 하나 = 함수 하나)로 쓴다.
+- 비밀 비교는 `===` 대신 시간이 일정한 비교(`timingSafeEqual`)를 쓰는 것이 기본이다. `===`는 앞 글자부터 비교하다 다르면 바로 멈춰서, 응답 시간으로 "몇 글자까지 맞았는지"가 샐 수 있다. 길이가 달라도 새지 않게 두 값의 해시(SHA-256)를 비교한다. Vercel 문서 예시는 `!==`를 쓴다. 이 앱에서 실제로 공격받을 가능성은 낮지만 비용이 한 줄이라 넣었다.
+- Cache Components가 켜진 Next.js 16에서는 `GET` Route Handler도 화면처럼 "빌드 때 미리 만들 수 있으면 미리 만든다". 미리 만들어진 응답은 DB를 부르지 않는다. 요청의 헤더를 읽으면 그 순간 미리 만들기가 멈추고 요청마다 돈다. 예전 방식의 `export const dynamic = 'force-dynamic'`은 Cache Components에서 쓸 수 없다 (Vercel 문제 해결 표는 아직 이 방법을 안내한다). `pnpm build` 출력에서 이 주소가 `ƒ (Dynamic)`으로 나오는 것으로 확인했다.
+- 로그에는 "거절했다", "성공했다"만 남기고 보낸 값과 비밀 값은 남기지 않는다. 테스트가 `console`을 가로채 비밀 값이 로그에 없는지 검사한다.
+- Vercel은 2026년에 Cron Jobs를 "legacy"로 표시하고 Schedules(시간대 지정, 실행 중 생성 등)로 옮기라고 안내한다. 이 프로젝트는 `vercel.json`의 `crons`를 그대로 썼다. 티켓과 T9가 Cron으로 정해져 있고 Hobby에서 동작이 문서로 확인되기 때문이다. 옮길지는 리더십에 올렸다.
+
+**이 프로젝트에서 쓴 곳.** `app/api/cron/wake-db/route.ts`(주소), `app/api/cron/wake-db/cron-auth.ts`(비밀 비교), `app/api/cron/wake-db/wake-request.ts`(거절·성공·실패 응답), `data/wake-database.ts`(읽기 질의), `vercel.json`(`crons`), README "심바가 할 일" 6.
+
+**더 읽을 것.** Vercel "Managing Cron Jobs" (2026-08-11) https://vercel.com/docs/cron-jobs/manage-cron-jobs , Vercel "Usage & Pricing for Cron Jobs" (2026-07-15) https://vercel.com/docs/cron-jobs/usage-and-pricing , 설치된 Next.js 문서 `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`의 "With Cache Components".
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
