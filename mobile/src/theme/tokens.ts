@@ -98,6 +98,14 @@ export const size = {
   iconState: 32,
 } as const;
 
+/** 화면 폭에 따른 배치 (1.16, iPhone Duo). */
+export const layout = {
+  /** 넓은 배치 한 칸의 내용 폭 한도. 글자 배율을 곱해 쓴다. */
+  readableMax: 672,
+  /** 가로 크기 등급을 읽을 수 없을 때만 쓰는 대비 값. 창 폭이 이 값 이상이면 넓은 배치. */
+  wideAtWidth: 600,
+} as const;
+
 /** 투명도 (1.7, 1.11). */
 export const opacity = {
   pressed: 0.7,
