@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-23·B2-34(재료별 쿠팡 상품과 채울 수량, 5.1·5.5), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -449,6 +449,14 @@ DELETE /api/remembered-meals/2026-12-11/lunch
   - **웹 장보기 화면의 링크는 v1 그대로다** (Q57 A). 그래서 B2-06 1번의 "웹과 같은 값"은 g 단위 품목의 `coupangUrl`을 뺀 나머지가 같다는 뜻이 됐다. 테스트가 그 둘을 비교한다.
   - 쿠팡 확장(5.1 위)도 이 API를 쓰므로 같은 검색어가 된다.
 - 과거 주도 읽힌다 (`view.period === "past"`, 보기 전용). `today`·`period`·`weeksFromToday`는 앱용 API의 오늘로 정해진다.
+- **(B2-23·B2-34에서 더함) 품목마다 `coupangProduct`가 온다.** 재료에 쿠팡 상품을 저장해 두었으면(5.5) `{ url, unitAmount, fillQuantity }`, 아니면 `null`이다. `coupangUrl`(검색)은 저장해도 그대로 온다. 타입은 `ShoppingItemView.coupangProduct`(`domain/coupang-product.ts`의 `ShoppingCoupangProduct`).
+  - `url`: 저장할 때 맞춘 상품 화면 주소 (5.5). `unitAmount`: 상품 1개의 양(그 재료의 단위). 단위가 없는 재료(김치 등)만 `null`.
+  - `fillQuantity`: 확장이 쿠팡 수량 칸에 넣을 수. 서버가 계산하고 확장은 다시 계산하지 않는다. **상시 재고 품목(`stock_check`)은 `null`**이다(확장은 상품 화면만 연다, B2-34 4번).
+    - g 품목: `1개의 양 × 개수 ≥ 필요량의 90%`인 가장 작은 개수 (Q60, B2-25와 같은 90% 이상 기준). 예: 510 g·500 g → 1, 1,050 g → 2, 1,100 g → 2, 1,120 g → 3, 1,000 g·450 g → 2(딱 90%), 100 g·1 kg → 1.
+    - 그 밖의 단위(개·모·봉·스쿱·쪽): 올림. 예: 계란 21개·15구 → 2, 현미밥 10개·3개 → 4, 두부 1.5모·0.5모 → 3.
+    - 언제나 1 이상이다. 필요량(`neededAmount`) 기준이고, 구매량의 묶음(`purchase.packs`)이나 "집에 있음" 체크와는 관계없다 (B2-34 5번).
+    - 소수 오차가 없게 필요량과 1개의 양을 1,000배 한 정수로 비교한다.
+  - 웹 장보기 화면의 v1 읽기(`getShoppingListView`)에도 같은 값이 들어 있지만 웹은 쓰지 않는다.
 
 ```
 GET /api/weeks/2026-11-30/shopping-list      (v1 B-15 1번의 확정 식단)
@@ -469,7 +477,7 @@ GET /api/weeks/2026-12-07/shopping-list      (식단 없음 또는 초안뿐)
 
 (`<id>`, `...`는 줄인 자리다. `usages` 항목의 나머지 값과 쿠팡 주소의 정확한 모양은 `docs/api.md` 17장.)
 
-**쿠팡 Chrome 확장도 이 API를 그대로 쓴다** (B2-00 5번). 확장 전용 API를 따로 두지 않는다. Q51 추천안("다음 주가 확정이면 다음 주, 아니면 이번 주")은 확장이 `GET /api/today`로 이번 주를 받고, 다음 주 목록을 읽어 `list`가 `null`이면 이번 주를 읽는 두 번의 요청으로 된다. 확장에서 체크를 바꾸지 않는다면(Q20 추천안) 확장이 쓰는 것은 이 읽기와 `/api/today` 둘뿐이다.
+**쿠팡 Chrome 확장도 이 API를 그대로 쓴다** (B2-00 5번). 확장 전용 API를 따로 두지 않는다. Q51 추천안("다음 주가 확정이면 다음 주, 아니면 이번 주")은 확장이 `GET /api/today`로 이번 주를 받고, 다음 주 목록을 읽어 `list`가 `null`이면 이번 주를 읽는 두 번의 요청으로 된다. 확장이 쓰는 것은 이 읽기, `/api/today`, 상품 저장·지우기(5.5)다 (Q20 B. 확장에서 체크는 바꾸지 않는다).
 
 ### 5.2 `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}`
 
@@ -662,6 +670,48 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 
 - **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
 
+### 5.5 재료별 쿠팡 상품 (B2-23, v2 Q20 B·Q-EXT4·Q-EXT6)
+
+| API | 본문 | 결과 |
+|---|---|---|
+| `PUT /api/ingredients/{ingredientId}/coupang-product` | `{ url: string; unitAmount: number \| null }` | `SaveCoupangProductResponse`: `{ ok: true, product: { url, unitAmount } }` 또는 거절 |
+| `DELETE /api/ingredients/{ingredientId}/coupang-product` | 없음 | `RemoveCoupangProductResponse`: `{ ok: true }` 또는 거절 |
+
+**구현됨 (B2-23).** 코드: `app/api/ingredients/[ingredientId]/coupang-product/route.ts`, `data/coupang-products.ts`, `domain/coupang-product.ts`, 표 `ingredient_coupang_products`(마이그레이션 `0010_ingredient_coupang_products.sql`). 재료마다 상품 하나다. 다시 저장하면 바뀐다.
+
+- **부르는 곳은 쿠팡 PC 확장의 서비스 워커뿐이다.** 앱에는 저장하는 곳이 없다 (Q-EXT4). 잠금은 걸지 않는다 (Q-EXT6). 읽기 API는 따로 없고 장보기(5.1)의 `coupangProduct`로 읽는다.
+- **CORS를 열지 않아도 된다 (2026-11-30 be 확인 실험).** Chrome for Testing 159(Playwright 1.65.1)에 `host_permissions`만 적은 시험 확장을 띄워, 서비스 워커에서 CORS 허용 머리글이 없는 로컬 서버로 `GET`, `PUT`(`Content-Type: application/json` 본문), `DELETE`를 보냈다. 세 요청 모두 사전 확인(`OPTIONS`)이 나가지 않았고 응답을 읽었다. `PUT`·`DELETE`에는 `Origin: chrome-extension://<확장 id>`가 붙는다. 서버는 `Origin`을 보지 않으므로(8.3) 지금 그대로 받는다. 시험 코드는 저장소에 넣지 않았다. 심바의 Chrome 판에서는 F2-38 때 다시 본다.
+- 재료 id는 주소에서만 가져온다 (5.2와 같은 `readPathId`, 아니면 400 `invalid_input`). 본문 규칙은 2.4 그대로다 (415·413·400).
+- **받는 주소와 맞추는 모양 (B2-23 2·6번, be 판단)**
+  - 받는 것: `https://`이고 호스트가 `www.coupang.com`·`m.coupang.com`·`coupang.com`이며 경로가 `/vp/products/{상품 번호}`(PC)나 `/vm/products/{상품 번호}`(모바일)인 주소. 끝의 `/` 하나, `#…`, 앞뒤 공백, 호스트의 대문자는 괜찮다. 2,048자까지.
+  - 받지 않는 것: 검색 주소(`/np/search`), 쿠팡 첫 화면·장바구니, 다른 사이트(`www.coupang.com.example.com` 포함), 쿠팡의 다른 하위 호스트, 짧은 주소(`link.coupang.com`, Q-EXT4로 필요 없음), `http://`, 사용자 이름·포트가 붙은 주소, 빈 값, 문자열이 아닌 값.
+  - 저장하는 모양: `https://www.coupang.com/vp/products/{상품 번호}` 뒤에 있으면 `?itemId=…&vendorItemId=…`(이 순서). 두 값은 같은 상품의 옵션(용량·판매자)을 가리므로 지킨다. 그 밖의 값(`sourceType`, `q`, `rank`, `clickEventId`, `traceId` 등 추적 값)은 버린다. 그래서 같은 상품이면 PC·모바일·추적 값이 붙은 주소가 같은 값이 된다.
+  - `itemId`·`vendorItemId`가 숫자가 아니거나 두 번 오면 받지 않는다 (틀린 옵션이 열릴 수 있다).
+  - 모바일 경로가 `/vm/products`인지는 **미확인**이다(쿠팡 화면이 403). 그래서 모바일 호스트에서는 `/vp/products`도 받는다. 확장은 PC 탭 주소를 보내므로 모바일 모양은 경계 대비다.
+- **1개의 양 (B2-23 3·6번)**: 그 재료의 단위로 적은 상품 1개의 양(목살 500 g이면 `500`, 계란 15구면 `15`). 0보다 크고 99,999.99 이하, **소수 두 자리까지 받는다**(두부 0.5모 → `0.5`). 세 자리 이상은 반올림하지 않고 거절한다. 단위가 없는 재료(김치, 다진마늘, 고추장, 올리브유, 소금·후추)는 `null`을 보낸다(적을 단위도, 채울 수량도 없다). 칸은 언제나 보낸다(빠지면 거절).
+- 상시 재고 품목도 저장한다 (B2-23 5번). 장보기에는 주소가 오고 채울 수량은 `null`이다.
+- 거절 사유 (200, 이 순서로 검사):
+  - `invalid_input`: 본문의 재료 id 모양(주소에서 넣으므로 API로는 생기지 않는다)
+  - `invalid_product_url`: 주소가 위 모양이 아님 (주소와 1개의 양이 둘 다 틀리면 이것이 온다)
+  - `invalid_unit_amount`: 1개의 양이 숫자도 `null`도 아님, 단위가 있는 재료인데 0 이하·상한 초과·소수 세 자리 이상·`null`, 단위가 없는 재료인데 숫자
+  - `unknown_ingredient`: 그런 재료가 없음 (`DELETE`도 같다)
+- `DELETE`는 저장한 상품이 없던 재료도 `{ ok: true }`다.
+- v3에서 사용자를 붙이면 표에 `user_id`를 더하고 기본 키를 `(user_id, ingredient_id)`로 바꾼다. 주소와 본문 모양은 그대로다 (8.4).
+
+```
+PUT /api/ingredients/<목살 id>/coupang-product
+    { "url": "https://www.coupang.com/vp/products/7335597976?itemId=18803396809&vendorItemId=85944620455&sourceType=srp_product_ads&rank=2", "unitAmount": 500 }
+→ 200 { "ok": true, "product": { "url": "https://www.coupang.com/vp/products/7335597976?itemId=18803396809&vendorItemId=85944620455", "unitAmount": 500 } }
+GET /api/weeks/2026-11-30/shopping-list      (목살 510 g)
+→ 목살 품목 "coupangProduct": { "url": "https://www.coupang.com/vp/products/7335597976?itemId=18803396809&vendorItemId=85944620455", "unitAmount": 500, "fillQuantity": 1 }
+PUT /api/ingredients/<목살 id>/coupang-product   { "url": "https://www.coupang.com/np/search?q=목살", "unitAmount": 500 }
+→ 200 { "ok": false, "reason": "invalid_product_url" }
+PUT /api/ingredients/<목살 id>/coupang-product   { "url": "https://www.coupang.com/vp/products/1", "unitAmount": 0 }
+→ 200 { "ok": false, "reason": "invalid_unit_amount" }
+DELETE /api/ingredients/<목살 id>/coupang-product
+→ 200 { "ok": true }
+```
+
 ## 6. 캐시 (웹과 함께 있는 동안 주의)
 
 - **앱은 Next.js의 캐시와 무관하다.** `revalidatePath`·`use cache`는 웹 화면(서버 컴포넌트)을 다시 그리는 장치다. 앱은 매번 API를 부르고, 앱 안의 캐시(예: TanStack Query 같은 것)는 fe가 정한다.
@@ -728,7 +778,7 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 - 앱(네이티브 `fetch`)과 확장(호스트 권한을 가진 확장 화면·서비스 워커)은 브라우저의 CORS 검사를 받지 않는다. 그래서 **CORS 허용 머리글(`Access-Control-Allow-Origin`)을 붙이지 않는다.** 붙이지 않으면 아무 웹사이트의 스크립트가 심바의 브라우저에서 이 API의 응답을 읽을 수 없다.
 - 쓰기 요청은 **`Content-Type: application/json`만 받는다** (아니면 415). 다른 사이트의 폼 전송이나 `text/plain` 요청은 브라우저가 사전 확인(preflight) 없이 보낼 수 있는데, JSON 형식을 요구하면 브라우저가 먼저 허락을 묻고, CORS 허용이 없으니 본 요청이 나가지 않는다.
 - 본문은 16 KB까지 받는다 (413). 레시피 하나가 가장 큰 본문이고 1 KB 안쪽이다.
-- 확장 쪽 메모 (fe의 F2-27): Chrome 확장의 **콘텐츠 스크립트**(쿠팡 페이지 안에서 도는 코드)는 쿠팡 페이지 출처로 요청을 보내 위 규칙에 막힌다. 서버 호출은 확장의 서비스 워커나 사이드 패널 같은 확장 화면에서 한다. (이 동작은 Chrome 확장 문서의 "Cross-origin network requests" 기준. 이번에 원문 날짜는 확인하지 않았다, **미확인**)
+- 확장 쪽 메모 (fe의 F2-27): Chrome 확장의 **콘텐츠 스크립트**(쿠팡 페이지 안에서 도는 코드)는 쿠팡 페이지 출처로 요청을 보내 위 규칙에 막힌다. 서버 호출은 확장의 서비스 워커가 한다. 확인: Chrome 문서 "Cross-origin network requests"의 "Cross-origin requests are always treated as such in content scripts, even if the extension has host permissions"(문서에 수정일 없음, 2026-11-30 확인), fe 확인 실험(`docs/stack-v2.md` E.8), be 확인 실험(5.5: 서비스 워커의 `PUT`·`DELETE`는 사전 확인 없이 응답을 읽는다).
 
 ### 8.4 v3 로그인을 붙이기 쉽게
 

@@ -7,6 +7,11 @@
  * 화면은 이 값을 그리기만 한다. 구매량, 링크, 과거 주 여부를 화면에서 다시 계산하지 않는다.
  */
 import { coupangSearchUrl } from "./coupang-link.ts";
+import {
+  fillQuantityOf,
+  type SavedCoupangProduct,
+  type ShoppingCoupangProduct,
+} from "./coupang-product.ts";
 import { coupangQueryWithWeight } from "./coupang-weight.ts";
 import type { IngredientCategory, IngredientUnit } from "./ingredient.ts";
 import { type Purchase, purchaseOf } from "./purchase.ts";
@@ -28,19 +33,26 @@ import {
   weeksFromToday,
 } from "./week-period.ts";
 
-/** 장보기 화면용 재료 값. 합산에 쓰는 값에 쿠팡 검색어와 구매 묶음 크기를 더했다. DB의 ingredients에서 고른다. */
+/** 장보기 화면용 재료 값. 합산에 쓰는 값에 쿠팡 검색어, 구매 묶음 크기, 저장한 쿠팡 상품을 더했다. DB의 ingredients에서 고른다. */
 export type ShoppingViewIngredient = ShoppingIngredient & {
   coupangQuery: string;
   /** 살 수 있는 묶음 크기 목록. 계란 [10, 15], 두부 [1], 현미밥 [1]. 묶음이 없으면 null이다. */
   packSize: readonly number[] | null;
+  /** 저장해 둔 쿠팡 상품 (B2-23). 저장하지 않은 재료는 null이다. */
+  coupangProduct: SavedCoupangProduct | null;
 };
 
 type ShoppingItemViewBase = {
   ingredientId: number;
   name: string;
   category: IngredientCategory;
-  /** 쿠팡 검색 링크. 모든 품목에 있다. */
+  /** 쿠팡 검색 링크. 모든 품목에 있다. 상품을 저장한 품목에도 그대로 있다 (B2-23 1번). */
   coupangUrl: string;
+  /**
+   * 저장해 둔 쿠팡 상품과 확장이 채울 수량 (B2-23, B2-34). 저장하지 않은 품목은 null이다.
+   * 채울 수량은 "집에 있음" 체크와 관계없다 (B2-34 5번). 상시 재고 품목은 fillQuantity가 null이다 (4번).
+   */
+  coupangProduct: ShoppingCoupangProduct | null;
   /** 합산 내역. 날짜순, 같은 날은 점심·간식·저녁 순서. 식단에 쓰이지 않은 상시 재고 품목은 빈 배열이다. */
   usages: readonly ShoppingUsage[];
   /** 저장된 "집에 있음" 체크. 체크한 적이 없으면 false다. */
@@ -120,6 +132,19 @@ function coupangUrlOf(
   return coupangSearchUrl(query, ingredient.name);
 }
 
+function coupangProductOf(
+  item: ShoppingItem,
+  product: SavedCoupangProduct | null,
+): ShoppingCoupangProduct | null {
+  if (product === null) return null;
+  // 일반 품목은 단위가 있고, 단위가 있는 재료의 상품은 1개의 양이 있다 (data/coupang-products.ts가 지킨다).
+  const fillQuantity =
+    item.kind === "quantity" && product.unitAmount !== null
+      ? fillQuantityOf(item.unit, item.neededAmount, product.unitAmount)
+      : null;
+  return { url: product.url, unitAmount: product.unitAmount, fillQuantity };
+}
+
 function toItemView(
   item: ShoppingItem,
   ingredient: ShoppingViewIngredient,
@@ -132,6 +157,7 @@ function toItemView(
     name: item.name,
     category: item.category,
     coupangUrl: coupangUrlOf(item, ingredient, weightInQuery),
+    coupangProduct: coupangProductOf(item, ingredient.coupangProduct),
     usages,
     haveAtHome,
   };

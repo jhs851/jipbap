@@ -11,6 +11,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
+  ingredientCoupangProducts,
   ingredients,
   recipeIngredients,
   shoppingChecks,
@@ -37,11 +38,13 @@ export type ShoppingListOverrides = {
   today?: string;
 };
 
-/** 재료 전부. id순(시드 순서)이 장보기 묶음 안 품목의 순서다. data/assistant/도 쓴다. */
+/**
+ * 재료 전부와 저장해 둔 쿠팡 상품 (B2-23). id순(시드 순서)이 장보기 묶음 안 품목의 순서다. data/assistant/도 쓴다.
+ */
 export async function loadShoppingIngredients(
   tx: Database,
 ): Promise<ShoppingViewIngredient[]> {
-  return tx
+  const rows = await tx
     .select({
       id: ingredients.id,
       name: ingredients.name,
@@ -50,9 +53,22 @@ export async function loadShoppingIngredients(
       isStaple: ingredients.isStaple,
       coupangQuery: ingredients.coupangQuery,
       packSize: ingredients.packSize,
+      productUrl: ingredientCoupangProducts.url,
+      productUnitAmount: ingredientCoupangProducts.unitAmount,
     })
     .from(ingredients)
+    .leftJoin(
+      ingredientCoupangProducts,
+      eq(ingredientCoupangProducts.ingredientId, ingredients.id),
+    )
     .orderBy(asc(ingredients.id));
+  return rows.map(({ productUrl, productUnitAmount, ...ingredient }) => ({
+    ...ingredient,
+    coupangProduct:
+      productUrl === null
+        ? null
+        : { url: productUrl, unitAmount: productUnitAmount },
+  }));
 }
 
 export async function loadRecipeIngredients(

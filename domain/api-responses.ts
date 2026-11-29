@@ -12,6 +12,10 @@
 
 import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
+import type {
+  RemoveCoupangProductResult,
+  SaveCoupangProductResult,
+} from "./coupang-product.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
   ClearMealRatingResult,
@@ -177,6 +181,21 @@ export type ShoppingListResponse =
 export type SaveShoppingCheckResponse =
   | SaveShoppingCheckResult
   | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `PUT /api/ingredients/{ingredientId}/coupang-product` 재료별 쿠팡 상품 저장 (B2-23, 5.5). 쿠팡 확장만 부른다.
+ * 성공하면 맞춘 모양의 주소와 1개의 양이 온다. 장보기 품목의 값(`ShoppingItemView.coupangProduct`)은 5.1로 읽는다.
+ */
+export type SaveCoupangProductResponse =
+  | SaveCoupangProductResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/ingredients/{ingredientId}/coupang-product` 지우기 (B2-23 4번, 5.5). 본문이 없어 API 층 거절은 주소 값(400)뿐이다. */
+export type RemoveCoupangProductResponse =
+  | RemoveCoupangProductResult
+  | InvalidPathRejection
   | UnexpectedFailure;
 
 /** `GET /api/recipes`의 성공 본문 (B2-07, 5.3). view는 v1 getRecipeListView의 결과 그대로다. */

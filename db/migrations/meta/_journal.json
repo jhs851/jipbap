@@ -71,6 +71,13 @@
       "when": 1795960346774,
       "tag": "0009_remembered_meals",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795970715762,
+      "tag": "0010_ingredient_coupang_products",
+      "breakpoints": true
     }
   ]
 }

@@ -108,6 +108,12 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {
     ai_unlock_failures: ["id", "failed_at"],
+    ingredient_coupang_products: [
+      "ingredient_id",
+      "url",
+      "unit_amount",
+      "updated_at",
+    ],
     remembered_meals: [
       "date",
       "slot",

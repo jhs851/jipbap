@@ -57,4 +57,5 @@ export const SEED_VIEW_INGREDIENTS: readonly ShoppingViewIngredient[] =
     ...SEED_SHOPPING_INGREDIENTS[index],
     coupangQuery: ingredient.coupangQuery ?? ingredient.name,
     packSize: ingredient.packSize ?? null,
+    coupangProduct: null,
   }));

@@ -22,6 +22,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import {
   INGREDIENT_CATEGORIES,
@@ -248,6 +249,40 @@ export const shoppingChecks = pgTable(
       name: "shopping_checks_pk",
       columns: [table.planId, table.ingredientId],
     }),
+  ],
+).enableRLS();
+
+/**
+ * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장에서만 저장한다 (Q-EXT4).
+ * url은 domain/coupang-product.ts의 normalizeCoupangProductUrl로 맞춘 모양이다. unit_amount는 그 재료의 단위로 적은
+ * 상품 1개의 양이고, 단위가 없는 재료(김치 등)만 null이다 (재료 표를 봐야 하는 조건이라 data/가 지킨다).
+ * v3에서 사용자를 붙이면 user_id를 더하고 기본 키를 (user_id, ingredient_id)로 바꾼다.
+ */
+export const ingredientCoupangProducts = pgTable(
+  "ingredient_coupang_products",
+  {
+    ingredientId: integer("ingredient_id")
+      .primaryKey()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    unitAmount: numeric("unit_amount", {
+      precision: 7,
+      scale: 2,
+      mode: "number",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "ingredient_coupang_products_url_check",
+      sql`${table.url} like 'https://www.coupang.com/vp/products/%' and char_length(${table.url}) <= ${sql.raw(String(COUPANG_PRODUCT_URL_MAX_LENGTH))}`,
+    ),
+    check(
+      "ingredient_coupang_products_unit_amount_check",
+      sql`${table.unitAmount} is null or ${table.unitAmount} > 0`,
+    ),
   ],
 ).enableRLS();
 

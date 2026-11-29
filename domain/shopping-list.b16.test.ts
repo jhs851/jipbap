@@ -483,13 +483,18 @@ describe("B-16 8번: 코드에 쿠팡 API를 호출하는 코드가 없다 (SPEC
     expect(files.length).toBeGreaterThan(20);
   });
 
-  it("쿠팡 주소는 검색 링크(www.coupang.com/np/search) 하나뿐이고, 쿠팡 파트너스 API 주소가 없다", () => {
+  // v2 Q20 B(B2-23)로 재료별 쿠팡 상품 화면 주소를 저장한다. 저장하고 돌려줄 뿐 부르지 않는다 (아래 fetch 검사).
+  // 그래서 받는 주소는 검색 링크, 상품 화면(/vp/products, 모바일 /vm/products), 경로 없는 호스트 이름뿐이다.
+  const ALLOWED_COUPANG =
+    /^(?:www\.coupang\.com\/np\/search|(?:www\.|m\.)?coupang\.com(?:\/v[pm]\/products\/|(?![/.\w])))/;
+
+  it("쿠팡 주소는 검색 링크(www.coupang.com/np/search)와 상품 화면 주소(B2-23)뿐이고, 쿠팡 파트너스 API 주소가 없다", () => {
     for (const path of files) {
       const source = readFileSync(path, "utf8");
       for (const match of source.matchAll(
         /[a-z0-9.-]*coupang\.com[^\s"'`]*/gi,
       )) {
-        expect(match[0], path).toMatch(/^www\.coupang\.com\/np\/search/);
+        expect(match[0], path).toMatch(ALLOWED_COUPANG);
       }
       expect(source, path).not.toMatch(/partners|api-gateway|openapi/i);
     }
