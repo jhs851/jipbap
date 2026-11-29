@@ -1,6 +1,7 @@
 import { ThemeProvider } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
+import { WindowSizeBadge } from "../dev/window-size-badge";
 import { useNavigationTheme } from "../navigation/use-navigation-theme";
 import { useColors } from "../theme/use-colors";
 
@@ -40,6 +41,7 @@ export default function RootLayout() {
           />
         </NativeTabs.Trigger>
       </NativeTabs>
+      {__DEV__ && <WindowSizeBadge />}
     </ThemeProvider>
   );
 }
