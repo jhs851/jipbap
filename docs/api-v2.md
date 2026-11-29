@@ -531,6 +531,8 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 - 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
 - 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
 - 레시피 지우기 API는 없다 (v1 B-18 8번).
+- **입력 경계 (B2-07 8번)**: 앱용 API와 웹 폼은 같은 `addRecipe`·`updateRecipe`를 부르므로 결과가 같다 (테스트가 둘을 비교한다). 이름은 앞뒤 공백을 뗀 뒤 1~40자(글자 수, 이모지 하나가 1자. 41자 `too_long`, 공백뿐 `required`). 칼로리 1 ~ 2,147,483,647 정수(0·상한+1 `out_of_range`, 소수 `not_integer`). 단백질 0 ~ 2,147,483,647 정수(-1·상한+1 `out_of_range`). 분량 0.01 ~ 999,999.99, 소수 둘째 자리까지(0·1,000,000 `out_of_range`, 0.005 `too_precise`, `lineErrors[].line`이 줄 번호). **같은 슬롯에 같은 이름의 레시피도 저장된다** (v1에 막는 규칙이 없다).
+- **활성 레시피가 모자라게 되는 비활성화 (B2-07 9번)**: 막지 않고 저장한다(`{ ok: true, isActive: false }`). 그 뒤 새로 짜기(4.2)를 부르면 그때 `lunch_recipes_too_few`·`dinner_recipes_too_few`로 거절된다. 저장된 식단은 그대로다.
 
 **재료 영양 칸 (B2-26, v2 1-D, decisions.md 158·164행).** 재료마다 기준 분량당 kcal·단백질·탄수·지방과 출처를 둔다 (`domain/ingredient-nutrition.ts`, 마이그레이션 `0007_ingredient_nutrition.sql`). "재료로 계산"(아래)에만 쓰고, 식단 생성·판정·장보기에는 쓰지 않는다.
 
