@@ -320,6 +320,8 @@ POST /api/weeks/2026-11-23/plan/confirm   {}        (오늘 2026-12-02, 과거 �
 
 **구현됨 (B2-04).** 코드: `app/api/meals/[date]/[slot]/recipe/route.ts`. 응답 타입 `SaveMealSwapResponse`.
 
+- **경계·실패 (B2-04 5번)**: 과거 주의 칸 `past_week`, 식단이 없는 주의 칸 `no_plan`, 없는 끼니 값(`breakfast`)은 주소 거절 400 `invalid_input`, 다른 슬롯의 레시피(점심 칸에 저녁 레시피)와 비활성 레시피는 `not_a_candidate`(비활성 레시피는 `swapCandidates`에도 없다), 외식·스킵 칸은 `not_recipe_cell`(v1 함수 그대로. 해제와 같게 처리하지 않는다. 표시를 풀려면 4.6). 거절되면 칸은 그대로다. 이번 주 안의 지난 날 칸(오늘이 수요일이면 월·화)은 과거 주가 아니라 교체된다 (v1 N1).
+
 - **교체 후보와 평가 (B2-14 5번)**: 평가는 교체 후보에 **영향이 없다.** 후보에서 빠지는 메뉴도, 순서가 바뀌는 메뉴도 없다 (Q12: 빼지 않는다). 심바가 후보를 직접 고르므로 평가는 칸의 `rating`(4.7)으로 보이는 것으로 충분하다고 본다. 후보 순서에 평가를 쓰고 싶어지면 이 절을 고친다.
 
 - 주소의 칸 값 검사(`app/api/meals/[date]/[slot]/meal-path.ts`의 `readMealPath`): 없는 날짜, `lunch | snack | dinner`가 아닌 끼니는 400 `invalid_input`. 4.5·4.6도 같은 검사를 쓴다.
