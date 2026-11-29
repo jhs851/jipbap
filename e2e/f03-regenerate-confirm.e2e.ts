@@ -163,8 +163,30 @@ test("F-03 3번, 4번: 확정하면 확정 상태가 보이고, 새로 짜기는
   ).toBeVisible();
 });
 
-// 장보기 목록 화면(F-06)이 생기면 "방금 확정한 주의 목록이 보인다"를 확인한다
-test.fixme("F-03 3번: 확정한 뒤 장보기로 가면 방금 확정한 주의 목록이 보인다", () => {});
+test("F-03 3번: 확정한 뒤 장보기로 가면 방금 확정한 주의 목록이 보인다", async ({
+  page,
+}) => {
+  // 다음 주(2026-12-07) 초안을 확정한다. 주를 싣지 않은 장보기는 이번 주라서, 다음 주 목록이 보이면 확정한 주를 따라간 것이다 (N4)
+  await insertE2eWeekPlan({ ...DRAFT_1130, weekStart: "2026-12-07" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "다음 주" }).click();
+  await expect(page.getByText("다음 주 · 초안")).toBeVisible();
+
+  await main(page).getByRole("button", { name: "확정" }).click();
+  await expect(page.getByText("다음 주 · 확정됨")).toBeVisible();
+  await main(page).getByRole("link", { name: "장보기 보기" }).click();
+
+  await expect(page).toHaveURL(/\/shopping\?week=2026-12-07&on=2026-12-02$/);
+  await expect(
+    main(page).getByText("다음 주 · 12.7(월) ~ 12.13(일) · 확정됨"),
+  ).toBeVisible();
+  // DRAFT_1130의 목살: 월 저녁 200 + 화 점심 제육 180 + 수 점심 두부 김치찌개 130 + 토 점심 200
+  await expect(
+    main(page)
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("checkbox", { name: "목살 집에 있음" }) }),
+  ).toContainText("710 g");
+});
 
 test("F-03 5번: 짜는 동안 로딩 표시가 보이고 두 번 누를 수 없다. 실패하면 화면은 그대로이고 저장 실패 문구가 보인다", async ({
   page,

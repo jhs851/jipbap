@@ -6,6 +6,7 @@ import type { MealRef } from "@/domain/plan";
 import type { Slot } from "@/domain/recipe";
 import type { WeekPlanView } from "@/domain/week-plan-view";
 import type { UnexpectedFailure } from "@/domain/write-result";
+import { shoppingHref } from "../shopping/shopping-href";
 import {
   confirmWeekPlanAction,
   markMealOutAction,
@@ -336,6 +337,7 @@ export function WeekPlanBoard({ view, initialDay }: WeekPlanBoardProps) {
         notice={barNotice}
         onDismissNotice={() => setBarNotice(null)}
         onAction={handlePlanAction}
+        shoppingHref={shoppingHref({ week: weekStart, pickedOn: today })}
       />
       <RegenerateConfirmDialog
         open={isConfirmOpen}

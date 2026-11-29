@@ -100,8 +100,36 @@ test("F-05 1번, 4번: 저녁을 외식으로 표시하면 외식 표시가 남�
   ).toBeVisible();
 });
 
-// 장보기 목록 화면(F-06)이 생기면 확인한다
-test.fixme("F-05 2번: 외식으로 표시하고 확정한 주의 장보기에 그 끼니에만 쓰이던 연어가 없다", () => {});
+test("F-05 2번: 외식으로 표시하고 확정한 주의 장보기에 그 끼니에만 쓰이던 연어가 없다", async ({
+  page,
+}) => {
+  // WEEK_1130에서 연어는 수 저녁과 토 저녁에 쓰인다. 토 저녁을 다른 메뉴로 바꿔 수 저녁에만 쓰이게 한다
+  await insertE2eWeekPlan({
+    ...WEEK_1130,
+    days: {
+      ...WEEK_1130.days,
+      sat: ["돼지 목살 구이 + 밥", "셰이크 2스쿱 + 바나나", "대구 구이 + 밥"],
+    },
+  });
+  await page.goto("/");
+  await expect(mealNames(page).nth(2)).toHaveText("연어 구이 + 밥");
+
+  await page.getByRole("button", { name: "저녁 외식으로 표시" }).click();
+  await expect(mealNames(page).nth(2)).toHaveText("외식");
+  await main(page).getByRole("button", { name: "확정" }).click();
+  await expect(page.getByText("이번 주 · 확정됨")).toBeVisible();
+  await main(page).getByRole("link", { name: "장보기 보기" }).click();
+
+  await expect(
+    main(page).getByText("이번 주 · 11.30(월) ~ 12.6(일) · 확정됨"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "목살 집에 있음" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "연어 집에 있음" }),
+  ).toHaveCount(0);
+});
 
 test("F-05 3번: 스킵은 외식과 다른 글자로 보인다", async ({ page }) => {
   await insertE2eWeekPlan(WEEK_1130);

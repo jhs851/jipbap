@@ -19,6 +19,8 @@ interface PlanBottomBarProps {
   notice: PlanNotice | null;
   onDismissNotice: () => void;
   onAction: (action: PlanAction) => void;
+  /** "장보기 보기"가 여는 주소. 이 주의 장보기다 (N4) */
+  shoppingHref: string;
 }
 
 /**
@@ -34,6 +36,7 @@ export function PlanBottomBar({
   notice,
   onDismissNotice,
   onAction,
+  shoppingHref,
 }: PlanBottomBarProps) {
   const isBusy = busyAction !== null || disabled;
 
@@ -109,7 +112,7 @@ export function PlanBottomBar({
                 새로 짜기는 할 수 없습니다
               </p>
             </div>
-            <Link href="/shopping" className={PRIMARY_BUTTON}>
+            <Link href={shoppingHref} className={PRIMARY_BUTTON}>
               장보기 보기
             </Link>
           </div>
