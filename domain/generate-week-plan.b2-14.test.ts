@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { menuWeightsOf } from "./meal-rating.ts";
 import { countBalanceViolations } from "./protein-balance.ts";
 import { LIGHT_DINNER_NAMES, MAIN_PROTEINS } from "./recipe.ts";
 import { generateRepeatedly } from "./testing/generation-fixtures.ts";
@@ -148,5 +149,40 @@ describe("B2-14 4번 (Q12): 별로가 많아도 빼지 않는다", () => {
     });
 
     expect(appearances(generated, SALMON)).toBeGreaterThan(0);
+  });
+});
+
+describe("B2-14 6번 (구현 뒤 추가된 조건, 경계): 무게는 ±4 단계에서 멈춘다", () => {
+  it('"별로" 10번의 무게는 상한 1/16이고 "별로" 4번과 같다. "또 먹을래" 10번은 16에서 멈춘다', () => {
+    const weights = menuWeightsOf([
+      { name: "별로 4번", again: 0, meh: 4 },
+      { name: "별로 5번", again: 0, meh: 5 },
+      { name: "별로 10번", again: 0, meh: 10 },
+      { name: "또 먹을래 10번", again: 10, meh: 0 },
+      { name: "또 먹을래 12번, 별로 2번", again: 12, meh: 2 },
+    ]);
+
+    expect(Object.fromEntries(weights)).toEqual({
+      "별로 4번": 1 / 16,
+      "별로 5번": 1 / 16,
+      "별로 10번": 1 / 16,
+      "또 먹을래 10번": 16,
+      "또 먹을래 12번, 별로 2번": 16,
+    });
+  });
+
+  it('"별로" 10번과 "별로" 4번은 같은 시드에서 식단이 똑같고(상한에서 멈춤), 그 메뉴는 100개 중 0개가 아니게 나온다 (빼지 않는다, Q12)', () => {
+    const meh4 = generateRepeatedly({
+      menuRatings: [{ name: SALMON, again: 0, meh: 4 }],
+    });
+    const meh10 = generateRepeatedly({
+      menuRatings: [{ name: SALMON, again: 0, meh: 10 }],
+    });
+
+    expect(meh10.map((result) => result.plan)).toEqual(
+      meh4.map((result) => result.plan),
+    );
+    expect(appearances(meh10, SALMON)).toBeGreaterThan(0);
+    expect(appearances(meh10, SALMON)).toBeLessThan(AFTER_SALMON);
   });
 });
