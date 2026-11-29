@@ -38,6 +38,9 @@ const DEFAULT_MEALS: Record<Slot, MealSpec> = {
   dinner: { name: "돼지 목살 구이 + 밥", kcal: 695, proteinG: 58 },
 };
 
+/** 탄수·지방(A4, B2-10·11). F2-03 화면은 쓰지 않으므로 값 없음으로 둔다. */
+const NO_CARB_FAT = { carbG: null, fatG: null, estimated: false } as const;
+
 let nextId = 1;
 
 function mealOf(
@@ -63,6 +66,7 @@ function mealOf(
     recipe: { id: nextId, ...spec },
     locked: past ? "past_week" : null,
     swapCandidates: [],
+    carbFat: NO_CARB_FAT,
   };
 }
 
@@ -91,6 +95,7 @@ function dayOf(date: string, spec: DaySpec, past: boolean): DayView {
       ...spec.verdict,
     },
     meals,
+    carbFat: NO_CARB_FAT,
   };
 }
 
@@ -123,6 +128,7 @@ export function makeWeekPlanView(
     period,
     weeksFromToday: weeksBetween(weekStart, today),
     standard,
+    carbFatStandard: { dailyCarbG: 150, dailyFatG: 50 },
   };
   if (spec === null) return { ...header, plan: null };
   return {
