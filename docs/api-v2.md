@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 구현됨** — 2장의 공통 층(2.6)과 3장(`/api/today`, `/api/week-to-show`). 4장 이후는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-01에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01·B2-02 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4.1(`GET /api/weeks/{weekStart}/plan`). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -198,12 +198,51 @@ GET /api/week-to-show?week=abc&pickedOn=2026-12-06              (모양이 틀�
 
 ### 4.1 `GET /api/weeks/{weekStart}/plan`
 
+**구현됨 (B2-02).** 코드: `app/api/weeks/[weekStart]/plan/route.ts`. 테스트: 같은 폴더의 `route.test.ts`.
+
 ```ts
-{ ok: true; view: WeekPlanView }   // domain/week-plan-view.ts, docs/api.md 13장 그대로
+// 응답 (domain/api-responses.ts)
+type WeekPlanSuccess = { ok: true; view: WeekPlanView };   // view: domain/week-plan-view.ts, docs/api.md 13장 그대로
+type WeekPlanResponse =
+  | WeekPlanSuccess
+  | { ok: false; reason: "invalid_input" }   // 400: 주 값이 월요일 날짜가 아님
+  | { ok: false; reason: "unexpected" };     // 500
 ```
 
-- 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다).
-- 하루 판정(`verdict`: 합계, 상태, 사유), 21칸의 `kind`, 레시피 칸의 이름·칼로리·단백질·교체 후보, `locked`, `period`가 모두 온다 (B2-02 1·2·4번). 웹 식단 화면과 같은 함수의 결과라 값이 같다.
+- 순서: `runApi` → `isWeekStart(weekStart)`(아니면 400 `invalid_input`) → `getTodayForApi(request)` → `getWeekPlanView(weekStart, 앱 DB, { today })` → `apiJson`. 본문이 없는 GET이라 `readJsonObjectBody`는 부르지 않는다.
+- **오늘은 앱용 API의 오늘이다.** Route Handler가 `getTodayForApi`의 값을 `overrides.today`로 넘긴다. 넘기지 않으면 `getWeekPlanView`가 웹용 `getToday()`(쿠키)를 읽어 `X-E2E-Today`가 걸리지 않는다 (7.2). `view.today`, `view.period`, `view.weeksFromToday`, 칸의 `locked: "past_week"`가 이 오늘로 정해진다.
+- 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다). `weekStart`, `today`, `period`, `weeksFromToday`, `standard`는 그때도 온다.
+- 하루 판정(`verdict`: 합계 `kcal`·`proteinG`, `status` `met | missed | excluded`, `reasons` `kcal_low | kcal_high | protein_low`의 배열), 21칸의 `kind`(`recipe | cheat | eat_out | skip`), 레시피 칸의 `recipe`(`id`, `name`, `kcal`, `proteinG`)와 `swapCandidates`, 칸의 `locked`(`past_week | cheat_cell | null`), 주의 `plan.status`(`draft | confirmed`), `period`(`past | current | future`)가 모두 온다 (B2-02 1·2·4번). 레시피가 아닌 칸은 `recipe: null`이다.
+- 웹 식단 화면(`app/(plan)/week-plan.tsx`)과 같은 함수의 결과라 값이 같다. 테스트가 같은 DB 상태에서 `getWeekPlanView`의 결과(JSON을 거친 값)와 응답의 `view`를 통째로 비교한다 (B2-02 1번).
+- 과거 주도 거절하지 않고 읽힌다 (보기 전용). 칸이 모두 `locked: "past_week"`이고 교체 후보는 빈 배열이다.
+
+```
+GET /api/weeks/2026-11-30/plan          (오늘 2026-12-02, 월요일 안심·2스쿱 바나나·목살)
+→ 200 { "ok": true, "view": {
+    "weekStart": "2026-11-30", "today": "2026-12-02", "period": "current", "weeksFromToday": 0,
+    "standard": { "dailyKcal": 1800, "dailyProteinG": 165 },
+    "plan": { "status": "draft", "days": [
+      { "date": "2026-11-30", "weekday": "mon",
+        "verdict": { "kcal": 1685, "proteinG": 161, "status": "met", "reasons": [] },
+        "meals": [
+          { "date": "2026-11-30", "slot": "lunch", "kind": "recipe", "locked": null,
+            "recipe": { "id": <id>, "name": "소고기 안심 + 밥", "kcal": 650, "proteinG": 53 },
+            "swapCandidates": [ { "recipe": {...}, "snackChange": null, "staysMissed": false }, ... ] },
+          ... ] },
+      ... (7일) ] } } }
+
+GET /api/weeks/2026-12-07/plan          (식단 없음)
+→ 200 { "ok": true, "view": { "weekStart": "2026-12-07", "today": "2026-12-02", "period": "future",
+    "weeksFromToday": 1, "standard": { "dailyKcal": 1800, "dailyProteinG": 165 }, "plan": null } }
+
+기준 단백질 200 g으로 새로 짠 주의 하루
+→ "verdict": { "kcal": <합계>, "proteinG": <합계>, "status": "missed", "reasons": ["protein_low"] }
+
+GET /api/weeks/abc/plan, /api/weeks/2026-12-01/plan(화요일)
+→ 400 { "ok": false, "reason": "invalid_input" }
+```
+
+(`<id>`, `<합계>`, `...`는 줄인 자리다. 실제 값은 DB에서 온다.)
 - v2 티켓이 더하는 값(A3 평가, A4 탄수·지방)은 이 `view`에 **항목을 더하는** 방식으로 들어간다 (10장). 각 티켓에서 이 절을 고친다.
 
 ### 4.2 `POST /api/weeks/{weekStart}/plan/regenerate`
@@ -290,7 +329,7 @@ POST /api/weeks/2026-12-07/plan/regenerate   {}
 
 - **앱은 Next.js의 캐시와 무관하다.** `revalidatePath`·`use cache`는 웹 화면(서버 컴포넌트)을 다시 그리는 장치다. 앱은 매번 API를 부르고, 앱 안의 캐시(예: TanStack Query 같은 것)는 fe가 정한다.
 - **API 응답은 아무 데도 저장되지 않게 한다.** 모든 응답에 `Cache-Control: no-store`를 붙인다. Vercel CDN은 `s-maxage`가 있어야 저장하므로 기본으로도 저장하지 않지만, 폰의 네트워크 층이나 중간 장치가 GET 응답을 재사용하지 못하게 명시한다. 로그인 없는 API라 "캐시된 응답은 요청 제한(8장)과 검사를 거치지 않는다"(Next.js BFF 가이드 Security 절)는 점도 이유다.
-- **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. 새 GET을 더하는 티켓마다 다시 본다.
+- **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. B2-02의 `/api/weeks/[weekStart]/plan`도 `ƒ` (2026-11-29). 새 GET을 더하는 티켓마다 다시 본다.
 - **웹과 함께 있는 동안 (F2-30 전)**
   - 웹의 `data/` 읽기에는 `use cache`가 없다 (2026-11-29 기준 `grep` 결과 0건). 웹 화면은 요청마다 DB를 읽으므로, **앱에서 바꾼 것은 웹을 새로 열거나 다시 불러오면 바로 보인다.** 그래서 앱용 쓰기 API는 `revalidatePath`를 부르지 않는다.
   - 이미 열려 있는 웹 탭은 다시 불러오기 전까지 옛 화면이다. 서로 다른 탭·기기의 동시 사용은 v1에서도 범위 밖이었다 (`docs/api.md` 17장).
@@ -301,7 +340,10 @@ POST /api/weeks/2026-12-07/plan/regenerate   {}
 
 ### 7.1 be가 쓰는 테스트
 
-- **Route Handler마다 단위 테스트**: v1 B-22의 모양(`route.ts`는 한 줄, 판단은 `handleXxx(request, deps)` 함수)을 따른다. `deps`에 PGlite 메모리 DB를 쓰는 `data/` 함수를 넣어, 실제 HTTP 서버 없이 `new Request(...)`를 넘기고 `Response`의 상태와 JSON을 검사한다. 테스트 이름에 티켓·조건 번호를 적는다 (`B2-02 1번` 등, v1 규칙 그대로).
+- **Route Handler마다 단위 테스트**: 실제 `route.ts`의 `GET`·`POST` 등을 직접 부른다. 실제 HTTP 서버 없이 `new Request(...)`와 `{ params: Promise.resolve({...}) }`를 넘기고 `Response`의 상태와 JSON을 검사한다. 테스트 이름에 티켓·조건 번호를 적는다 (`B2-02 1번` 등, v1 규칙 그대로).
+  - **(B2-02에서 바꿈)** 설계 초안의 `handleXxx(request, deps)` 모양 대신, 테스트가 `vi.mock`으로 `db/client.ts`의 `getDb`만 PGlite 메모리 DB(마이그레이션 + 시드, `data/testing/seeded-database.ts`)로 바꿔 끼운다. `route.ts`가 `data/` 함수를 부르는 줄 자체(오늘을 `overrides.today`로 넘기는지 등)까지 테스트에 걸리고, Route Handler에 테스트용 인자를 더하지 않아도 된다. 오늘은 웹 E2E와 같은 `E2E_TODAY`로 고정한다.
+  - 정해진 주소의 `route.ts`를 직접 부르므로, 주소가 맞지 않아 `/api/[...path]`의 404 `unknown_endpoint`로 빠지는 경우와 섞이지 않는다.
+  - `app/`에서 `db/`를 import하지 못하게 한 린트 규칙(`biome.json`)이 있다. 테스트 시작 상태를 넣는 `db/testing/insert-week-plan.ts`만 `biome-ignore-start`/`end`로 그 import 한 곳을 열어 둔다.
 - **"웹과 같은 결과" 검사** (B2-02 1번, B2-06 1번 "웹 화면이 같은 주에 보여 주는 값과 같다"): 같은 DB 상태에서 `data/` 함수의 반환값과 API 응답의 `view`가 같은지 비교한다. 화면을 띄우지 않는다.
 - `pnpm check`(타입 검사·린트·Vitest)에 들어간다. 따로 서버를 띄우지 않는다.
 
