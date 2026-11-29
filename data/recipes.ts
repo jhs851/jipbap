@@ -63,6 +63,8 @@ const recipeColumns = {
   mainProtein: recipes.mainProtein,
   kcal: recipes.kcal,
   proteinG: recipes.proteinG,
+  carbG: recipes.carbG,
+  fatG: recipes.fatG,
   isActive: recipes.isActive,
 };
 
@@ -213,6 +215,7 @@ export async function addRecipe(
         reason: "invalid_input",
         errors: parsed.errors,
         lineErrors: parsed.lineErrors,
+        carbFatErrors: parsed.carbFatErrors,
       };
     }
 
@@ -225,6 +228,9 @@ export async function addRecipe(
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
+        // 탄수·지방을 보내지 않은 추가는 값 없음이다 (B2-10)
+        carbG: recipe.carbG ?? null,
+        fatG: recipe.fatG ?? null,
       })
       .returning({ id: recipes.id });
     if (created === undefined) throw new Error("레시피를 넣지 못했다");
@@ -279,6 +285,7 @@ export async function updateRecipe(
         reason: "invalid_input",
         errors: parsed.errors,
         lineErrors: parsed.lineErrors,
+        carbFatErrors: parsed.carbFatErrors,
       };
     }
 
@@ -290,6 +297,9 @@ export async function updateRecipe(
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
+        // 보내지 않은 탄수·지방은 지금 값 그대로 둔다. v1 웹 레시피 폼은 이 항목을 보내지 않는다 (B2-10 2번)
+        ...(recipe.carbG === undefined ? {} : { carbG: recipe.carbG }),
+        ...(recipe.fatG === undefined ? {} : { fatG: recipe.fatG }),
       })
       .where(eq(recipes.id, recipeId));
     await saveLines(tx, recipeId, recipe);

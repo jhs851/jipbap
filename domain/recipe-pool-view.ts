@@ -14,6 +14,9 @@ export type RecipeListItem = {
   mainProtein: MainProtein | null;
   kcal: number;
   proteinG: number;
+  /** 탄수화물·지방 g (v2 A4, B2-10). 모르면 null("값 없음")이다. 웹 화면은 읽지 않는다. */
+  carbG: number | null;
+  fatG: number | null;
   isActive: boolean;
 };
 

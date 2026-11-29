@@ -32,10 +32,10 @@ const AMOUNT_DECIMALS = 2;
  * - required: 비어 있음 (고르지 않음 포함)
  * - not_text: 글자가 아님 (화면이 보낸 값이면 나오지 않는다)
  * - too_long: 너무 김 (레시피 이름 40자)
- * - not_integer: 숫자가 아니거나 정수가 아님 (칼로리, 단백질)
+ * - not_integer: 숫자가 아니거나 정수가 아님 (칼로리, 단백질, 탄수화물, 지방)
  * - not_number: 숫자가 아님 (분량)
  * - too_precise: 소수 셋째 자리 이상이 있음 (분량은 소수 둘째 자리까지)
- * - out_of_range: 범위 밖. 칼로리는 1 이상, 단백질은 0 이상, 분량은 0보다 큼
+ * - out_of_range: 범위 밖. 칼로리는 1 이상, 단백질·탄수화물·지방은 0 이상, 분량은 0보다 큼
  * - invalid_choice: 고를 수 없는 값 (슬롯, 주 단백질, 카테고리, 단위)
  * - not_allowed: 이 경우에는 값을 넣을 수 없음 (간식의 주 단백질, 분량을 정하지 않는 재료의 분량)
  * - duplicate: 같은 재료가 앞 줄에 이미 있음 (기존 재료는 같은 재료, 새 재료는 같은 이름)
@@ -84,6 +84,14 @@ export type RecipeLineField =
 
 export type RecipeFieldError = { field: RecipeField; code: RecipeErrorCode };
 
+/**
+ * v2 A4 탄수화물·지방 칸 (B2-10). v1 RecipeField와 따로 둔다: v1 웹 레시피 폼은 RecipeField마다 문구 표를 두고
+ * 이 칸을 보내지 않으므로, 이 칸의 오류는 별도 목록(carbFatErrors)으로 온다.
+ */
+export type CarbFatField = "carbG" | "fatG";
+
+export type CarbFatFieldError = { field: CarbFatField; code: RecipeErrorCode };
+
 export type RecipeLineError = {
   /** 재료 줄의 번호. 보낸 ingredients 배열의 번호 그대로다 (0부터). */
   line: number;
@@ -103,6 +111,13 @@ export type RecipeFormInput = {
   mainProtein: string | null;
   kcal: string | number | null;
   proteinG: string | number | null;
+  /**
+   * 탄수화물·지방 g (v2 A4, B2-10). 0 이상의 정수. 비우면(null, 빈 글자) "값 없음"이다 (0과 다르다).
+   * **생략하면 수정에서는 지금 값 그대로, 추가에서는 값 없음이다.** v1 웹 레시피 폼은 이 두 항목을 보내지 않으므로
+   * 웹에서 칼로리만 고쳐도 탄수·지방이 지워지지 않는다 (B2-10 2번).
+   */
+  carbG?: string | number | null;
+  fatG?: string | number | null;
   ingredients: readonly RecipeLineInput[];
 };
 
@@ -162,6 +177,9 @@ export type ParsedRecipe = {
   mainProtein: MainProtein | null;
   kcal: number;
   proteinG: number;
+  /** 탄수화물·지방 g. null은 값 없음, undefined는 입력에 없었음(수정이면 지금 값 그대로). */
+  carbG: number | null | undefined;
+  fatG: number | null | undefined;
   lines: readonly ParsedRecipeLine[];
 };
 
@@ -171,14 +189,19 @@ export type ParseRecipeResult =
       ok: false;
       errors: RecipeFieldError[];
       lineErrors: RecipeLineError[];
+      carbFatErrors: CarbFatFieldError[];
     };
 
-/** 입력 거절. errors는 레시피 항목, lineErrors는 재료 줄의 오류다. 둘 중 하나는 비어 있지 않다. */
+/**
+ * 입력 거절. errors는 레시피 항목, lineErrors는 재료 줄, carbFatErrors는 탄수·지방 칸(v2, B2-10)의 오류다.
+ * 셋 중 하나는 비어 있지 않다. 비어 있어도 항목은 늘 있다 (빈 배열).
+ */
 export type RecipeInputRefusal = {
   ok: false;
   reason: "invalid_input";
   errors: RecipeFieldError[];
   lineErrors: RecipeLineError[];
+  carbFatErrors: CarbFatFieldError[];
 };
 
 /**
@@ -258,6 +281,18 @@ function readInteger(value: unknown, min: number): Parsed<number> {
   if (!Number.isInteger(number)) return fail("not_integer");
   if (number < min || number > INTEGER_MAX) return fail("out_of_range");
   return { ok: true, value: number };
+}
+
+/**
+ * 비워도 되는 0 이상의 정수 (탄수·지방, B2-10). 생략(undefined)은 undefined, 빈 값(null, 빈 글자)은 null(값 없음)이다.
+ * 숫자나 숫자 모양의 글자를 받는다 (칼로리·단백질과 같다).
+ */
+function readOptionalInteger(
+  value: unknown,
+): Parsed<number | null | undefined> {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (isBlank(value)) return { ok: true, value: null };
+  return readInteger(value, 0);
 }
 
 function readAmount(value: unknown): Parsed<number> {
@@ -343,6 +378,12 @@ export function parseRecipeInput(
 
   const proteinG = readInteger(raw.proteinG, 0);
   if (!proteinG.ok) errors.push({ field: "proteinG", code: proteinG.code });
+
+  const carbFatErrors: CarbFatFieldError[] = [];
+  const carbG = readOptionalInteger(raw.carbG);
+  if (!carbG.ok) carbFatErrors.push({ field: "carbG", code: carbG.code });
+  const fatG = readOptionalInteger(raw.fatG);
+  if (!fatG.ok) carbFatErrors.push({ field: "fatG", code: fatG.code });
 
   const rawLines = Array.isArray(raw.ingredients) ? raw.ingredients : [];
   if (rawLines.length === 0) {
@@ -450,12 +491,15 @@ export function parseRecipeInput(
   if (
     errors.length > 0 ||
     lineErrors.length > 0 ||
+    carbFatErrors.length > 0 ||
     !slot.ok ||
     !name.ok ||
     !kcal.ok ||
-    !proteinG.ok
+    !proteinG.ok ||
+    !carbG.ok ||
+    !fatG.ok
   ) {
-    return { ok: false, errors, lineErrors };
+    return { ok: false, errors, lineErrors, carbFatErrors };
   }
   return {
     ok: true,
@@ -465,6 +509,8 @@ export function parseRecipeInput(
       mainProtein,
       kcal: kcal.value,
       proteinG: proteinG.value,
+      carbG: carbG.value,
+      fatG: fatG.value,
       lines,
     },
   };

@@ -10,6 +10,7 @@
  * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
  */
 
+import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
   ConfirmWeekPlanResult,
@@ -187,7 +188,7 @@ export type RecipeEditResponse =
   | { ok: false; reason: "not_found" }
   | UnexpectedFailure;
 
-/** `POST /api/recipes` (B2-07, 5.3). 항목별 오류는 invalid_input + errors·lineErrors로 온다. */
+/** `POST /api/recipes` (B2-07, 5.3). 항목별 오류는 invalid_input + errors·lineErrors·carbFatErrors(B2-10)로 온다. */
 export type AddRecipeResponse =
   | AddRecipeResult
   | WriteRequestRejection
@@ -206,7 +207,7 @@ export type SetRecipeActiveResponse =
   | UnexpectedFailure;
 
 /**
- * `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 네 항목에 싫어하는 재료 문장(B2-12)을 더한 값이다
+ * `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 네 항목에 싫어하는 재료 문장(B2-12)과 탄수·지방 기준(B2-10)을 더한 값이다
  * (data/settings.ts의 getSettingsView).
  */
 export type SettingsSuccess = ViewSuccess<SettingsView>;
@@ -233,5 +234,11 @@ export type SetStapleIngredientResponse =
 /** `PUT /api/settings/disliked-ingredients` 싫어하는 재료 문장 (B2-12, 5.4). */
 export type SaveDislikedIngredientsResponse =
   | SaveDislikedIngredientsResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/settings/nutrition-extra` 하루 탄수·지방 기준 (B2-10, 5.4). */
+export type SaveCarbFatStandardResponse =
+  | SaveCarbFatStandardResult
   | WriteRequestRejection
   | UnexpectedFailure;

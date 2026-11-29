@@ -367,6 +367,7 @@ describe("B-23 9번 (B-18 11·12번, 2026-11-29 결정): 상시 재고로 추가
       reason: "invalid_input",
       errors: [],
       lineErrors: [{ line: 1, field: "amount", code: "required" }],
+      carbFatErrors: [],
     });
 
     await setStaple("양파", false);

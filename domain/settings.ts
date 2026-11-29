@@ -38,6 +38,10 @@ export type Settings = NutritionStandard & {
  * 식단 생성·판정은 Settings만 받는다. 더한 항목은 생성에 쓰지 않는다 (v2 Q21, Q32).
  */
 export type SettingsView = Settings & {
-  /** 싫어하는 재료 자유 문장 (D1). 비어 있을 수 있다. */
+  /** 싫어하는 재료 자유 문장 (D1, B2-12). 비어 있을 수 있다. */
   dislikedIngredients: string;
+  /** 하루 탄수화물 기준 g (A4, B2-10). 기본 150. 보여 주기만 한다. */
+  dailyCarbG: number;
+  /** 하루 지방 기준 g (A4, B2-10). 기본 50. 보여 주기만 한다. */
+  dailyFatG: number;
 };

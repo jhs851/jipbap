@@ -88,8 +88,17 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     shopping_checks: ["plan_id", "ingredient_id", "have_at_home"],
     settings: ["daily_kcal", "daily_protein_g", "cheat_weekday", "cheat_slot"],
   };
-  /** SPEC 7장(v1 초안) 밖에서 v2가 더한 컬럼. SPEC 9장 v2 "싫어하는 재료: 설정에 자유 문장 한 칸" (B2-12). */
-  const V2_COLUMNS = ["settings.disliked_ingredients"];
+  /**
+   * SPEC 7장(v1 초안) 밖에서 v2가 더한 컬럼. SPEC 9장 v2의 "싫어하는 재료: 설정에 자유 문장 한 칸"(B2-12)과
+   * "탄수·지방 값 보강"(B2-10: 레시피의 탄수·지방, 설정의 하루 기준, v2 Q40).
+   */
+  const V2_COLUMNS = [
+    "settings.disliked_ingredients",
+    "recipes.carb_g",
+    "recipes.fat_g",
+    "settings.daily_carb_g",
+    "settings.daily_fat_g",
+  ];
 
   it("public 스키마의 테이블은 정확히 7개다", async () => {
     const result = await test.db.execute<{ table_name: string }>(

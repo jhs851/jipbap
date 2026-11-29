@@ -318,6 +318,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
         { field: "ingredients", code: "required" },
       ],
       lineErrors: [],
+      carbFatErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -374,6 +375,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
       reason: "invalid_input",
       errors: [],
       lineErrors: [{ line: 2, field: "ingredient", code: "required" }],
+      carbFatErrors: [],
     });
   });
 
@@ -677,6 +679,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
     expect(result).toMatchObject({
       ok: false,
       lineErrors: [{ line: 2, field: "newName", code: "name_taken" }],
+      carbFatErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -947,6 +950,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
       reason: "invalid_input",
       errors: [],
       lineErrors: [{ line: 2, field: "amount", code }],
+      carbFatErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   }

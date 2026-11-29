@@ -101,6 +101,9 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
       mainProtein: "beef",
       kcal: 650,
       proteinG: 53,
+      // 탄수·지방은 아직 값 없음이다 (B2-10. 시드 값은 B2-11에서 넣는다)
+      carbG: null,
+      fatG: null,
       isActive: true,
     });
     const snack = view.groups[2].recipes[0];
@@ -256,4 +259,64 @@ describe("요청 모양이 틀림 (docs/api-v2.md 2.4)", () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ ok: false, reason: "unexpected" });
   });
+});
+
+describe("B2-10 1번: 탄수화물·지방을 넣어 추가한다 (v2 A4)", () => {
+  async function addedItem(extra: Record<string, unknown>) {
+    const response = await add({ ...(await drumstickInput()), ...extra });
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: true });
+    const dinner = (await readList()).view.groups.find(
+      (group) => group.slot === "dinner",
+    );
+    return dinner?.recipes.find((recipe) => recipe.id === body.recipeId);
+  }
+
+  it("탄수화물 40 g, 지방 20 g을 넣어 저장하고 읽으면 40과 20이 온다", async () => {
+    expect(await addedItem({ carbG: 40, fatG: 20 })).toMatchObject({
+      carbG: 40,
+      fatG: 20,
+    });
+  });
+
+  it.each([
+    ["비움(null)", { carbG: null, fatG: null }],
+    ["빈 글자", { carbG: "", fatG: " " }],
+    ["보내지 않음", {}],
+  ])('%s이면 "값 없음"(null)이 온다. 0이 아니다', async (_label, extra) => {
+    expect(await addedItem(extra)).toMatchObject({ carbG: null, fatG: null });
+  });
+
+  it("0은 0으로 저장된다 (값 없음과 다르다)", async () => {
+    expect(await addedItem({ carbG: 0, fatG: "0" })).toMatchObject({
+      carbG: 0,
+      fatG: 0,
+    });
+  });
+
+  it.each([
+    [-1, "out_of_range"],
+    [1.5, "not_integer"],
+    ["abc", "not_integer"],
+  ] as const)(
+    "탄수화물 %j는 저장되지 않고 carbFatErrors에 %s가 온다",
+    async (carbG, code) => {
+      const before = await readList();
+
+      const response = await add({
+        ...(await drumstickInput()),
+        carbG,
+        fatG: 20,
+      });
+
+      expect(await response.json()).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [],
+        lineErrors: [],
+        carbFatErrors: [{ field: "carbG", code }],
+      });
+      expect(await readList()).toEqual(before);
+    },
+  );
 });

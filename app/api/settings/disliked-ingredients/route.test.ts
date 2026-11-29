@@ -54,7 +54,12 @@ describe("B2-12 1번: 데이터 반영 직후의 문장", () => {
   it("앱용 API로 설정을 읽으면 싫어하는 재료 문장이 SPEC 3장 문장의 취향 부분과 글자 그대로 같다", async () => {
     expect(await readSettings()).toEqual({
       ok: true,
-      view: { ...V1_DEFAULTS, dislikedIngredients: SPEC_SENTENCE },
+      view: {
+        ...V1_DEFAULTS,
+        dislikedIngredients: SPEC_SENTENCE,
+        dailyCarbG: 150,
+        dailyFatG: 50,
+      },
     });
   });
 
@@ -165,6 +170,8 @@ describe("B2-12 3번: v1 설정 저장은 문장을 지우지 않는다", () => 
       ...V1_DEFAULTS,
       dailyKcal: 2000,
       dislikedIngredients: "오이, 가지",
+      dailyCarbG: 150,
+      dailyFatG: 50,
     });
   });
 

@@ -203,6 +203,9 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
         cheatSlot: "lunch",
         // v2 D1 싫어하는 재료 문장도 시드 값으로 돌아온다 (B2-12)
         dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+        // v2 A4 하루 탄수·지방 기준도 기본값이다 (B2-10)
+        dailyCarbG: 150,
+        dailyFatG: 50,
       },
     ]);
     const [links] = await test.db

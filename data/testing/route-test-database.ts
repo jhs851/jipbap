@@ -20,6 +20,7 @@ import {
 } from "../../db/schema.ts";
 import { seedDatabase } from "../../db/seed/seed-database.ts";
 import {
+  SEED_CARB_FAT_STANDARD,
   SEED_DISLIKED_INGREDIENTS,
   SEED_SETTINGS,
 } from "../../db/seed/settings.ts";
@@ -48,9 +49,11 @@ async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
   await db.delete(recipes);
   await db.delete(ingredients);
   await seedDatabase(db);
-  await db
-    .update(settings)
-    .set({ ...SEED_SETTINGS, dislikedIngredients: SEED_DISLIKED_INGREDIENTS });
+  await db.update(settings).set({
+    ...SEED_SETTINGS,
+    ...SEED_CARB_FAT_STANDARD,
+    dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+  });
 }
 
 export type RouteTestDatabase = {

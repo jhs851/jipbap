@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-12(싫어하는 재료 문장, 5.4)와 B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-10(탄수·지방 칸, 5.3·5.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -412,6 +412,23 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 - 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
 - 레시피 지우기 API는 없다 (v1 B-18 8번).
 
+**탄수화물·지방 (B2-10, v2 A4).** 레시피에 `carbG`, `fatG`(0 이상의 정수 g, 모르면 `null` = "값 없음". 0과 다르다)가 생겼다.
+
+- 읽기: `RecipeListItem`(목록)과 `RecipeDetail`(수정용 읽기)에 `carbG: number | null`, `fatG: number | null`이 더해졌다. 지금 시드 19개는 모두 `null`이다 (값은 B2-11에서 PO2-01 조사 뒤에 넣는다).
+- 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문에 `carbG`, `fatG`를 넣는다. 숫자나 숫자 모양의 글자, 비우면 `null`이나 빈 글자.
+  - **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 값 없음이다.** v1 웹 레시피 폼은 이 두 항목을 보내지 않으므로 웹에서 칼로리만 고쳐도 지워지지 않는다 (B2-10 2번).
+  - 거절: `invalid_input`의 **새 항목 `carbFatErrors: [{ field: "carbG" | "fatG", code }]`** (`code`는 `not_integer`, `out_of_range`). v1 `errors`(RecipeField)와 따로 둔다. v1 웹 폼이 RecipeField마다 문구 표를 두고 있어 그 목록을 넓히면 웹이 깨지기 때문이다. `carbFatErrors`는 거절이면 늘 있다(빈 배열 포함). `errors`, `lineErrors`, `carbFatErrors` 셋 중 하나는 비어 있지 않다.
+- 식단 생성·교체 후보·하루 판정에는 쓰지 않는다 (B2-10 4번, v2 Q10). 하루 합계는 B2-11에서 `WeekPlanView`에 더한다.
+
+```
+PUT /api/recipes/<안심 id>   { ...수정용 읽기의 값, "carbG": 40, "fatG": 20 }
+→ 200 { "ok": true, "recipeId": <안심 id> }
+GET /api/recipes/<안심 id>
+→ 200 { "ok": true, "view": { "recipe": { ..., "kcal": 650, "proteinG": 53, "carbG": 40, "fatG": 20, ... }, ... } }
+POST /api/recipes   { ..., "carbG": -1 }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [], "lineErrors": [], "carbFatErrors": [ { "field": "carbG", "code": "out_of_range" } ] }
+```
+
 **구현됨 (B2-07).** 코드: `app/api/recipes/route.ts`(GET 목록, POST 추가), `app/api/recipes/[recipeId]/route.ts`(GET 수정용 읽기, PUT 수정), `app/api/recipes/[recipeId]/active/route.ts`, `app/api/ingredients/route.ts`. 응답 타입 `RecipeListSuccess`·`RecipeListResponse`, `RecipeFormIngredientsSuccess`·`RecipeFormIngredientsResponse`, `RecipeEditResponse`, `AddRecipeResponse`, `UpdateRecipeResponse`, `SetRecipeActiveResponse`.
 
 - 레시피·재료는 오늘과 상관없어서 이 API들은 오늘을 구하지 않는다.
@@ -444,11 +461,12 @@ GET /api/recipes/99999, GET /api/recipes/abc
 
 | API | 본문 | 결과 |
 |---|---|---|
-| `GET /api/settings` | - | `{ ok: true, view: SettingsView }` (`Settings` + `dislikedIngredients`, B2-12) |
+| `GET /api/settings` | - | `{ ok: true, view: SettingsView }` (`Settings` + `dislikedIngredients`(B2-12) + `dailyCarbG`·`dailyFatG`(B2-10)) |
 | `PUT /api/settings` | `{ dailyKcal, dailyProteinG, cheatWeekday, cheatSlot }` 네 항목 | `SaveSettingsResult` (`errors`로 항목별 코드, B2-08 2·3번) |
 | `GET /api/staples` | - | `{ ok: true, view: StapleSettingsView }` |
 | `PUT /api/staples/{ingredientId}` | `{ isStaple: boolean }` | `SetStapleIngredientResult` (`not_removable` 등, B2-08 4번) |
 | `PUT /api/settings/disliked-ingredients` | `{ text: string }` | `SaveDislikedIngredientsResult` (B2-12) |
+| `PUT /api/settings/nutrition-extra` | `{ dailyCarbG, dailyFatG }` | `SaveCarbFatStandardResult` (B2-10) |
 
 **구현됨 (B2-08).** 코드: `app/api/settings/route.ts`(GET, PUT), `app/api/staples/route.ts`(GET), `app/api/staples/[ingredientId]/route.ts`(PUT). 응답 타입 `SettingsSuccess`·`SettingsResponse`, `SaveSettingsResponse`, `StapleSettingsSuccess`·`StapleSettingsResponse`, `SetStapleIngredientResponse`.
 
@@ -488,6 +506,20 @@ PUT /api/settings/disliked-ingredients   { "text": "오이, 가지" }
 → 200 { "ok": true, "dislikedIngredients": "오이, 가지" }
 PUT /api/settings/disliked-ingredients   { "text": "<501자>" }
 → 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "text", "code": "too_long" } ] }
+```
+
+**하루 탄수화물·지방 기준 (B2-10, v2 Q40).** 코드: `app/api/settings/nutrition-extra/route.ts`, `data/settings.ts`의 `saveCarbFatStandard`, 검사 `domain/carb-fat-standard.ts`. 응답 타입 `SaveCarbFatStandardResponse`.
+
+- `GET /api/settings`의 `view`에 `dailyCarbG`, `dailyFatG`가 더해졌다. 기본값 150 g / 50 g (SPEC 2장, 마이그레이션 `0003_carb_fat.sql`의 칸 기본값과 시드).
+- 저장 본문은 두 항목 다 보낸다. 허용 범위(경계 포함): **탄수 30~800 g, 지방 10~300 g** (be가 정한 오타 방지 범위. 기본값의 1/5 아래와 0을 하나 더 친 값을 막는다). 거절은 v1 설정과 같은 모양 `{ ok: false, reason: "invalid_input", errors: [{ field: "dailyCarbG" | "dailyFatG", code: "required" | "not_integer" | "out_of_range" }] }`.
+- 성공 결과: `{ ok: true, dailyCarbG, dailyFatG }`.
+- v1 설정 저장·싫어하는 재료 문장 저장과 서로 지우지 않는다 (B2-10 3번). 보여 주기만 하고 생성·판정에 쓰지 않는다 (v2 Q10).
+
+```
+PUT /api/settings/nutrition-extra   { "dailyCarbG": 120, "dailyFatG": 45 }
+→ 200 { "ok": true, "dailyCarbG": 120, "dailyFatG": 45 }
+PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "dailyCarbG", "code": "out_of_range" } ] }
 ```
 
 - **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
@@ -606,7 +638,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 | 기능 | 초안 | 메모 |
 |---|---|---|
 | A3 평가 저장·지우기 (B2-13) | `PUT /api/meals/{date}/{slot}/rating` `{ rating: "again" \| "meh" }`, `DELETE` 같은 주소 | 평가는 `WeekPlanView`의 레시피 칸에 `rating` 항목으로 더해 온다. 메뉴별 이력은 B2-13 4번의 결정(이름 단위인지 레시피 단위인지) 뒤 정한다. 평가 저장은 AI 잠금 밖이다 |
-| A4 탄수·지방 (B2-10·11) | 레시피 입력·결과에 `carbG`, `fatG` (`number \| null`), `DayVerdict`에 하루 합계 | 웹 레시피 폼이 이 항목을 보내지 않아도 지워지지 않게, `updateRecipe`는 "보내지 않은 항목은 그대로"로 처리한다 (B2-10 2번) |
+| A4 탄수·지방 (B2-10·11) | 레시피 입력·결과에 `carbG`, `fatG` (`number \| null`), `DayVerdict`에 하루 합계 | 웹 레시피 폼이 이 항목을 보내지 않아도 지워지지 않게, `updateRecipe`는 "보내지 않은 항목은 그대로"로 처리한다 (B2-10 2번). **레시피 칸과 설정 기준은 구현됨 (B2-10, 5.3·5.4). 하루 합계는 B2-11** |
 | 설정의 탄수·지방 기준(Q40), D1 문장 (B2-12) | `PUT /api/settings/nutrition-extra` `{ dailyCarbG, dailyFatG }`, `PUT /api/settings/disliked-ingredients` `{ text }` | `GET /api/settings`의 `view`에 항목을 더한다. `PUT /api/settings`(v1 네 항목)와 따로 둬서 웹 저장이 지우지 않는다 (5.4). **D1 문장은 구현됨 (B2-12, 5.4)** |
 
 ### 10.2 위젯 데이터 (I2, F2-15·16)

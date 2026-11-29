@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getRecipeEditView } from "../../../../data/recipes.ts";
+import { getRecipeEditView, updateRecipe } from "../../../../data/recipes.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
@@ -224,5 +224,81 @@ describe("수정용 읽기", () => {
     );
 
     expect(response.status).toBe(415);
+  });
+});
+
+describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
+  it("1번: 앱용 API로 40 g / 20 g을 넣어 저장하면 수정용 읽기와 목록에 40과 20이 오고, 비워 저장하면 값 없음(null)이 온다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    await update(id, { ...formOf(view), carbG: 40, fatG: 20 });
+    expect((await readEdit(id)).view.recipe).toMatchObject({
+      carbG: 40,
+      fatG: 20,
+    });
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: 40,
+      fatG: 20,
+    });
+
+    await update(id, { ...formOf(view), carbG: null, fatG: "" });
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: null,
+      fatG: null,
+    });
+  });
+
+  it("2번: 웹 레시피 폼(updateRecipe에 v1 항목만 보냄)으로 칼로리만 고쳐 저장해도 탄수·지방 값이 지워지지 않는다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+    await update(id, { ...formOf(view), carbG: 40, fatG: 20 });
+
+    // 웹 서버 액션(app/recipes/actions.ts)이 넘기는 모양 그대로: RecipeFormInput + recipeId, carbG·fatG 없음
+    const web = await updateRecipe(
+      { ...formOf(view), recipeId: id, kcal: 700 },
+      test.db,
+    );
+
+    expect(web).toEqual({ ok: true, recipeId: id });
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      kcal: 700,
+      carbG: 40,
+      fatG: 20,
+    });
+  });
+
+  it("앱용 API 수정에서도 한 항목만 보내면 다른 항목은 그대로다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+    await update(id, { ...formOf(view), carbG: 40, fatG: 20 });
+
+    await update(id, { ...formOf(view), carbG: 45 });
+
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: 45,
+      fatG: 20,
+    });
+  });
+
+  it("지방이 음수면 저장되지 않고 carbFatErrors에 out_of_range가 온다", async () => {
+    const id = await test.recipeId("lunch", ANSIM);
+    const { view } = await readEdit(id);
+
+    const body = await (
+      await update(id, { ...formOf(view), carbG: 40, fatG: -5 })
+    ).json();
+
+    expect(body).toEqual({
+      ok: false,
+      reason: "invalid_input",
+      errors: [],
+      lineErrors: [],
+      carbFatErrors: [{ field: "fatG", code: "out_of_range" }],
+    });
+    expect(await listItem("lunch", ANSIM)).toMatchObject({
+      carbG: null,
+      fatG: null,
+    });
   });
 });

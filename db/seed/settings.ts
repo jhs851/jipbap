@@ -18,3 +18,9 @@ export const SEED_SETTINGS: Settings = {
  */
 export const SEED_DISLIKED_INGREDIENTS =
   "김치·양파·마늘·김을 제외한 대부분의 채소. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외)";
+
+/** 하루 탄수화물·지방 기준의 기본값 (v2 A4, B2-10 3번, v2 Q40). SPEC 2장의 참고값 150 g / 50 g. DB 칸의 기본값과 같다. */
+export const SEED_CARB_FAT_STANDARD = {
+  dailyCarbG: 150,
+  dailyFatG: 50,
+} as const;

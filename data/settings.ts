@@ -11,6 +11,10 @@ import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { settings } from "../db/schema.ts";
 import {
+  parseCarbFatStandardInput,
+  type SaveCarbFatStandardResult,
+} from "../domain/carb-fat-standard.ts";
+import {
   parseDislikedIngredientsInput,
   type SaveDislikedIngredientsResult,
 } from "../domain/disliked-ingredients.ts";
@@ -65,7 +69,7 @@ export async function saveSettings(
 }
 
 /**
- * 앱용 API의 설정 읽기 (GET /api/settings, B2-12). v1 네 항목에 싫어하는 재료 문장을 더한다.
+ * 앱용 API의 설정 읽기 (GET /api/settings). v1 네 항목에 싫어하는 재료 문장(B2-12)과 탄수·지방 기준(B2-10)을 더한다.
  * 웹 화면과 식단 생성은 지금처럼 getSettings(네 항목)를 쓴다.
  */
 export async function getSettingsView(
@@ -78,6 +82,8 @@ export async function getSettingsView(
       cheatWeekday: settings.cheatWeekday,
       cheatSlot: settings.cheatSlot,
       dislikedIngredients: settings.dislikedIngredients,
+      dailyCarbG: settings.dailyCarbG,
+      dailyFatG: settings.dailyFatG,
     })
     .from(settings)
     .where(eq(settings.id, SETTINGS_ID));
@@ -109,4 +115,29 @@ export async function saveDislikedIngredients(
     throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
   }
   return { ok: true, dislikedIngredients: parsed.text };
+}
+
+/**
+ * 하루 탄수화물·지방 기준을 저장한다 (B2-10 3번, v2 Q40). input은 { dailyCarbG, dailyFatG }다.
+ * 범위(domain/carb-fat-standard.ts)를 벗어나면 저장하지 않고 항목별 오류 코드를 돌려준다.
+ * v1 네 항목과 싫어하는 재료 문장은 건드리지 않는다. 반대로 saveSettings도 이 값을 건드리지 않는다.
+ */
+export async function saveCarbFatStandard(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<SaveCarbFatStandardResult> {
+  const parsed = parseCarbFatStandardInput(input);
+  if (!parsed.ok) {
+    return { ok: false, reason: "invalid_input", errors: parsed.errors };
+  }
+
+  const updated = await db
+    .update(settings)
+    .set(parsed.standard)
+    .where(eq(settings.id, SETTINGS_ID))
+    .returning({ id: settings.id });
+  if (updated.length === 0) {
+    throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
+  }
+  return { ok: true, ...parsed.standard };
 }

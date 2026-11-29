@@ -54,7 +54,8 @@ function toNumberInput(value: unknown): unknown {
 }
 
 // Zod의 오류 문구 자리에 우리 오류 코드를 넣는다. Zod의 영어 문구는 밖으로 내보내지 않는다 (R4).
-function integerBetween(limits: { min: number; max: number }) {
+// v2 탄수·지방 기준(domain/carb-fat-standard.ts)도 같은 규칙으로 검사한다.
+export function integerBetween(limits: { min: number; max: number }) {
   return z.preprocess(
     toNumberInput,
     z
