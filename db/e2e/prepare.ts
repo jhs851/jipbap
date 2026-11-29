@@ -4,12 +4,14 @@
  *
  * 함수마다 E2E용 로컬 DB(db/e2e/local-target.ts의 주소)에 접속했다가 닫는다. 다른 DB에는 접속할 수 없다.
  */
+import type { Settings } from "../../domain/settings.ts";
 import type { Database } from "../database.ts";
 import type { SeedResult } from "../seed/seed-database.ts";
 import {
   insertWeekPlan,
   type WeekPlanSpec,
 } from "../testing/insert-week-plan.ts";
+import { updateSettings } from "../testing/update-settings.ts";
 import { connectE2e, explainConnectionError } from "./connect.ts";
 import { assertE2eMarker } from "./marker.ts";
 import { resetDatabase } from "./reset-database.ts";
@@ -39,4 +41,12 @@ export function resetE2eDatabase(): Promise<SeedResult> {
  */
 export function insertE2eWeekPlan(spec: WeekPlanSpec): Promise<void> {
   return withE2eDatabase((db) => insertWeekPlan(db, spec));
+}
+
+/**
+ * 설정의 일부 항목만 바꾼다. "기준 단백질 200 g" 같은 시작 상태를 만든다. 적지 않은 항목은 지금 값 그대로다.
+ * 설정 화면에서 저장할 수 없는 값(범위 밖 등)이면 아무것도 바꾸지 않고 오류를 던진다. 바뀐 뒤의 설정 전체를 돌려준다.
+ */
+export function updateE2eSettings(patch: Partial<Settings>): Promise<Settings> {
+  return withE2eDatabase((db) => updateSettings(db, patch));
 }
