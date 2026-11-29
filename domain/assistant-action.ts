@@ -516,14 +516,18 @@ export type AssistantScreenHint = "plan" | "shopping" | "recipes" | "settings";
  * - 기존 함수와 할 일 단계의 거절 사유 (cheat_cell, past_week, no_plan, not_a_candidate, no_candidates, too_far_ahead,
  *   confirmed_week, not_on_shopping_list, future_meal, …)
  * - not_understood: 날짜나 끼니를 알아듣지 못함 (B2-19 7번). 할 일도 사유도 없을 때도 이것이다
- * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29, 질문은 B2-30이 맡을 때까지). screen에 화면 안내
+ * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29가 맡을 때까지). screen에 화면 안내
+ * - unanswerable_question: 앱의 값으로 답할 수 없는 질문 (날씨, 만드는 법 등, B2-30 5번)
+ * - answer_unverified: 답을 만들었지만 읽은 값에 없는 숫자가 있어 내보내지 않음 (B2-30 6번, domain/assistant-answer.ts)
  * 가리키는 칸·주·재료가 있으면 함께 온다. quote는 AI가 짚은 문장 조각(AI가 알린 사유만, 예: 장보기에 없는 품목 이름).
  */
 export type AssistantProposalNote = {
   reason:
     | Extract<AssistantActionOutcome, { ok: false }>["reason"]
     | "not_understood"
-    | "out_of_scope";
+    | "out_of_scope"
+    | "unanswerable_question"
+    | "answer_unverified";
   date: string | null;
   slot: Slot | null;
   weekStart: string | null;
@@ -535,6 +539,11 @@ export type AssistantProposalNote = {
 export type AssistantProposal = {
   lines: readonly AssistantProposalLine[];
   notes: readonly AssistantProposalNote[];
+  /**
+   * 묻는 말의 답 (B2-30). 질문이 없었거나 답을 내보내지 못했으면 null(못 낸 이유는 notes).
+   * 줄을 적용하기 전, 지금 저장된 값으로 한 답이다 (B2-30 7번).
+   */
+  answer: string | null;
 };
 
 /**

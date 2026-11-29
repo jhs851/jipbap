@@ -10,6 +10,8 @@ import "server-only";
  * 3. 전체 목록을 위에서부터 한 번에 미리 돌려 본다 (data/assistant/actions.ts). 거절된 줄은 사유(note)가 된다.
  *    새로 짜기 줄이 거절되면 그 사유만 오고 예외 줄은 남는다 (B2-19 14번).
  *
+ * - 묻는 말(B2-30, 10.11)은 읽기 도구(read-tools.ts)로 값을 읽고 answer_question으로 답한다. 답의 숫자는 읽은 값에 있어야
+ *   내보낸다 (domain/assistant-answer.ts). 답은 줄을 적용하기 전, 지금 저장된 값 기준이다.
  * - 같은 칸(주)을 두 번 시키면 나중 것만 남는다 (마지막 말이 이긴다).
  * - AI는 askModel로 바꿔 끼운다. 테스트는 가짜 응답을 쓰고 AI 서비스를 부르지 않는다.
  * - 문장과 결과는 로그에 남기지 않는다 (사용 토큰 수만, data/ai/claude.ts).
@@ -28,9 +30,15 @@ import {
   type CreateAssistantProposalResult,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
 import { loadSavedWeek } from "../week-store.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
+import {
+  claudeAssistantReadTools,
+  isAssistantReadTool,
+  runAssistantReadTool,
+} from "./read-tools.ts";
 import { claudeAssistantTools, parseAssistantToolCall } from "./tools.ts";
 
 /**
@@ -81,9 +89,14 @@ const REPORT_TOOL_NAME = "report_unhandled";
 const ReportInput = z
   .object({
     reason: z
-      .enum(["not_understood", "out_of_scope", "not_on_shopping_list"])
+      .enum([
+        "not_understood",
+        "out_of_scope",
+        "not_on_shopping_list",
+        "unanswerable_question",
+      ])
       .describe(
-        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일, not_on_shopping_list: 보고 있는 주의 장보기 품목에 없는 품목",
+        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일, not_on_shopping_list: 보고 있는 주의 장보기 품목에 없는 품목, unanswerable_question: 읽기 도구의 값으로 답할 수 없는 질문(날씨, 만드는 법 등)",
       ),
     quote: z.string().describe("그 부분의 문장 조각 (품목이면 품목 이름)"),
     screen: z
@@ -105,6 +118,32 @@ function reportTool(): Anthropic.Tool {
     strict: true,
   };
 }
+
+/** 묻는 말에 답하는 도구 (B2-30). 답 글자만 받는다. 서버가 숫자를 읽은 값과 맞춰 본 뒤 내보낸다. */
+const ANSWER_TOOL_NAME = "answer_question";
+const AnswerInput = z
+  .object({
+    text: z
+      .string()
+      .describe(
+        "사용자에게 보일 짧은 한국어 답. 숫자는 읽기 도구 결과의 값을 그대로 쓴다",
+      ),
+  })
+  .strict();
+
+function answerTool(): Anthropic.Tool {
+  return {
+    name: ANSWER_TOOL_NAME,
+    description:
+      "묻는 말에 답한다. 먼저 읽기 도구(read_*)로 값을 읽은 뒤 부른다. 답은 지금 저장된 값 기준이다(이번 문장의 할 일을 적용하기 전). 저장하지 않는다.",
+    input_schema: zodOutputFormat(AnswerInput)
+      .schema as Anthropic.Tool.InputSchema,
+    strict: true,
+  };
+}
+
+/** 이 도구들만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다 (답을 낸 뒤 AI 호출을 아낀다). */
+const FINISHING_TOOLS = new Set([ANSWER_TOOL_NAME, REPORT_TOOL_NAME]);
 
 /** 같은 대상을 가리키는 줄인지 보는 열쇠. 같은 열쇠면 나중 줄이 앞 줄을 대신한다. */
 function targetKey(request: AssistantActionRequest): string {
@@ -186,6 +225,10 @@ type Loop =
       ok: true;
       requests: AssistantActionRequest[];
       notes: AssistantProposalNote[];
+      /** AI가 낸 답 (검사 전). 없으면 null. */
+      answer: string | null;
+      /** AI에게 보여 준 글 (문맥, 문장, 읽기 도구 결과). 답 검사의 근거다. */
+      sources: string[];
     }
   | { ok: false; reason: "too_many_steps" | "ai_failed" };
 
@@ -203,13 +246,20 @@ async function runToolLoop(
     },
     deps.db,
   );
-  const tools = [...claudeAssistantTools(), reportTool()];
+  const tools = [
+    ...claudeAssistantTools(),
+    reportTool(),
+    ...claudeAssistantReadTools(),
+    answerTool(),
+  ];
   const messages: Anthropic.MessageParam[] = [
     { role: "user", content: `${context}\n\n문장: ${input.text}` },
   ];
   let accepted: AssistantActionRequest[] = [];
   const refused = new Map<string, AssistantProposalNote>();
   const reported: AssistantProposalNote[] = [];
+  const sources = [context, input.text];
+  let answer: string | null = null;
 
   for (let call = 1; call <= MAX_ASSISTANT_CALLS; call += 1) {
     let reply: ModelReply;
@@ -229,12 +279,43 @@ async function runToolLoop(
       return { ok: false, reason: "ai_failed" };
     }
     if (reply.stopReason !== "tool_use" || reply.toolUses.length === 0) break;
-    if (call === MAX_ASSISTANT_CALLS) {
+    // 답(과 알림)만 부른 응답은 결과를 다시 보낼 필요가 없어 마지막 호출이어도 받는다
+    const finishing =
+      reply.toolUses.some((use) => use.name === ANSWER_TOOL_NAME) &&
+      reply.toolUses.every((use) => FINISHING_TOOLS.has(use.name));
+    if (call === MAX_ASSISTANT_CALLS && !finishing) {
       return { ok: false, reason: "too_many_steps" };
     }
 
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const use of reply.toolUses) {
+      if (use.name === ANSWER_TOOL_NAME) {
+        const parsed = AnswerInput.safeParse(use.input);
+        // 답을 두 번 내면 나중 답이 남는다
+        if (parsed.success) answer = parsed.data.text;
+        results.push({
+          type: "tool_result",
+          tool_use_id: use.id,
+          content: JSON.stringify({ ok: parsed.success }),
+          is_error: !parsed.success,
+        });
+        continue;
+      }
+      if (isAssistantReadTool(use.name)) {
+        const read = await runAssistantReadTool(use.name, use.input, {
+          today: deps.today,
+          db: deps.db,
+        });
+        const content = JSON.stringify(read.ok ? read.data : read);
+        if (read.ok) sources.push(content);
+        results.push({
+          type: "tool_result",
+          tool_use_id: use.id,
+          content,
+          is_error: !read.ok,
+        });
+        continue;
+      }
       if (use.name === REPORT_TOOL_NAME) {
         const parsed = ReportInput.safeParse(use.input);
         if (parsed.success) {
@@ -287,6 +368,7 @@ async function runToolLoop(
         content: toolResultText(preview),
       });
     }
+    if (finishing) break;
     messages.push({ role: "assistant", content: reply.content });
     messages.push({ role: "user", content: results });
   }
@@ -298,7 +380,7 @@ async function runToolLoop(
       .map(([, note]) => note),
     ...reported,
   ];
-  return { ok: true, requests: accepted, notes };
+  return { ok: true, requests: accepted, notes, answer, sources };
 }
 
 function noticesOf(
@@ -383,8 +465,15 @@ export async function createAssistantProposal(
     });
   }
 
-  if (lines.length === 0 && notes.length === 0) {
+  let answer: string | null = null;
+  if (loop.answer !== null) {
+    const checked = checkAssistantAnswer(loop.answer, loop.sources);
+    if (checked.ok) answer = checked.text;
+    else notes.push(note("answer_unverified"));
+  }
+
+  if (lines.length === 0 && notes.length === 0 && answer === null) {
     notes.push(note("not_understood"));
   }
-  return { ok: true, proposal: { lines, notes } };
+  return { ok: true, proposal: { lines, notes, answer } };
 }

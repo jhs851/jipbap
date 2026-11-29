@@ -334,6 +334,7 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
 
     expect(proposalOf(await propose(model))).toEqual({
       lines: [],
+      answer: null,
       notes: [
         {
           reason: "no_candidates",
@@ -419,6 +420,7 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
 
     expect(proposalOf(await propose(model))).toEqual({
       lines: [],
+      answer: null,
       notes: [
         {
           reason: "not_understood",

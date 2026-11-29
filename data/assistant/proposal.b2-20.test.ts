@@ -148,6 +148,7 @@ describe('B2-20 1번: "이번 주 다시 짜 줘"', () => {
 
     expect(await propose(model)).toEqual({
       lines: [],
+      answer: null,
       notes: [{ ...empty, reason: "confirmed_week", weekStart: NEXT_WEEK }],
     });
   });
@@ -366,6 +367,7 @@ describe("B2-20 5번: 범위 밖 문장", () => {
 
     expect(await propose(model)).toEqual({
       lines: [],
+      answer: null,
       notes: [
         {
           ...empty,

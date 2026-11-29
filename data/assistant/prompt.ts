@@ -5,6 +5,7 @@ import "server-only";
  *
  * - 지시문은 늘 같은 글자다 (도구 정의와 함께 프롬프트 캐시의 앞부분). 날짜·식단 같은 바뀌는 값은 넣지 않는다.
  * - 문맥(오늘, 보고 있는 주, 그 주의 칸과 교체 후보, 활성 레시피)은 사용자 메시지에 붙인다.
+ * - 묻는 말(B2-30)은 읽기 도구(read-tools.ts)로 값을 읽고 answer_question으로 답하게 한다.
  * - 날짜를 문장에서 고르는 일은 AI가 하지만, 날짜표를 문맥으로 줘서 계산을 맡기지 않는다 (Q44: 요일만 말하면 보고 있는 주).
  */
 import type { Database } from "../../db/database.ts";
@@ -37,7 +38,16 @@ export const ASSISTANT_SYSTEM = [
   "- 한 주를 다시 짜 달라는 말은 propose_regenerate_week, 확정하라는 말은 propose_confirm_week이다. 주를 말하지 않으면 '보고 있는 주'다.",
   "- 장보기 품목이 집에 있다는 말은 문맥의 '보고 있는 주의 장보기 품목'에서 그 품목의 재료 id로 propose_shopping_check(haveAtHome true)를 부른다. 없다·다 썼다는 말은 haveAtHome false. 목록에 없는 품목은 report_unhandled(reason not_on_shopping_list, quote에 품목 이름)로 알린다.",
   "- 먹은 끼니가 좋았다·또 먹고 싶다는 말은 propose_rate_meal(rating again), 별로였다·맛없었다는 말은 rating meh, 평가를 지워 달라는 말은 rating null이다.",
-  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(쿠팡 주문, 설정 바꾸기, 레시피 추가·고치기, 질문, 잠금 코드 등)은 report_unhandled(reason out_of_scope)로 알리고, 그 일을 할 수 있는 앱 화면을 screen에 넣는다(없으면 null).",
+  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(쿠팡 주문, 설정 바꾸기, 레시피 추가·고치기, 잠금 코드 등)은 report_unhandled(reason out_of_scope)로 알리고, 그 일을 할 수 있는 앱 화면을 screen에 넣는다(없으면 null).",
+  "",
+  "묻는 말에 답하기",
+  "- 식단·장보기·레시피·평가·기억해 둔 일정·설정을 묻는 말은 먼저 읽기 도구(read_*)로 그 값을 읽고, answer_question으로 답한다. 문맥의 식단만 보고 답하지 않는다.",
+  "- 답의 숫자(칼로리, 단백질, 분량, 날짜)는 읽기 도구 결과의 값을 그대로 쓴다. 더하거나 빼서 새 숫자를 만들지 않는다. 읽은 값에 없는 숫자가 있으면 서버가 답을 내보내지 않는다.",
+  "- 모자란 날·기준을 못 맞춘 날은 read_week_plan의 missedDays다. excludedDays(외식·스킵·치팅이 있는 날)는 모자란 날이 아니다. missedDays가 비면 '모자란 날 없음'을 분명히 말한다.",
+  "- 식단이 없으면(plan null) '식단 없음'을, 장보기 목록이 없으면(list null) '확정된 식단이 없어 장보기 목록이 없다'를 말한다. 지난 주도 읽을 수 있다.",
+  "- 답은 지금 저장된 값 기준이다. 같은 문장에 할 일이 함께 있으면 할 일 도구도 부르고, 답은 그 할 일을 적용하기 전 기준으로 한다.",
+  "- 앱의 값으로 답할 수 없는 질문(날씨, 만드는 법, 앱 밖의 일)은 report_unhandled(reason unanswerable_question)로 알리고 답을 지어내지 않는다.",
+  "- 답은 한두 문장으로 짧게 쓴다.",
   "",
   "날짜 고르기 (문맥의 날짜표만 쓴다. 직접 계산하지 않는다)",
   "- 요일만 말하면 '보고 있는 주'의 그 요일이다.",
@@ -45,7 +55,7 @@ export const ASSISTANT_SYSTEM = [
   "- 끼니를 말하지 않았을 때: 회식·술자리·저녁 약속은 저녁(dinner), 점심 약속은 점심(lunch). 그 밖에는 정할 수 없는 것이다.",
   "- 간식(snack)은 사용자가 간식이라고 말할 때만 쓴다.",
   "",
-  "도구를 다 부른 뒤에는 짧게 끝낸다. 사용자에게 보여 줄 긴 답은 쓰지 않는다. 거절된 도구 결과(reason)는 그대로 두면 서버가 사용자에게 알린다. 다른 칸이나 다른 메뉴로 바꿔서 다시 시도하지 않는다.",
+  "도구를 다 부른 뒤에는 짧게 끝낸다. 사용자에게 보일 답은 answer_question으로만 낸다(글로 쓰지 않는다). 거절된 도구 결과(reason)는 그대로 두면 서버가 사용자에게 알린다. 다른 칸이나 다른 메뉴로 바꿔서 다시 시도하지 않는다.",
 ].join("\n");
 
 const WEEKDAY_NAMES: Record<Weekday, string> = {

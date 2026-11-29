@@ -1,0 +1,256 @@
+import "server-only";
+
+/**
+ * T1 묻는 말에 답하기의 읽기 도구 (B2-30, docs/api-v2.md 10.11). 서버 전용이다. 저장하지 않는다.
+ *
+ * - 도구는 기존 읽기 함수의 얇은 포장이다: 식단(getWeekPlanView, B2-02), 장보기(getShoppingListViewForApp, B2-06),
+ *   레시피(getRecipeListView, B2-07), 평가 이력(getMenuRatingHistory, B2-13), 기억해 둔 일정(getRememberedMeals, B2-31),
+ *   설정(getSettingsView, B2-08). 값을 다시 계산하지 않고 그 결과에서 답에 필요한 칸만 골라 짧은 JSON으로 준다.
+ * - 과거 주도 읽는다 (B2-30 10번). 식단이 없는 주는 plan: null, 확정된 식단이 없는 주의 장보기는 list: null이다.
+ * - 결과 글은 답 검사(domain/assistant-answer.ts)의 근거가 된다. 답의 숫자는 이 글에 있어야 한다.
+ * - AI 서비스 없이 테스트가 직접 부른다 (B2-30 6번).
+ */
+import type Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import type { Database } from "../../db/database.ts";
+import { isWeekStart } from "../../domain/date.ts";
+import { getMenuRatingHistory } from "../meal-rating.ts";
+import { getRecipeListView } from "../recipes.ts";
+import { getRememberedMeals } from "../remembered-meals.ts";
+import { getSettingsView } from "../settings.ts";
+import { getShoppingListViewForApp } from "../shopping-list.ts";
+import { getWeekPlanView } from "../week-plan.ts";
+
+export type AssistantReadContext = {
+  /** 앱용 API의 오늘 (getTodayForApi). 과거·이번·미래 주를 가른다. */
+  today: string;
+  db: Database;
+};
+
+/**
+ * 읽기 도구 결과. ok true면 data가 AI에게 그대로 가는 값이다.
+ * ok false: unknown_tool(없는 이름), invalid_input(입력 모양이 틀림, 예: 월요일이 아닌 주).
+ */
+export type AssistantReadResult =
+  | { ok: true; data: unknown }
+  | { ok: false; reason: "unknown_tool" | "invalid_input" };
+
+const WeekStartText = z
+  .string()
+  .describe("그 주의 월요일 날짜 YYYY-MM-DD (문맥의 날짜표에서 고른다)")
+  .refine(isWeekStart);
+const WeekInput = z.object({ weekStart: WeekStartText }).strict();
+const NoInput = z.object({}).strict();
+
+type ReadTool = {
+  name: string;
+  description: string;
+  input: z.ZodType;
+  read: (input: unknown, context: AssistantReadContext) => Promise<unknown>;
+};
+
+function defineReadTool<Schema extends z.ZodType>(spec: {
+  name: string;
+  description: string;
+  input: Schema;
+  read: (
+    input: z.infer<Schema>,
+    context: AssistantReadContext,
+  ) => Promise<unknown>;
+}): ReadTool {
+  return {
+    ...spec,
+    read: (input, context) => spec.read(input as z.infer<Schema>, context),
+  };
+}
+
+const READ_NOTE =
+  "읽기만 한다. 저장하지 않는다. 결과의 숫자를 그대로 답에 쓴다 (계산해서 새 숫자를 만들지 않는다).";
+
+async function readWeekPlan(weekStart: string, context: AssistantReadContext) {
+  const view = await getWeekPlanView(weekStart, context.db, {
+    today: context.today,
+  });
+  // 하루 기준 (지금 설정). 판정은 칼로리 90~110%, 단백질 90% 이상이다
+  const standard = view.standard;
+  if (view.plan === null) {
+    return { weekStart, period: view.period, standard, plan: null };
+  }
+  const datesBy = (status: "met" | "missed" | "excluded") =>
+    view.plan?.days
+      .filter((day) => day.verdict.status === status)
+      .map((day) => day.date) ?? [];
+  return {
+    weekStart,
+    period: view.period,
+    standard,
+    plan: {
+      status: view.plan.status,
+      // 판정에서 빠진 날(외식·스킵·치팅이 있는 날)은 모자란 날이 아니다 (SPEC 3장 규칙 5 판정)
+      metDays: datesBy("met"),
+      missedDays: datesBy("missed"),
+      excludedDays: datesBy("excluded"),
+      days: view.plan.days.map((day) => ({
+        date: day.date,
+        weekday: day.weekday,
+        status: day.verdict.status,
+        reasons: day.verdict.reasons,
+        kcal: day.verdict.kcal,
+        proteinG: day.verdict.proteinG,
+        carbG: day.carbFat.carbG,
+        fatG: day.carbFat.fatG,
+        meals: day.meals.map((meal) => ({
+          slot: meal.slot,
+          kind: meal.kind,
+          menu: meal.recipe?.name ?? null,
+          kcal: meal.recipe?.kcal ?? null,
+          proteinG: meal.recipe?.proteinG ?? null,
+          rating: meal.rating,
+        })),
+      })),
+    },
+  };
+}
+
+async function readShoppingList(
+  weekStart: string,
+  context: AssistantReadContext,
+) {
+  const view = await getShoppingListViewForApp(weekStart, context.db, {
+    today: context.today,
+  });
+  if (view.list === null) {
+    // 확정된 식단이 없으면 장보기 목록이 없다 (초안뿐이어도, B2-30 3번)
+    return { weekStart, period: view.period, list: null };
+  }
+  return {
+    weekStart,
+    period: view.period,
+    list: view.list.categories.flatMap((group) =>
+      group.items.map((item) =>
+        item.kind === "stock_check"
+          ? {
+              name: item.name,
+              category: item.category,
+              kind: "stock_check" as const,
+              haveAtHome: item.haveAtHome,
+            }
+          : {
+              name: item.name,
+              category: item.category,
+              kind: "quantity" as const,
+              unit: item.unit,
+              neededAmount: item.neededAmount,
+              buyAmount: item.purchase.amount,
+              packs: item.purchase.packs,
+              haveAtHome: item.haveAtHome,
+            },
+      ),
+    ),
+  };
+}
+
+/** 읽기 도구 6개. 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
+export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
+  defineReadTool({
+    name: "read_week_plan",
+    description: `한 주의 식단을 읽는다 (기존 getWeekPlanView). 하루 기준(standard: dailyKcal, dailyProteinG)과 날마다 판정(status met/missed/excluded, reasons kcal_low·kcal_high·protein_low), 하루 합계(kcal, proteinG, carbG, fatG), 세 끼(menu, kind recipe/cheat/eat_out/skip)가 온다. missedDays가 기준을 못 맞춘 날이다. excludedDays(외식·스킵·치팅이 있는 날)는 판정에서 빠진 날이라 모자란 날이 아니다. 식단이 없으면 plan이 null이다. 과거 주도 읽힌다. ${READ_NOTE}`,
+    input: WeekInput,
+    read: (input, context) => readWeekPlan(input.weekStart, context),
+  }),
+  defineReadTool({
+    name: "read_shopping_list",
+    description: `한 주의 장보기 목록을 읽는다 (기존 장보기). 품목마다 필요량(neededAmount, unit), 살 양(buyAmount, packs), 집에 있음 체크가 온다. 상시 재고 품목은 kind stock_check(수량 없음). 확정된 식단이 없으면(식단이 없거나 초안뿐) list가 null이다. ${READ_NOTE}`,
+    input: WeekInput,
+    read: (input, context) => readShoppingList(input.weekStart, context),
+  }),
+  defineReadTool({
+    name: "read_recipes",
+    description: `레시피 목록을 읽는다 (기존 레시피 풀). 레시피마다 이름, 끼니, 칼로리(kcal), 단백질(proteinG), 탄수(carbG)·지방(fatG, 값 없음은 null), 활성 여부가 온다. 같은 이름이 점심·저녁에 따로 있을 수 있다. 만드는 법은 없다. ${READ_NOTE}`,
+    input: NoInput,
+    read: async (_input, context) => {
+      const { groups } = await getRecipeListView(context.db);
+      return {
+        recipes: groups.flatMap((group) =>
+          group.recipes.map((recipe) => ({
+            name: recipe.name,
+            slot: recipe.slot,
+            kcal: recipe.kcal,
+            proteinG: recipe.proteinG,
+            carbG: recipe.carbG,
+            fatG: recipe.fatG,
+            isActive: recipe.isActive,
+          })),
+        ),
+      };
+    },
+  }),
+  defineReadTool({
+    name: "read_meal_ratings",
+    description: `먹은 뒤 평가의 메뉴별 이력을 읽는다 (기존 getMenuRatingHistory). 메뉴마다 또 먹을래(again)와 별로(meh) 횟수가 온다. 평가가 없는 메뉴는 없다. ${READ_NOTE}`,
+    input: NoInput,
+    read: async (_input, context) => ({
+      menus: await getMenuRatingHistory(context.db),
+    }),
+  }),
+  defineReadTool({
+    name: "read_remembered_meals",
+    description: `아직 식단이 없는 주에 기억해 둔 외식·스킵 일정을 읽는다 (기존 getRememberedMeals). 그 주를 처음 짤 때 반영된다. unappliedReason cheat_cell은 치팅 칸이라 반영하지 못한 것이다. ${READ_NOTE}`,
+    input: WeekInput,
+    read: async (input, context) => ({
+      weekStart: input.weekStart,
+      meals: await getRememberedMeals(input.weekStart, context.db),
+    }),
+  }),
+  defineReadTool({
+    name: "read_settings",
+    description: `설정을 읽는다 (기존 getSettingsView). 하루 기준(dailyKcal, dailyProteinG, dailyCarbG, dailyFatG), 치팅 칸(cheatWeekday, cheatSlot), 싫어하는 재료 문장이 온다. 칼로리는 기준의 90~110%, 단백질은 90% 이상이면 기준 충족이다. ${READ_NOTE}`,
+    input: NoInput,
+    read: async (_input, context) => {
+      const settings = await getSettingsView(context.db);
+      return {
+        dailyKcal: settings.dailyKcal,
+        dailyProteinG: settings.dailyProteinG,
+        dailyCarbG: settings.dailyCarbG,
+        dailyFatG: settings.dailyFatG,
+        cheatWeekday: settings.cheatWeekday,
+        cheatSlot: settings.cheatSlot,
+        dislikedIngredients: settings.dislikedIngredients,
+      };
+    },
+  }),
+];
+
+export function isAssistantReadTool(name: string): boolean {
+  return ASSISTANT_READ_TOOLS.some((tool) => tool.name === name);
+}
+
+/** Claude Messages API에 보낼 읽기 도구 정의 (strict: true). */
+export function claudeAssistantReadTools(): Anthropic.Tool[] {
+  return ASSISTANT_READ_TOOLS.map((tool) => {
+    const { schema } = zodOutputFormat(tool.input);
+    if (schema.type !== "object") {
+      throw new Error(`도구 입력은 객체여야 한다: ${tool.name}`);
+    }
+    return {
+      name: tool.name,
+      description: tool.description,
+      input_schema: schema as Anthropic.Tool.InputSchema,
+      strict: true,
+    };
+  });
+}
+
+/** 읽기 도구 하나를 부른다. DB는 바뀌지 않는다. AI 서비스 없이 테스트가 직접 부른다. */
+export async function runAssistantReadTool(
+  name: string,
+  input: unknown,
+  context: AssistantReadContext,
+): Promise<AssistantReadResult> {
+  const tool = ASSISTANT_READ_TOOLS.find((other) => other.name === name);
+  if (tool === undefined) return { ok: false, reason: "unknown_tool" };
+  const parsed = tool.input.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "invalid_input" };
+  return { ok: true, data: await tool.read(parsed.data, context) };
+}
