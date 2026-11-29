@@ -91,6 +91,7 @@ pnpm db:seed
 | `pnpm db:migrate` | 아직 적용하지 않은 DB 구조 변경(`db/migrations/`)을 적용한다 |
 | `pnpm db:seed` | 재료와 레시피 시드를 넣는다. 이미 있는 것은 건드리지 않는다 |
 | `pnpm db:verify` | 실제 DB에서 RLS, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 |
+| `pnpm db:prod:setup` | **운영용** DB에 마이그레이션과 시드를 넣는다. 주소는 실행할 때 화면에 보이지 않게 붙여 넣는다. `.env.local`을 쓰지 않는다. 아래 "5. 배포 (B-19)" |
 | `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
 | `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 보통은 `pnpm e2e`가 알아서 띄운다 |
 | `pnpm e2e:db:reset` | 띄워 둔 E2E용 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. Supabase의 DB(개발용, 운영용)에는 접속하지 않는다 |
@@ -145,7 +146,7 @@ E2E 테스트는 **이 PC 안에서 도는 내장형 Postgres**(PGlite)를 쓴�
 - DB 비밀번호: 대시보드가 만들어 주는 값을 쓰고 비밀번호 관리자에 둔다.
 - 만든 직후 대시보드의 Data API 설정에서 Data API를 끈다. 이 앱은 쓰지 않는다 (`docs/stack.md` 4.6).
 
-운영용 프로젝트는 배포(B-19) 때 하나 더 만든다. 그때 이 문서에 순서를 더한다.
+운영용 프로젝트는 배포(B-19) 때 하나 더 만든다. 순서는 아래 "5. 배포 (B-19)".
 
 E2E 테스트는 이 프로젝트를 쓰지 않는다 (2026-11-29 결정. PC에서 도는 로컬 DB를 쓴다). 그래서 테스트가 여기 넣어 둔 데이터를 지우는 일은 없다. 제목의 "E2E용"은 처음 결정의 이름이다.
 
@@ -173,6 +174,103 @@ DB에 접속할 때 "상대가 진짜 Supabase 서버인지"를 인증서로 확
 - 다시 받아야 하는 때: `pnpm db:check`가 인증서 오류(`SELF_SIGNED_CERT_IN_CHAIN` 등)로 실패할 때다. Supabase가 인증서를 바꾼 것이다.
 - 받는 곳: Supabase 대시보드 > Project Settings > Database > SSL Configuration의 인증서 내려받기. 받은 파일(`prod-ca-2021.crt` 같은 이름)을 `db/certs/supabase-ca.crt`로 이름을 바꿔 덮어쓴다.
 - 인증서 검증을 끄고 접속하는 방법은 두지 않았다.
+
+### 5. 배포 (B-19)
+
+폰에서 열 수 있게 Vercel(Hobby)에 올린다. 운영용 DB는 Supabase의 두 번째 프로젝트다. 순서대로 한다. 화면 이름은 2026-11-29에 Vercel·Supabase 공식 문서로 확인한 것이다. 화면이 다르면 그 단계에서 멈추고 be에게 알려 준다.
+
+**시작하기 전에**: GitHub 저장소에 최신 커밋이 올라가 있어야 한다 (push는 리더십이 따로 맡긴다). `vercel.json`이 저장소에 있는지 본다.
+
+#### 5-1. 운영용 Supabase 프로젝트 만들기
+
+1. Supabase 대시보드에서 새 프로젝트를 만든다.
+   - 리전: Northeast Asia (Seoul)
+   - DB 비밀번호: 대시보드가 만들어 주는 값을 쓰고 비밀번호 관리자에 "집밥 운영용"처럼 개발용과 구분되는 이름으로 둔다. **개발용과 다른 값이어야 한다.**
+   - 비밀번호에 영문·숫자 밖의 글자(`@ : / # ?` 등)가 있으면 아래 5-4의 주소에 넣을 때 문제가 생길 수 있다. 영문과 숫자만 든 값을 권한다.
+   - 만드는 화면에 Data API 선택이 있으면 끈다.
+2. 만든 직후 Data API를 끈다: 대시보드 왼쪽의 Integrations > Data API에서 **Enable Data API**를 끈다 (`docs/stack.md` 4.6). 만들 때 이미 껐으면 꺼져 있는지만 본다.
+3. 대시보드 위쪽의 **Connect** 버튼을 눌러 창을 열어 둔다. 다음 단계에서 **Session pooler** 주소(포트 5432)와 **Transaction pooler** 주소(포트 6543)를 복사한다. Direct connection은 쓰지 않는다.
+
+#### 5-2. 운영용 DB에 테이블과 시드 넣기
+
+PC의 터미널에서 이 저장소 폴더로 가서 실행한다.
+
+```bash
+nvm use
+pnpm db:prod:setup
+```
+
+1. 처음 줄에 개발용 프로젝트(`.env.local`)의 프로젝트 ref가 보인다.
+2. 운영용 프로젝트 Connect 창의 **Session pooler** 주소를 복사해 붙여 넣고 Enter. 글자는 화면에 보이지 않는다.
+3. 주소에 비밀번호 자리 표시(`[YOUR-PASSWORD]`)가 있으면 비밀번호를 따로 묻는다. 5-1의 운영용 비밀번호를 붙여 넣고 Enter. 이것도 보이지 않는다.
+4. "대상 프로젝트"가 출력된다. 브라우저에서 운영용 프로젝트를 연 주소(`supabase.com/dashboard/project/` 뒤의 글자)와 같은지 보고, 같으면 `prod`를 치고 Enter.
+5. `[성공] 마이그레이션: …`과 `[성공] 시드: … 재료 23개, 레시피 19개가 있습니다.`가 나오면 끝이다.
+
+이 명령이 잘못된 DB에 쓰지 않게 막아 둔 것:
+
+- 운영용 주소를 파일이나 환경 변수에서 읽지 않는다. 붙여 넣은 값은 화면, 파일, 셸 기록에 남지 않는다. 그래서 운영용 주소를 PC에 저장해 둘 곳이 없다 (비밀번호 관리자에만 둔다).
+- `.env.local`을 불러오지 않는다. `.env.local`은 개발용 프로젝트가 어느 것인지 비교하는 데만 읽고, **붙여 넣은 주소가 개발용과 같은 프로젝트면 접속하지 않고 멈춘다.**
+- Supabase 세션 모드 풀러 주소(`….pooler.supabase.com:5432`)만 받는다. Transaction pooler(6543), 직접 연결, 로컬 DB 주소는 거절한다.
+- 대상 프로젝트를 보여 주고 `prod`를 직접 쳐야 진행한다. 다른 답이면 아무것도 바꾸지 않는다.
+- 사람이 치는 터미널에서만 돈다. 에이전트나 다른 프로그램이 값을 흘려 넣어 실행할 수 없다.
+- 서버 인증서를 검증한다 (`db/tls.ts`).
+
+여러 번 실행해도 된다. 나중에 DB 구조가 바뀌어 새 마이그레이션이 생기면 운영용에도 이 명령으로 적용한다 (be가 언제 할지 알려 준다).
+
+출력된 프로젝트 ref는 비밀번호가 아니지만, 채팅에 붙여 넣지는 않는다. `[실패]` 줄은 그대로 be에게 알려 줘도 된다 (주소와 비밀번호가 들어 있지 않다).
+
+#### 5-3. Vercel에서 GitHub 저장소 가져오기
+
+1. Vercel 대시보드 오른쪽 위의 **New Project**를 누른다. GitHub 저장소 목록에서 이 저장소의 **Import**를 누른다.
+2. 설정 화면에서
+   - Framework Preset: Next.js (자동으로 잡힌다)
+   - Root Directory: 그대로 (저장소 맨 위)
+   - Build and Output Settings: 바꾸지 않는다
+   - Environment Variables: **여기서는 넣지 않는다.** 이 화면에서는 어느 환경(Production, Preview)에 들어가는지 고르기 어렵다. 5-4에서 넣는다.
+3. **Deploy**를 누른다. 첫 배포는 빌드가 성공해도 식단 화면이 DB 오류로 열릴 수 있다. DB 주소를 아직 넣지 않았기 때문이고 5-4 뒤에 다시 배포하면 된다. 빌드 자체가 실패하면 빌드 로그의 마지막 오류 줄을 be에게 알려 준다.
+
+운영 브랜치는 `main`이다 (Vercel 기본값). `main`에 push하면 운영 배포가 된다.
+
+#### 5-4. 프로젝트 설정 (Settings)
+
+프로젝트를 열고 왼쪽 **Settings**에서 한다.
+
+| 어디 | 무엇을 | 왜 |
+|---|---|---|
+| **Environment Variables** | 맨 위의 **Enable access to System Environment Variables**를 켠다 (켜져 있으면 그대로) | B-19 6번. 앱이 "Vercel에서 돈다"는 것을 `VERCEL` 변수로 알아야 테스트용 날짜 고정(`E2E_TODAY`)을 무시한다 (B-21 2번) |
+| **Environment Variables** | `DATABASE_URL`을 추가한다. Type은 **Secret**, 값은 운영용 프로젝트 Connect 창의 **Transaction pooler** 주소(포트 6543)이고 `[YOUR-PASSWORD]`를 운영용 비밀번호로 바꾼 것. 환경은 **Production만** 고른다 (Preview, Development는 끈다) | 앱이 읽는 주소는 이것 하나다. Preview에 운영 주소가 들어가면 시험 중인 코드가 운영 데이터를 바꾼다 (`docs/stack.md` 3.12) |
+| **Environment Variables** | 목록에 `E2E_TODAY`가 **없는지** 본다. 넣지 않는다 | B-19 6번. 테스트 전용 값이다 |
+| **Environment Variables** | `DATABASE_URL_SESSION`은 넣지 않는다 | 앱은 이 변수를 읽지 않는다. 마이그레이션과 시드는 PC에서 5-2로 한다. 쓰지 않는 비밀을 늘리지 않는다 |
+| **Functions** | **Function Regions**에 Seoul(`icn1`)이 보이는지 본다 | 저장소의 `vercel.json`이 정한다. DB(Supabase 서울)와 같은 곳에서 돌게 하려는 것이다 (`docs/stack.md` 3.12) |
+| **Build and Deployment** | **Node.js Version**은 손대지 않는다 | `package.json`의 `engines`(26.x)가 이 설정보다 우선한다 |
+| **Deployment Protection** | 기본값(Standard Protection) 그대로 둔다 | 운영 주소(`….vercel.app`)는 로그인 없이 열린다. 배포마다 생기는 개별 주소와 미리보기만 Vercel 로그인을 요구한다. 이 앱의 접근 제한 없음(Q12)과 맞는다 |
+
+`CRON_SECRET`은 지금 넣지 않는다 (B-22에서 한다).
+
+다 넣었으면 **Deployments**에서 가장 최근 배포의 점 세 개 메뉴 > **Redeploy**를 누른다. 환경 변수는 새 배포부터 적용된다.
+
+#### 5-5. 배포 뒤 확인
+
+운영 주소는 프로젝트 첫 화면(Overview)의 **Domains**에 보이는 `….vercel.app`이다. 배포 목록의 긴 주소(배포마다 다른 것)는 Vercel 로그인을 요구하므로 쓰지 않는다.
+
+1. **폰에서 열린다 (B-19 1번)**: 폰 브라우저로 운영 주소를 연다. 로그인이나 비밀번호 없이 이번 주 식단 화면이 나온다.
+2. **운영용 DB를 쓴다 (B-19 3번)**: 폰에서 이번 주 식단을 새로 짠다(또는 확정한다). 그다음 Supabase 대시보드에서 **운영용** 프로젝트의 Table Editor를 열어 `weekly_plans` 표에 이번 주 월요일 날짜의 줄이 생겼는지 본다. 개발용 프로젝트의 같은 표에는 그 줄이 생기지 않는다.
+3. **검색 엔진 제외 (B-19 5번)**: PC 터미널에서 (운영 주소를 넣어서)
+
+   ```bash
+   curl -sI https://운영주소.vercel.app/ | grep -i x-robots-tag
+   curl -s https://운영주소.vercel.app/ | grep -o '<meta name="robots"[^>]*>'
+   curl -s https://운영주소.vercel.app/robots.txt
+   ```
+
+   첫 명령은 `x-robots-tag: noindex, nofollow`, 둘째 명령은 `content="noindex, nofollow"`가 든 `<meta name="robots" …>` 줄을 출력해야 한다. `robots.txt`에는 `Disallow: /`가 없어야 한다.
+4. **설정 (B-19 6번)**: 5-4 표의 첫 줄과 셋째 줄 상태 그대로인지 한 번 더 본다.
+5. **빌드 로그**: Deployments > 그 배포 > Build Logs에서 Node.js 26과 pnpm 12가 쓰였는지 본다. 다른 버전이면 be에게 알려 준다 (아래 "배포에서 아직 확인하지 못한 것").
+
+#### 배포에서 아직 확인하지 못한 것
+
+- **pnpm 버전**: Vercel 문서는 pnpm 12를 지원 목록에 넣었지만, 잠금 파일(`lockfileVersion: '9.0'`)만 보면 pnpm 9 또는 10을 고른다고 적는다. 이 저장소는 `package.json`의 `packageManager`로 pnpm 12.23.0을 정했다. Vercel의 pnpm이 이 값을 보고 12로 바꿔 설치하는지는 첫 배포 로그로 확인한다. 설치가 실패하면 be가 고친다.
+- **인증서 파일이 함수에 실리는지**: 로컬 `pnpm build`의 파일 목록(`.next/server/app/(plan)/page.js.nft.json`)에 `db/certs/supabase-ca.crt`가 들어 있는 것까지 확인했다. Vercel에서 실제로 읽히는지는 5-5의 1·2번(화면이 DB를 읽음)으로 확인된다. 인증서 오류(`SELF_SIGNED_CERT_IN_CHAIN`, "인증서 파일이 없습니다")가 함수 로그에 나오면 be에게 알려 준다.
 
 ## 편집기에서 알아 둘 것
 

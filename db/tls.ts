@@ -12,8 +12,8 @@
  * PC 밖으로 나가지 않는 연결이고 그 서버는 TLS를 하지 않는다. 주소가 글자 그대로 그 값일 때만 걸리므로
  * Supabase 주소(개발용, 운영용)에는 걸릴 수 없고, Vercel에서는 그 주소여도 걸리지 않는다.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isLocalE2eTarget } from "./e2e/local-target.ts";
 
 /** 저장소 맨 위 폴더 기준의 인증서 경로. README의 "심바가 할 일" 4번과 같은 값이다. */
@@ -31,13 +31,33 @@ export class CaCertificateError extends Error {
 }
 
 /**
- * 인증서 파일을 읽어 `pg`에 넘길 TLS 설정을 만든다.
- * @param certificatePath 기본값은 실행 위치(저장소 맨 위) 기준의 CA_CERTIFICATE_PATH. 테스트에서만 바꾼다.
+ * 저장소의 인증서 파일을 읽는다. 파일이 없으면 null.
+ *
+ * 경로를 변수로 받지 않고 글자 그대로 적는다. `next build`(Turbopack)가 이 호출을 보고
+ * 인증서 파일 하나만 서버 함수 묶음에 넣는다 (Vercel에서 읽히게 하려는 것). 경로를 변수로 두면
+ * 빌드가 어떤 파일을 읽을지 몰라 저장소 전체를 묶음에 넣고 경고를 낸다 (B-19 준비, 2026-11-29).
+ * 실행 위치(process.cwd())는 로컬에서는 저장소 맨 위, Vercel에서는 함수 묶음의 맨 위다.
  */
-export function readTlsOptions(
-  certificatePath: string = resolve(process.cwd(), CA_CERTIFICATE_PATH),
-): TlsOptions {
-  if (!existsSync(certificatePath)) {
+function readCaCertificateFile(): string | null {
+  try {
+    return readFileSync(
+      join(process.cwd(), "db", "certs", "supabase-ca.crt"),
+      "utf8",
+    );
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * 인증서 파일 내용을 `pg`에 넘길 TLS 설정으로 바꾼다. 파일을 읽지 않는 순수 함수다.
+ * @param ca 인증서 파일 내용. 파일이 없으면 null.
+ */
+export function toTlsOptions(ca: string | null): TlsOptions {
+  if (ca === null) {
     throw new CaCertificateError(
       `Supabase 인증서 파일이 없습니다 (${CA_CERTIFICATE_PATH}). ` +
         "Supabase 대시보드의 Project Settings > Database > SSL Configuration에서 인증서를 내려받아 " +
@@ -45,16 +65,18 @@ export function readTlsOptions(
         "인증서는 비밀 값이 아니어서 커밋해도 됩니다. 검증을 끄고 접속하는 방법은 두지 않았습니다.",
     );
   }
-
-  const ca = readFileSync(certificatePath, "utf8");
   if (!ca.includes("-----BEGIN CERTIFICATE-----")) {
     throw new CaCertificateError(
       `${CA_CERTIFICATE_PATH} 가 인증서 파일 모양이 아닙니다 ("-----BEGIN CERTIFICATE-----"로 시작하는 줄이 없습니다). ` +
         "Supabase 대시보드의 Project Settings > Database > SSL Configuration에서 다시 내려받아 덮어써 주세요.",
     );
   }
-
   return { ca, rejectUnauthorized: true };
+}
+
+/** 저장소의 인증서 파일(CA_CERTIFICATE_PATH)을 읽어 `pg`에 넘길 TLS 설정을 만든다. */
+export function readTlsOptions(): TlsOptions {
+  return toTlsOptions(readCaCertificateFile());
 }
 
 /**

@@ -10,12 +10,13 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 |---|---|
 | `schema.ts` | 테이블 7개의 정의. **DB 구조를 바꿀 때 고치는 곳은 여기 하나다** |
 | `migrations/` | `schema.ts`에서 만들어 낸 SQL 파일과 그 기록. 이미 적용한 파일은 손으로 고치지 않는다. 데이터를 고치는 파일은 직접 쓴다 (아래 "데이터 마이그레이션") |
-| `migrate.ts` | 아직 적용하지 않은 SQL 파일을 DB에 적용한다 (`pnpm db:migrate`) |
+| `migrate.ts`, `migration-count.ts` | 아직 적용하지 않은 SQL 파일을 DB에 적용한다 (`pnpm db:migrate`). 적용한 수 세기는 운영용 준비와 함께 쓴다 |
 | `seed/ingredients.ts`, `seed/recipes.ts` | 시드 값. SPEC 4장 그대로 |
 | `seed/settings.ts` | 설정 기본값 (1,800 kcal / 165 g, 일요일 점심 치팅). 기준 숫자를 적어 두는 곳은 여기뿐이다 |
 | `seed/seed-database.ts`, `seed.ts` | 시드를 DB에 넣는 함수와 그 실행 스크립트 (`pnpm db:seed`) |
 | `client.ts` | Drizzle 연결. 앱은 `getDb()`, 스크립트는 `connect()` |
-| `pg-pool.ts`, `connection-target.ts`, `tls.ts` | 환경 변수의 주소로 연결 풀 만들기, 주소 읽기, 인증서 검증 설정 |
+| `pg-pool.ts`, `connection-target.ts`, `tls.ts` | 환경 변수의 주소로 연결 풀 만들기, 주소 읽기, 인증서 검증 설정. `tls.ts`는 인증서 경로를 글자 그대로 적는다 (빌드가 그 파일만 서버 함수에 싣게. 변수로 바꾸면 저장소 전체가 실린다) |
+| `production/` | 운영용 DB 준비 (`pnpm db:prod:setup`). 아래 "명령" 표 밑 |
 | `certs/supabase-ca.crt` | Supabase의 루트 인증서. 비밀 값이 아니다 |
 | `check-connection.ts` | 연결 확인 (`pnpm db:check`) |
 | `verify.ts` | 실제 DB에서만 볼 수 있는 것 확인 (`pnpm db:verify`) |
@@ -31,12 +32,13 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `pnpm db:migrate` | 아직 적용하지 않은 SQL 파일을 순서대로 적용한다 | `DATABASE_URL_SESSION` |
 | `pnpm db:seed` | 재료 23개, 레시피 19개, 설정 기본값을 넣는다. 이미 있는 것은 건드리지 않는다 | `DATABASE_URL_SESSION` |
 | `pnpm db:verify` | RLS 상태, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 | 둘 다 |
+| `pnpm db:prod:setup` | **운영용** DB에 마이그레이션과 시드를 넣는다 | 실행할 때 붙여 넣는 운영용 Session pooler 주소 (`.env.local`을 쓰지 않는다) |
 | `pnpm e2e:db` | E2E 테스트용 로컬 DB(PGlite)를 `127.0.0.1:54329`에 띄운다. 빈 DB에 표시, 마이그레이션, 시드를 넣고 접속을 받는다 | 없음 (Supabase에 접속하지 않는다) |
 | `pnpm e2e:db:reset` | 띄워 둔 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다 | 코드에 고정된 로컬 주소 |
 
-`db:`로 시작하는 명령은 `.env.local`을 읽는다. `e2e:`로 시작하는 명령은 읽지 않는다. 여러 번 실행해도 된다.
+`db:`로 시작하는 명령은 `.env.local`을 읽는다 (`db:prod:setup`은 예외: 환경 변수로 불러오지 않고, 개발용 프로젝트와 비교하는 데만 읽는다). `e2e:`로 시작하는 명령은 읽지 않는다. 여러 번 실행해도 된다.
 
-새 DB(예: 운영용 프로젝트)를 준비하는 순서:
+새 개발용 DB를 준비하는 순서 (`.env.local`의 주소로 접속한다):
 
 ```bash
 pnpm db:check     # 접속되는지
@@ -44,6 +46,14 @@ pnpm db:migrate   # 테이블 만들기
 pnpm db:seed      # 재료와 레시피 넣기
 pnpm db:verify    # RLS와 트랜잭션 확인
 ```
+
+**운영용 DB에는 위 명령을 쓰지 않는다.** 운영용 주소를 `.env.local`에 넣으면 개발용과 헷갈려 잘못된 DB에 쓰기 쉽다. 운영용은 `pnpm db:prod:setup` 하나로 마이그레이션과 시드를 넣는다 (`production/setup.ts`, README의 "5. 배포 (B-19)").
+
+- 주소는 실행할 때 화면에 보이지 않게 붙여 넣는다. 파일, 환경 변수, 셸 기록에 남지 않는다. `.env.local`은 불러오지 않는다.
+- 붙여 넣은 주소가 `.env.local`의 개발용 프로젝트와 같으면 멈춘다. Supabase 세션 모드 풀러 주소만 받는다. 대상 프로젝트 ref를 보여 주고 `prod`를 쳐야 진행한다. 사람이 치는 터미널(TTY)에서만 돈다.
+- 판단 함수는 `production/target.ts`(순수 함수, 테스트 `production/target.test.ts`), 입력은 `production/terminal-input.ts`.
+- DB 구조가 바뀌면: 개발용에 `pnpm db:migrate`로 먼저 적용해 확인한 뒤, 운영용에 `pnpm db:prod:setup`을 돌린다. 이미 적용한 마이그레이션과 이미 있는 시드는 건너뛴다.
+- 운영용에서 `db:verify`(RLS·트랜잭션 확인)는 돌리지 않는다. 같은 마이그레이션이 개발용에서 확인됐다.
 
 ## DB 구조를 바꾸는 법 (마이그레이션)
 

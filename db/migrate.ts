@@ -7,31 +7,18 @@
  *
  * 세션 모드 풀러(DATABASE_URL_SESSION)로 접속한다.
  */
-import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { type AppDatabase, connect } from "./client.ts";
+import { connect } from "./client.ts";
+import { countAppliedMigrations } from "./migration-count.ts";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import { runScript } from "./run-script.ts";
-
-async function countApplied(db: AppDatabase): Promise<number> {
-  const exists = await db.execute<{ found: boolean }>(
-    sql`select to_regclass('drizzle.__drizzle_migrations') is not null as found`,
-  );
-  if (exists.rows[0]?.found !== true) {
-    return 0;
-  }
-  const count = await db.execute<{ count: number }>(
-    sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
-  );
-  return count.rows[0]?.count ?? 0;
-}
 
 await runScript("마이그레이션", async () => {
   const { db, close } = connect("DATABASE_URL_SESSION");
   try {
-    const before = await countApplied(db);
+    const before = await countAppliedMigrations(db);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    const after = await countApplied(db);
+    const after = await countAppliedMigrations(db);
     console.log(
       `[성공] 마이그레이션: 새로 적용 ${after - before}개, 지금까지 적용 ${after}개`,
     );

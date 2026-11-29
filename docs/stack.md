@@ -457,14 +457,14 @@ app/      화면(라우트)과 그 화면 전용 컴포넌트, 서버 액션.   
 
 - **선택**: Vercel Hobby(무료).
   - GitHub 저장소(공개, `docs/decisions.md`)를 연결한다. `main`에 푸시하면 운영 배포가 된다.
-  - 함수 리전을 서울(`icn1`)로 바꾼다. 기본값은 미국 동부(`iad1`)다. Vercel의 `icn1`과 Supabase의 서울 리전은 둘 다 AWS `ap-northeast-2`다(양쪽 리전 문서). Vercel 문서도 함수를 DB와 같은 리전에 두라고 한다. Hobby는 리전 1개만 쓸 수 있다. 설정은 `vercel.json`의 `regions` 또는 프로젝트 설정에서 한다.
+  - 함수 리전을 서울(`icn1`)로 바꾼다. 저장소의 `vercel.json`(`"regions": ["icn1"]`)으로 정했다 (B-19 준비). 기본값은 미국 동부(`iad1`)다. Vercel의 `icn1`과 Supabase의 서울 리전은 둘 다 AWS `ap-northeast-2`다(양쪽 리전 문서). Vercel 문서도 함수를 DB와 같은 리전에 두라고 한다. Hobby는 리전 1개만 쓸 수 있다. 설정은 `vercel.json`의 `regions` 또는 프로젝트 설정에서 한다.
   - Node.js 버전 26.x.
   - 환경 변수는 Vercel 프로젝트 설정에만 넣는다 (B-19 2번). 저장소에는 `.env.example`에 이름만 둔다.
 
 | 환경 변수 | 뜻 | 어디에 |
 |---|---|---|
 | `DATABASE_URL` | 앱이 쓰는 주소. 공용 풀러의 트랜잭션 모드(포트 6543) | 로컬 `.env.local`(개발용 DB), Vercel Production(운영 프로젝트), Vercel Preview(개발·E2E용 DB) |
-| `DATABASE_URL_SESSION` (B-01에서 이 이름으로 확정) | 마이그레이션과 시드가 쓰는 주소. 공용 풀러의 세션 모드(포트 5432) | 로컬 `.env.local`. 운영 프로젝트에 마이그레이션을 적용하는 절차(어디서 어떤 값으로 돌리는지)는 B-19에서 정해 README에 적는다 |
+| `DATABASE_URL_SESSION` (B-01에서 이 이름으로 확정) | 마이그레이션과 시드가 쓰는 주소. 공용 풀러의 세션 모드(포트 5432) | 로컬 `.env.local`(개발용)만. Vercel에는 넣지 않는다(앱이 읽지 않는다). 운영 프로젝트에는 `pnpm db:prod:setup`이 실행할 때 붙여 넣은 주소로 마이그레이션과 시드를 넣는다 (B-19 준비에서 정함, README "5. 배포 (B-19)", `db/README.md`) |
 | `CRON_SECRET` | 예약 작업이 부르는 주소를 막는 비밀 값. B-22에서 생긴다(T9) | Vercel Production |
 | 서버의 "오늘"을 고정하는 변수 (이름은 R5 작업에서 정한다) | E2E에서 날짜를 고정한다. Vercel에서 도는 배포본은 이 값을 읽지 않는다 | 로컬에서 E2E를 돌릴 때만 |
 

@@ -897,6 +897,21 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** 부동소수점 오차를 쉽게 설명한 페이지: <https://0.30000000000000004.com/>. MDN `Number.EPSILON`과 소수 비교: <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON>. Postgres 집계 함수(`sum`, `group by`): <https://www.postgresql.org/docs/current/tutorial-agg.html>.
 
+### 39. 서버 함수에 "어떤 파일이 실려 가나": 파일 추적, 그리고 운영 DB에 비밀 없이 쓰기 (B-19 준비)
+
+**무엇인가.** Vercel 같은 서버리스 배포처는 저장소 전체를 올리지 않는다. `next build`가 화면마다 "이 코드가 실행될 때 읽을 파일"을 코드에서 찾아(파일 추적, Output File Tracing) 그 파일만 함수 묶음에 담는다. 목록은 `.next/server/app/…/page.js.nft.json`에 남는다. `import`뿐 아니라 `readFileSync(…)` 같은 파일 읽기도 찾는다.
+
+**이번에 만난 것.** DB 인증서를 `readFileSync(인증서경로변수)`로 읽었더니 빌드가 "어떤 파일을 읽을지 알 수 없다"며 **저장소 전체**를 함수에 담고 경고를 냈다 (`Dynamic filesystem access causes tracing of the whole project`). 고치기 전 식단 화면의 목록에는 저장소 파일 225개(SPEC.md, docs/, 테스트까지)가 들어 있었다. 경로를 `join(process.cwd(), "db", "certs", "supabase-ca.crt")`처럼 글자 그대로 적자 경고가 사라지고, 저장소 파일은 인증서 1개만 남았다. 인증서가 함수에 실려 가는 것은 그대로다.
+
+- 다른 고치는 법: (가) `/*turbopackIgnore: true*/` 주석으로 추적을 끄고 `next.config.ts`의 `outputFileTracingIncludes`에 인증서를 직접 적는다. 경로를 두 곳에서 맞춰야 한다. (나) 인증서를 TypeScript 문자열로 옮긴다. 파일 읽기가 없어지지만, 인증서를 바꿀 때 "받은 파일을 덮어쓴다"는 절차가 바뀐다. 이번에는 Next 경고문이 첫 번째로 권하는 "경로를 고정한다"를 골랐다.
+- 확인하는 법: `pnpm build` 뒤 `.next/server/app/(plan)/page.js.nft.json`의 `files`에 `db/certs/supabase-ca.crt`가 있는지 본다.
+
+**운영 DB에 마이그레이션 넣기.** 예전 방식은 운영 주소를 `.env.production` 같은 파일에 넣고 같은 명령을 돌리는 것이다. 이 방식은 (1) 비밀이 디스크에 하나 더 생기고, (2) Next.js가 `next build`/`next start` 때 `.env.production*`를 스스로 읽어 로컬 빌드가 운영 DB에 붙을 수 있고, (3) 파일을 바꿔 끼우다 개발용과 운영용을 헷갈리기 쉽다. 그래서 `pnpm db:prod:setup`은 주소를 파일에서 읽지 않고 실행할 때 화면에 보이지 않게 붙여 넣게 했다. 대상 프로젝트를 보여 주고 `prod`를 직접 쳐야 진행하며, `.env.local`의 개발용 프로젝트와 같으면 거절한다. 사람이 치는 터미널이 아니면 돌지 않는다.
+
+**이 프로젝트에서 쓴 곳.** `db/tls.ts`, `db/production/setup.ts`, `db/production/target.ts`, `db/production/terminal-input.ts`, `vercel.json`(함수 리전 서울).
+
+**더 읽을 것.** 설치된 Next 문서 `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md`(파일 추적, `outputFileTracingIncludes`). Vercel 함수 리전: <https://vercel.com/docs/functions/configuring-functions/region>.
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
