@@ -278,6 +278,8 @@ GET /api/weeks/abc/plan, /api/weeks/2026-12-01/plan(화요일)
 - 초안의 외식·스킵 칸은 새 식단에서도 남는다 (B2-03 2번, v1 Q8). 나머지 칸은 새로 채운다.
 - 오늘은 `getTodayForApi`의 값을 넘긴다 (과거 주 판단). 난수 시드는 요청마다 새로 뽑는다 (앱은 시드를 보내지 않는다).
 - 결과에 식단은 없다. 이어서 4.1로 읽는다.
+- **레시피가 모자랄 때 (B2-03 5번)**: 활성 점심 레시피가 2개 미만이면 `lunch_recipes_too_few`, 활성 저녁이 2개 미만이면 `dinner_recipes_too_few`, 그 밖에 규칙을 지키는 한 주를 만들 수 없으면 `not_enough_recipes`다. 거절되면 아무것도 저장하지 않는다. 식단이 없던 주는 그대로 없고, 초안이 있던 주는 그 초안이 칸마다 그대로다. 활성 2개(바로 위 경계)는 새로 짜진다.
+- **거의 동시에 두 번 (B2-03 7번)**: 식단 쓰기는 모두 트랜잭션 안에서 같은 잠금(`pg_advisory_xact_lock`, `data/week-store.ts`의 `lockPlanWrites`)을 먼저 잡는다. 그래서 두 요청은 하나씩 돌고, 주의 식단은 하나이며 칸마다 나중에 끝난 쪽의 결과와 같다(반쯤 섞이지 않는다). 테스트는 시드 두 개로 동시에 불러 결과가 두 시드의 식단 중 하나와 같은지 본다.
 - **기억해 둔 일정 (B2-32)**: 그 주에 식단이 없을 때(처음 만들 때)는 기억해 둔 외식·스킵(4.8)을 그 칸에 넣는다.
 - **평가 반영 (B2-14, v2 Q12·Q53)**: 새로 짜기는 메뉴별 평가 이력(4.7의 `getMenuRatingHistory`)을 생성에 넘긴다. 우선순위는 **맨 끝**(규칙 5 > 4 > 6 > 9 > 평가)이다.
   - 생성(`domain/generate-week-plan.ts`의 입력 `menuRatings`)은 지금처럼 규칙 5·4·6·9를 가장 잘 지키는 한 주를 찾은 뒤, **그와 같은 수준으로 규칙을 지키는 한 주들 가운데서만**(같은 규칙 4·6 단계, 규칙 9 초과가 그 이하, 최대 30개) 메뉴 무게에 비례해 하나를 고른다. 그래서 평가 때문에 다른 규칙을 덜 지키는 일은 없다 (B2-14 3번).
@@ -296,6 +298,8 @@ POST /api/weeks/2026-12-07/plan/regenerate   {}
 **구현됨 (B2-03).** 코드: `app/api/weeks/[weekStart]/plan/confirm/route.ts`. 응답 타입 `ConfirmWeekPlanResponse`.
 
 본문 `{}` (2.4). `ConfirmWeekPlanResult`. 거절: `invalid_input`, `past_week`, `no_plan`. 두 번 불러도 `ok`. 확정한 주에 4.2를 부르면 `confirmed_week`다 (B2-03 3번).
+
+- **다시 부를 때 (B2-03 6번)**: 이미 확정된 주에 확정을 다시 부르면 "이미 확정" 사유가 아니라 같은 결과 `{ ok: true }`다. 주는 확정 그대로이고 칸도 바뀌지 않는다. 식단이 없는 주는 `no_plan`이고 식단이 생기지 않는다.
 
 ```
 POST /api/weeks/2026-11-30/plan/confirm   {}
@@ -999,6 +1003,39 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
 - **새로 짜기의 시드 (B2-18 5번)**: 도구가 시드를 뽑아 줄(`regenerate_week.seed`)에 싣는다. 같은 상태에서 그 줄을 적용하면 `regenerateWeekPlan`이 같은 시드로 같은 식단을 만들어, 확인 화면에 보인 새 메뉴가 칸마다 그대로 저장된다 (테스트: 시드 1~5와 무작위 시드에서 미리 본 메뉴 = 저장된 메뉴). 미리 본 뒤 상태가 바뀌었으면(다른 칸 교체, 레시피 비활성화, 평가 변화) 같은 시드라도 다른 식단이 나올 수 있다. 그런 줄을 거절하는 것은 B2-21 3번(`changed_since_proposal`)이 한다: 줄의 `change[].cells[].before`가 "목록을 만들 때의 칸"이다.
 - 해제(`release_meal_out`)와 교체 후보는 무작위가 아니어서 같은 상태면 같은 메뉴다.
 - **오늘보다 앞선 날 그대로 두기 (B2-19 13번, v2 Q61 A)**: `regenerate_week.keepPastDays`가 참이면 `regenerateWeekPlan(weekStart, db, overrides, { keepPastDays: true })`가 오늘보다 앞선 날의 세 칸(먹은 끼니, 평가)을 그대로 두고 오늘과 그 뒤만 새로 짠다. 생성(`generateWeekPlan`의 `keptItems`)은 그대로 둔 날을 한 주의 규칙(2의 이웃한 날, 4, 6, 9, 평가)에 함께 넣고, 그대로 둔 날끼리의 규칙 2·3과 주 경계는 따지지 않는다(이미 먹은 사실). 비활성 레시피여도, 치팅 설정이 바뀌었어도 그대로다. 대화 예외 뒤에 서버가 붙이는 새로 짜기 줄만 참이고, 도구로 시킨 새로 짜기와 화면의 버튼(4.2)은 지금처럼 주 전체를 짠다. 미래 주와 월요일(오늘이 첫날)은 그대로 둘 날이 없어 같다.
+
+### 10.7 T1 문장 → 할 일 목록 `POST /api/assistant/proposals` (B2-19)
+
+**구현됨 (B2-19, 2026-11-30). 실제 Claude 호출로는 아직 확인하지 않았다** (밤사이 실제 호출 금지, 심바 결정. 아침에 로컬 개발용 키로 확인한다). 코드: `app/api/assistant/proposals/route.ts`, 흐름 `data/assistant/proposal.ts`의 `createAssistantProposal`, 지시문·문맥 `data/assistant/prompt.ts`, Claude 호출 `data/ai/assistant-model.ts`, 타입 `domain/assistant-action.ts`·`domain/api-responses.ts`의 `AssistantProposalResponse`. 테스트는 AI 응답을 대본으로 바꿔 끼운다 (`data/assistant/proposal.b2-19.test.ts`, `route.test.ts`, `data/ai/assistant-model.test.ts`).
+
+```ts
+// 본문 (Authorization: Bearer <unlockKey>)
+{ text: string;              // 앞뒤 공백을 뗀 뒤 1~500자
+  viewedWeek: string;        // 앱에서 보고 있는 주의 월요일 (Q44)
+  selectedDay: string | null }
+// 결과 (모두 200, 저장하지 않는다)
+| { ok: true; proposal: { lines: AssistantProposalLine[]; notes: AssistantProposalNote[] } }
+| { ok: false; reason: "too_many_steps" | "ai_failed" }
+// API 층: 403 ai_locked (AI를 부르지 않음), 400 invalid_input, 415, 413, 500 unexpected
+```
+
+- **줄** `{ id: "line-1", preview: AssistantActionPreview(10.6), notices }`. `notices`:
+  - `choose_out_kind`: 외식인지 스킵인지 문장에 없다(회식·약속). 확인 화면에서 고른다 (v2 Q43 B). 그 줄의 `kind`는 `null`이고, 미리 보기의 변화는 외식으로 계산한 것이다.
+  - `swapped_meals_may_change`: 예외 뒤에 서버가 붙인 나머지 새로 짜기 줄이다. 교체해 둔 끼니도 바뀐다 (v2 Q9 B). 오늘보다 앞선 날은 그대로다 (v2 Q61 A, 10.6).
+- **사유** `{ reason, date, slot, weekStart, quote }`: 줄이 되지 못한 것. `reason`은 기존 함수의 거절 사유 그대로(`cheat_cell`, `past_week`, `no_plan`, `not_a_candidate`, `no_recipe_fits`, `too_far_ahead`, `lunch_recipes_too_few` 등)와 `no_candidates`(후보 없음), `not_understood`(날짜·끼니를 알아듣지 못함), `out_of_scope`(식단 칸과 상관없는 일). 가리킨 칸이나 주가 함께 온다. `quote`는 AI가 짚은 문장 조각이다(not_understood·out_of_scope만).
+- **흐름**
+  1. 문맥을 만든다: 오늘, 이번 주·다음 주·보고 있는 주의 날짜표(요일 → 날짜), 고른 요일, 보고 있는 주의 21칸(레시피 id·이름, 바꿀 수 없음, 교체 후보), 활성 레시피 id·이름. 날짜 계산은 AI가 하지 않고 날짜표에서 고른다.
+  2. 지시문(`ASSISTANT_SYSTEM`, 늘 같은 글자) + 도구 8개(10.6의 7개 + `report_unhandled`) + 문맥과 문장으로 Claude를 부른다. AI가 부른 도구는 줄마다 앞서 받은 줄 위에서 미리 본다. 결과(`{ ok, action }` 또는 `{ ok: false, reason }`)를 도구 결과로 돌려주고, AI가 도구 없이 끝낼 때까지 되풀이한다.
+  3. **AI 호출은 한 문장에 4번까지** (B2-17 4번). 4번째 응답도 도구를 부르면 `too_many_steps`이고 목록은 없다. 같은 칸(주)을 두 번 시키면 나중 것만 남는다.
+  4. 예외(외식·스킵 표시) 줄이 든 주가 **초안이면** 목록 끝에 그 주의 새로 짜기 줄을 하나 붙인다(`keepPastDays: true`, 시드는 서버가 뽑는다). 확정된 주와 기억해 두기 줄은 붙이지 않는다 (B2-19 2·10번).
+  5. 전체 목록을 위에서부터 한 번에 미리 돌려 보고(10.6) 줄과 사유로 나눈다. 새로 짜기 줄이 거절되면 그 사유(예: `lunch_recipes_too_few`)만 오고 예외 줄은 남는다 (14번).
+  6. 줄도 사유도 없으면 `not_understood` 하나.
+- **하려는 일의 정하기** (미리 보기 트랜잭션 안에서, `domain/assistant-action.ts`의 `AssistantActionRequest`):
+  - 교체에서 메뉴를 말하지 않으면(`recipeId: null`, "다른 걸로") 그 칸의 **첫 교체 후보**로 정한다. 없으면 `no_candidates` (3번).
+  - 외식·스킵의 칸이 **오늘이 든 주보다 뒤**이고 그 주에 식단이 없으면 **기억해 두기**(`remember_meal_out`, B2-31의 `rememberMealOut`) 줄로 정한다 (v2 Q30 B, 8번). 다음 주보다 뒤면 `too_far_ahead`. 오늘이 든 주에 식단이 없으면 표시 줄 그대로라 `no_plan`(식단 없음, 먼저 새로 짜기)이다. 기억해 두기 줄의 변화는 `change[].remembered`에 온다.
+- **Claude 호출** (`askClaudeAssistant`): `claude-opus-5-5`, `output_config.effort: "medium"`(13.2 추정의 가정), `max_tokens` 16,000, 도구 `strict: true`, `tool_choice` 기본(auto, Opus 5.5는 강제 선택을 받지 않는다), 지시문에 `cache_control`(도구 + 지시문이 캐시 앞부분). 응답 내용은 고치지 않고 다음 요청에 되돌려 보낸다(생각 블록 포함). SDK의 `APIError`와 키 없음은 `ai_failed`, `stop_reason`이 `refusal`·`max_tokens`여도 `ai_failed`. 로그에는 사용 토큰 수만 남긴다.
+- **아침에 실제 호출로 확인할 것** (B2-19 7·11·12번, 비용은 호출마다 기록): ① "수요일 저녁 회식, 토요일 점심 외식"이 고르기·외식 두 줄 + 새로 짜기가 되는지, ② "토요일 점심 외식"(eat_out), "금요일 저녁은 굶을래"(skip), "회식"·"약속 있어"(null) 읽기의 예, ③ "언젠가 외식"이 not_understood이고 호출이 4번 안인지, ④ 보고 있는 주의 요일 해석(Q44), ⑤ 프롬프트 캐시가 두 번째 호출부터 읽히는지(`cache_read_input_tokens`). 서버 쪽 대체 모델(`fallbacks`, 베타)은 켜지 않았다. 켤지는 확인 뒤 정한다 (13.6).
+- **잠금 (B2-16 2번)**: 잠금을 풀지 않은 요청은 403이고 AI 호출 함수가 불리지 않는다는 것을 실제 API(route.test.ts)로 확인했다.
 
 ## 11. 버전 관리
 
