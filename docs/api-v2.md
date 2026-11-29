@@ -1,7 +1,7 @@
 # 앱용 JSON API (v2)
 
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
-- 구현 상태: **B2-01 ~ B2-06 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단), 5.1·5.2(장보기). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
+- 구현 상태: **B2-01 ~ B2-07 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장 전부(식단), 5.1 ~ 5.3(장보기, 레시피). 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
 - 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
@@ -407,6 +407,34 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 - 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
 - 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
 - 레시피 지우기 API는 없다 (v1 B-18 8번).
+
+**구현됨 (B2-07).** 코드: `app/api/recipes/route.ts`(GET 목록, POST 추가), `app/api/recipes/[recipeId]/route.ts`(GET 수정용 읽기, PUT 수정), `app/api/recipes/[recipeId]/active/route.ts`, `app/api/ingredients/route.ts`. 응답 타입 `RecipeListSuccess`·`RecipeListResponse`, `RecipeFormIngredientsSuccess`·`RecipeFormIngredientsResponse`, `RecipeEditResponse`, `AddRecipeResponse`, `UpdateRecipeResponse`, `SetRecipeActiveResponse`.
+
+- 레시피·재료는 오늘과 상관없어서 이 API들은 오늘을 구하지 않는다.
+- **`{recipeId}`는 글자 그대로 `data/`에 넘긴다.** 숫자가 아니거나(`"abc"`) 없는 id는 400이 아니라 200 `not_found`다. v1 함수가 그렇게 판단한다(웹 레시피 주소도 같은 경우를 "없는 레시피"로 보인다). 5.2·5.4의 `{ingredientId}`(400)와 다르니 주의한다.
+- **id는 주소의 값이 이긴다.** `PUT /api/recipes/{recipeId}`의 본문에 `recipeId`를 넣어도 주소의 레시피가 바뀐다. `active`의 본문에서는 `isActive`만 쓴다.
+- 새 재료 줄(`kind: "new"`, 이름·카테고리·단위·`coupangQuery`)이나 기존 재료 줄의 `coupangQuery`로 고친 검색어는 그 재료를 쓰는 모든 확정 식단의 장보기 링크(5.1)에 바로 쓰인다 (B2-07 6번, v1 Q10).
+- 비활성 레시피는 다음 새로 짜기(4.2)와 교체 후보에서 빠진다 (B2-07 5번). 저장된 식단에는 그대로 남는다.
+
+```
+GET /api/recipes
+→ 200 { "ok": true, "view": { "groups": [
+    { "slot": "lunch", "activeCount": 8, "totalCount": 8, "recipes": [
+      { "id": <id>, "name": "소고기 안심 + 밥", "slot": "lunch", "mainProtein": "beef", "kcal": 650, "proteinG": 53, "isActive": true }, ... ] },
+    { "slot": "dinner", ... (7개) }, { "slot": "snack", ... (4개, mainProtein은 null) } ] } }
+POST /api/recipes   { "slot": "dinner", "name": "테스트 닭다리", "mainProtein": "chicken", "kcal": 700, "proteinG": 60,
+                      "ingredients": [ { "kind": "existing", "ingredientId": <닭가슴살 id>, "amount": 200 },
+                                       { "kind": "existing", "ingredientId": <현미밥 id>, "amount": 1 } ] }
+→ 200 { "ok": true, "recipeId": <id> }
+(칼로리를 비움) → 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "kcal", "code": "required" } ], "lineErrors": [] }
+PUT /api/recipes/<안심 id>   { ...수정용 읽기의 값, "kcal": 680 }
+→ 200 { "ok": true, "recipeId": <안심 id> }
+(슬롯을 "dinner"로) → 200 { "ok": false, "reason": "slot_locked" }
+PUT /api/recipes/<제육 id>/active   { "isActive": false }
+→ 200 { "ok": true, "isActive": false }
+GET /api/recipes/99999, GET /api/recipes/abc
+→ 200 { "ok": false, "reason": "not_found" }
+```
 
 ### 5.4 설정
 

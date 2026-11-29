@@ -16,6 +16,16 @@ import type {
   SaveMealOutResult,
   SaveMealSwapResult,
 } from "./plan-change.ts";
+import type {
+  AddRecipeResult,
+  SetRecipeActiveResult,
+  UpdateRecipeResult,
+} from "./recipe-input.ts";
+import type {
+  RecipeEditView,
+  RecipeFormIngredient,
+  RecipeListView,
+} from "./recipe-pool-view.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { ShoppingListView } from "./shopping-list-view.ts";
 import type { WeekPlanView } from "./week-plan-view.ts";
@@ -143,5 +153,46 @@ export type ShoppingListResponse =
 /** `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` "집에 있음" 체크 (B2-06, 5.2). */
 export type SaveShoppingCheckResponse =
   | SaveShoppingCheckResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/recipes`의 성공 본문 (B2-07, 5.3). view는 v1 getRecipeListView의 결과 그대로다. */
+export type RecipeListSuccess = ViewSuccess<RecipeListView>;
+
+export type RecipeListResponse = RecipeListSuccess | UnexpectedFailure;
+
+/** `GET /api/ingredients`의 성공 본문 (B2-07, 5.3). view는 v1 getRecipeFormIngredients의 결과 그대로다. */
+export type RecipeFormIngredientsSuccess = ViewSuccess<
+  readonly RecipeFormIngredient[]
+>;
+
+export type RecipeFormIngredientsResponse =
+  | RecipeFormIngredientsSuccess
+  | UnexpectedFailure;
+
+/**
+ * `GET /api/recipes/{recipeId}` (B2-07, 5.3). 없는 레시피(숫자가 아닌 id 포함)는 200 not_found다.
+ * v1 getRecipeEditView의 null을 이 거절로 바꾼 것이다.
+ */
+export type RecipeEditResponse =
+  | ViewSuccess<RecipeEditView>
+  | { ok: false; reason: "not_found" }
+  | UnexpectedFailure;
+
+/** `POST /api/recipes` (B2-07, 5.3). 항목별 오류는 invalid_input + errors·lineErrors로 온다. */
+export type AddRecipeResponse =
+  | AddRecipeResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/recipes/{recipeId}` (B2-07, 5.3). slot_locked, not_found를 포함한다. */
+export type UpdateRecipeResponse =
+  | UpdateRecipeResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/recipes/{recipeId}/active` (B2-07, 5.3). */
+export type SetRecipeActiveResponse =
+  | SetRecipeActiveResult
   | WriteRequestRejection
   | UnexpectedFailure;
