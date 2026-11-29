@@ -216,6 +216,7 @@ type WeekPlanResponse =
 - **오늘은 앱용 API의 오늘이다.** Route Handler가 `getTodayForApi`의 값을 `overrides.today`로 넘긴다. 넘기지 않으면 `getWeekPlanView`가 웹용 `getToday()`(쿠키)를 읽어 `X-E2E-Today`가 걸리지 않는다 (7.2). `view.today`, `view.period`, `view.weeksFromToday`, 칸의 `locked: "past_week"`가 이 오늘로 정해진다.
 - 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다). `weekStart`, `today`, `period`, `weeksFromToday`, `standard`는 그때도 온다.
 - 하루 판정(`verdict`: 합계 `kcal`·`proteinG`, `status` `met | missed | excluded`, `reasons` `kcal_low | kcal_high | protein_low`의 배열), 21칸의 `kind`(`recipe | cheat | eat_out | skip`), 레시피 칸의 `recipe`(`id`, `name`, `kcal`, `proteinG`)와 `swapCandidates`, 칸의 `locked`(`past_week | cheat_cell | null`), 주의 `plan.status`(`draft | confirmed`), `period`(`past | current | future`)가 모두 온다 (B2-02 1·2·4번). 레시피가 아닌 칸은 `recipe: null`이다.
+  - 판정 경계 (B2-02 5번): v1 `judgeDay`와 같다. 칼로리는 기준의 90% 이상 110% 이하가 충족이고 양 끝을 포함한다(기준 1,800이면 1,620·1,980 충족, 1,619 `kcal_low`, 1,981 `kcal_high`). 단백질은 기준의 90% 이상이 충족이다(165 g이면 148.5 g 충족, 148 g `protein_low`). 소수 오차 없이 `합계 × 10`과 `기준 × 9`(또는 `× 11`)를 비교한다. 판정은 읽을 때마다 지금 설정 기준으로 다시 한다.
 - 웹 식단 화면(`app/(plan)/week-plan.tsx`)과 같은 함수의 결과라 값이 같다. 테스트가 같은 DB 상태에서 `getWeekPlanView`의 결과(JSON을 거친 값)와 응답의 `view`를 통째로 비교한다 (B2-02 1번).
 - 과거 주도 거절하지 않고 읽힌다 (보기 전용). 칸이 모두 `locked: "past_week"`이고 교체 후보는 빈 배열이다.
 
