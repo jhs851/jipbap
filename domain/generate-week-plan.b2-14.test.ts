@@ -186,3 +186,53 @@ describe("B2-14 6번 (구현 뒤 추가된 조건, 경계): 무게는 ±4 단계
     expect(appearances(meh10, SALMON)).toBeLessThan(AFTER_SALMON);
   });
 });
+
+describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 결정 A): 모든 메뉴의 무게가 같으면 평가 전과 같다", () => {
+  const ALL_MENUS = [
+    ...new Set(
+      SEED_POOL.filter((recipe) => recipe.slot !== "snack").map(
+        (recipe) => recipe.name,
+      ),
+    ),
+  ];
+
+  it.each([
+    ["별로 2번", { again: 0, meh: 2 }],
+    ["별로 10번 (상한)", { again: 0, meh: 10 }],
+    ["또 먹을래 3번", { again: 3, meh: 0 }],
+  ])(
+    "점심·저녁의 모든 메뉴가 같은 수만큼 %s이면 시드 1~100의 식단이 평가 전과 똑같다 (나오는 빈도도 같다)",
+    (_label, counts) => {
+      const even = generateRepeatedly({
+        menuRatings: ALL_MENUS.map((name) => ({ name, ...counts })),
+      });
+
+      expect(even.map((result) => result.plan)).toEqual(
+        BEFORE.map((result) => result.plan),
+      );
+    },
+  );
+
+  it("점심 메뉴만 같은 수만큼 별로면 같지 않다: 점심과 저녁에 같은 이름(돼지 목살 구이 + 밥)이 있어 저녁 목살의 무게도 내려간다 (평가는 메뉴 이름으로 묶는다, B2-13 4번)", () => {
+    const lunchNames = [
+      ...new Set(
+        SEED_POOL.filter((recipe) => recipe.slot === "lunch").map(
+          (recipe) => recipe.name,
+        ),
+      ),
+    ];
+    expect(
+      SEED_POOL.some(
+        (recipe) =>
+          recipe.slot === "dinner" && lunchNames.includes(recipe.name),
+      ),
+    ).toBe(true);
+    const lunchOnly = generateRepeatedly({
+      menuRatings: lunchNames.map((name) => ({ name, again: 0, meh: 2 })),
+    });
+
+    expect(lunchOnly.map((result) => result.plan)).not.toEqual(
+      BEFORE.map((result) => result.plan),
+    );
+  });
+});

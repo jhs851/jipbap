@@ -420,6 +420,16 @@ function preferRatedPath(
 }
 
 /**
+ * 이 주에 나올 수 있는 메뉴의 무게가 모두 같은가 (B2-14 6번, 2026-11-30 심바 결정 A).
+ * 그러면 어느 길이든 무게가 같아(무게^칸 수) 고를 일이 없으므로, 평가가 없을 때와 같은 길을 쓴다.
+ * 후보를 더 뽑지 않아 난수도 쓰지 않는다: 같은 시드면 평가 없을 때와 식단이 똑같다.
+ */
+function hasUniformWeights(search: Search): boolean {
+  const [first, ...rest] = search.nameWeights;
+  return first === undefined || rest.every((weight) => weight === first);
+}
+
+/**
  * 한 주를 고른다. 요일별 조합 번호를 돌려준다.
  * poolProteins는 풀의 활성 점심·저녁 레시피에 있는 주 단백질 분류다 (규칙 4의 "1회 이상" 대상).
  * menuWeights는 메뉴 이름별 무게다 (평가, B2-14). 비어 있으면 평가를 보지 않는다.
@@ -453,7 +463,7 @@ export function searchWeek(
     if (!hasAnyPath(graph, pathCounts)) continue;
     const path = findFewestRepeats(search, tier, pathCounts);
     if (path === null) continue;
-    return menuWeights.size === 0
+    return menuWeights.size === 0 || hasUniformWeights(search)
       ? path
       : preferRatedPath(search, tier, pathCounts, path);
   }
