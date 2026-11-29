@@ -2,13 +2,16 @@ import { Children, Fragment, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { SkeletonBlock } from "./skeleton-block";
 
 type FormGroupProps = {
   /** 머리말 (footnote inkMuted, 묶음과 8, 좌우 32) */
   header?: string;
   /** 꼬리말 (footnote inkMuted, 묶음과 8) */
   footer?: string;
-  children: ReactNode;
+  children?: ReactNode;
+  /** 불러오는 동안: 칸 대신 이 높이의 로딩 뼈대(radius.group). 머리말·꼬리말은 그대로 보인다 (1.11) */
+  skeletonHeight?: number;
   testID?: string;
 };
 
@@ -20,6 +23,7 @@ export function FormGroup({
   header,
   footer,
   children,
+  skeletonHeight,
   testID,
 }: FormGroupProps) {
   const colors = useColors();
@@ -34,19 +38,29 @@ export function FormGroup({
           {header}
         </Text>
       )}
-      <View style={[styles.group, { backgroundColor: colors.surface }]}>
-        {rows.map((row, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 칸 순서가 곧 자리다
-          <Fragment key={index}>
-            {index > 0 && (
-              <View
-                style={[styles.separator, { backgroundColor: colors.line }]}
-              />
-            )}
-            {row}
-          </Fragment>
-        ))}
-      </View>
+      {skeletonHeight !== undefined ? (
+        <View style={styles.skeleton}>
+          <SkeletonBlock
+            width="100%"
+            height={skeletonHeight}
+            borderRadius={radius.group}
+          />
+        </View>
+      ) : (
+        <View style={[styles.group, { backgroundColor: colors.surface }]}>
+          {rows.map((row, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 칸 순서가 곧 자리다
+            <Fragment key={index}>
+              {index > 0 && (
+                <View
+                  style={[styles.separator, { backgroundColor: colors.line }]}
+                />
+              )}
+              {row}
+            </Fragment>
+          ))}
+        </View>
+      )}
       {footer !== undefined && (
         <Text
           style={[styles.caption, styles.footer, { color: colors.inkMuted }]}
@@ -68,5 +82,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.group,
     overflow: "hidden",
   },
+  skeleton: { marginHorizontal: space.md },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
 });

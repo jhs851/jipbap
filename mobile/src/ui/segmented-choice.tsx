@@ -1,5 +1,9 @@
 import { Host, Picker, Text as UiText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import {
+  pickerStyle,
+  tag,
+  disabled as uiDisabled,
+} from "@expo/ui/swift-ui/modifiers";
 import { StyleSheet, Text, View } from "react-native";
 import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -14,6 +18,8 @@ type SegmentedChoiceProps = {
   value: string | null;
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** 라벨 옆에 놓을 때의 폭 (5.1 치팅밀 끼니: 160). 없으면 칸 하나에 폭 전체 (4.4 슬롯) */
+  width?: number;
 };
 
 /**
@@ -26,11 +32,14 @@ export function SegmentedChoice({
   value,
   onChange,
   disabled = false,
+  width,
 }: SegmentedChoiceProps) {
+  const cellStyle =
+    width === undefined ? styles.cell : [styles.inline, { width }];
   const colors = useColors();
   if (nativeAvailability.expoUi) {
     return (
-      <View style={styles.cell}>
+      <View style={cellStyle}>
         <Host matchContents={{ vertical: true }} style={styles.host}>
           <Picker
             label={label}
@@ -38,7 +47,7 @@ export function SegmentedChoice({
             onSelectionChange={(next) => {
               if (typeof next === "string") onChange(next);
             }}
-            modifiers={[pickerStyle("segmented")]}
+            modifiers={[pickerStyle("segmented"), uiDisabled(disabled)]}
           >
             {options.map((option) => (
               <UiText key={option.value} modifiers={[tag(option.value)]}>
@@ -51,7 +60,7 @@ export function SegmentedChoice({
     );
   }
   return (
-    <View style={[styles.cell, styles.row]} accessibilityLabel={label}>
+    <View style={[cellStyle, styles.row]} accessibilityLabel={label}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -88,6 +97,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.md,
   },
+  inline: { minHeight: size.row, justifyContent: "center" },
   host: { alignSelf: "stretch" },
   row: { flexDirection: "row", gap: space.xxs },
   segment: { flex: 1 },

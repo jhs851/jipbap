@@ -1,0 +1,164 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import type { StapleSettingsView } from "../../../domain/staple-settings.ts";
+import { SAVE_FAILED } from "../plan/plan-messages";
+import { font, haptic, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { FormGroup } from "../ui/form-group";
+import { NoticeLine } from "../ui/notice-line";
+import { SelectRow } from "../ui/select-row";
+import { SfSymbol } from "../ui/sf-symbol";
+import { TextButton } from "../ui/text-button";
+import {
+  NOT_REMOVABLE,
+  STAPLE_FOOTER,
+  STAPLE_OTHER_REFUSAL,
+} from "./settings-messages";
+import { STAPLES_QUERY_KEY, setStaple } from "./settings-requests";
+
+type StapleGroupProps = {
+  view: StapleSettingsView;
+};
+
+/** 진행 중인 일: 추가(add) 또는 해제할 품목 id */
+type Busy = "add" | number | null;
+
+type StapleWrite = { ingredientId: number; isStaple: boolean; at: Busy };
+
+/**
+ * 상시 재고 품목 (docs/design-v2.md 5.4). 추가와 해제는 바로 저장되고(진동 light), 위쪽 저장 단추와 따로다.
+ * 하나가 진행되는 동안 이 묶음의 추가와 모든 해제를 누를 수 없다. 실패하면 그 자리 아래에 문구 (진동 error).
+ */
+export function StapleGroup({ view }: StapleGroupProps) {
+  const colors = useColors();
+  const queryClient = useQueryClient();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [failure, setFailure] = useState<{ at: Busy; text: string } | null>(
+    null,
+  );
+  const write = useMutation({
+    mutationFn: ({ ingredientId, isStaple }: StapleWrite) =>
+      setStaple(ingredientId, isStaple),
+    onMutate: () => setFailure(null),
+    onSuccess: async (outcome, { at }) => {
+      if (outcome.kind === "success") {
+        // 칸이 바뀐 목록이 보일 때 처리 중이 끝난다. 장보기의 "재고 확인" 표시도 바뀐다
+        await queryClient.invalidateQueries({ queryKey: STAPLES_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
+        if (at === "add") setPicked(null);
+        haptic.light();
+        return;
+      }
+      setFailure({
+        at,
+        text:
+          outcome.kind === "unexpected"
+            ? SAVE_FAILED
+            : outcome.body.reason === "not_removable"
+              ? NOT_REMOVABLE
+              : STAPLE_OTHER_REFUSAL,
+      });
+      haptic.error();
+    },
+  });
+  const busy: Busy = write.isPending ? (write.variables?.at ?? null) : null;
+  const change = (ingredientId: number, isStaple: boolean, at: Busy) =>
+    write.mutate({ ingredientId, isStaple, at });
+
+  const failureLine = (at: Busy) =>
+    failure?.at === at ? (
+      <View key={`failure-${String(at)}`} style={styles.failure}>
+        <NoticeLine kind="failure" text={failure.text} />
+      </View>
+    ) : null;
+
+  const pickedName =
+    view.options.find((option) => option.id === picked)?.name ?? null;
+
+  return (
+    <FormGroup header="상시 재고 품목" footer={STAPLE_FOOTER}>
+      {view.staples.flatMap((item) => [
+        <View
+          key={item.id}
+          style={styles.row}
+          accessible={!item.removable}
+          accessibilityLabel={
+            item.removable ? undefined : `${item.name}, 해제 불가`
+          }
+        >
+          <Text style={[styles.name, { color: colors.ink }]}>{item.name}</Text>
+          {item.removable ? (
+            <TextButton
+              label={busy === item.id ? "해제 중…" : "해제"}
+              textStyle="body"
+              semibold={false}
+              widthOf="해제 중…"
+              accessibilityLabel={`${item.name} 상시 재고 해제`}
+              disabled={busy !== null}
+              onPress={() => change(item.id, false, item.id)}
+            />
+          ) : (
+            <View style={styles.locked}>
+              <SfSymbol
+                name="lock.fill"
+                size={size.iconSmall}
+                color={colors.inkMuted}
+              />
+              <Text style={[styles.lockedText, { color: colors.inkMuted }]}>
+                해제 불가
+              </Text>
+            </View>
+          )}
+        </View>,
+        failureLine(item.id),
+      ])}
+      <View key="add" style={styles.addRow}>
+        <View style={styles.addSelect}>
+          <SelectRow
+            label=""
+            accessibilityLabel="상시 재고에 추가할 품목"
+            valueLabel={pickedName}
+            emptyLabel="품목 고르기"
+            disabled={busy !== null}
+            options={view.options.map((option) => ({
+              label: option.name,
+              value: String(option.id),
+            }))}
+            onSelect={(value) => setPicked(Number(value))}
+          />
+        </View>
+        <TextButton
+          label={busy === "add" ? "추가 중…" : "추가"}
+          textStyle="body"
+          widthOf="추가 중…"
+          disabled={picked === null || busy !== null}
+          onPress={() => {
+            if (picked !== null) change(picked, true, "add");
+          }}
+        />
+      </View>
+      {failureLine("add")}
+    </FormGroup>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: size.row,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingHorizontal: space.md,
+  },
+  name: { ...font.body, flex: 1 },
+  locked: { flexDirection: "row", alignItems: "center", gap: space.xxs },
+  lockedText: { ...font.footnote },
+  addRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: space.md,
+  },
+  addSelect: { flex: 1 },
+  failure: { paddingHorizontal: space.md, paddingVertical: space.xs },
+});

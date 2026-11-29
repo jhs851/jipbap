@@ -1,0 +1,46 @@
+/**
+ * 설정 화면의 문구 (docs/design-v2.md 5.3·5.4·13.7 = v1 docs/design.md 5.3의 항목별 표).
+ */
+import type {
+  SettingsErrorCode,
+  SettingsField,
+} from "../../../domain/settings-input.ts";
+
+export const SAVED = "저장했습니다.";
+export const INVALID = "입력을 확인해 주세요.";
+export const GUIDE =
+  "설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다. 다음에 새로 짤 때부터 반영됩니다. 하루 합계의 상태 표시는 바뀐 기준으로 바로 다시 판정됩니다.";
+export const STANDARD_FOOTER =
+  "하루 합계가 칼로리 기준의 90~110%, 단백질 기준의 90% 이상이면 기준 충족입니다.";
+export const STAPLE_FOOTER =
+  "장보기에서 수량 대신 '재고 확인'으로 나오는 품목입니다. 추가와 해제는 바로 저장됩니다. 분량을 정하지 않는 품목은 해제할 수 없습니다.";
+export const NOT_REMOVABLE = "분량을 정하지 않는 품목은 해제할 수 없습니다.";
+export const STAPLE_OTHER_REFUSAL =
+  "지금은 할 수 없는 동작입니다. 화면을 다시 연 뒤 다시 시도해 주세요.";
+
+const UNKNOWN = "이 항목을 확인해 주세요.";
+
+const FIELD_ERRORS: Partial<
+  Record<SettingsField, Partial<Record<SettingsErrorCode, string>>>
+> = {
+  dailyKcal: {
+    required: "칼로리를 입력해 주세요.",
+    not_integer: "칼로리는 숫자만 입력해 주세요.",
+    out_of_range: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요.",
+  },
+  dailyProteinG: {
+    required: "단백질을 입력해 주세요.",
+    not_integer: "단백질은 숫자만 입력해 주세요.",
+    out_of_range: "단백질은 30~400 g 사이로 입력해 주세요.",
+  },
+  cheatSlot: {
+    invalid_choice: "치팅밀 끼니는 점심이나 저녁만 고를 수 있습니다.",
+  },
+};
+
+export function fieldErrorText(
+  field: SettingsField,
+  code: SettingsErrorCode,
+): string {
+  return FIELD_ERRORS[field]?.[code] ?? UNKNOWN;
+}

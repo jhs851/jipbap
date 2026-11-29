@@ -43,6 +43,9 @@ export function ReadableScroll({
     <ScrollView
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
+      // 키보드가 올라오면 그만큼 아래 여백을 늘려 고르고 있는 입력 칸이 가려지지 않게 스크롤된다 (설정)
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.canvas }}
       contentContainerStyle={{
         paddingLeft: insets.left,

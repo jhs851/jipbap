@@ -3,13 +3,17 @@
  * `GET /api/week-to-show` (docs/api-v2.md 3장, 판단은 v1 domain 함수 그대로)와 `GET /api/weeks/{weekStart}/plan` (4.1).
  */
 import { weekDates, weekStartOf } from "../../../domain/date.ts";
+import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import {
   buildRecipeListView,
   type RecipeDetail,
   type RecipeFormIngredient,
 } from "../../../domain/recipe-pool-view.ts";
+import type { SettingsView } from "../../../domain/settings.ts";
+import { parseSettingsInput } from "../../../domain/settings-input.ts";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
+import { buildStapleSettingsView } from "../../../domain/staple-settings.ts";
 import {
   resolveDayToShow,
   resolveWeekToShow,
@@ -60,7 +64,33 @@ export type FakeServer = {
     missed?: boolean;
     snackTo?: string;
   } | null;
+  /** 설정 (설정 화면). 저장하면 바뀐다 */
+  settings: SettingsView;
+  /** 상시 재고 판단에 쓰는 재료 (unit이 null이면 해제할 수 없다) */
+  stapleRows: {
+    id: number;
+    name: string;
+    unit: IngredientUnit | null;
+    isStaple: boolean;
+  }[];
+  /** true면 설정 읽기가 500 */
+  failSettings: boolean;
+  /** true면 상시 재고 읽기가 500 */
+  failStaples: boolean;
+  /** 받은 설정 저장 본문 */
+  savedSettingsBodies: unknown[];
   calls: string[];
+};
+
+/** v1 기본 설정 (docs/design-v2.md 5.1) */
+export const DEFAULT_SETTINGS: SettingsView = {
+  dailyKcal: 1800,
+  dailyProteinG: 165,
+  cheatWeekday: "sun",
+  cheatSlot: "lunch",
+  dislikedIngredients: "",
+  dailyCarbG: 150,
+  dailyFatG: 50,
 };
 
 function json(status: number, body: unknown): Response {
@@ -88,6 +118,11 @@ export function createFakeServer(today: string): FakeServer {
     recipeRefusal: null,
     savedRecipeBodies: [],
     failShopping: false,
+    settings: DEFAULT_SETTINGS,
+    stapleRows: [],
+    failSettings: false,
+    failStaples: false,
+    savedSettingsBodies: [],
     calls: [],
   };
 }
@@ -124,6 +159,21 @@ export function installFakeServer(server: FakeServer): void {
           return json(200, { ok: false, reason: server.refuseWith });
         }
         return json(200, write(server, method, url.pathname, init?.body));
+      }
+      if (url.pathname === "/api/settings") {
+        if (server.failSettings) {
+          return json(500, { ok: false, reason: "unexpected" });
+        }
+        return json(200, { ok: true, view: server.settings });
+      }
+      if (url.pathname === "/api/staples") {
+        if (server.failStaples) {
+          return json(500, { ok: false, reason: "unexpected" });
+        }
+        return json(200, {
+          ok: true,
+          view: buildStapleSettingsView(server.stapleRows),
+        });
       }
       if (url.pathname === "/api/recipes") {
         if (server.failRecipes) {
@@ -263,6 +313,31 @@ function write(
   }
   if (path.startsWith("/api/recipes")) {
     return writeRecipe(server, method, path, body);
+  }
+  if (method === "PUT" && path === "/api/settings") {
+    const input: unknown = JSON.parse(String(body));
+    server.savedSettingsBodies.push(input);
+    // 검사는 서버와 같은 domain 함수 (L3 허용 범위)
+    const parsed = parseSettingsInput(input);
+    if (!parsed.ok) {
+      return { ok: false, reason: "invalid_input", errors: parsed.errors };
+    }
+    server.settings = { ...server.settings, ...parsed.settings };
+    return { ok: true, settings: parsed.settings };
+  }
+  const staple = /^\/api\/staples\/(\d+)$/.exec(path);
+  if (method === "PUT" && staple !== null) {
+    const id = Number(staple[1]);
+    const { isStaple } = JSON.parse(String(body)) as { isStaple: boolean };
+    const row = server.stapleRows.find((item) => item.id === id);
+    if (row === undefined) return { ok: false, reason: "unknown_ingredient" };
+    if (!isStaple && row.unit === null) {
+      return { ok: false, reason: "not_removable" };
+    }
+    server.stapleRows = server.stapleRows.map((item) =>
+      item === row ? { ...item, isStaple } : item,
+    );
+    return { ok: true, isStaple };
   }
   const rating = /^\/api\/meals\/([\d-]+)\/(lunch|dinner)\/rating$/.exec(path);
   if (rating !== null) {

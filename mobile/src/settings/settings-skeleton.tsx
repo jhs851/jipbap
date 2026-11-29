@@ -1,0 +1,44 @@
+import { StyleSheet, View } from "react-native";
+import { radius, size, space } from "../theme/tokens";
+import { FormGroup } from "../ui/form-group";
+import { SkeletonBlock } from "../ui/skeleton-block";
+import { SettingsGuide } from "./settings-guide";
+import { STANDARD_FOOTER, STAPLE_FOOTER } from "./settings-messages";
+
+/** 상시 재고 뼈대의 칸 수 (5.5: 해제할 수 없는 5개 + 단백질 파우더 + 추가 칸) */
+const STAPLE_ROWS = 7;
+
+/**
+ * 설정 로딩 (docs/design-v2.md 5.5): 머리말·꼬리말·안내 상자(고정 문구)는 바로 보이고, 칸 자리만 뼈대다.
+ * 영양 기준 2칸(88), 치팅밀 2칸(88), 저장 단추(50, radius.control), 상시 재고 7칸(308). 묶음 자리는 radius.group.
+ * 탄수화물·지방(F2-20), 싫어하는 재료(F2-21), 알림(F2-17), AI 잠금(F2-24) 묶음은 그 티켓에서 더한다.
+ */
+export function SettingsSkeleton() {
+  return (
+    <View testID="settings-skeleton">
+      <FormGroup
+        header="하루 영양 기준"
+        footer={STANDARD_FOOTER}
+        skeletonHeight={size.row * 2}
+      />
+      <FormGroup header="치팅밀" skeletonHeight={size.row * 2} />
+      <SettingsGuide />
+      <View style={styles.save}>
+        <SkeletonBlock
+          width="100%"
+          height={size.buttonLarge}
+          borderRadius={radius.control}
+        />
+      </View>
+      <FormGroup
+        header="상시 재고 품목"
+        footer={STAPLE_FOOTER}
+        skeletonHeight={size.row * STAPLE_ROWS}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  save: { marginTop: space.md, paddingHorizontal: space.md },
+});

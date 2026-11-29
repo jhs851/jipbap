@@ -1,0 +1,151 @@
+# F2-12 1번(v1 F-10 1~6번): 기준 1800·165, 범위 밖 거절 문구, 2000 저장, 치팅을 토요일 저녁으로 저장하면 다음 주 새로 짜기에서
+# 토요일 저녁이 치팅이고 이미 저장된 이번 주는 그대로. 양파를 상시 재고에 추가하면 장보기에서 "재고 확인", 해제하면 수량.
+# 해제할 수 없는 5개, 단백질 파우더 해제 뒤 스쿱 수. 안내 문구.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-12.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-12 1번 설정
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "설정"
+- extendedWaitUntil:
+    visible: "하루 영양 기준"
+    timeout: 20000
+# 1번: 기본값과 5번 안내 문구
+- assertVisible: "1800"
+- assertVisible: "165"
+- assertVisible: ".*다음에 새로 짤 때부터 반영됩니다.*"
+- takeScreenshot: f2-12-1-loaded
+# 2번: 범위 밖은 거절, 칸 아래 문구
+- tapOn: "칼로리"
+- eraseText: 6
+- inputText: "999"
+- tapOn: "완료"
+# 저장 단추가 떠 있는 탭 바 아래에 있으면 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element: "저장"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "입력을 확인해 주세요."
+    timeout: 20000
+# 항목 문구는 칼로리 칸 바로 아래 (저장 단추보다 위)
+- scrollUntilVisible:
+    element: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
+    direction: UP
+- takeScreenshot: f2-12-2-invalid
+# 1번: 2000 저장
+- scrollUntilVisible:
+    element: "칼로리"
+    direction: UP
+- tapOn: "칼로리"
+- eraseText: 6
+- inputText: "2000"
+- tapOn: "완료"
+# 저장 단추가 떠 있는 탭 바 아래에 있으면 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element: "저장"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "저장했습니다."
+    timeout: 20000
+- assertNotVisible: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
+# 3번: 치팅을 토요일 저녁으로
+- scrollUntilVisible:
+    element: "치팅밀 요일.*"
+    direction: UP
+- tapOn: "치팅밀 요일.*"
+- tapOn: "토요일"
+- tapOn: "저녁"
+- scrollUntilVisible:
+    element: "저장"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "저장했습니다."
+    timeout: 20000
+- takeScreenshot: f2-12-1-saved
+# 다른 탭에 다녀와도 저장한 값 (서버에서 다시 읽는다)
+- tapOn: "레시피"
+- tapOn: "설정"
+- scrollUntilVisible:
+    element: "2000"
+    direction: UP
+- assertVisible: "토요일"
+- assertNotVisible: "저장했습니다."
+# 3번: 다음 주 새로 짜기 → 토요일 저녁이 치팅
+- tapOn: "식단"
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 식단 없음"
+    timeout: 20000
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "다음 주, 초안"
+    timeout: 30000
+- tapOn: "토 12.12, 12월 12일 토요일, .*"
+- scrollUntilVisible:
+    element: ".*저녁.*치팅밀.*"
+    direction: DOWN
+- takeScreenshot: f2-12-3-cheat
+# 이미 저장된 이번 주의 치팅(일요일 점심)은 그대로
+- tapOn: "이전 주"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "일 12.6, 12월 6일 일요일, .*"
+- scrollUntilVisible:
+    element: ".*점심.*치팅밀.*"
+    direction: DOWN
+# 4번: 양파를 상시 재고에 추가 → 장보기에서 재고 확인
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '양파 \d+개.*'
+    direction: DOWN
+- tapOn: "설정"
+- scrollUntilVisible:
+    element: "상시 재고에 추가할 품목.*"
+    direction: DOWN
+- assertVisible: "김치, 해제 불가"
+- assertVisible: "소금·후추, 해제 불가"
+- tapOn: "상시 재고에 추가할 품목.*"
+- tapOn: "양파"
+- tapOn: "추가"
+- extendedWaitUntil:
+    visible: "양파 상시 재고 해제"
+    timeout: 20000
+- takeScreenshot: f2-12-4-added
+- tapOn: "장보기"
+- scrollUntilVisible:
+    element: "양파 재고 확인.*"
+    direction: DOWN
+- takeScreenshot: f2-12-4-shopping-staple
+# 해제하면 수량으로 돌아온다
+- tapOn: "설정"
+- tapOn: "양파 상시 재고 해제"
+- extendedWaitUntil:
+    notVisible: "양파 상시 재고 해제"
+    timeout: 20000
+# 6번: 단백질 파우더 해제 → 스쿱 수
+- tapOn: "단백질 파우더 상시 재고 해제"
+- extendedWaitUntil:
+    notVisible: "단백질 파우더 상시 재고 해제"
+    timeout: 20000
+- tapOn: "장보기"
+- scrollUntilVisible:
+    element: '양파 \d+개.*'
+    direction: DOWN
+- scrollUntilVisible:
+    element: '단백질 파우더 \d+스쿱.*'
+    direction: DOWN
+- takeScreenshot: f2-12-6-shopping-scoops
