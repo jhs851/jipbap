@@ -356,6 +356,51 @@ describe("B2-11 하루 탄수·지방 합계 (v2 A4, Q10·Q41)", () => {
     expect(days[1].carbFat).toEqual({ carbG: 71, fatG: 19, estimated: true });
   });
 
+  it("7번 (구현 뒤 추가된 조건, 경계): 레시피 칸이 하나도 없는 날(치팅·외식·스킵)의 합계는 값 없음이 아니라 0이고 추정이 아니다", async () => {
+    await test.insertWeekPlan({
+      weekStart: THIS_WEEK,
+      days: { ...DAYS, sun: ["cheat", "eat_out", "skip"] },
+    });
+
+    const sunday = daysOf(await read(THIS_WEEK))[6];
+
+    expect(sunday.meals.map((meal) => meal.kind)).toEqual([
+      "cheat",
+      "eat_out",
+      "skip",
+    ]);
+    expect(sunday.carbFat).toEqual({ carbG: 0, fatG: 0, estimated: false });
+    // 하루 칼로리 합계와 같은 규칙 (판정 제외인 날도 0)
+    expect(sunday.verdict).toMatchObject({ kcal: 0, proteinG: 0 });
+  });
+
+  it("7번 (구현 뒤 추가된 조건, 경계): 지방 값만 빈 레시피가 든 날은 지방만 값 없음이고 탄수는 더한다 (3번의 반대)", async () => {
+    await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
+    const id = await test.recipeId("snack", BANANA_2);
+    const edit = await getRecipeEditView(id, test.db);
+    if (edit === null) throw new Error("레시피가 있어야 한다");
+    await updateRecipe(
+      {
+        recipeId: id,
+        name: edit.recipe.name,
+        mainProtein: edit.recipe.mainProtein,
+        kcal: edit.recipe.kcal,
+        proteinG: edit.recipe.proteinG,
+        fatG: null,
+        ingredients: edit.recipe.lines.map((line) => ({
+          kind: "existing" as const,
+          ingredientId: line.ingredientId,
+          amount: line.amount,
+        })),
+      },
+      test.db,
+    );
+
+    const monday = daysOf(await read(THIS_WEEK))[0];
+
+    expect(monday.carbFat).toEqual({ carbG: 122, fatG: null, estimated: true });
+  });
+
   it("설정의 하루 탄수·지방 기준이 view에 온다 (기본 150 / 50)", async () => {
     expect((await read(NEXT_WEEK)).view.carbFatStandard).toEqual({
       dailyCarbG: 150,
