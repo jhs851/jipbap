@@ -241,7 +241,7 @@ pnpm db:prod:setup
 | **Environment Variables** | `DATABASE_URL`을 **두 번** 추가한다. 이름은 같고 환경과 값이 다르다. Type은 둘 다 **Secret**. 아래 "`DATABASE_URL` 두 개 넣기"를 따른다 | 앱이 읽는 주소는 이것 하나다. 운영 배포(Production)는 운영용 DB를, 미리보기 배포(Preview)는 개발용 DB를 쓴다 (`docs/stack.md` 3.12, 심바 결정 2026-11-29). Preview에 운영 주소가 들어가면 시험 중인 코드가 운영 데이터를 바꾼다 |
 | **Environment Variables** | 목록에 `E2E_TODAY`가 **없는지** 본다. 넣지 않는다 | B-19 6번. 테스트 전용 값이다 |
 | **Environment Variables** | `DATABASE_URL_SESSION`은 넣지 않는다 | 앱은 이 변수를 읽지 않는다. 마이그레이션과 시드는 PC에서 5-2로 한다. 쓰지 않는 비밀을 늘리지 않는다 |
-| **Functions** | **Function Regions**에 Seoul(`icn1`)이 보이는지 본다 | 저장소의 `vercel.json`이 정한다. DB(Supabase 서울)와 같은 곳에서 돌게 하려는 것이다 (`docs/stack.md` 3.12) |
+| **Functions** | **Function Regions**를 Seoul(`icn1`)로 맞춘다 | 실제 리전은 저장소의 `vercel.json`(`regions: ["icn1"]`)이 배포마다 정한다. Vercel 문서는 이 값이 Project Settings의 Function Region을 "덮어쓴다"고만 적고, 대시보드 화면이 이 값을 보여 준다고는 적지 않는다. 그래서 대시보드에는 새 프로젝트 기본값(Washington, D.C. `iad1`)이 보일 수 있다 (2026-11-29 첫 배포에서 그랬다). 헷갈리지 않게 대시보드도 Seoul로 맞춰 둔다. 실제로 어디서 도는지는 런타임 로그의 리전으로 본다. DB(Supabase 서울)와 같은 곳에서 돌게 하려는 것이다 (`docs/stack.md` 3.12) |
 | **Build and Deployment** | **Node.js Version**은 손대지 않는다 | `package.json`의 `engines`(26.x)가 이 설정보다 우선한다 |
 | **Deployment Protection** | 기본값(Standard Protection) 그대로 둔다 | 운영 주소(`….vercel.app`)는 로그인 없이 열린다. 배포마다 생기는 개별 주소와 미리보기만 Vercel 로그인을 요구한다. 이 앱의 접근 제한 없음(Q12)과 맞는다 |
 
@@ -262,7 +262,7 @@ pnpm db:prod:setup
 
 #### 5-5. 배포 뒤 확인
 
-운영 주소는 프로젝트 첫 화면(Overview)의 **Domains**에 보이는 `….vercel.app`이다. 배포 목록의 긴 주소(배포마다 다른 것)는 Vercel 로그인을 요구하므로 쓰지 않는다.
+운영 주소는 프로젝트 첫 화면(Overview)의 **Domains**에 보이는 `….vercel.app`이다. 배포 목록의 긴 주소(배포마다 다른 것, `jipbap-<글자>-<팀>.vercel.app` 모양)는 Vercel 로그인을 요구하므로 쓰지 않는다. 이 주소에 curl을 보내면 `302`로 `vercel.com/sso-api`로 넘어가고, 그 응답에도 `x-robots-tag: noindex`가 붙어 있다. 이건 Vercel 로그인 화면이 붙인 것이라 아래 3번의 확인이 되지 않는다 (2026-11-29 확인).
 
 1. **폰에서 열린다 (B-19 1번)**: 폰 브라우저로 운영 주소를 연다. 로그인이나 비밀번호 없이 이번 주 식단 화면이 나온다.
 2. **운영용 DB를 쓴다 (B-19 3번)**: 폰에서 이번 주 식단을 새로 짠다(또는 확정한다). 그다음 Supabase 대시보드에서 **운영용** 프로젝트의 Table Editor를 열어 `weekly_plans` 표에 이번 주 월요일 날짜의 줄이 생겼는지 본다. 개발용 프로젝트의 같은 표에는 그 줄이 생기지 않는다.
@@ -276,11 +276,13 @@ pnpm db:prod:setup
 
    첫 명령은 `x-robots-tag: noindex, nofollow`, 둘째 명령은 `content="noindex, nofollow"`가 든 `<meta name="robots" …>` 줄을 출력해야 한다. `robots.txt`에는 `Disallow: /`가 없어야 한다.
 4. **설정 (B-19 6번)**: 5-4 표의 첫 줄(시스템 환경 변수 켜짐)과 셋째 줄(`E2E_TODAY` 없음) 상태 그대로인지, `DATABASE_URL`이 Production(운영용)과 Preview(개발용) 두 줄인지 한 번 더 본다.
-5. **빌드 로그**: Deployments > 그 배포 > Build Logs에서 Node.js 26과 pnpm 12가 쓰였는지 본다. 다른 버전이면 be에게 알려 준다 (아래 "배포에서 아직 확인하지 못한 것").
+5. **빌드 로그**: Deployments > 그 배포 > Build Logs에서 Node.js 26과 pnpm 12가 쓰였는지 본다. 런타임 로그(Logs 탭)에는 pnpm이 나오지 않는다. pnpm은 빌드 때 의존성 설치에만 쓰여서 빌드 로그에만 남는다 (Vercel 문서 Package Managers: "Check build logs to see which version is used"). 설치 단계 근처의 `pnpm` 줄을 찾는다. 다른 버전이면 be에게 알려 준다 (아래 "배포에서 아직 확인하지 못한 것").
+
+런타임 로그에 보이는 `[tls-profile] applied 'aws' -> /var/runtime/tls-profiles/…` 줄은 Vercel 함수 런타임이 찍는 것이다. 이 저장소의 코드에는 그 글자가 없고, DB 인증서 처리(`db/tls.ts`)는 로그를 남기지 않는다. 오류가 아니고 무시해도 된다.
 
 #### 배포에서 아직 확인하지 못한 것
 
-- **pnpm 버전**: Vercel 문서는 pnpm 12를 지원 목록에 넣었지만, 잠금 파일(`lockfileVersion: '9.0'`)만 보면 pnpm 9 또는 10을 고른다고 적는다. 이 저장소는 `package.json`의 `packageManager`로 pnpm 12.23.0을 정했다. Vercel의 pnpm이 이 값을 보고 12로 바꿔 설치하는지는 첫 배포 로그로 확인한다. 설치가 실패하면 be가 고친다.
+- **pnpm 버전**: Vercel 문서는 pnpm 12를 지원 목록에 넣었지만, 잠금 파일(`lockfileVersion: '9.0'`)만 보면 pnpm 9 또는 10을 고른다고 적는다. 이 저장소는 `package.json`의 `packageManager`로 pnpm 12.23.0을 정했다. Vercel 문서는 `packageManager`를 따르는 것을 Corepack을 쓸 때로 적는다. 이 프로젝트는 Vercel에서 Corepack을 켜지 않았으므로, 잠금 파일 기준(9 또는 10)으로 깔릴 수도 있다. 어느 쪽인지는 첫 배포의 빌드 로그로 확인한다. 설치가 실패하면 be가 고친다.
 - **인증서 파일이 함수에 실리는지**: 로컬 `pnpm build`의 파일 목록(`.next/server/app/(plan)/page.js.nft.json`)에 `db/certs/supabase-ca.crt`가 들어 있는 것까지 확인했다. Vercel에서 실제로 읽히는지는 5-5의 1·2번(화면이 DB를 읽음)으로 확인된다. 인증서 오류(`SELF_SIGNED_CERT_IN_CHAIN`, "인증서 파일이 없습니다")가 함수 로그에 나오면 be에게 알려 준다.
 
 ## 편집기에서 알아 둘 것
