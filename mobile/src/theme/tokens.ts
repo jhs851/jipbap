@@ -118,6 +118,17 @@ export const skeleton = {
   dayStatusWidth: 24,
 } as const;
 
+/**
+ * 끼니가 지나간 것으로 보는 시각 (10.2, 11.5). 한국 시간 "HH:MM".
+ * 점심·저녁은 설정의 평가 요청 시각의 처음 값이고 사용자가 바꾼다 (Q39 B). 간식은 고정이다.
+ * 위젯의 다음 끼니와 평가 요청 알림이 함께 쓴다.
+ */
+export const mealTime = {
+  snackDone: "17:00",
+  lunchDoneDefault: "14:00",
+  dinnerDoneDefault: "21:00",
+} as const;
+
 /** 화면 폭에 따른 배치 (1.16, iPhone Duo). */
 export const layout = {
   /** 넓은 배치 한 칸의 내용 폭 한도. 글자 배율을 곱해 쓴다. */

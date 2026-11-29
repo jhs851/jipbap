@@ -1,7 +1,7 @@
 /**
  * 모든 앱 테스트에 거는 네이티브 모듈 대역 (jest.config.js setupFiles).
  * jest-expo는 네이티브 모듈을 빈 대역으로 채워 두어 "있는 것처럼" 보이지만 동작은 하지 않는다.
- * 알림은 앱의 뿌리(_layout.tsx)에서 늘 돌므로 여기서 동작하는 대역으로 바꾼다.
+ * 알림·위젯은 앱의 뿌리(_layout.tsx)에서 늘 돌므로 여기서 동작하는 대역으로 바꾼다.
  * 대역의 상태는 각 테스트가 jest.requireMock으로 꺼내 바꾼다.
  */
 
@@ -69,6 +69,20 @@ jest.mock("expo-notifications", () => {
     }),
     cancelAllScheduledNotificationsAsync: jest.fn(async () => {
       state.scheduled = [];
+    }),
+  };
+});
+
+jest.mock("expo-widgets", () => {
+  const state = { timelines: [] as unknown[][] };
+  return {
+    __state: state,
+    createWidget: () => ({
+      updateTimeline: (entries: unknown[]) => {
+        state.timelines.push(entries);
+      },
+      updateSnapshot: jest.fn(),
+      reload: jest.fn(),
     }),
   };
 });

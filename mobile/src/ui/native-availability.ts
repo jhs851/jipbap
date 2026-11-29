@@ -6,10 +6,12 @@ import { requireOptionalNativeModule } from "expo";
  * - expo-symbols: SF Symbols 아이콘 (design-v2 1.8)
  * - @expo/ui: 시스템 메뉴 (1.12, 끼니 "…")
  * - expo-notifications: 로컬 알림과 권한 (11장, F2-17)
+ * - expo-widgets: "오늘 식단" 위젯 (10장, F2-15)
  */
 export const nativeAvailability = {
   symbols: requireOptionalNativeModule("SymbolModule") !== null,
   expoUi: requireOptionalNativeModule("ExpoUI") !== null,
   notifications:
     requireOptionalNativeModule("ExpoNotificationPermissionsModule") !== null,
+  widgets: requireOptionalNativeModule("ExpoWidgets") !== null,
 } as const;
