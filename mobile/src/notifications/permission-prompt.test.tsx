@@ -1,0 +1,168 @@
+/**
+ * 확정 뒤 알림 권한 앞 경고창 (F2-17 1번, docs/design-v2.md 11.4).
+ * 확정 단추는 내비게이션 막대(시스템이 그림)에 있어, 다른 식단 테스트처럼 같은 동작의 보통 버튼으로 바꿔 누른다.
+ */
+import {
+  act,
+  fireEvent,
+  renderRouter,
+  screen,
+  waitFor,
+} from "expo-router/testing-library";
+import { Alert, type AlertButton } from "react-native";
+import type { PlanHeaderToolbar } from "../plan/plan-header-toolbar";
+import { createFakeServer, installFakeServer } from "../testing/fake-server";
+import { rescheduleNotifications } from "./reschedule-notifications";
+
+jest.mock("expo-file-system", () => {
+  const files = new Map<string, string>();
+  class File {
+    private readonly path: string;
+    constructor(directory: string, name: string) {
+      this.path = `${directory}/${name}`;
+    }
+    get exists() {
+      return files.has(this.path);
+    }
+    create() {
+      files.set(this.path, "");
+    }
+    textSync() {
+      return files.get(this.path) ?? "";
+    }
+    writeSync(text: string) {
+      files.set(this.path, text);
+    }
+  }
+  return { File, Paths: { document: "doc" }, __files: files };
+});
+const { __files: storedFiles } = jest.requireMock<{
+  __files: Map<string, string>;
+}>("expo-file-system");
+
+jest.mock("expo-haptics", () => ({
+  notificationAsync: jest.fn(),
+  impactAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+  NotificationFeedbackType: { Success: "s", Warning: "w", Error: "e" },
+  ImpactFeedbackStyle: { Light: "l" },
+}));
+jest.mock("../ui/native-availability", () => ({
+  nativeAvailability: {
+    symbols: false,
+    expoUi: false,
+    notifications: true,
+    widgets: false,
+  },
+}));
+jest.mock("./reschedule-notifications", () => ({
+  rescheduleNotifications: jest.fn(async () => {}),
+}));
+const rescheduleMock = jest.mocked(rescheduleNotifications);
+
+jest.mock("../plan/plan-header-toolbar", () => {
+  const { Pressable, Text } =
+    jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    PlanHeaderToolbar: ({
+      view,
+      busy,
+      onConfirm,
+    }: Parameters<typeof PlanHeaderToolbar>[0]) =>
+      view?.plan?.status === "draft" ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={onConfirm}
+        >
+          <Text>막대 확정</Text>
+        </Pressable>
+      ) : null,
+  };
+});
+
+const { __state: notifications, requestPermissionsAsync } = jest.requireMock<{
+  __state: {
+    permission: "undetermined" | "granted" | "denied";
+    answer: "granted" | "denied";
+  };
+  requestPermissionsAsync: jest.Mock;
+}>("expo-notifications");
+
+const APP_DIR = "./src/app";
+
+async function confirmDraftWeek() {
+  const server = createFakeServer("2026-12-02");
+  server.weeks["2026-11-30"] = { status: "draft" };
+  server.weeks["2026-12-07"] = { status: "draft" };
+  installFakeServer(server);
+  await renderRouter(APP_DIR);
+  await screen.findByText("이번 주 · 초안");
+  await fireEvent.press(screen.getByRole("button", { name: "막대 확정" }));
+  await screen.findByText("확정했습니다. 장보기 목록이 만들어졌습니다.");
+}
+
+let alert: jest.SpyInstance;
+function alertButton(text: string): AlertButton {
+  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
+  const button = buttons?.find((candidate) => candidate.text === text);
+  if (button === undefined) throw new Error(`${text} 버튼이 없다`);
+  return button;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  storedFiles.clear();
+  notifications.permission = "undetermined";
+  notifications.answer = "granted";
+  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+});
+
+describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는다 (11.4)", () => {
+  it("확정 완료 알림 줄이 나온 뒤 경고창이 뜨고, 알림 받기를 누르면 iOS 권한 창, 허용이면 예약", async () => {
+    await confirmDraftWeek();
+
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert).toHaveBeenCalledWith(
+      "알림을 받을까요?",
+      "일요일 오후 4시에 다음 주 식단 초안을, 점심·저녁 뒤에 평가 요청을 알려 드립니다. 평가 요청 시각은 설정에서 바꾸거나 끌 수 있습니다.",
+      [
+        expect.objectContaining({ text: "나중에", style: "cancel" }),
+        expect.objectContaining({ text: "알림 받기" }),
+      ],
+    );
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      alertButton("알림 받기").onPress?.();
+    });
+
+    await waitFor(() => expect(rescheduleMock).toHaveBeenCalled());
+    expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(notifications.permission).toBe("granted");
+  });
+
+  it("나중에를 누르면 기억해 두고 다음 확정 때 다시 묻지 않는다", async () => {
+    await confirmDraftWeek();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      alertButton("나중에").onPress?.();
+    });
+    expect(requestPermissionsAsync).not.toHaveBeenCalled();
+
+    // 다음 주도 확정한다
+    await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
+    await screen.findByText("다음 주 · 초안");
+    await fireEvent.press(screen.getByRole("button", { name: "막대 확정" }));
+    await screen.findByText("다음 주 · 확정됨");
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  it("이미 허용했거나 거절한 아이폰에서는 묻지 않는다", async () => {
+    notifications.permission = "denied";
+    await confirmDraftWeek();
+    await act(async () => {});
+    expect(alert).not.toHaveBeenCalled();
+  });
+});

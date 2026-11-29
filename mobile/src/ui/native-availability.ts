@@ -5,8 +5,11 @@ import { requireOptionalNativeModule } from "expo";
  * 없는 빌드에서 그 부품을 그리면 "Unimplemented component" 상자가 나오므로, 쓰는 쪽이 대신 그릴 것을 고른다.
  * - expo-symbols: SF Symbols 아이콘 (design-v2 1.8)
  * - @expo/ui: 시스템 메뉴 (1.12, 끼니 "…")
+ * - expo-notifications: 로컬 알림과 권한 (11장, F2-17)
  */
 export const nativeAvailability = {
   symbols: requireOptionalNativeModule("SymbolModule") !== null,
   expoUi: requireOptionalNativeModule("ExpoUI") !== null,
+  notifications:
+    requireOptionalNativeModule("ExpoNotificationPermissionsModule") !== null,
 } as const;

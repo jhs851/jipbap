@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
+import { offerNotificationPermission } from "../notifications/offer-notification-permission";
 import { haptic } from "../theme/tokens";
 import {
   CONFIRMED,
@@ -83,6 +84,8 @@ export function useWeekActions({
       await refreshAfterPlanWrite(queryClient, weekStart);
       notices.setWeekNotice(weekStart, { kind: "done", text: CONFIRMED });
       haptic.success();
+      // 처음 확정한 뒤 한 번, 알림을 받을지 묻는다 (11.4)
+      offerNotificationPermission();
     },
     onError: () => fail(SAVE_FAILED),
   });
