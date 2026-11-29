@@ -1,0 +1,123 @@
+/**
+ * 디자인 토큰 (docs/design-v2.md 1.15). 값은 명세의 표를 그대로 옮겼다.
+ * 화면 코드에는 숫자·색 값을 쓰지 않고 이 이름만 쓴다. 명세에 없는 값은 여기에 더하지 않는다.
+ */
+import * as Haptics from "expo-haptics";
+
+/** 색 두 벌 (1.4 표). 두 벌 모두 같은 키 13개다. */
+export const color = {
+  light: {
+    canvas: "#F2F2F7",
+    surface: "#FFFFFF",
+    surfaceMuted: "#E5E5EA",
+    line: "#C6C6C8",
+    lineStrong: "#6B7380",
+    ink: "#000000",
+    inkMuted: "#5A6270",
+    inkDisabled: "#9AA1AC",
+    accent: "#3D4CC2",
+    onAccent: "#FFFFFF",
+    ok: "#17703C",
+    warn: "#A34A08",
+    danger: "#C62828",
+  },
+  dark: {
+    canvas: "#000000",
+    surface: "#1C1C1E",
+    surfaceMuted: "#2C2C2E",
+    line: "#38383A",
+    lineStrong: "#8A919C",
+    ink: "#FFFFFF",
+    inkMuted: "#A0A6B0",
+    inkDisabled: "#6B7280",
+    accent: "#A5B4FC",
+    onAccent: "#000000",
+    ok: "#6FCF97",
+    warn: "#F2A65A",
+    danger: "#FF8A80",
+  },
+} as const;
+
+export type ColorScheme = keyof typeof color;
+export type ColorToken = keyof (typeof color)["light"];
+export type Colors = Record<ColorToken, string>;
+
+/** 굵기 세 가지 (1.5). */
+export const fontWeight = {
+  regular: "400",
+  semibold: "600",
+  bold: "700",
+} as const;
+
+/** 글자 단계 (1.5 표, 기본 글자 크기일 때의 값). largeTitle은 시스템 내비게이션 막대가 그리므로 없다. */
+export const font = {
+  title2: { fontSize: 22, lineHeight: 28, fontWeight: fontWeight.bold },
+  title3: { fontSize: 20, lineHeight: 25, fontWeight: fontWeight.semibold },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.semibold },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.regular },
+  subheadline: { fontSize: 15, lineHeight: 20, fontWeight: fontWeight.regular },
+  footnote: { fontSize: 13, lineHeight: 18, fontWeight: fontWeight.regular },
+  caption1: { fontSize: 12, lineHeight: 16, fontWeight: fontWeight.regular },
+} as const;
+
+/** 다이내믹 타입 배율의 기준 (1.5). */
+export const fontScale = {
+  /** 이 배율 이상이면 나란한 두 덩어리를 위아래로 쌓는다. */
+  stackAt: 1.5,
+  /** 요일 줄 글자가 커지는 한도. */
+  dayRowMax: 1.3,
+} as const;
+
+/** 간격 (1.6). 4의 배수만 쓴다. */
+export const space = {
+  xxs: 4,
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 24,
+  xl: 32,
+} as const;
+
+/** 모서리 (1.6). `full`(지름의 절반)은 부품의 지름에서 계산한다. */
+export const radius = {
+  control: 12,
+  group: 16,
+} as const;
+
+/** 고정 크기 (1.6). 모두 최소값이다. */
+export const size = {
+  hit: 44,
+  buttonLarge: 50,
+  row: 44,
+  weekNav: 44,
+  dayCell: 68,
+  mealRow: 76,
+  check: 24,
+  moreButton: 32,
+  iconButton: 20,
+  iconState: 32,
+} as const;
+
+/** 투명도 (1.7, 1.11). */
+export const opacity = {
+  pressed: 0.7,
+  skeletonMin: 0.5,
+} as const;
+
+/** 움직임 시간, 밀리초 (1.7, 1.11, 2.4). */
+export const duration = {
+  press: 100,
+  skeletonCycle: 1200,
+  fold: 200,
+} as const;
+
+/** 진동 (1.10 표). 어느 동작에 무엇을 쓰는지는 1.10의 동작별 목록이 정한다. */
+export const haptic = {
+  success: () =>
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+  warning: () =>
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+  error: () =>
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+  light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+} as const;

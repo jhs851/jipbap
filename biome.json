@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs", "!.claude", "!**/*.md", "!db/migrations"]
+    "includes": [
+      "**",
+      "!docs",
+      "!.claude",
+      "!**/*.md",
+      "!db/migrations",
+      "!mobile"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -33,6 +40,19 @@
       "suspicious": {
         "noExplicitAny": "error",
         "noReactForwardRef": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["**/mobile/**", "@/mobile/**"],
+                "message": "루트(서버·웹) 코드는 mobile/(Expo 앱)을 import하지 않는다 (docs/stack-v2.md F.9 R3)."
+              }
+            ]
+          }
+        }
       }
     },
     "domains": {
@@ -57,6 +77,10 @@
                   {
                     "group": ["@/db/**", "**/db/**"],
                     "message": "화면(app/)에서 db/를 직접 import하지 않는다. data/의 함수를 부른다."
+                  },
+                  {
+                    "group": ["**/mobile/**", "@/mobile/**"],
+                    "message": "루트(서버·웹) 코드는 mobile/(Expo 앱)을 import하지 않는다 (docs/stack-v2.md F.9 R3)."
                   }
                 ]
               }

@@ -1,0 +1,82 @@
+/**
+ * 앱용 JSON API를 부르는 얇은 함수 (docs/api-v2.md 2.2·2.4, docs/stack-v2.md F.3 "응답 처리").
+ *
+ * 응답은 HTTP 상태가 아니라 본문으로 나눈다:
+ * - 본문이 JSON이고 `ok === true` → 성공
+ * - 본문이 JSON이고 `ok === false`이며 `reason`이 그 API의 거절 사유 목록 안 → 거절
+ * - 그 밖의 모든 경우(500, 405·429의 빈 본문이나 HTML, 네트워크 실패, JSON이 아님, 모르는 reason) → 예상 못 한 오류
+ */
+import { nativeBuildVersion } from "expo-application";
+
+type Rejection = { ok: false; reason: string };
+
+export type ApiResult<TSuccess, TRejection extends Rejection> =
+  | { kind: "success"; body: TSuccess }
+  | { kind: "rejected"; body: TRejection }
+  | { kind: "unexpected" };
+
+type RequestApiOptions<TRejection extends Rejection> = {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** POST·PUT의 본문. 비우면 `{}`를 보낸다 (docs/api-v2.md 2.4: 본문이 필요 없는 동작도 `{}`). */
+  body?: Record<string, unknown>;
+  /** 이 API의 거절 사유 목록. 목록 밖의 reason은 예상 못 한 오류다. */
+  rejectionReasons?: readonly TRejection["reason"][];
+};
+
+/**
+ * 서버 주소. 빌드 종류마다 다르다 (F2-01 5번, mobile/README.md):
+ * 개발용 빌드는 Metro가 읽는 mobile/.env.local, 운영·시뮬레이터 빌드는 eas.json의 env.
+ * `process.env.EXPO_PUBLIC_…`을 이 모양 그대로 써야 번들러가 값을 넣는다.
+ */
+function apiBaseUrl(): string | undefined {
+  return process.env.EXPO_PUBLIC_API_BASE_URL;
+}
+
+/** 서버 로그에서 어느 빌드가 부른 요청인지 알기 위한 머리글 (docs/api-v2.md 2.4). */
+function clientHeader(): string {
+  return `ios/${nativeBuildVersion ?? "unknown"}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function requestApi<
+  TSuccess extends { ok: true },
+  TRejection extends Rejection = Rejection,
+>(
+  path: string,
+  options: RequestApiOptions<TRejection> = {},
+): Promise<ApiResult<TSuccess, TRejection>> {
+  const { method = "GET", body, rejectionReasons = [] } = options;
+  const baseUrl = apiBaseUrl();
+  if (baseUrl === undefined || baseUrl === "") return { kind: "unexpected" };
+
+  const writes = method === "POST" || method === "PUT";
+  const headers: Record<string, string> = { "X-Jipbap-Client": clientHeader() };
+  if (writes) headers["Content-Type"] = "application/json";
+
+  let parsed: unknown;
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers,
+      body: writes ? JSON.stringify(body ?? {}) : undefined,
+    });
+    parsed = await response.json();
+  } catch {
+    // 서버에 닿지 못함, 시간 초과, 본문이 JSON이 아님(빈 본문, HTML 오류 페이지)
+    return { kind: "unexpected" };
+  }
+
+  if (!isRecord(parsed)) return { kind: "unexpected" };
+  if (parsed.ok === true) return { kind: "success", body: parsed as TSuccess };
+  if (
+    parsed.ok === false &&
+    typeof parsed.reason === "string" &&
+    (rejectionReasons as readonly string[]).includes(parsed.reason)
+  ) {
+    return { kind: "rejected", body: parsed as TRejection };
+  }
+  return { kind: "unexpected" };
+}

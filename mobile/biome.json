@@ -1,0 +1,71 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "root": true,
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!**/*.md", "!.expo"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noNestedComponentDefinitions": "error",
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": ["NativeTabs.Trigger.Label"]
+          }
+        }
+      },
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noReactForwardRef": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "pg": "앱은 DB에 접속하지 않는다. 서버의 앱용 API(docs/api-v2.md)를 부른다.",
+              "drizzle-orm": "앱은 DB에 접속하지 않는다. 서버의 앱용 API(docs/api-v2.md)를 부른다.",
+              "server-only": "서버 전용 코드는 앱에 들어오지 않는다.",
+              "next": "앱은 Next.js를 쓰지 않는다."
+            },
+            "patterns": [
+              {
+                "group": ["**/db/**", "**/data/**", "**/app/api/**", "next/**"],
+                "message": "앱은 서버 코드(db/, data/, app/api/)를 import하지 않는다. domain/의 타입만 `import type`으로 쓴다 (docs/stack-v2.md F.9)."
+              }
+            ]
+          }
+        }
+      }
+    },
+    "domains": {
+      "react": "recommended",
+      "reactNative": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

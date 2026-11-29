@@ -1,0 +1,41 @@
+# 집밥 iOS 앱 (mobile/)
+
+Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.md`](../docs/stack-v2.md) fe 절, 화면 명세는 [`docs/design-v2.md`](../docs/design-v2.md), 서버 API는 [`docs/api-v2.md`](../docs/api-v2.md).
+
+- 저장소 루트의 pnpm workspace 패키지다. 설치는 루트에서 `pnpm install` 한 번이면 루트(서버)와 앱이 함께 설치된다.
+- 루트의 `pnpm check`·`pnpm build`·`pnpm e2e`는 이 폴더를 보지 않는다 (루트 `tsconfig.json`·`vitest.config.ts`·`biome.json`에서 제외). 루트 코드는 이 폴더를 import하지 않는다 (Biome이 막는다).
+
+## 명령 (저장소 루트에서)
+
+| 명령 | 하는 일 |
+|---|---|
+| `pnpm --filter mobile check` | 타입 검사(`tsc`, TypeScript 7) + 린트(Biome, `mobile/biome.json`) + 앱 테스트(Jest, `jest-expo`) |
+| `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
+
+## 빌드 종류와 서버 주소 (F2-01 5번)
+
+모든 빌드는 EAS 클라우드에서 만든다. 이 맥(Intel iMac)은 Xcode 26.4를 받을 수 없어서다 (`docs/decisions.md` 2026-11-29).
+
+| 빌드 (`eas.json`의 profile) | 어디에 설치 | JS는 어디서 | 부르는 서버 |
+|---|---|---|---|
+| `development` | 심바의 아이폰 (개발용 빌드) | 맥의 Metro | `mobile/.env.local`의 `EXPO_PUBLIC_API_BASE_URL` = 개발용 서버(루트 `pnpm dev`, 개발용 DB) |
+| `simulator` | 이 맥의 iOS 시뮬레이터 (Maestro 시험용) | 앱 안에 묶임 | `http://127.0.0.1:3100` (E2E 테스트 서버, `docs/api-v2.md` 7.2) |
+| `production` | TestFlight | 앱 안에 묶임 | `https://jipbap.vercel.app` (운영) |
+
+- `EXPO_PUBLIC_`이 붙은 값은 앱 안에 그대로 들어가 누구나 볼 수 있다. 비밀 값은 넣지 않는다.
+- 개발용 빌드의 서버 주소: `mobile/.env.example`을 `mobile/.env.local`로 복사하고 `EXPO_PUBLIC_API_BASE_URL=http://<맥의 이름>.local:3000`을 넣는다(맥의 이름은 시스템 설정 > 일반 > 공유 > 로컬 호스트 이름). 루트에서 `pnpm dev`를 띄운다. 아이폰과 맥이 같은 와이파이여야 한다.
+
+## 개발용 빌드를 아이폰에 설치하는 순서 (심바)
+
+처음 한 번만 하는 것:
+
+1. 이 맥 터미널에서 Expo 로그인: `npx eas-cli@27.11.0 login` (Expo 계정 이메일·비밀번호를 직접 입력)
+2. 저장소의 `mobile/`에서 프로젝트 연결: `cd mobile && npx eas-cli@27.11.0 init` (Expo 서버에 프로젝트를 만들고 `app.json`에 `extra.eas.projectId`와 `owner`를 적는다. 바뀐 `app.json`은 fe가 커밋한다)
+3. 아이폰 등록: `npx eas-cli@27.11.0 device:create` → 나오는 주소를 아이폰 Safari로 열어 프로필을 설치한다 (설정 > 일반 > VPN 및 기기 관리에서 설치 완료)
+4. 아이폰 개발자 모드 켜기: 설정 > 개인정보 보호 및 보안 > 개발자 모드 켬 → 재시동 → 켜기 확인. (메뉴가 안 보이면 3번의 앱을 한 번 설치하려고 할 때 나타난다)
+
+빌드와 설치:
+
+5. `npx eas-cli@27.11.0 build -p ios --profile development` — 처음에는 Apple 계정 로그인과 인증서·프로비저닝 프로파일 생성을 묻는다. 묻는 대로 Apple 계정으로 로그인하고 "EAS가 만들기"를 고른다. 번들 ID를 물으면 리더십이 정한 값을 넣는다.
+6. 빌드가 끝나면(무료 요금제는 대기가 길 수 있다) 터미널의 QR 코드 또는 주소를 아이폰 카메라로 열어 설치한다.
+7. 맥에서 `pnpm --filter mobile start`를 띄우고 아이폰에서 앱을 열면 Metro에 붙는다 (같은 와이파이).
