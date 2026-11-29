@@ -73,8 +73,8 @@ test("F-02 1번, 12번: 요일 줄에 7일이 보이고, 요일을 하나씩 골
 
   for (const [index, weekday] of WEEKDAYS.entries()) {
     const name = index === 0 ? "11월 30일 월요일" : DATES_1130[index - 1];
-    await dayCell(page, new RegExp(name)).click();
-    await expect(dayCell(page, new RegExp(`${name}.*선택됨`))).toBeVisible();
+    await dayCell(page, new RegExp(`^${name}`)).click();
+    await expect(dayCell(page, new RegExp(`^${name}.*선택됨`))).toBeVisible();
     const expected = WEEK_1130.days[weekday].map((meal) =>
       meal in KIND_TEXT ? KIND_TEXT[meal as keyof typeof KIND_TEXT] : meal,
     );
@@ -82,16 +82,16 @@ test("F-02 1번, 12번: 요일 줄에 7일이 보이고, 요일을 하나씩 골
   }
 
   // 12번: 칸마다 요일, 날짜, 상태. 단백질 부족과 기준 충족은 글자·모양이 다르다
-  const monday = dayCell(page, /11월 30일 월요일, 기준 충족/);
-  const tuesday = dayCell(page, /12월 1일 화요일, 단백질 부족/);
+  const monday = dayCell(page, /^11월 30일 월요일, 기준 충족/);
+  const tuesday = dayCell(page, /^12월 1일 화요일, 단백질 부족/);
   await expect(monday).toContainText("월");
   await expect(monday).toContainText("30");
   await expect(tuesday).toContainText("단");
   await expect(monday).not.toContainText("단");
 
-  await dayCell(page, /12월 2일 수요일/).click();
-  await dayCell(page, /12월 3일 목요일/).click();
-  await expect(dayCell(page, /12월 3일 목요일.*선택됨/)).toBeVisible();
+  await dayCell(page, /^12월 2일 수요일/).click();
+  await dayCell(page, /^12월 3일 목요일/).click();
+  await expect(dayCell(page, /^12월 3일 목요일.*선택됨/)).toBeVisible();
   await expect(page.getByRole("heading", { level: 3 })).toHaveText("목 12.3");
 });
 
@@ -101,11 +101,11 @@ test("F-02 2번, 4번: 월요일 합계 1,685 kcal / 161 g 기준 충족, 일요
   await insertE2eWeekPlan(WEEK_1130);
   await page.goto("/");
 
-  await dayCell(page, /11월 30일 월요일/).click();
+  await dayCell(page, /^11월 30일 월요일/).click();
   await expect(page.getByText("1,685 kcal · 단백질 161 g")).toBeVisible();
   await expect(page.getByText("기준 충족", { exact: true })).toBeVisible();
 
-  await dayCell(page, /12월 6일 일요일/).click();
+  await dayCell(page, /^12월 6일 일요일/).click();
   await expect(
     page.getByText("판정 제외 · 치팅·외식·스킵이 있는 날"),
   ).toBeVisible();
@@ -121,13 +121,13 @@ test("F-02 5번: 오늘(수)만 오늘로 강조되고 골라져 있다. 다른 
   await page.goto("/");
 
   await expect(dayCell(page, /오늘/)).toHaveCount(1);
-  await expect(dayCell(page, /12월 2일 수요일, 오늘, .*선택됨/)).toBeVisible();
+  await expect(dayCell(page, /^12월 2일 수요일, 오늘, .*선택됨/)).toBeVisible();
   await expect(page.getByRole("heading", { level: 3 })).toHaveText(
     "수 12.2 · 오늘",
   );
 
-  await dayCell(page, /12월 4일 금요일/).click();
-  await expect(dayCell(page, /12월 2일 수요일, 오늘/)).toBeVisible();
+  await dayCell(page, /^12월 4일 금요일/).click();
+  await expect(dayCell(page, /^12월 2일 수요일, 오늘/)).toBeVisible();
   await expect(dayCell(page, /선택됨/)).toHaveAccessibleName(/12월 4일/);
 
   await page.getByRole("button", { name: "다음 주" }).click();
@@ -167,10 +167,10 @@ test("F-02 8번, 10번: 지난주의 확정 식단을 요일마다 볼 수 있�
 
   await page.getByRole("button", { name: "이전 주" }).click();
   await expect(page.getByText("지난주 · 확정됨 · 보기 전용")).toBeVisible();
-  await expect(dayCell(page, /11월 23일 월요일, 기준 충족/)).toBeVisible();
-  await expect(dayCell(page, /11월 29일 일요일, 판정 제외/)).toBeVisible();
+  await expect(dayCell(page, /^11월 23일 월요일, 기준 충족/)).toBeVisible();
+  await expect(dayCell(page, /^11월 29일 일요일, 판정 제외/)).toBeVisible();
 
-  await dayCell(page, /11월 23일 월요일/).click();
+  await dayCell(page, /^11월 23일 월요일/).click();
   await expect(mealNames(page)).toHaveText(WEEK_1130.days.mon);
   await expect(page.getByText("1,685 kcal · 단백질 161 g")).toBeVisible();
 
@@ -209,15 +209,33 @@ test("F-02 11번: 주를 싣지 않고 열면 일요일에도 이번 주이고, 
   await page.goto("/");
 
   await expect(weekRange(page)).toHaveText("11.30(월) ~ 12.6(일)");
-  await expect(dayCell(page, /12월 6일 일요일, 오늘, .*선택됨/)).toBeVisible();
+  await expect(dayCell(page, /^12월 6일 일요일, 오늘, .*선택됨/)).toBeVisible();
 
   await page.getByRole("button", { name: "다음 주" }).click();
   await expect(weekRange(page)).toHaveText("12.7(월) ~ 12.13(일)");
-  await expect(dayCell(page, /12월 7일 월요일, .*선택됨/)).toBeVisible();
+  await expect(dayCell(page, /^12월 7일 월요일, .*선택됨/)).toBeVisible();
 
   await setToday(context, page, "2026-12-02");
   await page.goto("/");
   await expect(weekRange(page)).toHaveText("11.30(월) ~ 12.6(일)");
+});
+
+test("fe 공통: 날 이동 버튼의 스크린리더 이름은 보이는 글자로 시작한다 (design.md 2.4)", async ({
+  page,
+}) => {
+  await insertE2eWeekPlan(WEEK_1130);
+  await page.goto("/");
+
+  const previous = page.getByRole("button", {
+    name: /^화 12\.1\s*, 이전 날, 12월 1일 화요일$/,
+  });
+  const next = page.getByRole("button", {
+    name: /^목 12\.3\s*, 다음 날, 12월 3일 목요일$/,
+  });
+  await expect(previous).toBeVisible();
+  await expect(next).toBeVisible();
+  await previous.click();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText("화 12.1");
 });
 
 test("fe 공통: 높이 740px 폰에서 세 끼가 스크롤 없이 보이고, 가로 스크롤이 없다", async ({

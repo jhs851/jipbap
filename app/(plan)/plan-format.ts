@@ -69,12 +69,6 @@ export function formatDayForReader(date: string) {
   return `${month}월 ${day}일 ${WEEKDAY_SHORT[weekdayOf(date)]}요일`;
 }
 
-/** 스크린리더용 날짜, 요일 먼저: `수요일 12월 2일` (날 이동 버튼, 2.4) */
-export function formatWeekdayFirstForReader(date: string) {
-  const { month, day } = splitDate(date);
-  return `${WEEKDAY_SHORT[weekdayOf(date)]}요일 ${month}월 ${day}일`;
-}
-
 /** 날짜 숫자 */
 export function dayOfMonth(date: string) {
   return splitDate(date).day;
