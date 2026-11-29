@@ -133,7 +133,7 @@ function nextMealOf(
   }
   if (tomorrow === undefined) {
     return {
-      next: { top: "오늘 끼니 끝", name: null, fixed: false },
+      next: { top: "오늘 끼니 끝", fixed: false },
       inline: "오늘 끼니 끝",
       reader: "오늘 끼니 끝",
     };

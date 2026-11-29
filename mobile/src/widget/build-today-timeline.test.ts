@@ -312,7 +312,6 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const night = shownAt(entries, kstInstant(sunday, "21:30"));
     expect(planOf(night).next).toEqual({
       top: "오늘 끼니 끝",
-      name: null,
       fixed: false,
     });
     expect(night.inline).toBe("오늘 끼니 끝");
@@ -344,5 +343,36 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const props = shownAt(build(now, weeks), now);
     expect(planOf(props).meals[0].name).toBe(longName);
     expect(props.inline).toBe(`점심 · ${longName}`);
+  });
+  test("위젯에 넘기는 값에는 null이 없다 (iOS 공유 저장소가 null을 받지 못해 앱이 멈춘다, 시뮬레이터에서 찾은 문제)", () => {
+    const sunday = "2026-12-06";
+    const cases = [
+      // 일요일 밤, 다음 주를 모름 (오늘 끼니 끝)
+      [makeWeekPlanView(THIS_WEEK, sunday, { status: "confirmed" })],
+      // 이번 주 식단 없음, 다음 주 초안
+      [
+        makeWeekPlanView(THIS_WEEK, sunday, null),
+        makeWeekPlanView(NEXT_WEEK, sunday, { status: "draft" }),
+      ],
+      // 다음 주 식단 없음 (내일 식단 없음)
+      [
+        makeWeekPlanView(THIS_WEEK, sunday, { status: "confirmed" }),
+        makeWeekPlanView(NEXT_WEEK, sunday, null),
+      ],
+    ];
+    const hasNull = (value: unknown): boolean =>
+      value === null ||
+      (typeof value === "object" && Object.values(value).some(hasNull));
+    for (const weeks of cases) {
+      const entries = buildTodayTimeline({
+        now: kstInstant(sunday, "00:30"),
+        today: sunday,
+        weeks,
+        mealDoneTimes: TIMES,
+        palette: widgetPalette,
+        link: "jipbap://today",
+      });
+      for (const entry of entries) expect(hasNull(entry.props)).toBe(false);
+    }
   });
 });

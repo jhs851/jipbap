@@ -25,11 +25,12 @@ export type WidgetMeal = {
 
 /**
  * 다음 끼니 (10.2 표). 홈 작게의 위 글자·아래 글자.
- * name이 null이면 위 글자 한 줄만 보인다 (`오늘 끼니 끝`).
+ * name이 없으면 위 글자 한 줄만 보인다 (`오늘 끼니 끝`).
+ * 위젯에 넘기는 값에는 null을 쓰지 않는다: iOS의 공유 저장소(UserDefaults)가 null을 받지 못해 앱이 멈춘다 (없는 값은 칸을 뺀다).
  */
 export type WidgetNextMeal = {
   top: string;
-  name: string | null;
+  name?: string;
   fixed: boolean;
 };
 

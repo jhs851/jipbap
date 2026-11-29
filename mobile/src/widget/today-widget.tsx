@@ -224,7 +224,7 @@ const TodayMealsWidget = (
         >
           {content.next.top}
         </Text>
-        {content.next.name !== null && (
+        {content.next.name !== undefined && (
           <Text
             modifiers={[
               font({
