@@ -1,5 +1,5 @@
 import { type Ref, useId } from "react";
-import { fieldClass } from "./field-class";
+import { fieldClass } from "../_components/field-class";
 import { FieldError } from "./field-error";
 
 interface NumberFieldProps {

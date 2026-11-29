@@ -392,6 +392,31 @@ test("F-09 9번: 없는 레시피의 수정 주소로 들어오면 레시피를 
   await expect(page).toHaveURL(/\/recipes$/);
 });
 
+test("fe 공통 (4.3, 1.6): 레시피 폼의 입력·선택 칸은 안쪽 왼쪽 12, 오른쪽 48이고 화살표는 20px로 오른쪽 끝에서 12다", async ({
+  page,
+}) => {
+  await openEdit(page, "점심", "소고기 안심 + 밥");
+  const controls = main(page).locator("input[type=text], select");
+  const count = await controls.count();
+  expect(count).toBeGreaterThan(3);
+  for (let index = 0; index < count; index += 1) {
+    const control = controls.nth(index);
+    await expect(control).toHaveCSS("padding-left", "12px");
+    await expect(control).toHaveCSS("padding-right", "48px");
+  }
+
+  const select = main(page).locator("select").first();
+  const arrow = select.locator("xpath=following-sibling::*[1]");
+  const selectBox = await select.boundingBox();
+  const arrowBox = await arrow.boundingBox();
+  expect(arrowBox?.width).toBe(20);
+  expect(
+    (selectBox?.x ?? 0) +
+      (selectBox?.width ?? 0) -
+      ((arrowBox?.x ?? 0) + (arrowBox?.width ?? 0)),
+  ).toBe(12);
+});
+
 test("fe 공통: 옛 수정 주소(/recipes/edit?id=N)는 새 주소(/recipes/N)로 보내고, id가 없으면 레시피 목록으로 보낸다", async ({
   page,
 }) => {

@@ -8,10 +8,10 @@ import type {
 } from "@/domain/staple-settings";
 import type { UnexpectedFailure } from "@/domain/write-result";
 import { SECONDARY_BUTTON } from "../_components/button-class";
+import { fieldClass } from "../_components/field-class";
 import { AlertLine } from "../(plan)/alert-line";
 import type { PlanNotice } from "../(plan)/plan-notice";
 import { setStapleIngredientAction } from "./actions";
-import { fieldClass } from "./field-class";
 import { SettingsCard } from "./settings-card";
 import { stapleNoticeOf } from "./settings-notice";
 import { StapleRow } from "./staple-row";

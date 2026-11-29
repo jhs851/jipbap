@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes } from "react";
-import { controlClass, FIELD_LABEL } from "./control-class";
+import { fieldClass } from "../../_components/field-class";
+import { FIELD_LABEL } from "./control-class";
 import { FieldError } from "./field-error";
 import { errorIdOf } from "./recipe-errors";
 
@@ -60,12 +61,12 @@ export function TextField({
           inputMode={inputMode}
           maxLength={maxLength}
           autoComplete="off"
-          className={`${controlClass(error !== undefined)} text-ink tabular-nums ${unit === undefined ? "" : "pr-12"}`}
+          className={`${fieldClass(error !== undefined)} text-ink`}
         />
         {unit !== undefined && (
           <span
             aria-hidden="true"
-            className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-4 text-caption text-ink-muted"
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-caption text-ink-muted"
           >
             {unit}
           </span>

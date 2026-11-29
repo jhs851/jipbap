@@ -1,8 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { type Ref, useId } from "react";
 import { WEEKDAYS, type Weekday } from "@/domain/settings";
+import { fieldClass } from "../_components/field-class";
 import { WEEKDAY_SHORT } from "../(plan)/plan-format";
-import { fieldClass } from "./field-class";
 import { FieldError } from "./field-error";
 
 interface WeekdaySelectProps {
