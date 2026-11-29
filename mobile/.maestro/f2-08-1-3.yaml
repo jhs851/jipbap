@@ -19,8 +19,9 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 - takeScreenshot: f2-08-1-list
 - assertNotVisible: ".*열어봄.*"
 - tapOn: "목살 쿠팡에서 찾기"
-# 쿠팡(시뮬레이터에서는 Safari)에 다녀온다
-- launchApp
+# 쿠팡(시뮬레이터에서는 Safari)에 다녀온다 (앱을 끄지 않고 앞으로 데려온다)
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible: "목살 열어봄, 쿠팡에서 다시 찾기"
     timeout: 20000

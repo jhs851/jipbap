@@ -19,19 +19,24 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 - takeScreenshot: f2-09-1-breakdown
 - tapOn: "목살 .*, 합산 내역"
 - assertNotVisible: '월 점심 · 제육볶음 \+ 밥 · .*'
-# 체크하면 집에 있음 묶음으로
+# 체크하면 집에 있음 묶음으로 (개수 줄이 바로 바뀐다)
 - tapOn: "목살 집에 있음"
-- scrollUntilVisible:
-    element: "집에 있음 1"
-    direction: DOWN
+- assertVisible: "살 것 .* · 집에 있음 1"
 - takeScreenshot: f2-09-1-checked
 # 앱을 다시 열어도 남는다 (서버 저장)
 - stopApp
 - launchApp
 - tapOn: "장보기"
+- extendedWaitUntil:
+    visible: "살 것 .* · 집에 있음 1"
+    timeout: 20000
+# 해제하면 돌아온다 (집에 있음 묶음은 목록 맨 아래)
 - scrollUntilVisible:
-    element: "집에 있음 1"
+    element: "목살 집에 있음"
     direction: DOWN
-# 해제하면 돌아온다
+    timeout: 60000
 - tapOn: "목살 집에 있음"
-- assertNotVisible: "집에 있음 1"
+- scrollUntilVisible:
+    element: "살 것 .* · 집에 있음 0"
+    direction: UP
+    timeout: 60000
