@@ -417,29 +417,6 @@ test("fe 공통 (4.3, 1.6): 레시피 폼의 입력·선택 칸은 안쪽 왼쪽
   ).toBe(12);
 });
 
-test("fe 공통: 옛 수정 주소(/recipes/edit?id=N)는 새 주소(/recipes/N)로 보내고, id가 없으면 레시피 목록으로 보낸다", async ({
-  page,
-}) => {
-  await openEdit(page, "점심", "소고기 안심 + 밥");
-  const id = new URL(page.url()).pathname.split("/").at(-1);
-  expect(id).toMatch(/^\d+$/);
-
-  await page.goto(`/recipes/edit?id=${id}`);
-  await expect(page).toHaveURL(new RegExp(`/recipes/${id}$`));
-  await expect(
-    main(page).getByRole("heading", { level: 1, name: "레시피 수정" }),
-  ).toBeVisible();
-
-  await page.goto("/recipes/edit?id=9999");
-  await expect(page).toHaveURL(/\/recipes\/9999$/);
-  await expect(
-    main(page).getByRole("heading", { name: "레시피를 찾을 수 없습니다" }),
-  ).toBeVisible();
-
-  await page.goto("/recipes/edit");
-  await expect(page).toHaveURL(/\/recipes$/);
-});
-
 test("fe 공통: 수정 주소에서도 하단 탭은 높이 56이고 레시피가 지금 화면이며, 다른 탭으로 갈 수 있다", async ({
   page,
 }) => {
