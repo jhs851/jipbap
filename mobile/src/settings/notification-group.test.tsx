@@ -1,6 +1,7 @@
 /**
  * 설정의 "알림" 묶음 (F2-17 2번, docs/design-v2.md 11.5). expo-notifications 대역은 testing/native-module-mocks.ts.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
 import { refreshNotificationPermission } from "../notifications/notification-permission";
@@ -18,7 +19,15 @@ async function renderWith(permission: "undetermined" | "granted" | "denied") {
   await act(async () => {
     await refreshNotificationPermission();
   });
-  await render(<NotificationGroup />);
+  // 평가 요청 칸(F2-40)이 설정을 읽으므로 캐시 안에서 그린다 (서버 주소가 없어 읽기는 실패하고 그 칸은 뼈대다)
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  await render(
+    <QueryClientProvider client={client}>
+      <NotificationGroup />
+    </QueryClientProvider>,
+  );
 }
 
 const FOOTER_DENIED =

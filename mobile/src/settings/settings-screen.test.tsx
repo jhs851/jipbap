@@ -109,13 +109,12 @@ describe("F2-12 1번 (v1 F-10)", () => {
 
     // 다시 열기 = 다른 탭에 다녀오면 서버에서 다시 읽는다 (서버 값이 2000)
     expect(server.settings.dailyKcal).toBe(2000);
+    const reads = () =>
+      server.calls.filter((call) => call === "GET /api/settings").length;
+    const before = reads();
     await act(async () => router.navigate("/recipes"));
     await act(async () => router.navigate("/settings"));
-    await waitFor(() =>
-      expect(
-        server.calls.filter((call) => call === "GET /api/settings"),
-      ).toHaveLength(2),
-    );
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
     expect(kcal()).toHaveDisplayValue("2000");
   });
 
@@ -637,5 +636,102 @@ describe("F2-21 싫어하는 재료 (design-v2 13.6, 13.8)", () => {
     expect(screen.getByText("입력을 확인해 주세요.")).toBeOnTheScreen();
     expect(disliked()).toHaveDisplayValue(tooLong);
     expect(server.settings.dislikedIngredients).toBe(ok);
+  });
+});
+
+describe("F2-40 평가 요청 알림 시각 (design-v2 11.5)", () => {
+  const lunchTime = () =>
+    screen.getByRole("button", { name: /^점심 평가 요청 시각, / });
+
+  it("1번: 처음에는 점심 켜짐 오후 2:00, 저녁 켜짐 오후 9:00", async () => {
+    useServer();
+    await openSettings();
+    expect(screen.getByTestId("settings-reminder-lunch").props.value).toBe(
+      true,
+    );
+    expect(screen.getByTestId("settings-reminder-dinner").props.value).toBe(
+      true,
+    );
+    expect(lunchTime().props.accessibilityLabel).toBe(
+      "점심 평가 요청 시각, 오후 2:00",
+    );
+    expect(
+      screen.getByRole("button", { name: "저녁 평가 요청 시각, 오후 9:00" }),
+    ).toBeOnTheScreen();
+  });
+
+  it("5번: 점심은 11:00~16:00 30분 간격 11개, 저녁은 18:00~23:30 12개만 고를 수 있다", async () => {
+    useServer();
+    await openSettings();
+    pickNext("오후 1:00");
+    await fireEvent.press(lunchTime());
+    const lunchOptions = showOptionsSheetMock.mock.calls[0]?.[0];
+    expect(lunchOptions).toHaveLength(11);
+    expect(lunchOptions?.[0]).toBe("오전 11:00");
+    expect(lunchOptions?.at(-1)).toBe("오후 4:00");
+
+    pickNext("오후 9:00");
+    await fireEvent.press(
+      screen.getByRole("button", { name: /^저녁 평가 요청 시각, / }),
+    );
+    const dinnerOptions = showOptionsSheetMock.mock.calls[1]?.[0];
+    expect(dinnerOptions).toHaveLength(12);
+    expect(dinnerOptions?.[0]).toBe("오후 6:00");
+    expect(dinnerOptions?.at(-1)).toBe("오후 11:30");
+  });
+
+  it("2번: 점심을 13:00으로, 저녁을 끄면 바로 저장되고(저장 단추와 상관없이) 다시 열어도 남는다. 끈 저녁의 시각도 남는다", async () => {
+    useServer();
+    await openSettings();
+    pickNext("오후 1:00");
+    await fireEvent.press(lunchTime());
+    await waitFor(() =>
+      expect(server.settings.ratingReminders.lunch.time).toBe("13:00"),
+    );
+
+    await fireEvent(
+      screen.getByTestId("settings-reminder-dinner"),
+      "valueChange",
+      false,
+    );
+    await waitFor(() =>
+      expect(server.settings.ratingReminders.dinner.enabled).toBe(false),
+    );
+    expect(server.settings.ratingReminders.dinner.time).toBe("21:00");
+    expect(
+      screen.queryByRole("button", { name: /^저녁 평가 요청 시각/ }),
+    ).toBeNull();
+    expect(server.savedSettingsBodies).toEqual([]);
+
+    await act(async () => router.navigate("/recipes"));
+    await act(async () => router.navigate("/settings"));
+    await waitFor(() =>
+      expect(lunchTime().props.accessibilityLabel).toBe(
+        "점심 평가 요청 시각, 오후 1:00",
+      ),
+    );
+    expect(screen.getByTestId("settings-reminder-dinner").props.value).toBe(
+      false,
+    );
+  });
+
+  it("4번: 저장이 실패하면 값이 돌아가고 묶음 아래 저장 실패 문구, 진동 error", async () => {
+    useServer();
+    await openSettings();
+    server.failReminderWrite = true;
+
+    await fireEvent(
+      screen.getByTestId("settings-reminder-lunch"),
+      "valueChange",
+      false,
+    );
+
+    await screen.findByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    expect(screen.getByTestId("settings-reminder-lunch").props.value).toBe(
+      true,
+    );
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Error,
+    );
   });
 });

@@ -8,6 +8,10 @@ import type {
 } from "../../../domain/api-responses.ts";
 import type { SaveCarbFatStandardResult } from "../../../domain/carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "../../../domain/disliked-ingredients.ts";
+import type {
+  RatingReminders,
+  SaveRatingRemindersResult,
+} from "../../../domain/rating-reminder.ts";
 import type { Settings, SettingsView } from "../../../domain/settings.ts";
 import type { SaveSettingsResult } from "../../../domain/settings-input.ts";
 import type {
@@ -91,6 +95,22 @@ export function saveDislikedIngredients(
   return requestApi("/api/settings/disliked-ingredients", {
     method: "PUT",
     body: { text },
+    rejectionReasons: ["invalid_input"],
+  });
+}
+
+/** 평가 요청 알림의 켜짐·시각 저장 (`PUT /api/settings/rating-reminders`, 11.5). 두 끼니 값 전체를 보낸다 */
+export function saveRatingReminders(
+  value: RatingReminders,
+): Promise<
+  ApiResult<
+    Success<SaveRatingRemindersResult>,
+    Refusal<SaveRatingRemindersResult>
+  >
+> {
+  return requestApi("/api/settings/rating-reminders", {
+    method: "PUT",
+    body: value,
     rejectionReasons: ["invalid_input"],
   });
 }

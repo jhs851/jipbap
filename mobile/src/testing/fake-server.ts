@@ -7,7 +7,10 @@ import { parseCarbFatStandardInput } from "../../../domain/carb-fat-standard.ts"
 import { weekDates, weekStartOf } from "../../../domain/date.ts";
 import { parseDislikedIngredientsInput } from "../../../domain/disliked-ingredients.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
-import { RATING_REMINDER_DEFAULTS } from "../../../domain/rating-reminder.ts";
+import {
+  parseRatingRemindersInput,
+  RATING_REMINDER_DEFAULTS,
+} from "../../../domain/rating-reminder.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import {
   buildRecipeListView,
@@ -89,6 +92,10 @@ export type FakeServer = {
   estimateBodies: unknown[];
   /** true면 재료로 계산이 예상 못 한 오류 */
   failEstimate: boolean;
+  /** 받은 평가 요청 알림 저장 본문 */
+  savedReminderBodies: unknown[];
+  /** true면 평가 요청 알림 저장이 예상 못 한 오류 */
+  failReminderWrite: boolean;
   /** 받은 싫어하는 재료 저장 본문 */
   savedDislikedBodies: unknown[];
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
@@ -140,6 +147,8 @@ export function createFakeServer(today: string): FakeServer {
     savedSettingsBodies: [],
     savedCarbFatBodies: [],
     savedDislikedBodies: [],
+    savedReminderBodies: [],
+    failReminderWrite: false,
     estimateBodies: [],
     failEstimate: false,
     failCarbFatWrite: false,
@@ -366,6 +375,20 @@ function write(
     }
     server.settings = { ...server.settings, ...parsed.standard };
     return { ok: true, ...parsed.standard };
+  }
+  if (method === "PUT" && path === "/api/settings/rating-reminders") {
+    const input: unknown = JSON.parse(String(body));
+    server.savedReminderBodies.push(input);
+    if (server.failReminderWrite) return { ok: false, reason: "unexpected" };
+    const parsed = parseRatingRemindersInput(input);
+    if (!parsed.ok) {
+      return { ok: false, reason: "invalid_input", errors: parsed.errors };
+    }
+    server.settings = {
+      ...server.settings,
+      ratingReminders: parsed.ratingReminders,
+    };
+    return { ok: true, ratingReminders: parsed.ratingReminders };
   }
   if (method === "PUT" && path === "/api/settings/disliked-ingredients") {
     const input: unknown = JSON.parse(String(body));

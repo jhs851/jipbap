@@ -1,12 +1,16 @@
-import { Linking } from "react-native";
+import { Linking, useWindowDimensions } from "react-native";
 import { enableNotifications } from "../notifications/enable-notifications";
 import {
   type NotificationPermission,
   useNotificationPermission,
 } from "../notifications/notification-permission";
+import { fontScale } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 import { TextButtonRow } from "../ui/text-button-row";
 import { ValueRow } from "../ui/value-row";
+import { ratingReminderRows } from "./rating-reminder-rows";
+import { useRatingReminders } from "./use-rating-reminders";
 
 /** 꼬리말 (docs/design-v2.md 11.5 표) */
 const FOOTER: Record<NotificationPermission, string> = {
@@ -22,16 +26,19 @@ const FOOTER: Record<NotificationPermission, string> = {
  * 설정의 "알림" 묶음 (docs/design-v2.md 11.5, F2-17 2번). 자리는 상시 재고 다음, AI 잠금 앞 (5.1의 7-1).
  * - 권한 칸: 아직 묻지 않음이면 **알림 켜기**(앞 경고창 없이 iOS 권한 창), 허용이면 **알림 켜짐**,
  *   거절이면 **알림 꺼짐**과 **아이폰 설정 열기**. 아이폰 설정에서 돌아오면 권한을 다시 읽어 바뀐다(notification-boot.tsx).
- * - 평가 요청 칸(점심·저녁 스위치와 시각)은 F2-40이 권한 칸 아래에 더한다 (꼬리말의 "위 시각"이 그 칸이다).
- * - 서버를 부르지 않으므로 로딩·오류 상태가 없다. 알림 네이티브 부분이 없는 빌드에서는 묶음이 보이지 않는다.
+ * - 권한 칸 아래 평가 요청 칸(점심·저녁 스위치와 시각, F2-40). 권한 상태와 상관없이 늘 보이고 바로 저장된다.
+ * - 권한 칸은 기기에서 바로 읽는다. 평가 요청 칸은 설정과 함께 읽고, 읽는 동안 그 자리만 뼈대다 (11.5).
  */
 export function NotificationGroup() {
   const permission = useNotificationPermission();
-  if (permission === null) return null;
+  const colors = useColors();
+  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const reminders = useRatingReminders();
   return (
     <FormGroup
       header="알림"
-      footer={FOOTER[permission]}
+      // 알림 네이티브 부분이 없는 빌드(permission null)에서는 권한 칸과 꼬리말 없이 평가 요청 칸만
+      footer={permission === null ? undefined : FOOTER[permission]}
       testID="settings-notifications"
     >
       {permission === "undetermined" && (
@@ -54,6 +61,13 @@ export function NotificationGroup() {
           testID="settings-notifications-open-settings"
         />
       )}
+      {ratingReminderRows({
+        value: reminders.value,
+        notice: reminders.notice,
+        colors,
+        stacked,
+        onChange: reminders.change,
+      })}
     </FormGroup>
   );
 }
