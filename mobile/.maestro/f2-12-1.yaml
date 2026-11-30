@@ -7,6 +7,12 @@ name: F2-12 1번 설정
 ---
 - launchApp:
     clearState: true
+# 앞선 실행이 남긴 "'집밥'에서 열겠습니까?" 시스템 경고창이 있으면 닫는다 (이 흐름과 무관)
+- runFlow:
+    when:
+      visible: ".*에서 열겠습니까\\?"
+    commands:
+      - tapOn: "취소"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨"
     timeout: 20000
@@ -17,8 +23,14 @@ name: F2-12 1번 설정
 # 1번: 기본값과 5번 안내 문구
 - assertVisible: "1800"
 - assertVisible: "165"
-- assertVisible: ".*다음에 새로 짤 때부터 반영됩니다.*"
-- takeScreenshot: f2-12-1-loaded
+- takeScreenshot: f2-12-1-top
+- scrollUntilVisible:
+    element: ".*다음에 새로 짤 때부터 반영됩니다.*"
+    direction: DOWN
+# 맨 위로 (머리말이 보이면 칼로리 칸은 내비게이션 막대 밑에 걸리지 않는다)
+- scrollUntilVisible:
+    element: "하루 영양 기준"
+    direction: UP
 # 2번: 범위 밖은 거절, 칸 아래 문구
 - tapOn: "칼로리"
 - eraseText: 6
@@ -30,17 +42,23 @@ name: F2-12 1번 설정
     direction: DOWN
     centerElement: true
 - tapOn: "저장"
+# 거절되면 맨 위 오류 칸(칼로리)이 보이게 스크롤된다 (5.3). 단추 아래 실패 문구는 그 아래에 있다
 - extendedWaitUntil:
-    visible: "입력을 확인해 주세요."
+    visible: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
     timeout: 20000
-# 항목 문구는 칼로리 칸 바로 아래 (저장 단추보다 위)
+- takeScreenshot: f2-12-2-invalid-scrolled
 - scrollUntilVisible:
-    element: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
+    element: "입력을 확인해 주세요."
+    direction: DOWN
+# 맨 위로 (머리말이 보이면 칼로리 칸은 내비게이션 막대 밑에 걸리지 않는다)
+- scrollUntilVisible:
+    element: "하루 영양 기준"
     direction: UP
 - takeScreenshot: f2-12-2-invalid
 # 1번: 2000 저장
+# 맨 위로 (머리말이 보이면 칼로리 칸은 내비게이션 막대 밑에 걸리지 않는다)
 - scrollUntilVisible:
-    element: "칼로리"
+    element: "하루 영양 기준"
     direction: UP
 - tapOn: "칼로리"
 - eraseText: 6
