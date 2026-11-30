@@ -4,7 +4,7 @@
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import type { MainProtein, Slot } from "../../../domain/recipe.ts";
 import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
-import { formatNutrition, SLOT_LABELS } from "../plan/plan-format";
+import { formatKcal, SLOT_LABELS } from "../plan/plan-format";
 
 /** 주 단백질: 소 / 돼지 / 닭 / 해산물 / 두부 */
 export const MAIN_PROTEIN_LABELS: Record<MainProtein, string> = {
@@ -20,9 +20,12 @@ export const LIST_SLOT_ORDER: readonly Slot[] = ["lunch", "dinner", "snack"];
 
 export { SLOT_LABELS };
 
-/** 목록 칸의 둘째 줄: `소 · 720 kcal · 단백질 60 g`. 간식은 주 단백질 없이 (4.1) */
+/**
+ * 목록 칸의 둘째 줄: `소 · 720 kcal`. 간식은 주 단백질 없이 `340 kcal` (4.1, 22.1).
+ * 단백질은 셋째 줄 탄수와 지방 사이로 옮겼다.
+ */
 export function formatRecipeLine(recipe: RecipeListItem): string {
-  const nutrition = formatNutrition(recipe.kcal, recipe.proteinG);
+  const nutrition = formatKcal(recipe.kcal);
   return recipe.mainProtein === null
     ? nutrition
     : `${MAIN_PROTEIN_LABELS[recipe.mainProtein]} · ${nutrition}`;

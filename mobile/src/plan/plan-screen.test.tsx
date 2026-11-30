@@ -13,6 +13,7 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { shownMacros } from "../testing/shown-macros";
 
 // 기기에 기억하는 파일 (expo-file-system). 테스트마다 비운다.
 jest.mock("expo-file-system", () => {
@@ -161,15 +162,19 @@ describe("F2-03 1번 (v1 F-02 2번) 하루 합계와 상태 글자", () => {
 
     const summary = screen.getByTestId("day-summary");
     expect(within(summary).getByText("월 11.30")).toBeOnTheScreen();
-    expect(
-      within(summary).getByText("1,685 kcal · 단백질 161 g"),
-    ).toBeOnTheScreen();
+    // 22.1 C-1: 첫 줄 오른쪽은 kcal만, 단백질은 셋째 줄 가운데
+    expect(within(summary).getByText("1,685 kcal")).toBeOnTheScreen();
     expect(within(summary).getByText("✓ 기준 충족")).toBeOnTheScreen();
     expect(
-      within(summary).getByText("기준 1,800 kcal · 165 g"),
+      within(summary).getByText("기준 1,800 kcal · 단백질 165 g"),
+    ).toBeOnTheScreen();
+    expect(
+      within(summary).getByText(
+        shownMacros("탄수 값 없음 · 단백질 161 g · 지방 값 없음"),
+      ),
     ).toBeOnTheScreen();
     expect(summary.props.accessibilityLabel).toBe(
-      "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g, 탄수 값 없음, 지방 값 없음, 참고 150 g, 50 g",
+      "월 11.30, 1,685 kcal, 기준 충족, 기준 1,800 kcal, 단백질 165 g, 탄수 값 없음, 단백질 161 g, 지방 값 없음, 참고 탄수 150 g, 지방 50 g",
     );
   });
 });
@@ -207,7 +212,7 @@ describe("F2-03 1번 (v1 F-02 4번) 치팅이 있는 일요일은 판정 제외"
     expect(
       screen.getByText("– 판정 제외 · 치팅·외식·스킵이 있는 날"),
     ).toBeOnTheScreen();
-    expect(screen.queryByText("기준 1,800 kcal · 165 g")).toBeNull();
+    expect(screen.queryByText(/^기준 1,800 kcal/)).toBeNull();
     expect(within(dayCell("일 6")).getByText("제외")).toBeOnTheScreen();
   });
 });
@@ -787,8 +792,8 @@ describe("F2-03 8번 (구현 뒤 추가된 조건) 가장 긴 메뉴 이름과 �
   });
 });
 
-describe("F2-20 1·2·4·5·7번 고른 하루의 탄수·지방 (design-v2 13.2)", () => {
-  it("셋째 줄에 탄수·지방과 추정 알약, 오른쪽에 참고값. 상태 문구는 칼로리·단백질로만 정해진 그대로", async () => {
+describe("F2-20 1·2·4·5·7번 + F2-42 고른 하루의 탄수·단백질·지방 (design-v2 13.2, 22.1)", () => {
+  it("셋째 줄에 탄수·단백질·지방과 탄수·지방 추정 알약, 오른쪽에 참고값. 상태 문구는 칼로리·단백질로만 정해진 그대로", async () => {
     useServer("2026-12-02");
     server.weeks["2026-11-30"] = {
       status: "draft",
@@ -798,14 +803,22 @@ describe("F2-20 1·2·4·5·7번 고른 하루의 탄수·지방 (design-v2 13.2
     await fireEvent.press(dayCell("월 30"));
 
     const summary = screen.getByTestId("day-summary");
+    const macros = within(summary).getByText(
+      shownMacros("탄수 168 g · 단백질 161 g · 지방 61 g"),
+    );
+    // 넘치면 `·` 다음에서만 줄이 바뀌게 덩어리 안은 줄을 바꾸지 않는 빈칸 (22.1)
+    expect(macros.props.children).toBe(
+      "탄수\u00A0168\u00A0g · 단백질\u00A0161\u00A0g · 지방\u00A061\u00A0g",
+    );
+    expect(macros.props.lineBreakStrategyIOS).toBe("hangul-word");
+    expect(within(summary).getByText("탄수·지방 추정")).toBeOnTheScreen();
     expect(
-      within(summary).getByText("탄수 168 g · 지방 61 g"),
+      within(summary).getByText("참고 탄수 150 g · 지방 50 g"),
     ).toBeOnTheScreen();
-    expect(within(summary).getByText("추정")).toBeOnTheScreen();
-    expect(within(summary).getByText("참고 150 g · 50 g")).toBeOnTheScreen();
     expect(within(summary).getByText("✓ 기준 충족")).toBeOnTheScreen();
+    // VoiceOver: 칼로리, 탄수, 단백질, 지방 순서 (F2-42 4번)
     expect(summary.props.accessibilityLabel).toBe(
-      "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g, 탄수 168 g, 지방 61 g, 추정값, 참고 150 g, 50 g",
+      "월 11.30, 1,685 kcal, 기준 충족, 기준 1,800 kcal, 단백질 165 g, 탄수 168 g, 단백질 161 g, 지방 61 g, 탄수와 지방은 추정값, 참고 탄수 150 g, 지방 50 g",
     );
   });
 
@@ -826,12 +839,19 @@ describe("F2-20 1·2·4·5·7번 고른 하루의 탄수·지방 (design-v2 13.2
     await openApp();
 
     await fireEvent.press(dayCell("월 30"));
-    expect(screen.getByText("탄수 값 없음 · 지방 61 g")).toBeOnTheScreen();
-    expect(screen.queryByText("추정")).toBeNull();
+    // 값 없음은 그 자리만, 단백질 자리를 밀어내지 않는다 (F2-42 2번)
+    expect(
+      screen.getByText(shownMacros("탄수 값 없음 · 단백질 161 g · 지방 61 g")),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("탄수·지방 추정")).toBeNull();
 
     await fireEvent.press(dayCell("화 1"));
     const summary = screen.getByTestId("day-summary");
-    expect(within(summary).getByText("탄수 0 g · 지방 0 g")).toBeOnTheScreen();
+    expect(
+      within(summary).getByText(
+        shownMacros("탄수 0 g · 단백질 0 g · 지방 0 g"),
+      ),
+    ).toBeOnTheScreen();
     expect(within(summary).queryByText(/^참고/)).toBeNull();
   });
 
@@ -842,7 +862,9 @@ describe("F2-20 1·2·4·5·7번 고른 하루의 탄수·지방 (design-v2 13.2
     await openApp();
 
     expect(
-      within(screen.getByTestId("day-summary")).getByText("참고 140 g · 50 g"),
+      within(screen.getByTestId("day-summary")).getByText(
+        "참고 탄수 140 g · 지방 50 g",
+      ),
     ).toBeOnTheScreen();
   });
 });

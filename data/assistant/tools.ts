@@ -106,7 +106,7 @@ const COMMON_NOTE =
 export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   defineTool({
     name: "propose_mark_meal_out",
-    description: `끼니 하나를 외식이나 스킵으로 표시하는 줄을 만든다 (기존 saveMealOut). 문장에 외식인지 굶는지(스킵)가 드러나지 않으면(예: 회식, 약속) kind를 null로 둔다. 식단이 아직 없는 다음 주의 끼니면 서버가 "기억해 두기" 줄(rememberMealOut)로 바꾼다. 치팅 칸은 cheat_cell, 지난 끼니는 past_week·past_meal, 식단이 없는 이번 주는 no_plan, 다음 주보다 뒤는 too_far_ahead로 거절된다. ${COMMON_NOTE}`,
+    description: `끼니 하나를 외식이나 스킵으로 표시하는 줄을 만든다 (기존 saveMealOut). 문장에 외식인지 굶는지(스킵)가 드러나지 않으면(예: 회식, 약속) kind를 null로 둔다. 식단이 아직 없는 뒤 주(4주 뒤의 주까지)의 끼니면 서버가 "기억해 두기" 줄(rememberMealOut)로 바꾼다. 치팅 칸은 cheat_cell, 지난 끼니는 past_week·past_meal, 식단이 없는 이번 주는 no_plan, 4주 뒤의 주보다 뒤는 too_far_ahead로 거절된다. ${COMMON_NOTE}`,
     input: z
       .object({
         date: DateText,

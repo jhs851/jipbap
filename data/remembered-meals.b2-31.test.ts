@@ -179,8 +179,8 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
     ["치팅 칸 (다음 주 일요일 점심)", "2026-12-13", "lunch", "cheat_cell"],
     ["지난 끼니 (어제)", "2026-12-05", "dinner", "past_meal"],
     [
-      "다음 주보다 뒤의 주 (2026-12-14 월)",
-      "2026-12-14",
+      "4주 뒤의 주보다 뒤 (오늘 12-06이 든 11-30 주 + 5주 = 2027-01-04 월, B-7)",
+      "2027-01-04",
       "lunch",
       "too_far_ahead",
     ],
@@ -203,15 +203,32 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
     ]);
   });
 
-  it("경계: 오늘이 월요일이면 같은 주 일요일까지와 다음 주 일요일까지가 되고, 그다음 월요일은 too_far_ahead다", async () => {
+  it("경계 (B-7, 4주 뒤의 주까지): 오늘이 월요일(12-07)이면 4주 뒤 주의 일요일(2027-01-10)까지 되고, 그다음 월요일(01-11)은 too_far_ahead다. 2~3주 뒤도 된다", async () => {
     const monday = "2026-12-07";
 
-    expect(await remember("2026-12-20", "dinner", "skip", monday)).toEqual({
-      ok: true,
-    });
-    expect(await remember("2026-12-21", "lunch", "skip", monday)).toEqual({
+    for (const date of ["2026-12-14", "2026-12-23", "2027-01-10"]) {
+      expect(await remember(date, "dinner", "skip", monday)).toEqual({
+        ok: true,
+      });
+    }
+    expect(await remember("2027-01-11", "lunch", "skip", monday)).toEqual({
       ok: false,
       reason: "too_far_ahead",
+    });
+    // 여러 주에 걸친 기억은 주마다 읽힌다 (GET /api/weeks/{weekStart}/remembered-meals 그대로)
+    expect(await getRememberedMeals("2027-01-04", test.db)).toEqual([
+      {
+        date: "2027-01-10",
+        slot: "dinner",
+        kind: "skip",
+        unappliedReason: null,
+      },
+    ]);
+  });
+
+  it("경계 (B-7): 오늘이 일요일(12-06)이면 마지막 날은 4주 뒤 주의 일요일 2027-01-03 저녁이다", async () => {
+    expect(await remember("2027-01-03", "dinner", "eat_out")).toEqual({
+      ok: true,
     });
   });
 

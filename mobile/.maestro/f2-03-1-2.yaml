@@ -18,7 +18,7 @@ name: F2-03 1번 2번 처음 열면 오늘 주, 하루 합계, 다음 주
 - assertVisible:
     text: "월 30, 11월 30일 월요일, 기준 충족"
     selected: true
-- assertVisible: "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g"
+- assertVisible: "월 11.30, 1,685 kcal, 기준 충족, 기준 1,800 kcal, 단백질 165 g, 탄수 .*, 단백질 161 g, 지방 .*"
 - assertVisible: '점심, 소고기 안심 \+ 밥, 650 kcal, 단백질 53 g'
 - assertVisible: '저녁, 돼지 목살 구이 \+ 밥, .*'
 - takeScreenshot: f2-03-1-monday

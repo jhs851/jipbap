@@ -9,7 +9,7 @@ import "server-only";
  * - 반영(applyRememberedMeals)은 식단을 처음 만드는 두 길(새로 짜기 data/week-plan.ts, 일요일 초안 data/sunday-draft.ts)이
  *   같은 트랜잭션 안에서 부른다.
  */
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { rememberedMeals } from "../db/schema.ts";
@@ -112,6 +112,44 @@ export async function getRememberedMeals(
 }
 
 const SLOT_ORDER: readonly Slot[] = ["lunch", "snack", "dinner"];
+
+/** 한 주의 기억 묶음 (B-7). */
+export type RememberedWeek = { weekStart: string; meals: RememberedMeal[] };
+
+/**
+ * 오늘이 든 주부터 뒤의 기억 전부를 주마다 묶는다 (B-7, 4주 뒤의 주까지 기억하므로 앱이 "다른 주에도 기억해 둔 일정"을 알리는 데 쓴다,
+ * 화면 명세(v2) 22.5). 주 순서, 주 안은 getRememberedMeals와 같은 순서. 기억이 없는 주는 넣지 않는다.
+ */
+export async function getUpcomingRememberedMeals(
+  db: Database = getDb(),
+  overrides: RememberedMealOverrides = {},
+): Promise<RememberedWeek[]> {
+  const today = overrides.today ?? (await getToday());
+  const rows = await db
+    .select({
+      weekStart: rememberedMeals.weekStart,
+      date: rememberedMeals.date,
+      slot: rememberedMeals.slot,
+      kind: rememberedMeals.kind,
+      unappliedReason: rememberedMeals.unappliedReason,
+    })
+    .from(rememberedMeals)
+    .where(gte(rememberedMeals.weekStart, weekStartOf(today)));
+  const weeks = new Map<string, RememberedMeal[]>();
+  for (const { weekStart, ...meal } of rows) {
+    weeks.set(weekStart, [...(weeks.get(weekStart) ?? []), meal]);
+  }
+  return [...weeks.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([weekStart, meals]) => ({
+      weekStart,
+      meals: meals.sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot),
+      ),
+    }));
+}
 
 function atMeal(meal: MealRef) {
   return and(

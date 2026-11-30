@@ -237,7 +237,7 @@ async function resolveRequest(
       weekStart > weekStartOf(today) &&
       (await loadSavedWeek(tx, weekStart)) === null
     ) {
-      // 식단이 아직 없는 뒤 주: 기억해 두기 (v2 Q30 B). 다음 주보다 뒤면 rememberMealOut이 too_far_ahead로 거절한다
+      // 식단이 아직 없는 뒤 주: 기억해 두기 (v2 Q30 B). 4주 뒤의 주보다 뒤면 rememberMealOut이 too_far_ahead로 거절한다 (B-7)
       return { ok: true, action: { ...request, type: "remember_meal_out" } };
     }
   }

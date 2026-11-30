@@ -14,6 +14,7 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { shownMacros } from "../testing/shown-macros";
 import { showOptionsSheet } from "../ui/show-options-sheet";
 import type { RecipeFormToolbar } from "./recipe-form-toolbar";
 import { exampleIngredients, exampleRecipes } from "./testing/recipe-fixtures";
@@ -120,12 +121,12 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     expect(screen.getByRole("header", { name: "간식" })).toBeOnTheScreen();
     expect(
       screen.getByRole("button", {
-        name: "소고기 안심 + 밥, 소, 650 kcal, 단백질 53 g, 탄수, 지방 값 없음",
+        name: "소고기 안심 + 밥, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
       }),
     ).toBeOnTheScreen();
     expect(
       screen.getByRole("button", {
-        name: "셰이크 2스쿱 + 바나나, 340 kcal, 단백질 50 g, 탄수, 지방 값 없음",
+        name: "셰이크 2스쿱 + 바나나, 340 kcal, 탄수 값 없음, 단백질 50 g, 지방 값 없음",
       }),
     ).toBeOnTheScreen();
   });
@@ -135,7 +136,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await openList();
     expect(
       screen.getByRole("button", {
-        name: "제육볶음 + 밥, 비활성, 돼지, 700 kcal, 단백질 45 g, 탄수, 지방 값 없음",
+        name: "제육볶음 + 밥, 비활성, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
       }),
     ).toBeOnTheScreen();
 
@@ -146,7 +147,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await fireEvent.press(screen.getByRole("button", { name: "비활성화" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 비활성, 소, 650 kcal, 단백질 53 g, 탄수, 지방 값 없음",
+      name: "소고기 안심 + 밥, 비활성, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
     });
     expect(server.calls).toContain("PUT /api/recipes/11/active");
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
@@ -162,7 +163,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await fireEvent.press(screen.getByRole("button", { name: "다시 활성화" }));
 
     await screen.findByRole("button", {
-      name: "제육볶음 + 밥, 돼지, 700 kcal, 단백질 45 g, 탄수, 지방 값 없음",
+      name: "제육볶음 + 밥, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
     });
   });
 });
@@ -219,7 +220,7 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "테스트 닭다리, 닭, 700 kcal, 단백질 60 g, 탄수, 지방 값 없음",
+      name: "테스트 닭다리, 닭, 700 kcal, 탄수 값 없음, 단백질 60 g, 지방 값 없음",
     });
     expect(server.savedRecipeBodies[0]).toMatchObject({
       slot: "dinner",
@@ -248,7 +249,7 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 680 kcal, 단백질 53 g, 탄수, 지방 값 없음",
+      name: "소고기 안심 + 밥, 소, 680 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
     });
     // 수정에서는 슬롯을 보내지 않는다 (L2)
     expect(server.savedRecipeBodies[0]).not.toHaveProperty("slot");
@@ -473,10 +474,14 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await openList();
 
     const row = screen.getByTestId("recipe-11");
-    expect(within(row).getByText("탄수 39 g · 지방 33 g")).toBeOnTheScreen();
-    expect(within(row).getByText("추정")).toBeOnTheScreen();
+    // 22.1 C-1: 셋째 줄은 탄수 · 단백질 · 지방, 알약은 탄수·지방 추정
+    expect(
+      within(row).getByText(shownMacros("탄수 39 g · 단백질 53 g · 지방 33 g")),
+    ).toBeOnTheScreen();
+    expect(within(row).getByText("탄수·지방 추정")).toBeOnTheScreen();
+    expect(within(row).getByText("소 · 650 kcal")).toBeOnTheScreen();
     expect(row.props.accessibilityLabel).toBe(
-      "소고기 안심 + 밥, 소, 650 kcal, 단백질 53 g, 탄수 39 g, 지방 33 g, 추정값",
+      "소고기 안심 + 밥, 소, 650 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
     );
 
     await act(async () => router.push("/recipes/11"));
@@ -503,7 +508,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.changeText(formField("칼로리"), "660");
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 660 kcal, 단백질 53 g, 탄수 39 g, 지방 33 g, 추정값",
+      name: "소고기 안심 + 밥, 소, 660 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
     });
 
     await act(async () => router.push("/recipes/11"));
@@ -513,7 +518,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 660 kcal, 단백질 53 g, 탄수 45 g, 지방 30 g",
+      name: "소고기 안심 + 밥, 소, 660 kcal, 탄수 45 g, 단백질 53 g, 지방 30 g",
     });
     expect(server.savedRecipeBodies[1]).toMatchObject({
       carbG: "45",
@@ -529,7 +534,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 단백질 58 g, 탄수 0 g, 지방 20 g",
+      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 탄수 0 g, 단백질 58 g, 지방 20 g",
     });
 
     await act(async () => router.push("/recipes/21"));
@@ -539,7 +544,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 단백질 58 g, 탄수 값 없음, 지방 20 g",
+      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 탄수 값 없음, 단백질 58 g, 지방 20 g",
     });
   });
 
@@ -830,7 +835,7 @@ describe("F2-34 재료로 계산 (design-v2 15.2~15.4)", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 500 kcal, 단백질 33 g, 탄수 39 g, 지방 21 g",
+      name: "소고기 안심 + 밥, 소, 500 kcal, 탄수 39 g, 단백질 33 g, 지방 21 g",
     });
 
     // 다시 열면 빠짐 표시는 없다 (Q59 A)

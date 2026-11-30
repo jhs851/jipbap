@@ -3,7 +3,8 @@
  *
  * - 다음 주 식단이 아직 없을 때 대화로 말한 외식·스킵을 기억해 두었다가, 그 주 식단을 **처음** 만들 때
  *   (일요일 초안 B2-15, 또는 손으로 새로 짜기 B2-03) 그 칸을 외식·스킵으로 둔다.
- * - 기억해 둘 수 있는 것: 오늘 이후의 끼니, 이번 주와 다음 주까지 (po 판단 "다음 주까지만 기억"), 식단이 아직 없는 주, 치팅이 아닌 칸.
+ * - 기억해 둘 수 있는 것: 오늘 이후의 끼니, 오늘이 든 주부터 4주 뒤의 주까지 (B-7, 2026-11-30 결정 행의 가정. 전에는 다음 주까지),
+ *   식단이 아직 없는 주, 치팅이 아닌 칸.
  * - 기억은 대화 입력의 적용(B2-21)으로만 생긴다. 앱에서는 보고 지운다 (po 판단).
  * - 식단을 만들 때 반영한 일정은 지운다. 그때 치팅 칸이 돼 반영하지 못한 일정은 unappliedReason을 달아 남겨 두어
  *   앱이 알릴 수 있게 한다 (B2-32 3번). 지우는 것은 사람이다.
@@ -23,7 +24,7 @@ export type RememberedMeal = MealRef & {
  * 기억해 두기가 거절되는 사유.
  * - invalid_input: 날짜·끼니·kind의 모양이 틀림
  * - past_meal: 오늘보다 앞의 끼니다
- * - too_far_ahead: 다음 주보다 뒤의 주다 (다음 주까지만 기억)
+ * - too_far_ahead: 4주 뒤의 주보다 뒤다 (REMEMBER_WEEKS_AHEAD)
  * - plan_exists: 그 주에 이미 식단이 있다 (그때는 그 칸을 바로 외식·스킵으로 표시한다, 4.5)
  * - cheat_cell: 설정의 치팅 칸이다
  */
@@ -35,6 +36,14 @@ export const REMEMBER_REFUSALS = [
   "cheat_cell",
 ] as const;
 export type RememberRefusal = (typeof REMEMBER_REFUSALS)[number];
+
+/** 기억해 둘 수 있는 가장 먼 주: 오늘이 든 주에서 몇 주 뒤까지인가 (B-7 가정 4주. 오늘이 12-02면 12-28 주의 일요일 2027-01-03까지). */
+export const REMEMBER_WEEKS_AHEAD = 4;
+
+/** 기억해 둘 수 있는 마지막 주의 월요일. */
+export function lastRememberWeekStart(today: string): string {
+  return addDays(weekStartOf(today), 7 * REMEMBER_WEEKS_AHEAD);
+}
 
 export type RememberMealOutResult =
   | { ok: true }
@@ -52,8 +61,9 @@ export function rememberLockOf(
   settings: Pick<Settings, "cheatWeekday" | "cheatSlot">,
 ): Exclude<RememberRefusal, "invalid_input" | "plan_exists"> | null {
   if (target.date < today) return "past_meal";
-  const nextWeek = addDays(weekStartOf(today), 7);
-  if (weekStartOf(target.date) > nextWeek) return "too_far_ahead";
+  if (weekStartOf(target.date) > lastRememberWeekStart(today)) {
+    return "too_far_ahead";
+  }
   if (
     weekdayOf(target.date) === settings.cheatWeekday &&
     target.slot === settings.cheatSlot

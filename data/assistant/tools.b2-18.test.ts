@@ -293,15 +293,28 @@ describe("B2-19 8번 (v2 Q30 B): 식단이 없는 뒤 주의 외식·스킵은 �
     expect(await getRememberedMeals("2026-12-07", test.db)).toEqual([]);
   });
 
-  it("다음 주보다 뒤의 주는 too_far_ahead (다음 주까지만 기억), 다음 주의 치팅 칸은 cheat_cell", async () => {
+  it("4주 뒤의 주보다 뒤는 too_far_ahead (B-7: 4주 뒤의 주까지 기억), 다음 주의 치팅 칸은 cheat_cell", async () => {
     const far = previewOf(
       await runAssistantTool(
         "propose_mark_meal_out",
-        { date: "2026-12-16", slot: "dinner", kind: "eat_out" },
+        { date: "2027-01-06", slot: "dinner", kind: "eat_out" },
         context(),
       ),
     );
     expect(far.outcome).toEqual({ ok: false, reason: "too_far_ahead" });
+    // 경계: 4주 뒤의 주(12-28 주)는 기억해 두기 줄이다
+    const last = previewOf(
+      await runAssistantTool(
+        "propose_mark_meal_out",
+        { date: "2027-01-03", slot: "dinner", kind: "eat_out" },
+        context(),
+      ),
+    );
+    expect(last.outcome).toMatchObject({ ok: true });
+    expect(last.action).toMatchObject({
+      type: "remember_meal_out",
+      date: "2027-01-03",
+    });
     const cheat = previewOf(
       await runAssistantTool(
         "propose_mark_meal_out",

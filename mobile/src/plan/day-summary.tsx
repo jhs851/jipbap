@@ -12,13 +12,15 @@ import {
   dayStatusKindOf,
 } from "./day-status";
 import {
-  ESTIMATED_READER,
-  formatCarbFat,
+  CARB_FAT_ESTIMATED_LABEL,
+  CARB_FAT_ESTIMATED_READER,
   formatCarbFatReference,
   formatDayShort,
-  formatNutrition,
+  formatKcal,
   formatStandard,
   forReader,
+  macroLineForDisplay,
+  macroParts,
 } from "./plan-format";
 
 type DaySummaryProps = {
@@ -29,7 +31,8 @@ type DaySummaryProps = {
 };
 
 /**
- * 고른 하루 요약 (docs/design-v2.md 2.5, 13.2). 세 줄: 날짜와 하루 합계 / 상태 문구와 기준 / 탄수·지방과 참고값.
+ * 고른 하루 요약 (docs/design-v2.md 2.5, 13.2, 22.1). 세 줄: 날짜와 하루 칼로리 / 상태 문구와 기준 /
+ * 탄수·단백질·지방과 참고값. 셋째 줄 왼쪽이 넘치면 `·` 다음에서만 줄이 바뀐다.
  * 셋째 줄은 보여 주기만 한다: 상태 기호·상태색이 없고 참고값보다 많거나 적어도 모양이 같다 (판정은 칼로리·단백질만).
  * 합계와 판정은 서버 값 그대로다. 판정 제외인 날은 기준 글자를 두지 않는다.
  * 한 줄에 다 들어가지 않으면 오른쪽 덩어리가 아래 줄로 내려가 왼쪽 정렬, 글자 배율 1.5 이상이면 늘 네 줄.
@@ -47,15 +50,15 @@ export function DaySummary({
   const title = isToday
     ? `${formatDayShort(day.date)} · 오늘`
     : formatDayShort(day.date);
-  const totals = formatNutrition(day.verdict.kcal, day.verdict.proteinG);
+  const totals = formatKcal(day.verdict.kcal);
   const standardText =
     kind === "excluded"
       ? null
       : formatStandard(standard.dailyKcal, standard.dailyProteinG);
-  const carbFat = formatCarbFat(
+  const macros = macroParts(
     day.carbFat.carbG,
+    day.verdict.proteinG,
     day.carbFat.fatG,
-    "탄수 값 없음 · 지방 값 없음",
   );
   const reference =
     kind === "excluded"
@@ -66,8 +69,8 @@ export function DaySummary({
         );
   const readerParts = [title, totals, DAY_STATUS_READER[kind]];
   if (standardText !== null) readerParts.push(standardText);
-  readerParts.push(carbFat);
-  if (day.carbFat.estimated) readerParts.push(ESTIMATED_READER);
+  readerParts.push(...macros);
+  if (day.carbFat.estimated) readerParts.push(CARB_FAT_ESTIMATED_READER);
   if (reference !== null) readerParts.push(reference);
 
   return (
@@ -93,10 +96,15 @@ export function DaySummary({
       </View>
       <View style={[styles.line, stacked && styles.stacked]}>
         <View style={styles.carbFat}>
-          <Text style={[styles.carbFatText, { color: colors.inkMuted }]}>
-            {carbFat}
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.carbFatText, { color: colors.inkMuted }]}
+          >
+            {macroLineForDisplay(macros)}
           </Text>
-          {day.carbFat.estimated && <OutlinePill label="추정" />}
+          {day.carbFat.estimated && (
+            <OutlinePill label={CARB_FAT_ESTIMATED_LABEL} />
+          )}
         </View>
         {reference !== null && (
           <Text style={[styles.standard, { color: colors.inkMuted }]}>
@@ -125,7 +133,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
+    flexShrink: 1,
+    maxWidth: "100%",
     gap: space.xs,
   },
-  carbFatText: { ...font.subheadline, fontVariant: ["tabular-nums"] },
+  carbFatText: {
+    ...font.subheadline,
+    flexShrink: 1,
+    fontVariant: ["tabular-nums"],
+  },
 });

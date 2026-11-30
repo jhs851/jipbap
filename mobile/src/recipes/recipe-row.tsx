@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
 import {
-  ESTIMATED_READER,
-  formatCarbFat,
+  CARB_FAT_ESTIMATED_LABEL,
+  CARB_FAT_ESTIMATED_READER,
   forReader,
+  macroLineForDisplay,
+  macroParts,
 } from "../plan/plan-format";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -23,20 +25,20 @@ type RecipeRowProps = {
 };
 
 /**
- * 레시피 목록의 칸 (docs/design-v2.md 4.1, 13.3): 이름(비활성이면 inkMuted + 비활성 알약), 둘째 줄,
- * 셋째 줄 탄수·지방(+ 추정 알약), 오른쪽 chevron.right.
+ * 레시피 목록의 칸 (docs/design-v2.md 4.1, 13.3, 22.1): 이름(비활성이면 inkMuted + 비활성 알약),
+ * 둘째 줄 주 단백질·칼로리, 셋째 줄 탄수·단백질·지방(+ 탄수·지방 추정 알약), 오른쪽 chevron.right.
  * 칸 전체가 누르는 영역이고 누르면 수정 폼으로 밀어 들어간다.
  */
 export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
   const colors = useColors();
   const line = formatRecipeLine(recipe);
-  const carbFat = formatCarbFat(recipe.carbG, recipe.fatG, "탄수·지방 값 없음");
+  const macros = macroParts(recipe.carbG, recipe.proteinG, recipe.fatG);
   const label = [
     recipe.name,
     ...(recipe.isActive ? [] : ["비활성"]),
     line,
-    carbFat,
-    ...(recipe.carbFatEstimated ? [ESTIMATED_READER] : []),
+    ...macros,
+    ...(recipe.carbFatEstimated ? [CARB_FAT_ESTIMATED_READER] : []),
   ].join(", ");
   return (
     <Pressable
@@ -64,10 +66,15 @@ export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
         </View>
         <Text style={[styles.line, { color: colors.inkMuted }]}>{line}</Text>
         <View style={styles.carbFatLine}>
-          <Text style={[styles.line, { color: colors.inkMuted }]}>
-            {carbFat}
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.line, styles.shrink, { color: colors.inkMuted }]}
+          >
+            {macroLineForDisplay(macros)}
           </Text>
-          {recipe.carbFatEstimated && <OutlinePill label="추정" />}
+          {recipe.carbFatEstimated && (
+            <OutlinePill label={CARB_FAT_ESTIMATED_LABEL} />
+          )}
         </View>
       </View>
       <SfSymbol
@@ -97,6 +104,7 @@ const styles = StyleSheet.create({
   },
   name: { ...font.headline, flexShrink: 1 },
   line: { ...font.subheadline, fontVariant: ["tabular-nums"] },
+  shrink: { flexShrink: 1 },
   carbFatLine: {
     flexDirection: "row",
     alignItems: "center",

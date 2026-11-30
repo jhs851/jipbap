@@ -10,7 +10,7 @@ name: F2-10 1번 레시피 목록과 비활성화
 - extendedWaitUntil:
     visible: "활성 8 / 전체 8"
     timeout: 20000
-- assertVisible: '소고기 안심 \+ 밥, 소, 650 kcal, 단백질 53 g, .*'
+- assertVisible: '소고기 안심 \+ 밥, 소, 650 kcal, 탄수 .*, 단백질 53 g, 지방 .*'
 - scrollUntilVisible:
     element: "활성 7 / 전체 7"
     direction: DOWN

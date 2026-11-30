@@ -352,6 +352,18 @@ export type RememberedMealsResponse =
   | InvalidPathRejection
   | UnexpectedFailure;
 
+/**
+ * `GET /api/remembered-meals` 오늘이 든 주부터 뒤의 기억을 주마다 (B-7, 4.8). 기억이 없는 주는 없다.
+ * 앱은 "다른 주에도 기억해 둔 일정이 있습니다" 줄(화면 명세(v2) 22.5)에 쓴다.
+ */
+export type UpcomingRememberedMealsSuccess = ViewSuccess<
+  readonly { weekStart: string; meals: readonly RememberedMeal[] }[]
+>;
+
+export type UpcomingRememberedMealsResponse =
+  | UpcomingRememberedMealsSuccess
+  | UnexpectedFailure;
+
 /** `DELETE /api/remembered-meals/{date}/{slot}` (B2-31, 4.8). */
 export type ForgetRememberedMealResponse =
   | ForgetRememberedMealResult

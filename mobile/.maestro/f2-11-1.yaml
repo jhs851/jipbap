@@ -48,7 +48,7 @@ name: F2-11 1번 레시피 추가와 수정
     visible: '.*\+ 밥, .*'
     timeout: 20000
 - scrollUntilVisible:
-    element: "테스트 닭다리, 닭, 700 kcal, 단백질 60 g, 탄수, 지방 값 없음"
+    element: "테스트 닭다리, 닭, 700 kcal, 탄수 값 없음, 단백질 60 g, 지방 값 없음"
     direction: DOWN
 # 수정: 칼로리를 비우면 거절, 680이면 저장
 - scrollUntilVisible:

@@ -629,9 +629,9 @@ describe("B2-19 8번 (v2 Q30 B): 다음 주 식단이 없을 때는 기억해 �
     expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
   });
 
-  it("다음 주보다 뒤의 주는 too_far_ahead, 식단이 없는 이번 주는 no_plan(먼저 새로 짜기) 사유다", async () => {
+  it("4주 뒤의 주보다 뒤는 too_far_ahead (B-7), 식단이 없는 이번 주는 no_plan(먼저 새로 짜기) 사유다", async () => {
     const model = scriptedModel([
-      markOut("2026-12-16", "dinner", "eat_out"),
+      markOut("2027-01-04", "dinner", "eat_out"),
       markOut("2026-12-03", "dinner", "eat_out"),
     ]);
 
@@ -639,7 +639,7 @@ describe("B2-19 8번 (v2 Q30 B): 다음 주 식단이 없을 때는 기억해 �
 
     expect(result.lines).toEqual([]);
     expect(result.notes.map((note) => [note.reason, note.date])).toEqual([
-      ["too_far_ahead", "2026-12-16"],
+      ["too_far_ahead", "2027-01-04"],
       ["no_plan", "2026-12-03"],
     ]);
   });
