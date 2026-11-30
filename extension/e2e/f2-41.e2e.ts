@@ -520,7 +520,7 @@ test("묶음 옵션: 눌렀는데 골라지지 않으면 담기를 누르지 않
   expect(cart).toEqual([]);
 });
 
-test("묶음 옵션: 묶음을 고르면 수량이 1까지만 되는 상품 (2026-12-01 받은 HTML의 '수량더하기' disabled) → n/k가 2 이상이면(8개 = 4개 × 2) 칸이 1로 되돌아가 담지 않고 멈춘다", async ({
+test("묶음 옵션: 묶음을 고르면 수량이 1까지만 되는 상품 (2026-12-01 받은 HTML의 '수량더하기' disabled) → n/k가 2 이상이면(8개 = 4개 × 2) 담지 않고 멈춘다", async ({
   context,
   cart,
 }) => {
@@ -533,13 +533,33 @@ test("묶음 옵션: 묶음을 고르면 수량이 1까지만 되는 상품 (202
     ["!목살 수량이 8개로 들어가지 않아 담지 않았습니다."],
     { timeout: RUN_TIMEOUT },
   );
-  // 4개 묶음은 골랐지만(한도가 걸림) 담기는 누르지 않았다
+  // 4개 묶음은 골랐지만(한도가 걸림) 담기는 누르지 않았다. 넣기 전 한도 확인(isQuantityCapped)에서 멈추고, 넣었더라도 되돌아가 다시 읽기에서 멈춘다
   await expect(
     page
       .locator(".option-table-list__option--selected")
       .filter({ hasText: /^4개/ }),
   ).toHaveCount(1);
   await expect(page.getByRole("button", { name: "수량더하기" })).toBeDisabled();
+  await expect(page.locator('input[maxlength="6"]')).toHaveValue("1");
+  await expect(pressed(page)).toHaveCount(0);
+  expect(cart).toEqual([]);
+});
+
+test("묶음 옵션: 묶음을 고르면 '수량더하기'만 막히고 칸 값은 되돌리지 않는 상품 → 넣기 전에 한도로 보고 담기를 누르지 않고 멈춘다 (리더십 결정 2026-12-01)", async ({
+  context,
+  cart,
+}) => {
+  // 목살 510 g, 1개 58 g → 8개 → 4개 × 2. 4개를 고르면 값 1에서 "수량더하기" disabled (칸에 2를 넣으면 그대로 남는 상품)
+  await saveProduct("목살", product(FAKE_PRODUCT.bundleMaxOneKeepsValue), 58);
+  expect((await shoppingItem("목살")).coupangProduct?.fillQuantity).toBe(8);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    ["!목살 수량이 8개로 들어가지 않아 담지 않았습니다."],
+    { timeout: RUN_TIMEOUT },
+  );
+  await expect(page.getByRole("button", { name: "수량더하기" })).toBeDisabled();
+  // 2를 넣지 않았다 (넣었으면 이 상품은 2로 남는다)
   await expect(page.locator('input[maxlength="6"]')).toHaveValue("1");
   await expect(pressed(page)).toHaveCount(0);
   expect(cart).toEqual([]);

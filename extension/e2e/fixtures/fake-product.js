@@ -298,16 +298,24 @@ const bundleProducts = {
   9019: { names: ["1개", "2개"], mode: "option-click" },
   // 2개 이상 묶음을 고르면 수량이 1까지만 된다 (2026-12-01 받은 HTML: "4개"가 골라진 채 값 1, "수량더하기" disabled).
   // 이때 칸에 1보다 큰 값을 넣으면 0.1초 뒤 1로 되돌린다 (쿠팡이 한도를 이렇게 다루는지는 미확인. 확장이 되돌림을 읽고 멈추는지 본다)
-  9025: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: true },
+  9025: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: "revert" },
+  // 같지만 칸 값은 되돌리지 않는다: 2개 이상 묶음을 고르면 값이 1이 되고 "수량더하기"만 disabled, 2를 넣으면 2로 남는다
+  // (그대로 담기를 누르면 가짜 장바구니에 쌓인다. 확장이 "수량더하기" 상태로 한도를 보고 멈추는지 본다)
+  9026: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: "keep" },
 };
 
 const plusButton = Array.from(document.querySelectorAll("button")).find(
   (button) => button.textContent.trim() === "수량더하기",
 );
-/** 수량 칸의 한도 (null: 없음) */
+/** 수량 칸의 한도 (null: 없음). revertsOverMax: 한도보다 큰 값을 넣으면 되돌리나 */
 let quantityMax = null;
+let revertsOverMax = true;
 input.addEventListener("input", () => {
-  if (quantityMax !== null && Number(input.value) > quantityMax) {
+  if (
+    revertsOverMax &&
+    quantityMax !== null &&
+    Number(input.value) > quantityMax
+  ) {
     setTimeout(() => {
       input.value = String(quantityMax);
     }, 100);
@@ -327,9 +335,12 @@ if (bundleProduct !== undefined) {
       bundleProduct.names,
       opt ?? bundleProduct.names[0],
       bundleProduct.mode,
-      bundleProduct.bundleMaxOne
-        ? (name) => limitQuantity(name === "1개" ? null : 1)
-        : undefined,
+      bundleProduct.bundleMaxOne === undefined
+        ? undefined
+        : (name) => {
+            revertsOverMax = bundleProduct.bundleMaxOne === "revert";
+            limitQuantity(name === "1개" ? null : 1);
+          },
     );
   };
   if (bundleProduct.lateMs === undefined) build();
