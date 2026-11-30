@@ -155,6 +155,7 @@ describe("B2-18 1번: 도구 목록과 부르는 기존 함수", () => {
       "propose_update_settings",
       "propose_update_carb_fat_standard",
       "propose_set_disliked_ingredients",
+      "propose_update_rating_reminders",
       "propose_set_staple",
       "propose_update_ingredient",
       "propose_update_recipe",
@@ -171,11 +172,13 @@ describe("B2-18 1번: 도구 목록과 부르는 기존 함수", () => {
 
   it("Claude에 보낼 정의는 strict이고, 스키마가 strict 규칙(추가 항목 없음, 숫자 범위 없음)을 지킨다", () => {
     const tools = claudeAssistantTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(15);
     for (const tool of tools) {
       // 설정·레시피 도구(B2-29)는 strict를 끈다: 요청 하나의 strict 도구에 null·union 항목은 16개까지다
       expect(tool.strict).toBe(
-        !tool.name.match(/settings|carb_fat|disliked|staple|ingredient|recipe/),
+        !tool.name.match(
+          /settings|carb_fat|disliked|staple|ingredient|recipe|reminders/,
+        ),
       );
       expect(tool.input_schema.type).toBe("object");
       expect(tool.input_schema.additionalProperties).toBe(false);

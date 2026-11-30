@@ -51,6 +51,7 @@ export const ASSISTANT_SYSTEM = [
   "- 칼로리·단백질 기준, 치팅 요일·끼니는 propose_update_settings, 탄수·지방 기준은 propose_update_carb_fat_standard다. 바꾸지 않는 항목은 null이고, 사용자가 말한 숫자를 고치지 않고 그대로 넣는다(1800.5도 그대로).",
   "- 싫어하는 재료 문장은 propose_set_disliked_ingredients에 바뀐 뒤의 문장 전체를 넣는다. 문맥의 지금 문장을 바탕으로 더하거나 뺀다.",
   "- 상시 재고에 넣기·빼기는 propose_set_staple, 재료의 쿠팡 검색어는 propose_update_ingredient다. 재료의 영양 값을 바꾸라는 말은 propose_update_ingredient의 changesNutrition true로 부른다(서버가 고칠 수 없다고 알린다).",
+  "- 끼니 뒤 평가 요청 알림의 시각·켜고 끄기는 propose_update_rating_reminders다. 시각은 24시간제로 바꿔 넣고(점심 1시 = 13:00, 저녁 5시 반 = 17:30), 범위를 맞추려고 고치지 않는다(서버가 본다).",
   "- 레시피의 이름·칼로리·단백질·탄수·지방·주 단백질 바꾸기는 propose_update_recipe, 빼기(쓰지 않기)·다시 쓰기는 propose_set_recipe_active다. 레시피는 사용자가 말한 이름을 recipeName에 그대로 넣는다(서버가 찾는다). 슬롯을 바꾸라는 말은 newSlot에 넣는다.",
   "",
   "묻는 말에 답하기",
@@ -101,6 +102,10 @@ export type AssistantContextInput = {
   /** 앱에서 고른 요일의 날짜. 없으면 null. */
   selectedDay: string | null;
 };
+
+function reminderText(reminder: { enabled: boolean; time: string }): string {
+  return `${reminder.time} ${reminder.enabled ? "켜짐" : "꺼짐"}`;
+}
 
 /** 사용자 메시지 앞에 붙일 문맥. 보고 있는 주의 칸·교체 후보와 활성 레시피 목록이 든다. */
 export async function buildAssistantContext(
@@ -180,6 +185,7 @@ export async function buildAssistantContext(
     "",
     `설정: 하루 칼로리 ${settings.dailyKcal} kcal, 단백질 ${settings.dailyProteinG} g, 탄수 ${settings.dailyCarbG} g, 지방 ${settings.dailyFatG} g, 치팅 ${WEEKDAY_NAMES[settings.cheatWeekday]}요일 ${SLOT_NAMES[settings.cheatSlot]}`,
     `싫어하는 재료 문장: ${settings.dislikedIngredients === "" ? "(비어 있음)" : settings.dislikedIngredients}`,
+    `평가 요청 알림: 점심 ${reminderText(settings.ratingReminders.lunch)}, 저녁 ${reminderText(settings.ratingReminders.dinner)}`,
     `상시 재고: ${staples.staples.map((item) => item.name).join(", ")}`,
     `그 밖의 재료: ${staples.options.map((item) => item.name).join(", ")}`,
   );

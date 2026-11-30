@@ -245,6 +245,20 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
     }),
   }),
   defineTool({
+    name: "propose_update_rating_reminders",
+    strict: false,
+    description: `끼니 뒤 평가 요청 알림의 켜짐(enabled)과 시각(time)을 바꾸는 줄을 만든다 (기존 saveRatingReminders). 바꾸지 않는 항목은 null. 시각은 24시간제 "HH:MM"로 넣는다: 점심 1시 = "13:00", 점심 10시 = "10:00", 저녁 9시 반 = "21:30", 저녁 5시 반 = "17:30", 1시 15분 = "13:15". 범위와 30분 단위는 고치지 말고 서버에 맡긴다(점심 11:00~16:00, 저녁 18:00~23:30, 30분 단위, 벗어나면 서버가 사유로 돌려준다). 알림을 끄라는 말은 enabled false이고 시각은 null(꺼도 시각은 남는다). ${COMMON_NOTE}`,
+    input: z
+      .object({
+        lunchEnabled: z.boolean().nullable(),
+        lunchTime: z.string().nullable(),
+        dinnerEnabled: z.boolean().nullable(),
+        dinnerTime: z.string().nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "update_rating_reminders", ...input }),
+  }),
+  defineTool({
     name: "propose_set_staple",
     strict: false,
     description: `재료를 상시 재고에 넣거나(isStaple true) 빼는(false) 줄을 만든다 (기존 setStapleIngredient). 재료는 이름으로 말한다. 김치·다진마늘·고추장·올리브유·소금·후추는 뺄 수 없다(not_removable). ${COMMON_NOTE}`,

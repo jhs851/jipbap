@@ -7,7 +7,12 @@ import {
   isResolvedAction,
 } from "../../domain/assistant-action.ts";
 import { getRecipeEditView, setRecipeActive } from "../recipes.ts";
-import { getSettings, getSettingsView, saveSettings } from "../settings.ts";
+import {
+  getSettings,
+  getSettingsView,
+  saveRatingReminders,
+  saveSettings,
+} from "../settings.ts";
 import { getStapleSettingsView } from "../staples.ts";
 import {
   createSeededDatabase,
@@ -553,5 +558,147 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
         fieldErrors: null,
       },
     ]);
+  });
+});
+
+describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
+  const reminders = (input: Record<string, unknown>) =>
+    runAssistantTool(
+      "propose_update_rating_reminders",
+      {
+        lunchEnabled: null,
+        lunchTime: null,
+        dinnerEnabled: null,
+        dinnerTime: null,
+        ...input,
+      },
+      context(),
+    );
+
+  it('"점심 평가 알림 1시로"(13:00)는 점심 시각 14:00 → 13:00 줄, "저녁 평가 알림 꺼 줘"는 저녁 켜짐 true → false 줄 (시각은 그대로)', async () => {
+    const lunch = previewOf(await reminders({ lunchTime: "13:00" }));
+    expect(lunch.outcome).toMatchObject({ ok: true });
+    expect(lunch.fields).toEqual([
+      { field: "lunch.time", before: "14:00", after: "13:00" },
+    ]);
+    const off = previewOf(await reminders({ dinnerEnabled: false }));
+    expect(off.fields).toEqual([
+      { field: "dinner.enabled", before: true, after: false },
+    ]);
+    // 미리 보기는 저장하지 않는다
+    expect((await getSettingsView(test.db)).ratingReminders).toEqual({
+      lunch: { enabled: true, time: "14:00" },
+      dinner: { enabled: true, time: "21:00" },
+    });
+  });
+
+  it('범위 밖이거나 30분 단위가 아니면 줄 대신 B2-35 3번 사유: "점심 알림 10시로"(10:00)·"저녁 알림 5시 반으로"(17:30)는 out_of_range, "점심 1시 15분"(13:15)은 not_on_step. 경계 11:00·16:00·18:00·23:30은 줄', async () => {
+    for (const [input, field, code] of [
+      [{ lunchTime: "10:00" }, "lunch.time", "out_of_range"],
+      [{ lunchTime: "16:30" }, "lunch.time", "out_of_range"],
+      [{ dinnerTime: "17:30" }, "dinner.time", "out_of_range"],
+      [{ lunchTime: "13:15" }, "lunch.time", "not_on_step"],
+      [{ dinnerTime: "25:00" }, "dinner.time", "invalid_time"],
+    ] as const) {
+      expect(previewOf(await reminders(input)).outcome).toEqual({
+        ok: false,
+        reason: "invalid_input",
+        errors: [{ field, code }],
+      });
+    }
+    for (const input of [
+      { lunchTime: "11:00" },
+      { lunchTime: "16:00" },
+      { dinnerTime: "18:00" },
+      { dinnerTime: "23:30" },
+    ]) {
+      expect(previewOf(await reminders(input)).outcome).toMatchObject({
+        ok: true,
+      });
+    }
+  });
+
+  it("지금 값과 같으면(점심 14:00) already_set, 꺼진 알림을 끄라면 already_set", async () => {
+    expect(previewOf(await reminders({ lunchTime: "14:00" })).outcome).toEqual({
+      ok: false,
+      reason: "already_set",
+    });
+    await saveRatingReminders(
+      {
+        lunch: { enabled: true, time: "14:00" },
+        dinner: { enabled: false, time: "21:00" },
+      },
+      test.db,
+    );
+    expect(
+      previewOf(await reminders({ dinnerEnabled: false })).outcome,
+    ).toEqual({ ok: false, reason: "already_set" });
+  });
+
+  const LUNCH_13: Call = {
+    name: "propose_update_rating_reminders",
+    input: {
+      lunchEnabled: null,
+      lunchTime: "13:00",
+      dinnerEnabled: null,
+      dinnerTime: null,
+    },
+  };
+
+  it("문장 흐름과 적용: 줄을 적용하면 B2-35로 읽은 값이 바뀌고, 다른 설정은 그대로다. 사유는 fieldErrors로 온다", async () => {
+    const proposal = await propose(LUNCH_13);
+    const lines = proposal.lines.map((line) => {
+      const { action, basis } = line.preview;
+      if (!isResolvedAction(action) || basis === null) throw new Error("줄");
+      return { action, basis };
+    });
+    expect(lines).toHaveLength(1);
+    expect(
+      await applyAssistantActions(lines, { today: TODAY }, test.db),
+    ).toEqual({ ok: true, applied: 1 });
+    const view = await getSettingsView(test.db);
+    expect(view.ratingReminders).toEqual({
+      lunch: { enabled: true, time: "13:00" },
+      dinner: { enabled: true, time: "21:00" },
+    });
+    expect(view.dailyKcal).toBe(1800);
+
+    const refused = await propose({
+      ...LUNCH_13,
+      input: { ...LUNCH_13.input, lunchTime: null, dinnerTime: "17:30" },
+    });
+    expect(refused.lines).toEqual([]);
+    expect(refused.notes).toMatchObject([
+      {
+        reason: "invalid_input",
+        fieldErrors: [{ field: "dinner.time", code: "out_of_range" }],
+      },
+    ]);
+  });
+
+  it("B2-21 11번: 목록을 받은 뒤 설정 화면에서 알림 시각을 바꾸면 changed_since_proposal이고 화면 값을 덮어쓰지 않는다", async () => {
+    const proposal = await propose(LUNCH_13);
+    const lines = proposal.lines.map((line) => {
+      const { action, basis } = line.preview;
+      if (!isResolvedAction(action) || basis === null) throw new Error("줄");
+      return { action, basis };
+    });
+    await saveRatingReminders(
+      {
+        lunch: { enabled: true, time: "15:00" },
+        dinner: { enabled: true, time: "21:00" },
+      },
+      test.db,
+    );
+    expect(
+      await applyAssistantActions(lines, { today: TODAY }, test.db),
+    ).toEqual({
+      ok: false,
+      reason: "rejected",
+      rejected: [{ index: 0, reason: "changed_since_proposal" }],
+    });
+    expect((await getSettingsView(test.db)).ratingReminders.lunch.time).toBe(
+      "15:00",
+    );
   });
 });

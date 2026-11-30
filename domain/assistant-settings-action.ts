@@ -9,11 +9,16 @@
  * - set_ingredient_query → setIngredientCoupangQuery (재료의 쿠팡 검색어, SPEC 6장-3)
  * - update_recipe → updateRecipe (레시피 수정. 재료 줄은 지금 그대로)
  * - set_recipe_active → setRecipeActive (비활성화·다시 활성화)
+ * - save_rating_reminders → saveRatingReminders (평가 요청 알림의 켜짐·시각, B2-29 4번, B2-35)
  *
  * AI는 이름(레시피·재료)과 바꿀 값만 말하고, 서버가 미리 보기 때 이름을 찾고 지금 값과 합친다 (SettingsActionRequest).
  */
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
+import type {
+  RatingReminders,
+  SaveRatingRemindersResult,
+} from "./rating-reminder.ts";
 import type { MainProtein, Slot } from "./recipe.ts";
 import type {
   SetRecipeActiveResult,
@@ -54,7 +59,8 @@ export type SettingsAction =
   | { type: "set_staple"; ingredientId: number; isStaple: boolean }
   | { type: "set_ingredient_query"; ingredientId: number; coupangQuery: string }
   | { type: "update_recipe"; recipeId: number; input: RecipeEditInput }
-  | { type: "set_recipe_active"; recipeId: number; isActive: boolean };
+  | { type: "set_recipe_active"; recipeId: number; isActive: boolean }
+  | { type: "save_rating_reminders"; ratingReminders: RatingReminders };
 
 export type SettingsActionType = SettingsAction["type"];
 
@@ -66,6 +72,7 @@ export const SETTINGS_ACTION_TYPES = [
   "set_ingredient_query",
   "update_recipe",
   "set_recipe_active",
+  "save_rating_reminders",
 ] as const satisfies readonly SettingsActionType[];
 
 /** 레시피 수정에서 바꿀 값. null은 그대로. */
@@ -83,6 +90,7 @@ export type RecipeChanges = {
  * - update_settings·update_carb_fat_standard: null은 그대로. 합친 값이 지금 값과 같으면 already_set.
  * - *_by_name: 이름(공백·대소문자 무시)으로 찾는다. 하나도 없으면 recipe_not_found·ingredient_not_found,
  *   여럿이면 recipe_ambiguous(맞는 이름 목록과 함께). slot을 주면 그 끼니에서만 찾는다.
+ * - update_rating_reminders: null은 그대로. 시각은 "HH:MM"(24시간제) 그대로이고 범위·30분 단위 검사는 saveRatingReminders가 한다.
  * - update_ingredient의 changesNutrition이 참이면 ingredient_nutrition_locked (기존 재료의 영양 값은 고칠 수 없음, Q58 B).
  */
 export type SettingsActionRequest =
@@ -118,6 +126,13 @@ export type SettingsActionRequest =
       recipeName: string;
       slot: Slot | null;
       isActive: boolean;
+    }
+  | {
+      type: "update_rating_reminders";
+      lunchEnabled: boolean | null;
+      lunchTime: string | null;
+      dinnerEnabled: boolean | null;
+      dinnerTime: string | null;
     };
 
 /**
@@ -145,6 +160,7 @@ export type SettingsActionOutcome =
   | SetIngredientQueryResult
   | UpdateRecipeResult
   | SetRecipeActiveResult
+  | SaveRatingRemindersResult
   | { ok: false; reason: SettingsActionRefusal }
   | { ok: false; reason: "recipe_ambiguous"; candidates: RecipeCandidate[] };
 

@@ -33,6 +33,7 @@ import {
   getSettingsView,
   saveCarbFatStandard,
   saveDislikedIngredients,
+  saveRatingReminders,
   saveSettings,
 } from "../settings.ts";
 import { setStapleIngredient } from "../staples.ts";
@@ -50,6 +51,7 @@ const SETTINGS_REQUEST_TYPES: readonly string[] = [
   "update_ingredient",
   "update_recipe_by_name",
   "set_recipe_active_by_name",
+  "update_rating_reminders",
   ...SETTINGS_ACTION_TYPES,
 ];
 
@@ -102,6 +104,8 @@ export async function runSettingsAction(
         { recipeId: action.recipeId, isActive: action.isActive },
         tx,
       );
+    case "save_rating_reminders":
+      return saveRatingReminders(action.ratingReminders, tx);
   }
 }
 
@@ -186,6 +190,15 @@ export async function loadSettingsState(
         (item) => item.id === action.recipeId,
       );
       return { isActive: row?.isActive ?? null };
+    }
+    case "save_rating_reminders": {
+      const { lunch, dinner } = (await getSettingsView(tx)).ratingReminders;
+      return {
+        "lunch.enabled": lunch.enabled,
+        "lunch.time": lunch.time,
+        "dinner.enabled": dinner.enabled,
+        "dinner.time": dinner.time,
+      };
     }
   }
 }
@@ -336,6 +349,23 @@ export async function resolveSettingsRequest(
       };
       break;
     }
+    case "update_rating_reminders": {
+      const { lunch, dinner } = (await getSettingsView(tx)).ratingReminders;
+      action = {
+        type: "save_rating_reminders",
+        ratingReminders: {
+          lunch: {
+            enabled: request.lunchEnabled ?? lunch.enabled,
+            time: request.lunchTime ?? lunch.time,
+          },
+          dinner: {
+            enabled: request.dinnerEnabled ?? dinner.enabled,
+            time: request.dinnerTime ?? dinner.time,
+          },
+        },
+      };
+      break;
+    }
     default:
       action = request;
   }
@@ -378,5 +408,14 @@ function targetStateOf(action: SettingsAction): Record<string, Value> | null {
       };
     case "set_recipe_active":
       return { isActive: action.isActive };
+    case "save_rating_reminders": {
+      const { lunch, dinner } = action.ratingReminders;
+      return {
+        "lunch.enabled": lunch.enabled,
+        "lunch.time": lunch.time,
+        "dinner.enabled": dinner.enabled,
+        "dinner.time": dinner.time,
+      };
+    }
   }
 }

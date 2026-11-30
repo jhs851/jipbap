@@ -196,6 +196,9 @@ function targetKey(request: AssistantActionRequest): string {
       return `active ${request.recipeName} ${request.slot}`;
     case "set_recipe_active":
       return `active #${request.recipeId}`;
+    case "update_rating_reminders":
+    case "save_rating_reminders":
+      return "rating_reminders";
   }
 }
 

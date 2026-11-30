@@ -62,6 +62,18 @@ const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("save_disliked_ingredients"), text: z.string() })
     .strict(),
+  // 평가 요청 알림 (B2-29 4번). 시각의 모양·범위는 saveRatingReminders가 다시 검사한다.
+  z
+    .object({
+      type: z.literal("save_rating_reminders"),
+      ratingReminders: z
+        .object({
+          lunch: z.object({ enabled: z.boolean(), time: z.string() }).strict(),
+          dinner: z.object({ enabled: z.boolean(), time: z.string() }).strict(),
+        })
+        .strict(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("set_staple"),
