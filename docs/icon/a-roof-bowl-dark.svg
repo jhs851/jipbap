@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 A 어두운 모양. 바탕 surface(어두운) #1C1C1E, 앞 모양 accent(어두운) #A5B4FC. 출처: docs/design-v2.md 1.4 -->
+  <rect width="1024" height="1024" fill="#1C1C1E"/>
+  <polyline points="262,430 512,210 762,430" fill="none" stroke="#A5B4FC" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M242 540 H782 A270 270 0 0 1 242 540 Z" fill="#A5B4FC"/>
+  <rect x="432" y="800" width="160" height="48" rx="24" fill="#A5B4FC"/>
+</svg>

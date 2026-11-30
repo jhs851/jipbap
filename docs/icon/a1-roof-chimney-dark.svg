@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 최종 (심바 선택 2026-11-30). 방향 A1 "채운 지붕 + 굴뚝 + 밥그릇" 어두운. 바탕 surface(어두운) #1C1C1E, 앞 모양 accent(어두운) #A5B4FC -->
+  <rect width="1024" height="1024" fill="#1C1C1E"/>
+  <rect x="628" y="200" width="72" height="150" rx="16" fill="#A5B4FC"/>
+  <polygon points="252,430 512,206 772,430" fill="#A5B4FC" stroke="#A5B4FC" stroke-width="40" stroke-linejoin="round"/>
+  <path d="M242 560 H782 A270 270 0 0 1 242 560 Z" fill="#A5B4FC"/>
+  <rect x="432" y="820" width="160" height="48" rx="24" fill="#A5B4FC"/>
+</svg>

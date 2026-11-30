@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 844 844" width="844" height="844">
+  <!-- 스플래시 미리보기: 가운데 390 × 844 화면, 가운데 모양 폭 200 (imageWidth 200) -->
+  <rect width="844" height="844" fill="#8E8E93"/>
+  <rect x="227" width="390" height="844" fill="#3D4CC2"/>
+  <g transform="translate(322.0 322.0) scale(0.2849) translate(-161 -176)">
+  <rect x="628" y="200" width="72" height="150" rx="16" fill="#FFFFFF"/>
+  <polygon points="252,430 512,206 772,430" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="40" stroke-linejoin="round"/>
+  <path d="M242 560 H782 A270 270 0 0 1 242 560 Z" fill="#FFFFFF"/>
+  <rect x="432" y="820" width="160" height="48" rx="24" fill="#FFFFFF"/>
+  </g>
+</svg>

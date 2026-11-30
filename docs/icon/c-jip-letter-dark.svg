@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 C 어두운 모양. 바탕 #1C1C1E, 글자 #A5B4FC -->
+  <rect width="1024" height="1024" fill="#1C1C1E"/>
+  <text x="512" y="700" text-anchor="middle" font-family="Apple SD Gothic Neo, AppleSDGothicNeo-Heavy, sans-serif" font-weight="800" font-size="560" fill="#A5B4FC">집</text>
+</svg>

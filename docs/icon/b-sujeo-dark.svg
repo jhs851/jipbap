@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 B 어두운 모양. 바탕 surface(어두운) #1C1C1E, 앞 모양 accent(어두운) #A5B4FC -->
+  <rect width="1024" height="1024" fill="#1C1C1E"/>
+  <g transform="rotate(-12 512 512)">
+    <g fill="#A5B4FC">
+      <ellipse cx="390" cy="330" rx="120" ry="160"/>
+      <rect x="362" y="450" width="56" height="420" rx="28"/>
+    </g>
+    <g fill="#A5B4FC">
+      <rect x="600" y="170" width="48" height="700" rx="24"/>
+      <rect x="690" y="170" width="48" height="700" rx="24"/>
+    </g>
+  </g>
+</svg>

@@ -468,6 +468,14 @@ v1 때(5, 11)와 달라진 것만 적는다.
 
 **적용한 곳.** `docs/design-v2.md` 20장, 시안 `docs/stitch-export/v2-ext-panel-light.png`. 시안 도구는 데스크톱 화면을 요청해도 이 프로젝트의 아이폰 화면 틀 안에 그렸다. 판 내용만 잘라 참고로 쓰고 자리는 글로 정했다.
 
+#### 32. 2026년 iOS 앱 아이콘: 층 아이콘(Icon Composer)과 PNG 세 벌 (2026-11-30)
+
+**무엇인가.** iOS 26부터 앱 아이콘은 배경 층 + 앞 층으로 만들고, 시스템이 유리 효과(반사, 굴절)를 붙인다. 층 아이콘은 Apple의 Icon Composer로 만든다. 홈 화면은 기본·어두운·맑은·색조 모양으로 바꿔 볼 수 있어, 아이콘도 모양마다 보이는 법을 정해야 한다 (HIG App icons, 개정 2026-10-28).
+
+**이 프로젝트에서.** Icon Composer는 macOS Tahoe 26.4가 필요한데 이 맥은 올릴 수 없다. 그래서 Expo의 다른 길인 **PNG 세 벌(light·dark·tinted)**을 고르고, PNG를 받으면 시스템이 앞·뒤 층으로 나눈다는 점을 살려 "큰 단순한 모양" 방향만 제안했다. 웹으로 치면 favicon 대신 manifest의 여러 크기·모양 아이콘을 주는 것과 비슷하고, 다른 점은 시스템이 효과와 색조를 입힌다는 것이다. 색은 새로 만들지 않고 앱 토큰(`accent`, `surface`)을 썼다.
+
+**적용한 곳.** `docs/design-direction-v2.md` I절, `docs/icon/*.svg`, 미리보기 `docs/stitch-export/icon-preview/`.
+
 #### v2 상세 명세 출처
 
 - Expo, Native tabs (2026-11-10): `tintColor`, `NativeTabs.BottomAccessory`, 탭 다시 누르기(`disablePopToTop`, `disableScrollToTop`), iOS 18 이하에서만 듣는 바탕색. https://docs.expo.dev/router/advanced/native-tabs/

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 B "수저(숟가락 + 젓가락)" 기본 모양. 바탕 accent(밝은) #3D4CC2, 앞 모양 #FFFFFF. 출처: docs/design-v2.md 1.4 -->
+  <rect width="1024" height="1024" fill="#3D4CC2"/>
+  <g transform="rotate(-12 512 512)">
+    <g fill="#FFFFFF">
+      <ellipse cx="390" cy="330" rx="120" ry="160"/>
+      <rect x="362" y="450" width="56" height="420" rx="28"/>
+    </g>
+    <g fill="#FFFFFF">
+      <rect x="600" y="170" width="48" height="700" rx="24"/>
+      <rect x="690" y="170" width="48" height="700" rx="24"/>
+    </g>
+  </g>
+</svg>

@@ -470,3 +470,144 @@ v1의 일요일 5분은 "직접 짠다"였다. v2는 "AI가 짜 둔 것을 확�
 - Expo, Widgets (`expo-widgets`, 참조 v58.0.0). https://docs.expo.dev/versions/latest/sdk/widgets/
 - Expo, Symbols (`expo-symbols`, SDK 58). https://docs.expo.dev/versions/latest/sdk/symbols/
 - Victor Yocco, "Designing For Agentic AI: Practical UX Patterns For Control, Consent, And Accountability", Smashing Magazine, 2026-02-11. https://smashingmagazine.com/2026/02/designing-agentic-ai-practical-ux-patterns/
+
+---
+
+## I. 앱 아이콘 (방향 제안, 2026-11-30, 심바 컨펌 전)
+
+TEAM.md 2단계 규칙대로 방향 3개를 제안한다. **컨펌 전에는 최종 파일(1024 PNG 세 벌, app.json 연결)을 만들지 않는다.** 지금 앱에는 아이콘이 설정돼 있지 않다 (`mobile/app.json`에 `icon` 없음, Expo 기본 아이콘).
+
+### I.1 2026년 iOS 아이콘 요구사항 (조사일 2026-11-30)
+
+| 항목 | 내용 | 출처 |
+|---|---|---|
+| 크기와 모양 | 1024 × 1024 정사각형. **모서리를 둥글게 깎지 않고 투명한 곳 없이 꽉 채운다.** 둥근 모서리는 시스템이 깎는다 | HIG App icons (개정 2026-10-28) 명세 표, Expo App icons (2026-11-02) |
+| 모양(appearance) 6가지 | 기본, 어두운, 맑은 밝은·어두운(clear), 색조 밝은·어두운(tinted). 주지 않은 모양은 시스템이 만든다. 모양마다 핵심 그림은 같게 둔다 | HIG App icons "Appearances" |
+| 층(layer) 아이콘과 Liquid Glass | iOS 26부터 배경 층 + 앞 층들로 만든 아이콘에 유리 효과(반사, 굴절, 반투명)가 붙는다. 층 아이콘은 Apple의 Icon Composer로 만든다. **그림 한 장(PNG)을 주면 시스템이 앞·뒤 두 층으로 나눠 효과를 붙인다.** 이때 큰 단순한 모양에만 효과가 붙고 글자·가는 선에는 붙지 않는다 | HIG App icons "Layer design", "Icon formats" |
+| Icon Composer | Xcode에 들어 있고 따로 내려받을 수도 있다. **macOS Tahoe 26.4 이상이 필요하다.** 결과는 `.icon` 폴더 | Apple Icon Composer 페이지 |
+| 이 맥의 사정 | 이 맥은 macOS 15.8.2이고 Tahoe를 올릴 수 없다 (decisions.md 140행). **그래서 이 맥에서는 Icon Composer를 쓸 수 없다.** | `sw_vers` 확인 (2026-11-30) |
+| Expo SDK 58에서 넣는 법 | ① PNG: `ios.icon`을 `{ "light": "…png", "dark": "…png", "tinted": "…png" }`로 (위쪽 `icon`보다 우선) ② Icon Composer: `ios.icon`에 `.icon` 폴더 경로 (SDK 54 이상. 어두운 모양은 Icon Composer 안에서 정한다). 둘 다 1024 정사각형 기준이고, 나머지 크기는 빌드가 만든다 | Expo App icons (2026-11-02) |
+| 디자인 원칙 | 단순한 모양 몇 개, 단색이나 그라데이션 바탕, 겹치는 채운 모양. **글자는 꼭 필요할 때만**(첫 글자 같은 기억 장치는 괜찮다), 사진·UI 부품 흉내는 피하고, 아주 가는 선과 날카로운 모서리는 작은 크기에서 뭉개진다. 반사·그림자·흐림은 넣지 않는다 (시스템이 한다) | HIG App icons "Design", "Visual effects" |
+| 작은 크기 | 시스템이 줄여서 설정·알림·검색·위젯 쪽에 쓴다 (따로 그리지 않는다). 알림 옆 아이콘은 약 20pt | HIG App icons 명세 표 아래 |
+
+- **이 프로젝트의 길 (추천)**: **PNG 세 벌(기본·어두운·색조)을 `ios.icon`의 `light`·`dark`·`tinted`로** 넣는다. 이유: 이 맥에서 Icon Composer를 쓸 수 없고, 고른 방향들이 큰 단순한 모양이라 시스템이 PNG를 나눠도 유리 효과가 잘 붙는다. Tahoe가 되는 맥이 생기면 같은 SVG를 Icon Composer로 옮겨 층 아이콘으로 바꿀 수 있다 (SVG를 그대로 쓴다).
+- 색조(tinted) PNG의 정확한 규칙(회색조인지, 바탕이 검정이어야 하는지)은 Expo 문서에 적혀 있지 않다 (**미확인**). 시안은 Apple의 iOS 18 때 안내(회색조 그림, 시스템이 색을 입힘)를 따라 검정 바탕 + 흰·밝은 회색으로 그렸다. fe가 TestFlight 빌드에서 색조 모양을 실제로 보고 알린다.
+
+### I.2 색 (토큰에서)
+
+인라인 색을 새로 만들지 않고 `docs/design-v2.md` 1.4의 토큰을 쓴다.
+
+| 모양 | 바탕 | 앞 모양 | 토큰 |
+|---|---|---|---|
+| 기본 | `#3D4CC2` | `#FFFFFF` | 밝은 벌의 `accent` / `onAccent` (대비 7.0, 1.4) |
+| 어두운 | `#1C1C1E` | `#A5B4FC` | 어두운 벌의 `surface` / `accent` (대비 8.5, 1.4) |
+| 색조 | `#000000` | `#FFFFFF`, `#D9D9D9` | 시스템이 다시 칠하는 회색조 (토큰이 아니라 Apple 형식) |
+
+- 기본 모양을 강조색 바탕으로 두는 이유: 앱 안에서 "고른 것·확정"을 뜻하는 색이고, v1부터 쓴 색이라 앱과 아이콘이 이어진다. 홈 화면에서 흰 바탕 아이콘(설정, 사진 등)과도 잘 갈린다.
+- 어두운 모양은 HIG의 "기본 모양을 바탕으로, 색 바탕이 대비가 크다"를 따라 앞 모양에 강조색을 남겼다.
+
+### I.3 세 방향
+
+그림: SVG 원본 `docs/icon/`, 미리보기 PNG `docs/stitch-export/icon-preview/` (Quick Look으로 그린 것. 512는 큰 그림, `small/`의 120은 홈 화면 60pt @2x, 40은 알림 20pt @2x). 둥근 모서리는 시스템이 깎으므로 미리보기는 사각형이다.
+
+| | A. 지붕 + 밥그릇 (추천) | B. 수저 | C. 글자 "집" |
+|---|---|---|---|
+| 한 줄 | "집"(지붕)과 "밥"(그릇)을 두 모양으로 | 숟가락과 젓가락, 한국 밥상의 상징 | 앱 이름의 첫 글자 |
+| 그림 | `a-roof-bowl-{light,dark,tinted}.svg` | `b-sujeo-{light,dark,tinted}.svg` | `c-jip-letter-{light,dark,tinted}.svg` |
+| 미리보기 | <img src="stitch-export/icon-preview/a-roof-bowl-light.svg.png" width="96"> <img src="stitch-export/icon-preview/a-roof-bowl-dark.svg.png" width="96"> <img src="stitch-export/icon-preview/a-roof-bowl-tinted.svg.png" width="96"> | <img src="stitch-export/icon-preview/b-sujeo-light.svg.png" width="96"> <img src="stitch-export/icon-preview/b-sujeo-dark.svg.png" width="96"> <img src="stitch-export/icon-preview/b-sujeo-tinted.svg.png" width="96"> | <img src="stitch-export/icon-preview/c-jip-letter-light.svg.png" width="96"> <img src="stitch-export/icon-preview/c-jip-letter-dark.svg.png" width="96"> <img src="stitch-export/icon-preview/c-jip-letter-tinted.svg.png" width="96"> |
+| 작은 크기 (20pt) | 지붕과 그릇이 갈려 보인다. 그릇 밑 받침은 사라지지만 뜻은 남는다 | 숟가락·젓가락이 또렷하다 | 가장 또렷하다 |
+| 장점 | "집밥" 두 낱말을 다 담는다. 겹치지 않는 채운 모양 둘이라 Liquid Glass 층 나누기에 맞는다 (지붕·그릇을 앞 층으로). 다른 음식 앱과 겹치지 않는다 | 한눈에 "밥 먹는 앱". 모양이 단순하다 | 가장 단순하고 작은 크기에서 가장 잘 읽힌다. 이름과 바로 이어진다 |
+| 단점 | 지붕이 "위로 가기(^)" 기호처럼 보일 수 있다. 그릇 받침은 작은 크기에서 없어진다 | 음식·배달 앱에 흔한 그림이라 "식단 계획"이 드러나지 않고 다른 앱과 헷갈릴 수 있다. 젓가락 두 줄은 가는 편이라 시스템 효과가 붙지 않을 수 있다 (HIG: 가는 선) | HIG는 글자를 "꼭 필요할 때만"이라 한다(첫 글자는 허용). 시스템이 PNG를 나눌 때 글자에는 유리 효과를 붙이지 않는다. "집"만으로는 부동산·집 관리 앱으로 읽힐 수 있다 |
+
+### I.4 추천: A (지붕 + 밥그릇)
+
+1. 앱 이름 "집밥"의 두 뜻을 그림 둘로 담아, 글자 없이도 이름과 이어진다.
+2. HIG가 권하는 "적은 수의 채운 모양, 단색 바탕"에 맞고, 큰 모양이라 PNG 한 장으로도 Liquid Glass가 붙는다. 나중에 Icon Composer로 옮길 때 지붕·그릇을 앞 층 둘로 나누면 된다.
+3. 작은 크기(알림, 설정 목록)에서도 두 모양이 갈린다.
+- A를 고르면 다듬을 것: 지붕이 "^" 기호로 읽히지 않게 지붕 끝을 조금 더 벌리거나 처마 모양을 두는 안을 한두 개 더 그려 고르게 한다. 그릇 받침은 작은 크기에서 사라져도 괜찮으므로 둔다.
+
+### I.5 컨펌 뒤 할 일 (최종 제작)
+
+1. 고른 방향을 다듬어 SVG를 확정하고 1024 PNG 세 벌(`light`·`dark`·`tinted`)을 만든다. 투명한 곳 없이 꽉 채운다.
+2. fe가 `mobile/assets/`에 두고 `app.json`의 `ios.icon`에 세 벌을 연결한다. 네이티브 빌드가 필요하므로 다음 TestFlight 빌드에 묶는다 (리더십 계획).
+3. 실기기(Duo)의 홈 화면에서 기본·어두운·색조·맑은 모양을 한 번씩 보고, 위젯 추가 화면과 알림의 작은 아이콘도 본다.
+4. 앱 이름 아래 글자(홈 화면 이름)는 이번 범위가 아니다 (지금 값 그대로).
+
+### I.6 출처 (2026-11-30 확인)
+
+- Apple, Human Interface Guidelines, App icons (개정 2026-10-28, 2026-06-08 Liquid Glass 다듬음). https://developer.apple.com/design/human-interface-guidelines/app-icons
+- Apple, Icon Composer (macOS Tahoe 26.4 이상, 여러 층 형식, Default·Dark·Mono 표시). https://developer.apple.com/icon-composer/
+- Expo, App icons (문서 수정일 2026-11-02: PNG 1024 정사각형, 투명 없음, `ios.icon`의 `dark`·`light`·`tinted`, `.icon` 폴더는 SDK 54 이상). https://docs.expo.dev/develop/user-interface/app-icons/
+
+### I.7 A 변형 비교 (2026-11-30, 심바가 A를 고른 뒤)
+
+심바가 A(지붕 + 밥그릇)를 골랐다 (리더십 전달). 지붕이 "^" 기호로 읽히지 않게 변형 둘을 더 그려 A와 나란히 둔다. 색·크기·방식은 I.2·I.3과 같다.
+
+| | A (처음 그림) | A1. 채운 지붕 + 굴뚝 | A2. 지붕 + 벽 = 집 윤곽 (추천) |
+|---|---|---|---|
+| 그림 | `docs/icon/a-roof-bowl-*.svg` | `docs/icon/a1-roof-chimney-*.svg` | `docs/icon/a2-house-outline-*.svg` |
+| 기본·어두운·색조 (512) | <img src="stitch-export/icon-preview/a-roof-bowl-light.svg.png" width="80"> <img src="stitch-export/icon-preview/a-roof-bowl-dark.svg.png" width="80"> <img src="stitch-export/icon-preview/a-roof-bowl-tinted.svg.png" width="80"> | <img src="stitch-export/icon-preview/a1-roof-chimney-light.svg.png" width="80"> <img src="stitch-export/icon-preview/a1-roof-chimney-dark.svg.png" width="80"> <img src="stitch-export/icon-preview/a1-roof-chimney-tinted.svg.png" width="80"> | <img src="stitch-export/icon-preview/a2-house-outline-light.svg.png" width="80"> <img src="stitch-export/icon-preview/a2-house-outline-dark.svg.png" width="80"> <img src="stitch-export/icon-preview/a2-house-outline-tinted.svg.png" width="80"> |
+| 홈 60pt (120) · 알림 20pt (40) | `small/a-roof-bowl-{light,dark}-{120,40}.png` | `small/a1-roof-chimney-{light,dark}-{120,40}.png` | `small/a2-house-outline-{light,dark}-{120,40}.png` |
+| 무엇이 다른가 | 선으로 된 지붕(^)과 그릇 | 지붕을 채운 삼각형으로, 오른쪽에 굴뚝 | 처마가 벽보다 넓은 지붕 + 양쪽 벽이 그릇 가장자리까지 내려와, 그릇이 집의 바닥이 된다 |
+| "^"로 읽힘 | 그럴 수 있다 | 없다 (채운 지붕과 굴뚝이 "집 지붕"을 정한다) | 없다 (벽이 있어 집 모양이 닫힌다) |
+| 20pt에서 | 지붕·그릇이 갈린다 | 지붕·그릇 두 덩어리로 갈린다. 굴뚝은 작아도 보인다 | 집 하나로 보인다. 벽 안쪽 빈칸(창 같은 자리)이 작아지지만 윤곽은 남는다 |
+| Liquid Glass 층 | 앞 층 둘 (지붕, 그릇) | 앞 층 둘 (지붕+굴뚝, 그릇) | 앞 층 하나로 묶기 좋다 (집 한 덩어리), 또는 지붕·벽 / 그릇 둘 |
+| 아쉬움 | 기호처럼 보일 수 있음 | 지붕과 그릇이 떨어져 있어 "집 위에 그릇"처럼 두 그림으로 보인다 | 벽 두 줄이 다른 모양보다 가늘다 (72). 작은 크기에서 굵기를 더 올릴 수 있다 |
+
+**추천: A2.** "집 안의 밥"이 한 모양으로 읽혀 이름 "집밥"과 가장 가깝고, 벽이 지붕을 닫아 "^" 문제가 사라진다. 지붕과 그릇이 따로 노는 A1보다 하나의 표지로 기억하기 쉽다. 고르면 최종 제작 때 벽 굵기를 지붕과 같은 88로 맞추고 1024 PNG 세 벌을 만든다 (I.5).
+
+### I.8 결정과 최종 파일 (2026-11-30)
+
+- **심바 선택: A1 (채운 지붕 + 굴뚝 + 밥그릇)** (리더십 전달, designer 추천 A2와 다름).
+- 최종 다듬기: 40px(알림 20pt)에서 지붕과 그릇 사이가 뭉개지지 않게 간격을 60에서 **110**으로 넓혔다 (지붕을 30 올리고 그릇을 20 내림). 굴뚝은 지붕 뒤에 붙어 있어 사이가 없다. 40px 미리보기에서 지붕·굴뚝·그릇이 셋 다 갈려 보인다 (`docs/stitch-export/icon-preview/small/a1-roof-chimney-{light,dark,tinted}-40.png` 확인).
+- 원본 SVG: `docs/icon/a1-roof-chimney-{light,dark,tinted}.svg` (색은 I.2의 토큰).
+- **최종 PNG** (1024 × 1024, 모서리 깎지 않음, 투명 없음, 알파 채널 없음. sips로 확인): `mobile/assets/images/ios-light.png`, `ios-dark.png`, `ios-tinted.png`. 파일 이름은 Expo 문서의 예(`./assets/images/ios-light.png` 등)를 따랐다 (`mobile/assets/`는 이번에 처음 생겼다).
+- fe가 할 일: `mobile/app.json`에 `"ios": { "icon": { "light": "./assets/images/ios-light.png", "dark": "./assets/images/ios-dark.png", "tinted": "./assets/images/ios-tinted.png" } }`를 넣고 다음 TestFlight 빌드에 묶는다. 실기기에서 기본·어두운·색조·맑은 모양과 알림·설정의 작은 아이콘을 한 번씩 본다 (I.5 3번). 색조 PNG 규칙은 **미확인**이라(I.1) 실기기 결과를 알려 달라.
+
+### I.9 앱 시작 화면 (스플래시) 제안 (2026-11-30, 심바 컨펌 전)
+
+**조사** (2026-11-30)
+
+- Expo SDK 58 `expo-splash-screen` 설정 플러그인 (`app.json`의 `plugins`): `image`(가운데 그림), `backgroundColor`, `dark: { image, backgroundColor }`, `imageWidth`(기본 100), `resizeMode`(`contain` 등). 문서 참조판 v58.0.0, 패키지 ~58.0.15. https://docs.expo.dev/versions/latest/sdk/splash-screen/
+- Apple HIG Launching (개정 2024-06-10): **시작 화면은 첫 화면과 거의 같게.** 첫 화면이 단색으로 시작하면 그 단색만 보이라고 하고, 글자를 넣지 말라고 한다. **"브랜딩 기회가 아니다. 첫 화면에 늘 있는 것이 아니면 로고를 넣지 말라."** 기기의 밝은·어두운 모양을 따르라고 한다. https://developer.apple.com/design/human-interface-guidelines/launching
+- **요청과 HIG가 갈리는 곳**: 가운데 A1 모양을 넣는 것은 HIG의 "로고를 넣지 말라"와 어긋난다. 다만 Expo 기본값도 가운데 그림 + 배경이고, 이 앱은 혼자 쓰는 TestFlight 앱이라 심사 문제는 없다. 그래서 HIG에 가장 가까운 안을 추천안으로 두고, 심바가 고르게 한다.
+
+**선택지** (미리보기: `docs/stitch-export/icon-preview/splash-preview-{g,n}-{light,dark}.svg.png`. 가운데 390 × 844 화면, 바깥 회색은 그림의 여백)
+
+| | 가. 앱 바탕색 + 강조색 모양 (추천) | 나. 강조색 바탕 + 흰 모양 (아이콘과 같게) |
+|---|---|---|
+| 밝은 | 바탕 `canvas` `#F2F2F7`, 모양 `accent` `#3D4CC2` | 바탕 `accent` `#3D4CC2`, 모양 `onAccent` `#FFFFFF` |
+| 어두운 | 바탕 `canvas` `#000000`, 모양 `accent` `#A5B4FC` | 바탕 `surface` `#1C1C1E`, 모양 `accent` `#A5B4FC` (어두운 아이콘과 같다) |
+| 미리보기 | <img src="stitch-export/icon-preview/splash-preview-g-light.svg.png" width="120"> <img src="stitch-export/icon-preview/splash-preview-g-dark.svg.png" width="120"> | <img src="stitch-export/icon-preview/splash-preview-n-light.svg.png" width="120"> <img src="stitch-export/icon-preview/splash-preview-n-dark.svg.png" width="120"> |
+| 첫 화면으로 넘어갈 때 | 바탕색이 식단 화면 바탕(`canvas`)과 같아, 모양만 사라지고 화면이 채워진다. 깜빡임이 적다 (HIG "첫 화면과 거의 같게") | 밝은 화면에서 강조색 → 밝은 회색으로 바탕이 통째로 바뀌어 번쩍인다 (HIG가 피하라는 "불쾌한 깜빡임") |
+| 아이콘과의 이음 | 모양과 색이 아이콘과 같아 이어진다 | 아이콘을 누르면 아이콘이 커진 듯 보여 이음이 가장 강하다 |
+
+- 가운데 모양 폭 `imageWidth` **200**(pt)을 추천한다. 393pt 폭 화면에서 약 절반이라 작은 화면(375)과 Duo 편 화면(951 × 669)에서도 가운데에 넉넉히 들어간다. 모양 그림은 투명 바탕 1024 × 1024(가로세로를 같게 두고 그림은 가운데)라 `resizeMode`는 기본(`contain`)이면 된다.
+- 글자는 넣지 않는다 (HIG).
+- HIG를 그대로 따르는 세 번째 안 "바탕색만(모양 없음)"도 있다. 깜빡임이 가장 적지만, 심바가 A1과 이어지는 시작 화면을 원했으므로 추천하지 않는다. 원하면 가안에서 `image`만 빼면 된다.
+
+**추천: 가.** 아이콘과 이어지면서도 첫 화면(식단, `canvas` 바탕)으로 넘어갈 때 바탕이 바뀌지 않아 HIG의 "첫 화면과 거의 같게"에 가장 가깝다.
+
+**파일** (모두 1024 × 1024, 투명 바탕, 커밋 전)
+
+| 파일 | 쓰는 곳 |
+|---|---|
+| `mobile/assets/images/splash-icon-light.png` (모양 `#3D4CC2`) | 가안 밝은 |
+| `mobile/assets/images/splash-icon-dark.png` (모양 `#A5B4FC`) | 가안·나안 어두운 |
+| `mobile/assets/images/splash-icon-white.png` (모양 `#FFFFFF`) | 나안 밝은 |
+
+- 원본 SVG: `docs/icon/splash-mark-{accent-light,accent-dark,white}.svg`, 미리보기 SVG `docs/icon/splash-preview-*.svg`.
+- 고른 뒤 쓰지 않는 파일은 fe가 연결할 때 지운다 (가안이면 `splash-icon-white.png`).
+
+**fe가 `app.json`에 넣을 것 (가안)**
+
+```json
+["expo-splash-screen", {
+  "image": "./assets/images/splash-icon-light.png",
+  "backgroundColor": "#F2F2F7",
+  "dark": { "image": "./assets/images/splash-icon-dark.png", "backgroundColor": "#000000" },
+  "imageWidth": 200
+}]
+```
+
+(나안이면 밝은 `image`를 `splash-icon-white.png`, `backgroundColor`를 `#3D4CC2`, 어두운 `backgroundColor`를 `#1C1C1E`로. 색 값은 `docs/design-v2.md` 1.4의 토큰 값이고, app.json은 토큰 파일을 읽지 못해 값을 적는다)

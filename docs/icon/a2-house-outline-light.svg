@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 A2 "지붕 + 벽 + 밥그릇 = 집 윤곽" 기본. 바탕 accent(밝은) #3D4CC2, 앞 모양 onAccent #FFFFFF (docs/design-v2.md 1.4) -->
+  <rect width="1024" height="1024" fill="#3D4CC2"/>
+  <polyline points="242,440 512,210 782,440" fill="none" stroke="#FFFFFF" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="322" y1="400" x2="322" y2="560" stroke="#FFFFFF" stroke-width="72" stroke-linecap="round"/>
+  <line x1="702" y1="400" x2="702" y2="560" stroke="#FFFFFF" stroke-width="72" stroke-linecap="round"/>
+  <path d="M242 540 H782 A270 270 0 0 1 242 540 Z" fill="#FFFFFF"/>
+  <rect x="432" y="800" width="160" height="48" rx="24" fill="#FFFFFF"/>
+</svg>

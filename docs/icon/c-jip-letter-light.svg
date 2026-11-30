@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 방향 C 글자 "집" 기본 모양. 바탕 accent(밝은) #3D4CC2, 글자 #FFFFFF. 실제 제작 때는 글자를 윤곽선(path)으로 바꾼다 (HIG: 글자는 윤곽선으로) -->
+  <rect width="1024" height="1024" fill="#3D4CC2"/>
+  <text x="512" y="700" text-anchor="middle" font-family="Apple SD Gothic Neo, AppleSDGothicNeo-Heavy, sans-serif" font-weight="800" font-size="560" fill="#FFFFFF">집</text>
+</svg>
