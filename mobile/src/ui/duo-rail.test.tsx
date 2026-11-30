@@ -1,11 +1,14 @@
 /**
  * iPhone Duo의 옆 레일 (docs/design-v2.md 1.16): 접은 화면 466 × 678, 편 화면 951 × 669, 안전 영역 위 0 · 오른쪽 84 · 아래 34 · 왼쪽 0.
- * 오른쪽 84는 시스템 막대(레일)가 덮는 자리라, 모든 화면의 내용은 그 안쪽에서 끝나야 한다 (심바 실기기: 레시피 수정 화면이 레일에 가려졌다).
+ * 오른쪽 84는 시스템 막대(레일)가 덮는 자리라, 탭 화면·밀려 들어오는 화면의 내용은 그 안쪽에서 끝나야 한다 (심바 실기기: 레시피 수정 화면이 레일에 가려졌다).
+ * 반대로 아래에서 올라오는 시트와 키보드 위 완료 막대는 레일보다 **위에** 그려지므로 레일 여백을 두지 않고 꽉 채운다 (심바 실기기).
  *
  * Jest에는 배치 계산이 없어 위치를 재지 못한다. 그래서 화면마다 가장 바깥 그릇(스크롤·시트 바탕)이 안전 영역 오른쪽만큼
  * 안쪽 여백을 두는지 본다. 그 안의 부품은 좌우 16을 스스로 두므로 이것이 지켜지면 가장 오른쪽 요소가 레일 밖에 온다.
  * 새 화면을 더하면 여기에도 더한다.
  */
+
+import { render } from "@testing-library/react-native";
 import { router } from "expo-router";
 import {
   act,
@@ -24,6 +27,7 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { KeyboardDoneAccessory } from "./keyboard-done-accessory";
 import { showOptionsSheet } from "./show-options-sheet";
 
 const RAIL = 84;
@@ -115,6 +119,11 @@ function expectClearOfRail(testID: string) {
   expect(rightPaddingOf(testID)).toBeGreaterThanOrEqual(RAIL);
 }
 
+/** 시트: 레일보다 위에 그려지므로 레일 여백이 없다 (시트 자체 여백은 안쪽 부품이 둔다) */
+function expectNoRailPadding(testID: string) {
+  expect(rightPaddingOf(testID)).toBeLessThan(RAIL);
+}
+
 describe.each([
   ["접은 화면 (466 × 678, 좁은 배치)", FOLDED],
   ["편 화면 (951 × 669, 넓은 배치)", UNFOLDED],
@@ -172,18 +181,43 @@ describe.each([
     expectClearOfRail("settings-screen");
   });
 
-  it("교체 시트", async () => {
+  it("교체 시트: 레일 위에 그려지므로 레일 여백 없이 꽉 찬다", async () => {
     await renderRouter("./src/app");
     await screen.findByText("이번 주 · 초안");
     showOptionsSheetMock.mockImplementationOnce((_labels, onPick) => onPick(0));
     await fireEvent.press(screen.getByRole("button", { name: "점심 바꾸기" }));
     await screen.findByTestId("swap-sheet");
-    expectClearOfRail("swap-sheet");
+    expectNoRailPadding("swap-sheet");
   });
 
-  it("말로 시키기 시트", async () => {
+  it("말로 시키기 시트: 레일 위에 그려지므로 레일 여백 없이 꽉 찬다", async () => {
     await openUnlockedApp("2026-11-30", "2026-12-02");
     await openSheet();
-    expectClearOfRail("assistant-sheet");
+    expectNoRailPadding("assistant-sheet");
+  });
+});
+
+describe("키보드 위 완료 막대 (레일보다 위에 그려진다)", () => {
+  it("막대 바탕을 InputAccessoryView 자체 색으로 칠해 레일 폭만큼 비어 보이지 않는다", async () => {
+    await render(<KeyboardDoneAccessory nativeID="duo-test" />);
+    // 그려진 트리에서 InputAccessoryView의 네이티브 그릇을 찾는다
+    type Node = {
+      type: string;
+      props: Record<string, unknown>;
+      children?: unknown[] | null;
+    };
+    const find = (node: unknown): Node | null => {
+      if (typeof node !== "object" || node === null) return null;
+      const current = node as Node;
+      if (current.type.includes("InputAccessory")) return current;
+      for (const child of current.children ?? []) {
+        const found = find(child);
+        if (found !== null) return found;
+      }
+      return null;
+    };
+    const accessory = find(screen.toJSON());
+    expect(accessory?.props.backgroundColor).toBeDefined();
+    expect(screen.getByRole("button", { name: "완료" })).toBeOnTheScreen();
   });
 });

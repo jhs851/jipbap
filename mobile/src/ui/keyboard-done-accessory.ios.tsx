@@ -11,8 +11,13 @@ import { TextButton } from "./text-button";
 export function KeyboardDoneAccessory({ nativeID }: { nativeID: string }) {
   const colors = useColors();
   return (
-    <InputAccessoryView nativeID={nativeID}>
-      <View style={[styles.bar, { backgroundColor: colors.surfaceMuted }]}>
+    // 막대 바탕은 InputAccessoryView 자체 색으로 칠한다: 안의 내용은 RN이 안전 영역 안에 두어,
+    // 내용에만 색을 주면 Duo 옆 레일 폭(오른쪽 84)만큼 비어 보인다. 막대는 레일보다 위에 그려진다 (심바 실기기)
+    <InputAccessoryView
+      nativeID={nativeID}
+      backgroundColor={colors.surfaceMuted}
+    >
+      <View style={styles.bar}>
         <TextButton label="완료" onPress={() => Keyboard.dismiss()} />
       </View>
     </InputAccessoryView>

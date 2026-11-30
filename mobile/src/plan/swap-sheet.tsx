@@ -137,12 +137,8 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
       testID="swap-sheet"
       contentContainerStyle={[
         styles.content,
-        // 안전 영역 좌우: Duo의 옆 레일(오른쪽 84)이 시트 위에도 있다 (1.16)
-        {
-          paddingBottom: space.md + insets.bottom,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
+        // 시트는 Duo의 옆 레일보다 위에 그려지므로 좌우는 시트 자체 여백만 둔다 (심바 실기기)
+        { paddingBottom: space.md + insets.bottom },
       ]}
     >
       {/* 저장하는 동안에는 아래로 쓸어 닫지 못한다 (1.12) */}
