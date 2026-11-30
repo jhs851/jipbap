@@ -1,4 +1,10 @@
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useRef } from "react";
+import {
+  type HostInstance,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
@@ -14,6 +20,7 @@ import {
   daySummarySkeletonHeight,
   MEAL_GROUP_SKELETON_HEIGHT,
 } from "./plan-skeleton-sizes";
+import { RememberedMealsGroup } from "./remembered-meals-group";
 
 type PlanDaySectionProps = {
   /** 불러오는 중이면 undefined */
@@ -55,6 +62,7 @@ export function PlanDaySection({
   savingOf,
 }: PlanDaySectionProps) {
   const { fontScale } = useWindowDimensions();
+  const regenerateRef = useRef<HostInstance | null>(null);
   if (view === undefined) {
     return (
       <View style={[styles.section, { paddingTop: topGap }]}>
@@ -82,6 +90,17 @@ export function PlanDaySection({
         disabled={busy}
         regenerating={regenerating}
         onRegenerate={onRegenerate}
+        regenerateRef={regenerateRef}
+        remembered={
+          // 기억은 식단 없는 다음 주에만 생긴다 (17.1, 17.2)
+          view.weeksFromToday === 1 ? (
+            <RememberedMealsGroup
+              weekStart={view.weekStart}
+              busy={busy}
+              regenerateRef={regenerateRef}
+            />
+          ) : undefined
+        }
       />
     );
   }

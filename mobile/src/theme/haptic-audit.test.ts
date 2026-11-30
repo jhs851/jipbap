@@ -73,6 +73,10 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "말로 시키기 적용 success / 간식 바뀜·기준 못 맞춘 날 warning, AI 실패·적용 거절·실패 error (16.8)",
   },
+  "plan/use-forget-remembered.ts": {
+    kinds: ["error", "light"],
+    actions: "기억해 둔 일정 지우기 light, 실패·거절 error (17.3)",
+  },
   "settings/use-rating-reminders.ts": {
     kinds: ["error"],
     actions:

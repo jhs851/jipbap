@@ -1,6 +1,7 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import {
   Animated,
+  type HostInstance,
   Pressable,
   type PressableProps,
   type StyleProp,
@@ -15,6 +16,8 @@ type FadePressableProps = Omit<PressableProps, "style" | "children"> & {
   /** 누르는 영역 자체의 배치 (예: 같은 폭 칸으로 나눌 때 flex: 1) */
   containerStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
+  /** 누르는 영역 (VoiceOver 포커스를 옮길 때) */
+  ref?: Ref<HostInstance>;
 };
 
 /**

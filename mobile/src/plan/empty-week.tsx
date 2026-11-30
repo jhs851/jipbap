@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { PrimaryButton } from "../ui/primary-button";
@@ -11,6 +12,10 @@ type EmptyWeekProps = {
   regenerating: boolean;
   /** 새로 짜기: 확인 없이 바로 (2.7) */
   onRegenerate: () => void;
+  /** 새로 짜기 버튼 아래 기억해 둔 일정 묶음 (17.1). 없으면 undefined */
+  remembered?: ReactNode;
+  /** 새로 짜기 버튼 (기억을 모두 지운 뒤 VoiceOver 포커스, 17.3) */
+  regenerateRef?: Ref<HostInstance>;
 };
 
 /**
@@ -22,6 +27,8 @@ export function EmptyWeek({
   disabled,
   regenerating,
   onRegenerate,
+  remembered,
+  regenerateRef,
 }: EmptyWeekProps) {
   const colors = useColors();
   return (
@@ -40,6 +47,7 @@ export function EmptyWeek({
       {!past && (
         <View style={styles.button}>
           <PrimaryButton
+            ref={regenerateRef}
             label="새로 짜기"
             busyLabel="짜는 중…"
             busy={regenerating}
@@ -48,6 +56,7 @@ export function EmptyWeek({
           />
         </View>
       )}
+      {remembered}
     </View>
   );
 }

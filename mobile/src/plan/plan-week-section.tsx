@@ -7,6 +7,8 @@ import { NoticeLine } from "../ui/notice-line";
 import { DayRow } from "./day-row";
 import { DraftReview } from "./draft-review";
 import { formatWeekLabel, formatWeekRange } from "./plan-format";
+import { useRememberedMeals } from "./remembered-meals-requests";
+import { useWeekPlan } from "./use-week-plan";
 import { weekGuidesOf } from "./week-guide";
 import { WeekNavRow } from "./week-nav-row";
 import { WeekStatusLine } from "./week-status-line";
@@ -56,7 +58,14 @@ export function PlanWeekSection({
 }: PlanWeekSectionProps) {
   const thisWeek = weekStartOf(today);
   const showReview = view?.plan?.status === "draft" && view.period !== "past";
-  const guides = weekGuidesOf(view);
+  // 표시하지 못한 기억 일정은 초안인 주에서만 읽는다 (17.5). 식단을 다시 읽으면 함께 다시 읽는다
+  const planReadAt = useWeekPlan(weekStart).dataUpdatedAt;
+  const remembered = useRememberedMeals(
+    weekStart,
+    planReadAt,
+    view?.plan?.status === "draft" && view.period !== "past",
+  ).data;
+  const guides = weekGuidesOf(view, remembered);
 
   return (
     <View style={styles.section}>
