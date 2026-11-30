@@ -1212,7 +1212,7 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 
 ### 10.12 T1 설정 바꾸기·레시피 수정·비활성화 (B2-29)
 
-**구현됨 (B2-29, 2026-11-30).** 코드: 줄 타입 `domain/assistant-settings-action.ts`, 돌리기·이름 찾기·지금 값 읽기 `data/assistant/settings-actions.ts`, 검색어 고치기 `data/ingredient-query.ts`의 `setIngredientCoupangQuery`, 도구 7개 `data/assistant/tools.ts`. 테스트 `data/assistant/settings.b2-29.test.ts`(도구를 AI 없이 직접 부름, 10번). 흐름·적용은 10.7·10.9와 같다.
+**구현됨 (B2-29, 2026-11-30).** 코드: 줄 타입 `domain/assistant-settings-action.ts`, 돌리기·이름 찾기·지금 값 읽기 `data/assistant/settings-actions.ts`, 검색어 고치기 `data/ingredient-query.ts`의 `setIngredientCoupangQuery`, 도구 8개 `data/assistant/tools.ts`(평가 알림 도구는 B2-35 뒤에 더함). 테스트 `data/assistant/settings.b2-29.test.ts`(도구를 AI 없이 직접 부름, 10번). 흐름·적용은 10.7·10.9와 같다.
 
 | 도구 | 입력 (없을 수 있는 값은 `null` = 그대로) | 정해진 줄 `type` | 부르는 기존 함수 | 거절 |
 |---|---|---|---|---|
@@ -1223,6 +1223,7 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 | `propose_update_ingredient` | `ingredientName`, `coupangQuery`, `changesNutrition` | `set_ingredient_query` | `setIngredientCoupangQuery` (새, B2-07 6번 검색어 고치기와 같은 규칙: 앞뒤 공백을 떼고 비우면 재료 이름) | `ingredient_nutrition_locked`(영양 값은 고칠 수 없음, Q58 B), `ingredient_not_found`, `already_set` |
 | `propose_update_recipe` | `recipeName`, `slot`, `newSlot`, `name`, `mainProtein`, `kcal`, `proteinG`, `carbG`, `fatG` | `update_recipe` (지금 값과 합친 폼 값 전체, 재료 줄은 그대로) | `updateRecipe` | `invalid_input` + `fieldErrors`, `slot_locked`(B2-07 3번), `recipe_not_found`, `recipe_ambiguous` + `candidates`, `already_set` |
 | `propose_set_recipe_active` | `recipeName`, `slot`, `isActive` | `set_recipe_active` | `setRecipeActive` | `recipe_not_found`, `recipe_ambiguous`, `already_set` |
+| `propose_update_rating_reminders` | `lunchEnabled`, `lunchTime`, `dinnerEnabled`, `dinnerTime` (시각은 24시간제 `"HH:MM"`, "점심 1시" = `"13:00"`) | `save_rating_reminders` (지금 값과 합친 두 끼니 `{ enabled, time }`) | `saveRatingReminders` (B2-35) | `invalid_input` + `fieldErrors`(B2-35 3번: `out_of_range`, `not_on_step`, `invalid_time`. 필드는 `lunch.time`처럼), `already_set` |
 
 - **이름 찾기**: AI는 레시피·재료를 사용자가 말한 이름 그대로 넘기고 서버가 찾는다. 공백·대소문자를 빼고 같은 이름이 있으면 그것, 없으면 그 말이 든 이름들이다. 여럿이면 `recipe_ambiguous`이고 사유의 `candidates`에 `{ name, slot }` 목록이 온다(점심·저녁에 같은 이름 "돼지 목살 구이 + 밥"이 있어 끼니도 싣는다). 끼니를 말하면(`slot`) 그 끼니에서만 찾는다. 재료는 하나로 정해지지 않으면 `ingredient_not_found`.
 - **숫자는 사용자가 말한 그대로** 넘기고 범위·정수 검사는 기존 함수가 한다. 그래서 문장으로 보내도 B2-08 2번과 같은 결과다(999·5,001·1800.5·29·401 거절, 1,000·5,000·30·400 줄).
@@ -1232,8 +1233,8 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 - **사유에 더한 항목**: `candidates: { name, slot }[] | null`, `fieldErrors: { field, code }[] | null` (10.7의 사유 모양에 더함). 이름으로 찾는 줄의 사유는 `quote`에 그 이름이 온다.
 - 설정이 식단에 주는 영향은 설정 화면과 같다(저장된 식단은 그대로, 다음 생성부터, v1 Q11). 같은 목록에 새로 짜기 줄이 있으면 설정·레시피 줄이 먼저 적용된다(10.7 4-1의 순서에서 칸 바꾸기와 같은 단계).
 - 문맥(10.7 흐름 1)에 설정 값, 싫어하는 재료 문장, 상시 재고·그 밖의 재료 이름, 비활성 레시피까지 든 레시피 목록이 더해졌다.
-- **아직 없는 것**: 평가 알림 시각(B2-29 4번 뒷부분, B2-35의 값)은 B2-35가 끝나면 같은 방식으로 더한다.
-- **이 7개 도구는 strict가 아니다** (2026-11-30 실제 호출에서 찾음): Claude API는 strict 도구들의 **널 가능·여러 형식(union) 항목을 요청 하나에 16개까지** 받는다. 이 7개를 strict로 더하자 19개가 되어 모든 요청이 400으로 거절됐다. 그래서 이 7개는 strict를 끄고(모양은 서버의 zod 검사가 그대로 막는다, 틀리면 그 도구 결과가 오류로 돌아가 AI가 다시 부른다), 매주 동작 도구(10.6)와 알림·읽기·답·레시피 추가 도구는 strict로 둔다. 도구를 더할 때 16개를 넘지 않는지는 `data/assistant/proposal-recipe.b2-22.test.ts`의 회귀 테스트가 센다.
+- **평가 요청 알림** (B2-29 4번 뒷부분, 2026-11-30 더함): AI는 말한 시각을 24시간제로만 바꾸고 범위에 맞추려 고치지 않는다. 범위(점심 11:00~16:00, 저녁 18:00~23:30)와 30분 단위는 `saveRatingReminders`가 본다. "끄기"는 `enabled: false`이고 시각은 그대로 남는다. 줄의 `fields` 항목 이름은 `lunch.enabled`·`lunch.time`·`dinner.enabled`·`dinner.time`이다. 문맥에 지금 알림 값이 든다. 실제 호출 확인(2026-11-30, 5문장, 약 $0.16): "점심 평가 알림 1시로" → 14:00 → 13:00 줄, "저녁 평가 알림 꺼 줘" → 켜짐 → 꺼짐 줄, "점심 알림 10시로" → `lunch.time out_of_range`, "저녁 알림 5시 반으로" → `dinner.time out_of_range`(17:30), "점심 1시 15분" → `lunch.time not_on_step`.
+- **이 도구들은 strict가 아니다** (2026-11-30 실제 호출에서 찾음): Claude API는 strict 도구들의 **널 가능·여러 형식(union) 항목을 요청 하나에 16개까지** 받는다. 이 7개를 strict로 더하자 19개가 되어 모든 요청이 400으로 거절됐다. 그래서 이 표의 도구는 strict를 끄고(모양은 서버의 zod 검사가 그대로 막는다, 틀리면 그 도구 결과가 오류로 돌아가 AI가 다시 부른다), 매주 동작 도구(10.6)와 알림·읽기·답·레시피 추가 도구는 strict로 둔다. 도구를 더할 때 16개를 넘지 않는지는 `data/assistant/proposal-recipe.b2-22.test.ts`의 회귀 테스트가 센다.
 
 ### 10.13 T1 레시피 추가 초안 (B2-22, B2-33)
 
