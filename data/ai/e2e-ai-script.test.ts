@@ -1,0 +1,161 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
+import {
+  type DaySpec,
+  insertWeekPlan,
+} from "../../db/testing/insert-week-plan.ts";
+import type { TestDatabase } from "../../db/testing/test-database.ts";
+import type { Weekday } from "../../domain/settings.ts";
+import { createAssistantProposal } from "../assistant/proposal.ts";
+import {
+  createSeededDatabase,
+  restoreSeededState,
+} from "../testing/seeded-database.ts";
+import {
+  E2E_AI_SCRIPT_ENV,
+  e2eAiModels,
+  isE2eAiAllowed,
+} from "./e2e-ai-script.ts";
+
+// E2E 서버의 가짜 AI (앱 Maestro 흐름용). 실제 AI 호출 없음.
+
+const SAMPLE = new URL("../../e2e/ai-scripts/sample.json", import.meta.url)
+  .pathname;
+
+const E2E_ENV = {
+  [E2E_AI_SCRIPT_ENV]: SAMPLE,
+  E2E_TODAY: "2026-12-06",
+  DATABASE_URL: LOCAL_E2E_DATABASE_URL,
+};
+
+describe("켜지는 조건 (운영·개발에서는 켜지지 않는다)", () => {
+  it("환경 변수가 없거나 비었으면 null (실제 AI)", () => {
+    expect(e2eAiModels({})).toBeNull();
+    expect(e2eAiModels({ ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: " " })).toBeNull();
+  });
+
+  it("E2E 서버(Vercel 아님, E2E_TODAY, DB 127.0.0.1:54329)면 켜진다", () => {
+    expect(isE2eAiAllowed(E2E_ENV)).toBe(true);
+    expect(e2eAiModels(E2E_ENV)).not.toBeNull();
+  });
+
+  it.each([
+    ["Vercel", { VERCEL: "1" }],
+    ["Vercel 환경 이름", { VERCEL_ENV: "production" }],
+    ["오늘 고정 없음", { E2E_TODAY: undefined }],
+    [
+      "개발용 Supabase DB",
+      {
+        DATABASE_URL:
+          "postgresql://u:p@aws-0.pooler.supabase.com:6543/postgres",
+      },
+    ],
+    [
+      "localhost(이름)",
+      { DATABASE_URL: "postgresql://e2e@localhost:54329/postgres" },
+    ],
+    ["다른 포트", { DATABASE_URL: "postgresql://e2e@127.0.0.1:5432/postgres" }],
+    ["DB 주소 없음", { DATABASE_URL: undefined }],
+  ])(
+    "%s이면 켜지 않고 오류를 던진다 (조용히 실제 AI로 가지 않는다)",
+    (_label, change) => {
+      const env = { ...E2E_ENV, ...change };
+      expect(isE2eAiAllowed(env)).toBe(false);
+      expect(() => e2eAiModels(env)).toThrow(/E2E 서버/);
+    },
+  );
+});
+
+const BANANA_2 = "셰이크 2스쿱 + 바나나";
+const DAYS: Record<Weekday, DaySpec> = {
+  mon: ["소고기 안심 + 밥", BANANA_2, "돼지 목살 구이 + 밥"],
+  tue: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "연어 구이 + 밥"],
+  wed: ["제육볶음 + 밥", BANANA_2, "대구 구이 + 밥"],
+  thu: ["차돌박이 숙주볶음 + 밥", BANANA_2, "닭가슴살 스테이크 + 밥"],
+  fri: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "소고기 등심 + 밥"],
+  sat: ["돼지 목살 구이 + 밥", BANANA_2, "연어 구이 + 밥"],
+  sun: ["cheat", "셰이크 1스쿱 + 바나나", "닭가슴살 스테이크 + 밥"],
+};
+
+describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초안)", () => {
+  let test: TestDatabase;
+  let dir: string;
+
+  beforeAll(async () => {
+    test = await createSeededDatabase();
+    dir = mkdtempSync(join(tmpdir(), "jipbap-e2e-ai-"));
+  });
+  beforeEach(async () => {
+    await restoreSeededState(test);
+    await insertWeekPlan(test.db, { weekStart: "2026-12-07", days: DAYS });
+  });
+  afterAll(async () => {
+    await test.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function ask(
+    text: string,
+    env: Record<string, string | undefined> = E2E_ENV,
+  ) {
+    const models = e2eAiModels(env);
+    if (models === null) throw new Error("켜져야 한다");
+    return createAssistantProposal(
+      { text, viewedWeek: "2026-12-07", selectedDay: null },
+      { db: test.db, today: "2026-12-06", seed: () => 7, ...models },
+    );
+  }
+
+  it('대표 대본 "수요일 저녁 회식, 토요일 점심 외식": 고르기 줄, 외식 줄, 나머지 새로 짜기 줄', async () => {
+    const result = await ask("  수요일 저녁 회식, 토요일 점심 외식 ");
+    if (!result.ok || !("proposal" in result))
+      throw new Error("목록이어야 한다");
+    expect(
+      result.proposal.lines.map((line) => [
+        line.preview.action.type,
+        line.notices,
+      ]),
+    ).toEqual([
+      ["mark_meal_out", ["choose_out_kind"]],
+      ["mark_meal_out", []],
+      ["regenerate_week", ["swapped_meals_may_change", "keeps_out_meals"]],
+    ]);
+    expect(result.proposal.notes).toEqual([]);
+  });
+
+  it('"닭갈비 추가해 줘"는 대본의 초안 답으로 레시피 폼 초안이 온다', async () => {
+    const result = await ask("닭갈비 추가해 줘");
+    if (!result.ok || !("recipeDraft" in result))
+      throw new Error("초안이어야 한다");
+    expect(result.recipeDraft.input).toMatchObject({
+      name: "닭갈비 + 밥",
+      slot: "dinner",
+    });
+  });
+
+  it("대본에 없는 문장과 fail 항목은 ai_failed다", async () => {
+    expect(await ask("대본에 없는 말")).toEqual({
+      ok: false,
+      reason: "ai_failed",
+    });
+    expect(await ask("AI 실패 흉내")).toEqual({
+      ok: false,
+      reason: "ai_failed",
+    });
+  });
+
+  it("대본은 부를 때마다 다시 읽는다 (서버를 다시 띄우지 않고 고칠 수 있다). 형식이 틀리면 알려 준다", async () => {
+    const path = join(dir, "script.json");
+    writeFileSync(
+      path,
+      JSON.stringify({ proposals: [{ text: "말", turns: [[]] }] }),
+    );
+    const env = { ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: path };
+    expect(await ask("말", env)).toMatchObject({ ok: true });
+    writeFileSync(path, JSON.stringify({ proposals: [{ texts: "말" }] }));
+    await expect(ask("말", env)).rejects.toThrow(/대본 형식이 틀렸습니다/);
+  });
+});

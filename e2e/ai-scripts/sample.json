@@ -1,0 +1,83 @@
+{
+  "proposals": [
+    {
+      "text": "수요일 저녁 회식, 토요일 점심 외식",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": { "date": "2026-12-09", "slot": "dinner", "kind": null }
+          },
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-12",
+              "slot": "lunch",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "닭갈비 추가해 줘",
+      "turns": [
+        [
+          {
+            "name": "propose_recipe_draft",
+            "input": {
+              "source": "menu",
+              "menu": "닭갈비",
+              "otherRequests": false
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "AI 실패 흉내",
+      "fail": true
+    }
+  ],
+  "recipeDrafts": [
+    {
+      "match": "닭갈비",
+      "output": {
+        "isRecipe": true,
+        "slot": "dinner",
+        "name": "닭갈비 + 밥",
+        "mainProtein": "chicken",
+        "servings": 1,
+        "ingredients": [
+          {
+            "name": "닭가슴살",
+            "amount": 200,
+            "unit": "g",
+            "category": "protein",
+            "coupangQuery": "닭가슴살",
+            "nutrition": null
+          },
+          {
+            "name": "현미밥",
+            "amount": 1,
+            "unit": "개",
+            "category": "carb",
+            "coupangQuery": "현미밥",
+            "nutrition": null
+          },
+          {
+            "name": "고추장",
+            "amount": null,
+            "unit": null,
+            "category": "veg_seasoning",
+            "coupangQuery": "고추장",
+            "nutrition": null
+          }
+        ],
+        "excludedIngredients": ["양배추"],
+        "otherRequests": false
+      }
+    }
+  ]
+}

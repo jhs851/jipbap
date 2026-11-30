@@ -1,0 +1,177 @@
+import "server-only";
+
+/**
+ * E2E 서버의 가짜 AI (앱 Maestro 흐름용). 실제 Claude 대신 대본 파일에 적어 둔 응답을 돌려준다.
+ *
+ * - 켜는 법: 서버를 띄울 때 환경 변수 E2E_AI_SCRIPT=<대본 JSON 경로>. 대본은 요청마다 다시 읽는다 (서버를 다시 띄우지 않고 고칠 수 있다).
+ * - **E2E 서버에서만 켜진다.** 다음을 모두 만족할 때만 쓰고, 하나라도 어긋나면 켜지 않고 오류를 던진다(500, 조용히 실제 AI로 가지 않는다):
+ *   Vercel이 아님(VERCEL·VERCEL_ENV·VERCEL_URL 없음), 오늘 고정(E2E_TODAY)이 켜져 있음, 앱의 DB가 E2E용 로컬 DB(127.0.0.1:54329,
+ *   db/e2e/local-target.ts와 같은 검사). 그래서 운영·개발 서버에서는 켜질 수 없다.
+ * - 대화 루프(할 일 목록·답·레시피 고르기)와 레시피 초안 둘 다 대본으로 돈다. 그 밖의 흐름(잠금, 미리 보기, 적용, 답 검사)은 실제 그대로다.
+ * - 대본에 없는 문장은 AI 서비스 실패와 같다 (`ai_failed`). 서버 로그에 한 줄 남긴다.
+ *
+ * 대본 형식은 README "화면 테스트 (E2E)"의 "가짜 AI"와 e2e/ai-scripts/의 예.
+ */
+import { readFileSync } from "node:fs";
+import type Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { isLocalE2eTarget } from "../../db/e2e/local-target.ts";
+import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
+import {
+  type AskAssistantModel,
+  AssistantModelError,
+  type ModelReply,
+} from "../assistant/proposal.ts";
+import { isTodayFixed } from "../fixed-today.ts";
+import type { AskRecipeDraftModel } from "./recipe-draft-model.ts";
+
+export const E2E_AI_SCRIPT_ENV = "E2E_AI_SCRIPT";
+
+type Env = Record<string, string | undefined>;
+
+const ToolCall = z
+  .object({ name: z.string(), input: z.record(z.string(), z.unknown()) })
+  .strict();
+
+/**
+ * 대본.
+ * - proposals: 사용자 문장(앞뒤 공백을 뗀 글자 그대로)마다 AI 응답들. turns[n]은 n번째 AI 호출이 부르는 도구들이다.
+ *   빈 배열이거나 turns가 모자라면 도구 없이 끝낸다. fail: true면 AI 서비스 실패(ai_failed).
+ * - recipeDrafts: 레시피 초안 호출. 프롬프트에 match 글자가 들어 있는 첫 항목을 쓴다. output은 초안 모델의 답 그대로
+ *   (domain/recipe-draft.ts의 RecipeDraftModelOutput), null이면 형식이 틀린 답. fail: true면 AI 서비스 실패.
+ */
+const Script = z
+  .object({
+    proposals: z
+      .array(
+        z
+          .object({
+            text: z.string(),
+            fail: z.boolean().optional(),
+            turns: z.array(z.array(ToolCall)).optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+    recipeDrafts: z
+      .array(
+        z
+          .object({
+            match: z.string().min(1),
+            fail: z.boolean().optional(),
+            output: RecipeDraftModelOutput.nullable().optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+  })
+  .strict();
+
+export type E2eAiScript = z.infer<typeof Script>;
+
+function isSet(value: string | undefined): value is string {
+  return value !== undefined && value.trim() !== "";
+}
+
+function databaseTarget(env: Env): { host: string; port: number } | null {
+  const url = env.DATABASE_URL;
+  if (!isSet(url)) return null;
+  try {
+    const parsed = new URL(url);
+    return { host: parsed.hostname, port: Number(parsed.port) };
+  } catch {
+    return null;
+  }
+}
+
+/** 가짜 AI를 켜도 되는 서버인지 (Vercel 아님 + 오늘 고정 + E2E 로컬 DB). */
+export function isE2eAiAllowed(env: Env): boolean {
+  const target = databaseTarget(env);
+  return isTodayFixed(env) && target !== null && isLocalE2eTarget(target, env);
+}
+
+function loadScript(path: string): E2eAiScript {
+  const parsed = Script.safeParse(JSON.parse(readFileSync(path, "utf8")));
+  if (!parsed.success) {
+    throw new Error(
+      `[E2E 가짜 AI] 대본 형식이 틀렸습니다 (${path}): ${parsed.error.issues
+        .map((issue) => `${issue.path.join(".")} ${issue.message}`)
+        .join(", ")}`,
+    );
+  }
+  return parsed.data;
+}
+
+/** 대화 루프의 첫 사용자 메시지(문맥 + "문장: …")에서 사용자 문장을 꺼낸다 (data/assistant/proposal.ts의 모양). */
+function userTextOf(messages: Anthropic.MessageParam[]): string | null {
+  const first = messages[0];
+  if (first === undefined || typeof first.content !== "string") return null;
+  const marker = "\n\n문장: ";
+  const at = first.content.lastIndexOf(marker);
+  return at < 0 ? null : first.content.slice(at + marker.length).trim();
+}
+
+function replyOf(
+  turn: number,
+  calls: readonly z.infer<typeof ToolCall>[],
+): ModelReply {
+  const toolUses = calls.map((call, index) => ({
+    id: `e2e-${turn}-${index}-${call.name}`,
+    name: call.name,
+    input: call.input,
+  }));
+  return {
+    stopReason: toolUses.length === 0 ? "end_turn" : "tool_use",
+    content: toolUses.map((use) => ({ type: "tool_use" as const, ...use })),
+    toolUses,
+  };
+}
+
+/**
+ * 대본으로 도는 가짜 AI 두 개. 환경 변수가 없으면 null(실제 AI를 쓴다).
+ * 환경 변수가 있는데 E2E 서버가 아니면 오류를 던진다.
+ */
+export function e2eAiModels(env: Env = process.env): {
+  askModel: AskAssistantModel;
+  askRecipeModel: AskRecipeDraftModel;
+} | null {
+  const path = env[E2E_AI_SCRIPT_ENV];
+  if (!isSet(path)) return null;
+  if (!isE2eAiAllowed(env)) {
+    throw new Error(
+      `[E2E 가짜 AI] ${E2E_AI_SCRIPT_ENV}는 E2E 서버(Vercel 아님, E2E_TODAY, DB 127.0.0.1:54329)에서만 켤 수 있습니다`,
+    );
+  }
+
+  const askModel: AskAssistantModel = async ({ messages }) => {
+    const text = userTextOf(messages);
+    const entry = loadScript(path).proposals.find(
+      (proposal) => proposal.text.trim() === text,
+    );
+    if (entry === undefined || entry.fail === true) {
+      console.warn(
+        `[E2E 가짜 AI] ${entry === undefined ? "대본에 없는 문장" : "대본의 실패"}: ${text ?? "(문장 없음)"}`,
+      );
+      throw new AssistantModelError("E2E 대본");
+    }
+    const turn = messages.filter(
+      (message) => message.role === "assistant",
+    ).length;
+    return replyOf(turn, entry.turns?.[turn] ?? []);
+  };
+
+  const askRecipeModel: AskRecipeDraftModel = async ({ prompt }) => {
+    const entry = loadScript(path).recipeDrafts.find((draft) =>
+      prompt.includes(draft.match),
+    );
+    if (entry === undefined || entry.fail === true) {
+      console.warn(
+        `[E2E 가짜 AI] 레시피 초안: ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,
+      );
+      throw new AssistantModelError("E2E 대본");
+    }
+    return entry.output ?? null;
+  };
+
+  return { askModel, askRecipeModel };
+}

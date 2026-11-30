@@ -6,9 +6,11 @@
  *   날짜나 null. 모양이 틀리면 400 invalid_input이고 AI를 부르지 않는다.
  * - 결과는 저장하지 않은 할 일 목록이다 (200). AI 쪽 실패는 200 ai_failed, 4번 안에 못 끝내면 200 too_many_steps.
  * - 오늘은 getTodayForApi로 구한다 (앱 테스트의 X-E2E-Today를 따른다, 7.2).
+ * - E2E 서버에서 E2E_AI_SCRIPT를 주면 실제 Claude 대신 대본으로 답한다 (data/ai/e2e-ai-script.ts, 운영·개발에서는 켜지지 않는다).
  */
 
 import { askClaudeAssistant } from "../../../../data/ai/assistant-model.ts";
+import { e2eAiModels } from "../../../../data/ai/e2e-ai-script.ts";
 import {
   ASSISTANT_TEXT_MAX_LENGTH,
   createAssistantProposal,
@@ -38,11 +40,7 @@ export function POST(request: Request): Promise<Response> {
     const input = readInput(body.body);
     if (input === null) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
-    return apiJson(
-      await createAssistantProposal(input, {
-        today,
-        askModel: askClaudeAssistant,
-      }),
-    );
+    const models = e2eAiModels() ?? { askModel: askClaudeAssistant };
+    return apiJson(await createAssistantProposal(input, { today, ...models }));
   });
 }

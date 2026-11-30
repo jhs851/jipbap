@@ -138,6 +138,7 @@ F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E
 
 1. E2E용 DB: `pnpm e2e:db` (따로 띄워 둔다)
 2. 서버: `pnpm build` 뒤 `DATABASE_URL=… DATABASE_URL_SESSION=… E2E_TODAY=2026-12-06 pnpm start --port 3100` (주소 값은 `db/e2e/server-env.ts`, 흐름마다 오늘이 다르면 그 흐름 파일 머리말을 본다)
+   - 대화 입력 흐름(F2-24 등)은 서버에 `AI_LOCK_CODE=jipbap-e2e-lock-code-000001 E2E_AI_SCRIPT=e2e/ai-scripts/<대본>.json`을 더한다. 실제 Claude 대신 대본으로 답한다 (대본 모양은 루트 README "화면 테스트 (E2E)"의 "가짜 AI", 예 `e2e/ai-scripts/sample.json`: "수요일 저녁 회식, 토요일 점심 외식"(오늘 2026-12-06, 2026-12-07 주를 볼 때), "닭갈비 추가해 줘", "AI 실패 흉내"). 이 변수는 E2E 서버(`E2E_TODAY` + DB 127.0.0.1:54329)가 아니면 켜지지 않는다.
 3. 시작 상태: 흐름마다 `e2e/app-prepare/`의 같은 번호 스크립트 (예: `node e2e/app-prepare/f2-03.ts`)
 4. `maestro test mobile/.maestro/f2-03-1-2.yaml` (흐름마다 3번부터 다시)
 

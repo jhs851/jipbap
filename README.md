@@ -112,6 +112,12 @@ pnpm e2e
 - **테스트 잠금**: `pnpm e2e`와 `pnpm --filter mobile e2e`(Maestro)는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
 - 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm e2e`·`pnpm --filter mobile e2e`는 기다리지 않는다.
 - DB를 쓰는 테스트(F-02부터)도 따로 준비할 것이 없다. 아래의 로컬 DB를 Playwright가 함께 띄운다.
+- **가짜 AI (앱 Maestro의 대화 흐름용)**: E2E 서버를 `E2E_AI_SCRIPT=<대본 JSON 경로>`로 띄우면 대화 입력(`POST /api/assistant/proposals`)이 실제 Claude 대신 대본으로 답한다 (`data/ai/e2e-ai-script.ts`). 할 일 목록·미리 보기·답 검사·레시피 초안 만들기는 실제 코드 그대로 돈다.
+  - **E2E 서버에서만 켜진다**: Vercel이 아니고, `E2E_TODAY`가 있고, `DATABASE_URL`이 `127.0.0.1:54329`일 때만. 하나라도 어긋나면 켜지 않고 500으로 멈춘다(조용히 실제 AI로 가지 않는다). 대본은 요청마다 다시 읽는다.
+  - 대본 모양 (예: `e2e/ai-scripts/sample.json`):
+    - `proposals`: `{ "text": 사용자 문장(앞뒤 공백을 뗀 글자 그대로), "turns": [[도구 호출…], …] }`. `turns[n]`은 n번째 AI 호출이 부르는 도구들 `{ "name", "input" }`(도구 이름·입력은 `docs/api-v2.md` 10.6·10.7·10.11·10.13). 빈 배열이거나 모자라면 도구 없이 끝낸다. `"fail": true`면 AI 실패(`ai_failed`).
+    - `recipeDrafts`: `{ "match": 프롬프트에 들어 있을 글자(메뉴 이름 등), "output": 초안 모델의 답(`domain/recipe-draft.ts`의 `RecipeDraftModelOutput`) }`. `"fail": true`면 AI 실패, `"output": null`이면 형식이 틀린 답.
+    - 대본에 없는 문장은 `ai_failed`이고 서버 로그에 `[E2E 가짜 AI] 대본에 없는 문장`이 남는다. 날짜는 서버의 오늘(`E2E_TODAY`)과 보는 주에 맞춰 적는다.
 
 ### E2E가 쓰는 DB (B-21)
 
