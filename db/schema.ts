@@ -39,6 +39,7 @@ import {
   RATING_REMINDER_RANGES,
 } from "../domain/rating-reminder.ts";
 import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
+import { RECIPE_STEPS_MAX_LENGTH } from "../domain/recipe-input.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
 import { DISLIKED_NOT_EXCLUDED_REASONS } from "../domain/sunday-draft.ts";
 
@@ -65,12 +66,18 @@ export const recipes = pgTable(
     // 앱에서 값을 고치면 false가 된다. 앱은 true면 "추정" 표시를 붙인다.
     carbFatEstimated: boolean("carb_fat_estimated").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    // 만드는 법 (B-5, 조리 순서·메모). 없으면 null. 식단 생성·판정에는 쓰지 않는다. 대화의 "만드는 법" 질문이 읽는다.
+    steps: text("steps"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
     check("recipes_slot_check", isOneOf(table.slot, SLOTS)),
+    check(
+      "recipes_steps_length_check",
+      sql`char_length(${table.steps}) between 1 and ${sql.raw(String(RECIPE_STEPS_MAX_LENGTH))}`,
+    ),
     check(
       "recipes_main_protein_check",
       isOneOf(table.mainProtein, MAIN_PROTEINS),

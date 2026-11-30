@@ -57,6 +57,7 @@ const DRAFT: RecipeDraftModelOutput = {
     },
   ],
   excludedIngredients: [],
+  steps: null,
   otherRequests: false,
 };
 

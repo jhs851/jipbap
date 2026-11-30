@@ -59,7 +59,12 @@ const Script = z
           .object({
             match: z.string().min(1),
             fail: z.boolean().optional(),
-            output: RecipeDraftModelOutput.nullable().optional(),
+            // 만드는 법(B-5)이 생기기 전의 대본도 그대로 읽히게 steps는 없으면 null
+            output: RecipeDraftModelOutput.extend({
+              steps: z.string().nullable().default(null),
+            })
+              .nullable()
+              .optional(),
           })
           .strict(),
       )

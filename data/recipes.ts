@@ -167,7 +167,7 @@ export async function getRecipeEditView(
   return db.transaction(
     async (tx) => {
       const [recipe] = await tx
-        .select(recipeColumns)
+        .select({ ...recipeColumns, steps: recipes.steps })
         .from(recipes)
         .where(eq(recipes.id, id));
       if (recipe === undefined) return null;
@@ -283,6 +283,7 @@ export async function addRecipe(
         lineErrors: parsed.lineErrors,
         carbFatErrors: parsed.carbFatErrors,
         lineNutritionErrors: parsed.lineNutritionErrors,
+        stepsErrors: parsed.stepsErrors,
       };
     }
 
@@ -298,6 +299,8 @@ export async function addRecipe(
         // 탄수·지방을 보내지 않은 추가는 값 없음이다 (B2-10)
         carbG: recipe.carbG ?? null,
         fatG: recipe.fatG ?? null,
+        // 만드는 법을 보내지 않은 추가는 없음이다 (B-5)
+        steps: recipe.steps ?? null,
       })
       .returning({ id: recipes.id });
     if (created === undefined) throw new Error("레시피를 넣지 못했다");
@@ -375,6 +378,7 @@ export async function updateRecipe(
         lineErrors: parsed.lineErrors,
         carbFatErrors: parsed.carbFatErrors,
         lineNutritionErrors: parsed.lineNutritionErrors,
+        stepsErrors: parsed.stepsErrors,
       };
     }
 
@@ -389,6 +393,8 @@ export async function updateRecipe(
         // 보내지 않은 탄수·지방은 지금 값 그대로 둔다. v1 웹 레시피 폼은 이 항목을 보내지 않는다 (B2-10 2번)
         ...(recipe.carbG === undefined ? {} : { carbG: recipe.carbG }),
         ...(recipe.fatG === undefined ? {} : { fatG: recipe.fatG }),
+        // 보내지 않은 만드는 법은 지금 값 그대로 (B-5, 웹 폼은 보내지 않는다)
+        ...(recipe.steps === undefined ? {} : { steps: recipe.steps }),
         // 값을 고쳤으면 더는 추정치가 아니다 (B2-11). 같은 값을 그대로 보낸 저장은 표시를 그대로 둔다.
         ...(changesCarbFat(recipe, stored) ? { carbFatEstimated: false } : {}),
       })

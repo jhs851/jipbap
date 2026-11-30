@@ -262,3 +262,35 @@ describe("기억이 없는 주", () => {
     });
   });
 });
+
+describe("B-7 (B2-41 3번): 4주 뒤까지의 기억은 그 주를 처음 만들 때만 반영된다", () => {
+  it("12-21 주의 기억은 12-07 주를 만들 때 건드리지 않고, 12-21 주를 처음 만들 때 표시되고 사라진다", async () => {
+    const far = {
+      date: "2026-12-23",
+      slot: "dinner",
+      kind: "eat_out",
+    } as const;
+    expect(await rememberMealOut(far, test.db, { today: SUNDAY })).toEqual({
+      ok: true,
+    });
+
+    expect(
+      await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 5 }),
+    ).toMatchObject({ created: true });
+    expect(await getRememberedMeals("2026-12-21", test.db)).toEqual([
+      { ...far, unappliedReason: null },
+    ]);
+
+    expect(
+      await regenerateWeekPlan("2026-12-21", test.db, {
+        today: "2026-12-20",
+        seed: 3,
+      }),
+    ).toMatchObject({ ok: true });
+    const made = await getWeekPlanView("2026-12-21", test.db, {
+      today: "2026-12-20",
+    });
+    expect(menuOf(made)["2026-12-23 dinner"]).toBe("eat_out");
+    expect(await getRememberedMeals("2026-12-21", test.db)).toEqual([]);
+  });
+});

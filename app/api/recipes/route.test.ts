@@ -317,6 +317,7 @@ describe("B2-10 1번: 탄수화물·지방을 넣어 추가한다 (v2 A4)", () =
         lineErrors: [],
         carbFatErrors: [{ field: "carbG", code }],
         lineNutritionErrors: [],
+        stepsErrors: [],
       });
       expect(await readList()).toEqual(before);
     },
@@ -368,6 +369,7 @@ describe("B2-10 6번 (구현 뒤 추가된 조건, 경계): 탄수·지방의 �
         lineErrors: [],
         carbFatErrors: [{ field, code }],
         lineNutritionErrors: [],
+        stepsErrors: [],
       });
       expect(await readList()).toEqual(before);
     },
@@ -485,6 +487,7 @@ describe("B2-26: 새 재료를 만들 때 영양 값과 출처를 함께 저장�
         lineErrors: [],
         carbFatErrors: [],
         lineNutritionErrors: errors.map((error) => ({ line: 0, ...error })),
+        stepsErrors: [],
       });
       expect(await readList()).toEqual(before);
       expect(await formIngredient("테스트 닭다리")).toBeUndefined();

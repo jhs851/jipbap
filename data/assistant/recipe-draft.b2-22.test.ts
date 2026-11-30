@@ -13,6 +13,7 @@ import {
 import { ingredients, recipes, settings } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
 import type { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
+import { RECIPE_STEPS_MAX_LENGTH } from "../../domain/recipe-input.ts";
 import type { AskRecipeDraftModel } from "../ai/recipe-draft-model.ts";
 import {
   addRecipe,
@@ -83,6 +84,7 @@ const DAKGALBI: RecipeDraftModelOutput = {
     },
   ],
   excludedIngredients: [],
+  steps: null,
   otherRequests: false,
 };
 
@@ -645,5 +647,62 @@ describe("B2-33 2·3·4번: 링크", () => {
       ok: true,
       draft: { notes: { skippedOtherRequests: false } },
     });
+  });
+});
+
+describe("B-5 만드는 법: 글·링크에서만 채운다", () => {
+  async function textDraft(steps: string | null) {
+    const result = await createRecipeDraft(
+      { kind: "text", text: "닭갈비 2인분\n닭가슴살 400g\n1. 볶는다" },
+      { db: test.db, askModel: fakeModel({ ...DAKGALBI, steps }).askModel },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    return result.draft.input.steps;
+  }
+
+  it("붙여 넣은 글이면 AI가 옮긴 순서가 초안의 steps로 온다 (앞뒤 공백만 뗌, 줄 바꿈 지킴)", async () => {
+    expect(await textDraft("  1. 닭을 썬다.\n2. 볶는다.  ")).toBe(
+      "1. 닭을 썬다.\n2. 볶는다.",
+    );
+    expect(await textDraft(null)).toBeNull();
+    expect(await textDraft("   ")).toBeNull();
+  });
+
+  it(`${RECIPE_STEPS_MAX_LENGTH}자를 넘으면 ${RECIPE_STEPS_MAX_LENGTH}자에서 자른다 (폼에서 저장할 수 있게)`, async () => {
+    const steps = await textDraft("가".repeat(RECIPE_STEPS_MAX_LENGTH + 50));
+    expect(Array.from(steps ?? "")).toHaveLength(RECIPE_STEPS_MAX_LENGTH);
+    const result = await createRecipeDraft(
+      { kind: "text", text: "닭갈비" },
+      {
+        db: test.db,
+        askModel: fakeModel({
+          ...DAKGALBI,
+          steps: "가".repeat(RECIPE_STEPS_MAX_LENGTH + 1),
+        }).askModel,
+      },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      draft: { notes: { stepsTruncated: true } },
+    });
+    const exact = await createRecipeDraft(
+      { kind: "text", text: "닭갈비" },
+      {
+        db: test.db,
+        askModel: fakeModel({
+          ...DAKGALBI,
+          steps: "가".repeat(RECIPE_STEPS_MAX_LENGTH),
+        }).askModel,
+      },
+    );
+    expect(exact).toMatchObject({
+      ok: true,
+      draft: { notes: { stepsTruncated: false } },
+    });
+  });
+
+  it("메뉴 이름만이면 AI가 순서를 내도 null이다 (지어낸 순서를 넣지 않는다)", async () => {
+    const { draft } = await draftOf({ ...DAKGALBI, steps: "1. 지어낸 순서" });
+    expect(draft.input.steps).toBeNull();
   });
 });

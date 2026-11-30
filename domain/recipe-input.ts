@@ -27,6 +27,12 @@ import { MAIN_PROTEINS, type MainProtein, SLOTS, type Slot } from "./recipe.ts";
 /** 레시피 이름의 최대 글자 수 (docs/design.md 4.3). */
 export const RECIPE_NAME_MAX_LENGTH = 40;
 
+/**
+ * 만드는 법(조리 순서·메모, B-5)의 최대 글자 수 (앞뒤 공백을 뗀 뒤, 이모지 하나가 1자). 화면 명세(v2) 22.2의 가정 2,000자를 be가 확정.
+ * 한 끼 레시피의 순서·메모로 넉넉하고(만개의레시피 한 페이지의 순서가 보통 1,000자 안쪽), 대화 입력 상한 4,000자의 절반이다.
+ */
+export const RECIPE_STEPS_MAX_LENGTH = 2_000;
+
 /** DB integer 컬럼의 최댓값. 칼로리·단백질이 이보다 크면 DB에 넣을 수 없다. */
 const INTEGER_MAX = 2_147_483_647;
 
@@ -100,6 +106,12 @@ export type CarbFatField = "carbG" | "fatG";
 export type CarbFatFieldError = { field: CarbFatField; code: RecipeErrorCode };
 
 /**
+ * 만드는 법 칸의 오류 (B-5). v1 RecipeField와 따로 둔다 (carbFatErrors와 같은 이유: 웹·앱 폼의 RecipeField 문구 표).
+ * code는 too_long(2,000자 넘음), not_text(글자가 아님)뿐이다.
+ */
+export type StepsFieldError = { field: "steps"; code: RecipeErrorCode };
+
+/**
  * 새 재료 줄의 영양 칸 오류 (v2 1-D, B2-26). v1 RecipeLineField와 따로 둔다 (carbFatErrors와 같은 이유: 웹 폼의 문구 표).
  * field: kcal·proteinG·carbG·fatG 또는 출처 nutritionSource.
  */
@@ -135,6 +147,11 @@ export type RecipeFormInput = {
    */
   carbG?: string | number | null;
   fatG?: string | number | null;
+  /**
+   * 만드는 법 (B-5, 조리 순서·메모). 줄 바꿈을 지킨다. 비우면(null, 빈 글자, 공백뿐) 없음.
+   * **생략하면 수정에서는 지금 값 그대로, 추가에서는 없음이다** (탄수·지방과 같다. 웹 폼은 보내지 않는다).
+   */
+  steps?: string | null;
   ingredients: readonly RecipeLineInput[];
 };
 
@@ -213,6 +230,8 @@ export type ParsedRecipe = {
   /** 탄수화물·지방 g. null은 값 없음, undefined는 입력에 없었음(수정이면 지금 값 그대로). */
   carbG: number | null | undefined;
   fatG: number | null | undefined;
+  /** 만드는 법. null은 없음, undefined는 입력에 없었음(수정이면 지금 값 그대로). */
+  steps: string | null | undefined;
   lines: readonly ParsedRecipeLine[];
 };
 
@@ -224,6 +243,7 @@ export type ParseRecipeResult =
       lineErrors: RecipeLineError[];
       carbFatErrors: CarbFatFieldError[];
       lineNutritionErrors: RecipeLineNutritionError[];
+      stepsErrors: StepsFieldError[];
     };
 
 /**
@@ -238,6 +258,10 @@ export type RecipeInputRefusal = {
   lineErrors: RecipeLineError[];
   carbFatErrors: CarbFatFieldError[];
   lineNutritionErrors: RecipeLineNutritionError[];
+  /**
+   * 만드는 법 칸의 오류 (B-5). 서버는 거절이면 늘 보낸다(빈 배열 포함). 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  stepsErrors?: StepsFieldError[];
 };
 
 /**
@@ -329,6 +353,16 @@ function readOptionalInteger(
   if (value === undefined) return { ok: true, value: undefined };
   if (isBlank(value)) return { ok: true, value: null };
   return readInteger(value, 0);
+}
+
+/** 만드는 법. 생략은 undefined, 비우면 null. 앞뒤 공백만 떼고 안의 줄 바꿈은 지킨다. */
+function readSteps(value: unknown): Parsed<string | null | undefined> {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (isBlank(value)) return { ok: true, value: null };
+  if (typeof value !== "string") return fail("not_text");
+  const text = value.trim();
+  if ([...text].length > RECIPE_STEPS_MAX_LENGTH) return fail("too_long");
+  return { ok: true, value: text };
 }
 
 function readAmount(value: unknown): Parsed<number> {
@@ -485,6 +519,10 @@ export function parseRecipeInput(
   const fatG = readOptionalInteger(raw.fatG);
   if (!fatG.ok) carbFatErrors.push({ field: "fatG", code: fatG.code });
 
+  const stepsErrors: StepsFieldError[] = [];
+  const steps = readSteps(raw.steps);
+  if (!steps.ok) stepsErrors.push({ field: "steps", code: steps.code });
+
   const rawLines = Array.isArray(raw.ingredients) ? raw.ingredients : [];
   if (rawLines.length === 0) {
     errors.push({ field: "ingredients", code: "required" });
@@ -603,12 +641,14 @@ export function parseRecipeInput(
     lineErrors.length > 0 ||
     carbFatErrors.length > 0 ||
     lineNutritionErrors.length > 0 ||
+    stepsErrors.length > 0 ||
     !slot.ok ||
     !name.ok ||
     !kcal.ok ||
     !proteinG.ok ||
     !carbG.ok ||
-    !fatG.ok
+    !fatG.ok ||
+    !steps.ok
   ) {
     return {
       ok: false,
@@ -616,6 +656,7 @@ export function parseRecipeInput(
       lineErrors,
       carbFatErrors,
       lineNutritionErrors,
+      stepsErrors,
     };
   }
   return {
@@ -628,6 +669,7 @@ export function parseRecipeInput(
       proteinG: proteinG.value,
       carbG: carbG.value,
       fatG: fatG.value,
+      steps: steps.value,
       lines,
     },
   };

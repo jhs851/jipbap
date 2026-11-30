@@ -81,6 +81,12 @@ export const RecipeDraftModelOutput = z
     excludedIngredients: z
       .array(z.string())
       .describe("싫어하는 재료라서 뺀 재료 이름 (없으면 빈 배열)"),
+    steps: z
+      .string()
+      .nullable()
+      .describe(
+        "만드는 법(조리 순서). 글·페이지에 순서가 있으면 원문 순서대로 번호 줄로(분량은 원문 그대로, 줄여 쓰되 지어내지 않는다). 메뉴 이름만 받았거나 글에 순서가 없으면 null",
+      ),
     otherRequests: z
       .boolean()
       .describe(
@@ -111,6 +117,7 @@ export function normalizeIngredientName(name: string): string {
  * - unitMismatchIngredients: 기존 재료인데 AI가 다른 단위로 분량을 줘서 분량을 비운 재료 (폼에서 채운다)
  * - sameNameRecipe: 같은 이름의 레시피가 이미 있음 (B2-22 11번. 저장하면 같은 이름이 둘이 된다)
  * - servings: 원문이 몇 인분이었나와 1인분으로 나눴는지 (B2-33 1·9번)
+ * - stepsTruncated: 만드는 법이 상한을 넘어 잘랐다 (B-5, B2-37 3번)
  * - skippedOtherRequests: 같은 글에 다른 할 일(외식 등)이나 두 번째 링크가 있었는데 초안만 만들고 하지 않았다
  *   (B2-22 13번, B2-33 11번: 알리지 않고 버리지 않는다. 앱은 "다른 할 일은 따로 보내 주세요"를 보인다)
  */
@@ -124,6 +131,8 @@ export type RecipeDraftNotes = {
   sameNameRecipe: { id: number; name: string; slot: Slot } | null;
   servings: { source: number | null; dividedToOne: boolean };
   skippedOtherRequests: boolean;
+  /** AI가 옮긴 만드는 법이 2,000자(RECIPE_STEPS_MAX_LENGTH)를 넘어 잘랐다 (B2-37 3번). 앱은 "줄였다"는 안내를 보인다. 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다. */
+  stepsTruncated?: boolean;
 };
 
 export type RecipeDraft = {
@@ -134,9 +143,25 @@ export type RecipeDraft = {
     proteinG: number;
     carbG: number;
     fatG: number;
+    /**
+     * 만드는 법 (B-5). 글·링크에 순서가 있으면 AI가 옮긴 글, 없거나 메뉴 이름이면 null. 2,000자에서 자른다.
+     * 분량은 원문 그대로다 (2인분 글이면 순서 안의 분량은 2인분). 앱은 값이 있으면 "AI 초안" 알약을 붙인다 (화면 명세(v2) 22.2).
+     * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+     */
+    steps?: string | null;
   };
   notes: RecipeDraftNotes;
 };
+
+/** AI가 옮긴 만드는 법을 폼 값으로: 앞뒤 공백을 떼고, 비면 null, 상한을 넘으면 상한에서 자른다. */
+export function draftStepsOf(
+  steps: string | null,
+  maxLength: number,
+): string | null {
+  const text = steps?.trim() ?? "";
+  if (text === "") return null;
+  return Array.from(text).slice(0, maxLength).join("").trim();
+}
 
 /**
  * 레시피 초안이 되지 못한 이유.

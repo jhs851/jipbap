@@ -78,6 +78,8 @@ export type RecipeDetailLine = {
 export type RecipeDetail = RecipeListItem & {
   /** 재료의 id순이다 (재료 시드의 순서: 단백질, 탄수화물, 채소·양념. 새 재료는 뒤). */
   lines: readonly RecipeDetailLine[];
+  /** 만드는 법 (B-5, 조리 순서·메모). 없으면 null. 목록(RecipeListItem)에는 없다. 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다. */
+  steps?: string | null;
 };
 
 /** 수정 폼 화면이 한 번에 받는 값. */

@@ -563,6 +563,7 @@ export type AssistantScreenHint = "plan" | "shopping" | "recipes" | "settings";
  * - not_understood: 날짜나 끼니를 알아듣지 못함 (B2-19 7번). 할 일도 사유도 없을 때도 이것이다
  * - out_of_scope: 식단 칸과 상관없는 일 (B2-20 5번, 설정·레시피는 B2-29가 맡을 때까지). screen에 화면 안내
  * - unanswerable_question: 앱의 값으로 답할 수 없는 질문 (날씨, 만드는 법 등, B2-30 5번)
+ * - no_recipe_steps: 만드는 법을 물었는데 그 레시피에 적어 둔 만드는 법이 없음 (B-5). quote에 레시피 이름, screen은 recipes
  * - answer_unverified: 답을 만들었지만 읽은 값에 없는 숫자가 있어 내보내지 않음 (B2-30 6번, domain/assistant-answer.ts)
  * 가리키는 칸·주·재료가 있으면 함께 온다. quote는 AI가 짚은 문장 조각(AI가 알린 사유만, 예: 장보기에 없는 품목 이름).
  */
@@ -573,6 +574,7 @@ export type AssistantProposalNote = {
     | "out_of_scope"
     | "unanswerable_question"
     | "answer_unverified"
+    | "no_recipe_steps"
     | Exclude<RecipeDraftRefusal, "ai_failed">;
   date: string | null;
   slot: Slot | null;

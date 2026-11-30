@@ -18,9 +18,11 @@ import "server-only";
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
+import { recipes } from "../../db/schema.ts";
 import type {
   AssistantActionOutcome,
   AssistantActionPreview,
@@ -31,6 +33,7 @@ import type {
   CreateAssistantProposalResult,
 } from "../../domain/assistant-action.ts";
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
+import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { weekStartOf } from "../../domain/date.ts";
 import {
   type AskRecipeDraftModel,
@@ -107,7 +110,7 @@ const ReportInput = z
         "unanswerable_question",
       ])
       .describe(
-        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일, not_on_shopping_list: 보고 있는 주의 장보기 품목에 없는 품목, unanswerable_question: 읽기 도구의 값으로 답할 수 없는 질문(날씨, 만드는 법 등)",
+        "not_understood: 날짜·끼니를 정할 수 없음, out_of_scope: 식단 칸과 상관없는 일, not_on_shopping_list: 보고 있는 주의 장보기 품목에 없는 품목, unanswerable_question: 읽기 도구의 값으로 답할 수 없는 질문(날씨 등. 만드는 법은 answer_recipe_steps)",
       ),
     quote: z.string().describe("그 부분의 문장 조각 (품목이면 품목 이름)"),
     screen: z
@@ -153,8 +156,73 @@ function answerTool(): Anthropic.Tool {
   };
 }
 
+/**
+ * 만드는 법을 묻는 말에 답하는 도구 (B-5, B2-30 5번이 바뀜). AI는 레시피 이름만 넘기고, 답 글자는 서버가 레시피의 만드는 법
+ * 그대로 만든다 (AI가 옮겨 쓰다 바꾸지 않게, 줄 바꿈을 지키게). 비어 있으면 no_recipe_steps 사유.
+ */
+const STEPS_TOOL_NAME = "answer_recipe_steps";
+const StepsInput = z
+  .object({
+    recipeName: z
+      .string()
+      .describe(
+        "사용자가 말한 레시피 이름 그대로 (예: 제육볶음). 서버가 찾는다",
+      ),
+  })
+  .strict();
+
+function stepsTool(): Anthropic.Tool {
+  return {
+    name: STEPS_TOOL_NAME,
+    description:
+      "레시피를 어떻게 만드는지(조리 순서·메모) 묻는 말에 답한다. 서버가 그 레시피에 적어 둔 만드는 법을 그대로 답으로 보인다. 적어 둔 것이 없거나 레시피를 찾지 못하면 서버가 사유로 알린다. 읽기 도구 없이 바로 부른다.",
+    input_schema: zodOutputFormat(StepsInput)
+      .schema as Anthropic.Tool.InputSchema,
+    strict: true,
+  };
+}
+
 /** 이 도구들만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다 (답을 낸 뒤 AI 호출을 아낀다). */
-const FINISHING_TOOLS = new Set([ANSWER_TOOL_NAME, REPORT_TOOL_NAME]);
+const FINISHING_TOOLS = new Set([
+  ANSWER_TOOL_NAME,
+  REPORT_TOOL_NAME,
+  STEPS_TOOL_NAME,
+]);
+
+/** 만드는 법의 답 (서버가 만든 글) 또는 사유. */
+async function recipeStepsAnswer(
+  db: Database,
+  recipeName: string,
+): Promise<
+  { ok: true; text: string } | { ok: false; note: AssistantProposalNote }
+> {
+  const rows = await db
+    .select({ name: recipes.name, slot: recipes.slot, steps: recipes.steps })
+    .from(recipes)
+    .orderBy(asc(recipes.id));
+  const matched = matchByName(rows, recipeName);
+  const [found] = matched;
+  if (found === undefined) {
+    return { ok: false, note: note("recipe_not_found", { quote: recipeName }) };
+  }
+  if (matched.length > 1) {
+    return {
+      ok: false,
+      note: note("recipe_ambiguous", {
+        quote: recipeName,
+        candidates: matched.map(({ name, slot }) => ({ name, slot })),
+      }),
+    };
+  }
+  if (found.steps === null) {
+    // 앱: "{이름}에 적어 둔 만드는 법이 없습니다" + 레시피 화면으로 가기 (화면 명세(v2) 22.2)
+    return {
+      ok: false,
+      note: note("no_recipe_steps", { quote: found.name, screen: "recipes" }),
+    };
+  }
+  return { ok: true, text: `${found.name} 만드는 법\n${found.steps}` };
+}
 
 /** 같은 대상을 가리키는 줄인지 보는 열쇠. 같은 열쇠면 나중 줄이 앞 줄을 대신한다. */
 function targetKey(request: AssistantActionRequest): string {
@@ -393,6 +461,7 @@ async function runToolLoop(
     ...claudeAssistantReadTools(),
     answerTool(),
     recipeTool(),
+    stepsTool(),
   ];
   const messages: Anthropic.MessageParam[] = [
     { role: "user", content: `${context}\n\n문장: ${input.text}` },
@@ -447,14 +516,38 @@ async function runToolLoop(
     }
     // 답(과 알림)만 부른 응답은 결과를 다시 보낼 필요가 없어 마지막 호출이어도 받는다
     const finishing =
-      reply.toolUses.some((use) => use.name === ANSWER_TOOL_NAME) &&
-      reply.toolUses.every((use) => FINISHING_TOOLS.has(use.name));
+      reply.toolUses.some(
+        (use) => use.name === ANSWER_TOOL_NAME || use.name === STEPS_TOOL_NAME,
+      ) && reply.toolUses.every((use) => FINISHING_TOOLS.has(use.name));
     if (call === MAX_ASSISTANT_CALLS && !finishing) {
       return { ok: false, reason: "too_many_steps" };
     }
 
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const use of reply.toolUses) {
+      if (use.name === STEPS_TOOL_NAME) {
+        const parsed = StepsInput.safeParse(use.input);
+        if (parsed.success) {
+          const steps = await recipeStepsAnswer(
+            deps.db,
+            parsed.data.recipeName,
+          );
+          if (steps.ok) {
+            // 서버가 만든 답이라 그 글 자체가 답 검사의 근거다
+            answer = steps.text;
+            sources.push(steps.text);
+          } else {
+            reported.push(steps.note);
+          }
+        }
+        results.push({
+          type: "tool_result",
+          tool_use_id: use.id,
+          content: JSON.stringify({ ok: parsed.success }),
+          is_error: !parsed.success,
+        });
+        continue;
+      }
       if (use.name === ANSWER_TOOL_NAME) {
         const parsed = AnswerInput.safeParse(use.input);
         // 답을 두 번 내면 나중 답이 남는다

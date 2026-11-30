@@ -17,9 +17,11 @@ import {
   type CreateRecipeDraftResult,
   type DraftKnownIngredient,
   draftLinesOf,
+  draftStepsOf,
   normalizeIngredientName,
   type RecipeDraftModelOutput,
 } from "../../domain/recipe-draft.ts";
+import { RECIPE_STEPS_MAX_LENGTH } from "../../domain/recipe-input.ts";
 import {
   type AskRecipeDraftModel,
   RECIPE_DRAFT_SYSTEM,
@@ -198,6 +200,11 @@ export async function createRecipeDraft(
           proteinG: numbers.proteinG,
           carbG: numbers.carbG,
           fatG: numbers.fatG,
+          // 메뉴 이름만이면 지어내지 않는다 (B-5: 글·링크에서만 순서를 채운다)
+          steps:
+            source.kind === "menu"
+              ? null
+              : draftStepsOf(output.steps, RECIPE_STEPS_MAX_LENGTH),
           ingredients: drafted.lines,
         },
         notes: {
@@ -214,6 +221,10 @@ export async function createRecipeDraft(
           },
           // 링크 길만 AI가 사용자 말을 보고 정한다. 대화 도구 길은 proposal.ts가 루프에서 본 것으로 더한다
           skippedOtherRequests: source.kind === "link" && output.otherRequests,
+          stepsTruncated:
+            source.kind !== "menu" &&
+            Array.from(output.steps?.trim() ?? "").length >
+              RECIPE_STEPS_MAX_LENGTH,
         },
       },
     };
