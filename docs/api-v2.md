@@ -551,7 +551,12 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 - 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문 `steps`. 앞뒤 공백만 떼고 **안의 줄 바꿈은 그대로** 저장한다. `null`·빈 글자·공백뿐이면 없음. **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 없음**이다 (탄수·지방과 같다. 웹 폼은 보내지 않으므로 웹에서 고쳐도 지워지지 않는다, B2-36 3번).
 - 거절: `invalid_input`의 **새 항목 `stepsErrors: [{ field: "steps", code: "too_long" | "not_text" }]`** (2,001자 `too_long`, 글자가 아니면 `not_text`). v1 `errors`(RecipeField)와 따로 둔 이유는 `carbFatErrors`와 같다(웹·앱 폼의 RecipeField 문구 표가 모든 항목을 요구한다). 서버는 거절이면 늘 보낸다(빈 배열 포함). 타입은 앱의 기존 시험 자료가 깨지지 않게 `stepsErrors?`(선택 항목)이다. DB 검사 `recipes_steps_length_check`(1~2,000자)도 같은 범위를 막는다.
 
-**끼니별 목표 범위 (B-3, B2-40) — be 결정 (designer 질문 ②)**: 범위 값은 **서버가 준다** (앱이 SPEC 값을 따로 들고 있지 않게. 값이 바뀌면 서버 한 곳만 고친다). 값은 SPEC 2장 표 그대로인 고정 상수 하나(점심 620~780 kcal·45~65 g, 간식 190~340 kcal·25~50 g, 저녁 625~755 kcal·48~65 g, 양 끝은 범위 안)이고, 하루 기준 설정과 상관없다. 싣는 곳은 B2-40 구현 때: `GET /api/recipes`의 `view.targetRanges`(레시피 탭이 폼보다 먼저 읽는다)와 레시피 저장 결과의 경고(B2-40 3번, 거절이 아님). 그전까지 앱(`mobile/src/recipes/meal-target-ranges.ts`)의 임시 값은 위 값과 같다.
+**끼니별 목표 범위 (B-3, B2-40, 구현됨 2026-12-01).** 범위 값과 판정은 **서버가 준다** (designer 질문 ②의 be 결정: 앱이 SPEC 값을 따로 들고 있지 않게, 값이 바뀌면 서버 한 곳만 고친다). 코드: `domain/meal-target-range.ts`(`MEAL_TARGET_RANGES`, `targetRangeWarningsOf`), 테스트 `domain/meal-target-range.test.ts`(세 끼니의 양 끝과 바로 바깥), `app/api/recipes/target-range.b2-40.test.ts`.
+
+- 값: SPEC 2장 표 그대로인 **고정 상수 하나** — 점심 620~780 kcal·45~65 g, 간식 190~340 kcal·25~50 g, 저녁 625~755 kcal·48~65 g. **양 끝은 범위 안**이다(점심 620·780 kcal, 45·65 g은 경고 없음, 619·781, 44·66은 경고). 하루 기준 설정과 상관없다(사용자별로 바꾸는 것은 v3 V3-2). 식단 생성·판정에는 쓰지 않는다.
+- 범위: `GET /api/recipes`의 **`view.targetRanges`** `{ lunch | snack | dinner: { kcal: { min, max }, proteinG: { min, max } } }`. 레시피 탭이 폼보다 먼저 읽는다. 웹 화면용 `getRecipeListView`에는 넣지 않고 앱용 API에서만 더한다.
+- 판정: 레시피 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`) 성공 결과에 **`warnings: [{ field: "kcal" | "proteinG", direction: "low" | "high", slot, min, max }]`**(칼로리·단백질 순서, 없으면 빈 배열). **저장은 막지 않는다**(거절이 아니다, B2-40 3번). 같은 `Idempotency-Key`로 다시 보내면 저장된 레시피로 다시 낸 같은 경고가 온다. 앱이 칸에서 나올 때(저장 전) 띄우는 경고는 `targetRanges`로 앱이 같은 규칙(양 끝 포함)으로 판정한다.
+- 타입은 앱의 기존 시험 자료가 깨지지 않게 `targetRanges?`, `warnings?`(선택 항목)이다. 서버는 늘 보낸다.
 
 **재료 영양 칸 (B2-26, v2 1-D, decisions.md 158·164행).** 재료마다 기준 분량당 kcal·단백질·탄수·지방과 출처를 둔다 (`domain/ingredient-nutrition.ts`, 마이그레이션 `0007_ingredient_nutrition.sql`). "재료로 계산"(아래)에만 쓰고, 식단 생성·판정·장보기에는 쓰지 않는다.
 
