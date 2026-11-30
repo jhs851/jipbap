@@ -26,8 +26,8 @@ export type ApplyTarget =
       snackNotices: { date: string; text: string }[];
     }
   | { tab: "shopping"; weekStart: string; notice: string }
-  | { tab: "recipes" }
-  | { tab: "settings" };
+  | { tab: "recipes"; notice: string; recipeIds: number[] }
+  | { tab: "settings"; notice: string };
 
 const PLAN_TYPES = new Set([
   "mark_meal_out",
@@ -150,10 +150,18 @@ export function applyTargetOf(
       notice: appliedNotice(applied),
     };
   }
-  if (lines.some((line) => RECIPE_TYPES.has(line.preview.action.type))) {
-    return { tab: "recipes" };
+  const recipeIds = lines.flatMap((line) => {
+    const action = line.preview.action;
+    return RECIPE_TYPES.has(action.type) &&
+      "recipeId" in action &&
+      typeof action.recipeId === "number"
+      ? [action.recipeId]
+      : [];
+  });
+  if (recipeIds.length > 0) {
+    return { tab: "recipes", notice: appliedNotice(applied), recipeIds };
   }
-  return { tab: "settings" };
+  return { tab: "settings", notice: appliedNotice(applied) };
 }
 
 /** 적용 성공의 진동: 간식이 함께 바뀌거나 기준을 못 맞추는 날이 생기면 warning, 아니면 success (16.8) */

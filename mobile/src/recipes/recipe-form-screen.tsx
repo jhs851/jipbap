@@ -3,6 +3,7 @@ import { router, Stack, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { RECIPE_CHANGED_WHILE_EDITING } from "../assistant/assistant-messages";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { haptic, space } from "../theme/tokens";
@@ -44,6 +45,7 @@ import {
   useRecipeEdit,
 } from "./recipe-requests";
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
+import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
 
@@ -90,6 +92,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const addKey = useRef(newIdempotencyKey());
   const assistant = useAssistantRecipeDraft(props.mode === "add");
   const [formKey] = useState(() => Symbol("recipe-form"));
+  const changedByAssistant = useChangedByAssistant(recipeId);
 
   const edit = editQuery.data;
   const ingredients: readonly RecipeFormIngredient[] | undefined =
@@ -358,6 +361,14 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
               {notice !== null && (
                 <View style={styles.notice}>
                   <NoticeLine kind="failure" text={notice} />
+                </View>
+              )}
+              {changedByAssistant && (
+                <View style={styles.notice}>
+                  <NoticeLine
+                    kind="notice"
+                    text={RECIPE_CHANGED_WHILE_EDITING}
+                  />
                 </View>
               )}
               {assistant.notes !== null && (

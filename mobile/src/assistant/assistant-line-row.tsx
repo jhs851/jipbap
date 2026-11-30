@@ -7,6 +7,8 @@ import { SegmentedChoice } from "../ui/segmented-choice";
 import type { LineContent, OutKind } from "./assistant-line-format";
 import {
   CHOOSE_OUT_KIND,
+  LONG_TEXT_AFTER,
+  LONG_TEXT_BEFORE,
   OUT_KIND_LABELS,
   REGENERATE_LOCKED,
 } from "./assistant-messages";
@@ -73,6 +75,29 @@ export function AssistantLineRow({
             {detail}
           </Text>
         ))}
+        {/* 긴 값 (18.1 싫어하는 재료): 지금(footnote inkMuted) 아래 지금 문장, 8 아래 바꾼 뒤 아래 새 문장. 자르지 않는다 */}
+        {content.longText !== null && (
+          <View>
+            <Text style={[styles.longLabel, { color: colors.inkMuted }]}>
+              {LONG_TEXT_BEFORE}
+            </Text>
+            <Text style={[styles.detail, { color: colors.inkMuted }]}>
+              {content.longText.before}
+            </Text>
+            <Text
+              style={[
+                styles.longLabel,
+                styles.longAfter,
+                { color: colors.inkMuted },
+              ]}
+            >
+              {LONG_TEXT_AFTER}
+            </Text>
+            <Text style={[styles.detail, { color: titleColor }]}>
+              {content.longText.after}
+            </Text>
+          </View>
+        )}
         {content.changedCells.length > 0 && (
           <ChangedCells cells={content.changedCells} />
         )}
@@ -125,6 +150,8 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: space.xxs },
   title: { ...font.headline },
   detail: { ...font.subheadline },
+  longLabel: { ...font.footnote },
+  longAfter: { marginTop: space.xs },
   // 분할 단추 칸은 좌우 16을 스스로 둔다. 그만큼 밖으로 내어 단추가 글자 열의 폭 전체가 되게 한다 (16.5)
   choice: { marginTop: space.xs - space.xxs, marginHorizontal: -space.md },
   chooseNotice: { marginTop: space.xxs, paddingHorizontal: space.md },

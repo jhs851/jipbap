@@ -13,7 +13,11 @@ import {
   type OutKind,
 } from "./assistant-line-format";
 import { AssistantLineRow } from "./assistant-line-row";
-import { NOTES_HEADER, RESULT_HEADER } from "./assistant-messages";
+import {
+  NOTES_HEADER,
+  RESULT_HEADER,
+  SETTINGS_LINES_FOOTER,
+} from "./assistant-messages";
 import { AssistantNoteRow } from "./assistant-note-row";
 import { reasonMessage } from "./assistant-reasons";
 import {
@@ -21,6 +25,7 @@ import {
   hasOutKindChoice,
   isLockedOut,
 } from "./assistant-selection";
+import { isSettingsLine } from "./assistant-settings-format";
 import type { ApplyState } from "./use-assistant-session";
 
 type AssistantResultProps = {
@@ -127,6 +132,12 @@ export function AssistantResult({
               );
             })}
           </View>
+          {/* 설정 줄이 하나라도 있으면 줄 묶음 꼬리말 (18.1, 5.1 안내 상자와 같은 뜻) */}
+          {lines.some(isSettingsLine) && (
+            <Text style={[styles.footer, { color: colors.inkMuted }]}>
+              {SETTINGS_LINES_FOOTER}
+            </Text>
+          )}
         </View>
       )}
       {notes.length > 0 && (
@@ -172,6 +183,12 @@ const styles = StyleSheet.create({
   separator: {
     height: StyleSheet.hairlineWidth,
     marginLeft: space.md + size.check + space.sm,
+  },
+  // 묶음 꼬리말 (1.7): 묶음 아래 8, 좌우는 묶음 안 글자와 같은 16
+  footer: {
+    ...font.footnote,
+    marginTop: space.xs,
+    paddingHorizontal: space.md,
   },
   noteSeparator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
 });

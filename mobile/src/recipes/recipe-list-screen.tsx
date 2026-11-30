@@ -1,6 +1,10 @@
-import { router, Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, Stack, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  clearRecipeAppliedNotice,
+  useRecipeAppliedNotice,
+} from "../assistant/recipe-applied-notice";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -22,6 +26,9 @@ export function RecipeListScreen() {
   const query = useRecipeList();
   const [pulling, setPulling] = useState(false);
   const view = query.data;
+  // 말로 시키기로 레시피 줄을 적용한 뒤의 완료 알림 (18.2). 화면을 떠나면 지운다 (1.11)
+  const applied = useRecipeAppliedNotice();
+  useFocusEffect(useCallback(() => () => clearRecipeAppliedNotice(), []));
 
   useEffect(() => {
     if (view === undefined && !query.isError) {
@@ -30,6 +37,7 @@ export function RecipeListScreen() {
   }, [view, query.isError]);
 
   async function refresh() {
+    clearRecipeAppliedNotice();
     setPulling(true);
     await query.refetch();
     setPulling(false);
@@ -88,6 +96,11 @@ export function RecipeListScreen() {
               text={REFRESH_FAILED}
               action={{ label: "다시 시도", onPress: () => query.refetch() }}
             />
+          </View>
+        )}
+        {applied !== null && (
+          <View style={styles.notice}>
+            <NoticeLine kind="done" text={applied.text} />
           </View>
         )}
         {total === 0 ? (

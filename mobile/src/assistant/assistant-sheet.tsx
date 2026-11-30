@@ -26,6 +26,8 @@ import {
   hasOpenRecipeForm,
   hasUnsavedRecipeForm,
 } from "../recipes/recipe-form-registry";
+import { useFormIngredients } from "../recipes/recipe-requests";
+import { useRecipeList } from "../recipes/use-recipe-list";
 import { font, layout, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
@@ -50,9 +52,12 @@ import {
 } from "./assistant-messages";
 import { AssistantResult } from "./assistant-result";
 import { includedLines, unchosenCount } from "./assistant-selection";
+import type { EntityNames } from "./assistant-settings-format";
 import { AssistantSheetHeader } from "./assistant-sheet-header";
 import { TAB_PATHS, tabOfPath } from "./assistant-tab";
+import { setRecipeAppliedNotice } from "./recipe-applied-notice";
 import { requestRecipeDraft } from "./recipe-draft-request";
+import { setSettingsAppliedNotice } from "./settings-applied-notice";
 import { setShoppingAppliedNotice } from "./shopping-applied-notice";
 import {
   canSend,
@@ -93,6 +98,14 @@ export function AssistantSheet() {
   async function finishApply(lines: AssistantProposalLine[], applied: number) {
     const target = applyTargetOf(lines, applied);
     writeAssistantDraft("");
+    // 설정·레시피 화면은 다시 읽은 값을 받을 때 이 알림을 본다 (18.2): 다시 읽기 전에 남긴다
+    if (target.tab === "settings") setSettingsAppliedNotice(target.notice);
+    if (target.tab === "recipes") {
+      setRecipeAppliedNotice({
+        text: target.notice,
+        recipeIds: target.recipeIds,
+      });
+    }
     // 바뀐 식단·장보기·설정을 서버에서 다시 읽는다. 위젯·알림 예약도 다시 읽은 식단으로 바뀐다 (16.8, F2-25 3번)
     await queryClient.invalidateQueries();
     router.back();
@@ -156,6 +169,23 @@ export function AssistantSheet() {
   const proposal = phase.kind === "result" ? phase.proposal : null;
   const lines = proposal?.lines ?? [];
   const today = viewed?.today ?? "";
+  // 설정·레시피 줄의 이름 (줄에는 id만 온다, 18.1): 그런 줄이 있을 때만 읽는다
+  const recipeList = useRecipeList(
+    lines.some((line) => line.preview.action.type === "set_recipe_active"),
+  ).data;
+  const ingredients = useFormIngredients(
+    lines.some((line) =>
+      ["set_staple", "set_ingredient_query"].includes(line.preview.action.type),
+    ),
+  ).data;
+  const names: EntityNames = {
+    recipeName: (id) =>
+      recipeList?.groups
+        .flatMap((group) => group.recipes)
+        .find((recipe) => recipe.id === id)?.name ?? null,
+    ingredientName: (id) =>
+      ingredients?.find((item) => item.id === id)?.name ?? null,
+  };
   const plans = (weekStart: string) =>
     queryClient.getQueryData<WeekPlanView>(weekPlanQueryKey(weekStart));
   const recipeNameOf = (date: string, slot: Slot) => {
@@ -262,7 +292,7 @@ export function AssistantSheet() {
                 proposal={proposal}
                 choices={session.choices}
                 applyState={applyState}
-                format={{ today, recipeNameOf }}
+                format={{ today, recipeNameOf, names }}
                 onToggle={session.toggle}
                 onChoose={session.choose}
                 onGoToScreen={(screen) => {

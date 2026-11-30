@@ -13,10 +13,11 @@ async function fetchRecipeList(): Promise<RecipeListView> {
   return result.body.view;
 }
 
-/** 레시피 목록 (`GET /api/recipes`, docs/api-v2.md 5.3). */
-export function useRecipeList() {
+/** 레시피 목록 (`GET /api/recipes`, docs/api-v2.md 5.3). enabled가 false면 읽지 않는다 (캐시에 있으면 그 값) */
+export function useRecipeList(enabled = true) {
   return useQuery({
     queryKey: RECIPE_LIST_QUERY_KEY,
     queryFn: fetchRecipeList,
+    enabled,
   });
 }

@@ -110,6 +110,20 @@ const LINE_NUTRITION_MESSAGES: Record<LineNutritionField, Messages> = {
   nutritionSource: { too_long: "출처는 500자까지 입력할 수 있습니다." },
 };
 
+/** 레시피 항목 하나의 거절 문구 (4.5, 13.4). 표에 없는 조합이면 null (말로 시키기의 레시피 줄 사유, 18.1) */
+export function recipeFieldErrorText(
+  field: string,
+  code: string,
+): string | null {
+  const messages: Messages | undefined =
+    field in FIELD_MESSAGES
+      ? FIELD_MESSAGES[field as RecipeField]
+      : field in CARB_FAT_MESSAGES
+        ? CARB_FAT_MESSAGES[field as CarbFatField]
+        : undefined;
+  return messages?.[code as RecipeErrorCode] ?? null;
+}
+
 export type FieldMessages = Partial<Record<RecipeField | CarbFatField, string>>;
 export type LineMessages = Partial<
   Record<RecipeLineField | LineNutritionField, string>

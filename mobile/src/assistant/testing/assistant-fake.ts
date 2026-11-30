@@ -158,13 +158,37 @@ export function installAssistantFake(
   ) as typeof fetch;
 }
 
-/** 칸 줄을 가짜 서버의 식단에 반영한다 (외식·스킵 표시, 새로 짜기) */
+/** 줄을 가짜 서버에 반영한다 (외식·스킵 표시, 새로 짜기, 설정·레시피) */
 function applyToPlan(
   lines: ApplyLine[],
   fake: AssistantFake,
   server: FakeServer,
 ): void {
   for (const { action } of lines) {
+    // 설정·레시피 줄 (B2-29): 설정 화면·레시피 목록이 다시 읽을 서버 값을 바꾼다
+    if (action.type === "save_settings") {
+      server.settings = {
+        ...server.settings,
+        dailyKcal: action.dailyKcal,
+        dailyProteinG: action.dailyProteinG,
+        cheatWeekday: action.cheatWeekday,
+        cheatSlot: action.cheatSlot === "snack" ? "lunch" : action.cheatSlot,
+      };
+    }
+    if (action.type === "set_recipe_active") {
+      server.recipes = server.recipes.map((recipe) =>
+        recipe.id === action.recipeId
+          ? { ...recipe, isActive: action.isActive }
+          : recipe,
+      );
+    }
+    if (action.type === "update_recipe") {
+      server.recipes = server.recipes.map((recipe) =>
+        recipe.id === action.recipeId
+          ? { ...recipe, kcal: action.input.kcal }
+          : recipe,
+      );
+    }
     if (action.type === "mark_meal_out" && action.kind !== null) {
       const weekStart = weekStartOf(action.date);
       const week = server.weeks[weekStart];

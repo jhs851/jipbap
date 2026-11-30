@@ -134,3 +134,50 @@ export const LINK_BLOCKED =
 export const NOT_A_RECIPE =
   "이 글에서 재료와 분량을 찾지 못했습니다. 메뉴 이름으로 말하거나 재료가 적힌 글을 붙여 넣어 주세요.";
 
+/** 설정·레시피 줄 (18.1) */
+export const VALUE_NONE = "값 없음";
+export const VALUE_EMPTY = "(비움)";
+export const CARB_FAT_LINE_TITLES = {
+  dailyCarbG: "탄수화물 참고값",
+  dailyFatG: "지방 참고값",
+} as const;
+export const STAPLE_ADD_DETAIL = "장보기에서 수량 대신 재고 확인으로 나옵니다.";
+export const STAPLE_REMOVE_DETAIL = "장보기에서 다시 수량으로 나옵니다.";
+export const INGREDIENT_QUERY_DETAIL =
+  "이 재료를 쓰는 모든 레시피의 장보기 링크에 적용됩니다.";
+export const RECIPE_INACTIVE_DETAIL =
+  "새로 짜기와 교체 후보에 나오지 않습니다. 이미 저장된 식단에는 그대로 남습니다.";
+export const RECIPE_ACTIVE_DETAIL = "다시 새로 짜기와 교체 후보에 나옵니다.";
+export const REMINDER_OFF_DETAIL =
+  "시각은 그대로 남습니다. 다시 켜면 그 시각에 알립니다.";
+export const LONG_TEXT_BEFORE = "지금";
+export const LONG_TEXT_AFTER = "바꾼 뒤";
+export const SETTINGS_LINES_FOOTER =
+  "설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다. 하루 상태는 바뀐 기준으로 바로 다시 판정됩니다.";
+
+/** 설정·레시피 줄의 사유 (18.1) */
+export const NOT_REMOVABLE_STAPLE =
+  "분량을 정하지 않는 품목은 해제할 수 없습니다.";
+export function recipeAmbiguous(quote: string, candidates: string): string {
+  return `"${quote}"이 든 레시피가 여럿입니다: ${candidates}. 레시피 이름을 넣어 다시 말해 주세요.`;
+}
+export function recipeNotFound(quote: string): string {
+  return `"${quote}" 레시피를 찾지 못했습니다. 레시피 화면에서 이름을 확인해 주세요.`;
+}
+export const SLOT_LOCKED =
+  "레시피의 끼니(슬롯)는 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요.";
+export const NUTRITION_LOCKED =
+  "재료의 영양 값은 고칠 수 없습니다. 공공 자료에서 온 고정 값입니다.";
+export const REMINDER_LUNCH_RANGE =
+  "점심 평가 요청 시각은 오전 11시부터 오후 4시 사이로 정할 수 있습니다.";
+export const REMINDER_DINNER_RANGE =
+  "저녁 평가 요청 시각은 오후 6시부터 오후 11시 30분 사이로 정할 수 있습니다.";
+export const REMINDER_NOT_ON_STEP =
+  "평가 요청 시각은 30분 단위로 정할 수 있습니다. 예: 오후 1시, 오후 1시 30분";
+export const REMINDER_INVALID_TIME =
+  "시각을 알아듣지 못했습니다. 예: 점심 평가 알림 1시로";
+/** 18.1의 "{항목}은 이미 {값}입니다."에서 항목·값을 모를 때 (사유에 오지 않음, 보고) */
+export const ALREADY_SET = "이미 그 값입니다.";
+/** 레시피 수정 폼이 열려 있을 때 그 레시피를 적용으로 바꿈 (18.2) */
+export const RECIPE_CHANGED_WHILE_EDITING =
+  "말로 시키기로 이 레시피가 바뀌었습니다. 지금 폼의 값으로 저장하면 그 변경을 덮습니다. 뒤로 가서 다시 열면 바뀐 값이 보입니다.";

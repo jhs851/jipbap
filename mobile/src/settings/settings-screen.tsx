@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { AiLockGroup } from "../ai-lock/ai-lock-group";
+import { clearSettingsAppliedNotice } from "../assistant/settings-applied-notice";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
 import { space } from "../theme/tokens";
@@ -57,6 +58,7 @@ export function SettingsScreen() {
       }
       return () => {
         setVisit((current) => current + 1);
+        clearSettingsAppliedNotice();
         setDismissedErrorAt(Date.now());
       };
     }, []),

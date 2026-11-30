@@ -2,6 +2,7 @@
  * 할 수 없는 것(사유)과 적용 때 거절된 줄의 문구 (docs/design-v2.md 16.6, 16.12-1, 18.3).
  * 문구 앞의 `{…}` 자리: 끼니(`수 12.9 저녁`), 주(`12.7(월) ~ 12.13(일)`), 문장 조각(`"…"`). 없으면 앞자리 없이 문구만.
  */
+import type { AssistantProposalNote } from "../../../domain/assistant-action.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import {
   formatDayShort,
@@ -16,6 +17,7 @@ import {
   NOT_UNDERSTOOD,
   UNANSWERABLE,
 } from "./assistant-messages";
+import { settingsReasonMessage } from "./assistant-settings-reasons";
 
 /** 문구 앞자리를 고르는 데 쓰는 값 */
 export type ReasonSubject = {
@@ -23,6 +25,9 @@ export type ReasonSubject = {
   slot: Slot | null;
   weekStart: string | null;
   quote: string | null;
+  /** 설정·레시피 줄의 사유가 싣는 값 (18.1, api-v2 10.12) */
+  candidates?: AssistantProposalNote["candidates"];
+  fieldErrors?: AssistantProposalNote["fieldErrors"];
 };
 
 export function mealLabel(date: string, slot: Slot): string {
@@ -74,6 +79,8 @@ export function reasonMessage(
   subject: ReasonSubject,
   today: string,
 ): string {
+  const settingsText = settingsReasonMessage(reason, subject);
+  if (settingsText !== null) return settingsText;
   const prefix = subjectOf(subject, today);
   const quoted = subject.quote === null ? null : `"${subject.quote}"`;
   switch (reason) {

@@ -2,6 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import type { SettingsView } from "../../../domain/settings.ts";
+import {
+  clearSettingsAppliedNotice,
+  settingsAppliedNotice,
+  useSettingsAppliedNotice,
+} from "../assistant/settings-applied-notice";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic, space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
@@ -127,6 +132,8 @@ async function saveGroup(
  * - 저장하는 동안에도 칸은 고칠 수 있고 저장 단추만 누를 수 없다 (5.3).
  * - 다시 읽은 서버 값은 입력 중인 칸(저장하지 않은 값)이 없을 때만 칸에 넣는다 (5.1).
  * - 화면을 떠날 때 입력을 되돌리는 일은 화면(settings-screen)이 이 부품을 새로 그려서 한다 (5.3).
+ * - 말로 시키기로 설정 줄을 적용한 뒤(18.2)에는 서버에서 바뀐 칸만 새 값으로 바꾸고 다른 칸의 입력은 남긴다.
+ *   같은 칸이면 서버 값이 이긴다 (적용한 것이 마지막 저장). 저장 단추 아래에 완료 알림 줄.
  */
 export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
   const queryClient = useQueryClient();
@@ -140,20 +147,31 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
   } | null>(null);
   const sectionY = useRef(new Map<string, number>());
   const dirty = !sameDraft(draft, baseline);
+  const appliedNotice = useSettingsAppliedNotice();
 
   // 다시 나타나 서버 값을 다시 읽었을 때: 입력 중이 아니면 새 값으로 (5.1). 렌더 중에 맞춘다 (React 문서의 "prop이 바뀔 때 state 맞추기")
   const [loadedFrom, setLoadedFrom] = useState(settings);
   if (settings !== loadedFrom) {
     setLoadedFrom(settings);
+    const loaded = draftFromSettings(settings);
     if (!dirty) {
-      const loaded = draftFromSettings(settings);
       setBaseline(loaded);
       setDraft(loaded);
+    } else if (settingsAppliedNotice() !== null) {
+      const previous = draftFromSettings(loadedFrom);
+      const changed = Object.fromEntries(
+        (Object.keys(loaded) as (keyof SettingsDraft)[])
+          .filter((key) => loaded[key] !== previous[key])
+          .map((key) => [key, loaded[key]]),
+      ) as Partial<SettingsDraft>;
+      setBaseline((current) => ({ ...current, ...changed }));
+      setDraft((current) => ({ ...current, ...changed }));
     }
   }
 
   function change(patch: Partial<SettingsDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
+    clearSettingsAppliedNotice();
     // 완료 알림은 다시 고치기 시작하면 사라진다 (5.3)
     setNotice((current) => (current?.kind === "done" ? null : current));
   }
@@ -236,6 +254,7 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
     // 빠르게 두 번 누르면 한 번만 (단추의 처리 중 표시는 다음 그리기 때 반영된다)
     if (queryClient.isMutating({ mutationKey: SETTINGS_WRITE_KEY }) > 0) return;
     setNotice(null);
+    clearSettingsAppliedNotice();
     if (dirty) {
       write.mutate(draft);
       return;
@@ -291,11 +310,15 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
           onPress={save}
         />
       </View>
-      {notice !== null && (
+      {notice !== null ? (
         <View style={styles.notice}>
           <NoticeLine kind={notice.kind} text={notice.text} />
         </View>
-      )}
+      ) : appliedNotice !== null ? (
+        <View style={styles.notice}>
+          <NoticeLine kind="done" text={appliedNotice} />
+        </View>
+      ) : null}
     </>
   );
 }

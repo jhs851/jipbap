@@ -32,6 +32,10 @@ import {
   snackWillChange,
 } from "./assistant-messages";
 import { mealLabel } from "./assistant-reasons";
+import {
+  type EntityNames,
+  settingsLineContent,
+} from "./assistant-settings-format";
 
 export type OutKind = keyof typeof OUT_KIND_LABELS;
 
@@ -42,12 +46,16 @@ export type LineContent = {
   changedCells: string[];
   /** 칸 안 맨 아래 알림 줄(warn): 간식 함께 바뀜, 기준 못 맞추는 날 */
   warnings: string[];
+  /** 싫어하는 재료 문장처럼 긴 값의 지금·바꾼 뒤 전문 (18.1). 다른 줄은 null */
+  longText: { before: string; after: string } | null;
 };
 
 export type LineFormatContext = {
   today: string;
   /** 평가 줄의 메뉴 이름 (그 주 식단을 이미 읽었으면). 모르면 null */
   recipeNameOf: (date: string, slot: Slot) => string | null;
+  /** 설정·레시피 줄의 레시피·재료 이름 (18.1) */
+  names: EntityNames;
 };
 
 const KIND_LABELS: Record<CellState["kind"], string> = {
@@ -153,6 +161,7 @@ export function lineContent(
     details: [],
     changedCells: [],
     warnings: [],
+    longText: null,
   };
   switch (action.type) {
     case "mark_meal_out": {
@@ -212,6 +221,7 @@ export function lineContent(
       const afterExceptions = line.notices.includes("swapped_meals_may_change");
       const missed = newlyMissedDays(change);
       return {
+        ...empty,
         title: afterExceptions
           ? REGENERATE_AFTER_EXCEPTIONS_TITLE
           : `${formatWeekRange(action.weekStart, context.today)} 새로 짜기`,
@@ -255,33 +265,14 @@ export function lineContent(
         details: name === null ? [] : [name],
       };
     }
-    default:
-      return settingsLineContent(line);
+    default: {
+      const settings = settingsLineContent(line, context.names);
+      return {
+        ...empty,
+        title: settings.title,
+        details: settings.details,
+        longText: settings.longText,
+      };
+    }
   }
-}
-
-/**
- * 설정·레시피 줄 (B2-29). 화면 명세 18.1의 모양은 F2-35가 만든다. 그때까지는 무엇을 바꾸는지와
- * 서버가 준 "지금 값 → 새 값"만 보인다 (적용 전에 무엇이 바뀌는지는 보이게).
- */
-function settingsLineContent(line: AssistantProposalLine): LineContent {
-  const titles: Record<string, string> = {
-    save_settings: "하루 영양 기준·치팅밀",
-    save_carb_fat_standard: "탄수화물·지방 참고값",
-    save_disliked_ingredients: "싫어하는 재료",
-    set_staple: "상시 재고",
-    set_ingredient_query: "쿠팡 검색어",
-    update_recipe: "레시피",
-    set_recipe_active: "레시피",
-  };
-  const show = (value: string | number | boolean | null) =>
-    value === null ? "(비움)" : String(value);
-  return {
-    title: titles[line.preview.action.type] ?? "",
-    details: (line.preview.fields ?? []).map(
-      (field) => `${show(field.before)} → ${show(field.after)}`,
-    ),
-    changedCells: [],
-    warnings: [],
-  };
 }
