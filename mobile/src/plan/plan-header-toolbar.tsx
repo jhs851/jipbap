@@ -64,6 +64,9 @@ export function PlanHeaderToolbar({
           <Stack.Toolbar.Button
             variant="prominent"
             tintColor={colors.accent}
+            // 강조 단추는 시스템이 흰 글자를 그려 어두운 화면의 밝은 accent 위에서 대비가 약 2:1이다 (qa BUG2-09).
+            // accent 바탕 위 글자는 onAccent (1.4·1.7 "글자 onAccent 시스템 굵기"). 색만 주면 react-native-screens가 시스템 17pt 보통 굵기로 그려 시스템 모양과 같다
+            style={{ color: colors.onAccent }}
             disabled={busy}
             onPress={onConfirm}
           >
