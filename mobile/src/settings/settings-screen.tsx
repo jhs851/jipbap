@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useNavigation } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -25,11 +25,13 @@ import { StapleGroup } from "./staple-group";
  * 설정 화면 (docs/design-v2.md 5장, F2-12). 큰 제목, 막대 단추 없음, 당겨서 새로 고침 없음 (입력 화면).
  * - 다시 나타나면(탭을 옮겼다 돌아오거나 앱이 다시 앞으로) 서버 값을 다시 읽는다 (5.1, 5.4).
  * - 다른 탭으로 떠나면 저장하지 않은 입력·오류 문구·알림을 버린다: 안쪽을 새로 그려 저장된 값에서 다시 시작한다 (5.3).
+ *   말로 시키기 시트가 위에 뜬 것은 떠난 것이 아니라 그대로 둔다.
  *   넓은 배치에서 접고 펴는 것은 떠나는 것이 아니라 그대로 남는다 (5.6).
  */
 export function SettingsScreen() {
   const settings = useSettings();
   const staples = useStaples();
+  const navigation = useNavigation();
   const [visit, setVisit] = useState(0);
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const firstFocus = useRef(true);
@@ -48,21 +50,30 @@ export function SettingsScreen() {
     if (loading) AccessibilityInfo.announceForAccessibility("불러오는 중");
   }, [loading]);
 
+  // 다시 나타나면(탭을 옮겼다 돌아오거나 시트를 닫거나 앱이 다시 앞으로) 서버 값을 다시 읽는다 (5.1, 5.4)
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) {
         firstFocus.current = false;
-      } else {
-        queries.current.settings.refetch();
-        queries.current.staples.refetch();
+        return;
       }
-      return () => {
-        setVisit((current) => current + 1);
-        clearSettingsAppliedNotice();
-        setDismissedErrorAt(Date.now());
-      };
+      queries.current.settings.refetch();
+      queries.current.staples.refetch();
     }, []),
   );
+
+  // 다른 탭으로 떠나면 입력을 버린다 (5.3). 이 탭 위에 뜬 말로 시키기 시트(talk)는 떠난 것이 아니라 버리지 않는다:
+  // 버리면 시트 뒤에서 안쪽을 새로 그리며 숫자 칸이 빈 회색으로 보였다 (F2-35 fe 발견).
+  // 그래서 이 화면이 가려질 때가 아니라 설정 탭 자체가 떠날 때(탭 막대의 blur)만 버린다.
+  useEffect(() => {
+    const tab = navigation.getParent();
+    if (tab === undefined) return;
+    return tab.addListener("blur", () => {
+      setVisit((current) => current + 1);
+      clearSettingsAppliedNotice();
+      setDismissedErrorAt(Date.now());
+    });
+  }, [navigation]);
 
   function retry() {
     if (settings.isError) settings.refetch();
