@@ -8,6 +8,9 @@
  *
  * - 잠금이 비어 있으면 잡고 명령을 돌린다. 명령이 끝나면(성공·실패·Ctrl+C 모두) 푼다.
  * - 누가 잡고 있으면 "누가(명령, pid, 시작 시각) 잡고 있다"를 한 줄 출력하고, 풀릴 때까지 기다렸다가 돈다.
+ * - **기다리는 사람은 온 순서대로 잡는다 (FIFO).** 기다리기 시작할 때 대기열(잠금 파일 옆 `<잠금>.queue/`)에 번호표를 받고,
+ *   자기보다 앞 번호의 살아 있는 사람이 없을 때만 잠금을 잡아 본다. 그래서 늦게 온 실행이 먼저 잡아 오래 기다린 실행이 밀리는 일이 없다.
+ *   번호표도 잠금처럼 hard link로 원자적으로 만든다. 죽은 프로세스의 번호표는 다음 사람이 치운다.
  * - 잡은 프로세스가 죽어 남은 잠금(pid가 살아 있지 않음)은 자동으로 치운다.
  * - 잠금 안에서 다시 이 스크립트를 부르면(예: `pnpm test:lock zsh` 안에서 `pnpm --filter mobile e2e`) 기다리지 않고 그대로 돈다.
  *   잡은 프로세스가 자식에게 환경 변수 JIPBAP_TEST_LOCK_PID로 자기 pid를 넘기고, 잠금 파일의 pid와 같을 때만 통과시킨다.
@@ -18,6 +21,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import {
   linkSync,
+  mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   unlinkSync,
@@ -139,7 +144,108 @@ export function describeOwner(owner: LockOwner): string {
   return `${owner.command} (pid ${owner.pid}, ${owner.startedAt} 시작, ${owner.cwd})`;
 }
 
-/** 잠금을 잡을 때까지 기다린다. 기다리는 주인이 바뀔 때마다 한 줄 알린다. */
+// ── 대기열 (FIFO) ──────────────────────────────────────────────────────────────
+
+/** 대기열 폴더. 잠금 파일 옆에 둔다 (같은 임시 폴더라 같은 잠금을 보는 모든 실행이 같은 대기열을 본다). */
+export function queueDirOf(lockPath: string): string {
+  return `${lockPath}.queue`;
+}
+
+/** 번호표. 번호가 작을수록 먼저 왔다. */
+export type Ticket = { number: number; path: string };
+
+const TICKET_DIGITS = 12;
+const TICKET_NAME = /^(\d{12})\.ticket$/;
+
+function ticketPath(queueDir: string, number: number): string {
+  return join(
+    queueDir,
+    `${String(number).padStart(TICKET_DIGITS, "0")}.ticket`,
+  );
+}
+
+/** 대기열의 번호표들 (번호순). */
+export function listTickets(lockPath: string): Ticket[] {
+  const queueDir = queueDirOf(lockPath);
+  let names: string[];
+  try {
+    names = readdirSync(queueDir);
+  } catch {
+    return [];
+  }
+  return names
+    .flatMap((name) => {
+      const match = TICKET_NAME.exec(name);
+      return match === null
+        ? []
+        : [{ number: Number(match[1]), path: join(queueDir, name) }];
+    })
+    .sort((a, b) => a.number - b.number);
+}
+
+/**
+ * 번호표를 받는다: 지금 대기열의 가장 큰 번호 + 1. 내용을 다 쓴 임시 파일을 그 번호 이름으로 hard link 해서
+ * 두 사람이 같은 번호를 받지 않고(EEXIST면 다음 번호), 남이 "쓰다 만 번호표"를 보는 일도 없다.
+ */
+export function takeTicket(lockPath: string, owner: LockOwner): Ticket {
+  const queueDir = queueDirOf(lockPath);
+  mkdirSync(queueDir, { recursive: true });
+  const draft = join(queueDir, `.${owner.pid}.draft`);
+  writeFileSync(draft, JSON.stringify(owner));
+  try {
+    for (;;) {
+      const number = (listTickets(lockPath).at(-1)?.number ?? 0) + 1;
+      const path = ticketPath(queueDir, number);
+      try {
+        linkSync(draft, path);
+        return { number, path };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
+  } finally {
+    unlinkSync(draft);
+  }
+}
+
+/** 내 번호표를 버린다 (잠금을 잡았거나 그만 기다릴 때). */
+export function leaveQueue(ticket: Ticket): void {
+  rmSync(ticket.path, { force: true });
+}
+
+/** 그 pid의 번호표를 모두 버린다. 끝날 때(신호로 process.exit 포함) 부른다. */
+export function leaveQueueOf(lockPath: string, pid: number): void {
+  for (const ticket of listTickets(lockPath)) {
+    if (readOwner(ticket.path)?.pid === pid) leaveQueue(ticket);
+  }
+}
+
+/**
+ * 내 앞에서 기다리는 살아 있는 사람들. 비었으면 내 차례다.
+ * 앞 번호표의 주인이 죽었거나 읽을 수 없으면 치운다 (그 사이 바뀌지 않았을 때만).
+ */
+export function waitingAhead(
+  lockPath: string,
+  ticket: Ticket,
+  alive: Alive = isProcessAlive,
+): LockOwner[] {
+  const ahead: LockOwner[] = [];
+  for (const other of listTickets(lockPath)) {
+    if (other.number >= ticket.number) break;
+    const waiter = readOwner(other.path);
+    if (waiter !== null && alive(waiter.pid)) {
+      ahead.push(waiter);
+      continue;
+    }
+    removeIfUnchanged(other.path, waiter);
+  }
+  return ahead;
+}
+
+/**
+ * 잠금을 잡을 때까지 기다린다. 온 순서대로다: 번호표를 받고, 앞 사람이 없을 때만 잠금을 잡아 본다.
+ * 기다리는 상대(잠금 주인 또는 앞 사람)가 바뀔 때마다 한 줄 알린다. 잡으면(또는 오류로 그만두면) 번호표를 버린다.
+ */
 export async function acquire(
   lockPath: string,
   owner: LockOwner,
@@ -152,15 +258,26 @@ export async function acquire(
   const log = options.log ?? console.log;
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   let announced: string | null = null;
-  for (;;) {
-    const holder = tryAcquire(lockPath, owner, options.alive);
-    if (holder === null) return;
-    const line = describeOwner(holder);
-    if (line !== announced) {
-      log(`[테스트 잠금] 다른 테스트가 끝날 때까지 기다립니다: ${line}`);
-      announced = line;
+  const ticket = takeTicket(lockPath, owner);
+  try {
+    for (;;) {
+      const ahead = waitingAhead(lockPath, ticket, options.alive);
+      let line: string;
+      if (ahead.length === 0) {
+        const holder = tryAcquire(lockPath, owner, options.alive);
+        if (holder === null) return;
+        line = `[테스트 잠금] 다른 테스트가 끝날 때까지 기다립니다: ${describeOwner(holder)}`;
+      } else {
+        line = `[테스트 잠금] 먼저 온 ${ahead.length}개가 끝날 때까지 차례를 기다립니다. 바로 앞: ${describeOwner(ahead[ahead.length - 1])}`;
+      }
+      if (line !== announced) {
+        log(line);
+        announced = line;
+      }
+      await sleep(pollMs);
     }
-    await sleep(pollMs);
+  } finally {
+    leaveQueue(ticket);
   }
 }
 
@@ -248,7 +365,11 @@ async function main(argv: readonly string[]): Promise<number> {
 
   // 어떻게 끝나도(정상 종료, 오류, 신호로 process.exit) 내 잠금이면 푼다. 잡기 전에 걸어 둔다:
   // 남의 잠금은 release가 건드리지 않는다. SIGKILL로 죽으면 다음 사람이 죽은 pid를 보고 치운다.
-  process.once("exit", () => release(lockPath, process.pid));
+  process.once("exit", () => {
+    release(lockPath, process.pid);
+    // 기다리다 Ctrl+C로 끝나면 번호표가 남는다. 남기지 않는다 (남아도 죽은 pid라 다음 사람이 치운다)
+    leaveQueueOf(lockPath, process.pid);
+  });
   await acquire(lockPath, owner);
   console.log(`[테스트 잠금] 잡았습니다: ${owner.command}`);
 

@@ -8,9 +8,15 @@ import {
   HELD_ENV,
   isInsideHeldLock,
   type LockOwner,
+  leaveQueue,
+  leaveQueueOf,
+  listTickets,
+  queueDirOf,
   readOwner,
   release,
+  takeTicket,
   tryAcquire,
+  waitingAhead,
 } from "./test-lock.ts";
 
 const SCRIPT = new URL("./test-lock.ts", import.meta.url).pathname;
@@ -119,6 +125,110 @@ describe("acquire", () => {
   });
 });
 
+describe("대기열 (FIFO)", () => {
+  it("번호표는 온 순서대로 1, 2, 3이고, 버린 뒤에도 남은 번호보다 큰 번호가 나온다", () => {
+    const a = takeTicket(lockPath, owner(101));
+    const b = takeTicket(lockPath, owner(202));
+    const c = takeTicket(lockPath, owner(303));
+    expect([a.number, b.number, c.number]).toEqual([1, 2, 3]);
+    expect(readOwner(b.path)?.pid).toBe(202);
+    leaveQueue(b);
+    expect(takeTicket(lockPath, owner(404)).number).toBe(4);
+    expect(listTickets(lockPath).map((ticket) => ticket.number)).toEqual([
+      1, 3, 4,
+    ]);
+  });
+
+  it("앞에 살아 있는 사람이 있으면 내 차례가 아니다. 죽은 사람과 읽을 수 없는 번호표는 치운다", () => {
+    const first = takeTicket(lockPath, owner(101));
+    const dead = takeTicket(lockPath, owner(202));
+    writeFileSync(`${queueDirOf(lockPath)}/000000000003.ticket`, "{깨짐");
+    const mine = takeTicket(lockPath, owner(404));
+    expect(mine.number).toBe(4);
+
+    const alive = aliveOnly(101, 404);
+    expect(waitingAhead(lockPath, mine, alive).map((w) => w.pid)).toEqual([
+      101,
+    ]);
+    // 죽은 202와 깨진 3번은 치워졌다
+    expect(listTickets(lockPath).map((ticket) => ticket.number)).toEqual([
+      1, 4,
+    ]);
+    expect(readOwner(dead.path)).toBeNull();
+    leaveQueue(first);
+    expect(waitingAhead(lockPath, mine, alive)).toEqual([]);
+  });
+
+  it("leaveQueueOf는 그 pid의 번호표만 버린다", () => {
+    takeTicket(lockPath, owner(101));
+    takeTicket(lockPath, owner(202));
+    leaveQueueOf(lockPath, 101);
+    expect(
+      listTickets(lockPath).map((ticket) => readOwner(ticket.path)?.pid),
+    ).toEqual([202]);
+  });
+
+  it("잠금이 풀리면 먼저 온 사람이 잡는다. 늦게 온 사람이 더 자주 들여다봐도 앞지르지 못한다", async () => {
+    const alive = aliveOnly(100, 201, 302);
+    tryAcquire(lockPath, owner(100), alive);
+    const order: number[] = [];
+    const slowFirst = acquire(lockPath, owner(201), {
+      log: () => {},
+      pollMs: 40,
+      alive,
+    }).then(() => order.push(201));
+    // 201이 번호표를 받은 뒤에 302가 온다
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const fastLater = acquire(lockPath, owner(302), {
+      log: () => {},
+      pollMs: 2,
+      alive,
+    }).then(() => order.push(302));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    release(lockPath, 100);
+    await slowFirst;
+    expect(readOwner(lockPath)?.pid).toBe(201);
+    expect(order).toEqual([201]);
+    // 302는 201이 풀 때까지 기다린다
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(order).toEqual([201]);
+    release(lockPath, 201);
+    await fastLater;
+    expect(order).toEqual([201, 302]);
+    // 잡은 사람은 번호표를 버렸다
+    expect(listTickets(lockPath)).toEqual([]);
+  });
+
+  it("앞 사람을 기다리는 동안 몇 명이 앞에 있는지와 바로 앞 사람을 알린다", async () => {
+    const alive = aliveOnly(100, 201, 302);
+    tryAcquire(lockPath, owner(100), alive);
+    const waitingFirst = acquire(lockPath, owner(201, "maestro test"), {
+      log: () => {},
+      pollMs: 5,
+      alive,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const lines: string[] = [];
+    const waitingSecond = acquire(lockPath, owner(302), {
+      log: (line) => lines.push(line),
+      pollMs: 5,
+      alive,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(lines).toEqual([
+      expect.stringContaining(
+        "먼저 온 1개가 끝날 때까지 차례를 기다립니다. 바로 앞: maestro test (pid 201",
+      ),
+    ]);
+    release(lockPath, 100);
+    await waitingFirst;
+    release(lockPath, 201);
+    await waitingSecond;
+    expect(readOwner(lockPath)?.pid).toBe(302);
+  });
+});
+
 type Run = { code: number | null; output: string; endedAt: number };
 
 function runLocked(command: string[]) {
@@ -143,6 +253,16 @@ async function waitUntilHeldBy(pid: number | undefined, timeoutMs = 10_000) {
   const until = Date.now() + timeoutMs;
   while (readOwner(lockPath)?.pid !== pid) {
     if (Date.now() > until) throw new Error(`잠금을 잡지 못했다: pid ${pid}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+/** 대기열의 번호표가 n개가 될 때까지 기다린다. */
+async function waitUntilTickets(count: number, timeoutMs = 10_000) {
+  const until = Date.now() + timeoutMs;
+  while (listTickets(lockPath).length !== count) {
+    if (Date.now() > until)
+      throw new Error(`번호표가 ${count}개가 되지 않았다`);
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -197,6 +317,40 @@ describe("명령 감싸기 (실제 프로세스)", () => {
     holder.child.kill("SIGINT");
     await holder.done;
     expect(readOwner(lockPath)).toBeNull();
+  }, 15_000);
+
+  it("기다리는 실행 둘은 온 순서대로 돈다 (먼저 온 것이 먼저)", async () => {
+    const holder = runLocked(["sh", "-c", "sleep 1"]);
+    await waitUntilHeldBy(holder.child.pid);
+    const early = runLocked(["sh", "-c", "echo early-ran"]);
+    await waitUntilTickets(1);
+    const late = runLocked(["sh", "-c", "echo late-ran"]);
+    await waitUntilTickets(2);
+    const [, first, second] = await Promise.all([
+      holder.done,
+      early.done,
+      late.done,
+    ]);
+    expect(first.code).toBe(0);
+    expect(second.code).toBe(0);
+    expect(first.endedAt).toBeLessThanOrEqual(second.endedAt);
+    expect(second.output).toContain(
+      "먼저 온 1개가 끝날 때까지 차례를 기다립니다",
+    );
+    expect(readOwner(lockPath)).toBeNull();
+    expect(listTickets(lockPath)).toEqual([]);
+  }, 20_000);
+
+  it("기다리다 Ctrl+C로 끝나면 번호표가 남지 않는다", async () => {
+    const holder = runLocked(["sleep", "3"]);
+    await waitUntilHeldBy(holder.child.pid);
+    const waiter = runLocked(["sh", "-c", "echo should-not-run"]);
+    await waitUntilTickets(1);
+    waiter.child.kill("SIGINT");
+    await waiter.done;
+    expect(listTickets(lockPath)).toEqual([]);
+    holder.child.kill("SIGINT");
+    await holder.done;
   }, 15_000);
 
   it("잠금 안에서 다시 감싸면 기다리지 않고 바로 돈다", async () => {
