@@ -113,7 +113,7 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     expect(text.lastIndexOf("isBundleSelected(", press)).toBeGreaterThan(
       reread,
     );
-    expect(text.lastIndexOf("beginClick()", press)).toBeGreaterThan(
+    expect(text.lastIndexOf("beginClick(", press)).toBeGreaterThan(
       text.lastIndexOf("isBundleSelected(", press),
     );
   });

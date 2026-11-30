@@ -62,6 +62,11 @@ export type CartRunItem = {
   ingredientId: number;
   name: string;
   quantity: number;
+  /**
+   * "n개" 묶음 옵션 (design-v2 20.13-3 "묶음 옵션"). 묶음으로 담으려 고른 n(= quantity), 또는 고르지 못한 묶음의 n.
+   * 묶음 없이 1개 옵션에 수량을 넣었거나 아직 모르면 null
+   */
+  bundle: number | null;
   /** 아직 처리 중이거나 차례가 오지 않았으면 null */
   outcome: CartItemOutcome | null;
 };
@@ -204,8 +209,8 @@ export type ContentMessage =
   /** 새 화면이 뜰 때 한 번: 이 탭이 "모두 담기"의 지금 품목 화면인지 */
   | { type: "takeCartStep" }
   /** "장바구니 담기"를 누르기 직전. 멈추기를 눌렀으면 누르지 않는다 */
-  | { type: "beginCartClick" }
-  | { type: "reportCartStep"; result: CartStepResult }
+  | { type: "beginCartClick"; bundle: number | null }
+  | { type: "reportCartStep"; result: CartStepResult; bundle: number | null }
   /** 품목 사이 간격을 기다린 뒤 다음 품목을 연다 */
   | { type: "continueCartRun" }
   | { type: "stopCartRun" }
@@ -272,6 +277,11 @@ function hasOnlyKeys(
 
 function isIngredientId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+/** 묶음 개수 칸: null 또는 양의 정수 */
+function isBundleField(value: unknown): value is number | null {
+  return value === null || isIngredientId(value);
 }
 
 function isWeekStartString(value: unknown): value is string {
@@ -386,12 +396,20 @@ export function parseContentMessage(value: unknown): ContentMessage | null {
           }
         : null;
     case "reportCartStep":
-      return CART_STEP_RESULTS.includes(value.result as CartStepResult)
-        ? { type: "reportCartStep", result: value.result as CartStepResult }
+      return CART_STEP_RESULTS.includes(value.result as CartStepResult) &&
+        isBundleField(value.bundle)
+        ? {
+            type: "reportCartStep",
+            result: value.result as CartStepResult,
+            bundle: value.bundle,
+          }
+        : null;
+    case "beginCartClick":
+      return isBundleField(value.bundle)
+        ? { type: "beginCartClick", bundle: value.bundle }
         : null;
     case "getCartRun":
     case "takeCartStep":
-    case "beginCartClick":
     case "continueCartRun":
     case "stopCartRun":
     case "closeCartRun":

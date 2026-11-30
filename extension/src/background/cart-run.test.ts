@@ -102,10 +102,15 @@ async function addItem(send: ReturnType<typeof setup>["send"], id: number) {
   expect(await send({ type: "takeCartStep" }, productTab(id))).toMatchObject({
     quantity: expect.any(Number),
   });
-  expect(await send({ type: "beginCartClick" }, productTab(id))).toMatchObject({
+  expect(
+    await send({ type: "beginCartClick", bundle: null }, productTab(id)),
+  ).toMatchObject({
     go: true,
   });
-  return send({ type: "reportCartStep", result: "added" }, productTab(id));
+  return send(
+    { type: "reportCartStep", result: "added", bundle: null },
+    productTab(id),
+  );
 }
 
 beforeEach(() => {
@@ -204,7 +209,7 @@ describe("F2-41 3번: 실패하면 그 품목에서 멈춘다", () => {
       await start(send);
       await send({ type: "takeCartStep" }, productTab(1));
       const reply = await send(
-        { type: "reportCartStep", result },
+        { type: "reportCartStep", result, bundle: null },
         productTab(1),
       );
       expect(reply.delayMs).toBeNull();
@@ -242,9 +247,9 @@ describe("F2-41 3번: 실패하면 그 품목에서 멈춘다", () => {
     const { send } = setup();
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
-    await send({ type: "beginCartClick" }, productTab(1));
+    await send({ type: "beginCartClick", bundle: null }, productTab(1));
     const reply = await send(
-      { type: "reportCartStep", result: "unconfirmed" },
+      { type: "reportCartStep", result: "unconfirmed", bundle: null },
       productTab(1),
     );
     expect(runOf(reply).items[0]?.outcome).toEqual({
@@ -266,13 +271,49 @@ describe("F2-41 3번: 실패하면 그 품목에서 멈춘다", () => {
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
     const reply = await send(
-      { type: "reportCartStep", result: "added" },
+      { type: "reportCartStep", result: "added", bundle: null },
       productTab(1),
     );
     expect(runOf(reply).items[0]?.outcome).toEqual({
       kind: "failed",
       reason: "unconfirmed",
     });
+  });
+});
+
+describe("묶음 옵션 (20.13-3)", () => {
+  it('묶음으로 담으면 결과 품목에 그 n이 남는다 (진행 상자·결과 목록의 "n개 묶음 1개")', async () => {
+    const { send } = setup();
+    await start(send);
+    await send({ type: "takeCartStep" }, productTab(1));
+    const begin = await send(
+      { type: "beginCartClick", bundle: 2 },
+      productTab(1),
+    );
+    expect(runOf(begin).items[0]?.bundle).toBe(2);
+    const reply = await send(
+      { type: "reportCartStep", result: "added", bundle: 2 },
+      productTab(1),
+    );
+    expect(runOf(reply).items[0]).toMatchObject({
+      bundle: 2,
+      outcome: { kind: "added" },
+    });
+  });
+
+  it("묶음을 고르지 못하면 그 n과 함께 실패로 멈춘다", async () => {
+    const { send } = setup();
+    await start(send);
+    await send({ type: "takeCartStep" }, productTab(1));
+    const reply = await send(
+      { type: "reportCartStep", result: "bundle_not_selected", bundle: 4 },
+      productTab(1),
+    );
+    expect(runOf(reply).items[0]).toMatchObject({
+      bundle: 4,
+      outcome: { kind: "failed", reason: "bundle_not_selected" },
+    });
+    expect(runOf(reply).state).toBe("finished");
   });
 });
 
@@ -307,7 +348,10 @@ describe("F2-41 6번: 멈추기와 탭을 떠남", () => {
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
     expect(runOf(await send({ type: "stopCartRun" })).state).toBe("stopping");
-    const begin = await send({ type: "beginCartClick" }, productTab(1));
+    const begin = await send(
+      { type: "beginCartClick", bundle: null },
+      productTab(1),
+    );
     expect(begin.go).toBe(false);
     expect(runOf(begin).items.map((i) => i.outcome)).toEqual([
       { kind: "remaining", reason: "stopped" },
@@ -320,10 +364,10 @@ describe("F2-41 6번: 멈추기와 탭을 떠남", () => {
     const { send, navigateTab } = setup();
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
-    await send({ type: "beginCartClick" }, productTab(1));
+    await send({ type: "beginCartClick", bundle: null }, productTab(1));
     await send({ type: "stopCartRun" });
     const reply = await send(
-      { type: "reportCartStep", result: "added" },
+      { type: "reportCartStep", result: "added", bundle: null },
       productTab(1),
     );
     expect(reply.delayMs).toBeNull();
@@ -350,7 +394,7 @@ describe("F2-41 6번: 멈추기와 탭을 떠남", () => {
     const { send, deps } = setup();
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
-    await send({ type: "beginCartClick" }, productTab(1));
+    await send({ type: "beginCartClick", bundle: null }, productTab(1));
     await cartTabRemoved(TAB, deps);
     expect(
       runOf(await send({ type: "getCartRun" })).items.map((i) => i.outcome),

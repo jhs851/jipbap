@@ -123,9 +123,9 @@ test("1·2·7·8번: 상품을 저장한 일반 품목 3개만 한 탭에서 차
 
   // 7번: 품목마다 담음·수량, 빠진 품목
   await expect(panel(page).locator(".cart-result-row")).toHaveText([
-    `✓목살 ${quantities[0]}개`,
-    `✓두부 ${quantities[1]}개`,
-    `✓현미밥 ${quantities[2]}개`,
+    `✓목살 · ${quantities[0]}개`,
+    `✓두부 · ${quantities[1]}개`,
+    `✓현미밥 · ${quantities[2]}개`,
   ]);
   await expect(panel(page).locator(".cart-area .cart-note")).toHaveText(
     /^빠지는 품목: 재고 확인 \d+, 상품을 저장하지 않은 품목 \d+, 집에 있음 1\.$/,
@@ -333,7 +333,7 @@ test("6번: 담은 뒤 간격 중에 멈추기 → 그 품목까지 담음, 다�
   await expect.poll(() => cart.length, { timeout: RUN_TIMEOUT }).toBe(1);
   await panel(page).getByRole("button", { name: "멈추기" }).click();
   await expect(panel(page).locator(".cart-result-row")).toHaveText([
-    "✓목살 1개",
+    "✓목살 · 1개",
     "–두부 멈춤",
   ]);
   await page.waitForTimeout(CART_BETWEEN_ITEMS_MS.max + 1_000);
@@ -464,6 +464,10 @@ test("묶음 옵션: 필요한 수량과 딱 맞는 'n개'를 고르고 수량 �
   expect(
     cart.map(({ quantity, option, weight }) => ({ quantity, option, weight })),
   ).toEqual([{ quantity: "1", option: "2개", weight: "1kg" }]);
+  // 결과 목록은 실제 담은 모양 (20.13-3 "묶음 옵션")
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    "✓두부 · 2개 묶음 1개",
+  ]);
   await expect(
     page.locator('.option-table-list__option[data-pressed="yes"]'),
   ).toHaveText(["2개40,170원"]);
@@ -483,6 +487,9 @@ test("묶음 옵션: 딱 맞는 'n개'가 없으면 지금처럼 1개 옵션에 
   expect(
     cart.map(({ quantity, option, weight }) => ({ quantity, option, weight })),
   ).toEqual([{ quantity: "5", option: "1개", weight: "1kg" }]);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    "✓목살 · 5개",
+  ]);
   await expect(
     page.locator('.option-table-list__option[data-pressed="yes"]'),
   ).toHaveCount(0);
@@ -496,7 +503,9 @@ test("묶음 옵션: 눌렀는데 골라지지 않으면 담기를 누르지 않
   const page = await newPage(context);
   await startCart(page);
   await expect(panel(page).locator(".cart-result-row")).toHaveText(
-    ["!두부 수량에 맞는 묶음 옵션을 고르지 못해 담지 않았습니다."],
+    [
+      "!두부 2개 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요.",
+    ],
     { timeout: RUN_TIMEOUT },
   );
   await expect(pressed(page)).toHaveCount(0);

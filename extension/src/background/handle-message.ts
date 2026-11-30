@@ -299,9 +299,9 @@ async function dispatchContent(
     case "takeCartStep":
       return takeCartStep(tab, deps);
     case "beginCartClick":
-      return beginCartClick(tab, deps);
+      return beginCartClick(message.bundle, tab, deps);
     case "reportCartStep":
-      return reportCartStep(message.result, tab, deps);
+      return reportCartStep(message.result, message.bundle, tab, deps);
     case "continueCartRun":
       return continueCartRun(tab, deps);
     case "stopCartRun":

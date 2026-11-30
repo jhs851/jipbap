@@ -70,12 +70,15 @@ export function cartRunViewOf(run: CartRun): CartRunView {
           ? "stopping"
           : "running",
     index: run.index,
-    items: run.items.map(({ ingredientId, name, quantity, outcome }) => ({
-      ingredientId,
-      name,
-      quantity,
-      outcome,
-    })),
+    items: run.items.map(
+      ({ ingredientId, name, quantity, bundle, outcome }) => ({
+        ingredientId,
+        name,
+        quantity,
+        bundle,
+        outcome,
+      }),
+    ),
     excluded: run.excluded,
   };
 }
@@ -214,7 +217,11 @@ export async function startCartRun(
       tabId: tab.id,
       today: week.view.today,
       weekStart,
-      items: targets.map((target) => ({ ...target, outcome: null })),
+      items: targets.map((target) => ({
+        ...target,
+        outcome: null,
+        bundle: null,
+      })),
       index: 0,
       excluded,
       phase: "navigating",
@@ -261,7 +268,18 @@ export async function takeCartStep(
   return { run: cartRunViewOf(left), quantity: null };
 }
 
+/** 지금 품목에 묶음 개수를 적는다 (진행 상자·결과 목록이 실제 담은 모양을 보이게) */
+function withBundle(run: CartRun, bundle: number | null): CartRun {
+  return {
+    ...run,
+    items: run.items.map((item, i) =>
+      i === run.index ? { ...item, bundle } : item,
+    ),
+  };
+}
+
 export async function beginCartClick(
+  bundle: number | null,
   tab: Tab,
   deps: CartRunDeps,
 ): Promise<BeginCartClickReply> {
@@ -274,24 +292,30 @@ export async function beginCartClick(
     await writeCartRun(stopped);
     return { run: cartRunViewOf(stopped), go: false };
   }
-  const clicked: CartRun = { ...run, phase: "clicked", phaseAt: deps.now() };
+  const clicked: CartRun = {
+    ...withBundle(run, bundle),
+    phase: "clicked",
+    phaseAt: deps.now(),
+  };
   await writeCartRun(clicked);
   return { run: cartRunViewOf(clicked), go: true };
 }
 
 export async function reportCartStep(
   result: CartStepResult,
+  bundle: number | null,
   tab: Tab,
   deps: CartRunDeps,
 ): Promise<ReportCartStepReply> {
-  const run = await loadRun(deps);
+  const loaded = await loadRun(deps);
   if (
-    run === null ||
-    run.tabId !== tab.id ||
-    (run.phase !== "working" && run.phase !== "clicked")
+    loaded === null ||
+    loaded.tabId !== tab.id ||
+    (loaded.phase !== "working" && loaded.phase !== "clicked")
   ) {
-    return { run: viewOf(run), delayMs: null };
+    return { run: viewOf(loaded), delayMs: null };
   }
+  const run = withBundle(loaded, bundle);
   let next: CartRun;
   let delayMs: number | null = null;
   if (result === "added" && run.phase === "clicked") {

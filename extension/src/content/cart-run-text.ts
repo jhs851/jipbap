@@ -27,8 +27,17 @@ export function cartConfirmTitle(count: number): string {
   return `장바구니에 ${count}개 품목을 담을까요?`;
 }
 
+/** 확인 상자의 줄: 필요한 수량만 (묶음이 있는지는 상품 화면을 열어야 안다, 20.13-3 "묶음 옵션") */
 export function cartItemLine(name: string, quantity: number): string {
   return `${name} · ${quantity}개`;
+}
+
+/** 진행 상자·결과 목록의 수량: 실제 담는 모양. 묶음이면 "{n}개 묶음 1개" */
+export function cartAmountText(
+  quantity: number,
+  bundle: number | null,
+): string {
+  return bundle === null ? `${quantity}개` : `${bundle}개 묶음 1개`;
 }
 
 /** 빠지는 품목 (0인 것은 적지 않는다). 없으면 null. withGuide: 누르기 전 확인에서만 저장하지 않은 품목 안내를 붙인다 */
@@ -78,7 +87,11 @@ export function cartResultTitle(tally: CartTally): string {
   ].join(" · ");
 }
 
-export function cartFailText(reason: CartFailReason, quantity: number): string {
+export function cartFailText(
+  reason: CartFailReason,
+  quantity: number,
+  bundle: number | null = null,
+): string {
   switch (reason) {
     case "not_opened":
       return "상품 화면이 열리지 않았습니다. 상품이 내려갔을 수 있습니다.";
@@ -89,8 +102,7 @@ export function cartFailText(reason: CartFailReason, quantity: number): string {
     case "button_not_found":
       return "장바구니 담기 단추를 찾지 못해 담지 않았습니다. 품절이거나 로그인이 필요할 수 있습니다.";
     case "bundle_not_selected":
-      // 명세에 없는 문구 (fe 임시, designer 확인 대기)
-      return "수량에 맞는 묶음 옵션을 고르지 못해 담지 않았습니다.";
+      return `${bundle ?? quantity}개 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요.`;
     case "unconfirmed":
       return "장바구니 담기를 눌렀지만 담겼는지 확인하지 못했습니다. 장바구니에서 확인해 주세요.";
   }

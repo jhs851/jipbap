@@ -26,7 +26,10 @@ export type CartRun = Omit<CartRunView, "state" | "items"> & {
   tabId: number;
   /** 서버의 오늘 (담은 기록의 날짜) */
   today: string;
-  items: (CartTarget & { outcome: CartItemOutcome | null })[];
+  items: (CartTarget & {
+    outcome: CartItemOutcome | null;
+    bundle: number | null;
+  })[];
   phase: CartPhase;
   /** 지금 단계가 시작된 때 (시간 초과 판단) */
   phaseAt: number;

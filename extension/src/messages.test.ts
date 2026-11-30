@@ -18,10 +18,13 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
       { type: "startCartRun", weekStart: "2026-12-07", ingredientIds: [3, 1] },
     ],
     [{ type: "takeCartStep" }, { type: "takeCartStep" }],
-    [{ type: "beginCartClick" }, { type: "beginCartClick" }],
     [
-      { type: "reportCartStep", result: "unconfirmed" },
-      { type: "reportCartStep", result: "unconfirmed" },
+      { type: "beginCartClick", bundle: null },
+      { type: "beginCartClick", bundle: null },
+    ],
+    [
+      { type: "reportCartStep", result: "unconfirmed", bundle: null },
+      { type: "reportCartStep", result: "unconfirmed", bundle: null },
     ],
     [{ type: "stopCartRun", extra: 1 }, { type: "stopCartRun" }],
     [
@@ -170,7 +173,12 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
         url: "https://example.com",
       },
     ],
-    ["모르는 결과", { type: "reportCartStep", result: "clicked_buy_now" }],
+    [
+      "모르는 결과",
+      { type: "reportCartStep", result: "clicked_buy_now", bundle: null },
+    ],
+    ["묶음 칸이 없음", { type: "reportCartStep", result: "added" }],
+    ["묶음이 0", { type: "beginCartClick", bundle: 0 }],
   ])("모두 담기 메시지가 틀리면 받지 않는다: %s", (_, message) => {
     expect(parseContentMessage(message)).toBeNull();
   });

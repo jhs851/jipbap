@@ -1,5 +1,5 @@
 import type { CartRunView } from "../messages.ts";
-import { cartItemLine, cartProgressCount } from "./cart-run-text.ts";
+import { cartAmountText, cartProgressCount } from "./cart-run-text.ts";
 
 type Props = { run: CartRunView; onStop: () => void };
 
@@ -27,7 +27,7 @@ export function CartProgress({ run, onStop }: Props) {
       </div>
       {item === undefined ? null : (
         <p className="cart-progress-item">
-          {cartItemLine(item.name, item.quantity)}
+          {`${item.name} · ${cartAmountText(item.quantity, item.bundle)}`}
         </p>
       )}
       <div className="cart-bar" aria-hidden="true">

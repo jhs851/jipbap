@@ -48,14 +48,18 @@ async function runStepIfMine(): Promise<void> {
     doc: document,
     wait,
     random: Math.random,
-    beginClick: async () => {
-      const reply = await sendToBackground({ type: "beginCartClick" });
+    beginClick: async (bundle) => {
+      const reply = await sendToBackground({ type: "beginCartClick", bundle });
       setRun(reply);
       return asCartGo(reply);
     },
   });
   if (result === null) return;
-  const reported = await sendToBackground({ type: "reportCartStep", result });
+  const reported = await sendToBackground({
+    type: "reportCartStep",
+    result: result.result,
+    bundle: result.bundle,
+  });
   setRun(reported);
   const delayMs = asCartDelay(reported);
   if (delayMs === null) return;
