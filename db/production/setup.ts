@@ -17,101 +17,21 @@
  * 여러 번 실행해도 된다. 마이그레이션은 아직 적용하지 않은 것만, 시드는 없는 것만 넣는다.
  * 그래서 나중에 DB 구조가 바뀌었을 때(새 마이그레이션 파일) 운영에 적용하는 명령도 이것이다.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { count } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Pool } from "pg";
-import { isRunningOnVercel } from "../e2e/local-target.ts";
 import { countAppliedMigrations } from "../migration-count.ts";
 import { MIGRATIONS_FOLDER } from "../migrations-folder.ts";
 import { runScript } from "../run-script.ts";
 import * as schema from "../schema.ts";
 import { seedDatabase } from "../seed/seed-database.ts";
-import { readTlsOptions } from "../tls.ts";
-import {
-  describeRejection,
-  isPasswordPlaceholder,
-  readDevelopmentProjectRefs,
-  readProductionTarget,
-} from "./target.ts";
-import { askHidden, askVisible, assertInteractive } from "./terminal-input.ts";
-
-const CONFIRM_WORD = "prod";
-const CONNECT_TIMEOUT_MS = 10_000;
-
-function readEnvLocal(): string | null {
-  try {
-    return readFileSync(resolve(process.cwd(), ".env.local"), "utf8");
-  } catch {
-    return null;
-  }
-}
-
-function passwordInUrl(url: string): string {
-  return URL.canParse(url) ? decodeURIComponent(new URL(url).password) : "";
-}
+import { connectProduction } from "./connect.ts";
 
 await runScript("운영용 DB 준비", async () => {
-  if (isRunningOnVercel(process.env)) {
-    throw new Error("Vercel에서는 실행하지 않습니다.");
-  }
-  // 무엇이든 출력하거나 읽기 전에, 사람이 치는 터미널인지부터 본다.
-  assertInteractive();
-  // 인증서가 없으면 주소를 묻기 전에 멈춘다.
-  const tls = readTlsOptions();
-
-  const developmentRefs = readDevelopmentProjectRefs(readEnvLocal());
-  console.log("운영용 Supabase 프로젝트에 테이블과 시드를 넣습니다.");
-  console.log(
-    developmentRefs.length === 0
-      ? "[주의] .env.local에서 개발용 프로젝트 주소를 찾지 못해, 개발용과 같은 프로젝트인지 비교하지 못합니다."
-      : `개발용 프로젝트(.env.local): ${developmentRefs.join(", ")}  ← 이것과 같은 프로젝트면 멈춥니다.`,
+  // 주소 받기·대상 확인·prod 입력·터미널 검사는 db/production/connect.ts (db:prod:backup·restore와 같다)
+  const { pool } = await connectProduction(
+    "운영용 Supabase 프로젝트에 테이블과 시드를 넣습니다.",
   );
-  console.log("");
-
-  const url = await askHidden(
-    "운영용 프로젝트 Connect 창의 Session pooler 주소를 붙여 넣고 Enter (화면에 보이지 않습니다): ",
-  );
-  const password = isPasswordPlaceholder(passwordInUrl(url))
-    ? await askHidden(
-        "주소에 비밀번호 자리 표시가 있습니다. 운영용 DB 비밀번호를 붙여 넣고 Enter (화면에 보이지 않습니다): ",
-      )
-    : null;
-
-  const result = readProductionTarget(url, password, developmentRefs);
-  if (!result.ok) {
-    throw new Error(describeRejection(result.reason));
-  }
-  const { target } = result;
-
-  console.log("");
-  console.log(`대상 프로젝트: ${target.projectRef}`);
-  console.log(`대상 호스트:   ${target.host}:${target.port} (Session pooler)`);
-  console.log(
-    "Supabase 대시보드에서 운영용 프로젝트를 열었을 때 브라우저 주소의 /project/ 뒤 글자와 위의 '대상 프로젝트'가 같은지 확인하세요.",
-  );
-  const answer = await askVisible(
-    `같으면 ${CONFIRM_WORD} 를 치고 Enter (그 밖의 입력은 멈춤): `,
-  );
-  if (answer !== CONFIRM_WORD) {
-    throw new Error(
-      "확인 답이 아니어서 멈췄습니다. 아무것도 바꾸지 않았습니다.",
-    );
-  }
-
-  const pool = new Pool({
-    host: target.host,
-    port: target.port,
-    user: target.user,
-    password: target.password,
-    database: target.database,
-    max: 1,
-    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-    ssl: tls,
-  });
-  pool.on("error", () => {});
   const db = drizzle(pool, { schema });
   try {
     const before = await countAppliedMigrations(db);

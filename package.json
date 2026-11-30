@@ -24,6 +24,10 @@
     "db:seed": "node --env-file-if-exists=.env.local db/seed.ts",
     "db:verify": "node --env-file-if-exists=.env.local db/verify.ts",
     "db:prod:setup": "node db/production/setup.ts",
+    "db:prod:backup": "node db/production/backup.ts",
+    "db:prod:restore": "node db/production/restore.ts",
+    "db:backup": "node --env-file-if-exists=.env.local db/backup/dev.ts backup",
+    "db:restore:dev": "node --env-file-if-exists=.env.local db/backup/dev.ts restore",
     "e2e:db": "node db/e2e/serve.ts",
     "e2e:db:reset": "node db/e2e/reset.ts"
   },
