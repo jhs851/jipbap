@@ -264,6 +264,21 @@ describe("F2-26 1번 초안이 채워진 레시피 추가 폼과 표시 (19.2, 1
     expect(form().getByLabelText("만드는 법")).toBeOnTheScreen();
   });
 
+  it("22.5-1 3번: 만드는 법이 한도에서 잘렸으면 폼 맨 위에 알림 줄", async () => {
+    fake.proposal = {
+      ok: true,
+      recipeDraft: chickenDraft({ stepsTruncated: true }),
+    };
+    await sendDraftFrom("/recipes");
+    const notices = await waitForDraftForm();
+
+    expect(
+      within(notices).getByText(
+        "만드는 법이 길어 2,000자에서 잘랐습니다. 끝부분을 확인해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it("메뉴 이름만 보낸 초안(만드는 법 없음)은 칸이 비어 있고 알약이 없다", async () => {
     await sendDraftFrom("/recipes");
     await waitForDraftForm();

@@ -25,6 +25,10 @@ export function unitMismatchNotice(names: readonly string[]): string {
 export function unitMismatchHint(unit: string): string {
   return `분량을 넣어 주세요. 이 재료는 ${unit} 단위입니다.`;
 }
+/** 19.3 4'' (22.5-1): 만드는 법이 한도에서 잘렸을 때. 숫자는 be의 한도 */
+export function stepsTruncatedNotice(maxLength: string): string {
+  return `만드는 법이 길어 ${maxLength}자에서 잘랐습니다. 끝부분을 확인해 주세요.`;
+}
 export const OPEN_SAME_NAME = "그 레시피 열기";
 export const SKIPPED_OTHERS_NOTICE =
   "레시피 초안만 만들었습니다. 같은 글의 다른 할 일과 두 번째 뒤의 링크는 하지 않았습니다. 따로 보내 주세요.";

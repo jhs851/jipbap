@@ -1,5 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import type { RecipeDraftNotes } from "../../../domain/recipe-draft.ts";
+import { RECIPE_STEPS_MAX_LENGTH } from "../../../domain/recipe-input.ts";
+import { formatNumber } from "../plan/plan-format";
 import { space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
 import {
@@ -9,6 +11,7 @@ import {
   OPEN_SAME_NAME,
   SKIPPED_OTHERS_NOTICE,
   sameNameNotice,
+  stepsTruncatedNotice,
   UNKNOWN_SERVINGS_NOTICE,
   unitMismatchNotice,
 } from "./recipe-draft-messages";
@@ -58,6 +61,12 @@ export function RecipeDraftNotices({
         <NoticeLine
           kind="notice"
           text={unitMismatchNotice(notes.unitMismatchIngredients)}
+        />
+      )}
+      {notes.stepsTruncated === true && (
+        <NoticeLine
+          kind="notice"
+          text={stepsTruncatedNotice(formatNumber(RECIPE_STEPS_MAX_LENGTH))}
         />
       )}
       {notes.skippedOtherRequests && (
