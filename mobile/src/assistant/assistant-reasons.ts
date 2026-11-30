@@ -29,6 +29,7 @@ export type ReasonSubject = {
   /** 설정·레시피 줄의 사유가 싣는 값 (18.1, api-v2 10.12) */
   candidates?: AssistantProposalNote["candidates"];
   fieldErrors?: AssistantProposalNote["fieldErrors"];
+  currentValues?: AssistantProposalNote["currentValues"];
 };
 
 export function mealLabel(date: string, slot: Slot): string {

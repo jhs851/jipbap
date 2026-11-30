@@ -384,6 +384,35 @@ describe("F2-35 3번 사유 문구 (18.1)", () => {
       '"목살"이 든 레시피가 여럿입니다: 돼지 목살 구이 + 밥 (점심), 돼지 목살 구이 + 밥 (저녁). 레시피 이름을 넣어 다시 말해 주세요.',
     ],
     [
+      "칼로리 1,800으로",
+      note("already_set", {
+        currentValues: [{ field: "dailyKcal", value: 1800 }],
+      }),
+      "하루 칼로리 기준은 이미 1,800 kcal입니다.",
+    ],
+    [
+      "점심 평가 알림 2시로",
+      note("already_set", {
+        currentValues: [{ field: "lunch.time", value: "14:00" }],
+      }),
+      "점심 평가 요청 시각은 이미 오후 2:00입니다.",
+    ],
+    [
+      "제육볶음 다시 써 줘",
+      note("already_set", {
+        quote: "제육볶음",
+        currentValues: [{ field: "isActive", value: true }],
+      }),
+      "제육볶음 레시피는 이미 활성입니다.",
+    ],
+    [
+      "싫어하는 재료 비워 줘",
+      note("already_set", {
+        currentValues: [{ field: "dislikedIngredients", value: "" }],
+      }),
+      "싫어하는 재료는 이미 (비움)입니다.",
+    ],
+    [
       "버섯 상시 재고에 넣어 줘",
       note("ingredient_not_found", { quote: "버섯" }),
       '"버섯" 재료를 찾지 못했습니다. 레시피 폼의 재료 목록에 있는 이름으로 다시 말해 주세요.',

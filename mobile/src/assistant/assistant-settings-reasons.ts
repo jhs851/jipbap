@@ -7,8 +7,8 @@ import { SLOT_LABELS } from "../plan/plan-format";
 import { recipeFieldErrorText } from "../recipes/recipe-errors";
 import type { SettingsErrorField } from "../settings/settings-draft";
 import { fieldErrorText } from "../settings/settings-messages";
+import { alreadySetMessage } from "./already-set-message";
 import {
-  ALREADY_SET,
   ingredientNotFound,
   NOT_REMOVABLE_STAPLE,
   NUTRITION_LOCKED,
@@ -51,7 +51,7 @@ function fieldErrorMessage(field: string, code: string): string | null {
 
 type SettingsSubject = Pick<
   AssistantProposalNote,
-  "quote" | "candidates" | "fieldErrors"
+  "quote" | "candidates" | "fieldErrors" | "currentValues"
 >;
 
 /** 설정·레시피 사유이면 그 문구, 아니면 null (16.6의 표로 넘어간다) */
@@ -83,10 +83,8 @@ export function settingsReasonMessage(
       return SLOT_LOCKED;
     case "ingredient_nutrition_locked":
       return NUTRITION_LOCKED;
-    // 18.1은 "{하루 칼로리 기준}은 이미 {1,800 kcal}입니다."인데 사유에 항목·지금 값이 오지 않는다 (be에 보고).
-    // 그때까지 항목 없이 쓴다
     case "already_set":
-      return ALREADY_SET;
+      return alreadySetMessage(subject.currentValues, quote);
     default:
       return null;
   }
