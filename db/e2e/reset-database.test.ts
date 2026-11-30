@@ -246,6 +246,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "ingredients",
       "meal_ratings",
       "plan_items",
+      "recipe_idempotency_keys",
       "recipe_ingredients",
       "recipes",
       "remembered_meals",

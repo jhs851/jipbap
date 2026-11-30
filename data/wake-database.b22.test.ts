@@ -112,6 +112,7 @@ describe("wakeDatabase", () => {
       "ingredients",
       "meal_ratings",
       "plan_items",
+      "recipe_idempotency_keys",
       "recipe_ingredients",
       "recipes",
       "remembered_meals",

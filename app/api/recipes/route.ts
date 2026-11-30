@@ -12,6 +12,10 @@
 
 import { addRecipe, getRecipeListView } from "../../../data/recipes.ts";
 import type { RecipeListSuccess } from "../../../domain/api-responses.ts";
+import {
+  IDEMPOTENCY_KEY_HEADER,
+  readIdempotencyKey,
+} from "../../../domain/idempotency-key.ts";
 import { apiJson, rejectAtApiLayer } from "../_shared/api-json.ts";
 import { readJsonObjectBody } from "../_shared/json-body.ts";
 import { runApi } from "../_shared/run-api.ts";
@@ -28,8 +32,13 @@ export function GET(request: Request): Promise<Response> {
 
 export function POST(request: Request): Promise<Response> {
   return runApi(request, async () => {
+    // 선택 머리글 Idempotency-Key: 같은 키로 이미 만든 레시피가 있으면 그 결과를 돌려준다 (5.3)
+    const key = readIdempotencyKey(request.headers.get(IDEMPOTENCY_KEY_HEADER));
+    if (key === "invalid") return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
-    return apiJson(await addRecipe(body.body));
+    return apiJson(
+      await addRecipe(body.body, undefined, { idempotencyKey: key }),
+    );
   });
 }

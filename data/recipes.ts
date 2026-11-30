@@ -11,10 +11,16 @@ import "server-only";
  *   비활성화한 레시피도 저장된 식단에는 남는다 (S5). 새 생성과 교체 후보는 활성 레시피만 쓴다 (domain/).
  * - 테스트는 마지막 인자로 메모리 DB를 넘긴다. 앱에서는 생략한다.
  */
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import { ingredients, recipeIngredients, recipes } from "../db/schema.ts";
+import {
+  ingredients,
+  recipeIdempotencyKeys,
+  recipeIngredients,
+  recipes,
+} from "../db/schema.ts";
+import { IDEMPOTENCY_KEY_TTL_HOURS } from "../domain/idempotency-key.ts";
 import type { IngredientNutrition } from "../domain/ingredient-nutrition.ts";
 import {
   type AddRecipeResult,
@@ -247,9 +253,27 @@ async function saveLines(
 export async function addRecipe(
   input: unknown,
   db: Database = getDb(),
+  options: { idempotencyKey?: string | null } = {},
 ): Promise<AddRecipeResult> {
+  const key = options.idempotencyKey ?? null;
   return db.transaction(async (tx) => {
     await lockRecipeWrites(tx);
+    if (key !== null) {
+      // 같은 키로 이미 만들었으면 새로 만들지 않고 그 결과를 돌려준다 (앱의 다시 저장, api-v2 5.3)
+      await tx
+        .delete(recipeIdempotencyKeys)
+        .where(
+          lt(
+            recipeIdempotencyKeys.createdAt,
+            sql`now() - interval '${sql.raw(String(IDEMPOTENCY_KEY_TTL_HOURS))} hours'`,
+          ),
+        );
+      const [seen] = await tx
+        .select({ recipeId: recipeIdempotencyKeys.recipeId })
+        .from(recipeIdempotencyKeys)
+        .where(eq(recipeIdempotencyKeys.key, key));
+      if (seen !== undefined) return { ok: true, recipeId: seen.recipeId };
+    }
     const parsed = parseRecipeInput(input, await loadKnownIngredients(tx));
     if (!parsed.ok) {
       return {
@@ -278,6 +302,11 @@ export async function addRecipe(
       .returning({ id: recipes.id });
     if (created === undefined) throw new Error("레시피를 넣지 못했다");
     await saveLines(tx, created.id, recipe);
+    if (key !== null) {
+      await tx
+        .insert(recipeIdempotencyKeys)
+        .values({ key, recipeId: created.id });
+    }
     return { ok: true, recipeId: created.id };
   });
 }
