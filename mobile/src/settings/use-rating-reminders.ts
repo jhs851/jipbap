@@ -53,6 +53,10 @@ export function useRatingReminders() {
     latest.current = null;
     setShown(null);
     setNotice(outcome.kind === "rejected" ? REFUSED : SAVE_FAILED);
+    if (outcome.kind === "unexpected") {
+      // 서버에서는 저장됐을 수도 있어 조용히 다시 읽는다 (1.17)
+      queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
+    }
     haptic.error();
   }
 

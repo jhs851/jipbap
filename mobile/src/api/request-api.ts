@@ -7,6 +7,7 @@
  * - 그 밖의 모든 경우(500, 405·429의 빈 본문이나 HTML, 네트워크 실패, JSON이 아님, 모르는 reason) → 예상 못 한 오류
  */
 import { nativeBuildVersion } from "expo-application";
+import { timeout } from "../theme/tokens";
 
 type Rejection = { ok: false; reason: string };
 
@@ -23,7 +24,10 @@ type RequestApiOptions<TRejection extends Rejection> = {
   rejectionReasons?: readonly TRejection["reason"][];
   /** AI를 부르는 API에만: `Authorization: Bearer <잠금 풀기 값>` (docs/api-v2.md 2.4, 9장) */
   bearer?: string;
-  /** 이 시간(ms)이 지나도 답이 없으면 예상 못 한 오류로 본다 (docs/design-v2.md 1.17 시간 제한) */
+  /**
+   * 이 시간(ms)이 지나도 답이 없으면 예상 못 한 오류로 본다 (docs/design-v2.md 1.17 시간 제한).
+   * 주지 않으면 읽기(GET) timeout.read 15초, 쓰기 timeout.write 20초
+   */
   timeoutMs?: number;
   /** 부르는 쪽이 기다리기를 멈출 때 (대화의 그만두기, 16.3). 멈추면 예상 못 한 오류로 끝난다 */
   signal?: AbortSignal;
@@ -59,7 +63,7 @@ export async function requestApi<
     body,
     rejectionReasons = [],
     bearer,
-    timeoutMs,
+    timeoutMs = method === "GET" ? timeout.read : timeout.write,
     signal,
   } = options;
   const baseUrl = apiBaseUrl();

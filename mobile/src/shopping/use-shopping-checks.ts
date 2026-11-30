@@ -74,6 +74,10 @@ export function useShoppingChecks(weekStart: string) {
               ? PAST_WEEK_CHECK
               : refusalMessage(outcome.body.reason),
       }));
+      // 시간 초과 등이면 서버에서는 저장됐을 수도 있어 목록을 조용히 다시 읽는다 (1.17)
+      if (outcome.kind === "unexpected") {
+        queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
+      }
       haptic.error();
       return;
     }

@@ -201,6 +201,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     haptic.error();
     if (outcome.kind === "unexpected") {
       setNotice(SAVE_FAILED);
+      // 서버에서는 저장됐을 수도 있어 목록을 조용히 다시 읽는다 (1.17). 폼의 입력은 그대로 둔다
+      queryClient.invalidateQueries({ queryKey: RECIPE_LIST_QUERY_KEY });
       return;
     }
     const refusal = outcome.body;

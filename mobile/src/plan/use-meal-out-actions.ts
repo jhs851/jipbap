@@ -14,6 +14,7 @@ import { usePlanNotices } from "./plan-notices-context";
 import {
   PLAN_WRITE_KEY,
   refreshAfterPlanWrite,
+  rereadAfterUncertainWrite,
   whenNoPlanWrite,
 } from "./plan-refresh";
 import { markMealOut, releaseMealOut } from "./plan-writes";
@@ -33,6 +34,7 @@ export function useMealOutActions(weekStart: string) {
   const notices = usePlanNotices();
 
   function fail({ date, slot }: MealRef, text: string) {
+    if (text === SAVE_FAILED) rereadAfterUncertainWrite(queryClient, weekStart);
     notices.setMealNotice(date, slot, { kind: "failure", text });
     haptic.error();
   }

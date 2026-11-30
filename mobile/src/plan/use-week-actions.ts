@@ -22,6 +22,7 @@ import { usePlanNotices } from "./plan-notices-context";
 import {
   PLAN_WRITE_KEY,
   refreshAfterPlanWrite,
+  rereadAfterUncertainWrite,
   whenNoPlanWrite,
 } from "./plan-refresh";
 import { confirmWeekPlan, regenerateWeekPlan } from "./plan-writes";
@@ -45,6 +46,7 @@ export function useWeekActions({
 
   function fail(text: string, toRecipes = false) {
     notices.setWeekNotice(weekStart, { kind: "failure", text, toRecipes });
+    if (text === SAVE_FAILED) rereadAfterUncertainWrite(queryClient, weekStart);
     haptic.error();
   }
 

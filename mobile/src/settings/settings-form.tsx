@@ -222,6 +222,8 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
       }
       if (outcomes.some((outcome) => outcome.kind === "unexpected")) {
         setNotice({ kind: "failure", text: SAVE_FAILED });
+        // 서버에서는 저장됐을 수도 있어 조용히 다시 읽는다 (1.17). 입력 중인 칸은 덮지 않는다 (5.1)
+        queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
         haptic.error();
         return;
       }

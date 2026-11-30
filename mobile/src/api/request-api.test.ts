@@ -204,3 +204,54 @@ describe("F2-23·F2-24 AI API의 잠금 풀기 값과 기다리는 한도", () =
     expect(await pending).toEqual({ kind: "unexpected" });
   });
 });
+
+describe("F2-01 6번·design-v2 1.17 기본 시간 제한 (읽기 15초, 쓰기 20초)", () => {
+  function neverAnswers() {
+    fetchMock.mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new Error("aborted")),
+          );
+        }),
+    );
+  }
+
+  it("읽기는 15초까지 기다리고 넘으면 예상 못 한 오류(읽기 실패)다", async () => {
+    jest.useFakeTimers();
+    neverAnswers();
+    let settled = false;
+    const pending = requestApi("/api/week-to-show").then((result) => {
+      settled = true;
+      return result;
+    });
+
+    jest.advanceTimersByTime(14_999);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    jest.advanceTimersByTime(1);
+
+    expect(await pending).toEqual({ kind: "unexpected" });
+    jest.useRealTimers();
+  });
+
+  it("쓰기는 20초까지 기다린다", async () => {
+    jest.useFakeTimers();
+    neverAnswers();
+    let settled = false;
+    const pending = requestApi("/api/weeks/2026-11-30/plan/confirm", {
+      method: "POST",
+    }).then((result) => {
+      settled = true;
+      return result;
+    });
+
+    jest.advanceTimersByTime(15_000);
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    jest.advanceTimersByTime(5_000);
+
+    expect(await pending).toEqual({ kind: "unexpected" });
+    jest.useRealTimers();
+  });
+});

@@ -27,6 +27,7 @@ import { type Notice, usePlanNotices } from "./plan-notices-context";
 import {
   PLAN_WRITE_KEY,
   refreshAfterPlanWrite,
+  rereadAfterUncertainWrite,
   whenNoPlanWrite,
 } from "./plan-refresh";
 import { saveMealSwap } from "./plan-writes";
@@ -79,6 +80,9 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
               ? refusalMessage(outcome.body.reason)
               : SAVE_FAILED,
         });
+        if (outcome.kind === "unexpected") {
+          rereadAfterUncertainWrite(queryClient, weekStart);
+        }
         haptic.error();
         return;
       }
@@ -101,6 +105,7 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
     },
     onError: () => {
       setNotice({ kind: "failure", text: SAVE_FAILED });
+      rereadAfterUncertainWrite(queryClient, weekStart);
       haptic.error();
     },
   });

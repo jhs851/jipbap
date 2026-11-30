@@ -62,6 +62,10 @@ export function StapleGroup({ view }: StapleGroupProps) {
               ? NOT_REMOVABLE
               : STAPLE_OTHER_REFUSAL,
       });
+      if (outcome.kind === "unexpected") {
+        // 서버에서는 저장됐을 수도 있어 조용히 다시 읽는다 (1.17)
+        queryClient.invalidateQueries({ queryKey: STAPLES_QUERY_KEY });
+      }
       haptic.error();
     },
   });

@@ -27,3 +27,15 @@ export function whenNoPlanWrite(queryClient: QueryClient, run: () => void) {
   if (queryClient.isMutating({ mutationKey: PLAN_WRITE_KEY }) > 0) return;
   run();
 }
+
+/**
+ * 쓰기가 예상 못 한 오류(시간 초과 등)로 끝났을 때: 서버에서는 저장됐을 수도 있으므로 그 주의 식단과 장보기를 조용히 다시 읽는다
+ * (docs/design-v2.md 1.17). 기다리지 않고 진동도 없다. 다시 읽은 값이 저장된 모습이면 그 값이 보인다 (문구는 남는다).
+ */
+export function rereadAfterUncertainWrite(
+  queryClient: QueryClient,
+  weekStart: string,
+): void {
+  queryClient.invalidateQueries({ queryKey: weekPlanQueryKey(weekStart) });
+  queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
+}

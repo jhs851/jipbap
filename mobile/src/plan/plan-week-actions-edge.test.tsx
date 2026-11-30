@@ -269,3 +269,24 @@ describe("F2-04 5번 (구현 뒤 추가된 조건) 빠르게 두 번 누름", ()
     );
   });
 });
+
+describe("design-v2 1.17 쓰기가 예상 못 한 오류(시간 초과 등)로 끝나면 조용히 다시 읽는다", () => {
+  it("확정이 실패하면 저장 실패 문구가 남고, 그 주 식단을 다시 읽는다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "draft" };
+    await openApp();
+    const reads = () =>
+      server.calls.filter((call) => call === "GET /api/weeks/2026-11-30/plan")
+        .length;
+    const before = reads();
+    server.failWrites = true;
+
+    await fireEvent.press(screen.getByRole("button", { name: "막대 확정" }));
+
+    await screen.findByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(
+      screen.getByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
+    ).toBeOnTheScreen();
+  });
+});
