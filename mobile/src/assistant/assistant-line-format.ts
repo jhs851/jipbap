@@ -136,15 +136,6 @@ export function newlyMissedDays(change: readonly WeekChange[] | null): number {
   ).length;
 }
 
-/** 줄에 간식이 함께 바뀌는 칸이 있는가 (적용 성공 진동, 16.8) */
-export function changesSnack(line: AssistantProposalLine): boolean {
-  const action = line.preview.action;
-  if (action.type !== "swap_meal" && action.type !== "release_meal_out") {
-    return false;
-  }
-  return snackWarnings(line.preview.change, action.date).length > 0;
-}
-
 /**
  * 줄 하나의 글. kind는 화면에서 고른 외식·스킵 (고르기 줄과 문장에 있던 줄 모두 바꿀 수 있다, 16.5).
  */

@@ -120,15 +120,6 @@ export function macroParts(
   ];
 }
 
-/** `탄수 168 g · 단백질 150 g · 지방 61 g` (22.1) */
-export function formatMacros(
-  carbG: number | null,
-  proteinG: number,
-  fatG: number | null,
-): string {
-  return macroParts(carbG, proteinG, fatG).join(" · ");
-}
-
 /**
  * 화면에 놓을 탄수·단백질·지방 줄. 덩어리 안의 빈칸은 줄을 바꾸지 않는 빈칸으로 바꿔
  * 줄이 넘치면 `·` 다음에서만 바뀌게 한다 (22.1 줄 바꿈).
@@ -141,9 +132,6 @@ export function macroLineForDisplay(parts: readonly string[]): string {
 export function formatCarbFatReference(dailyCarbG: number, dailyFatG: number) {
   return `참고 탄수 ${formatNumber(dailyCarbG)} g · 지방 ${formatNumber(dailyFatG)} g`;
 }
-
-/** 레시피 폼 칸의 "추정" 알약과 VoiceOver 글자 (13.1, 13.4. 22.1이 바꾸지 않는 곳) */
-export const ESTIMATED_READER = "추정값";
 
 /** 탄수·단백질·지방 줄 옆 알약 (22.1): 단백질은 추정이 아니라서 무엇이 추정인지 글자로 가른다 */
 export const CARB_FAT_ESTIMATED_LABEL = "탄수·지방 추정";

@@ -165,11 +165,6 @@ function emptyProps(
   };
 }
 
-/** 위젯이 처음(앱이 값을 넘기기 전에) 보일 값 */
-export function unknownTodayProps(shared: Shared): TodayWidgetProps {
-  return emptyProps(shared, "unknown");
-}
-
 export function buildTodayTimeline({
   now,
   today,

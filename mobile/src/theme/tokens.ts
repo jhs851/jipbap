@@ -38,7 +38,6 @@ export const color = {
   },
 } as const;
 
-export type ColorScheme = keyof typeof color;
 export type ColorToken = keyof (typeof color)["light"];
 export type Colors = Record<ColorToken, string>;
 
