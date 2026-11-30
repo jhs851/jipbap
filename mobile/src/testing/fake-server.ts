@@ -539,15 +539,72 @@ function writeRecipe(
     if (!Number.isInteger(number)) return [{ field, code: "not_integer" }];
     return number < 0 ? [{ field, code: "out_of_range" }] : [];
   });
-  if (carbFatErrors.length > 0) {
+  // 새 재료의 영양 칸 검사 (api-v2 5.3 B2-26: 네 칸을 모두 넣거나 모두 비운다, 0 이상, 소수 둘째 자리까지)
+  const lines = (input.ingredients ?? []) as Record<string, unknown>[];
+  const lineNutritionErrors = lines.flatMap((line, index) => {
+    const nutrition = line.nutrition as
+      | Record<string, string>
+      | null
+      | undefined;
+    if (line.kind !== "new" || nutrition === null || nutrition === undefined) {
+      return [];
+    }
+    return (["kcal", "proteinG", "carbG", "fatG"] as const).flatMap((field) => {
+      const value = String(nutrition[field] ?? "");
+      if (value === "") return [{ line: index, field, code: "required" }];
+      const number = Number(value);
+      if (Number.isNaN(number))
+        return [{ line: index, field, code: "not_number" }];
+      if (number < 0) return [{ line: index, field, code: "out_of_range" }];
+      if (!/^\d+(\.\d{1,2})?$/.test(value)) {
+        return [{ line: index, field, code: "too_precise" }];
+      }
+      return [];
+    });
+  });
+  if (carbFatErrors.length > 0 || lineNutritionErrors.length > 0) {
     return {
       ok: false,
       reason: "invalid_input",
       errors: [],
       lineErrors: [],
       carbFatErrors,
-      lineNutritionErrors: [],
+      lineNutritionErrors,
     };
+  }
+  // 새 재료는 재료 목록에 더한다 (다른 레시피 폼에서 고를 수 있다)
+  for (const line of lines) {
+    if (line.kind !== "new") continue;
+    const unit = line.unit as RecipeFormIngredient["unit"];
+    const nutrition = line.nutrition as
+      | Record<string, string>
+      | null
+      | undefined;
+    server.ingredients = [
+      ...server.ingredients,
+      {
+        id: Math.max(0, ...server.ingredients.map((item) => item.id)) + 1,
+        name: String(line.name),
+        category: line.category as RecipeFormIngredient["category"],
+        unit,
+        noAmount: false,
+        coupangQuery: String(line.coupangQuery || line.name),
+        nutrition:
+          nutrition === null || nutrition === undefined || unit === null
+            ? null
+            : {
+                kcal: Number(nutrition.kcal),
+                proteinG: Number(nutrition.proteinG),
+                carbG: Number(nutrition.carbG),
+                fatG: Number(nutrition.fatG),
+                basis: { amount: unit === "g" ? 100 : 1, unit },
+              },
+        nutritionSource:
+          nutrition === null || nutrition === undefined
+            ? null
+            : String(line.nutritionSource ?? "") || null,
+      },
+    ];
   }
   const gramsOf = (field: "carbG" | "fatG", current: number | null) => {
     const value = input[field];

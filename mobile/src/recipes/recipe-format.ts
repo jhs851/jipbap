@@ -1,6 +1,7 @@
 /**
  * 레시피 화면의 표시용 글자 (docs/design-v2.md 4.1, 4.4). 값은 서버가 준 그대로 쓴다.
  */
+import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import type { MainProtein, Slot } from "../../../domain/recipe.ts";
 import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
 import { formatNutrition, SLOT_LABELS } from "../plan/plan-format";
@@ -25,4 +26,16 @@ export function formatRecipeLine(recipe: RecipeListItem): string {
   return recipe.mainProtein === null
     ? nutrition
     : `${MAIN_PROTEIN_LABELS[recipe.mainProtein]} · ${nutrition}`;
+}
+
+/** 기준 분량: g 재료 `100 g`, 그 밖 `1개`·`1모` 등 (15.5) */
+export function formatBasis(unit: IngredientUnit): string {
+  return unit === "g" ? "100 g" : `1${unit}`;
+}
+
+/** 재료 영양 숫자: 소수 둘째 자리까지, 끝의 0은 뗀다 (`24.45`, `18.6`, `0`, 15.5) */
+export function formatNutritionNumber(value: number): string {
+  const [whole = "0", fraction] = String(Number(value.toFixed(2))).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }

@@ -6,10 +6,7 @@ import type {
   RecipeFormIngredient,
 } from "../../../../domain/recipe-pool-view.ts";
 
-/**
- * be가 재료에 항목을 더해 가는 중이라(영양 값 등) 화면이 쓰는 항목만 적고 형으로 맞춘다.
- * 레시피 폼은 이 항목만 읽는다.
- */
+/** 재료 하나. 영양 값을 적지 않으면 값 없음 (B2-26) */
 function ingredient(value: {
   id: number;
   name: string;
@@ -17,8 +14,10 @@ function ingredient(value: {
   unit: RecipeFormIngredient["unit"];
   noAmount: boolean;
   coupangQuery: string;
+  nutrition?: RecipeFormIngredient["nutrition"];
+  nutritionSource?: string | null;
 }): RecipeFormIngredient {
-  return value as RecipeFormIngredient;
+  return { nutrition: null, nutritionSource: null, ...value };
 }
 
 export function exampleIngredients(): RecipeFormIngredient[] {
@@ -38,6 +37,14 @@ export function exampleIngredients(): RecipeFormIngredient[] {
       unit: "g",
       noAmount: false,
       coupangQuery: "등심",
+      nutrition: {
+        kcal: 185,
+        proteinG: 21.3,
+        carbG: 0,
+        fatG: 10.6,
+        basis: { amount: 100, unit: "g" },
+      },
+      nutritionSource: "테스트 출처 (식약처 표준데이터)",
     }),
     ingredient({
       id: 3,

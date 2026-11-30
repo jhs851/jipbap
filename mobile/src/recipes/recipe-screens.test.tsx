@@ -262,6 +262,7 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
       errors: [{ field: "kcal", code: "required" }],
       lineErrors: [],
       carbFatErrors: [],
+      lineNutritionErrors: [],
     };
     await openEdit(11);
     await fireEvent.changeText(formField("칼로리"), "");
@@ -581,5 +582,177 @@ describe("F2-21 2·4번 레시피 폼의 싫어하는 재료 안내 (design-v2 1
     await openEdit(11);
     expect(screen.queryByText(/^싫어하는 재료:/)).toBeNull();
     expect(screen.queryByText(/넣어도 저장은 됩니다/)).toBeNull();
+  });
+});
+
+describe("F2-33 재료 영양 칸 (design-v2 15.5, 15.6)", () => {
+  async function makeNewIngredient(category: string, unit: string) {
+    pickNext("새 재료 만들기");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 목살" }),
+    );
+    pickNext(category);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 카테고리, 고르기" }),
+    );
+    pickNext(unit);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 단위, 고르기" }),
+    );
+  }
+
+  it("1번: 새 재료에 100 g당 영양과 출처를 넣어 저장하면, 다른 폼에서 그 재료가 보기 전용으로 보인다", async () => {
+    useServer();
+    await openEdit(21);
+    pickNext("새 재료 만들기");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 목살" }),
+    );
+    expect(screen.getByText("단위를 고르면 정해집니다")).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 새 재료 이름"),
+      "테스트 닭다리",
+    );
+    pickNext("단백질");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 카테고리, 고르기" }),
+    );
+    pickNext("g");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 단위, 고르기" }),
+    );
+
+    expect(screen.getByText("100 g당")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("재료 1 분량"), "150");
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 칼로리"),
+      "180",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 단백질"),
+      "18",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 탄수화물"),
+      "0",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 지방"),
+      "12",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 영양 출처"),
+      "직접 입력",
+    );
+    expect(
+      screen.getByText(
+        "네 칸은 모두 넣거나 모두 비워 주세요. 저장한 뒤에는 이 재료의 영양 값을 고칠 수 없습니다.",
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+
+    await screen.findByRole("header", { name: "점심" });
+    expect(server.savedRecipeBodies[0]).toMatchObject({
+      ingredients: [
+        {
+          kind: "new",
+          nutrition: { kcal: "180", proteinG: "18", carbG: "0", fatG: "12" },
+          nutritionSource: "직접 입력",
+        },
+      ],
+    });
+
+    await act(async () => router.push("/recipes/11"));
+    await screen.findByRole("button", { name: "막대 저장" });
+    pickNext("테스트 닭다리");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 안심" }),
+    );
+    const view = screen.getByLabelText(
+      "재료 1 영양, 100 g당, 180 kcal, 단백질 18 g, 탄수 0 g, 지방 12 g, 출처: 직접 입력",
+    );
+    expect(within(view).getByText("영양 (100 g당)")).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/100 g당 칼로리/)).toBeNull();
+  });
+
+  it("2번: 개 단위 새 재료는 1개당, 영양 칸을 비워도 저장된다(값 없음으로 보냄)", async () => {
+    useServer();
+    await openEdit(21);
+    await makeNewIngredient("탄수화물", "개");
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 새 재료 이름"),
+      "테스트 만두",
+    );
+    expect(screen.getByText("1개당")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("재료 1 분량"), "3");
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+
+    await screen.findByRole("header", { name: "점심" });
+    expect(server.savedRecipeBodies[0]).toMatchObject({
+      ingredients: [{ kind: "new", name: "테스트 만두", nutrition: null }],
+    });
+  });
+
+  it("3·4번: 기존 등심은 보기 전용 영양 칸(고칠 칸 없음, 검색어 고치기에도 없음), 김치는 영양 칸이 없다", async () => {
+    useServer();
+    await openEdit(21);
+    pickNext("등심");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 목살" }),
+    );
+    expect(screen.getByText("영양 (100 g당)")).toBeOnTheScreen();
+    expect(screen.getByText("185 kcal · 단백질 21.3 g")).toBeOnTheScreen();
+    expect(screen.getByText("탄수 0 g · 지방 10.6 g")).toBeOnTheScreen();
+    expect(
+      screen.getByText("출처: 테스트 출처 (식약처 표준데이터)"),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "고치기" }));
+    expect(screen.queryByLabelText(/100 g당 칼로리/)).toBeNull();
+    expect(screen.getByText("영양 (100 g당)")).toBeOnTheScreen();
+
+    pickNext("김치");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 등심" }),
+    );
+    expect(screen.queryByText(/^영양 \(/)).toBeNull();
+    expect(screen.queryByLabelText(/^재료 1 영양/)).toBeNull();
+  });
+
+  it("영양 값이 없는 기존 재료는 값 없음과 재료로 계산에서 빠진다는 안내", async () => {
+    useServer();
+    await openEdit(21);
+    expect(screen.getByText("값 없음")).toBeOnTheScreen();
+    expect(screen.getByText("재료로 계산에서 빠집니다.")).toBeOnTheScreen();
+  });
+
+  it("5번: 음수는 15.6 문구, 일부만 넣으면 빈 칸마다 문구, 저장되지 않는다", async () => {
+    useServer();
+    await openEdit(21);
+    await makeNewIngredient("단백질", "g");
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 새 재료 이름"),
+      "테스트 닭다리",
+    );
+    await fireEvent.changeText(screen.getByLabelText("재료 1 분량"), "150");
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 칼로리"),
+      "-5",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 1 100 g당 단백질"),
+      "18",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+
+    await screen.findByText("칼로리는 0~10,000 사이로 입력해 주세요.");
+    expect(
+      screen.getAllByText("네 칸을 모두 넣거나 모두 비워 주세요."),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText("입력을 확인해 주세요. 고칠 곳이 3곳 있습니다."),
+    ).toBeOnTheScreen();
+    expect(
+      server.ingredients.some((item) => item.name === "테스트 닭다리"),
+    ).toBe(false);
   });
 });

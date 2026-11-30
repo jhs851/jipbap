@@ -16,6 +16,8 @@ import { SelectRow } from "../ui/select-row";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextButton } from "../ui/text-button";
 import { TextInputRow } from "../ui/text-input-row";
+import { IngredientNutritionView } from "./ingredient-nutrition-view";
+import { newIngredientNutritionRows } from "./new-ingredient-nutrition-rows";
 import {
   chosenIngredient,
   type LineDraft,
@@ -36,8 +38,8 @@ type IngredientLineGroupProps = {
 
 /**
  * 재료 묶음 하나 (docs/design-v2.md 4.4의 4).
- * 기존 재료: 재료 → 분량(또는 분량 없음 · 상시 재고) → 쿠팡 검색어(고치기) → 재료 빼기.
- * 새 재료: 재료(새 재료) → 새 재료 이름 → 카테고리 → 단위 → 쿠팡 검색어 → 분량 → 재료 빼기.
+ * 기존 재료: 재료 → 분량(또는 분량 없음 · 상시 재고) → 영양(보기 전용, 15.5) → 쿠팡 검색어(고치기) → 재료 빼기.
+ * 새 재료: 재료(새 재료) → 새 재료 이름 → 카테고리 → 단위 → 쿠팡 검색어 → 분량 → 영양 기준·네 칸·출처·안내(15.6) → 재료 빼기.
  */
 export function IngredientLineGroup({
   number,
@@ -180,6 +182,14 @@ export function IngredientLineGroup({
         />,
         amountRow,
         errorRow("amount", errors.amount),
+        ...newIngredientNutritionRows({
+          prefix,
+          line,
+          errors,
+          disabled,
+          colors,
+          onChange,
+        }),
         removeRow,
       ]
     : [
@@ -187,6 +197,14 @@ export function IngredientLineGroup({
         errorRow("ingredient", errors.ingredient),
         amountRow,
         errorRow("amount", errors.amount),
+        // 단위가 없는 재료(분량 없음)에는 영양 칸이 없다 (15.5)
+        chosen === undefined || chosen.noAmount ? null : (
+          <IngredientNutritionView
+            key="nutrition"
+            prefix={prefix}
+            ingredient={chosen}
+          />
+        ),
         ...(chosen === undefined
           ? []
           : line.isEditingQuery

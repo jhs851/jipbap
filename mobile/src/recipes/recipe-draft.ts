@@ -31,6 +31,24 @@ export type LineDraft = {
   newName: string;
   category: IngredientCategory | "";
   unit: IngredientUnit | "";
+  /** 새 재료의 기준 분량당 영양 (15.6). 네 칸을 모두 넣거나 모두 비운다. 입력한 글자 그대로 */
+  nutrition: NutritionDraft;
+  /** 새 재료의 영양 출처 (비워도 된다) */
+  nutritionSource: string;
+};
+
+export type NutritionDraft = {
+  kcal: string;
+  proteinG: string;
+  carbG: string;
+  fatG: string;
+};
+
+export const EMPTY_NUTRITION: NutritionDraft = {
+  kcal: "",
+  proteinG: "",
+  carbG: "",
+  fatG: "",
 };
 
 export type RecipeDraft = {
@@ -55,6 +73,8 @@ export function emptyLine(key: string): LineDraft {
     newName: "",
     category: "",
     unit: "",
+    nutrition: EMPTY_NUTRITION,
+    nutritionSource: "",
   };
 }
 
@@ -111,6 +131,11 @@ function toLineInput(
       unit: line.unit || null,
       coupangQuery: line.coupangQuery,
       amount: line.amount,
+      // 네 칸이 모두 비었으면 값 없음 (B2-26). 일부만 넣으면 그대로 보내 서버가 빈 칸을 거절한다 (15.6)
+      nutrition: Object.values(line.nutrition).every((value) => value === "")
+        ? null
+        : line.nutrition,
+      nutritionSource: line.nutritionSource,
     };
   }
   const ingredient = chosenIngredient(line, ingredients);

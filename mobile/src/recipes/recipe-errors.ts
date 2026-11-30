@@ -2,6 +2,7 @@
  * 입력 거절의 오류 코드를 문구로 바꾼다 (docs/design-v2.md 4.5 = v1 docs/design.md 4.4의 표 그대로).
  * 재료 줄의 오류는 줄 번호 대신 줄의 고정 이름(key)에 붙인다 (다음 저장 전에 줄을 지우거나 더해도 문구가 엉뚱한 줄로 가지 않게).
  */
+import type { NutritionField } from "../../../domain/ingredient-nutrition.ts";
 import type {
   CarbFatField,
   RecipeErrorCode,
@@ -75,8 +76,44 @@ const CARB_FAT_MESSAGES: Record<CarbFatField, Messages> = {
   },
 };
 
+/** 새 재료 영양 칸의 거절 문구 (15.6) */
+type LineNutritionField = NutritionField | "nutritionSource";
+const BOTH_OR_NONE = "네 칸을 모두 넣거나 모두 비워 주세요.";
+const TOO_PRECISE = "소수 둘째 자리까지 입력해 주세요.";
+const NOT_NUMBER = "숫자로 입력해 주세요.";
+const gramsRange = (name: string) => `${name} 0~1,000 g 사이로 입력해 주세요.`;
+const LINE_NUTRITION_MESSAGES: Record<LineNutritionField, Messages> = {
+  kcal: {
+    required: BOTH_OR_NONE,
+    out_of_range: "칼로리는 0~10,000 사이로 입력해 주세요.",
+    too_precise: TOO_PRECISE,
+    not_number: NOT_NUMBER,
+  },
+  proteinG: {
+    required: BOTH_OR_NONE,
+    out_of_range: gramsRange("단백질은"),
+    too_precise: TOO_PRECISE,
+    not_number: NOT_NUMBER,
+  },
+  carbG: {
+    required: BOTH_OR_NONE,
+    out_of_range: gramsRange("탄수화물은"),
+    too_precise: TOO_PRECISE,
+    not_number: NOT_NUMBER,
+  },
+  fatG: {
+    required: BOTH_OR_NONE,
+    out_of_range: gramsRange("지방은"),
+    too_precise: TOO_PRECISE,
+    not_number: NOT_NUMBER,
+  },
+  nutritionSource: { too_long: "출처는 500자까지 입력할 수 있습니다." },
+};
+
 export type FieldMessages = Partial<Record<RecipeField | CarbFatField, string>>;
-export type LineMessages = Partial<Record<RecipeLineField, string>>;
+export type LineMessages = Partial<
+  Record<RecipeLineField | LineNutritionField, string>
+>;
 
 export type RecipeFormErrors = {
   fields: FieldMessages;
@@ -106,6 +143,14 @@ export function toFormErrors(
       [field]: LINE_MESSAGES[field][code] ?? UNKNOWN_CODE,
     };
   }
+  for (const { line, field, code } of refusal.lineNutritionErrors) {
+    const key = lines[line]?.key;
+    if (key === undefined) continue;
+    byLine[key] = {
+      ...byLine[key],
+      [field]: LINE_NUTRITION_MESSAGES[field][code] ?? UNKNOWN_CODE,
+    };
+  }
   return { fields, lines: byLine };
 }
 
@@ -114,7 +159,8 @@ export function invalidNotice(refusal: RecipeInputRefusal): string {
   const count =
     refusal.errors.length +
     refusal.carbFatErrors.length +
-    refusal.lineErrors.length;
+    refusal.lineErrors.length +
+    refusal.lineNutritionErrors.length;
   return `입력을 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`;
 }
 
