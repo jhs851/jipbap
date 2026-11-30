@@ -1,5 +1,5 @@
 /**
- * "오늘 식단" 위젯 하나, 크기 4가지 (docs/design-v2.md 10장, 시안 docs/stitch-export/v2-widgets-d207.png).
+ * "오늘 식단" 위젯 하나, 크기 4가지 (docs/design-v2.md 10장, 구성은 10.11. 시안 v2-widgets-d207.png의 상태 표시와 "다음 끼니"는 10.11로 바뀌었다).
  *
  * 'widget' 표시가 붙은 함수는 앱과 따로 위젯 확장 안에서 돈다 (expo-widgets 문서 "The 'widget' directive"):
  * React 훅·앱 상태·비동기 작업을 쓸 수 없고, 이 파일의 다른 상수·함수도 볼 수 없다(함수 몸통만 글자로 옮겨진다).
@@ -49,10 +49,6 @@ const TodayMealsWidget = (
   const secondary = { type: "hierarchical", style: "secondary" } as const;
   const ink = systemTinted ? primary : palette.ink;
   const inkMuted = systemTinted ? secondary : palette.inkMuted;
-  const toneColor = (tone: "ok" | "warn" | "muted") => {
-    if (systemTinted || tone === "muted") return inkMuted;
-    return tone === "ok" ? palette.ok : palette.warn;
-  };
   const reader =
     family === "systemSmall"
       ? props.reader.small
@@ -108,6 +104,38 @@ const TodayMealsWidget = (
     );
   }
 
+  const lockLine = (meal: { label: string; name: string }) => (
+    <HStack spacing={4}>
+      <Text modifiers={[foregroundStyle(secondary)]}>{meal.label}</Text>
+      <Text modifiers={[foregroundStyle(primary), lineLimit(1)]}>
+        {meal.name}
+      </Text>
+    </HStack>
+  );
+  const smallLine = (meal: { label: string; name: string; fixed: boolean }) => (
+    <HStack spacing={4}>
+      <Text
+        modifiers={[
+          font({ textStyle: "caption", weight: "semibold" }),
+          foregroundStyle(inkMuted),
+        ]}
+      >
+        {meal.label}
+      </Text>
+      <Text
+        modifiers={[
+          font({
+            textStyle: "footnote",
+            weight: meal.fixed ? "regular" : undefined,
+          }),
+          foregroundStyle(meal.fixed ? inkMuted : ink),
+          lineLimit(1),
+        ]}
+      >
+        {meal.name}
+      </Text>
+    </HStack>
+  );
   const nameStyle = (fixed: boolean) => [
     font({ textStyle: "subheadline", weight: fixed ? "regular" : "semibold" }),
     foregroundStyle(fixed ? inkMuted : ink),
@@ -124,73 +152,18 @@ const TodayMealsWidget = (
     </VStack>
   );
 
+  // 잠금 직사각형 (10.11): 점심·간식·저녁 세 줄. 끼니 글자는 보조 단계, 이름은 기본 단계, 줄마다 넘치면 자름
   if (family === "accessoryRectangular") {
-    const lunch = content.meals[0];
-    const dinner = content.meals[2];
     return (
       <VStack alignment="leading" spacing={0} modifiers={root}>
-        <Text
-          modifiers={[
-            font({ textStyle: "headline" }),
-            foregroundStyle(primary),
-            lineLimit(1),
-          ]}
-        >
-          {content.status}
-        </Text>
-        <HStack spacing={4}>
-          <Text modifiers={[foregroundStyle(secondary)]}>{lunch.label}</Text>
-          <Text modifiers={[foregroundStyle(primary), lineLimit(1)]}>
-            {lunch.name}
-          </Text>
-        </HStack>
-        <HStack spacing={4}>
-          <Text modifiers={[foregroundStyle(secondary)]}>{dinner.label}</Text>
-          <Text modifiers={[foregroundStyle(primary), lineLimit(1)]}>
-            {dinner.name}
-          </Text>
-        </HStack>
+        {lockLine(content.meals[0])}
+        {lockLine(content.meals[1])}
+        {lockLine(content.meals[2])}
       </VStack>
     );
   }
 
-  const total = (
-    <VStack alignment="leading" spacing={0}>
-      <HStack
-        spacing={4}
-        alignment="firstTextBaseline"
-        modifiers={[padding({ top: 4 })]}
-      >
-        <Text
-          modifiers={[
-            font({ textStyle: "title3", weight: "semibold" }),
-            monospacedDigit(),
-            foregroundStyle(ink),
-          ]}
-        >
-          {content.kcal}
-        </Text>
-        <Text
-          modifiers={[
-            font({ textStyle: "footnote" }),
-            foregroundStyle(inkMuted),
-          ]}
-        >
-          kcal
-        </Text>
-      </HStack>
-      <Text
-        modifiers={[
-          font({ textStyle: "subheadline" }),
-          monospacedDigit(),
-          foregroundStyle(inkMuted),
-        ]}
-      >
-        {content.protein}
-      </Text>
-    </VStack>
-  );
-
+  // 홈 작게 (10.11): 첫 줄 날짜 + 하루 kcal, 8 아래 세 끼 세 줄 (줄 사이 6, 이름 한 줄, 넘치면 끝을 자름)
   if (family === "systemSmall") {
     return (
       <VStack alignment="leading" spacing={0} modifiers={root}>
@@ -207,42 +180,29 @@ const TodayMealsWidget = (
           <Text
             modifiers={[
               font({ textStyle: "footnote", weight: "semibold" }),
-              foregroundStyle(toneColor(content.tone)),
+              monospacedDigit(),
+              foregroundStyle(ink),
+              lineLimit(1),
             ]}
           >
-            {content.statusShort}
+            {`${content.kcal} kcal`}
           </Text>
         </HStack>
-        {total}
-        <Spacer minLength={4} />
-        <Text
-          modifiers={[
-            font({ textStyle: "caption" }),
-            foregroundStyle(inkMuted),
-            lineLimit(1),
-          ]}
+        <VStack
+          alignment="leading"
+          spacing={6}
+          modifiers={[padding({ top: 8 })]}
         >
-          {content.next.top}
-        </Text>
-        {content.next.name !== undefined && (
-          <Text
-            modifiers={[
-              font({
-                textStyle: "footnote",
-                weight: content.next.fixed ? "regular" : "semibold",
-              }),
-              foregroundStyle(content.next.fixed ? inkMuted : ink),
-              lineLimit(2),
-            ]}
-          >
-            {content.next.name}
-          </Text>
-        )}
+          {smallLine(content.meals[0])}
+          {smallLine(content.meals[1])}
+          {smallLine(content.meals[2])}
+        </VStack>
+        <Spacer minLength={0} />
       </VStack>
     );
   }
 
-  // 홈 중간: 두 열, 사이 16, 왼쪽 열은 안쪽 폭의 40% (10.3)
+  // 홈 중간 (10.11): 두 열, 사이 16, 왼쪽 열은 안쪽 폭의 40%. 왼쪽 날짜·kcal·단백질(상태 줄 없음), 오른쪽 세 끼
   return (
     <HStack spacing={16} alignment="top" modifiers={root}>
       <VStack
@@ -266,17 +226,39 @@ const TodayMealsWidget = (
         >
           {content.date}
         </Text>
-        {total}
-        <Spacer />
+        <HStack
+          spacing={4}
+          alignment="firstTextBaseline"
+          modifiers={[padding({ top: 4 })]}
+        >
+          <Text
+            modifiers={[
+              font({ textStyle: "title3", weight: "semibold" }),
+              monospacedDigit(),
+              foregroundStyle(ink),
+            ]}
+          >
+            {content.kcal}
+          </Text>
+          <Text
+            modifiers={[
+              font({ textStyle: "footnote" }),
+              foregroundStyle(inkMuted),
+            ]}
+          >
+            kcal
+          </Text>
+        </HStack>
         <Text
           modifiers={[
-            font({ textStyle: "footnote", weight: "semibold" }),
-            foregroundStyle(toneColor(content.tone)),
-            lineLimit(2),
+            font({ textStyle: "subheadline" }),
+            monospacedDigit(),
+            foregroundStyle(inkMuted),
           ]}
         >
-          {content.status}
+          {content.protein}
         </Text>
+        <Spacer />
       </VStack>
       {/* 끼니 세 줄을 위아래 고르게 둔다 */}
       <VStack alignment="leading" spacing={0}>

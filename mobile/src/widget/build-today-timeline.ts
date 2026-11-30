@@ -1,5 +1,5 @@
 /**
- * "오늘 식단" 위젯의 타임라인을 만든다 (docs/design-v2.md 10.2~10.7, stack-v2 F.3).
+ * "오늘 식단" 위젯의 타임라인을 만든다 (docs/design-v2.md 10.2~10.7, 10.11의 구성, stack-v2 F.3).
  *
  * 위젯은 서버를 부르지 못하므로 앱이 읽어 둔 주 식단으로 "언제부터 무엇을 보일지"를 미리 넘긴다.
  * - 오늘부터 앱이 아는 마지막 날까지 날마다 00:00, 점심이 지난 시각, 간식이 지난 시각(17:00), 저녁이 지난 시각에 한 칸씩.
@@ -17,13 +17,6 @@ import type {
 } from "../../../domain/week-plan-view.ts";
 import type { MealDoneTimes } from "../meal-times/meal-done-times";
 import {
-  DAY_STATUS_FULL,
-  DAY_STATUS_READER,
-  DAY_STATUS_SHORT,
-  dayStatusColor,
-  dayStatusKindOf,
-} from "../plan/day-status";
-import {
   formatDayForReader,
   formatDayShort,
   formatNumber,
@@ -36,9 +29,7 @@ import type {
   TodayWidgetContent,
   TodayWidgetProps,
   WidgetMeal,
-  WidgetNextMeal,
   WidgetPalette,
-  WidgetTone,
 } from "./today-widget-props";
 
 export type TodayTimelineEntry = { date: Date; props: TodayWidgetProps };
@@ -67,18 +58,6 @@ function mealName(meal: MealView): { name: string; fixed: boolean } {
     : { name: FIXED_NAMES[meal.kind], fixed: true };
 }
 
-function toneOf(day: DayView): WidgetTone {
-  const token = dayStatusColor(dayStatusKindOf(day.verdict));
-  if (token === "ok") return "ok";
-  return token === "warn" ? "warn" : "muted";
-}
-
-/** 판정 제외는 `– 판정 제외`까지만 (10.3: 뒤의 설명은 자리가 없다) */
-function statusOf(day: DayView): string {
-  const kind = dayStatusKindOf(day.verdict);
-  return kind === "excluded" ? "– 판정 제외" : DAY_STATUS_FULL[kind];
-}
-
 /** 그 날 칸을 찾는다. 앱이 그 날의 주를 읽지 않았으면 undefined, 읽었는데 식단이 없으면 null */
 function findDay(
   weeks: readonly WeekPlanView[],
@@ -104,43 +83,19 @@ function segmentStarts(date: string, times: MealDoneTimes): Date[] {
   ];
 }
 
-type NextMealText = { next: WidgetNextMeal; inline: string; reader: string };
-
-function nextMealOf(
+/** 잠금 한 줄의 다음 끼니 (10.2 표). 10.11부터 다음 끼니는 잠금 한 줄에만 쓴다 */
+function inlineOf(
   day: DayView,
   segment: Segment,
   tomorrow: DayView | null | undefined,
-): NextMealText {
+): string {
   if (segment < 3) {
     const meal = day.meals[segment];
-    const label = SLOT_LABELS[meal.slot];
-    const { name, fixed } = mealName(meal);
-    return {
-      next: { top: `다음 · ${label}`, name, fixed },
-      inline: `${label} · ${name}`,
-      reader: `다음 ${label}, ${name}`,
-    };
+    return `${SLOT_LABELS[meal.slot]} · ${mealName(meal).name}`;
   }
-  if (tomorrow === undefined) {
-    return {
-      next: { top: "오늘 끼니 끝", fixed: false },
-      inline: "오늘 끼니 끝",
-      reader: "오늘 끼니 끝",
-    };
-  }
-  if (tomorrow === null) {
-    return {
-      next: { top: "다음 · 내일 점심", name: "식단 없음", fixed: true },
-      inline: "내일 식단 없음",
-      reader: "다음 내일 점심, 식단 없음",
-    };
-  }
-  const { name, fixed } = mealName(tomorrow.meals[0]);
-  return {
-    next: { top: "다음 · 내일 점심", name, fixed },
-    inline: `내일 점심 · ${name}`,
-    reader: `다음 내일 점심, ${name}`,
-  };
+  if (tomorrow === undefined) return "오늘 끼니 끝";
+  if (tomorrow === null) return "내일 식단 없음";
+  return `내일 점심 · ${mealName(tomorrow.meals[0]).name}`;
 }
 
 type Shared = Pick<TodayWidgetProps, "palette" | "link">;
@@ -158,35 +113,28 @@ function planProps(
     label: SLOT_LABELS[meal.slot],
     ...mealName(meal),
   }));
-  const {
-    next,
-    inline,
-    reader: nextReader,
-  } = nextMealOf(day, segment, tomorrow);
-  const statusReader = DAY_STATUS_READER[dayStatusKindOf(verdict)];
-  const head = `${formatDayForReader(day.date)}, ${kcal} kcal, ${protein}, ${statusReader}`;
-  const mealReader = (meal: WidgetMeal) => `${meal.label} ${meal.name}`;
+  const readDate = formatDayForReader(day.date);
+  const mealsReader = meals
+    .map((meal) => `${meal.label} ${meal.name}`)
+    .join(", ");
   const content: TodayWidgetContent = {
     kind: "plan",
     date: formatDayShort(day.date),
     kcal,
     protein,
-    status: statusOf(day),
-    statusShort: DAY_STATUS_SHORT[dayStatusKindOf(verdict)],
-    tone: toneOf(day),
     meals,
-    next,
   };
   return {
     ...shared,
     content,
-    inline,
+    inline: inlineOf(day, segment, tomorrow),
+    // VoiceOver 이름 (10.11): 상태 없이 날짜·합계·세 끼. 잘린 이름도 전체를 읽는다
     reader: {
-      medium: forReader(`${head}, ${meals.map(mealReader).join(", ")}`),
-      small: forReader(`${head}, ${nextReader}`),
-      rectangular: forReader(
-        `${statusReader}, ${mealReader(meals[0])}, ${mealReader(meals[2])}`,
+      medium: forReader(
+        `${readDate}, ${kcal} kcal, ${protein}, ${mealsReader}`,
       ),
+      small: forReader(`${readDate}, ${kcal} kcal, ${mealsReader}`),
+      rectangular: forReader(mealsReader),
     },
   };
 }

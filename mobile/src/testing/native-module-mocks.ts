@@ -75,15 +75,19 @@ jest.mock("expo-notifications", () => {
 });
 
 jest.mock("expo-widgets", () => {
-  const state = { timelines: [] as unknown[][] };
+  // layout: 'widget' 표시가 붙은 함수를 빌드 도구가 글자로 바꾼 것 (위젯 확장 안에서 다시 함수로 만들어 돈다)
+  const state = { timelines: [] as unknown[][], layout: "" as unknown };
   return {
     __state: state,
-    createWidget: () => ({
-      updateTimeline: (entries: unknown[]) => {
-        state.timelines.push(entries);
-      },
-      updateSnapshot: jest.fn(),
-      reload: jest.fn(),
-    }),
+    createWidget: (_name: string, layout: unknown) => {
+      state.layout = layout;
+      return {
+        updateTimeline: (entries: unknown[]) => {
+          state.timelines.push(entries);
+        },
+        updateSnapshot: jest.fn(),
+        reload: jest.fn(),
+      };
+    },
   };
 });

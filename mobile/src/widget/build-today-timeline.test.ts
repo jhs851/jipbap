@@ -47,47 +47,45 @@ function planOf(props: TodayWidgetProps) {
 }
 
 describe("오늘 식단 위젯의 타임라인", () => {
-  test("F2-15 1번: 월요일 세 메뉴와 1,685 kcal / 161 g, 기준 충족 (홈 중간)", () => {
+  test("F2-15 1번·10.11: 월요일 세 메뉴와 1,685 kcal / 161 g (홈 중간, 상태 표시 없음)", () => {
     const now = kstInstant(TODAY, "09:00");
     const props = shownAt(build(now), now);
     const content = planOf(props);
     expect(content.date).toBe("월 11.30");
     expect(content.kcal).toBe("1,685");
     expect(content.protein).toBe("단백질 161 g");
-    expect(content.status).toBe("✓ 기준 충족");
-    expect(content.tone).toBe("ok");
+    // 10.11: 상태 표시는 위젯에서 빠졌다
+    expect(content).not.toHaveProperty("status");
     expect(content.meals.map((meal) => meal.name)).toEqual([
       "소고기 안심 + 밥",
       "셰이크 2스쿱 + 바나나",
       "돼지 목살 구이 + 밥",
     ]);
     expect(props.reader.medium).toBe(
-      "11월 30일 월요일, 1,685 kcal, 단백질 161 g, 기준 충족, 점심 소고기 안심 + 밥, 간식 셰이크 2스쿱 + 바나나, 저녁 돼지 목살 구이 + 밥",
+      "11월 30일 월요일, 1,685 kcal, 단백질 161 g, 점심 소고기 안심 + 밥, 간식 셰이크 2스쿱 + 바나나, 저녁 돼지 목살 구이 + 밥",
     );
     expect(props.palette.light.surface).toBe(color.light.surface);
     expect(props.palette.dark.surface).toBe(color.dark.surface);
     expect(props.link).toBe("jipbap://today");
   });
 
-  test("F2-15 5·6·7번: 저녁이 다음 끼니인 시각(17:00~20:59)의 홈 작게·잠금 직사각형·잠금 한 줄", () => {
+  test("10.11: 홈 작게는 날짜 + 하루 kcal + 세 끼, 잠금 직사각형은 점심·간식·저녁, 잠금 한 줄은 다음 끼니 (저녁 시각 17:00~20:59)", () => {
     const now = kstInstant(TODAY, "19:00");
     const props = shownAt(build(now), now);
     const content = planOf(props);
-    // 홈 작게: 합계와 다음 끼니(저녁)만
-    expect(content.next).toEqual({
-      top: "다음 · 저녁",
-      name: "돼지 목살 구이 + 밥",
-      fixed: false,
-    });
-    expect(content.statusShort).toBe("✓");
+    // 홈 작게: 단백질·상태·다음 끼니 없이 세 끼 (위젯이 content.date·kcal·meals를 쓴다)
+    expect(content.meals.map((meal) => meal.label)).toEqual([
+      "점심",
+      "간식",
+      "저녁",
+    ]);
     expect(props.reader.small).toBe(
-      "11월 30일 월요일, 1,685 kcal, 단백질 161 g, 기준 충족, 다음 저녁, 돼지 목살 구이 + 밥",
+      "11월 30일 월요일, 1,685 kcal, 점심 소고기 안심 + 밥, 간식 셰이크 2스쿱 + 바나나, 저녁 돼지 목살 구이 + 밥",
     );
-    // 잠금 직사각형: 상태, 점심·저녁 (간식 없음)
+    // 잠금 직사각형: 상태 자리에 간식
     expect(props.reader.rectangular).toBe(
-      "기준 충족, 점심 소고기 안심 + 밥, 저녁 돼지 목살 구이 + 밥",
+      "점심 소고기 안심 + 밥, 간식 셰이크 2스쿱 + 바나나, 저녁 돼지 목살 구이 + 밥",
     );
-    expect(props.reader.rectangular).not.toContain("셰이크");
     // 잠금 한 줄: 다음 끼니만, 합계 없음
     expect(props.inline).toBe("저녁 · 돼지 목살 구이 + 밥");
     expect(props.inline).not.toMatch(/kcal|g$/);
@@ -96,14 +94,15 @@ describe("오늘 식단 위젯의 타임라인", () => {
   test("10.2 표: 다음 끼니가 시각마다 점심 → 간식 → 저녁 → 내일 점심으로 바뀐다 (F2-16 4번)", () => {
     const now = kstInstant(TODAY, "00:00");
     const entries = build(now);
+    // 10.11부터 다음 끼니는 잠금 한 줄에만 보인다
     const nextAt = (time: string) =>
-      planOf(shownAt(entries, kstInstant(TODAY, time))).next.top;
-    expect(nextAt("13:59")).toBe("다음 · 점심");
-    expect(nextAt("14:00")).toBe("다음 · 간식");
-    expect(nextAt("16:59")).toBe("다음 · 간식");
-    expect(nextAt("17:00")).toBe("다음 · 저녁");
-    expect(nextAt("20:59")).toBe("다음 · 저녁");
-    expect(nextAt("21:00")).toBe("다음 · 내일 점심");
+      shownAt(entries, kstInstant(TODAY, time)).inline.split(" · ")[0];
+    expect(nextAt("13:59")).toBe("점심");
+    expect(nextAt("14:00")).toBe("간식");
+    expect(nextAt("16:59")).toBe("간식");
+    expect(nextAt("17:00")).toBe("저녁");
+    expect(nextAt("20:59")).toBe("저녁");
+    expect(nextAt("21:00")).toBe("내일 점심");
     // 홈 작게의 합계는 자정까지 오늘 값
     expect(planOf(shownAt(entries, kstInstant(TODAY, "23:59"))).date).toBe(
       "월 11.30",
@@ -117,11 +116,11 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const now = kstInstant(TODAY, "00:00");
     const entries = build(now, undefined, { lunch: "13:00", dinner: "20:00" });
     const nextAt = (time: string) =>
-      planOf(shownAt(entries, kstInstant(TODAY, time))).next.top;
-    expect(nextAt("12:59")).toBe("다음 · 점심");
-    expect(nextAt("13:00")).toBe("다음 · 간식");
-    expect(nextAt("19:59")).toBe("다음 · 저녁");
-    expect(nextAt("20:00")).toBe("다음 · 내일 점심");
+      shownAt(entries, kstInstant(TODAY, time)).inline.split(" · ")[0];
+    expect(nextAt("12:59")).toBe("점심");
+    expect(nextAt("13:00")).toBe("간식");
+    expect(nextAt("19:59")).toBe("저녁");
+    expect(nextAt("20:00")).toBe("내일 점심");
   });
 
   test("F2-16 2번: 앱을 열지 않아도 화요일 00:00에 화요일 값으로 바뀐다", () => {
@@ -141,7 +140,9 @@ describe("오늘 식단 위젯의 타임라인", () => {
     expect(tuesday.date).toBe("화 12.1");
     expect(tuesday.kcal).toBe("1,735");
     expect(tuesday.meals[0].name).toBe("연어 구이 + 밥");
-    expect(tuesday.next.top).toBe("다음 · 점심");
+    expect(shownAt(entries, kstInstant("2026-12-01", "00:00")).inline).toBe(
+      "점심 · 연어 구이 + 밥",
+    );
   });
 
   test("폰의 시간대와 상관없이 한국 시각이다: 자정은 UTC 전날 15:00", () => {
@@ -157,11 +158,11 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const now = kstInstant(TODAY, "15:30");
     const entries = build(now);
     expect(entries[0].date).toEqual(now);
-    expect(planOf(entries[0].props).next.top).toBe("다음 · 간식");
+    expect(entries[0].props.inline.startsWith("간식 · ")).toBe(true);
     expect(entries.every((entry) => entry.date >= now)).toBe(true);
   });
 
-  test("F2-15 2번: 오늘에 외식 칸이 있으면 그 칸은 외식, 상태는 판정 제외", () => {
+  test("F2-15 2번·10.11: 오늘에 외식 칸이 있으면 그 칸은 이름 자리에 외식 (판정 제외 표시는 하지 않는다)", () => {
     const weeks = [
       makeWeekPlanView(THIS_WEEK, TODAY, {
         status: "confirmed",
@@ -171,9 +172,6 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const now = kstInstant(TODAY, "18:00");
     const props = shownAt(build(now, weeks), now);
     const content = planOf(props);
-    expect(content.status).toBe("– 판정 제외");
-    expect(content.statusShort).toBe("제외");
-    expect(content.tone).toBe("muted");
     expect(content.meals[2]).toEqual({
       label: "저녁",
       name: "외식",
@@ -182,18 +180,13 @@ describe("오늘 식단 위젯의 타임라인", () => {
     // 합계는 서버 값 (외식 칸 0)
     expect(content.kcal).toBe("990");
     // 다음 끼니가 외식이면 건너뛰지 않고 그대로 (10.2)
-    expect(content.next).toEqual({
-      top: "다음 · 저녁",
-      name: "외식",
-      fixed: true,
-    });
     expect(props.inline).toBe("저녁 · 외식");
     expect(props.reader.rectangular).toBe(
-      "판정 제외, 점심 소고기 안심 + 밥, 저녁 외식",
+      "점심 소고기 안심 + 밥, 간식 셰이크 2스쿱 + 바나나, 저녁 외식",
     );
   });
 
-  test("F2-15 9번: 오늘이 치팅인 일요일, 기준을 못 맞춘 날의 상태 글자", () => {
+  test("F2-15 9번·10.11: 오늘이 치팅인 일요일은 이름 자리에 치팅밀, 기준을 못 맞춘 날도 상태 글자 없음", () => {
     const sunday = "2026-12-06";
     const weeks = [
       makeWeekPlanView(THIS_WEEK, sunday, {
@@ -222,9 +215,8 @@ describe("오늘 식단 위젯의 타임라인", () => {
     const saturday = planOf(
       shownAt(entries, kstInstant("2026-12-05", "10:00")),
     );
-    expect(saturday.status).toBe("! 칼로리 부족 · 단백질 부족");
-    expect(saturday.statusShort).toBe("칼단");
-    expect(saturday.tone).toBe("warn");
+    expect(saturday.kcal).toBe("1,500");
+    expect(saturday).not.toHaveProperty("status");
     const sundayNight = shownAt(entries, kstInstant(sunday, "18:00"));
     expect(planOf(sundayNight).meals[2].name).toBe("치팅밀");
     expect(sundayNight.inline).toBe("저녁 · 치팅밀");
@@ -289,11 +281,6 @@ describe("오늘 식단 위젯의 타임라인", () => {
       link: "jipbap://today",
     });
     const night = shownAt(entries, kstInstant(sunday, "21:30"));
-    expect(planOf(night).next).toEqual({
-      top: "다음 · 내일 점심",
-      name: "식단 없음",
-      fixed: true,
-    });
     expect(night.inline).toBe("내일 식단 없음");
     expect(shownAt(entries, kstInstant(NEXT_WEEK, "00:30")).content.kind).toBe(
       "noPlan",
@@ -311,10 +298,6 @@ describe("오늘 식단 위젯의 타임라인", () => {
       link: "jipbap://today",
     });
     const night = shownAt(entries, kstInstant(sunday, "21:30"));
-    expect(planOf(night).next).toEqual({
-      top: "오늘 끼니 끝",
-      fixed: false,
-    });
     expect(night.inline).toBe("오늘 끼니 끝");
     const monday = shownAt(entries, kstInstant(NEXT_WEEK, "00:00"));
     expect(monday.content).toEqual({
