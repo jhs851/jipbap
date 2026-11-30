@@ -144,7 +144,7 @@ v1은 Tailwind 4 `@theme`에 토큰 14개(두 벌)를 두었다(`docs/design.md`
 | TypeScript | 루트와 같은 **TypeScript 7.0.2**로 `mobile/`도 검사해 본다. Expo 58 템플릿 기본은 6.0.3이다 | 저장소 안 버전 하나. 앱 코드는 Babel이 타입을 지우므로 빌드에는 TS 버전이 상관없고 `tsc` 검사만 쓴다 | 막히면(예: `expo/tsconfig.base`의 옵션을 7이 거부) 자동으로 6으로 내리지 않고 **멈춰서 보고**한다(v1 T6과 같은 규칙) |
 | 린트·포맷 | Biome 2.6 (루트 설정을 `mobile/`도 쓴다). `noBarrelFile` 등 v1 규칙 유지, `mobile/`에서 `db/`·`data/` import 금지(`noRestrictedImports`) | 도구 하나 | ESLint + `eslint-plugin-react-native`(TS 7 문제, v1 T6과 같은 이유). **한계**: Biome의 접근성 규칙은 웹 DOM(`aria-*`)용이라 RN의 `accessibilityLabel`을 검사하지 못한다. 이름은 RNTL의 `getByRole(…, { name })`과 Maestro로 메운다 |
 | 접근성 이름 (공통 조건 "VoiceOver가 읽는 이름") | 누르는 곳마다 `accessibilityRole`과 `accessibilityLabel`(보이는 글자가 이름이면 생략)을 준다. 시뮬레이터의 Accessibility Inspector로 확인 | RN의 접근성 속성이 VoiceOver에 그대로 간다 | - |
-| 검사 명령 | `pnpm --filter mobile check` = `tsc --noEmit` + `biome check mobile` + `jest`. `pnpm --filter mobile e2e` = 테스트 서버를 띄운 뒤 `maestro test mobile/.maestro`. 루트 `pnpm check`는 지금처럼 서버만 검사한다(be 공통 조건을 건드리지 않는다) | v1처럼 빠른 검사와 느린 검사(시뮬레이터·서버 필요)를 나눈다 | 루트 `pnpm check`에 앱 검사를 합치기(be의 공통 조건이 앱 실패로 깨진다. 합칠지는 웹을 걷어낸 뒤 다시 본다) |
+| 검사 명령 | `pnpm --filter mobile check` = `tsc --noEmit` + `biome check mobile` + `jest`. `pnpm --filter mobile e2e` = `JIPBAP_SIM_APP=<EAS 시뮬레이터 빌드 app> mobile/scripts/maestro.sh all`이 서버와 DB까지 띄우고 흐름을 돈다. 기기는 iOS 26 런타임 (`mobile/README.md` "Maestro"). 루트 `pnpm check`는 지금처럼 서버만 검사한다(be 공통 조건을 건드리지 않는다) | v1처럼 빠른 검사와 느린 검사(시뮬레이터·서버 필요)를 나눈다 | 루트 `pnpm check`에 앱 검사를 합치기(be의 공통 조건이 앱 실패로 깨진다. 합칠지는 웹을 걷어낸 뒤 다시 본다) |
 
 ### F.4 알림: 로컬 알림으로 되는가 (F2-00 2번)
 

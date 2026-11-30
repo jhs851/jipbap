@@ -129,7 +129,7 @@ git config core.hooksPath .githooks
 **v1 웹 화면의 Playwright E2E(`pnpm e2e`, `e2e/*.e2e.ts`, 루트 `playwright.config.ts`)는 v2에서 웹 화면과 함께 걷어냈다** (F2-30, decisions.md 2026-12-01 Q49). 걷어내기 직전 커밋은 `docs/tickets-v2.md` F2-30 상태 줄에 있다.
 남은 것은 앱과 확장의 E2E가 함께 쓰는 E2E 서버(운영 빌드를 3100번 포트에, 로컬 DB 54329)와 테스트 잠금이다.
 
-- 앱 Maestro: `pnpm --filter mobile e2e` (`mobile/README.md`). 서버와 DB는 손으로 띄운다.
+- 앱 Maestro: `JIPBAP_SIM_APP=<EAS 시뮬레이터 빌드 app> mobile/scripts/maestro.sh all`(`pnpm --filter mobile e2e`)이 서버와 DB까지 띄운다. 기기는 iOS 26 런타임 (`mobile/README.md` "Maestro").
 - 쿠팡 확장 Playwright: `pnpm --filter extension e2e` (`extension/README.md`). 서버와 DB를 스스로 띄운다.
 - 3100·54329번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
 - **테스트 잠금**: `pnpm --filter mobile e2e`(Maestro)와 `pnpm --filter extension e2e`는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
