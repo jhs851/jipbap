@@ -102,7 +102,15 @@ export function ShoppingListBoard({
                   opened={opened.has(item.ingredientId)}
                   onOpenCoupang={() => {
                     markOpened(item.ingredientId);
-                    // 앱 안 브라우저가 아니라 쿠팡 앱(없으면 Safari)으로 연다 (3.4)
+                    // 앱 안 브라우저가 아니라 쿠팡 앱(없으면 Safari)으로 연다 (3.4).
+                    // PC 확장에서 저장한 상품이 있으면 그 상품 주소, 없으면 검색 주소 (22.3)
+                    Linking.openURL(
+                      item.coupangProduct?.url ?? item.coupangUrl,
+                    );
+                  }}
+                  onSearchCoupang={() => {
+                    // 저장한 상품이 품절일 때 다른 상품을 찾는 길. 열어봄은 둘 중 어느 쪽이든 (22.3)
+                    markOpened(item.ingredientId);
                     Linking.openURL(item.coupangUrl);
                   }}
                   readOnly={readOnly}

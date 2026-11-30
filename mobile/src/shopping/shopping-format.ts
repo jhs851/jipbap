@@ -8,6 +8,7 @@ import type {
 } from "../../../domain/ingredient.ts";
 import type { Purchase } from "../../../domain/purchase.ts";
 import type { ShoppingUsage } from "../../../domain/shopping-breakdown.ts";
+import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import { formatNumber, SLOT_LABELS, WEEKDAY_SHORT } from "../plan/plan-format";
 
 export const CATEGORY_LABELS: Record<IngredientCategory, string> = {
@@ -59,4 +60,23 @@ export function formatUsage(
   const meal = `${WEEKDAY_SHORT[usage.weekday]} ${SLOT_LABELS[usage.slot]} · ${usage.recipeName}`;
   if (usage.amount === null || unit === null) return meal;
   return `${meal} · ${formatAmount(usage.amount, unit)}`;
+}
+
+/** 저장한 상품에 담을 수: `1개 담으면 됩니다`. 재고 확인 품목처럼 서버가 수를 주지 않으면 null (22.3, B2-34) */
+export function savedProductFillOf(item: ShoppingItemView): string | null {
+  const fill = item.coupangProduct?.fillQuantity ?? null;
+  return fill === null ? null : `${formatNumber(fill)}개 담으면 됩니다`;
+}
+
+/**
+ * 저장한 상품 버튼 아래 안내 (22.3): `저장한 상품 1개 500 g · 1개 담으면 됩니다`.
+ * 1개의 양이나 담을 수를 서버가 주지 않으면(재고 확인 품목 등) `저장한 상품 · 수량은 직접`.
+ */
+export function savedProductLineOf(item: ShoppingItemView): string {
+  const unitAmount = item.coupangProduct?.unitAmount ?? null;
+  const fill = savedProductFillOf(item);
+  if (item.kind !== "quantity" || unitAmount === null || fill === null) {
+    return "저장한 상품 · 수량은 직접";
+  }
+  return `저장한 상품 1개 ${formatAmount(unitAmount, item.unit)} · ${fill}`;
 }

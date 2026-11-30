@@ -509,3 +509,112 @@ describe("F2-09 3번 (구현 뒤 추가된 조건) 빠르게 여러 번 누름",
     ).toBeLessThanOrEqual(2);
   });
 });
+
+describe("F2-44 저장한 쿠팡 상품 열기 (design-v2 22.3)", () => {
+  const PRODUCT_URL =
+    "https://www.coupang.com/vp/products/7335597976?itemId=18803396809&vendorItemId=85944620455";
+  const POWDER_URL = "https://www.coupang.com/vp/products/111";
+
+  /** 목살(일반 품목)과 단백질 파우더(재고 확인)에 PC 확장에서 상품을 저장해 둔 목록 (api-v2 5.5 예) */
+  function withSavedProducts() {
+    const list = exampleShoppingList();
+    const [protein] = list.categories;
+    if (protein === undefined) throw new Error("fixture");
+    protein.items = protein.items.map((item) =>
+      item.ingredientId === 1
+        ? {
+            ...item,
+            coupangProduct: {
+              url: PRODUCT_URL,
+              unitAmount: 500,
+              fillQuantity: 1,
+            },
+          }
+        : item.ingredientId === 4
+          ? {
+              ...item,
+              coupangProduct: {
+                url: POWDER_URL,
+                unitAmount: null,
+                fillQuantity: null,
+              },
+            }
+          : item,
+    );
+    return list;
+  }
+
+  it("1번: 저장한 품목은 저장한 상품을 열고 담을 수를 글자로 알린다. 저장하지 않은 품목은 지금처럼 검색", async () => {
+    useServer("2026-12-02");
+    server.shopping["2026-11-30"] = withSavedProducts();
+    await openShopping();
+
+    const row = within(screen.getByTestId("shopping-item-1"));
+    const button = row.getByRole("button", {
+      name: "목살 쿠팡에서 저장한 상품 열기",
+    });
+    expect(button.props.accessibilityHint).toBe(
+      "쿠팡 앱이나 Safari에서 열립니다. 1개 담으면 됩니다",
+    );
+    expect(
+      row.getByText("저장한 상품 1개 500 g · 1개 담으면 됩니다"),
+    ).toBeOnTheScreen();
+    expect(
+      row.getByRole("button", { name: "목살 검색으로 찾기" }),
+    ).toBeOnTheScreen();
+    // 재고 확인 품목은 수량을 직접
+    expect(
+      within(screen.getByTestId("shopping-item-4")).getByText(
+        "저장한 상품 · 수량은 직접",
+      ),
+    ).toBeOnTheScreen();
+    // 저장하지 않은 품목은 그대로 (검색으로 찾기 버튼도 없다)
+    const tofu = within(screen.getByTestId("shopping-item-2"));
+    expect(
+      tofu.getByRole("button", { name: "두부 쿠팡에서 찾기" }),
+    ).toBeOnTheScreen();
+    expect(tofu.queryByText("검색으로 찾기")).toBeNull();
+
+    await fireEvent.press(button);
+    expect(openURL).toHaveBeenCalledWith(PRODUCT_URL);
+
+    await fireEvent.press(
+      screen.getByRole("button", { name: "두부 쿠팡에서 찾기" }),
+    );
+    expect(openURL).toHaveBeenLastCalledWith(
+      `https://www.coupang.com/np/search?q=${encodeURIComponent("두부")}`,
+    );
+  });
+
+  it("3번: 저장한 상품을 열면 열어봄 · 저장한 상품 다시 열기. 검색으로 찾기도 그 품목을 열어봄으로", async () => {
+    useServer("2026-12-02");
+    server.shopping["2026-11-30"] = withSavedProducts();
+    await openShopping();
+
+    await fireEvent.press(
+      screen.getByRole("button", { name: "목살 쿠팡에서 저장한 상품 열기" }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "목살 열어봄, 저장한 상품 다시 열기",
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("열어봄 · 저장한 상품 다시 열기"),
+    ).toBeOnTheScreen();
+
+    // 검색으로 찾기: 검색 주소를 열고 그 품목이 열어봄
+    await fireEvent.press(
+      screen.getByRole("button", { name: "단백질 파우더 검색으로 찾기" }),
+    );
+    expect(openURL).toHaveBeenLastCalledWith(
+      `https://www.coupang.com/np/search?q=${encodeURIComponent("단백질 파우더")}`,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "단백질 파우더 열어봄, 저장한 상품 다시 열기",
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByRole("button", { name: /열어봄/ })).toHaveLength(2);
+  });
+});

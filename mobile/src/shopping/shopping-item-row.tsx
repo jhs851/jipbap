@@ -17,7 +17,14 @@ import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { useReduceMotion } from "../ui/use-reduce-motion";
 import { CoupangButton } from "./coupang-button";
-import { formatPurchase, formatUsage, neededLineOf } from "./shopping-format";
+import { SavedProductExtras } from "./saved-product-extras";
+import {
+  formatPurchase,
+  formatUsage,
+  neededLineOf,
+  savedProductFillOf,
+  savedProductLineOf,
+} from "./shopping-format";
 import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
 
 type ShoppingItemRowProps = {
@@ -25,7 +32,10 @@ type ShoppingItemRowProps = {
   expanded: boolean;
   onToggleExpanded: () => void;
   opened: boolean;
+  /** 쿠팡 버튼: 저장한 상품이 있으면 그 상품, 없으면 검색 (22.3) */
   onOpenCoupang: () => void;
+  /** 저장한 상품이 있는 품목의 "검색으로 찾기" (22.3) */
+  onSearchCoupang: () => void;
   readOnly: boolean;
   onCheck: () => void;
   notice: string | null;
@@ -35,6 +45,7 @@ type ShoppingItemRowProps = {
 /**
  * 살 목록의 품목 칸 (docs/design-v2.md 3.3): 체크 + 이름 + 살 양(또는 재고 확인) + 펼침 화살표,
  * 필요량 줄, 펼친 합산 내역, 쿠팡 버튼(폭 전체). 칸 안쪽 위아래 12·좌우 16.
+ * PC 확장에서 상품을 저장한 품목은 버튼이 저장한 상품을 열고, 아래에 담을 수 안내와 "검색으로 찾기" (22.3).
  */
 export function ShoppingItemRow({
   item,
@@ -42,6 +53,7 @@ export function ShoppingItemRow({
   onToggleExpanded,
   opened,
   onOpenCoupang,
+  onSearchCoupang,
   readOnly,
   onCheck,
   notice,
@@ -57,6 +69,7 @@ export function ShoppingItemRow({
       ? neededLineOf(item.neededAmount, item.purchase, item.unit)
       : null;
   const expandable = item.usages.length > 0;
+  const saved = item.coupangProduct !== null;
 
   function toggle() {
     if (!reduceMotion) {
@@ -141,9 +154,18 @@ export function ShoppingItemRow({
         <CoupangButton
           itemName={item.name}
           opened={opened}
+          saved={saved}
+          savedHint={savedProductFillOf(item) ?? undefined}
           onPress={onOpenCoupang}
         />
       </View>
+      {saved && (
+        <SavedProductExtras
+          itemName={item.name}
+          line={savedProductLineOf(item)}
+          onSearch={onSearchCoupang}
+        />
+      )}
     </View>
   );
 }
