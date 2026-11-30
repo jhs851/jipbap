@@ -1091,6 +1091,22 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     expect(form().queryByText(/목표 단백질/)).toBeNull();
   });
 
+  it("범위는 서버 값(GET /api/recipes의 targetRanges)을 쓴다", async () => {
+    useServer();
+    server.targetRanges = {
+      ...server.targetRanges,
+      lunch: { kcal: { min: 600, max: 640 }, proteinG: { min: 45, max: 65 } },
+    };
+    await openEdit(11);
+
+    await enter("칼로리", "650");
+    expect(
+      form().getByText(
+        "점심 목표 범위 600~640 kcal를 벗어납니다. 저장은 됩니다.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it("3번: 재료로 계산으로 채운 값(점심 475 kcal, 단백질 33 g)으로 칸에서 나오지 않아도 다시 판정한다", async () => {
     useServer();
     server.ingredients = server.ingredients.map((item) =>

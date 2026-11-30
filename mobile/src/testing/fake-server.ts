@@ -8,6 +8,10 @@ import { weekDates, weekStartOf } from "../../../domain/date.ts";
 import { parseDislikedIngredientsInput } from "../../../domain/disliked-ingredients.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import {
+  MEAL_TARGET_RANGES,
+  type MealTargetRanges,
+} from "../../../domain/meal-target-range.ts";
+import {
   parseRatingRemindersInput,
   RATING_REMINDER_DEFAULTS,
 } from "../../../domain/rating-reminder.ts";
@@ -63,6 +67,8 @@ export type FakeServer = {
   recipeRefusal: Record<string, unknown> | null;
   /** 받은 레시피 저장 본문 */
   savedRecipeBodies: unknown[];
+  /** GET /api/recipes의 끼니별 목표 범위 (B2-40). 기본은 SPEC 2장 값 */
+  targetRanges: MealTargetRanges;
   /** 외식·스킵 해제 때 들어갈 메뉴와 결과 (없으면 no_recipe_fits) */
   releaseWith: {
     name: string;
@@ -141,6 +147,7 @@ export function createFakeServer(today: string): FakeServer {
     failRecipes: false,
     recipeRefusal: null,
     savedRecipeBodies: [],
+    targetRanges: MEAL_TARGET_RANGES,
     failShopping: false,
     settings: DEFAULT_SETTINGS,
     stapleRows: [],
@@ -217,7 +224,11 @@ export function installFakeServer(server: FakeServer): void {
         }
         return json(200, {
           ok: true,
-          view: buildRecipeListView(server.recipes),
+          // 끼니별 목표 범위는 서버가 준다 (api-v2 5.3 B2-40, SPEC 2장 고정값)
+          view: {
+            ...buildRecipeListView(server.recipes),
+            targetRanges: server.targetRanges,
+          },
         });
       }
       if (url.pathname === "/api/ingredients") {
