@@ -415,6 +415,7 @@ DELETE /api/meals/2026-12-01/dinner/rating
 |---|---|
 | `GET /api/weeks/{weekStart}/remembered-meals` | `{ ok: true, view: RememberedMeal[] }` (`RememberedMealsResponse`). 날짜순, 같은 날은 점심·간식·저녁. 없으면 빈 배열 |
 | `DELETE /api/remembered-meals/{date}/{slot}` | `{ ok: true }` (`ForgetRememberedMealResponse`). 기억이 없던 끼니도 ok. 칸 모양이 틀리면 400 `invalid_input` |
+| `GET /api/remembered-meals` (B-7, B2-41) | `{ ok: true, view: { weekStart, meals: RememberedMeal[] }[] }` (`UpcomingRememberedMealsResponse`). **오늘이 든 주부터 뒤**의 기억을 주 순서로 묶는다. 기억이 없는 주는 넣지 않는다. 앱의 "다른 주에도 기억해 둔 일정이 있습니다 · {12.14 ~ 12.20} {2}개" 줄(화면 명세(v2) 22.5)에 쓴다. 한 주만 볼 때는 위 주별 GET 그대로 |
 
 ```ts
 type RememberedMeal = { date: string; slot: "lunch" | "snack" | "dinner"; kind: "eat_out" | "skip";
@@ -424,7 +425,7 @@ type RememberedMeal = { date: string; slot: "lunch" | "snack" | "dinner"; kind: 
 - **기억이 생기는 길은 대화 입력의 적용(B2-21)뿐이다** (po 판단: 앱은 보고 지우기만). 그래서 기억해 두기 API는 없고, 서버 함수 `rememberMealOut({ date, slot, kind }, db, { today })`를 B2-21이 부른다. 결과 `RememberMealOutResult`, 거절 사유:
   - `invalid_input`: 모양이 틀림 (kind는 `eat_out`·`skip`만)
   - `past_meal`: 오늘보다 앞의 끼니 (오늘의 끼니는 된다)
-  - `too_far_ahead`: 다음 주보다 뒤의 주 (**다음 주까지만 기억**, po 판단. 오늘이 월요일이면 다음 주 일요일까지)
+  - `too_far_ahead`: **4주 뒤의 주보다 뒤** (B-7, B2-41, decisions.md 235행의 가정. 전에는 다음 주까지). 마지막 주는 `오늘이 든 주의 월요일 + 28일`의 주이고 상수 `REMEMBER_WEEKS_AHEAD = 4`(`domain/remembered-meal.ts`) 한 곳에 있다. 예: 오늘 2026-12-06(일)이면 12-07·12-14·12-21·12-28 주(2027-01-03 일요일 저녁까지)는 되고 2027-01-04 주는 거절. 오늘이 12-07(월)이 되면 2027-01-04 주(01-10까지)까지로 한 주 밀린다. 먼 주의 기억도 그 주를 처음 만들 때(그 주 직전 일요일 초안이나 새로 짜기) 반영되고, 그 사이 다른 주를 만들 때는 건드리지 않는다 (주마다 따로 읽음).
   - `plan_exists`: 그 주에 이미 식단(초안·확정)이 있음. 그때는 그 칸을 바로 외식·스킵으로 표시한다 (4.5)
   - `cheat_cell`: 지금 설정의 치팅 칸
   - 같은 끼니를 다시 기억하면 바뀐다 (한 끼니에 한 줄, B2-31 2번). 지난 날짜의 기억은 이때 함께 치운다.
@@ -542,6 +543,15 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
   - be 판단: 레시피 칸이 아니라 작은 표에 둔 이유는 만료를 둘 수 있고 레시피 표를 건드리지 않기 때문이다. 수정(PUT)·다른 쓰기는 같은 값을 다시 보내도 결과가 같아 키가 필요 없다.
 - **입력 경계 (B2-07 8번)**: 앱용 API와 웹 폼은 같은 `addRecipe`·`updateRecipe`를 부르므로 결과가 같다 (테스트가 둘을 비교한다). 이름은 앞뒤 공백을 뗀 뒤 1~40자(글자 수, 이모지 하나가 1자. 41자 `too_long`, 공백뿐 `required`). 칼로리 1 ~ 2,147,483,647 정수(0·상한+1 `out_of_range`, 소수 `not_integer`). 단백질 0 ~ 2,147,483,647 정수(-1·상한+1 `out_of_range`). 분량 0.01 ~ 999,999.99, 소수 둘째 자리까지(0·1,000,000 `out_of_range`, 0.005 `too_precise`, `lineErrors[].line`이 줄 번호). **같은 슬롯에 같은 이름의 레시피도 저장된다** (v1에 막는 규칙이 없다).
 - **활성 레시피가 모자라게 되는 비활성화 (B2-07 9번)**: 막지 않고 저장한다(`{ ok: true, isActive: false }`). 그 뒤 새로 짜기(4.2)를 부르면 그때 `lunch_recipes_too_few`·`dinner_recipes_too_few`로 거절된다. 저장된 식단은 그대로다.
+
+**만드는 법 (B-5, B2-36, 2026-11-30).** 레시피에 조리 순서·메모를 적는 **칸 하나** `steps`(여러 줄 글)를 더했다 (마이그레이션 `0014_recipe_steps.sql`, `domain/recipe-input.ts`의 `RECIPE_STEPS_MAX_LENGTH`). 식단 생성·판정·장보기에는 쓰지 않는다. 대화의 "만드는 법" 질문이 읽는다 (10.11).
+
+- **be가 정한 것 (designer 질문 ①, 화면 명세(v2) 22.2)**: 칸은 **하나**(조리 순서와 메모를 함께, 22.2의 칸 하나와 같다), 길이는 앞뒤 공백을 뗀 뒤 **2,000자**(글자 수, 이모지 하나가 1자. designer 가정 그대로). 한 끼 레시피의 순서·메모로 넉넉하고(만개의레시피 한 페이지 순서가 보통 1,000자 안쪽), 대화 입력 상한 4,000자의 절반이다. po 티켓 B2-36의 예(조리 순서 4,000자·메모 1,000자 두 칸)와 다르다 — 화면 명세가 칸 하나라 그쪽에 맞췄다.
+- 읽기: 수정용 읽기 `GET /api/recipes/{recipeId}`의 `recipe.steps: string | null`(없으면 `null`). 목록(`GET /api/recipes`)에는 없다 (22.2: 목록에 보이지 않음).
+- 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문 `steps`. 앞뒤 공백만 떼고 **안의 줄 바꿈은 그대로** 저장한다. `null`·빈 글자·공백뿐이면 없음. **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 없음**이다 (탄수·지방과 같다. 웹 폼은 보내지 않으므로 웹에서 고쳐도 지워지지 않는다, B2-36 3번).
+- 거절: `invalid_input`의 **새 항목 `stepsErrors: [{ field: "steps", code: "too_long" | "not_text" }]`** (2,001자 `too_long`, 글자가 아니면 `not_text`). v1 `errors`(RecipeField)와 따로 둔 이유는 `carbFatErrors`와 같다(웹·앱 폼의 RecipeField 문구 표가 모든 항목을 요구한다). 서버는 거절이면 늘 보낸다(빈 배열 포함). 타입은 앱의 기존 시험 자료가 깨지지 않게 `stepsErrors?`(선택 항목)이다. DB 검사 `recipes_steps_length_check`(1~2,000자)도 같은 범위를 막는다.
+
+**끼니별 목표 범위 (B-3, B2-40) — be 결정 (designer 질문 ②)**: 범위 값은 **서버가 준다** (앱이 SPEC 값을 따로 들고 있지 않게. 값이 바뀌면 서버 한 곳만 고친다). 값은 SPEC 2장 표 그대로인 고정 상수 하나(점심 620~780 kcal·45~65 g, 간식 190~340 kcal·25~50 g, 저녁 625~755 kcal·48~65 g, 양 끝은 범위 안)이고, 하루 기준 설정과 상관없다. 싣는 곳은 B2-40 구현 때: `GET /api/recipes`의 `view.targetRanges`(레시피 탭이 폼보다 먼저 읽는다)와 레시피 저장 결과의 경고(B2-40 3번, 거절이 아님). 그전까지 앱(`mobile/src/recipes/meal-target-ranges.ts`)의 임시 값은 위 값과 같다.
 
 **재료 영양 칸 (B2-26, v2 1-D, decisions.md 158·164행).** 재료마다 기준 분량당 kcal·단백질·탄수·지방과 출처를 둔다 (`domain/ingredient-nutrition.ts`, 마이그레이션 `0007_ingredient_nutrition.sql`). "재료로 계산"(아래)에만 쓰고, 식단 생성·판정·장보기에는 쓰지 않는다.
 
@@ -1084,7 +1094,7 @@ propose_mark_meal_out { date: "2026-12-06", slot: "lunch", kind: "eat_out" }    
   6. 줄도 사유도 없으면 `not_understood` 하나.
 - **하려는 일의 정하기** (미리 보기 트랜잭션 안에서, `domain/assistant-action.ts`의 `AssistantActionRequest`):
   - 교체에서 메뉴를 말하지 않으면(`recipeId: null`, "다른 걸로") 그 칸의 **첫 교체 후보**로 정한다. 없으면 `no_candidates` (3번).
-  - 외식·스킵의 칸이 **오늘이 든 주보다 뒤**이고 그 주에 식단이 없으면 **기억해 두기**(`remember_meal_out`, B2-31의 `rememberMealOut`) 줄로 정한다 (v2 Q30 B, 8번). 다음 주보다 뒤면 `too_far_ahead`. 오늘이 든 주에 식단이 없으면 표시 줄 그대로라 `no_plan`(식단 없음, 먼저 새로 짜기)이다. 기억해 두기 줄의 변화는 `change[].remembered`에 온다.
+  - 외식·스킵의 칸이 **오늘이 든 주보다 뒤**이고 그 주에 식단이 없으면 **기억해 두기**(`remember_meal_out`, B2-31의 `rememberMealOut`) 줄로 정한다 (v2 Q30 B, 8번). 4주 뒤의 주보다 뒤면 `too_far_ahead` (B-7, 4.8). AI가 먼 날짜를 고를 수 있게 문맥의 날짜표에 2주·3주·4주 뒤도 준다. 오늘이 든 주에 식단이 없으면 표시 줄 그대로라 `no_plan`(식단 없음, 먼저 새로 짜기)이다. 기억해 두기 줄의 변화는 `change[].remembered`에 온다.
 - **Claude 호출** (`askClaudeAssistant`): `claude-sonnet-5-5`(2026-12-01 Opus 5.5에서 바꿈, 13.8. 아래 실제 호출 확인 기록은 Opus 때의 것), `output_config.effort: "medium"`(13.2 추정의 가정), `max_tokens` 16,000, 도구 `strict: true`, `tool_choice` 기본(auto, Opus 5.5는 강제 선택을 받지 않는다), 지시문에 `cache_control`(도구 + 지시문이 캐시 앞부분). 응답 내용은 고치지 않고 다음 요청에 되돌려 보낸다(생각 블록 포함). SDK의 `APIError`와 키 없음은 `ai_failed`, `stop_reason`이 `refusal`·`max_tokens`여도 `ai_failed`. 로그에는 사용 토큰 수만 남긴다.
 - **실제 호출 확인 (2026-11-30, 로컬 개발용 키, 커밋 d9f040d의 코드, DB는 메모리 PGlite, be)**: 문장 9개, 호출 18번(문장마다 2번: 도구 → 끝), **약 $0.27** (토큰 수 × 가격표로 셈: 입력 $4, 캐시 쓰기 $5, 캐시 읽기 $0.20, 출력 $20 / 100만 토큰. 실제 청구는 Console에서 본다). strict 도구 스키마(널 가능 숫자·enum)를 API가 그대로 받았다. 지시문은 고치지 않았다.
 
@@ -1213,7 +1223,11 @@ POST /api/assistant/proposals/apply
   - **분량 계산은 서버가 한다 (be 판단)**: 답 검사는 읽은 값에 없는 숫자를 막으므로, AI가 직접 곱하면(목살 200 g → 34.42 g) 답이 `answer_unverified`로 버려진다. 그래서 다른 분량을 물으면 AI가 `amount`(그 재료의 단위)를 넣고 서버가 `forAmount { amount, unit, kcal, proteinG, carbG, fatG }`를 곱해 준다. g 재료는 값 × 분량 ÷ 100, 그 밖은 값 × 분량이고 소수 둘째 자리에서 반올림한다(재료 표와 같은 자리. 레시피 합계를 정수로 내는 "재료로 계산"과 다르다). 분량의 단위가 재료 단위와 다르면(두부를 g으로) 계산하지 않고 기준 분량당 값으로 답하게 했다(지시문). 분량이 0 이하면 계산하지 않는다(`forAmount: null`, be 판단: "0 g의 단백질"은 0이라 답할 거리가 없고, 잘못 들은 분량일 가능성이 커서 기준 분량당 값으로 답한다). 소수 분량(두부 0.5모)은 그대로 곱하고, 반올림은 소수 오차를 먼저 정리한 뒤 둘째 자리에서 올린다(목살 50 g 단백질 8.605 → 8.61). 경계 테스트는 `data/assistant/answer-nutrition.test.ts` (B2-30 13번).
   - 실제 호출 확인 (2026-11-30, 3문장, 호출 6번, 약 $0.12, 실제 호출 누계 약 $1.34): "두부 영양 알려줘" → "두부는 1모당 295 kcal, 단백질 25 g, 탄수 9.8 g, 지방 17 g이에요. (곰곰 만능두부 포장 표기값 기준)", "목살 200g 단백질 몇 g?" → `amount: 200`, "34.42 g이에요 (100 g당 17.21 g)", "김치 칼로리 알려줘" → "앱에 있는 재료지만 영양 값이 없어요". 세 답 모두 답 검사 통과.
   - 테스트: `data/assistant/answer-nutrition.test.ts`, E2E 가짜 AI 대본 `e2e/ai-scripts/sample.json`의 "두부 영양 알려줘" (`app/api/assistant/proposals/e2e-ai.test.ts`가 대본대로 답이 오는지 본다).
-- **답할 수 없는 질문 (B2-30 5번)**: 날씨, 만드는 법(레시피에 만드는 법이 없다), 앱 밖의 일은 AI가 `report_unhandled(reason: "unanswerable_question", quote)`로 알리고 답은 `null`이다. 질문은 더 이상 `out_of_scope`가 아니다.
+- **만드는 법 (B-5, B2-38, 2026-11-30. B2-30 5번이 바뀜)**: "제육볶음 어떻게 만들어?"는 이제 답한다. AI는 `answer_recipe_steps({ recipeName })`에 **레시피 이름만** 넘기고(읽기 도구 없이 첫 호출에서), **답 글자는 서버가 만든다**: `"{레시피 이름} 만드는 법\n{적어 둔 만드는 법}"`. AI가 옮겨 쓰다 바꾸거나 지어내지 않게, 줄 바꿈이 그대로 남게 하려는 것이다(이 글이 곧 답 검사의 근거라 숫자 "5분"도 통과한다). 질문 하나에 AI 호출은 1번이다(답만 부른 응답처럼 끝낸다).
+  - **비어 있을 때 (designer 질문 ③, be 결정)**: 답(`answer`)은 `null`이고 사유 **`no_recipe_steps`**가 온다. `quote`에 레시피 이름(찾은 이름, 예: "제육볶음 + 밥"), `screen: "recipes"`. 앱은 22.2의 "**{제육볶음 + 밥}에 적어 둔 만드는 법이 없습니다. 레시피 화면으로 가기**"를 `quote`와 화면 안내 버튼(16.12-1과 같은 `screen`)으로 만든다. answer에 표시를 붙이는 안 대신 사유로 둔 이유: 다른 "답 못 함"(`unanswerable_question`, `answer_unverified`)과 같은 자리(사유 묶음)에 같은 모양으로 보여 앱이 새 칸을 만들지 않아도 된다.
+  - 이름 찾기는 10.12와 같다. 없는 레시피는 `recipe_not_found`(`quote`: 말한 이름), 여럿에 맞으면 `recipe_ambiguous`(`candidates: [{ name, slot }]`, 점심·저녁의 "돼지 목살 구이 + 밥")로 고르게 한다 (B2-38 2·3번).
+  - 만드는 법을 대화로 **바꾸는** 길은 두지 않는다 (be 판단): 긴 여러 줄 글을 말로 고치면 틀리기 쉽고 확인 화면에 다 보이기 어렵다. "제육볶음 만드는 법 바꿔 줘"는 `out_of_scope`(`screen: "recipes"`)로 레시피 화면을 안내한다 (10.12).
+- **답할 수 없는 질문 (B2-30 5번)**: 날씨, 앱 밖의 일은 AI가 `report_unhandled(reason: "unanswerable_question", quote)`로 알리고 답은 `null`이다. 질문은 더 이상 `out_of_scope`가 아니다.
 - 잠금을 풀지 않은 요청은 10.7과 같이 403 `ai_locked`이고 AI를 부르지 않는다 (B2-30 8번).
 
 ```
@@ -1248,6 +1262,7 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 - **사유에 더한 항목**: `candidates: { name, slot }[] | null`, `fieldErrors: { field, code }[] | null` (10.7의 사유 모양에 더함). 이름으로 찾는 줄의 사유는 `quote`에 그 이름이 온다.
 - 설정이 식단에 주는 영향은 설정 화면과 같다(저장된 식단은 그대로, 다음 생성부터, v1 Q11). 같은 목록에 새로 짜기 줄이 있으면 설정·레시피 줄이 먼저 적용된다(10.7 4-1의 순서에서 칸 바꾸기와 같은 단계).
 - 문맥(10.7 흐름 1)에 설정 값, 싫어하는 재료 문장, 상시 재고·그 밖의 재료 이름, 비활성 레시피까지 든 레시피 목록이 더해졌다.
+- **만드는 법 바꾸기는 도구가 없다** (B-5, be 판단, 10.11): `report_unhandled(out_of_scope, screen "recipes")`로 레시피 화면을 안내한다.
 - **평가 요청 알림** (B2-29 4번 뒷부분, 2026-11-30 더함): AI는 말한 시각을 24시간제로만 바꾸고 범위에 맞추려 고치지 않는다. 범위(점심 11:00~16:00, 저녁 18:00~23:30)와 30분 단위는 `saveRatingReminders`가 본다. "끄기"는 `enabled: false`이고 시각은 그대로 남는다. 줄의 `fields` 항목 이름은 `lunch.enabled`·`lunch.time`·`dinner.enabled`·`dinner.time`이다. 문맥에 지금 알림 값이 든다. 실제 호출 확인(2026-11-30, 5문장, 약 $0.16): "점심 평가 알림 1시로" → 14:00 → 13:00 줄, "저녁 평가 알림 꺼 줘" → 켜짐 → 꺼짐 줄, "점심 알림 10시로" → `lunch.time out_of_range`, "저녁 알림 5시 반으로" → `dinner.time out_of_range`(17:30), "점심 1시 15분" → `lunch.time not_on_step`.
 - **이 도구들은 strict가 아니다** (2026-11-30 실제 호출에서 찾음): Claude API는 strict 도구들의 **널 가능·여러 형식(union) 항목을 요청 하나에 16개까지** 받는다. 이 7개를 strict로 더하자 19개가 되어 모든 요청이 400으로 거절됐다. 그래서 이 표의 도구는 strict를 끄고(모양은 서버의 zod 검사가 그대로 막는다, 틀리면 그 도구 결과가 오류로 돌아가 AI가 다시 부른다), 매주 동작 도구(10.6)와 알림·읽기·답·레시피 추가 도구는 strict로 둔다. 도구를 더할 때 16개를 넘지 않는지는 `data/assistant/proposal-recipe.b2-22.test.ts`의 회귀 테스트가 센다.
 
@@ -1286,11 +1301,13 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
       unitMismatchIngredients: string[];     // 기존 재료인데 AI가 다른 단위로 줘서 분량을 비움 (폼에서 채운다)
       sameNameRecipe: { id; name; slot } | null;   // 같은 이름 레시피가 있음 (슬롯 상관없이, 같은 슬롯이 먼저)
       servings: { source: number | null; dividedToOne: boolean };
-      skippedOtherRequests: boolean } } }    // 같은 글의 다른 할 일·두 번째 뒤 링크를 하지 않았다
+      skippedOtherRequests: boolean;          // 같은 글의 다른 할 일·두 번째 뒤 링크를 하지 않았다
+      stepsTruncated: boolean } } }          // 만드는 법이 2,000자를 넘어 잘랐다 (B-5)
 ```
 
 - **숫자** (B2-22 9·10번): AI는 재료와 분량만 고른다. 네 값은 서버가 `estimateRecipeFormNutrition`(B2-27)으로 계산한다. 기존 재료의 영양 값은 DB 값 그대로다. 새 재료만 AI가 추정한 재료 영양 값(g이면 100 g당, 그 밖은 1단위당)과 출처 `AI 추정`을 갖는다. AI가 준 새 재료 영양 값이 범위를 넘으면 비우고 다시 계산한다(`noNutritionIngredients`에 든다).
 - **밥** (B2-22 2번): 점심·저녁인데 현미밥이 없으면 서버가 현미밥 1개(130 g)를 넣는다. 간식에는 넣지 않는다.
+- **만드는 법 (B-5, B2-37)**: `input.steps`. 글·링크에 조리 순서가 있으면 초안 AI가 번호 줄로 옮긴 글(원문 뜻 그대로, 분량 숫자는 원문 그대로라 2인분 글이면 순서 안의 분량은 2인분), 없으면 `null`. **메뉴 이름만이면 늘 `null`** (be 판단: 앱에 없는 순서를 지어내지 않는다. AI가 내도 버린다). 2,000자를 넘으면 2,000자에서 자르고 `notes.stepsTruncated: true`. 앱은 `steps`가 있으면 폼에 "AI 초안" 알약을 붙인다(22.2). 글 안의 지시문은 다른 글처럼 자료로만 다룬다.
 - **재료 이름 맞추기** (3·11번): 공백을 모두 빼고 소문자로 비교한다("현미 밥" = "현미밥"). 같은 재료가 두 번 나오면 분량을 더한다.
 - **인분** (B2-33 1·9번): AI는 원문 분량 그대로와 원문의 인분(`servings`)을 낸다. 서버가 나눈다. 2인분이면 분량을 절반으로(소수 둘째 자리) 나누고 `dividedToOne: true`. 원문에 인분이 없으면 `source: null`, 나누지 않는다(앱 안내 "몇 인분인지 알 수 없어 그대로 두었습니다"). 1인분이거나 메뉴 이름이면 `source: 1`, 안내 없음.
 - **같은 이름** (11번): 저장을 막지 않는다(레시피 이름은 DB에서 겹칠 수 있다). 앱이 "같은 이름의 레시피가 있습니다"를 보이고 사람이 정한다.
