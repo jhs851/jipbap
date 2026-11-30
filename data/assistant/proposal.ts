@@ -303,8 +303,16 @@ type Loop =
       sources: string[];
     }
   | { ok: false; reason: "too_many_steps" | "ai_failed" }
-  /** AI가 레시피 추가를 골랐다 (B2-22). 루프를 끝내고 초안 길로 간다. calls는 그때까지 쓴 AI 호출 수. */
-  | { ok: "recipe"; source: RecipeDraftSource; calls: number };
+  /**
+   * AI가 레시피 추가를 골랐다 (B2-22). 루프를 끝내고 초안 길로 간다. calls는 그때까지 쓴 AI 호출 수.
+   * skippedOthers: 그때까지(같은 응답 포함) 다른 할 일·알림·답이 있었는데 버려진다 (B2-22 13번, 초안에 알린다)
+   */
+  | {
+      ok: "recipe";
+      source: RecipeDraftSource;
+      calls: number;
+      skippedOthers: boolean;
+    };
 
 type Deps = CreateAssistantProposalDeps & { db: Database };
 
@@ -321,6 +329,11 @@ const RecipeInput = z
       .string()
       .nullable()
       .describe("source가 menu일 때 메뉴 이름 (예: 닭갈비). 아니면 null"),
+    otherRequests: z
+      .boolean()
+      .describe(
+        "문장에 레시피 추가 말고 다른 할 일(외식, 교체, 설정 바꾸기, 묻는 말 등)도 있으면 true. 그 할 일은 이번에 하지 않고, 서버가 따로 보내 달라고 알린다",
+      ),
   })
   .strict();
 
@@ -328,17 +341,23 @@ function recipeTool(): Anthropic.Tool {
   return {
     name: RECIPE_TOOL_NAME,
     description:
-      "새 레시피를 추가하고 싶다는 말(예: 닭갈비 추가해 줘)이나 붙여 넣은 레시피 글이면 부른다. 서버가 레시피 추가 폼의 초안을 만든다(저장하지 않음). 이 도구를 부르면 다른 도구는 부르지 않는다.",
+      "새 레시피를 추가하고 싶다는 말(예: 닭갈비 추가해 줘)이나 붙여 넣은 레시피 글이면 부른다. 서버가 레시피 추가 폼의 초안을 만든다(저장하지 않음). 이 도구를 부르면 다른 도구는 부르지 않고, 문장에 다른 할 일이 섞여 있으면 otherRequests를 true로 한다.",
     input_schema: zodOutputFormat(RecipeInput)
       .schema as Anthropic.Tool.InputSchema,
     strict: true,
   };
 }
 
-/** 글에 든 첫 http·https 주소. 없으면 null (10.8: 링크가 있으면 바로 레시피 초안 길). */
+const LINK = /https?:\/\/[^\s<>"']+/gi;
+
+/** 글에 든 http·https 주소들 (나온 순서). */
+export function linksIn(text: string): string[] {
+  return [...text.matchAll(LINK)].map((match) => match[0]);
+}
+
+/** 글에 든 첫 http·https 주소. 없으면 null (10.8: 링크가 있으면 바로 레시피 초안 길, 첫 링크만 읽는다). */
 export function firstLinkIn(text: string): string | null {
-  const match = /https?:\/\/[^\s<>"']+/i.exec(text);
-  return match?.[0] ?? null;
+  return linksIn(text)[0] ?? null;
 }
 
 async function runToolLoop(
@@ -398,7 +417,17 @@ async function runToolLoop(
           parsed.data.source === "pasted_text" || menu === ""
             ? { kind: "text", text: input.text }
             : { kind: "menu", text: menu };
-        return { ok: "recipe", source, calls: call };
+        const skippedOthers =
+          parsed.data.otherRequests ||
+          accepted.length > 0 ||
+          refused.size > 0 ||
+          reported.length > 0 ||
+          answer !== null ||
+          reply.toolUses.some(
+            (use) =>
+              use.name !== RECIPE_TOOL_NAME && !isAssistantReadTool(use.name),
+          );
+        return { ok: "recipe", source, calls: call, skippedOthers };
       }
     }
     // 답(과 알림)만 부른 응답은 결과를 다시 보낼 필요가 없어 마지막 호출이어도 받는다
@@ -532,13 +561,27 @@ async function recipeDraftResult(
   source: RecipeDraftSource,
   deps: Deps,
   link: string | null,
+  skippedOthers: boolean,
 ): Promise<CreateAssistantProposalResult> {
   const result = await createRecipeDraft(source, {
     db: deps.db,
     askModel: deps.askRecipeModel ?? askClaudeRecipeDraft,
     fetchOptions: deps.fetchOptions,
   });
-  if (result.ok) return { ok: true, recipeDraft: result.draft };
+  if (result.ok) {
+    const { draft } = result;
+    return {
+      ok: true,
+      recipeDraft: {
+        ...draft,
+        notes: {
+          ...draft.notes,
+          skippedOtherRequests:
+            draft.notes.skippedOtherRequests || skippedOthers,
+        },
+      },
+    };
+  }
   if (result.reason === "ai_failed") return { ok: false, reason: "ai_failed" };
   return {
     ok: true,
@@ -557,9 +600,20 @@ export async function createAssistantProposal(
 ): Promise<CreateAssistantProposalResult> {
   const deps: Deps = { ...options, db: options.db ?? getDb() };
   // 링크가 든 글은 AI 도구 루프 없이 바로 레시피 초안으로 (10.8, B2-33)
-  const link = firstLinkIn(input.text);
-  if (link !== null) {
-    return recipeDraftResult({ kind: "link", url: link }, deps, link);
+  const links = linksIn(input.text);
+  const link = links[0];
+  if (link !== undefined) {
+    // 첫 링크만 읽는다. 두 번째 뒤 링크는 읽지 않고 초안에 알린다 (B2-33 11번)
+    const words = links.reduce(
+      (rest, each) => rest.replace(each, " "),
+      input.text,
+    );
+    return recipeDraftResult(
+      { kind: "link", url: link, words: words.replace(/\s+/g, " ") },
+      deps,
+      link,
+      links.length > 1,
+    );
   }
   const loop = await runToolLoop(input, deps);
   if (loop.ok === "recipe") {
@@ -567,7 +621,7 @@ export async function createAssistantProposal(
     if (loop.calls >= MAX_ASSISTANT_CALLS) {
       return { ok: false, reason: "too_many_steps" };
     }
-    return recipeDraftResult(loop.source, deps, null);
+    return recipeDraftResult(loop.source, deps, null, loop.skippedOthers);
   }
   if (!loop.ok) return loop;
 

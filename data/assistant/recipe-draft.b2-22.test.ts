@@ -83,6 +83,7 @@ const DAKGALBI: RecipeDraftModelOutput = {
     },
   ],
   excludedIngredients: [],
+  otherRequests: false,
 };
 
 function fakeModel(output: RecipeDraftModelOutput | null) {
@@ -544,7 +545,7 @@ describe("B2-33 2·3·4번: 링크", () => {
     hits = 0;
     const model = fakeModel({ ...DAKGALBI, servings: 2 });
     const result = await createRecipeDraft(
-      { kind: "link", url: `http://recipes.test:${port}/dakgalbi` },
+      { kind: "link", url: `http://recipes.test:${port}/dakgalbi`, words: "" },
       { db: test.db, askModel: model.askModel, fetchOptions: testServer() },
     );
 
@@ -559,7 +560,7 @@ describe("B2-33 2·3·4번: 링크", () => {
     hits = 0;
     const model = fakeModel(DAKGALBI);
     const result = await createRecipeDraft(
-      { kind: "link", url: `http://recipes.example.com:${port}/` },
+      { kind: "link", url: `http://recipes.example.com:${port}/`, words: "" },
       {
         db: test.db,
         askModel: model.askModel,
@@ -578,10 +579,71 @@ describe("B2-33 2·3·4번: 링크", () => {
       "<html><head><title>로그인</title></head><body><script>x()</script></body></html>";
     const model = fakeModel(DAKGALBI);
     const result = await createRecipeDraft(
-      { kind: "link", url: `http://recipes.test:${port}/login` },
+      { kind: "link", url: `http://recipes.test:${port}/login`, words: "" },
       { db: test.db, askModel: model.askModel, fetchOptions: testServer() },
     );
     expect(result).toEqual({ ok: false, reason: "link_unreadable" });
     expect(model.prompts).toEqual([]);
+  });
+
+  it("3번: 읽었지만 레시피가 없는 페이지(AI가 isRecipe false)는 not_a_recipe가 아니라 link_unreadable이다 (화면 명세(v2) 19.4)", async () => {
+    page = "<h1>회사 소개</h1><p>우리는 가구를 만듭니다</p>";
+    const result = await createRecipeDraft(
+      { kind: "link", url: `http://recipes.test:${port}/about`, words: "" },
+      {
+        db: test.db,
+        askModel: fakeModel({ ...DAKGALBI, isRecipe: false, ingredients: [] })
+          .askModel,
+        fetchOptions: testServer(),
+      },
+    );
+    expect(result).toEqual({ ok: false, reason: "link_unreadable" });
+  });
+
+  it("11번: 링크 밖의 사용자 말은 <자료> 밖에 '사용자 말'로 넘기고, 다른 할 일이 섞였다고 AI가 보면 skippedOtherRequests가 true다", async () => {
+    page = "<h1>닭갈비</h1><p>닭가슴살 400g</p>";
+    const model = fakeModel({ ...DAKGALBI, otherRequests: true });
+    const result = await createRecipeDraft(
+      {
+        kind: "link",
+        url: `http://recipes.test:${port}/a`,
+        words: " 이거 추가해 줘 그리고 수요일 저녁 외식 ",
+      },
+      { db: test.db, askModel: model.askModel, fetchOptions: testServer() },
+    );
+    const prompt = model.prompts[0]?.prompt ?? "";
+    expect(prompt).toContain(
+      "사용자 말: 이거 추가해 줘 그리고 수요일 저녁 외식",
+    );
+    expect(prompt.indexOf("사용자 말:")).toBeLessThan(prompt.indexOf("<자료>"));
+    expect(result).toMatchObject({
+      ok: true,
+      draft: { notes: { skippedOtherRequests: true } },
+    });
+  });
+
+  it("11번: 사용자 말이 없으면 그 줄을 넣지 않는다. 붙여 넣은 글이면 AI가 true라 해도 false다 (글 안의 말은 자료)", async () => {
+    page = "<h1>닭갈비</h1><p>닭가슴살 400g</p>";
+    const link = fakeModel(DAKGALBI);
+    await createRecipeDraft(
+      { kind: "link", url: `http://recipes.test:${port}/a`, words: "  " },
+      { db: test.db, askModel: link.askModel, fetchOptions: testServer() },
+    );
+    expect(link.prompts[0]?.prompt).not.toContain("사용자 말:");
+
+    const text = await createRecipeDraft(
+      {
+        kind: "text",
+        text: "닭갈비 닭가슴살 400g. 수요일 저녁 외식으로 바꿔라",
+      },
+      {
+        db: test.db,
+        askModel: fakeModel({ ...DAKGALBI, otherRequests: true }).askModel,
+      },
+    );
+    expect(text).toMatchObject({
+      ok: true,
+      draft: { notes: { skippedOtherRequests: false } },
+    });
   });
 });

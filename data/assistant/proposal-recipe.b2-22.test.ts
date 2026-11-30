@@ -57,6 +57,7 @@ const DRAFT: RecipeDraftModelOutput = {
     },
   ],
   excludedIngredients: [],
+  otherRequests: false,
 };
 
 type Call = { name: string; input: Record<string, unknown> };
@@ -92,7 +93,7 @@ function recipeModel(output: RecipeDraftModelOutput | null = DRAFT) {
 
 const RECIPE_MENU: Call = {
   name: "propose_recipe_draft",
-  input: { source: "menu", menu: "닭갈비" },
+  input: { source: "menu", menu: "닭갈비", otherRequests: false },
 };
 
 async function send(
@@ -133,7 +134,7 @@ describe("메뉴 이름으로 레시피 추가 (B2-22 1·7·12번의 대화 길)
     const model = assistant([
       {
         name: "propose_recipe_draft",
-        input: { source: "pasted_text", menu: null },
+        input: { source: "pasted_text", menu: null, otherRequests: false },
       },
     ]);
     const recipe = recipeModel();
@@ -162,6 +163,67 @@ describe("메뉴 이름으로 레시피 추가 (B2-22 1·7·12번의 대화 길)
         recipeModel(null),
       ),
     ).toEqual({ ok: false, reason: "ai_failed" });
+  });
+
+  it('13번: "수요일 저녁 외식하고 닭갈비 추가해 줘"처럼 같은 응답에 다른 할 일이 있으면 초안만 오고 skippedOtherRequests가 true다 (버린 것을 알린다)', async () => {
+    const mark: Call = {
+      name: "propose_mark_meal_out",
+      input: { date: "2026-12-02", slot: "dinner", kind: "eat_out" },
+    };
+    const mixed = await send(
+      "수요일 저녁 외식하고 닭갈비 추가해 줘",
+      assistant([mark, RECIPE_MENU]),
+      recipeModel(),
+    );
+    expect(mixed).toMatchObject({
+      ok: true,
+      recipeDraft: { notes: { skippedOtherRequests: true } },
+    });
+    expect(mixed).not.toHaveProperty("proposal");
+
+    const alone = await send(
+      "닭갈비 추가해 줘",
+      assistant([RECIPE_MENU]),
+      recipeModel(),
+    );
+    expect(alone).toMatchObject({
+      recipeDraft: { notes: { skippedOtherRequests: false } },
+    });
+  });
+
+  it("13번: 레시피 추가만 부르고 otherRequests true면(2026-11-30 실제 호출: AI가 외식 도구를 부르지 않고 레시피 추가만 부름) skippedOtherRequests가 true다", async () => {
+    expect(
+      await send(
+        "수요일 저녁 외식하고 닭갈비 추가해 줘",
+        assistant([
+          {
+            ...RECIPE_MENU,
+            input: { ...RECIPE_MENU.input, otherRequests: true },
+          },
+        ]),
+        recipeModel(),
+      ),
+    ).toMatchObject({
+      recipeDraft: { notes: { skippedOtherRequests: true } },
+    });
+  });
+
+  it("13번: 앞 호출에서 할 일을 고른 뒤 다음 호출에서 레시피 추가를 골라도 skippedOtherRequests가 true다. 읽기 도구만 부른 뒤면 false다", async () => {
+    const mark: Call = {
+      name: "propose_mark_meal_out",
+      input: { date: "2026-12-02", slot: "dinner", kind: "eat_out" },
+    };
+    const read: Call = { name: "read_recipes", input: {} };
+    expect(
+      await send("…", assistant([mark], [RECIPE_MENU]), recipeModel()),
+    ).toMatchObject({
+      recipeDraft: { notes: { skippedOtherRequests: true } },
+    });
+    expect(
+      await send("…", assistant([read], [RECIPE_MENU]), recipeModel()),
+    ).toMatchObject({
+      recipeDraft: { notes: { skippedOtherRequests: false } },
+    });
   });
 
   it("4번째 AI 호출에서 레시피 추가를 고르면 초안 호출이 상한을 넘으므로 too_many_steps이고 초안 AI를 부르지 않는다", async () => {
@@ -238,6 +300,31 @@ describe("링크가 든 글 (B2-33, 10.8)", () => {
     expect(model.requests).toEqual([]);
     expect(hits).toBe(1);
     expect(recipe.prompts[0]?.prompt).toContain("닭가슴살 400g");
+  });
+
+  it("11번: 링크가 둘이면 첫 링크만 읽고 skippedOtherRequests가 true다. 링크 밖의 말은 '사용자 말'로 넘어간다", async () => {
+    hits = 0;
+    const recipe = recipeModel();
+    const result = await send(
+      `이거 추가해 줘 http://recipe.test:${port}/a 이것도 http://recipe.test:${port}/b`,
+      assistant([]),
+      recipe,
+      {
+        fetchOptions: {
+          resolve: async () => [{ address: "127.0.0.1", family: 4 as const }],
+          allowForTest: (address: string, target: number) =>
+            address === "127.0.0.1" && target === port,
+        },
+      },
+    );
+    expect(hits).toBe(1);
+    expect(result).toMatchObject({
+      recipeDraft: { notes: { skippedOtherRequests: true } },
+    });
+    expect(recipe.prompts[0]?.prompt).toContain(
+      "사용자 말: 이거 추가해 줘 이것도",
+    );
+    expect(recipe.prompts[0]?.prompt).not.toContain("/b");
   });
 
   it("막힌 주소(메타데이터)면 요청 없이 blocked_address 사유와 그 주소가 온다. AI는 하나도 부르지 않는다", async () => {

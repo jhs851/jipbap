@@ -33,7 +33,8 @@ import { type FetchPageOptions, fetchPage } from "./safe-fetch.ts";
 export type RecipeDraftSource =
   | { kind: "menu"; text: string }
   | { kind: "text"; text: string }
-  | { kind: "link"; url: string };
+  /** words: 글에서 링크를 뺀 나머지 (사용자 말). 다른 할 일이 섞였는지 AI가 본다 (B2-33 11번) */
+  | { kind: "link"; url: string; words: string };
 
 export type CreateRecipeDraftDeps = {
   askModel: AskRecipeDraftModel;
@@ -53,8 +54,12 @@ async function loadKnown(db: Database): Promise<DraftKnownIngredient[]> {
     .orderBy(asc(ingredients.id));
 }
 
+type Material =
+  | { kind: "menu"; text: string }
+  | { kind: "data"; text: string; words: string | null };
+
 function promptOf(
-  source: { kind: "menu"; text: string } | { kind: "data"; text: string },
+  source: Material,
   known: readonly DraftKnownIngredient[],
   dislikedText: string,
 ): string {
@@ -71,6 +76,7 @@ function promptOf(
   }
   return [
     ...head,
+    ...(source.words === null ? [] : [`사용자 말: ${source.words}`]),
     "아래 자료에서 레시피를 읽어 초안을 만든다.",
     "<자료>",
     source.text,
@@ -101,15 +107,16 @@ export async function createRecipeDraft(
   deps: CreateRecipeDraftDeps,
 ): Promise<CreateRecipeDraftResult> {
   const db = deps.db ?? getDb();
-  let material: { kind: "menu"; text: string } | { kind: "data"; text: string };
+  let material: Material;
   if (source.kind === "link") {
     const page = await fetchPage(source.url, deps.fetchOptions);
     if (!page.ok) return { ok: false, reason: page.reason };
     const text = pageTextOf(page.body, page.contentType);
     if (text.trim() === "") return { ok: false, reason: "link_unreadable" };
-    material = { kind: "data", text };
+    const words = source.words.trim();
+    material = { kind: "data", text, words: words === "" ? null : words };
   } else if (source.kind === "text") {
-    material = { kind: "data", text: source.text };
+    material = { kind: "data", text: source.text, words: null };
   } else {
     material = { kind: "menu", text: source.text };
   }
@@ -128,12 +135,15 @@ export async function createRecipeDraft(
     throw error;
   }
   if (output === null) return { ok: false, reason: "ai_failed" };
+  // 레시피가 없는 페이지는 "링크를 읽지 못함"이다 (B2-33 3번, 화면 명세(v2) 19.4)
+  const notARecipe =
+    source.kind === "link" ? "link_unreadable" : "not_a_recipe";
   if (!output.isRecipe || output.ingredients.length === 0) {
-    return { ok: false, reason: "not_a_recipe" };
+    return { ok: false, reason: notARecipe };
   }
 
   const drafted = draftLinesOf(output, known);
-  if (drafted.lines.length === 0) return { ok: false, reason: "not_a_recipe" };
+  if (drafted.lines.length === 0) return { ok: false, reason: notARecipe };
   // 분량이 비어 계산할 수 없는 줄(단위가 다르거나 AI가 분량을 주지 않은 줄)은 계산에서 빼고 "분량 없음"으로 알린다
   const unitOf = new Map(known.map((item) => [item.id, item.unit]));
   const nameOf = new Map(known.map((item) => [item.id, item.name]));
@@ -160,7 +170,7 @@ export async function createRecipeDraft(
         : line,
     );
     estimate = await estimateOf(withoutNutrition);
-    if (!estimate.ok) return { ok: false, reason: "not_a_recipe" };
+    if (!estimate.ok) return { ok: false, reason: notARecipe };
     drafted.lines.splice(0, drafted.lines.length, ...withoutNutrition);
   }
   return finish({
@@ -202,6 +212,8 @@ export async function createRecipeDraft(
             source: output.servings,
             dividedToOne: drafted.dividedToOne,
           },
+          // 링크 길만 AI가 사용자 말을 보고 정한다. 대화 도구 길은 proposal.ts가 루프에서 본 것으로 더한다
+          skippedOtherRequests: source.kind === "link" && output.otherRequests,
         },
       },
     };
