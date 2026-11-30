@@ -88,8 +88,6 @@ export type WeekAction =
 /** 할 일 한 줄: 식단을 건드리는 것(WeekAction)과 설정·레시피를 건드리는 것(SettingsAction, B2-29). */
 export type AssistantAction = WeekAction | SettingsAction;
 
-export type AssistantActionType = AssistantAction["type"];
-
 /** 설정·레시피 할 일인가 (주가 없다). */
 export function isSettingsAction(
   action: AssistantAction,

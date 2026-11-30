@@ -19,7 +19,7 @@ import {
 import {
   type AskAssistantModel,
   createAssistantProposal,
-  firstLinkIn,
+  linksIn,
   MAX_ASSISTANT_CALLS,
   type ModelReply,
 } from "./proposal.ts";
@@ -268,12 +268,12 @@ describe("링크가 든 글 (B2-33, 10.8)", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it("글에서 첫 http·https 주소를 꺼낸다", () => {
+  it("글에서 http·https 주소를 나온 순서로 꺼낸다 (첫 것만 읽는다)", () => {
     expect(
-      firstLinkIn("이거 만들어 줘 https://recipe.example.com/a?b=1 고마워"),
-    ).toBe("https://recipe.example.com/a?b=1");
-    expect(firstLinkIn("ftp://x.com 은 아니다")).toBeNull();
-    expect(firstLinkIn("닭갈비 추가해 줘")).toBeNull();
+      linksIn("이거 만들어 줘 https://recipe.example.com/a?b=1 고마워"),
+    ).toEqual(["https://recipe.example.com/a?b=1"]);
+    expect(linksIn("ftp://x.com 은 아니다")).toEqual([]);
+    expect(linksIn("닭갈비 추가해 줘")).toEqual([]);
   });
 
   it("링크가 있으면 대화 AI를 부르지 않고 바로 링크를 읽어 초안을 만든다", async () => {

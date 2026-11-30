@@ -47,9 +47,6 @@ export type RatingRefusal = (typeof RATING_REFUSALS)[number];
 /** 화면용 칸에 붙는 "평가할 수 없는 이유". 모양이 틀린 입력과 식단 없음은 칸에서 생기지 않는다. */
 export type RatingLock = Exclude<RatingRefusal, "invalid_input" | "no_plan">;
 
-/** 평가 저장의 입력: 칸(date, slot)과 평가. */
-export type SaveMealRatingInput = MealRef & { rating: MealRating };
-
 /** 평가 저장(saveMealRating)의 결과. */
 export type SaveMealRatingResult =
   | { ok: true; rating: MealRating }

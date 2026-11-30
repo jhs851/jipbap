@@ -20,9 +20,6 @@ export const DISLIKED_INGREDIENTS_ERROR_CODES = [
 export type DislikedIngredientsErrorCode =
   (typeof DISLIKED_INGREDIENTS_ERROR_CODES)[number];
 
-/** 저장 입력. 앱이 보내는 본문 `{ text }` 그대로다. */
-export type SaveDislikedIngredientsInput = { text: string };
-
 /** 싫어하는 재료 문장 저장(data/settings.ts의 saveDislikedIngredients)의 결과. */
 export type SaveDislikedIngredientsResult =
   /** dislikedIngredients: 저장된 문장 (앞뒤 공백을 뗀 값). */

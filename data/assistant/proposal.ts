@@ -438,11 +438,6 @@ export function linksIn(text: string): string[] {
   return [...text.matchAll(LINK)].map((match) => match[0]);
 }
 
-/** 글에 든 첫 http·https 주소. 없으면 null (10.8: 링크가 있으면 바로 레시피 초안 길, 첫 링크만 읽는다). */
-export function firstLinkIn(text: string): string | null {
-  return linksIn(text)[0] ?? null;
-}
-
 async function runToolLoop(
   input: CreateAssistantProposalInput,
   deps: Deps,

@@ -30,13 +30,6 @@ export type ShoppingCoupangProduct = SavedCoupangProduct & {
   fillQuantity: number | null;
 };
 
-/** PUT /api/ingredients/{ingredientId}/coupang-product의 data/ 입력. */
-export type SaveCoupangProductInput = {
-  ingredientId: number;
-  url: string;
-  unitAmount: number | null;
-};
-
 export type SaveCoupangProductResult =
   | { ok: true; product: SavedCoupangProduct }
   | {
