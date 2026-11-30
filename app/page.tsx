@@ -18,7 +18,8 @@ export default function AppMovedNotice() {
           alt="집밥 플래너 앱 아이콘"
           width={96}
           height={96}
-          className="size-24 rounded-app-icon"
+          // 어두운 화면에서만 1px 안쪽 테두리 line-strong: 어두운 아이콘 바탕이 페이지 바탕과 비슷해 모양이 사라진다 (23.2 2번)
+          className="size-24 rounded-app-icon dark:outline-1 dark:outline-line-strong dark:-outline-offset-1"
         />
       </picture>
       <h1 className="mt-6 text-title">집밥 플래너는 이제 iOS 앱에서 씁니다</h1>
