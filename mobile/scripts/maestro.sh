@@ -13,7 +13,8 @@
 #   5. 끝나면(실패·Ctrl+C 포함) 서버·DB를 끄고 시뮬레이터의 화면 모드·글자 크기를 되돌린다
 #
 # 환경 변수
-#   JIPBAP_SIM_APP   (필수) EAS `simulator` 빌드에서 받은 app.app 경로. 네이티브가 바뀌면 새 빌드를 받는다
+#   JIPBAP_SIM_APP   EAS `simulator` 빌드의 app.app 경로. 기본은 ~/jipbap-sim-app/<빌드 날짜>/app.app 중 가장 늦은 날짜.
+#                    네이티브가 바뀌면 새 빌드를 받아 새 날짜 폴더에 둔다 (README "시뮬레이터 앱")
 #   DEVICE           시뮬레이터 이름이나 UDID. 기본 "iPhone SE (3rd generation)" (기기 표는 README)
 #   LOOK_SIZE        글자 크기 (simctl ui content_size 값. 예: accessibility-extra-extra-extra-large = AX5). 기본 large
 #   LOOK_APPEARANCE  light | dark. 기본 light
@@ -40,8 +41,11 @@ if [[ $# -eq 0 ]]; then
   sed -n '2,6p' "$0"
   exit 2
 fi
+if [[ -z "${JIPBAP_SIM_APP:-}" ]]; then
+  JIPBAP_SIM_APP=$(ls -d "$HOME"/jipbap-sim-app/*/app.app 2>/dev/null | sort | tail -1)
+fi
 if [[ -z "${JIPBAP_SIM_APP:-}" || ! -d "${JIPBAP_SIM_APP:-}" ]]; then
-  echo "JIPBAP_SIM_APP에 EAS 시뮬레이터 빌드의 app.app 경로를 주세요 (README '시뮬레이터 앱')." >&2
+  echo "시뮬레이터 앱이 없습니다. ~/jipbap-sim-app/<빌드 날짜>/app.app에 EAS 시뮬레이터 빌드를 두거나 JIPBAP_SIM_APP을 주세요 (README '시뮬레이터 앱')." >&2
   exit 2
 fi
 

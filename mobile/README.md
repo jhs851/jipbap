@@ -10,7 +10,7 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --filter mobile check` | 타입 검사(`tsc`, TypeScript 7) + 린트(Biome, `mobile/biome.json`) + 앱 테스트(Jest, `jest-expo`) |
-| `JIPBAP_SIM_APP=<app.app> mobile/scripts/maestro.sh all` | Maestro 흐름을 이 맥의 시뮬레이터에서 서버·DB·시작 상태까지 갖춰 돌린다 (아래 "Maestro 흐름 돌리기"). `JIPBAP_SIM_APP`은 `eas build -p ios --profile simulator`로 받은 앱. Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
+| `mobile/scripts/maestro.sh all` | Maestro 흐름을 이 맥의 시뮬레이터에서 서버·DB·시작 상태까지 갖춰 돌린다 (아래 "Maestro 흐름 돌리기"). 앱은 `~/jipbap-sim-app/<빌드 날짜>/app.app`(`eas build -p ios --profile simulator`로 받은 것). Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
 | `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
 
 - 앱 테스트(Jest)는 작업자 수를 코어의 절반(이 iMac 3개), 테스트 하나의 한도를 30초, 화면을 기다리는 한도(findBy·waitFor)를 5초로 둔다(`jest.config.js`, `src/testing/async-timeouts.ts`). 기본값(작업자 5개, 5초·1초)으로는 이 맥이 바쁠 때 맞는 화면도 시간 초과로 실패했다 (qa BUG2-03). `--runInBand`(작업자 없이 한 줄로)도 끝나면 바로 종료된다. 테스트가 끝나고 멈추면 `NODE_OPTIONS=--require <async_hooks로 Timeout을 기록하는 스크립트>`로 남은 타이머가 어디서 만들어졌는지 본다 (이번 원인: 테스트가 직접 만든 QueryClient의 5분 캐시 정리 타이머)
@@ -137,10 +137,17 @@ TestFlight **내부 테스트**로 심바의 아이폰에 운영 앱을 설치�
 명령 하나로 돈다 (저장소 루트에서):
 
 ```sh
-JIPBAP_SIM_APP=<EAS simulator 빌드의 app.app> mobile/scripts/maestro.sh all             # 흐름 전부
-JIPBAP_SIM_APP=… mobile/scripts/maestro.sh f2-03-1-2 f2-45-1                           # 고른 흐름
-JIPBAP_SIM_APP=… LOOK_SIZE=accessibility-extra-extra-extra-large LOOK_APPEARANCE=dark \
-  DEVICE="iPhone 17 Pro Max" mobile/scripts/maestro.sh captures/week-and-shopping      # 캡처 묶음
+mobile/scripts/maestro.sh all                                                       # 흐름 전부
+mobile/scripts/maestro.sh f2-03-1-2 f2-45-1                                         # 고른 흐름
+LOOK_SIZE=accessibility-extra-extra-extra-large LOOK_APPEARANCE=dark \
+  DEVICE="iPhone 17 Pro Max" mobile/scripts/maestro.sh captures/week-and-shopping   # 캡처 묶음
+```
+
+**시뮬레이터 앱**: EAS `simulator` 빌드의 `app.app`은 저장소 밖 **`~/jipbap-sim-app/<빌드 날짜>/app.app`**에 둔다 (리더십 결정 2026-12-01). 스크립트는 `JIPBAP_SIM_APP`을 주지 않으면 그 폴더의 가장 늦은 날짜를 쓴다. 지금은 `2026-11-30/app.app`(알림·위젯이 든 시뮬레이터 빌드, 위 "지금 쓰는 빌드" 표). 네이티브 모듈이 바뀌어 새 EAS 빌드를 받으면 새 날짜 폴더에 둔다.
+
+```sh
+# 예: 특정 빌드로 돌리기
+JIPBAP_SIM_APP=~/jipbap-sim-app/2026-11-30/app.app mobile/scripts/maestro.sh f2-03-1-2
 ```
 
 `mobile/scripts/maestro.sh`가 하는 일 (머리말에 자세히):
