@@ -92,6 +92,8 @@ export type FakeServer = {
   estimateBodies: unknown[];
   /** true면 재료로 계산이 예상 못 한 오류 */
   failEstimate: boolean;
+  /** 받은 Idempotency-Key 머리글 (레시피 추가) */
+  idempotencyKeys: string[];
   /** 받은 평가 요청 알림 저장 본문 */
   savedReminderBodies: unknown[];
   /** true면 평가 요청 알림 저장이 예상 못 한 오류 */
@@ -148,6 +150,7 @@ export function createFakeServer(today: string): FakeServer {
     savedCarbFatBodies: [],
     savedDislikedBodies: [],
     savedReminderBodies: [],
+    idempotencyKeys: [],
     failReminderWrite: false,
     estimateBodies: [],
     failEstimate: false,
@@ -163,6 +166,10 @@ export function installFakeServer(server: FakeServer): void {
       const url = new URL(String(input));
       const method = init?.method ?? "GET";
       server.calls.push(`${method} ${url.pathname}${url.search}`);
+      const key = (init?.headers as Record<string, string> | undefined)?.[
+        "Idempotency-Key"
+      ];
+      if (key !== undefined) server.idempotencyKeys.push(key);
       if (server.hold !== null) await server.hold;
       if (url.pathname === "/api/week-to-show") {
         if (server.failWeekToShow)

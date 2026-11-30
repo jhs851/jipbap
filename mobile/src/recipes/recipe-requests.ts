@@ -61,14 +61,26 @@ export function useRecipeEdit(recipeId: string | null) {
   });
 }
 
+/**
+ * 레시피 추가. idempotencyKey는 폼을 열 때 하나 만들어 저장에 성공할 때까지 같은 값을 보낸다:
+ * 시간 초과로 끝났는데 서버에는 저장된 경우 다시 저장해도 같은 레시피가 두 개 생기지 않는다 (api-v2 5.3)
+ */
 export function addRecipe(
   input: RecipeFormInput,
+  idempotencyKey: string,
 ): Promise<ApiResult<Success<AddRecipeResult>, Refusal<AddRecipeResult>>> {
   return requestApi("/api/recipes", {
     method: "POST",
     body: input,
     rejectionReasons: ["invalid_input"],
+    idempotencyKey,
   });
+}
+
+/** 폼 하나의 추가 요청 키: 시각 + 무작위 (8~200자 영문·숫자·`-`, api-v2 5.3) */
+export function newIdempotencyKey(): string {
+  const random = Math.random().toString(36).slice(2, 12);
+  return `recipe-add-${Date.now().toString(36)}-${random}`;
 }
 
 /** 재료로 계산 (`POST /api/recipes/nutrition-estimate`, api-v2 5.3). 아무것도 저장하지 않는다 */

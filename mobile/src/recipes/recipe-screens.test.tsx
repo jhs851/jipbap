@@ -962,3 +962,25 @@ describe("F2-34 재료로 계산 (design-v2 15.2~15.4)", () => {
     expect(server.estimateBodies).toHaveLength(1);
   });
 });
+
+describe("레시피 추가의 Idempotency-Key (api-v2 5.3, design-v2 1.17)", () => {
+  it("저장이 예상 못 한 오류로 끝난 뒤 다시 저장해도 같은 키를 보낸다", async () => {
+    useServer();
+    await openList();
+    await act(async () => router.push("/recipes/new"));
+    await screen.findByRole("button", { name: "막대 저장" });
+    await fireEvent.press(form().getByRole("button", { name: "점심" }));
+    await fireEvent.changeText(screen.getByLabelText("이름"), "키 확인");
+    server.failWrites = true;
+
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    server.failWrites = false;
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+
+    await waitFor(() => expect(server.idempotencyKeys).toHaveLength(2));
+    const [first, second] = server.idempotencyKeys;
+    expect(first).toMatch(/^[A-Za-z0-9._:-]{8,200}$/);
+    expect(second).toBe(first);
+  });
+});

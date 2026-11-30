@@ -31,6 +31,7 @@ import { RecipeNotFound } from "./recipe-not-found";
 import {
   addRecipe,
   INGREDIENTS_QUERY_KEY,
+  newIdempotencyKey,
   recipeQueryKey,
   setRecipeActive,
   updateRecipe,
@@ -78,6 +79,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const nextLineId = useRef(1);
   // 저장·비활성화 중인지 (빠르게 두 번 누르면 한 번만: 누를 수 없음 표시는 다음 그리기 때 반영되므로 바로 알 수 있는 값으로 막는다)
   const writing = useRef(false);
+  // 추가 요청의 키: 이 폼에서 저장에 성공할 때까지 같은 값 (시간 초과 뒤 다시 저장해도 한 번만 추가, 1.17)
+  const addKey = useRef(newIdempotencyKey());
 
   const edit = editQuery.data;
   const ingredients: readonly RecipeFormIngredient[] | undefined =
@@ -178,7 +181,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     const input = toFormInput(draft, ingredients, props.mode === "add");
     const outcome =
       props.mode === "add"
-        ? await addRecipe(input)
+        ? await addRecipe(input, addKey.current)
         : await updateRecipe(props.recipeId, input);
     writing.current = false;
     setSaving(false);

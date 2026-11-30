@@ -29,6 +29,8 @@ type RequestApiOptions<TRejection extends Rejection> = {
    * 주지 않으면 읽기(GET) timeout.read 15초, 쓰기 timeout.write 20초
    */
   timeoutMs?: number;
+  /** 같은 쓰기를 한 번만 하게 하는 키 (`Idempotency-Key` 머리글, api-v2 5.3 레시피 추가) */
+  idempotencyKey?: string;
   /** 부르는 쪽이 기다리기를 멈출 때 (대화의 그만두기, 16.3). 멈추면 예상 못 한 오류로 끝난다 */
   signal?: AbortSignal;
 };
@@ -65,6 +67,7 @@ export async function requestApi<
     bearer,
     timeoutMs = method === "GET" ? timeout.read : timeout.write,
     signal,
+    idempotencyKey,
   } = options;
   const baseUrl = apiBaseUrl();
   if (baseUrl === undefined || baseUrl === "") return { kind: "unexpected" };
@@ -73,6 +76,7 @@ export async function requestApi<
   const headers: Record<string, string> = { "X-Jipbap-Client": clientHeader() };
   if (writes) headers["Content-Type"] = "application/json";
   if (bearer !== undefined) headers.Authorization = `Bearer ${bearer}`;
+  if (idempotencyKey !== undefined) headers["Idempotency-Key"] = idempotencyKey;
 
   const abort = new AbortController();
   const timer =
