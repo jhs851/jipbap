@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
@@ -40,6 +40,8 @@ type RecipeFormProps = {
   onAddLine: () => void;
   /** 덩어리마다 위치(내용 맨 위에서 잰 y)를 알린다. 오류 칸·새 재료 묶음으로 스크롤하는 데 쓴다 */
   onSectionLayout: (key: string, y: number) => void;
+  /** 재료로 계산 단추와 결과 줄 (15.2, 15.3) */
+  calc: ComponentProps<typeof RecipeNutritionGroup>["calc"];
   /** 설정의 싫어하는 재료 문장 (재료 추가 칸 꼬리말, 13.8). 읽지 못했거나 비었으면 꼬리말 없음 */
   dislikedIngredients: string | null;
   /** 탄수화물·지방 추정 표시를 보일지 (수정 폼, 불러온 값 그대로일 때만. 13.4) */
@@ -64,6 +66,7 @@ export function RecipeForm({
   onSectionLayout,
   carbFatEstimated,
   dislikedIngredients,
+  calc,
   activeGroup,
   notice,
 }: RecipeFormProps) {
@@ -163,6 +166,7 @@ export function RecipeForm({
           disabled={disabled}
           estimated={carbFatEstimated}
           onChange={set}
+          calc={calc}
         />
       </View>
 

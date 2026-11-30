@@ -21,6 +21,7 @@ export type SfSymbolName =
   | "chevron.up.chevron.down"
   | "plus"
   | "minus.circle.fill"
+  | "sum"
   | "hand.thumbsup.fill"
   | "hand.thumbsdown.fill";
 
@@ -51,6 +52,7 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "chevron.up.chevron.down": "↕",
   plus: "+",
   "minus.circle.fill": "−",
+  sum: "Σ",
   // 평가 표시(12.3)는 곁의 글자("또 먹을래"·"별로")가 뜻을 맡아 임시 글자를 두지 않는다
   "hand.thumbsup.fill": "",
   "hand.thumbsdown.fill": "",

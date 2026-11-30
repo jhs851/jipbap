@@ -6,8 +6,8 @@ import { SkeletonBlock } from "../ui/skeleton-block";
 
 /**
  * 수정 폼 로딩 뼈대 (docs/design-v2.md 4.6, 15.7): 머리말(슬롯, 레시피, 영양, 재료)은 바로 보이고 칸 자리만 뼈대.
- * 슬롯 칸(44), 레시피 칸 2개(88), 영양 칸 4개(176), 재료 묶음 2개(각 176). 모두 radius.group.
- * 15.7의 영양 5칸(220)·재료 묶음 220은 재료로 계산 단추(F2-34)와 재료 영양 칸(F2-33)이 들어올 때 맞춘다.
+ * 슬롯 칸(44), 레시피 칸 2개(88), 영양 칸 5개(220, 재료로 계산 칸 포함), 재료 묶음 2개(각 220, 영양 칸이 하나 늘어서).
+ * 모두 radius.group.
  */
 export function RecipeFormSkeleton() {
   const colors = useColors();
@@ -15,7 +15,7 @@ export function RecipeFormSkeleton() {
     <View style={styles.container} testID="recipe-form-skeleton">
       <FormGroup header="슬롯" skeletonHeight={size.row} />
       <FormGroup header="레시피" skeletonHeight={size.row * 2} />
-      <FormGroup header="영양" skeletonHeight={size.row * 4} />
+      <FormGroup header="영양" skeletonHeight={size.row * 5} />
       <Text
         accessibilityRole="header"
         style={[styles.sectionHeader, { color: colors.inkMuted }]}
@@ -26,7 +26,7 @@ export function RecipeFormSkeleton() {
         <View key={index} style={styles.lineGroup}>
           <SkeletonBlock
             width="100%"
-            height={size.row * 4}
+            height={size.row * 5}
             borderRadius={radius.group}
           />
         </View>

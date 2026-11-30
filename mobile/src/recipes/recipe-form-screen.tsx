@@ -44,6 +44,7 @@ import {
   useFormIngredients,
   useRecipeEdit,
 } from "./recipe-requests";
+import { useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
 
 const NOT_FOUND =
@@ -120,6 +121,14 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     if (leaving) router.back();
   }, [leaving]);
 
+  const calc = useNutritionCalc({
+    draft,
+    ingredients,
+    setDraft: (update) =>
+      setDraft((current) => (current === null ? current : update(current))),
+    setErrors,
+  });
+
   const dirty = draft !== null && JSON.stringify(draft) !== initial;
   // 추정 표시는 탄수화물·지방이 불러온 값 그대로일 때만 (하나라도 달라지면 바로 사라지고, 되돌리면 다시 보인다. 13.4)
   const loaded = edit === undefined || edit === null ? null : edit.recipe;
@@ -163,7 +172,13 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   }
 
   async function save() {
-    if (draft === null || ingredients === undefined || writing.current) return;
+    if (
+      draft === null ||
+      ingredients === undefined ||
+      writing.current ||
+      calc.calculating
+    )
+      return;
     writing.current = true;
     setSaving(true);
     setNotice(null);
@@ -234,7 +249,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       {draft !== null && ingredients !== undefined && !notFound && (
         <RecipeFormToolbar
           saving={saving}
-          disabled={activeBusy}
+          disabled={activeBusy || calc.calculating}
           onSave={save}
         />
       )}
@@ -275,7 +290,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     );
   }
 
-  const busy = saving || activeBusy;
+  // 계산하는 동안에도 칸·재료·저장을 막는다 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
+  const busy = saving || activeBusy || calc.calculating;
 
   return (
     <>
@@ -304,6 +320,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           onSectionLayout={(key, y) => sectionY.current.set(key, y)}
           carbFatEstimated={carbFatEstimated}
           dislikedIngredients={settingsQuery.data?.dislikedIngredients ?? null}
+          calc={{
+            enabled: calc.canCalculate === true && !saving && !activeBusy,
+            calculating: calc.calculating,
+            onCalculate: calc.calculate,
+            resultLines: calc.resultLines,
+          }}
           notice={
             notice === null ? null : (
               <View style={styles.notice}>

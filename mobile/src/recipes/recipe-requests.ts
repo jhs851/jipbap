@@ -9,9 +9,11 @@ import type {
 import type {
   AddRecipeResult,
   RecipeFormInput,
+  RecipeLineInput,
   SetRecipeActiveResult,
   UpdateRecipeResult,
 } from "../../../domain/recipe-input.ts";
+import type { EstimateRecipeNutritionResult } from "../../../domain/recipe-nutrition.ts";
 import type {
   RecipeEditView,
   RecipeFormIngredient,
@@ -65,6 +67,22 @@ export function addRecipe(
   return requestApi("/api/recipes", {
     method: "POST",
     body: input,
+    rejectionReasons: ["invalid_input"],
+  });
+}
+
+/** 재료로 계산 (`POST /api/recipes/nutrition-estimate`, api-v2 5.3). 아무것도 저장하지 않는다 */
+export function estimateNutrition(
+  ingredients: readonly RecipeLineInput[],
+): Promise<
+  ApiResult<
+    Success<EstimateRecipeNutritionResult>,
+    Refusal<EstimateRecipeNutritionResult>
+  >
+> {
+  return requestApi("/api/recipes/nutrition-estimate", {
+    method: "POST",
+    body: { ingredients },
     rejectionReasons: ["invalid_input"],
   });
 }

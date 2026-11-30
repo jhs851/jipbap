@@ -1,0 +1,177 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { haptic } from "../theme/tokens";
+import { NEW_INGREDIENT, type RecipeDraft, toFormInput } from "./recipe-draft";
+import { type RecipeFormErrors, toFormErrors } from "./recipe-errors";
+import { estimateNutrition } from "./recipe-requests";
+
+const CALC_FAILED = "계산하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+const CALC_KEY = ["recipe-nutrition-calc"] as const;
+
+/** 칼로리·단백질·탄수화물·지방 네 칸 */
+type Four = Pick<RecipeDraft, "kcal" | "proteinG" | "carbG" | "fatG">;
+
+function fourOf(draft: RecipeDraft): Four {
+  return {
+    kcal: draft.kcal,
+    proteinG: draft.proteinG,
+    carbG: draft.carbG,
+    fatG: draft.fatG,
+  };
+}
+
+const sameFour = (a: Four, b: Four) =>
+  a.kcal === b.kcal &&
+  a.proteinG === b.proteinG &&
+  a.carbG === b.carbG &&
+  a.fatG === b.fatG;
+
+/** 마지막 계산 (재료 줄이 계산할 때와 같은 동안만 결과 줄이 보인다, 15.3) */
+type LastCalc = {
+  linesKey: string;
+  /** 채운 네 값과 채우기 전 값 (되돌리기). 계산에 들어간 재료가 없으면 null */
+  filled: { values: Four; previous: Four } | null;
+  /** 계산에 들어간 재료가 하나도 없었다 (칸을 바꾸지 않음) */
+  noneUsed: boolean;
+  noAmount: readonly string[];
+  noNutrition: readonly string[];
+};
+
+export type CalcLine =
+  | { kind: "filled"; onUndo: () => void }
+  | { kind: "none" }
+  | { kind: "noAmount"; names: string }
+  | { kind: "noNutrition"; names: string }
+  | { kind: "failed"; text: string };
+
+/**
+ * 레시피 폼의 "재료로 계산" (docs/design-v2.md 15.2~15.4, F2-34).
+ * 누르면 지금 재료 줄(저장하지 않은 새 재료의 영양 값 포함)로 서버에 계산을 묻고 네 칸을 결과로 바로 바꾼다(묻지 않음, 되돌리기).
+ * 결과 줄: 채움(되돌리기) — 네 칸을 손으로 고치면 사라짐. 빠진 재료 줄 — 네 칸을 고쳐도 남고 재료를 바꾸면 사라짐.
+ * 실패는 "계산하지 못했습니다", 재료 줄 거절은 그 칸 아래 문구 + "재료를 확인해 주세요. 고칠 곳이 N곳". 스크롤하지 않는다.
+ */
+export function useNutritionCalc(options: {
+  draft: RecipeDraft | null;
+  ingredients: readonly RecipeFormIngredient[] | undefined;
+  setDraft: (update: (current: RecipeDraft) => RecipeDraft) => void;
+  setErrors: (errors: RecipeFormErrors) => void;
+}) {
+  const { draft, ingredients, setDraft, setErrors } = options;
+  const [last, setLast] = useState<LastCalc | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const linesKey = draft === null ? "" : JSON.stringify(draft.lines);
+  const canCalculate = draft?.lines.some(
+    (line) =>
+      (line.choice !== "" && line.choice !== NEW_INGREDIENT) ||
+      (line.choice === NEW_INGREDIENT && line.newName.trim() !== ""),
+  );
+
+  const run = useMutation({
+    mutationKey: CALC_KEY,
+    mutationFn: (sent: {
+      draft: RecipeDraft;
+      sentLines: RecipeDraft["lines"];
+    }) =>
+      estimateNutrition(
+        toFormInput(
+          { ...sent.draft, lines: sent.sentLines },
+          ingredients ?? [],
+          false,
+        ).ingredients,
+      ),
+    onSuccess: (outcome, { draft: sentDraft, sentLines }) => {
+      if (outcome.kind === "unexpected") {
+        setFailure(CALC_FAILED);
+        haptic.error();
+        return;
+      }
+      if (outcome.kind === "rejected") {
+        const refusal = outcome.body;
+        setErrors(
+          toFormErrors(
+            {
+              ok: false,
+              reason: "invalid_input",
+              errors: [],
+              carbFatErrors: [],
+              lineErrors: refusal.lineErrors,
+              lineNutritionErrors: refusal.lineNutritionErrors,
+            },
+            sentLines,
+          ),
+        );
+        const count =
+          refusal.lineErrors.length + refusal.lineNutritionErrors.length;
+        setFailure(`재료를 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`);
+        setLast(null);
+        haptic.error();
+        return;
+      }
+      const { estimate } = outcome.body;
+      const used =
+        sentLines.length >
+        estimate.noAmountIngredients.length +
+          estimate.noNutritionIngredients.length;
+      const values: Four = {
+        kcal: String(estimate.kcal),
+        proteinG: String(estimate.proteinG),
+        carbG: String(estimate.carbG),
+        fatG: String(estimate.fatG),
+      };
+      // 계산에 들어간 재료가 하나도 없으면 칸을 바꾸지 않는다 (칼로리 0으로 저장이 거절되는 일을 막는다, 15.2)
+      setLast({
+        linesKey: JSON.stringify(sentDraft.lines),
+        filled: used ? { values, previous: fourOf(sentDraft) } : null,
+        noneUsed: !used,
+        noAmount: estimate.noAmountIngredients,
+        noNutrition: estimate.noNutritionIngredients,
+      });
+      if (used) setDraft((current) => ({ ...current, ...values }));
+    },
+  });
+
+  function calculate() {
+    if (draft === null || ingredients === undefined) return;
+    // 계산을 기다리는 동안 다시 누르면 한 번만 (처리 중 표시는 다음 그리기 때 반영된다)
+    if (queryClient.isMutating({ mutationKey: CALC_KEY }) > 0) return;
+    setFailure(null);
+    // 아직 재료를 고르지 않은 빈 묶음은 보내지 않는다 (계산할 것이 없다). 거절의 줄 번호는 보낸 줄로 맞춘다
+    const sentLines = draft.lines.filter((line) => line.choice !== "");
+    run.mutate({ draft, sentLines });
+  }
+
+  function undo() {
+    if (last?.filled == null) return;
+    const { previous } = last.filled;
+    setDraft((current) => ({ ...current, ...previous }));
+    setLast({ ...last, filled: null });
+  }
+
+  const resultLines: CalcLine[] = [];
+  if (failure !== null) resultLines.push({ kind: "failed", text: failure });
+  if (last !== null && draft !== null && last.linesKey === linesKey) {
+    if (last.filled !== null && sameFour(fourOf(draft), last.filled.values)) {
+      resultLines.push({ kind: "filled", onUndo: undo });
+    }
+    if (last.noneUsed) resultLines.push({ kind: "none" });
+    if (last.noAmount.length > 0) {
+      resultLines.push({ kind: "noAmount", names: last.noAmount.join(", ") });
+    }
+    if (last.noNutrition.length > 0) {
+      resultLines.push({
+        kind: "noNutrition",
+        names: last.noNutrition.join(", "),
+      });
+    }
+  }
+
+  return {
+    canCalculate,
+    calculating: run.isPending,
+    calculate,
+    resultLines,
+  };
+}

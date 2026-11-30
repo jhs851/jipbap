@@ -85,6 +85,10 @@ export type FakeServer = {
   savedSettingsBodies: unknown[];
   /** 받은 탄수·지방 참고값 저장 본문 */
   savedCarbFatBodies: unknown[];
+  /** 재료로 계산이 받은 재료 줄 */
+  estimateBodies: unknown[];
+  /** true면 재료로 계산이 예상 못 한 오류 */
+  failEstimate: boolean;
   /** 받은 싫어하는 재료 저장 본문 */
   savedDislikedBodies: unknown[];
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
@@ -136,6 +140,8 @@ export function createFakeServer(today: string): FakeServer {
     savedSettingsBodies: [],
     savedCarbFatBodies: [],
     savedDislikedBodies: [],
+    estimateBodies: [],
+    failEstimate: false,
     failCarbFatWrite: false,
     calls: [],
   };
@@ -332,6 +338,9 @@ function write(
               },
             },
     };
+  }
+  if (method === "POST" && path === "/api/recipes/nutrition-estimate") {
+    return estimate(server, body);
   }
   if (path.startsWith("/api/recipes")) {
     return writeRecipe(server, method, path, body);
@@ -656,4 +665,79 @@ const DEFAULT_SNACK = {
 
 export function thisWeekOf(server: FakeServer): string {
   return weekStartOf(server.today);
+}
+
+/**
+ * 재료로 계산 흉내 (api-v2 5.3 B2-27): g 재료는 100 g당 × 분량 ÷ 100, 그 밖은 1단위당 × 분량. 다 더한 뒤 반올림.
+ * 분량이 없는 재료와 영양 값이 없는 재료는 빠진 목록으로. 저장하지 않은 새 재료는 그 줄의 값으로.
+ */
+function estimate(
+  server: FakeServer,
+  body: BodyInit | null | undefined,
+): unknown {
+  const { ingredients } = JSON.parse(String(body)) as {
+    ingredients: Record<string, unknown>[];
+  };
+  server.estimateBodies.push(ingredients);
+  if (server.failEstimate) return { ok: false, reason: "unexpected" };
+  const total = { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 };
+  const noAmountIngredients: string[] = [];
+  const noNutritionIngredients: string[] = [];
+  for (const line of ingredients) {
+    const amount = Number(line.amount);
+    let name: string;
+    let unit: string | null;
+    let per: {
+      kcal: number;
+      proteinG: number;
+      carbG: number;
+      fatG: number;
+    } | null;
+    if (line.kind === "new") {
+      name = String(line.name);
+      unit = (line.unit as string | null) ?? null;
+      const value = line.nutrition as Record<string, string> | null | undefined;
+      per =
+        value === null || value === undefined
+          ? null
+          : {
+              kcal: Number(value.kcal),
+              proteinG: Number(value.proteinG),
+              carbG: Number(value.carbG),
+              fatG: Number(value.fatG),
+            };
+    } else {
+      const found = server.ingredients.find(
+        (item) => String(item.id) === String(line.ingredientId),
+      );
+      if (found === undefined) continue;
+      name = found.name;
+      unit = found.unit;
+      per = found.nutrition;
+    }
+    if (unit === null) {
+      noAmountIngredients.push(name);
+      continue;
+    }
+    if (per === null) {
+      noNutritionIngredients.push(name);
+      continue;
+    }
+    const factor = unit === "g" ? amount / 100 : amount;
+    total.kcal += per.kcal * factor;
+    total.proteinG += per.proteinG * factor;
+    total.carbG += per.carbG * factor;
+    total.fatG += per.fatG * factor;
+  }
+  return {
+    ok: true,
+    estimate: {
+      kcal: Math.round(total.kcal),
+      proteinG: Math.round(total.proteinG),
+      carbG: Math.round(total.carbG),
+      fatG: Math.round(total.fatG),
+      noAmountIngredients,
+      noNutritionIngredients,
+    },
+  };
 }

@@ -756,3 +756,209 @@ describe("F2-33 재료 영양 칸 (design-v2 15.5, 15.6)", () => {
     ).toBe(false);
   });
 });
+
+describe("F2-34 재료로 계산 (design-v2 15.2~15.4)", () => {
+  // 안심 150 g, 현미밥 1개 (exampleRecipes 11). 픽스처에 안심·현미밥 영양 값을 넣는다
+  function withNutrition() {
+    server.ingredients = server.ingredients.map((item) =>
+      item.name === "안심"
+        ? {
+            ...item,
+            nutrition: {
+              kcal: 200,
+              proteinG: 20,
+              carbG: 0,
+              fatG: 13,
+              basis: { amount: 100, unit: "g" as const },
+            },
+          }
+        : item.name === "현미밥"
+          ? {
+              ...item,
+              nutrition: {
+                kcal: 175,
+                proteinG: 3,
+                carbG: 39,
+                fatG: 1,
+                basis: { amount: 1, unit: "개" as const },
+              },
+            }
+          : item,
+    );
+  }
+  const calcButton = () => screen.getByRole("button", { name: "재료로 계산" });
+
+  it("1·2번: 누르면 네 칸이 결과로 바로 바뀌고 완료 줄과 되돌리기. 저장하지 않으면 목록 그대로, 저장하면 계산된 값과 추정 풀림", async () => {
+    useServer();
+    withNutrition();
+    server.recipes = server.recipes.map((recipe) =>
+      recipe.id === 11
+        ? {
+            ...recipe,
+            carbG: 39,
+            fatG: 33,
+            carbFatEstimated: true,
+            lines: [...recipe.lines, { ingredientId: 1, amount: null }],
+          }
+        : recipe,
+    );
+    await openEdit(11);
+
+    await fireEvent.press(calcButton());
+
+    await screen.findByText(
+      "재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다.",
+    );
+    // 안심 200 × 1.5 + 현미밥 175 = 475, 단백질 30 + 3 = 33, 탄수 39, 지방 19.5 + 1 = 20.5 → 21
+    expect(formField("칼로리").props.value).toBe("475");
+    expect(formField("단백질").props.value).toBe("33");
+    expect(formField("탄수화물").props.value).toBe("39");
+    expect(formField("지방").props.value).toBe("21");
+    expect(
+      screen.getByText(
+        "양념·기름 빠짐: 김치. 분량이 없는 재료는 계산에 넣지 않았습니다.",
+      ),
+    ).toBeOnTheScreen();
+    // 지방이 바뀌어 추정 표시가 사라진다
+    expect(form().queryByText("추정")).toBeNull();
+    expect(server.recipes.find((recipe) => recipe.id === 11)?.kcal).toBe(650);
+
+    // 칼로리를 손으로 고치면 완료 줄은 사라지고 빠짐 줄은 남는다
+    await fireEvent.changeText(formField("칼로리"), "500");
+    expect(screen.queryByText(/재료로 계산해 칸을 채웠습니다/)).toBeNull();
+    expect(screen.getByText(/양념·기름 빠짐: 김치/)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByRole("button", {
+      name: "소고기 안심 + 밥, 소, 500 kcal, 단백질 33 g, 탄수 39 g, 지방 21 g",
+    });
+
+    // 다시 열면 빠짐 표시는 없다 (Q59 A)
+    await act(async () => router.push("/recipes/11"));
+    await screen.findByRole("button", { name: "막대 저장" });
+    expect(screen.queryByText(/양념·기름 빠짐/)).toBeNull();
+  });
+
+  it("되돌리기를 누르면 네 칸이 계산 직전 값으로 돌아간다", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(11);
+    await fireEvent.press(calcButton());
+    await screen.findByText(/재료로 계산해 칸을 채웠습니다/);
+
+    await fireEvent.press(screen.getByRole("button", { name: "되돌리기" }));
+
+    expect(formField("칼로리").props.value).toBe("650");
+    expect(formField("탄수화물").props.value).toBe("");
+    expect(screen.queryByText(/재료로 계산해 칸을 채웠습니다/)).toBeNull();
+  });
+
+  it("3·4번: 영양 값이 없는 재료는 빠짐 줄에 이름, 저장하지 않은 새 재료의 값은 합계에 들어간다", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(21);
+    // 목살(영양 값 없음) + 새 재료 테스트 닭다리 150 g, 100 g당 180·18·0·12
+    await act(async () => {});
+    await fireEvent.press(screen.getByRole("button", { name: "재료 추가" }));
+    pickNext("새 재료 만들기");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 2 재료, 고르기" }),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("재료 2 새 재료 이름"),
+      "테스트 닭다리",
+    );
+    pickNext("g");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 2 단위, 고르기" }),
+    );
+    await fireEvent.changeText(screen.getByLabelText("재료 2 분량"), "150");
+    for (const [label, value] of [
+      ["칼로리", "180"],
+      ["단백질", "18"],
+      ["탄수화물", "0"],
+      ["지방", "12"],
+    ]) {
+      await fireEvent.changeText(
+        screen.getByLabelText(`재료 2 100 g당 ${label}`),
+        value,
+      );
+    }
+
+    await fireEvent.press(calcButton());
+
+    await screen.findByText(
+      "영양 값이 없는 재료 빠짐: 목살. 그만큼 직접 더해 주세요.",
+    );
+    expect(formField("칼로리").props.value).toBe("270");
+    expect(formField("단백질").props.value).toBe("27");
+  });
+
+  it("5번: 분량을 바꾸면 결과 줄이 사라지고, 다시 누르면 바뀐 분량으로 계산한다. 누르지 않으면 칸은 그대로", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(11);
+    await fireEvent.press(calcButton());
+    await screen.findByText(/재료로 계산해 칸을 채웠습니다/);
+
+    await fireEvent.changeText(screen.getByLabelText("재료 1 분량"), "300");
+    expect(screen.queryByText(/재료로 계산해 칸을 채웠습니다/)).toBeNull();
+    expect(formField("칼로리").props.value).toBe("475");
+
+    await fireEvent.press(calcButton());
+    await waitFor(() => expect(formField("칼로리").props.value).toBe("775"));
+  });
+
+  it("6번: 계산이 실패하면 계산 실패 문구, 입력하던 값은 그대로, 진동 error", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(11);
+    server.failEstimate = true;
+
+    await fireEvent.press(calcButton());
+
+    await screen.findByText("계산하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    expect(formField("칼로리").props.value).toBe("650");
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Error,
+    );
+  });
+
+  it("7번: 재료를 고르지 않은 폼은 누를 수 없고 꼬리말 안내. 계산할 수 있는 재료가 없으면 칸을 바꾸지 않는다", async () => {
+    useServer();
+    await openList();
+    await act(async () => router.push("/recipes/new"));
+    await screen.findByRole("button", { name: "막대 저장" });
+    expect(calcButton()).toBeDisabled();
+    expect(
+      screen.getByText("재료를 넣으면 계산할 수 있습니다."),
+    ).toBeOnTheScreen();
+
+    pickNext("김치");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 고르기" }),
+    );
+    await fireEvent.press(calcButton());
+
+    await screen.findByText("계산할 수 있는 재료가 없습니다.");
+    expect(formField("칼로리").props.value).toBe("");
+  });
+
+  it("7번: 계산을 기다리는 동안 다시 누르면 한 번만 계산한다", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(11);
+    let release = () => {};
+    server.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    await fireEvent.press(calcButton());
+    await fireEvent.press(screen.getByRole("button", { name: "계산하는 중…" }));
+    server.hold = null;
+    await act(async () => release());
+
+    await screen.findByText(/재료로 계산해 칸을 채웠습니다/);
+    expect(server.estimateBodies).toHaveLength(1);
+  });
+});
