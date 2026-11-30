@@ -2,7 +2,12 @@ import { createContext, use } from "react";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { NoticeKind } from "../ui/notice-line";
 
-export type Notice = { kind: NoticeKind; text: string };
+export type Notice = {
+  kind: NoticeKind;
+  text: string;
+  /** 레시피 부족 거절: 문구 아래 "레시피 화면으로 가기" (2.9) */
+  toRecipes?: boolean;
+};
 
 export type PlanNoticesValue = {
   /** 알림 줄 자리의 알림 (주 단위 동작: 새로 짜기, 확정). 그 주에서만 보인다 (2.3, 2.7) */

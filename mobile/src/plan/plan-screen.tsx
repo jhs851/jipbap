@@ -163,7 +163,19 @@ export function PlanScreen() {
       view={view}
       notice={
         weekNotice !== null ? (
-          <NoticeLine kind={weekNotice.kind} text={weekNotice.text} />
+          <NoticeLine
+            kind={weekNotice.kind}
+            text={weekNotice.text}
+            actionBelow
+            action={
+              weekNotice.toRecipes === true
+                ? {
+                    label: "레시피 화면으로 가기",
+                    onPress: () => router.navigate("/recipes"),
+                  }
+                : undefined
+            }
+          />
         ) : refreshFailed ? (
           <NoticeLine
             kind="failure"

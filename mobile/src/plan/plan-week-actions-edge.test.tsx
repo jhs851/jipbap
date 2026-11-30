@@ -158,6 +158,33 @@ describe("F2-04 4번 (구현 뒤 추가된 조건) 레시피 부족으로 거절
     },
   );
 
+  it("2.9: 알림 줄의 문구 아래 레시피 화면으로 가기, 누르면 레시피 탭", async () => {
+    useServer("2026-12-02");
+    await openApp();
+    server.refuseWith = "lunch_recipes_too_few";
+
+    await fireEvent.press(screen.getByRole("button", { name: "새로 짜기" }));
+    const link = await screen.findByRole("button", {
+      name: "레시피 화면으로 가기",
+    });
+    await fireEvent.press(link);
+
+    expect(screen).toHavePathname("/recipes");
+  });
+
+  it("레시피 부족이 아닌 거절에는 레시피 화면으로 가기가 없다", async () => {
+    useServer("2026-12-02");
+    await openApp();
+    server.refuseWith = "confirmed_week";
+
+    await fireEvent.press(screen.getByRole("button", { name: "새로 짜기" }));
+
+    await screen.findByText("확정한 주는 새로 짤 수 없습니다.");
+    expect(
+      screen.queryByRole("button", { name: "레시피 화면으로 가기" }),
+    ).toBeNull();
+  });
+
   it("초안이 있던 주는 그 초안이 그대로다", async () => {
     useServer("2026-12-02");
     server.weeks["2026-11-30"] = { status: "draft" };

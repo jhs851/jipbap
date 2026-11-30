@@ -1,5 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
+
+/** 레시피가 모자라 새로 짜기가 거절된 사유: 알림 줄에 "레시피 화면으로 가기" (2.9) */
+const RECIPES_SHORT: readonly string[] = [
+  "lunch_recipes_too_few",
+  "dinner_recipes_too_few",
+  "not_enough_recipes",
+];
+
 import { offerNotificationPermission } from "../notifications/offer-notification-permission";
 import { haptic } from "../theme/tokens";
 import {
@@ -35,8 +43,8 @@ export function useWeekActions({
   const queryClient = useQueryClient();
   const notices = usePlanNotices();
 
-  function fail(text: string) {
-    notices.setWeekNotice(weekStart, { kind: "failure", text });
+  function fail(text: string, toRecipes = false) {
+    notices.setWeekNotice(weekStart, { kind: "failure", text, toRecipes });
     haptic.error();
   }
 
@@ -53,7 +61,8 @@ export function useWeekActions({
     onSuccess: async (outcome) => {
       if (outcome.kind === "unexpected") return fail(SAVE_FAILED);
       if (outcome.kind === "rejected") {
-        return fail(refusalMessage(outcome.body.reason));
+        const { reason } = outcome.body;
+        return fail(refusalMessage(reason), RECIPES_SHORT.includes(reason));
       }
       await refreshAfterPlanWrite(queryClient, weekStart);
       onRegenerated();

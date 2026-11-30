@@ -27,13 +27,20 @@ type NoticeLineProps = {
   kind: NoticeKind;
   text: string;
   action?: { label: string; onPress: () => void };
+  /** 글자 버튼을 문구 아래 4에 둔다 (2.9 "레시피 화면으로 가기"). 기본은 오른쪽 끝 */
+  actionBelow?: boolean;
 };
 
 /**
  * 알림 줄 (docs/design-v2.md 1.11): 아이콘(글자 크기) + 4 + footnote 글자, 종류의 색.
  * 나오면 VoiceOver가 한 번 읽는다. 스스로 사라지지 않는다 (없애는 일은 부르는 쪽이 한다).
  */
-export function NoticeLine({ kind, text, action }: NoticeLineProps) {
+export function NoticeLine({
+  kind,
+  text,
+  action,
+  actionBelow = false,
+}: NoticeLineProps) {
   const colors = useColors();
   const { icon, color } = KIND[kind];
 
@@ -42,7 +49,10 @@ export function NoticeLine({ kind, text, action }: NoticeLineProps) {
   }, [text]);
 
   return (
-    <View style={styles.row} accessibilityLiveRegion="polite">
+    <View
+      style={[styles.row, actionBelow && styles.rowBelow]}
+      accessibilityLiveRegion="polite"
+    >
       <View style={styles.message} accessible accessibilityLabel={text}>
         {icon === null ? (
           <ActivityIndicator size="small" color={colors[color]} />
@@ -64,6 +74,11 @@ export function NoticeLine({ kind, text, action }: NoticeLineProps) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  rowBelow: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: space.xxs,
+  },
   message: {
     flex: 1,
     flexDirection: "row",
