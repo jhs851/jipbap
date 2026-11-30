@@ -22,7 +22,7 @@ import {
   type SaveProductResult,
   type ShoppingViewReady,
 } from "../messages.ts";
-import { fillQuantity, quantitySelectorsFor } from "./fill-quantity.ts";
+import { fillQuantity } from "./fill-quantity.ts";
 import { canExpand, WIDE_WIDTH } from "./layout.ts";
 import {
   asNoticeReply,
@@ -98,7 +98,6 @@ export function usePanel(): Panel {
       if (pending.kind === "notice") setNotice(pending.notice);
       if (pending.kind !== "fill") return;
       const result = await fillQuantity(pending.quantity, {
-        selectors: quantitySelectorsFor(import.meta.env.MODE),
         timeoutMs: 5_000,
         settleMs: 300,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

@@ -59,4 +59,4 @@
 | `src/content/` | 목록 화면(React)과 그 CSS, 끼워 넣기 지키기 |
 | `src/ui/tokens.css` | 토큰 (`docs/design-v2.md` 20.11, 이름은 `--jipbap-`) |
 | `src/coupang-pages.ts` | 쿠팡 주소로 화면 종류 가르기. **숨길 화면(결제·로그인) 목록은 비어 있다** (심바 PC 확인 대기) |
-| `src/content/fill-quantity.ts` | 쿠팡 수량 칸 채우기(F2-39). 쿠팡 문서를 뒤지는 코드는 이 파일에만 있다. **진짜 쿠팡의 수량 칸 선택자(`QUANTITY_INPUT_SELECTORS`)는 비어 있다** (심바 PC 확인 대기). 비어 있는 동안에는 늘 "수량 칸을 찾지 못했습니다" 알림이 나온다 |
+| `src/content/fill-quantity.ts` | 쿠팡 수량 칸 채우기(F2-39). 쿠팡 문서를 뒤지는 코드는 이 파일에만 있다. 수량 칸은 클래스 이름이 아니라 구조로 찾는다: 글자가 "수량더하기"인 버튼 근처의 `input[type=text][maxlength="6"]` (2026-11-30 심바 PC에서 받은 HTML). 버튼은 누르지 않는다 |

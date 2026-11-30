@@ -12,8 +12,8 @@ import { handle, openPanel, panel, week } from "./locators.ts";
 
 /**
  * F2-39 저장한 상품 화면 열고 수량 채우기 (design-v2 20.7, Q-EXT3).
- * 쿠팡 상품 화면은 가짜 페이지이고 수량 칸은 E2E 빌드만 아는 표시로 찾는다. **진짜 쿠팡의 수량 칸은 아직 모른다**
- * (심바 PC 확인 대기, src/content/fill-quantity.ts). 그래서 1번은 "흐름"만 확인하고, 진짜 칸에서의 확인은 심바 PC 기록으로 한다.
+ * 쿠팡 상품 화면은 가짜 페이지이고, 수량 칸 부분만 심바 PC에서 받은 쿠팡 HTML 구조를 따랐다 (e2e/fixtures/coupang-product-page.html).
+ * 진짜 쿠팡에서의 확인은 심바 PC 기록으로 한다.
  */
 
 const SAVED =
@@ -57,7 +57,7 @@ async function newPage(context: BrowserContext, width = 1600): Promise<Page> {
 }
 
 function quantityInput(page: Page) {
-  return page.locator("input[data-jipbap-e2e-quantity]");
+  return page.locator('input[type="text"][maxlength="6"]');
 }
 
 test.beforeEach(async () => {
@@ -76,6 +76,8 @@ test("1번·6번: 목살을 누르면 저장한 상품 화면이 열리고 수�
   await row.click();
   await page.waitForURL((url) => url.pathname === "/vp/products/7335597976");
   await expect(quantityInput(page)).toHaveValue("1");
+  // 2번: 수량 버튼은 누르지 않았다
+  await expect(page.locator('button[data-pressed="yes"]')).toHaveCount(0);
   await expect(panel(page)).toBeVisible();
   await expect(
     panel(page).getByText(

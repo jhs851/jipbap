@@ -5,10 +5,18 @@
     <title>가짜 쿠팡 상품 페이지 (집밥 확장 E2E)</title>
   </head>
   <body>
-    <!-- 진짜 쿠팡 화면이 아니다. 수량 칸 채우기(F2-39)를 시험하는 빈 페이지다. 쿠팡의 화면·문구를 베끼지 않는다.
-         수량 칸은 E2E 빌드만 아는 표시(data-jipbap-e2e-quantity)로 찾는다. 진짜 쿠팡의 칸 모양은 아직 모른다. -->
+    <!-- 진짜 쿠팡 화면이 아니다. 수량 칸 부분만 2026-11-30 심바 PC에서 받은 쿠팡 PC 상품 화면의 구조를 따랐다
+         (div 안에 input[type=text][maxlength=6] + 옆 div 안에 "수량빼기"/"수량더하기" 버튼). 쿠팡의 그 밖의 화면·문구는 베끼지 않는다.
+         처음 값은 3으로 두어, 확장이 1을 넣었는지 구분한다. 버튼은 눌리면 표시를 남긴다(확장이 누르지 않는지 본다). -->
     <main>
-      <label>수량 <input data-jipbap-e2e-quantity value="3" /></label>
+      <div class="twc-inline-flex">
+        <input type="text" maxlength="6" value="3" />
+        <div class="twc-flex-col max-[600px]:twc-hidden">
+          <button type="button" data-pressed="no">수량빼기</button>
+          <button type="button" data-pressed="no">수량더하기</button>
+        </div>
+      </div>
     </main>
+    <script src="/__jipbap-e2e/mark-pressed.js"></script>
   </body>
 </html>
