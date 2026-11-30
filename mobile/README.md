@@ -10,7 +10,7 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --filter mobile check` | 타입 검사(`tsc`, TypeScript 7) + 린트(Biome, `mobile/biome.json`) + 앱 테스트(Jest, `jest-expo`) |
-| `pnpm --filter mobile e2e` | Maestro 흐름(`mobile/.maestro/`)을 이 맥의 시뮬레이터에서 돌린다. 먼저 `eas build -p ios --profile simulator`로 받은 앱을 시뮬레이터에 설치해 둔다(`xcrun simctl install <기기> <app.app>`). Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
+| `JIPBAP_SIM_APP=<app.app> mobile/scripts/maestro.sh all` | Maestro 흐름을 이 맥의 시뮬레이터에서 서버·DB·시작 상태까지 갖춰 돌린다 (아래 "Maestro 흐름 돌리기"). `JIPBAP_SIM_APP`은 `eas build -p ios --profile simulator`로 받은 앱. Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
 | `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
 
 - 앱 테스트(Jest)는 작업자 수를 코어의 절반(이 iMac 3개), 테스트 하나의 한도를 30초, 화면을 기다리는 한도(findBy·waitFor)를 5초로 둔다(`jest.config.js`, `src/testing/async-timeouts.ts`). 기본값(작업자 5개, 5초·1초)으로는 이 맥이 바쁠 때 맞는 화면도 시간 초과로 실패했다 (qa BUG2-03). `--runInBand`(작업자 없이 한 줄로)도 끝나면 바로 종료된다. 테스트가 끝나고 멈추면 `NODE_OPTIONS=--require <async_hooks로 Timeout을 기록하는 스크립트>`로 남은 타이머가 어디서 만들어졌는지 본다 (이번 원인: 테스트가 직접 만든 QueryClient의 5분 캐시 정리 타이머)
@@ -132,52 +132,36 @@ TestFlight **내부 테스트**로 심바의 아이폰에 운영 앱을 설치�
 - AI 잠금 풀기(성공 성공 / 틀림 오류)와 말로 시키기 적용(성공 성공·경고 / 실패 오류), 기억해 둔 일정 지우기(가볍게)는 그 기능이 들어간 빌드에서 같은 표로 더해 본다.
 - 결과 칸에 "맞음 / 다름(무엇이 났는지)"을 적어 리더십에게 넘긴다.
 
-## Maestro 흐름 돌리기 (F2-03부터: 서버와 DB가 필요한 흐름)
+## Maestro 흐름 돌리기
 
-F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 쿠팡 확장 E2E(`pnpm --filter extension e2e`)와 같은 DB(포트 54329)를 쓰므로 **동시에 돌리지 않는다** (웹 E2E `pnpm e2e`는 v2에서 걷어냈다, F2-30) (`docs/api-v2.md` 7.2). 시작 전에 `lsof -nP -iTCP:3100 -iTCP:54329 -sTCP:LISTEN`으로 비어 있는지 본다.
-
-**테스트 잠금**: 아래 1~4번은 루트에서 `pnpm test:lock zsh`로 연 셸 안에서 하고 끝나면 `exit`한다. 그동안 다른 역할의 `pnpm --filter extension e2e`·`pnpm --filter mobile e2e`는 기다린다. `pnpm --filter mobile e2e`는 혼자서도 잠금을 잡는다 (루트 README "E2E 테스트 서버와 잠금").
-
-1. E2E용 DB: `pnpm e2e:db` (따로 띄워 둔다)
-2. 서버: `pnpm build` 뒤 `DATABASE_URL=… DATABASE_URL_SESSION=… E2E_TODAY=2026-12-06 pnpm start --port 3100` (주소 값은 `db/e2e/server-env.ts`, 흐름마다 오늘이 다르면 그 흐름 파일 머리말을 본다)
-   - 대화 입력 흐름(F2-24 등)은 서버에 `AI_LOCK_CODE=jipbap-e2e-lock-code-000001 E2E_AI_SCRIPT=e2e/ai-scripts/<대본>.json`을 더한다. 실제 Claude 대신 대본으로 답한다 (대본 모양은 루트 README "E2E 테스트 서버와 잠금"의 "가짜 AI", 예 `e2e/ai-scripts/sample.json`: "수요일 저녁 회식, 토요일 점심 외식"(오늘 2026-12-06, 2026-12-07 주를 볼 때), "닭갈비 추가해 줘", "AI 실패 흉내"). 이 변수는 E2E 서버(`E2E_TODAY` + DB 127.0.0.1:54329)가 아니면 켜지지 않는다.
-   - **잠금이 풀린 앱**: 시뮬레이터 빌드에는 보안 저장소(expo-secure-store)가 없어 설정에서 풀어도 저장되지 않는다. 대화 흐름은 아래 "JS만 바꾼 시뮬레이터 앱"을 만들 때 `EXPO_PUBLIC_E2E_UNLOCK_KEY=<시험 코드의 풀기 값>`을 함께 넣어 풀림 값을 심는다 (`src/ai-lock/ai-lock-storage.ts`, 보안 저장소가 없는 빌드에서만 읽는다. EAS 빌드에는 넣지 않는다). 값은 `node -e 'console.log(require("crypto").createHmac("sha256","jipbap-e2e-lock-code-000001").update("jipbap-ai-unlock-v1").digest("hex"))'` (api-v2 9.2).
-   - Maestro의 `inputText`는 iOS에서 한글을 넣지 못한다. 대화 흐름의 대본 문장은 영어로 둔다 (예: `e2e/ai-scripts/f2-26.json`의 "add dakgalbi").
-3. 시작 상태: 흐름마다 `e2e/app-prepare/`의 같은 번호 스크립트 (예: `node e2e/app-prepare/f2-03.ts`)
-4. `maestro test mobile/.maestro/f2-03-1-2.yaml` (흐름마다 3번부터 다시)
-
-| 흐름 | 시작 상태 스크립트 | 서버의 오늘 |
-|---|---|---|
-| `f2-01-tabs.yaml` | 필요 없음 | - |
-| `f2-03-1-2.yaml`, `f2-03-3-5.yaml` | `e2e/app-prepare/f2-03.ts` | 2026-12-06 |
-| `f2-04-1-3.yaml` | `e2e/app-prepare/f2-04.ts` | 2026-12-06 |
-| `f2-05-1-2.yaml` | `e2e/app-prepare/f2-05.ts` | 2026-12-06 |
-| `f2-06-1-2.yaml` | `e2e/app-prepare/f2-06.ts` | 2026-12-06 |
-| `f2-08-1-3.yaml`, `f2-09-1.yaml` | `e2e/app-prepare/f2-08.ts` | 2026-12-06 |
-| `f2-10-1.yaml`, `f2-11-1.yaml` | `e2e/app-prepare/f2-10.ts` | 2026-12-06 |
-| `f2-12-1.yaml` | `e2e/app-prepare/f2-12.ts` | 2026-12-06 |
-| `f2-18-1-3.yaml` | `e2e/app-prepare/f2-18.ts` | 2026-12-02 |
-| `f2-17-1.yaml` | `e2e/app-prepare/f2-04.ts` (그리고 흐름 전에 앱을 지우고 다시 설치: 알림 권한을 "아직 묻지 않음"으로) | 2026-12-06 |
-| `f2-23-1.yaml` | `e2e/app-prepare/f2-04.ts`. 서버를 `AI_LOCK_CODE=jipbap-e2e-lock-code-000001`로 띄운다 (흐름이 Keychain을 지운다) | 2026-12-06 |
-| `f2-26-1-2.yaml` | `e2e/app-prepare/f2-10.ts`. 대본 `e2e/ai-scripts/f2-26.json`, 풀림 값을 심은 앱 | 2026-12-06 |
-| `f2-35-1-4.yaml` | `e2e/app-prepare/f2-12.ts`. 대본 `e2e/ai-scripts/f2-35.json`, 풀림 값을 심은 앱 | 2026-12-06 |
-| `f2-36-1-2.yaml` | `e2e/app-prepare/f2-04.ts`. 대본 `e2e/ai-scripts/f2-36.json`, 풀림 값을 심은 앱 | 2026-12-06 |
-| `f2-37-1-4.yaml` | `e2e/app-prepare/f2-37.ts`. 대본 `e2e/ai-scripts/f2-37.json`, 풀림 값을 심은 앱 | 2026-12-06 |
-| `f2-44-1-3.yaml` | `e2e/app-prepare/f2-44.ts` (서버가 떠 있어야 한다: 목살 상품을 서버 API로 저장) | 2026-12-06 |
-| `f2-45-1.yaml` | `e2e/app-prepare/f2-10.ts` | 2026-12-06 |
-| `f2-46-1.yaml` | `e2e/app-prepare/f2-46.ts` | 2026-12-06 |
-
-### 네이티브가 그대로일 때 새 빌드 없이 JS만 바꾼 시뮬레이터 앱 만들기
-
-EAS 시뮬레이터 빌드(`.app`)의 JS 번들만 바꿔 끼운다. 네이티브 모듈을 더한 변경에는 쓸 수 없다 (그때는 새 EAS 빌드).
+명령 하나로 돈다 (저장소 루트에서):
 
 ```sh
-cd mobile
-EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 npx expo export:embed --platform ios --dev false \
-  --entry-file node_modules/expo-router/entry.js --bundle-output <작업 폴더>/main.jsbundle --assets-dest <작업 폴더>
-<저장소>/node_modules/.pnpm/hermes-compiler@*/node_modules/hermes-compiler/hermesc/osx-bin/hermesc \
-  -emit-binary -O -out <작업 폴더>/main.hbc <작업 폴더>/main.jsbundle
-cp <작업 폴더>/main.hbc <복사한 app.app>/main.jsbundle && cp -R <작업 폴더>/assets/. <복사한 app.app>/assets/
-codesign --force --deep --sign - <복사한 app.app>
-xcrun simctl install <기기> <복사한 app.app>
+JIPBAP_SIM_APP=<EAS simulator 빌드의 app.app> mobile/scripts/maestro.sh all             # 흐름 전부
+JIPBAP_SIM_APP=… mobile/scripts/maestro.sh f2-03-1-2 f2-45-1                           # 고른 흐름
+JIPBAP_SIM_APP=… LOOK_SIZE=accessibility-extra-extra-extra-large LOOK_APPEARANCE=dark \
+  DEVICE="iPhone 17 Pro Max" mobile/scripts/maestro.sh captures/week-and-shopping      # 캡처 묶음
 ```
+
+`mobile/scripts/maestro.sh`가 하는 일 (머리말에 자세히):
+
+1. 테스트 잠금을 잡는다 (`scripts/test-lock.ts`, 쿠팡 확장 E2E와 포트 3100·DB 54329·시뮬레이터를 함께 쓰므로). 잠금 밖에서 띄운 서버가 있으면 멈춘다.
+2. 서버를 빌드하고(`SKIP_BUILD=1`이면 건너뜀) E2E DB를 띄운다.
+3. EAS 시뮬레이터 빌드(`JIPBAP_SIM_APP`)의 JS 번들만 지금 코드로 바꿔 끼운 앱을 만든다. 대화 흐름용으로는 AI 잠금 풀림 값을 심은 앱을 한 벌 더 만든다 (시뮬레이터 빌드에는 보안 저장소가 없어서, `src/ai-lock/ai-lock-storage.ts`). 네이티브 모듈이 바뀌었으면 새 EAS 빌드를 받는다.
+4. 흐름마다 흐름표 `mobile/scripts/flows.tsv`의 칸대로: 서버를 그 흐름의 오늘(`E2E_TODAY`)·AI 대본(`E2E_AI_SCRIPT`, `AI_LOCK_CODE`)으로 띄우고(바뀔 때만 다시), 시작 상태 스크립트 `e2e/app-prepare/<이름>.ts`를 부르고, 앱을 설치하고(알림 권한 흐름은 지우고 다시), 흐름을 돈다.
+5. 통과·실패 목록과 캡처 폴더(`OUT`, 기본 `$TMPDIR/jipbap-maestro/<시각>`)를 보인다. 끝나면 서버·DB를 끄고 시뮬레이터의 화면 모드·글자 크기를 되돌린다.
+
+- 새 흐름을 더하면 `flows.tsv`에 한 줄을 더한다. 흐름 파일 머리말에도 시작 상태를 적는다.
+- 흐름 작성 규칙 (TEAM.md "Maestro 흐름"): 접근성 이름은 앞부분을 정규식으로 맞추고(`"이번 주, 확정됨.*"`), 화면 아래쪽 칸은 누르기 전에 `scrollUntilVisible`(`centerElement: true`)로 대화 막대·탭 바 위로 올린다.
+- Maestro의 `inputText`는 iOS에서 한글을 넣지 못한다. 대화 흐름의 대본 문장은 영어로 둔다 (예: `e2e/ai-scripts/f2-26.json`의 "add dakgalbi").
+- 캡처 묶음(`mobile/scripts/captures/`)은 단언 없이 화면을 찍는 흐름이다. 화면 티켓의 완료 조건(TEAM.md)대로 기기·글자 크기·화면 모드를 바꿔 돌리고 보고에 붙인다. `all`에는 들지 않는다.
+
+### 기기
+
+| 기기 (`DEVICE`) | 창 (pt) | 쓰임 |
+|---|---|---|
+| iPhone SE (3rd generation) (기본) | 375 × 667 | 작은 화면. 흐름 전부의 기준 |
+| iPhone 17 Pro Max | 440 × 956 | 큰 화면. **Duo 접은 화면(466 × 678, 오른쪽 레일 84)에 가장 가까운 폭**이라 Duo 대신 쓴다 |
+
+- **Duo 크기 시뮬레이터는 없다.** 이 맥의 시뮬레이터 목록(`xcrun simctl list devices available`, 2026-12-01)에 iPhone Duo가 없고, 이 맥(Intel iMac)은 새 Xcode 26.4를 받을 수 없다(decisions.md 2026-11-29. Duo 시뮬레이터가 어느 Xcode부터인지는 **미확인**). 앱은 iPad를 지원하지 않아(`supportsTablet: false`) iPad로 넓은 창(편 화면 951 × 669)을 흉내 낼 수도 없다. 그래서 **오른쪽 레일·편 화면 배치는 시뮬레이터로 확인할 수 없고** 넓은 배치는 jest(`ui/duo-rail.test.tsx`, 창 크기 대역)와 심바 실기기로만 본다.
+- `LOOK_SIZE`: `large`(기본), `extra-extra-extra-large`(xxxLarge), `accessibility-extra-extra-extra-large`(AX5). `LOOK_APPEARANCE`: `light`, `dark`.

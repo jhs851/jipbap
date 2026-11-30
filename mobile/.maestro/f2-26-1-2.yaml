@@ -17,13 +17,13 @@ name: F2-26 1·2번 레시피 추가 초안
 - inputText: "add dakgalbi"
 - tapOn: "보내기"
 - extendedWaitUntil:
-    visible: "AI가 만든 초안입니다. 주 단백질, 재료와 분량을 확인하고 고쳐서 저장해 주세요."
+    visible: "AI가 만든 초안입니다. 주 단백질, 재료와 분량을 확인하고 고쳐서 저장해 주세요..*"
     timeout: 30000
 - assertVisible: "싫어하는 재료라 뺐습니다: 양배추"
 - assertVisible: "주 단백질, AI 추정.*"
 - takeScreenshot: f2-26-1-draft-form
 - scrollUntilVisible:
-    element: "칼로리, AI 추정"
+    element: "칼로리, AI 추정.*"
     direction: DOWN
     centerElement: true
 - takeScreenshot: f2-26-1-nutrition
@@ -34,10 +34,10 @@ name: F2-26 1·2번 레시피 추가 초안
 - takeScreenshot: f2-26-1-new-ingredient
 # 2번: 칼로리를 고쳐 저장
 - scrollUntilVisible:
-    element: "칼로리, AI 추정"
+    element: "칼로리, AI 추정.*"
     direction: UP
     centerElement: true
-- tapOn: "칼로리, AI 추정"
+- tapOn: "칼로리, AI 추정.*"
 - eraseText: 10
 - inputText: "450"
 - tapOn: "완료"

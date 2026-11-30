@@ -8,11 +8,11 @@ name: F2-36 답
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 초안"
+    visible: "다음 주, 초안.*"
     timeout: 20000
 - tapOn: "말로 시키기"
 - tapOn:
@@ -36,4 +36,4 @@ name: F2-36 답
 - takeScreenshot: f2-36-2-unanswerable
 # 4번: 닫아도 보던 주 그대로
 - tapOn: "닫기"
-- assertVisible: "다음 주, 초안"
+- assertVisible: "다음 주, 초안.*"

@@ -10,7 +10,7 @@
     "format": "biome check --write",
     "test": "jest",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "e2e": "node ../scripts/test-lock.ts maestro test .maestro"
+    "e2e": "zsh scripts/maestro.sh all"
   },
   "dependencies": {
     "@expo/ui": "58.0.30",

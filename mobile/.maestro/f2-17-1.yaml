@@ -9,22 +9,22 @@ name: F2-17 1번 확정 뒤 알림 권한, F2-15 4번 위젯 주소
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 # 앱을 처음 열 때는 묻지 않는다
 - assertNotVisible: "알림을 받을까요?"
 - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 초안"
+    visible: "다음 주, 초안.*"
     timeout: 20000
 - tapOn: "확정"
 - extendedWaitUntil:
-    visible: "다음 주, 확정됨"
+    visible: "다음 주, 확정됨.*"
     timeout: 20000
 - extendedWaitUntil:
     visible: "알림을 받을까요?"
     timeout: 10000
-- assertVisible: "일요일 오후 4시에 다음 주 식단 초안을, 점심·저녁 뒤에 평가 요청을 알려 드립니다. 평가 요청 시각은 설정에서 바꾸거나 끌 수 있습니다."
+- assertVisible: "일요일 오후 4시에 다음 주 식단 초안을, 점심·저녁 뒤에 평가 요청을 알려 드립니다. 평가 요청 시각은 설정에서 바꾸거나 끌 수 있습니다..*"
 - assertVisible: "나중에"
 - takeScreenshot: f2-17-1-prompt
 - tapOn: "알림 받기"
@@ -44,12 +44,12 @@ name: F2-17 1번 확정 뒤 알림 권한, F2-15 4번 위젯 주소
     commands:
       - tapOn: "열기"
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 - takeScreenshot: f2-15-4-widget-link
 # 다시 확정해도(다른 주) 권한을 이미 정했으므로 다시 묻지 않는다
 - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 확정됨"
+    visible: "다음 주, 확정됨.*"
     timeout: 20000
 - assertNotVisible: "알림을 받을까요?"

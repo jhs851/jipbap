@@ -8,7 +8,7 @@ name: F2-46 1번 기억해 둔 일정 4주 범위
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 - extendedWaitUntil:
     visible: "다른 주에도 기억해 둔 일정이 있습니다: "
@@ -16,22 +16,22 @@ name: F2-46 1번 기억해 둔 일정 4주 범위
 - takeScreenshot: f2-46-1-this-week
 - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 식단 없음"
+    visible: "다음 주, 식단 없음.*"
     timeout: 20000
-- assertVisible: "12월 9일 수요일 저녁, 외식"
+- assertVisible: "12월 9일 수요일 저녁, 외식.*"
 - scrollUntilVisible:
-    element: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기'
+    element: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기.*'
     direction: DOWN
     centerElement: true
 - takeScreenshot: f2-46-1-next-week
-- tapOn: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기'
+- tapOn: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기.*'
 - extendedWaitUntil:
-    visible: "3주 뒤, 식단 없음"
+    visible: "3주 뒤, 식단 없음.*"
     timeout: 20000
-- assertVisible: "12월 22일 화요일 점심, 스킵"
-- assertVisible: "12월 23일 수요일 저녁, 외식"
+- assertVisible: "12월 22일 화요일 점심, 스킵.*"
+- assertVisible: "12월 23일 수요일 저녁, 외식.*"
 - takeScreenshot: f2-46-1-third-week
 - tapOn: "화 12.22 점심 기억 지우기"
 - extendedWaitUntil:
-    notVisible: "12월 22일 화요일 점심, 스킵"
+    notVisible: "12월 22일 화요일 점심, 스킵.*"
     timeout: 20000

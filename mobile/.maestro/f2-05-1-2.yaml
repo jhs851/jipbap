@@ -7,7 +7,7 @@ name: F2-05 1번 2번 끼니 교체
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "이번 주, 확정됨"
+    visible: "이번 주, 확정됨.*"
     timeout: 20000
 - tapOn: "화 1( \\S+)?, 12월 1일 화요일.*"
 - assertVisible: '점심, 소고기 안심 \+ 밥, .*'

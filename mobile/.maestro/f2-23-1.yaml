@@ -9,12 +9,12 @@ name: F2-23 1·2·6번 잠긴 막대와 설정의 코드 칸
     clearState: true
     clearKeychain: true
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 # 잠긴 막대 (14.2). Maestro는 VoiceOver 이름("말로 시키기, 잠김")으로 찾는다
-- assertVisible: "말로 시키기, 잠김"
+- assertVisible: "말로 시키기, 잠김.*"
 - takeScreenshot: f2-23-1-locked-bar
-- tapOn: "말로 시키기, 잠김"
+- tapOn: "말로 시키기, 잠김.*"
 - extendedWaitUntil:
     visible: "말로 시키기가 잠겨 있습니다"
     timeout: 5000
@@ -22,14 +22,14 @@ name: F2-23 1·2·6번 잠긴 막대와 설정의 코드 칸
 - takeScreenshot: f2-23-1-alert
 # 닫으면 보던 화면 그대로
 - tapOn: "닫기"
-- assertVisible: "이번 주, 식단 없음"
+- assertVisible: "이번 주, 식단 없음.*"
 # 설정으로 가기 → 설정 탭, 코드 칸에 커서(키보드)
-- tapOn: "말로 시키기, 잠김"
+- tapOn: "말로 시키기, 잠김.*"
 - tapOn: "설정으로 가기"
 - extendedWaitUntil:
     visible: "AI 잠금"
     timeout: 10000
-- assertVisible: "상태, 잠김"
+- assertVisible: "상태, 잠김.*"
 - takeScreenshot: f2-23-1-settings-focused
 # 틀린 코드 (14.3)
 - inputText: "wrong-code"

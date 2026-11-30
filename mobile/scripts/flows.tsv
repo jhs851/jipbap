@@ -1,0 +1,29 @@
+# 앱 Maestro 흐름표 (mobile/scripts/maestro.sh가 읽는다). 칸은 탭으로 나눈다.
+# flow	prepare	today	server	app	reinstall
+# - prepare: e2e/app-prepare/<이름>.ts (없으면 -)
+# - today: 서버의 E2E_TODAY
+# - server: plain(보통) | lock(AI_LOCK_CODE만) | 대본 이름(e2e/ai-scripts/<이름>.json, AI_LOCK_CODE와 함께)
+# - app: plain | unlocked(풀림 값을 심은 JS 번들)
+# - reinstall: yes면 흐름 전에 앱을 지우고 다시 설치한다 (알림 권한을 "아직 묻지 않음"으로)
+f2-01-tabs	-	2026-12-06	plain	plain	no
+f2-03-1-2	f2-03	2026-12-06	plain	plain	no
+f2-03-3-5	f2-03	2026-12-06	plain	plain	no
+f2-04-1-3	f2-04	2026-12-06	plain	plain	no
+f2-05-1-2	f2-05	2026-12-06	plain	plain	no
+f2-06-1-2	f2-06	2026-12-06	plain	plain	no
+f2-08-1-3	f2-08	2026-12-06	plain	plain	no
+f2-09-1	f2-08	2026-12-06	plain	plain	no
+f2-10-1	f2-10	2026-12-06	plain	plain	no
+f2-11-1	f2-10	2026-12-06	plain	plain	no
+f2-12-1	f2-12	2026-12-06	plain	plain	no
+f2-17-1	f2-04	2026-12-06	plain	plain	yes
+f2-18-1-3	f2-18	2026-12-02	plain	plain	no
+f2-23-1	f2-04	2026-12-06	lock	plain	no
+f2-26-1-2	f2-10	2026-12-06	f2-26	unlocked	no
+f2-35-1-4	f2-12	2026-12-06	f2-35	unlocked	no
+f2-36-1-2	f2-04	2026-12-06	f2-36	unlocked	no
+f2-37-1-4	f2-37	2026-12-06	f2-37	unlocked	no
+f2-44-1-3	f2-44	2026-12-06	plain	plain	no
+f2-45-1	f2-10	2026-12-06	plain	plain	no
+f2-46-1	f2-46	2026-12-06	plain	plain	no
+captures/week-and-shopping	f2-08	2026-12-06	plain	plain	no

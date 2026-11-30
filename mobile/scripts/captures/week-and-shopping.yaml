@@ -1,0 +1,36 @@
+# 캡처 묶음 (TEAM.md "화면 티켓의 완료 조건"): 식단 이번 주·다음 주(주 이동 줄, 주 상태 줄, 이번 주로)와 장보기 목록.
+# 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+# 시작 상태: e2e/app-prepare/f2-08.ts (이번 주 확정, 장보기 목록 있음)
+appId: com.jhs851.jipbap
+name: 캡처 식단 주 줄과 장보기
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 30000
+- takeScreenshot: plan-this-week
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 식단 없음.*"
+    timeout: 20000
+- takeScreenshot: plan-next-week
+- tapOn: "이번 주로"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: "이번 주, 11.30.*"
+    timeout: 20000
+- takeScreenshot: shopping-top
+# 큰 글자에서는 머리말이 화면을 채우므로 품목까지 내린다
+- scrollUntilVisible:
+    element: "목살 집에 있음"
+    direction: DOWN
+- takeScreenshot: shopping-moksal
+- scrollUntilVisible:
+    element: "두부 집에 있음"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: shopping-tofu

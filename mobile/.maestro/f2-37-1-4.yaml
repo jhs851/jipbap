@@ -8,11 +8,11 @@ name: F2-37 기억해 둔 일정
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "이번 주, 식단 없음"
+    visible: "이번 주, 식단 없음.*"
     timeout: 20000
 - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 식단 없음"
+    visible: "다음 주, 식단 없음.*"
     timeout: 20000
 - tapOn: "말로 시키기"
 - tapOn:
@@ -27,7 +27,7 @@ name: F2-37 기억해 둔 일정
 - extendedWaitUntil:
     visible: "기억해 두었습니다. 다음 주 식단을 만들 때 표시합니다."
     timeout: 20000
-- assertVisible: "다음 주, 식단 없음"
+- assertVisible: "다음 주, 식단 없음.*"
 - scrollUntilVisible:
     element: "기억해 둔 일정"
     direction: DOWN
@@ -51,11 +51,11 @@ name: F2-37 기억해 둔 일정
 # 다시 열면 보던 주(다음 주)가 그대로이거나 이번 주다 (1.3). 다음 주로 맞춘다
 - runFlow:
     when:
-      visible: "이번 주, 식단 없음"
+      visible: "이번 주, 식단 없음.*"
     commands:
       - tapOn: "다음 주"
 - extendedWaitUntil:
-    visible: "다음 주, 식단 없음"
+    visible: "다음 주, 식단 없음.*"
     timeout: 20000
 - scrollUntilVisible:
     element: "기억해 둔 일정"
@@ -65,10 +65,10 @@ name: F2-37 기억해 둔 일정
 # 3번: 새로 짜기 → 수요일 저녁 외식, 묶음 사라짐
 - tapOn: "새로 짜기"
 - extendedWaitUntil:
-    visible: "다음 주, 초안"
+    visible: "다음 주, 초안.*"
     timeout: 30000
 - assertNotVisible: "기억해 둔 일정"
 # 초안 훑어보기 줄: 수요일 저녁만 외식, 금요일 점심은 메뉴 (지운 기억은 반영되지 않는다)
-- assertVisible: "수 12.9, .*저녁 외식"
+- assertVisible: "수 12.9, .*저녁 외식.*"
 - assertNotVisible: "금 12.11, .*점심 스킵.*"
 - takeScreenshot: f2-37-3-regenerated
