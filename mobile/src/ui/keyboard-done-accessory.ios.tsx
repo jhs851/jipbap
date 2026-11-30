@@ -13,9 +13,14 @@ export function KeyboardDoneAccessory({ nativeID }: { nativeID: string }) {
   return (
     // 막대 바탕은 InputAccessoryView 자체 색으로 칠한다: 안의 내용은 RN이 안전 영역 안에 두어,
     // 내용에만 색을 주면 Duo 옆 레일 폭(오른쪽 84)만큼 비어 보인다. 막대는 레일보다 위에 그려진다 (심바 실기기)
+    // InputAccessoryView는 키보드 위로 옮겨 그리는 내용 말고도 칸 자리(절대 위치, 폭 전체)에 자기 뷰를 하나 남긴다.
+    // 위의 backgroundColor는 그 뷰에도 칠해지고, 화면을 다시 열어 네이티브 뷰가 재사용되면 그 뷰가 숨김에서 풀려
+    // 숫자 칸 위에 회색 띠로 덮였다 (심바 실기기, 레시피 수정 폼을 다시 열 때). 칸 자리의 뷰는 투명하게(누름도 받지 않게) 둔다.
+    // 키보드 위 막대는 별도 뷰라 이 투명도와 상관없이 칠해진다
     <InputAccessoryView
       nativeID={nativeID}
       backgroundColor={colors.surfaceMuted}
+      style={styles.inPlace}
     >
       <View style={styles.bar}>
         <TextButton label="완료" onPress={() => Keyboard.dismiss()} />
@@ -25,5 +30,6 @@ export function KeyboardDoneAccessory({ nativeID }: { nativeID: string }) {
 }
 
 const styles = StyleSheet.create({
+  inPlace: { opacity: 0 },
   bar: { alignItems: "flex-end", paddingHorizontal: space.md },
 });
