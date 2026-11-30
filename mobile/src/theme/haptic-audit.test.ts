@@ -1,0 +1,153 @@
+/**
+ * 진동 일괄 확인 (F2-13, docs/design-v2.md 1.10 "동작별 목록"·"진동 없음").
+ * 앱 코드에서 진동을 내는 자리(`haptic.success|warning|error|light`)를 모두 찾아 명세의 표와 대조한다.
+ * - 진동을 내는 파일마다 낼 수 있는 종류가 표와 같아야 한다 (빠진 종류, 표에 없는 종류 모두 실패).
+ * - 표에 없는 파일이 진동을 내기 시작하면 실패한다 (새 동작은 1.10에 있는지 보고 이 표에 더한다).
+ * - "진동 없음" 동작을 맡은 파일은 진동을 내지 않는다.
+ * 언제 내는지(결과가 보이는 순간, 한 번)는 화면 테스트들이 Haptics 호출로 확인한다 (plan-actions, swap-edge, settings-screen 등).
+ * 실기기 느낌은 mobile/README.md "진동 확인 순서"로 심바가 본다.
+ */
+// 앱 tsconfig에는 Node 타입이 없어 이 테스트가 쓰는 만큼만 적는다 (Jest는 Node에서 돈다)
+declare const __dirname: string;
+const { readdirSync, readFileSync, statSync } = require("node:fs") as {
+  readdirSync: (path: string) => string[];
+  readFileSync: (path: string, encoding: "utf8") => string;
+  statSync: (path: string) => { isDirectory: () => boolean };
+};
+const { join, relative } = require("node:path") as {
+  join: (...parts: string[]) => string;
+  relative: (from: string, to: string) => string;
+};
+
+type Kind = "success" | "warning" | "error" | "light";
+
+/** 파일 → 1.10 표에서 그 파일이 맡은 동작들의 진동 종류 */
+const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
+  "plan/use-week-actions.ts": {
+    kinds: ["error", "success", "warning"],
+    actions:
+      "확정 success, 새로 짜기 success / 기준 못 맞춘 날 warning, 실패·거절 error",
+  },
+  "plan/swap-sheet.tsx": {
+    kinds: ["error", "light", "warning"],
+    actions: "교체 light / 간식도 바뀜 warning, 실패·거절 error",
+  },
+  "plan/use-meal-out-actions.ts": {
+    kinds: ["error", "light", "warning"],
+    actions:
+      "외식·스킵 표시 light, 해제 light / 기준 벗어남·간식 바뀜 warning, 실패·거절 error",
+  },
+  "plan/use-meal-rating-actions.ts": {
+    kinds: ["error", "light"],
+    actions:
+      "평가 저장·바꾸기·지우기 light (알림 버튼 나 방식 포함), 실패·거절 error",
+  },
+  "shopping/use-shopping-checks.ts": {
+    kinds: ["error", "light"],
+    actions:
+      "집에 있음 체크·해제 누르는 순간 light, 저장 실패로 되돌아감 error",
+  },
+  "recipes/recipe-form-screen.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "레시피 저장 success, 비활성화·다시 활성화 success, 실패·거절 error",
+  },
+  "recipes/use-nutrition-calc.ts": {
+    kinds: ["error"],
+    actions: "재료로 계산 실패·거절 error (성공은 진동 없음)",
+  },
+  "settings/settings-form.tsx": {
+    kinds: ["error", "success"],
+    actions: "설정 저장 success (결과마다 한 번), 입력 거절·실패 error",
+  },
+  "settings/staple-group.tsx": {
+    kinds: ["error", "light"],
+    actions: "상시 재고 추가·해제 light, 실패·거절 error",
+  },
+  "settings/use-rating-reminders.ts": {
+    kinds: ["error"],
+    actions:
+      "평가 요청 켜고 끄기·시각 저장 실패 error (성공은 시스템 스위치가 내는 것만, 11.5)",
+  },
+};
+
+/**
+ * 1.10 표에 있지만 아직 만들고 있는 파일 (다른 티켓). 만들어지면 위 표로 옮긴다.
+ * 말로 시키기 적용(16.8)은 성공 success / 간식·기준 경고 warning / 실패 error여야 한다.
+ */
+const IN_PROGRESS: Record<string, Kind[]> = {
+  // AI 잠금 풀기 (14.3): 성공 success, 틀림·멈춤 error
+  "ai-lock/ai-lock-group.tsx": ["error", "success"],
+  "assistant/use-assistant-session.ts": ["error", "success", "warning"],
+};
+
+/** "진동 없음" 동작(1.10)을 맡은 파일: 이동, 보기, 쿠팡 열기, 알림·위젯으로 들어옴, 권한 묻기, 아이폰 설정 열기 */
+const SILENT = [
+  "plan/week-nav-row.tsx",
+  "plan/week-status-line.tsx",
+  "plan/day-row.tsx",
+  "plan/draft-review.tsx",
+  "plan/meal-menu.tsx",
+  "shopping/coupang-button.tsx",
+  "shopping/use-opened-coupang.ts",
+  "navigation/plan-day-request.ts",
+  "viewed-week/viewed-week-provider.tsx",
+  "notifications/notification-boot.tsx",
+  "notifications/offer-notification-permission.ts",
+  "notifications/enable-notifications.ts",
+  "settings/notification-group.tsx",
+  "widget/today-widget-sync.tsx",
+  "ui/load-error.tsx",
+];
+
+const SRC = join(__dirname, "..");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      return name === "testing" ? [] : sourceFiles(path);
+    }
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+function hapticKinds(path: string): Kind[] {
+  const found = readFileSync(path, "utf8").matchAll(
+    /\bhaptic\.(success|warning|error|light)\b/g,
+  );
+  return [...new Set([...found].map((match) => match[1] as Kind))].sort();
+}
+
+const used = new Map(
+  sourceFiles(SRC)
+    .filter((path) => !path.endsWith(join("theme", "tokens.ts")))
+    .map((path) => [relative(SRC, path), hapticKinds(path)] as const)
+    .filter(([, kinds]) => kinds.length > 0),
+);
+
+describe("F2-13 진동 일괄 확인 (1.10 표와 코드의 진동 자리 대조)", () => {
+  it.each(Object.entries(EXPECTED))(
+    "%s: 표의 종류와 같다",
+    (file, { kinds }) => {
+      expect(used.get(file) ?? []).toEqual([...kinds].sort());
+    },
+  );
+
+  it("표에 없는 파일은 진동을 내지 않는다 (새 진동은 1.10을 보고 표에 더한다)", () => {
+    const unknown = [...used.keys()].filter(
+      (file) => !(file in EXPECTED) && !(file in IN_PROGRESS),
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  it.each(SILENT)("%s: 진동 없음 동작이라 진동을 내지 않는다", (file) => {
+    expect(used.get(file) ?? []).toEqual([]);
+  });
+
+  it("만들고 있는 파일은 표의 종류 밖을 쓰지 않는다", () => {
+    for (const [file, kinds] of Object.entries(IN_PROGRESS)) {
+      for (const kind of used.get(file) ?? []) expect(kinds).toContain(kind);
+    }
+  });
+});
