@@ -7,7 +7,9 @@ describe("F2-28 6번 · design-v2 20.9: 아이콘을 눌렀을 때의 안내", (
     [undefined, null, "not-coupang"],
     ["https://www.coupang.com/vp/products/1", "failed", "failed"],
     ["https://www.coupang.com/np/checkout", "hidden", "hidden"],
-    ["https://www.coupang.com/", null, "not-coupang"],
+    // 쿠팡 탭인데 붙었다는 알림이 없음: 새로 고쳐 달라 (20.13-1 ①)
+    ["https://www.coupang.com/", null, "needs-reload"],
+    ["https://www.coupang.com/np/search?q=x", "mounted", "needs-reload"],
   ] as const)("%s (%s) → %s", (url, status, expected) => {
     expect(activeTabStatusOf(url, status)).toBe(expected);
   });

@@ -6,6 +6,8 @@
  * - 다시 읽기가 실패했는데 보이던 목록이 있으면 목록을 두고 "새로 불러오지 못했습니다" 알림 (20.8).
  * - 늦게 온 응답이 새 응답을 덮지 않게 마지막 읽기만 반영한다.
  * - 펼침은 창 폭이 `ext.minWidth` 이상일 때만 (20.2). 좁아지면 접는다.
+ * - 품목을 누르면 서비스 워커가 그 탭을 쿠팡으로 옮긴다 (F2-29). 창이 `ext.wideWidth`보다 좁으면 옮긴 화면에서 접혀 있다 (20.2).
+ * - 결과 알림(20.7)은 서비스 워커가 기억한 하나를 받는다.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -15,10 +17,22 @@ import {
   INITIAL_PANEL_UI_STATE,
   isTabMessage,
   type PanelUiState,
+  type RemoveProductResult,
+  type ResultNotice,
+  type SaveProductResult,
   type ShoppingViewReady,
 } from "../messages.ts";
-import { canExpand } from "./layout.ts";
-import { asPanelStateResult, asShoppingViewResult } from "./panel-replies.ts";
+import { fillQuantity, quantitySelectorsFor } from "./fill-quantity.ts";
+import { canExpand, WIDE_WIDTH } from "./layout.ts";
+import {
+  asNoticeReply,
+  asOpenItemResult,
+  asPanelStateResult,
+  asPendingFillReply,
+  asRemoveProductResult,
+  asSaveProductResult,
+  asShoppingViewResult,
+} from "./panel-replies.ts";
 import { sendToBackground } from "./send-to-background.ts";
 import { useWindowWidth } from "./use-window-width.ts";
 
@@ -41,6 +55,25 @@ export type Panel = {
   saveScrollTop: (scrollTop: number) => void;
   /** 붙은 뒤 처음 그린 목록에서 한 번만 되돌릴 스크롤 위치 */
   restoreScrollTop: number | null;
+  /** 결과 알림 (20.7). 없으면 null */
+  notice: ResultNotice | null;
+  closeNotice: () => void;
+  /** 품목을 눌러 쿠팡을 연다 (F2-29) */
+  openItem: (weekStart: string, ingredientId: number) => void;
+  /** 저장한 상품이 있어도 쿠팡 검색을 연다 ("…" > 쿠팡에서 검색) */
+  openSearch: (weekStart: string, ingredientId: number) => void;
+  /** 지금 탭의 상품을 저장 (F2-38). 성공하면 결과 알림을 보이고 목록을 다시 읽는다 */
+  saveProduct: (
+    weekStart: string,
+    ingredientId: number,
+    itemName: string,
+    unitAmount: number | null,
+  ) => Promise<SaveProductResult>;
+  removeProduct: (
+    weekStart: string,
+    ingredientId: number,
+    itemName: string,
+  ) => Promise<RemoveProductResult>;
 };
 
 export function usePanel(): Panel {
@@ -48,25 +81,69 @@ export function usePanel(): Panel {
   const [view, setView] = useState<PanelView>({ kind: "loading" });
   const [readCount, setReadCount] = useState(0);
   const [restored, setRestored] = useState<number | null>(null);
+  const [notice, setNotice] = useState<ResultNotice | null>(null);
   const started = useRef(false);
+  const changedBeforeStart = useRef<Partial<PanelUiState>>({});
   const latestRead = useRef(0);
   const width = useWindowWidth();
   const tooNarrow = !canExpand(width);
 
+  /**
+   * 이 탭에 채울 일이 있으면 한 번 받아 수량 칸을 채운다 (F2-39, Q-EXT3). 목록이 붙은 직후 한 번만 부른다.
+   * 결과 알림은 서비스 워커가 만들어 준다.
+   */
+  function runPendingFill() {
+    sendToBackground({ type: "takePendingFill" }).then(async (reply) => {
+      const pending = asPendingFillReply(reply);
+      if (pending.kind === "notice") setNotice(pending.notice);
+      if (pending.kind !== "fill") return;
+      const result = await fillQuantity(pending.quantity, {
+        selectors: quantitySelectorsFor(import.meta.env.MODE),
+        timeoutMs: 5_000,
+        settleMs: 300,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      });
+      const reported = await sendToBackground({ type: "reportFill", result });
+      const notice = asNoticeReply(reported);
+      if (notice !== null) setNotice(notice);
+    });
+  }
+
+  /** 품목 열기·검색 열기. 창이 ext.wideWidth보다 좁으면 옮긴 화면에서 접혀 있게 한다 (20.2) */
+  function open(message: {
+    type: "openItem" | "openSearch";
+    weekStart: string;
+    ingredientId: number;
+  }) {
+    const collapse = window.innerWidth < WIDE_WIDTH;
+    setNotice(null);
+    sendToBackground({ ...message, collapse }).then((reply) => {
+      const result = asOpenItemResult(reply);
+      if (result.kind === "not_coupang") setNotice(result.notice);
+      // 기억한 장보기에 품목이 없거나 답이 없으면 목록을 다시 읽는다 (다시 누르면 열린다)
+      if (result.kind === "unknown_item") setReadCount((n) => n + 1);
+    });
+  }
+
   function patchUi(patch: Partial<PanelUiState>) {
+    // 기억한 상태를 받기 전에 바꾼 것(예: 붙자마자 손잡이를 누름)은 받은 상태 위에 다시 얹는다
+    if (!started.current) Object.assign(changedBeforeStart.current, patch);
     setUi((current) => ({ ...current, ...patch }));
     sendToBackground({ type: "setPanelState", patch });
   }
 
-  // 붙은 직후: 기억한 상태와 목록
+  // 붙은 직후: 기억한 상태와 목록, 그리고 채울 일 (한 번만)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 붙은 직후 한 번만 돈다. runPendingFill은 상태 setter만 쓴다
   useEffect(() => {
     let current = true;
     sendToBackground({ type: "getPanelState" }).then((reply) => {
       if (!current) return;
       const state = asPanelStateResult(reply);
       if (state !== null) {
-        setUi(state.ui);
+        setUi({ ...state.ui, ...changedBeforeStart.current });
         setRestored(state.ui.scrollTop);
+        setNotice(state.notice);
+        runPendingFill();
         if (state.cached !== null) {
           setView({ kind: "ready", data: state.cached, stale: false });
         }
@@ -152,5 +229,43 @@ export function usePanel(): Panel {
     saveScrollTop: (scrollTop) =>
       sendToBackground({ type: "setPanelState", patch: { scrollTop } }),
     restoreScrollTop: restored,
+    notice,
+    closeNotice: () => {
+      setNotice(null);
+      sendToBackground({ type: "closeNotice" });
+    },
+    openItem: (weekStart, ingredientId) =>
+      open({ type: "openItem", weekStart, ingredientId }),
+    openSearch: (weekStart, ingredientId) =>
+      open({ type: "openSearch", weekStart, ingredientId }),
+    saveProduct: async (weekStart, ingredientId, itemName, unitAmount) => {
+      const result = asSaveProductResult(
+        await sendToBackground({
+          type: "saveProduct",
+          weekStart,
+          ingredientId,
+          unitAmount,
+        }),
+      );
+      if (result.kind === "saved") {
+        setNotice({ kind: "product_saved", itemName });
+        setReadCount((n) => n + 1);
+      }
+      return result;
+    },
+    removeProduct: async (weekStart, ingredientId, itemName) => {
+      const result = asRemoveProductResult(
+        await sendToBackground({
+          type: "removeProduct",
+          weekStart,
+          ingredientId,
+        }),
+      );
+      if (result.kind === "removed") {
+        setNotice({ kind: "product_removed", itemName });
+        setReadCount((n) => n + 1);
+      }
+      return result;
+    },
   };
 }

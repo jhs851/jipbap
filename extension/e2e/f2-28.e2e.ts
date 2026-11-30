@@ -1,5 +1,4 @@
 /// <reference types="chrome" />
-import type { Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
 import { formatPurchase } from "../src/content/shopping-format.ts";
@@ -9,28 +8,12 @@ import {
   REMOVES_UNKNOWN_PATH,
   test,
 } from "./extension-test.ts";
+import { handle, openPanel, panel, week } from "./locators.ts";
 
 /**
  * F2-28 쿠팡 확장 뼈대와 목록 읽기 (design-v2 20장). 서버의 오늘은 2026-12-06(일)이다 (playwright.config.ts).
  * 쿠팡은 가짜 페이지다 (e2e/extension-test.ts). 진짜 쿠팡에서 볼 것(2·5·6번의 실제 화면)은 심바 PC 확인 기록으로 한다.
  */
-
-type WeekSpec = Parameters<typeof insertE2eWeekPlan>[0];
-
-// e2e/f06-shopping-list.e2e.ts의 2026-11-30 주와 같은 식단 (목살 510 g, 두부 1.5모 → 2모, 계란 4개 → 10구 1판).
-const DAYS: WeekSpec["days"] = {
-  mon: ["제육볶음 + 밥", "셰이크 2스쿱 + 바나나", "연어 구이 + 밥"],
-  tue: ["돼지 목살 구이 + 밥", "셰이크 2스쿱 + 바나나", "소고기 등심 + 밥"],
-  wed: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "차돌박이 숙주볶음 + 밥"],
-  thu: ["소고기 안심 + 밥", "셰이크 2스쿱 + 바나나", "eat_out"],
-  fri: ["소고기 등심 + 밥", "셰이크 2스쿱 + 사과", "skip"],
-  sat: ["차돌박이 숙주볶음 + 밥", "셰이크 2스쿱 + 바나나", "소고기 등심 + 밥"],
-  sun: ["cheat", "셰이크 1스쿱 + 바나나", "eat_out"],
-};
-
-function week(weekStart: string, status: WeekSpec["status"]): WeekSpec {
-  return { weekStart, status, days: DAYS };
-}
 
 async function readShoppingList(weekStart: string) {
   const response = await fetch(
@@ -39,19 +22,6 @@ async function readShoppingList(weekStart: string) {
   const body = (await response.json()) as ShoppingListSuccess;
   if (body.view.list === null) throw new Error(`${weekStart} 주에 목록이 없다`);
   return body.view.list.categories.flatMap((category) => category.items);
-}
-
-function handle(page: Page) {
-  return page.getByRole("button", { name: /^장보기 목록 펼치기/ });
-}
-
-function panel(page: Page) {
-  return page.getByRole("complementary", { name: "집밥 장보기 목록" });
-}
-
-async function openPanel(page: Page) {
-  await handle(page).click();
-  await expect(panel(page)).toBeVisible();
 }
 
 test.beforeEach(async () => {

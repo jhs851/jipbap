@@ -27,7 +27,42 @@ export type ShoppingViewReady = {
   view: ShoppingListView;
   /** 오늘이 속한 주의 월요일 (주 넘기기의 기준). */
   thisWeekStart: string;
+  /** 이 PC에서 이 주에 확장 목록으로 쿠팡을 연 품목 (design-v2 20.5 "열어봄"). 서비스 워커가 답할 때마다 채운다 */
+  opened: number[];
 };
+
+/**
+ * 결과 알림 (design-v2 20.7). 서비스 워커가 기억해, 쿠팡 안에서 다른 화면으로 옮겨도 한 번은 남는다.
+ * 글은 콘텐츠 스크립트가 만든다 (src/content/notice-text.ts). F2-38·F2-39의 결과는 그 티켓에서 더한다.
+ */
+export type ResultNotice =
+  /** 여는 주소가 쿠팡이 아니라 열지 않음 (20.7) */
+  | { kind: "not_coupang"; itemName: string }
+  /** 상품 저장 (20.6) */
+  | { kind: "product_saved"; itemName: string }
+  /** 저장한 상품 지움 (20.6) */
+  | { kind: "product_removed"; itemName: string }
+  /** 수량을 채움 (20.7, F2-39) */
+  | { kind: "fill_done"; itemName: string; quantity: number }
+  /** 수량 칸을 찾지 못함 (품절·로그아웃·쿠팡 화면 바뀜을 가르지 못한다) */
+  | { kind: "fill_not_found"; itemName: string; quantity: number }
+  /** 넣었는데 다시 읽으니 다른 값 */
+  | { kind: "fill_mismatch"; itemName: string; quantity: number }
+  /** 채울 일을 받지 못함 (시간 초과 등) */
+  | { kind: "fill_failed"; itemName: string; quantity: number }
+  /** 옮긴 뒤 탭 주소가 저장한 상품 화면이 아님 (상품이 내려감 등). 검색으로 가는 길을 함께 보인다 */
+  | { kind: "product_not_opened"; itemName: string; ingredientId: number };
+
+/** 수량 칸 채우기 결과 (F2-39, src/content/fill-quantity.ts) */
+export type FillResult = "filled" | "not_found" | "mismatch";
+
+/** takePendingFill의 답 */
+export type PendingFillReply =
+  /** 이 탭에 채울 일이 없다 (심바가 직접 연 화면, 새로 고침, 화면 안 이동: Q-EXT3) */
+  | { kind: "none" }
+  | { kind: "fill"; quantity: number }
+  /** 채울 일이 있었지만 채우지 않는다 (결과 알림이 함께 온다) */
+  | { kind: "notice"; notice: ResultNotice };
 
 export type ShoppingViewResult =
   | ShoppingViewReady
@@ -44,7 +79,42 @@ export type ContentMessage =
   /** 펼침·보던 주·스크롤과, 그 주의 마지막으로 읽은 장보기 (없으면 null). */
   | { type: "getPanelState" }
   | { type: "setPanelState"; patch: Partial<PanelUiState> }
-  | { type: "reportMount"; status: MountStatus };
+  | { type: "reportMount"; status: MountStatus }
+  /**
+   * 품목을 눌러 쿠팡을 연다 (F2-29, design-v2 20.4). 주소는 보내지 않는다: 서비스 워커가 기억한 그 주의 장보기에서 찾는다.
+   * collapse: 창이 `ext.wideWidth`보다 좁아 옮긴 화면에서 목록을 접어 둘지 (20.2)
+   */
+  | {
+      type: "openItem";
+      weekStart: string;
+      ingredientId: number;
+      collapse: boolean;
+    }
+  /** 결과 알림 닫기 (× 단추) */
+  | { type: "closeNotice" }
+  /**
+   * 지금 탭의 쿠팡 상품을 그 품목에 저장 (F2-38, Q-EXT4). 주소는 보내지 않는다: 서비스 워커가 탭 주소를 쓴다.
+   * unitAmount: 1개에 든 양 (단위가 없는 재료는 null). weekStart는 품목 이름을 찾고 저장 뒤 다시 읽을 주
+   */
+  | {
+      type: "saveProduct";
+      weekStart: string;
+      ingredientId: number;
+      unitAmount: number | null;
+    }
+  /** 저장한 상품 지우기 (F2-38) */
+  | { type: "removeProduct"; weekStart: string; ingredientId: number }
+  /** 이 탭에 채울 일을 한 번 받아 간다 (받으면 지워진다, F2-39·Q-EXT3) */
+  | { type: "takePendingFill" }
+  /** 채우기 결과를 알린다. 답으로 결과 알림이 온다 */
+  | { type: "reportFill"; result: FillResult }
+  /** 저장한 상품이 있어도 쿠팡 검색을 연다 ("…" 메뉴의 "쿠팡에서 검색", 20.6) */
+  | {
+      type: "openSearch";
+      weekStart: string;
+      ingredientId: number;
+      collapse: boolean;
+    };
 
 /** 팝업(확장 화면) → 서비스 워커 */
 export type PopupMessage = { type: "getActiveTabStatus" };
@@ -55,16 +125,55 @@ export type TabMessage = { type: "toggleExpanded" };
 export type PanelStateResult = {
   ui: PanelUiState;
   cached: ShoppingViewReady | null;
+  /** 이 화면에서 보일 결과 알림 (없으면 null) */
+  notice: ResultNotice | null;
 };
 
-/** 팝업이 보일 안내 (design-v2 20.9). */
-export type ActiveTabStatus = "failed" | "hidden" | "not-coupang";
+/** saveProduct의 답. 성공하면 결과 알림이 함께 생긴다 */
+export type SaveProductResult =
+  | { kind: "saved" }
+  | { kind: "rejected"; reason: "invalid_product_url" | "invalid_unit_amount" }
+  | { kind: "unexpected" };
+
+export type RemoveProductResult = { kind: "removed" } | { kind: "unexpected" };
+
+/** openItem·openSearch의 답 */
+export type OpenItemResult =
+  | { kind: "opened" }
+  /** 여는 주소가 쿠팡이 아니라 열지 않았다 (결과 알림이 함께 생긴다) */
+  | { kind: "not_coupang"; notice: ResultNotice }
+  /** 기억한 장보기에 그 품목이 없다 (목록을 다시 읽는다) */
+  | { kind: "unknown_item" };
+
+/**
+ * 팝업이 보일 안내 (design-v2 20.9, 20.13-1 ①).
+ * needs-reload: 쿠팡 탭인데 목록이 붙었다는 알림이 없다 (확장을 켜기 전에 연 탭, 확장을 다시 읽어 들인 뒤의 탭).
+ */
+export type ActiveTabStatus =
+  | "failed"
+  | "hidden"
+  | "needs-reload"
+  | "not-coupang";
+
+export type ActiveTabReply = { status: ActiveTabStatus; tabId: number | null };
 
 const WEEK_START_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MOUNT_STATUSES: readonly MountStatus[] = ["mounted", "failed", "hidden"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 정해진 칸 말고 다른 칸이 있으면 받지 않는다 (예: 품목 열기에 주소를 끼워 보내기) */
+function hasOnlyKeys(
+  value: Record<string, unknown>,
+  keys: readonly string[],
+): boolean {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+function isIngredientId(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 function isWeekStartString(value: unknown): value is string {
@@ -117,6 +226,63 @@ export function parseContentMessage(value: unknown): ContentMessage | null {
     case "reportMount":
       return MOUNT_STATUSES.includes(value.status as MountStatus)
         ? { type: "reportMount", status: value.status as MountStatus }
+        : null;
+    case "openItem":
+    case "openSearch":
+      return hasOnlyKeys(value, [
+        "type",
+        "weekStart",
+        "ingredientId",
+        "collapse",
+      ]) &&
+        isWeekStartString(value.weekStart) &&
+        isIngredientId(value.ingredientId) &&
+        typeof value.collapse === "boolean"
+        ? {
+            type: value.type,
+            weekStart: value.weekStart,
+            ingredientId: value.ingredientId,
+            collapse: value.collapse,
+          }
+        : null;
+    case "closeNotice":
+      return { type: "closeNotice" };
+    case "saveProduct":
+      return hasOnlyKeys(value, [
+        "type",
+        "weekStart",
+        "ingredientId",
+        "unitAmount",
+      ]) &&
+        isWeekStartString(value.weekStart) &&
+        isIngredientId(value.ingredientId) &&
+        (value.unitAmount === null ||
+          (typeof value.unitAmount === "number" &&
+            Number.isFinite(value.unitAmount)))
+        ? {
+            type: "saveProduct",
+            weekStart: value.weekStart,
+            ingredientId: value.ingredientId,
+            unitAmount: value.unitAmount as number | null,
+          }
+        : null;
+    case "takePendingFill":
+      return { type: "takePendingFill" };
+    case "reportFill":
+      return value.result === "filled" ||
+        value.result === "not_found" ||
+        value.result === "mismatch"
+        ? { type: "reportFill", result: value.result }
+        : null;
+    case "removeProduct":
+      return hasOnlyKeys(value, ["type", "weekStart", "ingredientId"]) &&
+        isWeekStartString(value.weekStart) &&
+        isIngredientId(value.ingredientId)
+        ? {
+            type: "removeProduct",
+            weekStart: value.weekStart,
+            ingredientId: value.ingredientId,
+          }
         : null;
     default:
       return null;

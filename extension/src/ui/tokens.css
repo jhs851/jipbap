@@ -45,6 +45,8 @@
   --jipbap-radius-panel: 16px;
   --jipbap-radius-box: 12px;
   --jipbap-radius-control: 8px;
+  /* 저장 칸의 숫자 칸 (20.6) */
+  --jipbap-amount-input-width: 120px;
   --jipbap-duration-slide: 200ms;
   --jipbap-duration-hover: 150ms;
 
@@ -60,4 +62,6 @@
   --jipbap-small-line: 18px;
   --jipbap-tiny-size: 12px;
   --jipbap-tiny-line: 16px;
+  /* "…" 메뉴 항목과 저장 칸 라벨 (20.6의 14px). 20.10의 글자 단계 밖이라 따로 둔다 */
+  --jipbap-menu-size: 14px;
 }

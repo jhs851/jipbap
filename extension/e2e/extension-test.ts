@@ -14,6 +14,7 @@ import {
  * - `https://www.coupang.com/**` 요청은 전부 e2e/fixtures/의 가짜 페이지로 돌려준다. **진짜 쿠팡에 닿는 요청은 없다.**
  *   가짜 페이지는 엄한 CSP(`default-src 'self'`)를 단다: 그림자 DOM 스타일이 그래도 먹는지 (stack-v2 E.8 확인 실험과 같은 조건).
  * - 주소 `/np/e2e-removes-unknown`은 끼워 넣은 목록을 계속 지우는 페이지다 (F2-28 6번 재현).
+ * - `/vp/products/…`는 수량 칸(처음 값 3)이 있는 상품 페이지다. 다만 777은 수량 칸이 없고, 404는 첫 화면으로 넘긴다.
  */
 const EXTENSION_DIR = fileURLToPath(
   new URL("../.output/chrome-mv3-e2e", import.meta.url),
@@ -25,6 +26,10 @@ function fixture(name: string): string {
 
 export const API_BASE_URL = "http://127.0.0.1:3100";
 export const REMOVES_UNKNOWN_PATH = "/np/e2e-removes-unknown";
+/** 수량 칸이 없는 상품 화면 (품절·로그아웃·쿠팡 화면 바뀜 흉내) */
+export const PRODUCT_WITHOUT_QUANTITY_PATH = "/vp/products/777";
+/** 쿠팡이 첫 화면으로 넘기는 상품 (상품이 내려감 흉내) */
+export const PRODUCT_GONE_PATH = "/vp/products/404";
 
 type Fixtures = { context: BrowserContext; serviceWorker: Worker };
 
@@ -49,15 +54,24 @@ export const test = base.extend<Fixtures>({
           body: fixture("remove-unknown.js"),
         });
       }
+      if (pathname === PRODUCT_GONE_PATH) {
+        return route.fulfill({
+          status: 302,
+          headers: { Location: "https://www.coupang.com/" },
+        });
+      }
+      const page =
+        pathname === REMOVES_UNKNOWN_PATH
+          ? "coupang-removes-unknown.html"
+          : pathname.startsWith("/vp/products/") &&
+              pathname !== PRODUCT_WITHOUT_QUANTITY_PATH
+            ? "coupang-product-page.html"
+            : "coupang-page.html";
       return route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
         headers: { "Content-Security-Policy": "default-src 'self'" },
-        body: fixture(
-          pathname === REMOVES_UNKNOWN_PATH
-            ? "coupang-removes-unknown.html"
-            : "coupang-page.html",
-        ),
+        body: fixture(page),
       });
     });
     await use(context);

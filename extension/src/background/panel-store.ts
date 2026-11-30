@@ -9,6 +9,7 @@ import {
   INITIAL_PANEL_UI_STATE,
   type MountStatus,
   type PanelUiState,
+  type ResultNotice,
   type ShoppingViewReady,
 } from "../messages.ts";
 
@@ -70,4 +71,144 @@ export async function writeTabStatus(
   } else {
     await browser.storage.session.set({ [tabKey(tabId)]: status });
   }
+}
+
+// ---- 주마다 마지막 장보기 (품목을 열 때 주소를 여기서 찾는다. 콘텐츠 스크립트가 보낸 주소는 믿지 않는다) ----
+
+function weekViewKey(weekStart: string): string {
+  return `week:${weekStart}`;
+}
+
+export async function writeWeekView(view: ShoppingViewReady): Promise<void> {
+  await browser.storage.session.set({
+    [weekViewKey(view.view.weekStart)]: view,
+  });
+}
+
+export async function readWeekView(
+  weekStart: string,
+): Promise<ShoppingViewReady | null> {
+  const key = weekViewKey(weekStart);
+  const stored = await browser.storage.session.get(key);
+  return (stored[key] as ShoppingViewReady | undefined) ?? null;
+}
+
+// ---- 열어봄 (design-v2 20.5): 이 PC의 Chrome에만(storage.local), 주마다 따로, 한국 날짜가 바뀌면 모두 지운다 ----
+
+const OPENED_KEY = "opened";
+
+type OpenedStore = { date: string; weeks: Record<string, number[]> };
+
+async function readOpenedStore(today: string): Promise<OpenedStore> {
+  const stored = await browser.storage.local.get(OPENED_KEY);
+  const value = stored[OPENED_KEY] as OpenedStore | undefined;
+  if (value === undefined || value.date !== today) {
+    const fresh: OpenedStore = { date: today, weeks: {} };
+    await browser.storage.local.set({ [OPENED_KEY]: fresh });
+    return fresh;
+  }
+  return value;
+}
+
+/** today는 서버의 오늘(장보기 응답의 today). 날짜가 바뀌었으면 지우고 빈 목록이다 */
+export async function readOpened(
+  today: string,
+  weekStart: string,
+): Promise<number[]> {
+  return (await readOpenedStore(today)).weeks[weekStart] ?? [];
+}
+
+export async function markOpened(
+  today: string,
+  weekStart: string,
+  ingredientId: number,
+): Promise<void> {
+  const store = await readOpenedStore(today);
+  const before = store.weeks[weekStart] ?? [];
+  if (before.includes(ingredientId)) return;
+  store.weeks[weekStart] = [...before, ingredientId];
+  await browser.storage.local.set({ [OPENED_KEY]: store });
+}
+
+// ---- 결과 알림 (design-v2 20.7): 하나만. 생긴 화면과 그 다음 화면까지 보이고, 그 다음 옮김에서 사라진다 ----
+
+const NOTICE_KEY = "notice";
+
+type StoredNotice = { notice: ResultNotice; mountsLeft: number };
+
+export async function writeNotice(notice: ResultNotice | null): Promise<void> {
+  if (notice === null) {
+    await browser.storage.session.remove(NOTICE_KEY);
+  } else {
+    const stored: StoredNotice = { notice, mountsLeft: 1 };
+    await browser.storage.session.set({ [NOTICE_KEY]: stored });
+  }
+}
+
+/** 새 화면에 목록이 붙을 때 부른다. 남은 횟수를 하나 쓰고 알림을 준다 */
+export async function takeNoticeForMount(): Promise<ResultNotice | null> {
+  const stored = (await browser.storage.session.get(NOTICE_KEY))[NOTICE_KEY] as
+    | StoredNotice
+    | undefined;
+  if (stored === undefined) return null;
+  if (stored.mountsLeft <= 0) {
+    await browser.storage.session.remove(NOTICE_KEY);
+    return null;
+  }
+  await browser.storage.session.set({
+    [NOTICE_KEY]: { ...stored, mountsLeft: stored.mountsLeft - 1 },
+  });
+  return stored.notice;
+}
+
+// ---- 채울 일 (F2-39, Q-EXT3): 품목을 눌러 연 그 탭에서 한 번만 ----
+
+const PENDING_FILL_KEY = "pendingFill";
+const FILL_IN_PROGRESS_KEY = "fillInProgress";
+
+export type PendingFill = {
+  tabId: number;
+  ingredientId: number;
+  itemName: string;
+  quantity: number;
+  /** 저장한 상품 주소 (서버가 맞춘 모양) */
+  productUrl: string;
+  createdAt: number;
+};
+
+/** 새로 적으면 앞의 채울 일은 버린다 (다른 품목을 누름) */
+export async function writePendingFill(
+  pending: PendingFill | null,
+): Promise<void> {
+  if (pending === null) await browser.storage.session.remove(PENDING_FILL_KEY);
+  else await browser.storage.session.set({ [PENDING_FILL_KEY]: pending });
+}
+
+/** 그 탭의 채울 일을 꺼내고 지운다 (한 번만) */
+export async function takePendingFill(
+  tabId: number,
+): Promise<PendingFill | null> {
+  const stored = (await browser.storage.session.get(PENDING_FILL_KEY))[
+    PENDING_FILL_KEY
+  ] as PendingFill | undefined;
+  if (stored === undefined || stored.tabId !== tabId) return null;
+  await browser.storage.session.remove(PENDING_FILL_KEY);
+  return stored;
+}
+
+/** 꺼낸 채울 일: 콘텐츠 스크립트가 결과를 알릴 때까지 둔다 (알림 글의 품목 이름과 수량) */
+export async function writeFillInProgress(
+  fill: PendingFill | null,
+): Promise<void> {
+  if (fill === null) await browser.storage.session.remove(FILL_IN_PROGRESS_KEY);
+  else await browser.storage.session.set({ [FILL_IN_PROGRESS_KEY]: fill });
+}
+
+export async function readFillInProgress(
+  tabId: number,
+): Promise<PendingFill | null> {
+  const stored = (await browser.storage.session.get(FILL_IN_PROGRESS_KEY))[
+    FILL_IN_PROGRESS_KEY
+  ] as PendingFill | undefined;
+  return stored !== undefined && stored.tabId === tabId ? stored : null;
 }

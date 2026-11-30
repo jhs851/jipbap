@@ -1,7 +1,9 @@
 import { type Ref, useEffect, useRef, useState } from "react";
+import { type ActiveRow, ItemActionsContext } from "./item-actions-context.ts";
 import { PanelHead } from "./panel-head.tsx";
 import { PanelMessage } from "./panel-message.tsx";
 import { PanelSkeleton } from "./panel-skeleton.tsx";
+import { ResultNotice } from "./result-notice.tsx";
 import { seoulWeekStart } from "./seoul-week-start.ts";
 import {
   formatCounts,
@@ -10,7 +12,10 @@ import {
   formatWeekRange,
 } from "./shopping-format.ts";
 import { ShoppingListContent } from "./shopping-list-content.tsx";
-import { summarizeShoppingList } from "./shopping-summary.ts";
+import {
+  type ShoppingSummary,
+  summarizeShoppingList,
+} from "./shopping-summary.ts";
 import { StaleNotice } from "./stale-notice.tsx";
 import type { Panel } from "./use-panel.ts";
 import { WeekRow } from "./week-row.tsx";
@@ -21,6 +26,14 @@ type Props = {
   onCollapse: () => void;
   collapseRef?: Ref<HTMLButtonElement>;
 };
+
+function itemNameOf(summary: ShoppingSummary, ingredientId: number): string {
+  for (const category of summary.categories) {
+    const item = category.items.find((i) => i.ingredientId === ingredientId);
+    if (item !== undefined) return item.name;
+  }
+  return "";
+}
 
 /** 읽기 전에 주 줄에 보일 주 (design-v2 20.8: 날짜는 오늘로 계산한 주) */
 function weekWhileLoading(panel: Panel): { weekStart: string; line: string } {
@@ -48,6 +61,8 @@ export function ShoppingPanel({
   const { view } = panel;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [staleDismissed, setStaleDismissed] = useState(false);
+  // "…" 메뉴·저장 칸·지우기 확인은 판 전체에서 한 번에 하나 (20.6)
+  const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restoredOnce = useRef(false);
 
@@ -96,6 +111,15 @@ export function ShoppingPanel({
       onKeyDown={(event) => {
         if (event.key === "Escape") onCollapse();
       }}
+      onPointerDown={(event) => {
+        // 열린 메뉴는 판 안의 바깥을 누르면 닫힌다 (20.6). 쿠팡 페이지의 누르기는 지켜보지 않는다.
+        if (
+          activeRow?.mode === "menu" &&
+          !(event.target as Element).closest(".menu, .more-button")
+        ) {
+          setActiveRow(null);
+        }
+      }}
     >
       <PanelHead onCollapse={onCollapse} collapseRef={collapseRef} />
       <WeekRow
@@ -110,6 +134,14 @@ export function ShoppingPanel({
         <StaleNotice
           onRetry={panel.reload}
           onDismiss={() => setStaleDismissed(true)}
+        />
+      ) : panel.notice !== null ? (
+        <ResultNotice
+          notice={panel.notice}
+          onClose={panel.closeNotice}
+          onSearch={(ingredientId) =>
+            panel.openSearch(week.weekStart, ingredientId)
+          }
         />
       ) : null}
       <div className="scroll" ref={scrollRef} onScroll={onScroll}>
@@ -135,7 +167,35 @@ export function ShoppingPanel({
             body="앱에서 식단을 확정하면 장보기 목록이 만들어집니다."
           />
         ) : null}
-        {summary !== null ? <ShoppingListContent summary={summary} /> : null}
+        {summary !== null && view.kind === "ready" ? (
+          <ItemActionsContext.Provider
+            value={{
+              weekStart: view.data.view.weekStart,
+              opened: view.data.opened,
+              active: activeRow,
+              setActive: setActiveRow,
+              openItem: (ingredientId) =>
+                panel.openItem(view.data.view.weekStart, ingredientId),
+              openSearch: (ingredientId) =>
+                panel.openSearch(view.data.view.weekStart, ingredientId),
+              saveProduct: (ingredientId, unitAmount) =>
+                panel.saveProduct(
+                  view.data.view.weekStart,
+                  ingredientId,
+                  itemNameOf(summary, ingredientId),
+                  unitAmount,
+                ),
+              removeProduct: (ingredientId) =>
+                panel.removeProduct(
+                  view.data.view.weekStart,
+                  ingredientId,
+                  itemNameOf(summary, ingredientId),
+                ),
+            }}
+          >
+            <ShoppingListContent summary={summary} />
+          </ItemActionsContext.Provider>
+        ) : null}
       </div>
     </aside>
   );

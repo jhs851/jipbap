@@ -1,49 +1,67 @@
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
-import type { ActiveTabStatus, PopupMessage } from "../messages.ts";
+import type {
+  ActiveTabReply,
+  ActiveTabStatus,
+  PopupMessage,
+} from "../messages.ts";
 import { COUPANG_HOME_URL, popupContentFor } from "./popup-content.ts";
 
 const STATUSES: readonly ActiveTabStatus[] = [
   "failed",
   "hidden",
+  "needs-reload",
   "not-coupang",
 ];
 
-function isActiveTabStatus(value: unknown): value is ActiveTabStatus {
-  return STATUSES.includes(value as ActiveTabStatus);
+function asActiveTabReply(value: unknown): ActiveTabReply {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "status" in value &&
+    STATUSES.includes(value.status as ActiveTabStatus)
+  ) {
+    return value as ActiveTabReply;
+  }
+  return { status: "not-coupang", tabId: null };
 }
 
-/** 작은 창 (design-v2 20.9): 제목, 본문, (쿠팡이 아닌 탭이면) 쿠팡 열기. 서비스 워커에 지금 탭의 상태를 묻는다 */
+/**
+ * 작은 창 (design-v2 20.9, 20.13-1 ①): 제목, 본문, 주 버튼(쿠팡 열기 / 새로 고치기).
+ * 서비스 워커에 지금 탭의 상태를 묻는다.
+ */
 export function PopupApp() {
-  const [status, setStatus] = useState<ActiveTabStatus | null>(null);
+  const [reply, setReply] = useState<ActiveTabReply | null>(null);
 
   useEffect(() => {
     const message: PopupMessage = { type: "getActiveTabStatus" };
     browser.runtime.sendMessage(message).then(
-      (reply: unknown) =>
-        setStatus(isActiveTabStatus(reply) ? reply : "not-coupang"),
-      () => setStatus("not-coupang"),
+      (value: unknown) => setReply(asActiveTabReply(value)),
+      () => setReply({ status: "not-coupang", tabId: null }),
     );
   }, []);
 
-  if (status === null) return null;
-  const content = popupContentFor(status);
+  if (reply === null) return null;
+  const content = popupContentFor(reply.status);
+
+  function act() {
+    if (content.action === "open-coupang") {
+      browser.tabs.create({ url: COUPANG_HOME_URL });
+    } else if (content.action === "reload-tab" && reply?.tabId != null) {
+      browser.tabs.reload(reply.tabId);
+    }
+    window.close();
+  }
+
   return (
     <main className="popup">
       <h1 className="popup-title">{content.title}</h1>
       <p className="popup-body">{content.body}</p>
-      {content.openCoupang ? (
-        <button
-          type="button"
-          className="popup-button"
-          onClick={() => {
-            browser.tabs.create({ url: COUPANG_HOME_URL });
-            window.close();
-          }}
-        >
-          쿠팡 열기
+      {content.action === null ? null : (
+        <button type="button" className="popup-button" onClick={act}>
+          {content.action === "open-coupang" ? "쿠팡 열기" : "새로 고치기"}
         </button>
-      ) : null}
+      )}
     </main>
   );
 }

@@ -13,6 +13,12 @@ import { readE2eServerEnv } from "../db/e2e/server-env.ts";
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+/**
+ * 서버(Next)와 E2E DB를 띄울 저장소 폴더. 보통은 이 저장소다.
+ * 다른 역할이 작업 중인 코드 때문에 지금 작업 트리의 `next build`가 깨져 있으면, 커밋된 코드를 꺼낸 git worktree 폴더를 준다
+ * (예: `JIPBAP_E2E_SERVER_ROOT=<worktree> pnpm --filter extension e2e`). 확장 자체는 이 폴더에서 빌드한다.
+ */
+const SERVER_ROOT = process.env.JIPBAP_E2E_SERVER_ROOT ?? REPO_ROOT;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,13 +37,13 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm e2e:db",
-      cwd: REPO_ROOT,
+      cwd: SERVER_ROOT,
       port: LOCAL_E2E_PORT,
       reuseExistingServer: false,
     },
     {
       command: `pnpm build && pnpm start --port ${PORT}`,
-      cwd: REPO_ROOT,
+      cwd: SERVER_ROOT,
       url: BASE_URL,
       reuseExistingServer: false,
       timeout: 180_000,

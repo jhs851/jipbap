@@ -22,6 +22,10 @@ export default defineBackground(() => {
       fetch: (...args) => fetch(...args),
       setTabMountStatus,
       getActiveTabStatus,
+      navigateTab: async (tabId, url) => {
+        await browser.tabs.update(tabId, { url });
+      },
+      now: () => Date.now(),
     }).then(
       (result) => sendResponse(result),
       () => sendResponse(null),

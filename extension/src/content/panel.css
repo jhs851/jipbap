@@ -88,6 +88,9 @@ button:focus-visible {
 .bubble {
   position: relative;
   max-width: 280px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--jipbap-space-xxs);
   padding: var(--jipbap-space-sm);
   background: var(--jipbap-surface);
   border: 1px solid var(--jipbap-line);
@@ -95,6 +98,10 @@ button:focus-visible {
   box-shadow: var(--jipbap-panel-shadow);
   font-size: var(--jipbap-small-size);
   line-height: var(--jipbap-small-line);
+}
+
+.bubble-text {
+  flex: 1;
 }
 
 .bubble::after {
@@ -230,6 +237,18 @@ button:focus-visible {
   flex: none;
 }
 
+.notice-ok {
+  background: var(--jipbap-ok-bg);
+  border-color: var(--jipbap-ok);
+  color: var(--jipbap-ok);
+}
+
+.notice-warn {
+  background: var(--jipbap-warn-bg);
+  border-color: var(--jipbap-warn);
+  color: var(--jipbap-warn);
+}
+
 .notice-danger {
   background: var(--jipbap-danger-bg);
   border-color: var(--jipbap-danger);
@@ -240,11 +259,26 @@ button:focus-visible {
   flex: 1;
 }
 
-.notice-close {
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
+/* 결과 알림·말풍선의 닫기: 아이콘 16, 누르는 영역 32 × 32 (design-v2 20.13-1). 상자 안쪽 여백 안으로 당겨 둔다 */
+.close-button {
+  width: 32px;
+  height: 32px;
+  margin: calc(-1 * var(--jipbap-space-xs)) calc(-1 * var(--jipbap-space-xs)) 0
+    0;
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--jipbap-radius-control);
+}
+
+.notice-actions {
+  display: flex;
+  gap: var(--jipbap-space-sm);
+}
+
+.notice-howto {
+  margin-top: var(--jipbap-space-xxs);
 }
 
 .text-button {
@@ -286,9 +320,55 @@ button:focus-visible {
 /* ---- 품목 줄 (20.4) ---- */
 
 .item {
+  position: relative;
+  border-bottom: 1px solid var(--jipbap-line);
+}
+
+/* 줄: 누르는 부분 + 오른쪽 끝 "…" (20.4: 안쪽 오른쪽 8) */
+.item-row {
+  display: flex;
+  align-items: flex-start;
+  padding-right: var(--jipbap-space-xs);
+}
+
+.more-button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-top: var(--jipbap-space-xs);
+  border-radius: var(--jipbap-radius-control);
+  color: var(--jipbap-ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--jipbap-duration-hover);
+}
+
+.more-button:hover {
+  background: var(--jipbap-canvas);
+}
+
+/* 줄 전체가 누르는 단추 (20.4): 올리면 canvas, 누르는 동안 surfaceMuted, 초점은 안쪽 2px accent 테두리 */
+.item-button {
+  display: block;
+  flex: 1;
+  min-width: 0;
   min-height: 56px;
   padding: 10px var(--jipbap-space-xs) 10px var(--jipbap-space-md);
-  border-bottom: 1px solid var(--jipbap-line);
+  text-align: left;
+  transition: background var(--jipbap-duration-hover);
+}
+
+.item-button:hover {
+  background: var(--jipbap-canvas);
+}
+
+.item-button:active {
+  background: var(--jipbap-surface-muted);
+}
+
+.item-button:focus-visible {
+  outline-offset: -2px;
 }
 
 .item-first {
@@ -319,11 +399,21 @@ button:focus-visible {
 }
 
 .item-second {
+  display: block;
   margin-top: var(--jipbap-space-xxs);
   font-size: var(--jipbap-small-size);
   line-height: var(--jipbap-small-line);
   color: var(--jipbap-ink-muted);
   overflow-wrap: anywhere;
+}
+
+/* 열어봄 (20.5): 둘째 줄 끝에 8 띄워 체크 아이콘 12 + 글 13px ok */
+.opened {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jipbap-space-xxs);
+  margin-left: var(--jipbap-space-xs);
+  color: var(--jipbap-ok);
 }
 
 /* ---- 집에 있음 (20.3 7번, 20.4) ---- */
@@ -436,4 +526,224 @@ button:focus-visible {
   .skeleton-row {
     animation: none;
   }
+}
+
+/* ---- "…" 메뉴 (20.6): 그 줄 아래로 펼쳐지는 흰 상자 ---- */
+
+.menu {
+  position: absolute;
+  right: var(--jipbap-space-xs);
+  top: calc(100% - var(--jipbap-space-xs));
+  z-index: 1;
+  min-width: 240px;
+  padding: var(--jipbap-space-xxs) 0;
+  background: var(--jipbap-surface);
+  border: 1px solid var(--jipbap-line);
+  border-radius: var(--jipbap-radius-box);
+  box-shadow: var(--jipbap-panel-shadow);
+}
+
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--jipbap-space-sm);
+  text-align: left;
+  font-size: var(--jipbap-menu-size);
+  line-height: var(--jipbap-body-line);
+  transition: background var(--jipbap-duration-hover);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--jipbap-canvas);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-item[aria-disabled="true"] {
+  color: var(--jipbap-ink-disabled);
+  cursor: default;
+  padding-bottom: var(--jipbap-space-xxs);
+}
+
+.menu-item-reason {
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+}
+
+.menu-item-danger {
+  color: var(--jipbap-danger);
+}
+
+/* ---- 저장 칸 (20.6) ---- */
+
+.save-form {
+  margin: 0 var(--jipbap-space-md) var(--jipbap-space-sm);
+  padding: var(--jipbap-space-sm);
+  background: var(--jipbap-canvas);
+  border-radius: var(--jipbap-radius-box);
+}
+
+.save-lead {
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* 첫 줄과 둘째 줄 사이는 명세 없음: 8 */
+.save-amount-row {
+  margin-top: var(--jipbap-space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jipbap-space-xs);
+}
+
+.save-label {
+  font-size: var(--jipbap-menu-size);
+}
+
+.save-amount {
+  display: flex;
+  align-items: center;
+  gap: var(--jipbap-space-xxs);
+}
+
+.amount-input {
+  width: var(--jipbap-amount-input-width);
+  height: 36px;
+  padding: 0 var(--jipbap-space-xs);
+  font: inherit;
+  font-size: var(--jipbap-body-size);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--jipbap-ink);
+  background: var(--jipbap-surface);
+  border: 1px solid var(--jipbap-line-strong);
+  border-radius: var(--jipbap-radius-control);
+}
+
+.amount-input:focus-visible {
+  outline: 2px solid var(--jipbap-accent);
+  outline-offset: 1px;
+}
+
+.amount-input-error {
+  border-color: var(--jipbap-danger);
+}
+
+.save-unit {
+  color: var(--jipbap-ink-muted);
+}
+
+.field-error {
+  margin-top: var(--jipbap-space-xxs);
+  display: flex;
+  align-items: center;
+  gap: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-danger);
+}
+
+.save-help {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+.save-buttons {
+  margin-top: var(--jipbap-space-sm);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--jipbap-space-xs);
+}
+
+.small-button {
+  height: 32px;
+  padding: 0 var(--jipbap-space-sm);
+  border-radius: var(--jipbap-radius-control);
+  background: var(--jipbap-surface-muted);
+  color: var(--jipbap-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jipbap-space-xxs);
+}
+
+.primary-small {
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  font-weight: 600;
+}
+
+.small-button:disabled {
+  cursor: default;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: jipbap-spin 0.8s linear infinite;
+}
+
+@keyframes jipbap-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* 저장 칸·지우기 확인 안의 실패 알림. 글자 크기는 명세 없음: 칸 아래 오류 문구와 같은 12 */
+.form-error {
+  margin-top: var(--jipbap-space-xs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-danger);
+}
+
+/* ---- 지우기 확인 줄 (20.6): 둘째 줄 자리 ---- */
+
+.remove-confirm {
+  padding: 0 var(--jipbap-space-xs) 10px var(--jipbap-space-md);
+  margin-top: calc(-1 * var(--jipbap-space-xs));
+}
+
+.remove-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+}
+
+.remove-buttons {
+  display: flex;
+  gap: var(--jipbap-space-xxs);
+}
+
+/* 작은 글자 단추. 크기는 명세 없음: 누르는 영역 높이 32, 좌우 8 */
+.small-text-button {
+  height: 32px;
+  padding: 0 var(--jipbap-space-xs);
+  border-radius: var(--jipbap-radius-control);
+  font-weight: 600;
+  color: var(--jipbap-accent);
+}
+
+.danger-text {
+  color: var(--jipbap-danger);
 }

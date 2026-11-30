@@ -5,7 +5,7 @@
  * `GET /api/today`로 이번 주를 받고, 다음 주 장보기를 읽어 `list`가 null(확정된 식단 없음)이면 이번 주를 읽는다
  * (docs/api-v2.md 5.1 끝의 "쿠팡 Chrome 확장도 이 API를 그대로 쓴다").
  * 다음 주 읽기가 실패하면 이번 주로 넘어가지 않고 오류로 둔다 (실패를 "다음 주 식단 없음"으로 오해하지 않게).
- * 주를 골랐으면(주 넘기기) 그 주만 읽는다.
+ * 주를 골랐으면(주 넘기기) 그 주만 읽는다. 열어봄(opened)은 서비스 워커가 답할 때 채운다 (handle-message.ts).
  */
 import type {
   ShoppingListSuccess,
@@ -34,7 +34,7 @@ export async function loadShoppingView(
   );
   if (first.kind !== "success") return { kind: "unexpected" };
   if (requestedWeekStart !== undefined || first.body.view.list !== null) {
-    return { kind: "ready", view: first.body.view, thisWeekStart };
+    return { kind: "ready", view: first.body.view, thisWeekStart, opened: [] };
   }
 
   const thisWeek = await requestApi<ShoppingListSuccess>(
@@ -42,5 +42,5 @@ export async function loadShoppingView(
     deps,
   );
   if (thisWeek.kind !== "success") return { kind: "unexpected" };
-  return { kind: "ready", view: thisWeek.body.view, thisWeekStart };
+  return { kind: "ready", view: thisWeek.body.view, thisWeekStart, opened: [] };
 }
