@@ -5,7 +5,7 @@ import "server-only";
  *
  * - 도구는 기존 읽기 함수의 얇은 포장이다: 식단(getWeekPlanView, B2-02), 장보기(getShoppingListViewForApp, B2-06),
  *   레시피(getRecipeListView, B2-07), 평가 이력(getMenuRatingHistory, B2-13), 기억해 둔 일정(getRememberedMeals, B2-31),
- *   설정(getSettingsView, B2-08). 값을 다시 계산하지 않고 그 결과에서 답에 필요한 칸만 골라 짧은 JSON으로 준다.
+ *   설정(getSettingsView, B2-08), 재료 영양(getRecipeFormIngredients, B2-26). 값을 다시 계산하지 않고 그 결과에서 답에 필요한 칸만 골라 짧은 JSON으로 준다.
  * - 과거 주도 읽는다 (B2-30 10번). 식단이 없는 주는 plan: null, 확정된 식단이 없는 주의 장보기는 list: null이다.
  * - 결과 글은 답 검사(domain/assistant-answer.ts)의 근거가 된다. 답의 숫자는 이 글에 있어야 한다.
  * - AI 서비스 없이 테스트가 직접 부른다 (B2-30 6번).
@@ -14,9 +14,10 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Database } from "../../db/database.ts";
+import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { isWeekStart } from "../../domain/date.ts";
 import { getMenuRatingHistory } from "../meal-rating.ts";
-import { getRecipeListView } from "../recipes.ts";
+import { getRecipeFormIngredients, getRecipeListView } from "../recipes.ts";
 import { getRememberedMeals } from "../remembered-meals.ts";
 import { getSettingsView } from "../settings.ts";
 import { getShoppingListViewForApp } from "../shopping-list.ts";
@@ -151,7 +152,86 @@ async function readShoppingList(
   };
 }
 
-/** 읽기 도구 6개. 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
+const IngredientNutritionInput = z
+  .object({
+    ingredientName: z
+      .string()
+      .describe(
+        "사용자가 말한 재료 이름 그대로 (예: 두부, 목살). 서버가 찾는다",
+      ),
+    amount: z
+      .number()
+      .nullable()
+      .describe(
+        "사용자가 기준 분량이 아닌 분량을 물었을 때만 그 분량 (그 재료의 단위로, 예: 목살 200 g이면 200). 아니면 null",
+      ),
+  })
+  .strict();
+
+/** 분량을 곱한 값. 저장된 값과 같은 소수 둘째 자리까지 (소수 오차를 먼저 정리한다). */
+function scaled(value: number, factor: number): number {
+  return Math.round(Math.round(value * factor * 1e6) / 1e4) / 100;
+}
+
+/**
+ * 재료 영양 (2026-11-30 심바 지시, B2-26 재료 표). 앱에 있는 값만 준다. 이름은 B2-29와 같은 방법으로 찾는다
+ * (공백·대소문자 무시, 같은 이름이 없으면 그 말이 든 이름들). 분량을 물으면 서버가 곱해 forAmount로 준다
+ * (AI가 계산하면 답 검사에 걸리므로 계산은 서버가 한다).
+ */
+async function readIngredientNutrition(
+  input: z.infer<typeof IngredientNutritionInput>,
+  context: AssistantReadContext,
+) {
+  const matched = matchByName(
+    await getRecipeFormIngredients(context.db),
+    input.ingredientName,
+  );
+  return {
+    query: input.ingredientName,
+    // 빈 배열이면 앱에 없는 재료다
+    ingredients: matched.map((item) => {
+      const { nutrition } = item;
+      const factor =
+        nutrition === null || input.amount === null || input.amount <= 0
+          ? null
+          : nutrition.basis.unit === "g"
+            ? input.amount / 100
+            : input.amount;
+      return {
+        name: item.name,
+        unit: item.unit,
+        // 단위가 없는 재료(김치 등 5개)는 분량을 정하지 않아 영양 값도 없다
+        noAmount: item.noAmount,
+        // null이면 "값 없음" (0과 다르다)
+        perBasis:
+          nutrition === null
+            ? null
+            : {
+                basisAmount: nutrition.basis.amount,
+                basisUnit: nutrition.basis.unit,
+                kcal: nutrition.kcal,
+                proteinG: nutrition.proteinG,
+                carbG: nutrition.carbG,
+                fatG: nutrition.fatG,
+              },
+        source: item.nutritionSource,
+        forAmount:
+          nutrition === null || factor === null
+            ? null
+            : {
+                amount: input.amount,
+                unit: nutrition.basis.unit,
+                kcal: scaled(nutrition.kcal, factor),
+                proteinG: scaled(nutrition.proteinG, factor),
+                carbG: scaled(nutrition.carbG, factor),
+                fatG: scaled(nutrition.fatG, factor),
+              },
+      };
+    }),
+  };
+}
+
+/** 읽기 도구 7개. 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
 export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   defineReadTool({
     name: "read_week_plan",
@@ -219,6 +299,12 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
         dislikedIngredients: settings.dislikedIngredients,
       };
     },
+  }),
+  defineReadTool({
+    name: "read_ingredient_nutrition",
+    description: `재료의 영양 정보를 읽는다 (재료 표, B2-26). 이름에 맞는 재료마다 기준 분량(g 재료는 100 g, 그 밖은 1개·1모·1스쿱 같은 1단위)당 kcal·단백질(proteinG)·탄수(carbG)·지방(fatG)과 출처(source)가 온다. perBasis가 null이면 앱에 값이 없는 재료다("값 없음"이라 답한다, 0이 아니다). ingredients가 비면 앱에 없는 재료다. 기준 분량이 아닌 분량(목살 200 g)을 물으면 amount에 그 분량을 넣고, 서버가 곱한 forAmount의 값을 그대로 쓴다. 단위가 재료 단위와 다르면(두부를 g으로) 계산하지 말고 기준 분량당 값으로 답한다. ${READ_NOTE}`,
+    input: IngredientNutritionInput,
+    read: (input, context) => readIngredientNutrition(input, context),
   }),
 ];
 
