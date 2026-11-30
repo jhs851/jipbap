@@ -1,5 +1,12 @@
 import { router, usePathname } from "expo-router";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { useRef } from "react";
+import {
+  Alert,
+  type GestureResponderEvent,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useAiLock } from "../ai-lock/ai-lock-context";
 import { LOCKED_ALERT } from "../ai-lock/ai-lock-messages";
 import { reportBottomAccessoryTop } from "../navigation/bottom-accessory-inset";
@@ -16,6 +23,11 @@ import {
   SHEET_TITLE,
 } from "./assistant-messages";
 import { TALK_PATHS, tabOfPath } from "./assistant-tab";
+
+/**
+ * 누르기로 보는 손가락 움직임의 한도 (pt). 넘으면 스크롤 몸짓이다. iOS의 탭 판정과 비슷한 크기로 space.xs(8)를 쓴다 (보고에 적음)
+ */
+const TAP_SLOP = space.xs;
 
 type AssistantBarProps = {
   /** 보통 모양일 때 자기 위 끝을 알린다 (탭 화면의 아래 여백, navigation/bottom-accessory-inset.ts) */
@@ -37,6 +49,18 @@ export function AssistantBar({
   const lock = useAiLock();
   const tab = tabOfPath(usePathname());
   const locked = lock.unlockKey === null;
+  // 누른 자리. 손가락이 움직였으면(스크롤 몸짓이 막대에서 시작함) 누르기로 보지 않는다
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+
+  function moved(event: GestureResponderEvent): boolean {
+    const start = pressStart.current;
+    if (start === null) return false;
+    const { pageX, pageY } = event.nativeEvent;
+    return (
+      Math.abs(pageX - start.x) > TAP_SLOP ||
+      Math.abs(pageY - start.y) > TAP_SLOP
+    );
+  }
 
   function openLockedAlert() {
     Alert.alert(
@@ -60,7 +84,15 @@ export function AssistantBar({
       accessibilityRole="button"
       accessibilityLabel={locked ? LOCKED_BAR_READER : SHEET_TITLE}
       accessibilityHint={locked ? LOCKED_BAR_HINT : BAR_HINT}
-      onPress={locked ? openLockedAlert : () => router.push(TALK_PATHS[tab])}
+      onPressIn={(event) => {
+        const { pageX, pageY } = event.nativeEvent;
+        pressStart.current = { x: pageX, y: pageY };
+      }}
+      onPress={(event) => {
+        if (moved(event)) return;
+        if (locked) openLockedAlert();
+        else router.push(TALK_PATHS[tab]);
+      }}
       onLayout={
         reportsTop
           ? (event) => {
