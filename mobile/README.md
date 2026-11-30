@@ -32,6 +32,8 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 |---|---|---|---|
 | 개발용 (아이폰) | 2026-11-29 (F2-04·F2-05 앞) | expo-symbols(SF Symbols), @expo/ui(시스템 메뉴) | EAS 빌드 `db69c87a-d840-46ec-8fcb-9d3e1f5eaa06` |
 | 시뮬레이터 (Maestro) | 같은 날 | 같다 | EAS 빌드 `4a6ea612-76b7-468d-90a5-9e90e5ea40f6` |
+| 시뮬레이터 (Maestro) **새 기준** | 2026-11-30 (F2-17·F2-15) | 위에 더해 expo-notifications(로컬 알림), expo-widgets(위젯 확장 `ExpoWidgetsTarget`, 앱 그룹 `group.com.jhs851.jipbap`) | EAS 빌드 `e0db4cc4-3911-4c1a-8424-01e3f057881e` (커밋 c8af09a) |
+| 개발용 (아이폰) | **아직 다시 만들지 않음** | 알림·위젯이 들어간 개발용 빌드는 다음 EAS 빌드 때 만든다. 그 전의 개발용 빌드에서는 알림 묶음이 보이지 않고 위젯이 없다(앱은 그대로 동작) | - |
 
 네이티브 모듈(새 `expo-*` 패키지, `app.json`의 plugins·infoPlist)을 바꾸면 두 빌드를 다시 만든다. JS만 바꾸면 그대로 쓴다.
 
@@ -72,6 +74,7 @@ F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E
 | `f2-10-1.yaml`, `f2-11-1.yaml` | `e2e/app-prepare/f2-10.ts` | 2026-12-06 |
 | `f2-12-1.yaml` | `e2e/app-prepare/f2-12.ts` | 2026-12-06 |
 | `f2-18-1-3.yaml` | `e2e/app-prepare/f2-18.ts` | 2026-12-02 |
+| `f2-17-1.yaml` | `e2e/app-prepare/f2-04.ts` (그리고 흐름 전에 앱을 지우고 다시 설치: 알림 권한을 "아직 묻지 않음"으로) | 2026-12-06 |
 
 ### 네이티브가 그대로일 때 새 빌드 없이 JS만 바꾼 시뮬레이터 앱 만들기
 

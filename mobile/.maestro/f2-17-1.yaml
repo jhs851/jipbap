@@ -1,0 +1,55 @@
+# F2-17 1번: 앱을 처음 열 때는 알림 권한을 묻지 않고, 처음 확정에 성공한 직후 앞 경고창 → iOS 권한 창 (design-v2 11.4).
+# F2-15 4번 일부: 위젯 주소(jipbap://today)로 들어오면 식단 탭의 오늘이 속한 주 (10.5).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts` (mobile/README.md)
+# 앱의 알림 권한이 "아직 묻지 않음"이어야 한다: 흐름 전에 앱을 지우고 다시 설치한다 (clearState는 권한을 되돌리지 않는다).
+# 알림이 실제로 오는지, 위젯 모양은 실기기 확인이다.
+appId: com.jhs851.jipbap
+name: F2-17 1번 확정 뒤 알림 권한, F2-15 4번 위젯 주소
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+# 앱을 처음 열 때는 묻지 않는다
+- assertNotVisible: "알림을 받을까요?"
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안"
+    timeout: 20000
+- tapOn: "확정"
+- extendedWaitUntil:
+    visible: "다음 주, 확정됨"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "알림을 받을까요?"
+    timeout: 10000
+- assertVisible: "일요일 오후 4시에 다음 주 식단 초안을, 점심·저녁 뒤에 평가 요청을 알려 드립니다. 평가 요청 시각은 설정에서 바꾸거나 끌 수 있습니다."
+- assertVisible: "나중에"
+- takeScreenshot: f2-17-1-prompt
+- tapOn: "알림 받기"
+# iOS 권한 창 (시스템 언어에 따라 "허용" 또는 "Allow")
+- extendedWaitUntil:
+    visible: "(허용|Allow)"
+    timeout: 10000
+- takeScreenshot: f2-17-1-ios-permission
+- tapOn: "(허용|Allow)"
+- assertNotVisible: "알림을 받을까요?"
+# 위젯 주소로 들어오면: 다음 주를 보고 있었어도 오늘이 속한 주(이번 주)
+- openLink: "jipbap://today"
+# 시뮬레이터 밖에서 주소를 열면 시스템이 "'집밥'에서 열겠습니까?"를 묻는다 (위젯을 누를 때는 묻지 않는다)
+- runFlow:
+    when:
+      visible: "열기"
+    commands:
+      - tapOn: "열기"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+- takeScreenshot: f2-15-4-widget-link
+# 다시 확정해도(다른 주) 권한을 이미 정했으므로 다시 묻지 않는다
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 확정됨"
+    timeout: 20000
+- assertNotVisible: "알림을 받을까요?"
