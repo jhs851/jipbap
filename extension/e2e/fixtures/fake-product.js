@@ -13,6 +13,54 @@ function mark(button) {
   return button;
 }
 
+// 쿠팡 "n개" 묶음 옵션 (2026-11-30 심바 PC에서 받은 구조). 중량 탭도 같은 클래스로 둔다 (확장이 건드리지 않는지 본다)
+function optionTable(names, selected, { selects = true } = {}) {
+  const list = document.createElement("div");
+  list.className = "option-table-list__options";
+  for (const name of names) {
+    const option = document.createElement("div");
+    option.className = "option-table-list__option";
+    if (name === selected)
+      option.classList.add("option-table-list__option--selected");
+    const radio = document.createElement("div");
+    radio.className = "option-table-list__option-radio";
+    const label = document.createElement("div");
+    label.className = "option-table-list__option-name";
+    label.textContent = name;
+    const price = document.createElement("div");
+    price.className = "option-table-list__option-price";
+    const priceText = document.createElement("span");
+    priceText.textContent = "40,170원";
+    price.append(priceText);
+    option.append(radio, label, price);
+    option.addEventListener("click", () => {
+      option.dataset.pressed = "yes";
+      if (!selects) return;
+      // 쿠팡처럼 잠시 뒤 고른 표시가 옮겨 간다
+      setTimeout(() => {
+        for (const other of list.children) {
+          other.classList.remove("option-table-list__option--selected");
+        }
+        option.classList.add("option-table-list__option--selected");
+      }, 200);
+    });
+    list.append(option);
+  }
+  document.querySelector("main").prepend(list);
+  return list;
+}
+
+function selectedName(list) {
+  return (
+    list?.querySelector(
+      ".option-table-list__option--selected .option-table-list__option-name",
+    )?.textContent ?? ""
+  );
+}
+
+let bundleList = null;
+let weightList = null;
+
 function showAddedPopup() {
   const popup = document.createElement("div");
   popup.className = "fake-cart-popup";
@@ -61,13 +109,97 @@ const behavior = {
   },
 };
 
-function addNormally() {
+function popupBox() {
+  const popup = document.createElement("div");
+  popup.className = "fake-cart-popup";
+  cartBar.before(popup);
+  return popup;
+}
+
+function button(text, label) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = text;
+  if (label !== undefined) element.setAttribute("aria-label", label);
+  return mark(element);
+}
+
+// 말풍선 변형 (2026-11-30 심바 PC: 문구가 늘 같지 않고 금방 닫힌다)
+const popups = {
+  // 처음부터 숨어 있다가(hidden) 보이게만 바뀐다
+  9020: () => {
+    const popup = popupBox();
+    popup.hidden = true;
+    popup.append(
+      document.createTextNode("상품이 장바구니에 담겼습니다."),
+      button("장바구니 바로가기 >"),
+    );
+    return () => {
+      popup.hidden = false;
+    };
+  },
+  // 문구가 여러 요소와 줄바꿈으로 나뉜다
+  9021: () => () => {
+    const popup = popupBox();
+    const strong = document.createElement("strong");
+    strong.textContent = "장바구니에";
+    popup.append(
+      document.createTextNode("상품이 "),
+      strong,
+      document.createTextNode("\n   담겼습니다."),
+    );
+  },
+  // 늦게 투명하게 생겼다가 서서히 보인다
+  9022: () => () => {
+    setTimeout(() => {
+      const popup = popupBox();
+      popup.style.opacity = "0";
+      popup.textContent = "상품이 장바구니에 담겼습니다.";
+      setTimeout(() => {
+        popup.style.opacity = "1";
+      }, 1500);
+    }, 1000);
+  },
+  // 할인 말풍선: "담기 완료" + 카운트다운 + "장바구니 가기", 1초 뒤 닫힌다
+  9023: () => () => {
+    const popup = popupBox();
+    const text = document.createElement("p");
+    text.textContent = "1,950원 할인받고 담기 완료";
+    const timer = document.createElement("p");
+    timer.textContent = "할인 종료 04:28:32";
+    popup.append(button("×", "닫기"), text, timer, button("장바구니 가기"));
+    setTimeout(() => popup.remove(), 1000);
+  },
+  // 문구 없이 "장바구니 가기" 단추만, 0.4초 뒤 닫힌다
+  9024: () => () => {
+    const popup = popupBox();
+    popup.append(button("장바구니 가기"));
+    setTimeout(() => popup.remove(), 400);
+  },
+};
+
+function addNormally(show = showAddedPopup) {
   cartButton.addEventListener("click", () => {
-    fetch(`/__jipbap-e2e/cart?product=${productId}&quantity=${input.value}`, {
-      method: "POST",
-    }).then(() => setTimeout(showAddedPopup, 300));
+    const params = new URLSearchParams({
+      product: productId,
+      quantity: input.value,
+      option: selectedName(bundleList),
+      weight: selectedName(weightList),
+    });
+    fetch(`/__jipbap-e2e/cart?${params}`, { method: "POST" }).then(() =>
+      setTimeout(show, 300),
+    );
+  });
+}
+
+// 묶음 옵션이 있는 상품 (중량 탭 1kg·200g과 함께). 9011은 눌러도 고른 표시가 옮겨 가지 않는다
+if (productId === "9010" || productId === "9011") {
+  weightList = optionTable(["1kg", "200g"], "1kg");
+  bundleList = optionTable(["1개", "2개", "3개", "4개", "6개"], "1개", {
+    selects: productId === "9010",
   });
 }
 
 if (behavior[productId] !== undefined) behavior[productId]();
+else if (popups[productId] !== undefined) addNormally(popups[productId]());
 else addNormally();

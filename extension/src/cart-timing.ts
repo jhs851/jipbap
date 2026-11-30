@@ -17,8 +17,11 @@ export const CART_FILL_TIMEOUT_MS = 5_000;
 /** 넣은 수량을 처음 다시 읽기까지 (F2-39와 같다) */
 export const CART_FILL_SETTLE_MS = 300;
 
-/** "장바구니 담기"를 누른 뒤 "상품이 장바구니에 담겼습니다"가 보이기를 기다리는 시간 */
-export const CART_CONFIRM_TIMEOUT_MS = 8_000;
+/** "장바구니 담기"를 누른 뒤 "상품이 장바구니에 담겼습니다"가 보이기를 기다리는 시간 (심바 PC에서 놓친 뒤 8초에서 늘림) */
+export const CART_CONFIRM_TIMEOUT_MS = 12_000;
+
+/** 묶음 옵션을 누른 뒤 다시 읽기까지 (쿠팡이 화면을 다시 그릴 시간) */
+export const CART_BUNDLE_SETTLE_MS = 800;
 
 /** 상품 화면으로 옮긴 뒤 그 화면의 목록이 일을 받아 가기를 기다리는 시간. 넘으면 "상품 화면이 열리지 않았습니다" */
 export const CART_NAVIGATION_TIMEOUT_MS = 20_000;

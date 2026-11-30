@@ -45,6 +45,8 @@ export type CartFailReason =
   | "quantity_mismatch"
   /** "장바구니 담기" 단추가 없거나, 둘 이상이거나, 누를 수 없음 */
   | "button_not_found"
+  /** 묶음 옵션을 맞게 고르지 못함 (누른 뒤 다시 읽으니 골라지지 않음, 고를 옵션이 애매함). decisions.md "묶음 옵션" 행 */
+  | "bundle_not_selected"
   /** 눌렀지만 담겼다는 표시가 시간 안에 보이지 않음 */
   | "unconfirmed";
 
@@ -82,6 +84,7 @@ export type CartStepResult =
   | "quantity_not_found"
   | "quantity_mismatch"
   | "button_not_found"
+  | "bundle_not_selected"
   | "unconfirmed";
 
 const CART_STEP_RESULTS: readonly CartStepResult[] = [
@@ -89,6 +92,7 @@ const CART_STEP_RESULTS: readonly CartStepResult[] = [
   "quantity_not_found",
   "quantity_mismatch",
   "button_not_found",
+  "bundle_not_selected",
   "unconfirmed",
 ];
 

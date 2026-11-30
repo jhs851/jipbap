@@ -44,7 +44,7 @@
 
 - 확장을 E2E 모드(`pnpm build:e2e`, 서버 127.0.0.1:3100)로 새로 빌드해 Playwright가 받은 Chromium(`channel: "chromium"`)에 띄운다. 처음 한 번 `pnpm exec playwright install chromium`이 필요하다 (헤드리스 셸만으로는 확장이 뜨지 않는다).
 - 쿠팡 주소(`https://www.coupang.com/**`, 장바구니·로그인 호스트)는 `context.route`로 `e2e/fixtures/`의 가짜 페이지를 돌려준다. **진짜 쿠팡에는 요청을 보내지 않는다.** 가짜 페이지는 쿠팡 화면을 베끼지 않은 빈 페이지이고, 상품 화면의 수량 칸과 "장바구니 담기" 단추만 심바 PC에서 받은 HTML 구조를 따랐다.
-- 모두 담기(F2-41)의 가짜 상품 화면은 상품 번호마다 다르게 군다(`e2e/fixtures/fake-product.js`, `FAKE_PRODUCT`): 정상(담으면 "상품이 장바구니에 담겼습니다." 말풍선), 다시 읽으면 수량이 다름, 확인 없음, 옵션 필요, 담기 단추 없음·둘, 로그인 화면으로 넘김, 수량 칸이 늦게 그려짐. 담긴 것은 테스트의 가짜 장바구니(`cart`)에 상품 번호·수량으로 쌓인다.
+- 모두 담기(F2-41)의 가짜 상품 화면은 상품 번호마다 다르게 군다(`e2e/fixtures/fake-product.js`, `FAKE_PRODUCT`): 정상(담으면 "상품이 장바구니에 담겼습니다." 말풍선), 말풍선 변형(숨었다 보임, 문구 쪼개짐, 늦게 서서히 보임, "할인받고 담기 완료" + "장바구니 가기"에 금방 닫힘, 단추만), "n개" 묶음 옵션(중량 탭 포함, 골라지지 않는 것), 다시 읽으면 수량이 다름, 확인 없음, 옵션 필요, 담기 단추 없음·둘, 로그인 화면으로 넘김, 수량 칸이 늦게 그려짐. 담긴 것은 테스트의 가짜 장바구니(`cart`)에 상품 번호·수량으로 쌓인다.
 - 서버와 DB는 웹 E2E와 같다 (`docs/api-v2.md` 7.2): `pnpm e2e:db`(PGlite) + `pnpm build && pnpm start --port 3100`, 오늘은 2026-12-06(일).
 - E2E 빌드만 그림자 DOM이 열려 있다 (Playwright가 안을 찾을 수 있게). 운영·개발 빌드는 닫혀 있다 (`src/content/shadow-mode.ts`).
 - 가짜 페이지로는 쿠팡의 진짜 화면과의 겹침·스타일 충돌을 알 수 없다. 그것은 심바 PC 확인 기록으로 본다 (`docs/design-v2.md` 20.12).
@@ -62,6 +62,7 @@
 | `src/ui/tokens.css` | 토큰 (`docs/design-v2.md` 20.11, 이름은 `--jipbap-`) |
 | `src/coupang-pages.ts` | 쿠팡 주소로 화면 종류 가르기. **숨길 화면(결제·로그인) 목록은 비어 있다** (심바 PC 확인 대기) |
 | `src/content/add-to-cart.ts` | 모두 담기(F2-41)의 "장바구니 담기" 단추 찾기·누르기와 담긴 뒤 확인 문구 읽기. **쿠팡 단추를 누르는 코드는 이 파일의 `pressCartButton` 하나뿐**이고 부르는 곳은 `src/content/cart-step.ts` 하나다 (`src/no-page-clicks.test.ts`가 지킨다). 글자가 정확히 "장바구니 담기"인 `button`이 하나일 때만 누른다 |
+| `src/content/bundle-option.ts` | 모두 담기의 "n개" 묶음 옵션(`div.option-table-list__option`, 이름이 정확히 "{n}개") 찾기·누르기·다시 읽기. 쿠팡을 누르는 코드는 이것과 `pressCartButton` 둘뿐이다 |
 | `src/background/cart-run.ts` | 모두 담기의 흐름(한 탭에서 차례로, 실패·멈추기·탭 떠남, 두 번 담기 방지). 담은 기록은 `storage.local`, 그날만 (`src/background/cart-store.ts`) |
 | `src/cart-timing.ts` | 모두 담기의 품목 사이 간격과 기다림 값 (근거는 `docs/stack-v2.md` E.11) |
 | `src/content/fill-quantity.ts` | 쿠팡 수량 칸 채우기(F2-39). 쿠팡 문서를 뒤지는 코드는 이 파일과 `add-to-cart.ts`에만 있다. 수량 칸은 클래스 이름이 아니라 구조로 찾는다: 글자가 "수량더하기"인 버튼 근처의 `input[type=text][maxlength="6"]` (2026-11-30 심바 PC에서 받은 HTML). 버튼은 누르지 않는다 |

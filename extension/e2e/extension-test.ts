@@ -16,7 +16,7 @@ import {
  *   가짜 페이지는 엄한 CSP(`default-src 'self'`)를 단다: 그림자 DOM 스타일이 그래도 먹는지 (stack-v2 E.8 확인 실험과 같은 조건).
  * - 주소 `/np/e2e-removes-unknown`은 끼워 넣은 목록을 계속 지우는 페이지다 (F2-28 6번 재현).
  * - `/vp/products/…`는 쿠팡 PC 상품 화면의 수량 칸·"장바구니 담기" 구조(처음 값 3)를 따른 페이지다. 다만 777은 수량 칸이 없고,
- *   404는 첫 화면으로, 9005는 로그인 화면(login.coupang.com, 목록이 붙지 않음)으로 넘긴다. 9001~9007은 FAKE_PRODUCT.
+ *   404는 첫 화면으로, 9005는 로그인 화면(login.coupang.com, 목록이 붙지 않음)으로 넘긴다. 9001~9024는 FAKE_PRODUCT.
  * - 가짜 상품 페이지에서 담기가 되면 `cart` 고정 장치에 상품 번호와 그때의 수량 칸 값이 쌓인다 (가짜 장바구니).
  */
 const EXTENSION_DIR = fileURLToPath(
@@ -49,10 +49,31 @@ export const FAKE_PRODUCT = {
   twoCartButtons: 9006,
   /** 수량 칸이 3초 늦게 그려진다 (채우기 전에 멈추기·탭 닫기). 담기는 보통 상품처럼 된다 */
   slowQuantity: 9007,
+  /** "n개" 묶음 옵션(1·2·3·4·6개, 1개 골라짐)과 중량 탭(1kg·200g)이 있다 */
+  bundle: 9010,
+  /** 묶음 옵션이 있지만 눌러도 골라지지 않는다 */
+  bundleNotSelectable: 9011,
+  /** 말풍선이 숨어 있다가 보이게만 바뀐다 */
+  popupUnhidden: 9020,
+  /** 말풍선 문구가 여러 요소·줄바꿈으로 나뉜다 */
+  popupSplitText: 9021,
+  /** 말풍선이 1초 뒤 투명하게 생겼다가 1.5초 뒤 보인다 */
+  popupFadeIn: 9022,
+  /** 할인 말풍선 "… 할인받고 담기 완료" + "장바구니 가기", 1초 뒤 닫힘 */
+  popupDiscount: 9023,
+  /** 문구 없이 "장바구니 가기" 단추만, 0.4초 뒤 닫힘 */
+  popupGoButtonOnly: 9024,
 } as const;
 
 /** 가짜 장바구니에 담긴 것. at: 담긴 때 (품목 사이 간격을 잰다) */
-export type CartEntry = { product: string; quantity: string; at: number };
+export type CartEntry = {
+  product: string;
+  quantity: string;
+  /** 골라져 있던 묶음 옵션·중량 탭 이름 (없으면 "") */
+  option: string;
+  weight: string;
+  at: number;
+};
 
 type Fixtures = {
   context: BrowserContext;
@@ -85,6 +106,8 @@ export const test = base.extend<Fixtures>({
         cart.push({
           product: searchParams.get("product") ?? "",
           quantity: searchParams.get("quantity") ?? "",
+          option: searchParams.get("option") ?? "",
+          weight: searchParams.get("weight") ?? "",
           at: Date.now(),
         });
         return route.fulfill({ status: 204 });

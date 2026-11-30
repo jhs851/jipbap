@@ -422,3 +422,83 @@ test("7번(20.13-3 확인 6번): 품목이 6개를 넘으면 확인·결과 상�
   ).toBeVisible();
   await expect(panel(page).locator(".cart-area .cart-note")).toBeVisible();
 });
+
+for (const [name, productId] of [
+  ["숨어 있다가 보이게만 바뀜", FAKE_PRODUCT.popupUnhidden],
+  ["문구가 여러 요소·줄바꿈으로 나뉨", FAKE_PRODUCT.popupSplitText],
+  ["늦게 투명하게 생겼다가 서서히 보임", FAKE_PRODUCT.popupFadeIn],
+  [
+    "할인 말풍선 '담기 완료' + '장바구니 가기', 1초 뒤 닫힘",
+    FAKE_PRODUCT.popupDiscount,
+  ],
+  [
+    "문구 없이 '장바구니 가기' 단추만, 0.4초 뒤 닫힘",
+    FAKE_PRODUCT.popupGoButtonOnly,
+  ],
+] as const) {
+  test(`2번(담겼는지 확인): 말풍선이 ${name} → 담음으로 센다. 말풍선 단추는 누르지 않는다`, async ({
+    context,
+    cart,
+  }) => {
+    await saveProduct("목살", product(productId), 500);
+    const page = await newPage(context);
+    await startCart(page);
+    await expect(result(page)).toHaveText("✓ 1개 담음", {
+      timeout: RUN_TIMEOUT,
+    });
+    expect(cart).toHaveLength(1);
+    await expect(pressed(page)).toHaveText(["장바구니 담기"]);
+  });
+}
+
+test("묶음 옵션: 필요한 수량과 딱 맞는 'n개'를 고르고 수량 칸 1로 담는다. 중량 탭은 건드리지 않는다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("두부", product(FAKE_PRODUCT.bundle), 1);
+  const quantity = (await shoppingItem("두부")).coupangProduct?.fillQuantity;
+  expect(quantity).toBe(2);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(result(page)).toHaveText("✓ 1개 담음", { timeout: RUN_TIMEOUT });
+  expect(
+    cart.map(({ quantity, option, weight }) => ({ quantity, option, weight })),
+  ).toEqual([{ quantity: "1", option: "2개", weight: "1kg" }]);
+  await expect(
+    page.locator('.option-table-list__option[data-pressed="yes"]'),
+  ).toHaveText(["2개40,170원"]);
+  await expect(pressed(page)).toHaveText(["장바구니 담기"]);
+});
+
+test("묶음 옵션: 딱 맞는 'n개'가 없으면 지금처럼 1개 옵션에 수량 n (옵션을 누르지 않는다)", async ({
+  context,
+  cart,
+}) => {
+  // 목살 510 g, 1개 100 g → 5개 (90% 규칙). 5개 묶음은 없다
+  await saveProduct("목살", product(FAKE_PRODUCT.bundle), 100);
+  expect((await shoppingItem("목살")).coupangProduct?.fillQuantity).toBe(5);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(result(page)).toHaveText("✓ 1개 담음", { timeout: RUN_TIMEOUT });
+  expect(
+    cart.map(({ quantity, option, weight }) => ({ quantity, option, weight })),
+  ).toEqual([{ quantity: "5", option: "1개", weight: "1kg" }]);
+  await expect(
+    page.locator('.option-table-list__option[data-pressed="yes"]'),
+  ).toHaveCount(0);
+});
+
+test("묶음 옵션: 눌렀는데 골라지지 않으면 담기를 누르지 않고 멈춘다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("두부", product(FAKE_PRODUCT.bundleNotSelectable), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    ["!두부 수량에 맞는 묶음 옵션을 고르지 못해 담지 않았습니다."],
+    { timeout: RUN_TIMEOUT },
+  );
+  await expect(pressed(page)).toHaveCount(0);
+  expect(cart).toEqual([]);
+});

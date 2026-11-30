@@ -88,6 +88,9 @@ export function cartFailText(reason: CartFailReason, quantity: number): string {
       return `수량이 ${quantity}개로 들어가지 않아 담지 않았습니다.`;
     case "button_not_found":
       return "장바구니 담기 단추를 찾지 못해 담지 않았습니다. 품절이거나 로그인이 필요할 수 있습니다.";
+    case "bundle_not_selected":
+      // 명세에 없는 문구 (fe 임시, designer 확인 대기)
+      return "수량에 맞는 묶음 옵션을 고르지 못해 담지 않았습니다.";
     case "unconfirmed":
       return "장바구니 담기를 눌렀지만 담겼는지 확인하지 못했습니다. 장바구니에서 확인해 주세요.";
   }
