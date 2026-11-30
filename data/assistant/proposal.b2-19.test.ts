@@ -114,7 +114,9 @@ async function propose(
 }
 
 function proposalOf(result: CreateAssistantProposalResult): AssistantProposal {
-  if (!result.ok) throw new Error(`목록이 아니다: ${result.reason}`);
+  if (!result.ok || !("proposal" in result)) {
+    throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+  }
   return result.proposal;
 }
 

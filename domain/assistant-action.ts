@@ -33,6 +33,7 @@ import type {
   SaveMealSwapResult,
 } from "./plan-change.ts";
 import type { Slot } from "./recipe.ts";
+import type { RecipeDraft, RecipeDraftRefusal } from "./recipe-draft.ts";
 import type { RememberMealOutResult } from "./remembered-meal.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { MealRecipeView } from "./week-plan-view.ts";
@@ -570,7 +571,8 @@ export type AssistantProposalNote = {
     | "not_understood"
     | "out_of_scope"
     | "unanswerable_question"
-    | "answer_unverified";
+    | "answer_unverified"
+    | Exclude<RecipeDraftRefusal, "ai_failed">;
   date: string | null;
   slot: Slot | null;
   weekStart: string | null;
@@ -600,6 +602,8 @@ export type AssistantProposal = {
  */
 export type CreateAssistantProposalResult =
   | { ok: true; proposal: AssistantProposal }
+  /** 레시피 추가 초안 (B2-22·B2-33, 10.13). 앱은 레시피 추가 폼을 이 값으로 채워 연다. */
+  | { ok: true; recipeDraft: RecipeDraft }
   | { ok: false; reason: "too_many_steps" | "ai_failed" };
 
 // ── 적용 (B2-21, docs/api-v2.md 10.9) ───────────────────────────────────────

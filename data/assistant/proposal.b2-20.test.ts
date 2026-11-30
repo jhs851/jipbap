@@ -85,7 +85,9 @@ async function propose(
     { text: "문장", viewedWeek, selectedDay: null },
     { db: test.db, today, askModel: model.askModel, seed: () => 3 },
   );
-  if (!result.ok) throw new Error(result.reason);
+  if (!result.ok || !("proposal" in result)) {
+    throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+  }
   return result.proposal;
 }
 

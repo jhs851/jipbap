@@ -32,6 +32,10 @@ import type {
 } from "../../domain/assistant-action.ts";
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
 import { weekStartOf } from "../../domain/date.ts";
+import {
+  type AskRecipeDraftModel,
+  askClaudeRecipeDraft,
+} from "../ai/recipe-draft-model.ts";
 import { loadSavedWeek } from "../week-store.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
@@ -40,6 +44,8 @@ import {
   isAssistantReadTool,
   runAssistantReadTool,
 } from "./read-tools.ts";
+import { createRecipeDraft, type RecipeDraftSource } from "./recipe-draft.ts";
+import type { FetchPageOptions } from "./safe-fetch.ts";
 import { claudeAssistantTools, parseAssistantToolCall } from "./tools.ts";
 
 /**
@@ -77,6 +83,10 @@ export type CreateAssistantProposalInput = {
 };
 
 export type CreateAssistantProposalDeps = {
+  /** 레시피 초안의 AI 호출 (B2-22). 생략하면 Claude. 테스트는 가짜를 넣는다. */
+  askRecipeModel?: AskRecipeDraftModel;
+  /** 링크 읽기 옵션 (B2-33, 테스트에서 이름 풀기·시험 서버를 바꿔 끼운다). */
+  fetchOptions?: FetchPageOptions;
   /** 생략하면 앱의 DB. 테스트는 메모리 DB를 넘긴다. */
   db?: Database;
   today: string;
@@ -292,9 +302,44 @@ type Loop =
       /** AI에게 보여 준 글 (문맥, 문장, 읽기 도구 결과). 답 검사의 근거다. */
       sources: string[];
     }
-  | { ok: false; reason: "too_many_steps" | "ai_failed" };
+  | { ok: false; reason: "too_many_steps" | "ai_failed" }
+  /** AI가 레시피 추가를 골랐다 (B2-22). 루프를 끝내고 초안 길로 간다. calls는 그때까지 쓴 AI 호출 수. */
+  | { ok: "recipe"; source: RecipeDraftSource; calls: number };
 
 type Deps = CreateAssistantProposalDeps & { db: Database };
+
+/** 레시피 추가를 고르는 도구 (B2-22·B2-33, 10.13). 고르면 루프가 끝나고 초안을 만든다. */
+const RECIPE_TOOL_NAME = "propose_recipe_draft";
+const RecipeInput = z
+  .object({
+    source: z
+      .enum(["menu", "pasted_text"])
+      .describe(
+        "menu: 메뉴 이름으로 추가해 달라는 말, pasted_text: 문장 자체가 붙여 넣은 레시피 글",
+      ),
+    menu: z
+      .string()
+      .nullable()
+      .describe("source가 menu일 때 메뉴 이름 (예: 닭갈비). 아니면 null"),
+  })
+  .strict();
+
+function recipeTool(): Anthropic.Tool {
+  return {
+    name: RECIPE_TOOL_NAME,
+    description:
+      "새 레시피를 추가하고 싶다는 말(예: 닭갈비 추가해 줘)이나 붙여 넣은 레시피 글이면 부른다. 서버가 레시피 추가 폼의 초안을 만든다(저장하지 않음). 이 도구를 부르면 다른 도구는 부르지 않는다.",
+    input_schema: zodOutputFormat(RecipeInput)
+      .schema as Anthropic.Tool.InputSchema,
+    strict: true,
+  };
+}
+
+/** 글에 든 첫 http·https 주소. 없으면 null (10.8: 링크가 있으면 바로 레시피 초안 길). */
+export function firstLinkIn(text: string): string | null {
+  const match = /https?:\/\/[^\s<>"']+/i.exec(text);
+  return match?.[0] ?? null;
+}
 
 async function runToolLoop(
   input: CreateAssistantProposalInput,
@@ -313,6 +358,7 @@ async function runToolLoop(
     reportTool(),
     ...claudeAssistantReadTools(),
     answerTool(),
+    recipeTool(),
   ];
   const messages: Anthropic.MessageParam[] = [
     { role: "user", content: `${context}\n\n문장: ${input.text}` },
@@ -341,6 +387,20 @@ async function runToolLoop(
       return { ok: false, reason: "ai_failed" };
     }
     if (reply.stopReason !== "tool_use" || reply.toolUses.length === 0) break;
+    const recipeUse = reply.toolUses.find(
+      (use) => use.name === RECIPE_TOOL_NAME,
+    );
+    if (recipeUse !== undefined) {
+      const parsed = RecipeInput.safeParse(recipeUse.input);
+      if (parsed.success) {
+        const menu = parsed.data.menu?.trim() ?? "";
+        const source: RecipeDraftSource =
+          parsed.data.source === "pasted_text" || menu === ""
+            ? { kind: "text", text: input.text }
+            : { kind: "menu", text: menu };
+        return { ok: "recipe", source, calls: call };
+      }
+    }
     // 답(과 알림)만 부른 응답은 결과를 다시 보낼 필요가 없어 마지막 호출이어도 받는다
     const finishing =
       reply.toolUses.some((use) => use.name === ANSWER_TOOL_NAME) &&
@@ -464,13 +524,51 @@ function noticesOf(
   return [];
 }
 
+/**
+ * 레시피 초안 길 (B2-22·B2-33). 초안이면 { ok: true, recipeDraft }, 만들지 못하면 사유 하나가 든 빈 목록이다
+ * (링크를 읽지 못함·막힌 주소 등은 quote에 그 주소가 온다. 앱은 "글을 붙여 넣어 주세요" 문구를 고른다).
+ */
+async function recipeDraftResult(
+  source: RecipeDraftSource,
+  deps: Deps,
+  link: string | null,
+): Promise<CreateAssistantProposalResult> {
+  const result = await createRecipeDraft(source, {
+    db: deps.db,
+    askModel: deps.askRecipeModel ?? askClaudeRecipeDraft,
+    fetchOptions: deps.fetchOptions,
+  });
+  if (result.ok) return { ok: true, recipeDraft: result.draft };
+  if (result.reason === "ai_failed") return { ok: false, reason: "ai_failed" };
+  return {
+    ok: true,
+    proposal: {
+      lines: [],
+      notes: [note(result.reason, { quote: link })],
+      answer: null,
+    },
+  };
+}
+
 /** 문장 하나를 할 일 목록으로 만든다. DB에는 아무것도 남지 않는다. */
 export async function createAssistantProposal(
   input: CreateAssistantProposalInput,
   options: CreateAssistantProposalDeps,
 ): Promise<CreateAssistantProposalResult> {
   const deps: Deps = { ...options, db: options.db ?? getDb() };
+  // 링크가 든 글은 AI 도구 루프 없이 바로 레시피 초안으로 (10.8, B2-33)
+  const link = firstLinkIn(input.text);
+  if (link !== null) {
+    return recipeDraftResult({ kind: "link", url: link }, deps, link);
+  }
   const loop = await runToolLoop(input, deps);
+  if (loop.ok === "recipe") {
+    // 초안 호출도 한 문장의 AI 호출 상한(4번)에 든다
+    if (loop.calls >= MAX_ASSISTANT_CALLS) {
+      return { ok: false, reason: "too_many_steps" };
+    }
+    return recipeDraftResult(loop.source, deps, null);
+  }
   if (!loop.ok) return loop;
 
   // v2 Q9 B: 예외(표시)가 든 초안 주는 새로 짜기 한 줄. 확정된 주와 기억해 두기(식단 없음)는 붙이지 않는다.

@@ -173,7 +173,10 @@ describe("B2-18 1번: 도구 목록과 부르는 기존 함수", () => {
     const tools = claudeAssistantTools();
     expect(tools).toHaveLength(14);
     for (const tool of tools) {
-      expect(tool.strict).toBe(true);
+      // 설정·레시피 도구(B2-29)는 strict를 끈다: 요청 하나의 strict 도구에 null·union 항목은 16개까지다
+      expect(tool.strict).toBe(
+        !tool.name.match(/settings|carb_fat|disliked|staple|ingredient|recipe/),
+      );
       expect(tool.input_schema.type).toBe("object");
       expect(tool.input_schema.additionalProperties).toBe(false);
       const text = JSON.stringify(tool.input_schema);

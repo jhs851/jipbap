@@ -62,6 +62,12 @@ type ToolSpec<Schema extends z.ZodType> = {
   name: string;
   description: string;
   input: Schema;
+  /**
+   * API의 strict(입력이 스키마를 꼭 지킴)를 켤지. 요청 하나의 strict 도구 전체에 null·union 항목이 16개까지라서
+   * (2026-11-30 실제 호출의 400 "too many parameters with union types"), 항목이 많은 설정·레시피 도구(B2-29)는 끈다.
+   * 끈 도구도 받은 입력을 서버가 Zod로 검사한다(틀리면 invalid_input을 AI에게 돌려준다). 생략하면 켠다.
+   */
+  strict?: boolean;
   toAction: (
     input: z.infer<Schema>,
     context: ToolActionContext,
@@ -73,6 +79,7 @@ type AssistantTool = {
   name: string;
   description: string;
   input: z.ZodType;
+  strict: boolean;
   toAction: (
     input: unknown,
     context: ToolActionContext,
@@ -86,6 +93,7 @@ function defineTool<Schema extends z.ZodType>(
     name: spec.name,
     description: spec.description,
     input: spec.input,
+    strict: spec.strict ?? true,
     toAction: (input, context) =>
       spec.toAction(input as z.infer<Schema>, context),
   };
@@ -200,6 +208,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   // ── 설정·레시피 (B2-29) ──
   defineTool({
     name: "propose_update_settings",
+    strict: false,
     description: `하루 칼로리·단백질 기준과 치팅 요일·끼니를 바꾸는 줄을 만든다 (기존 saveSettings). 바꾸지 않는 항목은 null. 사용자가 말한 숫자를 그대로 넣는다(범위는 서버가 본다: 칼로리 1,000~5,000, 단백질 30~400, 정수만, 치팅 끼니는 점심·저녁만). 지금 값과 같으면 already_set. ${COMMON_NOTE}`,
     input: z
       .object({
@@ -215,6 +224,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_update_carb_fat_standard",
+    strict: false,
     description: `하루 탄수화물·지방 기준(g)을 바꾸는 줄을 만든다 (기존 saveCarbFatStandard). 바꾸지 않는 항목은 null. ${COMMON_NOTE}`,
     input: z
       .object({
@@ -226,6 +236,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_set_disliked_ingredients",
+    strict: false,
     description: `싫어하는 재료 문장을 바꾸는 줄을 만든다 (기존 saveDislikedIngredients). 문맥의 지금 문장을 바탕으로 바뀐 뒤의 **문장 전체**를 text에 넣는다 (예: 버섯을 더하면 지금 문장에 버섯을 덧붙인 전문). 500자까지. ${COMMON_NOTE}`,
     input: z.object({ text: z.string() }).strict(),
     toAction: (input) => ({
@@ -235,6 +246,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_set_staple",
+    strict: false,
     description: `재료를 상시 재고에 넣거나(isStaple true) 빼는(false) 줄을 만든다 (기존 setStapleIngredient). 재료는 이름으로 말한다. 김치·다진마늘·고추장·올리브유·소금·후추는 뺄 수 없다(not_removable). ${COMMON_NOTE}`,
     input: z
       .object({ ingredientName: z.string(), isStaple: z.boolean() })
@@ -243,6 +255,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_update_ingredient",
+    strict: false,
     description: `재료의 쿠팡 검색어를 바꾸는 줄을 만든다 (기존 재료 검색어 고치기). 재료는 이름으로 말한다. 사용자가 재료의 영양 값(100 g당 단백질 등)을 바꾸라고 하면 changesNutrition true로 부른다(서버가 "고칠 수 없음"으로 알린다). ${COMMON_NOTE}`,
     input: z
       .object({
@@ -255,6 +268,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_update_recipe",
+    strict: false,
     description: `레시피의 이름·주 단백질·칼로리·단백질·탄수·지방을 바꾸는 줄을 만든다 (기존 updateRecipe). 레시피는 사용자가 말한 이름 그대로 recipeName에 넣는다(서버가 찾는다. 여럿이면 목록과 함께 알린다). 끼니를 말했으면 slot에. 바꾸지 않는 항목은 null. 슬롯을 바꾸라고 하면 newSlot에 넣는다(서버가 slot_locked로 알린다). 재료 줄은 바꾸지 않는다. ${COMMON_NOTE}`,
     input: z
       .object({
@@ -288,6 +302,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_set_recipe_active",
+    strict: false,
     description: `레시피를 비활성화(isActive false, "빼 줘")하거나 다시 활성화(true, "다시 써 줘")하는 줄을 만든다 (기존 setRecipeActive). 비활성 레시피는 새로 짜기·교체 후보에서 빠진다. 레시피는 이름으로 말한다. ${COMMON_NOTE}`,
     input: z
       .object({
@@ -300,7 +315,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
 ];
 
-/** Claude Messages API에 보낼 도구 정의 (strict: true). 매번 같은 값이라 캐시 앞부분에 둘 수 있다. */
+/** Claude Messages API에 보낼 도구 정의 (매주 동작 도구는 strict, 설정·레시피 도구는 strict 아님). 매번 같은 값이라 캐시 앞부분에 둘 수 있다. */
 export function claudeAssistantTools(): Anthropic.Tool[] {
   return ASSISTANT_TOOLS.map((tool) => {
     const { schema } = zodOutputFormat(tool.input);
@@ -311,7 +326,7 @@ export function claudeAssistantTools(): Anthropic.Tool[] {
       name: tool.name,
       description: tool.description,
       input_schema: schema as Anthropic.Tool.InputSchema,
-      strict: true,
+      strict: tool.strict,
     };
   });
 }

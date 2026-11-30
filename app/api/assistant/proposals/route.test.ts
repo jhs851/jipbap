@@ -1,3 +1,5 @@
+import http from "node:http";
+import https from "node:https";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unlockKeyOf } from "../../../../data/ai-lock-key.ts";
 import {
@@ -67,6 +69,25 @@ describe("B2-19 9번: 잠금을 풀지 않은 요청", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ ok: false, reason: "ai_locked" });
     expect(askModel).not.toHaveBeenCalled();
+  });
+});
+
+describe("B2-33 6번: 잠금을 풀지 않은 요청에 링크", () => {
+  it("403 ai_locked이고 링크 주소로 요청을 보내지 않으며 AI도 부르지 않는다", async () => {
+    const sent = vi.spyOn(http, "request");
+    const sentTls = vi.spyOn(https, "request");
+
+    const response = await send(
+      { ...VALID, text: "https://recipe.example.com/dakgalbi 추가해 줘" },
+      { Authorization: "" },
+    );
+
+    expect(response.status).toBe(403);
+    expect(sent).not.toHaveBeenCalled();
+    expect(sentTls).not.toHaveBeenCalled();
+    expect(askModel).not.toHaveBeenCalled();
+    sent.mockRestore();
+    sentTls.mockRestore();
   });
 });
 

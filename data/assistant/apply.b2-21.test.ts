@@ -110,7 +110,9 @@ async function wednesdayAndSaturday(): Promise<AssistantProposal> {
       ]),
     },
   );
-  if (!result.ok) throw new Error(result.reason);
+  if (!result.ok || !("proposal" in result)) {
+    throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+  }
   return result.proposal;
 }
 
@@ -283,7 +285,9 @@ describe("B2-21 4번: 적용 중 예상 못 한 오류", () => {
         ]),
       },
     );
-    if (!result.ok) throw new Error(result.reason);
+    if (!result.ok || !("proposal" in result)) {
+      throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+    }
     const lines = chosen(result.proposal);
     expect(lines).toHaveLength(2);
 
@@ -421,7 +425,9 @@ describe("B2-21 9·10번 (Q30 B): 기억해 두기 줄", () => {
         ]),
       },
     );
-    if (!result.ok) throw new Error(result.reason);
+    if (!result.ok || !("proposal" in result)) {
+      throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+    }
     return result.proposal;
   }
 
@@ -485,7 +491,9 @@ describe("B2-21 11번의 원칙: 같은 줄이라도 결과가 미리 본 것과
         ]),
       },
     );
-    if (!result.ok) throw new Error(result.reason);
+    if (!result.ok || !("proposal" in result)) {
+      throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+    }
     const outcome = result.proposal.lines[0]?.preview.outcome;
     if (outcome === undefined || !outcome.ok || !("recipe" in outcome)) {
       throw new Error("해제 줄이 아니다");

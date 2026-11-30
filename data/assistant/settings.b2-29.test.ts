@@ -407,7 +407,9 @@ async function propose(...calls: Call[]): Promise<AssistantProposal> {
     { text: "문장", viewedWeek: "2026-11-30", selectedDay: null },
     { db: test.db, today: TODAY, askModel: model(calls) },
   );
-  if (!result.ok) throw new Error(result.reason);
+  if (!result.ok || !("proposal" in result)) {
+    throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
+  }
   return result.proposal;
 }
 
