@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
+    "build:dev": "wxt build --mode development",
     "build:e2e": "wxt build --mode e2e",
     "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",

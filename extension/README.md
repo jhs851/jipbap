@@ -18,11 +18,23 @@
 업데이트: 자동 갱신은 없다. `git pull` → 2번 → `chrome://extensions`의 집밥 장보기 카드에서 다시 로드(↻) → 열려 있는 쿠팡 탭을 새로고침한다.
 설치하기 전에 열어 둔 쿠팡 탭에는 목록이 붙지 않는다. 새로고침하면 붙는다.
 
+## 운영에 올리기 전에 심바 PC에서 확인하기 (로컬 서버를 부르는 빌드)
+
+운영(jipbap.vercel.app)에 새 API가 아직 없으면(push 전) 운영 빌드로는 확인할 수 없다. 그때는 확장이 **이 맥의 로컬 서버**를 부르게 빌드한다.
+
+1. 개발용 DB에 마이그레이션이 다 적용돼 있어야 한다 (쿠팡 상품 저장은 `0010`). 적용은 be나 리더십이 `pnpm db:migrate`로 한다 (운영 DB가 아니다).
+2. 저장소 루트에서 `pnpm dev` (http://localhost:3000, `.env.local`의 개발용 DB). 개발 서버는 타입 오류가 있어도 뜬다.
+3. `pnpm --filter extension build:dev` → `extension/.output/chrome-mv3-dev/` (서버 주소 `http://localhost:3000`, 그 밖은 운영 빌드와 같다. 그림자 DOM도 닫혀 있다).
+4. `chrome://extensions`에서 운영 빌드를 꺼 두고(같은 쿠팡 페이지에 둘이 붙지 않게), "압축해제된 확장 프로그램 로드"로 `extension/.output/chrome-mv3-dev`를 고른다.
+5. 확인할 주의 식단은 개발용 DB에 있어야 한다. 아이폰 앱의 개발용 빌드(같은 개발 서버)나 로컬 웹 화면(http://localhost:3000)에서 그 주를 확정해 둔다.
+6. 끝나면 개발용 확장을 끄거나 지우고 운영 빌드를 다시 켠다.
+
 ## 명령
 
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --filter extension build` | 운영 빌드 (심바가 설치하는 것) |
+| `pnpm --filter extension build:dev` | 로컬 서버(`http://localhost:3000`)를 부르는 빌드 (`.output/chrome-mv3-dev`). 운영 push 전에 PC에서 확인할 때 |
 | `pnpm --filter extension dev` | 개발 빌드를 고칠 때마다 다시 만든다 (`.output/chrome-mv3-dev`, 서버는 로컬 `pnpm dev`). 정식 Chrome은 Chrome 137부터 자동 열기가 안 되어 손으로 로드하고, 고친 뒤 쿠팡 탭에서 Option+R로 다시 불러온다 |
 | `pnpm --filter extension check` | 타입 검사(TypeScript 7) + 린트(Biome, `extension/biome.json`) + 단위 테스트(Vitest, WXT 가짜 브라우저) |
 | `pnpm --filter extension e2e` | Playwright E2E. 공용 테스트 잠금을 잡고 돈다 (웹 E2E·Maestro와 같은 잠금, 포트 3100·54329) |
