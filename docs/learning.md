@@ -283,6 +283,206 @@ DESIGN.md는 그 도구가 따를 디자인 규칙을 적는 파일 형식이다
 - MDN, `light-dark()`. 페이지 수정일 2026-11-10. https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/light-dark
 - Tailwind CSS 문서, Theme variables (v4.3). 이 페이지에는 다크 모드에서 토큰 값을 바꾸는 방법이 없고 Dark mode 문서로 넘긴다. 그 문서는 이번에 읽지 못했다. https://tailwindcss.com/docs/theme
 
+### v2: iOS 앱 디자인 방향 (D2-00, 조사일 2026-11-29)
+
+적용한 곳: `docs/design-direction-v2.md`, `docs/stitch-export/v2-*.png`. 아래는 방향 제안 때 조사한 것이다. 상세 명세(D2-01~)에서 실제로 쓰는지는 방향이 정해진 뒤 이 절에 더한다.
+
+#### 12. Apple HIG는 "개정 이력"이 있는 문서로 읽는다
+
+**무엇인가.** Apple Human Interface Guidelines(HIG)는 iPhone 앱의 생김새와 동작에 대한 Apple의 공식 지침이다. 웹으로 치면 플랫폼이 직접 쓴 디자인 시스템 문서다. 페이지마다 맨 아래에 개정 이력(Change log)이 있다. 이번에 읽은 페이지의 마지막 개정: 탭 바 2026-06-08, 시트 2026-03-24, 위젯 2026-10-13, 글자 2025-12-16, 재질(Liquid Glass) 2025-09-09.
+
+**왜 이렇게 읽나.** iOS는 해마다 6월(WWDC)에 디자인이 바뀌고 HIG도 그때 고쳐진다. 기억 속 HIG는 한두 해 전 것일 수 있다. 개정 이력을 보면 "이 규칙이 지금 iOS 기준인지"를 확인할 수 있다. 팁: 주소 끝에 `.md`를 붙이면(예: `.../human-interface-guidelines/tab-bars.md`) 본문과 개정 이력이 글자로 나와 읽기 쉽다.
+
+**이 프로젝트에 쓴 규칙.** 탭 바는 이동용이고 동작은 툴바에 둔다 → 대화 입력을 5번째 탭으로 두지 않았다. 시트에 "완료"를 두면 "취소"도 둔다 → 대화 확인 시트의 "취소 / 적용". 알림은 같은 일로 여러 번 보내지 않고, 앱에서 할 일을 시키는 말을 피한다 → 일요일 알림 문구, 월요일 재알림(Q31) 주의.
+
+#### 13. iOS 26·27의 Liquid Glass: "조작 층"에만 쓰는 재질
+
+**무엇인가.** iOS 26(2025)부터 탭 바·내비게이션 바·시트가 반투명 유리 재질(Liquid Glass)로 그려진다. 탭 바는 화면 아래 가장자리에 붙은 막대가 아니라 떠 있는 알약 모양이 됐다. iOS 27(WWDC 2026-06-08 발표)은 큰 변화 없이 다듬었다: 설정에 유리 투명도 조절이 생기고, 내용이 막대 밑으로 지나갈 때 글자가 읽히게 하는 처리가 더해졌다.
+
+**예전과 다른 점.** 예전에는 앱이 탭 바 바탕색을 정했다. 지금은 시스템이 유리로 그리고, Expo 문서에 따르면 iOS 26 이상에서는 탭 바 바탕색 설정이 듣지 않는다. 그래서 v1처럼 "탭 바도 우리 색"으로 맞추는 방향(방향 B)은 탭 바만 다른 앱처럼 보이는 대가가 있다.
+
+**가져온 원칙.** HIG가 "내용 층에는 Liquid Glass를 쓰지 않는다"고 못 박았다. v1에서 "표와 폼 뒤에는 유리를 쓰지 않는다"고 정한 것(위 "유행이지만 넣지 않은 것")과 같은 결론이다. v2는 시스템이 그리는 곳(탭 바, 시트, 부속 막대)만 유리가 되고, 카드·목록·식단표는 불투명하다.
+
+#### 14. 탭 바 부속 막대(bottom accessory): 어디서든 닿는 입력 자리
+
+**무엇인가.** iOS 26 탭 바 위에 붙는 작은 막대. 음악 앱의 "지금 재생 중" 미니 플레이어가 대표 예다. 아래로 스크롤하면 탭 바가 작아지고 막대가 그 옆 한 줄로 들어간다. Expo Router의 `NativeTabs`가 이 기능을 지원한다 (SDK 55부터 부속 막대, 문서 수정일 2026-11-10).
+
+**왜 요즘 이렇게 하나.** 앱 전체에서 늘 쓰는 것 하나(재생 중인 음악)를 어느 화면에서든 한 번에 닿게 하면서, 탭(이동)과 섞지 않는 자리다. 웹으로 치면 모든 페이지에 떠 있는 하단 고정 바인데, 스크롤에 맞춰 줄어드는 동작까지 시스템이 맡는다.
+
+**이 프로젝트에서.** 방향 A의 "말로 시키기" 막대를 이 자리에 두었다. 대화가 매주 쓰는 주 입력이 되면서(decisions.md 118행), 장보기에서 쿠팡에 다녀오며 바로 말할 수 있어야 해서다. 다른 후보와 비교는 `docs/design-direction-v2.md` 0장 표.
+
+#### 15. AI가 대신 하는 일의 화면: 실행 전 "할 일 계획" 보여 주기
+
+**무엇인가.** AI가 사용자 대신 앱을 조작할 때(요즘 "에이전트"라고 부른다), 실행하기 전에 무엇을 할지 쉬운 말의 목록으로 보여 주고 동의를 받는 화면. Smashing Magazine 글(2026-02-11)은 이것을 Intent Preview라 부르고, 대화 기록 속에 묻지 말고 따로 묶어 보여 주며 줄마다 고칠 수 있게 하라고 한다. 확신이 없으면 추측하지 말고 되물으라는 것도 같은 글의 권고다.
+
+**예전 방식과 다른 점.** 챗봇은 답을 "말"로 돌려줬다. 에이전트는 데이터를 바꾸므로, 결과를 말이 아니라 "바뀔 칸 목록"으로 보여 주고 사용자가 승인한다. 프론트엔드로 치면 폼 제출 전의 "변경 사항 미리보기(diff)" 화면이다.
+
+**이 프로젝트에서.** v2 결정 Q8("AI가 한 일은 확인 한 번 뒤 적용")과 Q35 추천안("원치 않는 줄은 빼고 적용")이 이 패턴과 같다. 대화 확인 시트 시안(`docs/stitch-export/v2-confirm-sheet.png`)에서 줄마다 "바뀌는 칸 → 결과"와 장보기 변화를 적고, 줄마다 켜고 끄게 했다.
+
+#### 16. 위젯은 "한 색으로 칠해질 수 있다"를 전제로
+
+**무엇인가.** iPhone 위젯은 사용자가 홈 화면 모양을 "색 입힘(tinted)"이나 "투명(clear)"으로 고르면 시스템이 앱이 칠한 색을 빼고 한 색으로 다시 칠한다 (iOS 18부터, HIG Widgets 개정 2026-10-13). 잠금 화면 위젯은 늘 한 색이다. 크기는 기기마다 정해져 있다 (393pt 폭 아이폰: 작게 158×158, 중간 338×158, 잠금 직사각형 160×72).
+
+**이 프로젝트에서.** v1의 "색만으로 상태를 전하지 않는다(✓ 기준 충족)" 원칙이 위젯에서 그대로 빛을 본다. 초록이 빠져도 `✓`와 글자가 남는다. 위젯 크기별 내용은 `docs/design-direction-v2.md` W.1.
+
+#### 17. Stitch 세 번째 사용: 바뀐 점
+
+v1 때(5, 11)와 달라진 것만 적는다.
+
+- 이번에는 화면 8장 요청이 모두 한 번에 만들어졌다. 시간 초과가 없었다. 목록을 짧게(품목 3~7개) 요청한 효과로 보인다.
+- 모양이 세 가지로 나왔다: 넓은 그림 가운데에 폰 화면만(v1 때와 같음), 폰 테두리까지 그린 목업, 그리고 한 장(A 식단)은 넓은 그림의 **왼쪽 끝**에 폰 화면이 붙어 나왔다. 그래서 가운데를 자르는 `sips -c`로는 검은 그림만 나왔다. `sips -c 높이 폭 --cropOffset 1 1`로 왼쪽 위부터 잘랐다 (`--cropOffset 0 0`은 가운데 자르기와 같게 동작했다). 자른 뒤 반드시 열어 보는 습관이 이 실수를 잡았다.
+- 요청에 "화면을 캔버스 가운데에 놓는다"를 넣은 요청은 모두 가운데에 나왔다.
+- 시안 도구는 여전히 문장을 지어낸다. C 장보기에 "쿠팡에 다녀오면 다음 품목이 위에 있어요."라는, 요청하지 않았고 앱에 없는 동작을 약속하는 문장이 붙었다. 문서에 "시안 오류, 무시"로 적었다.
+- iOS 부품(유리 탭 바, 시트)은 HTML로 흉내 낸 그림이다. 실제 iOS 모양과의 차이는 fe가 Expo로 띄워 봐야 안다. 시안은 "배치와 정보 양을 비교하는 그림"으로만 쓴다.
+
+### v2: iOS 앱 상세 명세 (D2-01 ~ D2-06, 2026-11-29)
+
+방향 A(iOS 기본)가 확정된 뒤 `docs/design-v2.md`를 쓰며 적용한 것이다.
+
+#### 18. iOS 의미 색을 "토큰 값"으로 옮기되, 대비는 다시 잰다
+
+**무엇인가.** iOS는 색을 값이 아니라 의미로 부른다: systemGroupedBackground(묶음 목록 화면의 바탕), secondarySystemGroupedBackground(묶음 칸), label(본문), secondaryLabel(보조 글자), separator(구분선). 밝은·어두운 화면에서 값이 저절로 바뀌고, "대비 높이기"를 켜면 더 진한 값이 된다. 웹의 CSS 변수 + `light-dark()`와 같은 생각이다.
+
+**이 프로젝트에서 한 것.** fe가 `StyleSheet` + 토큰 파일(밝은·어두운 두 벌 객체)로 정했으므로(stack-v2 Q-APP2) 의미 색을 그대로 쓰지 않고, 의미 색의 기본 값을 토큰 13개에 옮겨 적었다 (`docs/design-v2.md` 1.4). 바탕·칸·구분선·본문은 iOS 값, 보조 글자는 v1 값을 남겼다. iOS의 보조 글자는 반투명 회색이라 흰 바탕에서 4.5:1에 못 미치기 때문이다. "시스템 색이니 괜찮겠지"가 아니라 새 바탕 위에서 대비를 다시 계산해 표로 남겼다.
+
+**예전 방식과 다른 점.** v1은 색을 처음부터 지어 냈다. v2는 플랫폼 색을 가져오되, 접근성 기준(WCAG)을 넘지 못하는 것만 바꿨다. 탭 바·시트처럼 시스템이 그리는 곳은 아예 색을 정하지 않는다 (iOS 26부터 탭 바 바탕을 바꿀 수 없다).
+
+#### 19. 다이내믹 타입: "높이는 최소값", "아주 크면 쌓는다"
+
+**무엇인가.** 아이폰 설정의 글자 크기(다이내믹 타입)는 기본 외에 7단계 더 크게, 손쉬운 사용으로 5단계 더 크게 할 수 있다(가장 크면 본문 53pt). React Native 글자는 기본으로 이 배율을 따른다.
+
+**이 프로젝트에서 한 것.** 명세의 고정 높이(요일 칸 68, 끼니 칸 76 등)를 모두 "최소 높이"로 읽게 하고, 배율 1.5 이상이면 나란히 놓인 두 덩어리(날짜와 합계, 라벨과 값)를 위아래로 쌓는 규칙 하나로 정리했다. 공간이 정해진 요일 줄만 배율 1.3에서 멈추고, 그 대신 같은 정보를 큰 글자로 보이는 곳(고른 하루 요약)과 VoiceOver 이름을 둔다 (`docs/design-v2.md` 1.5). 확인 크기를 기본·가장 큰 일반·가장 큰 손쉬운 사용 셋으로 못 박아 qa가 같은 화면을 보게 했다.
+
+**웹과 다른 점.** 웹은 rem과 줄바꿈으로 대부분 해결되지만, 앱은 화면 높이 예산(식단 화면에서 세 끼가 한 화면에)을 짜면서도 글자가 커지는 경우를 함께 정해야 한다. 그래서 높이 표와 "커지면 어떻게 되나"를 같은 절에 둔다.
+
+#### 20. 진동(햅틱)은 "결과의 종류" 표 하나로
+
+**무엇인가.** iOS 진동은 뜻이 정해져 있다: 성공·경고·오류(일의 결과), 가벼움~무거움(부딪힘), 고르기(값이 바뀌는 중). HIG는 남용하지 말고 같은 동작에는 늘 같은 진동을 쓰라고 한다.
+
+**이 프로젝트에서 한 것.** 화면마다 따로 적지 않고 "동작 → 결과 → 진동" 표 하나를 만들었다 (`docs/design-v2.md` 1.10). 주에 한 번인 큰 일(확정)은 성공, 자주 하는 작은 저장(체크, 외식 표시)은 가볍게, "됐지만 확인할 것"(간식이 함께 바뀜)은 경고, 실패는 오류. 이동과 보기에는 진동이 없다. 시스템 부품(메뉴, 당겨서 새로 고침)이 스스로 내는 진동은 표 밖으로 뺐다. 이 표가 그대로 fe의 확인 목록(F2-13)이 된다.
+
+**왜 이렇게.** 진동은 소리처럼 "무슨 일이 일어났는지"를 알리는 채널이라, 결과가 오기 전(누르는 순간)에 성공 진동을 내면 실패했을 때 거짓말이 된다. 그래서 "결과가 화면에 보이는 순간"을 기준으로 삼고, 서버를 기다리지 않는 체크만 예외로 적었다.
+
+#### 21. 앱의 "다시 나타남": 보이던 내용을 지키며 다시 읽기
+
+**무엇인가.** 앱은 쿠팡에 다녀오는 동안 뒤에 있다가 다시 나타난다. 이때 데이터를 다시 읽는데(TanStack Query의 포커스 다시 읽기), 실패해도 이미 보이던 내용을 오류 화면으로 바꾸지 않는 것이 요즘 앱의 기본이다 (웹으로 치면 stale-while-revalidate).
+
+**이 프로젝트에서 한 것.** v1의 "읽기 실패 = 오류 화면"을 둘로 나눴다: 보일 내용이 없으면 오류 화면, 보이던 내용이 있으면 맨 위에 "새로 불러오지 못했습니다. 지금 보이는 내용은 마지막으로 불러온 것입니다." 알림 줄 + 다시 시도 (`docs/design-v2.md` 1.11). 문구는 v1처럼 원인을 단정하지 않는다.
+
+#### 22. Stitch 네 번째 사용: 화면 고치기
+
+- 이번에는 처음으로 `edit_screens`(만든 화면에 고칠 점을 글로 주기)를 썼다. 교체 시트에 시안 도구가 지어낸 "Modal Sheet" 제목과 "아침 그릭요거트" 칸(이 앱에는 아침이 없다)이 들어가 있었고, 고치기 한 번으로 사라졌다.
+- 같은 방법이 늘 듣지는 않는다. 레시피 목록의 화살표 위치는 고치기를 요청한 뒤에도 그대로였다. 그림 하나를 끝까지 맞추느라 시간을 쓰기보다 명세의 "시안과 다른 곳"에 적고 넘어갔다 (`docs/design-v2.md` 7.3). 시안은 배치와 분위기를 보이는 그림이고 값의 기준은 명세라는 원칙(v1 때부터)이 여기서 비용을 줄인다.
+- 화면 7장을 3장·3장·1장으로 나눠 동시에 요청했고 시간 초과는 없었다. 받은 그림은 `download_file` 결과(JSON의 base64)를 풀어 저장하고 폰 부분만 잘랐다.
+
+#### 23. 폴더블 폰: 자세마다 화면을 그리지 않고 "좁은 / 넓은" 두 배치 + 상태 유지 (조사일 2026-11-29)
+
+**무엇인가.** iPhone Duo(Apple 첫 폴더블, 2026-10)는 접으면 5.4″ 바깥 화면, 펴면 7.6″ 안쪽 화면이고, 반쯤 접거나 돌려 쓸 수도 있다. 쓰는 도중에 앱 창의 크기가 바뀐다. Apple HIG(2026-09-09 새 문서 "Designing for iPhone Duo")의 답은 "자세마다 화면을 만들지 말고, **크기 등급**(size class: 가로가 좁은 compact / 넓은 regular) 두 가지에 맞춘 배치 두 벌만 두고 창 크기가 바뀌면 그 사이를 오가라"다. 바깥 화면은 compact, 안쪽 화면은 regular다.
+
+**웹으로 치면.** 기기 종류(`navigator.userAgent`)나 화면 방향(`orientation` 미디어 쿼리)으로 나누지 말고, 내가 받은 **창의 폭**으로 나누라는 것이다. 미디어 쿼리 대신 컨테이너 쿼리를 쓰는 생각과 같다. Apple도 "기기 방향은 앱의 모양을 알려 주지 않는다", "`UIScreen.main`(웹의 `screen.width`) 말고 창 크기를 바뀔 때마다 읽어라"고 적는다.
+
+**예전 방식과 다른 점.**
+- 예전 아이폰 앱은 "세로 고정 + 기기별 고정 높이"로 버텼다. iOS 27부터 iPhone 앱도 창 크기가 바뀌고, Expo SDK 58 발표 글(2026-10-15)은 방향 고정(`lockAsync`)이 효과가 없을 수 있다고 적는다. 고정 폭·기기별 숫자 비교는 이제 깨지는 코드다.
+- 막대가 **옆으로 간다.** 바깥 화면은 다른 아이폰보다 넓고 짧아서, iOS 27.1 SDK로 빌드하면 상태 막대·내비게이션 막대 단추·탭 바가 한쪽 가장자리의 세로 막대(레일)로 모인다. 그래서 막대 단추는 **아이콘과 글자를 둘 다** 줘야 한다 (레일에서는 아이콘, 넘침 메뉴에서는 둘 다). 글자만 있거나 직접 그린 단추는 레일에 못 올라간다.
+- **접힘 영역**: 반쯤 접으면 화면 가운데가 접힌다. 시트·경고창·메뉴는 시스템이 피해 주고, 스크롤 내용은 피하지 않아도 된다. 직접 나누는 배치는 짝수(같은 폭 둘)로 나눠 접힘이 칸 사이에 오게 한다.
+- "두 화면의 상태를 같게": 접고 펼 때 화면을 새로 여는 것이 아니라 크기만 바뀌는 것으로 다룬다. 웹으로 치면 창 크기 변경(resize) 때 컴포넌트를 다시 마운트하지 않는 것과 같다.
+
+**이 프로젝트에서 한 것** (`docs/design-v2.md` 1.16, 2.12, 3.9, 4.8, 5.6)
+- 좁은 배치 = 지금까지의 명세 그대로(작은 화면 375 × 667 기준 유지). 넓은 배치에서는 식단만 두 칸(왼쪽 주 칸: 주 이동·훑어보기·요일 줄 / 오른쪽 하루 칸: 요약·세 끼)이고, 장보기·레시피·설정은 한 칸을 읽기 좋은 폭(672)으로 가운데에 둔다. 식단 두 칸과 레시피 배치는 리더십 결정(L2-2, L2-3)으로 올렸고 심바가 둘 다 추천안대로 골랐다 (decisions.md 144·145행).
+- 크기 등급을 읽는 것이 기준이고, React Native에서 못 읽을 때만 "창 폭 600 이상"을 대비 값으로 둔다 (Apple은 경계값 자체를 피하라고 한다).
+- 탭은 안쪽 화면에서도 사이드바로 바꾸지 않는다 (탭 4개, 접고 펼 때 같은 모양).
+- 접고 펼 때 남길 것(보던 주, 고른 요일, 시트, 입력값, 진행 중인 저장, 스크롤 위치)을 표 하나로 적었다.
+- Apple이 pt 크기를 공개하지 않아서 외부 추정(바깥 약 466 × 678, 안쪽 약 669 × 951 또는 626 × 890)은 모두 **미확인**으로 적고 fe의 실기기 확인 목록으로 넘겼다. 숫자가 바뀌어도 규칙(크기 등급, 같은 폭 둘, 읽기 폭)은 그대로 쓰이게 짰다.
+
+**더 읽을 것**
+- Apple HIG, Designing for iPhone Duo (2026-09-09). https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo
+- Apple HIG, Layout (개정 2026-09-09). https://developer.apple.com/design/human-interface-guidelines/layout
+- Apple, Preparing your app for iPhone Duo. https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo
+- Apple, Three steps to make your app shine on iPhone Duo. https://developer.apple.com/iphone-duo/prepare/
+- Expo, SDK 58 발표 글 (2026-10-15). https://expo.dev/changelog/sdk-58
+
+#### 24. 추정값을 실측으로 바꾸기: 규칙은 그대로, 숫자만 갈아 끼운다 (2026-11-29)
+
+**무엇이 있었나.** 23번에서 Duo의 pt 크기를 외부 추정 두 벌(안쪽 951 × 669 또는 626 × 890)로 적고 미확인으로 남겼다. 심바가 개발용 빌드의 크기 표시로 실기기를 쟀다: 접은 화면 466 × 678, 편 화면 951 × 669, 둘 다 안전 영역 위 0 · 오른쪽 84 · 아래 34 · 왼쪽 0.
+
+**배운 것.**
+- **"세로 자세"인데 창은 가로로 길다.** 편 화면을 평소대로 들면 창이 951 × 669다. Apple이 "기기 방향으로 배치를 정하지 말라"고 한 이유가 숫자로 보인다. 웹으로 치면 `orientation: portrait` 미디어 쿼리가 참인데 뷰포트는 가로가 더 긴 경우다.
+- **안전 영역이 레일의 자리를 알려 준다.** 위가 0이고 오른쪽이 84라, 상태 막대가 위에서 빠져 오른쪽 세로 막대로 갔다고 읽을 수 있다. 다만 레일 안에 무엇이 어떻게 놓이는지는 숫자로 알 수 없어 화면 캡처로 따로 본다.
+- **같은 폭 두 칸의 이유가 하나 사라졌다.** 처음에는 "반쯤 접으면 접힘이 칸 사이에 온다"를 이유로 들었는데, 오른쪽에만 레일이 있으면 안전 영역의 가운데(x 433.5)와 화면의 접힘(x 475.5)이 어긋난다. 심바가 반쯤 접어 쓰지 않아 안전 영역을 반으로 나누는 쪽을 그대로 두고, 이유를 "두 칸 모두 넓게"로 바꿔 적었다. 규칙의 이유가 바뀌면 규칙보다 이유를 먼저 고쳐 적어야 다음 사람이 잘못된 이유로 판단하지 않는다.
+- **추정으로 쓴 높이 계산은 다시 더해 본다.** 다시 계산하다가 넓은 배치 주 칸 높이 "약 668"이 간격 24를 두 번 센 값(실제 644)이라는 것을 찾았다.
+
+**이 프로젝트에서 한 것.** `docs/design-v2.md` 1.16 표를 실측값과 "안전 영역 안 폭 × 높이" 열로 바꾸고, 2.2(접은 화면 644 안에 세 끼), 2.12(편 화면 635: 하루 칸 321, 초안 주 칸 644로 9 넘침)를 다시 계산했다. 같은 때 fe F2-03 보고의 상수(요일 칸 안 2, 뼈대 크기 등)를 토큰으로 올렸다. 뼈대 높이는 새 숫자를 만들지 않고 "그 자리 글자의 줄 높이", "끼니 칸 × 3" 같은 계산식으로 적어 글자 크기가 바뀌어도 맞게 했다.
+
+#### 25. 위젯은 "앱이 미리 써 둔 시간표"를 보여 준다 (D2-07, 2026-11-29)
+
+**무엇인가.** iOS 위젯은 스스로 서버를 부르지 않고(이 프로젝트의 `expo-widgets`는 아예 못 부른다), 앱이 넘긴 **타임라인**(몇 시부터 무엇을 보일지의 목록)을 시스템이 때맞춰 바꿔 보인다. 웹으로 치면 서버 없이 미리 만들어 둔 정적 페이지 여러 장을 시각별로 갈아 끼우는 것이다.
+
+**디자인에서 달라지는 점.** 위젯 명세는 "모양"만이 아니라 "언제 바뀌는가"를 시각으로 적어야 한다. 그래서 "다음 끼니"를 점심 시각·17시·저녁 시각 경계로 정하고, 점심·저녁 시각을 **평가 요청 알림 시각(설정에서 바꾸는 값, Q39 B)과 같은 값 하나**로 묶었다. 두 곳이 따로 시각을 가지면 "점심 평가 알림은 왔는데 위젯은 아직 점심"처럼 어긋난다. 알림을 꺼도 시각 값은 남겨 위젯이 쓴다. 또 "데이터 없음"을 둘로 나눴다: 서버에 식단이 정말 없음(할 일: 새로 짜기)과 위젯이 모름(할 일: 앱 열기).
+
+**앱 화면과 다른 규칙.** 앱은 글자를 자르지 않지만 위젯은 크기가 고정이라 자르는 순서를 정한다. 잠금 화면 위젯은 시스템이 한 색으로 칠하므로 상태는 기호와 글자로만 남는다 (v1부터 지킨 "색만으로 전하지 않는다"가 여기서 그대로 쓰인다).
+
+**적용한 곳.** `docs/design-v2.md` 10장, 시안 `docs/stitch-export/v2-widgets-d207.png`.
+
+#### 26. 알림 권한은 "맥락이 생긴 순간"에, 앞 안내를 한 번 거쳐 묻는다 (D2-08)
+
+**무엇인가.** iOS는 알림 권한 창을 앱마다 **한 번만** 띄운다. 거절하면 앱이 다시 물을 수 없고 사용자가 아이폰 설정에 가야 한다. 그래서 요즘 앱은 처음 실행 때 바로 묻지 않고, 알림이 왜 필요한지 보이는 순간에 앱 자체의 안내(soft ask, pre-permission prompt)를 먼저 보이고, 거기서 "받기"를 고른 사람에게만 시스템 창을 띄운다 (HIG Managing notifications: 맥락 안에서, 이유를 먼저 설명).
+
+**이 프로젝트에서.** "처음 확정에 성공한 직후"를 그 순간으로 골랐다. 확정은 "다음 일요일에도 이 일을 한다"가 분명해지는 때다. 안내에서 "나중에"를 고르면 다시 저절로 묻지 않고 설정 화면의 **알림 켜기**로 남긴다. 거절된 상태도 설정 화면에 글자로 보여 준다 (`docs/design-v2.md` 11.4, 11.5).
+
+**알림 문구.** HIG는 앱에서 할 일을 시키는 알림을 피하라고 한다. 그래서 "확정하세요" 대신 "확정하면 장보기 목록이 만들어집니다"처럼 결과를 알린다. 로컬 알림은 울리는 순간 코드가 돌지 않아 본문이 예약할 때 정해진다는 기술 제약도 문구에 반영했다 (초안 내용은 본문에 넣지 않음).
+
+#### 27. 도우미가 채운 값은 "묻기" 대신 "되돌리기" (D2-17)
+
+**무엇인가.** 버튼 하나로 여러 칸을 계산해 채우는 도우미에서, 이미 값이 있는 칸을 덮을 때 매번 확인 창을 띄우는 대신 바로 채우고 **되돌리기**를 보여 주는 방식. 요즘 생산성 앱(메일 보내기 취소, 지우기 취소)이 확인 창보다 되돌리기를 쓰는 흐름과 같다. 확인 창은 매번 눌러야 해서 결국 읽지 않고 누르게 된다.
+
+**이 프로젝트에서.** "재료로 계산"은 수정 폼에서 늘 값이 있는 칸을 덮는다(시드 19개). 그래서 묻지 않고 채우고, 결과 줄에 **되돌리기**를 둔다. 빠진 재료(양념·기름) 줄은 사람이 칼로리를 직접 더하는 동안 보여야 하므로 칸을 고쳐도 남기고, 재료를 바꾸면 지운다 (`docs/design-v2.md` 15.2, 15.3).
+
+#### 28. 서버 API가 여럿이어도 화면의 저장은 하나 (D2-10)
+
+설정의 칼로리·단백질, 탄수·지방 참고값, 싫어하는 재료는 be가 웹을 깨지 않으려고 API를 셋으로 나눴다. 화면까지 저장 단추를 셋으로 나누면 무엇이 저장됐는지 헷갈린다. 그래서 단추는 하나로 두고 "바뀐 묶음의 API만 부른다", "일부만 성공하면 성공한 것은 저장된 것으로, 실패한 칸은 입력값과 문구를 남긴다"를 적었다 (`docs/design-v2.md` 13.7). 웹으로 치면 폼 하나가 여러 엔드포인트로 나눠 PATCH하는 것과 같고, 부분 실패를 어떻게 보일지를 디자인이 먼저 정해야 fe가 임의로 정하지 않는다.
+
+#### 29. Stitch 다섯 번째 사용: 시간 초과와 빠른 모델
+
+- 위젯 보드 하나는 바로 나왔지만, 함께 보낸 화면 3장은 모두 시간 초과였다. 다시 한 장만 보내도 시간 초과였고, 화면 목록 조회는 빈 값을 돌려줘 만들어졌는지도 알 수 없었다 (시간 초과가 나면 화면 id를 받지 못한다).
+- 요청에 모델을 **Gemini 3.5 Flash-Lite**(`modelId`)로 지정하니 1분 안에 나왔다. 3장을 동시에 보내도 됐다. 다만 빠른 모델은 지어내는 것이 더 많았다: 없는 큰 제목과 프로필 단추, 요청하지 않은 흰 카드, 탭을 잘못 고름, 한 화면 높이만 그림. 그래서 시안마다 "명세와 다른 곳"을 더 길게 적었다 (`docs/design-v2.md` 12.6, 13.10, 15장).
+- 배운 것: 시안 도구가 느리면 먼저 빠른 모델로 배치만 확인하고, 값은 명세가 정한다. 한 줄·한 묶음이 늘어나는 정도의 변경은 기존 시안에 "더해 읽을 곳"을 적는 것으로도 충분하지만, 새 화면(대화 시트 등)은 꼭 그려 본다.
+
+#### 30. AI가 만든 "할 일 목록"의 확인 화면: 줄끼리 기대는 관계를 화면 규칙으로 (D2-12, 2026-11-30)
+
+**무엇인가.** 15번에서 본 "실행 전 계획 보여 주기(Intent Preview)"를 실제 명세로 옮긴 것이다. 줄마다 체크로 빼고 넣을 수 있게 하면(Q35) 새 문제가 생긴다: **어떤 줄은 다른 줄을 전제로 계산돼 있다.** 이 앱에서는 "수요일 저녁 외식" 뒤에 붙는 "나머지를 새로 짭니다" 줄이 외식 줄을 적용한 뒤의 식단으로 미리 계산된다. 외식 줄만 빼고 새로 짜기를 그대로 적용하면 확인 화면에 보인 메뉴와 저장되는 메뉴가 달라진다. 웹으로 치면 장바구니에서 "세트 할인"이 걸린 상품 하나를 빼면 할인 줄도 같이 빠져야 하는 것과 같다.
+
+**고른 방법.** 전제가 빠지면 기대는 줄도 **함께 빠지고, 다시 넣을 수 없게 잠그며, 이유를 그 줄에 글로 적는다** (`docs/design-v2.md` 16.5). 다른 방법(서버에 다시 미리 보기)은 정확하지만 기다림과 실패가 하나 더 생긴다. 사용자 1명이 일요일 5분 안에 끝내는 흐름에는 "함께 빠짐"이 덜 복잡하다. 이 규칙은 서버(B2-21)와 같아야 해서 be에게 맞춰 달라고 적었다.
+
+**그 밖에 정한 것.** AI가 문장에서 읽은 값(외식·스킵)도 사람이 확인 화면에서 바꿀 수 있게 했다. 다시 말하게 하는 것보다 싸고, 바꿔도 다른 줄의 계산이 달라지지 않는 값이라서다. 기다리는 시간이 길어질 수 있어 5초 뒤 문구를 바꾸고 "그만두기"를 둔다. AI 실패 문구에는 "화면에서 직접 할 수 있다"는 길을 늘 적는다 (AI가 안 돼도 일이 막히지 않게).
+
+#### 31. 남의 웹페이지 안에 끼워 넣는 화면: 보지 못하는 화면을 토큰으로 설계하기 (D2-14, 2026-11-30)
+
+**무엇인가.** 브라우저 확장이 다른 회사 사이트(쿠팡) 안에 자기 화면을 붙이는 방식이다. 문법 도우미, 가격 비교 확장들이 쓰는 "오른쪽 가장자리 손잡이 + 펼치는 판" 모양이 흔하다. 화면은 닫힌 그림자 DOM(Shadow DOM) 안에 그려서 그 사이트의 CSS와 섞이지 않게 한다 (웹으로 치면 스타일이 새지 않는 Web Component).
+
+**디자인에서 달라지는 점.**
+- 남의 화면 위에 뜨므로 앱에서 쓰지 않던 **그림자**를 쓴다. 바탕색 차이만으로는 남의 흰 화면과 갈리지 않는다.
+- 그 사이트의 단추(장바구니 담기)를 가리면 안 되는데, 사이트 내용을 읽지 않기로 했다(약관 위험을 줄이려고). 그래서 "단추를 피해 놓기" 대신 **창 폭으로 나누는 규칙**을 썼다: 넓으면 펼친 채, 중간이면 화면을 옮길 때 저절로 접고 결과는 말풍선으로, 좁으면 손잡이만.
+- 크기는 `rem`이 아니라 `px`이다. `rem`은 남의 페이지 `<html>` 글자 크기를 따른다.
+- **볼 수 없는 화면**(쿠팡은 조사 도구에 403)을 설계할 때는 모르는 값을 이름 붙인 토큰(`ext.panelTop`, `ext.wideWidth`)으로 두고 처음 값을 가정으로 적은 뒤, 첫 구현 때 사람이 재어 바꿀 목록을 함께 넘긴다. 규칙은 그대로이고 숫자만 바뀐다 (24번에서 Duo 화면 크기를 실측으로 바꾼 것과 같은 방식).
+- 확장은 페이지 내용을 읽지 않으므로 "품절"과 "로그아웃"을 구분하지 못한다. 구분하지 못하는 것을 문구에 그대로 적었다 ("품절이거나 로그인이 필요한 화면일 수 있습니다").
+
+**적용한 곳.** `docs/design-v2.md` 20장, 시안 `docs/stitch-export/v2-ext-panel-light.png`. 시안 도구는 데스크톱 화면을 요청해도 이 프로젝트의 아이폰 화면 틀 안에 그렸다. 판 내용만 잘라 참고로 쓰고 자리는 글로 정했다.
+
+#### v2 상세 명세 출처
+
+- Expo, Native tabs (2026-11-10): `tintColor`, `NativeTabs.BottomAccessory`, 탭 다시 누르기(`disablePopToTop`, `disableScrollToTop`), iOS 18 이하에서만 듣는 바탕색. https://docs.expo.dev/router/advanced/native-tabs/
+- Apple HIG: Typography (2025-12-16, 글자 스타일 값), Color (시스템 의미 색), Playing haptics (2024-05-07). https://developer.apple.com/design/human-interface-guidelines/
+- Expo, Haptics (`expo-haptics` ~58.0.8). https://docs.expo.dev/versions/latest/sdk/haptics/
+- React Native, AccessibilityInfo (`isBoldTextEnabled` 등). https://reactnative.dev/docs/accessibilityinfo
+- Apple Developer Forums, 직접 넣은 글꼴과 굵은 텍스트. https://developer.apple.com/forums/thread/759013
+
+#### v2 출처
+
+- Apple HIG: Tab bars (개정 2026-06-08), Materials (2025-09-09), Sheets (2026-03-24), Widgets (2026-10-13), Typography (2025-12-16), Playing haptics (2024-05-07), Notifications (2023-10-24). https://developer.apple.com/design/human-interface-guidelines/
+- MacRumors, "Here's How Liquid Glass Is Changing in iOS 27", 2026-06-10. https://macrumors.com/2026/06/10/how-liquid-glass-is-changing-in-ios-27
+- Expo, Native tabs (문서 수정일 2026-11-10), Widgets (v58.0.0), Symbols (SDK 58). https://docs.expo.dev/router/advanced/native-tabs/ , https://docs.expo.dev/versions/latest/sdk/widgets/ , https://docs.expo.dev/versions/latest/sdk/symbols/
+- Victor Yocco, "Designing For Agentic AI: Practical UX Patterns For Control, Consent, And Accountability", Smashing Magazine, 2026-02-11. https://smashingmagazine.com/2026/02/designing-agentic-ai-practical-ux-patterns/
+
 ## be
 
 - 조사일: 2026-11-28
@@ -927,6 +1127,86 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** Vercel "Managing Cron Jobs" (2026-08-11) https://vercel.com/docs/cron-jobs/manage-cron-jobs , Vercel "Usage & Pricing for Cron Jobs" (2026-07-15) https://vercel.com/docs/cron-jobs/usage-and-pricing , 설치된 Next.js 문서 `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`의 "With Cache Components".
 
+### 41. 앱이 부를 서버 API: REST, tRPC, oRPC (B2-00, 제안 단계)
+
+**무엇인가.** 웹 화면은 v1에서 서버 액션으로 서버를 불렀다. 서버 액션은 Next.js가 주소와 형식을 알아서 정하는 "웹 화면 전용 통로"라서 iOS 앱이나 Chrome 확장은 쓸 수 없다. 그래서 앱이 부를 공개 주소(API)가 따로 필요하다. 만드는 방식은 크게 세 갈래다.
+- **REST 모양 JSON API**: 주소가 곧 대상이다 (`GET /api/weeks/2026-11-30/plan`은 "그 주의 식단을 읽는다"). 메서드(GET/PUT/POST/DELETE)가 동작을 나타낸다. 어떤 도구로도 부를 수 있다.
+- **tRPC**: 서버의 함수를 앱이 "함수처럼" 부른다. 서버 함수의 타입이 앱 코드로 그대로 넘어와 편하지만, 앱이 서버 코드의 타입을 import해야 해서 같은 저장소가 전제이고 주소는 함수 이름 모양이다.
+- **oRPC**: tRPC처럼 함수를 정의하되, 같은 정의에서 REST 주소와 API 설명서(OpenAPI)도 만든다. 2025~2026년에 빠르게 퍼진 방식이다.
+
+**왜 요즘 이렇게 하나, 예전과 무엇이 다른가.** 예전에는 REST로 만들고 문서를 손으로 쓰거나, 문서에서 타입을 생성했다. 요즘 TypeScript 풀스택에서는 "서버 정의 하나에서 검증·타입·문서가 함께 나오게" 하는 흐름(tRPC → oRPC)이 강하다. 손으로 맞추던 앞뒤 타입이 어긋나는 버그를 없애려는 것이다.
+
+**이 프로젝트에서 고른 것(제안).** REST 모양을 Next.js Route Handler로 직접 만든다. 이유는 이미 `domain/`에 화면용 타입과 검증이 다 있어 라이브러리가 대신해 줄 일이 적고(엔드포인트 20개 남짓), oRPC는 2.0 베타가 진행 중이라 곧 큰 버전이 바뀌기 때문이다. 앱과 같은 저장소라면 앱이 `domain/`의 타입을 그대로 import해 "타입 한 벌"을 지킨다. 엔드포인트가 크게 늘면 Route Handler 층만 oRPC로 바꿀 수 있게 `data/` 함수는 그대로 둔다. 최종 선택은 심바(`docs/api-v2.md` Q-API1).
+
+**쓴 곳.** `docs/api-v2.md` 1·2장, `docs/stack-v2.md` be-1·be-2.
+
+**더 읽을 것.** 설치된 Next.js 문서 `node_modules/next/dist/docs/01-app/02-guides/backend-for-frontend.md`, oRPC 시작 안내 https://orpc.dev/docs/getting-started , tRPC Next.js 어댑터 https://trpc.io/docs/server/adapters/nextjs
+
+### 42. 거절을 HTTP 상태로 낼까, 본문으로 낼까 (B2-00)
+
+**무엇인가.** HTTP 응답에는 상태 코드(200 성공, 4xx 요청 쪽 문제, 5xx 서버 쪽 문제)와 본문이 있다. "확정한 주는 새로 짤 수 없다" 같은 규칙에 따른 거절을 409 같은 4xx로 낼지, 200에 `{ ok: false, reason: "confirmed_week" }`로 낼지는 팀마다 다르다.
+
+**왜 요즘 이렇게 하나.** 요즘 TypeScript 쪽에서는 "예상된 실패는 예외가 아니라 값"(Result 타입)이 널리 퍼졌다. v1이 이미 그렇게 했다 (30·32번). REST 관례는 4xx이고, 그 형식의 표준(RFC 9457 Problem Details)도 있다. 이 프로젝트는 **앱이 상태 코드가 아니라 본문의 `reason`으로 나누게** 하고, `data/`의 거절은 200으로 둬서 v1 서버 액션 결과와 같은 JSON을 쓰자고 제안했다. 앱의 판단 규칙이 하나("본문에 아는 reason이 있으면 거절, 그 밖은 모두 예상 못 한 오류")라서 비행기 모드, 서버 장애, 방화벽이 끊은 응답도 같은 길로 처리된다.
+
+**쓴 곳.** `docs/api-v2.md` 2.2·2.3, Q-API3.
+
+### 43. 로그인 없는 공개 API를 지키는 최소한: 요청 제한과 CORS (B2-00)
+
+**무엇인가.**
+- **요청 제한(rate limiting)**: 같은 곳에서 짧은 시간에 너무 많이 부르면 끊는 장치다. 이 프로젝트에서 진짜 걱정은 데이터 도둑보다 "무료 요금제의 월 함수 호출 100만 회를 남이 써 버려 30일 동안 멈추는 것"이다. Vercel 방화벽은 함수가 돌기 전에 끊으므로 호출 수에 들어가지 않는다. Hobby에서도 규칙 1개를 쓸 수 있다.
+- **CORS**: 브라우저가 "다른 사이트의 스크립트가 이 주소의 응답을 읽어도 되나"를 서버에 묻는 규칙이다. 서버가 허용 머리글을 안 붙이면 브라우저가 막는다. **브라우저만 지키는 규칙**이라 iOS 앱의 `fetch`나 권한을 가진 확장은 검사받지 않는다. 그래서 앱 API에 CORS를 열 필요가 없고, 열지 않으면 아무 웹사이트가 심바의 브라우저로 API를 몰래 부르는 길이 막힌다. 쓰기를 JSON 형식으로만 받으면 브라우저가 먼저 허락을 묻게 되어(사전 확인, preflight) 막힌다.
+
+**예전과 무엇이 다른가.** 예전에는 서버 메모리에 횟수를 세는 코드를 넣었다. 서버리스(Vercel 함수)는 인스턴스가 여러 개이고 수시로 다시 떠서 메모리 카운터가 맞지 않는다. 그래서 플랫폼 방화벽이나 공유 저장소(Redis, DB)에서 센다 (Next 16.4.6 BFF 가이드 "Rate limiting").
+
+**쓴 곳.** `docs/api-v2.md` 8장, `docs/stack-v2.md` be-6.
+
+**더 읽을 것.** Vercel "WAF Rate Limiting" (2026-08-28) https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting , MDN "Cross-Origin Resource Sharing (CORS)" https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+
+### 44. 비밀 코드에서 "풀림 표시"를 만들기: HMAC (B2-00, B2-16 설계)
+
+**무엇인가.** HMAC은 "비밀 키 + 내용"을 섞어 고정 길이 값을 만드는 계산이다. 키를 모르면 같은 값을 만들 수 없고, 키가 바뀌면 값도 바뀐다. AI 잠금에서 맞는 코드를 넣으면 서버가 `HMAC(코드, "jipbap-ai-unlock-v1")`을 돌려주고, 앱은 코드 대신 이 값을 보관했다가 AI를 부를 때 보낸다. 서버는 다시 계산해 비교만 한다.
+
+**왜 이렇게 하나.** DB에 "풀린 기기 목록"을 두지 않아도 된다. 코드를 바꾸면 계산 결과가 달라져 모든 기기가 저절로 다시 잠긴다(Q26 A). 로그인 토큰(JWT 등)처럼 만료·서명 형식을 다룰 필요가 없는, 사용자 1명짜리 잠금에 맞는 크기다. 비교는 B-22 예약 작업과 같은 "시간이 일정한 비교"(40번)를 쓴다.
+
+**코드 맞히기 막기.** 핵심은 코드 길이다. 무작위 24자(소문자+숫자)면 경우의 수가 약 2의 124제곱이라 아무리 빨리 시도해도 맞힐 수 없다. 그 위에 "10분에 10번 틀리면 10분 멈춤"을 DB에서 센다. IP별로 세면 IP를 바꾸는 공격에 무력해서 전체로 센다.
+
+**쓴 곳.** `docs/api-v2.md` 9장, `docs/stack-v2.md` be-7.
+
+**더 읽을 것.** Node.js `crypto.createHmac`, `crypto.timingSafeEqual` 문서 https://nodejs.org/api/crypto.html
+
+### 45. API 버전 관리: 주소에 v1을 넣을까 (B2-00)
+
+**무엇인가.** 앱은 한 번 설치하면 옛 빌드가 한동안 남는다. 서버가 응답 모양을 바꾸면 옛 앱이 깨진다. 흔한 해법은 주소에 버전을 넣는 것(`/api/v1/...`)이다.
+
+**이 프로젝트의 제안.** 주소에 버전을 넣지 않고 "항목은 더하기만 한다, 이름·뜻은 바꾸지 않는다"를 규칙으로 둔다. 사용자가 1명이고 앱을 심바가 직접 올리며 TestFlight 빌드는 90일이면 만료되기 때문이다. 꼭 바꿔야 하면 그 엔드포인트만 새 주소를 만든다. 큰 서비스의 버전 경로는 "모르는 다수의 옛 클라이언트"를 위한 장치다.
+
+**쓴 곳.** `docs/api-v2.md` 11장, Q-API4.
+
+### 46. 서버리스 예약 작업의 "정시"는 정시가 아니다 (B2-00 조사)
+
+**무엇인가.** Vercel Hobby의 예약 작업(Cron)은 "1시"로 걸면 1:00~1:59 사이 아무 때나 돌고, 작업 하나는 하루 한 번까지다. 일정은 UTC(한국보다 9시간 늦음)로 적는다.
+
+**왜 알아야 하나.** P1(일요일 초안)과 알림 시각을 맞출 때, 알림을 "작업 시각의 다음 정시 뒤"로 두면 초안이 만들어지기 전에 알림이 오는 일이 없다. 서버에서 알림을 보내면 최대 59분 늦을 수 있어 정해진 시각 알림은 기기 안 로컬 알림이 낫다는 근거가 된다 (fe가 F2-00에서 정한다).
+
+**쓴 곳.** `docs/api-v2.md` 10.3·10.4, `docs/stack-v2.md` be-8.
+
+**더 읽을 것.** Vercel "Usage & Pricing for Cron Jobs" (2026-07-15) https://vercel.com/docs/cron-jobs/usage-and-pricing
+
+### 47. API의 "공통 층"을 얇게: 응답 모양, 본문 검사, 없는 주소 (B2-01)
+
+**무엇인가.** 엔드포인트가 20개쯤 되면 모든 주소가 똑같이 해야 하는 일이 생긴다: 응답에 `Cache-Control: no-store` 붙이기, 예상 못 한 오류를 500 `{ ok: false, reason: "unexpected" }`로 바꾸기, 쓰기 본문이 JSON인지 보기, 없는 주소에 JSON 404 주기. 이것을 엔드포인트마다 쓰지 않고 작은 함수 몇 개로 모은 것이 "공통 층"이다. 프레임워크(Express의 미들웨어, Hono, oRPC)가 해 주던 일을 Route Handler에서는 평범한 함수 호출로 한다.
+
+**왜 요즘 이렇게 하나, 예전과 무엇이 다른가.** 예전 Express 서버는 미들웨어 사슬(요청이 함수 여러 개를 차례로 지나감)로 했다. Next.js Route Handler는 웹 표준 `Request`를 받아 `Response`를 돌려주는 함수일 뿐이라, 감싸는 함수(`runApi(request, work)`)와 검사 함수(`readJsonObjectBody`)를 직접 부르는 쪽이 단순하다. 테스트도 `new Request(...)`를 넘기고 `Response`를 보면 되어 서버를 띄울 필요가 없다.
+
+**알아 둘 점 세 가지.**
+- **CSRF(다른 사이트가 내 브라우저로 쓰기 요청을 보내는 공격)를 Content-Type으로 막는다.** 브라우저는 폼 전송·`text/plain`처럼 "단순한 요청"은 묻지 않고 보낸다. `application/json`은 먼저 서버에 허락을 묻는다(사전 확인, preflight). 서버가 CORS 허용을 안 하면 본 요청이 나가지 않는다. 그래서 본문이 필요 없는 POST(새로 짜기)도 `{}`를 JSON으로 보내게 했다.
+- **try/catch가 Next.js의 신호를 삼키지 않게** `unstable_rethrow`를 먼저 부른다. Next는 `notFound()`나 빌드 때 미리 만들기 중단을 예외로 알리는데, 그것까지 500으로 바꾸면 빌드 결과에 500이 굳을 수 있다.
+- **Cache Components에서 GET은 빌드 때 굳을 수 있다.** 요청 값·시계·DB를 읽지 않는 GET은 빌드 때 한 번 만들어 둔다. 그래서 오늘을 읽기 전에 `await io()`를 부르고, `pnpm build` 출력에서 API가 모두 `ƒ (Dynamic)`인지 본다.
+
+**쓴 곳.** `app/api/_shared/api-json.ts`, `app/api/_shared/run-api.ts`, `app/api/_shared/json-body.ts`, `app/api/[...path]/route.ts`, `app/api/today/route.ts`, `app/api/week-to-show/route.ts`, `domain/api-responses.ts`, `docs/api-v2.md` 2.6.
+
+**더 읽을 것.** 설치된 Next.js 문서 `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`("With Cache Components"), `01-app/03-api-reference/04-functions/unstable_rethrow.md`, `04-functions/io.md`, MDN "CORS"의 "Simple requests" https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+
 ### 48. 도구를 부르는 AI(tool use)와 "미리 돌려 보고 되돌리기" (B2-17, B2-18)
 
 **무엇인가.** 도구 부르기(tool use, function calling)는 AI에게 "부를 수 있는 함수 목록"(이름, 설명, 입력 JSON 스키마)을 함께 보내는 방식이다. AI는 답 대신 "이 도구를 이 입력으로 불러 달라"(`tool_use` 블록)를 돌려주고, **실제로 함수를 돌리는 것은 우리 서버**다. 서버가 결과를 `tool_result`로 다시 보내면 AI가 이어서 다음 도구를 부르거나 답을 낸다. 이 주고받기 한 번을 "왕복"이라 하고, 집밥은 한 문장에 4번까지로 막았다 (B2-17 4번). 프런트엔드로 치면 AI가 이벤트를 "발행"하고 우리 코드가 핸들러를 돌리는 구조다. AI는 DB에도 키에도 직접 닿지 않는다.
@@ -984,6 +1264,7 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 | 제약 해결기 (CP-SAT의 WebAssembly 판 `cpsat-js`, MiniZinc의 `minizinc` 패키지 등) | 규칙을 선언하면 도구가 답을 찾아 준다. 시간표·배치 문제에 쓰는 전용 도구다 | 칸이 13개이고 규칙 구조가 단순해 직접 구현이 더 가볍다(23번). 패키지의 관리 상태는 확인하지 않았다. 레시피가 수백 개로 늘거나 "한 주 안의 반복 줄이기" 같은 규칙이 늘면 다시 볼 만하다 |
 | fast-check (속성 기반 테스트 라이브러리) | 입력을 무작위로 많이 만들어 성질을 검사하고, 실패하면 가장 작은 반례로 줄여 준다. `@fast-check/vitest` 0.6.0이 Vitest 5를 지원한다 (npm 레지스트리, 2026-11-28) | 티켓이 "난수 시드 1~100"이라는 정해진 검사를 요구해 그대로 만들었다(28번). 레시피 풀과 설정까지 무작위로 바꿔 가며 검사하고 싶어지면 넣을 만하다. 의존성이 하나 는다 |
 | 변이 테스트 도구 (Stryker 등) | 코드를 자동으로 조금씩 고장 내 테스트가 잡는지 본다 | 이번에는 규칙마다 손으로 24가지를 해 봤다(28번). 도구는 설정과 실행 시간이 든다. 도구의 현재 버전과 Vitest 5 지원 여부는 확인하지 않았다 |
+| oRPC, tRPC (B2-00 제안) | 서버 함수 정의 하나에서 입력 검증·타입 있는 클라이언트(oRPC는 REST 주소·OpenAPI까지)를 만든다 | 제안은 Route Handler 직접 작성(41번). oRPC는 2.0 베타 진행 중(2026-11-23 beta.53), tRPC는 같은 저장소 전제·RPC 주소. 심바가 `docs/api-v2.md` Q-API1에서 고른다 |
 
 ### 출처
 
@@ -1392,6 +1673,149 @@ be가 만든 내장형 Postgres(PGlite)를 Playwright가 앱보다 먼저 띄운
 
 **이 프로젝트에서 쓴 곳.** `app/(plan)/week-plan-board.tsx`(`openSheet`, `closeSheet`), `app/(plan)/plan-href.ts`, `app/(plan)/regenerate-confirm-dialog.tsx`.
 
+### v2 (F2-00, 2026-11-29): Expo 앱 스택을 고르며 조사한 것
+
+- 조사일: 2026-11-29. 적용한 곳: `docs/stack-v2.md` fe 절 (제안 단계, 심바 컨펌 전). 아래는 "요즘 이렇게 한다"와 "이 프로젝트에서는 무엇을 골랐나(제안)"다. 컨펌 결과에 따라 바뀔 수 있다.
+
+### 21. Expo는 이제 "React Native를 쓰는 기본값"이다: 개발용 빌드와 CNG
+
+- **무엇**: Expo는 React Native 위의 도구 모음(SDK, 라우터, 빌드 서비스)이다. 예전에는 "Expo Go 안에서만 도는 제한된 RN"이라는 인식이 있었지만, 지금은 **개발용 빌드(development build)**로 아무 네이티브 모듈이나 쓰고, 네이티브 프로젝트(ios/ 폴더)는 `app.json` 설정에서 빌드할 때 만들어 낸다(CNG, Continuous Native Generation: 네이티브 폴더를 저장소에 두지 않고 설정에서 다시 만든다).
+- **예전과 다른 점**: 예전에는 "bare RN(네이티브 폴더를 직접 관리)"과 "Expo(제한적)" 중 고르는 문제였다. 지금은 Expo가 RN의 기본 시작점이고, 네이티브 설정은 config plugin(설정 플러그인)으로 선언한다. 위젯도 `app.json`의 `expo-widgets` 플러그인 설정 몇 줄로 앱에 붙는다.
+- **이 프로젝트**: 위젯(expo-widgets)이 Expo Go를 지원하지 않아 처음부터 개발용 빌드를 쓴다. SDK 58(2026-10-15, RN 0.88, React 19.3).
+- **심바에게(웹 개발자 관점)**: Next의 `next.config.ts`가 빌드 설정이듯, `app.json`이 네이티브 앱의 설정이다. 다른 점은 이 설정을 바꾸면 "다시 빌드"가 필요하다는 것(JS만 바꾸면 빠른 새로고침으로 바로 보인다).
+- 출처: Expo SDK 58 발표 글 https://expo.dev/changelog/sdk-58 , expo-widgets 문서 https://docs.expo.dev/versions/latest/sdk/widgets/
+
+### 22. "네이티브 같은"이 아니라 네이티브: NativeTabs와 네이티브 Stack
+
+- **무엇**: Expo Router의 `NativeTabs`는 iOS의 진짜 탭 막대(UITabBarController)를 쓴다. SDK 58에서 `unstable-` 경로를 벗고 정식이 됐다. 탭 안의 `Stack`도 iOS 내비게이션 컨트롤러라 오른쪽에서 밀려 들어오는 전환과 왼쪽 가장자리 밀기 뒤로 가기가 기본이다.
+- **예전과 다른 점**: 예전 RN 탭(React Navigation의 JS 탭)은 JS가 탭 막대를 그려서 모양은 자유롭지만 iOS 기본 동작(스크롤하면 탭 막대 줄어듦, iOS 26의 Liquid Glass 모양)을 흉내 내야 했다. 지금은 "iOS가 그리게 두고 모양 자유는 포기"하는 쪽이 기본이다.
+- **대가**: iOS 26부터 탭 막대 바탕색·그림자를 바꿀 수 없다. 탭 아이콘은 SF Symbols(Apple이 주는 아이콘 묶음) 이름으로 준다. 디자인 명세가 이 제약 안에서 정해져야 한다(designer에게 넘김).
+- 출처: NativeTabs 문서 2026-11-10 https://docs.expo.dev/router/advanced/native-tabs/ , Stack 문서 2026-11-17 https://docs.expo.dev/router/advanced/stack/
+
+### 23. 위젯은 스스로 데이터를 가져오지 않는다: 타임라인
+
+- **무엇**: iOS 위젯(WidgetKit)은 앱과 다른 작은 프로그램이고, 화면에 늘 떠 있는 대신 아주 제한된 환경에서 돈다. expo-widgets에서는 `'widget'` 표시가 붙은 JSX 컴포넌트로 쓰는데, 이 안에서는 훅·비동기 작업·import가 안 된다. 그래서 **앱이 "언제부터 무엇을 보여라"를 미리 넘기는 타임라인 방식**이다(`updateTimeline([{ date, props }])`).
+- **예전과 다른 점**: 예전에는 위젯 하나 때문에 Swift로 위젯 확장을 따로 쓰고, 앱과 위젯이 같이 쓰는 저장 공간(App Group)에 값을 써서 넘겼다. expo-widgets는 이 연결을 감춰 JSX와 props로 다룬다.
+- **이 프로젝트(제안)**: 앱이 이번 주 식단을 읽을 때 남은 날마다 "그날 자정부터 보일 세 끼와 합계"를 타임라인으로 넘긴다. 그래서 앱을 안 열어도 다음 날 아침 위젯이 바뀐다. 웹에서 바꾼 식단은 다음에 앱을 열 때 반영된다.
+- 출처: expo-widgets 문서 https://docs.expo.dev/versions/latest/sdk/widgets/
+
+### 24. 로컬 알림과 서버 푸시: "정해진 시각"이면 서버가 없어도 된다
+
+- **무엇**: 로컬 알림은 앱이 "이 시각에 이 문구"를 iOS에 맡겨 두는 것이고, 서버 푸시는 서버가 Apple 푸시 서비스(APNs)로 보내는 것이다. 정해진 시각의 알림은 로컬로 되지만, 문구는 맡기는 순간 정해지고 울릴 때 앱 코드가 돌지 않는다. 한 앱이 맡겨 둘 수 있는 알림은 64개다(Apple 포럼, Apple 직원 답변).
+- **요즘 하는 방식**: 앱이 앞으로 나올 때와 데이터를 바꿀 때마다 예약을 전부 지우고 지금 데이터로 다시 맡긴다("다시 예약" 패턴). 서버 푸시는 "기기가 모르는 일이 서버에서 일어났을 때"에만 쓴다.
+- **이 프로젝트(제안)**: 끼니 뒤 평가 요청과 월요일 재알림은 로컬. 일요일 "초안 준비됨"은 서버 예약 작업이 성공했는지 기기가 모른다는 한 가지 약점이 있어 심바가 고른다(`docs/stack-v2.md` Q-APP4).
+- 출처: expo-notifications 문서 https://docs.expo.dev/versions/latest/sdk/notifications/ , Expo 푸시 FAQ 2026-11-02 https://docs.expo.dev/push-notifications/faq/ , Apple 포럼 https://developer.apple.com/forums/thread/811171
+
+### 25. 앱의 테스트: Playwright 자리에 Maestro, Vitest 자리에 Jest
+
+- **무엇**: Maestro는 YAML로 "이 글자를 눌러라, 이 글자가 보여야 한다"를 적어 시뮬레이터의 앱을 조작하는 도구다. 앱 코드 안을 모르는 "검은 상자" 방식이라 웹의 Playwright와 생각이 같다(역할·글자로 찾는다). 단위·화면 테스트는 Expo 프리셋(`jest-expo`)이 네이티브 모듈 가짜를 준비해 주는 Jest + React Native Testing Library(웹 Testing Library의 RN판)다.
+- **예전과 다른 점**: RN E2E는 오래 Detox(앱 내부와 동기화하는 회색 상자 도구)가 표준이었다. 지금 Expo 공식 문서는 E2E를 Maestro로 안내하고(2026-11-18), 2026년 비교 글들도 새 Expo 프로젝트에 Maestro를 권하는 쪽이 많다(업체 글이 섞여 있다). `react-test-renderer`는 React 19에서 지원이 끊겨 RNTL로 옮겼다.
+- **웹과 다른 점**: 시뮬레이터에서 안 되는 것(진동, 쿠팡 앱 열기, 받아쓰기, 실제 알림 시각)은 실기기 확인으로만 된다. 그래서 앱은 "자동 테스트 + 사람이 폰으로 하는 확인 목록" 두 갈래가 된다.
+- **이 프로젝트(제안)**: `docs/stack-v2.md` F.6 표. 테스트 이름에 티켓 번호를 적는 v1 규칙을 이어 간다. 저장소에 러너가 Vitest(서버)와 Jest(앱) 두 개가 된다.
+- 출처: Expo E2E 문서 https://docs.expo.dev/build-reference/e2e-tests/ , Expo 단위 테스트 문서 2026-11-02 https://docs.expo.dev/develop/unit-testing/ , Expo Router 테스트 문서 2026-10-16 https://docs.expo.dev/router/reference/testing/
+
+### 26. 빌드를 클라우드에 맡기기: EAS Build와 Submit
+
+- **무엇**: iOS 앱을 TestFlight에 올리려면 Xcode로 빌드하고, Apple 인증서와 프로비저닝 프로파일(4장 용어)로 서명하고, App Store Connect에 올려야 한다. EAS Build는 이 빌드·서명을 Expo의 클라우드 맥에서 하고, `--auto-submit`이 올리기까지 이어 준다. 무료는 월 iOS 15회, 낮은 우선순위(붐빌 때 90분 넘게 대기).
+- **예전과 다른 점**: 예전에는 개발자가 Xcode에서 인증서를 만들고 fastlane 같은 도구로 올리는 손일이 많았다. 지금은 "명령 한 줄 + 인증서는 서비스가 보관"이 1인 개발의 흔한 방식이다. 같은 설정으로 내 맥에서 빌드(`eas build --local`)할 수도 있다.
+- **이 프로젝트(제안)**: 운영 빌드는 EAS 클라우드(Q-APP5). 90일 만료 전 다시 올리는 일은 fe가 명령 한 줄로 한다. 시뮬레이터용 개발 빌드는 맥에서 하므로 Xcode를 26.4 이상으로 올려야 한다(지금 26.2).
+- 출처: Expo Submit iOS 2026-11-02 https://docs.expo.dev/submit/ios/ , Expo 요금 https://expo.dev/pricing
+
+### 27. 모노레포: 정석 모양과 "폴더 하나 더하기"
+
+- **무엇**: 한 저장소에 앱 여러 개와 공유 코드를 두는 방식이다. 요즘 정석은 `apps/`(앱들) + `packages/`(공유 코드) + pnpm workspace(+ Turborepo 같은 작업 실행기)다. Expo는 SDK 52부터 모노레포를 자동으로 알아보고, SDK 54부터 pnpm의 기본 설치 방식(격리 설치)을 지원한다.
+- **이 프로젝트(제안)**: 정석 모양으로 옮기지 않고 루트(Next 서버)에 `mobile/` 하나만 더한다(Q-APP1). 웹 화면은 곧 걷어내므로 옮기는 비용이 돌아오지 않는다. 공유는 `import type`(타입만)으로 시작한다. 타입만 가져오면 빌드 때 지워져 번들러가 서버 코드를 읽을 일이 없다.
+- 주의: 한 앱 안에 React가 두 벌이면 실행 오류다(Expo 가이드). 루트와 앱의 React 버전이 다르다(19.3.1 / 19.3.0).
+- 출처: Expo 모노레포 가이드 2026-11-17 https://docs.expo.dev/guides/monorepos/
+
+### 28. RN 스타일링: Tailwind 계열과 StyleSheet
+
+- **무엇**: RN에는 CSS가 없고 스타일은 JS 객체(`StyleSheet`)다. 그 위에 Tailwind 문법을 얹는 도구가 NativeWind(안정판 4.2는 Tailwind 3, 5는 rc)와 Uniwind(1.14, Tailwind 4)다. Expo 기본 템플릿은 `StyleSheet` + 색 두 벌을 담은 테마 파일 + `useColorScheme()`이다.
+- **이 프로젝트(제안)**: `StyleSheet` + 토큰 파일(Q-APP2 가). iOS 기본 부품(탭, 내비게이션 막대, 위젯)에는 className이 안 먹어 토큰 객체가 어차피 필요하고, RN을 처음 배울 때 번들러 변환 층이 하나 적은 쪽이 낫다고 봤다. v1의 "토큰만, 쓰임새 이름"은 그대로다. 토큰 이름이 TypeScript 키라 없는 토큰은 컴파일 오류가 된다(v1에서 Tailwind 기본 색을 지운 것과 같은 효과).
+- 출처: Uniwind https://docs.uniwind.dev/ , NativeWind https://www.nativewind.dev/ , Expo 기본 템플릿 `expo-template-default` 58.0.36의 `src/constants/theme.ts`(npm 패키지로 확인)
+
+### 29. 앱이 서버를 부를 때: TanStack Query가 돌아오는 이유
+
+- **무엇**: v1 웹은 서버 컴포넌트가 데이터를 내려줘서 클라이언트 캐시 라이브러리가 필요 없었다(v1 stack.md 5장). 앱에는 서버 컴포넌트가 없고 `fetch`로 API를 부른다. 그러면 "앱이 다시 앞에 나오면 다시 읽기", "쓰는 중 표시", "실패하면 그대로 두기", "쓰기 뒤 관련 데이터 다시 읽기", "같은 칸의 쓰기를 순서대로"를 누군가 해야 한다. TanStack Query가 이것을 맡는다. RN에서는 `AppState`(앱이 앞/뒤에 있는지)를 `focusManager`에 한 번 연결한다.
+- **최신이지만 버린 것**: Expo Router 데이터 로더(SDK 58 안정판)는 Next의 서버 데이터 읽기와 비슷하지만 **Expo 서버**에서 돈다. 우리 서버는 Next on Vercel이라 서버가 두 개가 된다.
+- **이 프로젝트(제안)**: Q-APP3 가. be가 지적한 "앱의 fetch는 줄을 세우지 않는다"(api-v2 5.2)는 `useMutation`의 `scope`로 같은 품목의 쓰기를 하나씩 보낸다.
+- 출처: TanStack Query RN 안내 https://tanstack.com/query/latest/docs/framework/react/react-native , Expo Router 데이터 로더 2026-11-02 https://docs.expo.dev/router/web/data-loaders/
+
+### 30. 제어 입력과 받아쓰기 (아직 확인 전)
+
+- **무엇**: RN `TextInput`에 `value`를 넘기면(제어 입력) RN이 네이티브 입력칸을 JS 값에 맞춘다. iOS에서는 이 맞추기가 받아쓰기·한글 조합을 끊은 이력이 있다(RN PR #19687, 2018에 고침). Expo 문서도 "제출할 때만 값이 필요하면 비제어 입력"을 권한다(2026-07-09).
+- **이 프로젝트(제안)**: 대화 입력칸은 비제어 입력으로 시작하고, 받아쓰기가 되는지는 첫 실기기 빌드에서 확인한다(지금은 **미확인**). 받아쓰기 중에는 iOS가 진동을 내지 않는다는 점도 함께 적었다.
+- 출처: Expo 제어 입력 안내 https://docs.expo.dev/guides/controlled-components/ , RN PR https://github.com/facebook/react-native/pull/19687 , expo-haptics 문서 https://docs.expo.dev/versions/latest/sdk/haptics/
+
+### 31. pnpm 작업 공간에 Expo 앱 붙이기: 피어 의존성이 몰래 들어온다 (F2-01)
+
+- **무엇**: pnpm은 패키지가 "피어"(같이 설치돼 있어야 하는 짝)로 적은 것을 자동으로 설치한다(`autoInstallPeers`). 웹에서는 거의 문제가 없지만 RN에서는 그 피어가 **네이티브 모듈**이면 앱에 그대로 연결된다(Expo 자동 연결이 의존성 그래프를 따라간다).
+- **실제로 일어난 일**: expo-router의 선택 피어인 reanimated·gesture-handler·worklets가 SDK 58과 다른 최신판(4.8.0 등)으로 들어와 iOS 빌드에 연결될 뻔했다. 또 `@expo/metro-runtime`의 피어 react-dom이 루트(Next)의 19.3.1로 붙어 React 판이 어긋났다. 둘 다 `mobile/package.json`에 SDK 58 판을 직접 적어 고정했다. `npx expo install --check`와 `npx expo-modules-autolinking resolve --platform apple`로 무엇이 연결되는지 확인한다.
+- **예전과 다른 점**: 예전 RN 모노레포는 `nohoist`·Metro `watchFolders`를 손으로 맞췄다. SDK 52 이후 Expo는 모노레포를 스스로 알아보고, SDK 54부터 pnpm 격리 설치를 지원한다. 그래서 이제 남는 일은 "판 맞추기"뿐이다.
+- **이 프로젝트**: `mobile/package.json`, `pnpm-workspace.yaml`(`packages: [mobile]`), 루트 `tsconfig.json`·`vitest.config.ts`·`biome.json`에서 `mobile` 제외.
+- 출처: Expo 모노레포 가이드 https://docs.expo.dev/guides/monorepos/ , pnpm 설정 https://pnpm.io/settings
+
+### 32. 화면 모드 테스트: useColorScheme를 "구독하는 가짜"로 (F2-01)
+
+- **무엇**: RN의 `useColorScheme`는 `useSyncExternalStore`로 시스템 설정을 구독한다. 테스트에서 값만 바꾸는 가짜(`jest.fn`)를 쓰면 "쓰는 중에 설정이 바뀌면 바로 따른다"를 시험할 수 없다. 가짜도 구독형으로 만들면 `act(() => setScheme("light"))` 한 줄로 다시 그려지는지 본다.
+- **이 프로젝트**: `mobile/src/navigation/app-shell.test.tsx`. 탭 이동은 `expo-router/testing-library`의 `renderRouter`로 실제 `src/app` 폴더를 띄워 확인한다(NativeTabs에서는 `testRouter.navigate`가 내부 매개변수 때문에 주소 비교에 실패해 `router.navigate` + `getPathname()`을 쓴다).
+- 출처: Expo Router 테스트 https://docs.expo.dev/router/reference/testing/
+
+### 33. TypeScript 6·7의 `types` 기본값 (F2-01)
+
+- **무엇**: TypeScript 6부터 `types`의 기본값이 "node_modules/@types 전부"에서 "없음"으로 바뀌었다. 그래서 `@types/jest`를 설치해도 `describe`를 모른다고 한다. `tsconfig.json`에 `"types": ["jest"]`처럼 직접 적는다. Expo 58 템플릿은 TS 6.0.3이지만 이 저장소는 TS 7.0.2로 검사하고 통과했다.
+- **이 프로젝트**: `mobile/tsconfig.json`.
+
+### 34. 접는 폰: "기기"가 아니라 "창"의 크기로 배치를 고른다 (F2-03)
+
+- **무엇**: iPhone Duo처럼 접고 펴는 폰은 앱을 쓰는 도중에 창 크기가 바뀐다. Apple은 기기 종류·방향이 아니라 창의 가로 크기 등급(compact/regular)으로 배치를 고르라고 한다(HIG "Designing for iPhone Duo"). React Native에는 크기 등급을 읽는 API가 없어서, 명세(design-v2 1.16)의 대비 값대로 `useWindowDimensions()` 폭(안전 영역을 뺀 값)이 600 이상이면 넓은 배치로 본다. 이 훅은 창이 바뀔 때마다 다시 그리므로 "한 번 재고 고정"하는 실수를 막는다.
+- **예전과 다른 점**: 예전에는 `Dimensions.get("window")`를 앱이 뜰 때 한 번 읽거나 `Platform.isPad`로 기기를 나눴다. 접는 폰에서는 둘 다 틀린다.
+- **실기기 값 재기**: 개발용 빌드에만 보이는 크기 표시(`mobile/src/dev/window-size-badge.tsx`, `__DEV__`일 때만 그림)로 창·화면 pt, 배율, 안전 영역을 읽는다. 운영 번들에서는 `__DEV__`가 `false`로 바뀌어 코드째 빠진다.
+- **이 프로젝트**: `mobile/src/ui/use-wide-layout.ts`, `mobile/src/plan/narrow-plan-layout.tsx`·`wide-plan-layout.tsx`(같은 폭 두 칸, 2.12).
+- 출처: React Native `useWindowDimensions` https://reactnative.dev/docs/usewindowdimensions , Apple HIG Designing for iPhone Duo(design-v2 9장의 출처)
+
+### 35. 새 네이티브 빌드 없이 넘어가기: 이미 들어 있는 모듈 쓰기, 없는 모듈은 있는지 묻고 쓰기 (F2-03)
+
+- **무엇**: Expo 개발용 빌드는 "네이티브 부분이 고정된 앱 + 맥에서 보내는 JS"다. JS만 바꾸면 Fast Refresh로 바로 보이지만, 네이티브 모듈을 더하면 빌드를 다시 해야 한다(EAS 무료 월 15회). 그래서 (1) 빌드에 이미 들어 있는 모듈을 먼저 찾고(`npx expo-modules-autolinking resolve --platform ios`, 시뮬레이터 앱 안의 `Frameworks/`), (2) 꼭 필요한 새 모듈은 `requireOptionalNativeModule("이름")`으로 지금 빌드에 있는지 물어 없으면 다른 길로 그린다. 다음 빌드에 저절로 들어가면 코드를 고치지 않아도 바뀐다.
+- **실제로 한 것**: 보던 주 기억은 명세의 `expo-sqlite/kv-store` 대신 이미 빌드에 있는 `expo-file-system`의 동기 API(`new File(Paths.document, …).textSync()`·`writeSync()`)로 했다. SF Symbols(`expo-symbols`)는 지금 빌드에 없어서, 네이티브 모듈이 없으면 임시 글자로 그리고 새 빌드를 설치하면 SF Symbols가 나온다.
+- **시뮬레이터에서 JS만 바꿔 시험하기**: EAS 시뮬레이터 빌드의 `.app` 안 `main.jsbundle`을 `expo export:embed` + `hermesc`로 만든 새 번들로 바꾸고 `codesign --sign -`로 다시 서명해 설치한다. 새 빌드를 쓰지 않는다 (`mobile/README.md`).
+- **이 프로젝트**: `mobile/src/viewed-week/viewed-week-storage.ts`, `mobile/src/ui/sf-symbol.tsx`.
+- 출처: Expo 개발용 빌드 https://docs.expo.dev/develop/development-builds/introduction/ , expo-file-system https://docs.expo.dev/versions/latest/sdk/filesystem/ , expo-symbols https://docs.expo.dev/versions/latest/sdk/symbols/
+
+### 36. RN Testing Library 14는 이벤트도 `await` (F2-03)
+
+- **무엇**: RNTL 14부터 `render`뿐 아니라 `fireEvent`도 비동기다. `await` 없이 누르면 상태 바뀜이 반영되기 전에 다음 줄의 검사가 돌아 "눌렀는데 안 바뀐다"처럼 보인다. TanStack Query처럼 비동기로 데이터를 읽는 화면은 `findBy…`로 그려질 때까지 기다린다.
+- **이 프로젝트**: `mobile/src/plan/plan-screen.test.tsx` (가짜 서버 `testing/fake-server.ts`가 `/api/week-to-show`와 주 식단 API를 흉내 낸다).
+- 출처: RNTL 14 문서 https://callstack.github.io/react-native-testing-library/
+
+### 37. 시스템이 그리는 막대 단추·메뉴·시트 (F2-04, F2-05)
+
+- **무엇**: iOS 26의 내비게이션 막대 단추(강조 "확정" 포함)와 그 메뉴는 Expo Router의 `Stack.Toolbar`(`Button variant="prominent"`, `Menu`, `MenuAction`의 `disabled`·`subtitle`)로 그린다. 직접 그린 보기(`headerRight`)가 아니라 시스템 막대 단추라서 Duo 옆 레일에도 올라갈 수 있다. 내용 안의 "…" 메뉴는 `@expo/ui`의 SwiftUI `Menu`(누르면 바로 펼침), 교체 시트는 Stack의 `presentation: "formSheet"` + `sheetAllowedDetents: [0.5, 1]`(iOS에서도 두 단계가 된다, 시뮬레이터에서 확인).
+- **함정**: React Native의 `scrollTo`는 iOS가 더한 아래 여백(탭 바)을 모르고 내용 높이에서 멈춘다. `scrollToOverflowEnabled`를 켜고 끝(내용 높이 + 화면 안 아래 안전 영역 − 보이는 높이)을 직접 계산했다. 화면 안에서 읽은 `useSafeAreaInsets().bottom`은 탭 바 높이(작은 화면 83)다.
+- **이 프로젝트**: `mobile/src/plan/plan-header-toolbar.tsx`, `meal-menu.tsx`, `swap-sheet.tsx`, `plan-scroll.ts`.
+- 출처: Expo Router Stack 문서 https://docs.expo.dev/router/advanced/stack/ , @expo/ui https://docs.expo.dev/versions/latest/sdk/ui/
+
+### 38. 위젯을 TypeScript로: `'widget'` 표시와 "글자로 옮겨지는 함수" (F2-15, F2-16)
+
+- **무엇**: expo-widgets(SDK 58)는 SwiftUI 위젯을 JSX로 쓴다. 함수 첫 줄에 `'widget'`을 적으면 빌드 도구(babel-preset-expo의 widgets 플러그인)가 그 함수 몸통을 **글자로 바꿔** 네이티브에 넘기고, 위젯 확장 안의 작은 JS 실행기가 그 글자를 다시 함수로 만들어 돌린다. 그래서 위젯 함수는 훅·import·바깥 상수를 못 쓰고 props와 `environment`(크기, 밝은/어두운 화면, 잠금 화면 한 색 모드)만 본다.
+- **예전과 다른 점**: 예전에는 위젯을 Swift로 따로 쓰고 앱과 "앱 그룹" 저장소로 값을 주고받았다. 지금은 같은 저장소의 TS 파일 하나이고, 값 주고받기는 `updateTimeline([{date, props}])` 한 줄이다. 위젯이 서버를 못 부르는 것은 같아서, 앱이 "언제부터 무엇을 보일지"를 미리 계산해 넘긴다(웹의 정적 생성과 비슷한 발상). 칸을 미리 넘기면 iOS 위젯 다시 읽기 예산(하루 40~70번)도 쓰지 않는다.
+- **이 프로젝트**: 글자·색은 앱이 모두 만들고(`build-today-timeline.ts`, 순수 함수라 Jest로 시각별 결과를 확인) 위젯 함수(`today-widget.tsx`)는 크기마다 놓기만 한다. 색은 토큰을 props로 넘겨 위젯 안에 색 값을 쓰지 않았다. 컴파일된 위젯 글자를 꺼내 전역 이름만으로 돌려 보는 것으로 "바깥 이름을 썼는지"를 빌드 전에 확인했다.
+- 출처: Expo Widgets 문서 https://docs.expo.dev/versions/v58.0.0/sdk/widgets/ (2026-11-03), Apple "Keeping a widget up to date" https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date
+
+### 39. 위젯·알림을 눌러 들어오기: `+native-intent`와 "부탁" 저장소 (F2-15, F2-17)
+
+- **무엇**: Expo Router는 앱 밖에서 들어온 주소를 `src/app/+native-intent.tsx`의 `redirectSystemPath`로 고쳐 쓸 수 있다(웹의 미들웨어 리다이렉트에 해당). 위젯 주소 `jipbap://today`는 여기서 식단 탭 "/"로 바꾸고, "오늘을 보여 달라"는 부탁을 작은 저장소(`plan-day-request.ts`)에 넣는다. 알림을 누르면 알림의 `data`에 실어 둔 주·요일을 같은 저장소로 넣는다. 보던 주를 들고 있는 Provider가 이 부탁을 받아 처리한다(앱이 막 뜨는 중이면 첫 답을 받은 뒤).
+- **왜**: 주소 파라미터로 보던 주를 넘기면 라우터·탭 상태와 "보던 주" 상태(Context + 기기 저장)가 두 군데가 된다. 진실은 한 곳(Provider)에 두고 들어오는 길만 여러 개로 했다.
+- **이 프로젝트**: `mobile/src/app/+native-intent.tsx`, `mobile/src/navigation/plan-day-request.ts`, `mobile/src/viewed-week/viewed-week-provider.tsx`, `mobile/src/notifications/notification-boot.tsx`.
+- 출처: Expo Router "Customizing links" https://docs.expo.dev/router/advanced/native-intent/ (2026-09-25)
+
+### 40. 알림 권한은 한 번뿐: 먼저 묻는 앱 경고창 (F2-17)
+
+- **무엇**: iOS 알림 권한 창은 앱마다 한 번만 뜬다. 거절되면 앱에서 다시 띄울 수 없고 아이폰 설정으로 보내야 한다. 그래서 요즘 앱은 "알림이 왜 필요한지 분명한 순간"(여기서는 처음 확정한 직후)에 앱의 경고창으로 먼저 묻고, "알림 받기"를 누를 때만 iOS 창을 띄운다(HIG의 권한 요청 원칙). 설정 화면의 "알림 켜기"는 사용자가 직접 고른 것이라 앞 경고창 없이 바로 띄운다.
+- **함정**: 권한은 앱 밖(아이폰 설정)에서 바뀐다. 앱이 다시 나타날 때마다 읽어야 설정 화면이 맞고, 거절했다 켠 사람에게도 예약이 들어간다.
+- **이 프로젝트**: `mobile/src/notifications/offer-notification-permission.ts`, `notification-permission.ts`(useSyncExternalStore로 설정 묶음과 예약하는 곳이 같은 값을 본다), `mobile/src/settings/notification-group.tsx`.
+- 출처: Apple HIG "Privacy — Requesting permission", expo-notifications 문서 https://docs.expo.dev/versions/v58.0.0/sdk/notifications/
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
@@ -1439,3 +1863,67 @@ F-02에서 더 읽은 것 (2026-11-29, 설치된 Next.js 16.4.6의 `node_modules
 - `unstable_rethrow`. `01-app/03-api-reference/04-functions/unstable_rethrow.md`
 - Linking and Navigating의 `history.pushState`·`replaceState` 연동. `01-app/01-getting-started/04-linking-and-navigating.md`
 - Preserving UI state (Activity). `01-app/02-guides/preserving-ui-state.md`
+
+### v2 (F2-27, 2026-11-29): 쿠팡 Chrome 확장 스택을 고르며 조사한 것
+
+- 조사일: 2026-11-29. 적용한 곳: `docs/stack-v2.md`의 "쿠팡 확장 절". 심바 컨펌 2026-11-30(Q-EXT1~7, 목록은 쿠팡 페이지 안에 끼워 넣기). 번호는 다른 fe의 앱 항목과 겹치지 않게 E1부터 붙였다.
+
+### E1. 확장 규격은 MV3 하나: 서비스 워커는 잠든다
+
+- **무엇**: Chrome 확장은 manifest 파일 하나에 권한과 조각(서비스 워커, 확장 화면, 콘텐츠 스크립트)을 적는다. MV3에서는 늘 떠 있던 배경 페이지가 없어지고 **서비스 워커**가 들어왔다. 30초쯤 할 일이 없으면 잠들고, 일이 생기면 다시 깬다. 그래서 배경에 변수로 상태를 들고 있으면 사라진다.
+- **예전과 다른 점**: MV2는 Chrome 139에서 없어졌고, 2026-08-31에는 웹스토어에서도 모두 내려갔다. 지금 확장 자료를 볼 때 MV2 예제(`background.page`, `chrome.browserAction`)는 걸러 읽어야 한다.
+- **이 프로젝트**: 서비스 워커가 다시 깨어나도 필요한 값(마지막 장보기 응답, "이 탭에 채울 수량")은 변수가 아니라 `chrome.storage.session`(메모리에만 두는 저장소, 브라우저를 끄면 지워짐)에 둔다. `extension/entrypoints/background.ts`.
+- 출처: Chrome MV2 지원 중단 일정 https://developer.chrome.com/docs/extensions/develop/migrate/mv2-deprecation-timeline
+
+### E2. 확장 빌드 도구의 지형: WXT가 기본값, Plasmo는 멈춤
+
+- **무엇**: 확장은 manifest·HTML·서비스 워커를 따로 묶어야 해서 일반 Vite 앱보다 손이 간다. 2026년 기준 선택지는 세 가지다. WXT(폴더 규칙으로 manifest를 만들고 Vite 위에서 돈다, 0.21.5), CRXJS(Vite 플러그인, 3.0.0), 직접 Vite 설정. 한때 유행한 Plasmo는 마지막 판이 2025-05-17이고, WXT 비교 문서는 "maintenance mode"라고 적는다.
+- **예전과 다른 점**: 2023~2024년에는 Plasmo가 가장 유명했다. 지금은 비교 글 대부분이 WXT를 권한다(업체 글이 섞여 있어 참고만 했다). WXT는 아직 1.0 전이다.
+- **이 프로젝트**: WXT 0.21.5 + React(Q-EXT1, 2026-11-30 컨펌). 목록을 쿠팡 페이지 안에 그리기로 하면서 WXT의 그림자 DOM 화면 도구(`createShadowRootUi`)가 결정적인 이유가 됐다. Safari(F2-31) 빌드 분기도 WXT가 맡는다. `extension/wxt.config.ts`.
+- 출처: WXT 비교 https://wxt.dev/guide/resources/compare , npm 레지스트리(2026-11-29)
+
+### E3. 남의 페이지 안에 화면 넣기: 닫힌 그림자 DOM
+
+- **무엇**: 콘텐츠 스크립트가 남의 페이지에 화면을 붙일 때 그 페이지의 CSS와 섞이지 않게 하는 방법은 세 가지다.
+  - 그냥 붙이기: 서로의 CSS가 섞인다.
+  - 그림자 DOM: 요소 하나 안에 따로 떨어진 DOM을 만든다. 페이지 CSS가 안으로 들어오지 않고, 우리 CSS도 밖으로 새지 않는다.
+  - iframe: 가장 강하게 떼어 놓지만 크기 맞추기와 메시지가 하나 더 생긴다.
+  - 그림자 DOM을 `mode: 'closed'`로 만들면 페이지 스크립트는 `element.shadowRoot`로 안을 볼 수 없다(`null`). 요소가 있다는 사실은 숨기지 못한다.
+- **함정**: 그림자 DOM도 막지 못하는 것이 있다.
+  - 글꼴·색·줄 간격처럼 **물려받는 속성**은 들어온다. 그래서 `:host { all: initial }`로 지운다(WXT가 기본으로 해 준다).
+  - `rem`은 페이지 `<html>`의 글자 크기를 따른다. 그래서 `px`를 쓴다.
+  - `@font-face`는 그림자 DOM 안에서 먹지 않는다. 그래서 시스템 글꼴을 쓴다.
+  - 페이지 `:root`의 CSS 변수는 안으로 물려 들어온다. 그래서 우리 토큰에는 접두어(`--jipbap-`)를 붙인다.
+  - 직접 겪은 것(F2-28): WXT의 초기화는 `:host { all: initial !important }`다. 그래서 `:host`에 글꼴을 다시 주면 !important에 져서 Times로 보였다. 글꼴·글자색은 그림자 DOM 안 맨 바깥 요소에 준다. CSS 변수는 `all`이 지우지 않아 `:host`에 둬도 된다 (`extension/src/content/panel.css`).
+- **예전과 다른 점**: 예전에는 "아주 구체적인 선택자 + `!important`"로 페이지 CSS를 이기려 했다. 지금은 그림자 DOM으로 아예 경계를 둔다. 확장 도구(WXT의 `createShadowRootUi`)가 CSS를 그림자 DOM 안에 넣는 일과 키 입력을 페이지로 퍼지지 않게 하는 일(`isolateEvents`)까지 맡는다.
+- **이 프로젝트**: 쿠팡 페이지 끝에 `<jipbap-shopping>` 하나를 붙이고 그 안의 닫힌 그림자 DOM에 장보기 목록을 React로 그린다(Q-EXT2, 심바 결정. fe 추천은 사이드 패널이었다). 2026-11-29 시험(가짜 쿠팡 페이지, 엄한 CSP)에서는 페이지가 `shadowRoot`를 `null`로 보고, 그림자 DOM 안의 `<style>`은 CSP에 막히지 않았다. `extension/entrypoints/coupang.content/`.
+- **대가**: 쿠팡 화면이 바뀌면 겹침·`z-index` 문제가 생길 수 있고, 쿠팡이 확장이 있다는 것을 알 수 있다(약관 위험 증가, 결정할 때 감수). 처음 추천이던 사이드 패널(`chrome.sidePanel`, Chrome 114+)은 브라우저가 페이지 밖에 따로 주는 자리라 이 문제가 없었다.
+- 출처: WXT 콘텐츠 스크립트 https://wxt.dev/guide/essentials/content-scripts.html , WXT `ShadowRootContentScriptUiOptions` https://wxt.dev/api/reference/wxt/utils/content-script-ui/shadow-root/interfaces/ShadowRootContentScriptUiOptions.html , Chrome sidePanel https://developer.chrome.com/docs/extensions/reference/api/sidePanel
+
+### E4. 확장의 서버 호출과 CORS: 확장 화면은 되고 콘텐츠 스크립트는 안 된다
+
+- **무엇**: 확장 화면과 서비스 워커는 `host_permissions`에 적은 사이트를 CORS 검사 없이 부른다. 콘텐츠 스크립트는 권한이 있어도 "그 페이지가 보낸 요청"으로 취급된다. Chrome 문서는 이렇게 적는다: "Cross-origin requests are always treated as such in content scripts, even if the extension has host permissions".
+- **예전과 다른 점**: MV2 시절에는 콘텐츠 스크립트도 확장 권한으로 다른 출처를 부를 수 있었고, 그래서 악용됐다. 지금은 막혀 있다.
+- **이 프로젝트**: 우리 서버는 CORS 허용 머리글을 붙이지 않는다(api-v2 8.3). 목록은 쿠팡 페이지 안(콘텐츠 스크립트)에 있지만, 서버 호출은 **서비스 워커가 대신** 한다. 콘텐츠 스크립트는 정해진 메시지만 보내고, 주소는 서비스 워커가 직접 만든다(Chrome 문서가 "콘텐츠 스크립트는 덜 믿을 만하다"고 적는다). 2026-11-29 시험에서 콘텐츠 스크립트의 직접 `fetch`는 `Failed to fetch`였고, 서비스 워커를 거치면 됐다. `extension/entrypoints/background.ts`, `extension/src/messages.ts`.
+- 출처: Chrome Cross-origin network requests https://developer.chrome.com/docs/extensions/develop/concepts/network-requests
+
+### E5. 남의 페이지의 입력칸 채우기: "한 번만 쓰는 할 일"과 원래 setter
+
+- **무엇**: 확장이 남의 페이지 입력칸을 채우는 방법은 두 가지다.
+  - manifest에 `matches`로 적어 페이지마다 자동으로 도는 콘텐츠 스크립트(선언형).
+  - 필요할 때 `chrome.scripting.executeScript`로 함수 하나를 넣는 방법(프로그램형).
+  - 어느 쪽이든 React 같은 프레임워크가 그린 칸은 `input.value = …`만으로는 화면 내부 상태가 바뀌지 않는다. 브라우저 원래의 값 setter(`HTMLInputElement.prototype`의 `value`)로 넣고 `input` 이벤트를 보내야 한다.
+- **요즘 하는 방식**: 실행 범위를 좁힌다. "언제 채우는가"를 사람의 동작 하나에 묶는다.
+  - 사람이 누른 순간에 서비스 워커가 "이 탭에서 한 번 채울 일"을 적어 둔다.
+  - 새 페이지의 콘텐츠 스크립트가 그것을 한 번 받아 쓰면 바로 지운다.
+  - 그래서 사람이 직접 연 페이지나 새로고침한 페이지에서는 채우지 않는다.
+- **예전과 다른 점**: 콘텐츠 스크립트는 격리된 세계에서 돈다. 그래서 페이지가 setter를 바꿔 두어도 우리 쪽 원래 setter는 그것을 거치지 않는다(2026-11-29 시험에서 페이지 쪽 호출 0번). React 19로 그린 칸도 이 방법으로 상태가 바뀌었다.
+- **이 프로젝트**: 목록을 그리는 같은 콘텐츠 스크립트가 채운다(Q-EXT3 가, 2026-11-30 컨펌. 처음 추천이던 `executeScript` 방식은 목록 스크립트가 어차피 쿠팡 페이지마다 돌게 되어 장점이 사라졌다). 장바구니·바로 구매 단추는 누르지 않는다. 쿠팡 수량이 +/− 단추로만 바뀌면 멈추고 다시 묻는다. F2-39에서 만들었다: 서비스 워커가 `storage.session`에 "그 탭, 그 상품, 수량"을 적고 새 화면의 콘텐츠 스크립트가 한 번 꺼내 쓴다. 30초 안에 꺼내지 않으면 "채우지 못했습니다", 탭 주소가 저장한 상품이 아니면 "열리지 않았습니다"로 알린다. 다만 쿠팡의 진짜 수량 칸 선택자는 아직 비어 있다(심바 PC 확인 대기). 그래서 지금은 늘 "수량 칸을 찾지 못했습니다"가 나온다 (`extension/src/content/fill-quantity.ts`, `extension/src/background/handle-message.ts`).
+- 출처: Chrome Message passing https://developer.chrome.com/docs/extensions/develop/concepts/messaging , https://coryrylan.com/blog/trigger-input-updates-with-react-controlled-inputs
+
+### E6. 확장 테스트: 정식 Chrome은 확장을 명령어로 못 넣는다
+
+- **무엇**: Playwright는 `launchPersistentContext`에 `--load-extension`을 주면 확장을 띄운다. 서비스 워커 주소에서 확장 ID를 얻을 수 있다. 그런데 Chrome 137부터 **정식 Chrome·Edge는 이 플래그를 막았다**(악성 확장을 몰래 넣는 데 쓰였기 때문). 그래서 Playwright가 받아 두는 Chromium(`channel: 'chromium'`)이나 Chrome for Testing을 쓴다.
+- **예전과 다른 점**: 예전에는 평소 쓰는 Chrome을 플래그로 띄워 확장을 시험했다. 지금은 "테스트용 브라우저 따로, 내 Chrome에는 손으로 로드"로 갈린다. WXT의 "개발할 때 브라우저 자동 열기"도 같은 이유로 정식 Chrome에서는 쓸 수 없다.
+- **이 프로젝트**: Vitest 단위 + Playwright(번들 Chromium) + PC 확인 기록(Q-EXT7 가, 2026-11-30 컨펌). Playwright가 `https://www.coupang.com/**` 요청을 `context.route`로 가로채 저장소의 가짜 페이지를 돌려준다. 그래서 진짜 쿠팡에는 요청이 나가지 않고, 콘텐츠 스크립트는 진짜 주소 그대로 그 위에서 돈다. 한계: 가짜 페이지로는 쿠팡이 실제로 바뀐 것(CSS 겹침 등)을 알아채지 못한다. `extension/e2e/`.
+- 출처: Playwright Chrome extensions https://playwright.dev/docs/chrome-extensions , Chromium 메일링 리스트 PSA https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY

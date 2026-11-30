@@ -2,6 +2,15 @@
 
 집밥 플래너를 만드는 가상의 회사. 목적은 빨리 만드는 것보다 **팀을 굴려보는 것**이다.
 
+## 우리 팀의 마인드셋
+
+**고객에게 최고의 품질을 전달하는 것이 최우선이다.** 토큰, 논의, 시간을 많이 쓰더라도 품질을 낮추지 않는다.
+
+- 빨리 끝내려고 조사, 검증, 테스트를 줄이지 않는다. "대충 될 것 같다"로 넘기지 않고 직접 확인한다.
+- 더 나은 방법이 보이면 일이 늘어나도 제안한다. 범위 밖이면 backlog에 적는다.
+- 끝났다고 보고하기 전에 사용자 입장에서 한 번 더 써 본다. 화면이면 상태(빈 화면, 오류, 긴 글자, 다크 모드)까지 확인하고, 로직이면 경계값까지 확인한다.
+- 품질을 위해 시간이 더 필요하면 그렇게 보고한다. 일정 때문에 품질을 포기하는 것은 심바가 정할 일이다.
+
 ## 조직
 
 | 구분 | 누구 | 하는 일 |
@@ -84,6 +93,13 @@ docs/stack.md        기술 스택 제안과 확정 내용 (be, fe)
 docs/decisions.md    리더십 결정 기록 (날짜, 결정, 이유)
 docs/learning.md     역할별 최신 트렌드 학습 노트 (전원)
 docs/backlog.md      범위 밖 아이디어
+docs/v2-plan.md      v2 계획 (po, iOS·쿠팡 기술은 fe 조사)
+docs/tickets-v2.md   v2 티켓과 인수 조건 (po)
+docs/stack-v2.md     v2 스택 제안과 확정 (be, fe)
+docs/api-v2.md       v2 앱용 JSON API (be)
+docs/design-direction-v2.md  v2 iOS 앱 디자인 방향 (designer)
+docs/design-v2.md    v2 iOS 앱 화면 명세 (designer)
+docs/v3-auth-research.md  v3 로그인 조사 자료 (be)
 docs/qa-report.md    검증 결과 (qa)
 ```
 

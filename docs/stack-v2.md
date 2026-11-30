@@ -1,0 +1,724 @@
+# v2 기술 스택 (앱·API)
+
+- 이 문서는 be와 fe가 절을 나눠 쓴다 (v2-Q50). **fe 절(F2-00)**: 이 문서의 "fe 절". **be 절(B2-00)**: 이 문서 맨 끝의 "be 절: 서버와 앱용 API" (be-1~be-10). 남의 절은 고치지 않는다. API의 모양은 `docs/api-v2.md`(be)에 있다.
+- 상태: **fe 절은 심바 컨펌 (2026-11-29, F.12), be 동의 (F.9).** 컨펌 전에는 앱 구현(F2-01 이후)을 시작하지 않는다.
+
+---
+
+## fe 절: 앱 스택과 앱 테스트 방식 (F2-00)
+
+- 작성: fe, 2026-11-29. 조사일도 같은 날이다. 버전은 이날 npm 레지스트리의 `latest`와 수정 시각, 문서는 페이지에 적힌 수정일 기준이다(날짜가 없는 페이지는 "날짜 없음"이라고 적었다). 출처는 F.10.
+- 전제(정해진 것): iOS는 Expo(React Native) (v2-Q2), 배포는 TestFlight 내부 테스트 (117행), 새 기능은 앱에만 만들고 웹은 앱이 따라잡으면 걷어낸다 (122행·Q47), 서버(Next.js on Vercel)는 남는다. 앱은 서버의 JSON API(`docs/api-v2.md`)를 부른다.
+- 읽는 사람: 심바(React·TS는 강하고 React Native는 처음), be, designer, qa. React Native(RN)에서 웹과 다른 점은 풀어서 적었다.
+- **심바가 고를 것은 F.2의 Q-APP1~Q-APP6이다.** 전부 추천대로면 "Q-APP 추천대로"라고 답하면 된다. 나머지(F.3)는 fe가 정했고 이유와 버린 대안을 적었다.
+
+### F.0 React Native를 처음 볼 때 알아 둘 것 (웹과 다른 다섯 가지)
+
+1. **DOM이 없다.** `<div>`·`<button>` 대신 `View`·`Text`·`Pressable`을 쓰고, 이것이 진짜 iOS 화면 부품(UIView 등)으로 그려진다. CSS 파일도 없고 스타일은 JS 객체다(`StyleSheet`). 레이아웃은 Flexbox만 있고 기본 방향이 세로(`column`)다.
+2. **"Expo Go"와 "개발용 빌드"가 다르다.** Expo Go는 앱스토어에서 받는 범용 앱이라 위젯·알림 확장처럼 앱마다 다른 네이티브 설정이 필요한 기능을 못 쓴다. 이 프로젝트는 위젯(expo-widgets는 Expo Go 미지원)이 꼭 필요하므로 처음부터 **개발용 빌드(development build: 이 앱 전용으로 빌드한 디버그 앱)**를 쓴다.
+3. **화면 이동은 파일 기반 라우터**(Expo Router)다. Next의 App Router처럼 `app/` 폴더의 파일이 화면이 된다. 다만 서버 컴포넌트는 없고 전부 클라이언트다. 데이터는 `fetch`로 서버 API를 부른다.
+4. **JS 코드는 앱 안에 묶여 들어간다.** 웹처럼 배포하면 바로 바뀌지 않는다. 앱을 바꾸려면 다시 빌드해서 TestFlight에 올린다.
+5. **테스트 도구가 다르다.** 웹의 Playwright·Vitest 대신 단위 테스트는 Jest(Expo 프리셋), 화면을 조작하는 테스트는 Maestro 같은 모바일 도구를 쓴다 (F.6).
+
+### F.1 한눈에 보기
+
+| 항목 (F2-00 1번 목록) | 선택 (제안) | 한 줄 이유 | 심바 결정 |
+|---|---|---|---|
+| Expo SDK | **SDK 58** (`expo` 58.1.0, React Native 0.88, React 19.3.0, 2026-10-15 출시) | 지금 최신 안정판. 위젯·네이티브 탭이 이 버전에서 가장 잘 갖춰졌다 | 아니오 |
+| 저장소 안의 위치 | 이 저장소에 `mobile/` 폴더를 pnpm workspace 패키지로 추가 | 타입을 그대로 가져다 쓰고 1인이 저장소 하나만 돌본다 | **Q-APP1** |
+| 화면 이동과 탭 (I3) | Expo Router 58 + `NativeTabs`(iOS 진짜 탭 막대) + 네이티브 `Stack`(밀어서 뒤로 가기) | "네이티브 같은 전환"을 직접 만들지 않고 iOS 부품을 그대로 쓴다 | 아니오 |
+| 스타일링 | `StyleSheet` + 토큰 파일 하나 (Expo 기본 템플릿 방식) | 의존성 0, RN의 기본 모델을 그대로 배운다 | **Q-APP2** |
+| 서버를 부르는 방법 | `fetch` + TanStack Query 5 (`@tanstack/react-query` 5.108.4) | "다시 나타남"에 다시 읽기, 쓰기 중·실패 상태, 쓰기 뒤 다시 읽기를 직접 만들지 않는다 | **Q-APP3** |
+| 기기에 값을 기억하는 방법 (보던 주, "열어봄") | ~~`expo-sqlite/kv-store`~~ → **`expo-file-system`의 동기 파일 읽기·쓰기** (2026-11-29 바꿈, decisions.md 163행, F.3) | 앱이 뜨는 순간 동기로 읽어 깜빡임 없이 보던 주를 그린다 | 아니오 (바꾼 것은 심바 선택) |
+| 위젯 (I2) | `expo-widgets` 58.0.30 (JSX로 쓰고 Swift 불필요). 앱이 일주일 치 "타임라인"을 넘긴다 | 위젯은 스스로 서버를 못 부른다. 앱이 미리 넘긴 값으로 자정마다 바뀐다 | 아니오 |
+| 알림 (I1) | `expo-notifications` 58.1.10 로컬 알림. 일요일 P1 알림만 서버 발송을 쓸지 고른다 | 평가 요청·월요일 알림은 로컬로 된다. 일요일 "초안 준비됨"만 기기가 모르는 사실이 있다 (F.4) | **Q-APP4** |
+| 진동 (I4) | `expo-haptics` 58.0.8 | Expo 기본 모듈, iOS Taptic Engine 그대로 | 아니오 |
+| 빌드와 TestFlight 업로드 | EAS Build(Expo의 클라우드 빌드) + `--auto-submit`(EAS Submit) | 맥의 Xcode 버전·인증서를 손으로 다루지 않는다. 무료 요금제 안 | **Q-APP5** |
+| 앱 테스트 방식 | 단위·화면: `jest-expo` 58 + React Native Testing Library 14. 조작 테스트: Maestro(iOS 시뮬레이터) | 웹 Playwright 자리를 Maestro가, Vitest 자리를 Jest가 맡는다 | **Q-APP6** |
+| 검사 명령 | `pnpm --filter mobile check`(타입·린트·Jest), `pnpm --filter mobile e2e`(Maestro) | v1의 `pnpm check` / `pnpm e2e` 나눔과 같다 | 아니오 |
+| 확인 기기 | 작은 화면 **iPhone SE (3rd generation) 375×667pt**, 큰 화면 **iPhone 17 Pro Max 440×956pt** (시뮬레이터) + 심바의 **iPhone Duo** 안쪽·바깥 화면 (F.7) | iOS 27이 지원하는 가장 작은 폭과 가장 큰 폭 | 아니오 (iPhone Duo는 141행) |
+
+### F.2 심바가 고를 항목 (Q-APP1~Q-APP6)
+
+#### Q-APP1. 앱 코드를 어디에 두나 (저장소 구조)
+
+be의 Q-API2(앱이 타입을 어떻게 가져가나)와 맞물린다.
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. 이 저장소에 `mobile/` 하나 추가 (추천)** | 루트(Next 서버)는 그대로 두고 `pnpm-workspace.yaml`에 `packages: [mobile]`만 더한다. 앱은 `mobile/` 안에 자기 `package.json`·`node_modules`를 갖는다 | v1 코드·Vercel 설정·웹 E2E 경로를 하나도 옮기지 않는다. 앱이 `domain/`의 타입을 `import type`으로 바로 쓴다(타입 어긋남이 없다). 커밋 하나에 API와 앱 변경을 같이 담을 수 있다 | 루트가 "앱이면서 작업 공간 루트"라 모노레포 교과서 모양은 아니다. 루트 `tsconfig.json`·Biome·Vitest의 검사 범위에서 `mobile/`을 빼는 설정을 한 번 해야 한다(F.7의 R3). Vercel이 설치할 때 `mobile/`의 RN 의존성까지 받을 수 있어 배포 빌드가 느려질 수 있다(**미확인**, F2-01에서 확인) |
+| 나. 모노레포 정석 재배치 | `apps/web`(Next), `apps/mobile`(Expo), `packages/domain`(순수 함수·타입)으로 옮기고 Turborepo 같은 작업 실행기를 얹는다. Expo 모노레포 가이드(2026-11-17)가 권하는 모양이다 | 지금 업계에서 가장 흔한 모양. 경계가 폴더로 드러난다 | v1 코드 전체를 옮기고 Vercel의 루트 폴더, 웹 E2E, `db/` 스크립트 경로를 다 고친다. 그런데 웹 화면은 곧 걷어낸다(Q47). 옮기는 일이 v2 기능에 주는 것이 없다 |
+| 다. 앱 저장소를 따로 | 새 저장소에 Expo 앱만 둔다 | 서로의 설정이 섞이지 않는다. Vercel 빌드에 영향 없음 | 타입을 복사하거나(be Q-API2 B: 곧 어긋난다) OpenAPI로 만들어야 한다(Q-API2 C: 도구 하나 더). 저장소·이슈·검사가 두 벌 |
+
+- 추천: **가**. 1인 규모에서 저장소 하나가 가장 가볍고, 웹 걷어내기(F2-30) 뒤에는 루트가 "서버 + `mobile/`"만 남아 자연스럽게 정리된다. 나는 웹을 걷어낸 뒤 다시 볼 수 있다(그때는 옮길 것이 적다).
+- 폴더 이름: `mobile/`. `app/`은 Next가 쓰고, `apps/`는 여러 앱을 담는 폴더 이름이라 하나만 있을 때 헷갈린다.
+- 가·나 공통 주의: Expo 모노레포 가이드는 "한 앱 안에 React가 두 벌이면 실행 오류"라고 적는다. 루트(Next)는 `react` 19.3.1, Expo 58 템플릿은 19.3.0이다. pnpm의 기본(격리 설치, SDK 54부터 Expo가 지원)이면 앱마다 자기 React 하나만 보므로 괜찮다고 판단하지만 실제로는 F2-01에서 `pnpm why react`로 확인한다(**미확인**).
+- `domain/`의 **함수**(타입 말고)를 앱이 가져다 쓰는 것은 지금은 하지 않는다. 앱은 계산 결과를 API에서 받는다(F2 공통 조건). 쓸 만한 것은 날짜 더하기 정도인데, `domain/`이 `./x.ts`처럼 확장자를 붙여 import하는 방식을 Metro(Expo 번들러)가 읽는지 **미확인**이다. `import type`은 빌드 때 지워지므로 이 문제가 없다. F2-01에서 한 번 시험해 결과를 적는다.
+
+#### Q-APP2. 스타일링
+
+v1은 Tailwind 4 `@theme`에 토큰 14개(두 벌)를 두었다(`docs/design.md` 1.3~1.5). RN에는 CSS가 없으므로 같은 토큰을 어떻게 옮기느냐의 문제다. 어느 쪽이든 "인라인 hex 금지, 토큰만", "명세에 없는 값은 존재하지 않게"는 지킨다.
+
+| 선택지 | 내용 (조사일 버전) | 장점 | 단점 |
+|---|---|---|---|
+| **가. `StyleSheet` + 토큰 파일 (추천)** | `mobile/` 안의 토큰 파일 하나에 `light`/`dark` 두 벌을 TypeScript 객체로 적고(`as const`), 화면 모드는 RN의 `useColorScheme()`로 고른다. Expo SDK 58 기본 템플릿이 이 방식이다(템플릿 `constants/theme.ts`) | 의존성 0. RN의 진짜 스타일 모델을 배운다. 토큰 이름이 타입이라 없는 토큰은 컴파일 오류다. 위젯(SwiftUI 수정자)·NativeTabs처럼 className이 안 먹는 곳에도 같은 객체를 넘길 수 있다 | 클래스 한 줄이 아니라 객체를 쓴다. 화면 모드 전환이 JS 다시 그리기로 일어난다(화면 4개라 문제 없다고 본다) |
+| 나. Uniwind 1.14.0 (2026-11-17) | Tailwind 4를 RN에 붙이는 도구. `className="bg-surface"`처럼 v1과 같은 문법. 기본으로 기기 화면 모드를 따른다(`adaptiveThemes`) | v1 웹과 같은 사고방식. Tailwind 4 지원 | 번들러(Metro)에 변환 단계가 하나 더 들어가 문제가 나면 원인 찾기가 어렵다(RN 처음인 심바에게 층이 하나 더). NativeTabs·위젯·`@expo/ui`에는 className이 안 먹어 결국 가의 토큰 객체도 필요하다. 유료 판(Pro)이 있는지 **미확인** |
+| 다. NativeWind | 4.2.7(안정, **Tailwind 3**) 또는 5.0.0-rc.1(Tailwind 4, 시험판) | RN Tailwind에서 가장 오래되고 자료가 많다 | 안정판은 Tailwind 3이라 v1의 v4 `@theme`를 그대로 못 쓴다. v5는 아직 rc다 |
+
+- 추천: **가**. 이유: (1) 앱 화면의 상당 부분이 iOS 기본 부품(탭 막대, 내비게이션 막대, 시트)이라 스타일을 직접 칠할 곳이 웹보다 적다. (2) 위젯·탭에는 어차피 토큰 객체가 필요하다. (3) RN을 처음 배울 때 번들러 변환 층이 없는 쪽이 오류를 읽기 쉽다.
+- 버린 대안: Tamagui 3.3(자체 디자인 시스템과 컴파일러를 함께 들여와야 한다. design.md가 모양을 정하는 프로젝트와 맞지 않는다), Unistyles 3.9(StyleSheet를 확장하는 좋은 도구지만 가로 충분한 규모에 네이티브 모듈이 하나 는다), `DynamicColorIOS`로 색마다 두 벌을 넣는 방식(모드 전환에 다시 그리기가 필요 없지만 iOS 전용 불투명 값이라 위젯·계산에 넘길 수 없다. F2-01에서 필요해지면 토큰 파일 안에서만 바꿀 수 있다).
+- 토큰의 출처: 웹을 걷어내면 `mobile/`의 토큰 파일이 유일한 출처가 된다. 값은 designer의 D2-00·D2-01이 정한다(iOS 기본 색을 쓸지, v1 토큰을 그대로 쓸지는 designer 몫). fe는 명세에 없는 값을 만들지 않는다.
+- 글꼴: v1은 Pretendard를 CDN에서 받았다. 앱에서는 글꼴 파일을 앱에 넣어야 한다(`expo-font`). Pretendard를 넣을지, iOS 기본 글꼴(San Francisco + Apple SD 산돌고딕 Neo)을 쓸지는 designer(D2-00) 몫이라 여기서 정하지 않는다.
+
+#### Q-APP3. 서버 데이터를 어떻게 들고 있나
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. TanStack Query 5.108.4 (추천)** | 읽기는 `useQuery`, 쓰기는 `useMutation`. 앱이 앞으로 나올 때(`AppState` 'active') 다시 읽기를 `focusManager`에 한 번 연결한다(TanStack 공식 RN 안내) | F2-07 "다시 나타남"의 다시 읽기, 쓰기 중 표시, 실패 시 값 유지(공통 조건 V5), 쓰기 뒤 관련 화면 다시 읽기(예: 교체 → 장보기·위젯)를 직접 만들지 않는다. be가 지적한 "연속 저장 순서"(api-v2 5.2: 앱의 fetch는 줄을 세우지 않는다)를 `useMutation`의 `scope`(같은 scope의 쓰기를 하나씩 보낸다)로 풀 수 있다 | 라이브러리 하나와 "쿼리 키" 개념을 새로 배운다. 기능이 많아 다 쓰지 않는다 |
+| 나. 직접 만든 작은 훅 | `fetch` + `useState`/`useEffect`로 화면마다 읽고, `AppState` 리스너와 재시도·순서 보장을 직접 쓴다 | 의존성 0. 동작이 전부 눈에 보인다 | 위 기능을 손으로 만들면 경쟁 상태(늦게 온 응답이 새 값을 덮음) 같은 실수가 생기기 쉽다. 화면 4개 + 위젯 + 알림 재예약이 같은 데이터를 보므로 공유 캐시가 결국 필요해진다 |
+
+- 추천: **가**. v1에서 버렸던 이유(서버 컴포넌트가 데이터를 내려줘서 필요 없음)가 앱에서는 사라졌다. 앱은 v1의 T2 "나"(클라이언트가 API를 부르는 구조)에 해당하고, v1 stack.md 5장이 그때의 도구로 적어 둔 것이 TanStack Query다.
+- 버린 대안: Expo Router 데이터 로더(SDK 58에서 안정판. 하지만 로더는 **Expo 서버**에서 돌아 운영 앱에는 Expo 서버를 따로 배포해야 한다. 우리 서버는 Next on Vercel이라 서버가 두 개가 된다), SWR 2(같은 역할, RN의 앱 포커스 연결 안내가 TanStack 쪽이 공식이다), React 19 `use()` + Suspense만으로 하기(무효화·다시 읽기 수단이 없다), oRPC/tRPC 클라이언트(be Q-API1이 A면 해당 없음).
+- 오프라인 보관(I8, 있으면 좋음)은 지금 하지 않는다. 필요해지면 TanStack Query의 캐시 보관 플러그인을 더할 수 있다.
+
+#### Q-APP4. 일요일 P1 알림을 서버가 보낼까 (B2-09를 할까)
+
+근거는 F.4. 결론만 먼저: **끼니 뒤 평가 요청과 월요일 재알림은 로컬 알림으로 된다. 일요일 알림도 로컬로 되지만, "예약 작업이 실제로 초안을 만들었는지"는 기기가 모른다.**
+
+| 선택지 | 내용 | B2-09 | 대가 |
+|---|---|---|---|
+| **가. 전부 로컬 (추천)** | 앱이 열릴 때마다(그리고 확정·교체·평가 뒤) 앞으로의 알림을 다시 예약한다. 일요일 알림 시각은 예약 작업 시각의 **다음 정시 이후**(api-v2 10.4: Hobby 예약 작업은 지정한 시의 0~59분 사이에 돈다) | 하지 않는다 | 예약 작업이 **실패한 일요일**에도 "초안 준비됨"이 온다. 눌러 보면 B2-15 8번대로 "식단 없음"과 새로 짜기 버튼이 보여 손으로 짤 수 있다. F2-22 1번 "초안이 만들어지기 전에 오지 않는다"는 정상일 때만 지켜지므로 po가 문장에 "예약 작업이 실패한 경우 제외"를 더해야 한다 |
+| 나. 일요일 알림만 서버 발송, 나머지 로컬 | 예약 작업이 초안을 만든 **뒤** Expo 푸시 서비스로 보낸다. 서버가 상태를 알므로 "초안 준비됨 / 확정하세요 / 이미 확정이면 안 보냄"을 정확히 고른다 | 한다 | be: 기기 토큰 저장 테이블, 등록 API, 발송 코드(api-v2 10.3 초안). fe: 푸시 권한·토큰 등록. Apple 푸시 키를 EAS에 등록(SB-01 7번). Expo 푸시 서비스는 무료(FAQ 2026-11-02). 알림이 정시보다 최대 59분 늦다 |
+| 다. 전부 서버 발송 | 평가 요청도 서버가 보낸다 | 한다 | 나의 대가 + 끼니마다 예약 작업이 하나씩(점심·저녁 2개). 로컬로 되는 일을 서버로 옮길 이유가 없다 |
+
+- 추천: **가**. 꼭 필요한 기능을 "가장 가벼운 방식"으로(98행). 실패해도 결과가 해롭지 않고(손으로 짜면 된다), 예약 작업 실패는 v1 DB 깨우기와 같은 원인(DB 연결)이라 드물다. 나는 일요일 흐름이 몇 번 돌아 본 뒤에도 거짓 알림이 거슬리면 그때 더할 수 있다(앱 쪽 알림 코드는 그대로이고 일요일 예약만 서버로 옮긴다).
+- 가를 고르면: B2-09는 하지 않고 상태 줄에 "F2-00 결론: 로컬 알림. 하지 않음"을 적는다. po가 F2-22 1번 문장을 고친다.
+
+#### Q-APP5. 빌드는 어디서 하나
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. EAS Build 클라우드 + 자동 제출 (추천)** | `eas build -p ios --profile production --auto-submit` 한 줄. Expo 서버가 빌드하고 App Store Connect에 올린다. 인증서·프로비저닝 프로파일은 EAS가 만들어 Expo 서버에 보관한다 | 맥의 Xcode 버전과 무관. 인증서를 손으로 다루지 않는다. 무료 요금제: **월 iOS 15회**(매월 초기화, 초과 과금 없음), 빌드 시간 제한 45분 | 무료는 "낮은 우선순위"라 붐빌 때 **90분 넘게 기다릴 수 있다**(요금 페이지). Expo 계정이 필요하다(SB-01 6번) |
+| 나. 맥에서 직접 빌드 | `eas build --local`(같은 설정, 내 맥에서 빌드) 또는 Xcode. 올리기는 `eas submit` | 기다림 없음, 횟수 제한 없음(로컬 빌드가 무료 횟수에 들어가는지는 **미확인**) | 맥의 Xcode가 SDK 58 요구(**Xcode 26.4 이상**)를 맞춰야 한다. 이 맥은 지금 **Xcode 26.2**다(2026-11-29 `xcodebuild -version`). 인증서 문제를 맥에서 풀어야 한다 |
+
+- 추천: **가**. TestFlight에 올리는 빈도는 90일 갱신과 기능 묶음 배포 정도라 월 15회면 남는다. 기다림은 "올려 두고 나중에 받는" 일이라 견딜 만하다.
+- **(2026-11-29 정정, decisions.md 140행)** 처음에는 "시뮬레이터용 개발 빌드는 맥에서 만든다(`npx expo run:ios`), 그래서 Xcode를 26.4 이상으로 올려야 한다"고 적었다. 그런데 이 맥은 **iMac 2019(Intel)**라 macOS Tahoe를 받을 수 없고, 그래서 Xcode 26.4를 설치할 수 없다(지금 macOS 15.8.2, Xcode 26.2). 나의 "맥에서 직접 빌드"는 이 맥에서 불가능하다. 바뀐 길:
+  - **모든 빌드는 EAS 클라우드**에서 한다(클라우드 빌드 서버의 Xcode 27.1, iOS 27 SDK). 맥의 Xcode 버전과 무관하다.
+  - **개발용 빌드는 실기기용**으로 만든다: `eas build -p ios --profile development`. 심바의 아이폰에 설치하고, JS는 맥에서 띄운 Metro(`pnpm --filter mobile start`)가 같은 와이파이로 보낸다. 실기기 설치에는 Apple 개발자 등록(SB-01 1~5번, 끝남)과 아이폰의 개발자 모드가 필요하다.
+  - **시뮬레이터 확인(Maestro)**: EAS 클라우드에서 시뮬레이터용 빌드(`ios.simulator: true`)를 받아 이 맥 Xcode 26.2의 시뮬레이터(iOS 26.3)에 설치하는 우회를 F2-01에서 시험한다. 결과는 F.10. 안 되면 Maestro가 맡을 흐름은 실기기 확인 목록으로 옮긴다(decisions.md 140행).
+- 버린 대안: EAS Workflows로 빌드·제출 자동화(`testflight` 작업. main에 push할 때마다 빌드하면 무료 횟수를 금방 쓴다. 무료 요금제에서 Workflows 사용량 한도는 **미확인**), EAS Update(앱을 다시 빌드하지 않고 JS만 바꿔 보내는 기능, 무료 월 1,000명. 편하지만 설정이 하나 더 늘고 TestFlight 90일 만료는 막지 못한다. 써 보고 필요하면 backlog).
+
+#### Q-APP6. 앱 테스트 방식 (웹 Playwright E2E의 자리)
+
+근거와 "무엇이 자동이고 무엇이 실기기 확인인지"는 F.6.
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. Jest 단위·화면 테스트 + Maestro 조작 테스트 (추천)** | 화면 로직·상태(빈 화면, 로딩, 오류, 저장 실패)는 `jest-expo` + RNTL로 API를 가짜로 바꿔 빠르게. 티켓의 대표 흐름은 Maestro(YAML로 화면을 누르고 글자를 확인하는 도구)로 iOS 시뮬레이터에서, be가 주는 테스트 서버(api-v2 7.2: PGlite + 오늘 고정 머리글)에 붙여 돌린다 | v1 F4의 "인수 조건을 테스트로 남긴다"를 그대로 이어 간다. Expo 문서가 E2E로 안내하는 도구가 Maestro다(2026-11-18). 앱 코드를 고치지 않고 화면의 글자·접근성 이름으로 찾는다 | 도구가 둘(Jest, Maestro)이다. Maestro는 Java 17 이상이 필요하다(Maestro 설치 안내 기준, 이번에 원문은 다시 확인하지 않음. 이 맥에 17.0.14가 있다). 시뮬레이터가 맥을 무겁게 쓴다 |
+| 나. Jest만 + 실기기 확인 | 조작 테스트 없이 Jest 화면 테스트만 남기고 흐름은 확인 기록으로 | 준비가 적다 | 탭 이동·다시 나타남(F2-07)·화면 전환을 자동으로 다시 확인할 길이 없다. qa가 같은 확인을 손으로 반복한다 |
+| 다. Jest + Detox 20.51 | Detox는 앱 내부와 동기화하는 회색 상자 도구 | 기다림 처리가 정밀하다 | 앱 빌드 설정과 테스트 러너 설정이 더 많다. 2026년 비교 글들은 새 Expo 프로젝트에 Maestro를 권하는 쪽이 많다(업체 글이 섞여 있어 참고만) |
+
+- 추천: **가**, 범위는 v1처럼 좁게. Maestro는 티켓마다 대표 조건 위주, 계산이 맞는지는 be의 `domain/` 테스트와 API 테스트에 맡긴다.
+- 버린 대안: Vitest로 앱 테스트(Expo 문서가 안내하지 않고, RN 네이티브 모듈 가짜(mock)가 `jest-expo` 프리셋에만 있다. 그래서 저장소에 러너가 Vitest(서버)·Jest(앱) 두 개가 된다), Appium(여러 언어·기기용이라 무겁다), 클라우드 기기 농장(돈이 든다).
+- 티켓 번호 규칙(v1 F4)은 **이어 간다**: Jest는 `describe("F2-03 1번 ...")`, Maestro는 파일 이름 `f2-03-1.yaml`과 흐름 이름에 티켓·조건 번호를 적는다.
+
+### F.3 fe가 정한 항목 (선택, 이유, 버린 대안)
+
+| 항목 | 선택 | 이유 | 버린 대안 |
+|---|---|---|---|
+| Expo SDK | **SDK 58**. 설치할 때 `npx expo install`이 SDK에 맞는 버전을 고정한다. 조사일 버전: `expo` 58.1.0, `expo-router` 58.0.33, `react-native` 0.88.1, `react` 19.3.0 (기본 템플릿 `expo-template-default` 58.0.36 기준) | 최신 안정판(2026-10-15). NativeTabs가 정식 경로(`expo-router/native-tabs`)로 올라왔다. 지원 iOS 16.4 이상 | SDK 57(NativeTabs가 아직 `unstable-` 경로), SDK 59 canary(시험판) |
+| 화면 이동 (I3) | Expo Router의 `NativeTabs`로 탭 4개, 탭 안은 네이티브 `Stack`. 레시피 수정 같은 "안으로 들어가기"는 `Stack`의 밀어 넣기 전환(오른쪽에서 들어오고 왼쪽 가장자리를 밀면 뒤로, `gestureEnabled` 기본 켬) | iOS가 그리는 진짜 탭 막대와 전환이라 "네이티브 같은"이 아니라 네이티브다. iOS 26부터 탭 막대가 Liquid Glass 모양이 된다 | JS로 그리는 탭(`expo-router`의 기본 `Tabs`, 모양은 자유롭지만 iOS 기본 모양·동작을 흉내 낸다), JS 스택(`js-stack`, Expo 문서가 성능을 포기한다고 적음) |
+| NativeTabs의 제약 (designer에게) | 탭 막대의 바탕색·그림자는 iOS 18 이하에서만 바꿀 수 있다(iOS 26부터 Liquid Glass 고정). 탭 아이콘은 SF Symbols 이름(`sf`)으로 준다. 탭 높이를 잴 수 없다. 탭을 실행 중에 늘리고 줄이지 않는다 | NativeTabs 문서(2026-11-10) | - |
+| 바텀 시트·확인 창 | 확인 창은 iOS 기본 `Alert`. 바텀 시트는 화면 명세(v2)를 본 뒤 Stack의 `formSheet` 표현 또는 `@expo/ui`로 정한다 | D2-00 전이라 모양이 정해지지 않았다. Expo Router Stack 문서(2026-11-17)의 표에 `sheetAllowedDetents`가 Android 전용으로 적혀 있어 iOS 높이 조절이 되는지 **미확인** | 시트 라이브러리를 지금 고르기 |
+| 진동 (I4) | `expo-haptics`의 `impactAsync`(가벼움~무거움 5단계), `notificationAsync`(성공·경고·오류), `selectionAsync`(고르기). 어느 동작에 무엇을 쓸지는 D2-01 3번 목록 | Expo 기본 모듈. iOS는 **저전력 모드, 설정에서 시스템 햅틱 끔, 카메라 사용 중, 받아쓰기 중**에는 진동이 나지 않는다(문서). F2-13 2번과 맞는다 | 웹 Vibration API(웹 쪽이라 해당 없음) |
+| 위젯 (I2) | `expo-widgets`. 위젯은 `'widget'` 표시가 붙은 JSX 컴포넌트로 쓰고 `@expo/ui/swift-ui`로 그린다. **위젯 안에서는 서버를 부를 수 없다**(문서: 위젯 실행 환경에 비동기 작업·import 없음). 그래서 앱이 이번 주 식단을 읽을 때마다 `updateTimeline`으로 **남은 날마다 "그날 자정(한국 시간)부터 보일 값"**을 미리 넘긴다 | F2-16 2번(화요일 아침에 앱을 안 열어도 화요일 세 끼)이 iOS 타임라인으로 된다. 잠금 화면 크기(`accessoryRectangular` 등)도 같은 위젯 하나로 된다 | Swift로 위젯 따로 쓰기(이 프로젝트가 Expo를 고른 이유를 버린다), 위젯이 서버를 직접 부르기(expo-widgets에서 안 된다) |
+| 위젯 갱신 시점 (F2-16 3번) | 앱 밖(웹 화면, 쿠팡 확장)에서 오늘 식단이 바뀌면 **다음에 앱이 앞으로 나올 때** 위젯에 반영된다 | 앱만 위젯에 값을 줄 수 있다. 웹은 곧 걷어내고, 확장은 식단을 바꾸지 않는다 | 백그라운드 작업(`expo-background-task`)으로 주기적으로 읽기: iOS가 실행 시각을 정하고(기본 12시간, 최소 15분, 보장 없음) 시뮬레이터에서 안 돈다. 써 보고 필요하면 더한다. 서버가 조용한 푸시로 깨우기: B2-09가 필요하다 |
+| 위젯 데이터용 API | be의 `GET /api/today/summary`(api-v2 10.2)는 **위젯 때문에는 필요 없다**. 위젯 값은 앱이 이미 읽은 주 식단에서 그날 칸과 판정을 골라 만든다 | 위젯이 서버를 부르지 않으므로 | - |
+| 위젯을 누르면 | 앱이 열린다. 특정 화면(예: 오늘)으로 바로 가는 주소를 위젯에 붙이는 방법은 expo-widgets 문서에서 찾지 못했다(Live Activity에만 `url`이 있음) → **미확인**, F2-15에서 확인 | - | - |
+| 서버 주소 | 빌드 종류마다 환경 변수 `EXPO_PUBLIC_API_BASE_URL`을 `eas.json`의 빌드 설정(profile)에 둔다. 개발용 빌드는 개발용 서버(로컬 `pnpm dev` 또는 Vercel Preview, api-v2 7.2), 운영 빌드는 운영 주소 | F2-01 5번. `EXPO_PUBLIC_`이 붙은 값은 앱 안에 그대로 들어가 누구나 볼 수 있으므로 **비밀 값은 넣지 않는다**(운영 주소는 공개라 괜찮다, T8). AI 잠금 코드는 앱에 넣지 않고 심바가 입력한 값을 `expo-secure-store`(기기 암호화 저장소)에 둔다(F2-23에서) | 주소를 코드에 하드코딩 |
+| 응답 처리 | `fetch` 위에 얇은 함수 하나를 두고 api-v2 2.2의 표대로 나눈다: 본문 `ok:false` + 그 API의 사유 목록 안 → 거절, 나머지(500, 네트워크 실패, JSON 아님, 모르는 사유) → 예상 못 한 오류 | be 2.2와 같다(fe 동의) | 응답을 Zod로 다시 검증(우리 서버, 같은 저장소의 타입이라 이중 작업) |
+| 기기에 기억 (보던 주, 고른 요일, "열어봄") | **`expo-file-system` 58.0.15의 동기 파일 API** (`new File(Paths.document, …)`의 `textSync()`·`writeSync()`). **(2026-11-29 바꿈, decisions.md 163행)** 처음 선택은 `expo-sqlite/kv-store`였지만 개발용 빌드에 expo-sqlite가 없어 새 빌드가 필요했다. expo-file-system은 `expo`가 이미 빌드에 넣어 두어 새 빌드 없이 쓸 수 있고, 같은 동기 읽기라 첫 화면이 깜빡이지 않는다. 값은 `mobile/src/viewed-week/viewed-week-storage.ts` 파일 하나에만 있어 저장소를 바꾸려면 그 파일만 고친다. "보던 주"는 값과 함께 **고른 날짜**를 저장해 v1 F5 규칙을 그대로 쓴다. 앱을 완전히 닫아도 남는다(Q52) | 앱이 뜨는 첫 그리기 전에 동기로 읽어 "오늘 주 → 보던 주"로 깜빡이지 않는다. 새 빌드가 필요 없다 | `expo-sqlite/kv-store`(새 빌드 필요, 처음 선택), AsyncStorage 3.1(비동기라 첫 화면이 한 번 바뀐다), MMKV 4.3(네이티브 모듈이 하나 는다), 주소(라우터 파라미터)만(앱을 닫으면 사라진다) |
+| 앱 안 상태 | 컴포넌트 안 `useState`, 보던 주·고른 요일처럼 탭을 넘나드는 값은 Context 하나(kv-store와 연결). 전역 스토어 없음 | v1과 같은 판단. 서버 데이터는 TanStack Query가 든다 | Zustand 5, Jotai |
+| 폼 | 레시피 폼·설정 폼은 `useState`로 값을 들고 저장 때 객체로 보낸다. 저장 실패 때 값이 남는다(공통 조건). **대화 입력칸(T1)은 비제어 입력**(`defaultValue` + ref) | RN에는 `<form action>`이 없다. 제어 입력(`value`를 넘기는 입력)은 iOS에서 네이티브 칸을 JS 값에 맞추느라 받아쓰기·한글 조합을 끊은 이력이 있다(RN PR #19687, 2018에 고침). 대화 입력은 받아쓰기가 주 입력이라 위험을 피한다 | React Hook Form 7(폼 2개라 필요 없음. 레시피 폼이 지저분해지면 다시 올린다) |
+| React Compiler | 켬 (`app.json`의 `experiments.reactCompiler: true`, SDK 58 기본 템플릿이 켜 둔다) | v1 F3과 같은 판단, 템플릿 기본값 | 끔 |
+| TypeScript | 루트와 같은 **TypeScript 7.0.2**로 `mobile/`도 검사해 본다. Expo 58 템플릿 기본은 6.0.3이다 | 저장소 안 버전 하나. 앱 코드는 Babel이 타입을 지우므로 빌드에는 TS 버전이 상관없고 `tsc` 검사만 쓴다 | 막히면(예: `expo/tsconfig.base`의 옵션을 7이 거부) 자동으로 6으로 내리지 않고 **멈춰서 보고**한다(v1 T6과 같은 규칙) |
+| 린트·포맷 | Biome 2.6 (루트 설정을 `mobile/`도 쓴다). `noBarrelFile` 등 v1 규칙 유지, `mobile/`에서 `db/`·`data/` import 금지(`noRestrictedImports`) | 도구 하나 | ESLint + `eslint-plugin-react-native`(TS 7 문제, v1 T6과 같은 이유). **한계**: Biome의 접근성 규칙은 웹 DOM(`aria-*`)용이라 RN의 `accessibilityLabel`을 검사하지 못한다. 이름은 RNTL의 `getByRole(…, { name })`과 Maestro로 메운다 |
+| 접근성 이름 (공통 조건 "VoiceOver가 읽는 이름") | 누르는 곳마다 `accessibilityRole`과 `accessibilityLabel`(보이는 글자가 이름이면 생략)을 준다. 시뮬레이터의 Accessibility Inspector로 확인 | RN의 접근성 속성이 VoiceOver에 그대로 간다 | - |
+| 검사 명령 | `pnpm --filter mobile check` = `tsc --noEmit` + `biome check mobile` + `jest`. `pnpm --filter mobile e2e` = 테스트 서버를 띄운 뒤 `maestro test mobile/.maestro`. 루트 `pnpm check`는 지금처럼 서버만 검사한다(be 공통 조건을 건드리지 않는다) | v1처럼 빠른 검사와 느린 검사(시뮬레이터·서버 필요)를 나눈다 | 루트 `pnpm check`에 앱 검사를 합치기(be의 공통 조건이 앱 실패로 깨진다. 합칠지는 웹을 걷어낸 뒤 다시 본다) |
+
+### F.4 알림: 로컬 알림으로 되는가 (F2-00 2번)
+
+**로컬 알림**은 앱이 "이 시각에 이 문구로 울려라"를 iOS에 미리 맡겨 두는 것이다. 서버도, 푸시 토큰도 필요 없다(expo-notifications 문서: 로컬 알림은 Expo Go에서도 된다). **서버 발송(푸시)**은 서버가 Apple 푸시 서비스(APNs)를 거쳐 보낸다. 로컬 알림의 약점은 두 가지다. (1) 문구는 예약할 때 정해지고 울리는 순간에 앱 코드가 돌지 않는다(문서에 로컬 알림 직전에 코드를 돌리는 방법이 없다). (2) 앱이 한 번에 맡겨 둘 수 있는 알림은 **64개**다(Apple 포럼의 Apple 직원 답변. 문서 원문은 **미확인**).
+
+방법: 앱이 앞으로 나올 때마다, 그리고 앱에서 확정·교체·외식/스킵·평가를 할 때마다 "앞으로 울릴 알림"을 전부 지우고(`cancelAllScheduledNotificationsAsync`) 지금 아는 식단으로 다시 예약한다. 날짜·시각 예약은 `DATE`·`WEEKLY`(iOS에서는 달력 트리거로 동작) 트리거를 쓴다. 한 주에 최대 평가 14개 + 일요일 1개 + 월요일 1개 = 16개라 64개 안이다.
+
+| 알림 | 기기 안에서 판단할 수 있나 | 결론 |
+|---|---|---|
+| 끼니 뒤 평가 요청 (F2-19) | 오늘 점심이 레시피 칸인가(외식·스킵·치팅이면 안 보냄, 2번), 이미 평가했나(4번), 교체로 메뉴가 바뀌었나(5번): 전부 앱이 가진 주 식단 데이터로 판단한다. 바뀌는 일은 모두 앱 안에서 일어나므로(웹은 손대지 않고 곧 걷어냄, 확장은 식단을 바꾸지 않음) 바뀔 때 다시 예약하면 맞다 | **로컬로 된다** |
+| 월요일 "아직 확정 안 함" (Q31 추천안) | 확정은 앱에서만 한다. 확정하면 취소, 아니면 월요일 아침에 울린다 | **로컬로 된다** |
+| 일요일 "이미 확정이면 안 보냄" (Q42 추천안) | 확정할 때 그 주의 일요일 알림을 취소한다 | **로컬로 된다** |
+| 일요일 "초안 준비됨" vs "이미 있음, 확정하세요" (Q29 추천안) | 앱이 마지막으로 열렸을 때 다음 주 식단이 있었으면 "확정하세요", 없었으면 "초안 준비됨"으로 예약한다 | **로컬로 된다. 단 하나만 모른다**: 예약 작업이 그날 실제로 초안을 만들었는지. 실패한 날에도 "초안 준비됨"이 온다 → Q-APP4 |
+
+- 일요일 알림 시각: Vercel Hobby 예약 작업은 지정한 시의 0~59분 사이에 돈다(be 조사, api-v2 10.4). 로컬 알림은 **작업 시각의 다음 정시 이후**로 둔다. 시각은 Q28(심바).
+- 약점: 앱을 일주일 내내 열지 않으면 그 사이 예약은 마지막에 열었을 때의 정보로 울린다. 일요일 확정·장보기를 앱으로 하는 흐름에서는 적어도 일요일과 그 주에 앱이 열리므로 문제가 작다고 본다.
+- 평가 요청 알림에서 앱을 열지 않고 "또 먹을래 / 별로"를 고르기(D2-08 3번): 알림 버튼(카테고리 액션)은 iOS에서 된다. 하지만 버튼을 눌렀을 때 **앱을 열지 않고** 서버에 저장하는 코드가 도는지는 **미확인**이다(문서: 앱이 꺼진 상태에서 버튼에 반응해 코드를 돌리는 기능은 Android만 적혀 있다). 확실한 길은 버튼을 누르면 앱이 열리며 저장하는 것(`opensAppToForeground: true`)이다. 실기기에서 F2-19 때 확인한다. designer는 두 모양 중 무엇이든 될 수 있게 D2-08을 써 주기를 요청한다.
+- 결론 (F2-00 2번): **v2-Q6의 두 알림은 기기 안 로컬 알림으로 된다. 일요일 알림의 "초안이 만들어진 뒤에만"을 예약 작업이 실패한 날까지 지키려면 서버 발송이 필요하다.** Q-APP4 가(추천)면 B2-09는 하지 않는다. 나면 B2-09를 일요일 알림 범위로 한다.
+
+### F.5 받아쓰기 (F2-00 5번, Q34의 근거)
+
+- 결과: **미확인.** 이 조사는 실기기 없이 했다. iOS 키보드의 받아쓰기(마이크 버튼)는 iOS가 입력칸(UITextField/UITextView)에 기본으로 주는 기능이고, RN `TextInput`은 그 입력칸을 그대로 쓴다. 그래서 된다고 보지만, 확인한 문서·이슈는 없다. 찾은 것은 반대 방향의 기록뿐이다: 제어 입력이 받아쓰기를 끊던 버그(RN PR #19687, 2018에 고침)와 제어 입력의 커서 튐(RN 이슈 #44157, iOS 17).
+- 할 일: F2-01의 첫 개발용 빌드를 심바의 아이폰에 올린 날 "비제어 입력칸에서 받아쓰기로 한 문장 넣기"를 확인해 이 절에 결과를 적는다(1분). 실기기 설치에는 Apple 개발자 등록(SB-01)이 필요하다. 그 전에 하려면 무료 Apple 계정으로 Xcode에서 7일짜리 설치를 할 수 있다(v2-plan 5.1).
+- 함께 알아 둘 것: 받아쓰기 중에는 iOS가 진동을 내지 않는다(expo-haptics 문서). 대화 입력 화면의 진동 설계(D2-12)에 영향이 있다.
+
+### F.6 앱 테스트 방식 (F2-00 3번)
+
+| 확인할 것 | 방법 | 자동 / 실기기 |
+|---|---|---|
+| 화면 상태(빈 화면, 로딩, 오류, 저장 실패), 문구, 거절 사유별 문구, 입력값 유지 | Jest(`jest-expo`) + RNTL 14. API 응답을 가짜로 바꿔 렌더링. 탭·화면 이동은 `expo-router/testing-library`의 `renderRouter`와 `toHavePathname` | 자동 (`pnpm --filter mobile check`) |
+| 접근성 이름 | RNTL `getByRole("button", { name: "확정" })`로 찾는다(이름이 없으면 테스트가 못 찾는다) | 자동 |
+| 티켓의 대표 흐름 (식단 → 확정 → 장보기, 교체, 외식, 체크, 레시피, 설정, 탭 이동, 같은 날 다시 열기) | Maestro, iOS 시뮬레이터 두 대(F.7)에서 테스트 서버(PGlite + `X-E2E-Today` 머리글)를 붙여서 | 자동 (`pnpm --filter mobile e2e`) |
+| 밝은 화면 / 어두운 화면 | 시뮬레이터 화면 모드를 바꿔 Maestro로 스크린샷을 남기고 눈으로 대조 | 반자동 |
+| 글자 잘림·겹침 (공통 조건) | 확인 기기 두 대의 스크린샷 | 반자동 |
+| 진동 (I4, F2-13) | 시뮬레이터는 진동이 없다 | **실기기만** |
+| 알림이 정해진 시각에 오는가, 누르면 어디로 가는가 (F2-17·19·22) | 로직(무엇을 언제 예약하나)은 Jest로 예약 목록을 검사. 실제로 울리는 것은 기기에서 | 예약 목록은 자동, 울림은 **실기기** |
+| 위젯 모양·갱신 (F2-15·16) | 위젯에 넘기는 값(타임라인)은 Jest로 검사. 홈·잠금 화면 모양과 자정 전환은 기기에서 | 값은 자동, 모양·전환은 **실기기**(시뮬레이터에서도 볼 수 있으나 위젯을 놓는 조작은 손으로) |
+| 쿠팡 앱 열기와 "열어봄" (F2-08 2번) | 시뮬레이터에 쿠팡 앱이 없다 | **실기기만** |
+| 받아쓰기 (F2-24 5번) | | **실기기만** |
+| TestFlight 설치, 다시 나타남(쿠팡 다녀오기) | | **실기기만** |
+| 계산이 맞는가 (생성, 판정, 합산) | be의 `domain/` 테스트와 API 테스트 | 앱에서 하지 않는다 |
+
+- **실기기 확인은 심바의 손이 필요하다.** fe는 에이전트라 아이폰을 만질 수 없다. fe는 실기기 확인 목록(무엇을 하고 무엇이 보이면 통과인지)을 티켓마다 만들고, 심바가 해 본 결과를 확인 기록에 적는다. 이 손일이 v2에서 가장 큰 비용이라는 점을 알고 고르기를 바란다.
+- 테스트 이름 규칙: v1 F4를 이어 간다 (Q-APP6).
+- 웹 E2E 명령(`pnpm e2e`)과 앱 Maestro는 같은 PGlite DB(포트 54329)를 쓰므로 동시에 돌리지 않는다(api-v2 7.2).
+
+### F.7 확인 기기와 90일 갱신 (F2-00 4번·6번)
+
+**확인 기기** (공통 조건 "확인 기기 두 가지"):
+
+| 이름 | 기종 (시뮬레이터) | 화면 크기 (pt) | 고른 이유 |
+|---|---|---|---|
+| 작은 화면 | iPhone SE (3rd generation) | 375 × 667 | iOS 27이 지원하는 가장 좁은 폭(iOS 27 지원 기종은 iOS 26과 같다: iPhone 11 이후 + SE 2·3세대, MacRumors 2026-09-14). 홈 버튼이 있어 위아래 안전 영역이 다른 모양이다. v1의 360보다 넓다(iOS에 360 폭 기기가 없다) |
+| 큰 화면 | iPhone 17 Pro Max | 440 × 956 | 지금 가장 큰 화면(6.9인치 2868×1320 픽셀 ÷ 3배율). v1의 430보다 넓다 |
+| 실기기 (펼친 화면) | 심바의 **iPhone Duo** 안쪽 화면 (폴더블, 7.6″, 1878 × 2670 픽셀) | 약 **626 × 890** (3배율이라 가정한 계산. **미확인**) | 가장 넓은 폭. 진동·알림·위젯·받아쓰기·쿠팡 |
+| 실기기 (접은 화면) | 심바의 **iPhone Duo** 바깥 화면 (5.4″, 1398 × 2034 픽셀) | 약 **466 × 678** (3배율 가정. **미확인**) | 접은 채 한 손으로 쓰는 화면. 폭은 17 Pro Max보다 넓고 높이는 SE와 비슷하다 |
+
+- 두 시뮬레이터는 이 맥에 이미 있다(2026-11-29 `xcrun simctl list devicetypes`). **iPhone Duo 시뮬레이터는 이 맥의 Xcode 26.2에 없다**(같은 날 확인). 그래서 Duo의 두 화면은 실기기에서만 본다.
+- iPhone Duo 화면 값의 출처: Apple iPhone Duo 기술 사양(픽셀·인치, 2026-11-29 조회). Apple은 pt(배율)를 적지 않아 위 pt는 3배율로 나눈 값이다. 실제 값은 첫 실기기 설치 때 앱에서 `useWindowDimensions()`로 재어 이 표에 적는다.
+- **안쪽·바깥 둘 다 맞춘다** (decisions.md 141행): 접고 펼 때 앱 창 크기가 실행 중에 바뀐다. 화면 코드는 크기를 한 번 읽어 고정하지 않고 `useWindowDimensions()`/flex로 그린다. 세로 고정(`orientation: portrait`)은 그대로다. 안쪽 화면(폭 약 626)의 배치(내용 최대 폭 등)는 화면 명세(v2)에 없다(1.1 "iPad 전용 배치는 없다"만 있다) → designer 몫으로 보고했다.
+
+**TestFlight 90일** (v2-plan 5.3): 내부 테스트 빌드는 올린 날부터 90일 동안만 설치·실행된다. 만료 전에 새 빌드를 올려야 한다.
+
+- 다시 올리는 일: **fe 몫**. 리더십이 만료 2주 전쯤 fe에게 맡기면 fe가 Q-APP5의 빌드 명령 한 줄을 돌린다(빌드 번호는 EAS가 자동으로 올린다: `appVersionSource: remote` + `autoIncrement`). 심바는 TestFlight 앱에서 "업데이트"만 누른다.
+- 만료 날짜를 보는 곳: TestFlight 앱의 그 빌드 화면(남은 날짜), App Store Connect의 TestFlight 탭. 첫 배포(F2-02) 때 만료 날짜를 이 문서와 README에 적는다.
+- 알림을 잊지 않게: 리더십이 `docs/decisions.md` 또는 일정에 만료일을 적어 둔다. 자동화(EAS Workflows 예약 빌드)는 backlog 후보.
+
+### F.8 심바 몫 준비 (SB-01 6·7번에 더할 것)
+
+po가 SB-01에 옮겨 적는다.
+
+1. **Expo 계정**을 만든다(무료). EAS Build·Submit에 필요하다(Expo Submit 문서). 만든 뒤 이 맥에서 `eas login`을 한 번 한다(로그인 정보는 맥에만 남고 저장소에 들어가지 않는다).
+2. **App Store Connect API 키**: 첫 빌드 때 `eas credentials -p ios`가 만들어 Expo 서버에 보관하게 하는 것을 권한다(EAS가 묻는 대로 Apple 계정으로 한 번 로그인). 키 파일을 직접 받으면 저장소 밖에 둔다.
+3. ~~Xcode를 26.4 이상으로 올린다.~~ **삭제 (2026-11-29, decisions.md 140행)**: 이 맥(iMac 2019, Intel)은 macOS Tahoe를 받을 수 없어 Xcode 26.4를 설치할 수 없다. 빌드는 모두 EAS 클라우드(Xcode 27.1)에서 하므로 맥의 Xcode는 26.2 그대로 둔다(F.2 Q-APP5의 정정). 번호는 다른 문서가 4·5번을 가리키므로 비워 둔다.
+4. Q-APP4가 나면: Apple 푸시 키(APNs)를 EAS에 등록한다(`eas credentials`가 안내).
+5. Maestro 설치(Q-APP6 가): fe가 F2-01에서 설치한다(Java 17은 이미 있다). 심바 몫 아님.
+
+### F.9 be에게 / be와 맞출 것 (F2-00 7번, B2-00 8번)
+
+`docs/api-v2.md` 12장 끝의 "fe와 맞춰야 하는 것"에 대한 fe의 답:
+
+| be 항목 | fe 답 |
+|---|---|
+| 2.2 거절·예상 못 한 오류 구분 (본문으로 나눔) | **동의.** 앱의 응답 처리 함수가 그 표대로 나눈다 (F.3) |
+| 5.2 연속 저장 순서 (앱 fetch는 줄을 세우지 않음) | **동의, 앱이 맡는다.** TanStack Query `useMutation`의 `scope`로 같은 품목·같은 칸의 쓰기를 하나씩 보낸다 (Q-APP3 가). 나면 손으로 줄을 세운다 |
+| 7.2 `X-E2E-Today` 머리글, 테스트 서버 재사용 | **동의.** Maestro 테스트가 그 서버를 쓴다. 개발용 빌드의 테스트 모드에서만 머리글을 붙인다 |
+| 8.3 확장 호출 위치 | 앱과 무관, F2-27에서 본다 |
+| 10.2 위젯이 서버를 직접 부르나 | **부르지 않는다.** expo-widgets 위젯 안에서는 비동기 작업이 안 된다. 앱이 주 식단을 읽고 타임라인으로 넘긴다. **`GET /api/today/summary`는 위젯 때문에는 만들지 않아도 된다** |
+| 10.3 로컬 알림 결론 | F.4. Q-APP4 가(추천)면 B2-09 하지 않음 |
+| Q-API2 타입 가져가기 | Q-APP1 가(추천)와 같은 뜻이다. 앱은 `domain/`(그리고 be가 API 결과 타입을 두는 곳)에서 **`import type`만** 쓴다. 함수 import는 Metro 확인(F2-01) 전까지 하지 않는다 |
+| Q-API1 | REST(A)에 동의. 앱은 주소 문자열과 `import type`으로 충분하다 |
+
+fe가 be에게 요청하는 것:
+
+- **R1. API 결과 타입을 한 곳에.** 앱이 `import type`할 수 있게, 엔드포인트별 응답 타입(`{ ok: true, view: WeekPlanView } | …`)을 서버 전용 코드(`db/`, `data/`, `server-only`)를 끌어오지 않는 파일에 두기를 요청한다. 타입만 가져와도 TypeScript는 그 파일이 import하는 타입을 따라가므로, 그 파일이 `data/`를 import하면 앱의 `tsc`가 서버 코드까지 검사하게 된다.
+- **R2. 주 식단 읽기(4.1)에 그날 판정이 들어 있기를.** 위젯 값을 앱이 계산하지 않고 고르기만 하려면 날마다 하루 합계와 판정이 응답에 있어야 한다(지금 `WeekPlanView`에 있으면 그대로).
+- **R3. 루트 설정에서 `mobile/` 빼기 (Q-APP1 가일 때).** 루트 `tsconfig.json`의 `include`가 `**/*.ts`라 `mobile/`까지 Next 타입 검사에 들어간다. `exclude`에 `mobile`을, Vitest·Biome 범위도 함께 맞추는 일을 F2-01에서 fe가 한다. be 공통 조건(`pnpm check` 통과)에 걸리므로 be가 동의해 주기를 요청한다.
+
+- be 동의 (be, 2026-11-29): **R1·R2·R3 모두 동의.**
+  - R1: API 응답 타입(`{ ok: true, view: … } | 거절 | UnexpectedFailure`)을 `domain/`의 새 파일 하나(예: `domain/api-responses.ts`)에 모은다. `domain/`은 `db/`·`data/`·`server-only`·Next를 import하지 않는다는 것이 이미 순수성 테스트(`domain/purity.test.ts`)로 지켜지므로 그 파일도 같은 검사 아래 둔다. 한 가지: `domain/settings-input.ts`·`recipe-input.ts`가 `zod`를 import하므로 타입을 따라가면 `mobile/`의 `tsc`에도 `zod` 타입이 필요하다(`mobile/` 개발 의존성에 같은 버전 4.6.7). 파일은 B2-01에서 만든다.
+  - R2: 이미 그렇다. `WeekPlanView.plan.days[].verdict`에 날마다 합계·상태·사유가 들어 있다(`docs/api.md` 13장, `docs/api-v2.md` 4.1).
+  - R3: 동의. 루트 `pnpm check`(타입·Biome·Vitest)는 지금 범위(`app/`, `data/`, `domain/`, `db/` 등) 그대로 통과해야 하고, `mobile/`은 자기 검사 명령을 갖는다. `mobile/`이 `domain/`을 import하는 것은 괜찮고, 루트 쪽이 `mobile/`을 import하지 않는다.
+
+### F.10 미확인 사실
+
+| 무엇 | 어디까지 찾았나 | 언제 확인하나 |
+|---|---|---|
+| iOS 키보드 받아쓰기가 앱 입력칸에서 되는지 | F.5. 문서·이슈에 확인 문장 없음 | F2-01 첫 실기기 설치 (아직 설치 전) |
+| ~~Metro가 `domain/`의 `./x.ts` 확장자 import를 읽는지~~ | **확인 (F2-01, 2026-11-29)**: `domain/date.ts`의 `addDays`를 값으로 import해 `expo export --platform ios`로 묶으니 오류 없이 묶였다(`domain/date.ts`·`settings.ts`가 번들에 들어감). 시험 코드는 되돌렸다. 앱에서 함수 import를 시작할지는 따로 정한다 | 끝 |
+| ~~TypeScript 7이 `expo/tsconfig.base`와 맞는지~~ | **확인**: TS 7.0.2로 `tsc --noEmit` 통과. 단 TS 6부터 `types` 기본값이 비어 `mobile/tsconfig.json`에 `"types": ["jest"]`를 적었다. `expo install --check`는 "typescript ~6.0.3 권장"이라는 경고만 낸다 | 끝 |
+| Node 26·pnpm 12와 Expo CLI 58 | **설치·`expo export`·Jest는 됨.** `expo start`(Metro 개발 서버)와 실기기 연결은 아직 못 해 봄. 이 맥의 watchman(Homebrew)이 깨져 있다(boost 라이브러리 없음). Jest는 `watchman: false`로 피했고 `expo export`는 영향 없었다 | 첫 실기기 설치 |
+| ~~pnpm 격리 설치에서 React가 섞이지 않는지~~ | **확인**: 처음에는 `@expo/metro-runtime`의 react-dom 피어가 루트의 19.3.1로 붙어 경고가 났다 → 앱에 `react-dom` 19.3.0을 적어 해결. 앱 번들의 React는 19.3.0 한 벌(소스맵 확인), 루트는 19.3.1 그대로. 또 pnpm이 expo-router의 선택 피어(reanimated 4.8.0 등 SDK 58과 다른 판)를 자동 설치해 네이티브 모듈로 연결되던 것을 SDK 58 판(4.7.1, gesture-handler 3.3.0, worklets 0.13.0)으로 고정했다 | 끝 |
+| Vercel 배포 빌드가 `mobile/` 의존성까지 설치하는지 | **설치한다** (pnpm은 작업 공간 루트에서 `pnpm install`이면 모든 패키지를 설치한다. 앱 쪽 약 720개 패키지가 늘었다). 빌드는 깨지지 않는다(로컬 `pnpm build` 통과, 설치 스크립트가 막힌 `@parcel/watcher`는 `allowBuilds`에 false로 적음). 실제 배포 시간 차이는 첫 push 뒤 확인 | 첫 push |
+| ~~EAS 시뮬레이터 빌드를 이 맥(Xcode 26.2, iOS 26.3 시뮬레이터, Intel)에 넣고 Maestro를 돌릴 수 있는지~~ | **된다 (2026-11-29)**: EAS 클라우드 시뮬레이터 빌드(Xcode 27.1, iphonesimulator27.1 SDK, 최소 iOS 16.4)가 x86_64·arm64를 함께 담아 이 맥의 iOS 26.3 시뮬레이터(iPhone SE 3세대)에 설치·실행되고, Maestro 2.13.0 흐름 `mobile/.maestro/f2-01-tabs.yaml`(앱 열기, 탭 4개 이동)이 통과했다(약 1분 50초). 첫 빌드는 EAS 기본 Node 22가 루트 `engines`(node 26.x)에 막혀 실패 → `eas.json`에 node 26.13.1·pnpm 12.23.0을 적어 해결. 빌드 대기·시간 약 8분 | 끝 |
+| iPhone Duo의 실제 pt 크기 (F.7) | Apple 사양은 픽셀만 적음 | 첫 실기기 설치 |
+| iOS 로컬 알림 64개 한도의 Apple 문서 원문 | Apple 포럼의 Apple 직원 답변만 | 영향 작음 (16개만 씀) |
+| 알림 버튼을 앱을 열지 않고 처리하는 코드가 iOS에서 도는지 | expo-notifications 문서에 Android만 적힘 | F2-19 실기기 |
+| 위젯을 누르면 특정 화면으로 가는 방법 | expo-widgets 문서에 홈 위젯 주소 지정 없음 | F2-15 |
+| iOS에서 Stack 시트의 높이 조절(`sheetAllowedDetents`) | Stack 문서 표에 Android 전용으로 적힘 | 화면 명세(v2) 뒤 |
+| `eas build --local`이 무료 횟수에 들어가는지, Workflows 무료 한도 | 요금·청구 문서에 없음 | Q-APP5 나를 고를 때만 |
+| Uniwind 유료 판 유무 | 소개·테마 문서에 없음 | Q-APP2 나를 고를 때만 |
+| ~~SDK 58 범위(I1~I4)에 Xcode 27이 필요한지~~ | 맥에서 빌드하지 않게 되어(F.2 Q-APP5 정정) 더 볼 필요가 없다. EAS 클라우드가 Xcode 27.1을 쓴다 | 닫음 |
+
+### F.11 출처 (2026-11-29 확인)
+
+- Expo changelog (SDK 58: 2026-10-15, SDK 57: 2026-06-30, SDK 56: 2026-05-21) https://expo.dev/changelog
+- Expo SDK 58 발표 글 (RN 0.88, NativeTabs 안정, expo-notifications 변경, Xcode 27 기능) https://expo.dev/changelog/sdk-58
+- Expo SDK 버전 표 (SDK 58: RN 0.88, React 19.3.0, Node 22.13+, iOS 16.4+, Xcode 26.4+), 날짜 없음 https://docs.expo.dev/versions/latest/
+- Expo 요금 (무료: iOS 15회, 낮은 우선순위·90분 넘는 대기, 45분 제한, Update 1,000 MAU) https://expo.dev/pricing
+- Expo Plans (한도 매월 초기화, 무료는 초과 과금 없음), 2026-11-02 https://docs.expo.dev/billing/plans/
+- Expo Submit iOS (유료 Apple 계정, Expo 계정, `--auto-submit`, API 키), 2026-11-02 https://docs.expo.dev/submit/ios/
+- Expo 모노레포 가이드, 2026-11-17 https://docs.expo.dev/guides/monorepos/
+- expo-widgets (SDK 58, ~58.0.30), 날짜 없음 https://docs.expo.dev/versions/latest/sdk/widgets/
+- expo-notifications (SDK 58, ~58.1.10), 날짜 없음 https://docs.expo.dev/versions/latest/sdk/notifications/
+- Expo 푸시 FAQ (무료, 초당 600개), 2026-11-02 https://docs.expo.dev/push-notifications/faq/
+- expo-haptics (~58.0.8, 진동이 나지 않는 조건), 날짜 없음 https://docs.expo.dev/versions/latest/sdk/haptics/
+- expo-background-task (기본 12시간, 최소 15분, 시뮬레이터 불가), 날짜 없음 https://docs.expo.dev/versions/latest/sdk/background-task/
+- expo-sqlite kv-store (동기 API, AsyncStorage 대체), 날짜 없음 https://docs.expo.dev/versions/latest/sdk/sqlite/
+- Expo 데이터 저장 안내, 2026-06-03 https://docs.expo.dev/develop/user-interface/store-data/
+- Expo Router NativeTabs, 2026-11-10 https://docs.expo.dev/router/advanced/native-tabs/
+- Expo Router Stack, 2026-11-17 https://docs.expo.dev/router/advanced/stack/
+- Expo Router 데이터 로더 (Expo 서버에서 돈다), 2026-11-02 https://docs.expo.dev/router/web/data-loaders/
+- Expo 단위 테스트 (jest-expo, RNTL, SDK 58은 Jest 30), 2026-11-02 https://docs.expo.dev/develop/unit-testing/
+- Expo Router 테스트 (`renderRouter`, RNTL 14), 2026-10-16 https://docs.expo.dev/router/reference/testing/
+- Expo E2E (Maestro, Workflows), 2026-11-18 https://docs.expo.dev/build-reference/e2e-tests/
+- Expo 제어 입력 안내, 2026-07-09 https://docs.expo.dev/guides/controlled-components/
+- TanStack Query React Native 안내 (focusManager·onlineManager) https://tanstack.com/query/latest/docs/framework/react/react-native
+- React Native `DynamicColorIOS` https://reactnative.dev/docs/dynamiccolorios
+- RN PR #19687 (제어 입력이 받아쓰기를 끊던 문제 수정) https://github.com/facebook/react-native/pull/19687 , RN 이슈 #44157 https://github.com/facebook/react-native/issues/44157
+- Uniwind 문서 https://docs.uniwind.dev/ , 테마 https://docs.uniwind.dev/theming/basics
+- NativeWind (v5 시험판 안내) https://www.nativewind.dev/
+- Apple 포럼, 로컬 알림 64개 한도 (Apple 직원 답변) https://developer.apple.com/forums/thread/811171
+- iOS 27 지원 기종, MacRumors 2026-09-14 https://www.macrumors.com/2026/09/14/ios-27-compatible-iphones/
+- Maestro vs Detox 비교 글(2026, 업체 글 포함, 참고만) https://www.pkgpulse.com/guides/detox-vs-maestro-vs-appium-react-native-e2e-testing-2026
+- npm 레지스트리 (2026-11-29 조회): expo 58.1.0, expo-router 58.0.33, react-native 0.88.1, expo-widgets 58.0.30, expo-notifications 58.1.10, expo-haptics 58.0.8, expo-sqlite 58.0.18, @expo/ui 58.0.30, jest-expo 58.0.16, @testing-library/react-native 14.1.0, @tanstack/react-query 5.108.4, eas-cli 27.11.0, nativewind 4.2.7 (5.0.0-rc.1), uniwind 1.14.0, tamagui 3.3.3, react-native-unistyles 3.9.0, react-native-mmkv 4.3.2, @react-native-async-storage/async-storage 3.1.1, detox 20.51.4, expo-template-default 58.0.36 (typescript ~6.0.3, react 19.3.0)
+
+### F.12 컨펌 기록
+
+심바가 컨펌하면 리더십이 채운다. `docs/decisions.md`에도 같은 내용을 적는다. **이 표가 본문과 다르면 이 표가 기준이다.**
+
+| 항목 | 심바 결정 | 날짜 |
+|---|---|---|
+| Q-APP1 저장소 구조 | 가. 같은 저장소에 `mobile/` (pnpm workspace). 웹을 걷어낼 때 구조를 다시 본다. 별도 저장소 안은 도구 충돌이 F2-01에서 심하면 다시 본다 | 2026-11-29 (decisions.md 138행) |
+| Q-APP2 스타일링 | 가. `StyleSheet` + 토큰 파일 | 2026-11-29 (138행) |
+| Q-APP3 서버 데이터 | 가. TanStack Query 5 | 2026-11-29 (138행) |
+| Q-APP4 일요일 알림 (B2-09) | 가. 전부 로컬 알림. B2-09(서버 발송) 하지 않음 | 2026-11-29 (138행) |
+| Q-APP5 빌드 위치 | 가. EAS 클라우드 빌드 + TestFlight 자동 제출. **이어서 정정**: 이 맥은 Xcode 26.4를 못 받으므로 개발용 빌드도 EAS 클라우드(실기기용)로 하고, Maestro는 클라우드 시뮬레이터 빌드를 이 맥 Xcode 26.2 시뮬레이터에 넣는 우회를 F2-01에서 시험한다. SB-01 7번 삭제 | 2026-11-29 (138·140행) |
+| Q-APP6 앱 테스트 방식 | 가. jest-expo + Maestro (Maestro는 위 우회가 되는 경우. 안 되면 실기기 확인 목록, 140행) | 2026-11-29 (138·140행) |
+| F.3 fe가 정한 항목 | 추천대로 (138행 "모두 fe 추천대로") | 2026-11-29 (138행) |
+| 확인 기기의 실기기 | iPhone Duo, 안쪽·바깥 화면 둘 다 맞춘다 (F.7) | 2026-11-29 (141행) |
+
+### F.13 위젯·알림 구현에서 확인한 것 (F2-15·F2-16·F2-17, fe 2026-11-30)
+
+F.3·F.4에서 **미확인**이던 것과 티켓이 "스택 문서에 적어라"고 한 것. 확인 날짜는 2026-11-30, 출처는 표 아래.
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 위젯을 누르면 특정 화면 (F.3 미확인, design-v2 10.5·8장 22번) | **된다.** `@expo/ui`의 `widgetURL` 수식어(설치한 58.0.30에 있음)로 위젯에 `jipbap://today`를 붙이고, 앱의 `src/app/+native-intent.tsx`가 그 주소를 식단 탭("/")으로 바꾸며 "오늘이 속한 주·오늘"을 보던 주로 만든다. 실기기 확인은 남음 | `@expo/ui` `src/swift-ui/modifiers/widgets.ts`, Expo Router "Customizing links" |
+| 위젯이 앱을 열지 않고 바뀌는 방식 (F2-16 2·4·5번) | 앱이 식단을 읽을 때마다 오늘부터 앱이 아는 마지막 날까지 날마다 **00:00, 점심 시각, 17:00, 저녁 시각**(한국 시각)의 칸을 `updateTimeline`으로 넘긴다. WidgetKit은 칸마다 그 칸의 시각에 그린다(TimelineEntry.date: "The date for WidgetKit to render a widget"). 아는 마지막 날 다음 자정 칸은 "받지 못함"(design-v2 10.4). 이번 주와 **다음 주**를 함께 읽으므로 일요일 밤 자정을 넘어도 다음 주 월요일(또는 "식단 없음")이 보인다 | Apple TimelineEntry.date, expo-widgets 58 문서 "Timeline widget" |
+| F2-16 5번 "늦어도 언제까지 바뀌나" | 칸의 시각(00:00)이 기준이다. 칸이 바뀌는 것은 앱이 미리 넘긴 타임라인이라 위젯 다시 읽기 예산(하루 40~70번)을 쓰지 않는다. Apple 문서에 "그 시각에서 몇 분 안"이라는 보장 숫자는 없다(**미확인**). 실기기에서 00:30에 바뀌어 있는지 본다 | Apple "Keeping a widget up to date" |
+| 앱 밖(웹 화면)에서 오늘 식단이 바뀌면 (F2-16 3번) | **다음에 앱이 앞으로 나올 때** 반영된다(F.3 그대로). 앱이 다시 나타나면 TanStack Query가 이번 주·다음 주를 다시 읽고, 값이 바뀌었으면 타임라인을 다시 넘긴다. 앱이 앞에 있을 때의 다시 읽기는 예산에 들어가지 않는다("The widget's containing app is in the foreground") | Apple "Keeping a widget up to date" |
+| iOS 로컬 알림 예약 한도 (F2-17 5번, F.4 미확인) | **앱마다 동시에 맡겨 둘 수 있는 알림 요청 64개.** Apple 직원 답(2026-01): "there is a limit of 64 for how many simultaneous notification requests can be active/pending at one time per app. This is a system limit and there is no way around it." `UNUserNotificationCenter` API 문서 본문에는 숫자가 없다(**문서 원문은 여전히 미확인**). 이 앱은 한 주 최대 평가 14 + 일요일 1 = 15개, 다음 주까지 읽어 둔 때 최대 29개라 한도 안이다. 다시 예약할 때 전부 지우고 다시 넣는다(`rescheduleNotifications`, F2-19·F2-22가 채움) | Apple Developer Forums thread 811171 |
+| 원격 알림 권한 | 로컬 알림만 쓰므로 expo-notifications 설정에 `enableRemoteNotifications: false`. 앱에 `aps-environment`(푸시) 권한이 들어가지 않는다(prebuild로 확인) | expo-notifications 58.1.10 config plugin |
+| 위젯 확장의 서명 | expo-widgets 설정이 위젯 확장(`com.jhs851.jipbap.ExpoWidgetsTarget`)과 앱 그룹(`group.com.jhs851.jipbap`)을 만들고 EAS의 `appExtensions`에 등록한다. 실기기용 빌드(개발용·운영)는 EAS가 이 확장의 프로비저닝 프로파일과 앱 그룹을 Apple에 새로 만든다(처음 한 번 Apple 계정 로그인이 필요할 수 있다, **미확인**) | expo-widgets `plugin/src/ios/withEasConfig.ts` |
+
+- 출처 (2026-11-30 확인): Apple TimelineEntry.date (developer.apple.com/documentation/widgetkit/timelineentry/date), Apple "Keeping a widget up to date" (developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date), Apple Developer Forums "Does UNNotificationRequest have a 64-notification scheduling limit?" (developer.apple.com/forums/thread/811171), Expo Widgets SDK 58 문서 (docs.expo.dev/versions/v58.0.0/sdk/widgets, 2026-11-03 수정), Expo Router "Customizing links" (docs.expo.dev/router/advanced/native-intent, 2026-09-25 수정).
+
+---
+
+## be 절: 서버와 앱용 API (B2-00)
+
+- 작성: be, 2026-11-29. 상태: **제안, 심바 컨펌 전.** API의 모양(주소, 입력, 결과, 거절 사유)은 `docs/api-v2.md`에 있고, 이 절은 그 바탕이 되는 기술 선택을 TEAM.md 형식(선택, 이유, 버린 대안)으로 적는다.
+- 조사 날짜: 2026-11-29. 버전은 같은 날 npm 레지스트리의 `latest`와 배포 날짜, 문서는 페이지의 갱신 날짜를 적었다.
+- 정해져 있는 전제 (다시 정하지 않는다): 서버는 Next.js(16.4.6) on Vercel Hobby 유지(122행), 로그인 없음(117행, v3), AI 기능만 비밀 코드 잠금이고 서버도 거절(117·120행), 웹 화면은 앱이 따라잡으면 걷어냄(122행, Q47), DB는 v1 그대로(Supabase + Drizzle).
+
+### be-1. 앱용 API를 만드는 방식
+
+- **선택**: Next.js **Route Handler**(`app/api/**/route.ts`)로 만든 REST 모양 JSON API. 새 라이브러리를 넣지 않는다. Route Handler 하나는 `data/` 함수 하나만 부른다 (v1 서버 액션과 같은 규칙).
+- **이유**
+  - 엔드포인트가 20개 남짓이고 검증·판정·결과 타입이 이미 `data/`·`domain/`에 있다. 라이브러리가 대신해 줄 일(검증, 타입 생성)이 대부분 이미 되어 있다.
+  - 이미 있는 `/api/cron/wake-db`(B-22)와 같은 방식이다. 설치된 Next 16.4.6 문서(`02-guides/backend-for-frontend.md`)가 이 용도("Backend for Frontend", 공개 엔드포인트)로 안내하는 기본 도구다.
+  - 앱(Expo), Chrome 확장, `curl`, Vercel 로그 어디서나 주소가 그대로 읽힌다. 확장은 타입 공유 없이 `fetch`만으로 쓴다.
+  - 웹을 걷어낸 뒤에도 그대로 남는다 (서버 액션은 웹 화면과 함께 사라진다).
+- **버린 대안**
+  - **oRPC 1.16.7** (2026-11-28): 함수 하나를 정의하면 입력 검증, 타입 있는 클라이언트, REST 주소, OpenAPI 문서가 함께 생긴다. Next Route Handler 하나에 붙고 Zod 같은 Standard Schema를 받는다 (orpc.dev "Getting started"). 지금 가장 앞선 후보지만, 2.0이 `2.0.0-beta.53`(2026-11-23)까지 와 있고 공식 시작 안내도 `@beta` 설치를 보여 준다. 곧 큰 버전이 바뀐다. 엔드포인트가 크게 늘어 앱 쪽 타입 실수가 문제가 되면 옮긴다: `data/` 함수는 그대로이고 Route Handler 층만 바뀐다.
+  - **tRPC 11.32.2** (2026-11-27): App Router에서는 `app/api/trpc/[trpc]/route.ts`에 fetch 어댑터를 붙인다 (trpc.io Next.js 어댑터 문서). 타입 공유가 가장 매끄럽지만 앱이 서버 라우터의 타입을 import해야 해서 같은 저장소가 전제이고, 주소가 RPC 모양이며 OpenAPI를 기본으로 내지 않는다. 확장·문서 쪽이 약하다.
+  - **Hono 4.13.23** (2026-11-26)를 Route Handler 하나에 넣기: 라우팅·미들웨어가 깔끔하지만 Next 안에 라우터를 하나 더 두는 셈이다.
+  - **ts-rest**: 마지막 배포가 3.52.1(2025-03-04)로 1년 넘게 멈춰 있다.
+  - **v1 서버 액션을 앱에서 부르기**: 서버 액션의 주소·형식은 Next 내부 구현이라 앱이 기대면 안 된다.
+
+### be-2. 앱과 타입을 나누는 방법
+
+- **선택 (fe의 저장소 구조 결정과 맞물림)**: 같은 저장소(pnpm workspace)라면 앱이 `domain/`의 타입과 순수 함수를 직접 import한다. 다른 저장소라면 `docs/api-v2.md` 12장 Q-API2의 B·C 중에서 고른다.
+- **이유**: `domain/`은 DB·Next를 import하지 않는다는 것이 테스트로 지켜진다(v1 `domain/purity.test.ts`). 그대로 앱에 가져가면 타입이 어긋날 길이 없다.
+- **확인할 것 (fe)**: `domain/`은 `./x.ts`처럼 확장자를 붙여 import하고 Zod 4.6.7을 쓴다. Expo 번들러(Metro)가 이대로 읽는지 **미확인**.
+- **버린 대안**: 타입 파일 손 복사(곧 어긋난다), OpenAPI 생성 + openapi-typescript 7.13.0(도구가 하나 더. be-1이 oRPC면 자연히 생긴다).
+
+### be-3. 입력 검증
+
+- **선택**: v1과 같은 Zod 4(4.6.7). 새 스키마를 따로 쓰지 않는다. Route Handler는 **주소의 값**(주 = 월요일 날짜, 칸 날짜, 끼니, id)과 "본문이 JSON 객체인가"만 검사하고, 본문 안의 항목 검사는 v1 `data/` 함수(`parseSettingsInput`, `parseRecipeInput` 등)가 지금처럼 한다.
+- **이유**: v1 함수가 이미 폼 글자와 숫자를 둘 다 받고 항목별 오류 코드를 낸다. 두 번 검사하면 규칙이 두 곳에 생긴다. 다만 v1 `getWeekPlanView`·`getShoppingListView`는 월요일이 아닌 값에 예외를 던지므로(넘긴 쪽의 실수로 봄) 공개 API에서는 그 앞에서 막아 `invalid_input`으로 바꿔야 한다 (B2-01 3번).
+- **버린 대안**: API 전용 Zod 스키마를 새로 쓰기(중복), 검증 없이 넘기기(`"abc"`가 500이 된다).
+
+### be-4. 오류와 거절
+
+- **선택**: v1의 "거절은 값으로" 그대로. 모든 응답 본문에 `ok`가 있다. `data/`의 규칙 거절은 200 + `{ ok: false, reason }`, API 층의 거절(잘못된 주소 값, AI 잠금, 요청 제한)은 4xx + 같은 모양, 예상 못 한 오류는 500 + `{ ok: false, reason: "unexpected" }`. 앱은 HTTP 상태가 아니라 본문의 `reason`으로 나눈다 (`docs/api-v2.md` 2.2).
+- **이유**: 결과 JSON이 v1 서버 액션의 결과와 글자까지 같다. 사유 코드(R4)를 새로 만들지 않는다.
+- **버린 대안**: 사유마다 4xx 상태 (`docs/api-v2.md` Q-API3 B), RFC 9457 "Problem Details" 형식(`type`, `title` 등. 표준이지만 사유 코드 하나면 되는 1인용에 항목이 많다).
+
+### be-5. 캐시
+
+- **선택**: 모든 API 응답에 `Cache-Control: no-store`. 앱용 쓰기는 `revalidatePath`를 부르지 않는다. `data/` 읽기에 `use cache`를 붙이지 않는다는 지금 상태를 유지한다.
+- **이유**: 앱은 Next 캐시와 무관하고, 웹 화면은 요청마다 DB를 읽으므로(`use cache` 0건) 앱에서 바꾼 것이 웹을 다시 열면 바로 보인다. Cache Components에서 요청 값·DB를 안 읽는 GET Route Handler는 빌드 때 굳어 버리므로(설치된 Next 문서 `15-route-handlers.md` "With Cache Components"), 모든 GET이 요청 때 도는지 `pnpm build` 출력의 `ƒ (Dynamic)`으로 확인한다.
+- **버린 대안**: 읽기 API에 CDN 캐시(`s-maxage`): 사용자 1명이라 이득이 없고, 캐시된 응답은 검사·요청 제한을 거치지 않는다 (Next BFF 가이드 Security 절).
+
+### be-6. 로그인 없는 공개 API의 최소 방어
+
+- **선택**: Vercel 방화벽(WAF) 요청 제한 규칙 1개를 `/api/`에 건다 (예: IP당 60초에 120회, 429). CORS 허용 머리글은 붙이지 않는다. 쓰기는 `Content-Type: application/json`만 받고 본문은 16 KB까지.
+- **이유**: Hobby는 월 함수 호출 100만 회를 넘으면 기능이 최대 30일 멈춘다(v1 stack.md 7장). 방화벽은 함수가 돌기 전에 끊는다. WAF 요청 제한은 Hobby에서도 프로젝트당 1개, IP 기준, 고정 창 10초~10분, 허용 요청 100만 회 포함이다 (Vercel "WAF Rate Limiting", 2026-08-28). 코드·비용이 없고 대시보드 설정이다. CORS를 열지 않으면 다른 웹사이트가 심바의 브라우저로 응답을 읽거나 JSON 쓰기를 보낼 수 없다. 앱과 확장은 CORS 검사를 받지 않는다.
+- **버린 대안**: `@vercel/firewall` 1.2.6의 `checkRateLimit`(코드 안에서 같은 규칙을 쓰는 SDK, Vercel 문서 2026-07-23. 대시보드 규칙 하나로 충분하다), Upstash Redis + `@upstash/ratelimit` 2.2.3(외부 가입과 비밀 값이 더 생긴다), 서버 메모리 카운터(인스턴스마다 따로 세고 다시 뜨면 0, Next BFF 가이드 "Rate limiting").
+
+### be-7. AI 잠금 검증
+
+- **선택**: 코드 확인 API가 `unlockKey = HMAC-SHA256(AI_LOCK_CODE, "jipbap-ai-unlock-v1")`을 돌려주고, 앱은 그 값을 보관해 AI API에 `Authorization: Bearer`로 보낸다. 서버는 다시 계산해 시간이 일정한 비교(v1 `cron-auth.ts` 방식)로 확인한다. 코드는 무작위 20자 이상. 잠금 풀기 실패는 DB에 기록해 10분에 10번이면 10분간 잠금 풀기를 멈춘다 (`docs/api-v2.md` 9장).
+- **이유**: DB 저장 없이 Q24 A(계속 풀림)와 Q26 A(코드를 바꾸면 모두 다시 잠김)가 저절로 된다. 실패 횟수를 DB에서 세는 것은 Vercel 함수 인스턴스가 여러 개라서다. Node 26의 `node:crypto`만 쓴다.
+- **버린 대안**: 발급 토큰을 DB에 저장(기기별 해제가 되지만 1인용에 과함), 매 요청에 코드 자체를 보냄(기기에 코드가 남는다), JWT(만료·서명 형식이 필요 없는 값에 라이브러리와 형식이 는다).
+- 환경 변수: `AI_LOCK_CODE` (Vercel Production. Preview에는 다른 값). `.env.example`에 이름만 넣는 일은 B2-16이 한다.
+
+### be-8. 예약 작업 (P1, 그리고 서버 발송 알림이 필요할 때)
+
+- **선택**: v1 B-22와 같은 `vercel.json` `crons` + `CRON_SECRET`. P1은 `/api/cron/sunday-draft`.
+- **확인한 제약**: Hobby 예약 작업은 작업당 하루 1회, **시각 정확도는 정시 + 최대 59분**, 프로젝트당 100개 (Vercel "Usage & Pricing for Cron Jobs", 2026-07-15). 일정은 UTC로 적는다. 같은 문서가 Cron Jobs를 legacy로 표시하고 Schedules로 옮기라고 안내한다(v1 decisions 89행에서 backlog로 둔 그 건).
+- **이유**: 주 1회(P1)는 한도 안이고, 로컬 알림을 작업 시각의 다음 정시 뒤로 두면 "초안 전에 알림이 오지 않는다"가 지켜진다. 서버 발송 알림(B2-09)이면 최대 59분 늦는 것이 단점이라 로컬 알림 쪽이 낫다 (fe F2-00 결론을 따른다).
+- **버린 대안**: Vercel Schedules(시간대 지정이 되지만 v1과 방식이 갈린다. 두 작업을 함께 옮기는 일은 backlog 그대로), 외부 예약 서비스(가입이 하나 더).
+
+### be-9. 테스트
+
+- **선택**: Route Handler를 `handleXxx(request, deps)` 함수로 두고 Vitest + PGlite 메모리 DB로 `Request` → `Response`를 검사한다 (v1 B-22 모양). 앱 테스트·수동 확인은 v1 E2E 준비물(PGlite 서버 `pnpm e2e:db`, `E2E_TODAY`, `db/e2e/prepare.ts`)을 그대로 쓰고, 테스트 도중 날짜 바꾸기는 쿠키 대신 머리글 `X-E2E-Today`를 같은 조건(고정이 켜졌을 때만, Vercel에서는 무시)으로 더한다.
+- **이유**: 새 DB·새 도구가 없다. 웹 E2E 준비물과 같은 것을 쓰므로 웹 E2E가 지금처럼 돈다 (be 공통 조건).
+- **버린 대안**: 앱 테스트용 Supabase 프로젝트(무료 2개가 개발·운영에 쓰였다, decisions 79행), API마다 실제 서버를 띄워 HTTP로 검사(느리고 `pnpm check`에 넣기 어렵다. 앱 테스트가 그 역할을 한다).
+
+### be-10. 새로 들어오는 의존성과 환경 변수
+
+| 무엇 | 언제 | 메모 |
+|---|---|---|
+| 의존성 | 없음 (B2-00 ~ B2-16 범위) | AI 서비스 SDK는 B2-17에서 제안. 서버 발송 알림이면 `expo-server-sdk` 8.0.0(2026-10-22)이 B2-09에서 후보 |
+| `AI_LOCK_CODE` | B2-16 | Vercel Production(과 Preview는 다른 값). 저장소·커밋 메시지에 값 없음 |
+| AI 서비스 비밀 키 | B2-17 | Vercel 환경 변수에만 |
+| Vercel 방화벽 요청 제한 규칙 | B2-01 배포 전 | 심바가 대시보드에서 만든다 (`docs/api-v2.md` 8.2의 값) |
+
+### be 출처 (2026-11-29 확인)
+
+- 설치된 Next.js 16.4.6 문서: `node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`(Cache Components에서의 GET, Route Resolution), `01-app/02-guides/backend-for-frontend.md`(공개 엔드포인트, Rate limiting, Access to protected resources의 캐시 주의, Server Actions는 줄 세워 실행됨)
+- Vercel, WAF Rate Limiting (last_updated 2026-08-28). https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting
+- Vercel, Rate Limiting SDK (2026-07-23). https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting-sdk
+- Vercel, Usage & Pricing for Cron Jobs (2026-07-15). https://vercel.com/docs/cron-jobs/usage-and-pricing
+- oRPC, Getting started. https://orpc.dev/docs/getting-started
+- tRPC, Next.js adapter. https://trpc.io/docs/server/adapters/nextjs
+- npm 레지스트리 `latest` (2026-11-29 조회): @orpc/server 1.16.7 (2026-11-28, beta 태그 2.0.0-beta.53 2026-11-23), @trpc/server 11.32.2 (2026-11-27), hono 4.13.23 (2026-11-26), @ts-rest/core 3.52.1 (2025-03-04), @vercel/firewall 1.2.6 (2026-10-05), @upstash/ratelimit 2.2.3 (2026-11-26), openapi-typescript 7.13.0 (2026-02-11), expo-server-sdk 8.0.0 (2026-10-22), zod-openapi 6.0.3 (2026-11-24)
+
+### be 미확인
+
+- Metro가 `domain/`의 `.ts` 확장자 import를 그대로 읽는지 (fe 확인).
+- ~~Chrome 확장 콘텐츠 스크립트의 교차 출처 요청 제한의 현재 원문~~ → **확인됨 (2026-11-30).** Chrome 문서 "Cross-origin network requests": "Cross-origin requests are always treated as such in content scripts, even if the extension has host permissions"(수정일 없음). fe 확인 실험(E.8)에서 콘텐츠 스크립트의 `fetch`는 막히고 서비스 워커는 된다. be 확인 실험(api-v2 5.5)에서 서비스 워커의 `PUT`(JSON 본문)·`DELETE`도 사전 확인 없이 응답을 읽었다(`Origin: chrome-extension://…`이 붙는다). 서버에 CORS 허용은 더하지 않는다.
+- Drizzle 트랜잭션 안에서 v1 `data/` 함수를 다시 부를 때 savepoint로 동작하는지 (B2-21에서 확인).
+
+### be–fe 합의 기록
+
+- fe 요청 R1·R2·R3 (fe 절 F.9): **be 동의 (2026-11-29).** 내용은 F.9의 "be 동의" 줄. 요약: R1 응답 타입은 `domain/`의 새 파일(서버 전용 import 없음, 순수성 테스트 대상, `zod` 타입은 `mobile/`도 필요), R2는 이미 `WeekPlanView.plan.days[].verdict`에 있음, R3 루트 검사 범위에서 `mobile/` 제외에 동의.
+- fe 결정 반영: 위젯은 서버를 직접 부르지 않는다. 그래서 `docs/api-v2.md` 10.2의 `GET /api/today/summary`는 위젯용으로는 만들지 않는다.
+- fe의 `docs/api-v2.md` 동의(2.2 거절 구분, 5.2 연속 저장 순서, 7.2 `X-E2E-Today`, 8.3 확장 호출 위치, Q-API2): (아직 없음)
+- 쿠팡 확장 절 E.7의 be 요청 (B2-23·B2-34, **be 답 2026-11-30**):
+  - 품목의 모양: `ShoppingItemView.coupangProduct: { url; unitAmount: number | null; fillQuantity: number | null } | null` (`domain/coupang-product.ts`의 `ShoppingCoupangProduct`, `domain/api-responses.ts`의 `ShoppingListResponse`로 따라온다). 상시 재고는 `fillQuantity: null`, 단위 없는 재료는 `unitAmount: null`. 저장하지 않은 품목은 `null`이고 `coupangUrl`(검색)은 언제나 온다 (api-v2 5.1).
+  - 쓰기 API: `PUT`·`DELETE /api/ingredients/{ingredientId}/coupang-product` (api-v2 5.5). 응답 타입 `SaveCoupangProductResponse`·`RemoveCoupangProductResponse`.
+  - 주소 검사: fe 의견대로 `www.coupang.com/vp/products/`로 맞추고 `itemId`·`vendorItemId`를 지킨다. 그 밖의 추적 값은 버린다. B2-23 6번 때문에 모바일 주소와 `coupang.com`도 받는다. 짧은 주소(`link.coupang.com`)는 받지 않는다 (Q-EXT4).
+  - 루트 검사 범위(`tsconfig.json`·`biome.json`·`vitest.config.ts`)에서 `extension/`을 빼는 것: **be 동의** (R3의 `mobile/`과 같은 이유). 루트 설정 파일은 be가 고치지 않으니 F2-28에서 fe가 고친다.
+  - 주의(fe): 품목에 필수 칸이 하나 늘어서, `mobile/src/shopping/testing/shopping-fixtures.ts`처럼 `ShoppingItemView`를 손으로 만드는 곳은 `coupangProduct: null`을 더해야 타입 검사가 통과한다.
+
+---
+
+## 쿠팡 확장 절: PC Chrome 확장 스택 (F2-27)
+
+- 작성: fe, 2026-11-29. 조사도 같은 날 했다. 버전은 이날 npm 레지스트리의 `latest`와 그 판의 배포일이고, 문서에 수정일이 없으면 "날짜 없음"으로 적었다. 출처는 E.9.
+- 상태: **심바 컨펌 완료 (2026-11-30, Q-EXT1~7, E.10).** 아래 본문의 "남은 질문"·"추천"은 제안 당시의 글이다. 결정은 E.10 표가 기준이다.
+  - 정해진 것(decisions.md 2026-11-29): **Q-EXT2 = 쿠팡 페이지 안에 끼워 넣기**(fe 추천은 사이드 패널이었다), **Q-EXT4 = 확장 화면에서 저장**(fe 추천), **Q60 = 채울 수량 규칙**(po 추천 B).
+  - 남은 질문: Q-EXT1·Q-EXT3·Q-EXT6·Q-EXT7 네 개(E.2). Q-EXT2 결정에 맞춰 Q-EXT1·3·7의 선택지와 이유를 다시 썼다. Q-EXT6은 그대로다. 모두 추천대로 하려면 "Q-EXT 추천대로"라고 답하면 된다.
+  - 나머지(E.3)는 fe가 정했고, 이유와 버린 대안을 함께 적었다.
+- 전제(정해진 것이라 다시 정하지 않는다): 반자동이고 "장바구니 담기"는 사용자가 누른다(Q4). 쿠팡 약관 원문은 대조하지 않는다(Q3). PC Chrome을 먼저 하고 iOS Safari는 그 뒤에 한다(Q14). 설치는 본인만 한다(개발자 모드, decisions.md 2026-11-29 "구조는 준비하되 문은 닫아 둔다" 줄과 로그인 v3 줄). 확장은 웹 화면을 쓰지 않고 서버 API와 자체 화면을 쓴다(decisions.md "v2부터 새 기능은 iOS 앱에만" 줄). 확장 전용 API는 두지 않는다(api-v2 5.1). 로그인은 v3에 하므로 확장은 인증 없이 앱 API를 부른다.
+- **Q20 B (decisions.md 2026-11-29)**: 품목마다 자주 사는 쿠팡 상품을 한 번 저장해 둔다. 품목을 누르면 그 상품 화면을 열고 수량을 채워 둔다. 담기는 사용자가 누른다. 상품을 저장하지 않은 품목은 쿠팡 검색을 연다(SPEC 9장 v2).
+- 관련 티켓 (po가 Q20 B로 고친 판, 2026-11-29): 상품 주소와 "상품 1개의 양" 저장은 B2-23(be), 채울 수량 계산은 B2-34(be, 규칙은 Q60), 상품 저장·바꾸기·지우기는 F2-38(fe, Q-EXT4로 확장 안에 둔다), 상품 화면 열고 수량 채우기는 F2-39(fe), 저장하지 않은 품목의 검색은 F2-29.
+
+### E.0 Chrome 확장을 처음 볼 때 알아 둘 것 (웹과 다른 네 가지)
+
+1. **확장은 여러 조각으로 되어 있다.**
+   - `manifest.json`: 권한과 조각 목록을 적는다.
+   - 서비스 워커(background): 화면이 없다. 30초쯤 쉬면 잠들고, 메시지가 오면 다시 깬다.
+   - 콘텐츠 스크립트: 쿠팡 페이지 **안에서** 도는 코드다. 페이지 DOM은 같이 쓰지만 JS는 따로 돈다("격리된 세계"). 그래서 쿠팡의 스크립트가 바꿔 둔 전역 함수나 프로토타입은 우리 코드에 영향을 주지 않는다.
+   - 이 확장은 Q-EXT2에 따라 **화면(장보기 목록)도 콘텐츠 스크립트가 쿠팡 페이지 안에 그린다.**
+2. **권한은 manifest에 미리 적는다.** `host_permissions`에 적은 사이트만 읽고 바꿀 수 있다. 서비스 워커는 허락받은 사이트를 CORS 검사 없이 부른다. 하지만 콘텐츠 스크립트는 권한이 있어도 **쿠팡 페이지 출처로 요청한다**(Chrome 문서). 그래서 목록이 쿠팡 페이지 안에 있어도 서버 호출은 서비스 워커가 대신 한다(E.3).
+3. **이제 규격은 Manifest V3(MV3) 하나뿐이다.** Chrome 138이 MV2를 지원한 마지막 판이었고 Chrome 139에서 MV2가 없어졌다. 2026-08-31에는 웹스토어에 남아 있던 MV2 확장도 모두 내려갔다.
+4. **고친 뒤에 다시 불러와야 한다.** manifest·서비스 워커·콘텐츠 스크립트를 고치면 확장을 다시 로드하고 쿠팡 페이지도 새로고침한다. 목록 화면이 콘텐츠 스크립트에 있으므로 화면을 고칠 때도 마찬가지다(그림자 DOM 화면은 HMR이 안 된다, WXT 문서 표).
+
+### E.1 한눈에 보기
+
+| 항목 (F2-27 1번 목록) | 선택 | 한 줄 이유 | 심바 결정 |
+|---|---|---|---|
+| 확장 규격 | **MV3** | 지금 Chrome에서 쓸 수 있는 규격은 이것 하나다 | 아니오 |
+| 쿠팡 화면에 목록을 띄우는 법 | **쿠팡 페이지 안에 끼워 넣기.** 콘텐츠 스크립트가 쿠팡 페이지 맨 끝에 우리 요소 하나를 붙이고, 그 안의 **닫힌 그림자 DOM(shadow root)**에 React로 목록을 그린다. 화면 오른쪽에 떠 있는 패널(접기 가능)이다 | 심바 결정. 그림자 DOM으로 쿠팡 CSS와 서로 섞이지 않게 한다 | **정해짐** (Q-EXT2) |
+| 빌드 도구 | **WXT 0.21.5** + React 모듈 | 그림자 DOM 화면 도구(`createShadowRootUi`), 콘텐츠 스크립트 묶기, CSS 넣기를 WXT가 맡는다. 끼워 넣기로 정해져 이유가 더 강해졌다 | **Q-EXT1** |
+| 서버 API를 부르는 법 | 콘텐츠 스크립트 → 서비스 워커에 **정해진 메시지**(목록 읽기, 상품 열기, 상품 저장 등) → 서비스 워커가 `fetch` | 콘텐츠 스크립트에서 바로 부르면 쿠팡 출처라 CORS 허용이 없는 우리 API(api-v2 8.3)의 응답을 읽지 못한다 | 아니오 (E.3) |
+| 수량 채우기 | 목록을 그리는 같은 콘텐츠 스크립트가, 품목을 누른 뒤 열린 상품 화면에서 한 번만 채운다("채울 일" 표를 서비스 워커가 들고 있음) | 쿠팡 페이지에 어차피 콘텐츠 스크립트가 있으므로 따로 넣을 이유가 없어졌다 | **Q-EXT3** |
+| 상품 저장 위치 | 끼워 넣은 목록 안에서 저장한다. 상품 화면(`/vp/products/`)에 있을 때 품목 옆에 "지금 보는 상품으로 저장" + 1개에 든 양 칸. 주소는 서비스 워커가 `sender.tab.url`로 읽는다 | 심바 결정. 쿠팡 화면 내용은 읽지 않는다 | **정해짐** (Q-EXT4) |
+| 채울 개수 계산 | 서버가 계산해 장보기 응답에 싣는다(B2-34, 규칙 Q60). 확장은 받은 숫자만 채운다. 상시 재고는 수량 없이 상품 화면만 연다 | 계산은 화면 쪽에서 다시 만들지 않는다(v1부터 지킨 원칙) | **정해짐** (B2-34, Q60) |
+| 잠금 | 걸지 않는다(앱과 같은 공개 API) | 바뀌지 않았다 | **Q-EXT6** |
+| 테스트 | Vitest + Playwright(번들 Chromium, `www.coupang.com` 요청을 가짜 페이지로 가로챔) + PC 확인 기록(진짜 쿠팡 화면에서 겹침·깨짐 확인) | 끼워 넣기라 진짜 쿠팡 화면에서만 드러나는 문제가 늘었다 | **Q-EXT7** |
+| 저장소 안의 위치 | 이 저장소의 `extension/`을 pnpm workspace 패키지로 둔다 | Q-APP1 가(`mobile/`)와 같은 이유다 | 아니오 (E.3) |
+| 타입 공유 | `domain/api-responses.ts`를 `import type`으로만 가져온다 | `mobile/`과 같은 방식이다(R1) | 아니오 (E.3) |
+| 설치 | 압축 해제된 확장 프로그램 로드(개발자 모드). 순서는 E.5 | 이미 결정됐다 | 아니오 |
+
+### E.2 Q-EXT 질문 (남은 것: Q-EXT1·3·6·7)
+
+#### Q-EXT1. 빌드 도구 (Q-EXT2 결정으로 이유가 바뀜, 추천은 그대로)
+
+끼워 넣기에서는 빌드 도구가 해 줘야 하는 일이 늘었다.
+- 콘텐츠 스크립트는 ES 모듈로 실을 수 없다. 그래서 React까지 한 파일로 묶어야 한다.
+- 우리 CSS를 문서가 아니라 그림자 DOM 안에 넣어야 한다.
+- 쿠팡이 화면을 다시 그려 우리 요소가 빠지면 다시 붙여야 한다.
+
+| 선택지 (조사일 판·배포일) | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. WXT 0.21.5 (2026-10-26) + `@wxt-dev/module-react` 1.2.2 (추천)** | `entrypoints/coupang.content.tsx` 하나에 `defineContentScript` + `createShadowRootUi`(그림자 DOM에 React를 붙이는 도구, `cssInjectionMode: 'ui'`로 CSS를 그림자 DOM 안에 넣음), `entrypoints/background.ts`. Vite 8 위에서 돈다 | 위의 세 가지를 WXT가 이미 한다. 그림자 DOM 상속 스타일은 `all: initial`로 초기화하고, `isolateEvents`로 키보드 이벤트를 쿠팡에 넘기지 않게 하고, `autoMount`로 붙일 자리를 지켜보다 다시 붙이고, `wxt:locationchange`로 주소만 바뀌는 이동을 잡는다(WXT 문서). Safari 빌드(`-b safari`)도 낸다. WXT 비교표에서 "Content script UI wrapper"를 갖춘 도구는 WXT와 Plasmo뿐이다 | 1.0 전(0.x)이다. 보이지 않는 동작(자동 import)은 설정에서 끈다. 그림자 DOM 화면은 HMR이 안 되어 고칠 때마다 쿠팡 페이지를 새로고침한다(WXT 표). 개발 모드의 브라우저 자동 열기는 정식 Chrome에서 안 된다(Chrome 137부터 `--load-extension` 막힘). TypeScript 7.0.2와 맞는지 **미확인** |
+| 나. Vite 8.4.0 (2026-11-26) + 직접 쓴 `manifest.json` | 콘텐츠 스크립트를 IIFE(한 파일, 모듈 아님)로 따로 빌드하고, CSS는 문자열로 가져와(`?inline`) 그림자 DOM에 직접 넣는다. 다시 붙이기·이벤트 막기도 손으로 쓴다 | 층이 가장 적다. 무엇을 하는지 전부 눈에 보인다 | 위 세 가지를 직접 만든다. 사이드 패널일 때보다 손이 크게 늘었다. 고칠 때마다 확장 다시 로드 + 쿠팡 새로고침 |
+| 다. CRXJS `@crxjs/vite-plugin` 3.0.0 (2026-09-24) | Vite 플러그인. 콘텐츠 스크립트를 ES 모듈처럼 쓰고 HMR을 준다 | 콘텐츠 스크립트 HMR | 그림자 DOM 화면 도구가 없어 나처럼 직접 만든다(WXT 비교표 "Content script UI wrapper ❌"). 관리 상태 "부분", 3.0 변경 내용 **미확인** |
+
+- 추천: **가**. 사이드 패널일 때는 "가와 나의 차이가 작다"고 적었지만, 끼워 넣기로 정해지면서 WXT가 맡는 몫(그림자 DOM, CSS 넣기, 다시 붙이기, 주소 바뀜 감지)이 커졌다.
+- 버린 대안: Plasmo 0.90.5(그림자 DOM 화면 도구는 있지만 마지막 판이 2025-05-17이고, WXT 문서가 "maintenance mode"라고 적는다), WXT의 `createIframeUi`(아래 E.3 "목록을 그리는 법"의 버린 대안), vite-plugin-web-extension 4.5.1.
+
+#### Q-EXT2. 목록을 띄우는 곳 → **정해짐: 쿠팡 페이지 안에 끼워 넣기** (decisions.md 2026-11-29)
+
+fe 추천(사이드 패널)과 달랐다. 쿠팡 화면이 바뀌면 깨질 수 있고, 쿠팡 페이지를 더 건드려 약관 위험이 커지는 것을 감수한 결정이다. 그리는 방법은 E.3 "목록을 그리는 법", 새로 생기는 위험은 E.4에 적었다.
+
+#### Q-EXT3. 수량 채우기 방식 (Q-EXT2 결정으로 선택지와 추천이 바뀜)
+
+공통: 쿠팡 상품 주소에 수량을 넣는 매개변수는 찾지 못했다(**미확인**). 그래서 수량 칸(DOM)을 직접 채운다. 쿠팡 화면이 React 같은 프레임워크로 그려진다면 `input.value =`만으로는 화면 내부 상태가 바뀌지 않는다. 그래서 브라우저 원래의 값 setter(`HTMLInputElement.prototype`의 `value`)로 값을 넣고 `input` 이벤트를 보낸다(쿠팡에서 되는지는 **미확인**). **어느 방식이든 "장바구니 담기"·"바로 구매" 등 쿠팡 버튼을 누르는 코드는 두지 않는다.** React 19로 그린 칸에서 이 방법이 통하는 것은 확인했다(E.8 확인 실험).
+
+미리 적어 두는 갈림길: 쿠팡 수량이 글자를 칠 수 있는 칸이 아니라 +/− 단추로만 바뀐다면, 채우려면 "+" 단추를 누르게 된다. 이것은 "쿠팡 버튼을 누르지 않는다"(F2-29 2번, F2-39 2번)와 부딪친다. 그때 fe는 혼자 정하지 않고 멈춘다. 선택지(+ 단추만 예외로 허용 / Q-EXT3 다로 바꿔 보여 주기만)를 붙여 리더십에 올린다. F2-39 착수 때 심바 PC에서 칸 모양을 먼저 확인하는 이유다(E.8).
+
+바뀐 이유: 처음 추천(누를 때만 `scripting.executeScript`로 함수 한 번 넣기)의 장점은 "쿠팡을 둘러볼 때는 쿠팡 페이지에 확장 코드가 없다"였다. 끼워 넣기로 정해지면서 목록을 그리는 콘텐츠 스크립트가 쿠팡 페이지마다 이미 돈다. 그래서 그 장점이 사라졌다.
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. 목록을 그리는 콘텐츠 스크립트가 채운다 (추천, 바뀜)** | 품목을 누르면 콘텐츠 스크립트가 서비스 워커에 "목살 상품 열기"를 보낸다. 서비스 워커는 마지막으로 읽은 장보기 응답에서 그 품목의 상품 주소와 채울 수량을 찾는다(페이지가 보낸 주소는 믿지 않는다). 이것을 "이 탭의 채울 일"로 `chrome.storage.session`에 적고 탭을 그 주소로 옮긴다. 새 상품 화면에서 콘텐츠 스크립트가 뜨면 "이 탭의 채울 일"을 한 번 받아 간다(서비스 워커가 탭 주소의 상품 번호가 맞는지 보고 넘긴 뒤 지운다). 그다음 수량 칸을 찾아 채우고 결과를 목록에 보여 준다 | 코드가 한 곳(콘텐츠 스크립트 하나)이다. 권한은 `scripting` 없이 `storage`만 더한다. 채울 일은 한 번 쓰면 지워진다. 그래서 심바가 직접 연 상품 화면이나 새로고침한 화면에서는 채우지 않는다 | 서비스 워커가 잠들었다 깨도 채울 일이 남아야 해서 `storage.session`을 쓴다(변수에 두면 사라진다) |
+| 나. 누를 때 그 탭에 함수 한 번 넣기 (처음 추천) | `scripting.executeScript`로 채우는 함수만 따로 넣는다 | 채우는 코드와 목록 코드가 나뉜다 | 이미 콘텐츠 스크립트가 있는데 같은 페이지에 넣는 길이 둘이 된다. `scripting` 권한이 더 든다 |
+| 다. 채우지 않고 보여 주기만 | 상품 화면만 열고 목록에 "N개"를 크게 보여 준다 | 쿠팡 페이지의 칸을 바꾸지 않는다 | Q20 B의 "수량을 채워 둔다"를 빼는 **결정 변경**이다. 끼워 넣기로 페이지를 이미 건드리므로 약관 거리가 줄어드는 효과도 작아졌다 |
+
+- 추천: **가**.
+- **수량 칸을 못 찾았을 때 확장이 알아채는 법 (F2-27 2번)**: 채우는 함수가 결과 하나를 돌려주고, 같은 콘텐츠 스크립트의 목록이 그것을 바로 보여 준다.
+  - `filled`: 칸을 찾아 값을 넣었고, 다시 읽으니 그 값이었다.
+  - `not_found`: 정해 둔 시간(몇 초, F2-39에서 정한다) 안에 칸을 찾지 못했다.
+  - `mismatch`: 넣었는데 다시 읽으니 다른 값이었다(쿠팡이 값을 되돌림).
+  - `filled`가 아니면 D2-14 5번 문구와 넣을 수량을 보여 준다(F2-39 3번).
+  - 탭을 옮긴 뒤 정해 둔 시간 안에 콘텐츠 스크립트가 채울 일을 받아 가지 않으면(페이지가 로드되지 않음, 쿠팡이 다른 주소로 보냄), 서비스 워커가 채울 일을 지운다. 이 경우에도 다음 화면의 목록에 같은 안내가 뜬다.
+  - 상시 재고 품목은 채울 일을 만들지 않는다(F2-39 4번).
+  - 한계: `filled`는 "칸에 숫자가 보인다"까지만 보장한다. 쿠팡 내부 상태와 맞는지는 담기 전에 심바가 화면에서 본다.
+
+#### Q-EXT4. 상품 저장 위치 → **정해짐: 확장 안에서 저장** (decisions.md 2026-11-29, fe 추천)
+
+- 결정 내용: "지금 보는 상품으로 저장" + 1개에 든 양 입력. 확장은 탭 주소만 읽고 쿠팡 화면 내용은 읽지 않는다. 앱에서는 저장하지 않는다.
+- 끼워 넣기에 맞춘 모양(배치는 D2-14): 저장 버튼은 **끼워 넣은 목록 안의 품목 줄**에 있다. 지금 페이지가 상품 화면(`https://www.coupang.com/vp/products/…`)일 때만 보인다. 누르면 1개에 든 양 칸(그 재료 단위)이 열린다.
+- 주소는 콘텐츠 스크립트가 보내지 않는다. 서비스 워커가 메시지를 보낸 탭의 주소(`sender.tab.url`, 쿠팡 host 권한으로 읽힘)를 B2-23 API로 보낸다. 쿠팡 스크립트는 우리 서비스 워커에 메시지를 보낼 수 없다(`externally_connectable`을 두지 않으면 웹 페이지는 확장에 메시지를 못 보낸다, Chrome 메시지 문서). 그래도 콘텐츠 스크립트가 보낸 값(품목 번호, 1개의 양)은 서비스 워커가 다시 검사한다(Chrome 문서 "Content scripts are less trustworthy").
+
+#### Q-EXT5. 채울 개수 → **정해짐: B2-23·B2-34, Q60** (decisions.md 2026-11-29)
+
+상품을 저장할 때 "1개에 든 양"을 함께 저장하고(B2-23), 서버가 채울 수량을 계산한다(B2-34). 규칙(Q60)은 이렇다: g 품목은 필요량의 90%를 넘는 가장 작은 개수, 개수 품목은 올림. 예: 목살 510 g·500 g 상품 → 1개. 확장은 받은 숫자만 채운다.
+
+#### Q-EXT6. 확장에 잠금을 걸까 (Q-EXT2 결정과 상관없음, 그대로)
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. 걸지 않는다 (추천)** | 앱과 같은 공개 API를 그대로 쓴다(api-v2 8.1에서 받아들인 위험) | 앱의 쓰기(체크, 교체, 확정)에도 잠금이 없어서 맞춰 갈 수 있다. 새로 생기는 쓰기는 "상품 주소 저장" 하나다. 엉뚱한 주소가 들어오는 것은 서버(B2-23 2번: 쿠팡 상품 주소만 받음)와 확장(여는 주소가 `https://www.coupang.com/`으로 시작하는지 다시 확인) 두 겹으로 막는다. 최악의 경우에도 다른 쿠팡 상품이 열릴 뿐이고, 담기 전에 심바가 화면을 본다 | 주소를 아는 누구나 저장해 둔 상품을 바꿀 수 있다(다른 데이터와 같은 수준) |
+| 나. 상품 저장(쓰기)에만 비밀 코드 | AI 잠금(B2-16)처럼 코드를 받아 `chrome.storage.local`에 둔다 | 새 쓰기 하나는 막는다 | 앱의 다른 쓰기는 열려 있어서 막는 효과가 작다. 코드 입력 화면과 서버 검사가 늘어난다 |
+| 다. 확장 전체 잠금 | 읽기까지 막는다 | - | 장보기 목록은 앱 API로 이미 공개다. 막아도 얻는 것이 없다 |
+
+- 추천: **가**. 끼워 넣기 때문에 새로 생긴 점은 하나다. 목록이 쿠팡 페이지 안에 있으니 쿠팡 스크립트가 장보기 목록을 볼 수 있느냐다. 이것은 잠금이 아니라 "닫힌 그림자 DOM"으로 다룬다(E.3, E.4). 같은 목록은 공개 API로 이미 읽힌다.
+
+#### Q-EXT7. 확장 테스트 방식 (Q-EXT2 결정으로 내용이 바뀜, 추천은 그대로)
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **가. Vitest 단위 + Playwright 확장 E2E + PC 확인 기록 (추천)** | (1) Vitest(`extension/` 안에서 따로 돈다): 응답에서 화면 값 만들기(Q51 주 고르기 포함), 서비스 워커의 메시지 검사와 "채울 일" 처리, 수량 채우기 함수를 손으로 만든 작은 HTML 조각에 돌려 보기. (2) Playwright 1.65.1: `launchPersistentContext` + `channel: 'chromium'` + `--load-extension`으로 확장을 띄우고, **`https://www.coupang.com/**` 요청을 `context.route`로 가로채 저장소의 가짜 검색·상품 페이지를 돌려준다**(진짜 쿠팡에는 요청이 나가지 않는다). manifest의 `matches`는 진짜 주소 그대로 둔다. 서비스 워커는 테스트 빌드에서 v1 E2E 서버(PGlite, `X-E2E-Today`, api-v2 7.2)를 부른다. 확인할 것: 목록이 뜨고 접히는지, 빈 화면·오류, 품목을 누르면 상품 화면이 열리고 칸이 채워지는지, 못 찾을 때 안내. 공용 테스트 잠금을 같이 쓴다. (3) PC 확인 기록(진짜 쿠팡): 검색 결과·상품·장바구니 화면에서 목록이 쿠팡 머리글·팝업과 겹치지 않는지, 글자·크기가 깨지지 않는지, 수량 칸 채우기(F2-39 3번 재현 방법, 5번 완료 확인) | 목록·상태·채우기를 자동으로 다시 확인한다. 진짜 쿠팡은 자동으로 열지 않는다(약관의 "자동화된 수단"에 가깝고, 이미 403도 받았다) | 가짜 페이지는 쿠팡의 진짜 CSS·스크립트를 담지 않는다. 그래서 **끼워 넣기의 새 위험(쿠팡 CSS·DOM과의 충돌, E.4)은 자동 테스트로 잡지 못하고** (3)에만 기대게 된다. 쿠팡 페이지를 통째로 저장해 가짜로 쓰면 더 비슷해지지만, 공개 저장소에 쿠팡 페이지 사본을 올리게 되어 하지 않는다. 확장이 있는 영속 컨텍스트에서 `context.route`로 `https://www.coupang.com` 첫 화면을 가짜 페이지로 바꾸면 콘텐츠 스크립트가 그 위에서 도는 것은 **확인했다**(E.8 확인 실험) |
+| 나. 단위 테스트 + PC 확인 기록만 | (2)를 뺀다 | 준비가 적다 | 쿠팡 페이지 안에서 목록이 뜨고 채우기까지 이어지는 흐름을 자동으로 확인할 길이 없다 |
+
+- 추천: **가**. 사이드 패널일 때는 확장 화면을 탭으로 열어 시험했다. 끼워 넣기에서는 그럴 수 없으므로 "쿠팡 주소를 가짜 페이지로 가로채기"로 바꿨다. 범위는 티켓의 대표 조건 위주로 좁게 잡고, 테스트 이름에 티켓 번호를 적는다.
+
+### E.3 fe가 정한 항목 (선택, 이유, 버린 대안)
+
+| 항목 | 선택 | 이유 | 버린 대안 |
+|---|---|---|---|
+| **목록을 그리는 법** (Q-EXT2 결정에 따름) | 콘텐츠 스크립트가 `document.body` 맨 끝에 우리 요소 하나(`<jipbap-shopping>` 같은 사용자 정의 태그)를 붙인다. 그 안에 **닫힌(`mode: 'closed'`) 그림자 DOM**을 만들고 React 19.3.1로 목록을 그린다. 요소는 `position: fixed`로 화면 오른쪽에 떠 있고, 펼친 상태와 접은 상태(가장자리 손잡이) 둘이다. CSS는 그림자 DOM 안에만 넣는다. 맨 위에서 `:host { all: initial }`로 쿠팡에서 물려받는 글꼴·색·줄 간격을 지운다. 크기는 `rem`이 아니라 `px`로 쓴다(`rem`은 쿠팡 `<html>`의 글자 크기를 따른다). 토큰은 `:host`에 `--jipbap-` 접두어로 둔다(쿠팡 `:root` 변수와 이름이 겹치지 않게) | 쿠팡의 CSS가 우리 목록에 들어오지 않고, 우리 CSS도 쿠팡 화면에 새지 않는다. 닫힌 그림자 DOM은 쿠팡 스크립트가 `element.shadowRoot`로 안을 들여다보지 못하게 한다. 쿠팡 DOM 구조에 기대지 않고 `body` 끝에만 붙이므로 쿠팡이 화면 배치를 바꿔도 붙일 자리는 남는다 | 그림자 DOM 없이 바로 붙이기(쿠팡 CSS와 서로 섞인다), iframe 안에 그리기(WXT `createIframeUi`: 격리는 가장 강하고 HMR도 되지만, iframe 크기를 내용에 맞추는 일과 iframe ↔ 콘텐츠 스크립트 메시지가 하나 더 생긴다. 그림자 DOM으로 충분하지 않다고 드러나면 이리로 옮긴다), 쿠팡 화면의 특정 칸 옆에 붙이기(쿠팡 DOM에 기대어 개편 때 깨진다) |
+| 어느 쿠팡 화면에 언제 뜨나 | `matches: https://www.coupang.com/*`(PC 쿠팡 전부. 검색 결과에서 상품 화면으로 옮겨 가도 목록이 따라오게). 쿠팡 페이지가 열리면 붙는다. 처음에는 접힌 손잡이로 뜬다. 툴바의 확장 아이콘(`action.onClicked`)이나 손잡이를 누르면 펼친다. 펼침·접힘과 보던 위치는 `chrome.storage.session`에 두어, 쿠팡 안에서 화면을 옮겨도(새 페이지 로드) 같은 상태로 다시 뜬다. 결제·로그인 화면(`/np/checkout` 등 정확한 주소는 F2-28에서 확인)에서는 붙이지 않는다(`excludeMatches`). 쿠팡이 주소만 바꾸는 이동(SPA)을 하면 `wxt:locationchange`로 "지금 상품 화면인가"를 다시 판단한다 | F2-29 1번 "확장 목록은 계속 보인다"를 새 페이지마다 다시 붙여서 지킨다. 결제 화면은 금액·주문을 다루는 곳이라 건드리지 않는다. 처음 모양(접힘/펼침)과 손잡이 위치는 D2-14가 정한다 | 늘 펼친 채로 뜨기(쿠팡 화면을 가린다), 아이콘을 눌렀을 때만 붙이기(새 페이지마다 다시 눌러야 한다) |
+| 화면이 다시 붙을 때의 깜빡임 | 서비스 워커가 마지막 장보기 응답을 `storage.session`에 두고, 새 페이지의 목록은 그 값을 먼저 그린 뒤 다시 읽는다 | 쿠팡 안에서 페이지를 옮길 때마다 "불러오는 중"이 뜨지 않게 한다. 페이지가 바뀌는 순간 목록이 잠깐 사라지는 것은 끼워 넣기의 성질이라 막을 수 없다 | 매번 처음부터 읽기 |
+| 쿠팡이 우리 요소를 지우면 | `body`의 자식 변화를 지켜보다(WXT `autoMount`·`MutationObserver`) 빠지면 다시 붙인다 | 쿠팡 화면이 다시 그려지며(하이드레이션 등) 모르는 요소를 지울 수 있다 | - |
+| 키보드·마우스 이벤트 | 그림자 DOM 안의 키 입력·누르기가 쿠팡으로 퍼지지 않게 막는다(WXT `isolateEvents`). 버튼·체크 표시는 키보드로 닿고, 이름이 붙는다 | 1개에 든 양 칸에 숫자를 칠 때 쿠팡의 단축키(검색창 등)가 가로채지 않게 한다 | - |
+| 글꼴 | 시스템 글꼴을 쓴다(D2-14가 다르게 정하면 다시 본다). 글꼴 파일을 쓰게 되면 `@font-face`는 그림자 DOM 안에서 먹지 않으므로 문서 쪽에 등록해야 한다(**쿠팡 문서에 하나 더 넣는 일**이 된다) | 쿠팡 페이지에 넣는 것을 하나라도 줄인다 | 글꼴 파일 넣기 |
+| 서버를 부르는 곳 | **서비스 워커만** 부른다. 콘텐츠 스크립트는 `runtime.sendMessage`로 정해진 메시지만 보낸다: `getView`(오늘·장보기), `openItem(ingredientId)`, `takePendingFill()`, `reportFill(result)`, `saveProduct(ingredientId, unitAmount)`, `removeProduct(ingredientId)`. 서비스 워커가 주소를 직접 만들고(`/api/today`, `/api/weeks/{weekStart}/shopping-list`, B2-23 쓰기 API) 값을 검사한다. 주소를 통째로 받아 대신 부르는 메시지는 두지 않는다 | Chrome 문서: 콘텐츠 스크립트의 교차 출처 요청은 host 권한이 있어도 페이지 출처로 취급된다("Cross-origin requests are always treated as such in content scripts"). 서비스 워커는 host 권한으로 CORS 없이 부른다. Chrome 문서는 콘텐츠 스크립트가 넘긴 주소를 그대로 대신 부르지 말고, 넘기는 값을 좁게 하라고 권한다. 서버는 CORS 허용 머리글을 붙이지 않고 `Origin`도 보지 않으므로 지금 API 그대로 된다 | 콘텐츠 스크립트에서 바로 `fetch`(응답을 읽지 못한다), 서버에 CORS 허용 추가(아무 웹사이트나 심바 브라우저로 API를 읽게 된다, api-v2 8.3) |
+| 서비스 워커가 잠들 때 | 다시 깨어나도 필요한 값(마지막 응답, 채울 일, 목록 상태)은 변수가 아니라 `chrome.storage.session`에 둔다. 콘텐츠 스크립트가 직접 읽지는 않는다(기본 접근 수준 그대로, 메시지로만 받는다) | MV3 서비스 워커는 30초쯤 쉬면 잠든다 | `storage.session`을 콘텐츠 스크립트에 열기(`setAccessLevel`. 쿠팡 페이지와 가까운 쪽에 값을 더 내주게 된다) |
+| 저장소 안의 위치 | `extension/`을 pnpm workspace 패키지로 추가한다. 루트 `tsconfig.json`·`biome.json`·`vitest.config.ts` 검사 범위에서 `extension`을 뺀다(`mobile`과 같다) | Q-APP1 가와 같은 이유다 | 별도 저장소(타입 복사), `mobile/` 안에 넣기(Expo 번들러·Jest와 섞인다) |
+| 서버 데이터 | 서비스 워커에 작은 함수들, 콘텐츠 스크립트에 작은 훅 하나. 목록이 붙을 때와 탭이 다시 보일 때(`visibilitychange`) 다시 읽는다. TanStack Query는 쓰지 않는다 | 요청이 읽기 2개와 쓰기 2개(상품 저장·지우기)뿐이다 | TanStack Query |
+| 타입 | `domain/api-responses.ts`의 응답 타입을 `import type`으로 가져온다. 메시지 타입은 `extension/src/messages.ts` 한 파일. **(F2-28에서 바꿈, 2026-11-30)** 날짜 계산(`addDays`·`weekdayOf`·`weekStartOf`)은 앱처럼 `domain/date.ts`를 그대로 가져다 쓴다 (docs/api-v2.md 2.5 "날짜 계산은 앱이 그대로 가져다 써도 된다". 처음에는 타입만 가져오려 했지만 같은 날짜 계산을 두 벌 두게 되어 바꿨다). **(F2-38에서 더함)** 상품 주소를 서버가 저장하는 모양으로 맞추는 함수(`normalizeCoupangProductUrl`, "지금 보는 상품이 저장한 상품인가" 비교)와 1개의 양 상한(`UNIT_AMOUNT_MAX`)도 `domain/coupang-product.ts`에서 가져온다 (서버와 같은 규칙을 두 벌 두지 않으려고). 식단·합산·채울 수량 같은 계산은 여전히 가져오지 않는다 | 확장은 계산하지 않는다 | 응답을 Zod로 다시 검사, 날짜 계산을 확장에 따로 두기 |
+| 권한 | `storage`. `host_permissions`는 `https://www.coupang.com/*`(콘텐츠 스크립트, `sender.tab.url` 읽기), `https://jipbap.vercel.app/*`(서비스 워커의 API 호출). 개발 빌드에만 `http://localhost:3000/*`, 테스트 빌드는 E2E 서버 포트. `sidePanel`·`scripting`·`tabs`는 쓰지 않는다(탭 옮기기는 권한이 필요 없고, 쿠팡 탭의 주소는 host 권한으로 읽힌다. Chrome tabs 문서). `web_accessible_resources`는 두지 않는다(글꼴·그림 파일을 쿠팡 페이지에 내주지 않는다. 아이콘은 SVG를 코드 안에 둔다) | 필요한 것만 둔다. `web_accessible_resources`가 없으면 쿠팡 페이지가 `chrome-extension://` 주소를 시험해 확장이 있는지 알아내는 길도 하나 준다 | `<all_urls>`, `activeTab` |
+| 서버 주소 | 빌드할 때 환경 변수로 넣는다. 비밀 값은 넣지 않는다 | 앱의 `EXPO_PUBLIC_API_BASE_URL`과 같은 규칙이다 | 하드코딩 |
+| 요청 머리글 | `X-Jipbap-Client: chrome-extension/<manifest version>` | api-v2 2.4 | - |
+| 여는 주소 검사 | 서비스 워커가 탭을 옮기기 전에 `https://www.coupang.com/`으로 시작하는지 확인한다. 아니면 옮기지 않고 목록에 오류를 보여 준다 | 서버 검사가 뚫려도 다른 사이트를 열지 않게 한다 | - |
+| 그림자 DOM 열림·닫힘 (F2-28에서 정함) | 운영·개발 빌드는 닫힘, **E2E 빌드만 열림** (`extension/src/content/shadow-mode.ts`) | Playwright의 찾기(locator)는 열린 그림자 DOM만 들어간다. 나머지 코드는 같다 | E2E도 닫힘으로 두고 CDP로 안을 읽기(테스트 코드가 크게 늘어난다) |
+| 작은 창(팝업)과 아이콘 (F2-28에서 정함, design-v2 20.9) | manifest 기본 팝업은 `popup.html`. 목록이 붙은 쿠팡 탭에서만 서비스 워커가 그 탭의 팝업을 비워(`action.setPopup`) 아이콘이 펴고 접기가 된다(`action.onClicked`). 못 붙이면 그 탭에 배지 `!`. 탭이 새 주소를 읽기 시작하면 기본으로 되돌린다 | 아이콘 하나로 "펴고 접기"와 "안내"를 둘 다 하려면 탭마다 팝업을 켜고 꺼야 한다 | 늘 팝업(펴고 접기를 팝업 안 단추로 해야 한다) |
+| CSS 넣기 (F2-28에서 정함) | WXT `cssInjectionMode: "manual"` + `css` 옵션에 문자열(`?inline`). **`web_accessible_resources` 없음** | WXT 기본(`ui`)은 CSS 파일을 확장 주소에서 받아 오려고 `web_accessible_resources`를 만든다. 그러면 쿠팡 페이지가 그 주소를 시험해 확장이 있는지 알 수 있다 | `cssInjectionMode: "ui"` |
+| 확장 ID 고정 | manifest `key`로 고정하지 않는다 | 서버가 `Origin`을 보지 않는다 | `key` 고정 |
+| 판 고정 | 정확한 판을 적는다(`^` 없이) | 저장소 규칙 | - |
+
+### E.4 쿠팡이 화면을 바꾸면 깨질 수 있는 곳, 새로 생기는 위험 (F2-27 2번)
+
+Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 바꾸는 부분**은 세 가지다. 우리 요소 하나 붙이기, 탭 주소 읽기, 수량 칸 하나 읽고 바꾸기. 가격·상품명·리뷰·장바구니는 읽지도 누르지도 않는다.
+
+| 부분 | 쿠팡 페이지를 | 쿠팡이 무엇을 바꾸면 깨지나 | 깨졌을 때 보이는 것 / 고치는 곳 |
+|---|---|---|---|
+| **끼워 넣은 목록** (새로 생김) | `body` 끝에 우리 요소 하나를 **더한다**. 쿠팡 요소는 읽지도 바꾸지도 않는다 | (1) **CSS 충돌**: 그림자 DOM도 물려받는 속성(글꼴·색·줄 간격)과 `rem` 기준은 쿠팡을 따른다. `all: initial`과 `px`로 막지만, 쿠팡이 `body`나 우리 태그 이름에 `!important` 같은 규칙을 걸면 겉모양이 바뀔 수 있다. (2) **겹침**: 쿠팡의 고정 머리글·팝업·채팅 단추와 `z-index`가 부딪혀 목록이 가려지거나 쿠팡 단추를 가린다. 쿠팡 PC 화면은 폭이 넓어 오른쪽에 떠 있는 목록이 상품 정보를 덮을 수 있다. (3) **DOM 충돌**: 쿠팡이 화면을 다시 그리며 우리 요소를 지우거나, 하이드레이션 중에 모르는 요소 때문에 오류를 낼 수 있다. (4) **주소만 바뀌는 이동**에서 "상품 화면인가" 판단이 늦을 수 있다 | (1)(2) 목록이 깨져 보이거나 쿠팡 단추가 가려진다. 손잡이로 접으면 피한다. 고치는 곳은 우리 CSS 하나다. (3) 다시 붙이기로 대응한다. 쿠팡 화면이 깨지면 확장을 끄면 바로 원래대로 돌아온다. (4) 상품 저장 버튼이 안 보이거나 늦게 보인다 |
+| 검색 주소 `/np/search?q=` (상품을 저장하지 않은 품목) | 읽지도 바꾸지도 않는다. 주소는 서버가 만든다 | 검색 주소 모양 | 검색 결과가 안 열린다. `domain/coupang-link.ts` 한 곳만 고치면 된다 |
+| 상품 주소 `/vp/products/{id}?itemId=…&vendorItemId=…` 저장과 열기 | 저장할 때 **탭 주소만 읽는다**(서비스 워커가 `sender.tab.url`로) | 상품이 내려가거나 옵션 번호가 바뀐다. 주소 모양이 바뀐다 | 품절이나 없는 상품 화면이 열린다. 심바가 보고 다시 저장한다. 서버의 주소 검사(B2-23 2번)도 고친다 |
+| 수량 칸 찾기·채우기 | **수량 칸을 읽고 값 하나를 바꾼다**(쿠팡 요소를 바꾸는 유일한 동작) | 칸의 구조나 이름, 화면 프레임워크, 화면이 그려지는 시점, 옵션을 고를 때 다시 그리기 | `not_found`·`mismatch`면 아무것도 바꾸지 않았다고 목록에 안내가 뜬다(Q-EXT3). 위험: 칸에 보이는 숫자와 쿠팡 내부 상태가 어긋나 1개로 담길 수 있다. 마지막 안전장치는 담기 전에 심바가 화면을 보는 것이다 |
+| "장바구니 담기"·"바로 구매"·결제 | 누르지 않는다(Q4). 쿠팡 버튼을 누르는 코드(`click()`, 클릭 이벤트 보내기)가 없다. 결제 화면에는 목록을 붙이지 않는다 | - | - |
+| **감지** (끼워 넣기로 커짐) | 확장은 쿠팡에 직접 요청을 보내지 않는다. 하지만 우리 요소가 쿠팡 DOM에 있으므로 **쿠팡 스크립트가 "이 사용자 페이지에 모르는 요소가 붙었다"는 것을 알 수 있다**(닫힌 그림자 DOM은 안을 못 보게 할 뿐, 요소가 있다는 사실은 숨기지 못한다). 수량 칸 값이 사람이 친 것이 아니라는 것도 알아챌 수 있다(키 입력 없이 값만 바뀜) | 쿠팡이 확장을 알아채고 막거나 제재하는지는 **미확인** | 약관 위험(v2-plan 6.2)은 감수하기로 했다(Q3). 끼워 넣기로 "회사가 허락하지 않은 정보(컴퓨터 프로그램 포함)를 사이버몰에 … 게시"(서비스 이용 정책 발췌, v2-plan 6.1)와 글자로 더 가까워졌다. Q-EXT2 결정에 적힌 그대로다 |
+| 쿠팡 로그인 | 관여하지 않는다 | - | - |
+| 쿠팡 보안 정책(CSP) | 콘텐츠 스크립트가 그림자 DOM에 넣은 `<style>`과 `adoptedStyleSheets`는 `style-src 'self'`(인라인 스타일 금지)인 가짜 페이지에서도 먹었다. 같은 페이지의 인라인 `style` 속성은 막혔다(E.8 확인 실험, Chromium 159). **(F2-28에서 더함, 2026-11-30)** WXT가 넣는 `<style>`(`css` 옵션)도 `default-src 'self'` 가짜 페이지에서 적용됐다. 함정은 CSP가 아니라 WXT의 초기화 `:host { all: initial !important }`였다: `:host`에 다시 준 글꼴이 !important에 져서, 글꼴·글자색은 그림자 DOM 안 맨 바깥 요소에 준다 (`extension/src/content/panel.css`). 쿠팡의 실제 CSP는 **미확인** | 쿠팡이 CSP를 바꾼다 | 실험 기준으로는 엄한 CSP에서도 우리 스타일이 들어간다. 진짜 쿠팡에서 F2-28 첫 확인 때 다시 본다 |
+
+**확장이 쿠팡에서 하는 일과 하지 않는 일 (F2-27 5번, 약관 위험 기록 v2-plan 6.2)**
+
+| 하는 일 | 쿠팡 페이지와의 관계 |
+|---|---|
+| 장보기 목록 띄우기 | 쿠팡 페이지(결제 화면 빼고)에 우리 요소 하나를 붙이고 그 안의 닫힌 그림자 DOM에 그린다. 쿠팡 요소는 건드리지 않는다 |
+| 쿠팡 검색 열기 (상품을 저장하지 않은 품목, F2-29) | 서버가 준 검색 주소로 탭을 옮긴다 |
+| 저장한 상품 화면 열기 (F2-39) | 서버가 준 상품 주소로 탭을 옮긴다 |
+| 수량 칸 채우기 (F2-39) | 품목을 누른 뒤 열린 상품 화면에서만, 한 번, 수량 칸 **하나**에 서버가 준 수를 넣는다. 상시 재고 품목은 하지 않는다 |
+| 지금 보는 상품 저장 (F2-38, Q-EXT4) | 탭 주소만 읽는다. 1개에 든 양은 심바가 넣는다 |
+
+| 하지 않는 일 | 지키는 방법 |
+|---|---|
+| "장바구니 담기"·"바로 구매"·결제 누르기 | 그런 코드가 없다. 결제 화면에는 붙지 않는다 |
+| 상품 고르기(검색 결과에서 고르기, 옵션 바꾸기) | 검색 결과·옵션은 건드리지 않는다. 옵션은 저장한 주소에 담긴 그대로다 |
+| 쿠팡 화면 내용 읽기(상품명, 가격, 재고, 리뷰) | 읽는 것은 탭 주소와 수량 칸뿐이다 |
+| 쿠팡에 직접 요청 보내기(스크래핑) | 서버 호출은 서비스 워커가 우리 API에만 한다 |
+| 심바가 직접 연 상품 화면에서 채우기 | "채울 일"은 목록에서 누른 그 한 번만 있고, 쓰면 지워진다 |
+| "집에 있음" 체크 바꾸기 | 확장은 체크를 읽기만 한다(F2-28 3번) |
+
+### E.5 개발자 모드 설치 순서 (F2-27 1번, README에는 F2-28에서 옮긴다)
+
+1. 저장소 루트에서 `pnpm install`을 한다.
+2. `pnpm --filter extension build`. 가(WXT)면 `extension/.output/chrome-mv3/`, 나(Vite)면 `extension/dist/`가 생긴다.
+3. Chrome에서 `chrome://extensions`을 열고 오른쪽 위 **개발자 모드**를 켠다.
+4. **압축해제된 확장 프로그램 로드**를 누르고 2번 폴더를 고른다.
+5. 툴바의 퍼즐 아이콘에서 집밥 확장을 고정한다. 쿠팡을 열면 목록 손잡이가 보이고, 손잡이나 아이콘을 누르면 펼쳐진다.
+6. 업데이트: 자동 갱신은 없다. `git pull` → 2번 → `chrome://extensions`의 집밥 카드에서 다시 로드 → 열려 있는 쿠팡 탭 새로고침. 개발 중에는 가면 `pnpm --filter extension dev`와 Option+R을 쓴다.
+
+### E.6 나중에 Safari 확장(F2-31)으로 옮길 때 (F2-27 3번)
+
+끼워 넣기로 정해지면서 Safari로 다시 쓰는 부분이 오히려 늘었다. Safari에는 사이드 패널이 없지만 콘텐츠 스크립트와 그림자 DOM은 된다.
+
+| 다시 쓰는 부분 | 새로 만드는 부분 |
+|---|---|
+| 서버의 장보기·상품 저장·개수 계산 전부(B2-06·B2-23·B2-25·B2-34) | 폰 화면 배치(D2-15). 좁은 `m.coupang.com` 화면 위에 떠 있는 목록의 모양 |
+| `domain/` 응답 타입, 서비스 워커의 메시지와 API 호출, 주 고르기(Q51), "채울 일" 흐름 | `m.coupang.com` 주소에 맞춘 `matches`와 결제 화면 제외, 상품 화면 판단, 수량 칸 찾기(PC와 DOM이 다를 것이다, **미확인**) |
+| 끼워 넣기 방식 그대로(콘텐츠 스크립트 + 닫힌 그림자 DOM + React 목록), 목록 부품 가운데 배치와 상관없는 것, 상태 문구 | Safari 패키징: 가면 `wxt build -b safari` → `xcrun safari-web-extension-packager`(WXT 문서. WXT는 Safari를 기본으로 MV2로 빌드하므로 MV3로 할지 F2-31에서 정한다). 그다음 iOS 앱(Expo)에 확장 타깃을 넣는다(`@bacons/apple-targets`는 experimental, v2-plan 6.4) |
+| 여는 주소 검사, 담기는 사람 | 쿠팡 링크가 쿠팡 앱으로 넘어가 확장이 따라가지 못할 때의 안내(D2-15 2번) |
+
+### E.7 다음 사람에게 맞춰 달라는 것
+
+- **be (B2-23·B2-34)**
+  - 장보기 응답 품목의 모양: 확장이 한 품목에서 읽는 것은 상품 주소, 상품 1개의 양, 채울 수량(상시 재고는 없음)이다. 예: `coupangProduct: { url, unitAmount, fillQuantity: number | null } | null`(이름과 모양은 be가 정한다). 상품이 없으면 지금처럼 `coupangUrl`(검색)만 온다. 이 타입이 `domain/api-responses.ts`에 있으면 확장은 `import type`으로 쓴다.
+  - 쓰기 API(B2-23 1·4번): `Content-Type: application/json` 규칙 그대로다. 호출은 확장 서비스 워커가 하고, host 권한이 있어서 CORS 사전 확인에 막히지 않는다. 확장에서 콘텐츠 스크립트(쿠팡 출처)가 직접 부르는 일은 없다.
+  - 주소 검사(B2-23 2번): fe 의견은 `https://www.coupang.com/vp/products/`로 시작하는지 보고, `itemId`·`vendorItemId`는 지우지 않는 것이다. 앱에서는 저장하지 않으므로(Q-EXT4) 짧은 주소(`link.coupang.com`)는 받지 않아도 된다.
+  - 루트 검사 범위에서 `extension/`을 빼는 것(R3와 같은 일)에 동의해 주기를 요청한다.
+  - be 절 "be 미확인"의 콘텐츠 스크립트 항목은 E.3에서 확인했다. be 절을 고치는 것은 be 몫이다.
+- **po**: Q-EXT2로 확장 목록이 쿠팡 페이지 안에 뜬다. F2-28 2번 "coupang.com을 열고 확장을 열면"이 "쿠팡을 열면 목록(접힌 손잡이)이 보이고 펼치면"으로 바뀌는지 봐 주기를 요청한다. F2-29 1번 "확장 목록은 계속 보인다"는 "쿠팡 안에서 화면을 옮겨도 다시 뜬다"는 뜻이 된다(페이지가 바뀌는 순간 잠깐 사라진다). **품질 제안(일이 늘어남)**: 끼워 넣기의 새 위험(쿠팡 CSS·DOM과의 겹침)은 자동 테스트로 잡을 수 없다(Q-EXT7). 그래서 F2-28에 실기기 조건 하나를 더하기를 제안한다: "진짜 쿠팡의 검색 결과·상품·장바구니 화면(PC 폭 1280·1920)에서 목록이 펼침·접힘 모두 쿠팡의 머리글·검색창·담기 단추를 가리지 않고, 글자·크기가 명세대로이고, 결제 화면에는 뜨지 않는다(확인 기록)".
+- **designer (D2-14)**: 정할 것.
+  - 끼워 넣은 목록의 자리(오른쪽 고정 등), 펼친 폭·접은 손잡이 모양, 처음 모양(fe 기본은 접힘), 쿠팡 머리글·팝업과 겹칠 때의 규칙.
+  - 상품 화면에서만 보이는 "지금 보는 상품으로 저장"과 1개에 든 양 칸의 배치.
+  - 5번 실패 문구가 나오는 조건(`not_found`·`mismatch`·채울 일이 받아지지 않음).
+  - 토큰(그림자 DOM 안의 CSS 변수, `px` 단위). 글꼴은 시스템 글꼴이 가장 가볍다. 글꼴 파일을 쓰면 쿠팡 문서에 하나 더 넣게 된다(E.3).
+
+### E.8 미확인 사실
+
+| 무엇 | 어디까지 찾았나 | 언제 확인하나 |
+|---|---|---|
+| 쿠팡 약관 원문 | 2026-11-29에 `coupang.com/np/policies/terms`를 다시 열었는데 403이었다(po 조사와 같다). 원문 대조는 Q3에 따라 하지 않는다 | 하지 않음 |
+| 쿠팡 PC 상품 화면의 수량 칸 구조와 화면 프레임워크 | 상품 화면이 403이다. 검색에서 셀렉터 자료는 찾지 못했다(재고를 보는 남의 확장이 페이지 안 데이터 `exports.sdp`를 읽는다는 설명만 있다) | F2-39 착수 때 심바 PC의 Chrome 개발자 도구로 본다(심바 손이 필요하다) |
+| 쿠팡 PC 화면의 고정 머리글·팝업·`z-index`, 결제·로그인 화면 주소 | 화면을 열 수 없다(403) | F2-28 착수 때 심바 PC에서 |
+| 쿠팡의 실제 CSP | 엄한 CSP 가짜 페이지에서는 우리 스타일이 먹었다(아래 확인 실험). 쿠팡 응답 머리글은 403이라 못 봤다 | F2-28 |
+| 쿠팡 PC가 주소만 바꾸는 이동(SPA)을 하는지 | 찾지 못했다 | F2-28 |
+| 상품 주소에 수량을 넣는 매개변수 | 찾지 못했다(`itemId`·`vendorItemId`만 보인다, 스크레이퍼 업체 글 기준) | F2-39 |
+| 쿠팡이 확장(붙은 요소, 키 입력 없는 값 바뀜)을 알아채거나 제재하는지 | 자료 없음 | 써 보며 |
+| WXT 0.21.5가 TypeScript 7.0.2와 맞는지 | peer는 `typescript >=5.4`다 | Q-EXT1 가면 F2-28 첫날 |
+| CRXJS 3.0.0에서 바뀐 점 | GitHub 릴리스 페이지에는 2.7.0까지만 있다 | Q-EXT1 다를 고를 때만 |
+| Safari에 사이드 패널이 없는지 | 2023 GitHub 논의(w3c/webextensions #387)만 찾았다. 끼워 넣기로 정해져 영향이 거의 없어졌다 | F2-31 |
+| 개발자 모드 확장이 있을 때 Mac Chrome이 시작할 때마다 경고를 띄우는지 | 찾지 못했다 | F2-28 설치 때 |
+
+**확인한 것 (2026-11-29 fe 확인 실험)**
+
+저장소 밖(fe 작업 공간)에 버리는 시험용 확장을 만들어 돌렸다. 코드는 저장소에 넣지 않았다. 브라우저는 Playwright 1.65.1이 받은 Chrome for Testing 159.0.8154.6(`channel: 'chromium'`, 화면 없이)이다. `https://www.coupang.com/vp/products/123?itemId=1&vendorItemId=2` 요청은 `context.route`로 가짜 페이지를 돌려주어 **진짜 쿠팡에는 요청을 보내지 않았다.** 가짜 페이지는 `Content-Security-Policy: default-src 'self'; style-src 'self'; …`를 달고, 페이지 스크립트로 `HTMLInputElement.prototype.value` setter를 바꿔 두었다.
+
+| 확인한 것 | 결과 | 이 절의 어디에 쓰나 |
+|---|---|---|
+| `context.route`로 바꾼 쿠팡 주소에서 콘텐츠 스크립트가 도는가 | 돈다 | Q-EXT7 가의 (2) |
+| 콘텐츠 스크립트가 CORS 허용 없는 로컬 API를 바로 `fetch` | `Failed to fetch`(막힘) | E.3 "서버를 부르는 곳" |
+| 같은 요청을 서비스 워커가 대신 | 된다. 응답에 `sender.tab.url`이 쿠팡 상품 주소 그대로 온다(`tabs` 권한 없이, 쿠팡 host 권한만) | E.3, Q-EXT4 |
+| 닫힌 그림자 DOM을 페이지가 볼 수 있나 | 페이지에서 `host.shadowRoot`가 `null`이다. 요소가 있다는 것은 보인다 | E.3, E.4 "감지" |
+| 엄한 CSP에서 그림자 DOM의 `<style>`·`adoptedStyleSheets` | 둘 다 먹는다. 같은 페이지의 인라인 `style` 속성은 CSP에 막혔다 | E.4 "CSP" |
+| 페이지가 바꿔 둔 value setter | 콘텐츠 스크립트(격리된 세계)에서 꺼낸 원래 setter는 페이지가 바꾼 것을 거치지 않는다(페이지 쪽 호출 0번). 보낸 `input` 이벤트는 페이지의 이벤트 처리기에 닿고, 칸 값이 3으로 바뀐다 | Q-EXT3 |
+| WXT `createShadowRootUi`가 닫힌 그림자 DOM을 받나 | 받는다. `mode: 'closed' \| 'open'`, 기본은 `'open'`(WXT API 문서 `ShadowRootContentScriptUiOptions`). 그래서 `mode: 'closed'`를 직접 적는다 | E.3 |
+| React 19 제어 입력 | React 19.3.1로 그린 수량 칸(`value` + `onChange`로 상태를 쥔 칸)에 같은 방법으로 3을 넣으면 React 상태도 3이 된다(화면의 "state:3" 확인). 페이지가 콘텐츠 스크립트보다 늦게 그려져도 칸을 기다렸다가 채운다(0.1초 간격으로 다시 찾기) | Q-EXT3 |
+
+한계: 쿠팡이 무엇으로 그려지는지(React인지, 다른 것인지, 수량을 칸이 아니라 +/− 단추로만 받는지)는 여전히 **미확인**이다. 위 실험은 "React라면 이 방법이 통한다"까지다. Chrome for Testing 159 기준이라 심바의 Chrome 판에서는 F2-28 설치 때 다시 본다. 시험 코드는 fe 작업 공간(scratchpad)에만 있고 저장소에는 없다.
+
+### E.9 출처 (2026-11-29 확인)
+
+- Chrome, Cross-origin network requests (콘텐츠 스크립트 문장, 넘겨받은 주소를 그대로 부르지 말 것), 날짜 없음 https://developer.chrome.com/docs/extensions/develop/concepts/network-requests
+- Chrome, Message passing (`runtime.sendMessage`, "Content scripts are less trustworthy", `externally_connectable` 없으면 웹 페이지가 메시지를 못 보냄, Chrome 148부터 Promise 응답), 날짜 없음 https://developer.chrome.com/docs/extensions/develop/concepts/messaging
+- Chrome, chrome.tabs (host 권한으로 `url`·`title` 읽기, 옮기기는 권한 불필요), 날짜 없음 https://developer.chrome.com/docs/extensions/reference/api/tabs
+- Chrome, chrome.storage (session 10 MB, 콘텐츠 스크립트는 기본 접근 불가, `setAccessLevel`), 날짜 없음 https://developer.chrome.com/docs/extensions/reference/api/storage
+- Chrome, chrome.sidePanel (처음 추천안 근거, Chrome 114+), 날짜 없음 https://developer.chrome.com/docs/extensions/reference/api/sidePanel
+- Chrome, Manifest V2 지원 중단 일정 (Chrome 138 마지막, 139 제거, 2026-08-31 웹스토어 제거), 날짜 없음 https://developer.chrome.com/docs/extensions/develop/migrate/mv2-deprecation-timeline
+- Chrome, Hello World (압축 해제 로드, 다시 로드가 필요한 것), 날짜 없음 https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world
+- Chromium Extensions 메일링 리스트, "PSA: Removing `--load-extension` flag in Chrome branded builds" (Chrome 137, 2025-04-04 게시) https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY
+- WXT API, `ShadowRootContentScriptUiOptions` (`mode`, `isolateEvents`, `inheritStyles`, `position`, `zIndex`), 날짜 없음 https://wxt.dev/api/reference/wxt/utils/content-script-ui/shadow-root/interfaces/ShadowRootContentScriptUiOptions.html
+- Playwright, Chrome extensions (`channel: 'chromium'`, 정식 Chrome·Edge의 플래그 제거, MV3 서비스 워커 30초), 날짜 없음 https://playwright.dev/docs/chrome-extensions
+- WXT 문서 v0.21.5: 콘텐츠 스크립트(그림자 DOM·iframe·통합 화면 비교, `cssInjectionMode: 'ui'`, `isolateEvents`, `all: initial`과 `rem`, `autoMount`, `wxt:locationchange`) https://wxt.dev/guide/essentials/content-scripts.html , 설치 https://wxt.dev/guide/installation.html , 진입점 https://wxt.dev/guide/essentials/entrypoints.html , 브라우저 대상 https://wxt.dev/guide/essentials/target-different-browsers.html , 브라우저 자동 열기 https://wxt.dev/guide/essentials/config/browser-startup.html , 배포(Safari 패키징) https://wxt.dev/guide/essentials/publishing.html , 비교(Plasmo "maintenance mode", Content script UI wrapper) https://wxt.dev/guide/resources/compare — 모두 날짜 없음
+- 그림자 DOM 안의 `@font-face`가 먹지 않는 문제: Extension.js 문서 https://extension.js.org/docs/implementation-guide/shadow-dom.md , https://fbedussi.github.io/blog/til/The-font-face-rule-does-not-work-in-the-shadow-DOM
+- CRXJS 릴리스 (2.6.1 Vite 8 지원, 2.7.0까지 표시) https://github.com/crxjs/chrome-extension-tools/releases
+- 2026 비교 글(업체 글 포함, 참고만): https://merginit.com/blog/23082026-plasmo-vs-wxt-vs-crxjs-extension-js , https://extensionbooster.net/blog/wxt-vs-crxjs-chrome-extension-framework-comparison-2026/
+- React 제어 입력에 값 넣기(원래 setter + input 이벤트): https://coryrylan.com/blog/trigger-input-updates-with-react-controlled-inputs , React 이슈 #10135 https://github.com/facebook/react/issues/10135
+- 쿠팡 재고 확인 확장 설명(`exports.sdp`), 검색 요약만 https://chrome.google.com/webstore/detail/oibnkifibnpikbcijegofbfdoamjknlg
+- Safari 사이드바 비교(2023) https://github.com/w3c/webextensions/issues/387
+- 쿠팡 이용약관 https://www.coupang.com/np/policies/terms — 2026-11-29 직접 열기 403
+- npm 레지스트리 (2026-11-29 조회, 판·배포일): wxt 0.21.5 (2026-10-26), @wxt-dev/module-react 1.2.2 (2026-03-14), vite 8.4.0 (2026-11-26), @vitejs/plugin-react 6.3.0 (2026-11-09), @crxjs/vite-plugin 3.0.0 (2026-09-24), plasmo 0.90.5 (2025-05-17), vite-plugin-web-extension 4.5.1 (2026-04-06), @types/chrome 0.3.9 (2026-11-27), @playwright/test 1.65.1 (2026-11-13), react 19.3.1 (2026-10-14)
+
+### E.10 컨펌 기록
+
+심바가 컨펌하면 리더십이 채운다. `docs/decisions.md`에도 같은 내용을 적는다. **이 표가 본문과 다르면 이 표가 기준이다.**
+
+| 항목 | 심바 결정 | 날짜 |
+|---|---|---|
+| Q-EXT1 빌드 도구 | WXT 0.21.5 + React | 2026-11-30 (decisions.md) |
+| Q-EXT2 목록을 띄우는 곳 | 쿠팡 페이지 안에 끼워 넣기 (fe 추천 사이드 패널과 다름. 깨질 위험·약관 위험 증가 감수) | 2026-11-29 (decisions.md) |
+| Q-EXT3 수량 채우기 | 가. 목록을 그리는 같은 콘텐츠 스크립트가 채운다. 품목을 눌러 연 탭에서만 한 번, 심바가 직접 연 상품 화면은 채우지 않음. +/− 단추로만 바뀌는 구조면 fe가 멈추고 다시 묻는다 | 2026-11-30 (decisions.md) |
+| Q-EXT4 상품 저장 위치 | 확장에서 저장("지금 보는 상품으로 저장" + 1개에 든 양). 탭 주소만 읽음. 앱에서는 저장하지 않음 | 2026-11-29 (decisions.md) |
+| Q-EXT5 채울 개수 | B2-23·B2-34. 규칙은 Q60(g 품목은 90%를 넘는 가장 작은 개수, 개수 품목은 올림) | 2026-11-29 (decisions.md) |
+| Q-EXT6 잠금 | 가. 걸지 않는다(서버·확장 모두 쿠팡 상품 주소만 받고 쿠팡 주소만 연다. 제대로 막는 것은 v3 로그인) | 2026-11-30 (decisions.md) |
+| Q-EXT7 테스트 | 가. Vitest 단위 + Playwright(번들 Chromium, 가짜 쿠팡 페이지) + 심바 PC 확인 기록 | 2026-11-30 (decisions.md) |
+| E.3 fe가 정한 항목 | 컨펌(F2-27 확장 스택 컨펌 완료, Q-EXT1~7) | 2026-11-30 (decisions.md) |
