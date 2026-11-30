@@ -52,6 +52,52 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 6. 빌드가 끝나면(무료 요금제는 대기가 길 수 있다) 터미널의 QR 코드 또는 주소를 아이폰 카메라로 열어 설치한다.
 7. 맥에서 `pnpm --filter mobile start`를 띄우고 아이폰에서 앱을 열면 Metro에 붙는다 (같은 와이파이).
 
+## TestFlight에 올리는 순서와 90일 갱신 (F2-02, 심바)
+
+TestFlight **내부 테스트**로 심바의 아이폰에 운영 앱을 설치한다 (decisions.md 114·117행). 내부 테스트에는 Apple의 베타 심사(Beta App Review)가 없고, 빌드마다 **올린 날부터 90일** 동안만 열린다.
+
+### 빌드 설정 (확인함, 2026-11-30)
+
+| 항목 | 값 | 어디 |
+|---|---|---|
+| 빌드 프로필 | `production` (배포 방식 store = TestFlight·App Store용) | `eas.json` |
+| 부르는 서버 | `https://jipbap.vercel.app` (운영). 빌드할 때 앱 안에 묶인다. `mobile/.env.local`(개발 서버 주소)은 git에서 빠져 EAS로 올라가지 않는다 | `eas.json` production `env` |
+| 번들 ID | `com.jhs851.jipbap` (위젯 확장은 `com.jhs851.jipbap.ExpoWidgetsTarget`, 앱 그룹 `group.com.jhs851.jipbap`) | `app.json`, expo-widgets 설정 |
+| 버전 | 보이는 버전 `1.0.0`(`app.json` version). 빌드 번호는 EAS 서버가 기억하고 빌드마다 1씩 올린다 | `appVersionSource: remote`, `autoIncrement: true` |
+| 수출 규정(암호화) | `ITSAppUsesNonExemptEncryption: false` → App Store Connect가 매번 묻지 않는다(빌드가 "Missing Compliance"에 멈추지 않음). 이 앱은 iOS의 HTTPS 외 암호화를 쓰지 않는다 | `app.json` ios.infoPlist |
+
+### 처음 올리기
+
+1. 맥 터미널에서
+   ```
+   cd ~/Codes/Common/jipbap/mobile
+   nvm use 26.13.1
+   npx eas-cli@27.11.0 build -p ios --profile production --auto-submit
+   ```
+   `--auto-submit`은 빌드가 끝나면 App Store Connect에 올리기(EAS Submit)까지 이어서 한다.
+2. EAS가 물을 것 (예상. 개발용 빌드 때 한 Apple 로그인·인증서가 있으면 일부는 묻지 않는다):
+   - Apple 계정에 로그인할까 → **Y**, Apple ID·비밀번호, 2단계 인증 코드.
+   - 배포 인증서를 다시 쓸까(Reuse this distribution certificate) → **Y**.
+   - 앱과 위젯 확장의 **App Store용** 프로비저닝 프로파일을 새로 만들까 → **Y** (개발용 빌드의 것과 종류가 달라 처음 한 번 만든다).
+   - 푸시 알림을 설정할까를 물으면 → **N** (원격 알림을 쓰지 않는다. 알림은 전부 기기 안 로컬 알림).
+   - (올리기 단계) App Store Connect API 키를 새로 만들까 → **Y**. 키는 Expo 서버에 보관되고 다음부터 묻지 않는다. 키 파일을 받게 되면 저장소 밖에 둔다 (SB-01 6번). 키를 만들 수 있는 것은 계정 소유자(Account Holder)·관리자다.
+   - App Store Connect에 앱이 없으면 EAS가 앱 기록을 **저절로 만든다**(이름 "집밥", 번들 ID `com.jhs851.jipbap`). 이름이 이미 쓰이고 있다고 실패하면: App Store Connect > 앱 > **+ 새로운 앱**에서 이름을 바꿔(예: "집밥 플래너") 번들 ID `com.jhs851.jipbap`로 만든 뒤 `npx eas-cli@27.11.0 submit -p ios`를 다시 실행한다. TestFlight에서는 이름이 공개되지 않는다.
+3. 빌드(무료 요금제는 대기가 길 수 있다)와 올리기가 끝나면 Apple이 빌드를 **처리**한다 (보통 5~10분, 보장 없음). 끝나면 Apple이 메일을 보낸다.
+4. App Store Connect > 이 앱 > **TestFlight** > iOS 빌드 목록에 빌드가 보이는지 본다. 처음 한 번 **내부 테스트** 옆 + → 그룹 이름(예: "나") → 만들기 → 테스터 + → 본인 계정을 넣는다. 다음 빌드부터는 그 그룹에 저절로 간다(그룹의 자동 배포가 켜져 있을 때).
+5. 아이폰의 **TestFlight 앱**(또는 초대 메일의 링크)에서 "집밥"을 설치한다. 열면 식단 탭이 열리고 운영 서버의 이번 주 식단(또는 "식단 없음")이 보이는지 본다 (F2-02 1번).
+
+- **개발용 빌드와 같이 깔 수 없다.** 번들 ID가 같아서 TestFlight 빌드를 설치하면 개발용 빌드(Metro에 붙는 앱)가 바뀐다. 다시 개발하려면 개발용 빌드를 다시 설치한다(EAS 빌드 페이지의 설치 링크, 새 빌드는 필요 없다).
+- 기기에 기억한 값(보던 주, "열어봄", AI 잠금 풀림, 알림 권한)이 새 빌드를 설치해도 남는지는 첫 설치 때 심바가 확인해 확인 기록에 적는다 (F2-02 5번, **미확인**).
+
+### 90일 갱신
+
+- **만료**: 빌드는 올린 날부터 90일 동안 열 수 있다. 만료되면 그 빌드는 **열리지 않는다**("When the testing period is over, you'll no longer be able to open the beta build", TestFlight 안내 testflight.apple.com). 앱 안의 데이터는 서버에 있으므로 새 빌드를 설치하면 이어서 쓴다.
+- **남은 날을 보는 곳**: 아이폰 TestFlight 앱의 "집밥" 이름 아래 남은 날, 또는 App Store Connect > TestFlight > iOS 빌드 목록.
+- **누가 언제 알아채나**: 리더십이 빌드를 올린 날 + 76일(만료 2주 전)을 확인 목록에 적어 두고 그날 심바에게 새 빌드를 올리자고 알린다. 앱 기능을 바꿀 때마다 새 빌드를 올리면 그때마다 90일이 새로 시작된다.
+- **다시 올리는 순서**: "처음 올리기"의 1번 명령 하나(`build --profile production --auto-submit`). 인증서·프로파일·API 키·앱 기록은 이미 있어 Apple 로그인 외에는 묻지 않는다. 3~5번처럼 처리를 기다렸다가 TestFlight 앱에서 업데이트한다. 이미 만료됐어도 순서는 같다(만료된 동안만 앱을 못 연다).
+- **JS만 바꿔도** 운영 앱에 넣으려면 새 빌드가 필요하다 (앱 안에 묶여 있어서. 무선 업데이트 EAS Update는 쓰지 않는다).
+- 이번 달 EAS 무료 빌드 한도는 iOS 15번이다. 개발용·시뮬레이터 빌드와 함께 센다.
+
 ## Maestro 흐름 돌리기 (F2-03부터: 서버와 DB가 필요한 흐름)
 
 F2-03부터의 흐름은 앱이 E2E용 서버(포트 3100)를 부른다. 웹 E2E(`pnpm e2e`)와 같은 DB(포트 54329)를 쓰므로 **동시에 돌리지 않는다** (`docs/api-v2.md` 7.2). 시작 전에 `lsof -nP -iTCP:3100 -iTCP:54329 -sTCP:LISTEN`으로 비어 있는지 본다.
