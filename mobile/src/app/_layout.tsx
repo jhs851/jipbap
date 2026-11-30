@@ -11,6 +11,7 @@ import { registerDevMenu } from "../dev/dev-menu";
 import { WindowSizeBadge } from "../dev/window-size-badge";
 import { useNavigationTheme } from "../navigation/use-navigation-theme";
 import { NotificationBoot } from "../notifications/notification-boot";
+import { NotificationScheduleSync } from "../notifications/notification-schedule-sync";
 import { useColors } from "../theme/use-colors";
 import { ViewedWeekProvider } from "../viewed-week/viewed-week-provider";
 import { TodayWidgetSync } from "../widget/today-widget-sync";
@@ -61,6 +62,7 @@ export default function RootLayout() {
           </NativeTabs>
           <TodayWidgetSync />
           <NotificationBoot />
+          <NotificationScheduleSync />
           {__DEV__ && <WindowSizeBadge />}
         </ThemeProvider>
       </ViewedWeekProvider>

@@ -4,7 +4,8 @@
  */
 import { makeWeekPlanView } from "../plan/testing/plan-fixtures";
 import { color } from "../theme/tokens";
-import { buildTodayTimeline, kstInstant } from "./build-today-timeline";
+import { kstInstant } from "../time/kst-instant";
+import { buildTodayTimeline } from "./build-today-timeline";
 import type { TodayWidgetProps } from "./today-widget-props";
 import { widgetPalette } from "./widget-palette";
 

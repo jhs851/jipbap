@@ -31,6 +31,7 @@ import {
   SLOT_LABELS,
 } from "../plan/plan-format";
 import { mealTime } from "../theme/tokens";
+import { kstInstant } from "../time/kst-instant";
 import type {
   TodayWidgetContent,
   TodayWidgetProps,
@@ -53,17 +54,6 @@ export type BuildTodayTimelineInput = {
   palette: { light: WidgetPalette; dark: WidgetPalette };
   link: string;
 };
-
-const KST_OFFSET_HOURS = 9;
-
-/** 한국 날짜와 시각("HH:MM")의 순간 */
-export function kstInstant(date: string, time: string): Date {
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  return new Date(
-    Date.UTC(year, month - 1, day, hour - KST_OFFSET_HOURS, minute),
-  );
-}
 
 const FIXED_NAMES: Record<Exclude<MealView["kind"], "recipe">, string> = {
   cheat: "치팅밀",

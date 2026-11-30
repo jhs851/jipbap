@@ -16,8 +16,8 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { forgetAppliedNotifications } from "./apply-scheduled-notifications";
 import { notificationPermission } from "./notification-permission";
-import { rescheduleNotifications } from "./reschedule-notifications";
 import { sendTestNotification } from "./send-test-notification";
 
 jest.mock("expo-file-system", () => {
@@ -50,10 +50,6 @@ jest.mock("../ui/native-availability", () => ({
     widgets: false,
   },
 }));
-jest.mock("./reschedule-notifications", () => ({
-  rescheduleNotifications: jest.fn(async () => {}),
-}));
-const rescheduleMock = jest.mocked(rescheduleNotifications);
 
 type MockNotifications = {
   __state: {
@@ -109,6 +105,7 @@ function tapResponse(data: unknown, identifier = "n-1") {
 }
 
 beforeEach(() => {
+  forgetAppliedNotifications();
   storedFiles.clear();
   appStateListeners.clear();
   jest.clearAllMocks();
@@ -126,30 +123,39 @@ describe("F2-17 1번 앱을 처음 열 때 권한을 묻지 않는다 (11.4)", (
   });
 });
 
-describe("F2-17 4번 권한 상태가 바뀌면 다시 나타날 때 예약한다", () => {
-  it("처음에 거절했다가 아이폰 설정에서 켜고 돌아오면, 앱 안에서 아무것도 하지 않아도 예약 함수가 불린다", async () => {
+describe("F2-17 4번·F2-22 6번 권한 상태가 바뀌면 다시 나타날 때 예약한다", () => {
+  it("처음에 거절했다가 아이폰 설정에서 켜고 돌아오면, 앱 안에서 아무것도 하지 않아도 일요일 알림이 예약된다", async () => {
     notifications.permission = "denied";
     await openApp();
     await waitFor(() => expect(notificationPermission()).toBe("denied"));
-    expect(rescheduleMock).not.toHaveBeenCalled();
+    expect(notifications.scheduled).toEqual([]);
 
     notifications.permission = "granted";
     await reappear();
 
-    await waitFor(() => expect(rescheduleMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
     expect(notificationPermission()).toBe("granted");
   });
 
   it("켜 둔 알림을 아이폰 설정에서 끄면 오류 없이 꺼짐으로 바뀌고 예약하지 않는다", async () => {
     notifications.permission = "granted";
     await openApp();
-    await waitFor(() => expect(rescheduleMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
+    const scheduleCalls = jest.mocked(
+      jest.requireMock<{ scheduleNotificationAsync: jest.Mock }>(
+        "expo-notifications",
+      ).scheduleNotificationAsync,
+    ).mock.calls.length;
 
     notifications.permission = "denied";
     await reappear();
 
     await waitFor(() => expect(notificationPermission()).toBe("denied"));
-    expect(rescheduleMock).toHaveBeenCalledTimes(1);
+    expect(
+      jest.requireMock<{ scheduleNotificationAsync: jest.Mock }>(
+        "expo-notifications",
+      ).scheduleNotificationAsync.mock.calls,
+    ).toHaveLength(scheduleCalls);
     // F2-17 2번: 앱의 다른 기능은 그대로
     expect(screen.getByText("이번 주 · 확정됨")).toBeOnTheScreen();
   });
@@ -166,16 +172,15 @@ describe("F2-17 3번 시험 알림과 알림을 눌렀을 때 (11.3)", () => {
     await act(async () => {
       await sendTestNotification();
     });
-    expect(notifications.scheduled).toEqual([
-      {
-        content: {
-          title: "시험 알림",
-          body: "누르면 식단 탭의 오늘이 열립니다.",
-          data: { planDay: { kind: "today" } },
-        },
-        trigger: { type: "timeInterval", seconds: 5 },
+    // 일요일 알림(F2-22)과 함께 맡겨진다
+    expect(notifications.scheduled).toContainEqual({
+      content: {
+        title: "시험 알림",
+        body: "누르면 식단 탭의 오늘이 열립니다.",
+        data: { planDay: { kind: "today" } },
       },
-    ]);
+      trigger: { type: "timeInterval", seconds: 5 },
+    });
 
     await act(async () => {
       mockNotifications.__tap(tapResponse({ planDay: { kind: "today" } }));

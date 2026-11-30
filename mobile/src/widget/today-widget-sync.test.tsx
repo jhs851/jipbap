@@ -20,8 +20,9 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { kstInstant } from "../time/kst-instant";
 import { showOptionsSheet } from "../ui/show-options-sheet";
-import { kstInstant, type TodayTimelineEntry } from "./build-today-timeline";
+import type { TodayTimelineEntry } from "./build-today-timeline";
 
 jest.mock("expo-file-system", () => {
   const files = new Map<string, string>();

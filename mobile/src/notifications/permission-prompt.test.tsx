@@ -10,9 +10,10 @@ import {
   waitFor,
 } from "expo-router/testing-library";
 import { Alert, type AlertButton } from "react-native";
+import { addDays, weekStartOf } from "../../../domain/date.ts";
 import type { PlanHeaderToolbar } from "../plan/plan-header-toolbar";
 import { createFakeServer, installFakeServer } from "../testing/fake-server";
-import { rescheduleNotifications } from "./reschedule-notifications";
+import { forgetAppliedNotifications } from "./apply-scheduled-notifications";
 
 jest.mock("expo-file-system", () => {
   const files = new Map<string, string>();
@@ -55,10 +56,6 @@ jest.mock("../ui/native-availability", () => ({
     widgets: false,
   },
 }));
-jest.mock("./reschedule-notifications", () => ({
-  rescheduleNotifications: jest.fn(async () => {}),
-}));
-const rescheduleMock = jest.mocked(rescheduleNotifications);
 
 jest.mock("../plan/plan-header-toolbar", () => {
   const { Pressable, Text } =
@@ -85,6 +82,7 @@ const { __state: notifications, requestPermissionsAsync } = jest.requireMock<{
   __state: {
     permission: "undetermined" | "granted" | "denied";
     answer: "granted" | "denied";
+    scheduled: unknown[];
   };
   requestPermissionsAsync: jest.Mock;
 }>("expo-notifications");
@@ -111,10 +109,12 @@ function alertButton(text: string): AlertButton {
 }
 
 beforeEach(() => {
+  forgetAppliedNotifications();
   jest.clearAllMocks();
   storedFiles.clear();
   notifications.permission = "undetermined";
   notifications.answer = "granted";
+  notifications.scheduled = [];
   alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
@@ -137,7 +137,8 @@ describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는�
       alertButton("알림 받기").onPress?.();
     });
 
-    await waitFor(() => expect(rescheduleMock).toHaveBeenCalled());
+    // 허용되면 바로 일요일 알림이 예약된다 (다음 주가 초안이면 "확정 전")
+    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
     expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(notifications.permission).toBe("granted");
   });
@@ -164,5 +165,40 @@ describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는�
     await confirmDraftWeek();
     await act(async () => {});
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe("F2-22 4번 (Q42 A) 다음 주를 확정하면 일요일 알림이 빠진다", () => {
+  it("다음 주가 초안이면 '확정 전'이 예약돼 있다가, 확정하면 예약에서 빠진다", async () => {
+    // 일요일 알림은 폰 시계의 "지금"으로 고르므로 서버의 오늘을 폰 시계의 한국 날짜로 둔다
+    // (일요일 16시가 지난 시각에 돌리면 다다음 주가 대상이 되어 이 테스트는 맞지 않는다)
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const thisWeek = weekStartOf(today);
+    const nextWeek = addDays(thisWeek, 7);
+    notifications.permission = "granted";
+    const server = createFakeServer(today);
+    server.weeks[thisWeek] = { status: "confirmed" };
+    server.weeks[nextWeek] = { status: "draft" };
+    installFakeServer(server);
+    await renderRouter(APP_DIR);
+    await screen.findByText("이번 주 · 확정됨");
+
+    await waitFor(() =>
+      expect(notifications.scheduled).toEqual([
+        expect.objectContaining({
+          identifier: `week-${nextWeek}-draft`,
+          content: expect.objectContaining({ title: "다음 주 식단 확정 전" }),
+        }),
+      ]),
+    );
+
+    await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
+    await screen.findByText("다음 주 · 초안");
+    await fireEvent.press(screen.getByRole("button", { name: "막대 확정" }));
+    await screen.findByText("다음 주 · 확정됨");
+
+    await waitFor(() => expect(notifications.scheduled).toEqual([]));
   });
 });

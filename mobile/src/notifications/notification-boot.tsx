@@ -8,7 +8,6 @@ import { PLAN_WRITE_KEY } from "../plan/plan-refresh";
 import { refreshNotificationPermission } from "./notification-permission";
 import { planDayOfNotification } from "./notification-target";
 import { notificationsModule } from "./notifications-module";
-import { rescheduleNotifications } from "./reschedule-notifications";
 
 /** 식단 쓰기(교체 등)가 진행 중이면 끝난 뒤에 run (11.3: 교체 시트는 저장이 끝난 뒤 닫는다) */
 function afterPlanWrites(queryClient: QueryClient, run: () => void) {
@@ -29,7 +28,7 @@ function afterPlanWrites(queryClient: QueryClient, run: () => void) {
  * 알림의 앱 쪽 바탕 (docs/design-v2.md 11장, F2-17). 화면에는 아무것도 그리지 않는다.
  * - 앱이 앞에 있을 때 온 알림도 배너로 보인다(배지 없음, 11.1).
  * - 알림을 누르면 그 알림이 가리키는 식단 탭의 주·요일을 연다 (11.3). 앱이 꺼져 있다가 알림으로 열린 때도 같다.
- * - 앱이 뜰 때와 다시 나타날 때 권한을 다시 읽고, 허용이면 알림을 다시 예약한다 (11.5, F2-17 4번).
+ * - 앱이 뜰 때와 다시 나타날 때 권한을 다시 읽는다 (11.5, F2-17 4번). 예약은 notification-schedule-sync.tsx가 한다.
  * 알림 네이티브 부분이 없는 빌드에서는 아무것도 하지 않는다.
  */
 export function NotificationBoot() {
@@ -76,17 +75,13 @@ export function NotificationBoot() {
       open(response, true),
     );
 
-    async function sync() {
-      if ((await refreshNotificationPermission()) === "granted") {
-        await rescheduleNotifications();
-      }
-    }
-    sync();
+    // 권한은 앱 밖(아이폰 설정)에서 바뀐다. 다시 읽어 바뀌었으면 예약(notification-schedule-sync)과 설정 묶음이 따라간다
+    refreshNotificationPermission();
     let previous = AppState.currentState;
     const appState = AppState.addEventListener("change", (state) => {
       const reappeared = state === "active" && previous !== "active";
       previous = state;
-      if (reappeared) sync();
+      if (reappeared) refreshNotificationPermission();
     });
 
     return () => {
