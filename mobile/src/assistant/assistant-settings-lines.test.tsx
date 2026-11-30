@@ -188,6 +188,29 @@ describe("F2-35 1·4번 칼로리 기준 줄 (18.1, 18.2)", () => {
     );
   });
 
+  it("18.2: 입력 중인 설정이 있어도 적용한 칸은 서버 값, 다른 칸의 입력은 남는다", async () => {
+    fake.proposal = proposalOf([KCAL_LINE]);
+    await openUnlockedApp(WEEK, "2026-12-09", "/settings");
+    await fireEvent.changeText(await screen.findByLabelText("칼로리"), "1900");
+    await fireEvent.changeText(screen.getByLabelText("단백질"), "170");
+    await openSheet();
+    await sendText("칼로리 기준 2,000으로 바꿔 줘");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "적용 (1)" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("assistant-sheet")).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("칼로리")).toHaveProp("value", "2000"),
+    );
+    expect(screen.getByLabelText("단백질")).toHaveProp("value", "170");
+    expect(
+      screen.getByText("적용했습니다. 1줄이 바뀌었습니다."),
+    ).toBeOnTheScreen();
+  });
+
   it("다른 탭에서 적용해도 설정 탭으로 간다", async () => {
     fake.proposal = proposalOf([KCAL_LINE]);
     await openUnlockedApp(WEEK, "2026-12-09");
