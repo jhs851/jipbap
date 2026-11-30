@@ -18,6 +18,13 @@ export const UNKNOWN_SERVINGS_NOTICE =
 export function sameNameNotice(name: string, slot: Slot): string {
   return `같은 이름의 레시피가 이미 있습니다: ${name} (${SLOT_LABELS[slot]}). 그대로 저장하면 하나 더 생깁니다.`;
 }
+export function unitMismatchNotice(names: readonly string[]): string {
+  return `분량을 비운 재료가 있습니다: ${names.join(", ")}. 글의 단위가 앱의 단위와 달라 넣지 못했습니다. 분량을 넣어 주세요.`;
+}
+/** 그 재료 묶음의 분량 칸 아래 (19.3 4') */
+export function unitMismatchHint(unit: string): string {
+  return `분량을 넣어 주세요. 이 재료는 ${unit} 단위입니다.`;
+}
 export const OPEN_SAME_NAME = "그 레시피 열기";
 export const SKIPPED_OTHERS_NOTICE =
   "레시피 초안만 만들었습니다. 같은 글의 다른 할 일과 두 번째 뒤의 링크는 하지 않았습니다. 따로 보내 주세요.";

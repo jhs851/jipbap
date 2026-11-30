@@ -166,6 +166,21 @@ describe("F2-36 2번 답할 수 없는 질문 (B2-30 5번)", () => {
   });
 });
 
+describe("18.3 답의 숫자를 확인하지 못함 (answer_unverified)", () => {
+  it("답 칸 대신 할 수 없는 것 묶음에 문구", async () => {
+    fake.proposal = proposalOf([], [note("answer_unverified")]);
+    await ask("이번 주 단백질 모자란 날?");
+
+    const notes = await screen.findAllByTestId("assistant-note");
+    expect(
+      within(notes[0] as never).getByText(
+        "답을 확인하지 못해 보여 드리지 않았습니다. 질문을 조금 바꿔 다시 물어 주시거나, 식단·장보기·레시피 화면에서 직접 확인해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId("assistant-answer")).toBeNull();
+  });
+});
+
 describe("F2-36 3번 답과 할 일 줄이 함께 오면 (B2-30 7번)", () => {
   it("답 → 적용 전 기준 한 줄 → 이렇게 바꿀까요? 줄 묶음 → 적용 막대", async () => {
     fake.proposal = proposalOf(

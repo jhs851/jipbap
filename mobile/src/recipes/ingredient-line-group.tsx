@@ -11,6 +11,7 @@ import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormFieldError } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
+import { NoticeLine } from "../ui/notice-line";
 import { NumberInputRow } from "../ui/number-input-row";
 import { SelectRow } from "../ui/select-row";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -23,6 +24,7 @@ import {
   type LineDraft,
   NEW_INGREDIENT,
 } from "./recipe-draft";
+import { unitMismatchHint } from "./recipe-draft-messages";
 import type { LineMessages } from "./recipe-errors";
 
 type IngredientLineGroupProps = {
@@ -197,6 +199,12 @@ export function IngredientLineGroup({
         errorRow("ingredient", errors.ingredient),
         amountRow,
         errorRow("amount", errors.amount),
+        // 말로 시키기 초안에서 단위가 맞지 않아 비운 분량 (19.3 4'): 값을 넣으면 사라진다
+        line.unitMismatch && line.amount.trim() === "" && chosen?.unit ? (
+          <View key="unitMismatch" style={styles.hint}>
+            <NoticeLine kind="notice" text={unitMismatchHint(chosen.unit)} />
+          </View>
+        ) : null,
         // 단위가 없는 재료(분량 없음)에는 영양 칸이 없다 (15.5)
         chosen === undefined || chosen.noAmount ? null : (
           <IngredientNutritionView
@@ -265,6 +273,8 @@ function errorRow(key: string, message: string | undefined) {
 }
 
 const styles = StyleSheet.create({
+  // 칸 아래 표시 (1.7의 입력 칸 아래 문구와 같은 자리): 좌우 16, 위아래 8
+  hint: { paddingHorizontal: space.md, paddingVertical: space.xs },
   staticRow: {
     minHeight: size.row,
     flexDirection: "row",

@@ -121,6 +121,9 @@ export const OUT_OF_SCOPE_NO_SCREEN =
   "지금은 끼니의 외식·스킵·교체·해제, 새로 짜기·확정, 장보기 집에 있음, 평가를 말로 시킬 수 있습니다.";
 export const NOT_UNDERSTOOD =
   "무엇을 할지 알아듣지 못했습니다. 날짜와 끼니를 넣어 다시 말해 주세요. 예: 수요일 저녁 외식";
+/** 서버가 답의 숫자를 확인하지 못해 답을 버림 (18.3, answer_unverified) */
+export const ANSWER_UNVERIFIED =
+  "답을 확인하지 못해 보여 드리지 않았습니다. 질문을 조금 바꿔 다시 물어 주시거나, 식단·장보기·레시피 화면에서 직접 확인해 주세요.";
 export const UNANSWERABLE =
   "앱에 있는 식단·장보기·레시피·설정·평가·기억해 둔 일정에 대해서만 답할 수 있습니다.";
 
@@ -181,3 +184,8 @@ export const ALREADY_SET = "이미 그 값입니다.";
 /** 레시피 수정 폼이 열려 있을 때 그 레시피를 적용으로 바꿈 (18.2) */
 export const RECIPE_CHANGED_WHILE_EDITING =
   "말로 시키기로 이 레시피가 바뀌었습니다. 지금 폼의 값으로 저장하면 그 변경을 덮습니다. 뒤로 가서 다시 열면 바뀐 값이 보입니다.";
+export function ingredientNotFound(quote: string | null): string {
+  const text =
+    "재료를 찾지 못했습니다. 레시피 폼의 재료 목록에 있는 이름으로 다시 말해 주세요.";
+  return quote === null ? text : `"${quote}" ${text}`;
+}

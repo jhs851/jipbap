@@ -38,6 +38,8 @@ export type LineDraft = {
   nutritionSource: string;
   /** 말로 시키기 초안(19.3)에서 온 새 재료의 AI 추정 영양 값. 칸을 고쳐도 알림 줄은 남는다 (15.6) */
   aiNutrition?: true;
+  /** 말로 시키기 초안에서 단위가 맞지 않아 분량을 비운 기존 재료 (19.3 4'). 분량을 넣으면 안내가 사라진다 */
+  unitMismatch?: true;
 };
 
 export type NutritionDraft = {
@@ -165,6 +167,24 @@ export function draftFromAssistant(
         nutritionSource: text(line.nutritionSource),
         ...(nutrition === null ? {} : { aiNutrition: true as const }),
       };
+    }),
+  };
+}
+
+/** 초안의 단위가 맞지 않아 분량을 비운 재료(이름)를 그 줄에 표시한다 (19.3 4') */
+export function markUnitMismatch(
+  draft: RecipeDraft,
+  names: readonly string[],
+  ingredients: readonly RecipeFormIngredient[],
+): RecipeDraft {
+  if (names.length === 0) return draft;
+  return {
+    ...draft,
+    lines: draft.lines.map((line) => {
+      const ingredient = chosenIngredient(line, ingredients);
+      return ingredient !== undefined && names.includes(ingredient.name)
+        ? { ...line, unitMismatch: true as const }
+        : line;
     }),
   };
 }

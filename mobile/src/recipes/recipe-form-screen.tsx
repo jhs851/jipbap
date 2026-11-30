@@ -15,6 +15,7 @@ import {
   draftFromRecipe,
   emptyDraft,
   emptyLine,
+  markUnitMismatch,
   type RecipeDraft,
   toFormInput,
 } from "./recipe-draft";
@@ -114,7 +115,13 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       props.mode === "add"
         ? ingredientsQuery.data === undefined
           ? null
-          : (assistant.original ?? emptyDraft())
+          : assistant.original === null || assistant.notes === null
+            ? emptyDraft()
+            : markUnitMismatch(
+                assistant.original,
+                assistant.notes.unitMismatchIngredients,
+                ingredientsQuery.data,
+              )
         : edit === undefined || edit === null
           ? null
           : draftFromRecipe(edit.recipe);

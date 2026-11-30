@@ -11,6 +11,7 @@ import {
 } from "../plan/plan-format";
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
 import {
+  ANSWER_UNVERIFIED,
   LINK_BLOCKED,
   LINK_UNREADABLE,
   NOT_A_RECIPE,
@@ -141,6 +142,8 @@ export function reasonMessage(
       return "외식인지 스킵인지 고르지 않은 줄이 있습니다.";
     case "unanswerable_question":
       return UNANSWERABLE;
+    case "answer_unverified":
+      return ANSWER_UNVERIFIED;
     case "not_a_recipe":
       return NOT_A_RECIPE;
     default:

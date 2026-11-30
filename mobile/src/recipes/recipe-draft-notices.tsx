@@ -10,6 +10,7 @@ import {
   SKIPPED_OTHERS_NOTICE,
   sameNameNotice,
   UNKNOWN_SERVINGS_NOTICE,
+  unitMismatchNotice,
 } from "./recipe-draft-messages";
 
 type RecipeDraftNoticesProps = {
@@ -51,6 +52,12 @@ export function RecipeDraftNotices({
             onPress: () => onOpenSameName(same.id),
           }}
           actionBelow
+        />
+      )}
+      {notes.unitMismatchIngredients.length > 0 && (
+        <NoticeLine
+          kind="notice"
+          text={unitMismatchNotice(notes.unitMismatchIngredients)}
         />
       )}
       {notes.skippedOtherRequests && (

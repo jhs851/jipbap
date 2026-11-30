@@ -9,6 +9,7 @@ import type { SettingsErrorField } from "../settings/settings-draft";
 import { fieldErrorText } from "../settings/settings-messages";
 import {
   ALREADY_SET,
+  ingredientNotFound,
   NOT_REMOVABLE_STAPLE,
   NUTRITION_LOCKED,
   REMINDER_DINNER_RANGE,
@@ -76,6 +77,8 @@ export function settingsReasonMessage(
     }
     case "recipe_not_found":
       return recipeNotFound(quote ?? "");
+    case "ingredient_not_found":
+      return ingredientNotFound(quote);
     case "slot_locked":
       return SLOT_LOCKED;
     case "ingredient_nutrition_locked":

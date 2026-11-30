@@ -311,6 +311,39 @@ describe("F2-26 1번 초안이 채워진 레시피 추가 폼과 표시 (19.2, 1
   });
 });
 
+describe("19.3 4' 단위가 맞지 않아 분량을 비운 재료", () => {
+  it("맨 위 알림과 그 재료 분량 칸 아래 안내, 분량을 넣으면 안내가 사라진다", async () => {
+    const draft = chickenDraft({ unitMismatchIngredients: ["현미밥"] });
+    fake.proposal = {
+      ok: true,
+      recipeDraft: {
+        ...draft,
+        input: {
+          ...draft.input,
+          ingredients: draft.input.ingredients.map((line) =>
+            line.kind === "existing" && line.ingredientId === 5
+              ? { ...line, amount: null }
+              : line,
+          ),
+        },
+      },
+    };
+    await sendDraftFrom("/recipes");
+    await waitForDraftForm();
+
+    expect(
+      form().getByText(
+        "분량을 비운 재료가 있습니다: 현미밥. 글의 단위가 앱의 단위와 달라 넣지 못했습니다. 분량을 넣어 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    const hint = "분량을 넣어 주세요. 이 재료는 개 단위입니다.";
+    expect(form().getByText(hint)).toBeOnTheScreen();
+    await fireEvent.changeText(form().getByLabelText("재료 2 분량"), "1");
+
+    expect(form().queryByText(hint)).toBeNull();
+  });
+});
+
 describe("F2-26 2번 저장하면 목록에 고친 값, 저장하지 않으면 레시피가 생기지 않는다", () => {
   it("칼로리를 고쳐 저장하면 초안 값과 고친 칼로리가 서버로 가고 목록으로 돌아간다", async () => {
     await sendDraftFrom("/recipes");
