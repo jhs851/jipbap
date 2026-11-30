@@ -611,3 +611,5 @@ TEAM.md 2단계 규칙대로 방향 3개를 제안한다. **컨펌 전에는 최
 ```
 
 (나안이면 밝은 `image`를 `splash-icon-white.png`, `backgroundColor`를 `#3D4CC2`, 어두운 `backgroundColor`를 `#1C1C1E`로. 색 값은 `docs/design-v2.md` 1.4의 토큰 값이고, app.json은 토큰 파일을 읽지 못해 값을 적는다)
+
+- **스플래시 결정 (2026-11-30, decisions.md 221행)**: 심바가 **나**(강조색 바탕 + 흰 모양)를 골랐다. HIG의 "로고 넣지 말 것"과 넘어갈 때의 번쩍임을 알고 고른 것이다. 그래서 `splash-icon-white.png`(밝은)와 `splash-icon-dark.png`(어두운)를 쓰고, `splash-icon-light.png`는 쓰지 않는다 (`mobile/app.json` 확인, 2026-12-01).
