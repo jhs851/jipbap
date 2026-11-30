@@ -10,6 +10,11 @@ name: F2-06 1번 2번 외식과 스킵
     timeout: 20000
 - tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
 # 2번: 메뉴에 외식과 스킵이 있다
+# 작은 화면(SE)에서는 이 칸이 대화 막대 밑이라 누르면 막대가 눌린다. 먼저 스크롤한다 (design-v2 22.7 3번)
+- scrollUntilVisible:
+    element: "저녁 바꾸기"
+    direction: DOWN
+    centerElement: true
 - tapOn: "저녁 바꾸기"
 - assertVisible: "외식으로 표시"
 - assertVisible: "스킵으로 표시"
@@ -27,6 +32,10 @@ name: F2-06 1번 2번 외식과 스킵
     timeout: 20000
 - takeScreenshot: f2-06-1-marked
 # 4번: 해제하면 메뉴가 다시 들어간다
+- scrollUntilVisible:
+    element: "저녁 바꾸기"
+    direction: DOWN
+    centerElement: true
 - tapOn: "저녁 바꾸기"
 - tapOn: "외식 해제"
 - extendedWaitUntil:

@@ -49,6 +49,12 @@ name: F2-23 1·2·6번 잠긴 막대와 설정의 코드 칸
 - inputText: "jipbap-e2e-lock-code-000001"
 # 키보드의 완료 키 = 풀기 (14.3). 키보드가 내려간 뒤에는 칸이 떠 있는 막대 뒤에 있을 수 있다
 - pressKey: Enter
+# 맞는 코드를 넣으면 iOS가 "암호를 저장하겠습니까?"를 띄워 결과 문구를 가린다. 뜨면 닫는다
+- runFlow:
+    when:
+      visible: "암호를 저장하겠습니까?"
+    commands:
+      - tapOn: "지금 안 함"
 - extendedWaitUntil:
     visible: "(잠금을 풀었습니다. 말로 시키기를 쓸 수 있습니다.|저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.)"
     timeout: 10000

@@ -18,6 +18,11 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 - assertNotVisible: "연어.*"
 - takeScreenshot: f2-08-1-list
 - assertNotVisible: ".*열어봄.*"
+# 작은 화면(SE)에서는 이 칸이 대화 막대 밑이라 누르면 막대가 눌린다. 먼저 스크롤한다 (design-v2 22.7 3번)
+- scrollUntilVisible:
+    element: "목살 쿠팡에서 찾기"
+    direction: DOWN
+    centerElement: true
 - tapOn: "목살 쿠팡에서 찾기"
 # 쿠팡(시뮬레이터에서는 Safari)에 다녀온다 (앱을 끄지 않고 앞으로 데려온다)
 - launchApp:
