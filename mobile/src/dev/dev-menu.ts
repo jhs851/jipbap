@@ -3,6 +3,7 @@
  * expo-dev-menu는 부를 때마다 항목 전체를 바꾸므로 한곳에서 한 번에 단다.
  */
 import { sendTestNotification } from "../notifications/send-test-notification";
+import { showScheduledNotifications } from "../notifications/show-scheduled-notifications";
 import { toggleWindowSizeBadge } from "./window-size-badge-toggle";
 
 export function registerDevMenu(): void {
@@ -16,6 +17,12 @@ export function registerDevMenu(): void {
       name: "시험 알림 보내기 (5초 뒤)",
       callback: () => {
         sendTestNotification();
+      },
+    },
+    {
+      name: "예약된 알림 보기",
+      callback: () => {
+        showScheduledNotifications();
       },
     },
   ]).catch(() => {
