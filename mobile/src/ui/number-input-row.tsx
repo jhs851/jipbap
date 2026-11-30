@@ -18,6 +18,8 @@ type NumberInputRowProps = {
   accessibilityLabel?: string;
   value: string;
   onChangeText: (value: string) => void;
+  /** 칸에서 나올 때 (레시피 폼의 목표 범위 검사, 22.4) */
+  onBlur?: () => void;
   /** 값 뒤의 단위 (`kcal`, `g`). 없으면 빈 자리 */
   unit: string | null;
   /** 소수점이 있는 키패드 (분량만) */
@@ -41,6 +43,7 @@ export function NumberInputRow({
   accessibilityLabel,
   value,
   onChangeText,
+  onBlur,
   unit,
   decimal = false,
   placeholder,
@@ -75,6 +78,7 @@ export function NumberInputRow({
         accessibilityLabel={accessibilityLabel ?? label}
         value={value}
         onChangeText={onChangeText}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={colors.inkMuted}
         keyboardType={decimal ? "decimal-pad" : "number-pad"}

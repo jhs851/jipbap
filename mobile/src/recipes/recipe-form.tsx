@@ -33,6 +33,7 @@ import {
   type AiNutritionPills,
   RecipeNutritionGroup,
 } from "./recipe-nutrition-group";
+import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 type RecipeFormProps = {
   mode: "add" | "edit";
@@ -52,6 +53,8 @@ type RecipeFormProps = {
   carbFatEstimated: boolean;
   /** 말로 시키기 초안의 AI 추정 알약 (주 단백질, 영양 네 칸, 19.3). 값을 바꾸면 그 칸의 알약이 사라진다 */
   aiEstimated: { mainProtein: boolean; nutrition: AiNutritionPills };
+  /** 칼로리·단백질의 목표 범위 경고 (22.4). 슬롯을 바꾸면 다시 검사한다 */
+  rangeWarnings: TargetRangeWarnings;
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
   activeGroup: ReactNode;
   notice: ReactNode;
@@ -74,6 +77,7 @@ export function RecipeForm({
   dislikedIngredients,
   calc,
   aiEstimated,
+  rangeWarnings,
   activeGroup,
   notice,
 }: RecipeFormProps) {
@@ -101,7 +105,10 @@ export function RecipeForm({
                 value: slot,
               }))}
               value={draft.slot === "" ? null : draft.slot}
-              onChange={(slot) => set({ slot: slot as Slot })}
+              onChange={(slot) => {
+                set({ slot: slot as Slot });
+                rangeWarnings.checkAll();
+              }}
               disabled={disabled}
             />
             {errors.fields.slot !== undefined && (
@@ -174,6 +181,7 @@ export function RecipeForm({
           disabled={disabled}
           estimated={carbFatEstimated}
           aiEstimated={aiEstimated.nutrition}
+          rangeWarnings={rangeWarnings}
           onChange={set}
           calc={calc}
         />

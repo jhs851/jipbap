@@ -223,6 +223,18 @@ describe("F2-26 1번 초안이 채워진 레시피 추가 폼과 표시 (19.2, 1
     expect(server.savedRecipeBodies).toHaveLength(0);
   });
 
+  it("F2-45 3번: 초안이 목표 범위 밖이면 처음 열 때부터 경고가 보인다 (저녁 403 kcal, 단백질 49 g은 범위 안, 22.4)", async () => {
+    await sendDraftFrom("/recipes");
+    await waitForDraftForm();
+
+    expect(
+      form().getByText(
+        "저녁 목표 범위 625~755 kcal를 벗어납니다. 저장은 됩니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(form().queryByText(/목표 단백질/)).toBeNull();
+  });
+
   it("칸을 고치면 그 칸의 AI 추정 알약만 사라진다", async () => {
     await sendDraftFrom("/recipes");
     await waitForDraftForm();

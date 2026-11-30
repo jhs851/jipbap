@@ -7,7 +7,9 @@ import { NutritionCalcResults } from "./nutrition-calc-results";
 import type { RecipeDraft } from "./recipe-draft";
 import { AI_ESTIMATE_PILL, AI_NUTRITION_FOOTER } from "./recipe-draft-messages";
 import type { FieldMessages } from "./recipe-errors";
+import { TargetRangeWarning } from "./target-range-warning";
 import type { CalcLine } from "./use-nutrition-calc";
+import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 const ESTIMATED_FOOTER =
   "탄수화물·지방은 추정값입니다. 값을 고쳐 저장하면 추정 표시가 빠집니다.";
@@ -22,6 +24,8 @@ type RecipeNutritionGroupProps = {
   onChange: (patch: Partial<RecipeDraft>) => void;
   /** 말로 시키기 초안의 AI 추정 알약을 붙일 칸 (19.3). 하나라도 있으면 꼬리말에 한 문장 */
   aiEstimated: AiNutritionPills;
+  /** 칼로리·단백질의 목표 범위 경고 (22.4) */
+  rangeWarnings: TargetRangeWarnings;
   /** 재료로 계산 (15.2, 15.3) */
   calc: {
     enabled: boolean;
@@ -47,6 +51,7 @@ export const NO_AI_PILLS: AiNutritionPills = {
  * 레시피 폼의 영양 묶음 (docs/design-v2.md 15.1, 13.4): 칼로리 → 단백질 → 탄수화물 → 지방.
  * 탄수화물·지방은 비워 둘 수 있고 빈 칸에는 `값 없음`. 추정이면 두 라벨 뒤에 추정 알약, 꼬리말에 한 문장.
  * 묶음 끝에 재료로 계산 단추 칸과 결과 줄 (15.1의 5·6). 꼬리말: 추정 문장, 단추를 누를 수 없는 이유.
+ * 칼로리·단백질 칸 아래에는 입력 오류 줄 다음에 목표 범위 경고 줄 (22.4).
  */
 export function RecipeNutritionGroup({
   draft,
@@ -55,8 +60,10 @@ export function RecipeNutritionGroup({
   estimated,
   onChange,
   aiEstimated,
+  rangeWarnings,
   calc,
 }: RecipeNutritionGroupProps) {
+  const { messages: rangeMessages } = rangeWarnings;
   const pill = estimated ? <OutlinePill label="추정" /> : undefined;
   const aiPill = <OutlinePill label={AI_ESTIMATE_PILL} />;
   const anyAi = Object.values(aiEstimated).some((value) => value);
@@ -73,23 +80,31 @@ export function RecipeNutritionGroup({
         labelAccessory={aiEstimated.kcal ? aiPill : undefined}
         value={draft.kcal}
         onChangeText={(kcal) => onChange({ kcal })}
+        onBlur={() => rangeWarnings.check("kcal")}
         unit="kcal"
         editable={!disabled}
         invalid={errors.kcal !== undefined}
       />
       {errors.kcal !== undefined && <FormFieldError message={errors.kcal} />}
+      {rangeMessages.kcal !== undefined && (
+        <TargetRangeWarning message={rangeMessages.kcal} />
+      )}
       <NumberInputRow
         label="단백질"
         accessibilityLabel={aiEstimated.proteinG ? "단백질, AI 추정" : "단백질"}
         labelAccessory={aiEstimated.proteinG ? aiPill : undefined}
         value={draft.proteinG}
         onChangeText={(proteinG) => onChange({ proteinG })}
+        onBlur={() => rangeWarnings.check("proteinG")}
         unit="g"
         editable={!disabled}
         invalid={errors.proteinG !== undefined}
       />
       {errors.proteinG !== undefined && (
         <FormFieldError message={errors.proteinG} />
+      )}
+      {rangeMessages.proteinG !== undefined && (
+        <TargetRangeWarning message={rangeMessages.proteinG} />
       )}
       <NumberInputRow
         label="탄수화물"

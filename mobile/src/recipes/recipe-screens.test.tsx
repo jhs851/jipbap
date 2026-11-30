@@ -989,3 +989,143 @@ describe("레시피 추가의 Idempotency-Key (api-v2 5.3, design-v2 1.17)", () 
     expect(second).toBe(first);
   });
 });
+
+describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
+  const LUNCH_KCAL = "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다.";
+  const warnings = () => form().queryAllByText(/목표 (범위|단백질)/);
+
+  async function enter(label: string, value: string) {
+    await fireEvent(formField(label), "focus");
+    await fireEvent.changeText(formField(label), value);
+    await fireEvent(formField(label), "blur");
+  }
+
+  it("1번: 점심 칼로리 800은 칸에서 나올 때 경고(입력 중에는 없음), 저장할 수 있다. 780으로 고치면 바로 사라진다", async () => {
+    useServer();
+    await openEdit(11);
+
+    await fireEvent.changeText(formField("칼로리"), "800");
+    expect(warnings()).toHaveLength(0);
+    await fireEvent(formField("칼로리"), "blur");
+    expect(form().getByText(LUNCH_KCAL)).toBeOnTheScreen();
+    // 입력 오류(danger)와 다른 알림 줄이고 VoiceOver 이름은 문구 그대로
+    expect(form().getByLabelText(LUNCH_KCAL)).toBeOnTheScreen();
+
+    await fireEvent.changeText(formField("칼로리"), "780");
+    expect(warnings()).toHaveLength(0);
+
+    // 다시 벗어나도 칸에서 나오기 전에는 없다
+    await fireEvent.changeText(formField("칼로리"), "800");
+    expect(warnings()).toHaveLength(0);
+    await fireEvent(formField("칼로리"), "blur");
+    expect(form().getByText(LUNCH_KCAL)).toBeOnTheScreen();
+
+    // 경고가 있어도 저장된다 (경고창 없음)
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByRole("button", {
+      name: "소고기 안심 + 밥, 소, 800 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
+    });
+    expect(server.savedRecipeBodies[0]).toMatchObject({ kcal: "800" });
+  });
+
+  it.each([
+    // [레시피, 끼니 이름, 칼로리 범위, 단백질 범위]
+    [11, "점심", [620, 780], [45, 65]],
+    [21, "저녁", [625, 755], [48, 65]],
+    [31, "간식", [190, 340], [25, 50]],
+  ] as const)(
+    "2번: %s번 레시피(%s)의 양 끝은 경고가 없고 바로 바깥은 경고 (B2-40 2번 경계)",
+    async (id, slotName, [kcalMin, kcalMax], [proteinMin, proteinMax]) => {
+      useServer();
+      await openEdit(id);
+      const kcalWarning = `${slotName} 목표 범위 ${kcalMin}~${kcalMax} kcal를 벗어납니다. 저장은 됩니다.`;
+      const proteinWarning = `${slotName} 목표 단백질 ${proteinMin}~${proteinMax} g을 벗어납니다. 저장은 됩니다.`;
+
+      for (const value of [kcalMin, kcalMax]) {
+        await enter("칼로리", String(value));
+        expect(warnings()).toHaveLength(0);
+      }
+      for (const value of [kcalMin - 1, kcalMax + 1]) {
+        await enter("칼로리", String(value));
+        expect(form().getByText(kcalWarning)).toBeOnTheScreen();
+      }
+      await enter("칼로리", String(kcalMin));
+
+      for (const value of [proteinMin, proteinMax]) {
+        await enter("단백질", String(value));
+        expect(warnings()).toHaveLength(0);
+      }
+      for (const value of [proteinMin - 1, proteinMax + 1]) {
+        await enter("단백질", String(value));
+        expect(form().getByText(proteinWarning)).toBeOnTheScreen();
+      }
+      // 비우면 판정하지 않는다
+      await enter("단백질", "");
+      expect(warnings()).toHaveLength(0);
+    },
+  );
+
+  it("추가 폼: 슬롯을 고르기 전에는 판정하지 않고, 고르면 검사, 슬롯을 바꾸면 그 끼니의 범위로 다시 검사", async () => {
+    useServer();
+    await openList();
+    await act(async () => router.push("/recipes/new"));
+    await screen.findByRole("button", { name: "막대 저장" });
+
+    await enter("칼로리", "900");
+    await enter("단백질", "40");
+    expect(warnings()).toHaveLength(0);
+
+    await fireEvent.press(form().getByRole("button", { name: "점심" }));
+    expect(form().getByText(LUNCH_KCAL)).toBeOnTheScreen();
+    expect(
+      form().getByText("점심 목표 단백질 45~65 g을 벗어납니다. 저장은 됩니다."),
+    ).toBeOnTheScreen();
+
+    // 간식 범위 25~50 g 안: 단백질 경고는 사라지고 칼로리는 간식 범위로
+    await fireEvent.press(form().getByRole("button", { name: "간식" }));
+    expect(
+      form().getByText(
+        "간식 목표 범위 190~340 kcal를 벗어납니다. 저장은 됩니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(form().queryByText(/목표 단백질/)).toBeNull();
+  });
+
+  it("3번: 재료로 계산으로 채운 값(점심 475 kcal, 단백질 33 g)으로 칸에서 나오지 않아도 다시 판정한다", async () => {
+    useServer();
+    server.ingredients = server.ingredients.map((item) =>
+      item.name === "안심"
+        ? {
+            ...item,
+            nutrition: {
+              kcal: 200,
+              proteinG: 20,
+              carbG: 0,
+              fatG: 13,
+              basis: { amount: 100, unit: "g" as const },
+            },
+          }
+        : item.name === "현미밥"
+          ? {
+              ...item,
+              nutrition: {
+                kcal: 175,
+                proteinG: 3,
+                carbG: 39,
+                fatG: 1,
+                basis: { amount: 1, unit: "개" as const },
+              },
+            }
+          : item,
+    );
+    await openEdit(11);
+    expect(warnings()).toHaveLength(0);
+
+    await fireEvent.press(screen.getByRole("button", { name: "재료로 계산" }));
+
+    await screen.findByText(LUNCH_KCAL);
+    expect(
+      form().getByText("점심 목표 단백질 45~65 g을 벗어납니다. 저장은 됩니다."),
+    ).toBeOnTheScreen();
+  });
+});

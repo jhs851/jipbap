@@ -49,6 +49,7 @@ import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
+import { useTargetRangeWarnings } from "./use-target-range-warnings";
 
 const NOT_FOUND =
   "레시피를 찾을 수 없습니다. 목록으로 돌아가 다시 열어 주세요.";
@@ -99,13 +100,18 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const ingredients: readonly RecipeFormIngredient[] | undefined =
     props.mode === "add" ? ingredientsQuery.data : edit?.ingredients;
 
+  const rangeWarnings = useTargetRangeWarnings(draft);
   const calc = useNutritionCalc({
     draft,
     ingredients,
     setDraft: (update) =>
       setDraft((current) => (current === null ? current : update(current))),
     setErrors,
-    onCalculated: assistant.onRecalculated,
+    onCalculated: () => {
+      assistant.onRecalculated();
+      // 재료로 계산으로 채운 값으로 목표 범위를 다시 판정한다 (22.4, F2-45 3번)
+      rangeWarnings.checkAll();
+    },
   });
 
   // 불러온 값으로 한 번만 채운다 (다시 불러와도 입력하던 값을 덮지 않는다)
@@ -132,8 +138,10 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     setInitial(
       JSON.stringify(assistant.original === null ? loaded : emptyDraft()),
     );
-    // 초안은 서버가 재료로 계산해 왔다: 빠진 재료 줄이 처음부터 보인다 (19.3, 15.3)
+    // 초안은 서버가 재료로 계산해 왔다: 빠진 재료 줄이 처음부터 보인다 (19.3, 15.3).
+    // 초안이 목표 범위 밖이면 처음 열 때부터 경고가 보인다 (22.4)
     if (assistant.notes !== null) {
+      rangeWarnings.checkAll();
       calc.showComputed(
         loaded.lines,
         assistant.notes.noAmountIngredients,
@@ -149,6 +157,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     assistant.original,
     assistant.notes,
     calc,
+    rangeWarnings,
   ]);
 
   // 새 재료 묶음이나 맨 위 오류 칸이 그려진 뒤 그 자리로 스크롤한다 (4.4의 5, 4.5)
@@ -357,6 +366,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           carbFatEstimated={carbFatEstimated}
           dislikedIngredients={settingsQuery.data?.dislikedIngredients ?? null}
           aiEstimated={assistant.pillsOf(draft)}
+          rangeWarnings={rangeWarnings}
           calc={{
             enabled: calc.canCalculate === true && !saving && !activeBusy,
             calculating: calc.calculating,
