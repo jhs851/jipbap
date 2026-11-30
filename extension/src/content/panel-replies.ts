@@ -2,6 +2,7 @@
  * 서비스 워커의 답을 확인한다. 모양이 틀리면 실패로 본다 (서비스 워커가 다시 뜨는 중이었거나 확장이 다시 로드됨).
  */
 import type {
+  CartRunView,
   OpenItemResult,
   PanelStateResult,
   PendingFillReply,
@@ -9,6 +10,7 @@ import type {
   ResultNotice,
   SaveProductResult,
   ShoppingViewResult,
+  StartCartRunReply,
 } from "../messages.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,4 +84,50 @@ export function asNoticeReply(value: unknown): ResultNotice | null {
   return isRecord(value) && isRecord(value.notice)
     ? (value.notice as ResultNotice)
     : null;
+}
+
+function asCartRunView(value: unknown): CartRunView | null {
+  return isRecord(value) &&
+    typeof value.weekStart === "string" &&
+    Array.isArray(value.items) &&
+    typeof value.index === "number"
+    ? (value as CartRunView)
+    : null;
+}
+
+/** "모두 담기"의 답에 실린 지금 한 번. 답이 없으면 undefined (모르는 상태: 앞의 값을 둔다) */
+export function asCartRun(value: unknown): CartRunView | null | undefined {
+  if (!isRecord(value) || !("run" in value)) return undefined;
+  return value.run === null ? null : (asCartRunView(value.run) ?? undefined);
+}
+
+export function asStartCartRunReply(value: unknown): StartCartRunReply {
+  if (isRecord(value) && (value.kind === "started" || value.kind === "busy")) {
+    const run = asCartRunView(value.run);
+    if (run !== null) return { kind: value.kind, run };
+  }
+  return { kind: "changed" };
+}
+
+/** takeCartStep의 채울 수량 (이 탭이 지금 품목의 상품 화면일 때만) */
+export function asCartStepQuantity(value: unknown): number | null {
+  return isRecord(value) &&
+    typeof value.quantity === "number" &&
+    Number.isSafeInteger(value.quantity) &&
+    value.quantity > 0
+    ? value.quantity
+    : null;
+}
+
+export function asCartDelay(value: unknown): number | null {
+  return isRecord(value) &&
+    typeof value.delayMs === "number" &&
+    Number.isFinite(value.delayMs) &&
+    value.delayMs >= 0
+    ? value.delayMs
+    : null;
+}
+
+export function asCartGo(value: unknown): boolean {
+  return isRecord(value) && value.go === true;
 }

@@ -34,7 +34,13 @@ export async function loadShoppingView(
   );
   if (first.kind !== "success") return { kind: "unexpected" };
   if (requestedWeekStart !== undefined || first.body.view.list !== null) {
-    return { kind: "ready", view: first.body.view, thisWeekStart, opened: [] };
+    return {
+      kind: "ready",
+      view: first.body.view,
+      thisWeekStart,
+      opened: [],
+      cartMarks: [],
+    };
   }
 
   const thisWeek = await requestApi<ShoppingListSuccess>(
@@ -42,5 +48,11 @@ export async function loadShoppingView(
     deps,
   );
   if (thisWeek.kind !== "success") return { kind: "unexpected" };
-  return { kind: "ready", view: thisWeek.body.view, thisWeekStart, opened: [] };
+  return {
+    kind: "ready",
+    view: thisWeek.body.view,
+    thisWeekStart,
+    opened: [],
+    cartMarks: [],
+  };
 }

@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { cartProgressCount } from "./cart-run-text.ts";
 import { HandleBubble } from "./handle-bubble.tsx";
 import { noticeContent } from "./notice-text.ts";
 import { ShoppingHandle } from "./shopping-handle.tsx";
 import { ShoppingPanel } from "./shopping-panel.tsx";
+import { useCartRun } from "./use-cart-run.ts";
 import { usePanel } from "./use-panel.ts";
 
 const TOO_NARROW =
@@ -16,6 +18,11 @@ const TOO_NARROW =
  */
 export function ShoppingOverlay() {
   const panel = usePanel();
+  const cartRun = useCartRun();
+  const cartProgress =
+    cartRun !== null && cartRun.state !== "finished"
+      ? cartProgressCount(cartRun).replaceAll(" ", "")
+      : null;
   const [narrowBubble, setNarrowBubble] = useState(false);
   const handleRef = useRef<HTMLButtonElement>(null);
   const collapseRef = useRef<HTMLButtonElement>(null);
@@ -48,7 +55,12 @@ export function ShoppingOverlay() {
           {bubble === null ? null : (
             <HandleBubble text={bubble.text} onClose={bubble.close} />
           )}
-          <ShoppingHandle view={panel.view} onPress={expand} ref={handleRef} />
+          <ShoppingHandle
+            view={panel.view}
+            cartProgress={cartProgress}
+            onPress={expand}
+            ref={handleRef}
+          />
         </div>
       )}
       <ShoppingPanel

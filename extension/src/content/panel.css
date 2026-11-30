@@ -756,3 +756,250 @@ button:focus-visible {
 .danger-text {
   color: var(--jipbap-danger);
 }
+
+/* ---- "모두 담기" (20.13-3) ---- */
+
+/* 판 위 고정 영역, 개수 줄 아래 8 */
+.cart-area {
+  margin: var(--jipbap-space-xs) var(--jipbap-space-md) 0;
+  flex: none;
+}
+
+/* 폭 전체, 높이 40, accent, 15px 600, 모서리 12 */
+.cart-button {
+  width: 100%;
+  height: 40px;
+  border-radius: var(--jipbap-radius-box);
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  font-size: var(--jipbap-body-size);
+  line-height: var(--jipbap-body-line);
+  font-weight: 600;
+}
+
+.cart-button:disabled {
+  cursor: default;
+  background: var(--jipbap-surface-muted);
+  color: var(--jipbap-ink-disabled);
+}
+
+/* 단추 아래 12px inkMuted. 위 여백은 명세 없음: 4 */
+.cart-empty {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+.cart-box-title {
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-all-added {
+  color: var(--jipbap-ok);
+}
+
+/* 진행 상자: 첫 줄 "담는 중 k / n" + 멈추기 (surfaceMuted, danger 13px 600, 높이 32) */
+.cart-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jipbap-space-xs);
+}
+
+.cart-stop {
+  height: 32px;
+  padding: 0 var(--jipbap-space-sm);
+  border-radius: var(--jipbap-radius-control);
+  background: var(--jipbap-surface-muted);
+  color: var(--jipbap-danger);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  font-weight: 600;
+}
+
+.cart-stop:disabled {
+  cursor: default;
+}
+
+/* 둘째 줄 13px inkMuted. 줄 사이 여백은 명세 없음: 4 */
+.cart-progress-item {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* 진행 막대: 높이 4, 모서리 2, 바탕 surfaceMuted, 채움 accent. 위 여백은 명세 없음: 8 */
+.cart-bar {
+  margin-top: var(--jipbap-space-xs);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--jipbap-surface-muted);
+  overflow: hidden;
+}
+
+.cart-bar-fill {
+  height: 100%;
+  background: var(--jipbap-accent);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 누르기 전 확인: 판의 품목 목록 자리를 덮는다. 바깥·안 여백은 명세 없음: 좌우 16, 덩어리 사이 8, 단추 위 12 */
+.cart-confirm {
+  margin: var(--jipbap-space-md) var(--jipbap-space-md) 0;
+}
+
+.cart-confirm-title {
+  font-size: var(--jipbap-body-size);
+  line-height: var(--jipbap-body-line);
+  font-weight: 600;
+}
+
+.cart-confirm-items {
+  margin-top: var(--jipbap-space-xs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-note {
+  margin-top: var(--jipbap-space-xs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+/* 주의: 12px warn + 아이콘 */
+.cart-warning {
+  margin-top: var(--jipbap-space-xs);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-warn);
+}
+
+.cart-warning svg {
+  flex: none;
+}
+
+.cart-buttons {
+  margin-top: var(--jipbap-space-sm);
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--jipbap-space-xs);
+}
+
+/* 결과 상자의 단추는 높이 32, 확인 상자의 단추는 36. 좌우 안쪽과 모서리는 명세 없음: 저장 칸 단추의 12·8 */
+.cart-box-button {
+  height: 32px;
+  padding: 0 var(--jipbap-space-sm);
+  border-radius: var(--jipbap-radius-control);
+  background: var(--jipbap-surface-muted);
+  color: var(--jipbap-ink);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+}
+
+.cart-confirm .cart-box-button {
+  height: 36px;
+}
+
+.cart-box-primary {
+  background: var(--jipbap-accent);
+  color: var(--jipbap-on-accent);
+  font-weight: 600;
+}
+
+.cart-box-button:disabled {
+  cursor: default;
+}
+
+/* 결과 목록: 줄마다 13px, 앞에 상태 글자 + 품목 + 이유. 줄 사이는 명세 없음: 4 */
+.cart-result-rows {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+}
+
+.cart-result-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--jipbap-space-xs);
+  margin-top: var(--jipbap-space-xxs);
+}
+
+.cart-mark {
+  flex: none;
+  width: var(--jipbap-space-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.cart-mark-ok {
+  color: var(--jipbap-ok);
+}
+
+.cart-mark-danger {
+  color: var(--jipbap-danger);
+}
+
+.cart-mark-muted {
+  color: var(--jipbap-ink-muted);
+}
+
+.cart-result-text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.cart-result-name {
+  font-weight: 600;
+}
+
+/* 품목 줄 둘째 줄 끝의 "✓ 담음"(ok) / "? 확인 필요"(warn), 13px. 열어봄처럼 8 띄운다 */
+.cart-row-mark {
+  margin-left: var(--jipbap-space-xs);
+}
+
+.cart-row-mark-added {
+  color: var(--jipbap-ok);
+}
+
+.cart-row-mark-unconfirmed {
+  color: var(--jipbap-warn);
+}
+
+/* 진행 중에는 품목 줄·"…"·주 넘기기를 누를 수 없다 (흐리게) */
+.item-button:disabled,
+.more-button:disabled,
+.week-button:disabled {
+  cursor: default;
+  color: var(--jipbap-ink-disabled);
+}
+
+.item-button:disabled:hover,
+.more-button:disabled:hover,
+.week-button:disabled:hover {
+  background: none;
+}
+
+.item-button:disabled .item-second,
+.item-button:disabled .opened,
+.item-button:disabled .cart-row-mark {
+  color: var(--jipbap-ink-disabled);
+}

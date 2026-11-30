@@ -5,6 +5,8 @@ import type { PanelView } from "./use-panel.ts";
 
 type Props = {
   view: PanelView;
+  /** "모두 담기"가 도는 중이면 "{k}/{n}" (design-v2 20.13-3: 판을 접으면 손잡이에 보인다) */
+  cartProgress?: string | null;
   onPress: () => void;
   ref?: Ref<HTMLButtonElement>;
 };
@@ -21,8 +23,16 @@ function badgeOf(view: PanelView): { text: string; label: string } {
 }
 
 /** 접힌 모양: 창 오른쪽 가장자리의 세로 탭 (design-v2 20.2 "손잡이") */
-export function ShoppingHandle({ view, onPress, ref }: Props) {
-  const badge = badgeOf(view);
+export function ShoppingHandle({
+  view,
+  cartProgress = null,
+  onPress,
+  ref,
+}: Props) {
+  const badge =
+    cartProgress === null
+      ? badgeOf(view)
+      : { text: cartProgress, label: `, 담는 중 ${cartProgress}` };
   return (
     <button
       ref={ref}

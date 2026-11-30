@@ -11,6 +11,7 @@ import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import { isProductPage } from "../coupang-pages.ts";
 import {
   type ActiveTabReply,
+  type CartRunReply,
   type ContentMessage,
   type FillResult,
   type MountStatus,
@@ -25,7 +26,20 @@ import {
   type SaveProductResult,
   type ShoppingViewReady,
   type ShoppingViewResult,
+  type StartCartRunReply,
 } from "../messages.ts";
+import {
+  beginCartClick,
+  closeCartRun,
+  continueCartRun,
+  getCartRun,
+  openCart,
+  reportCartStep,
+  startCartRun,
+  stopCartRun,
+  takeCartStep,
+} from "./cart-run.ts";
+import { readCartMarks } from "./cart-store.ts";
 import { removeCoupangProduct, saveCoupangProduct } from "./coupang-product.ts";
 import { loadShoppingView } from "./load-shopping-view.ts";
 import {
@@ -61,6 +75,8 @@ export type HandleMessageDeps = RequestApiDeps & {
   /** 그 탭을 주소로 옮긴다 (새 탭을 열지 않는다, design-v2 20.4) */
   navigateTab: (tabId: number, url: string) => Promise<void>;
   now: () => number;
+  /** 0 이상 1 미만 ("모두 담기"의 품목 사이 간격, src/cart-timing.ts) */
+  random: () => number;
 };
 
 /** 품목을 누른 뒤 이 시간 안에 새 화면이 채울 일을 받아 가지 않으면 "채우지 못했습니다" (20.7) */
@@ -78,14 +94,18 @@ type Reply =
   | SaveProductResult
   | RemoveProductResult
   | PendingFillReply
+  | CartRunReply
+  | StartCartRunReply
   | { notice: ResultNotice | null }
   | { ok: true };
 
-/** 열어봄은 기억한 값에 두지 않고 답할 때마다 채운다 (다른 탭에서 연 것도 보이게) */
+/** 열어봄·담은 기록은 기억한 값에 두지 않고 답할 때마다 채운다 (다른 탭에서 연 것도 보이게) */
 async function withOpened(view: ShoppingViewReady): Promise<ShoppingViewReady> {
+  const { today, weekStart } = view.view;
   return {
     ...view,
-    opened: await readOpened(view.view.today, view.view.weekStart),
+    opened: await readOpened(today, weekStart),
+    cartMarks: await readCartMarks(today, weekStart),
   };
 }
 
@@ -272,6 +292,25 @@ async function dispatchContent(
       return takeFill(tab, deps);
     case "reportFill":
       return reportFill(message.result, tab);
+    case "startCartRun":
+      return startCartRun(message.weekStart, message.ingredientIds, tab, deps);
+    case "getCartRun":
+      return getCartRun(deps);
+    case "takeCartStep":
+      return takeCartStep(tab, deps);
+    case "beginCartClick":
+      return beginCartClick(tab, deps);
+    case "reportCartStep":
+      return reportCartStep(message.result, tab, deps);
+    case "continueCartRun":
+      return continueCartRun(tab, deps);
+    case "stopCartRun":
+      return stopCartRun(deps);
+    case "closeCartRun":
+      return closeCartRun(deps);
+    case "openCart":
+      await openCart(tab, deps);
+      return { ok: true };
   }
 }
 

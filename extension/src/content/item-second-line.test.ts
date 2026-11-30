@@ -54,6 +54,13 @@ describe("design-v2 20.4: 둘째 줄과 줄 이름", () => {
     expect(rowLabelOf(saved, "510 g", true)).toBe(
       "목살 510 g, 저장한 상품, 1개 500 g, 1개 채움, 열어봄, 쿠팡에서 열기",
     );
+    // 모두 담기 (20.13-3): 담음이면 열어봄은 빠지고, 확인 필요는 열어봄 앞
+    expect(rowLabelOf(saved, "510 g", true, "added")).toBe(
+      "목살 510 g, 저장한 상품, 1개 500 g, 1개 채움, 담음, 쿠팡에서 열기",
+    );
+    expect(rowLabelOf(saved, "510 g", true, "unconfirmed")).toBe(
+      "목살 510 g, 저장한 상품, 1개 500 g, 1개 채움, 확인 필요, 열어봄, 쿠팡에서 열기",
+    );
   });
 
   it("상품을 저장한 재고 확인 품목: 수량은 직접", () => {

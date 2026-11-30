@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { cartTabRemoved } from "../src/background/cart-run.ts";
 import { handleMessage } from "../src/background/handle-message.ts";
 import {
   getActiveTabStatus,
@@ -26,6 +27,7 @@ export default defineBackground(() => {
         await browser.tabs.update(tabId, { url });
       },
       now: () => Date.now(),
+      random: () => Math.random(),
     }).then(
       (result) => sendResponse(result),
       () => sendResponse(null),
@@ -44,5 +46,14 @@ export default defineBackground(() => {
   // 탭이 새 주소를 읽기 시작하면 그 탭의 끼워 넣기 결과를 지운다. 새 화면의 콘텐츠 스크립트가 다시 알린다.
   browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.status === "loading") resetTabStatus(tabId).catch(() => {});
+  });
+
+  // "모두 담기"가 도는 탭을 닫으면 그 자리에서 멈춘다 (design-v2 20.13-3 "탭을 떠나면 멈춘다"). tabs 권한 없이 온다
+  browser.tabs.onRemoved.addListener((tabId) => {
+    cartTabRemoved(tabId, {
+      navigateTab: async () => {},
+      now: () => Date.now(),
+      random: () => Math.random(),
+    }).catch(() => {});
   });
 });

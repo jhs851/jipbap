@@ -1,14 +1,13 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
-import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
 import {
-  API_BASE_URL,
   expect,
   PRODUCT_GONE_PATH,
   PRODUCT_WITHOUT_QUANTITY_PATH,
   test,
 } from "./extension-test.ts";
 import { handle, openPanel, panel, week } from "./locators.ts";
+import { saveProduct } from "./shopping-api.ts";
 
 /**
  * F2-39 저장한 상품 화면 열고 수량 채우기 (design-v2 20.7, Q-EXT3).
@@ -18,35 +17,6 @@ import { handle, openPanel, panel, week } from "./locators.ts";
 
 const SAVED =
   "https://www.coupang.com/vp/products/7335597976?itemId=18803396809&vendorItemId=85944620455";
-
-async function ingredientId(name: string): Promise<number> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/weeks/2026-12-07/shopping-list`,
-  );
-  const body = (await response.json()) as ShoppingListSuccess;
-  const item = body.view.list?.categories
-    .flatMap((c) => c.items)
-    .find((i) => i.name === name);
-  if (item === undefined) throw new Error(`${name}이 없다`);
-  return item.ingredientId;
-}
-
-async function saveProduct(
-  name: string,
-  url: string,
-  unitAmount: number | null,
-) {
-  const id = await ingredientId(name);
-  const response = await fetch(
-    `${API_BASE_URL}/api/ingredients/${id}/coupang-product`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, unitAmount }),
-    },
-  );
-  expect(await response.json()).toMatchObject({ ok: true });
-}
 
 async function newPage(context: BrowserContext, width = 1600): Promise<Page> {
   const page = await context.newPage();

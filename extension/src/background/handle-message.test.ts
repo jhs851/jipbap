@@ -43,6 +43,7 @@ function setup(today = "2026-12-06") {
     })),
     navigateTab: vi.fn(async () => {}),
     now: () => clock.now,
+    random: () => 0.5,
   };
   return { deps, calls: api.calls };
 }
@@ -524,6 +525,7 @@ describe("F2-39: 저장한 상품 화면 열고 수량 채우기 (design-v2 20.7
       })),
       navigateTab: vi.fn(async () => {}),
       now: () => clock.now,
+      random: () => 0.5,
     };
     return deps;
   }

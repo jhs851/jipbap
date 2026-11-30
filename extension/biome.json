@@ -8,7 +8,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!.output", "!.wxt"]
+    "includes": ["**", "!**/*.md", "!.output", "!.wxt", "!test-results"]
   },
   "formatter": {
     "enabled": true,

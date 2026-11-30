@@ -1,0 +1,360 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
+import { CART_BETWEEN_ITEMS_MS } from "../src/cart-timing.ts";
+import {
+  type CartEntry,
+  expect,
+  FAKE_PRODUCT,
+  PRODUCT_GONE_PATH,
+  PRODUCT_WITHOUT_QUANTITY_PATH,
+  test,
+} from "./extension-test.ts";
+import { openPanel, panel, week } from "./locators.ts";
+import { checkAtHome, saveProduct, shoppingItem } from "./shopping-api.ts";
+
+/**
+ * F2-41 "모두 담기" (design-v2 20.13-3). 쿠팡 상품 화면은 가짜 페이지다 (e2e/fixtures/coupang-product-page.html, fake-product.js):
+ * 수량 칸과 "장바구니 담기" 단추는 심바 PC에서 받은 쿠팡 HTML 구조를 따랐고, 담기가 되면 가짜 장바구니(cart)에 쌓인다.
+ * 진짜 쿠팡에서의 확인(10번)은 심바 PC 기록으로 한다. 자동 테스트는 진짜 쿠팡을 열지 않는다.
+ */
+
+const product = (id: number) => `https://www.coupang.com/vp/products/${id}`;
+/** 한 번 도는 데 걸리는 시간: 품목마다 화면 읽기 + 수량 기다림 + 누르기 전 간격 + 확인 + 품목 사이 간격 */
+const RUN_TIMEOUT = 60_000;
+
+test.describe.configure({ timeout: 120_000 });
+
+test.beforeEach(async () => {
+  await resetE2eDatabase();
+  await insertE2eWeekPlan(week("2026-12-07", "confirmed"));
+});
+
+async function newPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("https://www.coupang.com/np/search?q=x");
+  await openPanel(page);
+  return page;
+}
+
+function cartAllButton(page: Page) {
+  return panel(page).getByRole("button", { name: /^모두 담기 \(\d+\)$/ });
+}
+
+/** 모두 담기 → 누르기 전 확인 → 담기 시작 */
+async function startCart(page: Page) {
+  await cartAllButton(page).click();
+  await panel(page).getByRole("button", { name: "담기 시작" }).click();
+}
+
+function result(page: Page) {
+  return panel(page).locator("#cart-result-title");
+}
+
+function pressed(page: Page) {
+  return page.locator('button[data-pressed="yes"]');
+}
+
+test("1·2·7·8번: 상품을 저장한 일반 품목 3개만 한 탭에서 차례로, 채운 수량대로 한 번씩 담기고, 결과 목록과 담음 표시가 보인다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(101), 500);
+  await saveProduct("두부", product(102), 1);
+  await saveProduct("현미밥", product(103), 1);
+  // 상시 재고에 저장한 상품, 집에 있음으로 체크한 품목(상품 저장함)은 빠진다
+  await saveProduct("단백질 파우더", product(555), 30);
+  await saveProduct("계란", product(106), 15);
+  await checkAtHome("계란");
+  const quantities = await Promise.all(
+    ["목살", "두부", "현미밥"].map(
+      async (name) => (await shoppingItem(name)).coupangProduct?.fillQuantity,
+    ),
+  );
+
+  const page = await newPage(context);
+  await expect(cartAllButton(page)).toHaveText("모두 담기 (3)");
+  // 영속 컨텍스트가 처음부터 여는 빈 탭이 하나 있다. 모두 담기는 탭을 더 열지 않는다
+  const pagesBefore = context.pages().length;
+  await cartAllButton(page).click();
+
+  // 누르기 전 확인: 무엇이 몇 개로 담기는지, 빠지는 품목, 주의
+  await expect(
+    panel(page).getByRole("heading", {
+      name: "장바구니에 3개 품목을 담을까요?",
+    }),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText(`목살 · ${quantities[0]}개`, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText(
+      /^빠지는 품목: 재고 확인 \d+, 상품을 저장하지 않은 품목 \d+, 집에 있음 1\. 상품을 저장하지 않은 품목은 품목을 눌러 직접 담아 주세요\.$/,
+    ),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByText(/바로 구매나 결제는 누르지 않습니다\.$/),
+  ).toBeVisible();
+  await panel(page).getByRole("button", { name: "담기 시작" }).click();
+
+  await expect(result(page)).toHaveText("✓ 3개 담음", { timeout: RUN_TIMEOUT });
+  // 채운 수량대로 한 번씩 (가짜 장바구니는 누른 순간의 수량 칸 값을 받는다)
+  expect(cart.map(({ product, quantity }) => ({ product, quantity }))).toEqual([
+    { product: "101", quantity: String(quantities[0]) },
+    { product: "102", quantity: String(quantities[1]) },
+    { product: "103", quantity: String(quantities[2]) },
+  ]);
+  // 8번: 품목 사이 간격 (담긴 때 사이 = 간격 + 다음 화면 + 누르기 전 간격), 한 탭만 썼다
+  const gaps = cart
+    .slice(1)
+    .map((entry, i) => entry.at - (cart[i] as CartEntry).at);
+  for (const gap of gaps)
+    expect(gap).toBeGreaterThan(CART_BETWEEN_ITEMS_MS.min);
+  expect(context.pages()).toHaveLength(pagesBefore);
+  // 4번: 마지막 화면에서 눌린 단추는 "장바구니 담기" 하나 (바로 구매, 말풍선의 장바구니 바로가기·× 안 누름)
+  await expect(page.getByText("상품이 장바구니에 담겼습니다.")).toBeVisible();
+  await expect(pressed(page)).toHaveCount(1);
+  await expect(pressed(page)).toHaveText("장바구니 담기");
+
+  // 7번: 품목마다 담음·수량, 빠진 품목
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    `✓목살 ${quantities[0]}개`,
+    `✓두부 ${quantities[1]}개`,
+    `✓현미밥 ${quantities[2]}개`,
+  ]);
+  await expect(panel(page).locator(".cart-area .cart-note")).toHaveText(
+    /^빠지는 품목: 재고 확인 \d+, 상품을 저장하지 않은 품목 \d+, 집에 있음 1\.$/,
+  );
+  // 목록 줄에 ✓ 담음
+  await expect(
+    panel(page).getByRole("button", { name: /^목살 .*, 담음, 쿠팡에서 열기$/ }),
+  ).toBeVisible();
+
+  // 5번: 닫은 뒤 같은 날 다시 누르면 담은 품목은 대상이 아니다
+  await panel(page).getByRole("button", { name: "닫기" }).click();
+  await expect(cartAllButton(page)).toHaveText("모두 담기 (0)");
+  await expect(cartAllButton(page)).toBeDisabled();
+  await expect(
+    panel(page).getByText("오늘 담을 품목을 모두 담았습니다."),
+  ).toBeVisible();
+});
+
+test("7번: 결과의 장바구니 보기는 지금 탭에서 쿠팡 장바구니를 연다", async ({
+  context,
+}) => {
+  await saveProduct("목살", product(101), 500);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(result(page)).toHaveText("✓ 1개 담음", { timeout: RUN_TIMEOUT });
+  await panel(page).getByRole("button", { name: "장바구니 보기" }).click();
+  await page.waitForURL("https://cart.coupang.com/cartView.pang");
+  // 장바구니 화면으로 옮겨도 결과는 남는다
+  await openPanel(page);
+  await expect(result(page)).toHaveText("✓ 1개 담음");
+});
+
+for (const [name, productId, reason] of [
+  [
+    "다시 읽은 수량이 다름",
+    FAKE_PRODUCT.revertsQuantity,
+    "수량이 1개로 들어가지 않아 담지 않았습니다.",
+  ],
+  [
+    "수량 칸 없음",
+    Number(PRODUCT_WITHOUT_QUANTITY_PATH.split("/")[3]),
+    "수량 칸을 찾지 못했습니다. 품절이거나 로그인이 필요할 수 있습니다.",
+  ],
+  [
+    "담기 단추 없음",
+    FAKE_PRODUCT.noCartButton,
+    "장바구니 담기 단추를 찾지 못해 담지 않았습니다. 품절이거나 로그인이 필요할 수 있습니다.",
+  ],
+  [
+    "담기 단추가 둘",
+    FAKE_PRODUCT.twoCartButtons,
+    "장바구니 담기 단추를 찾지 못해 담지 않았습니다. 품절이거나 로그인이 필요할 수 있습니다.",
+  ],
+] as const) {
+  test(`2·3번: ${name} → 담기를 누르지 않고 그 품목에서 멈춘다. 다음 품목은 열지 않는다`, async ({
+    context,
+    cart,
+  }) => {
+    await saveProduct("목살", product(productId), 500);
+    await saveProduct("두부", product(102), 1);
+    const page = await newPage(context);
+    await startCart(page);
+    await expect(result(page)).toHaveText("0개 담음 · 1개 실패 · 1개 남음", {
+      timeout: RUN_TIMEOUT,
+    });
+    await expect(panel(page).locator(".cart-result-row")).toHaveText([
+      `!목살 ${reason}`,
+      "–두부 실패에서 멈춤",
+    ]);
+    expect(new URL(page.url()).pathname).toBe(`/vp/products/${productId}`);
+    await expect(pressed(page)).toHaveCount(0);
+    expect(cart).toEqual([]);
+    // 남은 품목 담기: 다시 확인을 거친다 (목살은 담지 않았으니 다시 대상)
+    await panel(page).getByRole("button", { name: "남은 품목 담기" }).click();
+    await expect(
+      panel(page).getByRole("heading", {
+        name: "장바구니에 2개 품목을 담을까요?",
+      }),
+    ).toBeVisible();
+  });
+}
+
+test("3번: 상품 화면이 열리지 않음 (쿠팡이 첫 화면으로 넘김)", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", `https://www.coupang.com${PRODUCT_GONE_PATH}`, 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    [
+      "!목살 상품 화면이 열리지 않았습니다. 상품이 내려갔을 수 있습니다.",
+      "–두부 실패에서 멈춤",
+    ],
+    { timeout: RUN_TIMEOUT },
+  );
+  expect(new URL(page.url()).pathname).toBe("/");
+  expect(cart).toEqual([]);
+});
+
+test("3번: 로그인 화면으로 바뀜 → 그 품목에서 멈추고, 쿠팡으로 돌아오면 결과가 보인다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(FAKE_PRODUCT.login), 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await page.waitForURL("https://login.coupang.com/login/login.pang");
+  await page.goto("https://www.coupang.com/");
+  await openPanel(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    "!목살 상품 화면이 열리지 않았습니다. 상품이 내려갔을 수 있습니다.",
+    "–두부 실패에서 멈춤",
+  ]);
+  expect(cart).toEqual([]);
+});
+
+test("4번: 옵션을 골라야 하는 상품 → 옵션을 고르지 않고 멈춘다. 확인 필요로 남아 다음 모두 담기에서 빠진다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(FAKE_PRODUCT.needsOption), 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    [
+      "!목살 장바구니 담기를 눌렀지만 담겼는지 확인하지 못했습니다. 장바구니에서 확인해 주세요.",
+      "–두부 실패에서 멈춤",
+    ],
+    { timeout: RUN_TIMEOUT },
+  );
+  await expect(page.getByText("옵션을 선택해 주세요.")).toBeVisible();
+  // 누른 것은 담기 단추 하나 (옵션·바로 구매는 누르지 않음)
+  await expect(pressed(page)).toHaveText(["장바구니 담기"]);
+  expect(cart).toEqual([]);
+  await expect(
+    panel(page).getByRole("button", {
+      name: /^목살 .*, 확인 필요, 열어봄, 쿠팡에서 열기$|^목살 .*, 확인 필요, 쿠팡에서 열기$/,
+    }),
+  ).toBeVisible();
+  await panel(page).getByRole("button", { name: "닫기" }).click();
+  await expect(cartAllButton(page)).toHaveText("모두 담기 (1)");
+});
+
+test("3번: 담기를 눌렀는데 담겼다는 표시가 없음 → 확인 필요로 멈춘다", async ({
+  context,
+}) => {
+  await saveProduct("목살", product(FAKE_PRODUCT.noConfirmation), 500);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(result(page)).toHaveText("0개 담음 · 1개 실패", {
+    timeout: RUN_TIMEOUT,
+  });
+  await expect(pressed(page)).toHaveText(["장바구니 담기"]);
+});
+
+test("5·6번: 도는 중에는 모두 담기 단추가 없고(두 번째 시작 없음), 담기 전에 멈추기를 누르면 누르지 않고 멈춘다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(FAKE_PRODUCT.slowQuantity), 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await page.waitForURL(product(FAKE_PRODUCT.slowQuantity));
+  await openPanel(page);
+  await expect(panel(page).getByText("담는 중 1 / 2")).toBeVisible();
+  await expect(cartAllButton(page)).toHaveCount(0);
+  // 진행 중에는 품목 줄·주 넘기기를 누를 수 없다
+  await expect(
+    panel(page).getByRole("button", { name: "이전 주" }),
+  ).toBeDisabled();
+
+  // 다른 탭에서도 도는 중으로 보이고 단추가 없다
+  const other = await newPage(context);
+  await expect(panel(other).getByText("담는 중 1 / 2")).toBeVisible();
+  await expect(cartAllButton(other)).toHaveCount(0);
+  await other.close();
+
+  await page.bringToFront();
+  await panel(page).getByRole("button", { name: "멈추기" }).click();
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    ["–목살 멈춤", "–두부 멈춤"],
+    { timeout: RUN_TIMEOUT },
+  );
+  await page.waitForTimeout(1_000);
+  await expect(pressed(page)).toHaveCount(0);
+  expect(cart).toEqual([]);
+  expect(new URL(page.url()).pathname).toBe(
+    `/vp/products/${FAKE_PRODUCT.slowQuantity}`,
+  );
+});
+
+test("6번: 담은 뒤 간격 중에 멈추기 → 그 품목까지 담음, 다음 품목은 열지 않는다", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(101), 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect.poll(() => cart.length, { timeout: RUN_TIMEOUT }).toBe(1);
+  await panel(page).getByRole("button", { name: "멈추기" }).click();
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    "✓목살 1개",
+    "–두부 멈춤",
+  ]);
+  await page.waitForTimeout(CART_BETWEEN_ITEMS_MS.max + 1_000);
+  expect(new URL(page.url()).pathname).toBe("/vp/products/101");
+  expect(cart).toHaveLength(1);
+});
+
+test("6번: 처리 중에 쿠팡 탭을 닫으면 멈춘다 (다음 품목을 열지 않음)", async ({
+  context,
+  cart,
+}) => {
+  await saveProduct("목살", product(FAKE_PRODUCT.slowQuantity), 500);
+  await saveProduct("두부", product(102), 1);
+  const page = await newPage(context);
+  await startCart(page);
+  await page.waitForURL(product(FAKE_PRODUCT.slowQuantity));
+  await page.close();
+  const next = await newPage(context);
+  await expect(panel(next).locator(".cart-result-row")).toHaveText([
+    "–목살 탭을 떠나 멈춤",
+    "–두부 탭을 떠나 멈춤",
+  ]);
+  await next.waitForTimeout(5_000);
+  expect(cart).toEqual([]);
+  // 닫은 탭 대신 새 탭으로 다음 품목을 열지 않았다
+  expect(
+    context.pages().filter((p) => p.url().includes("/vp/products/")),
+  ).toEqual([]);
+});

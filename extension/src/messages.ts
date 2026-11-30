@@ -6,6 +6,7 @@
  * 주소를 통째로 받아 대신 부르는 메시지는 두지 않는다 (Chrome 문서 "Content scripts are less trustworthy").
  */
 import type { ShoppingListView } from "../../domain/shopping-list-view.ts";
+import type { CartExcluded, CartMarkEntry } from "./cart-targets.ts";
 
 /** 펼침·보던 주·스크롤 위치. 쿠팡 안에서 화면을 옮겨도 그대로다 (design-v2 20.2, Chrome을 끌 때까지). */
 export type PanelUiState = {
@@ -29,7 +30,84 @@ export type ShoppingViewReady = {
   thisWeekStart: string;
   /** 이 PC에서 이 주에 확장 목록으로 쿠팡을 연 품목 (design-v2 20.5 "열어봄"). 서비스 워커가 답할 때마다 채운다 */
   opened: number[];
+  /** 오늘 이 주에 "모두 담기"로 담은 품목 (design-v2 20.13-3 "두 번 담기 막기"). opened와 같이 답할 때마다 채운다 */
+  cartMarks: CartMarkEntry[];
 };
+
+// ---- "모두 담기" (F2-41, design-v2 20.13-3) ----
+
+/** 한 품목에서 멈춘 이유 (20.13-3 실패 이유 표) */
+export type CartFailReason =
+  /** 상품 화면이 열리지 않음 (탭 주소가 저장한 상품이 아님, 시간 안에 화면이 뜨지 않음) */
+  | "not_opened"
+  | "quantity_not_found"
+  /** 채운 수량이 다르게 보임 (채운 직후 또는 담기를 누르기 직전에 다시 읽은 값) */
+  | "quantity_mismatch"
+  /** "장바구니 담기" 단추가 없거나, 둘 이상이거나, 누를 수 없음 */
+  | "button_not_found"
+  /** 눌렀지만 담겼다는 표시가 시간 안에 보이지 않음 */
+  | "unconfirmed";
+
+/** 처리하지 않은 품목의 이유: 실패에서 멈춤 / 멈추기 / 탭을 떠남 */
+export type CartRemainReason = "after_failure" | "stopped" | "tab_left";
+
+export type CartItemOutcome =
+  | { kind: "added" }
+  | { kind: "failed"; reason: CartFailReason }
+  | { kind: "remaining"; reason: CartRemainReason };
+
+export type CartRunItem = {
+  ingredientId: number;
+  name: string;
+  quantity: number;
+  /** 아직 처리 중이거나 차례가 오지 않았으면 null */
+  outcome: CartItemOutcome | null;
+};
+
+/** 콘텐츠 스크립트가 보는 "모두 담기" 한 번 */
+export type CartRunView = {
+  weekStart: string;
+  /** running: 도는 중 / stopping: 멈추기를 눌렀고 지금 품목을 마치는 중 / finished: 결과 목록 */
+  state: "running" | "stopping" | "finished";
+  /** 지금 품목 (0부터) */
+  index: number;
+  items: CartRunItem[];
+  /** 시작할 때 빠진 품목 수 (결과 목록의 "빠지는 품목") */
+  excluded: CartExcluded;
+};
+
+/** 상품 화면에서 한 품목을 해 본 결과 (콘텐츠 스크립트 → 서비스 워커) */
+export type CartStepResult =
+  | "added"
+  | "quantity_not_found"
+  | "quantity_mismatch"
+  | "button_not_found"
+  | "unconfirmed";
+
+const CART_STEP_RESULTS: readonly CartStepResult[] = [
+  "added",
+  "quantity_not_found",
+  "quantity_mismatch",
+  "button_not_found",
+  "unconfirmed",
+];
+
+export type CartRunReply = { run: CartRunView | null };
+
+/** startCartRun의 답. busy: 이미 도는 중(두 번째는 시작하지 않는다), changed: 확인한 품목이 지금 대상과 다르다 */
+export type StartCartRunReply =
+  | { kind: "started"; run: CartRunView }
+  | { kind: "busy"; run: CartRunView }
+  | { kind: "changed" };
+
+/** takeCartStep의 답. quantity가 있으면 이 탭이 지금 품목의 상품 화면이다: 채우고 담는다 */
+export type TakeCartStepReply = CartRunReply & { quantity: number | null };
+
+/** beginCartClick의 답. go가 거짓이면 누르지 않는다 (멈추기를 눌렀다) */
+export type BeginCartClickReply = CartRunReply & { go: boolean };
+
+/** reportCartStep의 답. delayMs가 있으면 그만큼 기다렸다가 continueCartRun (품목 사이 간격) */
+export type ReportCartStepReply = CartRunReply & { delayMs: number | null };
 
 /**
  * 결과 알림 (design-v2 20.7). 서비스 워커가 기억해, 쿠팡 안에서 다른 화면으로 옮겨도 한 번은 남는다.
@@ -114,7 +192,23 @@ export type ContentMessage =
       weekStart: string;
       ingredientId: number;
       collapse: boolean;
-    };
+    }
+  /** "모두 담기" 시작. 누르기 전 확인에 보인 품목(순서 그대로). 서비스 워커가 지금 대상과 같은지 다시 본다 */
+  | { type: "startCartRun"; weekStart: string; ingredientIds: number[] }
+  /** 지금 "모두 담기"의 모습 (없으면 null) */
+  | { type: "getCartRun" }
+  /** 새 화면이 뜰 때 한 번: 이 탭이 "모두 담기"의 지금 품목 화면인지 */
+  | { type: "takeCartStep" }
+  /** "장바구니 담기"를 누르기 직전. 멈추기를 눌렀으면 누르지 않는다 */
+  | { type: "beginCartClick" }
+  | { type: "reportCartStep"; result: CartStepResult }
+  /** 품목 사이 간격을 기다린 뒤 다음 품목을 연다 */
+  | { type: "continueCartRun" }
+  | { type: "stopCartRun" }
+  /** 결과 목록 닫기 */
+  | { type: "closeCartRun" }
+  /** 쿠팡 장바구니 화면을 지금 탭에서 연다 (결과 목록의 "장바구니 보기") */
+  | { type: "openCart" };
 
 /** 팝업(확장 화면) → 서비스 워커 */
 export type PopupMessage = { type: "getActiveTabStatus" };
@@ -274,6 +368,31 @@ export function parseContentMessage(value: unknown): ContentMessage | null {
         value.result === "mismatch"
         ? { type: "reportFill", result: value.result }
         : null;
+    case "startCartRun":
+      return hasOnlyKeys(value, ["type", "weekStart", "ingredientIds"]) &&
+        isWeekStartString(value.weekStart) &&
+        Array.isArray(value.ingredientIds) &&
+        value.ingredientIds.length > 0 &&
+        value.ingredientIds.every(isIngredientId) &&
+        new Set(value.ingredientIds).size === value.ingredientIds.length
+        ? {
+            type: "startCartRun",
+            weekStart: value.weekStart,
+            ingredientIds: value.ingredientIds,
+          }
+        : null;
+    case "reportCartStep":
+      return CART_STEP_RESULTS.includes(value.result as CartStepResult)
+        ? { type: "reportCartStep", result: value.result as CartStepResult }
+        : null;
+    case "getCartRun":
+    case "takeCartStep":
+    case "beginCartClick":
+    case "continueCartRun":
+    case "stopCartRun":
+    case "closeCartRun":
+    case "openCart":
+      return { type: value.type };
     case "removeProduct":
       return hasOnlyKeys(value, ["type", "weekStart", "ingredientId"]) &&
         isWeekStartString(value.weekStart) &&

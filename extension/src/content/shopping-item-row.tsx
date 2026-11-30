@@ -4,7 +4,11 @@ import { CheckMarkIcon } from "./icons/check-mark-icon.tsx";
 import { MoreIcon } from "./icons/more-icon.tsx";
 import { useItemActions } from "./item-actions-context.ts";
 import { ItemMenu } from "./item-menu.tsx";
-import { rowLabelOf, secondLineOf } from "./item-second-line.ts";
+import {
+  CART_MARK_LABELS,
+  rowLabelOf,
+  secondLineOf,
+} from "./item-second-line.ts";
 import { RemoveConfirm } from "./remove-confirm.tsx";
 import { SaveProductForm } from "./save-product-form.tsx";
 import { formatPurchase } from "./shopping-format.ts";
@@ -20,6 +24,9 @@ export function ShoppingItemRow({ item }: Props) {
   const actions = useItemActions();
   const moreRef = useRef<HTMLButtonElement>(null);
   const opened = actions.opened.includes(item.ingredientId);
+  const cartMark =
+    actions.cartMarks.find((entry) => entry.ingredientId === item.ingredientId)
+      ?.mark ?? null;
   const active =
     actions.active?.ingredientId === item.ingredientId
       ? actions.active.mode
@@ -38,7 +45,8 @@ export function ShoppingItemRow({ item }: Props) {
         <button
           type="button"
           className="item-button"
-          aria-label={rowLabelOf(item, amount, opened)}
+          aria-label={rowLabelOf(item, amount, opened, cartMark)}
+          disabled={actions.busy}
           onClick={() => actions.openItem(item.ingredientId)}
         >
           <span className="item-first">
@@ -52,7 +60,13 @@ export function ShoppingItemRow({ item }: Props) {
           {active === "remove" ? null : (
             <span className="item-second">
               {secondLineOf(item)}
-              {opened ? (
+              {cartMark === null ? null : (
+                <span className={`cart-row-mark cart-row-mark-${cartMark}`}>
+                  {cartMark === "added" ? "✓" : "?"}{" "}
+                  {CART_MARK_LABELS[cartMark]}
+                </span>
+              )}
+              {opened && cartMark !== "added" ? (
                 <span className="opened">
                   <CheckMarkIcon />
                   열어봄
@@ -68,6 +82,7 @@ export function ShoppingItemRow({ item }: Props) {
           aria-label={`${item.name} 상품 관리`}
           aria-haspopup="menu"
           aria-expanded={active === "menu"}
+          disabled={actions.busy}
           onClick={() =>
             actions.setActive(
               active === "menu"

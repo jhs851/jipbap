@@ -14,6 +14,17 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
     ],
     [{ type: "getPanelState" }, { type: "getPanelState" }],
     [
+      { type: "startCartRun", weekStart: "2026-12-07", ingredientIds: [3, 1] },
+      { type: "startCartRun", weekStart: "2026-12-07", ingredientIds: [3, 1] },
+    ],
+    [{ type: "takeCartStep" }, { type: "takeCartStep" }],
+    [{ type: "beginCartClick" }, { type: "beginCartClick" }],
+    [
+      { type: "reportCartStep", result: "unconfirmed" },
+      { type: "reportCartStep", result: "unconfirmed" },
+    ],
+    [{ type: "stopCartRun", extra: 1 }, { type: "stopCartRun" }],
+    [
       {
         type: "setPanelState",
         patch: { expanded: true, weekStart: null, scrollTop: 120 },
@@ -139,6 +150,29 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
     ],
   ])("%s → 무시한다", (_, value) => {
     expect(parseContentMessage(value)).toBeNull();
+  });
+
+  it.each([
+    [
+      "빈 품목",
+      { type: "startCartRun", weekStart: "2026-12-07", ingredientIds: [] },
+    ],
+    [
+      "같은 품목 두 번",
+      { type: "startCartRun", weekStart: "2026-12-07", ingredientIds: [1, 1] },
+    ],
+    [
+      "주소를 끼워 보냄",
+      {
+        type: "startCartRun",
+        weekStart: "2026-12-07",
+        ingredientIds: [1],
+        url: "https://example.com",
+      },
+    ],
+    ["모르는 결과", { type: "reportCartStep", result: "clicked_buy_now" }],
+  ])("모두 담기 메시지가 틀리면 받지 않는다: %s", (_, message) => {
+    expect(parseContentMessage(message)).toBeNull();
   });
 
   it("팝업 메시지와 탭 메시지", () => {

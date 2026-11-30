@@ -5,9 +5,13 @@
     <title>가짜 쿠팡 상품 페이지 (집밥 확장 E2E)</title>
   </head>
   <body>
-    <!-- 진짜 쿠팡 화면이 아니다. 수량 칸 부분만 2026-11-30 심바 PC에서 받은 쿠팡 PC 상품 화면의 구조를 따랐다
-         (div 안에 input[type=text][maxlength=6] + 옆 div 안에 "수량빼기"/"수량더하기" 버튼). 쿠팡의 그 밖의 화면·문구는 베끼지 않는다.
-         처음 값은 3으로 두어, 확장이 1을 넣었는지 구분한다. 버튼은 눌리면 표시를 남긴다(확장이 누르지 않는지 본다). -->
+    <!-- 진짜 쿠팡 화면이 아니다. 2026-11-30 심바 PC에서 받은 쿠팡 PC 상품 화면의 부품 구조만 따랐다. 쿠팡의 그 밖의 화면·문구는 베끼지 않는다.
+         - 수량 칸: div 안에 input[type=text][maxlength=6] + 옆 div 안에 "수량빼기"/"수량더하기" 버튼 (F2-39)
+         - "장바구니 담기" 단추: 받은 outerHTML 그대로 (F2-41). 누르면 단추 위에 "상품이 장바구니에 담겼습니다." 말풍선
+           (말풍선 HTML은 받지 못해 문구·단추만 맞췄다: "장바구니 바로가기 >", 오른쪽 위 ×)
+         - "바로 구매": 확장이 누르지 않는지 보려고 둔다 (글자는 가짜)
+         처음 값은 3으로 두어, 확장이 1을 넣었는지 구분한다. 버튼은 눌리면 표시를 남긴다 (mark-pressed.js).
+         상품 번호에 따라 다르게 군다 (fake-product.js). -->
     <main>
       <div class="twc-inline-flex">
         <input type="text" maxlength="6" value="3" />
@@ -16,7 +20,13 @@
           <button type="button" data-pressed="no">수량더하기</button>
         </div>
       </div>
+      <div id="cart-bar">
+        <!-- biome-ignore lint/a11y/useButtonType: 심바 PC에서 받은 쿠팡 outerHTML 그대로 (type 없음) -->
+        <button class="prod-cart-btn twc-flex-1 max-[600px]:twc-rounded-[4px]" data-gaclick="{&quot;hitType&quot;:&quot;event&quot;, &quot;eventCategory&quot;:&quot;addCartButton&quot;, &quot;eventAction&quot;:&quot;click&quot;, &quot;eventLabel&quot;:&quot;optionBarButton&quot;, &quot;eventValue&quot;:0}" data-pressed="no">장바구니 담기</button>
+        <button type="button" data-pressed="no">바로 구매</button>
+      </div>
     </main>
+    <script src="/__jipbap-e2e/fake-product.js"></script>
     <script src="/__jipbap-e2e/mark-pressed.js"></script>
   </body>
 </html>

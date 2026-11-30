@@ -1,6 +1,7 @@
 import { createRoot, type Root } from "react-dom/client";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { defineContentScript } from "wxt/utils/define-content-script";
+import { startCartRunner } from "../../src/content/cart-runner.ts";
 import panelCss from "../../src/content/panel.css?inline";
 import { createRemountGuard } from "../../src/content/remount-guard.ts";
 import { sendToBackground } from "../../src/content/send-to-background.ts";
@@ -102,6 +103,8 @@ export default defineContentScript({
     }
 
     applyPage();
+    // "모두 담기"(F2-41): 이 화면이 지금 품목의 상품 화면이면 한 품목을 한다. 화면마다 한 번 (목록을 다시 붙여도 다시 하지 않는다)
+    if (!isHiddenPage(location.href)) startCartRunner();
     ctx.addEventListener(window, "wxt:locationchange", applyPage);
     ctx.onInvalidated(() => observer?.disconnect());
   },

@@ -1,4 +1,16 @@
 import { type Ref, useEffect, useRef, useState } from "react";
+import { cartTargetsOf } from "../cart-targets.ts";
+import { CartAllButton } from "./cart-all-button.tsx";
+import { CartConfirm } from "./cart-confirm.tsx";
+import { CartProgress } from "./cart-progress.tsx";
+import { CartResult } from "./cart-result.tsx";
+import { cartEmptyReason } from "./cart-run-text.ts";
+import {
+  closeCartRun,
+  openCart,
+  startCartRun,
+  stopCartRun,
+} from "./cart-runner.ts";
 import { type ActiveRow, ItemActionsContext } from "./item-actions-context.ts";
 import { PanelHead } from "./panel-head.tsx";
 import { PanelMessage } from "./panel-message.tsx";
@@ -17,6 +29,7 @@ import {
   summarizeShoppingList,
 } from "./shopping-summary.ts";
 import { StaleNotice } from "./stale-notice.tsx";
+import { useCartRun } from "./use-cart-run.ts";
 import type { Panel } from "./use-panel.ts";
 import { WeekRow } from "./week-row.tsx";
 
@@ -65,6 +78,11 @@ export function ShoppingPanel({
   const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restoredOnce = useRef(false);
+  // "모두 담기" (design-v2 20.13-3): 누르기 전 확인은 품목 목록 자리를 덮는다
+  const cartRun = useCartRun();
+  const [confirming, setConfirming] = useState(false);
+  const cartBusy = cartRun !== null && cartRun.state !== "finished";
+  const cartFinished = cartRun?.state === "finished";
 
   const week =
     view.kind === "ready"
@@ -76,6 +94,13 @@ export function ShoppingPanel({
   const summary =
     view.kind === "ready" && view.data.view.list !== null
       ? summarizeShoppingList(view.data.view.list)
+      : null;
+  // 지난 주·확정된 식단 없음·목록을 못 읽음이면 단추가 없다 (20.13-3)
+  const cartTargets =
+    view.kind === "ready" &&
+    view.data.view.list !== null &&
+    view.data.view.period !== "past"
+      ? cartTargetsOf(view.data.view.list, view.data.cartMarks)
       : null;
 
   // 쿠팡 안에서 화면을 옮겨 다시 붙었을 때 보던 스크롤 위치로 (20.2). 처음 그린 목록에서 한 번만.
@@ -94,6 +119,28 @@ export function ShoppingPanel({
   useEffect(() => {
     if (view.kind === "ready" && !view.stale) setStaleDismissed(false);
   }, [view]);
+
+  // 끝나면 담은 표시(✓ 담음)를 보이려고 목록을 다시 읽는다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 끝나는 순간에만 다시 읽는다
+  useEffect(() => {
+    if (cartFinished) panel.reload();
+  }, [cartFinished]);
+
+  /** 다른 동작(품목 누르기, 주 넘기기)을 하면 결과 상자와 확인 상자는 닫힌다 (20.13-3) */
+  function leaveCart() {
+    setConfirming(false);
+    if (cartFinished) closeCartRun();
+  }
+
+  async function startCart(weekStart: string) {
+    const reply = await startCartRun(
+      weekStart,
+      cartTargets?.targets.map((target) => target.ingredientId) ?? [],
+    );
+    setConfirming(false);
+    // 그사이 목록이 바뀌었다 (다른 탭에서 담음, 앱에서 체크 등): 다시 읽고 다시 누르게 한다
+    if (reply.kind === "changed") panel.reload();
+  }
 
   function onScroll() {
     if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
@@ -124,11 +171,39 @@ export function ShoppingPanel({
       <PanelHead onCollapse={onCollapse} collapseRef={collapseRef} />
       <WeekRow
         line={week.line}
-        onPrevious={() => panel.moveWeek(week.weekStart, -7)}
-        onNext={() => panel.moveWeek(week.weekStart, 7)}
+        disabled={cartBusy}
+        onPrevious={() => {
+          leaveCart();
+          panel.moveWeek(week.weekStart, -7);
+        }}
+        onNext={() => {
+          leaveCart();
+          panel.moveWeek(week.weekStart, 7);
+        }}
       />
       {summary !== null ? (
         <p className="counts">{formatCounts(summary)}</p>
+      ) : null}
+      {cartRun !== null && cartBusy ? (
+        <CartProgress run={cartRun} onStop={stopCartRun} />
+      ) : cartRun !== null && cartFinished ? (
+        <CartResult
+          run={cartRun}
+          canRetry={(cartTargets?.targets.length ?? 0) > 0}
+          onOpenCart={openCart}
+          onRetry={() => setConfirming(true)}
+          onClose={leaveCart}
+        />
+      ) : cartTargets !== null ? (
+        <CartAllButton
+          count={cartTargets.targets.length}
+          emptyReason={
+            cartTargets.targets.length === 0
+              ? cartEmptyReason(cartTargets.excluded)
+              : null
+          }
+          onPress={() => setConfirming(true)}
+        />
       ) : null}
       {view.kind === "ready" && view.stale && !staleDismissed ? (
         <StaleNotice
@@ -167,17 +242,32 @@ export function ShoppingPanel({
             body="앱에서 식단을 확정하면 장보기 목록이 만들어집니다."
           />
         ) : null}
-        {summary !== null && view.kind === "ready" ? (
+        {confirming &&
+        !cartBusy &&
+        cartTargets !== null &&
+        view.kind === "ready" ? (
+          <CartConfirm
+            targets={cartTargets}
+            onCancel={() => setConfirming(false)}
+            onStart={() => startCart(view.data.view.weekStart)}
+          />
+        ) : summary !== null && view.kind === "ready" ? (
           <ItemActionsContext.Provider
             value={{
               weekStart: view.data.view.weekStart,
               opened: view.data.opened,
+              cartMarks: view.data.cartMarks,
+              busy: cartBusy,
               active: activeRow,
               setActive: setActiveRow,
-              openItem: (ingredientId) =>
-                panel.openItem(view.data.view.weekStart, ingredientId),
-              openSearch: (ingredientId) =>
-                panel.openSearch(view.data.view.weekStart, ingredientId),
+              openItem: (ingredientId) => {
+                leaveCart();
+                panel.openItem(view.data.view.weekStart, ingredientId);
+              },
+              openSearch: (ingredientId) => {
+                leaveCart();
+                panel.openSearch(view.data.view.weekStart, ingredientId);
+              },
               saveProduct: (ingredientId, unitAmount) =>
                 panel.saveProduct(
                   view.data.view.weekStart,
