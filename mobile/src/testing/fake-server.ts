@@ -5,6 +5,7 @@
 
 import { parseCarbFatStandardInput } from "../../../domain/carb-fat-standard.ts";
 import { weekDates, weekStartOf } from "../../../domain/date.ts";
+import { parseDislikedIngredientsInput } from "../../../domain/disliked-ingredients.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../../domain/rating-reminder.ts";
 import type { Slot } from "../../../domain/recipe.ts";
@@ -84,6 +85,8 @@ export type FakeServer = {
   savedSettingsBodies: unknown[];
   /** 받은 탄수·지방 참고값 저장 본문 */
   savedCarbFatBodies: unknown[];
+  /** 받은 싫어하는 재료 저장 본문 */
+  savedDislikedBodies: unknown[];
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
   failCarbFatWrite: boolean;
   calls: string[];
@@ -132,6 +135,7 @@ export function createFakeServer(today: string): FakeServer {
     failStaples: false,
     savedSettingsBodies: [],
     savedCarbFatBodies: [],
+    savedDislikedBodies: [],
     failCarbFatWrite: false,
     calls: [],
   };
@@ -353,6 +357,14 @@ function write(
     }
     server.settings = { ...server.settings, ...parsed.standard };
     return { ok: true, ...parsed.standard };
+  }
+  if (method === "PUT" && path === "/api/settings/disliked-ingredients") {
+    const input: unknown = JSON.parse(String(body));
+    server.savedDislikedBodies.push(input);
+    const parsed = parseDislikedIngredientsInput(input);
+    if (!parsed.ok) return parsed;
+    server.settings = { ...server.settings, dislikedIngredients: parsed.text };
+    return { ok: true, dislikedIngredients: parsed.text };
   }
   const staple = /^\/api\/staples\/(\d+)$/.exec(path);
   if (method === "PUT" && staple !== null) {

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
+import { useSettings } from "../settings/settings-requests";
 import { haptic, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { LoadError } from "../ui/load-error";
@@ -66,6 +67,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const recipeId = props.mode === "edit" ? props.recipeId : null;
   const ingredientsQuery = useFormIngredients(props.mode === "add");
   const editQuery = useRecipeEdit(recipeId);
+  // 싫어하는 재료 문장은 폼을 열 때 읽는다. 읽지 못하면 꼬리말을 두지 않는다 (막지 않고 오류 문구도 없다, 13.8)
+  const settingsQuery = useSettings();
 
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const [initial, setInitial] = useState<string | null>(null);
@@ -300,6 +303,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           }}
           onSectionLayout={(key, y) => sectionY.current.set(key, y)}
           carbFatEstimated={carbFatEstimated}
+          dislikedIngredients={settingsQuery.data?.dislikedIngredients ?? null}
           notice={
             notice === null ? null : (
               <View style={styles.notice}>

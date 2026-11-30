@@ -7,6 +7,7 @@ import type {
   StapleSettingsSuccess,
 } from "../../../domain/api-responses.ts";
 import type { SaveCarbFatStandardResult } from "../../../domain/carb-fat-standard.ts";
+import type { SaveDislikedIngredientsResult } from "../../../domain/disliked-ingredients.ts";
 import type { Settings, SettingsView } from "../../../domain/settings.ts";
 import type { SaveSettingsResult } from "../../../domain/settings-input.ts";
 import type {
@@ -74,6 +75,22 @@ export function saveCarbFatStandard(input: {
   return requestApi("/api/settings/nutrition-extra", {
     method: "PUT",
     body: input,
+    rejectionReasons: ["invalid_input"],
+  });
+}
+
+/** 싫어하는 재료 문장 저장 (`PUT /api/settings/disliked-ingredients`, 13.6). 앞뒤 빈칸은 서버가 뗀다 */
+export function saveDislikedIngredients(
+  text: string,
+): Promise<
+  ApiResult<
+    Success<SaveDislikedIngredientsResult>,
+    Refusal<SaveDislikedIngredientsResult>
+  >
+> {
+  return requestApi("/api/settings/disliked-ingredients", {
+    method: "PUT",
+    body: { text },
     rejectionReasons: ["invalid_input"],
   });
 }

@@ -597,3 +597,45 @@ describe("design-v2 5.3 입력 거절 때 맨 위 오류 칸으로", () => {
     focusSpy.mockRestore();
   });
 });
+
+describe("F2-21 싫어하는 재료 (design-v2 13.6, 13.8)", () => {
+  const SEED =
+    "김치·양파·마늘·김을 제외한 대부분의 채소. (숙주는 기존 플랜에서 차돌박이 볶음용으로 써 왔으므로 예외)";
+  const disliked = () => screen.getByLabelText("싫어하는 재료");
+
+  it("1번: 시드 문장이 보이고 꼬리말이 있다. 비워도 저장된다", async () => {
+    useServer();
+    server.settings = { ...server.settings, dislikedIngredients: SEED };
+    await openSettings();
+    expect(disliked()).toHaveDisplayValue(SEED);
+    expect(
+      screen.getByText(/일요일 자동 초안은 이 문장에 걸리는 레시피를 빼고/),
+    ).toBeOnTheScreen();
+
+    await fireEvent.changeText(disliked(), "");
+    await save();
+
+    await screen.findByText("저장했습니다.");
+    expect(server.savedDislikedBodies).toEqual([{ text: "" }]);
+    expect(server.settings.dislikedIngredients).toBe("");
+  });
+
+  it("4번: 500자는 저장되고 501자는 칸 아래 문구와 함께 입력이 남는다", async () => {
+    useServer();
+    await openSettings();
+    const ok = "가".repeat(500);
+    await fireEvent.changeText(disliked(), ok);
+    await save();
+    await screen.findByText("저장했습니다.");
+    expect(server.settings.dislikedIngredients).toBe(ok);
+
+    const tooLong = "나".repeat(501);
+    await fireEvent.changeText(disliked(), tooLong);
+    await save();
+
+    await screen.findByText("500자까지 입력할 수 있습니다.");
+    expect(screen.getByText("입력을 확인해 주세요.")).toBeOnTheScreen();
+    expect(disliked()).toHaveDisplayValue(tooLong);
+    expect(server.settings.dislikedIngredients).toBe(ok);
+  });
+});

@@ -214,11 +214,7 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     // 탄수화물·지방 칸은 비어 있고 값 없음 안내 (F2-20, 13.4) / 7번: 싫어하는 재료 안내
     expect(formField("탄수화물").props.value).toBe("");
     expect(formField("탄수화물").props.placeholder).toBe("값 없음");
-    expect(
-      screen.getByText(
-        "김치·양파·마늘·김·숙주를 뺀 채소는 싫어하는 재료입니다. 넣어도 저장은 됩니다.",
-      ),
-    ).toBeOnTheScreen();
+    expect(screen.queryByText(/싫어하는 재료입니다/)).toBeNull();
 
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
@@ -561,5 +557,29 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
       screen.getByText("입력을 확인해 주세요. 고칠 곳이 2곳 있습니다."),
     ).toBeOnTheScreen();
     expect(server.recipes.find((recipe) => recipe.id === 21)?.carbG).toBeNull();
+  });
+});
+
+describe("F2-21 2·4번 레시피 폼의 싫어하는 재료 안내 (design-v2 13.8)", () => {
+  it("설정의 문장이 재료 추가 칸 꼬리말에 그대로 보이고, 오이를 넣어도 저장은 막히지 않는다", async () => {
+    useServer();
+    server.settings = { ...server.settings, dislikedIngredients: "오이, 가지" };
+    await openList();
+    await act(async () => router.push("/recipes/new"));
+    await screen.findByRole("button", { name: "막대 저장" });
+
+    expect(
+      await screen.findByText(
+        "싫어하는 재료: 오이, 가지\n넣어도 저장은 됩니다.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("문장이 비어 있거나 읽지 못하면 꼬리말이 없다", async () => {
+    useServer();
+    server.settings = { ...server.settings, dislikedIngredients: "" };
+    await openEdit(11);
+    expect(screen.queryByText(/^싫어하는 재료:/)).toBeNull();
+    expect(screen.queryByText(/넣어도 저장은 됩니다/)).toBeNull();
   });
 });

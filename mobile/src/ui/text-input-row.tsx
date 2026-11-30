@@ -1,6 +1,7 @@
 import { StyleSheet, TextInput, View } from "react-native";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { KeyboardDoneAccessory } from "./keyboard-done-accessory";
 import { SfSymbol } from "./sf-symbol";
 
 type TextInputRowProps = {
@@ -13,6 +14,11 @@ type TextInputRowProps = {
   editable?: boolean;
   invalid?: boolean;
   autoFocus?: boolean;
+  /**
+   * 줄 바꿈 키가 줄을 바꾸는 여러 줄 칸 (싫어하는 재료, 13.6): 최소 높이 3줄(88), 키보드 위 완료 막대.
+   * 값은 이 칸의 완료 막대 id (화면 안에서 칸마다 달라야 한다)
+   */
+  lineBreaksDoneBarId?: string;
   testID?: string;
 };
 
@@ -30,11 +36,13 @@ export function TextInputRow({
   editable = true,
   invalid = false,
   autoFocus = false,
+  lineBreaksDoneBarId,
   testID,
 }: TextInputRowProps) {
   const colors = useColors();
+  const lineBreaks = lineBreaksDoneBarId !== undefined;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, lineBreaks && styles.rowTop]}>
       <TextInput
         accessibilityLabel={accessibilityLabel}
         placeholder={placeholder}
@@ -44,13 +52,18 @@ export function TextInputRow({
         maxLength={maxLength}
         editable={editable}
         autoFocus={autoFocus}
-        // 긴 글자는 말줄임 없이 줄을 바꾼다 (1.5). 줄 바꿈 키는 입력을 끝낸다
+        // 긴 글자는 말줄임 없이 줄을 바꾼다 (1.5). 줄 바꿈 키는 입력을 끝낸다 (여러 줄 칸이면 줄을 바꾼다)
         multiline
-        submitBehavior="blurAndSubmit"
-        returnKeyType="done"
+        submitBehavior={lineBreaks ? "newline" : "blurAndSubmit"}
+        returnKeyType={lineBreaks ? "default" : "done"}
+        inputAccessoryViewID={lineBreaksDoneBarId}
         scrollEnabled={false}
         testID={testID}
-        style={[styles.input, { color: colors.ink }]}
+        style={[
+          styles.input,
+          lineBreaks && styles.threeLines,
+          { color: colors.ink },
+        ]}
       />
       {invalid && (
         <SfSymbol
@@ -58,6 +71,9 @@ export function TextInputRow({
           textStyle="body"
           color={colors.danger}
         />
+      )}
+      {lineBreaksDoneBarId !== undefined && (
+        <KeyboardDoneAccessory nativeID={lineBreaksDoneBarId} />
       )}
     </View>
   );
@@ -70,6 +86,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
     paddingHorizontal: space.md,
+  },
+  rowTop: { alignItems: "flex-start" },
+  // 칸 전체가 입력: 3줄(22 × 3) + 위아래 (44 − 22) = 88 (13.6)
+  threeLines: {
+    minHeight: font.body.lineHeight * 3 + (size.row - font.body.lineHeight),
+    paddingVertical: (size.row - font.body.lineHeight) / 2,
+    textAlignVertical: "top",
   },
   input: { ...font.body, flex: 1, paddingVertical: space.sm - space.xxs },
 });

@@ -8,6 +8,7 @@ import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { CarbFatGroup } from "./carb-fat-group";
 import { CheatGroup } from "./cheat-group";
+import { DislikedGroup } from "./disliked-group";
 import { NutritionGroup } from "./nutrition-group";
 import {
   draftFromSettings,
@@ -25,6 +26,7 @@ import { INVALID, SAVED } from "./settings-messages";
 import {
   SETTINGS_QUERY_KEY,
   saveCarbFatStandard,
+  saveDislikedIngredients,
   saveSettings,
 } from "./settings-requests";
 
@@ -47,19 +49,17 @@ type GroupOutcome =
   | { group: SaveGroup; kind: "unexpected" };
 
 const SETTINGS_WRITE_KEY = ["settings-write"] as const;
-const ALL_GROUPS: readonly SaveGroup[] = ["standard", "carbFat"];
+const ALL_GROUPS: readonly SaveGroup[] = ["standard", "carbFat", "disliked"];
 
 /** 칸이 놓인 묶음 (스크롤 자리) */
-const SECTION_OF: Record<
-  SettingsErrorField,
-  "nutrition" | "carbFat" | "cheat"
-> = {
+const SECTION_OF: Record<SettingsErrorField, string> = {
   dailyKcal: "nutrition",
   dailyProteinG: "nutrition",
   dailyCarbG: "carbFat",
   dailyFatG: "carbFat",
   cheatWeekday: "cheat",
   cheatSlot: "cheat",
+  dislikedIngredients: "disliked",
 };
 
 async function saveGroup(
@@ -81,6 +81,26 @@ async function saveGroup(
       ? { group, kind: "rejected", errors: outcome.body.errors }
       : { group, kind: "unexpected" };
   }
+  if (group === "disliked") {
+    const outcome = await saveDislikedIngredients(draft.dislikedIngredients);
+    if (outcome.kind === "success") {
+      return {
+        group,
+        kind: "saved",
+        settings: { dislikedIngredients: outcome.body.dislikedIngredients },
+      };
+    }
+    return outcome.kind === "rejected"
+      ? {
+          group,
+          kind: "rejected",
+          errors: outcome.body.errors.map(({ code }) => ({
+            field: "dislikedIngredients" as const,
+            code,
+          })),
+        }
+      : { group, kind: "unexpected" };
+  }
   const { dailyCarbG, dailyFatG } = draft;
   const outcome = await saveCarbFatStandard({ dailyCarbG, dailyFatG });
   if (outcome.kind === "success") {
@@ -99,8 +119,8 @@ async function saveGroup(
 }
 
 /**
- * 설정의 저장 단추가 맡는 부분 (docs/design-v2.md 5.1~5.3, 13.5, 13.7): 하루 영양 기준, 탄수화물·지방 참고값, 치팅밀,
- * 안내 상자, 저장 단추와 그 알림 줄.
+ * 설정의 저장 단추가 맡는 부분 (docs/design-v2.md 5.1~5.3, 13.5~13.7): 하루 영양 기준, 탄수화물·지방 참고값, 치팅밀,
+ * 싫어하는 재료, 안내 상자, 저장 단추와 그 알림 줄.
  * - 저장 단추를 눌러야 저장된다. 바뀐 묶음의 API만 부르고(여럿이면 함께), 바뀐 것이 없으면 요청 없이 완료로 본다 (13.7).
  * - 일부만 성공하면 성공한 묶음은 "저장한 값"이 되고, 실패한 묶음의 입력은 남는다. 다시 누르면 남은 묶음만 보낸다.
  * - 입력이 거절되면 맨 위 오류 칸이 보이게 스크롤하고 VoiceOver 포커스를 그 칸의 오류 줄로 옮긴다 (5.3).
@@ -246,6 +266,14 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
       </View>
       <View onLayout={layout("cheat")}>
         <CheatGroup
+          draft={draft}
+          errors={errors}
+          focus={focus}
+          onChange={change}
+        />
+      </View>
+      <View onLayout={layout("disliked")}>
+        <DislikedGroup
           draft={draft}
           errors={errors}
           focus={focus}

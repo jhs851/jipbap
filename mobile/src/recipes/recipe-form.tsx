@@ -40,6 +40,8 @@ type RecipeFormProps = {
   onAddLine: () => void;
   /** 덩어리마다 위치(내용 맨 위에서 잰 y)를 알린다. 오류 칸·새 재료 묶음으로 스크롤하는 데 쓴다 */
   onSectionLayout: (key: string, y: number) => void;
+  /** 설정의 싫어하는 재료 문장 (재료 추가 칸 꼬리말, 13.8). 읽지 못했거나 비었으면 꼬리말 없음 */
+  dislikedIngredients: string | null;
   /** 탄수화물·지방 추정 표시를 보일지 (수정 폼, 불러온 값 그대로일 때만. 13.4) */
   carbFatEstimated: boolean;
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
@@ -61,6 +63,7 @@ export function RecipeForm({
   onAddLine,
   onSectionLayout,
   carbFatEstimated,
+  dislikedIngredients,
   activeGroup,
   notice,
 }: RecipeFormProps) {
@@ -188,7 +191,13 @@ export function RecipeForm({
       ))}
 
       <View onLayout={layout("ingredients")}>
-        <FormGroup footer="김치·양파·마늘·김·숙주를 뺀 채소는 싫어하는 재료입니다. 넣어도 저장은 됩니다.">
+        <FormGroup
+          footer={
+            dislikedIngredients === null || dislikedIngredients.trim() === ""
+              ? undefined
+              : `싫어하는 재료: ${dislikedIngredients}\n넣어도 저장은 됩니다.`
+          }
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="재료 추가"
