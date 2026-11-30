@@ -36,6 +36,25 @@
       ]
     },
     {
+      "text": "두부 영양 알려줘",
+      "turns": [
+        [
+          {
+            "name": "read_ingredient_nutrition",
+            "input": { "ingredientName": "두부", "amount": null }
+          }
+        ],
+        [
+          {
+            "name": "answer_question",
+            "input": {
+              "text": "두부는 1모당 295 kcal, 단백질 25 g, 탄수화물 9.8 g, 지방 17 g이에요."
+            }
+          }
+        ]
+      ]
+    },
+    {
       "text": "AI 실패 흉내",
       "fail": true
     }

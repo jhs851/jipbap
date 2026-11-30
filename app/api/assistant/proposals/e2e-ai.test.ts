@@ -73,6 +73,16 @@ describe("E2E 서버의 가짜 AI (route)", () => {
     expect(realModel).not.toHaveBeenCalled();
   });
 
+  it("재료 영양 대본(두부 영양 알려줘)은 읽기 도구를 실제로 돌리고 답 검사를 통과한 답이 온다", async () => {
+    const response = await send("두부 영양 알려줘");
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.proposal.answer).toBe(
+      "두부는 1모당 295 kcal, 단백질 25 g, 탄수화물 9.8 g, 지방 17 g이에요.",
+    );
+    expect(realModel).not.toHaveBeenCalled();
+  });
+
   it("DB가 E2E 로컬 DB가 아니면 켜지지 않고 500이다 (실제 AI로 가지 않는다)", async () => {
     vi.stubEnv(
       "DATABASE_URL",
