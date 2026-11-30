@@ -285,9 +285,6 @@ export type UpdateRecipeResult =
   | RecipeInputRefusal
   | { ok: false; reason: "not_found" | "slot_locked" };
 
-/** 비활성화·다시 활성화(setRecipeActive)의 입력. */
-export type SetRecipeActiveInput = { recipeId: number; isActive: boolean };
-
 /**
  * 비활성화·다시 활성화(setRecipeActive)의 결과.
  * - invalid_input: isActive가 참/거짓이 아니다

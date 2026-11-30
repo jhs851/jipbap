@@ -4,10 +4,7 @@ import {
   getRecipeFormIngredients,
   updateRecipe,
 } from "../../../../../data/recipes.ts";
-import {
-  getShoppingListView,
-  getShoppingListViewForApp,
-} from "../../../../../data/shopping-list.ts";
+import { getShoppingListViewForApp } from "../../../../../data/shopping-list.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
@@ -150,7 +147,7 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
     );
   });
 
-  it("view 전체가 getShoppingListViewForApp의 결과와 같고, 웹 장보기 화면의 값(getShoppingListView)과는 g 단위 품목의 쿠팡 주소만 다르다 (B2-25)", async () => {
+  it("view 전체가 getShoppingListViewForApp의 결과와 같다 (B2-25)", async () => {
     await test.insertWeekPlan({
       weekStart: THIS_WEEK,
       status: "confirmed",
@@ -161,20 +158,8 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
     const app = await getShoppingListViewForApp(THIS_WEEK, test.db, {
       today: TODAY,
     });
-    const web = await getShoppingListView(THIS_WEEK, test.db, {
-      today: TODAY,
-    });
 
     expect(body).toEqual({ ok: true, view: JSON.parse(JSON.stringify(app)) });
-    const withoutGramLinks = (view: typeof web) =>
-      view.list?.categories.flatMap((group) =>
-        group.items.map((item) =>
-          item.kind === "quantity" && item.unit === "g"
-            ? { ...item, coupangUrl: "(무게가 붙는 주소)" }
-            : item,
-        ),
-      );
-    expect(withoutGramLinks(app)).toEqual(withoutGramLinks(web));
   });
 });
 
@@ -276,7 +261,7 @@ function queryOf(item: ShoppingItemView): string | null {
   return new URL(item.coupangUrl).searchParams.get("q");
 }
 
-describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~6번, v2 Q54~Q57)", () => {
+describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~5번, v2 Q54~Q56. 6번 웹 v1 링크는 웹 화면과 함께 걷어냈다, B2-24)", () => {
   it("2번: 목살 510 g이 필요한 확정 식단(v1 B-15 1번)이면 목살 검색어가 '돼지 목살 구이용 500g'이다", async () => {
     await test.insertWeekPlan({
       weekStart: THIS_WEEK,
@@ -389,25 +374,6 @@ describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~6번, v2 Q54~Q57
 
     expect(breast).toMatchObject({ kind: "quantity", neededAmount: 540 });
     expect(queryOf(breast)).toBe("닭가슴살 1kg");
-  });
-
-  it("6번 (Q57): 웹 장보기 화면의 값(getShoppingListView)은 v1 그대로 '돼지 목살 구이용'이다", async () => {
-    await test.insertWeekPlan({
-      weekStart: THIS_WEEK,
-      status: "confirmed",
-      days: B15_DAYS,
-    });
-
-    const web = await getShoppingListView(THIS_WEEK, test.db, {
-      today: TODAY,
-    });
-    const pork = web.list?.categories
-      .flatMap((group) => group.items)
-      .find((item) => item.name === "목살");
-
-    expect(new URL(pork?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "돼지 목살 구이용",
-    );
   });
 });
 

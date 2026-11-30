@@ -18,20 +18,20 @@ describe("B-21 1번: 오늘 고정 값을 주면 서버의 오늘이 그 날짜�
     expect(readFixedToday({ E2E_TODAY: "  " }, undefined)).toBeNull();
   });
 
-  it("고정이 켜져 있을 때는 쿠키 e2e-today의 날짜가 먼저 쓰인다 (테스트 도중에 날짜를 바꿀 때)", () => {
+  it("고정이 켜져 있을 때는 요청에 실린 날짜(머리글 X-E2E-Today)가 먼저 쓰인다 (테스트 도중에 날짜를 바꿀 때)", () => {
     const env = { E2E_TODAY: "2026-12-02" };
     expect(readFixedToday(env, "2026-12-03")).toBe("2026-12-03");
     expect(readFixedToday(env, undefined)).toBe("2026-12-02");
   });
 
-  it("쿠키의 값이 날짜가 아니면 무시하고 환경 변수의 날짜를 쓴다", () => {
+  it("요청에 실린 값이 날짜가 아니면 무시하고 환경 변수의 날짜를 쓴다", () => {
     const env = { E2E_TODAY: "2026-12-02" };
-    for (const cookie of ["abc", "", "2026-13-45", "2026-12-3"]) {
-      expect(readFixedToday(env, cookie), cookie).toBe("2026-12-02");
+    for (const value of ["abc", "", "2026-13-45", "2026-12-3"]) {
+      expect(readFixedToday(env, value), value).toBe("2026-12-02");
     }
   });
 
-  it("고정이 꺼져 있으면 쿠키만으로는 날짜가 바뀌지 않는다", () => {
+  it("고정이 꺼져 있으면 요청에 실린 값만으로는 날짜가 바뀌지 않는다", () => {
     expect(readFixedToday({}, "2026-12-03")).toBeNull();
     expect(isTodayFixed({})).toBe(false);
   });
@@ -52,7 +52,7 @@ describe("B-21 2번: Vercel에서 도는 배포본은 오늘 고정 값을 읽�
     expect(readFixedToday(env, undefined)).toBeNull();
   });
 
-  it("쿠키도 읽지 않는다", () => {
+  it("요청에 실린 값도 읽지 않는다", () => {
     expect(
       readFixedToday({ E2E_TODAY: "2026-12-06", VERCEL: "1" }, "2026-12-03"),
     ).toBeNull();
@@ -83,12 +83,23 @@ describe("서버의 getToday는 고정 값과 한국 시간 계산만 쓴다", (
       resolve(process.cwd(), "data/today.ts"),
       "utf8",
     );
-    expect(source).toContain("readFixedToday(process.env, cookie)");
+    expect(source).toContain(
+      "return readFixedToday(process.env, undefined) ?? todayInKorea(new Date());",
+    );
     expect(source).toContain("return todayInKorea(new Date());");
     expect(source).toContain("await io();");
   });
 
-  it("앱용 API의 getTodayForApi는 쿠키 대신 머리글 X-E2E-Today를 같은 readFixedToday로 읽는다 (B2-01 4번)", () => {
+  it("B2-24: 웹 화면의 쿠키 e2e-today를 더는 읽지 않는다", () => {
+    const source = readFileSync(
+      resolve(process.cwd(), "data/today.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("cookies()");
+    expect(source).not.toContain("next/headers");
+  });
+
+  it("앱용 API의 getTodayForApi는 머리글 X-E2E-Today를 같은 readFixedToday로 읽는다 (B2-01 4번)", () => {
     const source = readFileSync(
       resolve(process.cwd(), "data/today.ts"),
       "utf8",

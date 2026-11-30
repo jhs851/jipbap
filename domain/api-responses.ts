@@ -173,7 +173,8 @@ export type ReleaseMealOutResponse =
 
 /**
  * `GET /api/weeks/{weekStart}/shopping-list`의 성공 본문 (B2-06, 5.1).
- * view는 웹 장보기 화면이 쓰는 v1 getShoppingListView의 결과 그대로다. 확정된 식단이 없으면 view.list가 null이다.
+ * view는 data/shopping-list.ts의 getShoppingListViewForApp 결과 그대로다 (g 단위 품목의 쿠팡 검색어에 무게가 붙는다, B2-25).
+ * 확정된 식단이 없으면 view.list가 null이다.
  */
 export type ShoppingListSuccess = ViewSuccess<ShoppingListView>;
 

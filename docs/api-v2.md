@@ -102,7 +102,7 @@ Chrome ──┘    (Vercel)         └─ app/**/actions.ts (v1 서버 액션,
 | 식단 | `saveMealSwap` | `PUT /api/meals/{date}/{slot}/recipe` | 4.4 |
 | 식단 | `saveMealOut` | `PUT /api/meals/{date}/{slot}/out` | 4.5 |
 | 식단 | `releaseMealOut` | `DELETE /api/meals/{date}/{slot}/out` | 4.6 |
-| 장보기 | `getShoppingListView` | `GET /api/weeks/{weekStart}/shopping-list` | 5.1 |
+| 장보기 | `getShoppingListViewForApp` (v1 `getShoppingListView`는 B2-24에서 걷어냄) | `GET /api/weeks/{weekStart}/shopping-list` | 5.1 |
 | 장보기 | `saveShoppingCheck` | `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` | 5.2 |
 | 레시피 | `getRecipeListView` | `GET /api/recipes` | 5.3 |
 | 레시피 | `getRecipeFormIngredients` | `GET /api/ingredients` | 5.3 |
@@ -213,7 +213,7 @@ type WeekPlanResponse =
 ```
 
 - 순서: `runApi` → `isWeekStart(weekStart)`(아니면 400 `invalid_input`) → `getTodayForApi(request)` → `getWeekPlanView(weekStart, 앱 DB, { today })` → `apiJson`. 본문이 없는 GET이라 `readJsonObjectBody`는 부르지 않는다.
-- **오늘은 앱용 API의 오늘이다.** Route Handler가 `getTodayForApi`의 값을 `overrides.today`로 넘긴다. 넘기지 않으면 `getWeekPlanView`가 웹용 `getToday()`(쿠키)를 읽어 `X-E2E-Today`가 걸리지 않는다 (7.2). `view.today`, `view.period`, `view.weeksFromToday`, 칸의 `locked: "past_week"`가 이 오늘로 정해진다.
+- **오늘은 앱용 API의 오늘이다.** Route Handler가 `getTodayForApi`의 값을 `overrides.today`로 넘긴다. 넘기지 않으면 `getWeekPlanView`가 요청을 모르는 `getToday()`를 읽어 `X-E2E-Today`가 걸리지 않는다 (7.2). `view.today`, `view.period`, `view.weeksFromToday`, 칸의 `locked: "past_week"`가 이 오늘로 정해진다.
 - 식단이 없는 주는 `view.plan === null`이다 (B2-02 3번. 오류가 아니다). `weekStart`, `today`, `period`, `weeksFromToday`, `standard`는 그때도 온다.
 - **(B2-15 9·10번에서 더함) `plan.dislikedNotExcluded`**: `"judge_failed" | "too_few_recipes" | null`. 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어졌으면 그 이유다(10.4). 앱은 초안 화면에서 "싫어하는 재료를 빼지 못함"을 알린다 (D2-08 4번). 손으로 새로 짠 식단과 그 밖의 식단은 `null`이다.
 - 하루 판정(`verdict`: 합계 `kcal`·`proteinG`, `status` `met | missed | excluded`, `reasons` `kcal_low | kcal_high | protein_low`의 배열), 21칸의 `kind`(`recipe | cheat | eat_out | skip`), 레시피 칸의 `recipe`(`id`, `name`, `kcal`, `proteinG`)와 `swapCandidates`, 칸의 `locked`(`past_week | cheat_cell | null`), 주의 `plan.status`(`draft | confirmed`), `period`(`past | current | future`)가 모두 온다 (B2-02 1·2·4번). 레시피가 아닌 칸은 `recipe: null`이다.
@@ -457,11 +457,11 @@ DELETE /api/remembered-meals/2026-12-11/lunch
 **구현됨 (B2-06).** 코드: `app/api/weeks/[weekStart]/shopping-list/route.ts`. 응답 타입 `ShoppingListSuccess`·`ShoppingListResponse`.
 
 - 순서: `runApi` → `isWeekStart`(아니면 400 `invalid_input`) → `getTodayForApi` → `getShoppingListViewForApp(weekStart, 앱 DB, { today })` → `apiJson({ ok: true, view })`.
-- **(B2-25에서 바꿈) 쿠팡 검색어에 무게가 붙는다.** `getShoppingListViewForApp`은 웹 장보기 화면의 `getShoppingListView`와 같고, **g 단위 일반 품목의 `coupangUrl` 검색어 끝에만** 판매 단계 무게를 붙인다 (`domain/coupang-weight.ts`, v2 Q54~Q57).
+- **(B2-25에서 바꿈) 쿠팡 검색어에 무게가 붙는다.** `getShoppingListViewForApp`은 v1 웹 장보기 화면의 `getShoppingListView`와 같고, **g 단위 일반 품목의 `coupangUrl` 검색어 끝에만** 판매 단계 무게를 붙인다 (`domain/coupang-weight.ts`, v2 Q54~Q57).
   - 단계: 300g·500g·1kg 중 필요량의 90% 이상인 가장 작은 단계. 1 kg을 넘으면 1kg. 예: 150 g·330 g → `300g`, 380 g·510 g → `500g`, 1,050 g·1,400 g → `1kg` (Q54 나, Q55 A).
   - 경계 (B2-25 9번): 50 g → `300g`(가장 작은 단계), 333 g → `300g`(300 ≥ 299.7), 334 g → `500g`(300 < 300.6), 555 g → `500g`, 556 g → `1kg`. 필요량이 0 g이 되는 g 품목(쓰이는 끼니가 모두 외식·스킵)은 목록에 없으므로 무게를 붙일 일이 없다.
   - 붙이지 않는 것: 개·모·봉·쪽·스쿱 품목(계란, 두부, 현미밥, 양파, 마늘, 숙주, 단백질 파우더), 상시 재고(`stock_check`), 저장된 검색어에 이미 무게가 있는 재료(예: `"닭가슴살 1kg"`. 숫자 뒤에 g·kg·그램·킬로가 오면 무게로 본다) (Q56 A).
-  - **웹 장보기 화면의 링크는 v1 그대로다** (Q57 A). 그래서 B2-06 1번의 "웹과 같은 값"은 g 단위 품목의 `coupangUrl`을 뺀 나머지가 같다는 뜻이 됐다. 테스트가 그 둘을 비교한다.
+  - ~~웹 장보기 화면의 링크는 v1 그대로다 (Q57 A).~~ **(B2-24에서 바꿈)** 웹 화면을 걷어내며 무게를 붙이지 않던 `getShoppingListView`도 없앴다. 장보기 읽기는 `getShoppingListViewForApp` 하나이고, 앱 API의 응답은 그대로다.
   - 쿠팡 확장(5.1 위)도 이 API를 쓰므로 같은 검색어가 된다.
 - 모든 끼니가 외식·스킵인 확정 주(치팅 칸은 그대로)는 상시 재고 6개만 `stock_check`로 오고 합산 내역은 비어 있다. 묶음 3개는 빈 묶음도 들어 있다 (B2-06 6번).
 - 과거 주도 읽힌다 (`view.period === "past"`, 보기 전용). `today`·`period`·`weeksFromToday`는 앱용 API의 오늘로 정해진다.
@@ -472,7 +472,6 @@ DELETE /api/remembered-meals/2026-12-11/lunch
     - 그 밖의 단위(개·모·봉·스쿱·쪽): 올림. 예: 계란 21개·15구 → 2, 현미밥 10개·3개 → 4, 두부 1.5모·0.5모 → 3.
     - 언제나 1 이상이다. 필요량(`neededAmount`) 기준이고, 구매량의 묶음(`purchase.packs`)이나 "집에 있음" 체크와는 관계없다 (B2-34 5번).
     - 소수 오차가 없게 필요량과 1개의 양을 1,000배 한 정수로 비교한다.
-  - 웹 장보기 화면의 v1 읽기(`getShoppingListView`)에도 같은 값이 들어 있지만 웹은 쓰지 않는다.
 
 ```
 GET /api/weeks/2026-11-30/shopping-list      (v1 B-15 1번의 확정 식단)
@@ -812,7 +811,7 @@ DELETE /api/ingredients/<목살 id>/coupang-product
 | DB | v1 그대로 `pnpm e2e:db` (PC 안의 PGlite, `127.0.0.1:54329`, 뜰 때마다 마이그레이션 + 시드). 새 DB를 만들지 않는다 |
 | 서버 | v1 그대로 `pnpm build && pnpm start` + `readE2eServerEnv()` + `E2E_TODAY`. 앱용 API도 같은 서버에 있다 |
 | 시작 상태 | v1 `db/e2e/prepare.ts`의 `resetE2eDatabase`·`insertE2eWeekPlan`·`updateE2eSettings`를 앱 테스트도 Node 쪽에서 직접 부른다 (API로 열지 않는다, 2.5) |
-| 테스트 도중 오늘 바꾸기 | v1은 브라우저 쿠키 `e2e-today`다. 앱은 쿠키를 다루기 번거로워서 **머리글 `X-E2E-Today: YYYY-MM-DD`를 같은 조건으로 받는다**: `E2E_TODAY`가 켜져 있을 때만, Vercel에서는 절대 읽지 않는다 (`data/fixed-today.ts`의 조건 그대로). **구현 (B2-01 4번)**: `data/today.ts`의 `getTodayForApi(request)`. 앱용 API는 모두 이 함수로 오늘을 구한다. 머리글 이름은 `FIXED_TODAY_HEADER`. 날짜 모양이 아니면 무시하고 `E2E_TODAY`를 쓴다. 웹 쿠키 경로(`getToday()`)는 그대로다. 앱용 API는 쿠키를 읽지 않는다 |
+| 테스트 도중 오늘 바꾸기 | v1은 브라우저 쿠키 `e2e-today`였다(B2-24에서 웹 화면과 함께 없앰). 앱은 쿠키를 다루기 번거로워서 **머리글 `X-E2E-Today: YYYY-MM-DD`를 같은 조건으로 받는다**: `E2E_TODAY`가 켜져 있을 때만, Vercel에서는 절대 읽지 않는다 (`data/fixed-today.ts`의 조건 그대로). **구현 (B2-01 4번)**: `data/today.ts`의 `getTodayForApi(request)`. 앱용 API는 모두 이 함수로 오늘을 구한다. 머리글 이름은 `FIXED_TODAY_HEADER`. 날짜 모양이 아니면 무시하고 `E2E_TODAY`를 쓴다. (B2-24) 이제 `getToday()`는 쿠키를 읽지 않고 `E2E_TODAY`만 본다 |
 | iOS 시뮬레이터 | 맥의 `127.0.0.1:<앱 서버 포트>`로 바로 닿는다 |
 | 실기기 | 맥의 LAN 주소로 서버에 닿아야 해서 `pnpm start -H 0.0.0.0`이 필요하다. DB(54329)는 서버만 붙으므로 그대로 `127.0.0.1`이다. 같은 와이파이의 다른 기기도 이 서버를 부를 수 있다는 점만 알고 쓴다 (테스트 DB라 잃을 것은 없다) |
 
@@ -820,6 +819,8 @@ DELETE /api/ingredients/<목살 id>/coupang-product
 - 개발용 빌드가 부르는 "개발용 서버"(F2-01 5번)는 로컬 `pnpm dev`(개발용 Supabase DB) 또는 Vercel Preview(개발용 DB, decisions 83행)다. 운영 DB를 쓰는 서버는 운영 빌드만 부른다.
 
 ### 7.3 웹 E2E가 깨지지 않는 이유 (be 공통 조건)
+
+> **B2-24 (2026-12-01)로 끝난 절이다.** v1 웹 화면과 웹 Playwright E2E(`pnpm e2e`)를 걷어냈고(F2-30), `proxy.ts`도 지웠다(옛 웹 주소는 `next.config.ts`의 rewrites가 안내 한 장으로 보낸다). 아래는 이력이다. 지금 B2 티켓 끝의 확인은 `pnpm check`·앱 Maestro·확장 E2E다 (README "E2E 테스트 서버와 잠금").
 
 - 새 코드는 `app/api/` 아래 새 Route Handler와 `data/`·`domain/`의 **새 함수·새 항목**뿐이다. v1 함수의 이름·입력·결과 모양은 바꾸지 않는다. 결과에 항목을 더할 때는 웹 화면이 읽지 않는 항목만 더한다.
 - `proxy.ts`의 `matcher`는 `/recipes/:id`뿐이라 `/api/`를 거치지 않는다. Route Handler는 화면 경로(`page.tsx`)와 다른 자리라 충돌하지 않는다 (Next 문서 "Route Resolution": `app/page.js`와 `app/api/route.js`는 함께 있을 수 있다).
@@ -996,7 +997,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 ```
 
 - **도구는 기존 `domain/`·`data/` 함수의 얇은 포장이다** (decisions 118행). 두 종류로 나눈다:
-  - 읽기 도구: 그 주 식단(`getWeekPlanView`), 장보기(`getShoppingListView`), 레시피 목록, 오늘.
+  - 읽기 도구: 그 주 식단(`getWeekPlanView`), 장보기(`getShoppingListViewForApp`), 레시피 목록, 오늘.
   - 제안 도구: "외식 표시하면", "이 후보로 교체하면", "해제하면" 등. **저장하지 않고** "바뀌는 칸·장보기 변화"만 계산한다 (B2-18 3번). 규칙에 어긋나면 기존 함수의 거절 사유 코드를 그대로 돌려준다 (B2-18 2번). **(B2-18에서 바꿈)** 순수 함수를 따로 적용하지 않고 기존 쓰기 함수를 트랜잭션 안에서 돌린 뒤 되돌린다. 구현과 이유는 10.6.
   - (B2-18에서 정리) 읽기 도구는 B2-30, 설정·레시피 제안 도구는 B2-29, 기억해 둔 일정은 B2-31이 연다. B2-18은 매주 동작 제안 도구 7개만이다.
   - AI에게 "저장" 도구는 없다. 저장은 ②에서 사람이 확인한 뒤에만 일어난다 (Q8).

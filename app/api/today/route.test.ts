@@ -66,7 +66,7 @@ describe("B2-01 4번: 웹 E2E와 같은 방법(B-21)으로 오늘을 고정한�
     });
   });
 
-  it("고정이 켜져 있으면 테스트 도중 머리글 X-E2E-Today로 날짜를 바꿀 수 있다 (웹의 쿠키 e2e-today 자리)", async () => {
+  it("고정이 켜져 있으면 테스트 도중 머리글 X-E2E-Today로 날짜를 바꿀 수 있다", async () => {
     vi.stubEnv("E2E_TODAY", "2026-12-06");
 
     const body = await (

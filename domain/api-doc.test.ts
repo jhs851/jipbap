@@ -203,7 +203,7 @@ describe("B-21 3·7번: docs/api.md에 E2E 준비물이 있다", () => {
   it("서버의 오늘과 브라우저의 시각을 같은 날짜로 맞추는 방법", () => {
     for (const text of [
       "E2E_TODAY",
-      "e2e-today",
+      "X-E2E-Today",
       "page.clock.setFixedTime",
       "Vercel",
     ]) {
@@ -255,7 +255,7 @@ describe("B-16: docs/api.md에 장보기 화면 함수의 이름, 입력, 출력
 
   it("함수 이름과 파일, 출력 타입의 항목", () => {
     for (const text of [
-      "getShoppingListView(weekStart)",
+      "getShoppingListViewForApp(weekStart)",
       "data/shopping-list.ts",
       "domain/shopping-list-view.ts",
       "period: WeekPeriod",
@@ -284,7 +284,7 @@ describe("B-16: docs/api.md에 장보기 화면 함수의 이름, 입력, 출력
 
   it("예시", () => {
     expect(section).toContain(
-      'const view = await getShoppingListView("2026-11-30");',
+      'const view = await getShoppingListViewForApp("2026-11-30");',
     );
   });
 

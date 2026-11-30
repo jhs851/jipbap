@@ -3,7 +3,7 @@ import "server-only";
 /**
  * 장보기 화면의 읽기와 쓰기 (B-16, B-17). 서버 전용이다.
  *
- * - 읽기: getShoppingListView. 합산, 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
+ * - 읽기: getShoppingListViewForApp. 합산, 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
  * - 쓰기: saveShoppingCheck. "집에 있음" 체크와 해제를 저장한다. 과거 주는 거절한다 (L4).
  * - 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다. 앱에서는 둘 다 생략한다.
  */
@@ -101,37 +101,16 @@ export async function loadCheckedIngredientIds(
 }
 
 /**
- * 한 주의 장보기 목록을 화면용으로 불러온다.
+ * 한 주의 장보기 목록을 불러온다. 앱용 API(GET /api/weeks/{weekStart}/shopping-list)와 쿠팡 확장이 쓴다 (B2-25).
+ * g 단위 일반 품목의 쿠팡 검색어에 판매 단계 무게("500g")가 붙는다 (domain/coupang-weight.ts).
  * 확정된 식단이 없는 주(식단이 없거나 초안뿐)는 오류가 아니라 list가 null인 결과다.
- * weekStart는 월요일이어야 한다 (domain/week-to-show.ts의 resolveWeekToShow가 돌려준 값을 넘긴다).
- * 월요일이 아니면 넘긴 쪽의 실수이므로 오류를 던진다.
- */
-export async function getShoppingListView(
-  weekStart: string,
-  db: Database = getDb(),
-  overrides: ShoppingListOverrides = {},
-): Promise<ShoppingListView> {
-  return loadShoppingListView(weekStart, db, overrides, false);
-}
-
-/**
- * 앱용 API(GET /api/weeks/{weekStart}/shopping-list)와 쿠팡 확장이 쓰는 장보기 목록 (B2-25).
- * getShoppingListView와 같고, g 단위 일반 품목의 쿠팡 검색어에 판매 단계 무게("500g")가 붙는다 (domain/coupang-weight.ts).
- * 웹 장보기 화면은 지금처럼 getShoppingListView를 쓴다 (v2 Q57 A).
+ * weekStart는 월요일이어야 한다. 월요일이 아니면 넘긴 쪽의 실수이므로 오류를 던진다.
+ * 무게를 붙이지 않던 웹 장보기 화면용 getShoppingListView는 웹 화면과 함께 걷어냈다 (B2-24, Q48).
  */
 export async function getShoppingListViewForApp(
   weekStart: string,
   db: Database = getDb(),
   overrides: ShoppingListOverrides = {},
-): Promise<ShoppingListView> {
-  return loadShoppingListView(weekStart, db, overrides, true);
-}
-
-async function loadShoppingListView(
-  weekStart: string,
-  db: Database,
-  overrides: ShoppingListOverrides,
-  weightInCoupangQuery: boolean,
 ): Promise<ShoppingListView> {
   if (!isWeekStart(weekStart)) {
     throw new Error(`주의 시작은 월요일 날짜여야 한다: "${weekStart}"`);
@@ -153,7 +132,7 @@ async function loadShoppingListView(
           saved === null
             ? []
             : await loadCheckedIngredientIds(tx, saved.planId),
-        weightInCoupangQuery,
+        weightInCoupangQuery: true,
       });
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

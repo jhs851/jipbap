@@ -5,6 +5,7 @@
 - 같은 날 B-18(레시피 목록·추가·수정·비활성화, 레시피 폼의 재료 목록)을 18장에 더했다.
 - 같은 날 B-23(설정 화면의 상시 재고 품목 추가·해제)을 19장에 더했다.
 - 이 문서는 티켓이 끝날 때마다 늘어난다.
+- **2026-12-01 B2-24 (v2 Q48·Q49): v1 웹 화면을 걷어냈다 (fe F2-30).** 이 문서의 "화면이 쓰는 것", 서버 컴포넌트·서버 액션·`revalidatePath` 이야기는 v1 웹의 이력이다. 지금 앱(iOS)과 쿠팡 확장이 쓰는 것은 [`docs/api-v2.md`](api-v2.md)다. 함께 바뀐 서버 코드: 장보기 읽기 `getShoppingListView`를 없애고 `getShoppingListViewForApp` 하나만 남겼다(17장, 검색어에 무게가 붙는다), 쿠키 `e2e-today`(`FIXED_TODAY_COOKIE`)를 더는 읽지 않는다(15장), 웹 서버 액션만 쓰던 타입 `SetRecipeActiveInput`을 지웠다(18장), 레시피 주소용 `proxy.ts`를 지웠다(옛 웹 주소는 `next.config.ts`의 rewrites가 안내 한 장으로 보낸다).
 - **식단 화면이 쓰는 것**: 주소의 값으로 보여줄 주와 요일을 정하는 `resolveWeekToShow`·`resolveDayToShow`(12장), 한 주를 통째로 받는 `getWeekPlanView`(13장), 쓰기 다섯 가지 `regenerateWeekPlan`·`confirmWeekPlan`·`saveMealSwap`·`saveMealOut`·`releaseMealOut`(13·14장), 설정의 `getSettings`·`saveSettings`(7장). 8장과 10장의 순수 함수는 이 `data/` 함수들이 불러 쓰고, 화면은 그 결과를 받는다.
 - **장보기 화면이 쓰는 것**: 한 주의 목록을 통째로 받는 `getShoppingListView`와 "집에 있음" 체크를 저장하는 `saveShoppingCheck`(17장).
 - **레시피 화면이 쓰는 것**: 읽기 `getRecipeListView`·`getRecipeFormIngredients`·`getRecipeEditView`, 쓰기 `addRecipe`·`updateRecipe`·`setRecipeActive`(18장).
@@ -870,7 +871,9 @@ await releaseMealOut({ date: "2026-12-02", slot: "dinner" });
 
 ## 15. E2E 준비물 (B-21)
 
-Playwright 테스트(`e2e/`)가 쓰는 것이다. 앱 코드는 쓰지 않는다. 사람이 읽을 설명은 README의 "화면 테스트 (E2E)"에 있다.
+E2E 테스트가 쓰는 것이다. 앱 코드는 쓰지 않는다. 사람이 읽을 설명은 README의 "E2E 테스트 서버와 잠금"에 있다.
+
+> **B2-24 이후**: v1 웹 Playwright 테스트(`e2e/f*.e2e.ts`, 루트 `playwright.config.ts`)는 웹 화면과 함께 걷어냈다(F2-30). 아래의 DB·오늘 고정·준비 함수는 그대로이고, 지금은 쿠팡 확장 E2E(`extension/playwright.config.ts`)와 앱 Maestro(`e2e/app-prepare/`)가 쓴다. 아래 `playwright.config.ts` 예시는 v1 웹 설정의 이력이며, 확장 설정이 같은 모양이다. 테스트 도중 날짜를 바꾸는 쿠키 `e2e-today`는 없어졌고, 앱용 API의 머리글 `X-E2E-Today`만 있다 (`docs/api-v2.md` 7.2).
 
 ### E2E가 쓰는 DB
 
@@ -924,23 +927,17 @@ export default defineConfig({
 | 어디 | 방법 |
 |---|---|
 | 서버 | `webServer.env`의 `E2E_TODAY`. `getToday()`와 `getWeekPlanView().today`, 과거 주 판단이 전부 이 날짜를 쓴다. 주지 않으면 실제 한국 날짜다 |
-| 서버, 테스트 도중에 바꿀 때 | 쿠키 `e2e-today`. `E2E_TODAY`가 켜져 있을 때만 읽고, 그 브라우저의 요청에만 환경 변수의 날짜 대신 쓰인다. 날짜 모양이 아니면 무시한다 |
-| 앱용 API(v2), 테스트 도중에 바꿀 때 | 머리글 `X-E2E-Today` (`FIXED_TODAY_HEADER`). 쿠키와 같은 조건(고정이 켜졌을 때만, Vercel에서는 안 읽음)이고 `data/today.ts`의 `getTodayForApi(request)`가 읽는다. `docs/api-v2.md` 7.2 |
+| 앱용 API(v2), 테스트 도중에 바꿀 때 | 머리글 `X-E2E-Today` (`FIXED_TODAY_HEADER`). `E2E_TODAY`가 켜져 있을 때만 읽고(Vercel에서는 안 읽음), 그 요청에만 환경 변수의 날짜 대신 쓰인다. 날짜 모양이 아니면 무시한다. `data/today.ts`의 `getTodayForApi(request)`가 읽는다. `docs/api-v2.md` 7.2. (v1 웹 화면이 쓰던 쿠키 `e2e-today`는 B2-24에서 없앴다) |
 | 브라우저 | Playwright의 시계 고정. `todayInKorea(new Date())`가 같은 날짜를 내게 한다 |
 
 ```ts
-// 한 테스트 안에서 서버와 브라우저를 2026-12-02로 맞춘다
-await context.addCookies([{ name: "e2e-today", value: "2026-12-02", url: baseURL }]);
+// 서버는 E2E_TODAY(예: 2026-12-02)로 띄우고, 브라우저 시계를 같은 날짜로 맞춘다
 await page.clock.setFixedTime(new Date("2026-12-02T12:00:00+09:00"));   // 한국 시간 정오
-
-// "날짜가 바뀐 뒤 돌아옴" (F-12 3번): 둘 다 2026-12-03으로 바꾼다
-await context.addCookies([{ name: "e2e-today", value: "2026-12-03", url: baseURL }]);
-await page.clock.setFixedTime(new Date("2026-12-03T12:00:00+09:00"));
 ```
 
-- 테스트 전체가 한 날짜면 쿠키 없이 `E2E_TODAY`와 브라우저 시계만 맞추면 된다. 브라우저 시각은 자정 근처를 피해 한국 시간 정오로 둔다.
-- 쿠키와 환경 변수의 이름은 `data/fixed-today.ts`의 `FIXED_TODAY_COOKIE`, `FIXED_TODAY_ENV`다. 이 파일은 `server-only`가 아니라서 테스트 파일에서 가져다 쓸 수 있다.
-- **Vercel에서 도는 배포본은 `E2E_TODAY`도 쿠키도 읽지 않는다.** Vercel이 넣어 주는 `VERCEL`, `VERCEL_ENV`, `VERCEL_URL` 가운데 하나라도 있으면 실제 날짜를 쓴다.
+- 브라우저 시각은 자정 근처를 피해 한국 시간 정오로 둔다.
+- 환경 변수와 머리글의 이름은 `data/fixed-today.ts`의 `FIXED_TODAY_ENV`, `FIXED_TODAY_HEADER`다. 이 파일은 `server-only`가 아니라서 테스트 파일에서 가져다 쓸 수 있다.
+- **Vercel에서 도는 배포본은 `E2E_TODAY`도 머리글도 읽지 않는다.** Vercel이 넣어 주는 `VERCEL`, `VERCEL_ENV`, `VERCEL_URL` 가운데 하나라도 있으면 실제 날짜를 쓴다.
 - `E2E_TODAY`의 값이 날짜 모양이 아니면 오늘을 구하는 순간 오류가 난다. 고정한 줄 알고 실제 날짜로 테스트가 도는 일을 막으려는 것이다.
 
 ### 시작 상태 만들기 (B-21 4·7번)
@@ -999,7 +996,7 @@ test("기준 단백질 200 g일 때 해제하면 기준 벗어남 알림", async
 
 ## 16. 장보기 합산 (B-15)
 
-`domain/shopping-list.ts`. 순수 함수라 DB에 접속하지 않는다. **화면이 직접 부를 일은 없다.** 장보기 화면이 부르는 `getShoppingListView`(17장)가 DB에서 입력을 모아 이 함수를 부르고, 구매량·쿠팡 링크·합산 내역·"집에 있음" 체크를 붙여 화면에 준다. 화면이 받는 품목의 모양은 17장의 `ShoppingItemView`다. 이 장의 `ShoppingItem`은 그 뼈대다.
+`domain/shopping-list.ts`. 순수 함수라 DB에 접속하지 않는다. **화면이 직접 부를 일은 없다.** 장보기 읽기 `getShoppingListViewForApp`(17장)이 DB에서 입력을 모아 이 함수를 부르고, 구매량·쿠팡 링크·합산 내역·"집에 있음" 체크를 붙여 화면에 준다. 화면이 받는 품목의 모양은 17장의 `ShoppingItemView`다. 이 장의 `ShoppingItem`은 그 뼈대다.
 
 ### `buildShoppingList(input)`
 
@@ -1065,9 +1062,9 @@ buildShoppingList({ saved: { status: "draft", plan }, ingredients, recipeIngredi
 
 이 장에서 절 번호만 적은 것(3.3, 3.6 등)은 `docs/design.md`의 절이다.
 
-장보기 화면이 부르는 함수는 `getShoppingListView` 하나다 (`data/shopping-list.ts`, 서버 전용). 타입은 `domain/shopping-list-view.ts`, `domain/purchase.ts`, `domain/shopping-breakdown.ts`에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다. 16장의 합산에 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부를 붙여 한 번에 준다. 화면은 이 값을 다시 계산하지 않는다.
+장보기 목록을 주는 함수는 `getShoppingListViewForApp` 하나다 (`data/shopping-list.ts`, 서버 전용). 앱용 API `GET /api/weeks/{weekStart}/shopping-list`(`docs/api-v2.md` 5.1)와 쿠팡 확장이 이 결과를 그대로 받는다. v1 웹 화면이 부르던 `getShoppingListView`(검색어에 무게가 없던 것)는 B2-24에서 웹 화면과 함께 없앴다. 아래의 서버 컴포넌트·`<Suspense>`·서버 액션·`revalidatePath` 이야기는 v1 웹의 이력이다. 타입은 `domain/shopping-list-view.ts`, `domain/purchase.ts`, `domain/shopping-breakdown.ts`에 있어 클라이언트 컴포넌트가 가져다 쓸 수 있다. 16장의 합산에 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부를 붙여 한 번에 준다. 화면은 이 값을 다시 계산하지 않는다.
 
-### `getShoppingListView(weekStart)`
+### `getShoppingListViewForApp(weekStart)`
 
 | | |
 |---|---|
@@ -1130,7 +1127,7 @@ type ShoppingUsage = {
 
 **쿠팡 링크 (`coupangUrl`, B-16 6번)**
 
-- `https://www.coupang.com/np/search?q={검색어}`. 파라미터는 `q` 하나이고 검색어는 URL 인코딩돼 있다. 검색어는 재료마다 DB에 저장된 값이다 (목살 → `돼지 목살 구이용`).
+- `https://www.coupang.com/np/search?q={검색어}`. 파라미터는 `q` 하나이고 검색어는 URL 인코딩돼 있다. 검색어는 재료마다 DB에 저장된 값이고, g 단위 일반 품목에는 판매 단계 무게가 붙는다 (목살 510 g → `돼지 목살 구이용 500g`, B2-25, `domain/coupang-weight.ts`).
 - be는 링크 문자열만 준다. 새 탭으로 여는 것(`target="_blank"`)은 화면이 한다. `rel="noreferrer"`는 요구하지 않는다 (T8).
 - 쿠팡에 요청을 보내는 코드는 없다 (B-16 8번, 테스트가 검사한다).
 
@@ -1154,7 +1151,7 @@ type ShoppingUsage = {
 
 **캐시와 다시 그리기 (Next.js 16, Cache Components)**
 
-- 이 함수는 부를 때마다 DB를 읽는다. `'use cache'`를 붙이지 않는다 (`docs/stack.md` T3: v1은 캐시 지정을 쓰지 않는다). 서버 컴포넌트에서 `await getShoppingListView(weekStart)`로 부르면 된다.
+- 이 함수는 부를 때마다 DB를 읽는다. `'use cache'`를 붙이지 않는다 (`docs/stack.md` T3: v1은 캐시 지정을 쓰지 않는다). (v1 웹에서는 서버 컴포넌트에서 `await getShoppingListView(weekStart)`로 불렀다.)
 - 안에서 `getToday()`(요청마다 계산, `io()`)를 부르므로 이 값을 읽는 컴포넌트는 `<Suspense>` 안에 둔다. 식단 화면의 `getWeekPlanView`와 같다. 3.6의 "로딩" 뼈대가 그 `fallback`이다.
 - 장보기 목록이 달라지는 쓰기와 그때 다시 그릴 경로:
   - 식단 쓰기 다섯 가지(13·14장): 이미 `app/(plan)/actions.ts`가 `/shopping`을 `revalidatePath`한다. 그대로 두면 된다.
@@ -1163,14 +1160,14 @@ type ShoppingUsage = {
 - 쿠팡에서 돌아와 페이지가 다시 로드되면 이 함수가 다시 불린다. 체크 상태는 DB에서, "열어봄"은 브라우저 저장소에서 오므로(3.4) 둘 다 남는다.
 
 ```ts
-const view = await getShoppingListView("2026-11-30");   // 오늘이 2026-12-02, 그 주가 확정됨
+const view = await getShoppingListViewForApp("2026-11-30");   // 오늘이 2026-12-02, 그 주가 확정됨
 // {
 //   weekStart: "2026-11-30", today: "2026-12-02", period: "current", weeksFromToday: 0,
 //   list: { categories: [
 //     { category: "protein", items: [
 //       { ingredientId: 3, name: "목살", category: "protein", kind: "quantity", unit: "g",
 //         neededAmount: 510, purchase: { amount: 510, packs: null },
-//         coupangUrl: "https://www.coupang.com/np/search?q=%EB%8F%BC%EC%A7%80%20%EB%AA%A9%EC%82%B4%20%EA%B5%AC%EC%9D%B4%EC%9A%A9",
+//         coupangUrl: "https://www.coupang.com/np/search?q=%EB%8F%BC%EC%A7%80%20%EB%AA%A9%EC%82%B4%20%EA%B5%AC%EC%9D%B4%EC%9A%A9%20500g",
 //         usages: [
 //           { date: "2026-11-30", weekday: "mon", slot: "lunch", recipeName: "제육볶음 + 밥", amount: 180 },
 //           { date: "2026-12-01", weekday: "tue", slot: "lunch", recipeName: "돼지 목살 구이 + 밥", amount: 200 },
@@ -1197,7 +1194,7 @@ const view = await getShoppingListView("2026-11-30");   // 오늘이 2026-12-02,
 // }
 // (id 값은 예다. 실제 DB의 id에 뜻을 두지 않는다)
 
-await getShoppingListView("2026-12-07");   // 다음 주가 초안뿐이거나 식단이 없음
+await getShoppingListViewForApp("2026-12-07");   // 다음 주가 초안뿐이거나 식단이 없음
 // { weekStart: "2026-12-07", today: "2026-12-02", period: "future", weeksFromToday: 1, list: null }
 ```
 
@@ -1207,7 +1204,7 @@ await getShoppingListView("2026-12-07");   // 다음 주가 초안뿐이거나 �
 
 | | |
 |---|---|
-| 입력 | 객체 하나. `weekStart`: `getShoppingListView`가 준 `view.weekStart` 그대로. `ingredientId`: 그 품목의 `ingredientId` 그대로. `haveAtHome`: 저장할 상태 (체크하면 `true`, 해제하면 `false`. "뒤집기"가 아니라 바뀐 뒤의 값을 보낸다) |
+| 입력 | 객체 하나. `weekStart`: `getShoppingListViewForApp`이 준 `view.weekStart` 그대로. `ingredientId`: 그 품목의 `ingredientId` 그대로. `haveAtHome`: 저장할 상태 (체크하면 `true`, 해제하면 `false`. "뒤집기"가 아니라 바뀐 뒤의 값을 보낸다) |
 | 출력 | `Promise<SaveShoppingCheckResult>` |
 | 실패 | 규칙에 따른 거절은 값(`{ ok: false, reason }`), DB 오류는 예외 (6장) |
 
@@ -1263,7 +1260,7 @@ export async function saveShoppingCheckAction(
 - **`revalidatePath` 대상은 `/shopping` 하나다.** 체크는 식단 화면(`/`)에 보이지 않으므로 식단 화면은 갱신하지 않는다. 주는 주소의 값이라 경로 하나로 모든 주가 갱신된다.
 - **다시 그리는 것은 저장 성공(`ok: true`)일 때만이다.** 거절(`past_week` 등)은 DB를 바꾸지 않으므로 다시 그릴 것이 없다. 거절 때 다시 그리면, 날짜가 바뀐 뒤 누른 경우 화면이 오늘의 주로 넘어가 카드 안 거절 문구를 보일 자리가 사라진다 (F-07 E2E로 재현됨). `unexpected`도 다시 그리지 않는다.
 - **저장 실패 (V5)**: 예상 못 한 오류면 서버 액션이 `{ ok: false, reason: "unexpected" }`를 돌려준다. 화면은 오류 화면으로 바뀌지 않고, 3.5대로 품목을 원래 자리와 상태로 되돌린 뒤 그 카드 안에 1.9의 저장 실패 문구를 보인다. 규칙에 따른 거절(`past_week` 등)도 같은 자리에 보인다 (문구만 다르다).
-- 체크 직후 품목을 먼저 옮겨 보이는 것(3.5)은 화면의 일이다. 서버는 `ok: true` 뒤에 바뀐 목록을 다시 주지 않는다. 다시 그린 화면이 `getShoppingListView`로 저장된 상태를 받는다.
+- 체크 직후 품목을 먼저 옮겨 보이는 것(3.5)은 화면의 일이다. 서버는 `ok: true` 뒤에 바뀐 목록을 다시 주지 않는다. 다시 그린 화면이 장보기 읽기 함수로 저장된 상태를 받는다.
 
 **연속 저장의 순서**: 같은 품목을 빠르게 여러 번 바꿔도 보통은 마지막에 누른 값이 DB에 남는다. Next.js는 한 클라이언트의 서버 액션을 줄 세워 하나씩 보낸다. 앞 요청이 끝나야 다음 요청이 출발한다(`node_modules/next/dist/docs/01-app/02-guides/server-actions.md` 26–32줄). 이 줄 세우기는 기본 구현인 `client/app-call-server.js`의 `sequential-call-server`가 한다. `experimental.concurrentRouterQueue`를 켜지 않는 한 그대로다. 저장은 "바뀐 뒤의 값"으로 덮어쓰므로 도착 순서가 곧 결과다. 다만 아래 두 경우에는 앞 요청과 뒤 요청이 서버에서 겹쳐 앞의 값이 남을 수 있다.
 
@@ -1287,7 +1284,7 @@ await saveShoppingCheck({ weekStart: "2026-12-07", ingredientId: 3, haveAtHome: 
 
 ### 함께 쓰는 순수 함수
 
-화면이 직접 부를 일은 없다. `getShoppingListView`가 쓴다.
+화면이 직접 부를 일은 없다. `getShoppingListViewForApp`이 쓴다.
 
 | 함수 | 파일 | 하는 일 |
 |---|---|---|
@@ -1582,7 +1579,7 @@ await setRecipeActive({ recipeId: 2, isActive: true });    // { ok: true, isActi
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { addRecipe, setRecipeActive, updateRecipe } from "@/data/recipes";
-import type { AddRecipeResult, RecipeFormInput, SetRecipeActiveInput, SetRecipeActiveResult, UpdateRecipeResult } from "@/domain/recipe-input";
+import type { AddRecipeResult, RecipeFormInput, SetRecipeActiveResult, UpdateRecipeResult } from "@/domain/recipe-input";
 import type { UnexpectedFailure } from "@/domain/write-result";
 
 function refreshRecipeScreens() {
@@ -1604,7 +1601,8 @@ export async function updateRecipeAction(
     return { ok: false, reason: "unexpected" };
   }
 }
-// addRecipeAction(input: RecipeFormInput), setRecipeActiveAction(input: SetRecipeActiveInput)도 같은 모양
+// addRecipeAction(input: RecipeFormInput), setRecipeActiveAction(input: { recipeId: number; isActive: boolean })도 같은 모양
+// (v1 웹 이력. 서버 액션과 함께 타입 SetRecipeActiveInput도 B2-24에서 지웠다)
 ```
 
 - **`revalidatePath` 대상은 `/recipes`(layout), `/`, `/shopping` 셋이다.** `"layout"`을 붙이면 `/recipes` 아래의 폼 주소(주소는 fe가 정한다)까지 함께 다시 그린다. 식단 화면과 장보기는 주가 주소의 값이라 경로 하나로 모든 주가 갱신된다.

@@ -12,7 +12,7 @@ import type {
   ShoppingItemView,
   ShoppingListView,
 } from "../domain/shopping-list-view.ts";
-import { getShoppingListView } from "./shopping-list.ts";
+import { getShoppingListViewForApp } from "./shopping-list.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -84,7 +84,7 @@ async function check(weekStart: string, name: string, haveAtHome = true) {
 }
 
 async function view(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListView(weekStart, test.db, { today: TODAY });
+  return getShoppingListViewForApp(weekStart, test.db, { today: TODAY });
 }
 
 function itemsOf(result: ShoppingListView): ShoppingItemView[] {
@@ -96,7 +96,7 @@ function itemOf(result: ShoppingListView, name: string) {
   return itemsOf(result).find((item) => item.name === name);
 }
 
-describe("getShoppingListView: 한 주의 장보기 목록", () => {
+describe("getShoppingListViewForApp: 한 주의 장보기 목록", () => {
   it("확정된 식단이면 합산, 구매량, 쿠팡 링크, 합산 내역이 DB의 값으로 온다", async () => {
     await insert(THIS_WEEK);
     const result = await view(THIS_WEEK);
@@ -121,8 +121,9 @@ describe("getShoppingListView: 한 주의 장보기 목록", () => {
       purchase: { amount: 510, packs: null },
       haveAtHome: false,
     });
+    // 검색어 뒤의 무게는 판매 단계다 (B2-25, domain/coupang-weight.ts).
     expect(new URL(pork?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "돼지 목살 구이용",
+      "돼지 목살 구이용 500g",
     );
     expect(
       pork?.usages.map((usage) => [
@@ -189,7 +190,7 @@ describe("getShoppingListView: 한 주의 장보기 목록", () => {
   });
 });
 
-describe("getShoppingListView: 저장된 '집에 있음' 체크를 읽는다 (B-17 1~5번이 쓸 읽기)", () => {
+describe("getShoppingListViewForApp: 저장된 '집에 있음' 체크를 읽는다 (B-17 1~5번이 쓸 읽기)", () => {
   it("체크된 품목은 haveAtHome이 참이고 제자리에 그대로 있다. 해제(false)로 저장된 줄은 체크 안 됨이다", async () => {
     await insert(THIS_WEEK);
     await check(THIS_WEEK, "목살");

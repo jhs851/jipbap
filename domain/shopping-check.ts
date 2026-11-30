@@ -4,7 +4,7 @@
  *
  * - invalid_input: 주, 재료 id, 체크 값의 모양이 틀렸다. 화면이 받은 값을 그대로 보내면 나오지 않는다.
  * - past_week: 과거 주의 장보기는 보기 전용이다 (L4). 저장돼 있던 체크는 그대로다.
- * - no_confirmed_plan: 그 주에 확정된 식단이 없다 (식단이 없거나 초안뿐. getShoppingListView의 list: null과 같은 경우).
+ * - no_confirmed_plan: 그 주에 확정된 식단이 없다 (식단이 없거나 초안뿐. getShoppingListViewForApp의 list: null과 같은 경우).
  * - unknown_ingredient: 그런 재료가 없다.
  */
 export const SHOPPING_CHECK_REFUSALS = [
@@ -15,7 +15,7 @@ export const SHOPPING_CHECK_REFUSALS = [
 ] as const;
 export type ShoppingCheckRefusal = (typeof SHOPPING_CHECK_REFUSALS)[number];
 
-/** saveShoppingCheck의 입력. 값은 getShoppingListView가 준 weekStart, ingredientId를 그대로 돌려보낸다. */
+/** saveShoppingCheck의 입력. 값은 getShoppingListViewForApp가 준 weekStart, ingredientId를 그대로 돌려보낸다. */
 export type SaveShoppingCheckInput = {
   /** 그 주의 월요일 (YYYY-MM-DD). */
   weekStart: string;

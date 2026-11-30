@@ -1,6 +1,6 @@
 /**
  * 장보기 화면이 한 주의 목록을 그리는 데 필요한 값 (B-16, B-17 7번, R1).
- * data/shopping-list.ts의 getShoppingListView가 DB에서 재료를 모아 buildShoppingListView로 만든다.
+ * data/shopping-list.ts의 getShoppingListViewForApp이 DB에서 재료를 모아 buildShoppingListView로 만든다.
  *
  * buildShoppingList(B-15)의 합산 결과에 품목마다 구매량(B-16 1~5번), 쿠팡 링크(6번), 합산 내역(7·9번),
  * 저장된 "집에 있음" 체크(B-17)를 붙이고, 그 주가 과거 주인지를 함께 준다 (L4).
@@ -110,8 +110,9 @@ export type BuildShoppingListViewInput = {
   /** 그 주에 "집에 있음"으로 체크된 재료의 id. 목록에 없는 재료의 id가 섞여 있어도 된다 (B-17 5번). */
   checkedIngredientIds: readonly number[];
   /**
-   * 쿠팡 검색어에 무게("500g")를 붙이는가 (B2-25, domain/coupang-weight.ts). 앱용 API·쿠팡 확장만 true다.
-   * 생략하면 false: 웹 장보기 화면의 링크는 v1 그대로다 (Q57 A).
+   * 쿠팡 검색어에 무게("500g")를 붙이는가 (B2-25, domain/coupang-weight.ts).
+   * 서버의 유일한 호출(data/shopping-list.ts, 앱용 API·쿠팡 확장)은 true를 넘긴다.
+   * 생략하면 false: v1 검색어 그대로다. B-16 6번 테스트가 이 모양으로 v1 링크 규칙을 지킨다.
    */
   weightInCoupangQuery?: boolean;
 };

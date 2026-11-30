@@ -10,7 +10,7 @@ import {
   getRecipeFormIngredients,
   updateRecipe,
 } from "./recipes.ts";
-import { getShoppingListView } from "./shopping-list.ts";
+import { getShoppingListViewForApp } from "./shopping-list.ts";
 import { createSeededDatabase } from "./testing/seeded-database.ts";
 import { getWeekPlanView, regenerateWeekPlan } from "./week-plan.ts";
 
@@ -173,7 +173,7 @@ describe("B2-26 7번: 재료 영양 값은 식단 생성과 장보기에 쓰이�
       });
       return {
         plan: plan.plan,
-        shopping: await getShoppingListView("2026-12-14", test.db, {
+        shopping: await getShoppingListViewForApp("2026-12-14", test.db, {
           today: TODAY,
         }),
       };

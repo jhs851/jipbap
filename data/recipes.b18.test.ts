@@ -34,14 +34,14 @@ import {
   updateRecipe,
 } from "./recipes.ts";
 import { getSettings } from "./settings.ts";
-import { getShoppingListView } from "./shopping-list.ts";
+import { getShoppingListViewForApp } from "./shopping-list.ts";
 import { createSeededDatabase } from "./testing/seeded-database.ts";
 import { getWeekPlanView, regenerateWeekPlan } from "./week-plan.ts";
 import { loadRecipePool } from "./week-store.ts";
 
 // B-18 레시피 풀 데이터: 추가·수정·비활성화. 메모리 DB(PGlite)에 마이그레이션과 시드를 적용한 뒤 검사한다.
 // 값은 docs/tickets.md B-18에서 옮겨 적었다. 오늘은 2026-12-02(수)로 둔다.
-// 레시피 변경이 식단 화면(getWeekPlanView), 새로 짜기(regenerateWeekPlan), 장보기(getShoppingListView)에
+// 레시피 변경이 식단 화면(getWeekPlanView), 새로 짜기(regenerateWeekPlan), 장보기(getShoppingListViewForApp)에
 // 어떻게 반영되는지도 그 함수들로 확인한다 (SPEC 3장 "레시피 수정·비활성화", S5).
 
 const TODAY = "2026-12-02";
@@ -186,7 +186,7 @@ async function planView(weekStart: string): Promise<WeekPlanView> {
 }
 
 async function shoppingView(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListView(weekStart, test.db, at);
+  return getShoppingListViewForApp(weekStart, test.db, at);
 }
 
 function shoppingItem(view: ShoppingListView, name: string) {
@@ -717,8 +717,9 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
     await insert(THIS_WEEK, "confirmed");
     const item = shoppingItem(await shoppingView(THIS_WEEK), "부채살");
     expect(item).toMatchObject({ kind: "quantity", neededAmount: 50 });
+    // 검색어 뒤의 무게는 판매 단계다 (B2-25, domain/coupang-weight.ts).
     expect(new URL(item?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "소고기 부채살 구이용",
+      "소고기 부채살 구이용 300g",
     );
   });
 });
@@ -727,8 +728,9 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
   it("등심 검색어를 '소고기 등심 구이용'으로 고치면 확정 식단의 등심 링크 q 값이 바뀐다", async () => {
     await insert(THIS_WEEK, "confirmed");
     const before = shoppingItem(await shoppingView(THIS_WEEK), "등심");
+    // 검색어 뒤의 무게는 판매 단계다 (B2-25, domain/coupang-weight.ts).
     expect(new URL(before?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "등심",
+      "등심 300g",
     );
 
     const id = await recipeId("dinner", "소고기 등심 + 밥");
@@ -749,7 +751,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
 
     const after = shoppingItem(await shoppingView(THIS_WEEK), "등심");
     expect(new URL(after?.coupangUrl ?? "").searchParams.get("q")).toBe(
-      "소고기 등심 구이용",
+      "소고기 등심 구이용 300g",
     );
     // 이 재료를 쓰는 다른 레시피의 폼에도 같은 검색어가 보인다.
     const options = await getRecipeFormIngredients(test.db);

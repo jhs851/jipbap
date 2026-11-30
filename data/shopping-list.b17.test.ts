@@ -13,7 +13,10 @@ import type {
   ShoppingListView,
 } from "../domain/shopping-list-view.ts";
 import { saveMealOut } from "./meal-change.ts";
-import { getShoppingListView, saveShoppingCheck } from "./shopping-list.ts";
+import {
+  getShoppingListViewForApp,
+  saveShoppingCheck,
+} from "./shopping-list.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -21,7 +24,7 @@ import {
 
 // B-17 장보기 "집에 있음" 체크 저장. 메모리 DB(PGlite)에 마이그레이션과 시드를 적용한 뒤 검사한다.
 // 날짜는 docs/tickets.md B-17에서 옮겨 적었다. 오늘은 2026-12-02(수)로 둔다.
-// 저장은 saveShoppingCheck로 하고, 결과는 장보기 화면이 부르는 getShoppingListView(B-16 10번)로 확인한다.
+// 저장은 saveShoppingCheck로 하고, 결과는 장보기 화면이 부르는 getShoppingListViewForApp(B-16 10번)로 확인한다.
 
 const TODAY = "2026-12-02";
 const LAST_WEEK = "2026-11-23";
@@ -86,7 +89,7 @@ async function save(
 }
 
 async function view(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListView(weekStart, test.db, { today: TODAY });
+  return getShoppingListViewForApp(weekStart, test.db, { today: TODAY });
 }
 
 function itemsOf(result: ShoppingListView): ShoppingItemView[] {
