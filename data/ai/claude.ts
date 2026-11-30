@@ -3,8 +3,9 @@ import "server-only";
 /**
  * 앱 AI의 Claude API 연결 (B2-17, docs/api-v2.md 13장). 서버 전용이다. 키는 앱으로 나가지 않는다.
  *
- * - 모델은 Claude Opus 5.5 하나다 (2026-11-29 심바 컨펌). 모델 ID는 공식 문서(Models overview)와
- *   설치한 SDK(@anthropic-ai/sdk 1.14.0)의 Model 타입으로 확인했다.
+ * - 모델은 Claude Sonnet 5.5 하나다 (2026-12-01 심바 결정: 모델 비교 docs/api-v2.md 13.8에서 Opus 5.5와 정답이 같고
+ *   비용이 절반. 그 전은 Opus 5.5, 2026-11-29 컨펌). 지시문·도구·effort는 그대로이고 모델 ID만 바뀌었다.
+ *   Sonnet 5.5의 effort 기본값은 high라 부르는 곳마다 effort를 직접 적는다(지금 그렇게 돼 있다).
  * - 키는 환경 변수 ANTHROPIC_API_KEY다 (Vercel Production Secret, 로컬은 .env.local). SDK가 직접 읽는다.
  *   키가 없으면 hasAiKey()가 false이고, AI를 쓰는 곳은 AI 없이 동작하거나 거절한다.
  * - 클라이언트는 처음 쓸 때 한 번만 만든다 (import만으로는 아무것도 하지 않는다).
@@ -12,8 +13,8 @@ import "server-only";
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-/** 앱 AI가 쓰는 모델 (B2-17 컨펌). */
-export const AI_MODEL = "claude-opus-5-5";
+/** 앱 AI가 쓰는 모델 (2026-12-01 심바 결정, api-v2 13.8). 대화 입력·레시피 초안·일요일 판정이 모두 이 모델이다. */
+export const AI_MODEL = "claude-sonnet-5-5";
 
 export function hasAiKey(env: NodeJS.ProcessEnv = process.env): boolean {
   const key = env.ANTHROPIC_API_KEY;

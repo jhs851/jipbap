@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe("askClaudeAssistant", () => {
-  it("Opus 5.5, effort medium, max_tokens 16,000, 지시문 캐시로 부르고 도구 부르기를 꺼내 준다", async () => {
+  it("Sonnet 5.5, effort medium, max_tokens 16,000, 지시문 캐시로 부르고 도구 부르기를 꺼내 준다", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
     const content = [
       { type: "thinking", thinking: "", signature: "sig" },
@@ -55,7 +55,7 @@ describe("askClaudeAssistant", () => {
     const reply = await askClaudeAssistant(REQUEST);
 
     expect(create).toHaveBeenCalledWith({
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-5",
       max_tokens: 16_000,
       output_config: { effort: "medium" },
       system: [

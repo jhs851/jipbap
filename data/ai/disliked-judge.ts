@@ -7,7 +7,7 @@ import "server-only";
  * - 구조화 출력(output_config.format, JSON 스키마)으로 받는다. 받은 id 중 넘기지 않은 id는 버린다.
  * - 거절(stop_reason "refusal"), 형식이 맞지 않는 답, 호출 실패는 모두 "판정 실패"다. 그때 초안은 빼지 않고 만든다
  *   (2026-11-29 심바 결정 172행). 실패는 식단에 judge_failed로 남아 앱이 알린다 (B2-15 9번, data/sunday-draft.ts).
- * - 분류 한 번이라 effort는 low로 둔다 (Opus 5.5는 생각을 끌 수 없고 깊이를 effort로 정한다).
+ * - 분류 한 번이라 effort는 low로 둔다 (Sonnet 5.5는 생각을 `disabled`로 끌 수 없고 깊이를 effort로 정한다. 기본값이 high라 직접 적는다).
  *
  * 판정 규칙(프롬프트)과 결과 검사는 askModel을 바꿔 끼워 AI 없이 테스트한다 (data/ai/disliked-judge.test.ts).
  * 실제 Claude API 호출은 심바가 키를 넣은 뒤 확인한다.

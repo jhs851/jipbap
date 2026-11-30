@@ -3,7 +3,7 @@ import "server-only";
 /**
  * T1 대화 입력의 Claude 호출 하나 (B2-19, docs/api-v2.md 10.7·13.6). 서버 전용이다.
  *
- * - 모델은 AI_MODEL(Opus 5.5) 하나. 도구는 strict, tool_choice는 기본(auto). Opus 5.5는 강제 도구 선택을 받지 않는다.
+ * - 모델은 AI_MODEL(Sonnet 5.5) 하나. 도구는 strict, tool_choice는 기본(auto). Sonnet 5.5는 강제 도구 선택을 받지 않는다.
  * - 생각(thinking)은 끌 수 없고 깊이는 effort로 정한다. 비용 추정(13.2)과 같은 medium으로 둔다.
  * - 지시문과 도구 정의는 늘 같아서 프롬프트 캐시의 앞부분이 된다 (지시문 끝에 cache_control).
  * - 응답 내용(content)은 고치지 않고 다음 요청에 되돌려 보낸다 (생각 블록 포함).
