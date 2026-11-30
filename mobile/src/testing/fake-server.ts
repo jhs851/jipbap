@@ -601,7 +601,15 @@ function writeRecipe(
       return [];
     });
   });
-  if (carbFatErrors.length > 0 || lineNutritionErrors.length > 0) {
+  // 만드는 법 검사 (api-v2 5.3 B-5: 앞뒤 공백을 뗀 2,000자까지)
+  const stepsText = typeof input.steps === "string" ? input.steps.trim() : "";
+  const stepsErrors =
+    [...stepsText].length > 2000 ? [{ field: "steps", code: "too_long" }] : [];
+  if (
+    carbFatErrors.length > 0 ||
+    lineNutritionErrors.length > 0 ||
+    stepsErrors.length > 0
+  ) {
     return {
       ok: false,
       reason: "invalid_input",
@@ -609,6 +617,7 @@ function writeRecipe(
       lineErrors: [],
       carbFatErrors,
       lineNutritionErrors,
+      stepsErrors,
     };
   }
   // 새 재료는 재료 목록에 더한다 (다른 레시피 폼에서 고를 수 있다)
@@ -650,6 +659,9 @@ function writeRecipe(
     if (value === undefined) return current;
     return value === null || value === "" ? null : Number(value);
   };
+  // 만드는 법: 보내지 않으면 그대로, 비우면 없음 (api-v2 5.3 B-5)
+  const stepsOf = (current: string | null | undefined) =>
+    input.steps === undefined ? (current ?? null) : stepsText || null;
   const fields = {
     name: String(input.name),
     mainProtein: (input.mainProtein ?? null) as RecipeDetail["mainProtein"],
@@ -666,7 +678,14 @@ function writeRecipe(
       // 둘 중 하나라도 저장된 값과 다르면 추정이 풀린다 (api-v2 5.3)
       const carbFatEstimated =
         item.carbFatEstimated && carbG === item.carbG && fatG === item.fatG;
-      return { ...item, ...fields, carbG, fatG, carbFatEstimated };
+      return {
+        ...item,
+        ...fields,
+        carbG,
+        fatG,
+        carbFatEstimated,
+        steps: stepsOf(item.steps),
+      };
     });
     return { ok: true, recipeId: id };
   }
@@ -682,6 +701,7 @@ function writeRecipe(
       carbFatEstimated: false,
       isActive: true,
       lines: [],
+      steps: stepsOf(null),
     },
   ];
   return { ok: true, recipeId: id };

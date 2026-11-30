@@ -145,6 +145,9 @@ export function reasonMessage(
       return UNANSWERABLE;
     case "answer_unverified":
       return ANSWER_UNVERIFIED;
+    case "no_recipe_steps":
+      // quote는 서버가 찾은 레시피 이름 (22.2, api-v2 10.11). 레시피 화면으로 가기 단추가 붙는다
+      return `${subject.quote ?? "그 레시피"}에 적어 둔 만드는 법이 없습니다. 레시피 화면에서 적어 둘 수 있습니다.`;
     case "not_a_recipe":
       return NOT_A_RECIPE;
     default:

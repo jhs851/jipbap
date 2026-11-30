@@ -66,6 +66,8 @@ export type RecipeDraft = {
   carbG: string;
   fatG: string;
   lines: LineDraft[];
+  /** 만드는 법 (조리 순서·메모, 22.2). 비어 있으면 없음으로 저장된다 */
+  steps: string;
 };
 
 export function emptyLine(key: string): LineDraft {
@@ -94,6 +96,7 @@ export function emptyDraft(): RecipeDraft {
     carbG: "",
     fatG: "",
     lines: [emptyLine("line-0")],
+    steps: "",
   };
 }
 
@@ -112,6 +115,7 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
       choice: String(line.ingredientId),
       amount: line.amount === null ? "" : String(line.amount),
     })),
+    steps: recipe.steps ?? "",
   };
 }
 
@@ -137,6 +141,8 @@ export function draftFromAssistant(
     proteinG: String(input.proteinG),
     carbG: String(input.carbG),
     fatG: String(input.fatG),
+    // 글·링크에 순서가 있으면 AI가 옮긴 글, 메뉴 이름만이면 없음 (api-v2 10.13, 22.2)
+    steps: input.steps ?? "",
     lines: input.ingredients.map((line, index): LineDraft => {
       const base = emptyLine(`line-${index}`);
       if (line.kind === "existing") {
@@ -246,6 +252,8 @@ export function toFormInput(
     // 비우면 빈 글자로 보내 "값 없음"으로 저장한다 (api-v2 5.3. 생략하면 수정에서 지금 값이 남는다)
     carbG: draft.carbG,
     fatG: draft.fatG,
+    // 비우면 빈 글자로 보내 없음으로 저장한다 (생략하면 수정에서 지금 값이 남는다, api-v2 5.3 만드는 법)
+    steps: draft.steps,
     ingredients: draft.lines.map((line) => toLineInput(line, ingredients)),
   };
 }

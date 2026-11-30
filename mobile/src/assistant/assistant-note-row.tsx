@@ -21,6 +21,7 @@ type AssistantNoteRowProps = {
 /**
  * 할 수 없는 것 한 칸 (docs/design-v2.md 16.4): `info.circle.fill`(warn) + 8 + 사유 문구(subheadline ink). 체크 없음.
  * out_of_scope는 화면 안내 문장과 글자 버튼(문장 아래 4, footnote 600 accent)이 붙는다 (16.12-1).
+ * 만드는 법이 비어 있음(no_recipe_steps)도 같은 화면 안내 버튼이 붙는다 (22.2).
  */
 export function AssistantNoteRow({
   note,
@@ -47,7 +48,8 @@ export function AssistantNoteRow({
       />
       <View style={styles.body}>
         <Text style={[styles.text, { color: colors.ink }]}>{text}</Text>
-        {note.reason === "out_of_scope" &&
+        {(note.reason === "out_of_scope" ||
+          note.reason === "no_recipe_steps") &&
           note.screen !== null &&
           hint !== null && (
             <View style={styles.button}>

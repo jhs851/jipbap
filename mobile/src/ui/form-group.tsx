@@ -7,6 +7,8 @@ import { SkeletonBlock } from "./skeleton-block";
 type FormGroupProps = {
   /** 머리말 (footnote inkMuted, 묶음과 8, 좌우 32) */
   header?: string;
+  /** 머리말 뒤 8에 붙는 표시 (만드는 법의 AI 초안 알약, 22.2) */
+  headerAccessory?: ReactNode;
   /** 꼬리말 (footnote inkMuted, 묶음과 8) */
   footer?: string;
   children?: ReactNode;
@@ -21,6 +23,7 @@ type FormGroupProps = {
  */
 export function FormGroup({
   header,
+  headerAccessory,
   footer,
   children,
   skeletonHeight,
@@ -30,13 +33,24 @@ export function FormGroup({
   const rows = Children.toArray(children);
   return (
     <View style={styles.section} testID={testID}>
-      {header !== undefined && (
+      {header !== undefined && headerAccessory === undefined && (
         <Text
           accessibilityRole="header"
           style={[styles.caption, styles.header, { color: colors.inkMuted }]}
         >
           {header}
         </Text>
+      )}
+      {header !== undefined && headerAccessory !== undefined && (
+        <View style={[styles.headerRow, styles.header]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.headerText, { color: colors.inkMuted }]}
+          >
+            {header}
+          </Text>
+          {headerAccessory}
+        </View>
       )}
       {skeletonHeight !== undefined ? (
         <View style={styles.skeleton}>
@@ -76,6 +90,14 @@ const styles = StyleSheet.create({
   section: { marginTop: space.lg },
   caption: { ...font.footnote, paddingHorizontal: space.md * 2 },
   header: { marginBottom: space.xs },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: space.xs,
+    paddingHorizontal: space.md * 2,
+  },
+  headerText: { ...font.footnote },
   footer: { marginTop: space.xs },
   group: {
     marginHorizontal: space.md,

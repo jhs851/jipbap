@@ -33,6 +33,7 @@ import {
   type AiNutritionPills,
   RecipeNutritionGroup,
 } from "./recipe-nutrition-group";
+import { RecipeStepsGroup } from "./recipe-steps-group";
 import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 type RecipeFormProps = {
@@ -52,7 +53,12 @@ type RecipeFormProps = {
   /** 탄수화물·지방 추정 표시를 보일지 (수정 폼, 불러온 값 그대로일 때만. 13.4) */
   carbFatEstimated: boolean;
   /** 말로 시키기 초안의 AI 추정 알약 (주 단백질, 영양 네 칸, 19.3). 값을 바꾸면 그 칸의 알약이 사라진다 */
-  aiEstimated: { mainProtein: boolean; nutrition: AiNutritionPills };
+  aiEstimated: {
+    mainProtein: boolean;
+    nutrition: AiNutritionPills;
+    /** 만드는 법의 AI 초안 알약 (22.2) */
+    steps: boolean;
+  };
   /** 칼로리·단백질의 목표 범위 경고 (22.4). 슬롯을 바꾸면 다시 검사한다 */
   rangeWarnings: TargetRangeWarnings;
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
@@ -61,8 +67,8 @@ type RecipeFormProps = {
 };
 
 /**
- * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4, 15.1): 알림 줄 → 슬롯 → 레시피(이름·주 단백질) → 영양 →
- * 재료 묶음들 → 재료 추가 → (수정) 식단에 쓰기.
+ * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4, 15.1, 22.2): 알림 줄 → 슬롯 → 레시피(이름·주 단백질) → 영양 →
+ * 재료 묶음들 → 재료 추가 → 만드는 법 → (수정) 식단에 쓰기.
  */
 export function RecipeForm({
   mode,
@@ -239,6 +245,16 @@ export function RecipeForm({
             <FormFieldError message={errors.fields.ingredients} />
           )}
         </FormGroup>
+      </View>
+
+      <View onLayout={layout("steps")}>
+        <RecipeStepsGroup
+          value={draft.steps}
+          onChange={(steps) => set({ steps })}
+          error={errors.fields.steps}
+          disabled={disabled}
+          aiDraft={aiEstimated.steps}
+        />
       </View>
 
       {activeGroup}

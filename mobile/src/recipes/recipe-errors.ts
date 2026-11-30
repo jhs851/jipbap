@@ -3,13 +3,15 @@
  * 재료 줄의 오류는 줄 번호 대신 줄의 고정 이름(key)에 붙인다 (다음 저장 전에 줄을 지우거나 더해도 문구가 엉뚱한 줄로 가지 않게).
  */
 import type { NutritionField } from "../../../domain/ingredient-nutrition.ts";
-import type {
-  CarbFatField,
-  RecipeErrorCode,
-  RecipeField,
-  RecipeInputRefusal,
-  RecipeLineField,
+import {
+  type CarbFatField,
+  RECIPE_STEPS_MAX_LENGTH,
+  type RecipeErrorCode,
+  type RecipeField,
+  type RecipeInputRefusal,
+  type RecipeLineField,
 } from "../../../domain/recipe-input.ts";
+import { formatNumber } from "../plan/plan-format";
 import type { LineDraft } from "./recipe-draft";
 
 const UNKNOWN_CODE = "이 항목을 확인해 주세요.";
@@ -76,6 +78,11 @@ const CARB_FAT_MESSAGES: Record<CarbFatField, Messages> = {
   },
 };
 
+/** 만드는 법 칸의 거절 문구 (22.2). not_text는 앱이 늘 글자를 보내 생기지 않는다 (그 밖 문구) */
+const STEPS_MESSAGES: Messages = {
+  too_long: `만드는 법은 ${formatNumber(RECIPE_STEPS_MAX_LENGTH)}자까지 넣을 수 있습니다.`,
+};
+
 /** 새 재료 영양 칸의 거절 문구 (15.6) */
 type LineNutritionField = NutritionField | "nutritionSource";
 const BOTH_OR_NONE = "네 칸을 모두 넣거나 모두 비워 주세요.";
@@ -124,7 +131,9 @@ export function recipeFieldErrorText(
   return messages?.[code as RecipeErrorCode] ?? null;
 }
 
-export type FieldMessages = Partial<Record<RecipeField | CarbFatField, string>>;
+export type FieldMessages = Partial<
+  Record<RecipeField | CarbFatField | "steps", string>
+>;
 export type LineMessages = Partial<
   Record<RecipeLineField | LineNutritionField, string>
 >;
@@ -147,6 +156,9 @@ export function toFormErrors(
   }
   for (const { field, code } of refusal.carbFatErrors) {
     fields[field] = CARB_FAT_MESSAGES[field][code] ?? UNKNOWN_CODE;
+  }
+  for (const { code } of refusal.stepsErrors ?? []) {
+    fields.steps = STEPS_MESSAGES[code] ?? UNKNOWN_CODE;
   }
   const byLine: Record<string, LineMessages> = {};
   for (const { line, field, code } of refusal.lineErrors) {
@@ -173,6 +185,7 @@ export function invalidNotice(refusal: RecipeInputRefusal): string {
   const count =
     refusal.errors.length +
     refusal.carbFatErrors.length +
+    (refusal.stepsErrors?.length ?? 0) +
     refusal.lineErrors.length +
     refusal.lineNutritionErrors.length;
   return `입력을 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`;
@@ -192,7 +205,7 @@ const SECTION_OF: Record<RecipeField | CarbFatField, string> = {
 
 /**
  * 화면 위에서 아래 순서의 맨 위 오류가 있는 묶음 (스크롤 대상). 슬롯 → 레시피(이름·주 단백질) → 영양(칼로리·단백질·
- * 탄수화물·지방, 15.1) → 재료 0개 → 재료 줄(줄의 key)
+ * 탄수화물·지방, 15.1) → 재료 0개 → 재료 줄(줄의 key) → 만드는 법(22.2, 재료 다음)
  */
 export function firstErrorKey(
   errors: RecipeFormErrors,
@@ -213,5 +226,6 @@ export function firstErrorKey(
   const line = lines.find(
     (candidate) => errors.lines[candidate.key] !== undefined,
   );
-  return line === undefined ? null : line.key;
+  if (line !== undefined) return line.key;
+  return errors.fields.steps === undefined ? null : "steps";
 }

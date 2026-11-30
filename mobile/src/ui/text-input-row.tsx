@@ -19,6 +19,8 @@ type TextInputRowProps = {
    * 값은 이 칸의 완료 막대 id (화면 안에서 칸마다 달라야 한다)
    */
   lineBreaksDoneBarId?: string;
+  /** 여러 줄 칸의 최소 줄 수. 기본 3 (싫어하는 재료 13.6), 만드는 법은 5 (22.2) */
+  minLines?: number;
   testID?: string;
 };
 
@@ -37,6 +39,7 @@ export function TextInputRow({
   invalid = false,
   autoFocus = false,
   lineBreaksDoneBarId,
+  minLines = 3,
   testID,
 }: TextInputRowProps) {
   const colors = useColors();
@@ -61,7 +64,10 @@ export function TextInputRow({
         testID={testID}
         style={[
           styles.input,
-          lineBreaks && styles.threeLines,
+          lineBreaks && [
+            styles.lines,
+            { minHeight: font.body.lineHeight * minLines + LINES_PADDING * 2 },
+          ],
           { color: colors.ink },
         ]}
       />
@@ -79,6 +85,9 @@ export function TextInputRow({
   );
 }
 
+/** 여러 줄 칸의 위아래 안쪽 = (44 − 22) ÷ 2 = 11 */
+const LINES_PADDING = (size.row - font.body.lineHeight) / 2;
+
 const styles = StyleSheet.create({
   row: {
     minHeight: size.row,
@@ -88,11 +97,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   rowTop: { alignItems: "flex-start" },
-  // 칸 전체가 입력: 3줄(22 × 3) + 위아래 (44 − 22) = 88 (13.6)
-  threeLines: {
-    minHeight: font.body.lineHeight * 3 + (size.row - font.body.lineHeight),
-    paddingVertical: (size.row - font.body.lineHeight) / 2,
-    textAlignVertical: "top",
-  },
+  // 칸 전체가 입력: 줄 수 × 22 + 위아래 11씩 (3줄 88 13.6, 5줄 132 22.2)
+  lines: { paddingVertical: LINES_PADDING, textAlignVertical: "top" },
   input: { ...font.body, flex: 1, paddingVertical: space.sm - space.xxs },
 });

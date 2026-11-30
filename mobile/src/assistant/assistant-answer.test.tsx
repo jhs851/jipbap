@@ -166,6 +166,45 @@ describe("F2-36 2번 답할 수 없는 질문 (B2-30 5번)", () => {
   });
 });
 
+describe("F2-43 B-5 만드는 법 답 (design-v2 22.2, api-v2 10.11)", () => {
+  it("적어 둔 만드는 법을 답 칸에 줄 바꿈 그대로 보인다", async () => {
+    const steps =
+      "제육볶음 + 밥 만드는 법\n1. 돼지고기를 양념에 재운다.\n2. 센 불에 5분 볶는다.";
+    fake.proposal = proposalOf([], [], steps);
+    await ask("제육볶음 어떻게 만들어?");
+
+    const answer = await screen.findByTestId("assistant-answer");
+    expect(within(answer).getByText(steps)).toBeOnTheScreen();
+    expect(screen.queryByTestId("assistant-note")).toBeNull();
+  });
+
+  it("비어 있으면 사유 문구와 레시피 화면으로 가기, 누르면 시트를 닫는다", async () => {
+    fake.proposal = proposalOf(
+      [],
+      [
+        note("no_recipe_steps", {
+          quote: "제육볶음 + 밥",
+          screen: "recipes",
+        }),
+      ],
+    );
+    await ask("제육볶음 어떻게 만들어?");
+
+    expect(
+      await screen.findByText(
+        "제육볶음 + 밥에 적어 둔 만드는 법이 없습니다. 레시피 화면에서 적어 둘 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId("assistant-answer")).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "레시피 화면으로 가기" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("assistant-sheet")).toBeNull(),
+    );
+  });
+});
+
 describe("18.3 답의 숫자를 확인하지 못함 (answer_unverified)", () => {
   it("답 칸 대신 할 수 없는 것 묶음에 문구", async () => {
     fake.proposal = proposalOf([], [note("answer_unverified")]);

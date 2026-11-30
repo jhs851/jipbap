@@ -1129,3 +1129,68 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     ).toBeOnTheScreen();
   });
 });
+
+describe("F2-43 레시피 폼 만드는 법 (design-v2 22.2)", () => {
+  const STEPS = "1. 안심을 굽는다\n2. 밥을 데운다\n3. 그릇에 담는다";
+  const LIMIT = "만드는 법은 2,000자까지 넣을 수 있습니다.";
+
+  it("1번: 세 줄을 넣어 저장하고 다시 열면 줄 바꿈까지 그대로. 비워 저장할 수 있다", async () => {
+    useServer();
+    await openEdit(11);
+    expect(formField("만드는 법")).toHaveProp("value", "");
+    expect(
+      form().getByText(
+        '식단 짜기에는 쓰지 않습니다. 말로 시키기에서 "만드는 법"을 물으면 이 글을 보여 줍니다.',
+      ),
+    ).toBeOnTheScreen();
+
+    await fireEvent.changeText(formField("만드는 법"), STEPS);
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByRole("button", { name: /^소고기 안심 \+ 밥,/ });
+    expect(server.savedRecipeBodies[0]).toMatchObject({ steps: STEPS });
+
+    await act(async () => router.push("/recipes/11"));
+    await screen.findByRole("button", { name: "막대 저장" });
+    expect(formField("만드는 법")).toHaveProp("value", STEPS);
+
+    await fireEvent.changeText(formField("만드는 법"), "");
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByRole("button", { name: /^소고기 안심 \+ 밥,/ });
+    expect(server.savedRecipeBodies[1]).toMatchObject({ steps: "" });
+    expect(server.recipes.find((recipe) => recipe.id === 11)?.steps).toBeNull();
+  });
+
+  it("2번: 1,800자까지는 글자 수가 없고 넘으면 보인다. 2,000자는 저장, 2,001자는 거절 문구와 입력이 남는다", async () => {
+    useServer();
+    await openEdit(11);
+
+    await fireEvent.changeText(formField("만드는 법"), "가".repeat(1800));
+    expect(form().queryByText(/ \/ 2,000자$/)).toBeNull();
+    await fireEvent.changeText(formField("만드는 법"), "가".repeat(2001));
+    expect(form().getByText("2,001 / 2,000자")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    expect(await form().findByText(LIMIT)).toBeOnTheScreen();
+    expect(
+      form().getByText("입력을 확인해 주세요. 고칠 곳이 1곳 있습니다."),
+    ).toBeOnTheScreen();
+    expect(formField("만드는 법").props.value).toHaveLength(2001);
+
+    await fireEvent.changeText(formField("만드는 법"), "가".repeat(2000));
+    expect(form().getByText("2,000 / 2,000자")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
+    await screen.findByRole("button", { name: /^소고기 안심 \+ 밥,/ });
+    expect(
+      server.recipes.find((recipe) => recipe.id === 11)?.steps,
+    ).toHaveLength(2000);
+  });
+
+  it("목록에는 만드는 법을 보이지 않는다", async () => {
+    useServer();
+    server.recipes = server.recipes.map((recipe) =>
+      recipe.id === 11 ? { ...recipe, steps: STEPS } : recipe,
+    );
+    await openList();
+    expect(screen.queryByText(/안심을 굽는다/)).toBeNull();
+  });
+});

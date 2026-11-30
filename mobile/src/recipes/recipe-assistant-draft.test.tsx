@@ -235,6 +235,43 @@ describe("F2-26 1번 초안이 채워진 레시피 추가 폼과 표시 (19.2, 1
     expect(form().queryByText(/목표 단백질/)).toBeNull();
   });
 
+  it("F2-43 3번: 글·링크에 순서가 있던 초안은 만드는 법 칸이 채워지고 AI 초안 알약, 글을 고치면 사라진다 (22.2)", async () => {
+    const draft = chickenDraft();
+    fake.proposal = {
+      ok: true,
+      recipeDraft: {
+        ...draft,
+        input: {
+          ...draft.input,
+          steps: "1. 닭다리살을 양념에 재운다.\n2. 팬에 볶는다.",
+        },
+      },
+    };
+    await sendDraftFrom("/recipes");
+    await waitForDraftForm();
+
+    expect(form().getByLabelText("만드는 법, AI 초안")).toHaveProp(
+      "value",
+      "1. 닭다리살을 양념에 재운다.\n2. 팬에 볶는다.",
+    );
+    expect(form().getByText("AI 초안")).toBeOnTheScreen();
+
+    await fireEvent.changeText(
+      form().getByLabelText("만드는 법, AI 초안"),
+      "1. 닭다리살을 굽는다.",
+    );
+    expect(form().queryByText("AI 초안")).toBeNull();
+    expect(form().getByLabelText("만드는 법")).toBeOnTheScreen();
+  });
+
+  it("메뉴 이름만 보낸 초안(만드는 법 없음)은 칸이 비어 있고 알약이 없다", async () => {
+    await sendDraftFrom("/recipes");
+    await waitForDraftForm();
+
+    expect(form().getByLabelText("만드는 법")).toHaveProp("value", "");
+    expect(form().queryByText("AI 초안")).toBeNull();
+  });
+
   it("칸을 고치면 그 칸의 AI 추정 알약만 사라진다", async () => {
     await sendDraftFrom("/recipes");
     await waitForDraftForm();
