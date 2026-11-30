@@ -1,3 +1,4 @@
+import { targetRangeWarningsOf } from "../domain/meal-target-range.ts";
 import "server-only";
 
 /**
@@ -272,7 +273,22 @@ export async function addRecipe(
         .select({ recipeId: recipeIdempotencyKeys.recipeId })
         .from(recipeIdempotencyKeys)
         .where(eq(recipeIdempotencyKeys.key, key));
-      if (seen !== undefined) return { ok: true, recipeId: seen.recipeId };
+      if (seen !== undefined) {
+        // 처음 결과와 같게: 저장된 레시피로 경고를 다시 낸다 (그사이 고치지 않았으면 처음과 같다)
+        const [saved] = await tx
+          .select({
+            slot: recipes.slot,
+            kcal: recipes.kcal,
+            proteinG: recipes.proteinG,
+          })
+          .from(recipes)
+          .where(eq(recipes.id, seen.recipeId));
+        return {
+          ok: true,
+          recipeId: seen.recipeId,
+          warnings: saved === undefined ? [] : targetRangeWarningsOf(saved),
+        };
+      }
     }
     const parsed = parseRecipeInput(input, await loadKnownIngredients(tx));
     if (!parsed.ok) {
@@ -310,7 +326,12 @@ export async function addRecipe(
         .insert(recipeIdempotencyKeys)
         .values({ key, recipeId: created.id });
     }
-    return { ok: true, recipeId: created.id };
+    // 목표 범위 밖이어도 저장한다. 경고만 함께 준다 (B-3, B2-40)
+    return {
+      ok: true,
+      recipeId: created.id,
+      warnings: targetRangeWarningsOf(recipe),
+    };
   });
 }
 
@@ -400,7 +421,11 @@ export async function updateRecipe(
       })
       .where(eq(recipes.id, recipeId));
     await saveLines(tx, recipeId, recipe);
-    return { ok: true, recipeId };
+    return {
+      ok: true,
+      recipeId,
+      warnings: targetRangeWarningsOf({ ...recipe, slot: stored.slot }),
+    };
   });
 }
 

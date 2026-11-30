@@ -61,7 +61,11 @@ describe("Idempotency-Key", () => {
     const second = await add(body, KEY);
     expect(first).toEqual({
       status: 200,
-      body: { ok: true, recipeId: expect.any(Number) },
+      body: {
+        ok: true,
+        recipeId: expect.any(Number),
+        warnings: expect.any(Array),
+      },
     });
     expect(second).toEqual(first);
     expect(await countNamed("테스트 닭다리")).toBe(1);
@@ -87,7 +91,11 @@ describe("Idempotency-Key", () => {
     const rejected = await add(await input("테스트 닭다리", 0), KEY);
     expect(rejected.body).toMatchObject({ ok: false, reason: "invalid_input" });
     const fixed = await add(await input(), KEY);
-    expect(fixed.body).toEqual({ ok: true, recipeId: expect.any(Number) });
+    expect(fixed.body).toEqual({
+      ok: true,
+      recipeId: expect.any(Number),
+      warnings: expect.any(Array),
+    });
     expect(await countNamed("테스트 닭다리")).toBe(1);
   });
 

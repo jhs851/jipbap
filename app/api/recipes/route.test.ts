@@ -9,6 +9,7 @@ import type {
   RecipeListSuccess,
   ShoppingListSuccess,
 } from "../../../domain/api-responses.ts";
+import { MEAL_TARGET_RANGES } from "../../../domain/meal-target-range.ts";
 import type { RecipeFormInput } from "../../../domain/recipe-input.ts";
 import {
   apiRequest,
@@ -112,8 +113,14 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
   });
 
   it("view 전체가 웹 레시피 화면이 받는 값(getRecipeListView)과 같다", async () => {
+    // 앱용 API는 끼니별 목표 범위(B2-40)를 더한다
     expect((await readList()).view).toEqual(
-      JSON.parse(JSON.stringify(await getRecipeListView(test.db))),
+      JSON.parse(
+        JSON.stringify({
+          ...(await getRecipeListView(test.db)),
+          targetRanges: MEAL_TARGET_RANGES,
+        }),
+      ),
     );
   });
 });
@@ -126,6 +133,7 @@ describe("B2-07 2번: 레시피 추가 (v1 B-18 1번의 값)", () => {
     expect(await response.json()).toEqual({
       ok: true,
       recipeId: expect.any(Number),
+      warnings: expect.any(Array),
     });
     const dinner = (await readList()).view.groups.find(
       (group) => group.slot === "dinner",

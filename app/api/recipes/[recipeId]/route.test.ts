@@ -88,7 +88,11 @@ describe("B2-07 3번: 소고기 안심 + 밥 수정", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ ok: true, recipeId: id });
+    expect(await response.json()).toEqual({
+      ok: true,
+      recipeId: id,
+      warnings: expect.any(Array),
+    });
     expect(await listItem("lunch", ANSIM)).toMatchObject({
       kcal: 680,
       proteinG: 53,
@@ -168,7 +172,11 @@ describe("B2-07 6번: 기존 재료 '등심'의 검색어를 고치면 장보기
       ),
     });
 
-    expect(await response.json()).toEqual({ ok: true, recipeId: id });
+    expect(await response.json()).toEqual({
+      ok: true,
+      recipeId: id,
+      warnings: expect.any(Array),
+    });
     expect(await sirloinLink()).toBe("소고기 등심 구이용 1kg");
   });
 });
@@ -260,7 +268,11 @@ describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
       test.db,
     );
 
-    expect(web).toEqual({ ok: true, recipeId: id });
+    expect(web).toEqual({
+      ok: true,
+      recipeId: id,
+      warnings: expect.any(Array),
+    });
     expect(await listItem("lunch", ANSIM)).toMatchObject({
       kcal: 700,
       carbG: 40,

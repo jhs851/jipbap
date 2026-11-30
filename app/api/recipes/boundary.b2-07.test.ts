@@ -187,7 +187,11 @@ describe("B2-07 8번: 추가 — 저장되는 경계값은 저장되고 그 값�
   it.each(SAVED)("%s", async (_label, edit, expected) => {
     const input = edit(await baseInput());
     const api = await add(input);
-    expect(api.body).toEqual({ ok: true, recipeId: expect.any(Number) });
+    expect(api.body).toEqual({
+      ok: true,
+      recipeId: expect.any(Number),
+      warnings: expect.any(Array),
+    });
     const [saved] = await dinnerNamed(input.name);
     expect(saved).toMatchObject(expected);
   });
@@ -234,6 +238,7 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
     expect((await update(created.recipeId, input)).body).toEqual({
       ok: true,
       recipeId: created.recipeId,
+      warnings: expect.any(Array),
     });
     const [saved] = await dinnerNamed("고칠 레시피");
     expect(saved.kcal).toBe(INTEGER_MAX);

@@ -2,12 +2,14 @@
  * 레시피 화면(목록, 추가·수정 폼)에 주는 값의 타입과 그 값을 만드는 순수 함수 (B-18).
  * data/recipes.ts가 DB에서 읽은 값을 이 함수로 화면용으로 고른다 (R1). 클라이언트 컴포넌트도 타입을 가져다 쓸 수 있다.
  */
+
 import type { IngredientCategory, IngredientUnit } from "./ingredient.ts";
 import {
   type IngredientNutrition,
   type NutritionBasis,
   nutritionBasisOf,
 } from "./ingredient-nutrition.ts";
+import type { MealTargetRanges } from "./meal-target-range.ts";
 import { type MainProtein, SLOTS, type Slot } from "./recipe.ts";
 
 /** 목록의 레시피 한 줄 (docs/design.md 4.1). */
@@ -42,6 +44,11 @@ export type RecipeSlotGroup = {
 export type RecipeListView = {
   /** 항상 3개: 점심, 저녁, 간식 순서. */
   groups: readonly RecipeSlotGroup[];
+  /**
+   * 끼니별 목표 범위 (B-3, B2-40, SPEC 2장 고정값). 레시피 폼이 칸에서 나올 때 경고에 쓴다.
+   * 앱용 API(GET /api/recipes)는 늘 보낸다. 웹 화면은 읽지 않고, 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  targetRanges?: MealTargetRanges;
 };
 
 /** 레시피 폼의 재료 선택 칸에 넣을 재료 하나 (docs/design.md 4.3, B-18 11번). */

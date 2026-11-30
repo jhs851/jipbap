@@ -22,6 +22,7 @@ import {
   NUTRITION_SOURCE_MAX_LENGTH,
   type NutritionField,
 } from "./ingredient-nutrition.ts";
+import type { TargetRangeWarning } from "./meal-target-range.ts";
 import { MAIN_PROTEINS, type MainProtein, SLOTS, type Slot } from "./recipe.ts";
 
 /** 레시피 이름의 최대 글자 수 (docs/design.md 4.3). */
@@ -267,9 +268,11 @@ export type RecipeInputRefusal = {
 /**
  * 레시피 추가(addRecipe)의 결과.
  * recipeId는 새 레시피의 id다. 화면은 목록으로 돌아가면 되므로 쓰지 않아도 된다.
+ * warnings: 칼로리·단백질이 그 끼니의 목표 범위(SPEC 2장) 밖이면 그 경고 (B-3, B2-40). 저장은 됐다(거절이 아니다).
+ *   서버는 늘 보낸다(빈 배열 포함). 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
  */
 export type AddRecipeResult =
-  | { ok: true; recipeId: number }
+  | { ok: true; recipeId: number; warnings?: TargetRangeWarning[] }
   | RecipeInputRefusal;
 
 /**
@@ -278,7 +281,7 @@ export type AddRecipeResult =
  * - slot_locked: 슬롯을 바꾸려 했다 (L2). 아무것도 바뀌지 않는다
  */
 export type UpdateRecipeResult =
-  | { ok: true; recipeId: number }
+  | { ok: true; recipeId: number; warnings?: TargetRangeWarning[] }
   | RecipeInputRefusal
   | { ok: false; reason: "not_found" | "slot_locked" };
 

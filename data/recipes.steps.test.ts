@@ -78,7 +78,7 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
     const id = await added({ steps: "처음 순서" });
     expect(
       await updateRecipe({ recipeId: id, ...(await input()) }, test.db),
-    ).toEqual({ ok: true, recipeId: id });
+    ).toEqual({ ok: true, recipeId: id, warnings: expect.any(Array) });
     expect(await stepsOf(id)).toBe("처음 순서");
 
     await updateRecipe(

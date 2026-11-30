@@ -413,7 +413,11 @@ describe("B-18 3번 (S5): 수정한 값은 다시 불러온 레시피와 저장�
       { ...(await editInputOf(id)), kcal: 680 },
       test.db,
     );
-    expect(result).toEqual({ ok: true, recipeId: id });
+    expect(result).toEqual({
+      ok: true,
+      recipeId: id,
+      warnings: expect.any(Array),
+    });
 
     expect((await getRecipeEditView(id, test.db))?.recipe.kcal).toBe(680);
     const monday = mondayOf(await planView(THIS_WEEK));
@@ -841,11 +845,12 @@ describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
     const input = await editInputOf(id);
     expect(
       await updateRecipe({ ...input, slot: "lunch", kcal: 660 }, test.db),
-    ).toEqual({ ok: true, recipeId: id });
+    ).toEqual({ ok: true, recipeId: id, warnings: expect.any(Array) });
     const { slot: _slot, ...withoutSlot } = input;
     expect(await updateRecipe({ ...withoutSlot, kcal: 670 }, test.db)).toEqual({
       ok: true,
       recipeId: id,
+      warnings: expect.any(Array),
     });
     expect((await getRecipeEditView(id, test.db))?.recipe).toMatchObject({
       slot: "lunch",
