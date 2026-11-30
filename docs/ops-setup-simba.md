@@ -6,6 +6,12 @@
   - 값을 복사해 채팅에 붙이지 않는다.
 - 비밀 아님 표시가 있는 값(공개 키, 프로젝트 ref)은 보여도 된다.
 
+**값 넣는 곳은 GitHub 웹 화면이 기본이다.** `gh` 명령은 보조다. 이 맥의 `gh` 로그인 토큰에는 저장소 변수·환경 비밀 권한이 없어서 `gh variable set`·`gh secret set --env`가 **HTTP 403으로 실패할 수 있다** (2026-12-01 `gh variable list`가 403). 403이 나면 웹 화면으로 한다.
+
+웹 화면 위치 (저장소 jhs851/jipbap)
+- 저장소 변수: **Settings** > **Secrets and variables** > **Actions** > **Variables** 탭 > **New repository variable**
+- 환경 비밀·변수: **Settings** > **Environments** > 환경 이름 클릭 > **Environment secrets** > **Add environment secret** / **Environment variables** > **Add environment variable**
+
 전체 순서:
 - **A**: 스테이징 시험. 개발용 DB만 쓰고 운영은 그대로다.
 - **B**: 운영 켜기.
@@ -31,12 +37,21 @@ chmod 600 ~/jipbap-backups/age-key.txt
 
 ### A-2. 공개 키를 GitHub 저장소 변수로 (한 번)
 
+1. 공개 키를 본다 (공개 키라 화면에 보여도 된다):
+
+   ```bash
+   age-keygen -y ~/jipbap-backups/age-key.txt
+   ```
+
+   `age-keygen -y`는 비밀 키 파일에서 공개 키(`age1…` 한 줄)를 다시 뽑는다.
+2. **웹 화면**: Settings > Secrets and variables > Actions > Variables > **New repository variable** > Name `AGE_RECIPIENT`, Value에 1번의 `age1…` 한 줄 > **Add variable**.
+
+보조 (`gh`, 403이 날 수 있다):
+
 ```bash
 cd ~/Codes/Common/jipbap
 gh variable set AGE_RECIPIENT --body "$(age-keygen -y ~/jipbap-backups/age-key.txt)"
 ```
-
-`age-keygen -y`는 비밀 키 파일에서 공개 키를 다시 뽑는다. 화면에는 아무것도 찍히지 않는다.
 
 ### A-3. GitHub 환경 `staging` 만들기
 
@@ -44,21 +59,21 @@ gh variable set AGE_RECIPIENT --body "$(age-keygen -y ~/jipbap-backups/age-key.t
 2. **Deployment branches and tags** > **Selected branches and tags** > **Add deployment branch or tag rule** > `main`.
    - 다른 브랜치의 실행은 이 환경의 비밀을 받지 못한다.
 3. **Required reviewers**는 켜지 않는다 (전부 자동 결정).
-4. 환경 비밀 `JIPBAP_CI_DATABASE_URL`에 **개발용** DB의 세션 모드 풀러 주소를 넣는다. 화면에 찍지 않고 `.env.local`에서 바로 읽어 넘긴다:
+4. 환경 비밀 `JIPBAP_CI_DATABASE_URL`에 **개발용** DB의 세션 모드 풀러 주소를 넣는다.
+   - **웹 화면**: staging 환경 > Environment secrets > **Add environment secret** > Name `JIPBAP_CI_DATABASE_URL`.
+   - Value에는 `.env.local`의 `DATABASE_URL_SESSION=` 뒤 값을 넣는다. 따옴표는 빼고 붙여 넣는다. 편집기에서 `.env.local`을 열어 그 값만 복사한다. 터미널에 출력하거나 채팅에 붙이지 않는다.
+   - 보조 (`gh`, 403이 날 수 있다). 화면에 찍지 않고 `.env.local`에서 바로 넘긴다:
 
-   ```bash
-   cd ~/Codes/Common/jipbap
-   grep '^DATABASE_URL_SESSION=' .env.local | cut -d= -f2- | tr -d '"'"'" \
-     | gh secret set JIPBAP_CI_DATABASE_URL --env staging
-   ```
+     ```bash
+     cd ~/Codes/Common/jipbap
+     grep '^DATABASE_URL_SESSION=' .env.local | cut -d= -f2- | tr -d '"'"'" \
+       | gh secret set JIPBAP_CI_DATABASE_URL --env staging
+     ```
 
-   - `gh secret set`은 `--body`가 없으면 값을 표준 입력에서 읽는다 (GitHub CLI 문서).
-   - 줄이 출력되지 않으면 정상이다.
-5. 환경 변수 `JIPBAP_DB_PROJECT_REF`에 **개발용** 프로젝트 ref를 넣는다 (비밀 아님). Supabase 대시보드 주소의 `/project/` 뒤 글자다:
-
-   ```bash
-   gh variable set JIPBAP_DB_PROJECT_REF --env staging --body "<개발용 프로젝트 ref>"
-   ```
+     `gh secret set`은 `--body`가 없으면 값을 표준 입력에서 읽는다 (GitHub CLI 문서). 줄이 출력되지 않으면 정상이다.
+5. 환경 변수 `JIPBAP_DB_PROJECT_REF`에 **개발용** 프로젝트 ref를 넣는다 (비밀 아님). Supabase 대시보드 주소의 `/project/` 뒤 글자다.
+   - **웹 화면**: staging 환경 > Environment variables > **Add environment variable** > Name `JIPBAP_DB_PROJECT_REF`, Value에 ref.
+   - 보조: `gh variable set JIPBAP_DB_PROJECT_REF --env staging --body "<개발용 프로젝트 ref>"`
 
    CI는 주소의 프로젝트가 이 값과 다르면 접속하지 않는다. 그래서 스테이징 칸에 운영 주소를 잘못 넣는 실수를 막는다.
 
@@ -94,11 +109,9 @@ A가 끝나면 리더십에게 "스테이징 초록, 로그에 주소 없음, �
 2. 환경 비밀 `JIPBAP_CI_DATABASE_URL`에 **운영** DB의 세션 모드 풀러 주소를 넣는다.
    - 운영 주소는 파일에 없으므로 **웹 화면**에서 넣는다: production 환경 > **Environment secrets** > **Add environment secret** > 이름 `JIPBAP_CI_DATABASE_URL`, 값 칸에 비밀번호 관리자에서 붙여 넣기.
    - 지금 `pnpm db:prod:setup` 때 붙여 넣는 바로 그 주소다 (Supabase 운영 프로젝트 > Connect > Session pooler, 비밀번호 포함).
-3. 환경 변수 `JIPBAP_DB_PROJECT_REF`에 **운영** 프로젝트 ref를 넣는다 (비밀 아님):
-
-   ```bash
-   gh variable set JIPBAP_DB_PROJECT_REF --env production --body "<운영 프로젝트 ref>"
-   ```
+3. 환경 변수 `JIPBAP_DB_PROJECT_REF`에 **운영** 프로젝트 ref를 넣는다 (비밀 아님).
+   - **웹 화면**: production 환경 > Environment variables > **Add environment variable** > Name `JIPBAP_DB_PROJECT_REF`, Value에 운영 ref.
+   - 보조 (403이 날 수 있다): `gh variable set JIPBAP_DB_PROJECT_REF --env production --body "<운영 프로젝트 ref>"`
 
 ### B-2. Vercel 배포 훅
 
@@ -113,11 +126,9 @@ GitHub 오른쪽 위 프로필 > **Settings** > **Notifications** > **Actions**�
 ### B-4. 켜는 순서 (한 번에)
 
 1. **be**가 `vercel.json`에 `"git": { "deploymentEnabled": { "main": false } }`를 넣은 커밋을 만든다. Vercel의 main 자동 배포를 끄고 CI의 배포 훅만 배포하게 하는 설정이다 (Vercel 문서 "Git Configuration").
-2. **심바**가 저장소 변수를 켠다:
-
-   ```bash
-   gh variable set JIPBAP_PIPELINE_PRODUCTION --body on
-   ```
+2. **심바**가 저장소 변수를 켠다.
+   - **웹 화면**: Settings > Secrets and variables > Actions > Variables > **New repository variable** > Name `JIPBAP_PIPELINE_PRODUCTION`, Value `on`. 이미 있으면 연필 단추로 값을 `on`으로 바꾼다.
+   - 보조 (403이 날 수 있다): `gh variable set JIPBAP_PIPELINE_PRODUCTION --body on`
 
 3. **리더십**이 1번 커밋을 push한다. 이 push가 첫 운영 실행이다: 검사 → DB(production) → 배포 → 배포 점검.
 4. 확인할 것
@@ -128,9 +139,9 @@ GitHub 오른쪽 위 프로필 > **Settings** > **Notifications** > **Actions**�
    - Vercel Deployments에 "Deploy Hook" 표시가 붙은 배포가 새로 생겼는지.
 5. **배포 훅이 돌지 않으면** (`deploymentEnabled: false`인 브랜치에서 훅이 도는지는 미확인이다)
    - Vercel에서 가장 최근 배포를 **Redeploy**해 운영을 맞춘다.
-   - 그다음 `gh variable set JIPBAP_PIPELINE_PRODUCTION --body off`로 끄고 be에게 알린다.
+   - 그다음 `JIPBAP_PIPELINE_PRODUCTION`을 `off`로 바꾸고(웹 화면) be에게 알린다.
 
-**끄고 싶을 때**: `gh variable set JIPBAP_PIPELINE_PRODUCTION --body off`. 다음 push부터 운영 단계가 돌지 않는다. 이때 `vercel.json`이 그대로면 Vercel 자동 배포도 꺼져 있다. be에게 `deploymentEnabled`를 되돌리는 커밋을 부탁한다.
+**끄고 싶을 때**: 같은 웹 화면에서 `JIPBAP_PIPELINE_PRODUCTION` 값을 `off`로 바꾼다 (보조: `gh variable set JIPBAP_PIPELINE_PRODUCTION --body off`). 다음 push부터 운영 단계가 돌지 않는다. 이때 `vercel.json`이 그대로면 Vercel 자동 배포도 꺼져 있다. be에게 `deploymentEnabled`를 되돌리는 커밋을 부탁한다.
 
 ## C. 에이전트가 운영 파일을 못 고치게 (Claude Code deny 규칙)
 

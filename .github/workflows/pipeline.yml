@@ -48,7 +48,8 @@ jobs:
       - run: node scripts/clean-check/check.ts --here --only "${{ matrix.only }}"
 
   database:
-    name: DB (${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}) — plan, 백업, 마이그레이션
+    # 이름은 고정 문자열로 둔다. 건너뛴 작업은 이름의 식을 계산하지 않아 화면에 식이 그대로 보인다. 대상은 로그 첫 줄([plan] 대상 …)에 나온다.
+    name: DB — plan, 백업, 마이그레이션 (staging 또는 production)
     needs: check
     if: >-
       github.event_name == 'workflow_dispatch' ||
