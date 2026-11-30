@@ -20,10 +20,6 @@ import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { requestPlanDay } from "../navigation/plan-day-request";
 import { formatWeekLabel, formatWeekRange } from "../plan/plan-format";
-import {
-  hasOpenRecipeForm,
-  hasUnsavedRecipeForm,
-} from "../recipes/recipe-form-registry";
 import { usePlanNotices } from "../plan/plan-notices-context";
 import { weekPlanQueryKey } from "../plan/use-week-plan";
 import { font, layout, space } from "../theme/tokens";
@@ -41,7 +37,6 @@ import {
   EXAMPLES,
   MAX_TEXT_LENGTH,
   READING_LINK,
-  RECIPE_DRAFT_BLOCKED,
   READING_LINK_SLOW,
   STOP_WAITING,
   tooLongNotice,
@@ -116,19 +111,11 @@ export function AssistantSheet() {
     goToTab(target.tab);
   }
 
-  /**
-   * 레시피 초안: 시트를 닫고 레시피 탭의 목록 위에 초안으로 채운 추가 폼을 밀어 넣는다 (19.2). 뒤로 가면 목록이다.
-   * 레시피 탭에 저장하지 않은 폼이 있으면 열지 않는다 (시트는 열린 채, 입력한 글은 남는다).
-   */
-  function openRecipeDraft(draft: RecipeDraft): boolean {
-    if (hasUnsavedRecipeForm()) return false;
+  function openRecipeDraft(draft: RecipeDraft) {
     writeAssistantDraft("");
     requestRecipeDraft(draft);
     router.back();
-    // 고친 것 없는 폼이 열려 있으면 목록으로 돌아간 뒤 연다
-    if (hasOpenRecipeForm()) router.navigate("/recipes");
     router.push("/recipes/new");
-    return true;
   }
 
   const session = useAssistantSession({
@@ -253,11 +240,6 @@ export function AssistantSheet() {
             <Text style={[styles.help, { color: colors.inkMuted }]}>
               {DICTATION_HELP}
             </Text>
-          )}
-          {phase.kind === "draftBlocked" && (
-            <View style={styles.result}>
-              <NoticeLine kind="failure" text={RECIPE_DRAFT_BLOCKED} />
-            </View>
           )}
           {proposal !== null && (
             <View style={styles.result}>
