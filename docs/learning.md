@@ -1942,3 +1942,15 @@ F-02에서 더 읽은 것 (2026-11-29, 설치된 Next.js 16.4.6의 `node_modules
 - **예전과 다른 점**: 예전에는 평소 쓰는 Chrome을 플래그로 띄워 확장을 시험했다. 지금은 "테스트용 브라우저 따로, 내 Chrome에는 손으로 로드"로 갈린다. WXT의 "개발할 때 브라우저 자동 열기"도 같은 이유로 정식 Chrome에서는 쓸 수 없다.
 - **이 프로젝트**: Vitest 단위 + Playwright(번들 Chromium) + PC 확인 기록(Q-EXT7 가, 2026-11-30 컨펌). Playwright가 `https://www.coupang.com/**` 요청을 `context.route`로 가로채 저장소의 가짜 페이지를 돌려준다. 그래서 진짜 쿠팡에는 요청이 나가지 않고, 콘텐츠 스크립트는 진짜 주소 그대로 그 위에서 돈다. 한계: 가짜 페이지로는 쿠팡이 실제로 바뀐 것(CSS 겹침 등)을 알아채지 못한다. `extension/e2e/`.
 - 출처: Playwright Chrome extensions https://playwright.dev/docs/chrome-extensions , Chromium 메일링 리스트 PSA https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY
+
+### E7. 남의 페이지에서 단추 하나 누르기: 흐름은 서비스 워커에, 확인은 "보이는 문구"로 (F2-41, 2026-11-30)
+
+- **무엇**: 확장이 여러 페이지를 차례로 옮겨 다니며 일을 하면(상품 화면 → 담기 → 다음 상품 화면), 콘텐츠 스크립트는 페이지가 바뀔 때마다 새로 뜨고 앞의 변수는 사라진다. 그래서 "지금 몇 번째, 어디까지 했나"는 페이지 밖, 서비스 워커가 `storage.session`에 쥐고, 새 페이지의 콘텐츠 스크립트는 뜰 때 "내가 할 일이 있나"를 한 번 묻는다. 이것이 작은 상태 기계(옮기는 중 → 채우는 중 → 누름 → 간격 → 끝)다.
+- **요즘 하는 방식**:
+  - MV3 서비스 워커는 30초쯤 쉬면 잠들어 `setTimeout`이 사라질 수 있다. 시간 초과는 타이머가 아니라 "메시지를 받을 때마다 지난 시간을 다시 본다"로 처리한다(게으른 판정).
+  - 남의 페이지가 "담겼다"고 알려 주는 API가 없으면 `MutationObserver`로 문서를 지켜보다 정해진 문구가 **보이는** 요소가 새로 생기는지 본다. 보이는지는 `Element.checkVisibility()`(2024-03부터 모든 브라우저 Baseline, `visibilityProperty` 옵션은 `visibility: hidden`도 걸러 냄)로 본다. 누르기 전부터 보이던 요소는 빼야 지난 말풍선을 착각하지 않는다.
+  - 누르는 코드는 한 파일 한 함수로 모으고, "그 함수 말고 `click()`이 없다, 부르는 곳은 하나다"를 글자 검사 테스트로 지킨다. 사람의 안전장치(수량 다시 읽기, 멈추기 확인)가 코드 순서에 있는지도 같이 본다.
+  - React 바깥에 둔 작은 저장소(구독·스냅숏 함수 두 개)를 `useSyncExternalStore`로 읽으면, 쿠팡이 우리 요소를 지워 React를 다시 붙여도 "이 페이지에서 한 번만" 하는 일이 두 번 돌지 않는다.
+- **예전과 다른 점**: MV2 배경 페이지 시절에는 변수와 `setTimeout`으로 흐름을 쥐었다. 보이는지 판단은 `offsetParent`·`getComputedStyle`을 손으로 엮었다.
+- **이 프로젝트**: "모두 담기" `extension/src/background/cart-run.ts`(흐름), `extension/src/content/cart-step.ts`(한 품목), `extension/src/content/add-to-cart.ts`(단추·확인), `extension/src/content/cart-runner.ts`(React 바깥 저장소), `extension/src/no-page-clicks.test.ts`. 값과 근거는 `docs/stack-v2.md` E.11.
+- 출처: MDN `Element.checkVisibility()` (2026-06-18 수정) https://developer.mozilla.org/en-US/docs/Web/API/Element/checkVisibility , Chrome service worker lifecycle https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle , React `useSyncExternalStore` https://react.dev/reference/react/useSyncExternalStore
