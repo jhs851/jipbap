@@ -1,11 +1,9 @@
 import {
   Button,
-  Capsule,
   Host,
   HStack,
   Image,
   Menu,
-  Overlay,
   Spacer,
   Text as UiText,
   VStack,
@@ -102,32 +100,26 @@ export function SelectRow({
       ) : (
         <HStack spacing={space.xs}>
           {labelText}
-          <Overlay>
-            <UiText
-              modifiers={[
-                uiFont({ textStyle: "caption" }),
-                foregroundStyle(colors.ink),
-                padding({
-                  leading: space.xs,
-                  trailing: space.xs,
-                  top: space.xxxs,
-                  bottom: space.xxxs,
-                }),
-              ]}
-            >
-              {labelPill}
-            </UiText>
-            <Overlay.Content>
-              <Capsule
-                modifiers={[
-                  strokeBorder({
-                    content: colors.lineStrong,
-                    style: { lineWidth: borderWidth.control },
-                  }),
-                ]}
-              />
-            </Overlay.Content>
-          </Overlay>
+          <UiText
+            modifiers={[
+              uiFont({ textStyle: "caption" }),
+              foregroundStyle(colors.ink),
+              padding({
+                leading: space.xs,
+                trailing: space.xs,
+                top: space.xxxs,
+                bottom: space.xxxs,
+              }),
+              // 글자 위에 캡슐 테두리만 그린다 (채우지 않음)
+              strokeBorder({
+                content: colors.lineStrong,
+                style: { lineWidth: borderWidth.control },
+                shape: "capsule",
+              }),
+            ]}
+          >
+            {labelPill}
+          </UiText>
         </HStack>
       );
     const nativeValue = (

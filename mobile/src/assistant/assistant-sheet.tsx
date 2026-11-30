@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
 import { daysBetween, weekStartOf } from "../../../domain/date.ts";
 import type { Slot } from "../../../domain/recipe.ts";
@@ -72,7 +72,6 @@ import {
  */
 export function AssistantSheet() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const queryClient = useQueryClient();
   const notices = usePlanNotices();
@@ -80,6 +79,7 @@ export function AssistantSheet() {
   const tab = tabOfPath(usePathname());
   const [text, setText] = useState(readAssistantDraft);
   const [sent, setSent] = useState(false);
+  const [footerHeight, setFooterHeight] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
   const headerRef = useRef<HostInstance>(null);
 
@@ -196,27 +196,54 @@ export function AssistantSheet() {
     return meal?.kind === "recipe" ? meal.recipe.name : null;
   };
 
+  const applyBar =
+    lines.length > 0 ? (
+      // 아래 안전 영역은 이 막대 자리의 실제 값으로 둔다. useSafeAreaInsets는 시트 밖(탭 화면)의 값이라
+      // 탭 바·대화 막대 높이만큼 막대가 떠 있었다 (심바 Duo, 16.7)
+      <SafeAreaView
+        edges={["bottom"]}
+        style={{ backgroundColor: colors.surface }}
+        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+      >
+        <AssistantApplyBar
+          includedCount={includedLines(lines, session.choices).length}
+          unchosenCount={unchosenCount(lines, session.choices)}
+          applyState={applyState}
+          onCancel={() => router.back()}
+          onApply={session.apply}
+          onResend={send}
+        />
+      </SafeAreaView>
+    ) : null;
+
+  // 시트의 배치는 react-native-screens의 formSheet 방식을 따른다: 시트 안 직접 자식은 [위쪽 막대, 스크롤] 둘이고
+  // (막대는 collapsable={false}로 납작해지지 않게), 스크롤의 크기는 시트가 "시트 높이 − 막대 높이"로 맞춘다.
+  // 적용 막대는 그 뒤에 오는 셋째 자식으로 Yoga가 시트 아래에 놓고, 스크롤은 그 높이만큼 아래 여백을 둔다.
+  // (react-native-screens의 unstable_sheetFooter는 iOS에서 자리를 잡지 않아 쓰지 않는다.)
+  // 감싸는 View를 두면 시트 스크롤 보정이 스크롤을 시트 맨 위로 늘려 손잡이·제목과 겹치거나(납작해질 때),
+  // 스크롤이 0 높이가 되어 결과가 잘렸다(납작하지 않을 때) (16.2, 심바 Duo)
   return (
-    // collapsable={false}: 이 View가 납작해지면 react-native-screens가 시트 안 첫 스크롤을 찾아 시트 전체 크기로
-    // 늘려(formSheet 스크롤 보정) 위쪽 막대 아래가 아니라 시트 맨 위에서 시작해 손잡이·제목·입력칸이 겹쳤다 (16.2, 심바 Duo).
-    // 이 View가 남아 있으면 보정 대상이 없고, 시트 크기는 Yoga가 막대 → 스크롤 → 적용 막대로 나눈다
-    <View
-      testID="assistant-sheet"
-      collapsable={false}
-      // 시트는 Duo의 옆 레일보다 위에 그려지므로 좌우는 시트 자체 여백만 둔다 (심바 실기기)
-      style={[styles.sheet, { paddingBottom: insets.bottom }]}
-    >
+    <>
       {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12) */}
-      <Stack.Screen options={{ gestureEnabled: !applying }} />
-      <View style={styles.padded}>
+      <Stack.Screen
+        options={{
+          gestureEnabled: !applying,
+        }}
+      />
+      <View style={styles.padded} collapsable={false}>
         <AssistantSheetHeader
           onClose={() => router.back()}
           closeDisabled={applying}
         />
       </View>
       <ScrollView
+        testID="assistant-sheet"
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          // 적용 막대에 가리지 않게 그 높이만큼 아래 여백
+          applyBar === null ? null : { paddingBottom: space.lg + footerHeight },
+        ]}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
@@ -305,22 +332,12 @@ export function AssistantSheet() {
           )}
         </View>
       </ScrollView>
-      {lines.length > 0 && (
-        <AssistantApplyBar
-          includedCount={includedLines(lines, session.choices).length}
-          unchosenCount={unchosenCount(lines, session.choices)}
-          applyState={applyState}
-          onCancel={() => router.back()}
-          onApply={session.apply}
-          onResend={send}
-        />
-      )}
-    </View>
+      {applyBar}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
   padded: { paddingHorizontal: space.md },
   scroll: { flex: 1 },
   content: { paddingHorizontal: space.md, paddingBottom: space.lg },
