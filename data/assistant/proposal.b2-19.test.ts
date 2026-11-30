@@ -289,6 +289,8 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
         quote: null,
         ingredientId: null,
         screen: null,
+        candidates: null,
+        fieldErrors: null,
       },
     ]);
   });
@@ -344,6 +346,8 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
           quote: null,
           ingredientId: null,
           screen: null,
+          candidates: null,
+          fieldErrors: null,
         },
       ],
     });
@@ -371,6 +375,8 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
         quote: null,
         ingredientId: null,
         screen: null,
+        candidates: null,
+        fieldErrors: null,
       },
     ]);
   });
@@ -430,6 +436,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
           quote: null,
           ingredientId: null,
           screen: null,
+          candidates: null,
+          fieldErrors: null,
         },
       ],
     });
@@ -461,6 +469,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         quote: "언젠가 외식",
         ingredientId: null,
         screen: null,
+        candidates: null,
+        fieldErrors: null,
       },
       {
         reason: "out_of_scope",
@@ -470,6 +480,8 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         quote: "쿠팡에서 주문해 줘",
         ingredientId: null,
         screen: "shopping",
+        candidates: null,
+        fieldErrors: null,
       },
     ]);
   });

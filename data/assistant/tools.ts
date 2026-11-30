@@ -94,7 +94,7 @@ function defineTool<Schema extends z.ZodType>(
 const COMMON_NOTE =
   "저장하지 않고 적용하면 무엇이 바뀌는지만 계산한다. 사용자가 확인 화면에서 적용해야 저장된다. 거절되면 reason 코드가 온다.";
 
-/** 매주 동작 도구 7개 (B2-18 1번). 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
+/** 매주 동작 도구 7개 (B2-18 1번)와 설정·레시피 도구 7개 (B2-29). 순서가 Claude에 보내는 순서다 (캐시가 깨지지 않게 바꾸지 않는다). */
 export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   defineTool({
     name: "propose_mark_meal_out",
@@ -196,6 +196,107 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
       slot: input.slot,
       rating: input.rating,
     }),
+  }),
+  // ── 설정·레시피 (B2-29) ──
+  defineTool({
+    name: "propose_update_settings",
+    description: `하루 칼로리·단백질 기준과 치팅 요일·끼니를 바꾸는 줄을 만든다 (기존 saveSettings). 바꾸지 않는 항목은 null. 사용자가 말한 숫자를 그대로 넣는다(범위는 서버가 본다: 칼로리 1,000~5,000, 단백질 30~400, 정수만, 치팅 끼니는 점심·저녁만). 지금 값과 같으면 already_set. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        dailyKcal: z.number().nullable(),
+        dailyProteinG: z.number().nullable(),
+        cheatWeekday: z
+          .enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+          .nullable(),
+        cheatSlot: MealSlot.nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "update_settings", ...input }),
+  }),
+  defineTool({
+    name: "propose_update_carb_fat_standard",
+    description: `하루 탄수화물·지방 기준(g)을 바꾸는 줄을 만든다 (기존 saveCarbFatStandard). 바꾸지 않는 항목은 null. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        dailyCarbG: z.number().nullable(),
+        dailyFatG: z.number().nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "update_carb_fat_standard", ...input }),
+  }),
+  defineTool({
+    name: "propose_set_disliked_ingredients",
+    description: `싫어하는 재료 문장을 바꾸는 줄을 만든다 (기존 saveDislikedIngredients). 문맥의 지금 문장을 바탕으로 바뀐 뒤의 **문장 전체**를 text에 넣는다 (예: 버섯을 더하면 지금 문장에 버섯을 덧붙인 전문). 500자까지. ${COMMON_NOTE}`,
+    input: z.object({ text: z.string() }).strict(),
+    toAction: (input) => ({
+      type: "save_disliked_ingredients",
+      text: input.text,
+    }),
+  }),
+  defineTool({
+    name: "propose_set_staple",
+    description: `재료를 상시 재고에 넣거나(isStaple true) 빼는(false) 줄을 만든다 (기존 setStapleIngredient). 재료는 이름으로 말한다. 김치·다진마늘·고추장·올리브유·소금·후추는 뺄 수 없다(not_removable). ${COMMON_NOTE}`,
+    input: z
+      .object({ ingredientName: z.string(), isStaple: z.boolean() })
+      .strict(),
+    toAction: (input) => ({ type: "set_staple_by_name", ...input }),
+  }),
+  defineTool({
+    name: "propose_update_ingredient",
+    description: `재료의 쿠팡 검색어를 바꾸는 줄을 만든다 (기존 재료 검색어 고치기). 재료는 이름으로 말한다. 사용자가 재료의 영양 값(100 g당 단백질 등)을 바꾸라고 하면 changesNutrition true로 부른다(서버가 "고칠 수 없음"으로 알린다). ${COMMON_NOTE}`,
+    input: z
+      .object({
+        ingredientName: z.string(),
+        coupangQuery: z.string().nullable(),
+        changesNutrition: z.boolean(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "update_ingredient", ...input }),
+  }),
+  defineTool({
+    name: "propose_update_recipe",
+    description: `레시피의 이름·주 단백질·칼로리·단백질·탄수·지방을 바꾸는 줄을 만든다 (기존 updateRecipe). 레시피는 사용자가 말한 이름 그대로 recipeName에 넣는다(서버가 찾는다. 여럿이면 목록과 함께 알린다). 끼니를 말했으면 slot에. 바꾸지 않는 항목은 null. 슬롯을 바꾸라고 하면 newSlot에 넣는다(서버가 slot_locked로 알린다). 재료 줄은 바꾸지 않는다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        recipeName: z.string(),
+        slot: MealSlot.nullable(),
+        newSlot: MealSlot.nullable(),
+        name: z.string().nullable(),
+        mainProtein: z
+          .enum(["beef", "pork", "chicken", "seafood", "tofu"])
+          .nullable(),
+        kcal: z.number().nullable(),
+        proteinG: z.number().nullable(),
+        carbG: z.number().nullable(),
+        fatG: z.number().nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "update_recipe_by_name",
+      recipeName: input.recipeName,
+      slot: input.slot,
+      newSlot: input.newSlot,
+      changes: {
+        name: input.name,
+        mainProtein: input.mainProtein,
+        kcal: input.kcal,
+        proteinG: input.proteinG,
+        carbG: input.carbG,
+        fatG: input.fatG,
+      },
+    }),
+  }),
+  defineTool({
+    name: "propose_set_recipe_active",
+    description: `레시피를 비활성화(isActive false, "빼 줘")하거나 다시 활성화(true, "다시 써 줘")하는 줄을 만든다 (기존 setRecipeActive). 비활성 레시피는 새로 짜기·교체 후보에서 빠진다. 레시피는 이름으로 말한다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        recipeName: z.string(),
+        slot: MealSlot.nullable(),
+        isActive: z.boolean(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "set_recipe_active_by_name", ...input }),
   }),
 ];
 

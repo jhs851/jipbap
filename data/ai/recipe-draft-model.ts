@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * 레시피 초안의 Claude 호출 하나 (B2-22·B2-33, docs/api-v2.md 10.11). 서버 전용이다.
+ * 레시피 초안의 Claude 호출 하나 (B2-22·B2-33, docs/api-v2.md 10.13). 서버 전용이다.
  *
  * - 구조화 출력(output_config.format, domain/recipe-draft.ts의 RecipeDraftModelOutput)으로 받는다. 도구는 주지 않는다:
  *   붙여 넣은 글이나 읽은 페이지 안에 "설정을 바꿔라" 같은 지시가 있어도 할 수 있는 일이 초안 하나뿐이다 (B2-33 5번).

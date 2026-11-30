@@ -1,0 +1,382 @@
+import "server-only";
+
+/**
+ * T1 설정·레시피 줄 (B2-29, docs/api-v2.md 10.12). 서버 전용이다.
+ *
+ * - runSettingsAction: 줄 하나 = 기존 쓰기 함수 하나 (saveSettings, saveCarbFatStandard, saveDislikedIngredients,
+ *   setStapleIngredient, setIngredientCoupangQuery, updateRecipe, setRecipeActive). 미리 보기면 되돌리고 적용이면 커밋한다.
+ * - resolveSettingsRequest: AI가 말한 이름과 바꿀 값을 지금 값과 합쳐 줄로 정한다. 지금 값과 같으면 already_set.
+ * - loadSettingsState: 그 줄이 건드리는 값들. 확인 화면의 "지금 값 → 새 값"(fields)과 적용 기준(basis)에 쓴다.
+ */
+import { asc } from "drizzle-orm";
+import type { Database } from "../../db/database.ts";
+import { ingredients, recipes } from "../../db/schema.ts";
+import type {
+  AssistantActionOutcome,
+  AssistantActionRequest,
+} from "../../domain/assistant-action.ts";
+import {
+  matchByName,
+  type RecipeEditInput,
+  SETTINGS_ACTION_TYPES,
+  type SettingsAction,
+  type SettingsActionRequest,
+} from "../../domain/assistant-settings-action.ts";
+import type { Slot } from "../../domain/recipe.ts";
+import { setIngredientCoupangQuery } from "../ingredient-query.ts";
+import {
+  getRecipeEditView,
+  setRecipeActive,
+  updateRecipe,
+} from "../recipes.ts";
+import {
+  getSettingsView,
+  saveCarbFatStandard,
+  saveDislikedIngredients,
+  saveSettings,
+} from "../settings.ts";
+import { setStapleIngredient } from "../staples.ts";
+
+type Refused = Extract<AssistantActionOutcome, { ok: false }>;
+export type ResolvedSettings =
+  | { ok: true; action: SettingsAction }
+  | { ok: false; outcome: Refused };
+
+const SETTINGS_REQUEST_TYPES: readonly string[] = [
+  "update_settings",
+  "update_carb_fat_standard",
+  "save_disliked_ingredients",
+  "set_staple_by_name",
+  "update_ingredient",
+  "update_recipe_by_name",
+  "set_recipe_active_by_name",
+  ...SETTINGS_ACTION_TYPES,
+];
+
+export function isSettingsRequest(
+  request: AssistantActionRequest,
+): request is SettingsActionRequest | SettingsAction {
+  return SETTINGS_REQUEST_TYPES.includes(request.type);
+}
+
+/** 줄을 기존 쓰기 함수로 돌린다. */
+export async function runSettingsAction(
+  tx: Database,
+  action: SettingsAction,
+): Promise<AssistantActionOutcome> {
+  switch (action.type) {
+    case "save_settings":
+      return saveSettings(
+        {
+          dailyKcal: action.dailyKcal,
+          dailyProteinG: action.dailyProteinG,
+          cheatWeekday: action.cheatWeekday,
+          cheatSlot: action.cheatSlot,
+        },
+        tx,
+      );
+    case "save_carb_fat_standard":
+      return saveCarbFatStandard(
+        { dailyCarbG: action.dailyCarbG, dailyFatG: action.dailyFatG },
+        tx,
+      );
+    case "save_disliked_ingredients":
+      return saveDislikedIngredients({ text: action.text }, tx);
+    case "set_staple":
+      return setStapleIngredient(
+        { ingredientId: action.ingredientId, isStaple: action.isStaple },
+        tx,
+      );
+    case "set_ingredient_query":
+      return setIngredientCoupangQuery(
+        {
+          ingredientId: action.ingredientId,
+          coupangQuery: action.coupangQuery,
+        },
+        tx,
+      );
+    case "update_recipe":
+      return updateRecipe({ recipeId: action.recipeId, ...action.input }, tx);
+    case "set_recipe_active":
+      return setRecipeActive(
+        { recipeId: action.recipeId, isActive: action.isActive },
+        tx,
+      );
+  }
+}
+
+type Value = string | number | boolean | null;
+
+async function loadIngredientRows(tx: Database) {
+  return tx
+    .select({
+      id: ingredients.id,
+      name: ingredients.name,
+      isStaple: ingredients.isStaple,
+      coupangQuery: ingredients.coupangQuery,
+    })
+    .from(ingredients)
+    .orderBy(asc(ingredients.id));
+}
+
+async function loadRecipeRows(tx: Database) {
+  return tx
+    .select({
+      id: recipes.id,
+      name: recipes.name,
+      slot: recipes.slot,
+      isActive: recipes.isActive,
+    })
+    .from(recipes)
+    .orderBy(asc(recipes.id));
+}
+
+/** 그 줄이 건드리는 값들 (항목 이름 → 값). 레시피·재료가 없으면 빈 값. */
+export async function loadSettingsState(
+  tx: Database,
+  action: SettingsAction,
+): Promise<Record<string, Value>> {
+  switch (action.type) {
+    case "save_settings": {
+      const view = await getSettingsView(tx);
+      return {
+        dailyKcal: view.dailyKcal,
+        dailyProteinG: view.dailyProteinG,
+        cheatWeekday: view.cheatWeekday,
+        cheatSlot: view.cheatSlot,
+      };
+    }
+    case "save_carb_fat_standard": {
+      const view = await getSettingsView(tx);
+      return { dailyCarbG: view.dailyCarbG, dailyFatG: view.dailyFatG };
+    }
+    case "save_disliked_ingredients":
+      return {
+        dislikedIngredients: (await getSettingsView(tx)).dislikedIngredients,
+      };
+    case "set_staple": {
+      const row = (await loadIngredientRows(tx)).find(
+        (item) => item.id === action.ingredientId,
+      );
+      return { isStaple: row?.isStaple ?? null };
+    }
+    case "set_ingredient_query": {
+      const row = (await loadIngredientRows(tx)).find(
+        (item) => item.id === action.ingredientId,
+      );
+      return { coupangQuery: row?.coupangQuery ?? null };
+    }
+    case "update_recipe": {
+      const view = await getRecipeEditView(action.recipeId, tx);
+      if (view === null) return { exists: false };
+      const { recipe } = view;
+      return {
+        name: recipe.name,
+        slot: recipe.slot,
+        mainProtein: recipe.mainProtein,
+        kcal: recipe.kcal,
+        proteinG: recipe.proteinG,
+        carbG: recipe.carbG,
+        fatG: recipe.fatG,
+        ingredients: JSON.stringify(recipe.lines),
+      };
+    }
+    case "set_recipe_active": {
+      const row = (await loadRecipeRows(tx)).find(
+        (item) => item.id === action.recipeId,
+      );
+      return { isActive: row?.isActive ?? null };
+    }
+  }
+}
+
+function refuse(outcome: Refused): ResolvedSettings {
+  return { ok: false, outcome };
+}
+
+function sameState(
+  before: Record<string, Value>,
+  after: Record<string, Value>,
+): boolean {
+  return Object.keys(after).every((key) => before[key] === after[key]);
+}
+
+function findOne<Item extends { name: string; slot?: Slot }>(
+  items: readonly Item[],
+  name: string,
+  slot: Slot | null,
+): { ok: true; item: Item } | { ok: false; outcome: Refused } {
+  const pool =
+    slot === null ? items : items.filter((item) => item.slot === slot);
+  const matched = matchByName(pool, name);
+  const first = matched[0];
+  if (first === undefined) {
+    return { ok: false, outcome: { ok: false, reason: "recipe_not_found" } };
+  }
+  if (matched.length > 1) {
+    return {
+      ok: false,
+      outcome: {
+        ok: false,
+        reason: "recipe_ambiguous",
+        candidates: matched.map((item) => ({
+          name: item.name,
+          slot: item.slot as Slot,
+        })),
+      },
+    };
+  }
+  return { ok: true, item: first };
+}
+
+/** 하려는 일을 지금 값으로 합쳐 줄로 정한다. 지금 값과 같으면 already_set. */
+export async function resolveSettingsRequest(
+  tx: Database,
+  request: SettingsActionRequest | SettingsAction,
+): Promise<ResolvedSettings> {
+  let action: SettingsAction;
+  switch (request.type) {
+    case "update_settings": {
+      const view = await getSettingsView(tx);
+      action = {
+        type: "save_settings",
+        dailyKcal: request.dailyKcal ?? view.dailyKcal,
+        dailyProteinG: request.dailyProteinG ?? view.dailyProteinG,
+        cheatWeekday: request.cheatWeekday ?? view.cheatWeekday,
+        cheatSlot: request.cheatSlot ?? view.cheatSlot,
+      };
+      break;
+    }
+    case "update_carb_fat_standard": {
+      const view = await getSettingsView(tx);
+      action = {
+        type: "save_carb_fat_standard",
+        dailyCarbG: request.dailyCarbG ?? view.dailyCarbG,
+        dailyFatG: request.dailyFatG ?? view.dailyFatG,
+      };
+      break;
+    }
+    case "set_staple_by_name":
+    case "update_ingredient": {
+      if (request.type === "update_ingredient" && request.changesNutrition) {
+        return refuse({ ok: false, reason: "ingredient_nutrition_locked" });
+      }
+      const matched = matchByName(
+        await loadIngredientRows(tx),
+        request.ingredientName,
+      );
+      const found = matched[0];
+      if (found === undefined || matched.length > 1) {
+        return refuse({ ok: false, reason: "ingredient_not_found" });
+      }
+      if (request.type === "set_staple_by_name") {
+        action = {
+          type: "set_staple",
+          ingredientId: found.id,
+          isStaple: request.isStaple,
+        };
+        break;
+      }
+      const wanted =
+        request.coupangQuery === null
+          ? found.coupangQuery
+          : request.coupangQuery.trim() === ""
+            ? found.name
+            : request.coupangQuery.trim();
+      if (wanted === found.coupangQuery) {
+        return refuse({ ok: false, reason: "already_set" });
+      }
+      action = {
+        type: "set_ingredient_query",
+        ingredientId: found.id,
+        coupangQuery: wanted,
+      };
+      break;
+    }
+    case "update_recipe_by_name": {
+      const found = findOne(
+        await loadRecipeRows(tx),
+        request.recipeName,
+        request.slot,
+      );
+      if (!found.ok) return refuse(found.outcome);
+      const view = await getRecipeEditView(found.item.id, tx);
+      if (view === null)
+        return refuse({ ok: false, reason: "recipe_not_found" });
+      const { recipe } = view;
+      const { changes } = request;
+      const input: RecipeEditInput = {
+        name: changes.name ?? recipe.name,
+        mainProtein: changes.mainProtein ?? recipe.mainProtein,
+        slot: request.newSlot ?? recipe.slot,
+        kcal: changes.kcal ?? recipe.kcal,
+        proteinG: changes.proteinG ?? recipe.proteinG,
+        carbG: changes.carbG ?? recipe.carbG,
+        fatG: changes.fatG ?? recipe.fatG,
+        ingredients: recipe.lines.map((line) => ({
+          kind: "existing" as const,
+          ingredientId: line.ingredientId,
+          amount: line.amount,
+        })),
+      };
+      action = { type: "update_recipe", recipeId: recipe.id, input };
+      break;
+    }
+    case "set_recipe_active_by_name": {
+      const found = findOne(
+        await loadRecipeRows(tx),
+        request.recipeName,
+        request.slot,
+      );
+      if (!found.ok) return refuse(found.outcome);
+      action = {
+        type: "set_recipe_active",
+        recipeId: found.item.id,
+        isActive: request.isActive,
+      };
+      break;
+    }
+    default:
+      action = request;
+  }
+  // 바꾸는 값이 하나도 없으면(이미 그 값) 줄을 만들지 않는다 (B2-29 2번)
+  const before = await loadSettingsState(tx, action);
+  const target = targetStateOf(action);
+  if (target !== null && sameState(before, target)) {
+    return refuse({ ok: false, reason: "already_set" });
+  }
+  return { ok: true, action };
+}
+
+/** 줄이 저장하려는 값 (지금 값과 같은지 보려고). 검사·정규화가 들어가는 값은 함수의 결과로 비교한다. */
+function targetStateOf(action: SettingsAction): Record<string, Value> | null {
+  switch (action.type) {
+    case "save_settings":
+      return {
+        dailyKcal: action.dailyKcal,
+        dailyProteinG: action.dailyProteinG,
+        cheatWeekday: action.cheatWeekday,
+        cheatSlot: action.cheatSlot,
+      };
+    case "save_carb_fat_standard":
+      return { dailyCarbG: action.dailyCarbG, dailyFatG: action.dailyFatG };
+    case "save_disliked_ingredients":
+      return { dislikedIngredients: action.text.trim() };
+    case "set_staple":
+      return { isStaple: action.isStaple };
+    case "set_ingredient_query":
+      return null;
+    case "update_recipe":
+      return {
+        name: action.input.name,
+        slot: action.input.slot,
+        mainProtein: action.input.mainProtein,
+        kcal: action.input.kcal,
+        proteinG: action.input.proteinG,
+        carbG: action.input.carbG,
+        fatG: action.input.fatG,
+      };
+    case "set_recipe_active":
+      return { isActive: action.isActive };
+  }
+}

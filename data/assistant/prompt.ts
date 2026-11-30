@@ -18,7 +18,9 @@ import {
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { getRecipeListView } from "../recipes.ts";
+import { getSettingsView } from "../settings.ts";
 import { getShoppingListViewForApp } from "../shopping-list.ts";
+import { getStapleSettingsView } from "../staples.ts";
 import { getWeekPlanView } from "../week-plan.ts";
 
 /** 바꾸지 않는다: 바꾸면 캐시가 다시 쓰인다. 바꿀 때는 테스트의 예시 문장도 함께 본다. */
@@ -38,7 +40,13 @@ export const ASSISTANT_SYSTEM = [
   "- 한 주를 다시 짜 달라는 말은 propose_regenerate_week, 확정하라는 말은 propose_confirm_week이다. 주를 말하지 않으면 '보고 있는 주'다.",
   "- 장보기 품목이 집에 있다는 말은 문맥의 '보고 있는 주의 장보기 품목'에서 그 품목의 재료 id로 propose_shopping_check(haveAtHome true)를 부른다. 없다·다 썼다는 말은 haveAtHome false. 목록에 없는 품목은 report_unhandled(reason not_on_shopping_list, quote에 품목 이름)로 알린다.",
   "- 먹은 끼니가 좋았다·또 먹고 싶다는 말은 propose_rate_meal(rating again), 별로였다·맛없었다는 말은 rating meh, 평가를 지워 달라는 말은 rating null이다.",
-  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 식단 칸과 상관없는 일(쿠팡 주문, 설정 바꾸기, 레시피 추가·고치기, 잠금 코드 등)은 report_unhandled(reason out_of_scope)로 알리고, 그 일을 할 수 있는 앱 화면을 screen에 넣는다(없으면 null).",
+  "- 날짜나 끼니를 정할 수 없는 부분은 report_unhandled(reason not_understood)로 알린다. 도구로 할 수 없는 일(쿠팡 주문, 레시피 새로 추가, 잠금 코드 등)은 report_unhandled(reason out_of_scope)로 알리고, 그 일을 할 수 있는 앱 화면을 screen에 넣는다(없으면 null).",
+  "",
+  "설정·레시피 바꾸기 (B2-29)",
+  "- 칼로리·단백질 기준, 치팅 요일·끼니는 propose_update_settings, 탄수·지방 기준은 propose_update_carb_fat_standard다. 바꾸지 않는 항목은 null이고, 사용자가 말한 숫자를 고치지 않고 그대로 넣는다(1800.5도 그대로).",
+  "- 싫어하는 재료 문장은 propose_set_disliked_ingredients에 바뀐 뒤의 문장 전체를 넣는다. 문맥의 지금 문장을 바탕으로 더하거나 뺀다.",
+  "- 상시 재고에 넣기·빼기는 propose_set_staple, 재료의 쿠팡 검색어는 propose_update_ingredient다. 재료의 영양 값을 바꾸라는 말은 propose_update_ingredient의 changesNutrition true로 부른다(서버가 고칠 수 없다고 알린다).",
+  "- 레시피의 이름·칼로리·단백질·탄수·지방·주 단백질 바꾸기는 propose_update_recipe, 빼기(쓰지 않기)·다시 쓰기는 propose_set_recipe_active다. 레시피는 사용자가 말한 이름을 recipeName에 그대로 넣는다(서버가 찾는다). 슬롯을 바꾸라는 말은 newSlot에 넣는다.",
   "",
   "묻는 말에 답하기",
   "- 식단·장보기·레시피·평가·기억해 둔 일정·설정을 묻는 말은 먼저 읽기 도구(read_*)로 그 값을 읽고, answer_question으로 답한다. 문맥의 식단만 보고 답하지 않는다.",
@@ -149,13 +157,26 @@ export async function buildAssistantContext(
     lines.push("", "보고 있는 주의 장보기 품목: 없음 (확정된 식단이 없다)");
   }
 
-  lines.push("", "활성 레시피:");
+  lines.push("", "레시피 (비활성은 표시):");
   for (const group of recipeList.groups) {
     const names = group.recipes
-      .filter((recipe) => recipe.isActive)
-      .map((recipe) => `#${recipe.id} ${recipe.name}`)
+      .map(
+        (recipe) =>
+          `#${recipe.id} ${recipe.name}${recipe.isActive ? "" : " (비활성)"}`,
+      )
       .join(", ");
     lines.push(`- ${SLOT_NAMES[group.slot]}: ${names}`);
   }
+
+  // 설정·재료 (B2-29: 지금 값을 바탕으로 바뀐 값을 정한다)
+  const settings = await getSettingsView(db);
+  const staples = await getStapleSettingsView(db);
+  lines.push(
+    "",
+    `설정: 하루 칼로리 ${settings.dailyKcal} kcal, 단백질 ${settings.dailyProteinG} g, 탄수 ${settings.dailyCarbG} g, 지방 ${settings.dailyFatG} g, 치팅 ${WEEKDAY_NAMES[settings.cheatWeekday]}요일 ${SLOT_NAMES[settings.cheatSlot]}`,
+    `싫어하는 재료 문장: ${settings.dislikedIngredients === "" ? "(비어 있음)" : settings.dislikedIngredients}`,
+    `상시 재고: ${staples.staples.map((item) => item.name).join(", ")}`,
+    `그 밖의 재료: ${staples.options.map((item) => item.name).join(", ")}`,
+  );
   return lines.join("\n");
 }

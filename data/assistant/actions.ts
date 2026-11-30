@@ -23,8 +23,10 @@ import {
   type AssistantActionRequest,
   basisPartOf,
   diffWeekSnapshots,
+  isSettingsAction,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import { diffFields } from "../../domain/assistant-settings-action.ts";
 import { isDateString, isWeekStart, weekStartOf } from "../../domain/date.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import { releaseMealOut, saveMealOut, saveMealSwap } from "../meal-change.ts";
@@ -40,6 +42,12 @@ import {
   regenerateWeekPlan,
 } from "../week-plan.ts";
 import { loadSavedWeek, lockPlanWrites } from "../week-store.ts";
+import {
+  isSettingsRequest,
+  loadSettingsState,
+  resolveSettingsRequest,
+  runSettingsAction,
+} from "./settings-actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 난수 시드의 범위 (data/week-plan.ts와 같은 32비트 부호 없는 정수). */
@@ -83,6 +91,7 @@ export async function runAssistantAction(
   action: AssistantAction,
   options: RunActionOptions,
 ): Promise<AssistantActionOutcome> {
+  if (isSettingsAction(action)) return runSettingsAction(tx, action);
   const at = { today: options.today };
   switch (action.type) {
     case "mark_meal_out": {
@@ -215,6 +224,7 @@ async function resolveRequest(
   request: AssistantActionRequest,
   today: string,
 ): Promise<Resolved> {
+  if (isSettingsRequest(request)) return resolveSettingsRequest(tx, request);
   if (request.type === "swap_meal") {
     if (request.recipeId !== null) {
       return { ok: true, action: { ...request, recipeId: request.recipeId } };
@@ -285,16 +295,26 @@ export async function previewAssistantActions(
             outcome: resolved.outcome,
             change: null,
             basis: null,
+            fields: null,
           });
           continue;
         }
         const { action } = resolved;
+        const stateBefore = isSettingsAction(action)
+          ? await loadSettingsState(tx, action)
+          : null;
         const outcome = await runAssistantAction(tx, action, {
           today: options.today,
           mode: "preview",
         });
         if (!outcome.ok) {
-          previews.push({ action, outcome, change: null, basis: null });
+          previews.push({
+            action,
+            outcome,
+            change: null,
+            basis: null,
+            fields: null,
+          });
           continue;
         }
         const after = await snapshotAll();
@@ -303,7 +323,22 @@ export async function previewAssistantActions(
             diffWeekSnapshots(snapshot, after[index] ?? snapshot),
           )
           .filter((week) => week !== null);
-        const index = weekStarts.indexOf(weekStartOfAction(action));
+        if (isSettingsAction(action)) {
+          const stateAfter = await loadSettingsState(tx, action);
+          previews.push({
+            action,
+            outcome,
+            change,
+            basis: {
+              before: JSON.stringify(stateBefore),
+              after: JSON.stringify(stateAfter),
+            },
+            fields: diffFields(stateBefore ?? {}, stateAfter),
+          });
+          before = after;
+          continue;
+        }
+        const index = weekStarts.indexOf(weekStartOfAction(action) ?? "");
         const weekBefore = before[index];
         const weekAfter = after[index];
         if (weekBefore === undefined || weekAfter === undefined) {
@@ -317,6 +352,7 @@ export async function previewAssistantActions(
             before: basisPartOf(action, weekBefore),
             after: basisPartOf(action, weekAfter),
           },
+          fields: null,
         });
         before = after;
       }

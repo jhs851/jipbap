@@ -96,6 +96,8 @@ const empty = {
   ingredientId: null,
   quote: null,
   screen: null,
+  candidates: null,
+  fieldErrors: null,
 };
 
 async function itemIds(weekStart: string, today: string) {
@@ -374,6 +376,8 @@ describe("B2-20 5번: 범위 밖 문장", () => {
           reason: "out_of_scope",
           quote: "쿠팡에서 주문해 줘",
           screen: "shopping",
+          candidates: null,
+          fieldErrors: null,
         },
         { ...empty, reason: "out_of_scope", quote: "AI 잠금 코드 바꿔 줘" },
       ],

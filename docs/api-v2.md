@@ -1183,6 +1183,30 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 "내일 비 와?" → 200 { "ok": true, "proposal": { "lines": [], "notes": [ { "reason": "unanswerable_question", "quote": "내일 비 와?", ... } ], "answer": null } }
 ```
 
+### 10.12 T1 설정 바꾸기·레시피 수정·비활성화 (B2-29)
+
+**구현됨 (B2-29, 2026-11-30).** 코드: 줄 타입 `domain/assistant-settings-action.ts`, 돌리기·이름 찾기·지금 값 읽기 `data/assistant/settings-actions.ts`, 검색어 고치기 `data/ingredient-query.ts`의 `setIngredientCoupangQuery`, 도구 7개 `data/assistant/tools.ts`. 테스트 `data/assistant/settings.b2-29.test.ts`(도구를 AI 없이 직접 부름, 10번). 흐름·적용은 10.7·10.9와 같다.
+
+| 도구 | 입력 (없을 수 있는 값은 `null` = 그대로) | 정해진 줄 `type` | 부르는 기존 함수 | 거절 |
+|---|---|---|---|---|
+| `propose_update_settings` | `dailyKcal`, `dailyProteinG`, `cheatWeekday`, `cheatSlot` | `save_settings` (지금 값과 합친 네 항목) | `saveSettings` | `invalid_input` + `fieldErrors`(B2-08: `out_of_range`, `not_integer`, `invalid_choice`), `already_set` |
+| `propose_update_carb_fat_standard` | `dailyCarbG`, `dailyFatG` | `save_carb_fat_standard` | `saveCarbFatStandard` | `invalid_input` + `fieldErrors`, `already_set` |
+| `propose_set_disliked_ingredients` | `text` (바뀐 뒤 문장 전체. AI가 문맥의 지금 문장으로 만든다) | `save_disliked_ingredients` | `saveDislikedIngredients` | `invalid_input` + `fieldErrors`(`too_long`), `already_set` |
+| `propose_set_staple` | `ingredientName`, `isStaple` | `set_staple` | `setStapleIngredient` | `not_removable`, `ingredient_not_found`, `already_set` |
+| `propose_update_ingredient` | `ingredientName`, `coupangQuery`, `changesNutrition` | `set_ingredient_query` | `setIngredientCoupangQuery` (새, B2-07 6번 검색어 고치기와 같은 규칙: 앞뒤 공백을 떼고 비우면 재료 이름) | `ingredient_nutrition_locked`(영양 값은 고칠 수 없음, Q58 B), `ingredient_not_found`, `already_set` |
+| `propose_update_recipe` | `recipeName`, `slot`, `newSlot`, `name`, `mainProtein`, `kcal`, `proteinG`, `carbG`, `fatG` | `update_recipe` (지금 값과 합친 폼 값 전체, 재료 줄은 그대로) | `updateRecipe` | `invalid_input` + `fieldErrors`, `slot_locked`(B2-07 3번), `recipe_not_found`, `recipe_ambiguous` + `candidates`, `already_set` |
+| `propose_set_recipe_active` | `recipeName`, `slot`, `isActive` | `set_recipe_active` | `setRecipeActive` | `recipe_not_found`, `recipe_ambiguous`, `already_set` |
+
+- **이름 찾기**: AI는 레시피·재료를 사용자가 말한 이름 그대로 넘기고 서버가 찾는다. 공백·대소문자를 빼고 같은 이름이 있으면 그것, 없으면 그 말이 든 이름들이다. 여럿이면 `recipe_ambiguous`이고 사유의 `candidates`에 `{ name, slot }` 목록이 온다(점심·저녁에 같은 이름 "돼지 목살 구이 + 밥"이 있어 끼니도 싣는다). 끼니를 말하면(`slot`) 그 끼니에서만 찾는다. 재료는 하나로 정해지지 않으면 `ingredient_not_found`.
+- **숫자는 사용자가 말한 그대로** 넘기고 범위·정수 검사는 기존 함수가 한다. 그래서 문장으로 보내도 B2-08 2번과 같은 결과다(999·5,001·1800.5·29·401 거절, 1,000·5,000·30·400 줄).
+- **이미 그 값**(`already_set`): 합친 값이 지금 값과 같으면 줄을 만들지 않는다 (B2-29 2번).
+- **줄의 "지금 값 → 새 값"**: 미리 보기 결과에 `fields: [{ field, before, after }]`가 더해졌다(식단 줄은 `null`). 예: `[{ field: "dailyKcal", before: 1800, after: 2000 }]`, 싫어하는 재료는 문장 전문 두 개(B2-29 5번).
+- **적용 기준 (B2-21 11번)**: 그 줄이 건드리는 값들(설정 네 항목, 탄수·지방 기준, 문장, 그 재료의 상시 재고·검색어, 그 레시피의 폼 값과 재료 줄, 활성)을 `basis`로 싣는다. 목록을 받은 뒤 화면에서 그 값이 바뀌었으면 `changed_since_proposal`로 거절하고 화면에서 바꾼 값을 덮어쓰지 않는다.
+- **사유에 더한 항목**: `candidates: { name, slot }[] | null`, `fieldErrors: { field, code }[] | null` (10.7의 사유 모양에 더함). 이름으로 찾는 줄의 사유는 `quote`에 그 이름이 온다.
+- 설정이 식단에 주는 영향은 설정 화면과 같다(저장된 식단은 그대로, 다음 생성부터, v1 Q11). 같은 목록에 새로 짜기 줄이 있으면 설정·레시피 줄이 먼저 적용된다(10.7 4-1의 순서에서 칸 바꾸기와 같은 단계).
+- 문맥(10.7 흐름 1)에 설정 값, 싫어하는 재료 문장, 상시 재고·그 밖의 재료 이름, 비활성 레시피까지 든 레시피 목록이 더해졌다.
+- **아직 없는 것**: 평가 알림 시각(B2-29 4번 뒷부분, B2-35의 값)은 B2-35가 끝나면 같은 방식으로 더한다.
+
 ## 11. 버전 관리
 
 - **주소에 버전을 넣지 않는다** (`/api/v1/...` 아님). 대신 규칙: **항목은 더하기만 한다.** 이미 있는 항목의 이름·뜻·타입을 바꾸거나 빼지 않는다. 앱은 모르는 항목을 무시한다.

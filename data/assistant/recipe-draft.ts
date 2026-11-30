@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * T1 레시피 추가 초안 만들기 (B2-22·B2-33, docs/api-v2.md 10.11). 서버 전용이다. 저장하지 않는다.
+ * T1 레시피 추가 초안 만들기 (B2-22·B2-33, docs/api-v2.md 10.13). 서버 전용이다. 저장하지 않는다.
  *
  * 1. 자료를 정한다: 메뉴 이름(B2-22), 붙여 넣은 글, 링크(서버가 안전하게 읽음, data/assistant/safe-fetch.ts).
  * 2. AI가 이름·끼니·주 단백질·재료와 분량을 고른다 (data/ai/recipe-draft-model.ts, 도구 없음).

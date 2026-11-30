@@ -151,6 +151,14 @@ describe("B2-18 1번: 도구 목록과 부르는 기존 함수", () => {
       "propose_confirm_week",
       "propose_shopping_check",
       "propose_rate_meal",
+      // 설정·레시피 (B2-29)
+      "propose_update_settings",
+      "propose_update_carb_fat_standard",
+      "propose_set_disliked_ingredients",
+      "propose_set_staple",
+      "propose_update_ingredient",
+      "propose_update_recipe",
+      "propose_set_recipe_active",
     ]);
     expect(byName.propose_mark_meal_out).toContain("saveMealOut");
     expect(byName.propose_swap_meal).toContain("saveMealSwap");
@@ -163,7 +171,7 @@ describe("B2-18 1번: 도구 목록과 부르는 기존 함수", () => {
 
   it("Claude에 보낼 정의는 strict이고, 스키마가 strict 규칙(추가 항목 없음, 숫자 범위 없음)을 지킨다", () => {
     const tools = claudeAssistantTools();
-    expect(tools).toHaveLength(7);
+    expect(tools).toHaveLength(14);
     for (const tool of tools) {
       expect(tool.strict).toBe(true);
       expect(tool.input_schema.type).toBe("object");

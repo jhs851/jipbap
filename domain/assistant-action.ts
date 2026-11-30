@@ -8,6 +8,14 @@
  * 순수한 값과 함수만 둔다 (앱이 import type 한다).
  */
 
+import {
+  type FieldChange,
+  type RecipeCandidate,
+  SETTINGS_ACTION_TYPES,
+  type SettingsAction,
+  type SettingsActionOutcome,
+  type SettingsActionRequest,
+} from "./assistant-settings-action.ts";
 import { weekStartOf } from "./date.ts";
 import type { DayVerdict } from "./day-verdict.ts";
 import type { IngredientUnit } from "./ingredient.ts";
@@ -43,7 +51,8 @@ import type { MealRecipeView } from "./week-plan-view.ts";
  * - remember_meal_out: rememberMealOut (B2-31). 식단이 아직 없는 다음 주의 외식·스킵을 기억해 둔다 (v2 Q30 B, B2-19 8번).
  *   kind가 null이면 mark_meal_out과 같다: 미리 보기는 외식으로, 고르지 않은 채 적용하면 거절.
  */
-export type AssistantAction =
+/** 식단(주)을 건드리는 할 일 (B2-18~B2-20). */
+export type WeekAction =
   | {
       type: "mark_meal_out";
       date: string;
@@ -74,7 +83,17 @@ export type AssistantAction =
       kind: "eat_out" | "skip" | null;
     };
 
+/** 할 일 한 줄: 식단을 건드리는 것(WeekAction)과 설정·레시피를 건드리는 것(SettingsAction, B2-29). */
+export type AssistantAction = WeekAction | SettingsAction;
+
 export type AssistantActionType = AssistantAction["type"];
+
+/** 설정·레시피 할 일인가 (주가 없다). */
+export function isSettingsAction(
+  action: AssistantAction,
+): action is SettingsAction {
+  return (SETTINGS_ACTION_TYPES as readonly string[]).includes(action.type);
+}
 
 /**
  * 도구가 만든 "하려는 일" (B2-19). 미리 보기 트랜잭션 안에서 그때의 상태로 할 일 한 줄(AssistantAction)로 정해진다.
@@ -84,8 +103,10 @@ export type AssistantActionType = AssistantAction["type"];
  * 그 밖은 할 일 그대로다.
  */
 export type AssistantActionRequest =
-  | Exclude<AssistantAction, { type: "swap_meal" }>
-  | { type: "swap_meal"; date: string; slot: Slot; recipeId: number | null };
+  | Exclude<WeekAction, { type: "swap_meal" }>
+  | { type: "swap_meal"; date: string; slot: Slot; recipeId: number | null }
+  | SettingsAction
+  | SettingsActionRequest;
 
 /**
  * 할 일 단계에서 더해진 거절 (기존 함수의 거절 사유에 없는 것만).
@@ -109,26 +130,46 @@ export type AssistantActionOutcome =
   | SaveMealRatingResult
   | ClearMealRatingResult
   | RememberMealOutResult
+  | SettingsActionOutcome
   | { ok: false; reason: AssistantActionRefusal };
 
 /** 하려는 일이 이미 정해진 할 일인가 ("다른 걸로" 교체가 아님). 적용(B2-21)은 정해진 할 일만 받는다. */
+const RESOLVED_TYPES: readonly string[] = [
+  "mark_meal_out",
+  "swap_meal",
+  "release_meal_out",
+  "regenerate_week",
+  "confirm_week",
+  "set_shopping_check",
+  "rate_meal",
+  "remember_meal_out",
+  ...SETTINGS_ACTION_TYPES,
+];
+
 export function isResolvedAction(
   request: AssistantActionRequest,
 ): request is AssistantAction {
+  if (!RESOLVED_TYPES.includes(request.type)) return false;
   return request.type !== "swap_meal" || request.recipeId !== null;
 }
 
 /** 할 일이 건드리는 주 (그 주의 월요일). */
 export function weekStartOfAction(
   action: AssistantAction | AssistantActionRequest,
-): string {
+): string | null {
   switch (action.type) {
     case "regenerate_week":
     case "confirm_week":
     case "set_shopping_check":
       return action.weekStart;
-    default:
+    case "mark_meal_out":
+    case "swap_meal":
+    case "release_meal_out":
+    case "rate_meal":
+    case "remember_meal_out":
       return weekStartOf(action.date);
+    default:
+      return null;
   }
 }
 
@@ -412,6 +453,8 @@ export type AssistantActionPreview = {
   change: readonly WeekChange[] | null;
   /** 적용 때 "목록을 만든 뒤 바뀜"을 가리는 값 (B2-21). 거절된 줄은 null. 앱은 적용할 때 줄과 함께 그대로 돌려보낸다. */
   basis: AssistantLineBasis | null;
+  /** 설정·레시피 줄의 "지금 값 → 새 값" (B2-29). 식단 줄과 거절된 줄은 null. */
+  fields: FieldChange[] | null;
 };
 
 // ── 적용의 기준 (B2-21, docs/api-v2.md 10.9) ──────────────────────────────
@@ -440,7 +483,7 @@ const DAY_SLOT_ORDER: readonly Slot[] = ["lunch", "snack", "dinner"];
 
 /** 줄이 건드리는 부분을 글자 하나로. 같은 상태면 같은 글자다. */
 export function basisPartOf(
-  action: AssistantAction,
+  action: WeekAction,
   snapshot: WeekSnapshot,
 ): string {
   switch (action.type) {
@@ -534,6 +577,10 @@ export type AssistantProposalNote = {
   ingredientId: number | null;
   quote: string | null;
   screen: AssistantScreenHint | null;
+  /** 이름이 여럿에 맞을 때 맞는 레시피들 (recipe_ambiguous, B2-29 7번). 아니면 null. */
+  candidates: RecipeCandidate[] | null;
+  /** 기존 함수의 항목별 오류 (설정 범위 등, B2-29 2번). 아니면 null. */
+  fieldErrors: { field: string; code: string }[] | null;
 };
 
 export type AssistantProposal = {

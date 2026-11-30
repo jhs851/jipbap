@@ -21,16 +21,17 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
-import {
-  type AssistantActionPreview,
-  type AssistantActionRequest,
-  type AssistantLineNotice,
-  type AssistantProposalLine,
-  type AssistantProposalNote,
-  type CreateAssistantProposalResult,
-  weekStartOfAction,
+import type {
+  AssistantActionOutcome,
+  AssistantActionPreview,
+  AssistantActionRequest,
+  AssistantLineNotice,
+  AssistantProposalLine,
+  AssistantProposalNote,
+  CreateAssistantProposalResult,
 } from "../../domain/assistant-action.ts";
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
+import { weekStartOf } from "../../domain/date.ts";
 import { loadSavedWeek } from "../week-store.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
@@ -155,8 +156,36 @@ function targetKey(request: AssistantActionRequest): string {
       return `check ${request.weekStart} ${request.ingredientId}`;
     case "rate_meal":
       return `rate ${request.date} ${request.slot}`;
-    default:
+    case "mark_meal_out":
+    case "swap_meal":
+    case "release_meal_out":
+    case "remember_meal_out":
       return `cell ${request.date} ${request.slot}`;
+    // 설정·레시피 (B2-29): 같은 설정·같은 이름을 두 번 말하면 나중 것
+    case "update_settings":
+    case "save_settings":
+      return "settings";
+    case "update_carb_fat_standard":
+    case "save_carb_fat_standard":
+      return "carb_fat_standard";
+    case "save_disliked_ingredients":
+      return "disliked";
+    case "set_staple_by_name":
+      return `staple ${request.ingredientName}`;
+    case "set_staple":
+      return `staple #${request.ingredientId}`;
+    case "update_ingredient":
+      return `ingredient ${request.ingredientName}`;
+    case "set_ingredient_query":
+      return `ingredient #${request.ingredientId}`;
+    case "update_recipe_by_name":
+      return `recipe ${request.recipeName} ${request.slot}`;
+    case "update_recipe":
+      return `recipe #${request.recipeId}`;
+    case "set_recipe_active_by_name":
+      return `active ${request.recipeName} ${request.slot}`;
+    case "set_recipe_active":
+      return `active #${request.recipeId}`;
   }
 }
 
@@ -173,14 +202,28 @@ function note(
     ingredientId: null,
     quote: null,
     screen: null,
+    candidates: null,
+    fieldErrors: null,
     ...fields,
   };
 }
 
 function noteFor(
   request: AssistantActionRequest,
-  reason: AssistantProposalNote["reason"],
+  outcome: Extract<AssistantActionOutcome, { ok: false }>,
 ): AssistantProposalNote {
+  const { reason } = outcome;
+  // 기존 함수가 항목별 오류를 주면(설정 범위 등, B2-29 2번) 함께 싣는다
+  const fieldErrors =
+    "errors" in outcome && Array.isArray(outcome.errors)
+      ? (outcome.errors as { field: unknown; code: unknown }[]).map(
+          (error) => ({
+            field: String(error.field),
+            code: String(error.code),
+          }),
+        )
+      : null;
+  const candidates = "candidates" in outcome ? outcome.candidates : null;
   switch (request.type) {
     case "regenerate_week":
     case "confirm_week":
@@ -190,8 +233,27 @@ function noteFor(
         weekStart: request.weekStart,
         ingredientId: request.ingredientId,
       });
-    default:
+    case "mark_meal_out":
+    case "swap_meal":
+    case "release_meal_out":
+    case "remember_meal_out":
+    case "rate_meal":
       return note(reason, { date: request.date, slot: request.slot });
+    case "update_recipe_by_name":
+    case "set_recipe_active_by_name":
+      return note(reason, {
+        quote: request.recipeName,
+        candidates,
+        fieldErrors,
+      });
+    case "set_staple_by_name":
+    case "update_ingredient":
+      return note(reason, { quote: request.ingredientName, fieldErrors });
+    case "set_staple":
+    case "set_ingredient_query":
+      return note(reason, { ingredientId: request.ingredientId, fieldErrors });
+    default:
+      return note(reason, { fieldErrors, candidates });
   }
 }
 
@@ -360,7 +422,7 @@ async function runToolLoop(
         accepted = [...others, preview.action];
         refused.delete(key);
       } else {
-        refused.set(key, noteFor(preview.action, preview.outcome.reason));
+        refused.set(key, noteFor(preview.action, preview.outcome));
       }
       results.push({
         type: "tool_result",
@@ -414,9 +476,9 @@ export async function createAssistantProposal(
   // v2 Q9 B: 예외(표시)가 든 초안 주는 새로 짜기 한 줄. 확정된 주와 기억해 두기(식단 없음)는 붙이지 않는다.
   // 사용자가 같은 주를 다시 짜 달라고도 했으면 그 줄 하나로 합치고, 예외 뒤라 오늘보다 앞선 날은 그대로 둔다 (Q61 A).
   const exceptionWeeks = new Set(
-    loop.requests
-      .filter((request) => request.type === "mark_meal_out")
-      .map(weekStartOfAction),
+    loop.requests.flatMap((request) =>
+      request.type === "mark_meal_out" ? [weekStartOf(request.date)] : [],
+    ),
   );
   const rest = new Set<string>();
   const requests = loop.requests.map((request) => {
@@ -452,7 +514,7 @@ export async function createAssistantProposal(
   const notes: AssistantProposalNote[] = [...loop.notes];
   for (const preview of previews) {
     if (!preview.outcome.ok) {
-      notes.push(noteFor(preview.action, preview.outcome.reason));
+      notes.push(noteFor(preview.action, preview.outcome));
       continue;
     }
     const isRest =

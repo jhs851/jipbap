@@ -474,6 +474,8 @@ describe("B2-30 1~5·7·9·10번: 문장 → 답 (가짜 AI)", () => {
           reason: "unanswerable_question",
           quote: text,
           screen: null,
+          candidates: null,
+          fieldErrors: null,
         }),
       ]);
     },

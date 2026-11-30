@@ -19,11 +19,13 @@ import {
   type ApplyRejection,
   type AssistantAction,
   basisPartOf,
+  isSettingsAction,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { lockPlanWrites } from "../week-store.ts";
 import { runAssistantAction } from "./actions.ts";
+import { loadSettingsState } from "./settings-actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 한 번에 적용할 수 있는 줄 수. 한 문장의 목록은 몇 줄이다 (be 판단). */
@@ -36,7 +38,79 @@ const Id = z.number().int().positive();
 const OutKind = z.enum(["eat_out", "skip"]).nullable();
 
 /** 적용이 받는 할 일 (정해진 할 일만. "다른 걸로" 교체처럼 정해지지 않은 줄은 받지 않는다). */
+const Weekday = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+const LooseNumber = z.number();
+
 const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
+  // 설정·레시피 줄 (B2-29). 숫자의 범위는 기존 함수가 다시 검사한다.
+  z
+    .object({
+      type: z.literal("save_settings"),
+      dailyKcal: LooseNumber,
+      dailyProteinG: LooseNumber,
+      cheatWeekday: Weekday,
+      cheatSlot: Slot,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("save_carb_fat_standard"),
+      dailyCarbG: LooseNumber,
+      dailyFatG: LooseNumber,
+    })
+    .strict(),
+  z
+    .object({ type: z.literal("save_disliked_ingredients"), text: z.string() })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_staple"),
+      ingredientId: Id,
+      isStaple: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_ingredient_query"),
+      ingredientId: Id,
+      coupangQuery: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("update_recipe"),
+      recipeId: Id,
+      input: z
+        .object({
+          name: z.string(),
+          mainProtein: z
+            .enum(["beef", "pork", "chicken", "seafood", "tofu"])
+            .nullable(),
+          slot: Slot,
+          kcal: LooseNumber,
+          proteinG: LooseNumber,
+          carbG: LooseNumber.nullable(),
+          fatG: LooseNumber.nullable(),
+          ingredients: z.array(
+            z
+              .object({
+                kind: z.literal("existing"),
+                ingredientId: Id,
+                amount: LooseNumber.nullable(),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_recipe_active"),
+      recipeId: Id,
+      isActive: z.boolean(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("mark_meal_out"),
@@ -158,9 +232,15 @@ export async function applyAssistantActions(
       const rejected: ApplyRejection[] = [];
       for (const [index, line] of lines.entries()) {
         const { action, basis } = line;
-        const weekStart = weekStartOfAction(action);
-        const before = await loadWeekSnapshot(tx, weekStart);
-        if (basisPartOf(action, before) !== basis.before) {
+        const stateOf = async () => {
+          if (isSettingsAction(action)) {
+            return JSON.stringify(await loadSettingsState(tx, action));
+          }
+          const weekStart = weekStartOfAction(action);
+          if (weekStart === null) throw new Error("주가 없는 식단 줄");
+          return basisPartOf(action, await loadWeekSnapshot(tx, weekStart));
+        };
+        if ((await stateOf()) !== basis.before) {
           rejected.push({ index, reason: "changed_since_proposal" });
           continue;
         }
@@ -172,8 +252,7 @@ export async function applyAssistantActions(
           rejected.push({ index, reason: outcome.reason });
           continue;
         }
-        const after = await loadWeekSnapshot(tx, weekStart);
-        if (basisPartOf(action, after) !== basis.after) {
+        if ((await stateOf()) !== basis.after) {
           rejected.push({ index, reason: "changed_since_proposal" });
         }
       }
