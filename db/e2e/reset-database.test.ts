@@ -19,6 +19,7 @@ import { SEED_DISLIKED_INGREDIENTS } from "../seed/settings.ts";
 import { insertWeekPlan } from "../testing/insert-week-plan.ts";
 import {
   createTestDatabase,
+  MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "../testing/test-database.ts";
 import {
@@ -90,50 +91,62 @@ afterEach(async () => {
 describe("E2E 테스트용 표시는 빈 DB에만 만들 수 있다", () => {
   // 빈 DB에 마이그레이션과 시드를 처음부터 넣어서, 다른 테스트 파일과 함께 돌면 기본 시간 제한(5초)을
   // 넘길 때가 있다. 이 테스트만 20초로 늘린다 (2026-11-29 결정). 전체 설정은 그대로다.
-  it("테이블이 하나도 없는 DB는 빈 DB이고 표시를 만들 수 있다", async () => {
-    const client = new PGlite();
-    const db = drizzle(client, { schema });
-    test = { client, db, close: () => client.close() };
+  it(
+    "테이블이 하나도 없는 DB는 빈 DB이고 표시를 만들 수 있다",
+    async () => {
+      const client = new PGlite();
+      const db = drizzle(client, { schema });
+      test = { client, db, close: () => client.close() };
 
-    expect(await isEmptyDatabase(db)).toBe(true);
-    expect(await hasE2eMarker(db)).toBe(false);
+      expect(await isEmptyDatabase(db)).toBe(true);
+      expect(await hasE2eMarker(db)).toBe(false);
 
-    await createE2eMarker(db);
+      await createE2eMarker(db);
 
-    expect(await hasE2eMarker(db)).toBe(true);
-    // 표시가 생긴 뒤에 마이그레이션과 시드를 넣어도 표시는 남고, 다시 만들어도 그대로다.
-    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    await seedDatabase(db);
-    await createE2eMarker(db);
-    expect(await hasE2eMarker(db)).toBe(true);
-    expect(await isEmptyDatabase(db)).toBe(false);
-  }, 20_000);
+      expect(await hasE2eMarker(db)).toBe(true);
+      // 표시가 생긴 뒤에 마이그레이션과 시드를 넣어도 표시는 남고, 다시 만들어도 그대로다.
+      await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+      await seedDatabase(db);
+      await createE2eMarker(db);
+      expect(await hasE2eMarker(db)).toBe(true);
+      expect(await isEmptyDatabase(db)).toBe(false);
+    },
+    MIGRATED_DATABASE_TIMEOUT_MS,
+  );
 
-  it("이미 테이블이 있는 DB(개발용·운영용과 같은 상태)에는 표시를 만들지 않고 오류를 낸다", async () => {
-    test = await createTestDatabase();
-    await fillWithUserData(test);
-    const before = await snapshot(test);
+  it(
+    "이미 테이블이 있는 DB(개발용·운영용과 같은 상태)에는 표시를 만들지 않고 오류를 낸다",
+    async () => {
+      test = await createTestDatabase();
+      await fillWithUserData(test);
+      const before = await snapshot(test);
 
-    await expect(createE2eMarker(test.db)).rejects.toThrow(
-      "이미 테이블이 있어서 E2E 테스트용으로 표시할 수 없습니다",
-    );
+      await expect(createE2eMarker(test.db)).rejects.toThrow(
+        "이미 테이블이 있어서 E2E 테스트용으로 표시할 수 없습니다",
+      );
 
-    expect(await hasE2eMarker(test.db)).toBe(false);
-    expect(await snapshot(test)).toEqual(before);
-  });
+      expect(await hasE2eMarker(test.db)).toBe(false);
+      expect(await snapshot(test)).toEqual(before);
+    },
+    MIGRATED_DATABASE_TIMEOUT_MS,
+  );
 
-  it("마이그레이션만 적용되고 줄이 하나도 없는 DB도 빈 DB가 아니다", async () => {
-    test = await createTestDatabase();
-    expect(await isEmptyDatabase(test.db)).toBe(false);
-    await expect(createE2eMarker(test.db)).rejects.toThrow();
-  });
+  it(
+    "마이그레이션만 적용되고 줄이 하나도 없는 DB도 빈 DB가 아니다",
+    async () => {
+      test = await createTestDatabase();
+      expect(await isEmptyDatabase(test.db)).toBe(false);
+      await expect(createE2eMarker(test.db)).rejects.toThrow();
+    },
+    MIGRATED_DATABASE_TIMEOUT_MS,
+  );
 });
 
 describe("B-21 5번: 표시가 없는 DB에서는 초기화를 거부하고 아무것도 지우지 않는다", () => {
   beforeEach(async () => {
     test = await createTestDatabase();
     await fillWithUserData(test);
-  });
+  }, MIGRATED_DATABASE_TIMEOUT_MS);
 
   it("운영용 DB와 같은 상태(데이터가 있고 표시가 없음)에서 초기화하면 오류가 나고 모든 줄이 그대로다", async () => {
     const before = await snapshot(test);

@@ -93,8 +93,35 @@ pnpm db:seed
 | `pnpm db:prod:setup` | **운영용** DB에 마이그레이션과 시드를 넣는다. 주소는 실행할 때 화면에 보이지 않게 붙여 넣는다. `.env.local`을 쓰지 않는다. 아래 "5. 배포 (B-19)" |
 | `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
 | `pnpm test:lock <명령>` | 테스트 잠금을 잡고 명령을 돌린다 (아래 "E2E 테스트 서버와 잠금") |
+| `node scripts/clean-check/check.ts` | 표준 검사: 커밋 하나를 깨끗한 worktree에서 설치부터 전부 검사한다 (아래 "표준 검사와 커밋 전 검사") |
 | `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 확장 E2E(`pnpm --filter extension e2e`)는 알아서 띄우고, 앱 Maestro는 손으로 띄운다 |
 | `pnpm e2e:db:reset` | 띄워 둔 E2E용 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. Supabase의 DB(개발용, 운영용)에는 접속하지 않는다 |
+
+## 표준 검사와 커밋 전 검사
+
+v2 회고(`docs/retro-v2.md` 4장)로 정한 검사 방법이다. 여러 역할이 같은 폴더에서 일하므로, 검사는 작업 트리가 아니라 **커밋을 깨끗한 곳에 꺼내** 한다.
+
+```bash
+nvm use 26
+node scripts/clean-check/check.ts                 # HEAD를 검사
+node scripts/clean-check/check.ts --ref fd1b4a3   # 커밋을 골라 검사
+node scripts/clean-check/check.ts --keep          # 실패를 들여다보려고 worktree를 남긴다 (경로를 알려 준다)
+```
+
+- **하는 일**: 테스트 잠금을 잡고(이미 잠금 안이면 그대로) → 임시 폴더에 그 커밋의 git worktree를 만들고 → 그 안에서만 `pnpm install --frozen-lockfile` → `./node_modules/.bin/…`을 직접 불러 루트 next typegen·tsc·biome·next build·vitest, mobile tsc·jest, extension tsc·biome·vitest를 차례로 돌린다. 하나가 실패해도 끝까지 돌리고 마지막에 통과·실패 표를 보인다. 하나라도 실패하면 종료 코드 1이다. 끝나면(Ctrl+C 포함) worktree를 지운다.
+- **작업 트리의 커밋 안 된 변경은 검사하지 않는다.** 검사할 것을 먼저 커밋한다.
+- **막는 것** (12/1 공용 링크 808개 사고): 설치 전에 worktree에 node_modules가 있으면(링크든 복사든) 멈춘다. 설치 뒤 worktree 밖을 가리키거나 끊어진 링크가 있으면 멈춘다. 검사 도중 메인 트리의 `node_modules/.modules.yaml`이 바뀌면 실패로 알린다(누가 메인 트리에 설치한 것이니 리더십에 보고).
+- pnpm 스크립트(`pnpm check` 등)를 거치지 않는다. pnpm이 실행 전에 설치 단계를 저절로 돌린 일이 있어서다. 설치는 위 한 번뿐이다. pnpm은 `package.json`의 `packageManager`와 같은 버전(PATH의 pnpm 또는 corepack)을 찾아 쓴다.
+- 시간: 설치 몇 초 + build 약 1분 + 루트 vitest 약 2~3분 + mobile jest 약 1분. 잠금을 잡고 있는 동안 다른 역할의 E2E는 기다린다.
+
+**커밋 전 검사 (pre-commit 훅)**: `domain/api-responses.ts`(앱용 API 응답 타입)를 바꾸는 커밋은 앱 타입 검사(`mobile` tsc)를 통과해야 커밋된다. 그 밖의 커밋에는 아무것도 하지 않는다. 훅은 `.githooks/pre-commit`에 있고, 저장소를 새로 받았으면 한 번 켠다:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+- `git commit --only -- <경로>`로 커밋해도 그 커밋에 든 파일을 보고 판단한다. 검사는 작업 트리의 mobile 코드로 한다.
+- `--no-verify`로 건너뛰지 않는다. 실패하면 mobile의 타입 오류를 고치거나 fe에게 알린다.
 
 ## E2E 테스트 서버와 잠금
 

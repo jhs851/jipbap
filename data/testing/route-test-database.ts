@@ -31,7 +31,10 @@ import {
   insertWeekPlan,
   type WeekPlanSpec,
 } from "../../db/testing/insert-week-plan.ts";
-import type { TestDatabase } from "../../db/testing/test-database.ts";
+import {
+  MIGRATED_DATABASE_TIMEOUT_MS,
+  type TestDatabase,
+} from "../../db/testing/test-database.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
@@ -96,7 +99,7 @@ export function setUpRouteTestDatabase(options: {
 
   beforeAll(async () => {
     test = await createSeededDatabase();
-  });
+  }, MIGRATED_DATABASE_TIMEOUT_MS);
 
   beforeEach(async () => {
     await resetToSeed(current().db);

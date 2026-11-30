@@ -1,0 +1,18 @@
+#!/bin/sh
+# 집밥 플래너 pre-commit (v2 회고 4장, TEAM.md "공용 작업 공간과 검사").
+# 앱용 API 응답 타입(domain/api-responses.ts)을 바꾸는 커밋은 앱 타입 검사(mobile tsc)를 통과해야 한다.
+# 켜는 법(저장소마다 한 번): git config core.hooksPath .githooks  — README "표준 검사와 커밋 전 검사"
+# 그 밖의 커밋에는 아무것도 하지 않는다.
+
+if git diff --cached --name-only | grep -qx 'domain/api-responses.ts'; then
+  echo "[pre-commit] domain/api-responses.ts가 바뀌어 앱 타입 검사(mobile tsc)를 돌립니다"
+  if [ ! -x mobile/node_modules/.bin/tsc ]; then
+    echo "[pre-commit] mobile/node_modules/.bin/tsc가 없습니다. 커밋하지 않습니다 (설치는 지시가 있을 때만)." >&2
+    exit 1
+  fi
+  if ! (cd mobile && ./node_modules/.bin/tsc --noEmit); then
+    echo "[pre-commit] 앱 타입 검사가 실패해 커밋하지 않습니다. mobile의 타입 오류를 먼저 고치거나 fe에게 알리세요." >&2
+    exit 1
+  fi
+  echo "[pre-commit] 앱 타입 검사 통과"
+fi

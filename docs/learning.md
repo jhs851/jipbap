@@ -1257,6 +1257,15 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **더 읽을 것.** OWASP "Server Side Request Forgery Prevention Cheat Sheet" https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html , IANA "IPv4 Special-Purpose Address Registry" https://www.iana.org/assignments/iana-ipv4-special-registry/ 와 IPv6 판, Node.js `net.BlockList` 문서 https://nodejs.org/api/net.html#class-netblocklist
 
+### 50. 검사는 커밋을 깨끗한 곳에 꺼내서: git worktree와 고립 설치 (v2 회고)
+
+- **무엇**: `node scripts/clean-check/check.ts`가 검사할 커밋을 임시 폴더에 `git worktree`로 꺼내고, 그 안에서만 의존성을 설치(`pnpm install --frozen-lockfile`)한 뒤 모든 검사를 돌린다. 커밋 전 검사는 git 훅(`.githooks/pre-commit`, `git config core.hooksPath .githooks`)으로 둔다.
+- **왜 요즘 이렇게 하나**: CI 서버가 하는 일(새 체크아웃 → lockfile 그대로 설치 → 검사)을 내 맥에서 똑같이 하는 것이다. 작업 폴더에서 바로 검사하면 남의 커밋 안 된 변경이나 깨진 node_modules까지 함께 검사돼 "내 맥에서는 됐다"가 생긴다. 여러 에이전트가 한 폴더를 같이 쓰는 지금 방식에서는 더 그렇다.
+- **예전 방식과 다른 점**: 전에는 검사 폴더에 메인 트리의 node_modules를 링크나 복사로 붙여 설치를 아꼈다. pnpm의 node_modules는 링크 덩어리라, 복사본에서 pnpm을 부르면 그 링크를 통해 메인 트리를 고칠 수 있다 (12/1 공용 링크 808개 사고). 지금은 설치를 따로 하고(pnpm 저장소에서 가져와 몇 초), 설치 뒤 링크가 worktree 밖을 가리키지 않는지 스크립트가 확인한다.
+- **훅**: git 훅은 `.git/hooks/`에 두면 저장소에 안 들어가 사람마다 다르다. `core.hooksPath`로 저장소 안의 폴더를 가리키면 훅 자체는 커밋되고, 켜는 설정만 사람마다 한 번 한다. husky 같은 패키지 없이 git 기능만 쓴다 (새 패키지를 늘리지 않는다).
+- **이 프로젝트의 어디에**: `scripts/clean-check/check.ts`, `scripts/clean-check/check.test.ts`, `.githooks/pre-commit`, README "표준 검사와 커밋 전 검사".
+- **출처**: 설치된 git 문서 `git help worktree`(`add --detach`, `remove --force`, `prune`), `git help githooks`(pre-commit, `core.hooksPath`). pnpm 문서 "pnpm install --frozen-lockfile"(lockfile을 고치지 않고, 맞지 않으면 실패) https://pnpm.io/cli/install#--frozen-lockfile
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |

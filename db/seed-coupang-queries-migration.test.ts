@@ -7,6 +7,7 @@ import { ingredients } from "./schema.ts";
 import { seedDatabase } from "./seed/seed-database.ts";
 import {
   createTestDatabase,
+  MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "./testing/test-database.ts";
 
@@ -104,24 +105,27 @@ describe("마이그레이션 0001: 시드 쿠팡 검색어 변경", () => {
     expect(after.현미밥).toBe("즉석 현미밥");
   });
 
-  // 빈 DB에 마이그레이션 전부를 적용하므로, 전체 테스트를 병렬로 돌리면 기본 한도 5초를 넘길 때가 있다 (시간 한도 20초).
-  it("빈 DB에 마이그레이션을 전부 적용한 뒤 시드를 넣으면 새 검색어가 들어간다 (운영용 프로젝트를 새로 만들 때의 순서)", async () => {
-    const fresh = await createTestDatabase();
-    try {
-      await seedDatabase(fresh.db);
-      const rows = await fresh.db
-        .select({
-          name: ingredients.name,
-          coupangQuery: ingredients.coupangQuery,
-        })
-        .from(ingredients);
-      const byName = Object.fromEntries(
-        rows.map((row) => [row.name, row.coupangQuery]),
-      );
-      expect(byName["대구(또는 광어)"]).toBe("대구");
-      expect(byName.현미밥).toBe("즉석 현미밥");
-    } finally {
-      await fresh.close();
-    }
-  }, 20_000);
+  it(
+    "빈 DB에 마이그레이션을 전부 적용한 뒤 시드를 넣으면 새 검색어가 들어간다 (운영용 프로젝트를 새로 만들 때의 순서)",
+    async () => {
+      const fresh = await createTestDatabase();
+      try {
+        await seedDatabase(fresh.db);
+        const rows = await fresh.db
+          .select({
+            name: ingredients.name,
+            coupangQuery: ingredients.coupangQuery,
+          })
+          .from(ingredients);
+        const byName = Object.fromEntries(
+          rows.map((row) => [row.name, row.coupangQuery]),
+        );
+        expect(byName["대구(또는 광어)"]).toBe("대구");
+        expect(byName.현미밥).toBe("즉석 현미밥");
+      } finally {
+        await fresh.close();
+      }
+    },
+    MIGRATED_DATABASE_TIMEOUT_MS,
+  );
 });
