@@ -11,6 +11,11 @@
       "bundleIdentifier": "com.jhs851.jipbap",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "icon": {
+        "light": "./assets/images/ios-light.png",
+        "dark": "./assets/images/ios-dark.png",
+        "tinted": "./assets/images/ios-tinted.png"
       }
     },
     "plugins": [
@@ -39,6 +44,18 @@
               }
             }
           ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon-white.png",
+          "backgroundColor": "#3D4CC2",
+          "imageWidth": 200,
+          "dark": {
+            "image": "./assets/images/splash-icon-dark.png",
+            "backgroundColor": "#1C1C1E"
+          }
         }
       ]
     ],
