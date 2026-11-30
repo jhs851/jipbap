@@ -1,19 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
-import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { haptic, space } from "../theme/tokens";
-import { useColors } from "../theme/use-colors";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
@@ -64,8 +56,6 @@ type RecipeFormScreenProps =
  * - 다른 탭에 다녀와도 화면이 남으므로 입력값과 오류 문구가 그대로다 (decisions.md 91행).
  */
 export function RecipeFormScreen(props: RecipeFormScreenProps) {
-  const colors = useColors();
-  const accessoryInset = useBottomAccessoryInset();
   const queryClient = useQueryClient();
   const recipeId = props.mode === "edit" ? props.recipeId : null;
   const ingredientsQuery = useFormIngredients(props.mode === "add");
@@ -300,17 +290,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   return (
     <>
       {header}
-      <ScrollView
-        ref={scrollRef}
-        testID="recipe-form-screen"
-        contentInsetAdjustmentBehavior="automatic"
-        // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
-        contentInset={{ bottom: accessoryInset }}
-        scrollIndicatorInsets={{ bottom: accessoryInset }}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        style={{ backgroundColor: colors.canvas }}
-      >
+      {/* 한 칸 화면의 바탕: 안전 영역 좌우(Duo 옆 레일 84), 넓은 배치의 읽기 폭, 대화 막대·키보드 아래 여백 (1.16, 4.8) */}
+      <ReadableScroll testID="recipe-form-screen" scrollRef={scrollRef}>
         <RecipeForm
           mode={props.mode}
           draft={draft}
@@ -352,7 +333,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
             ) : null
           }
         />
-      </ScrollView>
+      </ReadableScroll>
     </>
   );
 }
