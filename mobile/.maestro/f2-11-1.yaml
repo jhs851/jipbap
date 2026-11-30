@@ -27,18 +27,28 @@ name: F2-11 1번 레시피 추가와 수정
 - tapOn: "단백질"
 - inputText: "60"
 - tapOn: "완료"
+# 아래쪽 칸은 떠 있는 막대(대화·탭 바)에 가리지 않게 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element: "재료 1 재료.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "재료 1 재료.*"
 - tapOn: "닭가슴살"
-- tapOn: "분량"
+- scrollUntilVisible:
+    element: "재료 1 분량"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 분량"
 - inputText: "200"
 - tapOn: "완료"
 - takeScreenshot: f2-11-1-add
 - tapOn: "저장"
+# 목록으로 돌아온다 (목록 스크롤 자리는 남아 있을 수 있다)
 - extendedWaitUntil:
-    visible: "활성 8 / 전체 8"
+    visible: '.*\+ 밥, .*'
     timeout: 20000
 - scrollUntilVisible:
-    element: "테스트 닭다리, 닭, 700 kcal, 단백질 60 g"
+    element: "테스트 닭다리, 닭, 700 kcal, 단백질 60 g, 탄수, 지방 값 없음"
     direction: DOWN
 # 수정: 칼로리를 비우면 거절, 680이면 저장
 - scrollUntilVisible:
@@ -61,5 +71,5 @@ name: F2-11 1번 레시피 추가와 수정
 - tapOn: "완료"
 - tapOn: "저장"
 - extendedWaitUntil:
-    visible: '소고기 안심 \+ 밥, 소, 680 kcal, 단백질 53 g'
+    visible: '소고기 안심 \+ 밥, 소, 680 kcal, 단백질 53 g, .*'
     timeout: 20000

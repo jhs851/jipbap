@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { KeyboardDoneAccessory } from "./keyboard-done-accessory";
 import { SfSymbol } from "./sf-symbol";
 
 type NumberInputRowProps = {
@@ -50,6 +51,8 @@ export function NumberInputRow({
 }: NumberInputRowProps) {
   const colors = useColors();
   const input = useRef<TextInputInstance>(null);
+  // 칸마다 다른 완료 막대 id (InputAccessoryView는 nativeID로 처음 찾은 칸 하나에만 붙는다)
+  const doneBarId = `number-done-${useId()}`;
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   return (
     <Pressable
@@ -75,10 +78,10 @@ export function NumberInputRow({
         placeholder={placeholder}
         placeholderTextColor={colors.inkMuted}
         keyboardType={decimal ? "decimal-pad" : "number-pad"}
-        // 숫자 키패드에는 닫는 키가 없어 키보드 위에 완료 막대를 둔다 (1.7). iOS가 칸마다 그리는 기본 막대(UIToolbar)다.
-        // 공용 InputAccessoryView 하나를 nativeID로 여러 칸에 붙이는 방식은 Fabric에서 처음 찾은 칸 하나에만 붙어 쓰지 않는다.
-        returnKeyType="done"
-        inputAccessoryViewButtonLabel="완료"
+        // 숫자 키패드에는 닫는 키가 없어 키보드 위에 폭 전체 완료 막대를 둔다 (1.7).
+        // iOS 기본 막대(returnKeyType + inputAccessoryViewButtonLabel의 UIToolbar)는 iOS 26에서 오른쪽에 떠 있는 유리 단추로
+        // 그려져(심바 실기기) 쓰지 않는다. 칸마다 다른 id의 InputAccessoryView를 붙인다
+        inputAccessoryViewID={doneBarId}
         editable={editable}
         testID={testID}
         style={[
@@ -90,6 +93,7 @@ export function NumberInputRow({
       {unit !== null && (
         <Text style={[styles.unit, { color: colors.inkMuted }]}>{unit}</Text>
       )}
+      <KeyboardDoneAccessory nativeID={doneBarId} />
       {invalid && (
         <SfSymbol
           name="exclamationmark.circle.fill"
