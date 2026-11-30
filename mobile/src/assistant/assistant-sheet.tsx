@@ -154,8 +154,12 @@ export function AssistantSheet() {
   };
 
   return (
+    // collapsable={false}: 이 View가 납작해지면 react-native-screens가 시트 안 첫 스크롤을 찾아 시트 전체 크기로
+    // 늘려(formSheet 스크롤 보정) 위쪽 막대 아래가 아니라 시트 맨 위에서 시작해 손잡이·제목·입력칸이 겹쳤다 (16.2, 심바 Duo).
+    // 이 View가 남아 있으면 보정 대상이 없고, 시트 크기는 Yoga가 막대 → 스크롤 → 적용 막대로 나눈다
     <View
       testID="assistant-sheet"
+      collapsable={false}
       // 시트는 Duo의 옆 레일보다 위에 그려지므로 좌우는 시트 자체 여백만 둔다 (심바 실기기)
       style={[styles.sheet, { paddingBottom: insets.bottom }]}
     >
