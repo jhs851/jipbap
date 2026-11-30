@@ -18,14 +18,30 @@ import { readTabStatus, writeTabStatus } from "./panel-store.ts";
 
 export const POPUP_PATH = "popup.html";
 const COUPANG_ORIGIN = "https://www.coupang.com";
+/** 목록이 붙는 쿠팡 탭의 출처: PC 쿠팡과 장바구니(별도 호스트, design-v2 20.1 "장바구니 등"). manifest matches와 같다 */
+const COUPANG_TAB_ORIGINS = new Set([
+  COUPANG_ORIGIN,
+  "https://cart.coupang.com",
+]);
 
-export function isCoupangUrl(url: string | undefined): boolean {
-  if (url === undefined) return false;
+function originOf(url: string): string | null {
   try {
-    return new URL(url).origin === COUPANG_ORIGIN;
+    return new URL(url).origin;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** 확장이 여는 주소로 받아 주는가 (서버가 준 검색·상품 주소. www만) */
+export function isCoupangUrl(url: string | undefined): boolean {
+  return url !== undefined && originOf(url) === COUPANG_ORIGIN;
+}
+
+/** 목록이 붙는 쿠팡 탭인가 (메시지를 받는 탭, 아이콘 안내) */
+export function isCoupangTabUrl(url: string | undefined): boolean {
+  if (url === undefined) return false;
+  const origin = originOf(url);
+  return origin !== null && COUPANG_TAB_ORIGINS.has(origin);
 }
 
 export async function setTabMountStatus(
@@ -53,7 +69,7 @@ export function activeTabStatusOf(
   url: string | undefined,
   status: MountStatus | null,
 ): ActiveTabStatus {
-  if (!isCoupangUrl(url)) return "not-coupang";
+  if (!isCoupangTabUrl(url)) return "not-coupang";
   if (status === "failed" || status === "hidden") return status;
   // 쿠팡 탭인데 목록이 붙었다는 알림이 없다: 확장을 켜기 전에 연 탭이거나 확장을 다시 읽어 들인 뒤의 탭
   // (콘텐츠 스크립트가 없다). 붙어 있으면 팝업이 비어 있어 이 창이 뜨지 않는다 (20.13-1 ①).

@@ -45,7 +45,7 @@ import {
   writeWeekView,
 } from "./panel-store.ts";
 import type { RequestApiDeps } from "./request-api.ts";
-import { isCoupangUrl } from "./tab-status.ts";
+import { isCoupangTabUrl, isCoupangUrl } from "./tab-status.ts";
 
 export type MessageSender = {
   id?: string;
@@ -292,7 +292,8 @@ export async function handleMessage(
   }
 
   const { id, url } = sender.tab;
-  if (id === undefined || url === undefined || !isCoupangUrl(url)) return null;
+  if (id === undefined || url === undefined || !isCoupangTabUrl(url))
+    return null;
   const message = parseContentMessage(raw);
   if (message === null) return null;
   return dispatchContent(message, { id, url }, deps);

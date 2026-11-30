@@ -12,7 +12,14 @@ describe("쿠팡 화면 종류 (주소만 본다)", () => {
     expect(isProductPage("https://m.coupang.com/vp/products/1")).toBe(false);
   });
 
-  it("숨길 화면 목록은 아직 비어 있다 (design-v2 20.12 1번, 심바 PC 확인 대기)", () => {
+  it("로그인·결제 화면은 숨기고, 장바구니·첫 화면은 숨기지 않는다 (design-v2 20.1, 심바 PC에서 받은 주소)", () => {
+    expect(
+      isHiddenPage("https://login.coupang.com/login/login.pang?rtnUrl=x"),
+    ).toBe(true);
+    expect(
+      isHiddenPage("https://checkout.coupang.com/cart/checkout/1234567890"),
+    ).toBe(true);
+    expect(isHiddenPage("https://cart.coupang.com/cartView.pang")).toBe(false);
     expect(isHiddenPage("https://www.coupang.com/")).toBe(false);
   });
 });

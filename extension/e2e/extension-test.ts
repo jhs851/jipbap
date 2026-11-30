@@ -4,6 +4,7 @@ import {
   type BrowserContext,
   test as base,
   chromium,
+  type Route,
   type Worker,
 } from "@playwright/test";
 
@@ -46,7 +47,8 @@ export const test = base.extend<Fixtures>({
         `--load-extension=${EXTENSION_DIR}`,
       ],
     });
-    await context.route("https://www.coupang.com/**", (route) => {
+    // 장바구니(cart.coupang.com)도 가짜 페이지로 돌려준다. 로그인·결제 호스트는 목록이 붙지 않으므로 쓰지 않는다
+    const coupangHandler = (route: Route) => {
       const { pathname } = new URL(route.request().url());
       if (pathname.startsWith("/__jipbap-e2e/")) {
         return route.fulfill({
@@ -73,7 +75,9 @@ export const test = base.extend<Fixtures>({
         headers: { "Content-Security-Policy": "default-src 'self'" },
         body: fixture(page),
       });
-    });
+    };
+    await context.route("https://www.coupang.com/**", coupangHandler);
+    await context.route("https://cart.coupang.com/**", coupangHandler);
     await use(context);
     await context.close();
   },

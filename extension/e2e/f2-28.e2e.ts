@@ -339,3 +339,21 @@ test("8번: 앞 주로 넘기면 11.30 주, 확정된 식단이 없는 주로 �
     ),
   ).toBeVisible();
 });
+
+test("5번: 장바구니(cart.coupang.com, 별도 호스트)에도 목록이 붙고, 품목을 누르면 쿠팡 검색으로 옮겨 간다 (design-v2 20.1)", async ({
+  context,
+}) => {
+  await insertE2eWeekPlan(week("2026-12-07", "confirmed"));
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("https://cart.coupang.com/cartView.pang");
+  await expect(page.locator("jipbap-shopping")).toHaveCount(1);
+  await openPanel(page);
+  await panel(page)
+    .getByRole("button", { name: /^목살 510 g, 검색 돼지 목살 구이용 500g/ })
+    .click();
+  await page.waitForURL(
+    (url) => url.host === "www.coupang.com" && url.pathname === "/np/search",
+  );
+  await expect(panel(page)).toBeVisible();
+});

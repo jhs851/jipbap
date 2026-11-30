@@ -51,6 +51,8 @@ export default defineConfig({
     permissions: ["storage"],
     host_permissions: [
       "https://www.coupang.com/*",
+      // 장바구니 (별도 호스트, design-v2 20.1). 콘텐츠 스크립트 matches와 같게 둔다
+      "https://cart.coupang.com/*",
       `${new URL(apiBaseUrlFor(mode)).origin}/*`,
     ],
     // 도구 막대 아이콘. 목록이 붙은 쿠팡 탭에서는 펴고 접고, 그 밖에서는 팝업 안내 (design-v2 20.9, src/background/tab-status.ts). 팝업(popup.html)은 entrypoints/popup/에서 WXT가 manifest에 넣는다.

@@ -21,7 +21,8 @@ import tokensCss from "../../src/ui/tokens.css?inline";
  * - 어느 경우든 쿠팡 페이지에 오류를 내지 않는다 (F2-28 6번). 실패는 잡아서 알리기만 한다.
  */
 export default defineContentScript({
-  matches: ["https://www.coupang.com/*"],
+  // 장바구니는 별도 호스트다 (design-v2 20.1: 장바구니에도 보인다). 로그인·결제(login·checkout 호스트)는 넣지 않는다.
+  matches: ["https://www.coupang.com/*", "https://cart.coupang.com/*"],
   runAt: "document_idle",
   cssInjectionMode: "manual",
   async main(ctx) {
