@@ -1,6 +1,10 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  clearShoppingAppliedNotice,
+  useShoppingAppliedNotice,
+} from "../assistant/shopping-applied-notice";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
@@ -22,6 +26,8 @@ export function ShoppingScreen() {
   const { viewed, phase, retry } = useViewedWeek();
   const query = useShoppingList(viewed?.weekStart ?? null);
   const checks = useShoppingChecks(viewed?.weekStart ?? "");
+  // 말로 시키기로 "집에 있음"만 적용한 뒤의 완료 알림 (16.8, 머리말 아래)
+  const appliedNotice = useShoppingAppliedNotice(viewed?.weekStart ?? null);
   const [pulling, setPulling] = useState(false);
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const errorAtRef = useRef(0);
@@ -44,6 +50,7 @@ export function ShoppingScreen() {
       () => () => {
         setDismissedErrorAt(errorAtRef.current);
         clearRef.current();
+        clearShoppingAppliedNotice();
       },
       [],
     ),
@@ -116,6 +123,11 @@ export function ShoppingScreen() {
         </View>
       )}
       <ShoppingHeader view={view} counts={counts} />
+      {appliedNotice !== null && (
+        <View style={styles.applied}>
+          <NoticeLine kind="done" text={appliedNotice} />
+        </View>
+      )}
       {view.list === null ? (
         <NoConfirmedPlan past={view.period === "past"} />
       ) : (
@@ -128,7 +140,10 @@ export function ShoppingScreen() {
           readOnly={view.period === "past"}
           haveAtHomeOf={checks.haveAtHomeOf}
           noticeOf={checks.noticeOf}
-          onToggleCheck={checks.toggle}
+          onToggleCheck={(...args: Parameters<typeof checks.toggle>) => {
+            clearShoppingAppliedNotice();
+            checks.toggle(...args);
+          }}
         />
       )}
     </ReadableScroll>
@@ -137,4 +152,5 @@ export function ShoppingScreen() {
 
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+  applied: { paddingHorizontal: space.md, paddingTop: space.xs },
 });

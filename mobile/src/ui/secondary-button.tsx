@@ -9,6 +9,8 @@ type SecondaryButtonProps = {
   /** 처리 중이면 이 글자와 처리 중 표시가 보이고 누를 수 없다 (1.7 "처리 중인 버튼") */
   busyLabel?: string;
   busy?: boolean;
+  /** 누를 수 없음: 글자 inkDisabled, 바탕 surfaceMuted 그대로 (1.7) */
+  disabled?: boolean;
 };
 
 /** 보조 버튼: 폭 전체, 높이 50, 바탕 surfaceMuted, 글자 accent headline (docs/design-v2.md 1.7). */
@@ -17,20 +19,27 @@ export function SecondaryButton({
   onPress,
   busyLabel,
   busy = false,
+  disabled = false,
 }: SecondaryButtonProps) {
   const colors = useColors();
+  const inactive = busy || disabled;
   return (
     <FadePressable
       accessibilityRole="button"
       accessibilityLabel={busy ? busyLabel : label}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      accessibilityState={{ busy, disabled: inactive }}
+      disabled={inactive}
       onPress={onPress}
       style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
     >
       <View style={styles.row}>
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
-        <Text style={[styles.label, { color: colors.accent }]}>
+        <Text
+          style={[
+            styles.label,
+            { color: disabled ? colors.inkDisabled : colors.accent },
+          ]}
+        >
           {busy ? busyLabel : label}
         </Text>
       </View>

@@ -7,6 +7,7 @@ import { requireOptionalNativeModule } from "expo";
  * - @expo/ui: 시스템 메뉴 (1.12, 끼니 "…")
  * - expo-notifications: 로컬 알림과 권한 (11장, F2-17)
  * - expo-widgets: "오늘 식단" 위젯 (10장, F2-15)
+ * - expo-secure-store: AI 잠금 풀기 값을 두는 Keychain (14장, F2-23). 2026-11-30 의존성에 더했고 다음 네이티브 빌드부터 있다
  */
 export const nativeAvailability = {
   symbols: requireOptionalNativeModule("SymbolModule") !== null,
@@ -14,4 +15,5 @@ export const nativeAvailability = {
   notifications:
     requireOptionalNativeModule("ExpoNotificationPermissionsModule") !== null,
   widgets: requireOptionalNativeModule("ExpoWidgets") !== null,
+  secureStore: requireOptionalNativeModule("ExpoSecureStore") !== null,
 } as const;

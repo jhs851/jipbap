@@ -1816,6 +1816,21 @@ be가 만든 내장형 Postgres(PGlite)를 Playwright가 앱보다 먼저 띄운
 - **이 프로젝트**: `mobile/src/notifications/offer-notification-permission.ts`, `notification-permission.ts`(useSyncExternalStore로 설정 묶음과 예약하는 곳이 같은 값을 본다), `mobile/src/settings/notification-group.tsx`.
 - 출처: Apple HIG "Privacy — Requesting permission", expo-notifications 문서 https://docs.expo.dev/versions/v58.0.0/sdk/notifications/
 
+### 41. 비밀 값은 Keychain에, "이 기기에서만" 등급으로 (F2-23)
+
+- **무엇**: 앱이 기억할 비밀(토큰, 풀기 값)은 파일이 아니라 iOS Keychain에 둔다. Keychain 항목은 그 앱만 읽고, 접근 등급으로 "언제 읽히나·다른 기기로 옮겨 가나"를 정한다. `WHEN_UNLOCKED_THIS_DEVICE_ONLY`는 잠금이 풀린 동안만 읽히고 백업·iCloud로 다른 기기에 따라가지 않는다.
+- **예전 방식과 다른 점**: 웹의 localStorage처럼 앱 문서 폴더에 파일로 두면 백업 파일에 그대로 들어간다. 그리고 비밀 "코드" 대신 서버가 준 "풀기 값"을 두면, 값이 새어도 서버 코드를 바꾸는 것으로 끝난다.
+- **함정**: Keychain은 앱을 지워도 남을 수 있다(테스트 상태가 남는다). 새 네이티브 모듈은 그 모듈이 든 빌드에서만 있으므로, 없는 빌드에서는 불러오지 말고 있는지 먼저 묻는다(35번).
+- **이 프로젝트**: `mobile/src/ai-lock/ai-lock-storage.ts`, `docs/stack-v2.md` F.14.
+- 출처: Expo SecureStore https://docs.expo.dev/versions/v58.0.0/sdk/securestore/ , Apple Keychain 항목 접근 등급 문서
+
+### 42. 탭 바 위의 부속 막대: `NativeTabs.BottomAccessory` (F2-24)
+
+- **무엇**: iOS 26의 탭 바는 위에 앱이 붙이는 부속 막대(음악 앱의 "지금 재생 중" 자리)를 둘 수 있다. 시스템이 보통 모양과 탭 바가 작아졌을 때의 한 줄 모양을 **두 벌** 그리고, 컴포넌트는 `usePlacement()`로 어느 쪽인지 안다. 그래서 상태는 막대 밖(컨텍스트)에 둔다.
+- **함정**: jest에서는 이 막대가 그려지지 않는다(react-native-screens가 네이티브에 넘기는 함수다). 테스트는 탭 컴포넌트를 바꿔 끼워 막대를 함께 그린다(`mobile/src/assistant/testing/app-tabs-with-bar.tsx`).
+- **이 프로젝트**: `mobile/src/navigation/app-tabs.tsx`, `mobile/src/assistant/assistant-accessory.tsx`, `assistant-bar.tsx`.
+- 출처: expo-router 58 `native-tabs` 타입 주석(`BottomAccessory`, `usePlacement`, `minimizeBehavior`)
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |

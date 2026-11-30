@@ -1,0 +1,128 @@
+/**
+ * 할 수 없는 것(사유)과 적용 때 거절된 줄의 문구 (docs/design-v2.md 16.6, 16.12-1, 18.3).
+ * 문구 앞의 `{…}` 자리: 끼니(`수 12.9 저녁`), 주(`12.7(월) ~ 12.13(일)`), 문장 조각(`"…"`). 없으면 앞자리 없이 문구만.
+ */
+import type { Slot } from "../../../domain/recipe.ts";
+import {
+  formatDayShort,
+  formatWeekRange,
+  SLOT_LABELS,
+} from "../plan/plan-format";
+import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
+import { NOT_UNDERSTOOD, UNANSWERABLE } from "./assistant-messages";
+
+/** 문구 앞자리를 고르는 데 쓰는 값 */
+export type ReasonSubject = {
+  date: string | null;
+  slot: Slot | null;
+  weekStart: string | null;
+  quote: string | null;
+};
+
+export function mealLabel(date: string, slot: Slot): string {
+  return `${formatDayShort(date)} ${SLOT_LABELS[slot]}`;
+}
+
+function subjectOf(subject: ReasonSubject, today: string): string | null {
+  if (subject.date !== null && subject.slot !== null) {
+    return mealLabel(subject.date, subject.slot);
+  }
+  if (subject.weekStart !== null) {
+    return formatWeekRange(subject.weekStart, today);
+  }
+  return null;
+}
+
+/** "{…}: 문구" (앞자리가 없으면 문구만) */
+function withColon(prefix: string | null, text: string): string {
+  return prefix === null ? text : `${prefix}: ${text}`;
+}
+
+/** "{…}은 …" (앞자리가 없으면 "은" 뒤만) */
+function withTopic(prefix: string | null, rest: string): string {
+  return prefix === null ? rest : `${prefix}은 ${rest}`;
+}
+
+const RECIPES_TOO_FEW = new Set([
+  "lunch_recipes_too_few",
+  "dinner_recipes_too_few",
+  "not_enough_recipes",
+]);
+
+/**
+ * 사유 하나의 문구. 목록을 만들 때의 사유와 적용 때 거절된 줄의 사유가 같은 표를 쓴다 (16.6).
+ * out_of_scope는 화면 안내 문장이 붙어 assistant-note-row가 따로 만든다.
+ */
+export function reasonMessage(
+  reason: string,
+  subject: ReasonSubject,
+  today: string,
+): string {
+  const prefix = subjectOf(subject, today);
+  const quoted = subject.quote === null ? null : `"${subject.quote}"`;
+  switch (reason) {
+    case "not_understood":
+      return withColon(quoted, NOT_UNDERSTOOD);
+    case "no_candidates":
+      return withColon(
+        prefix,
+        "바꿀 수 있는 메뉴가 없습니다. 이틀 연속 금지, 같은 날 단백질 겹침, 하루 기준을 모두 지키는 다른 메뉴가 없습니다.",
+      );
+    case "not_a_candidate":
+      return withColon(
+        prefix,
+        `${subject.quote === null ? "이 메뉴" : subject.quote}으로는 바꿀 수 없습니다. 이틀 연속 같은 메뉴가 되거나, 같은 날 단백질이 겹치거나, 하루 기준에서 멀어집니다.`,
+      );
+    case "cheat_cell":
+      return withTopic(
+        prefix,
+        "치팅밀이라 바꿀 수 없습니다. 치팅 요일과 끼니는 설정에서 바꿉니다.",
+      );
+    case "past_week":
+      return withTopic(prefix, "지난 주라 바꿀 수 없습니다.");
+    case "no_plan":
+      return withColon(
+        prefix,
+        "이 주는 아직 식단이 없습니다. 식단 화면에서 새로 짜기를 먼저 해 주세요.",
+      );
+    case "too_far_ahead":
+      return withColon(
+        prefix,
+        "식단이 없는 주는 다음 주까지만 기억해 둘 수 있습니다.",
+      );
+    case "confirmed_week":
+      return "확정한 주는 새로 짤 수 없습니다.";
+    case "not_marked_out":
+      return withTopic(prefix, "외식·스킵이 아니라 해제할 것이 없습니다.");
+    case "no_recipe_fits":
+      return withColon(prefix, NO_RECIPE_FITS);
+    case "not_on_shopping_list":
+      return subject.quote === null
+        ? "말한 품목이 이 주 장보기 목록에 없습니다."
+        : `${subject.quote}: 이 주 장보기 목록에 없는 품목입니다.`;
+    case "no_confirmed_plan":
+      return "이 주는 확정한 식단이 없어 장보기 목록이 없습니다.";
+    case "future_meal":
+      return withColon(prefix, "아직 지나지 않은 끼니는 평가할 수 없습니다.");
+    case "snack_not_rated":
+      return "간식은 평가하지 않습니다.";
+    case "not_recipe_cell":
+      return withColon(prefix, "외식·스킵한 끼니는 평가할 수 없습니다.");
+    case "changed_since_proposal":
+      return withColon(
+        prefix,
+        "목록을 만든 뒤 식단이 바뀌어 적용하지 않았습니다. 다시 말해 주세요.",
+      );
+    case "out_kind_not_chosen":
+      return "외식인지 스킵인지 고르지 않은 줄이 있습니다.";
+    case "unanswerable_question":
+      return UNANSWERABLE;
+    default:
+      if (RECIPES_TOO_FEW.has(reason)) {
+        // 새로 짜기 줄만 거절된 경우: 앞자리 `{주} 새로 짜기: ` (16.12-1)
+        const text = refusalMessage(reason);
+        return prefix === null ? text : `${prefix} 새로 짜기: ${text}`;
+      }
+      return withColon(prefix, "지금은 할 수 없는 동작입니다.");
+  }
+}

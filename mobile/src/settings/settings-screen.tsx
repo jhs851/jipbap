@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { AiLockGroup } from "../ai-lock/ai-lock-group";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
 import { space } from "../theme/tokens";
@@ -118,6 +119,7 @@ export function SettingsScreen() {
         />
         <StapleGroup view={staples.data} />
         <NotificationGroup />
+        <AiLockGroup />
       </View>
     </ReadableScroll>
   );

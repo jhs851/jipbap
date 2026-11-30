@@ -64,6 +64,15 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "light"],
     actions: "상시 재고 추가·해제 light, 실패·거절 error",
   },
+  "ai-lock/ai-lock-group.tsx": {
+    kinds: ["error", "success"],
+    actions: "AI 잠금 풀기 success, 틀림·시도가 많아 멈춤·실패 error (14.3)",
+  },
+  "assistant/use-assistant-session.ts": {
+    kinds: ["error", "success", "warning"],
+    actions:
+      "말로 시키기 적용 success / 간식 바뀜·기준 못 맞춘 날 warning, AI 실패·적용 거절·실패 error (16.8)",
+  },
   "settings/use-rating-reminders.ts": {
     kinds: ["error"],
     actions:
@@ -75,11 +84,7 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
  * 1.10 표에 있지만 아직 만들고 있는 파일 (다른 티켓). 만들어지면 위 표로 옮긴다.
  * 말로 시키기 적용(16.8)은 성공 success / 간식·기준 경고 warning / 실패 error여야 한다.
  */
-const IN_PROGRESS: Record<string, Kind[]> = {
-  // AI 잠금 풀기 (14.3): 성공 success, 틀림·멈춤 error
-  "ai-lock/ai-lock-group.tsx": ["error", "success"],
-  "assistant/use-assistant-session.ts": ["error", "success", "warning"],
-};
+const IN_PROGRESS: Record<string, Kind[]> = {};
 
 /** "진동 없음" 동작(1.10)을 맡은 파일: 이동, 보기, 쿠팡 열기, 알림·위젯으로 들어옴, 권한 묻기, 아이폰 설정 열기 */
 const SILENT = [

@@ -21,6 +21,12 @@ type RequestApiOptions<TRejection extends Rejection> = {
   body?: Record<string, unknown>;
   /** 이 API의 거절 사유 목록. 목록 밖의 reason은 예상 못 한 오류다. */
   rejectionReasons?: readonly TRejection["reason"][];
+  /** AI를 부르는 API에만: `Authorization: Bearer <잠금 풀기 값>` (docs/api-v2.md 2.4, 9장) */
+  bearer?: string;
+  /** 이 시간(ms)이 지나도 답이 없으면 예상 못 한 오류로 본다 (docs/design-v2.md 1.17 시간 제한) */
+  timeoutMs?: number;
+  /** 부르는 쪽이 기다리기를 멈출 때 (대화의 그만두기, 16.3). 멈추면 예상 못 한 오류로 끝난다 */
+  signal?: AbortSignal;
 };
 
 /**
@@ -48,26 +54,47 @@ export async function requestApi<
   path: string,
   options: RequestApiOptions<TRejection> = {},
 ): Promise<ApiResult<TSuccess, TRejection>> {
-  const { method = "GET", body, rejectionReasons = [] } = options;
+  const {
+    method = "GET",
+    body,
+    rejectionReasons = [],
+    bearer,
+    timeoutMs,
+    signal,
+  } = options;
   const baseUrl = apiBaseUrl();
   if (baseUrl === undefined || baseUrl === "") return { kind: "unexpected" };
 
   const writes = method === "POST" || method === "PUT";
   const headers: Record<string, string> = { "X-Jipbap-Client": clientHeader() };
   if (writes) headers["Content-Type"] = "application/json";
+  if (bearer !== undefined) headers.Authorization = `Bearer ${bearer}`;
 
+  const abort = new AbortController();
+  const timer =
+    timeoutMs === undefined
+      ? undefined
+      : setTimeout(() => abort.abort(), timeoutMs);
+  const stop = () => abort.abort();
+  signal?.addEventListener("abort", stop);
   let parsed: unknown;
   try {
+    if (signal?.aborted) return { kind: "unexpected" };
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: writes ? JSON.stringify(body ?? {}) : undefined,
+      signal: abort.signal,
     });
     parsed = await response.json();
   } catch {
-    // 서버에 닿지 못함, 시간 초과, 본문이 JSON이 아님(빈 본문, HTML 오류 페이지)
+    // 서버에 닿지 못함, 시간 초과, 멈춤, 본문이 JSON이 아님(빈 본문, HTML 오류 페이지)
     return { kind: "unexpected" };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
+  if (abort.signal.aborted) return { kind: "unexpected" };
 
   if (!isRecord(parsed)) return { kind: "unexpected" };
   if (parsed.ok === true) return { kind: "success", body: parsed as TSuccess };

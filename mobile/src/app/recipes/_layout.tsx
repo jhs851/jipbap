@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { TALK_SHEET_OPTIONS } from "../../assistant/talk-sheet-options";
 
 /**
  * 레시피 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1).
@@ -19,6 +20,8 @@ export default function RecipesLayout() {
         name="[id]"
         options={{ title: "레시피 수정", headerLargeTitleEnabled: false }}
       />
+      {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
+      <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
     </Stack>
   );
 }

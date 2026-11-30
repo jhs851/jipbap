@@ -1,0 +1,281 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { router, Stack, usePathname } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  Text,
+  type TextInputInstance,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
+import { daysBetween, weekStartOf } from "../../../domain/date.ts";
+import type { Slot } from "../../../domain/recipe.ts";
+import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
+import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
+import { requestPlanDay } from "../navigation/plan-day-request";
+import { formatWeekLabel, formatWeekRange } from "../plan/plan-format";
+import { usePlanNotices } from "../plan/plan-notices-context";
+import { weekPlanQueryKey } from "../plan/use-week-plan";
+import { font, layout, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { NoticeLine } from "../ui/notice-line";
+import { useViewedWeek } from "../viewed-week/viewed-week-context";
+import { AssistantApplyBar } from "./assistant-apply-bar";
+import { applyTargetOf } from "./assistant-apply-target";
+import { readAssistantDraft, writeAssistantDraft } from "./assistant-draft";
+import { AssistantInput } from "./assistant-input";
+import {
+  COUNT_FROM,
+  countNotice,
+  DICTATION_HELP,
+  EXAMPLES,
+  MAX_TEXT_LENGTH,
+  READING_LINK,
+  READING_LINK_SLOW,
+  STOP_WAITING,
+  tooLongNotice,
+  WAITING,
+  WAITING_SLOW,
+} from "./assistant-messages";
+import { AssistantResult } from "./assistant-result";
+import { includedLines, unchosenCount } from "./assistant-selection";
+import { AssistantSheetHeader } from "./assistant-sheet-header";
+import { TAB_PATHS, tabOfPath } from "./assistant-tab";
+import { requestRecipeDraft } from "./recipe-draft-request";
+import { setShoppingAppliedNotice } from "./shopping-applied-notice";
+import {
+  canSend,
+  textLength,
+  useAssistantSession,
+} from "./use-assistant-session";
+
+/**
+ * 말로 시키기 확인 시트 (docs/design-v2.md 16.2~16.9, F2-24·F2-25). 대화 막대를 누른 탭의 화면 쌓임 위에 뜬다.
+ * 위에서 아래로: 기준 줄(보던 주) → 입력칸 → (처음엔) 받아쓰기 도움말 → 결과 영역, 시트 아래에 적용 막대.
+ * 닫으면(닫기, 아래로 쓸기, 취소) 아무것도 바뀌지 않는다. 적용하는 동안에는 닫히지 않는다.
+ */
+export function AssistantSheet() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const queryClient = useQueryClient();
+  const notices = usePlanNotices();
+  const { viewed, goToWeek } = useViewedWeek();
+  const tab = tabOfPath(usePathname());
+  const [text, setText] = useState(readAssistantDraft);
+  const [sent, setSent] = useState(false);
+  const inputRef = useRef<TextInputInstance>(null);
+  const headerRef = useRef<HostInstance>(null);
+
+  function moveToWeek(weekStart: string, day: string | null) {
+    if (day !== null) {
+      requestPlanDay({ kind: "day", weekStart, day });
+    } else if (viewed?.weekStart !== weekStart) {
+      goToWeek(weekStart);
+    }
+  }
+
+  function goToTab(target: keyof typeof TAB_PATHS) {
+    if (target !== tab) router.navigate(TAB_PATHS[target]);
+  }
+
+  async function finishApply(lines: AssistantProposalLine[], applied: number) {
+    const target = applyTargetOf(lines, applied);
+    writeAssistantDraft("");
+    // 바뀐 식단·장보기·설정을 서버에서 다시 읽는다. 위젯·알림 예약도 다시 읽은 식단으로 바뀐다 (16.8, F2-25 3번)
+    await queryClient.invalidateQueries();
+    router.back();
+    if (target.tab === "plan") {
+      notices.clearNotices();
+      notices.setWeekNotice(target.weekStart, target.notice);
+      for (const snack of target.snackNotices) {
+        notices.setMealNotice(snack.date, "snack", {
+          kind: "notice",
+          text: snack.text,
+        });
+      }
+      moveToWeek(target.weekStart, target.day);
+    } else if (target.tab === "shopping") {
+      setShoppingAppliedNotice({
+        weekStart: target.weekStart,
+        text: target.notice,
+      });
+      moveToWeek(target.weekStart, null);
+    }
+    goToTab(target.tab);
+  }
+
+  function openRecipeDraft(draft: RecipeDraft) {
+    writeAssistantDraft("");
+    requestRecipeDraft(draft);
+    router.back();
+    router.push("/recipes/new");
+  }
+
+  const session = useAssistantSession({
+    onRecipeDraft: openRecipeDraft,
+    onApplied: finishApply,
+  });
+  const { phase, applyState, applying } = session;
+  const waiting = phase.kind === "waiting";
+
+  // 결과가 오면 키보드가 내려가고 VoiceOver 포커스가 결과 머리로 간다 (16.3, 16.10)
+  useEffect(() => {
+    if (phase.kind !== "result") return;
+    Keyboard.dismiss();
+    if (headerRef.current !== null) {
+      AccessibilityInfo.sendAccessibilityEvent(headerRef.current, "focus");
+    }
+  }, [phase]);
+
+  function send() {
+    setSent(true);
+    session.send(text);
+  }
+
+  const length = textLength(text);
+  const proposal = phase.kind === "result" ? phase.proposal : null;
+  const lines = proposal?.lines ?? [];
+  const today = viewed?.today ?? "";
+  const plans = (weekStart: string) =>
+    queryClient.getQueryData<WeekPlanView>(weekPlanQueryKey(weekStart));
+  const recipeNameOf = (date: string, slot: Slot) => {
+    const day = plans(weekStartOf(date))?.plan?.days.find(
+      (item) => item.date === date,
+    );
+    const meal = day?.meals.find((item) => item.slot === slot);
+    return meal?.kind === "recipe" ? meal.recipe.name : null;
+  };
+
+  return (
+    <View
+      testID="assistant-sheet"
+      style={[styles.sheet, { paddingBottom: insets.bottom }]}
+    >
+      {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12) */}
+      <Stack.Screen options={{ gestureEnabled: !applying }} />
+      <View style={styles.padded}>
+        <AssistantSheetHeader
+          onClose={() => router.back()}
+          closeDisabled={applying}
+        />
+      </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        <View
+          style={[styles.column, { maxWidth: layout.readableMax * fontScale }]}
+        >
+          {viewed !== null && (
+            <Text style={[styles.basis, { color: colors.inkMuted }]}>
+              {`${formatWeekLabel(
+                daysBetween(weekStartOf(viewed.today), viewed.weekStart) / 7,
+              )} · ${formatWeekRange(viewed.weekStart, viewed.today)} 기준`}
+            </Text>
+          )}
+          <View style={styles.input}>
+            <AssistantInput
+              defaultValue={text}
+              placeholder={EXAMPLES[tab]}
+              onChangeText={(next) => {
+                setText(next);
+                writeAssistantDraft(next);
+              }}
+              onSend={send}
+              sendable={canSend(text) && viewed !== null}
+              waiting={waiting}
+              locked={applying}
+              inputRef={inputRef}
+            />
+          </View>
+          {length > MAX_TEXT_LENGTH ? (
+            <Text style={[styles.count, { color: colors.warn }]}>
+              {tooLongNotice(length)}
+            </Text>
+          ) : length > COUNT_FROM ? (
+            <Text style={[styles.count, { color: colors.inkMuted }]}>
+              {countNotice(length)}
+            </Text>
+          ) : null}
+          {waiting && (
+            <View style={styles.notice}>
+              <NoticeLine
+                kind="progress"
+                text={
+                  phase.link
+                    ? phase.slow
+                      ? READING_LINK_SLOW
+                      : READING_LINK
+                    : phase.slow
+                      ? WAITING_SLOW
+                      : WAITING
+                }
+                action={{ label: STOP_WAITING, onPress: session.stop }}
+              />
+            </View>
+          )}
+          {phase.kind === "failed" && (
+            <View style={styles.notice}>
+              <NoticeLine kind="failure" text={phase.text} />
+            </View>
+          )}
+          {!sent && (
+            <Text style={[styles.help, { color: colors.inkMuted }]}>
+              {DICTATION_HELP}
+            </Text>
+          )}
+          {proposal !== null && (
+            <View style={styles.result}>
+              <AssistantResult
+                proposal={proposal}
+                choices={session.choices}
+                applyState={applyState}
+                format={{ today, recipeNameOf }}
+                onToggle={session.toggle}
+                onChoose={session.choose}
+                onGoToScreen={(screen) => {
+                  router.back();
+                  goToTab(screen);
+                }}
+                headerRef={headerRef}
+              />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+      {lines.length > 0 && (
+        <AssistantApplyBar
+          includedCount={includedLines(lines, session.choices).length}
+          unchosenCount={unchosenCount(lines, session.choices)}
+          applyState={applyState}
+          onCancel={() => router.back()}
+          onApply={session.apply}
+          onResend={send}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: { flex: 1 },
+  padded: { paddingHorizontal: space.md },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: space.md, paddingBottom: space.lg },
+  column: { width: "100%", alignSelf: "center" },
+  basis: { ...font.footnote, textAlign: "center" },
+  input: { marginTop: space.xs },
+  count: { ...font.footnote, marginTop: space.xs },
+  notice: { marginTop: space.xs },
+  help: { ...font.footnote, marginTop: space.xs },
+  result: { marginTop: space.lg },
+});

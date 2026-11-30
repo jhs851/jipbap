@@ -336,6 +336,19 @@ F.3·F.4에서 **미확인**이던 것과 티켓이 "스택 문서에 적어라"
 
 - 출처 (2026-11-30 확인): Apple TimelineEntry.date (developer.apple.com/documentation/widgetkit/timelineentry/date), Apple "Keeping a widget up to date" (developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date), Apple Developer Forums "Does UNNotificationRequest have a 64-notification scheduling limit?" (developer.apple.com/forums/thread/811171), Expo Widgets SDK 58 문서 (docs.expo.dev/versions/v58.0.0/sdk/widgets, 2026-11-03 수정), Expo Router "Customizing links" (docs.expo.dev/router/advanced/native-intent, 2026-09-25 수정).
 
+### F.14 AI 잠금 풀기 값을 두는 곳 (F2-23 6번, fe 2026-11-30)
+
+| 항목 | 선택 | 이유 | 버린 대안 |
+|---|---|---|---|
+| 저장소 | `expo-secure-store` 58.0.3 (iOS Keychain). 리더십 결정 | Keychain 항목은 그 앱(번들 ID·팀)만 읽는다. 다른 앱과 파일 공유·백업 파일의 일반 영역(앱 문서 폴더)에 들어가지 않는다 | `expo-file-system` 파일(F.3의 보던 주처럼): 앱 문서 폴더라 iTunes·Finder 백업 파일의 일반 영역에 평문으로 들어간다 |
+| 접근 등급 | `WHEN_UNLOCKED_THIS_DEVICE_ONLY` (iOS `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`) | 아이폰 잠금이 풀린 동안만 읽히고, 다른 기기로 옮겨 가지 않는다(iCloud 키체인·다른 기기 백업 복원에 따라가지 않음). 새 아이폰에서는 코드를 다시 넣는다 (Q24는 "그 기기에서") | `AFTER_FIRST_UNLOCK`(잠긴 화면에서도 읽힘. 앱이 잠긴 화면에서 AI를 부를 일이 없다), `WHEN_UNLOCKED`(백업 복원으로 다른 기기에 따라간다) |
+| 무엇을 두나 | 서버가 준 풀기 값(`unlockKey`, api-v2 9.2)과 "다시 잠김" 표시. **잠금 코드 자체는 두지 않는다** (F2-23 5번) | 값이 새어도 코드를 바꾸면 끝난다 (api-v2 9.2) | 코드를 두고 매번 보내기 |
+| 모듈이 없는 빌드 | `requireOptionalNativeModule("ExpoSecureStore")`로 알아채고 불러오지 않는다(불러오기만 해도 앱이 멈춘다). 그 빌드에서는 늘 잠김이고, 맞는 코드를 넣어도 "저장하지 못했습니다" (리더십 결정, sf-symbol과 같은 방식) | 2026-11-30까지의 시뮬레이터 빌드에는 없다. 실기기 개발용 빌드는 2026-11-30 새로 만든 빌드부터 있다 | - |
+| 코드 | `mobile/src/ai-lock/ai-lock-storage.ts` 한 파일. 바꾸려면 이 파일만 고친다 | - | - |
+
+- 앱을 지웠다 다시 설치해도 Keychain 항목은 남을 수 있다(iOS 동작). 그 아이폰에서는 다시 설치해도 풀린 채일 수 있다. Maestro 흐름은 `clearKeychain`으로 지우고 시작한다.
+- 출처: Apple "kSecAttrAccessibleWhenUnlockedThisDeviceOnly" (developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly), Expo SecureStore SDK 58 (docs.expo.dev/versions/v58.0.0/sdk/securestore). 이번 작업에서 웹으로 다시 열어 보지 못했다(설치한 패키지의 타입 주석 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`로 등급 이름과 뜻만 확인). **미확인**: 위 두 문서 원문 재확인.
+
 ---
 
 ## be 절: 서버와 앱용 API (B2-00)

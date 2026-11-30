@@ -1,0 +1,132 @@
+import { StyleSheet, Text, View } from "react-native";
+import { font, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+import { CircleCheck } from "../ui/circle-check";
+import { NoticeLine } from "../ui/notice-line";
+import { SegmentedChoice } from "../ui/segmented-choice";
+import type { LineContent, OutKind } from "./assistant-line-format";
+import {
+  CHOOSE_OUT_KIND,
+  OUT_KIND_LABELS,
+  REGENERATE_LOCKED,
+} from "./assistant-messages";
+import { AssistantMutedNotice } from "./assistant-muted-notice";
+import type { LineChoice } from "./assistant-selection";
+import { ChangedCells } from "./changed-cells";
+
+const OUT_KIND_OPTIONS = [
+  { label: OUT_KIND_LABELS.eat_out, value: "eat_out" },
+  { label: OUT_KIND_LABELS.skip, value: "skip" },
+] as const;
+
+type AssistantLineRowProps = {
+  content: LineContent;
+  choice: LineChoice;
+  /** 외식·스킵 분할 단추가 있는 줄 (표시·기억해 두기, 16.5) */
+  hasKindChoice: boolean;
+  /** 빼 둔 앞 줄 때문에 함께 빠진 새로 짜기 줄 (16.5): 체크를 누를 수 없다 */
+  lockedOut: boolean;
+  /** 적용 중 (16.8): 체크·분할 단추를 누를 수 없다 */
+  disabled: boolean;
+  /** 적용 때 이 줄이 거절된 사유 문구 (16.8) */
+  rejection: string | null;
+  onToggle: () => void;
+  onChoose: (kind: OutKind) => void;
+};
+
+/**
+ * 할 일 한 줄 (docs/design-v2.md 16.4): 왼쪽 동그라미 체크(체크됨 = 적용에 넣음) + 12 + 제목(headline) +
+ * 4 + 자세한 줄들(subheadline inkMuted, 줄 사이 4). 뺀 줄은 글자가 모두 inkMuted. 칸 안쪽 위아래 12, 좌우 16.
+ * 고르기 줄은 자세한 줄 아래 8에 분할 단추 **외식 | 스킵**, 고르기 전이면 그 아래 4에 알림. 자르지 않는다.
+ */
+export function AssistantLineRow({
+  content,
+  choice,
+  hasKindChoice,
+  lockedOut,
+  disabled,
+  rejection,
+  onToggle,
+  onChoose,
+}: AssistantLineRowProps) {
+  const colors = useColors();
+  const titleColor = choice.included ? colors.ink : colors.inkMuted;
+  return (
+    <View style={styles.row} testID="assistant-line">
+      <View style={styles.check}>
+        <CircleCheck
+          label={`${content.title}, 적용에 넣기`}
+          checked={choice.included}
+          disabled={disabled || lockedOut}
+          onPress={onToggle}
+        />
+      </View>
+      <View style={styles.body}>
+        <Text style={[styles.title, { color: titleColor }]}>
+          {content.title}
+        </Text>
+        {content.details.map((detail) => (
+          <Text
+            key={detail}
+            style={[styles.detail, { color: colors.inkMuted }]}
+          >
+            {detail}
+          </Text>
+        ))}
+        {content.changedCells.length > 0 && (
+          <ChangedCells cells={content.changedCells} />
+        )}
+        {hasKindChoice && (
+          <View style={styles.choice}>
+            <SegmentedChoice
+              label={`${content.title}, 외식 또는 스킵`}
+              options={OUT_KIND_OPTIONS}
+              value={choice.kind}
+              onChange={(value) => onChoose(value as OutKind)}
+              disabled={disabled}
+            />
+            {choice.kind === null && (
+              <View style={styles.chooseNotice}>
+                <NoticeLine kind="notice" text={CHOOSE_OUT_KIND} />
+              </View>
+            )}
+          </View>
+        )}
+        {content.warnings.map((warning) => (
+          <View key={warning} style={styles.notice}>
+            <NoticeLine kind="notice" text={warning} />
+          </View>
+        ))}
+        {lockedOut && (
+          <View style={styles.notice}>
+            <AssistantMutedNotice text={REGENERATE_LOCKED} />
+          </View>
+        )}
+        {rejection !== null && (
+          <View style={styles.notice}>
+            <NoticeLine kind="failure" text={rejection} />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  // 체크를 제목 첫 줄의 가운데에 맞춘다
+  check: { marginTop: (font.headline.lineHeight - size.check) / 2 },
+  body: { flex: 1, gap: space.xxs },
+  title: { ...font.headline },
+  detail: { ...font.subheadline },
+  // 분할 단추 칸은 좌우 16을 스스로 둔다. 그만큼 밖으로 내어 단추가 글자 열의 폭 전체가 되게 한다 (16.5)
+  choice: { marginTop: space.xs - space.xxs, marginHorizontal: -space.md },
+  chooseNotice: { marginTop: space.xxs, paddingHorizontal: space.md },
+  notice: { marginTop: space.xs - space.xxs },
+});

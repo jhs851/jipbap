@@ -137,6 +137,14 @@ export const layout = {
   wideAtWidth: 600,
 } as const;
 
+/** 서버를 기다리는 한도, 밀리초 (1.17). 넘으면 읽기 실패·저장 실패·AI 실패로 본다. */
+export const timeout = {
+  read: 15000,
+  write: 20000,
+  /** 말로 시키기 (16.3) */
+  assistant: 60000,
+} as const;
+
 /** 투명도 (1.7, 1.11). */
 export const opacity = {
   pressed: 0.7,

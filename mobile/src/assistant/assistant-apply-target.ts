@@ -1,0 +1,170 @@
+/**
+ * 적용이 성공한 뒤 어디로 가고 무엇을 알리나 (docs/design-v2.md 16.8 표, 18.2).
+ * 여러 종류면 표의 위쪽이 이긴다: 식단 칸 > 기억해 두기 > 집에 있음 > 레시피 > 설정.
+ */
+import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
+import { weekStartOf } from "../../../domain/date.ts";
+import type { Slot } from "../../../domain/recipe.ts";
+import { SLOT_LABELS } from "../plan/plan-format";
+import {
+  missedDaysNotice,
+  releaseSnackChangedNotice,
+  snackChangedNotice,
+} from "../plan/plan-messages";
+import { newlyMissedDays } from "./assistant-line-format";
+import { appliedNotice, REMEMBERED_NOTICE } from "./assistant-messages";
+
+export type ApplyTarget =
+  | {
+      tab: "plan";
+      weekStart: string;
+      /** 고를 요일. null이면 지금 고른 요일 그대로 (다른 주면 그 주의 기본 요일, 1.3) */
+      day: string | null;
+      /** 알림 줄 자리의 알림 */
+      notice: { kind: "done" | "notice"; text: string };
+      /** 간식 칸 안의 알림 (2.7의 간식 알림) */
+      snackNotices: { date: string; text: string }[];
+    }
+  | { tab: "shopping"; weekStart: string; notice: string }
+  | { tab: "recipes" }
+  | { tab: "settings" };
+
+const PLAN_TYPES = new Set([
+  "mark_meal_out",
+  "swap_meal",
+  "release_meal_out",
+  "regenerate_week",
+  "confirm_week",
+  "rate_meal",
+]);
+
+const DAY_TYPES = new Set([
+  "mark_meal_out",
+  "swap_meal",
+  "release_meal_out",
+  "rate_meal",
+]);
+
+const RECIPE_TYPES = new Set(["update_recipe", "set_recipe_active"]);
+
+function weekOf(line: AssistantProposalLine): string | null {
+  const action = line.preview.action;
+  if ("weekStart" in action) return action.weekStart;
+  if ("date" in action) return weekStartOf(action.date);
+  return null;
+}
+
+function dateOf(line: AssistantProposalLine): string | null {
+  const action = line.preview.action;
+  return "date" in action ? action.date : null;
+}
+
+function snackNoticeOf(
+  line: AssistantProposalLine,
+): { date: string; text: string } | null {
+  const action = line.preview.action;
+  if (action.type !== "swap_meal" && action.type !== "release_meal_out") {
+    return null;
+  }
+  const cells = (line.preview.change ?? []).flatMap((week) => week.cells);
+  const snack = cells.find(
+    (cell) => cell.slot === "snack" && cell.date === action.date,
+  );
+  const from = snack?.before?.recipe?.name;
+  const to = snack?.after?.recipe?.name;
+  if (from === undefined || to === undefined) return null;
+  const slot: Slot = action.slot;
+  if (action.type === "swap_meal") {
+    return {
+      date: action.date,
+      text: snackChangedNotice(SLOT_LABELS[slot], from, to),
+    };
+  }
+  const before = cells.find(
+    (cell) => cell.date === action.date && cell.slot === slot,
+  )?.before?.kind;
+  return {
+    date: action.date,
+    text: releaseSnackChangedNotice(
+      SLOT_LABELS[slot],
+      before === "skip" ? "스킵" : "외식",
+      from,
+      to,
+    ),
+  };
+}
+
+/** applied: 서버가 저장한 줄 수 */
+export function applyTargetOf(
+  lines: readonly AssistantProposalLine[],
+  applied: number,
+): ApplyTarget {
+  const planLines = lines.filter((line) =>
+    PLAN_TYPES.has(line.preview.action.type),
+  );
+  const first = planLines[0];
+  if (first !== undefined) {
+    const weekStart = weekOf(first) ?? "";
+    const sameWeek = planLines.filter((line) => weekOf(line) === weekStart);
+    const days = sameWeek
+      .filter((line) => DAY_TYPES.has(line.preview.action.type))
+      .map(dateOf)
+      .filter((date): date is string => date !== null)
+      .sort();
+    const missed = sameWeek
+      .filter((line) => line.preview.action.type === "regenerate_week")
+      .reduce((sum, line) => sum + newlyMissedDays(line.preview.change), 0);
+    return {
+      tab: "plan",
+      weekStart,
+      day: days[0] ?? null,
+      notice:
+        missed > 0
+          ? { kind: "notice", text: missedDaysNotice(missed) }
+          : { kind: "done", text: appliedNotice(applied) },
+      snackNotices: lines
+        .map(snackNoticeOf)
+        .filter((notice) => notice !== null),
+    };
+  }
+  const remembered = lines.find(
+    (line) => line.preview.action.type === "remember_meal_out",
+  );
+  if (remembered !== undefined) {
+    const weekStart = weekOf(remembered) ?? "";
+    return {
+      tab: "plan",
+      weekStart,
+      day: weekStart,
+      notice: { kind: "done", text: REMEMBERED_NOTICE },
+      snackNotices: [],
+    };
+  }
+  const check = lines.find(
+    (line) => line.preview.action.type === "set_shopping_check",
+  );
+  if (check !== undefined) {
+    return {
+      tab: "shopping",
+      weekStart: weekOf(check) ?? "",
+      notice: appliedNotice(applied),
+    };
+  }
+  if (lines.some((line) => RECIPE_TYPES.has(line.preview.action.type))) {
+    return { tab: "recipes" };
+  }
+  return { tab: "settings" };
+}
+
+/** 적용 성공의 진동: 간식이 함께 바뀌거나 기준을 못 맞추는 날이 생기면 warning, 아니면 success (16.8) */
+export function applyHapticOf(
+  lines: readonly AssistantProposalLine[],
+): "success" | "warning" {
+  const warns = lines.some(
+    (line) =>
+      snackNoticeOf(line) !== null ||
+      (line.preview.action.type === "regenerate_week" &&
+        newlyMissedDays(line.preview.change) > 0),
+  );
+  return warns ? "warning" : "success";
+}
