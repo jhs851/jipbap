@@ -217,6 +217,7 @@ function note(
     screen: null,
     candidates: null,
     fieldErrors: null,
+    currentValues: null,
     ...fields,
   };
 }
@@ -237,6 +238,8 @@ function noteFor(
         )
       : null;
   const candidates = "candidates" in outcome ? outcome.candidates : null;
+  const currentValues =
+    "currentValues" in outcome ? outcome.currentValues : null;
   switch (request.type) {
     case "regenerate_week":
     case "confirm_week":
@@ -258,15 +261,24 @@ function noteFor(
         quote: request.recipeName,
         candidates,
         fieldErrors,
+        currentValues,
       });
     case "set_staple_by_name":
     case "update_ingredient":
-      return note(reason, { quote: request.ingredientName, fieldErrors });
+      return note(reason, {
+        quote: request.ingredientName,
+        fieldErrors,
+        currentValues,
+      });
     case "set_staple":
     case "set_ingredient_query":
-      return note(reason, { ingredientId: request.ingredientId, fieldErrors });
+      return note(reason, {
+        ingredientId: request.ingredientId,
+        fieldErrors,
+        currentValues,
+      });
     default:
-      return note(reason, { fieldErrors, candidates });
+      return note(reason, { fieldErrors, candidates, currentValues });
   }
 }
 

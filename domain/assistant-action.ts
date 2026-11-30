@@ -9,6 +9,7 @@
  */
 
 import {
+  type CurrentValue,
   type FieldChange,
   type RecipeCandidate,
   SETTINGS_ACTION_TYPES,
@@ -583,6 +584,11 @@ export type AssistantProposalNote = {
   candidates: RecipeCandidate[] | null;
   /** 기존 함수의 항목별 오류 (설정 범위 등, B2-29 2번). 아니면 null. */
   fieldErrors: { field: string; code: string }[] | null;
+  /**
+   * already_set일 때 바꾸려던 항목과 지금 값 (B2-29 2번, 화면 명세(v2) 18.1). 아니면 null.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목으로 둔다 (없으면 null과 같다).
+   */
+  currentValues?: CurrentValue[] | null;
 };
 
 export type AssistantProposal = {

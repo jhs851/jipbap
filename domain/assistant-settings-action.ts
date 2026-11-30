@@ -161,8 +161,18 @@ export type SettingsActionOutcome =
   | UpdateRecipeResult
   | SetRecipeActiveResult
   | SaveRatingRemindersResult
-  | { ok: false; reason: SettingsActionRefusal }
+  | { ok: false; reason: Exclude<SettingsActionRefusal, "already_set"> }
+  | { ok: false; reason: "already_set"; currentValues: CurrentValue[] }
   | { ok: false; reason: "recipe_ambiguous"; candidates: RecipeCandidate[] };
+
+/**
+ * already_set의 바꾸려던 항목과 지금 값 (화면 명세(v2) 18.1 "{하루 칼로리 기준}은 이미 {1,800 kcal}입니다.").
+ * field는 줄의 fields(FieldChange)와 같은 이름이다 (dailyKcal, lunch.time, isActive 등).
+ */
+export type CurrentValue = {
+  field: string;
+  value: string | number | boolean | null;
+};
 
 /** 이름이 여럿에 맞을 때의 후보 (끼니가 달라도 이름이 같을 수 있어 끼니를 함께 싣는다). */
 export type RecipeCandidate = { name: string; slot: Slot };

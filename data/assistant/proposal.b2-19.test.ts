@@ -293,6 +293,7 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
         screen: null,
         candidates: null,
         fieldErrors: null,
+        currentValues: null,
       },
     ]);
   });
@@ -350,6 +351,7 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
           screen: null,
           candidates: null,
           fieldErrors: null,
+          currentValues: null,
         },
       ],
     });
@@ -379,6 +381,7 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
         screen: null,
         candidates: null,
         fieldErrors: null,
+        currentValues: null,
       },
     ]);
   });
@@ -440,6 +443,7 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
           screen: null,
           candidates: null,
           fieldErrors: null,
+          currentValues: null,
         },
       ],
     });
@@ -473,6 +477,7 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         screen: null,
         candidates: null,
         fieldErrors: null,
+        currentValues: null,
       },
       {
         reason: "out_of_scope",
@@ -484,6 +489,7 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         screen: "shopping",
         candidates: null,
         fieldErrors: null,
+        currentValues: null,
       },
     ]);
   });

@@ -297,7 +297,11 @@ export async function resolveSettingsRequest(
             ? found.name
             : request.coupangQuery.trim();
       if (wanted === found.coupangQuery) {
-        return refuse({ ok: false, reason: "already_set" });
+        return refuse({
+          ok: false,
+          reason: "already_set",
+          currentValues: [{ field: "coupangQuery", value: found.coupangQuery }],
+        });
       }
       action = {
         type: "set_ingredient_query",
@@ -373,9 +377,56 @@ export async function resolveSettingsRequest(
   const before = await loadSettingsState(tx, action);
   const target = targetStateOf(action);
   if (target !== null && sameState(before, target)) {
-    return refuse({ ok: false, reason: "already_set" });
+    const asked = askedFields(request);
+    const fields = Object.keys(target).filter(
+      (field) => asked === null || asked.includes(field),
+    );
+    return refuse({
+      ok: false,
+      reason: "already_set",
+      // 바꾸려던 항목과 지금 값 (화면 명세(v2) 18.1). 말한 항목을 알 수 없으면 그 줄의 항목 전부
+      currentValues: (fields.length > 0 ? fields : Object.keys(target)).map(
+        (field) => ({ field, value: before[field] ?? null }),
+      ),
+    });
   }
   return { ok: true, action };
+}
+
+/** 사용자가 바꾸라고 말한 항목 (null이 아닌 값). 줄의 항목이 곧 말한 항목이면 null. */
+function askedFields(
+  request: SettingsActionRequest | SettingsAction,
+): string[] | null {
+  const given = (entries: [string, unknown][]) =>
+    entries.filter(([, value]) => value !== null).map(([field]) => field);
+  switch (request.type) {
+    case "update_settings":
+      return given([
+        ["dailyKcal", request.dailyKcal],
+        ["dailyProteinG", request.dailyProteinG],
+        ["cheatWeekday", request.cheatWeekday],
+        ["cheatSlot", request.cheatSlot],
+      ]);
+    case "update_carb_fat_standard":
+      return given([
+        ["dailyCarbG", request.dailyCarbG],
+        ["dailyFatG", request.dailyFatG],
+      ]);
+    case "update_rating_reminders":
+      return given([
+        ["lunch.enabled", request.lunchEnabled],
+        ["lunch.time", request.lunchTime],
+        ["dinner.enabled", request.dinnerEnabled],
+        ["dinner.time", request.dinnerTime],
+      ]);
+    case "update_recipe_by_name":
+      return given([
+        ...Object.entries(request.changes),
+        ["slot", request.newSlot],
+      ]);
+    default:
+      return null;
+  }
 }
 
 /** 줄이 저장하려는 값 (지금 값과 같은지 보려고). 검사·정규화가 들어가는 값은 함수의 결과로 비교한다. */

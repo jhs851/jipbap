@@ -155,11 +155,43 @@ describe("B2-29 1·2번: 하루 칼로리·단백질 기준", () => {
     });
   });
 
-  it("2번: 지금 값과 같은 값(칼로리 1,800)이면 줄 대신 already_set", async () => {
+  it("2번: 지금 값과 같은 값(칼로리 1,800)이면 줄 대신 already_set. 바꾸려던 항목과 지금 값이 함께 온다 (화면 명세(v2) 18.1)", async () => {
     expect(previewOf(await settings({ dailyKcal: 1800 })).outcome).toEqual({
       ok: false,
       reason: "already_set",
+      currentValues: [{ field: "dailyKcal", value: 1800 }],
     });
+    // 두 항목을 말했으면 두 항목 (말하지 않은 치팅은 싣지 않는다)
+    expect(
+      previewOf(await settings({ dailyKcal: 1800, dailyProteinG: 165 }))
+        .outcome,
+    ).toEqual({
+      ok: false,
+      reason: "already_set",
+      currentValues: [
+        { field: "dailyKcal", value: 1800 },
+        { field: "dailyProteinG", value: 165 },
+      ],
+    });
+  });
+
+  it("2번: already_set 사유(note)에 currentValues가 실린다. 다른 사유는 null", async () => {
+    const { notes } = await propose({
+      name: "propose_update_settings",
+      input: {
+        dailyKcal: 1800,
+        dailyProteinG: null,
+        cheatWeekday: null,
+        cheatSlot: null,
+      },
+    });
+    expect(notes).toEqual([
+      expect.objectContaining({
+        reason: "already_set",
+        currentValues: [{ field: "dailyKcal", value: 1800 }],
+        fieldErrors: null,
+      }),
+    ]);
   });
 });
 
@@ -382,7 +414,44 @@ describe("B2-29 6·7·8번: 레시피와 재료", () => {
     expect(
       previewOf(await recipe({ recipeName: "소고기 안심 + 밥", kcal: 650 }))
         .outcome,
-    ).toEqual({ ok: false, reason: "already_set" });
+    ).toEqual({
+      ok: false,
+      reason: "already_set",
+      currentValues: [{ field: "kcal", value: 650 }],
+    });
+  });
+
+  it("검색어가 지금과 같으면 already_set에 coupangQuery와 지금 검색어, 같은 상시 재고 상태면 isStaple", async () => {
+    expect(
+      previewOf(
+        await runAssistantTool(
+          "propose_update_ingredient",
+          {
+            ingredientName: "목살",
+            coupangQuery: "돼지 목살 구이용",
+            changesNutrition: false,
+          },
+          context(),
+        ),
+      ).outcome,
+    ).toEqual({
+      ok: false,
+      reason: "already_set",
+      currentValues: [{ field: "coupangQuery", value: "돼지 목살 구이용" }],
+    });
+    expect(
+      previewOf(
+        await runAssistantTool(
+          "propose_set_staple",
+          { ingredientName: "김치", isStaple: true },
+          context(),
+        ),
+      ).outcome,
+    ).toEqual({
+      ok: false,
+      reason: "already_set",
+      currentValues: [{ field: "isStaple", value: true }],
+    });
   });
 });
 
@@ -542,6 +611,7 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
         screen: null,
         candidates: null,
         fieldErrors: [{ field: "dailyKcal", code: "out_of_range" }],
+        currentValues: null,
       },
       {
         reason: "recipe_ambiguous",
@@ -556,6 +626,7 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
           { name: "돼지 목살 구이 + 밥", slot: "dinner" },
         ],
         fieldErrors: null,
+        currentValues: null,
       },
     ]);
   });
@@ -622,6 +693,7 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
     expect(previewOf(await reminders({ lunchTime: "14:00" })).outcome).toEqual({
       ok: false,
       reason: "already_set",
+      currentValues: [{ field: "lunch.time", value: "14:00" }],
     });
     await saveRatingReminders(
       {
@@ -632,7 +704,11 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
     );
     expect(
       previewOf(await reminders({ dinnerEnabled: false })).outcome,
-    ).toEqual({ ok: false, reason: "already_set" });
+    ).toEqual({
+      ok: false,
+      reason: "already_set",
+      currentValues: [{ field: "dinner.enabled", value: false }],
+    });
   });
 
   const LUNCH_13: Call = {
