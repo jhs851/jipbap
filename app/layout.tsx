@@ -1,25 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { BottomTabs } from "./_components/bottom-tabs";
 import "./globals.css";
 
-// Pretendard 가변 글꼴의 다이내믹 서브셋 (docs/design.md 1.4). 외부에서 불러온다 (T8: 자체 호스팅하지 않음).
+// Pretendard 가변 글꼴의 다이내믹 서브셋 (docs/design.md 1.4, design-v2 23.5 "글꼴은 v1 웹 그대로"). 외부에서 불러온다 (T8).
 const PRETENDARD_STYLESHEET =
   "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css";
 
 export const metadata: Metadata = {
+  // 브라우저 탭 제목 (design-v2 23.2)
   title: "집밥 플래너",
-  description: "일주일 식단을 정하고 장보기 목록을 만든다",
+  description: "집밥 플래너는 이제 iOS 앱에서 씁니다",
   // 검색 엔진 제외 (T8). 같은 표시가 모든 응답의 X-Robots-Tag 헤더에도 있다 (next.config.ts).
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  // 화면 모드는 폰 설정을 따른다 (V3). CSS가 오기 전의 바탕색도 모드를 따르게 한다.
+  // 화면 모드는 기기 설정을 따른다 (V3, design-v2 23.5). CSS가 오기 전의 바탕색도 모드를 따르게 한다.
   colorScheme: "light dark",
-  // 하단 탭이 아이폰 아래 안전 영역 값을 읽을 수 있게 한다 (globals.css의 pb-safe-area).
+  // 홈 화면 바로가기(전체 화면)로 열 때 좌우 안전 영역 값을 읽을 수 있게 한다
   viewportFit: "cover",
 };
 
+/**
+ * v1 웹 화면을 걷어낸 뒤(F2-30)의 바탕: 안내 한 장(app/page.tsx)과 404만 남는다. 탭 막대는 없다 (design-v2 23.2).
+ * 넓은 화면에서도 폭 480px 가운데 열 (docs/design.md 1.1).
+ */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko">
@@ -27,12 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="stylesheet" href={PRETENDARD_STYLESHEET} />
       </head>
       <body className="break-keep bg-canvas font-sans text-body text-ink">
-        {/* 넓은 화면에서도 내용과 하단 탭이 폭 480px 열 안에 놓인다. 가로 모드에서는 좌우 안전 영역만큼 더 들인다 (docs/design.md 1.1) */}
-        <div className="mx-auto flex min-h-dvh max-w-column flex-col px-safe-area">
-          {/* 화면이 아래 고정 줄을 하단 탭 바로 위에 붙일 수 있게 세로 flex로 둔다 (식단 화면 2.1) */}
-          <main className="flex flex-1 flex-col">{children}</main>
-          <BottomTabs />
-        </div>
+        <main className="mx-auto flex min-h-dvh max-w-column flex-col px-safe-area">
+          {children}
+        </main>
       </body>
     </html>
   );

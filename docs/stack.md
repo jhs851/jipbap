@@ -223,7 +223,7 @@ TypeScript 7은 컴파일러를 Go로 다시 쓴 버전이다(7.0.2, 2026-07-08)
 |---|---|---|
 | 운영 (배포본) | Supabase 프로젝트 (서울) | Vercel 환경 변수 |
 | 로컬 개발(`pnpm dev`), 미리보기 배포, 마이그레이션 먼저 돌려 보기 | Supabase 무료의 두 번째 프로젝트 (서울) | `.env.local`의 `DATABASE_URL`, `DATABASE_URL_SESSION` |
-| E2E (`pnpm e2e`) | PC에서 도는 PGlite. `127.0.0.1:54329`에서 Postgres 서버처럼 접속을 받는다 | 코드에 고정 (`db/e2e/local-target.ts`). 환경 변수가 없다 |
+| E2E (v1 `pnpm e2e`는 v2에서 걷어냄, 지금은 앱 Maestro·확장 E2E) | PC에서 도는 PGlite. `127.0.0.1:54329`에서 Postgres 서버처럼 접속을 받는다 | 코드에 고정 (`db/e2e/local-target.ts`). 환경 변수가 없다 |
 | 단위·제약 테스트 (`pnpm test`) | 테스트 프로세스 안의 PGlite | 없음 |
 
 E2E용 로컬 DB를 be가 확인한 내용 (B-21, 2026-11-29):
@@ -445,7 +445,7 @@ app/      화면(라우트)과 그 화면 전용 컴포넌트, 서버 액션.   
   - **Docker로 Postgres 띄우기**: 운영과 가장 같지만 심바 PC에 Docker가 필요하다.
   - **실행되는 Gherkin**: po가 learning.md에서 be에게 넘긴 판단이다. 쓰지 않는다. 인수 조건 번호를 테스트 이름에 적는 것으로 연결한다 (예: `B-07 5번`).
 - **한계**: PGlite는 운영 Postgres와 완전히 같은 프로그램이 아니다. 실제 Supabase에 마이그레이션과 시드를 돌려 확인하는 일은 개발용 프로젝트에서 먼저 하고(T10), 운영 프로젝트는 B-19에서 한다.
-- 화면 테스트는 fe가 정했다: Playwright E2E를 저장소에 남긴다(F4, 심바 결정). `pnpm e2e`로 따로 돌리고 `pnpm check`에는 넣지 않는다. be가 준비할 것(오늘 날짜 고정, DB 초기화 명령, 테스트용 DB)은 12.1의 R5.
+- 화면 테스트는 fe가 정했다: Playwright E2E를 저장소에 남긴다(F4, 심바 결정). **(v2에서 걷어냄: 웹 화면과 함께 `pnpm e2e`·`e2e/*.e2e.ts`·루트 `playwright.config.ts`를 지웠다. F2-30, decisions.md 2026-12-01 Q49. 로컬 DB와 E2E 서버는 앱 Maestro·확장 E2E가 계속 쓴다)** `pnpm e2e`로 따로 돌리고 `pnpm check`에는 넣지 않는다. be가 준비할 것(오늘 날짜 고정, DB 초기화 명령, 테스트용 DB)은 12.1의 R5.
 
 ### 3.11 린트·포맷
 
@@ -630,7 +630,7 @@ be와 fe는 대화할 수 없으므로 여기에 다 적는다. 심바 결정(T1
     - Node.js 26, pnpm 12. 로컬 실행에는 `.env.local`에 개발용 DB 주소 두 개(`DATABASE_URL`, `DATABASE_URL_SESSION`)가 필요하다. 개발용 DB는 Supabase 무료의 두 번째 프로젝트다(T10). 받는 방법은 B-01의 README에 적는다.
     - `pnpm check`: 타입 검사 + 린트 + 테스트. 작업을 마칠 때 돌린다.
     - 화면 쪽에서 필요한 `NEXT_PUBLIC_` 환경 변수가 생기면 `.env.example`에 이름을 추가하고 보고에 적는다. `NEXT_PUBLIC_SUPABASE_*`는 만들지 않는다(심바 결정). `@supabase/supabase-js`도 설치하지 않는다.
-    - `pnpm e2e`: Playwright E2E(F4). `pnpm check`와 따로 돈다. 테스트용 DB는 PC에서 도는 로컬 DB이고 포트가 하나라서 한 번에 하나씩 돌린다(T10 2026-11-29 변경, `docs/api.md` 15장).
+    - `pnpm e2e`: Playwright E2E(F4). **v2에서 걷어냄(F2-30)**. `pnpm check`와 따로 돈다. 테스트용 DB는 PC에서 도는 로컬 DB이고 포트가 하나라서 한 번에 하나씩 돌린다(T10 2026-11-29 변경, `docs/api.md` 15장).
 
 11. **DB 스키마와 `domain/`·`data/`는 fe가 고치지 않는다.** 문제가 있으면 재현 방법과 함께 보고에 적는다 (fe 에이전트 정의와 같다).
 

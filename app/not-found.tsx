@@ -1,10 +1,6 @@
-import Link from "next/link";
-import { PRIMARY_BUTTON } from "./_components/button-class";
-
 /**
- * 없는 주소로 들어왔을 때 (docs/design.md 1.1). 빈 화면과 같은 모양(가운데 정렬, 위아래 여백 32).
- * 하단 탭은 레이아웃에 있어 그대로 보이고, 어느 탭도 지금 화면으로 표시되지 않는다.
- * "식단 화면으로 가기"는 주를 싣지 않은 주소라 오늘이 속한 주가 열린다.
+ * 없는 주소로 들어왔을 때 (docs/design.md 1.1). v1 웹 화면이 있던 주소는 안내 화면으로 간다 (next.config.ts rewrites, design-v2 23.1).
+ * 웹 화면을 걷어내 갈 화면이 없으므로 v1의 "식단 화면으로 가기" 단추는 뺐다 (23.2 "다른 화면으로 가는 링크는 없다").
  */
 export default function NotFound() {
   return (
@@ -13,9 +9,6 @@ export default function NotFound() {
       <p className="text-body text-ink-muted">
         주소가 바뀌었거나 없는 화면입니다.
       </p>
-      <Link href="/" className={`${PRIMARY_BUTTON} mt-4 w-full`}>
-        식단 화면으로 가기
-      </Link>
     </div>
   );
 }

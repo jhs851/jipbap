@@ -16,7 +16,6 @@
     "format": "biome check --write",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "e2e": "node scripts/test-lock.ts playwright test",
     "test:lock": "node scripts/test-lock.ts",
     "db:check": "node --env-file-if-exists=.env.local db/check-connection.ts",
     "db:generate": "drizzle-kit generate",
@@ -33,10 +32,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
-    "@base-ui/react": "1.9.0",
     "@vercel/functions": "3.12.0",
     "drizzle-orm": "0.45.4",
-    "lucide-react": "1.82.0",
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.1",
@@ -44,10 +41,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.9",
     "@electric-sql/pglite": "0.6.0",
-    "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",

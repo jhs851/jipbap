@@ -143,7 +143,7 @@ RLS는 "이 계정은 이 표의 어느 줄을 볼 수 있나"를 Postgres가 �
 
 ## E2E 테스트용 로컬 DB (B-21)
 
-E2E 테스트는 DB를 매번 통째로 비운다. 그래서 Supabase의 DB를 쓰지 않고 이 PC 안에서 도는 PGlite를 쓴다 (`docs/stack.md` T10, 심바 결정 2026-11-29). 쓰는 사람용 설명은 README의 "화면 테스트 (E2E)", Playwright에서 쓰는 법은 `docs/api.md` 15장에 있다.
+E2E 테스트는 DB를 매번 통째로 비운다. 그래서 Supabase의 DB를 쓰지 않고 이 PC 안에서 도는 PGlite를 쓴다 (`docs/stack.md` T10, 심바 결정 2026-11-29). 쓰는 사람용 설명은 README의 "E2E 테스트 서버와 잠금", Playwright에서 쓰는 법은 `docs/api.md` 15장에 있다.
 
 - **서버** (`e2e/local-server.ts`): PGlite는 프로세스 안에서 도는 Postgres라 원래는 다른 프로세스가 붙을 수 없다. PGlite가 주는 `execProtocolRaw`(Postgres 통신 규약의 메시지를 그대로 받아 처리하는 함수)에 TCP 소켓으로 들어온 메시지를 넘기고 답을 돌려보내는 작은 서버를 두었다. 앱(`next start`)과 테스트의 준비 함수가 각자의 프로세스에서 같은 DB에 붙는다. 새 패키지는 없다 (`@electric-sql/pglite-socket`은 PGlite 0.6.1을 요구해서 쓰지 않았다).
 - **연결 여러 개**: PGlite는 세션이 하나다. 한 소켓이 트랜잭션을 끝낼 때까지 다른 소켓의 메시지를 기다리게 해서 트랜잭션 단위로 번갈아 쓴다. 트랜잭션을 쥔 채 끊긴 소켓은 취소(rollback)하고 세션을 내놓는다. 테스트는 `e2e/local-server.test.ts`.

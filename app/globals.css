@@ -75,46 +75,17 @@
   --spacing-4: 1rem; /* 16 */
   --spacing-6: 1.5rem; /* 24. 체크박스 크기도 24 */
   --spacing-8: 2rem; /* 32 */
-  /* 고정 크기 (계속) */
-  --spacing-9: 2.25rem; /* 36. 바텀 시트 손잡이 막대의 폭 (1.10) */
-  /* 고정 크기 */
-  --spacing-3\.5: 0.875rem; /* 14. 자물쇠 아이콘, 상태 표시의 check 아이콘 (1.8, 2.3) */
-  --spacing-5: 1.25rem; /* 20. 탭 아이콘 (1.1), 주 이동 화살표 (2.3), 끼니 카드 첫 줄 */
-  --spacing-7: 1.75rem; /* 28. 끼니 카드 둘째 줄 (2.4) */
-  --spacing-11: 2.75rem; /* 44. 누르는 곳의 최소 크기, 보조 버튼 높이 */
-  --spacing-12: 3rem; /* 48. 주 버튼과 입력 칸 높이 */
-  --spacing-14: 3.5rem; /* 56. 하단 탭 높이 */
-  --spacing-17: 4.25rem; /* 68. 요일 칸 높이 */
-  --spacing-19: 4.75rem; /* 76. 과거 주의 끼니 카드 높이 (2.7) */
-  --spacing-28: 7rem; /* 112. 장보기 품목 카드 높이 (3.2), 그 로딩 뼈대 (3.6) */
-  --spacing-31: 7.75rem; /* 124. 끼니 카드 높이 */
-  --spacing-47\.5: 11.875rem; /* 190. 설정 로딩 뼈대의 둘째 카드 (5.4) */
-  --spacing-62\.5: 15.625rem; /* 250. 설정 로딩 뼈대의 첫 카드 (5.4) */
-  --spacing-100: 25rem; /* 400. 설정 로딩 뼈대의 셋째 카드 (5.4) */
+  /* 고정 크기. v1 화면에만 쓰던 크기(요일 칸, 끼니 카드, 하단 탭, 로딩 뼈대 등)는 웹 화면을 걷어내며 지웠다 (F2-30) */
+  --spacing-12: 3rem; /* 48. 주 버튼 높이, 안내 화면 아래 여백 (design-v2 23.2) */
+  --spacing-16: 4rem; /* 64. 안내 화면 위 여백 (design-v2 23.2) */
+  --spacing-24: 6rem; /* 96. 안내 화면 앱 아이콘 (design-v2 23.2) */
 
   /* 내용 열의 최대 폭 (1.1). 넓은 화면에서도 480px을 넘지 않는다 */
   --container-column: 30rem;
 
   /* 모서리 (1.5). 알약 모양은 `rounded-full` */
-  --radius-card: 1rem; /* 16. 카드, 바텀 시트(위쪽), 확인 창 */
   --radius-control: 0.75rem; /* 12. 버튼, 입력 칸, 요일 칸, 안내 상자 */
-  --radius-checkbox: 0.375rem; /* 6 */
-
-  /* 움직임 (1.7, 1.9). 움직임 줄이기를 켰으면 멈추도록 쓰는 쪽에서 `motion-safe:`를 붙인다 */
-  --animate-skeleton: skeleton-pulse 1.2s ease-in-out infinite;
-  --animate-spin: spin 1s linear infinite;
-
-  @keyframes skeleton-pulse {
-    50% {
-      opacity: 0.5;
-    }
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  --radius-app-icon: 1.375rem; /* 22. 안내 화면 앱 아이콘을 iOS 아이콘처럼 깎는다 (design-v2 23.2) */
 }
 
 @layer base {
@@ -129,10 +100,10 @@
   }
 }
 
-/* 아이폰 아래 안전 영역만큼의 아래 여백 (1.1의 하단 탭). viewport-fit=cover는 app/layout.tsx에 있다 */
-@utility pb-safe-area {
-  padding-bottom: env(safe-area-inset-bottom);
-}
+/* 안내 화면이 기기 모양에 따라 덧붙이는 줄 (design-v2 23.2·23.4) */
+@custom-variant tall (@media (height >= 700px));
+@custom-variant desktop (@media (width >= 1024px));
+@custom-variant standalone (@media (display-mode: standalone));
 
 /*
  * 폰을 가로로 돌렸을 때 노치와 둥근 모서리에 가려지지 않게 좌우 안전 영역만큼 안쪽 여백을 더한다 (1.1).
@@ -141,18 +112,6 @@
 @utility px-safe-area {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-}
-
-/* 식단 화면의 아래 고정 줄이 하단 탭(56px + 아래 안전 영역) 바로 위에 머문다 (2.1) */
-@utility bottom-above-tabs {
-  bottom: calc(var(--spacing-14) + env(safe-area-inset-bottom));
-}
-
-/* 포커스 테두리를 안쪽에 그린다 (1.7). 화면이나 시트 가장자리까지 4px이 안 되는 요소에 쓴다 */
-@utility focus-inset {
-  &:focus-visible {
-    outline-offset: -2px;
-  }
 }
 
 /*
@@ -171,56 +130,6 @@
   &:active:not(:disabled) {
     opacity: 0.7;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-}
-
-/* 보이는 크기가 44px보다 작은 버튼의 누르는 영역을 44 × 44px로 넓힌다 (1.5). 요소에 relative가 필요하다 */
-@utility hit-area-44 {
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, var(--spacing-11));
-    height: max(100%, var(--spacing-11));
-    transform: translate(-50%, -50%);
-  }
-}
-
-/* 1.5px 테두리: 오늘 동그라미 (2.3), 체크박스 (1.6) */
-@utility border-1\.5 {
-  border-width: 1.5px;
-}
-
-/* 확인 창의 폭 (1.10): 화면 폭에서 좌우 16px씩 뺀 값, 최대 320px */
-@utility w-dialog {
-  width: min(100% - 2 * var(--spacing-4), 20rem);
-}
-
-/*
- * 바텀 시트의 움직임 (1.7, 1.10): 아래에서 올라오고 내려가는 데 200ms, 덮개도 같이.
- * 손가락으로 끄는 동안에는 손가락을 바로 따라가고(Base UI가 주는 --drawer-swipe-movement-y), 움직임 줄이기를 켜면 바로 바뀐다.
- */
-@utility sheet-motion {
-  transform: translateY(var(--drawer-swipe-movement-y, 0));
-  transition:
-    transform 200ms,
-    translate 200ms;
-
-  &[data-swiping] {
-    transition: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-}
-
-@utility scrim-motion {
-  transition: opacity 200ms;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
