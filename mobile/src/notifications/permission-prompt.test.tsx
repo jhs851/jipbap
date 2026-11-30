@@ -87,6 +87,13 @@ const { __state: notifications, requestPermissionsAsync } = jest.requireMock<{
   requestPermissionsAsync: jest.Mock;
 }>("expo-notifications");
 
+/** 맡겨 둔 알림 중 일요일 알림(F2-22)만 (평가 요청 F2-19는 따로 본다) */
+function weekNotifications() {
+  return (
+    notifications.scheduled as { content: { threadIdentifier?: string } }[]
+  ).filter((item) => item.content.threadIdentifier === "week");
+}
+
 const APP_DIR = "./src/app";
 
 async function confirmDraftWeek() {
@@ -138,7 +145,7 @@ describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는�
     });
 
     // 허용되면 바로 일요일 알림이 예약된다 (다음 주가 초안이면 "확정 전")
-    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
+    await waitFor(() => expect(weekNotifications()).toHaveLength(1));
     expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(notifications.permission).toBe("granted");
   });
@@ -186,7 +193,7 @@ describe("F2-22 4번 (Q42 A) 다음 주를 확정하면 일요일 알림이 빠�
     await screen.findByText("이번 주 · 확정됨");
 
     await waitFor(() =>
-      expect(notifications.scheduled).toEqual([
+      expect(weekNotifications()).toEqual([
         expect.objectContaining({
           identifier: `week-${nextWeek}-draft`,
           content: expect.objectContaining({ title: "다음 주 식단 확정 전" }),
@@ -199,6 +206,6 @@ describe("F2-22 4번 (Q42 A) 다음 주를 확정하면 일요일 알림이 빠�
     await fireEvent.press(screen.getByRole("button", { name: "막대 확정" }));
     await screen.findByText("다음 주 · 확정됨");
 
-    await waitFor(() => expect(notifications.scheduled).toEqual([]));
+    await waitFor(() => expect(weekNotifications()).toEqual([]));
   });
 });

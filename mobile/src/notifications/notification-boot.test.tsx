@@ -86,6 +86,13 @@ const { __files: storedFiles } = jest.requireMock<{
   __files: Map<string, string>;
 }>("expo-file-system");
 
+/** 맡겨 둔 알림 중 일요일 알림(F2-22)만 (평가 요청 F2-19는 따로 본다) */
+function weekNotifications() {
+  return (
+    notifications.scheduled as { content: { threadIdentifier?: string } }[]
+  ).filter((item) => item.content.threadIdentifier === "week");
+}
+
 const APP_DIR = "./src/app";
 let server: FakeServer;
 
@@ -128,19 +135,19 @@ describe("F2-17 4번·F2-22 6번 권한 상태가 바뀌면 다시 나타날 때
     notifications.permission = "denied";
     await openApp();
     await waitFor(() => expect(notificationPermission()).toBe("denied"));
-    expect(notifications.scheduled).toEqual([]);
+    expect(weekNotifications()).toEqual([]);
 
     notifications.permission = "granted";
     await reappear();
 
-    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
+    await waitFor(() => expect(weekNotifications()).toHaveLength(1));
     expect(notificationPermission()).toBe("granted");
   });
 
   it("켜 둔 알림을 아이폰 설정에서 끄면 오류 없이 꺼짐으로 바뀌고 예약하지 않는다", async () => {
     notifications.permission = "granted";
     await openApp();
-    await waitFor(() => expect(notifications.scheduled).toHaveLength(1));
+    await waitFor(() => expect(weekNotifications()).toHaveLength(1));
     const scheduleCalls = jest.mocked(
       jest.requireMock<{ scheduleNotificationAsync: jest.Mock }>(
         "expo-notifications",
@@ -199,7 +206,7 @@ describe("F2-17 3번 시험 알림과 알림을 눌렀을 때 (11.3)", () => {
       await sendTestNotification();
     });
     expect(mockNotifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(notifications.scheduled).toHaveLength(1);
+    expect(weekNotifications()).toHaveLength(1);
   });
 
   it("다른 탭에 있을 때 평가 요청처럼 그 날을 가리키는 알림을 누르면 식단 탭의 그 주·요일", async () => {

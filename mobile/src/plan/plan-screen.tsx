@@ -21,6 +21,7 @@ import { scrollContentYBelowHeader } from "./plan-scroll";
 import { PlanWeekSection } from "./plan-week-section";
 import { useMealOutActions } from "./use-meal-out-actions";
 import { useMealRatingActions } from "./use-meal-rating-actions";
+import { useNotificationRating } from "./use-notification-rating";
 import { usePlanBusy } from "./use-plan-busy";
 import { useWeekActions } from "./use-week-actions";
 import { useWeekPlan } from "./use-week-plan";
@@ -61,6 +62,7 @@ export function PlanScreen() {
   const ratingActions = useMealRatingActions(viewed?.weekStart ?? "");
 
   const view = query.data;
+  useNotificationRating(viewed?.weekStart ?? null, ratingActions.rateMeal);
   const loading = viewed !== null && view === undefined && !query.isError;
 
   useEffect(() => {

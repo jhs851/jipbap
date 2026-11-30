@@ -39,6 +39,9 @@ export async function applyScheduledNotifications(
           body: item.body,
           data: item.data,
           threadIdentifier: item.threadIdentifier,
+          ...(item.categoryIdentifier === undefined
+            ? {}
+            : { categoryIdentifier: item.categoryIdentifier }),
         } as Parameters<typeof module.scheduleNotificationAsync>[0]["content"],
         trigger: {
           type: module.SchedulableTriggerInputTypes.DATE,

@@ -89,6 +89,10 @@ export const RATING_SECTION_TITLE = "먹은 뒤 평가";
 export const CLEAR_RATING = "평가 지우기";
 const FUTURE_MEAL = "아직 지나지 않은 끼니는 평가할 수 없습니다.";
 
+/** 평가 요청 알림의 버튼으로 들어왔는데 알림 뒤에 그 칸의 메뉴가 바뀌었을 때 (11.2 나 방식, warn) */
+export const RATING_MENU_CHANGED =
+  "이 끼니의 메뉴가 알림 뒤에 바뀌어 평가하지 않았습니다. 지금 메뉴로 다시 골라 주세요.";
+
 /** 평가 거절 문구 (12.4 표): past_week는 2.9와 같고, 그 밖은 2.9의 "그 밖" 문구 */
 export function ratingRefusalMessage(reason: string): string {
   return reason === "future_meal" ? FUTURE_MEAL : refusalMessage(reason);

@@ -67,6 +67,7 @@ jest.mock("expo-notifications", () => {
       state.scheduled.push(request);
       return `id-${state.scheduled.length}`;
     }),
+    setNotificationCategoryAsync: jest.fn(async () => null),
     cancelAllScheduledNotificationsAsync: jest.fn(async () => {
       state.scheduled = [];
     }),
