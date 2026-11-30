@@ -3,9 +3,11 @@ import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { addDays, weekStartOf } from "../../../domain/date.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { space } from "../theme/tokens";
+import { NoticeLine } from "../ui/notice-line";
 import { DayRow } from "./day-row";
 import { DraftReview } from "./draft-review";
 import { formatWeekLabel, formatWeekRange } from "./plan-format";
+import { weekGuidesOf } from "./week-guide";
 import { WeekNavRow } from "./week-nav-row";
 import { WeekStatusLine } from "./week-status-line";
 
@@ -38,6 +40,7 @@ type PlanWeekSectionProps = {
  * 식단 화면의 위 덩어리 (docs/design-v2.md 2.1의 2~6): 주 이동 줄, 주 상태 줄, 알림 줄 자리, 초안 훑어보기, 요일 줄.
  * 좁은 배치에서는 화면 위쪽, 넓은 배치(2.12)에서는 왼쪽 주 칸이다.
  * 간격 (2.2, 2.4): 위 8 → 주 이동 44 → 주 상태 32 → (알림 줄) → 8 → (훑어보기 → 24) → 요일 줄.
+ * 알림 줄 자리 맨 위에는 그 주에 붙은 주 안내(2.3)가 먼저 오고, 그 아래 4에 동작 결과 알림이 온다.
  */
 export function PlanWeekSection({
   weekStart,
@@ -53,6 +56,7 @@ export function PlanWeekSection({
 }: PlanWeekSectionProps) {
   const thisWeek = weekStartOf(today);
   const showReview = view?.plan?.status === "draft" && view.period !== "past";
+  const guides = weekGuidesOf(view);
 
   return (
     <View style={styles.section}>
@@ -68,7 +72,19 @@ export function PlanWeekSection({
           weekStart === thisWeek ? null : () => onGoToWeek(thisWeek)
         }
       />
-      {notice !== null && <View style={styles.notice}>{notice}</View>}
+      {guides.map((guide) => (
+        <View
+          key={guide}
+          style={[styles.notice, guide !== guides[0] && styles.stacked]}
+        >
+          <NoticeLine kind="notice" text={guide} />
+        </View>
+      ))}
+      {notice !== null && (
+        <View style={[styles.notice, guides.length > 0 && styles.stacked]}>
+          {notice}
+        </View>
+      )}
       {showReview && view.plan !== null && (
         <View style={styles.review}>
           <DraftReview
@@ -100,6 +116,8 @@ export function PlanWeekSection({
 const styles = StyleSheet.create({
   section: { paddingTop: space.xs },
   notice: { paddingHorizontal: space.md },
+  /** 주 안내 아래 줄과의 사이 (2.3) */
+  stacked: { marginTop: space.xxs },
   review: { paddingTop: space.xs, paddingBottom: space.lg },
   dayRowGap: { marginTop: space.xs },
 });

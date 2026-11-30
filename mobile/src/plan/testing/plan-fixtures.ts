@@ -203,6 +203,8 @@ function weeksBetween(weekStart: string, today: string): number {
 
 export type WeekSpec = {
   status: PlanStatus;
+  /** 일요일 초안이 싫어하는 재료를 빼지 못한 이유 (B2-15 9·10번). 없으면 null */
+  dislikedNotExcluded?: "judge_failed" | "too_few_recipes" | null;
   /** 월요일부터 0~6 */
   days?: Partial<Record<number, DaySpec>>;
 } | null;
@@ -229,7 +231,7 @@ export function makeWeekPlanView(
     ...header,
     plan: {
       status: spec.status,
-      dislikedNotExcluded: null,
+      dislikedNotExcluded: spec.dislikedNotExcluded ?? null,
       days: weekDates(weekStart).map((date, index) =>
         dayOf(date, spec.days?.[index] ?? {}, today, period === "past"),
       ),
