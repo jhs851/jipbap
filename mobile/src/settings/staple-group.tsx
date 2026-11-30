@@ -122,8 +122,7 @@ export function StapleGroup({ view }: StapleGroupProps) {
       <View key="add" style={styles.addRow}>
         <View style={styles.addSelect}>
           <SelectRow
-            label=""
-            accessibilityLabel="상시 재고에 추가할 품목"
+            label="추가할 품목"
             valueLabel={pickedName}
             emptyLabel="품목 고르기"
             disabled={busy !== null}

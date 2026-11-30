@@ -222,7 +222,7 @@ describe("F2-12 1번 (v1 F-10)", () => {
     pickNext("양파");
     await fireEvent.press(
       screen.getByRole("button", {
-        name: "상시 재고에 추가할 품목, 품목 고르기",
+        name: "추가할 품목, 품목 고르기",
       }),
     );
     expect(showOptionsSheetMock.mock.calls[0]?.[0]).toEqual([
@@ -242,7 +242,7 @@ describe("F2-12 1번 (v1 F-10)", () => {
     // 선택은 처음으로 돌아간다
     expect(
       screen.getByRole("button", {
-        name: "상시 재고에 추가할 품목, 품목 고르기",
+        name: "추가할 품목, 품목 고르기",
       }),
     ).toBeOnTheScreen();
 

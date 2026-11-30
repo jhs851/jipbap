@@ -139,11 +139,11 @@ name: F2-12 1번 설정
     direction: DOWN
 - tapOn: "설정"
 - scrollUntilVisible:
-    element: "상시 재고에 추가할 품목.*"
+    element: "추가할 품목.*"
     direction: DOWN
 - assertVisible: "김치, 해제 불가"
 - assertVisible: "소금·후추, 해제 불가"
-- tapOn: "상시 재고에 추가할 품목.*"
+- tapOn: "추가할 품목.*"
 # 메뉴 항목이 많아(가나다순) 양파가 보일 때까지 메뉴 안을 스크롤한다
 - scrollUntilVisible:
     element: "양파"
