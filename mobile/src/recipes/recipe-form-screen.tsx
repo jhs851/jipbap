@@ -17,6 +17,7 @@ import {
   type RecipeDraft,
   toFormInput,
 } from "./recipe-draft";
+import { RecipeDraftNotices } from "./recipe-draft-notices";
 import {
   firstErrorKey,
   invalidNotice,
@@ -25,6 +26,10 @@ import {
   toFormErrors,
 } from "./recipe-errors";
 import { RecipeForm } from "./recipe-form";
+import {
+  registerRecipeForm,
+  unregisterRecipeForm,
+} from "./recipe-form-registry";
 import { RecipeFormSkeleton } from "./recipe-form-skeleton";
 import { RecipeFormToolbar } from "./recipe-form-toolbar";
 import { RecipeNotFound } from "./recipe-not-found";
@@ -38,6 +43,7 @@ import {
   useFormIngredients,
   useRecipeEdit,
 } from "./recipe-requests";
+import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
 
@@ -55,6 +61,7 @@ type RecipeFormScreenProps =
  * - 오른쪽 위 저장. 저장 중에는 입력·뒤로 가기·쓸기를 막는다. 성공하면 목록으로 돌아간다 (진동 success).
  * - 고친 것이 있으면 뒤로 가기·쓸기·레시피 탭 다시 누르기가 입력 버리기 경고창을 띄운다.
  * - 다른 탭에 다녀와도 화면이 남으므로 입력값과 오류 문구가 그대로다 (decisions.md 91행).
+ * - 말로 시키기의 레시피 초안이 들어왔으면 그 값으로 채운 추가 폼이 확인 화면이다 (19.2·19.3). 처음부터 "고친 것 있음"이다.
  */
 export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const queryClient = useQueryClient();
@@ -81,10 +88,21 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const writing = useRef(false);
   // 추가 요청의 키: 이 폼에서 저장에 성공할 때까지 같은 값 (시간 초과 뒤 다시 저장해도 한 번만 추가, 1.17)
   const addKey = useRef(newIdempotencyKey());
+  const assistant = useAssistantRecipeDraft(props.mode === "add");
+  const [formKey] = useState(() => Symbol("recipe-form"));
 
   const edit = editQuery.data;
   const ingredients: readonly RecipeFormIngredient[] | undefined =
     props.mode === "add" ? ingredientsQuery.data : edit?.ingredients;
+
+  const calc = useNutritionCalc({
+    draft,
+    ingredients,
+    setDraft: (update) =>
+      setDraft((current) => (current === null ? current : update(current))),
+    setErrors,
+    onCalculated: assistant.onRecalculated,
+  });
 
   // 불러온 값으로 한 번만 채운다 (다시 불러와도 입력하던 값을 덮지 않는다)
   useEffect(() => {
@@ -93,15 +111,35 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       props.mode === "add"
         ? ingredientsQuery.data === undefined
           ? null
-          : emptyDraft()
+          : (assistant.original ?? emptyDraft())
         : edit === undefined || edit === null
           ? null
           : draftFromRecipe(edit.recipe);
     if (loaded === null) return;
     nextLineId.current = loaded.lines.length;
     setDraft(loaded);
-    setInitial(JSON.stringify(loaded));
-  }, [draft, props.mode, ingredientsQuery.data, edit]);
+    // 초안 폼은 "추가 폼에 무엇이든 입력·선택한" 상태다: 빈 폼과 비교한다 (19.2, 4.6)
+    setInitial(
+      JSON.stringify(assistant.original === null ? loaded : emptyDraft()),
+    );
+    // 초안은 서버가 재료로 계산해 왔다: 빠진 재료 줄이 처음부터 보인다 (19.3, 15.3)
+    if (assistant.notes !== null) {
+      calc.showComputed(
+        loaded.lines,
+        assistant.notes.noAmountIngredients,
+        assistant.notes.noNutritionIngredients,
+      );
+    }
+    // calc는 그릴 때마다 새 값이지만 폼을 채운 뒤에는 위에서 바로 돌아간다 (한 번만 채운다)
+  }, [
+    draft,
+    props.mode,
+    ingredientsQuery.data,
+    edit,
+    assistant.original,
+    assistant.notes,
+    calc,
+  ]);
 
   // 새 재료 묶음이나 맨 위 오류 칸이 그려진 뒤 그 자리로 스크롤한다 (4.4의 5, 4.5)
   useEffect(() => {
@@ -116,15 +154,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     if (leaving) router.back();
   }, [leaving]);
 
-  const calc = useNutritionCalc({
-    draft,
-    ingredients,
-    setDraft: (update) =>
-      setDraft((current) => (current === null ? current : update(current))),
-    setErrors,
-  });
-
   const dirty = draft !== null && JSON.stringify(draft) !== initial;
+  // 대화 시트가 초안을 열기 전에 저장하지 않은 입력이 있는지 본다 (19.2)
+  useEffect(() => {
+    registerRecipeForm(formKey, dirty);
+  }, [formKey, dirty]);
+  useEffect(() => () => unregisterRecipeForm(formKey), [formKey]);
   // 추정 표시는 탄수화물·지방이 불러온 값 그대로일 때만 (하나라도 달라지면 바로 사라지고, 되돌리면 다시 보인다. 13.4)
   const loaded = edit === undefined || edit === null ? null : edit.recipe;
   const carbFatEstimated =
@@ -311,6 +346,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           onSectionLayout={(key, y) => sectionY.current.set(key, y)}
           carbFatEstimated={carbFatEstimated}
           dislikedIngredients={settingsQuery.data?.dislikedIngredients ?? null}
+          aiEstimated={assistant.pillsOf(draft)}
           calc={{
             enabled: calc.canCalculate === true && !saving && !activeBusy,
             calculating: calc.calculating,
@@ -318,11 +354,19 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
             resultLines: calc.resultLines,
           }}
           notice={
-            notice === null ? null : (
-              <View style={styles.notice}>
-                <NoticeLine kind="failure" text={notice} />
-              </View>
-            )
+            <>
+              {notice !== null && (
+                <View style={styles.notice}>
+                  <NoticeLine kind="failure" text={notice} />
+                </View>
+              )}
+              {assistant.notes !== null && (
+                <RecipeDraftNotices
+                  notes={assistant.notes}
+                  onOpenSameName={(id) => router.replace(`/recipes/${id}`)}
+                />
+              )}
+            </>
           }
           activeGroup={
             props.mode === "edit" && edit ? (

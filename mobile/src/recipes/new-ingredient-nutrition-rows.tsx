@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from "react-native";
 import type { NutritionField } from "../../../domain/ingredient-nutrition.ts";
 import { type Colors, font, size, space } from "../theme/tokens";
 import { FormFieldError } from "../ui/form-field-error";
+import { NoticeLine } from "../ui/notice-line";
 import { NumberInputRow } from "../ui/number-input-row";
 import { TextInputRow } from "../ui/text-input-row";
 import type { LineDraft, NutritionDraft } from "./recipe-draft";
+import { AI_INGREDIENT_NOTICE } from "./recipe-draft-messages";
 import type { LineMessages } from "./recipe-errors";
 import { formatBasis } from "./recipe-format";
 
@@ -52,6 +54,12 @@ export function newIngredientNutritionRows({
   };
 
   return [
+    // 말로 시키기 초안의 새 재료: 영양 기준 칸 바로 위 (15.6, 19.3). 칸을 고쳐도 남는다
+    line.aiNutrition ? (
+      <View key="aiNutrition" style={styles.notice}>
+        <NoticeLine kind="notice" text={AI_INGREDIENT_NOTICE} />
+      </View>
+    ) : null,
     <View
       key="nutritionBasis"
       style={styles.staticRow}
@@ -105,6 +113,7 @@ const styles = StyleSheet.create({
   },
   label: { ...font.body },
   value: { ...font.body, flex: 1, textAlign: "right" },
+  notice: { paddingHorizontal: space.md, paddingVertical: space.xs },
   help: {
     ...font.footnote,
     paddingHorizontal: space.md,

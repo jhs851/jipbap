@@ -7,6 +7,7 @@ import type {
   IngredientUnit,
 } from "../../../domain/ingredient.ts";
 import type { MainProtein, Slot } from "../../../domain/recipe.ts";
+import type { RecipeDraft as AssistantRecipeDraft } from "../../../domain/recipe-draft.ts";
 import type {
   RecipeFormInput,
   RecipeLineInput,
@@ -35,6 +36,8 @@ export type LineDraft = {
   nutrition: NutritionDraft;
   /** 새 재료의 영양 출처 (비워도 된다) */
   nutritionSource: string;
+  /** 말로 시키기 초안(19.3)에서 온 새 재료의 AI 추정 영양 값. 칸을 고쳐도 알림 줄은 남는다 (15.6) */
+  aiNutrition?: true;
 };
 
 export type NutritionDraft = {
@@ -107,6 +110,62 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
       choice: String(line.ingredientId),
       amount: line.amount === null ? "" : String(line.amount),
     })),
+  };
+}
+
+function text(value: string | number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+/**
+ * 말로 시키기가 준 레시피 초안으로 추가 폼을 채운다 (docs/design-v2.md 19.2, api-v2 10.13).
+ * 새 재료는 "새 재료 만들기"를 고른 줄이고, AI가 추정한 영양 값이 있으면 그 칸들이 채워진다 (15.6).
+ */
+export function draftFromAssistant(
+  input: AssistantRecipeDraft["input"],
+): RecipeDraft {
+  return {
+    slot: input.slot,
+    name: input.name,
+    mainProtein:
+      input.slot === "snack"
+        ? ""
+        : ((input.mainProtein ?? "") as RecipeDraft["mainProtein"]),
+    kcal: String(input.kcal),
+    proteinG: String(input.proteinG),
+    carbG: String(input.carbG),
+    fatG: String(input.fatG),
+    lines: input.ingredients.map((line, index): LineDraft => {
+      const base = emptyLine(`line-${index}`);
+      if (line.kind === "existing") {
+        return {
+          ...base,
+          choice: text(line.ingredientId),
+          amount: text(line.amount),
+        };
+      }
+      const nutrition = line.nutrition ?? null;
+      return {
+        ...base,
+        choice: NEW_INGREDIENT,
+        newName: line.name,
+        category: (line.category ?? "") as LineDraft["category"],
+        unit: (line.unit ?? "") as LineDraft["unit"],
+        coupangQuery: text(line.coupangQuery),
+        amount: text(line.amount),
+        nutrition:
+          nutrition === null
+            ? EMPTY_NUTRITION
+            : {
+                kcal: text(nutrition.kcal),
+                proteinG: text(nutrition.proteinG),
+                carbG: text(nutrition.carbG),
+                fatG: text(nutrition.fatG),
+              },
+        nutritionSource: text(line.nutritionSource),
+        ...(nutrition === null ? {} : { aiNutrition: true as const }),
+      };
+    }),
   };
 }
 

@@ -22,13 +22,17 @@ import { SfSymbol } from "../ui/sf-symbol";
 import { TextInputRow } from "../ui/text-input-row";
 import { IngredientLineGroup } from "./ingredient-line-group";
 import type { LineDraft, RecipeDraft } from "./recipe-draft";
+import { AI_ESTIMATE_PILL } from "./recipe-draft-messages";
 import type { RecipeFormErrors } from "./recipe-errors";
 import {
   LIST_SLOT_ORDER,
   MAIN_PROTEIN_LABELS,
   SLOT_LABELS,
 } from "./recipe-format";
-import { RecipeNutritionGroup } from "./recipe-nutrition-group";
+import {
+  type AiNutritionPills,
+  RecipeNutritionGroup,
+} from "./recipe-nutrition-group";
 
 type RecipeFormProps = {
   mode: "add" | "edit";
@@ -46,6 +50,8 @@ type RecipeFormProps = {
   dislikedIngredients: string | null;
   /** 탄수화물·지방 추정 표시를 보일지 (수정 폼, 불러온 값 그대로일 때만. 13.4) */
   carbFatEstimated: boolean;
+  /** 말로 시키기 초안의 AI 추정 알약 (주 단백질, 영양 네 칸, 19.3). 값을 바꾸면 그 칸의 알약이 사라진다 */
+  aiEstimated: { mainProtein: boolean; nutrition: AiNutritionPills };
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
   activeGroup: ReactNode;
   notice: ReactNode;
@@ -67,6 +73,7 @@ export function RecipeForm({
   carbFatEstimated,
   dislikedIngredients,
   calc,
+  aiEstimated,
   activeGroup,
   notice,
 }: RecipeFormProps) {
@@ -144,6 +151,7 @@ export function RecipeForm({
               }
               disabled={disabled}
               invalid={errors.fields.mainProtein !== undefined}
+              labelPill={aiEstimated.mainProtein ? AI_ESTIMATE_PILL : undefined}
               options={MAIN_PROTEINS.map((protein) => ({
                 label: MAIN_PROTEIN_LABELS[protein],
                 value: protein,
@@ -165,6 +173,7 @@ export function RecipeForm({
           errors={errors.fields}
           disabled={disabled}
           estimated={carbFatEstimated}
+          aiEstimated={aiEstimated.nutrition}
           onChange={set}
           calc={calc}
         />

@@ -56,8 +56,10 @@ export function useNutritionCalc(options: {
   ingredients: readonly RecipeFormIngredient[] | undefined;
   setDraft: (update: (current: RecipeDraft) => RecipeDraft) => void;
   setErrors: (errors: RecipeFormErrors) => void;
+  /** 계산이 끝나 네 칸을 채웠을 때 (말로 시키기 초안의 AI 추정 알약을 없앤다, 19.3) */
+  onCalculated?: () => void;
 }) {
-  const { draft, ingredients, setDraft, setErrors } = options;
+  const { draft, ingredients, setDraft, setErrors, onCalculated } = options;
   const [last, setLast] = useState<LastCalc | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -129,7 +131,10 @@ export function useNutritionCalc(options: {
         noAmount: estimate.noAmountIngredients,
         noNutrition: estimate.noNutritionIngredients,
       });
-      if (used) setDraft((current) => ({ ...current, ...values }));
+      if (used) {
+        setDraft((current) => ({ ...current, ...values }));
+        onCalculated?.();
+      }
     },
   });
 
@@ -141,6 +146,24 @@ export function useNutritionCalc(options: {
     // 아직 재료를 고르지 않은 빈 묶음은 보내지 않는다 (계산할 것이 없다). 거절의 줄 번호는 보낸 줄로 맞춘다
     const sentLines = draft.lines.filter((line) => line.choice !== "");
     run.mutate({ draft, sentLines });
+  }
+
+  /**
+   * 계산하지 않고 빠진 재료 줄만 보인다: 말로 시키기 초안은 서버가 이미 재료로 계산해 왔다 (19.3, B2-22 9번).
+   * 칸을 채웠다는 줄(되돌리기)은 없다. 재료 줄이 이때와 같은 동안만 보인다 (15.3).
+   */
+  function showComputed(
+    lines: RecipeDraft["lines"],
+    noAmount: readonly string[],
+    noNutrition: readonly string[],
+  ) {
+    setLast({
+      linesKey: JSON.stringify(lines),
+      filled: null,
+      noneUsed: false,
+      noAmount,
+      noNutrition,
+    });
   }
 
   function undo() {
@@ -172,6 +195,7 @@ export function useNutritionCalc(options: {
     canCalculate,
     calculating: run.isPending,
     calculate,
+    showComputed,
     resultLines,
   };
 }

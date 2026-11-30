@@ -1,9 +1,11 @@
 import {
   Button,
+  Capsule,
   Host,
   HStack,
   Image,
   Menu,
+  Overlay,
   Spacer,
   Text as UiText,
   VStack,
@@ -14,6 +16,7 @@ import {
   frame,
   padding,
   shapes,
+  strokeBorder,
   accessibilityLabel as uiAccessibilityLabel,
   accessibilityValue as uiAccessibilityValue,
   font as uiFont,
@@ -26,9 +29,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { font, fontScale, size, space } from "../theme/tokens";
+import { borderWidth, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { nativeAvailability } from "./native-availability";
+import { OutlinePill } from "./outline-pill";
 import { SfSymbol } from "./sf-symbol";
 import { showOptionsSheet } from "./show-options-sheet";
 
@@ -52,6 +56,8 @@ type SelectRowProps = {
   disabled?: boolean;
   /** 입력 오류가 있으면 칸 오른쪽 끝에 실패 아이콘 (1.7) */
   invalid?: boolean;
+  /** 라벨 뒤 알약의 글자 (레시피 초안의 주 단백질 `AI 추정`, 19.3). VoiceOver 이름에도 붙는다 */
+  labelPill?: string;
   testID?: string;
 };
 
@@ -68,6 +74,7 @@ export function SelectRow({
   onSelect,
   disabled = false,
   invalid = false,
+  labelPill,
   testID,
 }: SelectRowProps) {
   const colors = useColors();
@@ -75,18 +82,54 @@ export function SelectRow({
   const shown = valueLabel ?? emptyLabel;
   const valueColor = valueLabel === null ? colors.inkMuted : colors.ink;
   const hasLabel = label !== "";
-  const name = accessibilityLabel ?? label;
+  const baseName = accessibilityLabel ?? label;
+  const name = labelPill === undefined ? baseName : `${baseName}, ${labelPill}`;
   // 글자 배율 1.5 이상이면 값이 라벨 아래 줄로 와서 왼쪽에서 시작한다 (1.5 쌓기 규칙, 4.4·5.1)
   const stacked = hasLabel && scale >= fontScale.stackAt;
 
   if (nativeAvailability.expoUi && !disabled) {
-    const nativeLabel = (
+    const labelText = (
       <UiText
         modifiers={[uiFont({ textStyle: "body" }), foregroundStyle(colors.ink)]}
       >
         {label}
       </UiText>
     );
+    // 알약 (13.1·4.1 모양): caption1 ink, 테두리 1 lineStrong, 안쪽 좌우 8·위아래 2, 캡슐
+    const nativeLabel =
+      labelPill === undefined ? (
+        labelText
+      ) : (
+        <HStack spacing={space.xs}>
+          {labelText}
+          <Overlay>
+            <UiText
+              modifiers={[
+                uiFont({ textStyle: "caption" }),
+                foregroundStyle(colors.ink),
+                padding({
+                  leading: space.xs,
+                  trailing: space.xs,
+                  top: space.xxxs,
+                  bottom: space.xxxs,
+                }),
+              ]}
+            >
+              {labelPill}
+            </UiText>
+            <Overlay.Content>
+              <Capsule
+                modifiers={[
+                  strokeBorder({
+                    content: colors.lineStrong,
+                    style: { lineWidth: borderWidth.control },
+                  }),
+                ]}
+              />
+            </Overlay.Content>
+          </Overlay>
+        </HStack>
+      );
     const nativeValue = (
       <HStack>
         <UiText
@@ -190,7 +233,10 @@ export function SelectRow({
       ]}
     >
       {hasLabel && (
-        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+          {labelPill !== undefined && <OutlinePill label={labelPill} />}
+        </View>
       )}
       <View style={[styles.value, (stacked || !hasLabel) && styles.valueStart]}>
         <Text style={[styles.valueText, { color: valueColor }]}>{shown}</Text>
@@ -228,6 +274,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   label: { ...font.body },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   value: {
     flex: 1,
     flexDirection: "row",

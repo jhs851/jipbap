@@ -9,7 +9,13 @@ import {
   SLOT_LABELS,
 } from "../plan/plan-format";
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
-import { NOT_UNDERSTOOD, UNANSWERABLE } from "./assistant-messages";
+import {
+  LINK_BLOCKED,
+  LINK_UNREADABLE,
+  NOT_A_RECIPE,
+  NOT_UNDERSTOOD,
+  UNANSWERABLE,
+} from "./assistant-messages";
 
 /** 문구 앞자리를 고르는 데 쓰는 값 */
 export type ReasonSubject = {
@@ -42,6 +48,16 @@ function withColon(prefix: string | null, text: string): string {
 function withTopic(prefix: string | null, rest: string): string {
   return prefix === null ? rest : `${prefix}은 ${rest}`;
 }
+
+/** 레시피 초안의 링크를 읽지 못함 (19.4, api-v2 10.13) */
+const LINK_UNREADABLE_REASONS = new Set([
+  "link_unreadable",
+  "timeout",
+  "too_many_redirects",
+  "too_large",
+  "unsupported_content",
+]);
+const LINK_BLOCKED_REASONS = new Set(["invalid_url", "blocked_address"]);
 
 const RECIPES_TOO_FEW = new Set([
   "lunch_recipes_too_few",
@@ -118,7 +134,11 @@ export function reasonMessage(
       return "외식인지 스킵인지 고르지 않은 줄이 있습니다.";
     case "unanswerable_question":
       return UNANSWERABLE;
+    case "not_a_recipe":
+      return NOT_A_RECIPE;
     default:
+      if (LINK_UNREADABLE_REASONS.has(reason)) return LINK_UNREADABLE;
+      if (LINK_BLOCKED_REASONS.has(reason)) return LINK_BLOCKED;
       if (RECIPES_TOO_FEW.has(reason)) {
         // 새로 짜기 줄만 거절된 경우: 앞자리 `{주} 새로 짜기: ` (16.12-1)
         const text = refusalMessage(reason);

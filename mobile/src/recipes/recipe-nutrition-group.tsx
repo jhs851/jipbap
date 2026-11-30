@@ -5,6 +5,7 @@ import { OutlinePill } from "../ui/outline-pill";
 import { NutritionCalcButton } from "./nutrition-calc-button";
 import { NutritionCalcResults } from "./nutrition-calc-results";
 import type { RecipeDraft } from "./recipe-draft";
+import { AI_ESTIMATE_PILL, AI_NUTRITION_FOOTER } from "./recipe-draft-messages";
 import type { FieldMessages } from "./recipe-errors";
 import type { CalcLine } from "./use-nutrition-calc";
 
@@ -19,6 +20,8 @@ type RecipeNutritionGroupProps = {
   /** 탄수화물·지방 칸 라벨 뒤 추정 알약과 꼬리말 문장을 보일지 (13.4) */
   estimated: boolean;
   onChange: (patch: Partial<RecipeDraft>) => void;
+  /** 말로 시키기 초안의 AI 추정 알약을 붙일 칸 (19.3). 하나라도 있으면 꼬리말에 한 문장 */
+  aiEstimated: AiNutritionPills;
   /** 재료로 계산 (15.2, 15.3) */
   calc: {
     enabled: boolean;
@@ -26,6 +29,18 @@ type RecipeNutritionGroupProps = {
     onCalculate: () => void;
     resultLines: readonly CalcLine[];
   };
+};
+
+export type AiNutritionPills = Record<
+  "kcal" | "proteinG" | "carbG" | "fatG",
+  boolean
+>;
+
+export const NO_AI_PILLS: AiNutritionPills = {
+  kcal: false,
+  proteinG: false,
+  carbG: false,
+  fatG: false,
 };
 
 /**
@@ -39,10 +54,14 @@ export function RecipeNutritionGroup({
   disabled,
   estimated,
   onChange,
+  aiEstimated,
   calc,
 }: RecipeNutritionGroupProps) {
   const pill = estimated ? <OutlinePill label="추정" /> : undefined;
+  const aiPill = <OutlinePill label={AI_ESTIMATE_PILL} />;
+  const anyAi = Object.values(aiEstimated).some((value) => value);
   const footer = [
+    ...(anyAi ? [AI_NUTRITION_FOOTER] : []),
     ...(estimated ? [ESTIMATED_FOOTER] : []),
     ...(calc.enabled ? [] : [CALC_NEEDS_INGREDIENTS]),
   ].join("\n");
@@ -50,6 +69,8 @@ export function RecipeNutritionGroup({
     <FormGroup header="영양" footer={footer === "" ? undefined : footer}>
       <NumberInputRow
         label="칼로리"
+        accessibilityLabel={aiEstimated.kcal ? "칼로리, AI 추정" : "칼로리"}
+        labelAccessory={aiEstimated.kcal ? aiPill : undefined}
         value={draft.kcal}
         onChangeText={(kcal) => onChange({ kcal })}
         unit="kcal"
@@ -59,6 +80,8 @@ export function RecipeNutritionGroup({
       {errors.kcal !== undefined && <FormFieldError message={errors.kcal} />}
       <NumberInputRow
         label="단백질"
+        accessibilityLabel={aiEstimated.proteinG ? "단백질, AI 추정" : "단백질"}
+        labelAccessory={aiEstimated.proteinG ? aiPill : undefined}
         value={draft.proteinG}
         onChangeText={(proteinG) => onChange({ proteinG })}
         unit="g"
@@ -70,8 +93,14 @@ export function RecipeNutritionGroup({
       )}
       <NumberInputRow
         label="탄수화물"
-        accessibilityLabel={estimated ? "탄수화물, 추정값" : "탄수화물"}
-        labelAccessory={pill}
+        accessibilityLabel={
+          aiEstimated.carbG
+            ? "탄수화물, AI 추정"
+            : estimated
+              ? "탄수화물, 추정값"
+              : "탄수화물"
+        }
+        labelAccessory={aiEstimated.carbG ? aiPill : pill}
         value={draft.carbG}
         onChangeText={(carbG) => onChange({ carbG })}
         placeholder="값 없음"
@@ -82,8 +111,14 @@ export function RecipeNutritionGroup({
       {errors.carbG !== undefined && <FormFieldError message={errors.carbG} />}
       <NumberInputRow
         label="지방"
-        accessibilityLabel={estimated ? "지방, 추정값" : "지방"}
-        labelAccessory={pill}
+        accessibilityLabel={
+          aiEstimated.fatG
+            ? "지방, AI 추정"
+            : estimated
+              ? "지방, 추정값"
+              : "지방"
+        }
+        labelAccessory={aiEstimated.fatG ? aiPill : pill}
         value={draft.fatG}
         onChangeText={(fatG) => onChange({ fatG })}
         placeholder="값 없음"

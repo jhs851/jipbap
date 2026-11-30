@@ -34,6 +34,8 @@ export type SessionPhase =
   | { kind: "idle" }
   | { kind: "waiting"; slow: boolean; link: boolean }
   | { kind: "failed"; text: string }
+  /** 레시피 초안을 열지 않음: 레시피 탭에 저장하지 않은 폼이 있다 (19.2). 결과 영역에 실패 알림 줄 */
+  | { kind: "draftBlocked" }
   | { kind: "result"; proposal: AssistantProposal };
 
 export type ApplyState =
@@ -54,8 +56,8 @@ export function canSend(text: string): boolean {
 }
 
 type SessionOptions = {
-  /** 서버가 레시피 초안을 돌려줌 (19.2) */
-  onRecipeDraft: (draft: RecipeDraft) => void;
+  /** 서버가 레시피 초안을 돌려줌 (19.2). 열지 못하면(저장하지 않은 폼이 있음) false */
+  onRecipeDraft: (draft: RecipeDraft) => boolean;
   /** 적용 성공: 적용한 줄과 서버가 저장한 줄 수 */
   onApplied: (lines: AssistantProposalLine[], applied: number) => Promise<void>;
 };
@@ -136,8 +138,12 @@ export function useAssistantSession({
     if (result.kind === "success") {
       const body = result.body;
       if ("recipeDraft" in body) {
-        setPhase({ kind: "idle" });
-        onRecipeDraft(body.recipeDraft);
+        // 진동 없음 (저장이 아니다, 19.2)
+        setPhase(
+          onRecipeDraft(body.recipeDraft)
+            ? { kind: "idle" }
+            : { kind: "draftBlocked" },
+        );
         return;
       }
       const { proposal } = body;

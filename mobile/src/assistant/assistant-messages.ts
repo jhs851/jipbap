@@ -123,3 +123,14 @@ export const NOT_UNDERSTOOD =
   "무엇을 할지 알아듣지 못했습니다. 날짜와 끼니를 넣어 다시 말해 주세요. 예: 수요일 저녁 외식";
 export const UNANSWERABLE =
   "앱에 있는 식단·장보기·레시피·설정·평가·기억해 둔 일정에 대해서만 답할 수 있습니다.";
+
+/** 레시피 초안 (19.2, 19.4) */
+export const RECIPE_DRAFT_BLOCKED =
+  "레시피 탭에 저장하지 않은 입력이 있어 초안을 열지 않았습니다. 그 입력을 저장하거나 버린 뒤 다시 보내 주세요.";
+export const LINK_UNREADABLE =
+  "링크의 내용을 읽지 못했습니다. 레시피 글을 복사해 붙여 넣어 주세요.";
+export const LINK_BLOCKED =
+  "이 주소는 열 수 없습니다. 레시피 글을 복사해 붙여 넣어 주세요.";
+export const NOT_A_RECIPE =
+  "이 글에서 재료와 분량을 찾지 못했습니다. 메뉴 이름으로 말하거나 재료가 적힌 글을 붙여 넣어 주세요.";
+
