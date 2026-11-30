@@ -162,5 +162,6 @@ const styles = StyleSheet.create({
   meals: { marginTop: space.sm },
   otherWeeks: { marginTop: space.lg, paddingHorizontal: space.md },
   // 빈 화면 안(좌우 16): 기억 묶음 꼬리말 아래 8, 묶음이 없으면 빈 화면 아래 (22.5)
-  otherWeeksInEmpty: { alignSelf: "stretch" },
+  // 묶음 꼬리말과 같은 시작점(화면 좌우 32)에 맞춘다
+  otherWeeksInEmpty: { alignSelf: "stretch", paddingHorizontal: space.md },
 });

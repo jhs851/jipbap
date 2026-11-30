@@ -1,0 +1,38 @@
+# F2-45 1번 (design-v2 22.4): 점심 레시피 수정 폼에서 칼로리를 800으로 넣고 칸에서 나오면 목표 범위 경고, 780이면 사라진다.
+# 경고가 있어도 저장되어 목록에 800 kcal.
+# 시작 상태: `node e2e/app-prepare/f2-10.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-45 1번 레시피 폼 목표 범위 경고
+---
+- launchApp:
+    clearState: true
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 8 / 전체 8"
+    timeout: 20000
+- tapOn: '소고기 안심 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요."
+    timeout: 20000
+- tapOn: "칼로리"
+- eraseText: 5
+- inputText: "800"
+# 입력하는 도중에는 띄우지 않는다
+- assertNotVisible: "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다."
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다."
+    timeout: 5000
+- takeScreenshot: f2-45-1-warning
+- tapOn: "칼로리"
+- eraseText: 5
+- inputText: "780"
+- assertNotVisible: "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다."
+- eraseText: 5
+- inputText: "800"
+- tapOn: "완료"
+- assertVisible: "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다."
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: '소고기 안심 \+ 밥, 소, 800 kcal, .*'
+    timeout: 20000

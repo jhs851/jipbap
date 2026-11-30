@@ -1,0 +1,38 @@
+# F2-44 1·3번 (design-v2 22.3): 목살에 PC 확장으로 상품을 저장해 둔 주. 목살은 "쿠팡에서 저장한 상품 열기"와 담을 수 안내,
+# "검색으로 찾기". 저장하지 않은 두부는 지금처럼 "쿠팡에서 찾기". 저장한 상품을 열고 돌아오면 "열어봄 · 저장한 상품 다시 열기".
+# 2번(PC 주소가 아이폰 쿠팡 앱·모바일 웹으로 열리는지)은 실기기 확인이다 (시뮬레이터에는 쿠팡 앱이 없다).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-44.ts` (서버가 떠 있어야 한다, mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-44 1·3번 저장한 쿠팡 상품 열기
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨"
+    timeout: 20000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨'
+    timeout: 20000
+# 떠 있는 막대(대화·탭 바)에 가리지 않게 가운데로 올린다. 목살 710 g → 500 g 상품 2개 (서버 fillQuantity)
+- scrollUntilVisible:
+    element: "목살 검색으로 찾기"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "목살 쿠팡에서 저장한 상품 열기"
+- assertVisible: "저장한 상품 1개 500 g · 2개 담으면 됩니다"
+- takeScreenshot: f2-44-1-saved
+- tapOn: "목살 쿠팡에서 저장한 상품 열기"
+# 쿠팡(시뮬레이터에서는 Safari)에 다녀온다
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "목살 열어봄, 저장한 상품 다시 열기"
+    timeout: 20000
+- takeScreenshot: f2-44-3-opened
+# 저장하지 않은 품목은 지금처럼 검색 (검색으로 찾기 버튼 없음)
+- scrollUntilVisible:
+    element: "두부 쿠팡에서 찾기"
+    direction: DOWN
+    centerElement: true
+- assertNotVisible: "두부 검색으로 찾기"

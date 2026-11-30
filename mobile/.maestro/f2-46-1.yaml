@@ -1,0 +1,37 @@
+# F2-46 1번 (design-v2 22.5): 기억해 둔 일정이 4주 뒤의 주까지 있을 때. 이번 주(식단 없음) 빈 화면 아래에 "다른 주에도 기억해 둔 일정" 줄,
+# 다음 주에는 그 주 기억 묶음과 다른 주 버튼들, 버튼을 누르면 그 주(3주 뒤)로 넘어가 그 주 기억이 보이고 지울 수 있다.
+# 2번(4주 뒤보다 뒤를 말함)은 jest(assistant-sheet.test.tsx)로 본다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-46.ts` (mobile/README.md)
+appId: com.jhs851.jipbap
+name: F2-46 1번 기억해 둔 일정 4주 범위
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "다른 주에도 기억해 둔 일정이 있습니다: "
+    timeout: 20000
+- takeScreenshot: f2-46-1-this-week
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 식단 없음"
+    timeout: 20000
+- assertVisible: "12월 9일 수요일 저녁, 외식"
+- scrollUntilVisible:
+    element: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기'
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f2-46-1-next-week
+- tapOn: '12.21\(월\) ~ 12.27\(일\) 2개, 그 주로 가기'
+- extendedWaitUntil:
+    visible: "3주 뒤, 식단 없음"
+    timeout: 20000
+- assertVisible: "12월 22일 화요일 점심, 스킵"
+- assertVisible: "12월 23일 수요일 저녁, 외식"
+- takeScreenshot: f2-46-1-third-week
+- tapOn: "화 12.22 점심 기억 지우기"
+- extendedWaitUntil:
+    notVisible: "12월 22일 화요일 점심, 스킵"
+    timeout: 20000
