@@ -1,6 +1,7 @@
 # 심바 명령 넘기기 조사: EAS 빌드·TestFlight, 운영 DB 백업·setup
 
 - 작성: be, 2026-12-01. v2 회고 4장 4번(`docs/retro-v2.md`). **조사와 제안만이다.** 심바가 고르기 전까지는 지금 방식 그대로다.
+- **심바 결정 (2026-12-01)**: EAS는 3장 가. 운영 DB 백업과 setup은 이 문서의 추천과 달리 **GitHub Actions에서 전부 자동**. 설계는 [`ops-automation-design.md`](ops-automation-design.md)에 있다.
 - 지켜야 할 제약
   - 비밀 값은 채팅, 저장소, 커밋에 두지 않는다.
   - 에이전트는 운영 DB에 쓰지 않는다 (지금 규칙).
