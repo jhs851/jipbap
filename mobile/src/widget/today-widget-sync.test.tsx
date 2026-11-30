@@ -12,6 +12,7 @@ import {
   within,
 } from "expo-router/testing-library";
 import { AppState, type AppStateStatus } from "react-native";
+import { daysBetween, weekStartOf } from "../../../domain/date.ts";
 import { redirectSystemPath } from "../app/+native-intent";
 import { requestPlanDay } from "../navigation/plan-day-request";
 import {
@@ -160,13 +161,20 @@ describe("F2-15 앱이 위젯에 오늘 식단을 넘긴다", () => {
   });
 });
 
+/** 폰 시계의 지금이 한국으로 며칠인가 (타임라인은 폰 시계의 "지금"부터 시작하므로 F2-16 테스트는 서버의 오늘을 이 날로 둔다) */
+function kstToday(): string {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 describe("F2-16 위젯 갱신", () => {
   it("1번: 앱에서 오늘 점심을 교체하면 바뀐 메뉴와 다시 계산된 합계로 다시 넘긴다", async () => {
-    useServer("2026-11-30");
-    server.weeks["2026-11-30"] = {
+    const today = kstToday();
+    const weekStart = weekStartOf(today);
+    useServer(today);
+    server.weeks[weekStart] = {
       status: "draft",
       days: {
-        0: {
+        [daysBetween(weekStart, today)]: {
           candidates: {
             lunch: [{ name: "연어 구이 + 밥", kcal: 700, proteinG: 50 }],
           },
@@ -175,8 +183,7 @@ describe("F2-16 위젯 갱신", () => {
     };
     await openApp();
     await waitFor(() => expect(widgets.timelines.length).toBeGreaterThan(0));
-    const monday9 = kstInstant("2026-11-30", "09:00");
-    expect(lunchNameAt(monday9)).toBe("소고기 안심 + 밥");
+    expect(lunchNameAt(new Date())).toBe("소고기 안심 + 밥");
 
     showOptionsSheetMock.mockImplementationOnce((_labels, onPick) => onPick(0));
     await fireEvent.press(screen.getByRole("button", { name: "점심 바꾸기" }));
@@ -185,27 +192,28 @@ describe("F2-16 위젯 갱신", () => {
       within(sheet).getByRole("button", { name: /^연어 구이 \+ 밥/ }),
     );
 
-    await waitFor(() => expect(lunchNameAt(monday9)).toBe("연어 구이 + 밥"));
-    const content = widgetAt(monday9).content;
+    await waitFor(() => expect(lunchNameAt(new Date())).toBe("연어 구이 + 밥"));
+    const content = widgetAt(new Date()).content;
     // 서버가 다시 계산한 합계: 700 + 340 + 695, 50 + 50 + 58
     expect(content.kind === "plan" && content.kcal).toBe("1,735");
     expect(content.kind === "plan" && content.protein).toBe("단백질 158 g");
   });
 
   it("3번: 앱 밖에서 오늘 식단이 바뀌면 앱이 다시 나타날 때 반영된다", async () => {
-    useServer("2026-11-30");
-    server.weeks["2026-11-30"] = { status: "confirmed" };
+    const today = kstToday();
+    const weekStart = weekStartOf(today);
+    useServer(today);
+    server.weeks[weekStart] = { status: "confirmed" };
     await openApp();
     await waitFor(() => expect(widgets.timelines.length).toBeGreaterThan(0));
-    const monday9 = kstInstant("2026-11-30", "09:00");
 
-    server.weeks["2026-11-30"] = {
+    server.weeks[weekStart] = {
       status: "confirmed",
-      days: { 0: { lunch: "eat_out" } },
+      days: { [daysBetween(weekStart, today)]: { lunch: "eat_out" } },
     };
     await reappear();
 
-    await waitFor(() => expect(lunchNameAt(monday9)).toBe("외식"));
+    await waitFor(() => expect(lunchNameAt(new Date())).toBe("외식"));
   });
 });
 
