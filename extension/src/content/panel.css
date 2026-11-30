@@ -874,6 +874,22 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* 결과·확인 상자의 품목 목록: 최대 6줄 높이, 넘치면 상자 안에서 스크롤 (20.13-3 확인 6번). 줄 사이 4 */
+.cart-list {
+  position: relative;
+  max-height: var(--jipbap-cart-list-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jipbap-space-xxs);
+}
+
+.cart-list:focus-visible {
+  outline: 2px solid var(--jipbap-accent);
+  outline-offset: 2px;
+}
+
 .cart-note {
   margin-top: var(--jipbap-space-xs);
   font-size: var(--jipbap-tiny-size);
@@ -940,7 +956,11 @@ button:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: var(--jipbap-space-xs);
-  margin-top: var(--jipbap-space-xxs);
+  flex: none;
+}
+
+.cart-confirm-items > li {
+  flex: none;
 }
 
 .cart-mark {

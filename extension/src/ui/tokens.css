@@ -47,6 +47,8 @@
   --jipbap-radius-control: 8px;
   /* 저장 칸의 숫자 칸 (20.6) */
   --jipbap-amount-input-width: 120px;
+  /* 모두 담기의 결과·확인 상자 품목 목록 최대 높이: 13px 줄 18 × 6 + 사이 4 × 5 (20.13-3 "F2-41에서 fe가 정한 것 확인" 6번) */
+  --jipbap-cart-list-max-height: 128px;
   --jipbap-duration-slide: 200ms;
   --jipbap-duration-hover: 150ms;
 

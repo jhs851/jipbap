@@ -10,7 +10,12 @@ import {
   test,
 } from "./extension-test.ts";
 import { openPanel, panel, week } from "./locators.ts";
-import { checkAtHome, saveProduct, shoppingItem } from "./shopping-api.ts";
+import {
+  checkAtHome,
+  saveProduct,
+  shoppingItem,
+  shoppingItems,
+} from "./shopping-api.ts";
 
 /**
  * F2-41 "모두 담기" (design-v2 20.13-3). 쿠팡 상품 화면은 가짜 페이지다 (e2e/fixtures/coupang-product-page.html, fake-product.js):
@@ -357,4 +362,63 @@ test("6번: 처리 중에 쿠팡 탭을 닫으면 멈춘다 (다음 품목을 �
   expect(
     context.pages().filter((p) => p.url().includes("/vp/products/")),
   ).toEqual([]);
+});
+
+test("7번(20.13-3 확인 6번): 품목이 6개를 넘으면 확인·결과 상자의 목록은 6줄 높이에서 상자 안으로 스크롤하고, 결과는 처음부터 실패 줄이 보인다", async ({
+  context,
+}) => {
+  // 서버 순서대로 일반 품목 7개에 상품을 저장한다. 마지막만 담기 단추가 없는 상품 (6개 담고 7번째에서 실패)
+  const names = (await shoppingItems())
+    .filter((item) => item.kind === "quantity" && !item.haveAtHome)
+    .slice(0, 7)
+    .map((item) => item.name);
+  expect(names).toHaveLength(7);
+  for (const [i, name] of names.entries()) {
+    await saveProduct(
+      name,
+      product(i === 6 ? FAKE_PRODUCT.noCartButton : 201 + i),
+      1,
+    );
+  }
+
+  const page = await newPage(context);
+  await cartAllButton(page).click();
+  const confirmList = panel(page).getByRole("list", { name: "담을 품목" });
+  await expect(confirmList.getByRole("listitem")).toHaveCount(7);
+  expect(
+    await confirmList.evaluate((el) => [
+      el.clientHeight,
+      el.scrollHeight > el.clientHeight,
+    ]),
+  ).toEqual([128, true]);
+  // 첫 줄·단추는 상자 밖으로 밀리지 않는다
+  await expect(
+    panel(page).getByRole("button", { name: "담기 시작" }),
+  ).toBeVisible();
+  await panel(page).getByRole("button", { name: "담기 시작" }).click();
+
+  await expect(result(page)).toHaveText("6개 담음 · 1개 실패", {
+    timeout: 120_000,
+  });
+  const resultList = panel(page).getByRole("list", { name: "담기 결과" });
+  expect(
+    await resultList.evaluate((el) => [
+      el.clientHeight,
+      el.scrollHeight > el.clientHeight,
+    ]),
+  ).toEqual([128, true]);
+  // 실패 줄이 목록 안 보이는 자리에 있다
+  const failedRow = resultList.locator(".cart-result-failed");
+  const [listBox, rowBox] = await Promise.all([
+    resultList.boundingBox(),
+    failedRow.boundingBox(),
+  ]);
+  expect(rowBox?.y).toBeGreaterThanOrEqual(listBox?.y ?? Infinity);
+  expect((rowBox?.y ?? 0) + (rowBox?.height ?? 0)).toBeLessThanOrEqual(
+    (listBox?.y ?? 0) + (listBox?.height ?? 0) + 1,
+  );
+  await expect(
+    panel(page).getByRole("button", { name: "장바구니 보기" }),
+  ).toBeVisible();
+  await expect(panel(page).locator(".cart-area .cart-note")).toBeVisible();
 });

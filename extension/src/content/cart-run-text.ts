@@ -1,6 +1,6 @@
 /**
  * "모두 담기"의 화면 글 (design-v2 20.13-3). 문구는 명세의 굵은 글자 그대로다.
- * 명세에 없어 fe가 더한 것: 빠지는 품목의 "집에 있음 {n}"(F2-41 1번의 제외 이유), 안내 문장은 저장하지 않은 품목이 있을 때만.
+ * 빠지는 품목의 순서와 "집에 있음 {n}", 안내 문장은 저장하지 않은 품목이 있을 때만: 20.13-3 "F2-41에서 fe가 정한 것 확인" 1번.
  */
 import type { CartExcluded } from "../cart-targets.ts";
 import type {
@@ -39,8 +39,8 @@ export function cartExcludedLine(
   const parts = [
     ["재고 확인", excluded.stock],
     ["상품을 저장하지 않은 품목", excluded.noProduct],
-    ["이미 담은 품목", excluded.already],
     ["집에 있음", excluded.home],
+    ["이미 담은 품목", excluded.already],
   ] as const;
   const listed = parts
     .filter(([, count]) => count > 0)

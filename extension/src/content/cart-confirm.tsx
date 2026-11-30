@@ -17,7 +17,7 @@ type Props = {
 
 /**
  * "모두 담기" 누르기 전 확인 (design-v2 20.13-3): 판의 품목 목록 자리를 덮는다.
- * 무엇이 몇 개로 담기는지, 빠지는 품목, 주의를 보이고 취소 / 담기 시작. 처음 초점은 취소 (쿠팡 계정에 실제로 담기는 일이라).
+ * 무엇이 몇 개로 담기는지, 빠지는 품목, 주의를 보이고 취소 / 담기 시작. 품목 목록은 최대 6줄 높이, 넘치면 이 목록 안에서 스크롤. 처음 초점은 취소 (쿠팡 계정에 실제로 담기는 일이라).
  */
 export function CartConfirm({ targets, onCancel, onStart }: Props) {
   const [starting, setStarting] = useState(false);
@@ -50,7 +50,12 @@ export function CartConfirm({ targets, onCancel, onStart }: Props) {
       <h3 id="cart-confirm-title" className="cart-confirm-title">
         {cartConfirmTitle(targets.targets.length)}
       </h3>
-      <ul className="cart-confirm-items">
+      <ul
+        className="cart-list cart-confirm-items"
+        aria-label="담을 품목"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: 안에서 스크롤하는 목록은 키보드로 스크롤할 수 있어야 한다
+        tabIndex={0}
+      >
         {targets.targets.map((target) => (
           <li key={target.ingredientId}>
             {cartItemLine(target.name, target.quantity)}

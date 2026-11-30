@@ -30,7 +30,7 @@ describe("모두 담기 글 (design-v2 20.13-3)", () => {
     expect(
       cartExcludedLine({ home: 2, stock: 6, noProduct: 5, already: 2 }, true),
     ).toBe(
-      "빠지는 품목: 재고 확인 6, 상품을 저장하지 않은 품목 5, 이미 담은 품목 2, 집에 있음 2. 상품을 저장하지 않은 품목은 품목을 눌러 직접 담아 주세요.",
+      "빠지는 품목: 재고 확인 6, 상품을 저장하지 않은 품목 5, 집에 있음 2, 이미 담은 품목 2. 상품을 저장하지 않은 품목은 품목을 눌러 직접 담아 주세요.",
     );
     expect(cartExcludedLine({ ...none, stock: 6 }, true)).toBe(
       "빠지는 품목: 재고 확인 6.",

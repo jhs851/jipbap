@@ -21,7 +21,13 @@ export function CartResultRow({ item }: Props) {
             cartRemainText(outcome?.reason ?? "stopped"),
           ] as const);
   return (
-    <li className="cart-result-row">
+    <li
+      className={
+        outcome?.kind === "failed"
+          ? "cart-result-row cart-result-failed"
+          : "cart-result-row"
+      }
+    >
       <span className={`cart-mark cart-mark-${tone}`} aria-hidden="true">
         {mark}
       </span>
