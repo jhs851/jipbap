@@ -116,7 +116,7 @@ docs/tickets-v2.md   v2 티켓과 인수 조건 (po)
 docs/stack-v2.md     v2 스택 제안과 확정 (be, fe)
 docs/api-v2.md       v2 앱용 JSON API (be)
 docs/design-direction-v2.md  v2 iOS 앱 디자인 방향 (designer)
-docs/design-v2.md    v2 iOS 앱 화면 명세 (designer)
+docs/design-v2.md    v2 iOS 앱 화면 명세 안내·옛 번호 대응표 (designer). 본문은 docs/design-v2/ 화면별 파일
 docs/v3-auth-research.md  v3 로그인 조사 자료 (be)
 docs/v3-plan.md      v3 후보 (po. 옛 backlog 항목 포함)
 docs/qa-report.md    검증 결과 (qa)
