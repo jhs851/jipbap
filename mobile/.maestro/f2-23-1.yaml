@@ -1,0 +1,55 @@
+# F2-23 1·2·6번: 잠금을 풀지 않은 앱의 대화 막대, 경고창 "설정으로 가기", 설정의 코드 칸과 틀림 문구 (design-v2 14.2·14.3).
+# 시작 상태: 서버를 AI_LOCK_CODE=jipbap-e2e-lock-code-000001 로 띄운다(E2E_TODAY=2026-12-06), `node e2e/app-prepare/f2-04.ts`.
+# Keychain은 앱을 지워도 남을 수 있어 clearKeychain으로 지운다 (stack-v2 F.14).
+# 맞는 코드로 풀린 모습은 expo-secure-store가 든 빌드에서만 된다. 그 전 빌드에서는 "저장하지 못했습니다"가 맞다 (리더십 결정).
+appId: com.jhs851.jipbap
+name: F2-23 1·2·6번 잠긴 막대와 설정의 코드 칸
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+# 잠긴 막대 (14.2). Maestro는 VoiceOver 이름("말로 시키기, 잠김")으로 찾는다
+- assertVisible: "말로 시키기, 잠김"
+- takeScreenshot: f2-23-1-locked-bar
+- tapOn: "말로 시키기, 잠김"
+- extendedWaitUntil:
+    visible: "말로 시키기가 잠겨 있습니다"
+    timeout: 5000
+- assertVisible: "잠금 코드를 넣은 아이폰에서만 쓸 수 있습니다. 설정의 AI 잠금에 코드를 넣어 주세요. 식단·장보기·레시피는 지금처럼 화면에서 할 수 있습니다."
+- takeScreenshot: f2-23-1-alert
+# 닫으면 보던 화면 그대로
+- tapOn: "닫기"
+- assertVisible: "이번 주, 식단 없음"
+# 설정으로 가기 → 설정 탭, 코드 칸에 커서(키보드)
+- tapOn: "말로 시키기, 잠김"
+- tapOn: "설정으로 가기"
+- extendedWaitUntil:
+    visible: "AI 잠금"
+    timeout: 10000
+- assertVisible: "상태, 잠김"
+- takeScreenshot: f2-23-1-settings-focused
+# 틀린 코드 (14.3)
+- inputText: "wrong-code"
+- tapOn: "풀기"
+- extendedWaitUntil:
+    visible: "코드가 맞지 않습니다. 다시 확인해 주세요."
+    timeout: 10000
+- takeScreenshot: f2-23-2-wrong-code
+# 맞는 코드: 보안 저장소가 없는 빌드면 저장 실패, 있는 빌드면 풀림
+# 틀린 뒤 커서가 칸에 남는지(14.3)는 시뮬레이터에서 남지 않았다(보고에 적음).
+# 맨 아래까지 스크롤하면 AI 잠금 묶음이 막대 위로 올라온다 (1.6 스크롤 끝의 아래 여백, 16.1). 그 뒤 칸을 눌러 넣는다
+- hideKeyboard
+- scroll
+- scroll
+- takeScreenshot: f2-23-1-scrolled-to-end
+- tapOn: "잠금 코드"
+- inputText: "jipbap-e2e-lock-code-000001"
+# 키보드의 완료 키 = 풀기 (14.3). 키보드가 내려간 뒤에는 칸이 떠 있는 막대 뒤에 있을 수 있다
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "(잠금을 풀었습니다. 말로 시키기를 쓸 수 있습니다.|저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.)"
+    timeout: 10000
+- takeScreenshot: f2-23-2-right-code

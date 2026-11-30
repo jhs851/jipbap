@@ -5,6 +5,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { useColors } from "../theme/use-colors";
 
 type NarrowPlanLayoutProps = {
@@ -32,12 +33,16 @@ export function NarrowPlanLayout({
   onViewportHeight,
 }: NarrowPlanLayoutProps) {
   const colors = useColors();
+  const accessoryInset = useBottomAccessoryInset();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
       ref={scrollRef}
       testID="plan-screen"
       contentInsetAdjustmentBehavior="automatic"
+      // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
+      contentInset={{ bottom: accessoryInset }}
+      scrollIndicatorInsets={{ bottom: accessoryInset }}
       // 탭 바 높이만큼의 아래 여백까지 코드로 스크롤할 수 있게 (끝은 plan-scroll.ts가 계산해 막는다)
       scrollToOverflowEnabled
       onContentSizeChange={(_width, height) => onContentHeight(height)}

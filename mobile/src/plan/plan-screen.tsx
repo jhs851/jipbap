@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Slot } from "../../../domain/recipe.ts";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
@@ -51,6 +52,7 @@ export function PlanScreen() {
   const viewportHeightRef = useRef(0);
   // 화면 안의 아래 안전 영역 = 탭 바가 차지하는 높이 (iOS가 스크롤 내용 아래에 더하는 여백)
   const screenInsets = useSafeAreaInsets();
+  const accessoryInset = useBottomAccessoryInset();
   const notices = usePlanNotices();
   const clearNoticesRef = useRef(notices.clearNotices);
   const busy = usePlanBusy();
@@ -149,7 +151,8 @@ export function PlanScreen() {
         {
           contentHeight: contentHeightRef.current,
           viewportHeight: viewportHeightRef.current,
-          bottomInset: screenInsets.bottom,
+          // 탭 바 + 그 위 대화 막대 (16.1)
+          bottomInset: screenInsets.bottom + accessoryInset,
         },
       );
     }

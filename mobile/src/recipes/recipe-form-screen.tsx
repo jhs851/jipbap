@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { haptic, space } from "../theme/tokens";
@@ -64,6 +65,7 @@ type RecipeFormScreenProps =
  */
 export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const colors = useColors();
+  const accessoryInset = useBottomAccessoryInset();
   const queryClient = useQueryClient();
   const recipeId = props.mode === "edit" ? props.recipeId : null;
   const ingredientsQuery = useFormIngredients(props.mode === "add");
@@ -300,6 +302,9 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
         ref={scrollRef}
         testID="recipe-form-screen"
         contentInsetAdjustmentBehavior="automatic"
+        // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
+        contentInset={{ bottom: accessoryInset }}
+        scrollIndicatorInsets={{ bottom: accessoryInset }}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         style={{ backgroundColor: colors.canvas }}

@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { layout, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { useWideLayout } from "./use-wide-layout";
@@ -35,6 +36,7 @@ export function ReadableScroll({
   scrollRef,
 }: ReadableScrollProps) {
   const colors = useColors();
+  const accessoryInset = useBottomAccessoryInset();
   const insets = useSafeAreaInsets();
   const wide = useWideLayout();
   const { width, fontScale } = useWindowDimensions();
@@ -48,6 +50,9 @@ export function ReadableScroll({
       ref={scrollRef}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
+      // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
+      contentInset={{ bottom: accessoryInset }}
+      scrollIndicatorInsets={{ bottom: accessoryInset }}
       // 키보드가 올라오면 그만큼 아래 여백을 늘려 고르고 있는 입력 칸이 가려지지 않게 스크롤된다 (설정)
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"

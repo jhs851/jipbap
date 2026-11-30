@@ -7,5 +7,10 @@ import { AssistantBar } from "./assistant-bar";
  */
 export function AssistantAccessory() {
   const placement = NativeTabs.BottomAccessory.usePlacement();
-  return <AssistantBar compact={placement === "inline"} />;
+  return (
+    <AssistantBar
+      compact={placement === "inline"}
+      reportsTop={placement !== "inline"}
+    />
+  );
 }

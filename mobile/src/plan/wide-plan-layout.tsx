@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 
@@ -26,6 +27,7 @@ export function WidePlanLayout({
   onRefresh,
 }: WidePlanLayoutProps) {
   const colors = useColors();
+  const accessoryInset = useBottomAccessoryInset();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -43,6 +45,9 @@ export function WidePlanLayout({
         testID="plan-week-column"
         style={styles.column}
         contentInsetAdjustmentBehavior="automatic"
+        // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
+        contentInset={{ bottom: accessoryInset }}
+        scrollIndicatorInsets={{ bottom: accessoryInset }}
         contentContainerStyle={styles.weekColumnContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -55,6 +60,9 @@ export function WidePlanLayout({
         testID="plan-day-column"
         style={styles.column}
         contentInsetAdjustmentBehavior="automatic"
+        // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)
+        contentInset={{ bottom: accessoryInset }}
+        scrollIndicatorInsets={{ bottom: accessoryInset }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

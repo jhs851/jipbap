@@ -2,6 +2,7 @@ import { router, usePathname } from "expo-router";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { useAiLock } from "../ai-lock/ai-lock-context";
 import { LOCKED_ALERT } from "../ai-lock/ai-lock-messages";
+import { reportBottomAccessoryTop } from "../navigation/bottom-accessory-inset";
 import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
@@ -17,6 +18,8 @@ import {
 import { TALK_PATHS, tabOfPath } from "./assistant-tab";
 
 type AssistantBarProps = {
+  /** 보통 모양일 때 자기 위 끝을 알린다 (탭 화면의 아래 여백, navigation/bottom-accessory-inset.ts) */
+  reportsTop?: boolean;
   /** 탭 바가 작아져 그 옆 한 줄에 들어간 모양 (16.1): 예시 없이 아이콘 + 말로 시키기 */
   compact: boolean;
 };
@@ -26,7 +29,10 @@ type AssistantBarProps = {
  * - 풀림: `sparkles` + **말로 시키기** + 탭마다의 예시(한 줄, 넘치면 끝을 자름). 누르면 그 탭 위에 확인 시트가 열린다.
  * - 잠김: `lock.fill` + **말로 시키기 · 잠김**. 누르면 "설정에서 잠금을 푸세요" 경고창 (Q25 B). 문장을 보낼 수 없다.
  */
-export function AssistantBar({ compact }: AssistantBarProps) {
+export function AssistantBar({
+  compact,
+  reportsTop = false,
+}: AssistantBarProps) {
   const colors = useColors();
   const lock = useAiLock();
   const tab = tabOfPath(usePathname());
@@ -55,6 +61,18 @@ export function AssistantBar({ compact }: AssistantBarProps) {
       accessibilityLabel={locked ? LOCKED_BAR_READER : SHEET_TITLE}
       accessibilityHint={locked ? LOCKED_BAR_HINT : BAR_HINT}
       onPress={locked ? openLockedAlert : () => router.push(TALK_PATHS[tab])}
+      onLayout={
+        reportsTop
+          ? (event) => {
+              const target = event.currentTarget as unknown as {
+                measureInWindow?: (
+                  callback: (x: number, y: number) => void,
+                ) => void;
+              };
+              target.measureInWindow?.((_x, y) => reportBottomAccessoryTop(y));
+            }
+          : undefined
+      }
       testID="assistant-bar"
       style={styles.bar}
     >

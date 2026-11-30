@@ -69,7 +69,7 @@ export function AiLockGroup() {
         // 가려 보여 어디가 틀렸는지 고칠 수 없으므로 비운다. 커서는 칸에 남는다
         setCode("");
         setOutcome({ place: "field", text: WRONG_CODE });
-        requestAnimationFrame(() => inputRef.current?.focus());
+        inputRef.current?.focus();
       } else if (reason === "too_many_attempts") {
         setOutcome({ place: "field", text: TOO_MANY_ATTEMPTS });
       } else {
