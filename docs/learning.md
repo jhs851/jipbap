@@ -953,7 +953,7 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 
 **우선순위를 테스트로 확인하는 법.** 평소의 시드 풀에서는 규칙들이 부딪히지 않아서 우선순위가 드러나지 않는다. 그래서 **두 규칙이 일부러 부딪히는 풀과 설정**을 만들었다. 예: 두부 레시피를 칼로리가 아주 낮은 것 하나로 바꾸면 "두부를 넣으면 규칙 5가 깨지는" 상황이 된다. 이때 두부가 0회이고 기준을 못 맞춘 날이 없으면 5 > 4가 지켜진 것이다.
 
-**이 프로젝트에서 쓴 곳.** `domain/week-graph.ts`의 `buildWeekGraph`, `domain/week-search.ts`의 `listTiers`와 `searchWeek`, 테스트는 `domain/generate-week-plan.b10.test.ts`의 "B-10 설명" 묶음, 문서는 `docs/api.md` 11장.
+**이 프로젝트에서 쓴 곳.** `domain/week-graph.ts`의 `buildWeekGraph`, `domain/week-search.ts`의 `listTiers`와 `searchWeek`, 테스트는 `domain/generate-week-plan.b10.test.ts`의 "B-10 설명" 묶음, 문서는 `docs/archive/api.md` 11장.
 
 ### 27. 시드를 받는 난수 (B-06 6번)
 
@@ -1087,7 +1087,7 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - **테스트: 다 세어 본 정답과 비교한다 (brute-force oracle)**: "반복이 가장 적은 식단"이 맞는지는 결과만 봐서는 모른다. 규칙 5와 부딪히는 설정(단백질 185 g 등)에서는 남는 길이 수백 개뿐이라 테스트가 전부 늘어놓고 가장 좋은 점수를 직접 구할 수 있다. 생성 결과 100개가 모두 그 점수와 같은지 본다. 이때 점수 계산은 생성 코드의 함수를 쓰지 않고 테스트에서 따로 센다 (같은 실수가 양쪽에 들어가지 않게).
 - **테스트가 정말 잡는지 확인했다**: 구현에서 규칙 9를 잠깐 꺼 보니 새 테스트 15개 중 6개가 실패했다. 통과만 보고 끝내지 않고 "틀린 코드에서는 실패하는가"를 한 번 보는 것이 테스트를 믿을 근거다 (뮤테이션 테스트라는 기법을 손으로 한 번 해 본 것이다).
 
-**이 프로젝트에서 쓴 곳.** `domain/week-search.ts`의 `findFewestRepeats`, `minimumRepeatExcess`, `countRepeatExcess`. 테스트는 `domain/generate-week-plan.b24.test.ts`, 셈 도우미는 `domain/testing/read-week.ts`의 `countWeekMenus`·`findOverusedMenus`·`countRepeatExcess`. 문서는 `docs/api.md` 8·11장.
+**이 프로젝트에서 쓴 곳.** `domain/week-search.ts`의 `findFewestRepeats`, `minimumRepeatExcess`, `countRepeatExcess`. 테스트는 `domain/generate-week-plan.b24.test.ts`, 셈 도우미는 `domain/testing/read-week.ts`의 `countWeekMenus`·`findOverusedMenus`·`countRepeatExcess`. 문서는 `docs/archive/api.md` 8·11장.
 
 **더 읽을 것.** 사전식 순서: <https://en.wikipedia.org/wiki/Lexicographic_order>. 가지치기와 한정(branch and bound): <https://en.wikipedia.org/wiki/Branch_and_bound>. 비둘기집 원리: <https://en.wikipedia.org/wiki/Pigeonhole_principle>. 뮤테이션 테스트: <https://en.wikipedia.org/wiki/Mutation_testing>.
 
@@ -1101,7 +1101,7 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - **소수 더하기의 오차.** 컴퓨터는 소수를 2진수로 저장해서 0.1을 정확히 담지 못한다. `0.1 + 0.1 + 0.1`은 `0.30000000000000004`다 (JavaScript뿐 아니라 거의 모든 언어가 같다. IEEE 754라는 표준 때문이다). 두부 반 모(0.5)처럼 2진수로 딱 떨어지는 값은 괜찮지만, 레시피 폼에서 0.3모 같은 값을 넣으면 화면에 긴 숫자가 보일 수 있다. DB는 분량을 소수 둘째 자리까지(`numeric(8, 2)`) 저장하므로 합계도 둘째 자리에서 반올림했다. 돈 계산처럼 정확해야 하면 정수(예: 0.01모 단위)로 바꿔 더하는 방법이 있지만, 여기서는 둘째 자리까지면 충분하다.
 - **테스트가 잡는지 확인했다** (37번과 같은 방법). 상시 재고를 "쓰였을 때만" 내도록 바꾸면 7개, 초안도 합산하게 바꾸면 1개, 반올림을 빼면 1개, 묶음 안 순서를 섞으면 1개의 테스트가 실패했다.
 
-**이 프로젝트에서 쓴 곳.** `domain/shopping-list.ts`, 테스트 `domain/shopping-list.b15.test.ts`, 시드에서 재료를 가져오는 도우미 `domain/testing/seed-shopping.ts`. 문서는 `docs/api.md` 16장.
+**이 프로젝트에서 쓴 곳.** `domain/shopping-list.ts`, 테스트 `domain/shopping-list.b15.test.ts`, 시드에서 재료를 가져오는 도우미 `domain/testing/seed-shopping.ts`. 문서는 `docs/archive/api.md` 16장.
 
 **더 읽을 것.** 부동소수점 오차를 쉽게 설명한 페이지: <https://0.30000000000000004.com/>. MDN `Number.EPSILON`과 소수 비교: <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON>. Postgres 집계 함수(`sum`, `group by`): <https://www.postgresql.org/docs/current/tutorial-agg.html>.
 

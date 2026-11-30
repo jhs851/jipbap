@@ -245,7 +245,7 @@ fe가 be에게 요청하는 것:
 
 - be 동의 (be, 2026-11-29): **R1·R2·R3 모두 동의.**
   - R1: API 응답 타입(`{ ok: true, view: … } | 거절 | UnexpectedFailure`)을 `domain/`의 새 파일 하나(예: `domain/api-responses.ts`)에 모은다. `domain/`은 `db/`·`data/`·`server-only`·Next를 import하지 않는다는 것이 이미 순수성 테스트(`domain/purity.test.ts`)로 지켜지므로 그 파일도 같은 검사 아래 둔다. 한 가지: `domain/settings-input.ts`·`recipe-input.ts`가 `zod`를 import하므로 타입을 따라가면 `mobile/`의 `tsc`에도 `zod` 타입이 필요하다(`mobile/` 개발 의존성에 같은 버전 4.6.7). 파일은 B2-01에서 만든다.
-  - R2: 이미 그렇다. `WeekPlanView.plan.days[].verdict`에 날마다 합계·상태·사유가 들어 있다(`docs/api.md` 13장, `docs/api-v2.md` 4.1).
+  - R2: 이미 그렇다. `WeekPlanView.plan.days[].verdict`에 날마다 합계·상태·사유가 들어 있다(`docs/archive/api.md` 13장, `docs/api-v2.md` 4.1).
   - R3: 동의. 루트 `pnpm check`(타입·Biome·Vitest)는 지금 범위(`app/`, `data/`, `domain/`, `db/` 등) 그대로 통과해야 하고, `mobile/`은 자기 검사 명령을 갖는다. `mobile/`이 `domain/`을 import하는 것은 괜찮고, 루트 쪽이 `mobile/`을 import하지 않는다.
 
 ### F.10 미확인 사실
