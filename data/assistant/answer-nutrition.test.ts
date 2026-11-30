@@ -107,6 +107,36 @@ describe("read_ingredient_nutrition (도구를 AI 없이 직접 부름)", () => 
     });
   });
 
+  it("B2-30 13번 경계: 소수 분량(두부 0.5모)은 그대로 곱하고, x.xx5는 소수 둘째 자리에서 올린다(목살 50 g 단백질 17.21 × 0.5 = 8.605 → 8.61)", async () => {
+    expect((await read("두부", 0.5)).ingredients[0]?.forAmount).toEqual({
+      amount: 0.5,
+      unit: "모",
+      kcal: 147.5,
+      proteinG: 12.5,
+      carbG: 4.9,
+      fatG: 8.5,
+    });
+    expect((await read("목살", 50)).ingredients[0]?.forAmount).toEqual({
+      amount: 50,
+      unit: "g",
+      kcal: 113.5,
+      proteinG: 8.61,
+      carbG: 0,
+      fatG: 8.18,
+    });
+  });
+
+  it("B2-30 13번 경계: 분량 0(과 음수)은 계산하지 않는다. forAmount null이고 기준 분량당 값은 그대로 온다", async () => {
+    for (const amount of [0, -100]) {
+      const [item] = (await read("목살", amount)).ingredients;
+      expect(item?.forAmount).toBeNull();
+      expect(item?.perBasis).toMatchObject({
+        basisAmount: 100,
+        proteinG: 17.21,
+      });
+    }
+  });
+
   it("분량을 정하지 않는 재료(김치)는 perBasis null·noAmount true, 앱에 없는 재료는 빈 목록", async () => {
     expect((await read("김치", 100)).ingredients).toEqual([
       expect.objectContaining({
