@@ -11,7 +11,7 @@ import { dayOf, findWrongSlotMeals, readWeek } from "./testing/read-week.ts";
 import { deactivate, SEED_POOL } from "./testing/seed-pool.ts";
 
 // B-06 식단 생성 함수 골격: 규칙 1, 규칙 6(치팅 고정).
-// 7번(DB·네트워크 없이 돈다)은 domain/purity.test.ts, 8번(docs/api.md)은 domain/api-doc.test.ts에 있다.
+// 7번(DB·네트워크 없이 돈다)은 domain/purity.test.ts, 8번(v1 docs/api.md, 지금 docs/archive/api.md)은 문서 검사였고 v1 문서를 archive로 옮기며 뺐다 (v2 회고 클린업).
 
 describe("B-06 1번: 한 주 21칸", () => {
   it("week_start 2026-11-30으로 생성하면 2026-11-30 ~ 2026-12-06 7일 × 점심·간식·저녁 21칸이 나온다", () => {

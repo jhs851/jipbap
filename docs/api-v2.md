@@ -3,7 +3,7 @@
 - 작성: be, 2026-11-29. 티켓 B2-00. 상태: **심바 컨펌 (2026-11-29, Q-API1~6 모두 추천대로, `docs/decisions.md`). fe 동의(8.3 제외).**
 - 구현 상태: **B2-01 ~ B2-08 구현됨** — 2장의 공통 층(2.6), 3장(`/api/today`, `/api/week-to-show`), 4장(식단)과 5장(장보기, 레시피, 설정) 전부. 2.5 대응표의 v1 함수가 모두 앱용 API로 열렸다. v2 기능 중 B2-26~B2-28(재료 영양 칸과 값, 재료로 계산, 5.3), B2-10·B2-11(탄수·지방 칸과 시드 추정치, 하루 합계, 4.1·5.3·5.4), B2-13·B2-14(먹은 뒤 평가와 생성 반영, 4.2·4.4·4.7), B2-31·B2-32(기억해 둔 일정, 4.8), B2-23·B2-34(재료별 쿠팡 상품과 채울 수량, 5.1·5.5), B2-15 9·10번(싫어하는 재료를 빼지 못한 초안, 4.1·10.4), B2-16(AI 잠금, 9장), B2-15 골격(일요일 초안, 10.4), B2-12(싫어하는 재료 문장, 5.4), B2-25(쿠팡 검색어 무게, 5.1)가 구현됐다. 나머지(9·10장)는 각 티켓에서 만든다. 나머지는 각 B2 티켓에서 만든다. 구현하면서 바뀐 점은 그 절에 "(B2-0n에서 바꿈)"으로 적었다.
 - 읽는 사람: fe(Expo 앱, Chrome 확장), qa, 리더십.
-- 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/api.md`(v1 `data/` 함수), `docs/stack.md`.
+- 기준: `SPEC.md` 9장 v2, `docs/tickets-v2.md`(B2-00 ~ B2-24, 이 API를 쓰는 F2 티켓), `docs/decisions.md` 2026-11-29 행(117·120·122행 등), `docs/v2-plan.md` 1장 "남는 위험", `docs/archive/api.md`(v1 `data/` 함수), `docs/stack.md`.
 - 스택 쪽 선택과 버린 대안은 `docs/stack-v2.md`의 be 절에 있다. 이 문서는 API의 **모양**을 적는다.
 - 컨펌이 필요했던 선택은 맨 아래 12장에 있다. 모두 be 추천안대로 정해졌다.
 
@@ -27,13 +27,13 @@ Chrome ──┘    (Vercel)         └─ app/**/actions.ts (v1 서버 액션,
 
 ### 2.1 값의 규칙
 
-`docs/api.md` 2장과 **같다** (B2-00 4번). 다시 적으면:
+`docs/archive/api.md` 2장과 **같다** (B2-00 4번). 다시 적으면:
 
 | 무엇 | 규칙 |
 |---|---|
 | 날짜 | `YYYY-MM-DD` 문자열. 시각·`Date`로 주고받지 않는다 |
 | 주 | 그 주의 월요일 날짜 문자열 |
-| 요일, 끼니, 분류, 상태 | `docs/api.md` 3장의 영어 글자 값 (`"sun"`, `"lunch"`, `"beef"`, `"draft"`) |
+| 요일, 끼니, 분류, 상태 | `docs/archive/api.md` 3장의 영어 글자 값 (`"sun"`, `"lunch"`, `"beef"`, `"draft"`) |
 | 칼로리·단백질 | 정수 number |
 | 분량 | number (소수 가능) |
 | 없는 값 | `null` (`undefined`, 빈 문자열을 쓰지 않는다. JSON에는 `undefined`가 없으므로 항목을 빼지도 않는다) |
@@ -91,7 +91,7 @@ Chrome ──┘    (Vercel)         └─ app/**/actions.ts (v1 서버 액션,
 
 ### 2.5 v1 함수 ↔ 앱용 API 대응표 (B2-00 1번)
 
-`docs/api.md` 머리말에 적힌 화면별 함수 전부다.
+`docs/archive/api.md` 머리말에 적힌 화면별 함수 전부다.
 
 | 화면 | v1 `data/` 함수 | 앱용 API | 절 |
 |---|---|---|---|
@@ -205,7 +205,7 @@ GET /api/week-to-show?week=abc&pickedOn=2026-12-06              (모양이 틀�
 
 ```ts
 // 응답 (domain/api-responses.ts)
-type WeekPlanSuccess = { ok: true; view: WeekPlanView };   // view: domain/week-plan-view.ts, docs/api.md 13장 그대로
+type WeekPlanSuccess = { ok: true; view: WeekPlanView };   // view: domain/week-plan-view.ts, docs/archive/api.md 13장 그대로
 type WeekPlanResponse =
   | WeekPlanSuccess
   | { ok: false; reason: "invalid_input" }   // 400: 주 값이 월요일 날짜가 아님
@@ -415,7 +415,7 @@ DELETE /api/meals/2026-12-01/dinner/rating
 |---|---|
 | `GET /api/weeks/{weekStart}/remembered-meals` | `{ ok: true, view: RememberedMeal[] }` (`RememberedMealsResponse`). 날짜순, 같은 날은 점심·간식·저녁. 없으면 빈 배열 |
 | `DELETE /api/remembered-meals/{date}/{slot}` | `{ ok: true }` (`ForgetRememberedMealResponse`). 기억이 없던 끼니도 ok. 칸 모양이 틀리면 400 `invalid_input` |
-| `GET /api/remembered-meals` (B-7, B2-41) | `{ ok: true, view: { weekStart, meals: RememberedMeal[] }[] }` (`UpcomingRememberedMealsResponse`). **오늘이 든 주부터 뒤**의 기억을 주 순서로 묶는다. 기억이 없는 주는 넣지 않는다. 앱의 "다른 주에도 기억해 둔 일정이 있습니다 · {12.14 ~ 12.20} {2}개" 줄(화면 명세(v2) 22.5)에 쓴다. 한 주만 볼 때는 위 주별 GET 그대로 |
+| `GET /api/remembered-meals` (B-7, B2-41) | `{ ok: true, view: { weekStart, meals: RememberedMeal[] }[] }` (`UpcomingRememberedMealsResponse`). **오늘이 든 주부터 뒤**의 기억을 주 순서로 묶는다. 기억이 없는 주는 넣지 않는다. 앱의 "다른 주에도 기억해 둔 일정이 있습니다 · {12.14 ~ 12.20} {2}개" 줄(화면 명세(v2) 17.7)에 쓴다. 한 주만 볼 때는 위 주별 GET 그대로 |
 
 ```ts
 type RememberedMeal = { date: string; slot: "lunch" | "snack" | "dinner"; kind: "eat_out" | "skip";
@@ -452,7 +452,7 @@ DELETE /api/remembered-meals/2026-12-11/lunch
 
 ### 5.1 `GET /api/weeks/{weekStart}/shopping-list`
 
-`{ ok: true; view: ShoppingListView }` (`docs/api.md` 17장). 확정된 식단이 없으면 `view.list === null` (B2-06 5번). 구매량, 쿠팡 검색 주소, 합산 내역, "집에 있음" 상태가 들어 있다.
+`{ ok: true; view: ShoppingListView }` (`docs/archive/api.md` 17장). 확정된 식단이 없으면 `view.list === null` (B2-06 5번). 구매량, 쿠팡 검색 주소, 합산 내역, "집에 있음" 상태가 들어 있다.
 
 **구현됨 (B2-06).** 코드: `app/api/weeks/[weekStart]/shopping-list/route.ts`. 응답 타입 `ShoppingListSuccess`·`ShoppingListResponse`.
 
@@ -490,7 +490,7 @@ GET /api/weeks/2026-12-07/shopping-list      (식단 없음 또는 초안뿐)
 → 200 { "ok": true, "view": { "weekStart": "2026-12-07", "today": "2026-12-02", "period": "future", "weeksFromToday": 1, "list": null } }
 ```
 
-(`<id>`, `...`는 줄인 자리다. `usages` 항목의 나머지 값과 쿠팡 주소의 정확한 모양은 `docs/api.md` 17장.)
+(`<id>`, `...`는 줄인 자리다. `usages` 항목의 나머지 값과 쿠팡 주소의 정확한 모양은 `docs/archive/api.md` 17장.)
 
 **쿠팡 Chrome 확장도 이 API를 그대로 쓴다** (B2-00 5번). 확장 전용 API를 따로 두지 않는다. Q51 추천안("다음 주가 확정이면 다음 주, 아니면 이번 주")은 확장이 `GET /api/today`로 이번 주를 받고, 다음 주 목록을 읽어 `list`가 `null`이면 이번 주를 읽는 두 번의 요청으로 된다. 확장이 쓰는 것은 이 읽기, `/api/today`, 상품 저장·지우기(5.5)다 (Q20 B. 확장에서 체크는 바꾸지 않는다).
 
@@ -518,7 +518,7 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 → 400 { "ok": false, "reason": "invalid_input" }
 ```
 
-- **연속 저장의 순서 (fe 주의)**: v1은 Next.js가 서버 액션을 한 줄로 세워 보내서 "마지막에 누른 값이 남는다"(`docs/api.md` 17장). **앱의 `fetch`는 줄을 세우지 않는다.** 같은 품목을 빠르게 두 번 누르면 두 요청이 동시에 떠나고 늦게 도착한 쪽이 남을 수 있다. 앱이 품목마다 "앞 요청이 끝나면 마지막 값만 보내기"를 해야 v1과 같은 동작이다. 외식 표시·교체처럼 같은 칸에 연달아 보내는 쓰기도 같다. 서버 쪽에서 막지 않는다 (사용자 1명, 다시 누르면 바로잡힘. v1 결정과 같은 수준).
+- **연속 저장의 순서 (fe 주의)**: v1은 Next.js가 서버 액션을 한 줄로 세워 보내서 "마지막에 누른 값이 남는다"(`docs/archive/api.md` 17장). **앱의 `fetch`는 줄을 세우지 않는다.** 같은 품목을 빠르게 두 번 누르면 두 요청이 동시에 떠나고 늦게 도착한 쪽이 남을 수 있다. 앱이 품목마다 "앞 요청이 끝나면 마지막 값만 보내기"를 해야 v1과 같은 동작이다. 외식 표시·교체처럼 같은 칸에 연달아 보내는 쓰기도 같다. 서버 쪽에서 막지 않는다 (사용자 1명, 다시 누르면 바로잡힘. v1 결정과 같은 수준).
 
 ### 5.3 레시피
 
@@ -531,7 +531,7 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 | `PUT /api/recipes/{recipeId}` | `RecipeFormInput` (재료 줄은 바뀐 뒤 전체) | `UpdateRecipeResult` (`slot_locked`, `not_found` 포함) |
 | `PUT /api/recipes/{recipeId}/active` | `{ isActive: boolean }` | `SetRecipeActiveResult` |
 
-- 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
+- 레시피 저장의 항목별·재료 줄별 오류(`invalid_input` + `errors`)는 v1 그대로다 (`docs/archive/api.md` 18장). 예: 칼로리를 비우면 `{ ok: false, reason: "invalid_input", errors: [{ field: "kcal", code: "required" }] }` (B2-07 4번).
 - 본문의 숫자는 JSON number로 보내면 된다. v1 함수는 폼 글자(`"720"`)도 받으므로 둘 다 된다.
 - 레시피 지우기 API는 없다 (v1 B-18 8번).
 - **다시 보내기 (`Idempotency-Key`, 앱의 쓰기 시간 제한 20초 대비)**: `POST /api/recipes`는 선택 머리글 `Idempotency-Key`를 받는다. 앱은 레시피 추가 폼마다 키 하나(예: UUID)를 만들고, **저장에 성공할 때까지** 같은 키로 보낸다. 시간 초과로 끝났는데 서버에는 저장된 경우 다시 저장하면 새로 만들지 않고 **처음 결과 `{ ok: true, recipeId }`를 그대로** 돌려준다 (레시피는 하나).
@@ -545,8 +545,8 @@ PUT /api/weeks/2026-11-30/shopping-checks/abc
 
 **만드는 법 (B-5, B2-36, 2026-11-30).** 레시피에 조리 순서·메모를 적는 **칸 하나** `steps`(여러 줄 글)를 더했다 (마이그레이션 `0014_recipe_steps.sql`, `domain/recipe-input.ts`의 `RECIPE_STEPS_MAX_LENGTH`). 식단 생성·판정·장보기에는 쓰지 않는다. 대화의 "만드는 법" 질문이 읽는다 (10.11).
 
-- **be가 정한 것 (designer 질문 ①, 화면 명세(v2) 22.2)**: 칸은 **하나**(조리 순서와 메모를 함께, 22.2의 칸 하나와 같다), 길이는 앞뒤 공백을 뗀 뒤 **2,000자**(글자 수, 이모지 하나가 1자. designer 가정 그대로). 한 끼 레시피의 순서·메모로 넉넉하고(만개의레시피 한 페이지 순서가 보통 1,000자 안쪽), 대화 입력 상한 4,000자의 절반이다. po 티켓 B2-36의 예(조리 순서 4,000자·메모 1,000자 두 칸)와 다르다 — 화면 명세가 칸 하나라 그쪽에 맞췄다.
-- 읽기: 수정용 읽기 `GET /api/recipes/{recipeId}`의 `recipe.steps: string | null`(없으면 `null`). 목록(`GET /api/recipes`)에는 없다 (22.2: 목록에 보이지 않음).
+- **be가 정한 것 (designer 질문 ①, 화면 명세(v2) 4.9)**: 칸은 **하나**(조리 순서와 메모를 함께, 4.9의 칸 하나와 같다), 길이는 앞뒤 공백을 뗀 뒤 **2,000자**(글자 수, 이모지 하나가 1자. designer 가정 그대로). 한 끼 레시피의 순서·메모로 넉넉하고(만개의레시피 한 페이지 순서가 보통 1,000자 안쪽), 대화 입력 상한 4,000자의 절반이다. po 티켓 B2-36의 예(조리 순서 4,000자·메모 1,000자 두 칸)와 다르다 — 화면 명세가 칸 하나라 그쪽에 맞췄다.
+- 읽기: 수정용 읽기 `GET /api/recipes/{recipeId}`의 `recipe.steps: string | null`(없으면 `null`). 목록(`GET /api/recipes`)에는 없다 (4.9: 목록에 보이지 않음).
 - 저장(`POST /api/recipes`, `PUT /api/recipes/{recipeId}`): 본문 `steps`. 앞뒤 공백만 떼고 **안의 줄 바꿈은 그대로** 저장한다. `null`·빈 글자·공백뿐이면 없음. **보내지 않으면 수정에서는 지금 값 그대로, 추가에서는 없음**이다 (탄수·지방과 같다. 웹 폼은 보내지 않으므로 웹에서 고쳐도 지워지지 않는다, B2-36 3번).
 - 거절: `invalid_input`의 **새 항목 `stepsErrors: [{ field: "steps", code: "too_long" | "not_text" }]`** (2,001자 `too_long`, 글자가 아니면 `not_text`). v1 `errors`(RecipeField)와 따로 둔 이유는 `carbFatErrors`와 같다(웹·앱 폼의 RecipeField 문구 표가 모든 항목을 요구한다). 서버는 거절이면 늘 보낸다(빈 배열 포함). 타입은 앱의 기존 시험 자료가 깨지지 않게 `stepsErrors?`(선택 항목)이다. DB 검사 `recipes_steps_length_check`(1~2,000자)도 같은 범위를 막는다.
 
@@ -787,7 +787,7 @@ DELETE /api/ingredients/<목살 id>/coupang-product
 - **Cache Components에서 GET Route Handler가 빌드 때 미리 만들어지는 것을 막는다.** Cache Components가 켜져 있으면 요청 값·DB·`io()`를 건드리지 않는 GET은 빌드 때 한 번 만들어 두고 그 값을 계속 준다 (설치된 Next 16.4.6 문서 `01-app/01-getting-started/15-route-handlers.md` "With Cache Components"). 이 API의 GET은 모두 주소 값이나 `getToday()`(`io()`)나 DB를 읽어 요청 때 돈다. 주소 값이 없는 GET(`/api/recipes`, `/api/settings` 등)도 DB를 읽는다. B2-01에서 `pnpm build` 출력에 모든 API가 `ƒ (Dynamic)`으로 나오는지 확인한다 (B-22에서 한 방법). **확인함 (2026-11-29)**: `/api/[...path]`, `/api/cron/wake-db`, `/api/today`, `/api/week-to-show` 모두 `ƒ`. B2-02 ~ B2-08의 새 API(`/api/weeks/[weekStart]/plan`, `.../shopping-list`, `/api/recipes`, `/api/recipes/[recipeId]`, `/api/ingredients`, `/api/settings`, `/api/staples` 등)도 모두 `ƒ` (2026-11-29). 새 GET을 더하는 티켓마다 다시 본다.
 - **웹과 함께 있는 동안 (F2-30 전)**
   - 웹의 `data/` 읽기에는 `use cache`가 없다 (2026-11-29 기준 `grep` 결과 0건). 웹 화면은 요청마다 DB를 읽으므로, **앱에서 바꾼 것은 웹을 새로 열거나 다시 불러오면 바로 보인다.** 그래서 앱용 쓰기 API는 `revalidatePath`를 부르지 않는다.
-  - 이미 열려 있는 웹 탭은 다시 불러오기 전까지 옛 화면이다. 서로 다른 탭·기기의 동시 사용은 v1에서도 범위 밖이었다 (`docs/api.md` 17장).
+  - 이미 열려 있는 웹 탭은 다시 불러오기 전까지 옛 화면이다. 서로 다른 탭·기기의 동시 사용은 v1에서도 범위 밖이었다 (`docs/archive/api.md` 17장).
   - **규칙**: 나중에 누가 `data/` 읽기에 `use cache`를 붙이면, 그 데이터를 바꾸는 앱용 쓰기 API도 웹 서버 액션과 같은 무효화(`updateTag`·`revalidateTag`·`revalidatePath`)를 해야 한다. 붙이지 않는 것이 v2 be의 기본이다.
   - 반대 방향(웹에서 바꾼 것이 앱에 보이는가)은 앱이 다시 부르면 바로 보인다. 위젯 반영 시점은 F2-16 3번(fe)이 정한다.
 
@@ -817,15 +817,6 @@ DELETE /api/ingredients/<목살 id>/coupang-product
 
 - **웹 E2E와 같은 DB 하나를 쓴다.** 웹 E2E와 앱 테스트를 동시에 돌리지 않는다 (v1 `workers: 1`과 같은 이유. 포트 54329 하나).
 - 개발용 빌드가 부르는 "개발용 서버"(F2-01 5번)는 로컬 `pnpm dev`(개발용 Supabase DB) 또는 Vercel Preview(개발용 DB, decisions 83행)다. 운영 DB를 쓰는 서버는 운영 빌드만 부른다.
-
-### 7.3 웹 E2E가 깨지지 않는 이유 (be 공통 조건)
-
-> **B2-24 (2026-12-01)로 끝난 절이다.** v1 웹 화면과 웹 Playwright E2E(`pnpm e2e`)를 걷어냈고(F2-30), `proxy.ts`도 지웠다(옛 웹 주소는 `next.config.ts`의 rewrites가 안내 한 장으로 보낸다). 아래는 이력이다. 지금 B2 티켓 끝의 확인은 `pnpm check`·앱 Maestro·확장 E2E다 (README "E2E 테스트 서버와 잠금").
-
-- 새 코드는 `app/api/` 아래 새 Route Handler와 `data/`·`domain/`의 **새 함수·새 항목**뿐이다. v1 함수의 이름·입력·결과 모양은 바꾸지 않는다. 결과에 항목을 더할 때는 웹 화면이 읽지 않는 항목만 더한다.
-- `proxy.ts`의 `matcher`는 `/recipes/:id`뿐이라 `/api/`를 거치지 않는다. Route Handler는 화면 경로(`page.tsx`)와 다른 자리라 충돌하지 않는다 (Next 문서 "Route Resolution": `app/page.js`와 `app/api/route.js`는 함께 있을 수 있다).
-- 요청 제한(8.2)은 Vercel 운영 배포의 방화벽 설정이라 로컬 E2E에는 걸리지 않는다. 잠금 풀기 실패 횟수 기록(9.3)은 AI 잠금 API에만 있다.
-- 각 B2 티켓 끝에 `pnpm e2e`를 지금처럼 돌려 통과를 확인한다.
 
 ## 8. 로그인 없는 공개 API: 위험과 최소 방어
 
@@ -1230,7 +1221,7 @@ POST /api/assistant/proposals/apply
   - 실제 호출 확인 (2026-11-30, 3문장, 호출 6번, 약 $0.12, 실제 호출 누계 약 $1.34): "두부 영양 알려줘" → "두부는 1모당 295 kcal, 단백질 25 g, 탄수 9.8 g, 지방 17 g이에요. (곰곰 만능두부 포장 표기값 기준)", "목살 200g 단백질 몇 g?" → `amount: 200`, "34.42 g이에요 (100 g당 17.21 g)", "김치 칼로리 알려줘" → "앱에 있는 재료지만 영양 값이 없어요". 세 답 모두 답 검사 통과.
   - 테스트: `data/assistant/answer-nutrition.test.ts`, E2E 가짜 AI 대본 `e2e/ai-scripts/sample.json`의 "두부 영양 알려줘" (`app/api/assistant/proposals/e2e-ai.test.ts`가 대본대로 답이 오는지 본다).
 - **만드는 법 (B-5, B2-38, 2026-11-30. B2-30 5번이 바뀜)**: "제육볶음 어떻게 만들어?"는 이제 답한다. AI는 `answer_recipe_steps({ recipeName })`에 **레시피 이름만** 넘기고(읽기 도구 없이 첫 호출에서), **답 글자는 서버가 만든다**: `"{레시피 이름} 만드는 법\n{적어 둔 만드는 법}"`. AI가 옮겨 쓰다 바꾸거나 지어내지 않게, 줄 바꿈이 그대로 남게 하려는 것이다(이 글이 곧 답 검사의 근거라 숫자 "5분"도 통과한다). 질문 하나에 AI 호출은 1번이다(답만 부른 응답처럼 끝낸다).
-  - **비어 있을 때 (designer 질문 ③, be 결정)**: 답(`answer`)은 `null`이고 사유 **`no_recipe_steps`**가 온다. `quote`에 레시피 이름(찾은 이름, 예: "제육볶음 + 밥"), `screen: "recipes"`. 앱은 22.2의 "**{제육볶음 + 밥}에 적어 둔 만드는 법이 없습니다. 레시피 화면으로 가기**"를 `quote`와 화면 안내 버튼(16.12-1과 같은 `screen`)으로 만든다. answer에 표시를 붙이는 안 대신 사유로 둔 이유: 다른 "답 못 함"(`unanswerable_question`, `answer_unverified`)과 같은 자리(사유 묶음)에 같은 모양으로 보여 앱이 새 칸을 만들지 않아도 된다.
+  - **비어 있을 때 (designer 질문 ③, be 결정)**: 답(`answer`)은 `null`이고 사유 **`no_recipe_steps`**가 온다. `quote`에 레시피 이름(찾은 이름, 예: "제육볶음 + 밥"), `screen: "recipes"`. 앱은 18.3 "만드는 법 묻기"의 "**{제육볶음 + 밥}에 적어 둔 만드는 법이 없습니다. 레시피 화면으로 가기**"를 `quote`와 화면 안내 버튼(16.12-1과 같은 `screen`)으로 만든다. answer에 표시를 붙이는 안 대신 사유로 둔 이유: 다른 "답 못 함"(`unanswerable_question`, `answer_unverified`)과 같은 자리(사유 묶음)에 같은 모양으로 보여 앱이 새 칸을 만들지 않아도 된다.
   - 이름 찾기는 10.12와 같다. 없는 레시피는 `recipe_not_found`(`quote`: 말한 이름), 여럿에 맞으면 `recipe_ambiguous`(`candidates: [{ name, slot }]`, 점심·저녁의 "돼지 목살 구이 + 밥")로 고르게 한다 (B2-38 2·3번).
   - 만드는 법을 대화로 **바꾸는** 길은 두지 않는다 (be 판단): 긴 여러 줄 글을 말로 고치면 틀리기 쉽고 확인 화면에 다 보이기 어렵다. "제육볶음 만드는 법 바꿔 줘"는 `out_of_scope`(`screen: "recipes"`)로 레시피 화면을 안내한다 (10.12).
 - **답할 수 없는 질문 (B2-30 5번)**: 날씨, 앱 밖의 일은 AI가 `report_unhandled(reason: "unanswerable_question", quote)`로 알리고 답은 `null`이다. 질문은 더 이상 `out_of_scope`가 아니다.
@@ -1313,7 +1304,7 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 
 - **숫자** (B2-22 9·10번): AI는 재료와 분량만 고른다. 네 값은 서버가 `estimateRecipeFormNutrition`(B2-27)으로 계산한다. 기존 재료의 영양 값은 DB 값 그대로다. 새 재료만 AI가 추정한 재료 영양 값(g이면 100 g당, 그 밖은 1단위당)과 출처 `AI 추정`을 갖는다. AI가 준 새 재료 영양 값이 범위를 넘으면 비우고 다시 계산한다(`noNutritionIngredients`에 든다).
 - **밥** (B2-22 2번): 점심·저녁인데 현미밥이 없으면 서버가 현미밥 1개(130 g)를 넣는다. 간식에는 넣지 않는다.
-- **만드는 법 (B-5, B2-37)**: `input.steps`. 글·링크에 조리 순서가 있으면 초안 AI가 번호 줄로 옮긴 글(원문 뜻 그대로, 분량 숫자는 원문 그대로라 2인분 글이면 순서 안의 분량은 2인분), 없으면 `null`. **메뉴 이름만이면 늘 `null`** (be 판단: 앱에 없는 순서를 지어내지 않는다. AI가 내도 버린다). 2,000자를 넘으면 2,000자에서 자르고 `notes.stepsTruncated: true`. 앱은 `steps`가 있으면 폼에 "AI 초안" 알약을 붙인다(22.2). 글 안의 지시문은 다른 글처럼 자료로만 다룬다.
+- **만드는 법 (B-5, B2-37)**: `input.steps`. 글·링크에 조리 순서가 있으면 초안 AI가 번호 줄로 옮긴 글(원문 뜻 그대로, 분량 숫자는 원문 그대로라 2인분 글이면 순서 안의 분량은 2인분), 없으면 `null`. **메뉴 이름만이면 늘 `null`** (be 판단: 앱에 없는 순서를 지어내지 않는다. AI가 내도 버린다). 2,000자를 넘으면 2,000자에서 자르고 `notes.stepsTruncated: true`. 앱은 `steps`가 있으면 폼에 "AI 초안" 알약을 붙인다(화면 명세(v2) 4.9). 글 안의 지시문은 다른 글처럼 자료로만 다룬다.
 - **재료 이름 맞추기** (3·11번): 공백을 모두 빼고 소문자로 비교한다("현미 밥" = "현미밥"). 같은 재료가 두 번 나오면 분량을 더한다.
 - **인분** (B2-33 1·9번): AI는 원문 분량 그대로와 원문의 인분(`servings`)을 낸다. 서버가 나눈다. 2인분이면 분량을 절반으로(소수 둘째 자리) 나누고 `dividedToOne: true`. 원문에 인분이 없으면 `source: null`, 나누지 않는다(앱 안내 "몇 인분인지 알 수 없어 그대로 두었습니다"). 1인분이거나 메뉴 이름이면 `source: 1`, 안내 없음.
 - **같은 이름** (11번): 저장을 막지 않는다(레시피 이름은 DB에서 겹칠 수 있다). 앱이 "같은 이름의 레시피가 있습니다"를 보이고 사람이 정한다.

@@ -17,7 +17,7 @@ import {
 import { deactivate, keepOnly, SEED_POOL } from "./testing/seed-pool.ts";
 
 // B-10 규칙 6(가벼운 저녁)과 규칙끼리 충돌할 때의 동작.
-// 7번(docs/api.md에 우선순위가 적혀 있다)은 domain/api-doc.test.ts에 있다.
+// 7번(v1 docs/api.md, 지금 docs/archive/api.md에 우선순위가 적혀 있다)은 문서 검사였고 v1 문서를 archive로 옮기며 뺐다 (v2 회고 클린업).
 
 const LIGHT_DINNERS = ["닭가슴살 스테이크 + 밥", "대구 구이 + 밥"];
 

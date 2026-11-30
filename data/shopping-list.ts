@@ -162,7 +162,7 @@ function readCheckInput(input: unknown): SaveShoppingCheckInput | null {
  * - 그 주의 목록에 지금 없는 재료(외식 표시로 빠진 재료 등)여도 재료가 있으면 저장한다.
  *   목록은 식단에 있는 품목만 보이므로 화면에 나타나지 않고, 그 재료가 다시 식단에 들어오면 체크된 채로 보인다.
  * - 같은 값으로 다시 부르면 달라지는 것 없이 ok다.
- * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/api.md 6장, V5).
+ * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/archive/api.md 6장, V5).
  */
 export async function saveShoppingCheck(
   input: unknown,

@@ -66,7 +66,7 @@ function readInput(input: unknown): SetStapleIngredientInput | null {
  * - 이미 그 상태면(이미 상시 재고인 품목을 다시 추가, 상시 재고가 아닌 품목을 해제) 바뀌는 것 없이 ok다 (7번).
  *   상시 재고는 재료 줄의 참/거짓 칸이라 중복 행이 생길 수 없다.
  * - 없는 재료는 unknown_ingredient. 아무것도 바뀌지 않는다 (7번).
- * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/api.md 6장, V5).
+ * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/archive/api.md 6장, V5).
  */
 export async function setStapleIngredient(
   input: unknown,

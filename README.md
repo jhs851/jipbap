@@ -6,7 +6,7 @@
 - 어떻게 일하는지: [`TEAM.md`](TEAM.md)
 - 기술 스택과 그 이유: [`docs/stack.md`](docs/stack.md) (컨펌 기록은 11장)
 - 티켓과 인수 조건: [`docs/tickets.md`](docs/tickets.md)
-- be가 fe에게 주는 타입과 함수: [`docs/api.md`](docs/api.md)
+- be가 fe에게 주는 앱용 API: [`docs/api-v2.md`](docs/api-v2.md) (v1의 순수 함수·서버 함수 문서는 이력으로 [`docs/archive/api.md`](docs/archive/api.md))
 - DB 구조, 마이그레이션, 시드: [`db/README.md`](db/README.md)
 
 ## 이 저장소는 공개다
@@ -150,7 +150,7 @@ E2E 테스트는 **이 PC 안에서 도는 내장형 Postgres**(PGlite)를 쓴�
 - **접속되는지 확인하는 법**: 확장 E2E는 DB를 스스로 띄우므로 따로 확인할 것이 없다. 손으로 볼 때는 한 터미널에서 `pnpm e2e:db`를 실행해 `[성공] … 듣는 중`이 나오는지 보고, 다른 터미널에서 `pnpm e2e:db:reset`이 `[성공]`으로 끝나는지 본다. Supabase 프로젝트의 일시 정지는 E2E와 상관없다 (개발용 DB를 쓰는 `pnpm dev`에는 상관있다. 그쪽은 `pnpm db:check`로 본다).
 - **E2E는 한 번에 하나씩 돌린다.** 포트 하나를 쓰므로 앱 Maestro와 확장 E2E를 동시에 돌릴 수 없다(위 잠금이 막는다). 확장 E2E는 54329번 포트에 `pnpm e2e:db`를 따로 띄워 둔 채로는 시작되지 않는다. 끄고 돌린다.
 - 운영 Postgres와 완전히 같은 프로그램은 아니다. DB 구조 변경을 운영에 적용하기 전에 진짜 Supabase에서 돌려 보는 일은 개발용 프로젝트에서 한다 (`db/README.md`).
-- 테스트에서 "오늘"을 고정하는 법과 시작 상태(확정된 주, 외식이 있는 주)를 만드는 법은 [`docs/api.md`](docs/api.md) 15장에 있다.
+- 테스트에서 "오늘"을 고정하는 법과 시작 상태(확정된 주, 외식이 있는 주)를 만드는 법은 [`docs/archive/api.md`](docs/archive/api.md) 15장에 있다.
 
 초기화 명령이 엉뚱한 DB를 지우지 않게 막아 둔 것:
 
@@ -593,8 +593,8 @@ curl -s http://localhost:3000/robots.txt
 ```
 app/      운영 주소의 안내 한 장(app/page.tsx, design-v2 23장)과 404. v1 웹 화면과 서버 액션은 v2에서 걷어냈다(F2-30). app/api/(예약 작업 주소와 앱용 JSON API, docs/api-v2.md)는 be가 쓴다
 db/       DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. 설명은 db/README.md
-domain/   순수 함수와 타입. be가 쓴다 (값 종류, 식단 생성, 하루 판정, 교체 후보, 오늘과 보여줄 주, 화면용 주간 식단, 설정 입력 검증. 설명은 docs/api.md)
-data/     서버 전용 데이터 접근 함수. be가 쓴다 (설정, 오늘, 주간 식단 불러오기·새로 짜기·확정, 끼니 변경. 설명은 docs/api.md)
+domain/   순수 함수와 타입. be가 쓴다 (값 종류, 식단 생성, 하루 판정, 교체 후보, 오늘과 보여줄 주, 화면용 주간 식단, 설정 입력 검증. 설명은 docs/archive/api.md)
+data/     서버 전용 데이터 접근 함수. be가 쓴다 (설정, 오늘, 주간 식단 불러오기·새로 짜기·확정, 끼니 변경. 설명은 docs/archive/api.md)
 docs/     기획, 디자인, 스택, 결정 기록
 e2e/      앱 Maestro가 쓰는 시작 상태 준비(app-prepare/)와 가짜 AI 대본(ai-scripts/). v1 웹 Playwright 테스트는 걷어냈다(F2-30)
 ```

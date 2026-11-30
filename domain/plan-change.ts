@@ -1,6 +1,6 @@
 /**
  * 식단을 바꾸는 쓰기 함수(data/week-plan.ts, data/meal-change.ts)의 결과 타입.
- * 거절은 예외가 아니라 값으로 오고, 사유는 문구가 아니라 코드다 (docs/api.md 6장).
+ * 거절은 예외가 아니라 값으로 오고, 사유는 문구가 아니라 코드다 (docs/archive/api.md 6장).
  * 화면은 코드로 docs/design.md 2.6의 문구를 고른다. 표에 없는 코드는 "지금은 할 수 없는 동작입니다"로 보인다.
  */
 import type { DayVerdict } from "./day-verdict.ts";

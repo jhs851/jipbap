@@ -40,7 +40,7 @@ import { layoutWeek } from "./week-layout.ts";
 
 // B-24 규칙 9: 한 주 안에서 같은 메뉴는 점심·저녁을 합쳐 2번까지 (메뉴 이름 기준, 간식 제외).
 // 되도록 지키는 규칙이고 우선순위는 맨 마지막이다 (5 > 4 > 6 > 9). 교체 후보에는 적용하지 않는다.
-// 10번(docs/api.md에 적혀 있다)은 domain/api-doc.test.ts에 있다.
+// 10번(v1 docs/api.md, 지금 docs/archive/api.md에 적혀 있다)은 문서 검사였고 v1 문서를 archive로 옮기며 뺐다 (v2 회고 클린업).
 
 const DATES = weekDates(WEEK_START);
 const SUNDAY = DATES[6];

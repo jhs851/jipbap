@@ -1,5 +1,5 @@
 /**
- * 날짜 계산. 날짜는 어디서나 YYYY-MM-DD 문자열이다 (docs/api.md 2장).
+ * 날짜 계산. 날짜는 어디서나 YYYY-MM-DD 문자열이다 (docs/archive/api.md 2장).
  * 문자열을 UTC 자정으로만 바꿔 계산하고 다시 문자열로 돌려주므로, 실행하는 곳의 시간대에 영향받지 않는다.
  */
 import { WEEKDAYS, type Weekday } from "./settings.ts";
