@@ -6,7 +6,11 @@
         [
           {
             "name": "propose_mark_meal_out",
-            "input": { "date": "2026-12-09", "slot": "dinner", "kind": "eat_out" }
+            "input": {
+              "date": "2026-12-09",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
           },
           {
             "name": "propose_mark_meal_out",

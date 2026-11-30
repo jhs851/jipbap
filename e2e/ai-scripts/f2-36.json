@@ -7,7 +7,9 @@
         [
           {
             "name": "answer_question",
-            "input": { "text": "다음 주 식단을 읽었어요.\n단백질이 모자란 날을 확인하려면 식단 화면의 요일 줄을 보세요." }
+            "input": {
+              "text": "다음 주 식단을 읽었어요.\n단백질이 모자란 날을 확인하려면 식단 화면의 요일 줄을 보세요."
+            }
           }
         ]
       ]
@@ -18,7 +20,11 @@
         [
           {
             "name": "report_unhandled",
-            "input": { "reason": "unanswerable_question", "quote": "will it rain", "screen": null }
+            "input": {
+              "reason": "unanswerable_question",
+              "quote": "will it rain",
+              "screen": null
+            }
           }
         ]
       ]

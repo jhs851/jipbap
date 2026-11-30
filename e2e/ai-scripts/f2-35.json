@@ -40,7 +40,11 @@
         [
           {
             "name": "propose_set_recipe_active",
-            "input": { "recipeName": "제육볶음", "slot": null, "isActive": false }
+            "input": {
+              "recipeName": "제육볶음",
+              "slot": null,
+              "isActive": false
+            }
           }
         ],
         []

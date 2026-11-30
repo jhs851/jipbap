@@ -6,7 +6,11 @@
         [
           {
             "name": "propose_recipe_draft",
-            "input": { "source": "menu", "menu": "닭갈비", "otherRequests": false }
+            "input": {
+              "source": "menu",
+              "menu": "닭갈비",
+              "otherRequests": false
+            }
           }
         ]
       ]
@@ -22,9 +26,30 @@
         "mainProtein": "chicken",
         "servings": 1,
         "ingredients": [
-          { "name": "닭다리살", "amount": 200, "unit": "g", "category": "protein", "coupangQuery": "닭다리살 정육", "nutrition": { "kcal": 160, "proteinG": 18, "carbG": 0, "fatG": 9 } },
-          { "name": "현미밥", "amount": 1, "unit": "개", "category": "carb", "coupangQuery": "현미밥", "nutrition": null },
-          { "name": "고추장", "amount": null, "unit": null, "category": "veg_seasoning", "coupangQuery": "고추장", "nutrition": null }
+          {
+            "name": "닭다리살",
+            "amount": 200,
+            "unit": "g",
+            "category": "protein",
+            "coupangQuery": "닭다리살 정육",
+            "nutrition": { "kcal": 160, "proteinG": 18, "carbG": 0, "fatG": 9 }
+          },
+          {
+            "name": "현미밥",
+            "amount": 1,
+            "unit": "개",
+            "category": "carb",
+            "coupangQuery": "현미밥",
+            "nutrition": null
+          },
+          {
+            "name": "고추장",
+            "amount": null,
+            "unit": null,
+            "category": "veg_seasoning",
+            "coupangQuery": "고추장",
+            "nutrition": null
+          }
         ],
         "excludedIngredients": ["양배추"],
         "otherRequests": false
