@@ -5,10 +5,10 @@ import { font, size, space } from "../theme/tokens";
  * 글자 줄 높이에는 글자 배율을 곱한다.
  */
 export function daySummarySkeletonHeight(fontScale: number): number {
-  // 고른 하루 요약 두 줄: title3 줄 + 4 + subheadline 줄 (25 + 4 + 20 = 49)
+  // 고른 하루 요약 세 줄: title3 줄 + 4 + subheadline 줄 + 4 + subheadline 줄 (25 + 4 + 20 + 4 + 20 = 73, 13.9)
   return (
-    (font.title3.lineHeight + font.subheadline.lineHeight) * fontScale +
-    space.xxs
+    (font.title3.lineHeight + font.subheadline.lineHeight * 2) * fontScale +
+    space.xxs * 2
   );
 }
 

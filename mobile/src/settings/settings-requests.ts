@@ -6,6 +6,7 @@ import type {
   SettingsSuccess,
   StapleSettingsSuccess,
 } from "../../../domain/api-responses.ts";
+import type { SaveCarbFatStandardResult } from "../../../domain/carb-fat-standard.ts";
 import type { Settings, SettingsView } from "../../../domain/settings.ts";
 import type { SaveSettingsResult } from "../../../domain/settings-input.ts";
 import type {
@@ -54,6 +55,23 @@ export function saveSettings(input: {
   ApiResult<Success<SaveSettingsResult>, Refusal<SaveSettingsResult>>
 > {
   return requestApi("/api/settings", {
+    method: "PUT",
+    body: input,
+    rejectionReasons: ["invalid_input"],
+  });
+}
+
+/** 탄수화물·지방 참고값 저장 (`PUT /api/settings/nutrition-extra`, 13.5). 입력한 글자 그대로 보낸다 */
+export function saveCarbFatStandard(input: {
+  dailyCarbG: string;
+  dailyFatG: string;
+}): Promise<
+  ApiResult<
+    Success<SaveCarbFatStandardResult>,
+    Refusal<SaveCarbFatStandardResult>
+  >
+> {
+  return requestApi("/api/settings/nutrition-extra", {
     method: "PUT",
     body: input,
     rejectionReasons: ["invalid_input"],

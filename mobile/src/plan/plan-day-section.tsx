@@ -98,6 +98,7 @@ export function PlanDaySection({
         day={day}
         isToday={day.date === today}
         standard={view.standard}
+        carbFatStandard={view.carbFatStandard}
       />
       <View style={styles.meals}>
         <MealGroup

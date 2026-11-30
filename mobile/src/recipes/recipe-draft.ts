@@ -39,6 +39,9 @@ export type RecipeDraft = {
   mainProtein: MainProtein | "";
   kcal: string;
   proteinG: string;
+  /** 탄수화물·지방 g (13.4). 비어 있으면 "값 없음"으로 저장된다 (0과 다르다) */
+  carbG: string;
+  fatG: string;
   lines: LineDraft[];
 };
 
@@ -63,6 +66,8 @@ export function emptyDraft(): RecipeDraft {
     mainProtein: "",
     kcal: "",
     proteinG: "",
+    carbG: "",
+    fatG: "",
     lines: [emptyLine("line-0")],
   };
 }
@@ -75,6 +80,8 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
     mainProtein: recipe.mainProtein ?? "",
     kcal: String(recipe.kcal),
     proteinG: String(recipe.proteinG),
+    carbG: recipe.carbG === null ? "" : String(recipe.carbG),
+    fatG: recipe.fatG === null ? "" : String(recipe.fatG),
     lines: recipe.lines.map((line, index) => ({
       ...emptyLine(`line-${index}`),
       choice: String(line.ingredientId),
@@ -132,6 +139,9 @@ export function toFormInput(
     mainProtein: draft.slot === "snack" ? null : draft.mainProtein || null,
     kcal: draft.kcal,
     proteinG: draft.proteinG,
+    // 비우면 빈 글자로 보내 "값 없음"으로 저장한다 (api-v2 5.3. 생략하면 수정에서 지금 값이 남는다)
+    carbG: draft.carbG,
+    fatG: draft.fatG,
     ingredients: draft.lines.map((line) => toLineInput(line, ingredients)),
   };
 }

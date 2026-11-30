@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -17,6 +18,8 @@ type ReadableScrollProps = {
   /** 당겨서 다시 불러오기. 없으면 당길 수 없다 */
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** 화면이 직접 스크롤할 때 (설정의 맨 위 오류 칸으로, 5.3) */
+  scrollRef?: Ref<ScrollViewInstance>;
 };
 
 /**
@@ -29,6 +32,7 @@ export function ReadableScroll({
   children,
   onRefresh,
   refreshing = false,
+  scrollRef,
 }: ReadableScrollProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -41,6 +45,7 @@ export function ReadableScroll({
 
   return (
     <ScrollView
+      ref={scrollRef}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       // 키보드가 올라오면 그만큼 아래 여백을 늘려 고르고 있는 입력 칸이 가려지지 않게 스크롤된다 (설정)

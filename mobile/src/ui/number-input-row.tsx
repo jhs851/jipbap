@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -21,6 +21,10 @@ type NumberInputRowProps = {
   unit: string | null;
   /** 소수점이 있는 키패드 (분량만) */
   decimal?: boolean;
+  /** 빈 칸의 값 자리 안내 글자 (inkMuted). 탄수화물·지방의 `값 없음` (13.4) */
+  placeholder?: string;
+  /** 라벨 뒤 8에 붙는 표시 (탄수화물·지방의 추정 알약, 13.4) */
+  labelAccessory?: ReactNode;
   editable?: boolean;
   invalid?: boolean;
   testID?: string;
@@ -38,6 +42,8 @@ export function NumberInputRow({
   onChangeText,
   unit,
   decimal = false,
+  placeholder,
+  labelAccessory,
   editable = true,
   invalid = false,
   testID,
@@ -60,11 +66,14 @@ export function NumberInputRow({
       >
         {label}
       </Text>
+      {labelAccessory}
       <TextInput
         ref={input}
         accessibilityLabel={accessibilityLabel ?? label}
         value={value}
         onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.inkMuted}
         keyboardType={decimal ? "decimal-pad" : "number-pad"}
         // 숫자 키패드에는 닫는 키가 없어 키보드 위에 완료 막대를 둔다 (1.7). iOS가 칸마다 그리는 기본 막대(UIToolbar)다.
         // 공용 InputAccessoryView 하나를 nativeID로 여러 칸에 붙이는 방식은 Fabric에서 처음 찾은 칸 하나에만 붙어 쓰지 않는다.

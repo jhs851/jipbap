@@ -3,6 +3,7 @@
  * 재료 줄의 오류는 줄 번호 대신 줄의 고정 이름(key)에 붙인다 (다음 저장 전에 줄을 지우거나 더해도 문구가 엉뚱한 줄로 가지 않게).
  */
 import type {
+  CarbFatField,
   RecipeErrorCode,
   RecipeField,
   RecipeInputRefusal,
@@ -62,7 +63,19 @@ const LINE_MESSAGES: Record<RecipeLineField, Messages> = {
   coupangQuery: {},
 };
 
-export type FieldMessages = Partial<Record<RecipeField, string>>;
+/** 탄수화물·지방 칸의 거절 문구 (13.4) */
+const CARB_FAT_MESSAGES: Record<CarbFatField, Messages> = {
+  carbG: {
+    not_integer: "탄수화물은 소수 없이 숫자로 입력해 주세요.",
+    out_of_range: "탄수화물은 0 이상으로 입력해 주세요.",
+  },
+  fatG: {
+    not_integer: "지방은 소수 없이 숫자로 입력해 주세요.",
+    out_of_range: "지방은 0 이상으로 입력해 주세요.",
+  },
+};
+
+export type FieldMessages = Partial<Record<RecipeField | CarbFatField, string>>;
 export type LineMessages = Partial<Record<RecipeLineField, string>>;
 
 export type RecipeFormErrors = {
@@ -81,6 +94,9 @@ export function toFormErrors(
   for (const { field, code } of refusal.errors) {
     fields[field] = FIELD_MESSAGES[field][code] ?? UNKNOWN_CODE;
   }
+  for (const { field, code } of refusal.carbFatErrors) {
+    fields[field] = CARB_FAT_MESSAGES[field][code] ?? UNKNOWN_CODE;
+  }
   const byLine: Record<string, LineMessages> = {};
   for (const { line, field, code } of refusal.lineErrors) {
     const key = lines[line]?.key;
@@ -95,25 +111,45 @@ export function toFormErrors(
 
 /** 폼 맨 위의 실패 알림 (4.5) */
 export function invalidNotice(refusal: RecipeInputRefusal): string {
-  const count = refusal.errors.length + refusal.lineErrors.length;
+  const count =
+    refusal.errors.length +
+    refusal.carbFatErrors.length +
+    refusal.lineErrors.length;
   return `입력을 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`;
 }
 
-/** 화면 위에서 아래 순서의 맨 위 오류 자리 (스크롤·포커스 대상). 레시피 항목 → 재료 0개 → 재료 줄 */
+/** 항목이 놓인 묶음 (폼이 묶음마다 위치를 알린다, 15.1의 순서) */
+const SECTION_OF: Record<RecipeField | CarbFatField, string> = {
+  slot: "slot",
+  name: "recipe",
+  mainProtein: "recipe",
+  kcal: "nutrition",
+  proteinG: "nutrition",
+  carbG: "nutrition",
+  fatG: "nutrition",
+  ingredients: "ingredients",
+};
+
+/**
+ * 화면 위에서 아래 순서의 맨 위 오류가 있는 묶음 (스크롤 대상). 슬롯 → 레시피(이름·주 단백질) → 영양(칼로리·단백질·
+ * 탄수화물·지방, 15.1) → 재료 0개 → 재료 줄(줄의 key)
+ */
 export function firstErrorKey(
   errors: RecipeFormErrors,
   lines: readonly LineDraft[],
 ): string | null {
-  const order: RecipeField[] = [
+  const order: (RecipeField | CarbFatField)[] = [
     "slot",
     "name",
     "mainProtein",
     "kcal",
     "proteinG",
+    "carbG",
+    "fatG",
     "ingredients",
   ];
   const field = order.find((name) => errors.fields[name] !== undefined);
-  if (field !== undefined) return field;
+  if (field !== undefined) return SECTION_OF[field];
   const line = lines.find(
     (candidate) => errors.lines[candidate.key] !== undefined,
   );

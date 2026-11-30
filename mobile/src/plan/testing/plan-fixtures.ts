@@ -45,6 +45,8 @@ export type DaySpec = {
   dinner?: MealSpec;
   verdict?: Partial<DayVerdict>;
   candidates?: Partial<Record<Slot, readonly CandidateSpec[]>>;
+  /** 하루 탄수·지방 합계 (서버 값, 13.2). 없으면 값 없음 */
+  carbFat?: { carbG: number | null; fatG: number | null; estimated: boolean };
 };
 
 /** 적지 않은 칸의 메뉴 (가짜 서버의 평가 저장도 이 값을 쓴다) */
@@ -54,7 +56,7 @@ export const DEFAULT_MEALS: Record<Slot, MealSpec> = {
   dinner: { name: "돼지 목살 구이 + 밥", kcal: 695, proteinG: 58 },
 };
 
-/** 탄수·지방(A4, B2-10·11). F2-03 화면은 쓰지 않으므로 값 없음으로 둔다. */
+/** 탄수·지방(A4, B2-10·11)을 적지 않은 칸·날은 값 없음으로 둔다. */
 const NO_CARB_FAT = { carbG: null, fatG: null, estimated: false } as const;
 
 /**
@@ -186,7 +188,7 @@ function dayOf(
       ...spec.verdict,
     },
     meals,
-    carbFat: NO_CARB_FAT,
+    carbFat: spec.carbFat ?? NO_CARB_FAT,
   };
 }
 
@@ -211,6 +213,7 @@ export function makeWeekPlanView(
   today: string,
   spec: WeekSpec,
   standard = { dailyKcal: 1800, dailyProteinG: 165 },
+  carbFatStandard = { dailyCarbG: 150, dailyFatG: 50 },
 ): WeekPlanView {
   const period = periodOf(weekStart, today);
   const header = {
@@ -219,7 +222,7 @@ export function makeWeekPlanView(
     period,
     weeksFromToday: weeksBetween(weekStart, today),
     standard,
-    carbFatStandard: { dailyCarbG: 150, dailyFatG: 50 },
+    carbFatStandard,
   };
   if (spec === null) return { ...header, plan: null };
   return {

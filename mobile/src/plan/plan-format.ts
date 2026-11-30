@@ -97,6 +97,31 @@ export function formatStandard(dailyKcal: number, dailyProteinG: number) {
   return `기준 ${formatKcal(dailyKcal)} · ${formatNumber(dailyProteinG)} g`;
 }
 
+/** 탄수·지방 한 값: `탄수 168 g` / 모르면 `탄수 값 없음` (13.1, Q41) */
+function formatGrams(name: string, grams: number | null): string {
+  return grams === null
+    ? `${name} 값 없음`
+    : `${name} ${formatNumber(grams)} g`;
+}
+
+/** 탄수·지방 줄: `탄수 168 g · 지방 61 g` (13.2, 13.3). 둘 다 없으면 bothMissing 글자 */
+export function formatCarbFat(
+  carbG: number | null,
+  fatG: number | null,
+  bothMissing: string,
+): string {
+  if (carbG === null && fatG === null) return bothMissing;
+  return `${formatGrams("탄수", carbG)} · ${formatGrams("지방", fatG)}`;
+}
+
+/** 설정의 탄수·지방 참고값: `참고 150 g · 50 g` (13.2) */
+export function formatCarbFatReference(dailyCarbG: number, dailyFatG: number) {
+  return `참고 ${formatNumber(dailyCarbG)} g · ${formatNumber(dailyFatG)} g`;
+}
+
+/** "추정" 알약의 VoiceOver 글자 (13.1) */
+export const ESTIMATED_READER = "추정값";
+
 /** 화면의 가운뎃점을 VoiceOver 이름에서는 쉼표로 바꾼다 (1.13). */
 export function forReader(text: string): string {
   return text.replaceAll(" · ", ", ").replaceAll("·", ", ");

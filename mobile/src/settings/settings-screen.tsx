@@ -1,7 +1,14 @@
 import { useFocusEffect } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import { REFRESH_FAILED } from "../plan/plan-messages";
+import { scrollContentYBelowHeader } from "../plan/plan-scroll";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
@@ -24,6 +31,10 @@ export function SettingsScreen() {
   const [visit, setVisit] = useState(0);
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const firstFocus = useRef(true);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const headerHeight = useHeaderHeight();
+  // 안쪽(저장 단추가 맡는 부분)이 스크롤 내용 맨 위에서 떨어진 거리 (알림 줄이 위에 있으면 그만큼)
+  const formTop = useRef(0);
   const queries = useRef({ settings, staples });
   queries.current = { settings, staples };
 
@@ -76,7 +87,7 @@ export function SettingsScreen() {
     (staples.isError && staples.errorUpdatedAt > dismissedErrorAt);
 
   return (
-    <ReadableScroll testID="settings-screen">
+    <ReadableScroll testID="settings-screen" scrollRef={scrollRef}>
       {refreshFailed && (
         <View style={styles.notice}>
           <NoticeLine
@@ -86,8 +97,25 @@ export function SettingsScreen() {
           />
         </View>
       )}
-      <View key={visit}>
-        <SettingsForm settings={settings.data} />
+      <View
+        key={visit}
+        onLayout={(event) => {
+          formTop.current = event.nativeEvent.layout.y;
+        }}
+      >
+        <SettingsForm
+          settings={settings.data}
+          onScrollTo={(y) =>
+            // 오류 칸의 묶음이 내비게이션 막대 바로 아래 + 8에 오게 (5.3)
+            scrollContentYBelowHeader(
+              scrollRef.current,
+              formTop.current + y,
+              headerHeight,
+              space.xs,
+              true,
+            )
+          }
+        />
         <StapleGroup view={staples.data} />
         <NotificationGroup />
       </View>

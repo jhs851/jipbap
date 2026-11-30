@@ -118,6 +118,14 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   }, [leaving]);
 
   const dirty = draft !== null && JSON.stringify(draft) !== initial;
+  // 추정 표시는 탄수화물·지방이 불러온 값 그대로일 때만 (하나라도 달라지면 바로 사라지고, 되돌리면 다시 보인다. 13.4)
+  const loaded = edit === undefined || edit === null ? null : edit.recipe;
+  const carbFatEstimated =
+    loaded !== null &&
+    draft !== null &&
+    loaded.carbFatEstimated &&
+    draft.carbG === (loaded.carbG === null ? "" : String(loaded.carbG)) &&
+    draft.fatG === (loaded.fatG === null ? "" : String(loaded.fatG));
   usePreventRemove(
     (dirty || saving || activeBusy) && !leaving && !discarding,
     ({ repeat }) => {
@@ -291,6 +299,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
             setScrollTarget(key);
           }}
           onSectionLayout={(key, y) => sectionY.current.set(key, y)}
+          carbFatEstimated={carbFatEstimated}
           notice={
             notice === null ? null : (
               <View style={styles.notice}>

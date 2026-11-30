@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "expo-router/testing-library";
+import { AccessibilityInfo } from "react-native";
 import {
   createFakeServer,
   type FakeServer,
@@ -482,5 +483,117 @@ describe("F2-12 공통 조건: 빠르게 두 번 누름", () => {
     expect(
       server.calls.filter((call) => call === "PUT /api/staples/6"),
     ).toHaveLength(1);
+  });
+});
+
+describe("F2-20 4번 탄수화물·지방 참고값 (design-v2 13.5, 13.7)", () => {
+  const carb = () => screen.getByLabelText("탄수화물");
+
+  it("150·50이 보이고, 140으로 저장하면 그 묶음의 API만 부른다. 다시 나타나도 140", async () => {
+    useServer();
+    await openSettings();
+    expect(carb()).toHaveDisplayValue("150");
+    expect(screen.getByLabelText("지방")).toHaveDisplayValue("50");
+    expect(
+      screen.getByText(
+        "식단 화면에 참고로 보입니다. 기준 충족 판정과 식단 짜기에는 쓰지 않습니다.",
+      ),
+    ).toBeOnTheScreen();
+
+    await fireEvent.changeText(carb(), "140");
+    await save();
+
+    await screen.findByText("저장했습니다.");
+    expect(server.savedCarbFatBodies).toEqual([
+      { dailyCarbG: "140", dailyFatG: "50" },
+    ]);
+    expect(server.savedSettingsBodies).toEqual([]);
+    expect(server.settings.dailyCarbG).toBe(140);
+
+    await act(async () => router.navigate("/recipes"));
+    await act(async () => router.navigate("/settings"));
+    await waitFor(() => expect(carb()).toHaveDisplayValue("140"));
+  });
+
+  it.each([
+    ["29", "탄수화물 참고값은 30~800 g 사이로 입력해 주세요."],
+    ["801", "탄수화물 참고값은 30~800 g 사이로 입력해 주세요."],
+    ["", "탄수화물 참고값을 입력해 주세요."],
+  ])("탄수화물 %s는 거절되고 칸 아래 문구", async (value, message) => {
+    useServer();
+    await openSettings();
+    await fireEvent.changeText(carb(), value);
+    await save();
+
+    await screen.findByText(message);
+    expect(screen.getByText("입력을 확인해 주세요.")).toBeOnTheScreen();
+    expect(server.settings.dailyCarbG).toBe(150);
+  });
+
+  it.each([
+    ["30", 30],
+    ["800", 800],
+  ])("경계 탄수화물 %s는 저장된다", async (value, saved) => {
+    useServer();
+    await openSettings();
+    await fireEvent.changeText(carb(), value);
+    await save();
+
+    await screen.findByText("저장했습니다.");
+    expect(server.settings.dailyCarbG).toBe(saved);
+  });
+
+  it("두 묶음을 함께 저장하는데 하나만 성공하면: 성공한 칼로리는 저장한 값이 되고, 다시 누르면 남은 묶음만 보낸다", async () => {
+    useServer();
+    await openSettings();
+    server.failCarbFatWrite = true;
+    await fireEvent.changeText(kcal(), "2000");
+    await fireEvent.changeText(carb(), "140");
+
+    await save();
+
+    await screen.findByText("저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    expect(server.settings.dailyKcal).toBe(2000);
+    expect(carb()).toHaveDisplayValue("140");
+
+    server.failCarbFatWrite = false;
+    await save();
+
+    await screen.findByText("저장했습니다.");
+    expect(server.savedSettingsBodies).toHaveLength(1);
+    expect(server.savedCarbFatBodies).toHaveLength(2);
+    expect(server.settings.dailyCarbG).toBe(140);
+  });
+
+  it("거절과 예상 못 한 오류가 함께면 거절 문구(입력을 확인해 주세요)가 단추 아래에 나온다", async () => {
+    useServer();
+    await openSettings();
+    server.failCarbFatWrite = true;
+    await fireEvent.changeText(kcal(), "999");
+    await fireEvent.changeText(carb(), "140");
+
+    await save();
+
+    await screen.findByText("입력을 확인해 주세요.");
+    expect(screen.getByText(KCAL_RANGE)).toBeOnTheScreen();
+  });
+});
+
+describe("design-v2 5.3 입력 거절 때 맨 위 오류 칸으로", () => {
+  it("VoiceOver 포커스가 맨 위 오류 칸의 문구로 간다", async () => {
+    const focusSpy = jest
+      .spyOn(AccessibilityInfo, "sendAccessibilityEvent")
+      .mockImplementation(() => {});
+    useServer();
+    await openSettings();
+    await fireEvent.changeText(kcal(), "999");
+    await fireEvent.changeText(protein(), "29");
+
+    await save();
+
+    await screen.findByText(KCAL_RANGE);
+    expect(focusSpy).toHaveBeenCalledWith(expect.anything(), "focus");
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    focusSpy.mockRestore();
   });
 });

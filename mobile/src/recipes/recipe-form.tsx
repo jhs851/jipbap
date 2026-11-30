@@ -16,7 +16,6 @@ import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormFieldError } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
-import { NumberInputRow } from "../ui/number-input-row";
 import { SegmentedChoice } from "../ui/segmented-choice";
 import { SelectRow } from "../ui/select-row";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -29,6 +28,7 @@ import {
   MAIN_PROTEIN_LABELS,
   SLOT_LABELS,
 } from "./recipe-format";
+import { RecipeNutritionGroup } from "./recipe-nutrition-group";
 
 type RecipeFormProps = {
   mode: "add" | "edit";
@@ -40,13 +40,16 @@ type RecipeFormProps = {
   onAddLine: () => void;
   /** 덩어리마다 위치(내용 맨 위에서 잰 y)를 알린다. 오류 칸·새 재료 묶음으로 스크롤하는 데 쓴다 */
   onSectionLayout: (key: string, y: number) => void;
+  /** 탄수화물·지방 추정 표시를 보일지 (수정 폼, 불러온 값 그대로일 때만. 13.4) */
+  carbFatEstimated: boolean;
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
   activeGroup: ReactNode;
   notice: ReactNode;
 };
 
 /**
- * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4): 알림 줄 → 슬롯 → 레시피 → 재료 묶음들 → 재료 추가 → (수정) 식단에 쓰기.
+ * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4, 15.1): 알림 줄 → 슬롯 → 레시피(이름·주 단백질) → 영양 →
+ * 재료 묶음들 → 재료 추가 → (수정) 식단에 쓰기.
  */
 export function RecipeForm({
   mode,
@@ -57,6 +60,7 @@ export function RecipeForm({
   onChange,
   onAddLine,
   onSectionLayout,
+  carbFatEstimated,
   activeGroup,
   notice,
 }: RecipeFormProps) {
@@ -146,29 +150,17 @@ export function RecipeForm({
           {errors.fields.mainProtein !== undefined && (
             <FormFieldError message={errors.fields.mainProtein} />
           )}
-          <NumberInputRow
-            label="칼로리"
-            value={draft.kcal}
-            onChangeText={(kcal) => set({ kcal })}
-            unit="kcal"
-            editable={!disabled}
-            invalid={errors.fields.kcal !== undefined}
-          />
-          {errors.fields.kcal !== undefined && (
-            <FormFieldError message={errors.fields.kcal} />
-          )}
-          <NumberInputRow
-            label="단백질"
-            value={draft.proteinG}
-            onChangeText={(proteinG) => set({ proteinG })}
-            unit="g"
-            editable={!disabled}
-            invalid={errors.fields.proteinG !== undefined}
-          />
-          {errors.fields.proteinG !== undefined && (
-            <FormFieldError message={errors.fields.proteinG} />
-          )}
         </FormGroup>
+      </View>
+
+      <View onLayout={layout("nutrition")}>
+        <RecipeNutritionGroup
+          draft={draft}
+          errors={errors.fields}
+          disabled={disabled}
+          estimated={carbFatEstimated}
+          onChange={set}
+        />
       </View>
 
       <Text

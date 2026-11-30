@@ -1,44 +1,124 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import type { SettingsView } from "../../../domain/settings.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic, space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
+import { CarbFatGroup } from "./carb-fat-group";
 import { CheatGroup } from "./cheat-group";
 import { NutritionGroup } from "./nutrition-group";
 import {
   draftFromSettings,
+  FIELD_ORDER,
+  groupChanged,
+  type SaveGroup,
   type SettingsDraft,
+  type SettingsErrorField,
   type SettingsErrors,
   sameDraft,
+  withGroup,
 } from "./settings-draft";
 import { SettingsGuide } from "./settings-guide";
 import { INVALID, SAVED } from "./settings-messages";
-import { SETTINGS_QUERY_KEY, saveSettings } from "./settings-requests";
+import {
+  SETTINGS_QUERY_KEY,
+  saveCarbFatStandard,
+  saveSettings,
+} from "./settings-requests";
 
 type SettingsFormProps = {
   settings: SettingsView;
+  /** 맨 위 오류 칸이 보이게 스크롤한다 (이 부품 맨 위에서 잰 y, 5.3) */
+  onScrollTo: (y: number) => void;
 };
 
 type Notice = { kind: "done" | "failure"; text: string };
 
+/** 묶음 하나의 저장 결과 */
+type GroupOutcome =
+  | { group: SaveGroup; kind: "saved"; settings: Partial<SettingsView> }
+  | {
+      group: SaveGroup;
+      kind: "rejected";
+      errors: { field: SettingsErrorField; code: string }[];
+    }
+  | { group: SaveGroup; kind: "unexpected" };
+
 const SETTINGS_WRITE_KEY = ["settings-write"] as const;
+const ALL_GROUPS: readonly SaveGroup[] = ["standard", "carbFat"];
+
+/** 칸이 놓인 묶음 (스크롤 자리) */
+const SECTION_OF: Record<
+  SettingsErrorField,
+  "nutrition" | "carbFat" | "cheat"
+> = {
+  dailyKcal: "nutrition",
+  dailyProteinG: "nutrition",
+  dailyCarbG: "carbFat",
+  dailyFatG: "carbFat",
+  cheatWeekday: "cheat",
+  cheatSlot: "cheat",
+};
+
+async function saveGroup(
+  group: SaveGroup,
+  draft: SettingsDraft,
+): Promise<GroupOutcome> {
+  if (group === "standard") {
+    const { dailyKcal, dailyProteinG, cheatWeekday, cheatSlot } = draft;
+    const outcome = await saveSettings({
+      dailyKcal,
+      dailyProteinG,
+      cheatWeekday,
+      cheatSlot,
+    });
+    if (outcome.kind === "success") {
+      return { group, kind: "saved", settings: outcome.body.settings };
+    }
+    return outcome.kind === "rejected"
+      ? { group, kind: "rejected", errors: outcome.body.errors }
+      : { group, kind: "unexpected" };
+  }
+  const { dailyCarbG, dailyFatG } = draft;
+  const outcome = await saveCarbFatStandard({ dailyCarbG, dailyFatG });
+  if (outcome.kind === "success") {
+    return {
+      group,
+      kind: "saved",
+      settings: {
+        dailyCarbG: outcome.body.dailyCarbG,
+        dailyFatG: outcome.body.dailyFatG,
+      },
+    };
+  }
+  return outcome.kind === "rejected"
+    ? { group, kind: "rejected", errors: outcome.body.errors }
+    : { group, kind: "unexpected" };
+}
 
 /**
- * 설정의 저장 단추가 맡는 부분 (docs/design-v2.md 5.1~5.3, 13.7): 하루 영양 기준, 치팅밀, 안내 상자, 저장 단추와 그 알림 줄.
- * - 저장 단추를 눌러야 저장된다. 바뀐 것이 없으면 요청 없이 완료로 본다 (13.7).
+ * 설정의 저장 단추가 맡는 부분 (docs/design-v2.md 5.1~5.3, 13.5, 13.7): 하루 영양 기준, 탄수화물·지방 참고값, 치팅밀,
+ * 안내 상자, 저장 단추와 그 알림 줄.
+ * - 저장 단추를 눌러야 저장된다. 바뀐 묶음의 API만 부르고(여럿이면 함께), 바뀐 것이 없으면 요청 없이 완료로 본다 (13.7).
+ * - 일부만 성공하면 성공한 묶음은 "저장한 값"이 되고, 실패한 묶음의 입력은 남는다. 다시 누르면 남은 묶음만 보낸다.
+ * - 입력이 거절되면 맨 위 오류 칸이 보이게 스크롤하고 VoiceOver 포커스를 그 칸의 오류 줄로 옮긴다 (5.3).
  * - 저장하는 동안에도 칸은 고칠 수 있고 저장 단추만 누를 수 없다 (5.3).
  * - 다시 읽은 서버 값은 입력 중인 칸(저장하지 않은 값)이 없을 때만 칸에 넣는다 (5.1).
  * - 화면을 떠날 때 입력을 되돌리는 일은 화면(settings-screen)이 이 부품을 새로 그려서 한다 (5.3).
  */
-export function SettingsForm({ settings }: SettingsFormProps) {
+export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
   const queryClient = useQueryClient();
   const [baseline, setBaseline] = useState(() => draftFromSettings(settings));
   const [draft, setDraft] = useState(baseline);
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [focus, setFocus] = useState<{
+    field: SettingsErrorField;
+    token: number;
+  } | null>(null);
+  const sectionY = useRef(new Map<string, number>());
   const dirty = !sameDraft(draft, baseline);
 
   // 다시 나타나 서버 값을 다시 읽었을 때: 입력 중이 아니면 새 값으로 (5.1). 렌더 중에 맞춘다 (React 문서의 "prop이 바뀔 때 state 맞추기")
@@ -60,36 +140,73 @@ export function SettingsForm({ settings }: SettingsFormProps) {
 
   const write = useMutation({
     mutationKey: SETTINGS_WRITE_KEY,
-    mutationFn: saveSettings,
-    onSuccess: (outcome, sent) => {
-      if (outcome.kind === "success") {
-        const saved = outcome.body.settings;
-        const next = draftFromSettings(saved);
-        setBaseline(next);
-        // 저장하는 동안 더 고친 칸이 있으면 그 입력은 남긴다
-        setDraft((current) => (sameDraft(current, sent) ? next : current));
-        setErrors({});
+    mutationFn: (sent: SettingsDraft) =>
+      Promise.all(
+        ALL_GROUPS.filter((group) => groupChanged(group, sent, baseline)).map(
+          (group) => saveGroup(group, sent),
+        ),
+      ),
+    onSuccess: (outcomes, sent) => {
+      const saved = outcomes.flatMap((outcome) =>
+        outcome.kind === "saved" ? [outcome] : [],
+      );
+      if (saved.length > 0) {
+        const merged = Object.assign(
+          {},
+          ...saved.map((outcome) => outcome.settings),
+        ) as Partial<SettingsView>;
         queryClient.setQueryData<SettingsView>(SETTINGS_QUERY_KEY, (current) =>
-          current === undefined ? current : { ...current, ...saved },
+          current === undefined ? current : { ...current, ...merged },
         );
-        // 하루 합계의 상태 표시는 바뀐 기준으로 바로 다시 판정된다 (안내 상자)
-        queryClient.invalidateQueries({ queryKey: ["week-plan"] });
-        setNotice({ kind: "done", text: SAVED });
-        haptic.success();
-        return;
-      }
-      if (outcome.kind === "rejected") {
-        setErrors(
-          Object.fromEntries(
-            outcome.body.errors.map((error) => [error.field, error.code]),
+        const normalized = { ...draftFromSettings({ ...settings, ...merged }) };
+        // 성공한 묶음은 "저장한 값"이 된다. 저장하는 동안 그 묶음을 더 고쳤으면 입력은 남긴다
+        setBaseline((current) =>
+          saved.reduce(
+            (next, outcome) => withGroup(next, normalized, outcome.group),
+            current,
           ),
         );
-        setNotice({ kind: "failure", text: INVALID });
-      } else {
-        setErrors({});
-        setNotice({ kind: "failure", text: SAVE_FAILED });
+        setDraft((current) =>
+          saved.reduce(
+            (next, outcome) =>
+              groupChanged(outcome.group, current, sent)
+                ? next
+                : withGroup(next, normalized, outcome.group),
+            current,
+          ),
+        );
+        // 하루 합계의 상태 표시·참고값은 바뀐 기준으로 바로 다시 판정된다 (안내 상자, 13.5)
+        queryClient.invalidateQueries({ queryKey: ["week-plan"] });
       }
-      haptic.error();
+      const nextErrors: SettingsErrors = {};
+      for (const outcome of outcomes) {
+        if (outcome.kind !== "rejected") continue;
+        for (const { field, code } of outcome.errors) {
+          Object.assign(nextErrors, { [field]: code });
+        }
+      }
+      setErrors(nextErrors);
+      if (outcomes.some((outcome) => outcome.kind === "rejected")) {
+        setNotice({ kind: "failure", text: INVALID });
+        const first = FIELD_ORDER.find((field) => nextErrors[field]);
+        if (first !== undefined) {
+          setFocus((current) => ({
+            field: first,
+            token: (current?.token ?? 0) + 1,
+          }));
+          const y = sectionY.current.get(SECTION_OF[first]);
+          if (y !== undefined) onScrollTo(y);
+        }
+        haptic.error();
+        return;
+      }
+      if (outcomes.some((outcome) => outcome.kind === "unexpected")) {
+        setNotice({ kind: "failure", text: SAVE_FAILED });
+        haptic.error();
+        return;
+      }
+      setNotice({ kind: "done", text: SAVED });
+      haptic.success();
     },
   });
 
@@ -106,10 +223,35 @@ export function SettingsForm({ settings }: SettingsFormProps) {
     haptic.success();
   }
 
+  const layout = (key: string) => (event: LayoutChangeEvent) =>
+    sectionY.current.set(key, event.nativeEvent.layout.y);
+
   return (
     <>
-      <NutritionGroup draft={draft} errors={errors} onChange={change} />
-      <CheatGroup draft={draft} errors={errors} onChange={change} />
+      <View onLayout={layout("nutrition")}>
+        <NutritionGroup
+          draft={draft}
+          errors={errors}
+          focus={focus}
+          onChange={change}
+        />
+      </View>
+      <View onLayout={layout("carbFat")}>
+        <CarbFatGroup
+          draft={draft}
+          errors={errors}
+          focus={focus}
+          onChange={change}
+        />
+      </View>
+      <View onLayout={layout("cheat")}>
+        <CheatGroup
+          draft={draft}
+          errors={errors}
+          focus={focus}
+          onChange={change}
+        />
+      </View>
       <SettingsGuide />
       <View style={styles.save}>
         <PrimaryButton

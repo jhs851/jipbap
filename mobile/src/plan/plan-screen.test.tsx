@@ -169,7 +169,7 @@ describe("F2-03 1번 (v1 F-02 2번) 하루 합계와 상태 글자", () => {
       within(summary).getByText("기준 1,800 kcal · 165 g"),
     ).toBeOnTheScreen();
     expect(summary.props.accessibilityLabel).toBe(
-      "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g",
+      "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g, 탄수 값 없음, 지방 값 없음, 참고 150 g, 50 g",
     );
   });
 });
@@ -784,5 +784,65 @@ describe("F2-03 8번 (구현 뒤 추가된 조건) 가장 긴 메뉴 이름과 �
     for (const name of names) {
       expect(name.props.numberOfLines).toBeUndefined();
     }
+  });
+});
+
+describe("F2-20 1·2·4·5·7번 고른 하루의 탄수·지방 (design-v2 13.2)", () => {
+  it("셋째 줄에 탄수·지방과 추정 알약, 오른쪽에 참고값. 상태 문구는 칼로리·단백질로만 정해진 그대로", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = {
+      status: "draft",
+      days: { 0: { carbFat: { carbG: 168, fatG: 61, estimated: true } } },
+    };
+    await openApp();
+    await fireEvent.press(dayCell("월 30"));
+
+    const summary = screen.getByTestId("day-summary");
+    expect(
+      within(summary).getByText("탄수 168 g · 지방 61 g"),
+    ).toBeOnTheScreen();
+    expect(within(summary).getByText("추정")).toBeOnTheScreen();
+    expect(within(summary).getByText("참고 150 g · 50 g")).toBeOnTheScreen();
+    expect(within(summary).getByText("✓ 기준 충족")).toBeOnTheScreen();
+    expect(summary.props.accessibilityLabel).toBe(
+      "월 11.30, 1,685 kcal, 단백질 161 g, 기준 충족, 기준 1,800 kcal, 165 g, 탄수 168 g, 지방 61 g, 추정값, 참고 150 g, 50 g",
+    );
+  });
+
+  it("값이 없는 영양소만 값 없음, 0은 0 g, 판정 제외인 날은 참고값이 없다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = {
+      status: "draft",
+      days: {
+        0: { carbFat: { carbG: null, fatG: 61, estimated: false } },
+        1: {
+          lunch: "eat_out",
+          snack: "skip",
+          dinner: "cheat",
+          carbFat: { carbG: 0, fatG: 0, estimated: false },
+        },
+      },
+    };
+    await openApp();
+
+    await fireEvent.press(dayCell("월 30"));
+    expect(screen.getByText("탄수 값 없음 · 지방 61 g")).toBeOnTheScreen();
+    expect(screen.queryByText("추정")).toBeNull();
+
+    await fireEvent.press(dayCell("화 1"));
+    const summary = screen.getByTestId("day-summary");
+    expect(within(summary).getByText("탄수 0 g · 지방 0 g")).toBeOnTheScreen();
+    expect(within(summary).queryByText(/^참고/)).toBeNull();
+  });
+
+  it("설정의 탄수 참고값이 140이면 참고 140 g으로 보인다 (서버가 주는 지금 참고값)", async () => {
+    useServer("2026-12-02");
+    server.settings = { ...server.settings, dailyCarbG: 140 };
+    server.weeks["2026-11-30"] = { status: "draft" };
+    await openApp();
+
+    expect(
+      within(screen.getByTestId("day-summary")).getByText("참고 140 g · 50 g"),
+    ).toBeOnTheScreen();
   });
 });

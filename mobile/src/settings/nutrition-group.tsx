@@ -1,12 +1,18 @@
 import { FormFieldError } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
 import { NumberInputRow } from "../ui/number-input-row";
-import type { SettingsDraft, SettingsErrors } from "./settings-draft";
+import type {
+  SettingsDraft,
+  SettingsErrorField,
+  SettingsErrors,
+} from "./settings-draft";
 import { fieldErrorText, STANDARD_FOOTER } from "./settings-messages";
 
 type NutritionGroupProps = {
   draft: SettingsDraft;
   errors: SettingsErrors;
+  /** 맨 위 오류 칸과 저장 횟수 (그 칸의 오류 줄로 VoiceOver 포커스, 5.3) */
+  focus: { field: SettingsErrorField; token: number } | null;
   onChange: (patch: Partial<SettingsDraft>) => void;
 };
 
@@ -14,6 +20,7 @@ type NutritionGroupProps = {
 export function NutritionGroup({
   draft,
   errors,
+  focus,
   onChange,
 }: NutritionGroupProps) {
   return (
@@ -29,6 +36,7 @@ export function NutritionGroup({
       {errors.dailyKcal !== undefined && (
         <FormFieldError
           message={fieldErrorText("dailyKcal", errors.dailyKcal)}
+          focusToken={focus?.field === "dailyKcal" ? focus.token : undefined}
         />
       )}
       <NumberInputRow
@@ -42,6 +50,9 @@ export function NutritionGroup({
       {errors.dailyProteinG !== undefined && (
         <FormFieldError
           message={fieldErrorText("dailyProteinG", errors.dailyProteinG)}
+          focusToken={
+            focus?.field === "dailyProteinG" ? focus.token : undefined
+          }
         />
       )}
     </FormGroup>

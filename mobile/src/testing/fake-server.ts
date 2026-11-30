@@ -2,8 +2,11 @@
  * 식단 화면 테스트의 가짜 서버. 앱이 부르는 두 API만 흉내 낸다:
  * `GET /api/week-to-show` (docs/api-v2.md 3장, 판단은 v1 domain 함수 그대로)와 `GET /api/weeks/{weekStart}/plan` (4.1).
  */
+
+import { parseCarbFatStandardInput } from "../../../domain/carb-fat-standard.ts";
 import { weekDates, weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../../domain/rating-reminder.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import {
   buildRecipeListView,
@@ -79,6 +82,10 @@ export type FakeServer = {
   failStaples: boolean;
   /** 받은 설정 저장 본문 */
   savedSettingsBodies: unknown[];
+  /** 받은 탄수·지방 참고값 저장 본문 */
+  savedCarbFatBodies: unknown[];
+  /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
+  failCarbFatWrite: boolean;
   calls: string[];
 };
 
@@ -91,6 +98,7 @@ export const DEFAULT_SETTINGS: SettingsView = {
   dislikedIngredients: "",
   dailyCarbG: 150,
   dailyFatG: 50,
+  ratingReminders: RATING_REMINDER_DEFAULTS,
 };
 
 function json(status: number, body: unknown): Response {
@@ -123,6 +131,8 @@ export function createFakeServer(today: string): FakeServer {
     failSettings: false,
     failStaples: false,
     savedSettingsBodies: [],
+    savedCarbFatBodies: [],
+    failCarbFatWrite: false,
     calls: [],
   };
 }
@@ -230,6 +240,14 @@ export function installFakeServer(server: FakeServer): void {
             weekStart,
             server.today,
             server.weeks[weekStart] ?? null,
+            {
+              dailyKcal: server.settings.dailyKcal,
+              dailyProteinG: server.settings.dailyProteinG,
+            },
+            {
+              dailyCarbG: server.settings.dailyCarbG,
+              dailyFatG: server.settings.dailyFatG,
+            },
           ),
         });
       }
@@ -324,6 +342,17 @@ function write(
     }
     server.settings = { ...server.settings, ...parsed.settings };
     return { ok: true, settings: parsed.settings };
+  }
+  if (method === "PUT" && path === "/api/settings/nutrition-extra") {
+    const input: unknown = JSON.parse(String(body));
+    server.savedCarbFatBodies.push(input);
+    if (server.failCarbFatWrite) return { ok: false, reason: "unexpected" };
+    const parsed = parseCarbFatStandardInput(input);
+    if (!parsed.ok) {
+      return { ok: false, reason: "invalid_input", errors: parsed.errors };
+    }
+    server.settings = { ...server.settings, ...parsed.standard };
+    return { ok: true, ...parsed.standard };
   }
   const staple = /^\/api\/staples\/(\d+)$/.exec(path);
   if (method === "PUT" && staple !== null) {
@@ -490,6 +519,29 @@ function writeRecipe(
   }
   server.savedRecipeBodies.push(input);
   if (server.recipeRefusal !== null) return server.recipeRefusal;
+  // 탄수·지방 검사 (api-v2 5.3: 0 이상의 정수, 비우면 값 없음)
+  const carbFatErrors = (["carbG", "fatG"] as const).flatMap((field) => {
+    const value = input[field];
+    if (value === undefined || value === null || value === "") return [];
+    const number = Number(value);
+    if (!Number.isInteger(number)) return [{ field, code: "not_integer" }];
+    return number < 0 ? [{ field, code: "out_of_range" }] : [];
+  });
+  if (carbFatErrors.length > 0) {
+    return {
+      ok: false,
+      reason: "invalid_input",
+      errors: [],
+      lineErrors: [],
+      carbFatErrors,
+      lineNutritionErrors: [],
+    };
+  }
+  const gramsOf = (field: "carbG" | "fatG", current: number | null) => {
+    const value = input[field];
+    if (value === undefined) return current;
+    return value === null || value === "" ? null : Number(value);
+  };
   const fields = {
     name: String(input.name),
     mainProtein: (input.mainProtein ?? null) as RecipeDetail["mainProtein"],
@@ -499,9 +551,15 @@ function writeRecipe(
   const update = /^\/api\/recipes\/(\d+)$/.exec(path);
   if (method === "PUT" && update !== null) {
     const id = Number(update[1]);
-    server.recipes = server.recipes.map((item) =>
-      item.id === id ? { ...item, ...fields } : item,
-    );
+    server.recipes = server.recipes.map((item) => {
+      if (item.id !== id) return item;
+      const carbG = gramsOf("carbG", item.carbG);
+      const fatG = gramsOf("fatG", item.fatG);
+      // 둘 중 하나라도 저장된 값과 다르면 추정이 풀린다 (api-v2 5.3)
+      const carbFatEstimated =
+        item.carbFatEstimated && carbG === item.carbG && fatG === item.fatG;
+      return { ...item, ...fields, carbG, fatG, carbFatEstimated };
+    });
     return { ok: true, recipeId: id };
   }
   const id = Math.max(0, ...server.recipes.map((item) => item.id)) + 1;
@@ -511,8 +569,8 @@ function writeRecipe(
       id,
       slot: input.slot as RecipeDetail["slot"],
       ...fields,
-      carbG: null,
-      fatG: null,
+      carbG: gramsOf("carbG", null),
+      fatG: gramsOf("fatG", null),
       carbFatEstimated: false,
       isActive: true,
       lines: [],

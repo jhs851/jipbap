@@ -1,10 +1,8 @@
 /**
  * 설정 화면의 문구 (docs/design-v2.md 5.3·5.4·13.7 = v1 docs/design.md 5.3의 항목별 표).
  */
-import type {
-  SettingsErrorCode,
-  SettingsField,
-} from "../../../domain/settings-input.ts";
+import type { SettingsErrorCode } from "../../../domain/settings-input.ts";
+import type { SettingsErrorField } from "./settings-draft";
 
 export const SAVED = "저장했습니다.";
 export const INVALID = "입력을 확인해 주세요.";
@@ -20,8 +18,11 @@ export const STAPLE_OTHER_REFUSAL =
 
 const UNKNOWN = "이 항목을 확인해 주세요.";
 
+export const CARB_FAT_FOOTER =
+  "식단 화면에 참고로 보입니다. 기준 충족 판정과 식단 짜기에는 쓰지 않습니다.";
+
 const FIELD_ERRORS: Partial<
-  Record<SettingsField, Partial<Record<SettingsErrorCode, string>>>
+  Record<SettingsErrorField, Partial<Record<SettingsErrorCode, string>>>
 > = {
   dailyKcal: {
     required: "칼로리를 입력해 주세요.",
@@ -36,10 +37,21 @@ const FIELD_ERRORS: Partial<
   cheatSlot: {
     invalid_choice: "치팅밀 끼니는 점심이나 저녁만 고를 수 있습니다.",
   },
+  // 13.5
+  dailyCarbG: {
+    required: "탄수화물 참고값을 입력해 주세요.",
+    not_integer: "탄수화물 참고값은 숫자만 입력해 주세요.",
+    out_of_range: "탄수화물 참고값은 30~800 g 사이로 입력해 주세요.",
+  },
+  dailyFatG: {
+    required: "지방 참고값을 입력해 주세요.",
+    not_integer: "지방 참고값은 숫자만 입력해 주세요.",
+    out_of_range: "지방 참고값은 10~300 g 사이로 입력해 주세요.",
+  },
 };
 
 export function fieldErrorText(
-  field: SettingsField,
+  field: SettingsErrorField,
   code: SettingsErrorCode,
 ): string {
   return FIELD_ERRORS[field]?.[code] ?? UNKNOWN;
