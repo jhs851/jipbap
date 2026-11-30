@@ -1,0 +1,50 @@
+{
+  "proposals": [
+    {
+      "text": "kcal 2000",
+      "turns": [
+        [
+          {
+            "name": "propose_update_settings",
+            "input": {
+              "dailyKcal": 2000,
+              "dailyProteinG": null,
+              "cheatWeekday": null,
+              "cheatSlot": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "kcal 999",
+      "turns": [
+        [
+          {
+            "name": "propose_update_settings",
+            "input": {
+              "dailyKcal": 999,
+              "dailyProteinG": null,
+              "cheatWeekday": null,
+              "cheatSlot": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "jeyuk off",
+      "turns": [
+        [
+          {
+            "name": "propose_set_recipe_active",
+            "input": { "recipeName": "제육볶음", "slot": null, "isActive": false }
+          }
+        ],
+        []
+      ]
+    }
+  ]
+}

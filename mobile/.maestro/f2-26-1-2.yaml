@@ -1,0 +1,53 @@
+# F2-26 1·2번: 레시피 탭에서 "닭갈비 추가해 줘" → 초안으로 채운 추가 폼(AI 추정 알약, 뺀 재료 안내, 새 재료 AI 추정 값) → 칼로리를 고쳐 저장하면 목록에 그 값.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, AI_LOCK_CODE=jipbap-e2e-lock-code-000001, E2E_AI_SCRIPT=e2e/ai-scripts/f2-26.json,
+# `node e2e/app-prepare/f2-10.ts`. 앱은 풀림 값을 심은 JS 번들(EXPO_PUBLIC_E2E_UNLOCK_KEY, mobile/README Maestro 절).
+# Maestro inputText는 iOS에서 한글을 넣지 못해 대본의 문장은 영어다 ("add dakgalbi" = 닭갈비 추가해 줘).
+appId: com.jhs851.jipbap
+name: F2-26 1·2번 레시피 추가 초안
+---
+- launchApp:
+    clearState: true
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: '.*\+ 밥, .*'
+    timeout: 20000
+- tapOn: "말로 시키기"
+- tapOn:
+    id: "assistant-input"
+- inputText: "add dakgalbi"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "AI가 만든 초안입니다. 주 단백질, 재료와 분량을 확인하고 고쳐서 저장해 주세요."
+    timeout: 30000
+- assertVisible: "싫어하는 재료라 뺐습니다: 양배추"
+- assertVisible: "주 단백질, AI 추정.*"
+- takeScreenshot: f2-26-1-draft-form
+- scrollUntilVisible:
+    element: "칼로리, AI 추정"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f2-26-1-nutrition
+- scrollUntilVisible:
+    element: "AI가 추정한 값입니다. 확인하고 고쳐 주세요."
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f2-26-1-new-ingredient
+# 2번: 칼로리를 고쳐 저장
+- scrollUntilVisible:
+    element: "칼로리, AI 추정"
+    direction: UP
+    centerElement: true
+- tapOn: "칼로리, AI 추정"
+- eraseText: 10
+- inputText: "450"
+- tapOn: "완료"
+- assertVisible: "칼로리"
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: '.*\+ 밥, .*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '닭갈비 \+ 밥, 닭, 450 kcal, .*'
+    direction: DOWN
+- assertNotVisible: "AI 추정"
+- takeScreenshot: f2-26-2-saved

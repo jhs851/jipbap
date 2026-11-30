@@ -31,10 +31,20 @@ export type StoredAiLock = {
   relocked: boolean;
 };
 
+/**
+ * Maestro용 풀림 값 (보안 저장소가 없는 시뮬레이터 빌드에서만 쓴다). 시뮬레이터용 JS 번들을 만들 때만
+ * `EXPO_PUBLIC_E2E_UNLOCK_KEY`(E2E 서버의 시험 코드로 계산한 값, mobile/README Maestro 절)를 넣는다.
+ * EAS 빌드(eas.json)에는 이 값이 없고, 보안 저장소가 있는 빌드는 이 값을 보지 않는다.
+ */
+function e2eUnlockKey(): string | null {
+  const value = process.env.EXPO_PUBLIC_E2E_UNLOCK_KEY;
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
 /** 앱이 뜰 때 동기로 읽는다 (첫 그림부터 잠김·풀림이 맞게, 14.5 "뼈대가 없다"). 읽지 못하면 잠김이다. */
 export function readStoredAiLock(): StoredAiLock {
   const store = secureStore();
-  if (store === null) return { unlockKey: null, relocked: false };
+  if (store === null) return { unlockKey: e2eUnlockKey(), relocked: false };
   try {
     const unlockKey: unknown = store.getItem(UNLOCK_KEY, options(store));
     const relocked = store.getItem(RELOCKED_KEY, options(store)) === "1";

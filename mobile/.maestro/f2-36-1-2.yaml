@@ -1,0 +1,39 @@
+# F2-36 1·2·4번: 묻는 말의 답이 결과 영역에 보이고 적용이 없다. 답할 수 없는 질문은 사유 문구. 닫으면 보던 주·탭 그대로.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, AI_LOCK_CODE=jipbap-e2e-lock-code-000001, E2E_AI_SCRIPT=e2e/ai-scripts/f2-36.json,
+# `node e2e/app-prepare/f2-04.ts` (다음 주 초안). 앱은 풀림 값을 심은 JS 번들. 대본의 문장은 영어.
+# 대본의 답은 숫자 검사(api-v2 10.11)를 지나도록 숫자 없는 글이다. 답의 숫자가 식단 화면과 같은지(1번 뒷부분)는 jest와 실기기 확인.
+appId: com.jhs851.jipbap
+name: F2-36 답
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안"
+    timeout: 20000
+- tapOn: "말로 시키기"
+- tapOn:
+    id: "assistant-input"
+- inputText: "protein short days"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "답"
+    timeout: 30000
+- assertVisible: ".*단백질이 모자란 날을 확인하려면.*"
+- assertNotVisible: "적용 .*"
+- takeScreenshot: f2-36-1-answer
+- tapOn:
+    id: "assistant-input"
+- eraseText: 30
+- inputText: "will it rain"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "앱에 있는 식단·장보기·레시피·설정·평가·기억해 둔 일정에 대해서만 답할 수 있습니다."
+    timeout: 30000
+- takeScreenshot: f2-36-2-unanswerable
+# 4번: 닫아도 보던 주 그대로
+- tapOn: "닫기"
+- assertVisible: "다음 주, 초안"

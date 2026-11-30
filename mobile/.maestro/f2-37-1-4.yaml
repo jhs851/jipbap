@@ -1,0 +1,74 @@
+# F2-37 4·1·2·3번: 식단 없는 다음 주에 "다음 주 수요일 회식, 금요일 점심 스킵"을 적용 → 다음 주는 여전히 식단 없음이고 기억해 둔 일정 두 끼니가 보인다.
+# 금요일 점심을 지우면 사라지고, 새로 짜기를 누르면 수요일 저녁만 외식이고 기억해 둔 일정 묶음은 사라진다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, AI_LOCK_CODE=jipbap-e2e-lock-code-000001, E2E_AI_SCRIPT=e2e/ai-scripts/f2-37.json,
+# `node e2e/app-prepare/f2-37.ts`. 앱은 풀림 값을 심은 JS 번들. 대본의 문장은 영어.
+appId: com.jhs851.jipbap
+name: F2-37 기억해 둔 일정
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 식단 없음"
+    timeout: 20000
+- tapOn: "말로 시키기"
+- tapOn:
+    id: "assistant-input"
+- inputText: "next wed dinner party"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "기억해 두기: 수 12.9 저녁 → 외식"
+    timeout: 30000
+- takeScreenshot: f2-37-4-lines
+- tapOn: "적용 (2)"
+- extendedWaitUntil:
+    visible: "기억해 두었습니다. 다음 주 식단을 만들 때 표시합니다."
+    timeout: 20000
+- assertVisible: "다음 주, 식단 없음"
+- scrollUntilVisible:
+    element: "기억해 둔 일정"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "수 12.9 저녁 기억 지우기"
+- scrollUntilVisible:
+    element: "금 12.11 점심 기억 지우기"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f2-37-1-group
+# 2번: 금요일 점심 지우기
+- tapOn: "금 12.11 점심 기억 지우기"
+- extendedWaitUntil:
+    notVisible: "금 12.11 점심 기억 지우기"
+    timeout: 20000
+- assertVisible: "수 12.9 저녁 기억 지우기"
+- takeScreenshot: f2-37-2-forgot
+# 앱이 다시 나타나도 없다
+- stopApp
+- launchApp
+# 다시 열면 보던 주(다음 주)가 그대로이거나 이번 주다 (1.3). 다음 주로 맞춘다
+- runFlow:
+    when:
+      visible: "이번 주, 식단 없음"
+    commands:
+      - tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 식단 없음"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "기억해 둔 일정"
+    direction: DOWN
+    centerElement: true
+- assertNotVisible: "금 12.11 점심 기억 지우기"
+# 3번: 새로 짜기 → 수요일 저녁 외식, 묶음 사라짐
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "다음 주, 초안"
+    timeout: 30000
+- assertNotVisible: "기억해 둔 일정"
+# 초안 훑어보기 줄: 수요일 저녁만 외식, 금요일 점심은 메뉴 (지운 기억은 반영되지 않는다)
+- assertVisible: "수 12.9, .*저녁 외식"
+- assertNotVisible: "금 12.11, .*점심 스킵.*"
+- takeScreenshot: f2-37-3-regenerated
