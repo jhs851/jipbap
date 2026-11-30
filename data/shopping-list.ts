@@ -132,7 +132,6 @@ export async function getShoppingListViewForApp(
           saved === null
             ? []
             : await loadCheckedIngredientIds(tx, saved.planId),
-        weightInCoupangQuery: true,
       });
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

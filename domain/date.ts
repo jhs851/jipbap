@@ -36,7 +36,18 @@ export function isDateString(value: unknown): value is string {
  * 월요일이 아닌 날짜, 없는 날짜, 글자가 아닌 값은 false다 (B2-01 3번: 앱용 API가 주 값 "abc"를 거절할 때 쓴다).
  */
 export function isWeekStart(value: unknown): value is string {
-  return isDateString(value) && weekdayOf(value) === "mon";
+  return isSupportedDate(value) && weekdayOf(value) === "mon";
+}
+
+/**
+ * 다룰 수 있는 날짜인지: 날짜 모양이고, 그 주와 앞뒤 주가 모두 네 자리 연도 안에 든다.
+ * 식단은 앞뒤 주를 함께 읽으므로(규칙 2의 주 경계), 9999-12-27 주처럼 다음 주가 10000년이면 DB가 날짜를 받지 못해
+ * 500이 났다 (BUG2-04). 그런 주·날짜는 밖에서 온 값을 받을 때 거절한다 (주소면 400 invalid_input).
+ */
+export function isSupportedDate(value: unknown): value is string {
+  if (!isDateString(value)) return false;
+  const week = weekStartOf(value);
+  return isDateString(addDays(week, -7)) && isDateString(addDays(week, 13));
 }
 
 /** 며칠 뒤(음수면 며칠 전)의 날짜. */

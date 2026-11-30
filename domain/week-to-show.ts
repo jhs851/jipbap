@@ -9,7 +9,7 @@
  * "고른 날" 값이 없거나 틀리면 같은 날에 골랐다고 확인할 수 없으므로 날짜가 바뀐 것으로 본다.
  * 오늘(today)은 be 함수가 만든 값이라 믿는다 (domain/today.ts의 todayInKorea, 서버에서는 data/today.ts의 getToday).
  */
-import { isDateString, weekStartOf } from "./date.ts";
+import { isDateString, isSupportedDate, weekStartOf } from "./date.ts";
 
 /** 주소에서 읽은 값. 없으면 null이나 undefined다. 글자가 아닌 값(같은 이름이 여러 번 실린 경우의 배열 등)도 받는다. */
 type UrlValue = unknown;
@@ -30,7 +30,8 @@ function isPickedToday(pickedOn: UrlValue, today: string): boolean {
 /** 보여줄 주의 월요일을 돌려준다. */
 export function resolveWeekToShow(input: ResolveWeekToShowInput): string {
   const { weekInUrl, pickedOn, today } = input;
-  if (!isDateString(weekInUrl) || !isPickedToday(pickedOn, today)) {
+  // 다룰 수 없는 아주 먼 주(BUG2-04)도 주소가 틀린 것처럼 오늘 주로 돌아간다
+  if (!isSupportedDate(weekInUrl) || !isPickedToday(pickedOn, today)) {
     return weekStartOf(today);
   }
   return weekStartOf(weekInUrl);

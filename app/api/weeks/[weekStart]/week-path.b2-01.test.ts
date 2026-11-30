@@ -175,3 +175,45 @@ describe("B2-01 7번 (보여줄 주): week-to-show는 거절하지 않고 오늘
     },
   );
 });
+
+// BUG2-04: 아주 먼 주(9999-12-27)는 다음 주가 10000년이라 DB가 날짜를 받지 못해 500이 났다.
+// 그 주와 앞뒤 주(다음 주 일요일까지)가 네 자리 연도 안에 드는 주만 받는다. 받는 마지막 주는 9999-12-13이다.
+describe("BUG2-04: 아주 먼 주·날짜는 500이 아니라 400 invalid_input이다", () => {
+  for (const [name, call] of Object.entries(WEEK_CALLS)) {
+    it(`${name} (9999-12-27)`, async () => {
+      const response = await call("9999-12-27");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        ok: false,
+        reason: "invalid_input",
+      });
+    });
+  }
+
+  for (const [name, call] of Object.entries(MEAL_CALLS)) {
+    it(`${name} (9999-12-31)`, async () => {
+      const response = await call("9999-12-31");
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        ok: false,
+        reason: "invalid_input",
+      });
+    });
+  }
+
+  it("경계: 9999-12-20 주는 400, 그 앞 주 9999-12-13은 받는다 (식단 없음 200)", async () => {
+    expect(
+      (await WEEK_CALLS["GET /api/weeks/{w}/plan"]("9999-12-20")).status,
+    ).toBe(400);
+    const response = await WEEK_CALLS["GET /api/weeks/{w}/plan"]("9999-12-13");
+    expect(response.status).toBe(200);
+    expect((await response.json()).view.plan).toBeNull();
+  });
+
+  it("week-to-show에 9999-12-27을 넣으면 거절하지 않고 오늘 주로 돌아간다", async () => {
+    const response = await weekToShow(
+      apiRequest("GET", `/api/week-to-show?week=9999-12-27&pickedOn=${TODAY}`),
+    );
+    expect(await response.json()).toMatchObject({ weekStart: "2026-11-30" });
+  });
+});

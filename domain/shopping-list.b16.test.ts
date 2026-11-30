@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { coupangSearchUrl } from "./coupang-link.ts";
+import { coupangQueryWithWeight } from "./coupang-weight.ts";
 import { generateWeekPlan } from "./generate-week-plan.ts";
 import type { WeekPlan } from "./plan.ts";
 import { purchaseOf } from "./purchase.ts";
@@ -272,18 +273,19 @@ describe("B-16 5번: 품목 한 줄에 필요량과 구매량이 둘 다 있다"
   });
 });
 
+// B2-25 뒤로 링크의 검색어는 늘 무게를 붙인 검색어다 (g 품목만, domain/coupang-weight.ts). v1처럼 무게 없이 만드는 옵션은 없앴다 (v2 회고 클린업).
 describe("B-16 6번 [5장-6]: 모든 품목에 쿠팡 검색 링크가 있다", () => {
   const view = buildShoppingListView(inputOf(week(PLAIN_DAY)));
 
-  it("목살 링크의 q 값을 URL 디코딩하면 '돼지 목살 구이용'이다", () => {
+  it("목살 링크의 q 값을 URL 디코딩하면 '돼지 목살 구이용' 뒤에 필요량에 맞는 판매 무게가 붙는다", () => {
     const plan = week(PLAIN_DAY, {
       mon: ["제육볶음 + 밥", SNACK, "연어 구이 + 밥"],
     });
     const url = itemOf(plan, "목살")?.coupangUrl ?? "";
     expect(url.startsWith("https://www.coupang.com/np/search?q=")).toBe(true);
-    expect(new URL(url).searchParams.get("q")).toBe("돼지 목살 구이용");
+    expect(new URL(url).searchParams.get("q")).toBe("돼지 목살 구이용 300g");
     expect(decodeURIComponent(url.slice(url.indexOf("q=") + 2))).toBe(
-      "돼지 목살 구이용",
+      "돼지 목살 구이용 300g",
     );
   });
 
@@ -300,7 +302,11 @@ describe("B-16 6번 [5장-6]: 모든 품목에 쿠팡 검색 링크가 있다", 
         (row) => row.id === item.ingredientId,
       );
       expect(url.searchParams.get("q"), item.name).toBe(
-        ingredient?.coupangQuery,
+        coupangQueryWithWeight({
+          query: ingredient?.coupangQuery ?? "",
+          ingredientName: item.name,
+          item,
+        }),
       );
     }
   });

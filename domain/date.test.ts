@@ -3,6 +3,7 @@ import {
   addDays,
   daysBetween,
   isDateString,
+  isSupportedDate,
   isWeekStart,
   weekDates,
   weekdayOf,
@@ -112,5 +113,19 @@ describe("daysBetween", () => {
     expect(daysBetween("2026-11-30", "2026-12-07")).toBe(7);
     expect(daysBetween("2026-12-07", "2026-11-30")).toBe(-7);
     expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+  });
+});
+
+describe("isSupportedDate (BUG2-04)", () => {
+  it("그 주와 앞뒤 주(다음 주 일요일까지)가 네 자리 연도 안이면 받고, 넘으면 받지 않는다", () => {
+    expect(isSupportedDate("2026-12-02")).toBe(true);
+    // 9999-12-13 주의 다음 주는 9999-12-20 ~ 12-26이라 받는다
+    expect(isSupportedDate("9999-12-19")).toBe(true);
+    // 9999-12-20 주의 다음 주는 9999-12-27 ~ 10000-01-02라 받지 않는다
+    expect(isSupportedDate("9999-12-20")).toBe(false);
+    expect(isSupportedDate("9999-12-31")).toBe(false);
+    expect(isWeekStart("9999-12-13")).toBe(true);
+    expect(isWeekStart("9999-12-20")).toBe(false);
+    expect(isWeekStart("9999-12-27")).toBe(false);
   });
 });
