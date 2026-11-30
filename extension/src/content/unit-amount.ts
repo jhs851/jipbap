@@ -32,8 +32,7 @@ export function checkUnitAmount(text: string): UnitAmountCheck {
 }
 
 /**
- * 칸 아래 문구. 비움·0 이하·숫자 아님은 design-v2 20.6의 문구다.
- * **소수 셋째 자리 이상, 상한 초과는 명세에 문구가 없어 임시 문구다** (designer 확인 대기).
+ * 칸 아래 문구. 비움·0 이하·숫자 아님은 design-v2 20.6, 소수 셋째 자리 이상·상한 초과는 20.13-2의 문구다.
  */
 export const UNIT_AMOUNT_ERRORS: Record<
   Extract<UnitAmountCheck, { ok: false }>["reason"],
@@ -42,6 +41,6 @@ export const UNIT_AMOUNT_ERRORS: Record<
   empty: "1개에 든 양을 넣어 주세요.",
   not_positive: "1개에 든 양은 0보다 커야 합니다.",
   not_number: "숫자로 넣어 주세요.",
-  too_precise: "소수는 둘째 자리까지 넣어 주세요.",
+  too_precise: "소수 둘째 자리까지 넣어 주세요.",
   too_large: "99,999.99 이하로 넣어 주세요.",
 };

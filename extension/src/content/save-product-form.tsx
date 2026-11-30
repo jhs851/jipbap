@@ -12,7 +12,7 @@ const SAVE_FAILED = "저장하지 못했습니다. 잠시 뒤 다시 시도해 �
 
 /**
  * 저장 칸 (design-v2 20.6): 지금 보는 쿠팡 상품을 이 품목에 저장한다. 1개에 든 양은 품목의 단위로.
- * 단위가 없는 재료(김치 등)는 양 칸이 없고 null로 저장한다 (API 5.5). 숫자 칸에서 Enter = 저장, Esc = 취소.
+ * 단위가 없는 재료(김치 등)는 양 칸 대신 안내 한 줄이고 null로 저장한다 (API 5.5, design-v2 20.13-2). 숫자 칸에서 Enter = 저장, Esc = 취소.
  * 저장 중에는 칸·취소를 누를 수 없다. 예상 못 한 오류면 입력값을 그대로 둔다 (F2-38 4번).
  */
 export function SaveProductForm({ item, onClose }: Props) {
@@ -82,7 +82,11 @@ export function SaveProductForm({ item, onClose }: Props) {
       <p className="save-lead">
         지금 보는 쿠팡 상품을 {item.name}에 저장합니다.
       </p>
-      {unit === null ? null : (
+      {unit === null ? (
+        <p className="save-no-amount">
+          이 품목은 수량을 채우지 않아 1개에 든 양을 넣지 않습니다.
+        </p>
+      ) : (
         <>
           <div className="save-amount-row">
             <label className="save-label" htmlFor={inputId}>

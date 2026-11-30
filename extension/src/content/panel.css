@@ -552,7 +552,7 @@ button:focus-visible {
   padding: 0 var(--jipbap-space-sm);
   text-align: left;
   font-size: var(--jipbap-menu-size);
-  line-height: var(--jipbap-body-line);
+  line-height: var(--jipbap-menu-line);
   transition: background var(--jipbap-duration-hover);
 }
 
@@ -606,6 +606,15 @@ button:focus-visible {
 
 .save-label {
   font-size: var(--jipbap-menu-size);
+  line-height: var(--jipbap-menu-line);
+}
+
+/* 단위가 없는 재료: 첫 줄 아래 4에 12px inkMuted 안내 (20.13-2) */
+.save-no-amount {
+  margin-top: var(--jipbap-space-xxs);
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
 }
 
 .save-amount {

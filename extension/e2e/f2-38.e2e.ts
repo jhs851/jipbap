@@ -224,3 +224,27 @@ test("5번: 1개에 든 양을 비우거나 0·음수·숫자가 아닌 값이�
   await expect(moksalLine(page)).toContainText("저장한 상품 · 1개 0.5 g");
   expect(await moksalProduct()).toMatchObject({ unitAmount: 0.5 });
 });
+
+test('20.13-2: 단위가 없는 재료(김치)는 1개에 든 양 칸 대신 안내 한 줄, 저장하면 "수량은 직접"', async ({
+  context,
+}) => {
+  const page = await newPage(context, PRODUCT_A);
+  await panel(page).getByRole("button", { name: "김치 상품 관리" }).click();
+  await panel(page)
+    .getByRole("menu", { name: "김치 상품 관리" })
+    .getByRole("menuitem", { name: "지금 보는 상품으로 저장" })
+    .click();
+  await expect(
+    panel(page).getByText(
+      "이 품목은 수량을 채우지 않아 1개에 든 양을 넣지 않습니다.",
+    ),
+  ).toBeVisible();
+  await expect(panel(page).getByLabel("1개에 든 양")).toHaveCount(0);
+  await panel(page).getByRole("button", { name: "저장", exact: true }).click();
+  await expect(
+    panel(page).getByText("김치에 지금 보는 상품을 저장했습니다."),
+  ).toBeVisible();
+  await expect(
+    panel(page).locator("li.item").filter({ hasText: "김치" }).first(),
+  ).toContainText("저장한 상품 · 수량은 직접");
+});
