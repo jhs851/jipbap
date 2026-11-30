@@ -1242,7 +1242,7 @@ POST /api/assistant/proposals   { "text": "이번 주 단백질 모자란 날?",
 
 - **이름 찾기**: AI는 레시피·재료를 사용자가 말한 이름 그대로 넘기고 서버가 찾는다. 공백·대소문자를 빼고 같은 이름이 있으면 그것, 없으면 그 말이 든 이름들이다. 여럿이면 `recipe_ambiguous`이고 사유의 `candidates`에 `{ name, slot }` 목록이 온다(점심·저녁에 같은 이름 "돼지 목살 구이 + 밥"이 있어 끼니도 싣는다). 끼니를 말하면(`slot`) 그 끼니에서만 찾는다. 재료는 하나로 정해지지 않으면 `ingredient_not_found`.
 - **숫자는 사용자가 말한 그대로** 넘기고 범위·정수 검사는 기존 함수가 한다. 그래서 문장으로 보내도 B2-08 2번과 같은 결과다(999·5,001·1800.5·29·401 거절, 1,000·5,000·30·400 줄).
-- **이미 그 값**(`already_set`): 합친 값이 지금 값과 같으면 줄을 만들지 않는다 (B2-29 2번).
+- **이미 그 값**(`already_set`): 합친 값이 지금 값과 같으면 줄을 만들지 않는다 (B2-29 2번). 사유에 `currentValues: [{ field, value }]`로 **바꾸려던 항목과 지금 값**이 온다(화면 명세(v2) 18.1 "{하루 칼로리 기준}은 이미 {1,800 kcal}입니다."). `field`는 줄의 `fields`와 같은 이름(`dailyKcal`, `lunch.time`, `kcal`, `isStaple`, `coupangQuery` 등)이고, 사용자가 말한 항목만 싣는다(칼로리만 말했으면 치팅은 없음). 다른 사유는 `currentValues: null`이다. 타입은 `AssistantProposalNote.currentValues?`(앱의 기존 시험 자료가 깨지지 않게 선택 항목, 서버는 늘 보낸다).
 - **줄의 "지금 값 → 새 값"**: 미리 보기 결과에 `fields: [{ field, before, after }]`가 더해졌다(식단 줄은 `null`). 예: `[{ field: "dailyKcal", before: 1800, after: 2000 }]`, 싫어하는 재료는 문장 전문 두 개(B2-29 5번).
 - **적용 기준 (B2-21 11번)**: 그 줄이 건드리는 값들(설정 네 항목, 탄수·지방 기준, 문장, 그 재료의 상시 재고·검색어, 그 레시피의 폼 값과 재료 줄, 활성)을 `basis`로 싣는다. 목록을 받은 뒤 화면에서 그 값이 바뀌었으면 `changed_since_proposal`로 거절하고 화면에서 바꾼 값을 덮어쓰지 않는다.
 - **사유에 더한 항목**: `candidates: { name, slot }[] | null`, `fieldErrors: { field, code }[] | null` (10.7의 사유 모양에 더함). 이름으로 찾는 줄의 사유는 `quote`에 그 이름이 온다.
