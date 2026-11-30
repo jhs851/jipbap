@@ -3,7 +3,10 @@
  * 기억이 생기는 길은 대화 입력의 적용뿐이다. 앱은 보고 지운다.
  */
 import { useQuery } from "@tanstack/react-query";
-import type { RememberedMealsSuccess } from "../../../domain/api-responses.ts";
+import type {
+  RememberedMealsSuccess,
+  UpcomingRememberedMealsSuccess,
+} from "../../../domain/api-responses.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type {
   ForgetRememberedMealResult,
@@ -49,6 +52,30 @@ export function useRememberedMeals(
     // 같은 주를 다시 읽는 동안만 앞 값 (다른 주의 일정을 잠깐이라도 보이지 않는다)
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === weekStart ? previous : undefined,
+  });
+}
+
+async function fetchUpcomingRememberedMeals(): Promise<
+  UpcomingRememberedMealsSuccess["view"]
+> {
+  const result = await requestApi<UpcomingRememberedMealsSuccess>(
+    "/api/remembered-meals",
+  );
+  if (result.kind !== "success") {
+    throw new Error("앞으로의 기억해 둔 일정을 불러오지 못했다");
+  }
+  return result.body.view;
+}
+
+/**
+ * 오늘이 든 주부터 뒤의 기억을 주마다 (api-v2 4.8 B-7). "다른 주에도 기억해 둔 일정" 줄에 쓴다 (22.5).
+ * 보고 있는 주의 식단을 다시 읽으면(planReadAt) 함께 다시 읽는다. 다시 읽는 동안에는 앞 값을 보인다.
+ */
+export function useUpcomingRememberedMeals(planReadAt: number) {
+  return useQuery({
+    queryKey: [...REMEMBERED_MEALS_QUERY_KEY, "upcoming", planReadAt],
+    queryFn: fetchUpcomingRememberedMeals,
+    placeholderData: (previous) => previous,
   });
 }
 

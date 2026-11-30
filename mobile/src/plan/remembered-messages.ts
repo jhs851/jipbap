@@ -10,6 +10,8 @@ export const REMEMBERED_FOOTER =
   "다음 주 식단을 처음 만들 때(일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니들을 외식·스킵으로 표시합니다. 더하려면 말로 시키기를 씁니다.";
 export const FORGET = "지우기";
 export const FORGETTING = "지우는 중…";
+/** 22.5: 다른 주의 기억 줄 머리 */
+export const OTHER_WEEKS_REMEMBERED = "다른 주에도 기억해 둔 일정이 있습니다:";
 export const REMEMBERED_LOAD_FAILED = "기억해 둔 일정을 불러오지 못했습니다.";
 export const FORGET_REFUSED =
   "지금은 할 수 없는 동작입니다. 화면을 아래로 당겨 새로 고친 뒤 다시 시도해 주세요.";

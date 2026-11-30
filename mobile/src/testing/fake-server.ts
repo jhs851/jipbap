@@ -277,6 +277,10 @@ export function installFakeServer(server: FakeServer): void {
           ),
         });
       }
+      // 앞으로의 기억해 둔 일정 (api-v2 4.8 B-7). 기억이 있는 시험은 plan/testing/remembered-fake가 먼저 받는다
+      if (url.pathname === "/api/remembered-meals") {
+        return json(200, { ok: true, view: [] });
+      }
       return json(404, { ok: false, reason: "unknown_endpoint" });
     },
   ) as typeof fetch;

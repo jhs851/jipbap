@@ -114,7 +114,8 @@ export function reasonMessage(
     case "too_far_ahead":
       return withColon(
         prefix,
-        "식단이 없는 주는 다음 주까지만 기억해 둘 수 있습니다.",
+        // B-7: 4주 뒤의 주까지 (api-v2 4.8 REMEMBER_WEEKS_AHEAD, 16.6)
+        "식단이 없는 주는 4주 뒤까지만 기억해 둘 수 있습니다.",
       );
     case "confirmed_week":
       return "확정한 주는 새로 짤 수 없습니다.";

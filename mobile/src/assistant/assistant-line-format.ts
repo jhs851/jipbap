@@ -28,7 +28,7 @@ import {
   OUT_KIND_LABELS,
   REGENERATE_AFTER_EXCEPTIONS_DETAIL,
   REGENERATE_AFTER_EXCEPTIONS_TITLE,
-  REMEMBER_DETAIL,
+  rememberDetail,
   snackWillChange,
 } from "./assistant-messages";
 import { mealLabel } from "./assistant-reasons";
@@ -183,7 +183,11 @@ export function lineContent(
       return {
         ...empty,
         title: `기억해 두기: ${mealLabel(action.date, action.slot)} → ${outTitle(kind)}`,
-        details: [REMEMBER_DETAIL],
+        details: [
+          rememberDetail(
+            formatWeekRange(weekStartOf(action.date), context.today),
+          ),
+        ],
       };
     case "swap_meal": {
       const cell = cells.find(

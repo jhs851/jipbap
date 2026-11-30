@@ -55,6 +55,26 @@ export function installRememberedFake(
           view: fake.meals.filter((meal) => weekStartOf(meal.date) === read[1]),
         });
       }
+      if (url.pathname === "/api/remembered-meals" && method === "GET") {
+        server.calls.push("GET /api/remembered-meals");
+        if (fake.failRead)
+          return json(500, { ok: false, reason: "unexpected" });
+        // 오늘이 든 주부터 뒤의 기억을 주 순서로, 기억이 없는 주는 빼고 (B-7)
+        const weeks = [
+          ...new Set(fake.meals.map((meal) => weekStartOf(meal.date))),
+        ]
+          .filter((weekStart) => weekStart >= weekStartOf(server.today))
+          .sort();
+        return json(200, {
+          ok: true,
+          view: weeks.map((weekStart) => ({
+            weekStart,
+            meals: fake.meals.filter(
+              (meal) => weekStartOf(meal.date) === weekStart,
+            ),
+          })),
+        });
+      }
       const forget =
         /^\/api\/remembered-meals\/([\d-]+)\/(lunch|snack|dinner)$/.exec(
           url.pathname,

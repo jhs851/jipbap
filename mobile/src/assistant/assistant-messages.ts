@@ -58,8 +58,10 @@ export const REGENERATE_AFTER_EXCEPTIONS_DETAIL =
   "교체해 둔 끼니도 바뀝니다. 위 줄의 끼니, 외식·스킵·치팅 칸, 오늘보다 앞선 날은 그대로입니다.";
 export const KEEPS_OUT_MEALS = "외식·스킵으로 표시한 끼니는 그대로 남습니다.";
 export const CONFIRM_DETAIL = "확정하면 장보기 목록이 만들어집니다.";
-export const REMEMBER_DETAIL =
-  "다음 주 식단은 아직 없습니다. 식단을 처음 만들 때(일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니를 표시합니다.";
+/** 기억해 두기 줄의 자세한 줄 (16.5): 다음 주보다 뒤의 주도 기억하므로 주를 적는다 (B-7, 22.5) */
+export function rememberDetail(weekRange: string): string {
+  return `${weekRange} 식단은 아직 없습니다. 그 주 식단을 처음 만들 때(일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니를 표시합니다.`;
+}
 export const REGENERATE_LOCKED =
   "빼 둔 줄이 있어 새로 짜기도 함께 뺐습니다. 다시 넣으려면 빼 둔 줄을 다시 넣어 주세요.";
 export function changedCellsShow(count: number): string {

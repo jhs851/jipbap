@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { Slot } from "../../../domain/recipe.ts";
+import { REMEMBER_WEEKS_AHEAD } from "../../../domain/remembered-meal.ts";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { radius, space } from "../theme/tokens";
 import { SkeletonBlock } from "../ui/skeleton-block";
@@ -14,6 +15,7 @@ import { DaySummary } from "./day-summary";
 import { EmptyWeek } from "./empty-week";
 import { MealGroup } from "./meal-group";
 import type { MealSaving } from "./meal-row";
+import { OtherWeeksRemembered } from "./other-weeks-remembered";
 import { PastWeekFooter } from "./past-week-footer";
 import type { Notice } from "./plan-notices-context";
 import {
@@ -92,14 +94,25 @@ export function PlanDaySection({
         onRegenerate={onRegenerate}
         regenerateRef={regenerateRef}
         remembered={
-          // 기억은 식단 없는 다음 주에만 생긴다 (17.1, 17.2)
-          view.weeksFromToday === 1 ? (
-            <RememberedMealsGroup
-              weekStart={view.weekStart}
-              busy={busy}
-              regenerateRef={regenerateRef}
-            />
-          ) : undefined
+          view.period === "past" ? undefined : (
+            <>
+              {/* 기억은 식단 없는 다음 주부터 4주 뒤의 주까지 생긴다 (17.1, 22.5 B-7) */}
+              {view.weeksFromToday >= 1 &&
+                view.weeksFromToday <= REMEMBER_WEEKS_AHEAD && (
+                  <RememberedMealsGroup
+                    weekStart={view.weekStart}
+                    busy={busy}
+                    regenerateRef={regenerateRef}
+                  />
+                )}
+              <View style={styles.otherWeeksInEmpty}>
+                <OtherWeeksRemembered
+                  weekStart={view.weekStart}
+                  today={today}
+                />
+              </View>
+            </>
+          )
         }
       />
     );
@@ -133,6 +146,12 @@ export function PlanDaySection({
         />
       </View>
       {past && <PastWeekFooter />}
+      {/* 이번 주를 볼 때도 다른 주의 기억을 알린다. 자리는 과거 주 꼬리말과 같은 곳 (22.5) */}
+      {view.weeksFromToday === 0 && (
+        <View style={styles.otherWeeks}>
+          <OtherWeeksRemembered weekStart={view.weekStart} today={today} />
+        </View>
+      )}
     </View>
   );
 }
@@ -141,4 +160,7 @@ const styles = StyleSheet.create({
   section: { paddingBottom: space.lg },
   inset: { paddingHorizontal: space.md },
   meals: { marginTop: space.sm },
+  otherWeeks: { marginTop: space.lg, paddingHorizontal: space.md },
+  // 빈 화면 안(좌우 16): 기억 묶음 꼬리말 아래 8, 묶음이 없으면 빈 화면 아래 (22.5)
+  otherWeeksInEmpty: { alignSelf: "stretch" },
 });
