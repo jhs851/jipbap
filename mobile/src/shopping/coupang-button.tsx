@@ -63,6 +63,7 @@ export function CoupangButton({
           />
         )}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.label,
             { color: opened ? colors.inkMuted : colors.accent },
@@ -90,6 +91,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.md,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: space.xxs },
-  label: { ...font.headline, textAlign: "center" },
+  // 큰 글자에서 글자가 버튼 밖으로 넘치지 않게 줄여 접는다 (버튼 높이는 최소 50에서 늘어난다, 1.5)
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xxs,
+    maxWidth: "100%",
+  },
+  label: { ...font.headline, textAlign: "center", flexShrink: 1 },
 });

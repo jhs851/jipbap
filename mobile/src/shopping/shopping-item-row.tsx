@@ -61,7 +61,13 @@ export function ShoppingItemRow({
 }: ShoppingItemRowProps) {
   const colors = useColors();
   const reduceMotion = useReduceMotion();
-  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const { fontScale: scale } = useWindowDimensions();
+  const stacked = scale >= fontScale.stackAt;
+  // 이름이 줄을 바꾸거나 살 양이 아래로 쌓여도 체크는 첫 줄 자리에 남는다 (3.3·3.5, qa BUG2-10):
+  // 위에 맞추고 첫 줄 높이 안에서 가운데 (집에 있음 칸과 같은 방식)
+  const lineHeight = font.headline.lineHeight * scale;
+  const firstLineHeight = Math.max(FIRST_LINE_MIN_HEIGHT, lineHeight);
+  const headInset = { paddingTop: (firstLineHeight - lineHeight) / 2 };
   const amount =
     item.kind === "quantity" ? formatPurchase(item.purchase, item.unit) : null;
   const needed =
@@ -94,7 +100,7 @@ export function ShoppingItemRow({
   const head = (
     <View style={[styles.head, stacked && styles.headStacked]}>
       <Text style={[styles.name, { color: colors.ink }]}>{item.name}</Text>
-      <View style={styles.headEnd}>
+      <View style={[styles.headEnd, { minHeight: lineHeight }]}>
         {quantity}
         {expandable && (
           <SfSymbol
@@ -110,25 +116,27 @@ export function ShoppingItemRow({
   return (
     <View style={styles.row} testID={`shopping-item-${item.ingredientId}`}>
       <View style={styles.firstLine}>
-        <CircleCheck
-          ref={checkRef}
-          label={`${item.name} 집에 있음`}
-          checked={false}
-          disabled={readOnly}
-          onPress={onCheck}
-        />
+        <View style={[styles.checkSlot, { height: firstLineHeight }]}>
+          <CircleCheck
+            ref={checkRef}
+            label={`${item.name} 집에 있음`}
+            checked={false}
+            disabled={readOnly}
+            onPress={onCheck}
+          />
+        </View>
         {expandable ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${item.name} ${amount ?? "재고 확인"}, 합산 내역`}
             accessibilityState={{ expanded }}
             onPress={toggle}
-            style={styles.headPress}
+            style={[styles.headPress, headInset]}
           >
             {head}
           </Pressable>
         ) : (
-          <View style={styles.headPress}>{head}</View>
+          <View style={[styles.headPress, headInset]}>{head}</View>
         )}
       </View>
       {needed !== null && (
@@ -175,13 +183,15 @@ const styles = StyleSheet.create({
   firstLine: {
     minHeight: FIRST_LINE_MIN_HEIGHT,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space.sm,
   },
+  checkSlot: { justifyContent: "center" },
   headPress: { flex: 1 },
+  // 이름이 두 줄이 되어도 살 양·화살표는 첫 줄에 (3.5)
   head: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space.xs,
   },
   headStacked: { flexDirection: "column", alignItems: "flex-start" },

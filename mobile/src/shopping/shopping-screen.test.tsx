@@ -47,9 +47,11 @@ jest.mock("../ui/native-availability", () => ({
   nativeAvailability: { symbols: false, expoUi: false },
 }));
 
+// 창 크기. 큰 글자 테스트만 fontScale을 바꾼다
+const windowSize = { width: 375, height: 667, scale: 2, fontScale: 1 };
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
-  default: () => ({ width: 375, height: 667, scale: 2, fontScale: 1 }),
+  default: () => windowSize,
 }));
 
 jest.mock("expo-haptics", () => ({
@@ -616,5 +618,28 @@ describe("F2-44 저장한 쿠팡 상품 열기 (design-v2 22.3)", () => {
       }),
     ).toBeOnTheScreen();
     expect(screen.getAllByRole("button", { name: /열어봄/ })).toHaveLength(2);
+  });
+});
+
+describe("qa BUG2-10 가장 큰 글자에서 품목의 체크는 첫 줄 자리 (design-v2 3.3·3.5)", () => {
+  afterEach(() => {
+    windowSize.fontScale = 1;
+  });
+
+  it("배율 3.1: 체크 자리는 첫 줄 높이(17pt 줄 22 × 3.1)이고 칸 위에 붙는다", async () => {
+    windowSize.fontScale = 3.1;
+    useServer("2026-12-02");
+    server.shopping["2026-11-30"] = exampleShoppingList();
+    await openShopping();
+
+    const check = checkOf("목살");
+    const slot = check.parent?.parent;
+    const flat = (style: unknown) =>
+      Object.assign({}, ...[style].flat(Number.POSITIVE_INFINITY));
+    // 체크를 감싼 자리의 높이가 첫 줄 높이다 (두 줄 가운데로 내려가지 않는다)
+    const heights = [check.parent, slot]
+      .map((node) => flat(node?.props.style).height)
+      .filter((height) => height !== undefined);
+    expect(heights).toContain(22 * 3.1);
   });
 });

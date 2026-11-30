@@ -4,7 +4,7 @@ import {
   CARB_FAT_ESTIMATED_LABEL,
   CARB_FAT_ESTIMATED_READER,
   forReader,
-  macroLineForDisplay,
+  joinBreakingAfterDots,
   macroParts,
 } from "../plan/plan-format";
 import { font, size, space } from "../theme/tokens";
@@ -70,7 +70,7 @@ export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
             lineBreakStrategyIOS="hangul-word"
             style={[styles.line, styles.shrink, { color: colors.inkMuted }]}
           >
-            {macroLineForDisplay(macros)}
+            {joinBreakingAfterDots(macros)}
           </Text>
           {recipe.carbFatEstimated && (
             <OutlinePill label={CARB_FAT_ESTIMATED_LABEL} />

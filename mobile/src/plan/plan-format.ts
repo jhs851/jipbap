@@ -121,10 +121,10 @@ export function macroParts(
 }
 
 /**
- * 화면에 놓을 탄수·단백질·지방 줄. 덩어리 안의 빈칸은 줄을 바꾸지 않는 빈칸으로 바꿔
- * 줄이 넘치면 `·` 다음에서만 바뀌게 한다 (22.1 줄 바꿈).
+ * 덩어리들을 ` · `로 잇되 덩어리 안의 빈칸은 줄을 바꾸지 않는 빈칸으로 바꿔, 줄이 넘치면 `·` 다음에서만 바뀌게 한다.
+ * 탄수·단백질·지방 줄(22.1)과 큰 글자의 주 상태 줄(1.5, qa BUG2-10).
  */
-export function macroLineForDisplay(parts: readonly string[]): string {
+export function joinBreakingAfterDots(parts: readonly string[]): string {
   return parts.map((part) => part.replaceAll(" ", "\u00A0")).join(" · ");
 }
 

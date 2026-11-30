@@ -868,3 +868,35 @@ describe("F2-20 1·2·4·5·7번 + F2-42 고른 하루의 탄수·단백질·지
     ).toBeOnTheScreen();
   });
 });
+
+describe("qa BUG2-10 가장 큰 손쉬운 사용 글자(AX5, 배율 약 3.1)의 주 이동 줄·주 상태 줄 (design-v2 1.5)", () => {
+  afterEach(() => {
+    windowSize.fontScale = 1;
+  });
+
+  it("날짜 범위는 ~ 뒤에서 두 줄, 주 상태는 · 다음에서만 줄을 바꾸고 이번 주로는 아래 줄", async () => {
+    windowSize.fontScale = 3.1;
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "draft" };
+    server.weeks["2026-12-07"] = { status: "draft" };
+    await openApp();
+
+    const range = screen.getByText(/^11\.30\(월\) ~/);
+    expect(range.props.children).toBe("11.30(월) ~\n12.6(일)");
+
+    await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
+    const status = await screen.findByText(/^다음.주 · 초안$/);
+    expect(status.props.children).toBe("다음 주 · 초안");
+    expect(screen.getByRole("button", { name: "이번 주로" })).toBeOnTheScreen();
+  });
+
+  it("기본 크기에서는 날짜 범위가 한 줄이다", async () => {
+    useServer("2026-12-02");
+    server.weeks["2026-11-30"] = { status: "draft" };
+    await openApp();
+
+    expect(screen.getByText(/^11\.30\(월\) ~/).props.children).toBe(
+      "11.30(월) ~ 12.6(일)",
+    );
+  });
+});

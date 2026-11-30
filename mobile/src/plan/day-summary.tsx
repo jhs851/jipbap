@@ -19,7 +19,7 @@ import {
   formatKcal,
   formatStandard,
   forReader,
-  macroLineForDisplay,
+  joinBreakingAfterDots,
   macroParts,
 } from "./plan-format";
 
@@ -100,7 +100,7 @@ export function DaySummary({
             lineBreakStrategyIOS="hangul-word"
             style={[styles.carbFatText, { color: colors.inkMuted }]}
           >
-            {macroLineForDisplay(macros)}
+            {joinBreakingAfterDots(macros)}
           </Text>
           {day.carbFat.estimated && (
             <OutlinePill label={CARB_FAT_ESTIMATED_LABEL} />
