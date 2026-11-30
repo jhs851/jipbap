@@ -91,12 +91,16 @@ export function AssistantResult({
   return (
     <View style={styles.result}>
       {answer !== null && (
-        <AssistantAnswer answer={answer} withLines={lines.length > 0} />
+        <AssistantAnswer
+          answer={answer}
+          withLines={lines.length > 0}
+          headerRef={headerRef}
+        />
       )}
       {lines.length > 0 && (
         <View>
           <Text
-            ref={headerRef}
+            ref={answer === null ? headerRef : undefined}
             accessibilityRole="header"
             style={[styles.header, { color: colors.ink }]}
           >
@@ -143,7 +147,7 @@ export function AssistantResult({
       {notes.length > 0 && (
         <View>
           <Text
-            ref={lines.length === 0 ? headerRef : undefined}
+            ref={lines.length === 0 && answer === null ? headerRef : undefined}
             accessibilityRole="header"
             style={[styles.header, { color: colors.ink }]}
           >
