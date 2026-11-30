@@ -7,6 +7,7 @@ import {
   regenerateWeekPlan,
 } from "../../../../data/week-plan.ts";
 import type { SettingsSuccess } from "../../../../domain/api-responses.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../../../domain/rating-reminder.ts";
 import {
   apiRequest,
   jsonRequest,
@@ -99,6 +100,7 @@ describe("B2-10 3번: 설정의 탄수·지방 기준 (v2 Q40)", () => {
       dislikedIngredients: "오이",
       dailyCarbG: 130,
       dailyFatG: 45,
+      ratingReminders: RATING_REMINDER_DEFAULTS,
     });
   });
 

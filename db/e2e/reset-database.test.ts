@@ -206,6 +206,11 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
         // v2 A4 하루 탄수·지방 기준도 기본값이다 (B2-10)
         dailyCarbG: 150,
         dailyFatG: 50,
+        // v2 평가 요청 알림도 처음 값이다 (B2-35)
+        lunchRatingReminderEnabled: true,
+        lunchRatingReminderTime: "14:00",
+        dinnerRatingReminderEnabled: true,
+        dinnerRatingReminderTime: "21:00",
       },
     ]);
     const [links] = await test.db

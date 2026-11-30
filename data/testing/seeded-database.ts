@@ -17,6 +17,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "../../db/testing/test-database.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 
 export async function createSeededDatabase(): Promise<TestDatabase> {
   const test = await createTestDatabase();
@@ -31,7 +32,14 @@ const SEED_STAPLE_NAMES = SEED_INGREDIENTS.filter(
 /** 식단을 모두 지우고, 설정을 기본값으로, 레시피를 전부 활성으로, 상시 재고를 시드대로 되돌린다. */
 export async function restoreSeededState(test: TestDatabase): Promise<void> {
   await test.db.delete(weeklyPlans);
-  await test.db.update(settings).set(SEED_SETTINGS);
+  await test.db.update(settings).set({
+    ...SEED_SETTINGS,
+    // 평가 요청 알림은 처음 값으로 (B2-35)
+    lunchRatingReminderEnabled: RATING_REMINDER_DEFAULTS.lunch.enabled,
+    lunchRatingReminderTime: RATING_REMINDER_DEFAULTS.lunch.time,
+    dinnerRatingReminderEnabled: RATING_REMINDER_DEFAULTS.dinner.enabled,
+    dinnerRatingReminderTime: RATING_REMINDER_DEFAULTS.dinner.time,
+  });
   await test.db.update(recipes).set({ isActive: true });
   // 단위가 없는 재료는 상시 재고여야 해서(ingredients_unitless_is_staple_check) 단위가 있는 재료만 먼저 내린다.
   await test.db

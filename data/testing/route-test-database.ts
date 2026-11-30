@@ -32,11 +32,20 @@ import {
   type WeekPlanSpec,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { getRecipeListView } from "../recipes.ts";
 import { connectAppDb } from "./app-db-mock.ts";
 import { createSeededDatabase } from "./seeded-database.ts";
+
+/** 평가 요청 알림 칸의 처음 값 (B2-35). DB 칸의 기본값과 같다. */
+const RATING_REMINDER_COLUMNS_DEFAULT = {
+  lunchRatingReminderEnabled: RATING_REMINDER_DEFAULTS.lunch.enabled,
+  lunchRatingReminderTime: RATING_REMINDER_DEFAULTS.lunch.time,
+  dinnerRatingReminderEnabled: RATING_REMINDER_DEFAULTS.dinner.enabled,
+  dinnerRatingReminderTime: RATING_REMINDER_DEFAULTS.dinner.time,
+};
 
 /** 메뉴 이름으로 적은 한 주 (월~일, 하루는 [점심, 간식, 저녁]). 칸에는 메뉴 이름이나 "cheat" / "eat_out" / "skip"을 적는다. */
 export type WeekDays = Record<Weekday, DaySpec>;
@@ -57,6 +66,7 @@ async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
     ...SEED_SETTINGS,
     ...SEED_CARB_FAT_STANDARD,
     dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+    ...RATING_REMINDER_COLUMNS_DEFAULT,
   });
 }
 

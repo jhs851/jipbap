@@ -626,12 +626,13 @@ GET /api/recipes/99999, GET /api/recipes/abc
 
 | API | 본문 | 결과 |
 |---|---|---|
-| `GET /api/settings` | - | `{ ok: true, view: SettingsView }` (`Settings` + `dislikedIngredients`(B2-12) + `dailyCarbG`·`dailyFatG`(B2-10)) |
+| `GET /api/settings` | - | `{ ok: true, view: SettingsView }` (`Settings` + `dislikedIngredients`(B2-12) + `dailyCarbG`·`dailyFatG`(B2-10) + `ratingReminders`(B2-35)) |
 | `PUT /api/settings` | `{ dailyKcal, dailyProteinG, cheatWeekday, cheatSlot }` 네 항목 | `SaveSettingsResult` (`errors`로 항목별 코드, B2-08 2·3번) |
 | `GET /api/staples` | - | `{ ok: true, view: StapleSettingsView }` |
 | `PUT /api/staples/{ingredientId}` | `{ isStaple: boolean }` | `SetStapleIngredientResult` (`not_removable` 등, B2-08 4번) |
 | `PUT /api/settings/disliked-ingredients` | `{ text: string }` | `SaveDislikedIngredientsResult` (B2-12) |
 | `PUT /api/settings/nutrition-extra` | `{ dailyCarbG, dailyFatG }` | `SaveCarbFatStandardResult` (B2-10) |
+| `PUT /api/settings/rating-reminders` | `{ lunch: { enabled, time }, dinner: { enabled, time } }` | `SaveRatingRemindersResult` (B2-35) |
 
 **구현됨 (B2-08).** 코드: `app/api/settings/route.ts`(GET, PUT), `app/api/staples/route.ts`(GET), `app/api/staples/[ingredientId]/route.ts`(PUT). 응답 타입 `SettingsSuccess`·`SettingsResponse`, `SaveSettingsResponse`, `StapleSettingsSuccess`·`StapleSettingsResponse`, `SetStapleIngredientResponse`.
 
@@ -690,6 +691,32 @@ PUT /api/settings/nutrition-extra   { "dailyCarbG": 29, "dailyFatG": 45 }
 - **`PUT /api/settings`는 v1 네 항목만 바꾼다.** v2에 생기는 설정(D1 싫어하는 재료 문장, Q40 탄수·지방 기준)은 이 요청으로 지워지면 안 된다. 웹 설정 화면이 v1 네 항목만 보내는 것과 같은 이유다 (B2-10 3번, B2-12 3번). 새 항목은 **따로 저장하는 API**를 둔다 (10.1).
 
 - **치팅 칸을 옮길 때 (B2-08 5번, SPEC 3장 "설정 변경")**: 저장된 식단은 바뀌지 않는다. 예: 다음 주 초안의 수요일 저녁이 외식일 때 치팅을 수요일 저녁으로 옮기면, 그 초안의 수요일 저녁은 외식, 일요일 점심은 치팅 그대로다. 칸의 잠금(`locked`)은 저장된 칸 종류를 따른다(치팅 칸만 `cheat_cell`). 그래서 수요일 저녁은 계속 표시·해제할 수 있다. 하루 판정은 읽을 때 지금 기준으로 다시 하고(합계는 칸 그대로), 다음 새로 짜기부터 수요일 저녁이 치팅이 된다(치팅이 외식·스킵보다 앞선다. 치팅은 한 칸뿐).
+
+**끼니 뒤 평가 요청 알림 (B2-35, v2 Q39 B. 2026-11-30 리더십 결정 A: 서버 저장, 명세 11.5의 범위).** 코드: `domain/rating-reminder.ts`, `data/settings.ts`의 `saveRatingReminders`, `app/api/settings/rating-reminders/route.ts`, 칸 4개(마이그레이션 `0012_settings_rating_reminders.sql`). 응답 타입 `SaveRatingRemindersResponse`.
+
+```ts
+type RatingReminders = { lunch: { enabled: boolean; time: string }; dinner: { enabled: boolean; time: string } };
+// GET /api/settings의 view.ratingReminders. 처음 값(가정, 192행): 점심 켜짐 "14:00", 저녁 켜짐 "21:00"
+```
+
+- **서버는 저장하고 돌려줄 뿐이다.** 알림은 앱이 기기 안에서 로컬로 예약한다 (138행). 서버에 두는 이유는 대화 입력으로도 바꾸기 때문이다 (B2-29 4번).
+- **시각은 한국 시간의 `"HH:MM"`** (B2-35 6번). 30분 단위, **점심 11:00 ~ 16:00, 저녁 18:00 ~ 23:30**(양 끝 포함, `docs/design-v2.md` 11.5). 그래서 점심이 저녁보다 늦을 수 없다(4번: 점심 22:00은 범위 밖으로 거절). 기기의 시간대와 상관없이 이 글자 그대로 한국 시각으로 읽는다.
+- **PUT은 두 끼니의 바뀐 뒤 값 전체**를 보낸다. 스위치 하나만 바꿔도 시각과 다른 끼니를 함께 보낸다. 같은 값을 다시 보내도 같다.
+- **꺼도 시각은 남는다**: 끈 끼니도 `time`을 보내고 저장한다. 다시 켜면 끄기 전 시각이다 (B2-35 2번, 11.5. 처음 값으로 돌아가지 않는다).
+- 거절: `{ ok: false, reason: "invalid_input", errors: [{ field: "lunch.time" | "lunch.enabled" | "dinner.time" | "dinner.enabled", code }] }`. 거절이면 아무것도 저장하지 않는다. 코드:
+  - `required`: 빠졌거나 빈 값(`""`, `null`)
+  - `not_boolean`: 켜짐이 참/거짓이 아님
+  - `invalid_time`: `"HH:MM"` 모양의 있는 시각이 아님(`"24:00"`, `"13:60"`, `"-1:00"`, `"9:00"`, 숫자 `1300`)
+  - `not_on_step`: 30분 단위가 아님(`"13:15"`, `"23:59"`)
+  - `out_of_range`: 그 끼니의 범위 밖(점심 `"10:30"`·`"16:30"`·`"00:00"`, 저녁 `"17:30"`)
+- **다른 설정 저장과 따로다** (B2-35 5번): 웹 설정(`saveSettings`), 싫어하는 재료, 탄수·지방 기준 저장이 이 값을 지우지 않고, 이 저장도 그 값들을 지우지 않는다. DB도 같은 범위를 검사한다(`settings_*_rating_reminder_time_check`).
+
+```
+PUT /api/settings/rating-reminders   { "lunch": { "enabled": true, "time": "13:00" }, "dinner": { "enabled": false, "time": "21:00" } }
+→ 200 { "ok": true, "ratingReminders": { "lunch": { "enabled": true, "time": "13:00" }, "dinner": { "enabled": false, "time": "21:00" } } }
+PUT /api/settings/rating-reminders   { "lunch": { "enabled": true, "time": "13:15" }, "dinner": { "enabled": true, "time": "17:30" } }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "lunch.time", "code": "not_on_step" }, { "field": "dinner.time", "code": "out_of_range" } ] }
+```
 
 ### 5.5 재료별 쿠팡 상품 (B2-23, v2 Q20 B·Q-EXT4·Q-EXT6)
 

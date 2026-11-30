@@ -34,6 +34,10 @@ import {
 } from "../domain/ingredient-nutrition.ts";
 import { MEAL_RATINGS, RATEABLE_SLOTS } from "../domain/meal-rating.ts";
 import { PLAN_ITEM_KINDS, PLAN_STATUSES } from "../domain/plan.ts";
+import {
+  RATING_REMINDER_DEFAULTS,
+  RATING_REMINDER_RANGES,
+} from "../domain/rating-reminder.ts";
 import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
 import { DISLIKED_NOT_EXCLUDED_REASONS } from "../domain/sunday-draft.ts";
@@ -310,6 +314,20 @@ export const settings = pgTable(
     // v2 A4 하루 탄수화물·지방 기준 (B2-10, v2 Q40). 기본값은 SPEC 2장 150 g / 50 g. 보여 주기만 한다 (v2 Q10).
     dailyCarbG: integer("daily_carb_g").notNull().default(150),
     dailyFatG: integer("daily_fat_g").notNull().default(50),
+    // v2 끼니 뒤 평가 요청 알림 (B2-35, v2 Q39 B). 한국 시간 "HH:MM", 30분 단위. 꺼도 시각은 남는다.
+    // 알림은 앱이 로컬로 예약한다. 처음 값은 가정(점심 14:00, 저녁 21:00, 192행).
+    lunchRatingReminderEnabled: boolean("lunch_rating_reminder_enabled")
+      .notNull()
+      .default(RATING_REMINDER_DEFAULTS.lunch.enabled),
+    lunchRatingReminderTime: text("lunch_rating_reminder_time")
+      .notNull()
+      .default(RATING_REMINDER_DEFAULTS.lunch.time),
+    dinnerRatingReminderEnabled: boolean("dinner_rating_reminder_enabled")
+      .notNull()
+      .default(RATING_REMINDER_DEFAULTS.dinner.enabled),
+    dinnerRatingReminderTime: text("dinner_rating_reminder_time")
+      .notNull()
+      .default(RATING_REMINDER_DEFAULTS.dinner.time),
   },
   (table) => [
     check("settings_single_row_check", sql`${table.id} = 1`),
@@ -326,6 +344,15 @@ export const settings = pgTable(
       isOneOf(table.cheatWeekday, WEEKDAYS),
     ),
     check("settings_cheat_slot_check", isOneOf(table.cheatSlot, CHEAT_SLOTS)),
+    // 30분 단위의 "HH:MM"이고 그 끼니의 범위 안 (domain/rating-reminder.ts). "HH:MM"은 글자 비교가 시각 순서와 같다.
+    check(
+      "settings_lunch_rating_reminder_time_check",
+      sql`${table.lunchRatingReminderTime} ~ '^[0-2][0-9]:(00|30)$' and ${table.lunchRatingReminderTime} between ${sql.raw(`'${RATING_REMINDER_RANGES.lunch.from}'`)} and ${sql.raw(`'${RATING_REMINDER_RANGES.lunch.to}'`)}`,
+    ),
+    check(
+      "settings_dinner_rating_reminder_time_check",
+      sql`${table.dinnerRatingReminderTime} ~ '^[0-2][0-9]:(00|30)$' and ${table.dinnerRatingReminderTime} between ${sql.raw(`'${RATING_REMINDER_RANGES.dinner.from}'`)} and ${sql.raw(`'${RATING_REMINDER_RANGES.dinner.to}'`)}`,
+    ),
   ],
 ).enableRLS();
 

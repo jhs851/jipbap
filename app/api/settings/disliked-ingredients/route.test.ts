@@ -9,6 +9,7 @@ import {
   regenerateWeekPlan,
 } from "../../../../data/week-plan.ts";
 import type { SettingsSuccess } from "../../../../domain/api-responses.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../../../domain/rating-reminder.ts";
 import {
   apiRequest,
   jsonRequest,
@@ -59,6 +60,7 @@ describe("B2-12 1번: 데이터 반영 직후의 문장", () => {
         dislikedIngredients: SPEC_SENTENCE,
         dailyCarbG: 150,
         dailyFatG: 50,
+        ratingReminders: RATING_REMINDER_DEFAULTS,
       },
     });
   });
@@ -223,6 +225,7 @@ describe("B2-12 3번: v1 설정 저장은 문장을 지우지 않는다", () => 
       dislikedIngredients: "오이, 가지",
       dailyCarbG: 150,
       dailyFatG: 50,
+      ratingReminders: RATING_REMINDER_DEFAULTS,
     });
   });
 

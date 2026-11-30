@@ -32,6 +32,7 @@ import type {
   SaveMealOutResult,
   SaveMealSwapResult,
 } from "./plan-change.ts";
+import type { SaveRatingRemindersResult } from "./rating-reminder.ts";
 import type {
   AddRecipeResult,
   SetRecipeActiveResult,
@@ -277,6 +278,12 @@ export type SaveDislikedIngredientsResponse =
 /** `PUT /api/settings/nutrition-extra` 하루 탄수·지방 기준 (B2-10, 5.4). */
 export type SaveCarbFatStandardResponse =
   | SaveCarbFatStandardResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/settings/rating-reminders` 평가 요청 알림의 켜짐과 시각 (B2-35, 5.4). 읽기는 SettingsView.ratingReminders. */
+export type SaveRatingRemindersResponse =
+  | SaveRatingRemindersResult
   | WriteRequestRejection
   | UnexpectedFailure;
 

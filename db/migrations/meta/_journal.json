@@ -85,6 +85,13 @@
       "when": 1795973365274,
       "tag": "0011_plan_disliked_not_excluded",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795997247676,
+      "tag": "0012_settings_rating_reminders",
+      "breakpoints": true
     }
   ]
 }

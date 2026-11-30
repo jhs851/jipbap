@@ -3,6 +3,8 @@
  * 순수한 값과 타입만 둔다. DB도 Next.js도 import하지 않는다.
  */
 
+import type { RatingReminders } from "./rating-reminder.ts";
+
 /** 요일. 주는 월요일에 시작하므로 이 순서가 한 주의 순서다 (week_start + 0일 ~ + 6일). */
 export const WEEKDAYS = [
   "mon",
@@ -44,4 +46,6 @@ export type SettingsView = Settings & {
   dailyCarbG: number;
   /** 하루 지방 기준 g (A4, B2-10). 기본 50. 보여 주기만 한다. */
   dailyFatG: number;
+  /** 끼니 뒤 평가 요청 알림의 점심·저녁 켜짐과 시각 (B2-35, domain/rating-reminder.ts). 알림은 앱이 예약한다. */
+  ratingReminders: RatingReminders;
 };

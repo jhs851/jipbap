@@ -18,6 +18,10 @@ import {
   parseDislikedIngredientsInput,
   type SaveDislikedIngredientsResult,
 } from "../domain/disliked-ingredients.ts";
+import {
+  parseRatingRemindersInput,
+  type SaveRatingRemindersResult,
+} from "../domain/rating-reminder.ts";
 import type { Settings, SettingsView } from "../domain/settings.ts";
 import {
   parseSettingsInput,
@@ -69,7 +73,8 @@ export async function saveSettings(
 }
 
 /**
- * 앱용 API의 설정 읽기 (GET /api/settings). v1 네 항목에 싫어하는 재료 문장(B2-12)과 탄수·지방 기준(B2-10)을 더한다.
+ * 앱용 API의 설정 읽기 (GET /api/settings). v1 네 항목에 싫어하는 재료 문장(B2-12), 탄수·지방 기준(B2-10),
+ * 평가 요청 알림(B2-35)을 더한다.
  * 웹 화면과 식단 생성은 지금처럼 getSettings(네 항목)를 쓴다.
  */
 export async function getSettingsView(
@@ -84,13 +89,24 @@ export async function getSettingsView(
       dislikedIngredients: settings.dislikedIngredients,
       dailyCarbG: settings.dailyCarbG,
       dailyFatG: settings.dailyFatG,
+      lunchEnabled: settings.lunchRatingReminderEnabled,
+      lunchTime: settings.lunchRatingReminderTime,
+      dinnerEnabled: settings.dinnerRatingReminderEnabled,
+      dinnerTime: settings.dinnerRatingReminderTime,
     })
     .from(settings)
     .where(eq(settings.id, SETTINGS_ID));
   if (row === undefined) {
     throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
   }
-  return row;
+  const { lunchEnabled, lunchTime, dinnerEnabled, dinnerTime, ...view } = row;
+  return {
+    ...view,
+    ratingReminders: {
+      lunch: { enabled: lunchEnabled, time: lunchTime },
+      dinner: { enabled: dinnerEnabled, time: dinnerTime },
+    },
+  };
 }
 
 /**
@@ -140,4 +156,34 @@ export async function saveCarbFatStandard(
     throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
   }
   return { ok: true, ...parsed.standard };
+}
+
+/**
+ * 끼니 뒤 평가 요청 알림의 켜짐과 시각을 저장한다 (B2-35, v2 Q39 B). input은 { lunch: { enabled, time }, dinner: { enabled, time } }다.
+ * 30분 단위, 점심 11:00 ~ 16:00, 저녁 18:00 ~ 23:30이 아니면 저장하지 않고 항목별 오류 코드를 돌려준다 (domain/rating-reminder.ts).
+ * v1 네 항목, 싫어하는 재료 문장, 탄수·지방 기준은 건드리지 않는다. 반대로 그 저장들도 이 값을 건드리지 않는다 (5번).
+ */
+export async function saveRatingReminders(
+  input: unknown,
+  db: Database = getDb(),
+): Promise<SaveRatingRemindersResult> {
+  const parsed = parseRatingRemindersInput(input);
+  if (!parsed.ok) {
+    return { ok: false, reason: "invalid_input", errors: parsed.errors };
+  }
+  const { lunch, dinner } = parsed.ratingReminders;
+  const updated = await db
+    .update(settings)
+    .set({
+      lunchRatingReminderEnabled: lunch.enabled,
+      lunchRatingReminderTime: lunch.time,
+      dinnerRatingReminderEnabled: dinner.enabled,
+      dinnerRatingReminderTime: dinner.time,
+    })
+    .where(eq(settings.id, SETTINGS_ID))
+    .returning({ id: settings.id });
+  if (updated.length === 0) {
+    throw new Error("설정이 없습니다. pnpm db:seed로 기본값을 넣어 주세요.");
+  }
+  return { ok: true, ratingReminders: parsed.ratingReminders };
 }
