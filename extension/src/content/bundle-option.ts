@@ -1,6 +1,7 @@
 /**
- * 쿠팡 상품 화면의 "n개" 묶음 옵션 ("모두 담기" F2-41, decisions.md 2026-11-30 "묶음 옵션" 행).
- * 필요한 수량과 딱 맞는 "n개" 묶음이 있으면 그 옵션을 고르고 수량 칸은 1. 없으면 지금처럼 1개 옵션에 수량 n.
+ * 쿠팡 상품 화면의 묶음 옵션 ("모두 담기" F2-41, decisions.md 2026-11-30 "묶음 옵션"·"묶음 옵션 규칙 보강" 행).
+ * 필요한 수량 n을 나누어떨어지게 하는 묶음 중 가장 큰 k(k ≤ n)를 골라 수량 칸에 n/k (두부 4모 → "2모" × 2, 등심 4개 → "4개" × 1).
+ * 나누어떨어지는 묶음이 없으면 지금처럼 수량 n (1단위 옵션이 있으면 그 옵션이 k = 1로 골라진다).
  * 쿠팡을 누르는 코드는 add-to-cart.ts의 pressCartButton과 이 파일의 pressBundleOption 둘뿐이다 (src/no-page-clicks.test.ts).
  * 부르는 곳은 "모두 담기"의 한 품목(cart-step.ts) 하나다. 품목 하나를 눌러 여는 동작(F2-39)은 옵션을 고르지 않는다.
  *
@@ -8,89 +9,213 @@
  *   div.option-table-list__options
  *     div.option-table-list__option(.option-table-list__option--selected)
  *       div.option-table-list__option-radio   (input이 아니라 div)
- *       div.option-table-list__option-name    ("1개" · "2개" · "3개" · "4개" · "6개")
+ *       div.option-table-list__option-name    ("1개" · "2개" · "3개" · "4개" · "6개", 두부는 "2모" 등)
  *       div.option-table-list__option-price > span ("40,170원" …)
- * - 찾기: 이름 글자가 정확히 "{n}개"인 option. 정확히 하나일 때만 쓴다 (없거나 둘 이상이면 그 개수 묶음은 없는 것으로 본다).
- * - 누르는 것은 그 option 요소 하나. 누른 뒤 그 option에 `--selected`가 붙었는지 다시 읽는다.
- * - 중량 탭(1kg/200g 등)은 건드리지 않는다: 이름이 "{n}개"인 것만 고르므로 중량은 저장한 상품 주소의 것 그대로다.
- * - 가격은 읽지 않는다.
+ * - 찾기: 이름 글자(공백·줄바꿈·폭 없는 글자를 지움)가 "{k}{단위}"(앞에 "1kg ×" 같은 중량이 붙어도 됨)인 option.
+ *   단위는 품목의 수량 단위(CartTarget.unit)와 "개". 같은 k가 둘 이상이면 그 k는 쓰지 않는다.
+ * - 옵션 표가 늦게 그려질 수 있어 수량 칸이 보인 뒤에도 잠시 기다리며 다시 찾는다 (2026-11-30 심바 PC: 등심 "4개"를 찾지 못함).
+ * - 누르는 것은 그 옵션의 라디오 칸 하나(사람이 누르는 이벤트 차례). 누른 뒤 다시 찾아 `--selected`를 읽는다.
+ * - 중량 탭(1kg/200g)은 이름이 "{k}{단위}"로 끝나지 않아 건드리지 않는다. 가격은 읽지 않는다.
  */
+import type { CartBundle, CartUnit } from "../cart-targets.ts";
 
 const OPTION = ".option-table-list__option";
 const OPTION_NAME = ".option-table-list__option-name";
 const SELECTED = "option-table-list__option--selected";
 
-export type BundleOption = {
+export type BundleOption = CartBundle & {
   element: HTMLElement;
-  count: number;
   selected: boolean;
 };
 
-/** 이름 글자가 정확히 "{n}개"면 n (공백 무시), 아니면 null */
-export function bundleCountOf(name: string | null | undefined): number | null {
-  const match = /^(\d+)개$/.exec((name ?? "").replace(/\s+/g, ""));
-  const count = match === null ? Number.NaN : Number(match[1]);
-  return Number.isSafeInteger(count) && count > 0 ? count : null;
+/** 찾는 단위: 품목의 수량 단위와 "개" */
+export function bundleUnitsFor(unit: CartUnit): CartUnit[] {
+  return unit === "개" ? ["개"] : [unit, "개"];
 }
 
-/** 이름이 "{n}개"인 묶음 옵션들 */
-export function findBundleOptions(root: ParentNode): BundleOption[] {
+/** 공백·줄바꿈·폭 없는 글자를 지운다 */
+function compact(text: string): string {
+  return text.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, "");
+}
+
+/** 이름이 "{k}{단위}"(앞에 "… ×"가 붙어도 됨)면 그 묶음, 아니면 null */
+export function bundleOf(
+  name: string | null | undefined,
+  units: readonly CartUnit[],
+): CartBundle | null {
+  const text = compact(name ?? "");
+  for (const unit of units) {
+    const match = new RegExp(`^(?:.*[×xX*])?(\\d+)${unit}$`).exec(text);
+    const size = match === null ? Number.NaN : Number(match[1]);
+    if (Number.isSafeInteger(size) && size > 0) return { size, unit };
+  }
+  return null;
+}
+
+/** 이름이 "{k}{단위}"인 묶음 옵션들 */
+export function findBundleOptions(
+  root: ParentNode,
+  units: readonly CartUnit[],
+): BundleOption[] {
   return Array.from(root.querySelectorAll<HTMLElement>(OPTION)).flatMap(
     (element) => {
-      const count = bundleCountOf(
+      const bundle = bundleOf(
         element.querySelector(OPTION_NAME)?.textContent,
+        units,
       );
-      return count === null
+      return bundle === null
         ? []
-        : [{ element, count, selected: element.classList.contains(SELECTED) }];
+        : [
+            {
+              ...bundle,
+              element,
+              selected: element.classList.contains(SELECTED),
+            },
+          ];
     },
   );
+}
+
+/** 옵션 표가 늦게 그려질 수 있어 잠시 기다리며 다시 찾는다. 끝까지 없으면 [] */
+export async function waitBundleOptions(
+  root: ParentNode,
+  units: readonly CartUnit[],
+  options: { timeoutMs: number; wait: (ms: number) => Promise<void> },
+): Promise<BundleOption[]> {
+  const step = 100;
+  for (let waited = 0; waited < options.timeoutMs; waited += step) {
+    const found = findBundleOptions(root, units);
+    if (found.length > 0) return found;
+    await options.wait(step);
+  }
+  return findBundleOptions(root, units);
 }
 
 export type BundlePlan =
   /** 묶음 옵션을 건드리지 않고 수량 칸에 fill */
   | { kind: "none"; fill: number }
-  /** 이 개수의 묶음을 골라 두고 수량 칸에 fill */
-  | { kind: "select"; count: number; fill: number }
-  /** 맞게 고를 수 없다: 딱 맞는 묶음이 없는데 1개가 아닌 묶음이 골라져 있고 "1개"도 하나로 찾을 수 없음 */
-  | { kind: "unsure" };
+  /** 이 묶음을 골라 두고 수량 칸에 fill (= n / k) */
+  | { kind: "select"; bundle: CartBundle; fill: number }
+  /** 맞게 고를 수 없다: 나누어떨어지는 묶음이 없는데 1단위가 아닌 묶음이 골라져 있음 */
+  | { kind: "unsure"; bundle: CartBundle };
 
-function only(options: readonly BundleOption[], count: number) {
-  const matching = options.filter((o) => o.count === count);
+/** 그 크기의 묶음이 정확히 하나면 그것 */
+function only(options: readonly BundleOption[], size: number) {
+  const matching = options.filter((o) => o.size === size);
   return matching.length === 1 ? matching[0] : undefined;
 }
 
 /**
- * 필요한 수량 n에 맞는 계획.
- * - "n개"가 하나 있으면 그것 + 수량 1 (n이 1이면 "1개" + 수량 1).
- * - 없으면 지금처럼 수량 n. 다만 1개가 아닌 묶음이 골라져 있으면 "1개"를 골라 두고 수량 n (결정 행 "1개 옵션에 수량 n").
- *   "1개"가 없으면 고르지 않고 멈춘다 (2개 묶음에 n개를 담는 일을 막는다).
+ * 필요한 수량 n에 맞는 계획: n을 나누어떨어지게 하는 묶음 중 가장 큰 k를 골라 수량 n/k.
+ * 없으면 지금처럼 수량 n. 다만 1단위가 아닌 묶음이 골라져 있으면 그대로 담으면 n배가 되므로 멈춘다 (리더십 판단 2026-11-30).
  */
 export function planBundle(
   options: readonly BundleOption[],
   quantity: number,
 ): BundlePlan {
-  if (only(options, quantity) !== undefined) {
-    return { kind: "select", count: quantity, fill: 1 };
+  const sizes = [...new Set(options.map((o) => o.size))]
+    .filter((size) => size <= quantity && quantity % size === 0)
+    .filter((size) => only(options, size) !== undefined)
+    .sort((a, b) => b - a);
+  const [best] = sizes;
+  const chosen = best === undefined ? undefined : only(options, best);
+  if (chosen !== undefined) {
+    return {
+      kind: "select",
+      bundle: { size: chosen.size, unit: chosen.unit },
+      fill: quantity / chosen.size,
+    };
   }
   const selected = options.find((o) => o.selected);
-  if (selected === undefined || selected.count === 1) {
+  if (selected === undefined || selected.size === 1) {
     return { kind: "none", fill: quantity };
   }
-  return only(options, 1) !== undefined
-    ? { kind: "select", count: 1, fill: quantity }
-    : { kind: "unsure" };
+  return { kind: "unsure", bundle: { size: 1, unit: selected.unit } };
 }
 
-/** 그 개수의 묶음이 지금 골라져 있나 (다시 읽기) */
-export function isBundleSelected(root: ParentNode, count: number): boolean {
-  return only(findBundleOptions(root), count)?.selected === true;
+/** 그 묶음이 지금 골라져 있나 (다시 찾아 읽기) */
+export function isBundleSelected(
+  root: ParentNode,
+  bundle: CartBundle,
+): boolean {
+  const option = only(findBundleOptions(root, [bundle.unit]), bundle.size);
+  return option?.selected === true;
 }
 
-/** 그 개수의 묶음 옵션 요소를 누른다 (이미 골라져 있으면 누르지 않는다). 하나로 찾지 못하면 false */
-export function pressBundleOption(root: ParentNode, count: number): boolean {
-  const option = only(findBundleOptions(root), count);
+/** 라디오 칸 (input이 아니라 div). 없으면 옵션 요소 */
+const OPTION_RADIO = ".option-table-list__option-radio";
+
+/**
+ * 사람이 마우스로 누를 때와 같은 차례의 이벤트 (2026-11-30 심바 PC: option 요소의 `click()`으로는 골라지지 않았다).
+ * 쿠팡이 click이 아니라 pointerdown·mousedown 등에 반응할 수 있어 모두 보낸다. 모두 bubbles·composed라
+ * 라디오 칸에 보내면 옵션 요소와 그 위 부모의 처리기에도 닿는다.
+ */
+const USER_PRESS_SEQUENCE = [
+  ["pointerover", "pointer", 0],
+  ["mouseover", "mouse", 0],
+  ["pointerdown", "pointer", 1],
+  ["mousedown", "mouse", 1],
+  ["pointerup", "pointer", 0],
+  ["mouseup", "mouse", 0],
+  ["click", "mouse", 0],
+] as const;
+
+function pressLikeUser(target: HTMLElement): void {
+  const rect = target.getBoundingClientRect();
+  const init = {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    view: target.ownerDocument.defaultView,
+    clientX: rect.left + rect.width / 2,
+    clientY: rect.top + rect.height / 2,
+    button: 0,
+  };
+  for (const [type, kind, buttons] of USER_PRESS_SEQUENCE) {
+    target.dispatchEvent(
+      kind === "pointer"
+        ? new PointerEvent(type, {
+            ...init,
+            buttons,
+            pointerId: 1,
+            pointerType: "mouse",
+            isPrimary: true,
+          })
+        : new MouseEvent(type, { ...init, buttons, detail: 1 }),
+    );
+  }
+}
+
+/**
+ * 그 개수의 묶음 옵션을 누른다 (이미 골라져 있으면 누르지 않는다). 하나로 찾지 못하면 false.
+ * 누르는 곳은 그 옵션의 라디오 칸(없으면 옵션 요소). 이벤트가 위로 올라가 옵션·부모의 처리기에도 닿는다.
+ */
+export function pressBundleOption(
+  root: ParentNode,
+  bundle: CartBundle,
+): boolean {
+  const option = only(findBundleOptions(root, [bundle.unit]), bundle.size);
   if (option === undefined) return false;
-  if (!option.selected) option.element.click();
+  if (!option.selected) {
+    pressLikeUser(
+      option.element.querySelector<HTMLElement>(OPTION_RADIO) ?? option.element,
+    );
+  }
   return true;
+}
+
+/**
+ * 누른 뒤 골라질 때까지 기다린다. 쿠팡이 노드를 다시 그려도 되게 매번 새로 찾아 읽는다. 시간 안에 안 되면 false
+ */
+export async function waitBundleSelected(
+  root: ParentNode,
+  bundle: CartBundle,
+  options: { timeoutMs: number; wait: (ms: number) => Promise<void> },
+): Promise<boolean> {
+  const step = 100;
+  for (let waited = 0; waited <= options.timeoutMs; waited += step) {
+    if (isBundleSelected(root, bundle)) return true;
+    await options.wait(step);
+  }
+  return isBundleSelected(root, bundle);
 }

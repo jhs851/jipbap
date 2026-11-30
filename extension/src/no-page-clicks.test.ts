@@ -15,10 +15,10 @@ import { CART_BUTTON_TEXT } from "./content/add-to-cart.ts";
 const ROOT = join(import.meta.dirname, "..");
 const ADD_TO_CART = "src/content/add-to-cart.ts";
 const BUNDLE_OPTION = "src/content/bundle-option.ts";
-/** 누르는 코드가 있는 파일과 그 안의 함수 */
+/** 누르는 함수와 그 파일 */
 const PRESSERS = [
-  [ADD_TO_CART, "pressCartButton", /found\.button\.click\(\)/],
-  [BUNDLE_OPTION, "pressBundleOption", /option\.element\.click\(\)/],
+  [ADD_TO_CART, "pressCartButton"],
+  [BUNDLE_OPTION, "pressBundleOption"],
 ] as const;
 const CART_STEP = "src/content/cart-step.ts";
 const FORBIDDEN = [
@@ -47,6 +47,13 @@ function source(path: string): string {
   return readFileSync(join(ROOT, path), "utf8");
 }
 
+/** 함수 선언부터 그 함수의 닫는 줄까지 */
+function functionBody(text: string, name: string): string {
+  const start = text.search(new RegExp(`(export )?function ${name}\\(`));
+  const body = text.slice(start);
+  return body.slice(0, body.indexOf("\n}\n"));
+}
+
 /** 주석을 뺀 코드 (설명에 적힌 단추 이름이 걸리지 않게) */
 function code(path: string): string {
   return source(path)
@@ -73,17 +80,25 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     },
   );
 
-  it.each(PRESSERS)(
-    "%s의 누르기는 %s 안의 한 번뿐이고, 다른 누르기 흉내는 없다",
-    (file, fn, call) => {
-      const text = code(file);
-      expect(text.match(/\.click\(/g)).toHaveLength(1);
-      const body = text.slice(text.indexOf(`export function ${fn}(`));
-      expect(body.slice(0, body.indexOf("\n}\n"))).toMatch(call);
-      for (const pattern of FORBIDDEN.slice(1))
-        expect(text).not.toMatch(pattern);
-    },
-  );
+  it("add-to-cart.ts의 누르기는 pressCartButton 안의 click() 한 번뿐이고, 다른 누르기 흉내는 없다", () => {
+    const text = code(ADD_TO_CART);
+    expect(text.match(/\.click\(/g)).toHaveLength(1);
+    expect(functionBody(text, "pressCartButton")).toMatch(
+      /found\.button\.click\(\)/,
+    );
+    for (const pattern of FORBIDDEN.slice(1)) expect(text).not.toMatch(pattern);
+  });
+
+  it("bundle-option.ts의 누르기는 사람과 같은 이벤트 차례를 보내는 pressLikeUser 한 곳뿐이고, pressBundleOption만 부른다", () => {
+    const text = code(BUNDLE_OPTION);
+    expect(text).not.toMatch(/\.click\(/);
+    expect(text.match(/dispatchEvent\(/g)).toHaveLength(1);
+    expect(functionBody(text, "pressLikeUser")).toMatch(/dispatchEvent\(/);
+    expect(text.match(/pressLikeUser\(/g)).toHaveLength(2); // 선언 + pressBundleOption 안
+    expect(functionBody(text, "pressBundleOption")).toMatch(/pressLikeUser\(/);
+    for (const pattern of [/\.submit\(/, /requestSubmit\(/])
+      expect(text).not.toMatch(pattern);
+  });
 
   it('찾는 단추는 글자가 정확히 "장바구니 담기"인 button이다', () => {
     expect(CART_BUTTON_TEXT).toBe("장바구니 담기");
@@ -100,8 +115,8 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     expect(callers).toEqual([CART_STEP]);
   });
 
-  it('묶음 옵션은 이름이 정확히 "{n}개"인 것만 고른다 (중량 탭·가격은 보지 않는다)', () => {
-    expect(code(BUNDLE_OPTION)).toMatch(/\/\^\(\\d\+\)개\$\//);
+  it('묶음 옵션은 이름이 "{k}{단위}"로 끝나는 것만 고른다 (중량 탭·가격은 보지 않는다)', () => {
+    expect(code(BUNDLE_OPTION)).toContain("(\\\\d+)${unit}$");
     expect(code(BUNDLE_OPTION)).not.toMatch(/option-price/);
   });
 

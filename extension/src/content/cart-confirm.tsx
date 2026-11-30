@@ -58,7 +58,7 @@ export function CartConfirm({ targets, onCancel, onStart }: Props) {
       >
         {targets.targets.map((target) => (
           <li key={target.ingredientId}>
-            {cartItemLine(target.name, target.quantity)}
+            {cartItemLine(target.name, target.quantity, target.unit)}
           </li>
         ))}
       </ul>

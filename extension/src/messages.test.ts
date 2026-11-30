@@ -178,7 +178,15 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
       { type: "reportCartStep", result: "clicked_buy_now", bundle: null },
     ],
     ["묶음 칸이 없음", { type: "reportCartStep", result: "added" }],
-    ["묶음이 0", { type: "beginCartClick", bundle: 0 }],
+    ["묶음이 숫자뿐", { type: "beginCartClick", bundle: 2 }],
+    [
+      "묶음 크기 0",
+      { type: "beginCartClick", bundle: { size: 0, unit: "개" } },
+    ],
+    [
+      "모르는 단위",
+      { type: "beginBundleSelect", bundle: { size: 2, unit: "kg" } },
+    ],
   ])("모두 담기 메시지가 틀리면 받지 않는다: %s", (_, message) => {
     expect(parseContentMessage(message)).toBeNull();
   });

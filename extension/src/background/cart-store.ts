@@ -7,17 +7,23 @@
  *   ("열어봄"과 같은 저장소·같은 지우는 때, 20.5·20.13-3). 손으로 지우는 길은 없다. docs/stack-v2.md E.11.
  */
 import { browser } from "wxt/browser";
-import type { CartMark, CartMarkEntry, CartTarget } from "../cart-targets.ts";
+import type {
+  CartBundle,
+  CartMark,
+  CartMarkEntry,
+  CartTarget,
+} from "../cart-targets.ts";
 import type { CartItemOutcome, CartRunView } from "../messages.ts";
 
 /**
  * 지금 품목에서 어디까지 왔나.
  * navigating: 상품 화면으로 옮기는 중 / working: 새 화면이 채우는 중 / clicked: "장바구니 담기"를 눌렀고 확인을 기다림 /
- * gap: 담았고 다음 품목 전 간격 / finished: 결과 목록
+ * bundling: 묶음 옵션을 누름 (쿠팡이 화면을 새로 읽을 수 있다) / gap: 담았고 다음 품목 전 간격 / finished: 결과 목록
  */
 export type CartPhase =
   | "navigating"
   | "working"
+  | "bundling"
   | "clicked"
   | "gap"
   | "finished";
@@ -28,13 +34,15 @@ export type CartRun = Omit<CartRunView, "state" | "items"> & {
   today: string;
   items: (CartTarget & {
     outcome: CartItemOutcome | null;
-    bundle: number | null;
+    bundle: CartBundle | null;
   })[];
   phase: CartPhase;
   /** 지금 단계가 시작된 때 (시간 초과 판단) */
   phaseAt: number;
   /** 멈추기를 눌렀다. 지금 품목은 "장바구니 담기"를 누르기 전이면 누르지 않는다 */
   stopRequested: boolean;
+  /** bundling 단계에서 누른 묶음의 n (화면을 새로 읽으면 여기서 이어서 한다) */
+  bundleSelecting?: CartBundle | null;
 };
 
 const RUN_KEY = "cartRun";

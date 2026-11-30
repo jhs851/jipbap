@@ -9,8 +9,9 @@ import { runCartStep } from "./cart-step.ts";
 import {
   asCartDelay,
   asCartGo,
+  asCartResumeBundle,
   asCartRun,
-  asCartStepQuantity,
+  asCartStep,
   asStartCartRunReply,
 } from "./panel-replies.ts";
 import { sendToBackground } from "./send-to-background.ts";
@@ -41,19 +42,35 @@ const wait = (ms: number) =>
 async function runStepIfMine(): Promise<void> {
   const taken = await sendToBackground({ type: "takeCartStep" });
   setRun(taken);
-  const quantity = asCartStepQuantity(taken);
-  if (quantity === null) return;
+  const step = asCartStep(taken);
+  if (step === null) return;
+  const resumeBundle = asCartResumeBundle(taken);
 
-  const result = await runCartStep(quantity, {
-    doc: document,
-    wait,
-    random: Math.random,
-    beginClick: async (bundle) => {
-      const reply = await sendToBackground({ type: "beginCartClick", bundle });
-      setRun(reply);
-      return asCartGo(reply);
+  const result = await runCartStep(
+    step,
+    {
+      doc: document,
+      wait,
+      random: Math.random,
+      beginBundle: async (bundle) => {
+        const reply = await sendToBackground({
+          type: "beginBundleSelect",
+          bundle,
+        });
+        setRun(reply);
+        return asCartGo(reply);
+      },
+      beginClick: async (bundle) => {
+        const reply = await sendToBackground({
+          type: "beginCartClick",
+          bundle,
+        });
+        setRun(reply);
+        return asCartGo(reply);
+      },
     },
-  });
+    resumeBundle,
+  );
   if (result === null) return;
   const reported = await sendToBackground({
     type: "reportCartStep",

@@ -13,42 +13,67 @@ function mark(button) {
   return button;
 }
 
-// 쿠팡 "n개" 묶음 옵션 (2026-11-30 심바 PC에서 받은 구조). 중량 탭도 같은 클래스로 둔다 (확장이 건드리지 않는지 본다)
-function optionTable(names, selected, { selects = true } = {}) {
+// 쿠팡 묶음 옵션 (2026-11-30 심바 PC에서 받은 구조). 중량 탭도 같은 클래스로 둔다 (확장이 건드리지 않는지 본다).
+// mode: 고르기가 어떻게 동작하는지 (실제 쿠팡에서 고르기가 안 된 원인 후보를 하나씩 흉내 낸다)
+//   "option-click"(옵션에 click), "radio-click"(라디오 칸에만 click), "pointerdown"(옵션에 pointerdown만),
+//   "replace"(고르면 목록 노드를 새로 갈아 끼움), "slow"(1.5초 뒤 고른 표시), "navigate"(고르면 같은 상품의 옵션 주소로 새로 읽음),
+//   "none"(눌러도 골라지지 않음)
+function optionTable(names, selected, mode = "option-click") {
   const list = document.createElement("div");
   list.className = "option-table-list__options";
-  for (const name of names) {
-    const option = document.createElement("div");
-    option.className = "option-table-list__option";
-    if (name === selected)
-      option.classList.add("option-table-list__option--selected");
-    const radio = document.createElement("div");
-    radio.className = "option-table-list__option-radio";
-    const label = document.createElement("div");
-    label.className = "option-table-list__option-name";
-    label.textContent = name;
-    const price = document.createElement("div");
-    price.className = "option-table-list__option-price";
-    const priceText = document.createElement("span");
-    priceText.textContent = "40,170원";
-    price.append(priceText);
-    option.append(radio, label, price);
-    option.addEventListener("click", () => {
-      option.dataset.pressed = "yes";
-      if (!selects) return;
-      // 쿠팡처럼 잠시 뒤 고른 표시가 옮겨 간다
-      setTimeout(() => {
-        for (const other of list.children) {
-          other.classList.remove("option-table-list__option--selected");
-        }
-        option.classList.add("option-table-list__option--selected");
-      }, 200);
-    });
-    list.append(option);
-  }
+  const render = (current) => {
+    list.replaceChildren(
+      ...names.map((name) => {
+        const option = document.createElement("div");
+        option.className = "option-table-list__option";
+        if (name === current)
+          option.classList.add("option-table-list__option--selected");
+        const radio = document.createElement("div");
+        radio.className = "option-table-list__option-radio";
+        const label = document.createElement("div");
+        label.className = "option-table-list__option-name";
+        label.textContent = name;
+        const price = document.createElement("div");
+        price.className = "option-table-list__option-price";
+        const priceText = document.createElement("span");
+        priceText.textContent = "40,170원";
+        price.append(priceText);
+        option.append(radio, label, price);
+        const choose = () => {
+          option.dataset.pressed = "yes";
+          pressedOptions.push(name);
+          if (mode === "none") return;
+          if (mode === "navigate") {
+            location.href = `${location.pathname}?vendorItemId=${names.indexOf(name) + 1}&opt=${encodeURIComponent(name)}`;
+            return;
+          }
+          const select = () => {
+            if (mode === "replace") {
+              render(name);
+              return;
+            }
+            for (const other of list.children) {
+              other.classList.remove("option-table-list__option--selected");
+            }
+            option.classList.add("option-table-list__option--selected");
+          };
+          setTimeout(select, mode === "slow" ? 1500 : 200);
+        };
+        if (mode === "radio-click") radio.addEventListener("click", choose);
+        else if (mode === "pointerdown")
+          option.addEventListener("pointerdown", choose);
+        else option.addEventListener("click", choose);
+        return option;
+      }),
+    );
+  };
+  render(selected);
   document.querySelector("main").prepend(list);
   return list;
 }
+
+/** 눌린 옵션 이름 (테스트가 data-pressed와 함께 본다) */
+const pressedOptions = [];
 
 function selectedName(list) {
   return (
@@ -192,12 +217,35 @@ function addNormally(show = showAddedPopup) {
   });
 }
 
-// 묶음 옵션이 있는 상품 (중량 탭 1kg·200g과 함께). 9011은 눌러도 고른 표시가 옮겨 가지 않는다
-if (productId === "9010" || productId === "9011") {
-  weightList = optionTable(["1kg", "200g"], "1kg");
-  bundleList = optionTable(["1개", "2개", "3개", "4개", "6개"], "1개", {
-    selects: productId === "9010",
-  });
+// 묶음 옵션이 있는 상품 (중량 탭 1kg·200g과 함께)
+const COUNT_NAMES = ["1개", "2개", "3개", "4개", "6개"];
+const bundleProducts = {
+  9010: { names: COUNT_NAMES, mode: "option-click" },
+  9011: { names: COUNT_NAMES, mode: "none" },
+  9012: { names: COUNT_NAMES, mode: "radio-click" },
+  9013: { names: COUNT_NAMES, mode: "pointerdown" },
+  9014: { names: COUNT_NAMES, mode: "replace" },
+  9015: { names: COUNT_NAMES, mode: "slow" },
+  9016: { names: COUNT_NAMES, mode: "navigate" },
+  // 옵션 표가 1.5초 늦게 그려진다 (수량 칸은 바로 있다)
+  9017: { names: COUNT_NAMES, mode: "option-click", lateMs: 1500 },
+  // 품목 단위 묶음: 두부처럼 "모", 그리고 1·2개만 있는 상품 (n이 짝수면 2 × n/2)
+  9018: { names: ["1모", "2모"], mode: "option-click" },
+  9019: { names: ["1개", "2개"], mode: "option-click" },
+};
+const bundleProduct = bundleProducts[productId];
+if (bundleProduct !== undefined) {
+  const opt = new URLSearchParams(location.search).get("opt");
+  const build = () => {
+    weightList = optionTable(["1kg", "200g"], "1kg");
+    bundleList = optionTable(
+      bundleProduct.names,
+      opt ?? bundleProduct.names[0],
+      bundleProduct.mode,
+    );
+  };
+  if (bundleProduct.lateMs === undefined) build();
+  else setTimeout(build, bundleProduct.lateMs);
 }
 
 if (behavior[productId] !== undefined) behavior[productId]();

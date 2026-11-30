@@ -14,7 +14,7 @@
  * 서비스 워커가 잠들어도 이어지도록 시간 초과는 메시지를 받을 때마다 다시 본다 (타이머에 기대지 않는다).
  */
 import { normalizeCoupangProductUrl } from "../../../domain/coupang-product.ts";
-import { cartTargetsOf } from "../cart-targets.ts";
+import { type CartBundle, cartTargetsOf } from "../cart-targets.ts";
 import {
   CART_BETWEEN_ITEMS_MS,
   CART_NAVIGATION_TIMEOUT_MS,
@@ -23,6 +23,7 @@ import {
 } from "../cart-timing.ts";
 import { isProductPage } from "../coupang-pages.ts";
 import type {
+  BeginBundleSelectReply,
   BeginCartClickReply,
   CartItemOutcome,
   CartRemainReason,
@@ -71,10 +72,11 @@ export function cartRunViewOf(run: CartRun): CartRunView {
           : "running",
     index: run.index,
     items: run.items.map(
-      ({ ingredientId, name, quantity, bundle, outcome }) => ({
+      ({ ingredientId, name, quantity, unit, bundle, outcome }) => ({
         ingredientId,
         name,
         quantity,
+        unit,
         bundle,
         outcome,
       }),
@@ -138,7 +140,7 @@ async function loadRun(deps: CartRunDeps): Promise<CartRun | null> {
   const run = await readCartRun();
   if (run === null || run.phase === "finished") return run;
   const limit =
-    run.phase === "navigating"
+    run.phase === "navigating" || run.phase === "bundling"
       ? CART_NAVIGATION_TIMEOUT_MS
       : CART_STEP_TIMEOUT_MS;
   if (deps.now() - run.phaseAt <= limit) return run;
@@ -240,9 +242,28 @@ export async function takeCartStep(
 ): Promise<TakeCartStepReply> {
   const run = await loadRun(deps);
   if (run === null || run.phase === "finished" || run.tabId !== tab.id) {
-    return { run: viewOf(run), quantity: null };
+    return { run: viewOf(run), quantity: null, unit: null, resumeBundle: null };
   }
   const item = run.items[run.index];
+  // 묶음 옵션을 누르자 쿠팡이 같은 상품의 주소(옵션 번호만 다름)로 화면을 새로 읽었다: 이어서 한다
+  if (
+    run.phase === "bundling" &&
+    item !== undefined &&
+    productIdOf(tab.url) === productIdOf(item.productUrl)
+  ) {
+    const resumed: CartRun = {
+      ...run,
+      phase: "working",
+      phaseAt: deps.now(),
+    };
+    await writeCartRun(resumed);
+    return {
+      run: cartRunViewOf(resumed),
+      quantity: item.quantity,
+      unit: item.unit,
+      resumeBundle: run.bundleSelecting ?? null,
+    };
+  }
   if (run.phase === "navigating" && item !== undefined) {
     if (normalizeCoupangProductUrl(tab.url) === item.productUrl) {
       const working: CartRun = {
@@ -251,7 +272,12 @@ export async function takeCartStep(
         phaseAt: deps.now(),
       };
       await writeCartRun(working);
-      return { run: cartRunViewOf(working), quantity: item.quantity };
+      return {
+        run: cartRunViewOf(working),
+        quantity: item.quantity,
+        unit: item.unit,
+        resumeBundle: null,
+      };
     }
     // 쿠팡이 다른 화면(첫 화면, 로그인 등)으로 넘김: 상품이 내려갔을 수 있다
     const failed = finish(
@@ -260,16 +286,64 @@ export async function takeCartStep(
       "after_failure",
     );
     await writeCartRun(failed);
-    return { run: cartRunViewOf(failed), quantity: null };
+    return {
+      run: cartRunViewOf(failed),
+      quantity: null,
+      unit: null,
+      resumeBundle: null,
+    };
   }
   // 채우는 중·누른 뒤·간격 중에 이 탭에 새 화면이 떴다: 사람이 옮겼거나 새로 고쳤다
   const left = await leaveTab(run);
   await writeCartRun(left);
-  return { run: cartRunViewOf(left), quantity: null };
+  return {
+    run: cartRunViewOf(left),
+    quantity: null,
+    unit: null,
+    resumeBundle: null,
+  };
+}
+
+/** 상품 번호 (`/vp/products/{번호}`). 옵션을 바꾸면 itemId·vendorItemId만 바뀌고 이 번호는 같다고 본다 */
+function productIdOf(url: string): string | null {
+  try {
+    const { origin, pathname } = new URL(url);
+    const match = /^\/vp\/products\/(\d+)/.exec(pathname);
+    return origin === "https://www.coupang.com" && match !== null
+      ? (match[1] ?? null)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 묶음 옵션을 누르기 직전. 멈추기를 눌렀으면 누르지 않는다 */
+export async function beginBundleSelect(
+  bundle: CartBundle,
+  tab: Tab,
+  deps: CartRunDeps,
+): Promise<BeginBundleSelectReply> {
+  const run = await loadRun(deps);
+  if (run === null || run.tabId !== tab.id || run.phase !== "working") {
+    return { run: viewOf(run), go: false };
+  }
+  if (run.stopRequested) {
+    const stopped = finish(run, null, "stopped");
+    await writeCartRun(stopped);
+    return { run: cartRunViewOf(stopped), go: false };
+  }
+  const bundling: CartRun = {
+    ...run,
+    phase: "bundling",
+    phaseAt: deps.now(),
+    bundleSelecting: bundle,
+  };
+  await writeCartRun(bundling);
+  return { run: cartRunViewOf(bundling), go: true };
 }
 
 /** 지금 품목에 묶음 개수를 적는다 (진행 상자·결과 목록이 실제 담은 모양을 보이게) */
-function withBundle(run: CartRun, bundle: number | null): CartRun {
+function withBundle(run: CartRun, bundle: CartBundle | null): CartRun {
   return {
     ...run,
     items: run.items.map((item, i) =>
@@ -279,12 +353,16 @@ function withBundle(run: CartRun, bundle: number | null): CartRun {
 }
 
 export async function beginCartClick(
-  bundle: number | null,
+  bundle: CartBundle | null,
   tab: Tab,
   deps: CartRunDeps,
 ): Promise<BeginCartClickReply> {
   const run = await loadRun(deps);
-  if (run === null || run.tabId !== tab.id || run.phase !== "working") {
+  if (
+    run === null ||
+    run.tabId !== tab.id ||
+    (run.phase !== "working" && run.phase !== "bundling")
+  ) {
     return { run: viewOf(run), go: false };
   }
   if (run.stopRequested) {
@@ -303,7 +381,7 @@ export async function beginCartClick(
 
 export async function reportCartStep(
   result: CartStepResult,
-  bundle: number | null,
+  bundle: CartBundle | null,
   tab: Tab,
   deps: CartRunDeps,
 ): Promise<ReportCartStepReply> {
@@ -311,7 +389,9 @@ export async function reportCartStep(
   if (
     loaded === null ||
     loaded.tabId !== tab.id ||
-    (loaded.phase !== "working" && loaded.phase !== "clicked")
+    (loaded.phase !== "working" &&
+      loaded.phase !== "bundling" &&
+      loaded.phase !== "clicked")
   ) {
     return { run: viewOf(loaded), delayMs: null };
   }

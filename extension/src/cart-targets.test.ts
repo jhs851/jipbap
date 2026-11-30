@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ShoppingItemView } from "../../domain/shopping-list-view.ts";
 import { shoppingItem, shoppingView } from "./background/testing/fake-api.ts";
-import { cartTargetsOf } from "./cart-targets.ts";
+import { cartTargetsOf, cartUnitOf } from "./cart-targets.ts";
 
 function saved(
   item: ShoppingItemView,
@@ -35,6 +35,15 @@ function listOf(items: ShoppingItemView[]) {
   return list;
 }
 
+describe("수량 단위 (묶음 옵션 이름도 이 단위로 찾는다)", () => {
+  it("상품 1개에 품목 1단위가 들었으면 품목 단위, 아니면 상품 개수 개", () => {
+    expect(cartUnitOf("모", 1)).toBe("모");
+    expect(cartUnitOf("구", 15)).toBe("개");
+    expect(cartUnitOf("g", 500)).toBe("개");
+    expect(cartUnitOf("g", 1)).toBe("개");
+  });
+});
+
 describe("F2-41 1번: 모두 담기의 대상과 빠지는 품목", () => {
   it("상품을 저장했고 집에 있음이 아닌 일반 품목만 서버 순서대로. 나머지는 이유별로 센다", () => {
     expect(
@@ -45,18 +54,21 @@ describe("F2-41 1번: 모두 담기의 대상과 빠지는 품목", () => {
           ingredientId: 1,
           name: "목살",
           quantity: 1,
+          unit: "개",
           productUrl: "https://www.coupang.com/vp/products/1",
         },
         {
           ingredientId: 2,
           name: "두부",
           quantity: 2,
+          unit: "개",
           productUrl: "https://www.coupang.com/vp/products/2",
         },
         {
           ingredientId: 3,
           name: "현미밥",
           quantity: 3,
+          unit: "개",
           productUrl: "https://www.coupang.com/vp/products/3",
         },
       ],

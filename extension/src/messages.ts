@@ -6,7 +6,13 @@
  * 주소를 통째로 받아 대신 부르는 메시지는 두지 않는다 (Chrome 문서 "Content scripts are less trustworthy").
  */
 import type { ShoppingListView } from "../../domain/shopping-list-view.ts";
-import type { CartExcluded, CartMarkEntry } from "./cart-targets.ts";
+import {
+  CART_UNITS,
+  type CartBundle,
+  type CartExcluded,
+  type CartMarkEntry,
+  type CartUnit,
+} from "./cart-targets.ts";
 
 /** 펼침·보던 주·스크롤 위치. 쿠팡 안에서 화면을 옮겨도 그대로다 (design-v2 20.2, Chrome을 끌 때까지). */
 export type PanelUiState = {
@@ -62,11 +68,13 @@ export type CartRunItem = {
   ingredientId: number;
   name: string;
   quantity: number;
+  /** 수량 단위 (CartTarget.unit) */
+  unit: CartUnit;
   /**
-   * "n개" 묶음 옵션 (design-v2 20.13-3 "묶음 옵션"). 묶음으로 담으려 고른 n(= quantity), 또는 고르지 못한 묶음의 n.
-   * 묶음 없이 1개 옵션에 수량을 넣었거나 아직 모르면 null
+   * 묶음 옵션 (design-v2 20.13-3 "묶음 옵션", decisions.md "묶음 옵션 규칙 보강"). 묶음으로 담으려 고른 "{k}{단위}",
+   * 또는 고르지 못한 묶음. 묶음 없이(1단위 옵션에) 수량을 넣었거나 아직 모르면 null
    */
-  bundle: number | null;
+  bundle: CartBundle | null;
   /** 아직 처리 중이거나 차례가 오지 않았으면 null */
   outcome: CartItemOutcome | null;
 };
@@ -109,8 +117,19 @@ export type StartCartRunReply =
   | { kind: "busy"; run: CartRunView }
   | { kind: "changed" };
 
-/** takeCartStep의 답. quantity가 있으면 이 탭이 지금 품목의 상품 화면이다: 채우고 담는다 */
-export type TakeCartStepReply = CartRunReply & { quantity: number | null };
+/**
+ * takeCartStep의 답. quantity가 있으면 이 탭이 지금 품목의 상품 화면이다: 채우고 담는다.
+ * resumeBundle: 묶음 옵션을 누른 뒤 쿠팡이 화면을 새로 읽었다 (주소가 바뀜). 그 n개가 골라졌는지부터 이어서 한다
+ */
+export type TakeCartStepReply = CartRunReply & {
+  quantity: number | null;
+  /** 수량 단위 (묶음 옵션 이름을 찾는 단위) */
+  unit: CartUnit | null;
+  resumeBundle: CartBundle | null;
+};
+
+/** beginBundleSelect의 답. go가 거짓이면 누르지 않는다 (멈추기를 눌렀다) */
+export type BeginBundleSelectReply = CartRunReply & { go: boolean };
 
 /** beginCartClick의 답. go가 거짓이면 누르지 않는다 (멈추기를 눌렀다) */
 export type BeginCartClickReply = CartRunReply & { go: boolean };
@@ -209,8 +228,14 @@ export type ContentMessage =
   /** 새 화면이 뜰 때 한 번: 이 탭이 "모두 담기"의 지금 품목 화면인지 */
   | { type: "takeCartStep" }
   /** "장바구니 담기"를 누르기 직전. 멈추기를 눌렀으면 누르지 않는다 */
-  | { type: "beginCartClick"; bundle: number | null }
-  | { type: "reportCartStep"; result: CartStepResult; bundle: number | null }
+  /** 묶음 옵션을 누르기 직전 (누르면 쿠팡이 화면을 새로 읽을 수 있어 서비스 워커가 알아 둔다) */
+  | { type: "beginBundleSelect"; bundle: CartBundle }
+  | { type: "beginCartClick"; bundle: CartBundle | null }
+  | {
+      type: "reportCartStep";
+      result: CartStepResult;
+      bundle: CartBundle | null;
+    }
   /** 품목 사이 간격을 기다린 뒤 다음 품목을 연다 */
   | { type: "continueCartRun" }
   | { type: "stopCartRun" }
@@ -279,9 +304,18 @@ function isIngredientId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-/** 묶음 개수 칸: null 또는 양의 정수 */
-function isBundleField(value: unknown): value is number | null {
-  return value === null || isIngredientId(value);
+/** 묶음 칸: { size: 양의 정수, unit: 정해진 단위 } */
+export function isCartBundle(value: unknown): value is CartBundle {
+  return (
+    isRecord(value) &&
+    hasOnlyKeys(value, ["size", "unit"]) &&
+    isIngredientId(value.size) &&
+    (CART_UNITS as readonly unknown[]).includes(value.unit)
+  );
+}
+
+function isBundleField(value: unknown): value is CartBundle | null {
+  return value === null || isCartBundle(value);
 }
 
 function isWeekStartString(value: unknown): value is string {
@@ -403,6 +437,10 @@ export function parseContentMessage(value: unknown): ContentMessage | null {
             result: value.result as CartStepResult,
             bundle: value.bundle,
           }
+        : null;
+    case "beginBundleSelect":
+      return isCartBundle(value.bundle)
+        ? { type: "beginBundleSelect", bundle: value.bundle }
         : null;
     case "beginCartClick":
       return isBundleField(value.bundle)

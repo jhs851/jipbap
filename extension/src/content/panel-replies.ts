@@ -1,16 +1,18 @@
 /**
  * 서비스 워커의 답을 확인한다. 모양이 틀리면 실패로 본다 (서비스 워커가 다시 뜨는 중이었거나 확장이 다시 로드됨).
  */
-import type {
-  CartRunView,
-  OpenItemResult,
-  PanelStateResult,
-  PendingFillReply,
-  RemoveProductResult,
-  ResultNotice,
-  SaveProductResult,
-  ShoppingViewResult,
-  StartCartRunReply,
+import { CART_UNITS, type CartBundle, type CartUnit } from "../cart-targets.ts";
+import {
+  type CartRunView,
+  isCartBundle,
+  type OpenItemResult,
+  type PanelStateResult,
+  type PendingFillReply,
+  type RemoveProductResult,
+  type ResultNotice,
+  type SaveProductResult,
+  type ShoppingViewResult,
+  type StartCartRunReply,
 } from "../messages.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -109,13 +111,16 @@ export function asStartCartRunReply(value: unknown): StartCartRunReply {
   return { kind: "changed" };
 }
 
-/** takeCartStep의 채울 수량 (이 탭이 지금 품목의 상품 화면일 때만) */
-export function asCartStepQuantity(value: unknown): number | null {
+/** takeCartStep의 채울 수량과 단위 (이 탭이 지금 품목의 상품 화면일 때만) */
+export function asCartStep(
+  value: unknown,
+): { quantity: number; unit: CartUnit } | null {
   return isRecord(value) &&
     typeof value.quantity === "number" &&
     Number.isSafeInteger(value.quantity) &&
-    value.quantity > 0
-    ? value.quantity
+    value.quantity > 0 &&
+    (CART_UNITS as readonly unknown[]).includes(value.unit)
+    ? { quantity: value.quantity, unit: value.unit as CartUnit }
     : null;
 }
 
@@ -130,4 +135,11 @@ export function asCartDelay(value: unknown): number | null {
 
 export function asCartGo(value: unknown): boolean {
   return isRecord(value) && value.go === true;
+}
+
+/** takeCartStep의 묶음 이어 하기 (묶음 옵션을 누르자 쿠팡이 화면을 새로 읽음) */
+export function asCartResumeBundle(value: unknown): CartBundle | null {
+  return isRecord(value) && isCartBundle(value.resumeBundle)
+    ? value.resumeBundle
+    : null;
 }

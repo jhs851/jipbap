@@ -282,23 +282,86 @@ describe("F2-41 3번: 실패하면 그 품목에서 멈춘다", () => {
 });
 
 describe("묶음 옵션 (20.13-3)", () => {
-  it('묶음으로 담으면 결과 품목에 그 n이 남는다 (진행 상자·결과 목록의 "n개 묶음 1개")', async () => {
+  it('묶음으로 담으면 결과 품목에 그 묶음이 남는다 (진행 상자·결과 목록의 "{k}{단위} 묶음 {n/k}개")', async () => {
     const { send } = setup();
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
     const begin = await send(
-      { type: "beginCartClick", bundle: 2 },
+      { type: "beginCartClick", bundle: { size: 2, unit: "개" } },
       productTab(1),
     );
-    expect(runOf(begin).items[0]?.bundle).toBe(2);
+    expect(runOf(begin).items[0]?.bundle).toEqual({ size: 2, unit: "개" });
     const reply = await send(
-      { type: "reportCartStep", result: "added", bundle: 2 },
+      {
+        type: "reportCartStep",
+        result: "added",
+        bundle: { size: 2, unit: "개" },
+      },
       productTab(1),
     );
     expect(runOf(reply).items[0]).toMatchObject({
-      bundle: 2,
+      bundle: { size: 2, unit: "개" },
       outcome: { kind: "added" },
     });
+  });
+
+  it("묶음 옵션을 누르자 쿠팡이 같은 상품의 다른 옵션 주소로 화면을 새로 읽으면, 그 화면에서 이어서 한다", async () => {
+    const { send } = setup();
+    await start(send);
+    await send({ type: "takeCartStep" }, productTab(1));
+    expect(
+      await send(
+        { type: "beginBundleSelect", bundle: { size: 2, unit: "개" } },
+        productTab(1),
+      ),
+    ).toMatchObject({ go: true });
+    const reloaded = {
+      id: "our-id",
+      tab: {
+        id: TAB,
+        url: "https://www.coupang.com/vp/products/1?itemId=9&vendorItemId=8",
+      },
+    };
+    expect(await send({ type: "takeCartStep" }, reloaded)).toMatchObject({
+      quantity: 1,
+      resumeBundle: { size: 2, unit: "개" },
+      run: { state: "running" },
+    });
+    expect(
+      await send(
+        { type: "beginCartClick", bundle: { size: 2, unit: "개" } },
+        reloaded,
+      ),
+    ).toMatchObject({ go: true });
+  });
+
+  it("묶음 옵션을 누른 뒤 다른 상품 화면이 뜨면 탭을 떠나 멈춤", async () => {
+    const { send } = setup();
+    await start(send);
+    await send({ type: "takeCartStep" }, productTab(1));
+    await send(
+      { type: "beginBundleSelect", bundle: { size: 2, unit: "개" } },
+      productTab(1),
+    );
+    const reply = await send({ type: "takeCartStep" }, productTab(2));
+    expect(reply.quantity).toBeNull();
+    expect(runOf(reply).items[0]?.outcome).toEqual({
+      kind: "remaining",
+      reason: "tab_left",
+    });
+  });
+
+  it("멈추기를 눌렀으면 묶음 옵션도 누르지 않는다", async () => {
+    const { send } = setup();
+    await start(send);
+    await send({ type: "takeCartStep" }, productTab(1));
+    await send({ type: "stopCartRun" });
+    const reply = await send(
+      { type: "beginBundleSelect", bundle: { size: 2, unit: "개" } },
+      productTab(1),
+    );
+    expect(reply.go).toBe(false);
+    expect(runOf(reply).state).toBe("finished");
   });
 
   it("묶음을 고르지 못하면 그 n과 함께 실패로 멈춘다", async () => {
@@ -306,11 +369,15 @@ describe("묶음 옵션 (20.13-3)", () => {
     await start(send);
     await send({ type: "takeCartStep" }, productTab(1));
     const reply = await send(
-      { type: "reportCartStep", result: "bundle_not_selected", bundle: 4 },
+      {
+        type: "reportCartStep",
+        result: "bundle_not_selected",
+        bundle: { size: 4, unit: "개" },
+      },
       productTab(1),
     );
     expect(runOf(reply).items[0]).toMatchObject({
-      bundle: 4,
+      bundle: { size: 4, unit: "개" },
       outcome: { kind: "failed", reason: "bundle_not_selected" },
     });
     expect(runOf(reply).state).toBe("finished");

@@ -18,7 +18,7 @@ export function CartResultRow({ item }: Props) {
       ? ([
           "✓",
           "ok",
-          `· ${cartAmountText(item.quantity, item.bundle)}`,
+          `· ${cartAmountText(item.quantity, item.unit, item.bundle)}`,
         ] as const)
       : outcome?.kind === "failed"
         ? ([

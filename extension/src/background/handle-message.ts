@@ -29,6 +29,7 @@ import {
   type StartCartRunReply,
 } from "../messages.ts";
 import {
+  beginBundleSelect,
   beginCartClick,
   closeCartRun,
   continueCartRun,
@@ -298,6 +299,8 @@ async function dispatchContent(
       return getCartRun(deps);
     case "takeCartStep":
       return takeCartStep(tab, deps);
+    case "beginBundleSelect":
+      return beginBundleSelect(message.bundle, tab, deps);
     case "beginCartClick":
       return beginCartClick(message.bundle, tab, deps);
     case "reportCartStep":

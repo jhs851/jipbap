@@ -27,7 +27,7 @@ export function CartProgress({ run, onStop }: Props) {
       </div>
       {item === undefined ? null : (
         <p className="cart-progress-item">
-          {`${item.name} · ${cartAmountText(item.quantity, item.bundle)}`}
+          {`${item.name} · ${cartAmountText(item.quantity, item.unit, item.bundle)}`}
         </p>
       )}
       <div className="cart-bar" aria-hidden="true">

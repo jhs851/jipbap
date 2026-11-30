@@ -53,6 +53,22 @@ export const FAKE_PRODUCT = {
   bundle: 9010,
   /** 묶음 옵션이 있지만 눌러도 골라지지 않는다 */
   bundleNotSelectable: 9011,
+  /** 고르기 처리기가 라디오 칸에만 있다 */
+  bundleRadioOnly: 9012,
+  /** 고르기가 pointerdown에만 반응한다 */
+  bundlePointerDown: 9013,
+  /** 고르면 옵션 노드를 새로 갈아 끼운다 */
+  bundleReplacesNodes: 9014,
+  /** 고른 표시가 1.5초 뒤에 붙는다 */
+  bundleSlow: 9015,
+  /** 고르면 같은 상품의 옵션 주소로 화면을 새로 읽는다 */
+  bundleNavigates: 9016,
+  /** 옵션 표가 1.5초 늦게 그려진다 */
+  bundleLate: 9017,
+  /** "1모"·"2모" 묶음 */
+  bundleMo: 9018,
+  /** "1개"·"2개" 묶음만 */
+  bundleOneTwo: 9019,
   /** 말풍선이 숨어 있다가 보이게만 바뀐다 */
   popupUnhidden: 9020,
   /** 말풍선 문구가 여러 요소·줄바꿈으로 나뉜다 */

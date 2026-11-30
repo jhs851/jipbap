@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import { CART_BETWEEN_ITEMS_MS } from "../src/cart-timing.ts";
 import {
+  API_BASE_URL,
   type CartEntry,
   expect,
   FAKE_PRODUCT,
@@ -124,7 +125,8 @@ test("1·2·7·8번: 상품을 저장한 일반 품목 3개만 한 탭에서 차
   // 7번: 품목마다 담음·수량, 빠진 품목
   await expect(panel(page).locator(".cart-result-row")).toHaveText([
     `✓목살 · ${quantities[0]}개`,
-    `✓두부 · ${quantities[1]}개`,
+    // 두부는 1모 상품이라 품목 단위 "모"로 (묶음 옵션 규칙 보강)
+    `✓두부 · ${quantities[1]}모`,
     `✓현미밥 · ${quantities[2]}개`,
   ]);
   await expect(panel(page).locator(".cart-area .cart-note")).toHaveText(
@@ -510,4 +512,96 @@ test("묶음 옵션: 눌렀는데 골라지지 않으면 담기를 누르지 않
   );
   await expect(pressed(page)).toHaveCount(0);
   expect(cart).toEqual([]);
+});
+
+for (const [name, productId] of [
+  ["처리기가 라디오 칸에만 있음", FAKE_PRODUCT.bundleRadioOnly],
+  ["pointerdown에만 반응", FAKE_PRODUCT.bundlePointerDown],
+  ["고르면 노드를 갈아 끼움", FAKE_PRODUCT.bundleReplacesNodes],
+  ["고른 표시가 1.5초 뒤", FAKE_PRODUCT.bundleSlow],
+  ["고르면 옵션 주소로 화면을 새로 읽음", FAKE_PRODUCT.bundleNavigates],
+  ["옵션 표가 1.5초 늦게 그려짐", FAKE_PRODUCT.bundleLate],
+] as const) {
+  test(`묶음 옵션 고르기 (심바 PC 원인 점검): ${name} → 2개 묶음을 골라 수량 1로 담는다`, async ({
+    context,
+    cart,
+  }) => {
+    await saveProduct("두부", product(productId), 1);
+    expect((await shoppingItem("두부")).coupangProduct?.fillQuantity).toBe(2);
+    const page = await newPage(context);
+    await startCart(page);
+    await expect(result(page)).toHaveText("✓ 1개 담음", {
+      timeout: RUN_TIMEOUT,
+    });
+    expect(
+      cart.map(({ quantity, option, weight }) => ({
+        quantity,
+        option,
+        weight,
+      })),
+    ).toEqual([{ quantity: "1", option: "2개", weight: "1kg" }]);
+    await expect(panel(page).locator(".cart-result-row")).toHaveText([
+      "✓두부 · 2개 묶음 1개",
+    ]);
+  });
+}
+
+test("묶음 옵션 (규칙 보강): n을 나누어떨어지게 하는 가장 큰 묶음 k를 골라 수량 n/k, 이름은 품목 단위", async ({
+  context,
+  cart,
+}) => {
+  // 상품 1개에 품목 1단위가 든 품목 중 채울 수량이 4 이상 짝수인 것 (단위가 모면 "1모·2모", 개면 "1개·2개" 묶음 화면)
+  const candidates = (await shoppingItems()).filter(
+    (item) =>
+      item.kind === "quantity" &&
+      (item.unit === "모" || item.unit === "개") &&
+      !item.haveAtHome,
+  );
+  let chosen: { name: string; unit: "모" | "개"; quantity: number } | null =
+    null;
+  for (const item of candidates) {
+    if (item.kind !== "quantity" || (item.unit !== "모" && item.unit !== "개"))
+      continue;
+    await saveProduct(
+      item.name,
+      product(
+        item.unit === "모" ? FAKE_PRODUCT.bundleMo : FAKE_PRODUCT.bundleOneTwo,
+      ),
+      1,
+    );
+    const quantity = (await shoppingItem(item.name)).coupangProduct
+      ?.fillQuantity;
+    if (
+      quantity !== undefined &&
+      quantity !== null &&
+      quantity >= 4 &&
+      quantity % 2 === 0
+    ) {
+      chosen = { name: item.name, unit: item.unit, quantity };
+      break;
+    }
+    await fetch(
+      `${API_BASE_URL}/api/ingredients/${item.ingredientId}/coupang-product`,
+      { method: "DELETE" },
+    );
+  }
+  expect(chosen, "채울 수량이 4 이상 짝수인 모·개 품목").not.toBeNull();
+  if (chosen === null) return;
+
+  const page = await newPage(context);
+  await cartAllButton(page).click();
+  // 확인 상자는 필요한 수량을 품목 단위로
+  await expect(
+    panel(page).getByText(`${chosen.name} · ${chosen.quantity}${chosen.unit}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await panel(page).getByRole("button", { name: "담기 시작" }).click();
+  await expect(result(page)).toHaveText("✓ 1개 담음", { timeout: RUN_TIMEOUT });
+  expect(cart.map(({ quantity, option }) => ({ quantity, option }))).toEqual([
+    { quantity: String(chosen.quantity / 2), option: `2${chosen.unit}` },
+  ]);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText([
+    `✓${chosen.name} · 2${chosen.unit} 묶음 ${chosen.quantity / 2}개`,
+  ]);
 });

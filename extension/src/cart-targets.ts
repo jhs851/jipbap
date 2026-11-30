@@ -12,11 +12,22 @@ export type CartMark = "added" | "unconfirmed";
 
 export type CartMarkEntry = { ingredientId: number; mark: CartMark };
 
+/** 수량을 적는 단위: 상품 1개에 그 품목 1단위가 들었으면 품목 단위(모·봉·개 등), 아니면 상품 개수 "개" */
+export const CART_UNITS = ["개", "모", "봉", "구", "스쿱", "쪽"] as const;
+export type CartUnit = (typeof CART_UNITS)[number];
+
+/**
+ * "{k}{단위}" 묶음 옵션 (decisions.md 2026-11-30 "묶음 옵션 규칙 보강"). size: k(묶음 하나에 든 수), unit: 옵션 이름의 단위
+ */
+export type CartBundle = { size: number; unit: CartUnit };
+
 export type CartTarget = {
   ingredientId: number;
   name: string;
-  /** 채울 수량 (B2-34) */
+  /** 채울 수량 (B2-34). 저장한 상품의 개수다 */
   quantity: number;
+  /** 수량 단위 (두부 1모 상품이면 "모", 목살 500 g 상품이면 "개"). 묶음 옵션 이름도 이 단위로 찾는다 */
+  unit: CartUnit;
   /** 저장한 상품 주소 (서버가 맞춘 모양) */
   productUrl: string;
 };
@@ -29,6 +40,16 @@ export type CartExcluded = {
 };
 
 export type CartTargets = { targets: CartTarget[]; excluded: CartExcluded };
+
+export function cartUnitOf(
+  itemUnit: string,
+  unitAmount: number | null,
+): CartUnit {
+  return unitAmount === 1 &&
+    (CART_UNITS as readonly string[]).includes(itemUnit)
+    ? (itemUnit as CartUnit)
+    : "개";
+}
 
 export function cartTargetsOf(
   list: NonNullable<ShoppingListView["list"]>,
@@ -54,6 +75,7 @@ export function cartTargetsOf(
         ingredientId: item.ingredientId,
         name: item.name,
         quantity: product.fillQuantity,
+        unit: cartUnitOf(item.unit, product.unitAmount),
         productUrl: product.url,
       });
   }

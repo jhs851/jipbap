@@ -22,6 +22,7 @@ function run(outcomes: CartRunView["items"][number]["outcome"][]): CartRunView {
       ingredientId: i + 1,
       name: `품목${i + 1}`,
       quantity: 1,
+      unit: "개",
       bundle: null,
       outcome,
     })),
@@ -71,11 +72,19 @@ describe("모두 담기 글 (design-v2 20.13-3)", () => {
     ).toBe("1개 담음 · 1개 실패 · 2개 남음");
   });
 
-  it("묶음 옵션 (20.13-3): 담은 모양과 고르지 못한 문구", () => {
-    expect(cartAmountText(4, null)).toBe("4개");
-    expect(cartAmountText(4, 4)).toBe("4개 묶음 1개");
-    expect(cartFailText("bundle_not_selected", 4, 4)).toBe(
-      "4개 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요.",
+  it("묶음 옵션 (20.13-3, 규칙 보강): 품목 단위로, 묶음이면 k × n/k", () => {
+    expect(cartAmountText(4, "개", null)).toBe("4개");
+    expect(cartAmountText(4, "모", null)).toBe("4모");
+    expect(cartAmountText(4, "개", { size: 4, unit: "개" })).toBe(
+      "4개 묶음 1개",
+    );
+    expect(cartAmountText(4, "모", { size: 2, unit: "모" })).toBe(
+      "2모 묶음 2개",
+    );
+    expect(
+      cartFailText("bundle_not_selected", 4, { size: 2, unit: "모" }),
+    ).toBe(
+      "2모 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요.",
     );
   });
 
