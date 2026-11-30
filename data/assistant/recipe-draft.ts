@@ -8,7 +8,7 @@ import "server-only";
  * 3. 서버가 재료를 기존 재료에 맞추고, 현미밥을 넣고, 여러 인분이면 1인분으로 나눈다 (domain/recipe-draft.ts).
  * 4. 칼로리·단백질·탄수·지방은 "재료로 계산"(B2-27의 estimateRecipeFormNutrition)으로 낸다. AI의 숫자를 쓰지 않는다.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import { ingredients, recipes } from "../../db/schema.ts";
@@ -88,10 +88,11 @@ async function sameNameRecipe(
 } | null> {
   const rows = await db
     .select({ id: recipes.id, name: recipes.name, slot: recipes.slot })
-    .from(recipes)
-    .where(and(eq(recipes.slot, output.slot)));
+    .from(recipes);
+  // 이름은 슬롯과 상관없이 비교한다. 점심 "제육볶음 + 밥"이 있는데 저녁 초안이 같은 이름이면 그것도 알린다 (2026-11-30 실제 호출 확인).
   const key = normalizeIngredientName(output.name);
-  return rows.find((row) => normalizeIngredientName(row.name) === key) ?? null;
+  const same = rows.filter((row) => normalizeIngredientName(row.name) === key);
+  return same.find((row) => row.slot === output.slot) ?? same[0] ?? null;
 }
 
 /** 레시피 추가 초안을 만든다. DB에는 아무것도 남지 않는다. */

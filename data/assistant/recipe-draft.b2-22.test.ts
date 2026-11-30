@@ -360,6 +360,19 @@ describe("B2-22 4·5·6·11·12번", () => {
     });
   });
 
+  it("11번: 같은 이름이 다른 슬롯에만 있어도(저녁 초안, 점심 제육볶음 + 밥) 안내한다. 띄어쓰기만 달라도 같다 (2026-11-30 실제 호출에서 놓친 경우)", async () => {
+    const { draft } = await draftOf({
+      ...DAKGALBI,
+      slot: "dinner",
+      name: "제육볶음+밥",
+      mainProtein: "pork",
+    });
+    expect(draft.notes.sameNameRecipe).toMatchObject({
+      name: "제육볶음 + 밥",
+      slot: "lunch",
+    });
+  });
+
   it("11번: 음식이 아닌 말(책상)이나 재료가 하나도 없으면 not_a_recipe", async () => {
     for (const output of [
       { ...DAKGALBI, isRecipe: false, ingredients: [] },
