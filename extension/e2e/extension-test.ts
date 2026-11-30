@@ -16,7 +16,7 @@ import {
  *   가짜 페이지는 엄한 CSP(`default-src 'self'`)를 단다: 그림자 DOM 스타일이 그래도 먹는지 (stack-v2 E.8 확인 실험과 같은 조건).
  * - 주소 `/np/e2e-removes-unknown`은 끼워 넣은 목록을 계속 지우는 페이지다 (F2-28 6번 재현).
  * - `/vp/products/…`는 쿠팡 PC 상품 화면의 수량 칸·"장바구니 담기" 구조(처음 값 3)를 따른 페이지다. 다만 777은 수량 칸이 없고,
- *   404는 첫 화면으로, 9005는 로그인 화면(login.coupang.com, 목록이 붙지 않음)으로 넘긴다. 9001~9024는 FAKE_PRODUCT.
+ *   404는 첫 화면으로, 9005는 로그인 화면(login.coupang.com, 목록이 붙지 않음)으로 넘긴다. 9001~9025는 FAKE_PRODUCT.
  * - 가짜 상품 페이지에서 담기가 되면 `cart` 고정 장치에 상품 번호와 그때의 수량 칸 값이 쌓인다 (가짜 장바구니).
  */
 const EXTENSION_DIR = fileURLToPath(
@@ -79,6 +79,8 @@ export const FAKE_PRODUCT = {
   popupDiscount: 9023,
   /** 문구 없이 "장바구니 가기" 단추만, 0.4초 뒤 닫힘 */
   popupGoButtonOnly: 9024,
+  /** 2개 이상 묶음을 고르면 수량이 1까지만 된다: "수량더하기" disabled, 1보다 큰 값은 0.1초 뒤 1로 (2026-12-01 받은 HTML) */
+  bundleMaxOne: 9025,
 } as const;
 
 /** 가짜 장바구니에 담긴 것. at: 담긴 때 (품목 사이 간격을 잰다) */

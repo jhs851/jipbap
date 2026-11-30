@@ -5,12 +5,15 @@
  * 쿠팡을 누르는 코드는 add-to-cart.ts의 pressCartButton과 이 파일의 pressBundleOption 둘뿐이다 (src/no-page-clicks.test.ts).
  * 부르는 곳은 "모두 담기"의 한 품목(cart-step.ts) 하나다. 품목 하나를 눌러 여는 동작(F2-39)은 옵션을 고르지 않는다.
  *
- * 쿠팡 PC 상품 화면 (2026-11-30 심바 PC에서 받은 HTML):
- *   div.option-table-list__options
+ * 쿠팡 PC 상품 화면 (2026-11-30 심바 PC에서 받은 HTML, 2026-12-01 등심 상품의 옵션 표 outerHTML로 다시 확인):
+ *   div.option-table-list__options(.option-table-list__options--SHORT_ATTR)
  *     div.option-table-list__option(.option-table-list__option--selected)
  *       div.option-table-list__option-radio   (input이 아니라 div)
  *       div.option-table-list__option-name    ("1개" · "2개" · "3개" · "4개" · "6개", 두부는 "2모" 등)
- *       div.option-table-list__option-price > span ("40,170원" …)
+ *       div.option-table-list__option-info > div.option-table-list__option-price > span ("47,260원" …) + 배송 배지,
+ *         그 옆에 "4개 사면 4,500원 절약" 같은 글 (이름 칸만 읽으므로 상관없다)
+ * - 묶음을 고르면 수량 한도가 바뀔 수 있다 (2026-12-01 받은 HTML: "4개"가 골라진 채 값 1, "수량더하기" disabled).
+ *   n/k가 2 이상인데 쿠팡이 칸을 1로 되돌리면, 채운 뒤 다시 읽기(cart-step.ts)에서 달라 누르지 않고 멈춘다 (e2e 9025).
  * - 찾기: 이름 글자(공백·줄바꿈·폭 없는 글자를 지움)가 "{k}{단위}"(앞에 "1kg ×" 같은 중량이 붙어도 됨)인 option.
  *   단위는 품목의 수량 단위(CartTarget.unit)와 "개". 같은 k가 둘 이상이면 그 k는 쓰지 않는다.
  * - 옵션 표가 늦게 그려질 수 있어 수량 칸이 보인 뒤에도 잠시 기다리며 다시 찾는다 (2026-11-30 심바 PC: 등심 "4개"를 찾지 못함).

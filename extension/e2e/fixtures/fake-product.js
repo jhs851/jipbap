@@ -1,4 +1,7 @@
 // 가짜 상품 페이지가 상품 번호마다 다르게 군다 (F2-41 테스트, e2e/extension-test.ts의 FAKE_PRODUCT).
+// 옵션 표·말풍선의 구조는 2026-12-01 심바 PC에서 실제 쿠팡 HTML을 받아 맞췄다 (coupang-product-page.html 머리말).
+//   - 옵션 표: 받은 outerHTML(등심 상품)의 클래스·계층·이름·가격 그대로. 배송 배지 이미지는 쿠팡 주소를 부르지 않게 src를 뺐다.
+//   - 말풍선: 심바가 Elements에서 손으로 옮긴 것이라 조금 다를 수 있다. 할인 "…담기 완료" 말풍선(9023)과 9020~9024의 변형은 받지 못해 가정한 모양이다.
 // 담기가 되면 테스트 쪽(가짜 장바구니)에 상품 번호와 그때의 수량 칸 값을 알린다: 채운 수량대로 한 번씩 담겼는지 본다.
 const productId = location.pathname.split("/")[3];
 const input = document.querySelector('input[maxlength="6"]');
@@ -13,14 +16,62 @@ function mark(button) {
   return button;
 }
 
-// 쿠팡 묶음 옵션 (2026-11-30 심바 PC에서 받은 구조). 중량 탭도 같은 클래스로 둔다 (확장이 건드리지 않는지 본다).
+// 쿠팡 묶음 옵션 (2026-12-01 심바 PC에서 받은 outerHTML, 등심 상품). 중량 탭도 같은 클래스로 둔다 (확장이 건드리지 않는지 본다).
+//   div.option-table-list__options.option-table-list__options--SHORT_ATTR
+//     div.option-table-list__option(.option-table-list__option--selected)
+//       div.option-table-list__option-radio
+//       div.option-table-list__option-name ("4개")
+//       div.option-table-list__option-info
+//         div.option-table-list__option-price > span("47,260원") + span > div.option-table-list__option-delivery-badge-v2 > img
+//         div ("4개 사면 4,500원 절약", 1개에는 없음)
 // mode: 고르기가 어떻게 동작하는지 (실제 쿠팡에서 고르기가 안 된 원인 후보를 하나씩 흉내 낸다)
 //   "option-click"(옵션에 click), "radio-click"(라디오 칸에만 click), "pointerdown"(옵션에 pointerdown만),
 //   "replace"(고르면 목록 노드를 새로 갈아 끼움), "slow"(1.5초 뒤 고른 표시), "navigate"(고르면 같은 상품의 옵션 주소로 새로 읽음),
 //   "none"(눌러도 골라지지 않음)
-function optionTable(names, selected, mode = "option-click") {
+// onSelect: 고른 표시가 붙은 뒤 부른다 (고른 옵션 이름)
+
+/** 받은 등심 옵션 표의 가격과 절약 문구. 그 밖의 이름(중량 탭, 모)은 1개 가격 */
+const OPTION_PRICES = {
+  "1개": ["12,940원", null],
+  "2개": ["24,380원", "2개 사면 1,500원 절약"],
+  "3개": ["35,820원", "3개 사면 3,000원 절약"],
+  "4개": ["47,260원", "4개 사면 4,500원 절약"],
+  "6개": ["70,140원", "6개 사면 7,500원 절약"],
+};
+
+function optionInfo(name) {
+  const [priceText, saving] = OPTION_PRICES[name] ?? ["12,940원", null];
+  const info = document.createElement("div");
+  info.className = "option-table-list__option-info";
+  const price = document.createElement("div");
+  price.className = "option-table-list__option-price";
+  const amount = document.createElement("span");
+  amount.textContent = priceText;
+  const badgeHolder = document.createElement("span");
+  const badge = document.createElement("div");
+  badge.className = "option-table-list__option-delivery-badge-v2";
+  badge.dataset.testid = "wp-ui-biz-badge";
+  const badgeImage = document.createElement("img");
+  badgeImage.dataset.testid = "wp-ui-biz-badge-item";
+  badgeImage.dataset.badgeId = "ROCKET_FRESH";
+  badgeImage.alt = "";
+  badge.append(badgeImage);
+  badgeHolder.append(badge);
+  price.append(amount, badgeHolder);
+  info.append(price);
+  if (saving !== null) {
+    const note = document.createElement("div");
+    note.className = "twc-mt-[6px] twc-text-[14px]/[17px] twc-text-[#008C00]";
+    note.textContent = saving;
+    info.append(note);
+  }
+  return info;
+}
+
+function optionTable(names, selected, mode = "option-click", onSelect) {
   const list = document.createElement("div");
-  list.className = "option-table-list__options";
+  list.className =
+    "option-table-list__options option-table-list__options--SHORT_ATTR";
   const render = (current) => {
     list.replaceChildren(
       ...names.map((name) => {
@@ -33,12 +84,7 @@ function optionTable(names, selected, mode = "option-click") {
         const label = document.createElement("div");
         label.className = "option-table-list__option-name";
         label.textContent = name;
-        const price = document.createElement("div");
-        price.className = "option-table-list__option-price";
-        const priceText = document.createElement("span");
-        priceText.textContent = "40,170원";
-        price.append(priceText);
-        option.append(radio, label, price);
+        option.append(radio, label, optionInfo(name));
         const choose = () => {
           option.dataset.pressed = "yes";
           pressedOptions.push(name);
@@ -50,12 +96,13 @@ function optionTable(names, selected, mode = "option-click") {
           const select = () => {
             if (mode === "replace") {
               render(name);
-              return;
+            } else {
+              for (const other of list.children) {
+                other.classList.remove("option-table-list__option--selected");
+              }
+              option.classList.add("option-table-list__option--selected");
             }
-            for (const other of list.children) {
-              other.classList.remove("option-table-list__option--selected");
-            }
-            option.classList.add("option-table-list__option--selected");
+            onSelect?.(name);
           };
           setTimeout(select, mode === "slow" ? 1500 : 200);
         };
@@ -86,22 +133,41 @@ function selectedName(list) {
 let bundleList = null;
 let weightList = null;
 
-function showAddedPopup() {
+// 담은 뒤 말풍선 (2026-12-01 심바가 Elements에서 손으로 옮긴 HTML. 조금 다를 수 있다):
+//   div.prod-order-notifier > svg.prod-order-notifier-close + p.prod-order-notifier-content + a.prod-order-notifier-link
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function notifierBox() {
   const popup = document.createElement("div");
-  popup.className = "fake-cart-popup";
-  const text = document.createElement("p");
-  text.textContent = "상품이 장바구니에 담겼습니다.";
-  const go = document.createElement("button");
-  go.type = "button";
-  go.textContent = "장바구니 바로가기 >";
-  const close = document.createElement("button");
-  close.type = "button";
-  close.setAttribute("aria-label", "닫기");
-  close.textContent = "×";
-  popup.append(close, text, go);
-  mark(go);
-  mark(close);
+  popup.className =
+    "prod-order-notifier md:twc-absolute twc-fixed md:twc-left-[-30px] twc-left-[16px] twc-bottom-[74px] md:twc-bottom-[54px]";
   cartBar.before(popup);
+  return popup;
+}
+
+function showAddedPopup() {
+  const popup = notifierBox();
+  const close = document.createElementNS(SVG_NS, "svg");
+  close.setAttribute(
+    "class",
+    "prod-order-notifier-close twc-select-none twc-cursor-pointer",
+  );
+  close.setAttribute("width", "20");
+  close.setAttribute("height", "20");
+  close.setAttribute("viewBox", "0 0 20 20");
+  const cross = document.createElementNS(SVG_NS, "path");
+  // 받은 닫기 그림은 긴 path라 같은 × 모양을 짧게 그린다
+  cross.setAttribute("d", "M4 4L16 16M16 4L4 16");
+  cross.setAttribute("stroke", "#212B36");
+  close.append(cross);
+  const text = document.createElement("p");
+  text.className = "prod-order-notifier-content";
+  text.textContent = "상품이 장바구니에 담겼습니다.";
+  const go = document.createElement("a");
+  go.href = "//cart.coupang.com/cartView.pang";
+  go.className = "prod-order-notifier-link";
+  go.textContent = "장바구니 바로가기 >";
+  popup.append(mark(close), text, mark(go));
 }
 
 const behavior = {
@@ -134,11 +200,9 @@ const behavior = {
   },
 };
 
+// 아래 9020~9024 말풍선 변형은 받은 HTML이 없어 가정한 모양이다 (그릇만 받은 말풍선과 같은 클래스)
 function popupBox() {
-  const popup = document.createElement("div");
-  popup.className = "fake-cart-popup";
-  cartBar.before(popup);
-  return popup;
+  return notifierBox();
 }
 
 function button(text, label) {
@@ -232,7 +296,28 @@ const bundleProducts = {
   // 품목 단위 묶음: 두부처럼 "모", 그리고 1·2개만 있는 상품 (n이 짝수면 2 × n/2)
   9018: { names: ["1모", "2모"], mode: "option-click" },
   9019: { names: ["1개", "2개"], mode: "option-click" },
+  // 2개 이상 묶음을 고르면 수량이 1까지만 된다 (2026-12-01 받은 HTML: "4개"가 골라진 채 값 1, "수량더하기" disabled).
+  // 이때 칸에 1보다 큰 값을 넣으면 0.1초 뒤 1로 되돌린다 (쿠팡이 한도를 이렇게 다루는지는 미확인. 확장이 되돌림을 읽고 멈추는지 본다)
+  9025: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: true },
 };
+
+const plusButton = Array.from(document.querySelectorAll("button")).find(
+  (button) => button.textContent.trim() === "수량더하기",
+);
+/** 수량 칸의 한도 (null: 없음) */
+let quantityMax = null;
+input.addEventListener("input", () => {
+  if (quantityMax !== null && Number(input.value) > quantityMax) {
+    setTimeout(() => {
+      input.value = String(quantityMax);
+    }, 100);
+  }
+});
+function limitQuantity(max) {
+  quantityMax = max;
+  plusButton.disabled = max !== null;
+  if (max !== null && Number(input.value) > max) input.value = String(max);
+}
 const bundleProduct = bundleProducts[productId];
 if (bundleProduct !== undefined) {
   const opt = new URLSearchParams(location.search).get("opt");
@@ -242,6 +327,9 @@ if (bundleProduct !== undefined) {
       bundleProduct.names,
       opt ?? bundleProduct.names[0],
       bundleProduct.mode,
+      bundleProduct.bundleMaxOne
+        ? (name) => limitQuantity(name === "1개" ? null : 1)
+        : undefined,
     );
   };
   if (bundleProduct.lateMs === undefined) build();

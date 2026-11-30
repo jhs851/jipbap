@@ -20,7 +20,8 @@ import {
 
 /**
  * F2-41 "모두 담기" (design-v2 20.13-3). 쿠팡 상품 화면은 가짜 페이지다 (e2e/fixtures/coupang-product-page.html, fake-product.js):
- * 수량 칸과 "장바구니 담기" 단추는 심바 PC에서 받은 쿠팡 HTML 구조를 따랐고, 담기가 되면 가짜 장바구니(cart)에 쌓인다.
+ * 수량 칸·"장바구니 담기" 단추·묶음 옵션 표·담은 뒤 말풍선은 심바 PC에서 받은 쿠팡 HTML 구조(2026-11-30, 2026-12-01)를 따랐고,
+ * 담기가 되면 가짜 장바구니(cart)에 쌓인다.
  * 진짜 쿠팡에서의 확인(10번)은 심바 PC 기록으로 한다. 자동 테스트는 진짜 쿠팡을 열지 않는다.
  */
 
@@ -57,8 +58,11 @@ function result(page: Page) {
   return panel(page).locator("#cart-result-title");
 }
 
+/** 눌린 쿠팡 단추·링크 (말풍선의 "장바구니 바로가기"는 a, 닫기는 svg다. 묶음 옵션은 따로 본다) */
 function pressed(page: Page) {
-  return page.locator('button[data-pressed="yes"]');
+  return page.locator(
+    'button[data-pressed="yes"], a[data-pressed="yes"], svg[data-pressed="yes"]',
+  );
 }
 
 test("1·2·7·8번: 상품을 저장한 일반 품목 3개만 한 탭에서 차례로, 채운 수량대로 한 번씩 담기고, 결과 목록과 담음 표시가 보인다", async ({
@@ -471,8 +475,10 @@ test("묶음 옵션: 필요한 수량과 딱 맞는 'n개'를 고르고 수량 �
     "✓두부 · 2개 묶음 1개",
   ]);
   await expect(
-    page.locator('.option-table-list__option[data-pressed="yes"]'),
-  ).toHaveText(["2개40,170원"]);
+    page.locator(
+      '.option-table-list__option[data-pressed="yes"] .option-table-list__option-name',
+    ),
+  ).toHaveText(["2개"]);
   await expect(pressed(page)).toHaveText(["장바구니 담기"]);
 });
 
@@ -510,6 +516,31 @@ test("묶음 옵션: 눌렀는데 골라지지 않으면 담기를 누르지 않
     ],
     { timeout: RUN_TIMEOUT },
   );
+  await expect(pressed(page)).toHaveCount(0);
+  expect(cart).toEqual([]);
+});
+
+test("묶음 옵션: 묶음을 고르면 수량이 1까지만 되는 상품 (2026-12-01 받은 HTML의 '수량더하기' disabled) → n/k가 2 이상이면(8개 = 4개 × 2) 칸이 1로 되돌아가 담지 않고 멈춘다", async ({
+  context,
+  cart,
+}) => {
+  // 목살 510 g, 1개 58 g → 8개 (90% 규칙). 1·2·3·4·6개 중 8을 나누어떨어지게 하는 가장 큰 묶음은 4개 → 4개 × 2 (등심과 같은 모양)
+  await saveProduct("목살", product(FAKE_PRODUCT.bundleMaxOne), 58);
+  expect((await shoppingItem("목살")).coupangProduct?.fillQuantity).toBe(8);
+  const page = await newPage(context);
+  await startCart(page);
+  await expect(panel(page).locator(".cart-result-row")).toHaveText(
+    ["!목살 수량이 8개로 들어가지 않아 담지 않았습니다."],
+    { timeout: RUN_TIMEOUT },
+  );
+  // 4개 묶음은 골랐지만(한도가 걸림) 담기는 누르지 않았다
+  await expect(
+    page
+      .locator(".option-table-list__option--selected")
+      .filter({ hasText: /^4개/ }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "수량더하기" })).toBeDisabled();
+  await expect(page.locator('input[maxlength="6"]')).toHaveValue("1");
   await expect(pressed(page)).toHaveCount(0);
   expect(cart).toEqual([]);
 });

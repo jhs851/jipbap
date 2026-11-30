@@ -5,19 +5,22 @@
     <title>가짜 쿠팡 상품 페이지 (집밥 확장 E2E)</title>
   </head>
   <body>
-    <!-- 진짜 쿠팡 화면이 아니다. 2026-11-30 심바 PC에서 받은 쿠팡 PC 상품 화면의 부품 구조만 따랐다. 쿠팡의 그 밖의 화면·문구는 베끼지 않는다.
-         - 수량 칸: div 안에 input[type=text][maxlength=6] + 옆 div 안에 "수량빼기"/"수량더하기" 버튼 (F2-39)
-         - "장바구니 담기" 단추: 받은 outerHTML 그대로 (F2-41). 누르면 단추 위에 "상품이 장바구니에 담겼습니다." 말풍선
-           (말풍선 HTML은 받지 못해 문구·단추만 맞췄다: "장바구니 바로가기 >", 오른쪽 위 ×)
+    <!-- 진짜 쿠팡 화면이 아니다. 심바 PC에서 받은 쿠팡 PC 상품 화면의 부품 구조만 따랐다. 쿠팡의 그 밖의 화면·문구는 베끼지 않는다.
+         받은 날·출처: 2026-11-30 첫 HTML, 2026-12-01 다시 받음(심바 PC, 실제 쿠팡에서 복사. 개인 정보 없음은 리더십 확인).
+         - 수량 칸 (2026-12-01 outerHTML): div(inline-flex) > input[type=text][maxlength=6] + div.twc-flex-col > button "수량빼기"·"수량더하기"
+           (단추 글자 뒤에 아이콘 i). 클래스·계층은 받은 그대로 (아이콘 i의 쿠팡 이미지 주소 클래스만 뺐다). 받은 HTML은 값 1, "4개" 묶음이 골라진 상태라 "수량더하기"가 disabled였다
+           (그 경우는 fake-product.js 9025가 흉내 낸다). 여기 처음 값은 3으로 두어 확장이 값을 넣었는지 구분한다.
+         - "장바구니 담기" 단추: 2026-11-30 받은 outerHTML 그대로 (F2-41).
+         - 묶음 옵션 표 (2026-12-01 outerHTML, 등심 상품)와 담은 뒤 말풍선(2026-12-01, 심바가 Elements에서 손으로 옮긴 것이라 조금 다를 수 있다)은
+           fake-product.js가 그린다. 할인 "…담기 완료" 말풍선은 받지 못해 가정한 모양이다.
          - "바로 구매": 확장이 누르지 않는지 보려고 둔다 (글자는 가짜)
-         처음 값은 3으로 두어, 확장이 1을 넣었는지 구분한다. 버튼은 눌리면 표시를 남긴다 (mark-pressed.js).
-         상품 번호에 따라 다르게 군다 (fake-product.js). -->
+         버튼은 눌리면 표시를 남긴다 (mark-pressed.js). 상품 번호에 따라 다르게 군다 (fake-product.js). -->
     <main>
-      <div class="twc-inline-flex">
-        <input type="text" maxlength="6" value="3" />
-        <div class="twc-flex-col max-[600px]:twc-hidden">
-          <button type="button" data-pressed="no">수량빼기</button>
-          <button type="button" data-pressed="no">수량더하기</button>
+      <div class="max-[600px]:twc-hidden twc-border twc-border-[#ccc] twc-align-middle twc-inline-flex twc-items-center twc-justify-center max-[600px]:twc-rounded-[4px] max-[600px]:twc-border-[#919eab]">
+        <input class="twc-text-center twc-text-[16px] twc-text-[#111] twc-font-bold twc-leading-[40px] twc-border-solid twc-border-r twc-border-r-[#eee] twc-bg-transparent twc-w-[61px] twc-h[40px] max-[600px]:twc-w-[78px] max-[600px]:twc-h-[30px] max-[600px]:twc-border-none" maxlength="6" autocomplete="off" type="text" value="3" />
+        <div class="twc-flex twc-flex-col">
+          <button class="twc-relative twc-flex twc-items-center twc-justify-center twc-w-[20px] twc-h-[20px] twc-bg-transparent twc-text-[0] twc-leading-0 max-[600px]:twc-w-[30px] max-[600px]:twc-h-[30px] max-[600px]:twc-border-none twc-border-b twc-border-solid twc-border-b-[#ccc] twc-cursor-pointer" type="button" data-pressed="no">수량빼기<i class="twc-inline-block twc-w-[8px] twc-h-[4px] icon-plus"></i></button>
+          <button class="twc-relative twc-flex twc-items-center twc-justify-center twc-w-[20px] twc-h-[20px] twc-bg-transparent twc-text-[0] twc-leading-0 max-[600px]:twc-w-[30px] max-[600px]:twc-h-[30px] max-[600px]:twc-border-none twc-flex twc-flex-col twc-cursor-default" type="button" data-pressed="no">수량더하기<i class="twc-inline-block twc-w-[8px] twc-h-[4px] icon-minus"></i></button>
         </div>
       </div>
       <div id="cart-bar">
