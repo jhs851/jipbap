@@ -146,8 +146,9 @@ export function PlanDaySection({
         />
       </View>
       {past && <PastWeekFooter />}
-      {/* 이번 주를 볼 때도 다른 주의 기억을 알린다. 자리는 과거 주 꼬리말과 같은 곳 (22.5) */}
-      {view.weeksFromToday === 0 && (
+      {/* 이번 주와 모든 미래 주(식단이 있어도)에서 다른 주의 기억을 알린다. 과거 주에는 없다.
+          자리는 과거 주 꼬리말과 같은 곳, 끼니 묶음 아래 24 (22.5, 22.5-1 4번) */}
+      {!past && (
         <View style={styles.otherWeeks}>
           <OtherWeeksRemembered weekStart={view.weekStart} today={today} />
         </View>

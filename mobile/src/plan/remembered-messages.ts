@@ -7,7 +7,7 @@ import { formatDayShort, SLOT_LABELS } from "./plan-format";
 
 export const REMEMBERED_HEADER = "기억해 둔 일정";
 export const REMEMBERED_FOOTER =
-  "다음 주 식단을 처음 만들 때(일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니들을 외식·스킵으로 표시합니다. 더하려면 말로 시키기를 씁니다.";
+  "이 주 식단을 처음 만들 때(그 전 일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니들을 외식·스킵으로 표시합니다. 더하려면 말로 시키기를 씁니다.";
 export const FORGET = "지우기";
 export const FORGETTING = "지우는 중…";
 /** 22.5: 다른 주의 기억 줄 머리 */

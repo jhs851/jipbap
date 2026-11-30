@@ -53,7 +53,7 @@ jest.mock("./plan-header-toolbar", () => ({
 
 const NEXT_WEEK = "2026-12-07";
 const FOOTER =
-  "다음 주 식단을 처음 만들 때(일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니들을 외식·스킵으로 표시합니다. 더하려면 말로 시키기를 씁니다.";
+  "이 주 식단을 처음 만들 때(그 전 일요일 오후 3시 자동 초안 또는 새로 짜기) 이 끼니들을 외식·스킵으로 표시합니다. 더하려면 말로 시키기를 씁니다.";
 
 /** B2-31 1번: 2026-12-09 저녁 외식, 2026-12-11 점심 스킵 */
 function b231(): RememberedMeal[] {
@@ -475,5 +475,22 @@ describe("F2-46 B-7 기억해 둔 일정: 4주 범위 (design-v2 22.5)", () => {
     expect(
       await screen.findByTestId("other-weeks-remembered"),
     ).toBeOnTheScreen();
+  });
+
+  it("22.5-1 4번: 식단이 있는 미래 주에서도 보이고, 과거 주에는 없다", async () => {
+    useServer(fourWeeks());
+    server.weeks[NEXT_WEEK] = { status: "draft" };
+    server.weeks["2026-11-23"] = { status: "confirmed" };
+    requestPlanDay({ kind: "day", weekStart: NEXT_WEEK, day: NEXT_WEEK });
+    await renderRouter("./src/app");
+    await screen.findByText("다음 주 · 초안");
+    expect(
+      await screen.findByTestId("other-weeks-remembered"),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "이전 주" }));
+    await fireEvent.press(screen.getByRole("button", { name: "이전 주" }));
+    await screen.findAllByText(/^지난주/);
+    expect(screen.queryByTestId("other-weeks-remembered")).toBeNull();
   });
 });
