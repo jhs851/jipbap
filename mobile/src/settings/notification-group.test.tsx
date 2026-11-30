@@ -20,8 +20,10 @@ async function renderWith(permission: "undetermined" | "granted" | "denied") {
     await refreshNotificationPermission();
   });
   // 평가 요청 칸(F2-40)이 설정을 읽으므로 캐시 안에서 그린다 (서버 주소가 없어 읽기는 실패하고 그 칸은 뼈대다)
+  // gcTime: Infinity — 화면이 내려간 뒤 캐시를 치우는 5분 타이머를 걸지 않는다.
+  // 그 타이머가 남으면 `jest --runInBand`가 테스트를 다 마치고도 끝나지 않는다 (qa BUG2-03, async_hooks로 찾음)
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   await render(
     <QueryClientProvider client={client}>

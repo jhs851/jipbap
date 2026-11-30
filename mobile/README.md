@@ -13,6 +13,8 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | `pnpm --filter mobile e2e` | Maestro 흐름(`mobile/.maestro/`)을 이 맥의 시뮬레이터에서 돌린다. 먼저 `eas build -p ios --profile simulator`로 받은 앱을 시뮬레이터에 설치해 둔다(`xcrun simctl install <기기> <app.app>`). Maestro는 `~/.maestro/bin`에 설치돼 있어야 한다 |
 | `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
 
+- 앱 테스트(Jest)는 작업자 수를 코어의 절반(이 iMac 3개), 테스트 하나의 한도를 30초, 화면을 기다리는 한도(findBy·waitFor)를 5초로 둔다(`jest.config.js`, `src/testing/async-timeouts.ts`). 기본값(작업자 5개, 5초·1초)으로는 이 맥이 바쁠 때 맞는 화면도 시간 초과로 실패했다 (qa BUG2-03). `--runInBand`(작업자 없이 한 줄로)도 끝나면 바로 종료된다. 테스트가 끝나고 멈추면 `NODE_OPTIONS=--require <async_hooks로 Timeout을 기록하는 스크립트>`로 남은 타이머가 어디서 만들어졌는지 본다 (이번 원인: 테스트가 직접 만든 QueryClient의 5분 캐시 정리 타이머)
+
 ## 빌드 종류와 서버 주소 (F2-01 5번)
 
 모든 빌드는 EAS 클라우드에서 만든다. 이 맥(Intel iMac)은 Xcode 26.4를 받을 수 없어서다 (`docs/decisions.md` 2026-11-29).
