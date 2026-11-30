@@ -71,7 +71,8 @@ export function reasonMessage(
     case "not_a_candidate":
       return withColon(
         prefix,
-        `${subject.quote === null ? "이 메뉴" : subject.quote}으로는 바꿀 수 없습니다. 이틀 연속 같은 메뉴가 되거나, 같은 날 단백질이 겹치거나, 하루 기준에서 멀어집니다.`,
+        // 서버가 메뉴 이름을 주지 않으므로 이름 없이 쓴다 (16.6, 2026-11-30 고침)
+        "말한 메뉴로는 바꿀 수 없습니다. 이틀 연속 같은 메뉴가 되거나, 같은 날 단백질이 겹치거나, 하루 기준에서 멀어집니다.",
       );
     case "cheat_cell":
       return withTopic(

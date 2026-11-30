@@ -12,11 +12,6 @@ import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
 import { SfSymbol } from "../ui/sf-symbol";
 
-/**
- * 보내기 단추의 아이콘 크기 (docs/design-v2.md 16.2 "arrow.up.circle.fill 28"). 1.15 토큰 목록에 없는 값이라
- * 명세의 숫자를 이 자리에만 둔다 (보고에 적었다).
- */
-const SEND_ICON = 28;
 /** 입력칸은 1줄부터 5줄까지 늘고 그 뒤는 칸 안에서 스크롤한다 (16.2) */
 const MAX_LINES = 5;
 
@@ -93,7 +88,7 @@ export function AssistantInput({
           >
             <SfSymbol
               name="arrow.up.circle.fill"
-              size={SEND_ICON}
+              size={size.iconSend}
               color={canPress ? colors.accent : colors.inkDisabled}
             />
           </FadePressable>

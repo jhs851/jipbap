@@ -87,6 +87,8 @@ export const radius = {
 
 /** 고정 크기 (1.6). 모두 최소값이다. */
 export const size = {
+  /** 대화 입력칸의 보내기 아이콘 (16.2) */
+  iconSend: 28,
   hit: 44,
   buttonLarge: 50,
   row: 44,
