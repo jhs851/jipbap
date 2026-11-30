@@ -9,9 +9,11 @@ import {
   VStack,
 } from "@expo/ui/swift-ui";
 import {
+  contentShape,
   foregroundStyle,
   frame,
   padding,
+  shapes,
   accessibilityLabel as uiAccessibilityLabel,
   accessibilityValue as uiAccessibilityValue,
   font as uiFont,
@@ -125,6 +127,8 @@ export function SelectRow({
                     top: space.xs,
                     bottom: space.xs,
                   }),
+                  // 칸 전체(빈 자리 포함)를 누를 수 있게 (iOS 목록 칸처럼)
+                  contentShape(shapes.rectangle()),
                 ]}
               >
                 {nativeLabel}
@@ -138,6 +142,8 @@ export function SelectRow({
                     maxWidth: Number.POSITIVE_INFINITY,
                   }),
                   padding({ leading: space.md, trailing: space.md }),
+                  // 칸 전체(빈 자리 포함)를 누를 수 있게 (iOS 목록 칸처럼)
+                  contentShape(shapes.rectangle()),
                 ]}
               >
                 {hasLabel && nativeLabel}

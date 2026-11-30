@@ -96,11 +96,18 @@ name: F2-12 1번 설정
     direction: DOWN
 - takeScreenshot: f2-12-3-cheat
 # 이미 저장된 이번 주의 치팅(일요일 점심)은 그대로
+# 맨 위로 (주 이동 줄이 내비게이션 막대 아래로 완전히 나오게)
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
 - tapOn: "이전 주"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨"
     timeout: 20000
-- tapOn: "일 12.6, 12월 6일 일요일, .*"
+- tapOn: "일 6 .*12월 6일 일요일.*"
 - scrollUntilVisible:
     element: ".*점심.*치팅밀.*"
     direction: DOWN
@@ -119,6 +126,10 @@ name: F2-12 1번 설정
 - assertVisible: "김치, 해제 불가"
 - assertVisible: "소금·후추, 해제 불가"
 - tapOn: "상시 재고에 추가할 품목.*"
+# 메뉴 항목이 많아(가나다순) 양파가 보일 때까지 메뉴 안을 스크롤한다
+- scrollUntilVisible:
+    element: "양파"
+    direction: DOWN
 - tapOn: "양파"
 - tapOn: "추가"
 - extendedWaitUntil:
