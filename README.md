@@ -110,6 +110,7 @@ node scripts/clean-check/check.ts --keep          # 실패를 들여다보려고
 
 - **하는 일**: 테스트 잠금을 잡고(이미 잠금 안이면 그대로) → 임시 폴더에 그 커밋의 git worktree를 만들고 → 그 안에서만 `pnpm install --frozen-lockfile` → `./node_modules/.bin/…`을 직접 불러 루트 next typegen·tsc·biome·next build·vitest, mobile tsc·jest, extension tsc·biome·vitest를 차례로 돌린다. 하나가 실패해도 끝까지 돌리고 마지막에 통과·실패 표를 보인다. 하나라도 실패하면 종료 코드 1이다. 끝나면(Ctrl+C 포함) worktree를 지운다.
 - **작업 트리의 커밋 안 된 변경은 검사하지 않는다.** 검사할 것을 먼저 커밋한다.
+- `--here [--only . | mobile | extension]`: GitHub Actions용이다 (아래 5-7). 잠금·worktree·설치 없이 저장소 폴더에서 검사만 돈다. 맥에서는 쓰지 않는다.
 - **막는 것** (12/1 공용 링크 808개 사고): 설치 전에 worktree에 node_modules가 있으면(링크든 복사든) 멈춘다. 설치 뒤 worktree 밖을 가리키거나 끊어진 링크가 있으면 멈춘다. 검사 도중 메인 트리의 `node_modules/.modules.yaml`이 바뀌면 실패로 알린다(누가 메인 트리에 설치한 것이니 리더십에 보고).
 - pnpm 스크립트(`pnpm check` 등)를 거치지 않는다. pnpm이 실행 전에 설치 단계를 저절로 돌린 일이 있어서다. 설치는 위 한 번뿐이다. pnpm은 `package.json`의 `packageManager`와 같은 버전(PATH의 pnpm 또는 corepack)을 찾아 쓴다.
 - 시간: 설치 몇 초 + build 약 1분 + 루트 vitest 약 2~3분 + mobile jest 약 1분. 잠금을 잡고 있는 동안 다른 역할의 E2E는 기다린다.
@@ -405,6 +406,23 @@ pnpm db:prod:restore ~/jipbap-backups/prod-2026-12-06_210512
 - 바로 되돌리기: Vercel 프로젝트 > Deployments에서 걷어내기 **직전 배포**를 찾아 `…` > **Promote to Production**(또는 Instant Rollback)을 누른다. 코드·DB를 바꾸지 않고 몇 초 안에 그 배포가 운영 주소로 돌아온다.
 - 저장소도 되돌리기: be에게 알린다. be가 걷어낸 커밋을 `git revert`로 되돌리는 커밋을 만들어 push한다 (이력을 지우지 않는다). 되돌린 뒤 위 2번을 다시 돌려 `before`와 같은지 본다.
 - 마이그레이션은 걷어내기에 없으므로 DB를 되돌릴 일은 없다. 그래도 DB가 이상하면 5-2-2의 백업으로 복원한다.
+
+#### 5-7. 운영 자동화: 검사 → 백업 → 마이그레이션 → 배포 (GitHub Actions)
+
+`.github/workflows/pipeline.yml`이 돈다. 설계는 `docs/ops-automation-design.md`, 켜는 순서(심바)는 `docs/ops-setup-simba.md`에 있다.
+
+- **모든 push·PR**: 표준 검사(`scripts/clean-check/check.ts --here`)를 root·mobile·extension 세 작업으로 돌린다. 비밀은 쓰지 않는다.
+- **수동 실행 (staging)**: Actions > pipeline > Run workflow. 개발용 DB에 plan → 백업(age 암호화) → 마이그레이션·시드를 시험한다. 배포는 하지 않는다.
+- **main push (production)**: 저장소 변수 `JIPBAP_PIPELINE_PRODUCTION`이 `on`일 때만 운영 단계가 돈다. 순서는 검사 → plan(파괴적 SQL은 경고만) → 백업 → 마이그레이션·시드 → Vercel 배포 훅 → 배포 점검(`deploy-check --strict`)이다. 사람 승인 없이 이어서 돌고, 앞 단계가 실패하면 뒤 단계는 하지 않는다.
+  - 멈추면 실패 메일이 오고, 저장소에 이슈 `파이프라인 멈춤 …`이 열린다.
+- **켜진 뒤에는 5-2의 사람 setup과 5-6의 손 점검이 평소에는 필요 없다.**
+  - 큰 배포의 전후 본문 비교(`--compare`)만 지금처럼 맥에서 돌린다.
+  - 켜기 전에는 5-2·5-6 그대로다.
+- **백업 받기와 복원**: 실행 화면의 Artifacts에서 `prod-<시각>-<커밋>.tar.gz.age`를 받는다 (90일 보관).
+  1. `age -d -i ~/jipbap-backups/age-key.txt <파일> | tar -xz -C ~/jipbap-backups`로 푼다 (비밀 키는 심바만 가진다).
+  2. 그 폴더를 `pnpm db:restore:dev <폴더> --yes`(개발용에 넣어 보기) 또는 `pnpm db:prod:restore <폴더>`(운영, 심바, 터미널)에 넘긴다.
+- **코드 되돌리기**는 5-6과 같다: Vercel에서 이전 배포를 Promote to Production 한다. 그다음 `git revert` 커밋을 push하면 다시 정상 순서로 돈다.
+- 에이전트는 운영 DB 비밀을 보지 않고 운영 DB에 직접 접속하지 않는다. 운영 DB에 쓰는 것은 main push 뒤의 CI뿐이다. 그래서 push는 지금처럼 리더십·심바가 정할 때만 한다.
 
 #### 배포에서 아직 확인하지 못한 것
 

@@ -2,6 +2,7 @@
  * 표준 검사 (v2 회고 4장, TEAM.md "공용 작업 공간과 검사"). 커밋 하나를 깨끗한 곳에서 처음부터 검사한다.
  *
  *   node scripts/clean-check/check.ts [--ref <커밋>] [--keep]
+ *   node scripts/clean-check/check.ts --here [--only <. | mobile | extension>]   (GitHub Actions용, 아래)
  *
  * 1. 테스트 잠금을 잡는다 (scripts/test-lock.ts). 이미 잠금 안이면 그대로 돈다.
  * 2. 임시 폴더(os.tmpdir())에 그 커밋의 git worktree를 만든다. 작업 트리의 커밋 안 된 변경은 들어가지 않는다.
@@ -13,6 +14,9 @@
  *    루트 next typegen·tsc·biome·next build·vitest, mobile tsc·jest, extension tsc·biome·vitest.
  *    하나가 실패해도 나머지를 끝까지 돌리고 마지막에 표로 보인다. 하나라도 실패하면 종료 코드 1.
  * 5. 끝나면(성공·실패·Ctrl+C) worktree를 지운다. --keep이면 남기고 경로를 알려 준다.
+ *
+ * --here: 이 스크립트가 든 저장소 폴더에서 4번의 검사만 돈다. 잠금·worktree·설치를 하지 않는다. GitHub Actions처럼 이미 깨끗한 체크아웃에
+ * 설치까지 마친 곳에서 쓴다 (docs/ops-automation-design.md 2장). --only로 한 작업 공간만 고른다. 맥에서 쓰지 않는다.
  *
  * Node 내장 모듈만 쓴다. Node 26(package.json engines)에서 돌린다.
  */
@@ -58,14 +62,32 @@ export const CHECK_STEPS: readonly CheckStep[] = [
   { name: "extension vitest", dir: "extension", bin: "vitest", args: ["run"] },
 ];
 
-export type Options = { ref: string; keep: boolean };
+export type Options = {
+  ref: string;
+  keep: boolean;
+  here: boolean;
+  only: (typeof PACKAGE_DIRS)[number] | null;
+};
 
 export function parseArgs(argv: readonly string[]): Options | string {
-  const options: Options = { ref: "HEAD", keep: false };
+  const options: Options = {
+    ref: "HEAD",
+    keep: false,
+    here: false,
+    only: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--keep") options.keep = true;
-    else if (arg === "--ref") {
+    else if (arg === "--here") options.here = true;
+    else if (arg === "--only") {
+      const value = argv[i + 1];
+      if (!PACKAGE_DIRS.includes(value as (typeof PACKAGE_DIRS)[number])) {
+        return `--only 뒤에는 ${PACKAGE_DIRS.join(", ")} 중 하나를 적어 주세요`;
+      }
+      options.only = value as (typeof PACKAGE_DIRS)[number];
+      i++;
+    } else if (arg === "--ref") {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--")) {
         return "--ref 뒤에 커밋을 적어 주세요 (예: --ref fd1b4a3)";
@@ -74,7 +96,42 @@ export function parseArgs(argv: readonly string[]): Options | string {
       i++;
     } else return `모르는 인자입니다: ${arg}`;
   }
+  if (!options.here && options.only !== null) {
+    return "--only는 --here와 함께만 씁니다";
+  }
+  if (options.here && (options.keep || options.ref !== "HEAD")) {
+    return "--here는 지금 폴더를 검사하므로 --ref, --keep과 함께 쓰지 않습니다";
+  }
   return options;
+}
+
+/** 검사 단계를 돌리고 결과 표를 출력한다. 하나라도 실패하면 false. */
+async function runSteps(
+  root: string,
+  steps: readonly CheckStep[],
+  label: string,
+): Promise<boolean> {
+  const results: { step: CheckStep; code: number; seconds: number }[] = [];
+  for (const step of steps) {
+    const cwd = join(root, step.dir);
+    console.log(
+      `\n[표준 검사] ▶ ${step.name}: ${step.dir}/node_modules/.bin/${step.bin} ${step.args.join(" ")}`,
+    );
+    const started = Date.now();
+    const code = await run(
+      join(cwd, "node_modules", ".bin", step.bin),
+      step.args,
+      cwd,
+    );
+    results.push({ step, code, seconds: (Date.now() - started) / 1000 });
+  }
+  console.log(`\n[표준 검사] ${label} 결과`);
+  for (const { step, code, seconds } of results) {
+    console.log(
+      `  ${code === 0 ? "통과" : "실패"}  ${step.name} (${seconds.toFixed(0)}초)`,
+    );
+  }
+  return results.every((result) => result.code === 0);
 }
 
 function isInside(path: string, root: string): boolean {
@@ -212,6 +269,19 @@ async function main(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
+  if (parsed.here) {
+    const steps = CHECK_STEPS.filter(
+      (step) => parsed.only === null || step.dir === parsed.only,
+    );
+    return (await runSteps(
+      REPO_ROOT,
+      steps,
+      `지금 폴더${parsed.only === null ? "" : ` (${parsed.only})`}`,
+    ))
+      ? 0
+      : 1;
+  }
+
   // 테스트 잠금 안이 아니면 잠금을 잡고 자신을 다시 부른다.
   if (process.env[HELD_ENV] === undefined) {
     return run(
@@ -286,36 +356,15 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  const results: { step: CheckStep; code: number; seconds: number }[] = [];
-  for (const step of CHECK_STEPS) {
-    const cwd = join(worktree, step.dir);
-    console.log(
-      `\n[표준 검사] ▶ ${step.name}: ${step.dir}/node_modules/.bin/${step.bin} ${step.args.join(" ")}`,
-    );
-    const started = Date.now();
-    const code = await run(
-      join(cwd, "node_modules", ".bin", step.bin),
-      step.args,
-      cwd,
-    );
-    results.push({ step, code, seconds: (Date.now() - started) / 1000 });
-  }
-
+  const passed = await runSteps(worktree, CHECK_STEPS, short);
   const mainTreeChanged = mainTreeStamp() !== stampBefore;
-  console.log(`\n[표준 검사] ${short} 결과`);
-  for (const { step, code, seconds } of results) {
-    console.log(
-      `  ${code === 0 ? "통과" : "실패"}  ${step.name} (${seconds.toFixed(0)}초)`,
-    );
-  }
   if (mainTreeChanged) {
     console.log(
       "  실패  메인 트리 node_modules가 검사 도중 바뀌었습니다. 리더십에 보고하세요.",
     );
   }
   if (parsed.keep) console.log(`  worktree를 남겼습니다: ${worktree}`);
-  const failed = results.some((result) => result.code !== 0);
-  return failed || mainTreeChanged ? 1 : 0;
+  return passed && !mainTreeChanged ? 0 : 1;
 }
 
 if (import.meta.main) {

@@ -84,11 +84,31 @@ describe("설치 뒤: worktree 밖을 가리키거나 끊어진 링크를 찾는
 
 describe("인자와 검사 목록", () => {
   it("기본은 HEAD를 검사하고 worktree를 지운다", () => {
-    expect(parseArgs([])).toEqual({ ref: "HEAD", keep: false });
+    expect(parseArgs([])).toEqual({
+      ref: "HEAD",
+      keep: false,
+      here: false,
+      only: null,
+    });
     expect(parseArgs(["--ref", "fd1b4a3", "--keep"])).toEqual({
       ref: "fd1b4a3",
       keep: true,
+      here: false,
+      only: null,
     });
+  });
+
+  it("GitHub Actions용 --here는 작업 공간 하나를 고를 수 있다 (설계 2장)", () => {
+    expect(parseArgs(["--here", "--only", "mobile"])).toEqual({
+      ref: "HEAD",
+      keep: false,
+      here: true,
+      only: "mobile",
+    });
+    expect(parseArgs(["--here"])).toMatchObject({ here: true, only: null });
+    expect(parseArgs(["--here", "--only", "web"])).toContain("--only 뒤에는");
+    expect(parseArgs(["--only", "mobile"])).toContain("--here와 함께만");
+    expect(parseArgs(["--here", "--ref", "abc"])).toContain("--here는");
   });
 
   it("틀린 인자는 문장으로 거절한다", () => {

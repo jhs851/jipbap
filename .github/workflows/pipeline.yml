@@ -1,0 +1,218 @@
+# 집밥 플래너 CI와 운영 자동화 (docs/ops-automation-design.md, 심바용 설정 순서는 docs/ops-setup-simba.md).
+#
+# - 모든 push·PR: 표준 검사 (scripts/clean-check/check.ts --here). 비밀 없음.
+# - 수동 실행(workflow_dispatch): 환경 staging(개발용 DB)에서 plan → 백업 → 마이그레이션까지 시험. 배포는 없다.
+# - main push: 저장소 변수 JIPBAP_PIPELINE_PRODUCTION이 on일 때만 환경 production에서
+#   plan → 백업(age 암호화, 90일) → 마이그레이션 → Vercel 배포 훅 → 배포 점검. 승인 없이 이어서 돈다.
+#
+# 보안 (설계 5장): 맨 위 권한은 contents: read. 외부 액션은 커밋 SHA로 고정. pull_request_target·workflow_run은 쓰지 않는다.
+# 비밀은 환경 비밀로만, 그 환경을 쓰는 작업에만 간다. fork PR에는 비밀이 가지 않는다.
+# 로그에 주소·비밀번호·행 내용·응답 본문을 찍지 않는다. 이 파일은 심바가 deny 규칙을 켠 뒤로는 에이전트가 고치지 않는다.
+
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 운영 단계를 시험할 환경 (staging만 고를 수 있다)
+        type: choice
+        options: [staging]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 표준 검사 (${{ matrix.only }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        only: [".", mobile, extension]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (package.json packageManager의 pnpm)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/clean-check/check.ts --here --only "${{ matrix.only }}"
+
+  database:
+    name: DB (${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}) — plan, 백업, 마이그레이션
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.JIPBAP_PIPELINE_PRODUCTION == 'on')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}
+    concurrency:
+      group: database-${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}
+      cancel-in-progress: false
+    env:
+      JIPBAP_CI_TARGET: ${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}
+      JIPBAP_DB_PROJECT_REF: ${{ vars.JIPBAP_DB_PROJECT_REF }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: age 설치와 공개 키 확인
+        run: |
+          sudo apt-get install -y --no-install-recommends age >/dev/null
+          if [ -z "$AGE_RECIPIENT" ]; then
+            echo "::error::저장소 변수 AGE_RECIPIENT(age 공개 키)가 없다. 백업을 암호화할 수 없어 멈춘다."
+            exit 1
+          fi
+          case "$AGE_RECIPIENT" in age1*) ;; *) echo "::error::AGE_RECIPIENT가 age 공개 키(age1…) 모양이 아니다."; exit 1 ;; esac
+
+      - name: plan — 적용할 마이그레이션과 파괴적 SQL 경고 (읽기만)
+        id: plan
+        env:
+          JIPBAP_CI_DATABASE_URL: ${{ secrets.JIPBAP_CI_DATABASE_URL }}
+        run: node db/ci/run.ts plan
+
+      - name: 백업 — 만들고 age로 암호화 (평문은 바로 지운다)
+        id: backup
+        env:
+          JIPBAP_CI_DATABASE_URL: ${{ secrets.JIPBAP_CI_DATABASE_URL }}
+        run: |
+          name="${JIPBAP_CI_TARGET}-$(TZ=Asia/Seoul date +%Y-%m-%d_%H%M%S)-${GITHUB_SHA::7}"
+          work="$RUNNER_TEMP/backup"
+          trap 'rm -rf "$work"' EXIT
+          node db/ci/run.ts backup "$work/$name"
+          tar -C "$work" -czf - "$name" | age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/$name.tar.gz.age"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "암호화한 백업: $name.tar.gz.age ($(wc -c < "$RUNNER_TEMP/$name.tar.gz.age") 바이트)"
+
+      - name: 백업 올리기 (90일)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.backup.outputs.name }}.tar.gz.age
+          path: ${{ runner.temp }}/${{ steps.backup.outputs.name }}.tar.gz.age
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+
+      # 위 단계가 모두 성공해야 여기에 온다 (백업이 올라간 뒤에만 쓴다).
+      - name: 마이그레이션과 시드
+        env:
+          JIPBAP_CI_DATABASE_URL: ${{ secrets.JIPBAP_CI_DATABASE_URL }}
+        run: node db/ci/run.ts migrate
+
+  deploy:
+    name: Vercel 배포 (production)
+    needs: database
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.JIPBAP_PIPELINE_PRODUCTION == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      deployed: ${{ steps.head.outputs.latest }}
+    steps:
+      - name: main의 끝이 이 커밋인지 (아니면 더 새 실행이 배포한다)
+        id: head
+        run: |
+          head=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            echo "main의 끝이 이 커밋이 아니다. 배포하지 않고 끝낸다 (더 새 push의 실행이 배포한다)."
+          fi
+      - name: 배포 훅 부르기
+        if: steps.head.outputs.latest == 'true'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::error::환경 비밀 VERCEL_DEPLOY_HOOK_URL이 없다."; exit 1; fi
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "배포 훅을 불렀다."
+      - name: Vercel 배포가 끝날 때까지 기다리기 (최대 20분)
+        if: steps.head.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 80); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/statuses" \
+              --jq '[.[] | select(.context | test("^Vercel"))][0].state // "none"')
+            echo "Vercel 상태: $state"
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) echo "::error::Vercel 배포가 실패했다."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::20분 안에 Vercel 배포가 끝나지 않았다."
+          exit 1
+
+  verify:
+    name: 배포 점검 (production)
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+      # 응답 본문(운영 데이터)은 러너의 임시 파일에만 남고 올리지 않는다.
+      - run: node scripts/deploy-check/check.ts --out "$RUNNER_TEMP/deploy-check.json" --strict
+
+  notify:
+    name: 실패 알림
+    needs: [check, database, deploy, verify]
+    if: >-
+      failure() &&
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: 이슈 열기 (단계와 링크만. 오류 원문은 넣지 않는다)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK: ${{ needs.check.result }}
+          DATABASE: ${{ needs.database.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          VERIFY: ${{ needs.verify.result }}
+          TARGET: ${{ github.event_name == 'workflow_dispatch' && 'staging' || 'production' }}
+        run: |
+          stage="검사"; state="운영 DB와 코드 모두 그대로"
+          if [ "$DATABASE" = "failure" ]; then stage="DB (plan·백업·마이그레이션 중 하나)"; state="마이그레이션은 한 트랜잭션이라 적용 안 됨. 시드 단계였다면 일부만 들어갔을 수 있음. 코드는 그대로"; fi
+          if [ "$DEPLOY" = "failure" ]; then stage="배포"; state="DB는 새 스키마, 코드는 이전 배포 그대로. 실행을 다시 돌리면 배포한다"; fi
+          if [ "$VERIFY" = "failure" ]; then stage="배포 점검"; state="새 코드가 배포됨. 점검 항목이 예상과 다름. 되돌리기는 README 5-6"; fi
+          if [ "$CHECK" = "failure" ] && [ "$DATABASE" != "failure" ]; then stage="검사"; state="운영 DB와 코드 모두 그대로"; fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "파이프라인 멈춤 (${TARGET}): ${stage} (${GITHUB_SHA::7})" \
+            --body "실행: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          대상: ${TARGET}
+          멈춘 단계: ${stage}
+          운영 상태: ${state}
+          (자동으로 연 이슈. 원인은 실행 기록을 본다)"

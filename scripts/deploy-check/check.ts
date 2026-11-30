@@ -4,6 +4,10 @@
  *
  *   node scripts/deploy-check/check.ts [--base https://jipbap.vercel.app] --out before.json
  *   node scripts/deploy-check/check.ts --out after.json --compare before.json
+ *   node scripts/deploy-check/check.ts --out <임시 파일> --strict      (GitHub Actions의 verify 작업)
+ *
+ * --strict: 상태 코드가 항목마다 정해 둔 값(expect, 없으면 200)과 다르거나 noindex가 없으면 종료 코드 1.
+ *   비교 없이 한 번만 돌려 배포가 정상인지 본다. 응답 본문은 --out 파일에만 남고 출력하지 않는다 (운영 데이터).
  *
  * - **읽기만 한다.** 운영 데이터를 바꾸는 요청(저장·체크·새로 짜기 등)은 부르지 않는다. 쓰기 경로는 주소 모양 거절(400)만 본다.
  * - AI는 부르지 않는다: 대화 입력은 잠금을 풀지 않은 요청이 403 ai_locked인지만 본다(AI 서비스에 닿지 않는다).
@@ -18,6 +22,8 @@ type Probe = {
   method: "GET" | "POST" | "PUT" | "DELETE";
   path: string;
   body?: unknown;
+  /** 정상일 때의 상태 코드. 없으면 200 (--strict가 본다). */
+  expect?: number;
 };
 
 type Outcome = {
@@ -25,6 +31,7 @@ type Outcome = {
   method: string;
   path: string;
   status: number;
+  expected: number;
   noindex: boolean;
   /** JSON이면 그 값, 아니면 앞 200자. */
   body: unknown;
@@ -64,6 +71,7 @@ async function call(probe: Probe): Promise<Outcome> {
     method: probe.method,
     path: probe.path,
     status: response.status,
+    expected: probe.expect ?? 200,
     noindex: (response.headers.get("x-robots-tag") ?? "").includes("noindex"),
     body,
   };
@@ -135,30 +143,40 @@ async function probes(): Promise<Probe[]> {
     },
     {
       name: "대화 입력 (잠금 안 풂 → 403, AI 안 부름)",
+      expect: 403,
       method: "POST",
       path: "/api/assistant/proposals",
       body: { text: "점검", viewedWeek: thisWeek, selectedDay: null },
     },
     {
       name: "대화 적용 (잠금 안 풂 → 403)",
+      expect: 403,
       method: "POST",
       path: "/api/assistant/proposals/apply",
       body: { lines: [] },
     },
-    { name: "주 값이 틀림 → 400", method: "GET", path: "/api/weeks/abc/plan" },
+    {
+      name: "주 값이 틀림 → 400",
+      method: "GET",
+      path: "/api/weeks/abc/plan",
+      expect: 400,
+    },
     {
       name: "쓰기 주소 모양 거절 → 400 (저장 안 됨)",
+      expect: 400,
       method: "PUT",
       path: "/api/meals/2026-02-30/lunch/out",
       body: { kind: "eat_out" },
     },
     {
       name: "DB 깨우기 예약 작업 (비밀 값 없이 → 401)",
+      expect: 401,
       method: "GET",
       path: "/api/cron/wake-db",
     },
     {
       name: "일요일 초안 예약 작업 (비밀 값 없이 → 401)",
+      expect: 401,
       method: "GET",
       path: "/api/cron/sunday-draft",
     },
@@ -227,4 +245,21 @@ if (compareWith !== undefined) {
       : `비교: 다른 곳 ${differences}개`,
   );
   process.exitCode = differences === 0 ? 0 : 1;
+}
+
+if (process.argv.includes("--strict")) {
+  const unexpected = results.filter(
+    (result) => result.status !== result.expected || !result.noindex,
+  );
+  for (const result of unexpected) {
+    console.log(
+      `[예상과 다름] ${result.method} ${result.path}: 상태 ${result.status} (기대 ${result.expected}), noindex ${result.noindex ? "있음" : "없음"}`,
+    );
+  }
+  console.log(
+    unexpected.length === 0
+      ? "점검: 모든 항목이 기대한 상태 코드이고 noindex가 있음"
+      : `점검: 예상과 다른 항목 ${unexpected.length}개`,
+  );
+  if (unexpected.length > 0) process.exitCode = 1;
 }
