@@ -7,9 +7,11 @@
 
 import type { MeView } from "../../../domain/api-responses.ts";
 
-/** aiConsent(B3-13)는 v3/after-b의 MeView에 있다. merge 뒤에는 MeView로 바꾼다 */
+/** aiConsent(B3-13)·pendingApplicants(B3-12)는 v3/after-b의 MeView에 있다. merge 뒤에는 MeView로 바꾼다 */
 export type FakeMe = MeView & {
   aiConsent: { required: boolean; version: string };
+  /** 관리자에게만 (B3-12) */
+  pendingApplicants?: number;
 };
 
 import { weekStartOf } from "../../../domain/date.ts";

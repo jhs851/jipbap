@@ -64,6 +64,15 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "light"],
     actions: "상시 재고 추가·해제 light, 실패·거절 error",
   },
+  "admin/admin-screen.tsx": {
+    kinds: ["error", "light", "success"],
+    actions:
+      "승인·거절 success, AI 스위치 바꿈 light, 실패 error (design-v3 32.3·32.4)",
+  },
+  "admin/temporary-password-sheet.tsx": {
+    kinds: ["success"],
+    actions: "임시 비밀번호 복사 success (32.4)",
+  },
   "ai/ai-group.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 거두기 success, 실패 error (v2 14.5)",
