@@ -102,3 +102,55 @@ describe("handleWakeRequest: 맞는 값 (3번)", () => {
     expect(loggedText()).not.toContain(SECRET);
   });
 });
+
+describe("handleWakeRequest: 계정 정리 (B3-15 8번)", () => {
+  it("깨우기 뒤 정리를 부르고, 로그에는 개수만 남긴다", async () => {
+    const housekeep = vi.fn(async () => ({
+      deletedIncomplete: 2,
+      accounts: { incomplete: 1, pending: 3, approved: 1 },
+    }));
+    const response = await handleWakeRequest(request(`Bearer ${SECRET}`), {
+      cronSecret: SECRET,
+      wake: async () => ({ tables: ["settings", "recipes"] }),
+      housekeep,
+    });
+    expect(response.status).toBe(200);
+    expect(housekeep).toHaveBeenCalledTimes(1);
+    expect(loggedText()).toContain(
+      "[계정 정리] 신청서 전 24시간 지난 계정 2개 지움. 지금 계정: incomplete 1, pending 3, approved 1",
+    );
+  });
+
+  it("정리가 실패해도 깨우기 응답은 200이고 실패가 로그에 남는다", async () => {
+    const response = await handleWakeRequest(request(`Bearer ${SECRET}`), {
+      cronSecret: SECRET,
+      wake: async () => ({ tables: ["settings", "recipes"] }),
+      housekeep: async () => {
+        throw new Error("정리 실패");
+      },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      tables: ["settings", "recipes"],
+    });
+    expect(vi.mocked(console.error)).toHaveBeenCalledWith(
+      "[계정 정리] 실패했습니다",
+      expect.any(Error),
+    );
+  });
+
+  it("비밀 값이 없으면 정리도 돌지 않는다", async () => {
+    const housekeep = vi.fn(async () => ({
+      deletedIncomplete: 0,
+      accounts: {},
+    }));
+    const response = await handleWakeRequest(request(), {
+      cronSecret: SECRET,
+      wake: async () => ({ tables: [] }),
+      housekeep,
+    });
+    expect(response.status).toBe(401);
+    expect(housekeep).not.toHaveBeenCalled();
+  });
+});

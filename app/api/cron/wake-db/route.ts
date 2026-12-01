@@ -7,6 +7,10 @@
  * "With Cache Components"). 이 핸들러는 맨 먼저 Authorization 헤더를 읽으므로 항상 요청 때 돈다.
  * Cache Components에서는 `export const dynamic`을 쓸 수 없다 (route segment config, v16.0.0).
  */
+import {
+  countAccountsByStatus,
+  deleteStaleIncompleteAccounts,
+} from "../../../../data/account-housekeeping.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
 import { handleWakeRequest } from "./wake-request.ts";
 
@@ -14,5 +18,9 @@ export function GET(request: Request): Promise<Response> {
   return handleWakeRequest(request, {
     cronSecret: process.env.CRON_SECRET,
     wake: () => wakeDatabase(),
+    housekeep: async () => ({
+      deletedIncomplete: await deleteStaleIncompleteAccounts(),
+      accounts: await countAccountsByStatus(),
+    }),
   });
 }
