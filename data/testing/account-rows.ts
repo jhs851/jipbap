@@ -1,0 +1,82 @@
+/**
+ * 승인 API 검사(app/api/admin/*.test.ts, B3-12)가 계정과 그 사람의 줄을 보거나 준비하려고 쓰는 함수.
+ * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
+ */
+import { count, eq } from "drizzle-orm";
+import {
+  authAccounts,
+  authSessions,
+  authUsers,
+  ingredients,
+  recipes,
+  settings,
+} from "../../db/schema.ts";
+import type { TestDatabase } from "../../db/testing/test-database.ts";
+
+type Db = TestDatabase["db"];
+
+/** 그 계정을 관리자(심바 계정)로 둔다 (마이그레이션 B가 운영에서 하는 일). */
+export async function makeAdmin(db: Db, userId: string): Promise<void> {
+  await db
+    .update(authUsers)
+    .set({ role: "admin" })
+    .where(eq(authUsers.id, userId));
+}
+
+/** 신청서 전(Apple·Google로 처음 들어와 신청서를 안 냄) 계정 한 줄을 넣는다. */
+export async function insertIncompleteUser(
+  db: Db,
+  userId: string,
+): Promise<void> {
+  await db
+    .insert(authUsers)
+    .values({ id: userId, name: "", email: `${userId}@example.com` });
+}
+
+/** 계정 줄 (없으면 undefined). */
+export async function readUserRow(db: Db, userId: string) {
+  const [row] = await db
+    .select()
+    .from(authUsers)
+    .where(eq(authUsers.id, userId));
+  return row;
+}
+
+/** 그 사람의 줄 수: 레시피·재료·설정·세션·로그인 수단. */
+export async function countUserRows(db: Db, userId: string) {
+  const countOf = async (
+    query: Promise<{ count: number }[]>,
+  ): Promise<number> => (await query)[0]?.count ?? 0;
+  return {
+    recipes: await countOf(
+      db
+        .select({ count: count() })
+        .from(recipes)
+        .where(eq(recipes.userId, userId)),
+    ),
+    ingredients: await countOf(
+      db
+        .select({ count: count() })
+        .from(ingredients)
+        .where(eq(ingredients.userId, userId)),
+    ),
+    settings: await countOf(
+      db
+        .select({ count: count() })
+        .from(settings)
+        .where(eq(settings.userId, userId)),
+    ),
+    sessions: await countOf(
+      db
+        .select({ count: count() })
+        .from(authSessions)
+        .where(eq(authSessions.userId, userId)),
+    ),
+    accounts: await countOf(
+      db
+        .select({ count: count() })
+        .from(authAccounts)
+        .where(eq(authAccounts.userId, userId)),
+    ),
+  };
+}

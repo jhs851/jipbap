@@ -72,6 +72,7 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
  * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
+ * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
  *
  * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
  */
@@ -85,6 +86,7 @@ export const API_LAYER_REJECTION_REASONS = [
   "unauthenticated",
   "application_incomplete",
   "pending_approval",
+  "not_admin",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -394,6 +396,8 @@ export type MeView = {
   aiEnabled: boolean;
   autoCartEnabled: boolean;
   mustChangePassword: boolean;
+  /** 승인 대기 신청 수. 관리자(심바)에게만 온다 (B3-12 7번, 265행 ③). 다른 계정은 칸이 없다. */
+  pendingApplicants?: number;
 };
 
 export type MeSuccess = { ok: true; me: MeView };
@@ -423,4 +427,78 @@ export type SubmitApplicationResponse =
         | "unsupported_media_type"
         | "payload_too_large";
     })
+  | UnexpectedFailure;
+
+/** 관리자 주소의 공통 거절 (B3-12, docs/api-v3.md 2장). 로그인 검사 순서(설계 1.7)에서 걸린 하나만 온다. */
+export type AdminAccessRejection = ApiLayerRejection & {
+  reason:
+    | "unauthenticated"
+    | "application_incomplete"
+    | "pending_approval"
+    | "not_admin";
+};
+
+/** 관리자 주소에서 없는 사용자 id, 또는 그 동작의 대상이 아닌 상태의 사용자 (200, v2 레시피 id와 같은 규칙). */
+export type AdminNotFound = { ok: false; reason: "not_found" };
+
+/** 승인을 기다리는 신청자 한 명 (B3-12 1번). provider는 처음 들어온 로그인 수단. */
+export type Applicant = {
+  userId: string;
+  name: string;
+  email: string;
+  provider: LoginProvider;
+  /** 신청 시각 (ISO 8601). */
+  appliedAt: string;
+};
+
+/** `GET /api/admin/applicants`: 승인 대기 신청자, 신청 시각 순 (B3-12 1번). */
+export type ApplicantsSuccess = ViewSuccess<readonly Applicant[]>;
+
+export type ApplicantsResponse =
+  | ApplicantsSuccess
+  | AdminAccessRejection
+  | UnexpectedFailure;
+
+/** `POST /api/admin/applicants/{userId}/approve`·`/reject` (B3-12 3~6번). 본문은 `{}`. */
+export type DecideApplicantResult = { ok: true } | AdminNotFound;
+
+export type DecideApplicantResponse =
+  | DecideApplicantResult
+  | AdminAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** 승인된 사용자 한 명 (B3-12 1번, 승인 화면). */
+export type ApprovedUser = {
+  userId: string;
+  name: string;
+  /** 승인 시각 (ISO 8601). 마이그레이션 B가 승인한 심바 계정은 B 배포 시각이다. */
+  approvedAt: string | null;
+  aiEnabled: boolean;
+  autoCartEnabled: boolean;
+  /** 이메일+비밀번호로 로그인할 수 있는가 (임시 비밀번호 단추를 보일지, B3-19). */
+  hasPassword: boolean;
+};
+
+/** `GET /api/admin/users`: 승인된 사용자, 승인 시각 순. */
+export type ApprovedUsersSuccess = ViewSuccess<readonly ApprovedUser[]>;
+
+export type ApprovedUsersResponse =
+  | ApprovedUsersSuccess
+  | AdminAccessRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/admin/users/{userId}/features` 본문: 바꿀 칸만 보낸다. 둘 다 없으면 400 invalid_input. */
+export type SetUserFeaturesInput = {
+  aiEnabled?: boolean;
+  autoCartEnabled?: boolean;
+};
+
+/** 승인된 사용자가 아니면(없음·신청자) not_found. */
+export type SetUserFeaturesResult = { ok: true } | AdminNotFound;
+
+export type SetUserFeaturesResponse =
+  | SetUserFeaturesResult
+  | AdminAccessRejection
+  | WriteRequestRejection
   | UnexpectedFailure;

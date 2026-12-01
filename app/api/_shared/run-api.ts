@@ -16,6 +16,7 @@
  */
 import { unstable_rethrow } from "next/navigation";
 import {
+  resolveAdminAccess,
   resolveApiAccess,
   resolveSessionUser,
   type SessionUser,
@@ -41,6 +42,18 @@ export function runApi(
 ): Promise<Response> {
   return runPublicApi(request, async () => {
     const result = await resolveApiAccess(request.headers);
+    if (!result.ok) return rejectAtApiLayer(result.reason);
+    return work(result.userId);
+  });
+}
+
+/** 관리자 주소 (승인 화면, B3-12). 승인된 사용자 검사 뒤 관리자가 아니면 403 not_admin이고 work를 부르지 않는다. */
+export function runAdminApi(
+  request: Request,
+  work: (adminId: UserId) => Promise<Response>,
+): Promise<Response> {
+  return runPublicApi(request, async () => {
+    const result = await resolveAdminAccess(request.headers);
     if (!result.ok) return rejectAtApiLayer(result.reason);
     return work(result.userId);
   });

@@ -10,9 +10,15 @@ import "server-only";
  *    app_state를 읽지 않는다. 주인 없는 요청이 사용자 데이터에 닿을 길이 코드에 없다.
  * 2. 상태 (승인된 사용자의 주소, B3-03 3번): 신청서 전이면 `application_incomplete`, 승인 대기면 `pending_approval`.
  *
+ * 3. 관리자 (관리자 주소, B3-12): 2까지 통과한 뒤 `user.role`이 admin이 아니면 `not_admin`.
+ *    역할은 세션의 사용자 값이 아니라 user 표에서 읽는다(admin 플러그인을 켜지 않아 세션 값에 role이 없다).
+ *
  * 이 검사는 세션 표·사용자 표만 읽는다. 거절할 때 사용자 데이터(식단·레시피·설정 등)에 닿지 않는다.
- * 비밀번호 바꾸기·관리자·AI 검사는 뒤 티켓(B3-12·13·19)이 설계 1.7의 순서대로 더한다.
+ * 비밀번호 바꾸기·AI 검사는 뒤 티켓(B3-13·19)이 설계 1.7의 순서대로 더한다.
  */
+import { eq } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
+import { authUsers } from "../db/schema.ts";
 import type { AccountStatus, UserId } from "../domain/account.ts";
 import { getAuth } from "./auth.ts";
 
@@ -23,6 +29,10 @@ export type AccessRejectionReason =
   | "unauthenticated"
   | "application_incomplete"
   | "pending_approval";
+
+export type AdminAccessResult =
+  | { ok: true; userId: UserId }
+  | { ok: false; reason: AccessRejectionReason | "not_admin" };
 
 export type ApiAccessResult =
   | { ok: true; userId: UserId }
@@ -60,6 +70,27 @@ export async function resolveApiAccess(
     return { ok: false, reason: "pending_approval" };
   }
   return { ok: true, userId: user.userId };
+}
+
+/** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사 뒤에 역할을 본다 (설계 1.7의 5번). */
+export async function resolveAdminAccess(
+  headers: Headers,
+): Promise<AdminAccessResult> {
+  const access = await resolveApiAccess(headers);
+  if (!access.ok) return access;
+  if (!(await isAdmin(access.userId))) {
+    return { ok: false, reason: "not_admin" };
+  }
+  return access;
+}
+
+/** user.role이 admin인가. 줄이 없으면(그 사이 지워짐) false. */
+export async function isAdmin(userId: UserId): Promise<boolean> {
+  const [user] = await getDb()
+    .select({ role: authUsers.role })
+    .from(authUsers)
+    .where(eq(authUsers.id, userId));
+  return user?.role === "admin";
 }
 
 /** 세션만 보는 주소 (내 상태, 신청서). 세션이 있어야 한다. 상태는 아무것이나다. */

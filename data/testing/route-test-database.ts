@@ -62,10 +62,10 @@ function stubAuthEnv(): void {
 export type RouteTestUser = { userId: UserId; cookie: string };
 
 /**
- * 이메일 신청으로 계정을 만들고 승인한다 (B3-01·B3-03). 앱의 DB가 붙어 있고 로그인 환경 변수가 있어야 한다.
- * 신청은 승인 대기로 시작하고(신청서 칸은 훅이 채운다), 상태를 승인됨으로 바꾼다 (승인 API는 B3-12).
+ * 이메일 신청으로 계정을 만든다 (B3-01·B3-03). 앱의 DB가 붙어 있고 로그인 환경 변수가 있어야 한다.
+ * 신청은 승인 대기로 시작한다(신청서 칸은 훅이 채운다).
  */
-async function signUpApproved(
+async function signUpByEmail(
   db: TestDatabase["db"],
   email: string,
 ): Promise<RouteTestUser> {
@@ -95,12 +95,24 @@ async function signUpApproved(
     ?.split(";")[0];
   if (cookie === undefined) throw new Error("세션 쿠키가 없다");
   const [user] = await db
-    .update(authUsers)
-    .set({ status: "approved", approvedAt: new Date() })
-    .where(eq(authUsers.email, email))
-    .returning({ id: authUsers.id });
+    .select({ id: authUsers.id })
+    .from(authUsers)
+    .where(eq(authUsers.email, email));
   if (user === undefined) throw new Error("테스트 계정을 찾지 못했다");
   return { userId: user.id as UserId, cookie };
+}
+
+/** 신청한 계정을 바로 승인됨으로 바꾼다 (승인 API를 거치지 않는 테스트 준비, 데이터 복사 없음). */
+async function signUpApproved(
+  db: TestDatabase["db"],
+  email: string,
+): Promise<RouteTestUser> {
+  const user = await signUpByEmail(db, email);
+  await db
+    .update(authUsers)
+    .set({ status: "approved", approvedAt: new Date() })
+    .where(eq(authUsers.id, user.userId));
+  return user;
 }
 
 /** 평가 요청 알림 칸의 처음 값 (B2-35). DB 칸의 기본값과 같다. */
@@ -143,6 +155,8 @@ export type RouteTestDatabase = {
   readonly userId: UserId;
   /** 승인된 계정을 하나 더 만든다 (두 사용자 섞임 검사). 데이터는 없다. 요청에 그 cookie를 넘기면 그 사람으로 부른다. */
   signUpApprovedUser(email: string): Promise<RouteTestUser>;
+  /** 이메일로 신청만 한 계정(승인 대기)을 만든다 (승인 API 검사, B3-12). */
+  signUpApplicant(email: string): Promise<RouteTestUser>;
   /**
    * test.userId의 재료·레시피를 그 사용자의 것으로 복사한다 (db/testing/test-owner.ts의 copyRecipesToUser).
    * 재료 이름 끝에 suffix가 붙는다(빈 문자열이면 같은 이름, C 뒤). 원래 레시피 id → 복사본 id 대응표를 돌려준다.
@@ -214,6 +228,10 @@ export function setUpRouteTestDatabase(options: {
     signUpApprovedUser: (email) => {
       stubAuthEnv();
       return signUpApproved(current().db, email);
+    },
+    signUpApplicant: (email) => {
+      stubAuthEnv();
+      return signUpByEmail(current().db, email);
     },
     copyRecipesTo: (userId, suffix) =>
       copyRecipesToUser(current().db, currentOwner().userId, userId, suffix),

@@ -26,6 +26,7 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   unauthenticated: 401,
   application_incomplete: 403,
   pending_approval: 403,
+  not_admin: 403,
 };
 
 /** 본문 하나를 JSON 응답으로 만든다. 성공과 data/의 규칙 거절은 200이다. */

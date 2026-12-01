@@ -79,21 +79,23 @@
 
 | 주소 | 세션·상태 | 본문 → 결과 |
 |---|---|---|
-| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **B3-03 구현**: `aiConsent`(B3-13)와 `pendingApplicants`(B3-12) 밖의 칸이 온다. 타입은 `domain/api-responses.ts`의 `MeView` |
+| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **B3-03 구현**: `aiConsent`(B3-13)와 `pendingApplicants`(B3-12) 밖의 칸이 온다. 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
 | `POST /api/me/application` | 세션만(상태 무관) | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 400 `application_invalid`. 이미 낸 사람(대기·승인)은 200 `{ ok: false, reason: "already_applied" }`이고 아무것도 바꾸지 않는다 (B3-03, 구현됨) |
 | `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. 지금 버전이 아니면 400 `invalid_input` |
 | `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`) |
-| `GET /api/admin/applicants` | 관리자 | → 신청자 목록(신청 시각 순): `{ userId, name, email, provider, appliedAt }` |
-| `POST /api/admin/applicants/{userId}/approve` | 관리자 | → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경이 한 트랜잭션. 이미 승인됐으면 아무것도 안 하고 `{ ok: true }` |
-| `POST /api/admin/applicants/{userId}/reject` | 관리자 | → `{ ok: true }`. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능), 소셜이면 토큰 취소 |
-| `GET /api/admin/users` | 관리자 | → 승인된 사용자 목록: `{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }` (이번 달 = 한국 1일 00:00부터) |
-| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 다음 요청부터 바로 적용 |
+| `GET /api/admin/applicants` | 관리자 | → `{ ok: true, view: [{ userId, name, email, provider, appliedAt }] }`. 승인 대기만, 신청 시각 순. `provider`는 처음 붙은 로그인 수단 (B3-12, 구현됨) |
+| `POST /api/admin/applicants/{userId}/approve` | 관리자 | `{}` → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경(승인됨·AI 꺼짐·자동 담기 꺼짐)이 한 트랜잭션(사용자 줄 `for update`). 이미 승인됐으면 아무것도 안 하고 `{ ok: true }`. 없는 id·신청서 전은 `not_found` (B3-12, 구현됨) |
+| `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 소셜 토큰 취소는 B3-15의 함수가 생기면 붙인다(지금은 자리만) |
+| `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }] }` 승인 시각 순. `aiThisMonth`는 B3-14에서 더한다 (이번 달 = 한국 1일 00:00부터) |
+| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/users/{userId}/temporary-password` | 관리자 | → `{ ok: true, temporaryPassword }` (한 번만). 그 사람의 세션·확장 토큰이 모두 끝난다. 비밀번호 없는 계정이면 `no_password_login` |
 | `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | → `{ ok: true, code, expiresAt }` (8자리, 10분) |
 | `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }`. 실패는 `pairing_code_invalid`·`too_many_attempts` |
 | `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃) |
 
-- 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다.
+- 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
+- 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
+- `GET /api/me`의 `pendingApplicants`는 관리자에게만 있고, 다른 계정에는 칸이 없다 (B3-12 구현됨).
 - 내보내기 주소는 없다(Q-T3-2 C). 심바는 AI·자동 담기를 끄는 것으로 대신한다.
 - v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지운다.
 
