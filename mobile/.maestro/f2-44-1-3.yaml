@@ -7,6 +7,7 @@ name: F2-44 1·3번 저장한 쿠팡 상품 열기
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
@@ -26,6 +27,7 @@ name: F2-44 1·3번 저장한 쿠팡 상품 열기
 # 쿠팡(시뮬레이터에서는 Safari)에 다녀온다
 - launchApp:
     stopApp: false
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "목살 열어봄, 저장한 상품 다시 열기.*"
     timeout: 20000

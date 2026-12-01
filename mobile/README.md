@@ -160,7 +160,9 @@ LOOK_SIZE=accessibility-extra-extra-extra-large LOOK_APPEARANCE=dark \
   DEVICE="iPhone 17 Pro Max" mobile/scripts/maestro.sh captures/week-and-shopping   # 캡처 묶음
 ```
 
-**시뮬레이터 앱**: EAS `simulator` 빌드의 `app.app`은 저장소 밖 **`~/jipbap-sim-app/<빌드 날짜>/app.app`**에 둔다 (리더십 결정 2026-12-01). 스크립트는 `JIPBAP_SIM_APP`을 주지 않으면 그 폴더의 가장 늦은 날짜를 쓴다. 지금은 `2026-11-30/app.app`(알림·위젯이 든 시뮬레이터 빌드, 위 "지금 쓰는 빌드" 표). 네이티브 모듈이 바뀌어 새 EAS 빌드를 받으면 새 날짜 폴더에 둔다.
+**로그인 (v3)**: 흐름마다 `launchApp` 바로 뒤에 `.maestro/sign-in.yaml`을 부른다. 로그인 첫 화면이면 E2E 계정(`e2e@example.com`, api-v3 4.4)으로 이메일 로그인하고, 이미 로그인돼 있으면 넘어간다. AI 흐름은 대화 막대를 누른 뒤 `.maestro/ai-consent.yaml`로 동의 시트가 나오면 동의한다. E2E DB가 전환 뒤 모드(v3/after-b merge 뒤)여야 한다.
+
+**시뮬레이터 앱**: EAS `simulator` 빌드의 `app.app`은 저장소 밖 **`~/jipbap-sim-app/<빌드 날짜>/app.app`**에 둔다 (리더십 결정 2026-12-01). 스크립트는 `JIPBAP_SIM_APP`을 주지 않으면 그 폴더의 가장 늦은 날짜를 쓴다. 지금은 `2026-12-01/app.app`(v3 로그인 묶음 네이티브가 든 시뮬레이터 빌드, `mobile/scripts/eas-build.sh simulator`로 받음). 네이티브 모듈이 바뀌어 새 EAS 빌드를 받으면 새 날짜 폴더에 둔다.
 
 ```sh
 # 예: 특정 빌드로 돌리기

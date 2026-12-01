@@ -1,0 +1,26 @@
+# 공통 단계: 로그인 첫 화면이면 E2E 계정으로 이메일 로그인한다 (docs/api-v3.md 4.4, v3/after-b 이후 E2E DB는 전환 뒤 모드).
+# 이미 로그인돼 있으면(세션이 Keychain에 남음) 아무것도 하지 않는다. 흐름마다 launchApp 바로 뒤에 runFlow로 부른다.
+appId: com.jhs851.jipbap
+---
+- extendedWaitUntil:
+    visible: "이메일로 로그인|식단"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "이메일로 로그인"
+    commands:
+      - tapOn: "이메일로 로그인"
+      - tapOn:
+          id: "sign-in-email"
+      - inputText: "e2e@example.com"
+      - tapOn:
+          id: "sign-in-password"
+      - inputText: "e2e-dev-password-1234"
+      - tapOn: "로그인"
+      # iOS "암호를 저장하겠습니까?" 시스템 창
+      - extendedWaitUntil:
+          visible: "지금 안 함|Not Now|식단"
+          timeout: 30000
+      - tapOn:
+          text: "지금 안 함|Not Now"
+          optional: true

@@ -7,6 +7,7 @@ name: F2-36 답
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 20000
@@ -15,6 +16,7 @@ name: F2-36 답
     visible: "다음 주, 초안.*"
     timeout: 20000
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - inputText: "protein short days"

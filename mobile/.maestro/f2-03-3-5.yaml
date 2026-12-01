@@ -6,6 +6,7 @@ name: F2-03 3번 4번 5번 초안 훑어보기
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000

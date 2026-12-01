@@ -8,6 +8,7 @@ name: F2-17 1번 확정 뒤 알림 권한, F2-15 4번 위젯 주소
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 20000

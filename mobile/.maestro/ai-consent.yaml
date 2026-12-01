@@ -1,0 +1,12 @@
+# 공통 단계: 대화 막대를 누른 뒤 AI 사용 동의 시트가 나오면 동의한다 (design-v3 33장, F3-08).
+# 이미 동의했으면 아무것도 하지 않는다. AI 흐름에서 "말로 시키기"를 누른 바로 뒤에 runFlow로 부른다.
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    when:
+      visible: "말로 시키기를 쓰기 전에"
+    commands:
+      - scrollUntilVisible:
+          element: "동의하고 쓰기"
+          direction: DOWN
+      - tapOn: "동의하고 쓰기"

@@ -6,6 +6,7 @@ name: F2-45 1번 레시피 폼 목표 범위 경고
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - tapOn: "레시피"
 - extendedWaitUntil:
     visible: "활성 8 / 전체 8"

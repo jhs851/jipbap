@@ -7,11 +7,13 @@ name: F2-26 1·2번 레시피 추가 초안
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - tapOn: "레시피"
 - extendedWaitUntil:
     visible: '.*\+ 밥, .*'
     timeout: 20000
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - inputText: "add dakgalbi"

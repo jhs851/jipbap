@@ -7,6 +7,7 @@ name: F2-18 1번 2번 3번 먹은 뒤 평가
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
@@ -31,12 +32,14 @@ name: F2-18 1번 2번 3번 먹은 뒤 평가
 - pressKey: home
 - launchApp:
     stopApp: false
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: '저녁, 연어 구이 \+ 밥, .*, 평가 별로.*'
     timeout: 20000
 # 앱을 완전히 닫았다 열어도 남는다 (서버에 저장됨)
 - stopApp
 - launchApp
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000

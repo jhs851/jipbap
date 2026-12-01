@@ -6,6 +6,7 @@ name: F2-04 1번 3번 새로 짜기와 확정
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 20000

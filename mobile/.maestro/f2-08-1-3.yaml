@@ -6,6 +6,7 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
@@ -27,6 +28,7 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 # 쿠팡(시뮬레이터에서는 Safari)에 다녀온다 (앱을 끄지 않고 앞으로 데려온다)
 - launchApp:
     stopApp: false
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "목살 열어봄, 쿠팡에서 다시 찾기.*"
     timeout: 20000
@@ -35,6 +37,7 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 # 앱을 완전히 닫았다 열어도 같은 날이면 남는다 (F-13 3번)
 - stopApp
 - launchApp
+- runFlow: sign-in.yaml
 - tapOn: "장보기"
 - extendedWaitUntil:
     visible: "목살 열어봄, 쿠팡에서 다시 찾기.*"
