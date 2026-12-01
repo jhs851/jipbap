@@ -7,6 +7,8 @@ type ValueRowProps = {
   value: string;
   /** 글자 크기와 상관없이 늘 값을 라벨 아래 줄에 둔다 (design-v3 31.6 로그인 방법: 이메일이 낱말 중간에서 끊기지 않게) */
   alwaysStacked?: boolean;
+  /** 값 글자 색: 기본 inkMuted. 켜짐처럼 쓸 수 있는 상태를 알리는 값은 ink (v2 14.5) */
+  valueTone?: "inkMuted" | "ink";
   testID?: string;
 };
 
@@ -18,6 +20,7 @@ export function ValueRow({
   label,
   value,
   alwaysStacked = false,
+  valueTone = "inkMuted",
   testID,
 }: ValueRowProps) {
   const colors = useColors();
@@ -35,7 +38,7 @@ export function ValueRow({
         style={[
           styles.text,
           !stacked && styles.value,
-          { color: colors.inkMuted },
+          { color: colors[valueTone] },
         ]}
       >
         {value}
