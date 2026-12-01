@@ -22,6 +22,7 @@ const db = drizzle(client, { schema });
 const TABLES = [
   "account",
   "ai_unlock_failures",
+  "ai_usage",
   "app_state",
   "consent_records",
   "ingredient_coupang_products",

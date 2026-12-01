@@ -24,6 +24,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { AI_USAGE_KINDS } from "../domain/ai-usage.ts";
 import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import {
@@ -650,6 +651,39 @@ export const consentRecords = pgTable(
   (table) => [
     index("consent_records_user_id_idx").on(table.userId, table.kind),
     check("consent_records_kind_check", isOneOf(table.kind, ["ai"])),
+  ],
+).enableRLS();
+
+/**
+ * AI 호출 기록 (v3 B3-14, docs/v3-auth-design.md 2장). Claude 호출 하나에 한 줄: 누가, 언제, 어느 길(대화·초안·일요일 판정),
+ * 토큰 수와 대략 금액(그때의 가격표, domain/ai-usage.ts). 월 합계는 질의로 낸다. 보낸 문장·받은 내용은 남기지 않는다.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    calledAt: timestamp("called_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    kind: text("kind", { enum: AI_USAGE_KINDS }).notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    approxUsd: numeric("approx_usd", {
+      precision: 12,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
+  },
+  (table) => [
+    index("ai_usage_user_id_called_at_idx").on(table.userId, table.calledAt),
+    index("ai_usage_called_at_idx").on(table.calledAt),
+    check("ai_usage_kind_check", isOneOf(table.kind, AI_USAGE_KINDS)),
   ],
 ).enableRLS();
 

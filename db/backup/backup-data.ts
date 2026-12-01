@@ -26,6 +26,7 @@ export const BACKUP_FORMAT = 1;
  * 백업은 암호화해 둔다 (운영 자동화 설계). user가 다른 계정 표보다 먼저다.
  * app_state(전환 전/뒤 모드, B3-02)도 넣는다: 복원 뒤에도 모드가 그대로다.
  * consent_records(AI 동의 기록, B3-13)도 넣는다: 누가 언제 어느 버전에 동의했는지가 복원 뒤에도 남게.
+ * ai_usage(AI 호출 기록, B3-14)도 넣는다: 복원 뒤에도 이번 달 사용량·비용 경보가 이어지게.
  */
 export const BACKUP_TABLES = [
   "user",
@@ -34,6 +35,7 @@ export const BACKUP_TABLES = [
   "verification",
   "rate_limit",
   "consent_records",
+  "ai_usage",
   "settings",
   "ingredients",
   "recipes",

@@ -503,6 +503,8 @@ export type ApprovedUser = {
   autoCartEnabled: boolean;
   /** 이메일+비밀번호로 로그인할 수 있는가 (임시 비밀번호 단추를 보일지, B3-19). */
   hasPassword: boolean;
+  /** 이번 달(한국 1일 00:00부터) AI 호출 수와 대략 금액(달러) (B3-14 5번). 호출이 없으면 0. */
+  aiThisMonth: { calls: number; approxUsd: number };
 };
 
 /** `GET /api/admin/users`: 승인된 사용자, 승인 시각 순. */

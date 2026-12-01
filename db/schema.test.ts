@@ -188,6 +188,19 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     ],
     rate_limit: ["id", "key", "count", "last_request"],
     app_state: ["id", "multi_user_since"],
+    // AI 호출 기록 (B3-14)
+    ai_usage: [
+      "id",
+      "user_id",
+      "called_at",
+      "kind",
+      "model",
+      "input_tokens",
+      "output_tokens",
+      "cache_write_tokens",
+      "cache_read_tokens",
+      "approx_usd",
+    ],
     // AI 첫 사용 동의 기록 (B3-13)
     consent_records: [
       "id",

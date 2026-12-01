@@ -25,6 +25,7 @@ import type {
   SetUserFeaturesInput,
   SetUserFeaturesResult,
 } from "../domain/api-responses.ts";
+import { getMonthlyAiUsageByUser } from "./ai-usage.ts";
 
 const NOT_FOUND: AdminNotFound = { ok: false, reason: "not_found" };
 
@@ -152,9 +153,10 @@ export async function rejectApplicant(
   });
 }
 
-/** 승인된 사용자, 승인 시각 순 (B3-12 1번, 승인 화면). */
+/** 승인된 사용자, 승인 시각 순 (B3-12 1번, 승인 화면). 이번 달 AI 사용량을 함께 (B3-14 5번). */
 export async function listApprovedUsers(
   db: Database = getDb(),
+  now: Date = new Date(),
 ): Promise<ApprovedUser[]> {
   const users = await db
     .select({
@@ -185,6 +187,7 @@ export async function listApprovedUsers(
         )
     ).map((row) => row.userId),
   );
+  const usage = await getMonthlyAiUsageByUser(db, now);
   return users.map((user) => ({
     userId: user.id,
     name: user.name,
@@ -192,6 +195,7 @@ export async function listApprovedUsers(
     aiEnabled: user.aiEnabled,
     autoCartEnabled: user.autoCartEnabled,
     hasPassword: withPassword.has(user.id),
+    aiThisMonth: usage.get(user.id) ?? { calls: 0, approxUsd: 0 },
   }));
 }
 

@@ -14,7 +14,10 @@
  * - 로그와 응답에는 결과(만듦/이미 있음/거절 사유)만 남긴다. 사용자 id·이메일은 남기지 않는다(몇 번째 사람인지만). 응답은 저장되지 않게 한다.
  */
 import { hasAiKey } from "../../../../data/ai/claude.ts";
-import { createDislikedRecipeJudge } from "../../../../data/ai/disliked-judge.ts";
+import {
+  askClaudeJudgeFor,
+  createDislikedRecipeJudge,
+} from "../../../../data/ai/disliked-judge.ts";
 import {
   createSundayDraft,
   findSundayDraftUsers,
@@ -64,7 +67,7 @@ export async function GET(request: Request): Promise<Response> {
           // AI가 꺼졌거나 동의 전인 사람에게는 AI를 부르지 않는다 (B3-17 3번)
           judgeDisliked:
             hasAiKey() && user.aiJudgeAllowed
-              ? createDislikedRecipeJudge()
+              ? createDislikedRecipeJudge(askClaudeJudgeFor(user.userId))
               : undefined,
         });
         if (!user.aiJudgeAllowed) {

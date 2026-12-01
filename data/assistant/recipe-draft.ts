@@ -137,6 +137,7 @@ export async function createRecipeDraft(
   let output: RecipeDraftModelOutput | null;
   try {
     output = await deps.askModel({
+      userId: deps.userId,
       system: RECIPE_DRAFT_SYSTEM,
       prompt: promptOf(material, known, dislikedIngredients),
     });

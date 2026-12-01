@@ -72,6 +72,8 @@ export type ModelReply = {
 };
 
 export type AskAssistantModel = (request: {
+  /** 요청의 주인. AI 사용량을 이 사람의 것으로 남긴다 (B3-14). */
+  userId: UserId;
   system: string;
   tools: Anthropic.Tool[];
   messages: Anthropic.MessageParam[];
@@ -477,6 +479,7 @@ async function runToolLoop(
     let reply: ModelReply;
     try {
       reply = await deps.askModel({
+        userId: deps.userId,
         system: ASSISTANT_SYSTEM,
         tools,
         messages,

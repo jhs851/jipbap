@@ -10,7 +10,9 @@ import "server-only";
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { UserId } from "../../domain/account.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
+import { recordAiUsage } from "../ai-usage.ts";
 import { AssistantModelError } from "../assistant/proposal.ts";
 import { AI_MODEL, getClaudeClient, hasAiKey, logAiUsage } from "./claude.ts";
 
@@ -31,11 +33,14 @@ export const RECIPE_DRAFT_SYSTEM = [
 ].join("\n");
 
 export type AskRecipeDraftModel = (request: {
+  /** 요청의 주인. AI 사용량을 이 사람의 것으로 남긴다 (B3-14). */
+  userId: UserId;
   system: string;
   prompt: string;
 }) => Promise<RecipeDraftModelOutput | null>;
 
 export const askClaudeRecipeDraft: AskRecipeDraftModel = async ({
+  userId,
   system,
   prompt,
 }) => {
@@ -57,6 +62,12 @@ export const askClaudeRecipeDraft: AskRecipeDraftModel = async ({
       messages: [{ role: "user", content: prompt }],
     });
     logAiUsage("레시피 초안", response.usage);
+    await recordAiUsage({
+      userId,
+      kind: "recipe_draft",
+      model: AI_MODEL,
+      usage: response.usage,
+    });
     if (response.stop_reason === "refusal") return null;
     return response.parsed_output ?? null;
   } catch (error) {

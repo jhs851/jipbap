@@ -14,10 +14,12 @@ import "server-only";
  */
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import type { UserId } from "../../domain/account.ts";
 import type {
   DislikedJudgeRecipe,
   DislikedRecipeJudge,
 } from "../../domain/sunday-draft.ts";
+import { recordAiUsage } from "../ai-usage.ts";
 import { AI_MODEL, getClaudeClient, logAiUsage } from "./claude.ts";
 
 /** 모델이 돌려줄 답의 모양. */
@@ -58,9 +60,9 @@ export function buildDislikedJudgePrompt(input: {
   ].join("\n");
 }
 
-/** 판정기를 만든다. askModel을 생략하면 Claude API를 부른다. */
+/** 판정기를 만든다. 실제 Claude는 askClaudeJudgeFor(그 사람)를 넘긴다. */
 export function createDislikedRecipeJudge(
-  askModel: AskJudgeModel = askClaude,
+  askModel: AskJudgeModel,
 ): DislikedRecipeJudge {
   return async (input) => {
     const judgment = await askModel({
@@ -78,19 +80,30 @@ export function createDislikedRecipeJudge(
   };
 }
 
-/** Claude API 호출 (구조화 출력). 거절이나 형식 오류면 null, 호출 실패는 예외다. */
-const askClaude: AskJudgeModel = async ({ system, prompt }) => {
-  const response = await getClaudeClient().messages.parse({
-    model: AI_MODEL,
-    max_tokens: 16000,
-    output_config: {
-      effort: "low",
-      format: zodOutputFormat(JudgmentSchema),
-    },
-    system,
-    messages: [{ role: "user", content: prompt }],
-  });
-  logAiUsage("일요일 싫은 재료 판정", response.usage);
-  if (response.stop_reason === "refusal") return null;
-  return response.parsed_output ?? null;
-};
+/**
+ * 그 사람 몫의 Claude API 호출 (구조화 출력). 거절이나 형식 오류면 null, 호출 실패는 예외다.
+ * 호출마다 그 사람의 AI 사용량을 남긴다 (B3-14 4번, 일요일 판정 포함).
+ */
+export const askClaudeJudgeFor =
+  (userId: UserId): AskJudgeModel =>
+  async ({ system, prompt }) => {
+    const response = await getClaudeClient().messages.parse({
+      model: AI_MODEL,
+      max_tokens: 16000,
+      output_config: {
+        effort: "low",
+        format: zodOutputFormat(JudgmentSchema),
+      },
+      system,
+      messages: [{ role: "user", content: prompt }],
+    });
+    logAiUsage("일요일 싫은 재료 판정", response.usage);
+    await recordAiUsage({
+      userId,
+      kind: "sunday_judge",
+      model: AI_MODEL,
+      usage: response.usage,
+    });
+    if (response.stop_reason === "refusal") return null;
+    return response.parsed_output ?? null;
+  };

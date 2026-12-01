@@ -11,6 +11,7 @@ import {
   countAccountsByStatus,
   deleteStaleIncompleteAccounts,
 } from "../../../../data/account-housekeeping.ts";
+import { reportMonthlyAiCost } from "../../../../data/ai-usage.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
 import { handleWakeRequest } from "./wake-request.ts";
 
@@ -18,9 +19,13 @@ export function GET(request: Request): Promise<Response> {
   return handleWakeRequest(request, {
     cronSecret: process.env.CRON_SECRET,
     wake: () => wakeDatabase(),
-    housekeep: async () => ({
-      deletedIncomplete: await deleteStaleIncompleteAccounts(),
-      accounts: await countAccountsByStatus(),
-    }),
+    housekeep: async () => {
+      // 이번 달 전체 AI 대략 금액 한 줄과, 경보 값을 넘었으면 경보 (B3-14 6번, README)
+      await reportMonthlyAiCost();
+      return {
+        deletedIncomplete: await deleteStaleIncompleteAccounts(),
+        accounts: await countAccountsByStatus(),
+      };
+    },
   });
 }
