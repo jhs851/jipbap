@@ -216,8 +216,15 @@ describe("B3-12 1번: 신청자 목록과 승인된 사용자 목록", () => {
       aiEnabled: false,
       autoCartEnabled: false,
       hasPassword: true,
+      isSelf: false,
     });
     expect(typeof member.approvedAt).toBe("string");
+    // 부른 관리자 자신의 줄만 isSelf (이름이 "테스트"로 같아도 가른다)
+    const self = body.view.find(
+      (each: { userId: string }) => each.userId === test.userId,
+    );
+    expect(self.isSelf).toBe(true);
+    expect(self.name).toBe(member.name);
   });
 });
 

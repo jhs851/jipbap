@@ -168,10 +168,14 @@ export async function rejectApplicant(
   return deleted ? { ok: true } : NOT_FOUND;
 }
 
-/** 승인된 사용자, 승인 시각 순 (B3-12 1번, 승인 화면). 이번 달 AI 사용량을 함께 (B3-14 5번). */
+/**
+ * 승인된 사용자, 승인 시각 순 (B3-12 1번, 승인 화면). 이번 달 AI 사용량을 함께 (B3-14 5번).
+ * viewerId(부르는 관리자)의 줄은 isSelf: true다. 앱이 자기 줄(AI 끄기 없음 등)을 이름 대신 이것으로 가른다.
+ */
 export async function listApprovedUsers(
   db: Database = getDb(),
   now: Date = new Date(),
+  viewerId?: UserId,
 ): Promise<ApprovedUser[]> {
   const users = await db
     .select({
@@ -210,6 +214,7 @@ export async function listApprovedUsers(
     aiEnabled: user.aiEnabled,
     autoCartEnabled: user.autoCartEnabled,
     hasPassword: withPassword.has(user.id),
+    isSelf: user.id === viewerId,
     aiThisMonth: usage.get(user.id) ?? { calls: 0, approxUsd: 0 },
   }));
 }
