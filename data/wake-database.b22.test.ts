@@ -102,14 +102,17 @@ describe("wakeDatabase", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("이 작업을 위한 테이블이 없다. public의 테이블은 B-02의 7개, v2의 평가 표(B2-13)·AI 잠금 실패 기록(B2-16), v3 계정 표(B3-01)·서버 상태(B3-02)뿐이다", async () => {
+  it("이 작업을 위한 테이블이 없다. public의 테이블은 B-02의 7개, v2의 평가 표(B2-13)·AI 잠금 실패 기록(B2-16), v3 계정 표(B3-01)·서버 상태(B3-02)·AI 동의(B3-13)·AI 사용량(B3-14)뿐이다", async () => {
     const before = await publicTables();
     await wakeDatabase(test.db);
     expect(await publicTables()).toEqual(before);
     expect(before).toEqual([
       "account",
-      "ai_unlock_failures",
+      "ai_usage",
       "app_state",
+      "consent_records",
+      "deleted_accounts",
+      "extension_tokens",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",

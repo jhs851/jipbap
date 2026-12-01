@@ -5,6 +5,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { Weekday } from "../domain/settings.ts";
 import {
   forgetRememberedMeal,
@@ -58,7 +59,7 @@ afterAll(async () => {
 });
 
 function remember(date: string, slot: string, kind: string, today = SUNDAY) {
-  return rememberMealOut({ date, slot, kind }, test.db, { today });
+  return rememberMealOut(TEST_OWNER, { date, slot, kind }, test.db, { today });
 }
 
 describe("B2-31 1번: 식단이 없는 다음 주에 기억해 둔다", () => {
@@ -68,7 +69,7 @@ describe("B2-31 1번: 식단이 없는 다음 주에 기억해 둔다", () => {
     });
     expect(await remember("2026-12-11", "lunch", "skip")).toEqual({ ok: true });
 
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual([
       {
         date: "2026-12-09",
         slot: "dinner",
@@ -82,7 +83,9 @@ describe("B2-31 1번: 식단이 없는 다음 주에 기억해 둔다", () => {
         unappliedReason: null,
       },
     ]);
-    expect((await getWeekPlanView(NEXT_WEEK, test.db, at)).plan).toBeNull();
+    expect(
+      (await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at)).plan,
+    ).toBeNull();
   });
 
   it("같은 날은 점심·간식·저녁 순서로 온다 (간식도 기억할 수 있다, v1 외식·스킵과 같은 칸)", async () => {
@@ -91,7 +94,9 @@ describe("B2-31 1번: 식단이 없는 다음 주에 기억해 둔다", () => {
     await remember("2026-12-09", "lunch", "eat_out");
 
     expect(
-      (await getRememberedMeals(NEXT_WEEK, test.db)).map((meal) => meal.slot),
+      (await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).map(
+        (meal) => meal.slot,
+      ),
     ).toEqual(["lunch", "snack", "dinner"]);
   });
 });
@@ -103,7 +108,7 @@ describe("B2-31 2번: 같은 끼니를 다시 기억하면 바뀐다", () => {
 
     await remember("2026-12-09", "dinner", "skip");
 
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual([
       {
         date: "2026-12-09",
         slot: "dinner",
@@ -127,18 +132,20 @@ describe("B2-31 3번: 지운다", () => {
 
     expect(
       await forgetRememberedMeal(
+        TEST_OWNER,
         { date: "2026-12-11", slot: "lunch" },
         test.db,
       ),
     ).toEqual({ ok: true });
     expect(
       await forgetRememberedMeal(
+        TEST_OWNER,
         { date: "2026-12-12", slot: "lunch" },
         test.db,
       ),
     ).toEqual({ ok: true });
 
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual([
       {
         date: "2026-12-09",
         slot: "dinner",
@@ -157,7 +164,9 @@ describe("B2-31 4번: 식단이 있는 주", () => {
       ok: false,
       reason: "plan_exists",
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 
   it("확정된 주도 plan_exists다", async () => {
@@ -189,7 +198,9 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
       ok: false,
       reason,
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 
   it("경계: 다음 주의 마지막 날(일요일 저녁)과 오늘 저녁(이번 주에 식단이 없을 때)은 기억할 수 있다", async () => {
@@ -198,7 +209,7 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
     });
     expect(await remember(SUNDAY, "dinner", "eat_out")).toEqual({ ok: true });
 
-    expect(await getRememberedMeals(THIS_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, THIS_WEEK, test.db)).toEqual([
       { date: SUNDAY, slot: "dinner", kind: "eat_out", unappliedReason: null },
     ]);
   });
@@ -216,14 +227,16 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
       reason: "too_far_ahead",
     });
     // 여러 주에 걸친 기억은 주마다 읽힌다 (GET /api/weeks/{weekStart}/remembered-meals 그대로)
-    expect(await getRememberedMeals("2027-01-04", test.db)).toEqual([
-      {
-        date: "2027-01-10",
-        slot: "dinner",
-        kind: "skip",
-        unappliedReason: null,
-      },
-    ]);
+    expect(await getRememberedMeals(TEST_OWNER, "2027-01-04", test.db)).toEqual(
+      [
+        {
+          date: "2027-01-10",
+          slot: "dinner",
+          kind: "skip",
+          unappliedReason: null,
+        },
+      ],
+    );
   });
 
   it("경계 (B-7): 오늘이 일요일(12-06)이면 마지막 날은 4주 뒤 주의 일요일 2027-01-03 저녁이다", async () => {
@@ -234,6 +247,7 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
 
   it("치팅은 설정을 따른다: 치팅을 수요일 저녁으로 바꾸면 수요일 저녁이 cheat_cell이고 일요일 점심은 기억할 수 있다", async () => {
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 1800,
         dailyProteinG: 165,
@@ -258,7 +272,7 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
     [{ date: "abc", slot: "dinner", kind: "skip" }],
     [{ date: "2026-12-09", slot: "dinner" }],
   ])("모양이 틀린 입력 %j는 invalid_input이다", async (input) => {
-    expect(await rememberMealOut(input, test.db, at)).toEqual({
+    expect(await rememberMealOut(TEST_OWNER, input, test.db, at)).toEqual({
       ok: false,
       reason: "invalid_input",
     });
@@ -269,7 +283,11 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
 
     await remember("2026-12-09", "dinner", "skip", "2026-12-07");
 
-    expect(await getRememberedMeals(THIS_WEEK, test.db)).toEqual([]);
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toHaveLength(1);
+    expect(await getRememberedMeals(TEST_OWNER, THIS_WEEK, test.db)).toEqual(
+      [],
+    );
+    expect(
+      await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db),
+    ).toHaveLength(1);
   });
 });

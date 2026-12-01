@@ -36,7 +36,7 @@ describe("GET /api/remembered-meals (B-7)", () => {
       ["2026-12-09", "dinner", "skip"],
     ] as const) {
       expect(
-        await rememberMealOut({ date, slot, kind }, test.db, {
+        await rememberMealOut(test.userId, { date, slot, kind }, test.db, {
           today: SUNDAY,
         }),
       ).toEqual({ ok: true });

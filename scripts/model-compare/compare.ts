@@ -30,13 +30,13 @@ import {
 import { saveDislikedIngredients } from "../../data/settings.ts";
 import type { Database } from "../../db/database.ts";
 import { ingredients, recipeIngredients, recipes } from "../../db/schema.ts";
-import { seedDatabase } from "../../db/seed/seed-database.ts";
 import { SEED_DISLIKED_INGREDIENTS } from "../../db/seed/settings.ts";
 import {
   type DaySpec,
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import { createTestDatabase } from "../../db/testing/test-database.ts";
+import { seedTestOwner, TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { CreateAssistantProposalResult } from "../../domain/assistant-action.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import type { Weekday } from "../../domain/settings.ts";
@@ -649,17 +649,19 @@ async function runJudge(model: ModelKey): Promise<Check> {
   const test = await createTestDatabase();
   try {
     const db = test.db;
-    await seedDatabase(db);
+    await seedTestOwner(db);
     const [cabbage] = await db
       .insert(ingredients)
       .values([
         {
+          userId: TEST_OWNER,
           name: "양배추",
           category: "veg_seasoning",
           unit: "g",
           coupangQuery: "양배추",
         },
         {
+          userId: TEST_OWNER,
           name: "당근",
           category: "veg_seasoning",
           unit: "개",
@@ -674,6 +676,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
       .insert(recipes)
       .values([
         {
+          userId: TEST_OWNER,
           name: "양배추 당근 볶음 + 밥",
           slot: "dinner",
           mainProtein: "pork",
@@ -681,6 +684,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
           proteinG: 50,
         },
         {
+          userId: TEST_OWNER,
           name: "김치 양파 볶음밥 + 밥",
           slot: "lunch",
           mainProtein: "pork",
@@ -734,8 +738,12 @@ async function runCase(model: ModelKey, item: Case): Promise<Check> {
   const test = await createTestDatabase();
   try {
     const db = test.db;
-    await seedDatabase(db);
-    await saveDislikedIngredients({ text: SEED_DISLIKED_INGREDIENTS }, db);
+    await seedTestOwner(db);
+    await saveDislikedIngredients(
+      TEST_OWNER,
+      { text: SEED_DISLIKED_INGREDIENTS },
+      db,
+    );
     await item.setup?.(db);
     const text = item.text.replace(
       "LINK",
@@ -745,6 +753,7 @@ async function runCase(model: ModelKey, item: Case): Promise<Check> {
       { text, viewedWeek: item.viewedWeek, selectedDay: null },
       {
         db,
+        userId: TEST_OWNER,
         today: item.today,
         askModel: assistantModel(model),
         askRecipeModel: recipeModel(model),

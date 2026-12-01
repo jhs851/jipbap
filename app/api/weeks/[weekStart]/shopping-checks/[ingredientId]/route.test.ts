@@ -9,6 +9,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-06 앱용 API: "집에 있음" 체크. 실제 route.ts의 PUT을 부르고, 결과는 B2-06의 장보기 읽기 route.ts(GET)로 읽는다.
@@ -167,7 +168,7 @@ describe("그 밖의 거절", () => {
   it("확정된 식단이 없는 주는 no_confirmed_plan이다", async () => {
     // 초안뿐인 주
     await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
-    const pork = (await getRecipeFormIngredients(test.db)).find(
+    const pork = (await getRecipeFormIngredients(test.userId, test.db)).find(
       (ingredient) => ingredient.name === "목살",
     );
 
@@ -238,7 +239,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/weeks/${THIS_WEEK}/shopping-checks/1`, {
         method: "PUT",
         body: JSON.stringify({ haveAtHome: true }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ weekStart: THIS_WEEK, ingredientId: "1" }),
     );
@@ -264,7 +265,7 @@ describe("B2-06 6번 (구현 뒤 추가된 조건, 심바 결정 A: v1 B-17 5번
       .flatMap((group) => group.items)
       .map((item) => item.name);
     expect(names).not.toContain("목살");
-    const pork = (await getRecipeFormIngredients(test.db)).find(
+    const pork = (await getRecipeFormIngredients(test.userId, test.db)).find(
       (ingredient) => ingredient.name === "목살",
     );
     if (pork === undefined) throw new Error("목살이 없다");
@@ -285,11 +286,12 @@ describe("B2-06 6번 (구현 뒤 추가된 조건, 심바 결정 A: v1 B-17 5번
       "../../../../../../data/recipes.ts"
     );
     // 해제할 때 들어갈 점심을 "돼지 목살 구이 + 밥"만 남겨 목살이 들어오게 한다
-    const { groups } = await getRecipeListView(test.db);
+    const { groups } = await getRecipeListView(test.userId, test.db);
     for (const recipe of groups.find((group) => group.slot === "lunch")
       ?.recipes ?? []) {
       if (recipe.name !== "돼지 목살 구이 + 밥") {
         await setRecipeActive(
+          test.userId,
           { recipeId: recipe.id, isActive: false },
           test.db,
         );

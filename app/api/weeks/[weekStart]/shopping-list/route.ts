@@ -9,6 +9,8 @@
  *
  * - getShoppingListViewForApp은 월요일이 아니면 예외를 던지므로 먼저 isWeekStart로 거른다 (B2-01 3번).
  * - 오늘은 getTodayForApi로 구해 넘긴다 (과거 주 여부, 7.2).
+ *
+ * 쿠팡 확장도 부른다: 세션 쿠키 대신 확장 토큰(`Authorization: Bearer`)도 받는다 (v3 B3-18, runExtensionApi).
  */
 
 import { getShoppingListViewForApp } from "../../../../../data/shopping-list.ts";
@@ -16,17 +18,17 @@ import { getTodayForApi } from "../../../../../data/today.ts";
 import type { ShoppingListSuccess } from "../../../../../domain/api-responses.ts";
 import { isWeekStart } from "../../../../../domain/date.ts";
 import { apiJson, rejectAtApiLayer } from "../../../_shared/api-json.ts";
-import { runApi } from "../../../_shared/run-api.ts";
+import { runExtensionApi } from "../../../_shared/run-api.ts";
 
 export function GET(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/shopping-list">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runExtensionApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
-    const view = await getShoppingListViewForApp(weekStart, undefined, {
+    const view = await getShoppingListViewForApp(userId, weekStart, undefined, {
       today,
     });
     const body: ShoppingListSuccess = { ok: true, view };

@@ -4,12 +4,12 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import { ingredients } from "./schema.ts";
-import { seedDatabase } from "./seed/seed-database.ts";
 import {
   createTestDatabase,
   MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "./testing/test-database.ts";
+import { seedTestOwner } from "./testing/test-owner.ts";
 
 // 데이터 마이그레이션 0001_seed_coupang_queries.sql (B-03 5번의 검색어 변경, 2026-11-28 심바 결정).
 // 이미 시드가 들어간 DB에서 대구와 현미밥의 검색어를 바꾸는 파일이다.
@@ -27,7 +27,7 @@ let test: TestDatabase;
 
 beforeAll(async () => {
   test = await createTestDatabase();
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
 });
 
 afterAll(async () => {
@@ -110,7 +110,7 @@ describe("마이그레이션 0001: 시드 쿠팡 검색어 변경", () => {
     async () => {
       const fresh = await createTestDatabase();
       try {
-        await seedDatabase(fresh.db);
+        await seedTestOwner(fresh.db);
         const rows = await fresh.db
           .select({
             name: ingredients.name,

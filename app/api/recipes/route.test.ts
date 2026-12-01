@@ -15,6 +15,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../_shared/testing/route-request.ts";
 
 // B2-07 앱용 API: 레시피 목록과 추가. 실제 route.ts의 GET·POST를 부른다. 재료 id는 GET /api/ingredients로,
@@ -117,7 +118,7 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
     expect((await readList()).view).toEqual(
       JSON.parse(
         JSON.stringify({
-          ...(await getRecipeListView(test.db)),
+          ...(await getRecipeListView(test.userId, test.db)),
           targetRanges: MEAL_TARGET_RANGES,
         }),
       ),
@@ -241,7 +242,7 @@ describe("요청 모양이 틀림 (docs/api-v2.md 2.4)", () => {
       new Request("http://localhost/api/recipes", {
         method: "POST",
         body: JSON.stringify(await drumstickInput()),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 

@@ -4,6 +4,7 @@ import { connectAppDb } from "../../../data/testing/app-db-mock.ts";
 import { nextClientIp } from "../../../data/testing/client-ip.ts";
 import { createSeededDatabase } from "../../../data/testing/seeded-database.ts";
 import { TERMS_VERSION } from "../../../domain/account.ts";
+import { AI_CONSENT_VERSION } from "../../../domain/ai-consent.ts";
 
 // B3-03 가입 신청 상태와 승인 전 막기 (docs/v3-auth-design.md 1.7·3장, docs/api-v3.md 3.2).
 // 3번(대기·신청서 전 세션은 사용자 데이터 주소에서 403)은 app/api/session-required.b3-02.test.ts가 모든 주소에 대해 본다.
@@ -343,6 +344,7 @@ describe("B3-03 5번: 내 상태", () => {
         status: "pending",
         role: "user",
         aiEnabled: false,
+        aiConsent: { required: true, version: AI_CONSENT_VERSION },
         autoCartEnabled: false,
         mustChangePassword: false,
       },

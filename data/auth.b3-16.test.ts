@@ -5,7 +5,12 @@ import {
   type TestDatabase,
 } from "../db/testing/test-database.ts";
 import { TERMS_VERSION } from "../domain/account.ts";
-import { type Auth, createAuth, SIGN_IN_LIMIT, SIGN_UP_LIMIT } from "./auth.ts";
+import {
+  type Auth,
+  createAuth,
+  SIGN_IN_LIMIT,
+  SIGN_UP_LIMIT,
+} from "./auth-core.ts";
 import { nextClientIp } from "./testing/client-ip.ts";
 
 // B3-16 로그인·신청 요청 한도. 실제 Better Auth 인스턴스를 메모리 DB(PGlite)에 붙여 부른다.

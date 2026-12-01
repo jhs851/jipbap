@@ -1,12 +1,14 @@
 import http from "node:http";
 import https from "node:https";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unlockKeyOf } from "../../../../data/ai-lock-key.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
 } from "../../../../data/testing/route-test-database.ts";
-import { jsonRequest } from "../../_shared/testing/route-request.ts";
+import {
+  jsonRequest,
+  withTestSession,
+} from "../../_shared/testing/route-request.ts";
 
 // B2-19 9번과 API 모양: 실제 route.ts의 POST를 부른다. AI 호출(askClaudeAssistant)은 가짜로 바꿔 끼운다 (실제 호출 없음).
 
@@ -23,7 +25,6 @@ vi.mock("../../../../data/ai/assistant-model.ts", () => ({
 
 const { POST } = await import("./route.ts");
 
-const CODE = "test-code-abcdefghijklmnopqrstuvwx";
 const TODAY = "2026-12-06";
 const NEXT_WEEK = "2026-12-07";
 const BANANA_2 = "셰이크 2스쿱 + 바나나";
@@ -39,9 +40,9 @@ const DAYS: WeekDays = {
 
 const test = setUpRouteTestDatabase({ today: TODAY });
 
-beforeEach(() => {
+beforeEach(async () => {
   askModel.mockReset();
-  vi.stubEnv("AI_LOCK_CODE", CODE);
+  await test.enableAi();
 });
 
 const VALID = {
@@ -51,36 +52,33 @@ const VALID = {
 };
 
 function send(body: unknown, headers: Record<string, string> = {}) {
-  return POST(
-    jsonRequest("POST", "/api/assistant/proposals", body, {
-      Authorization: `Bearer ${unlockKeyOf(CODE)}`,
-      ...headers,
-    }),
-  );
+  return POST(jsonRequest("POST", "/api/assistant/proposals", body, headers));
 }
 
-describe("B2-19 9번: 잠금을 풀지 않은 요청", () => {
-  it.each([
-    ["값 없음", ""],
-    ["틀린 값", "Bearer 0000"],
-  ])("%s → 403 ai_locked이고 AI는 불리지 않는다", async (_label, value) => {
-    const response = await send(VALID, { Authorization: value });
+describe("B2-19 9번 (B3-13에서 AI 잠금 → AI 켜짐): AI가 꺼진 사용자의 요청", () => {
+  it("403 ai_disabled이고 AI는 불리지 않는다", async () => {
+    await test.db.execute(`update "user" set ai_enabled = false`);
+    const response = await send(VALID);
 
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ ok: false, reason: "ai_locked" });
+    expect(await response.json()).toEqual({
+      ok: false,
+      reason: "ai_disabled",
+    });
     expect(askModel).not.toHaveBeenCalled();
   });
 });
 
-describe("B2-33 6번: 잠금을 풀지 않은 요청에 링크", () => {
-  it("403 ai_locked이고 링크 주소로 요청을 보내지 않으며 AI도 부르지 않는다", async () => {
+describe("B2-33 6번 (B3-13): AI가 꺼진 사용자의 요청에 링크", () => {
+  it("403 ai_disabled이고 링크 주소로 요청을 보내지 않으며 AI도 부르지 않는다", async () => {
+    await test.db.execute(`update "user" set ai_enabled = false`);
     const sent = vi.spyOn(http, "request");
     const sentTls = vi.spyOn(https, "request");
 
-    const response = await send(
-      { ...VALID, text: "https://recipe.example.com/dakgalbi 추가해 줘" },
-      { Authorization: "" },
-    );
+    const response = await send({
+      ...VALID,
+      text: "https://recipe.example.com/dakgalbi 추가해 줘",
+    });
 
     expect(response.status).toBe(403);
     expect(sent).not.toHaveBeenCalled();
@@ -131,10 +129,9 @@ describe("본문 검사 (docs/api-v2.md 10.7)", () => {
     const response = await POST(
       new Request("http://localhost/api/assistant/proposals", {
         method: "POST",
-        headers: {
+        headers: withTestSession({
           "Content-Type": "text/plain",
-          Authorization: `Bearer ${unlockKeyOf(CODE)}`,
-        },
+        }),
         body: JSON.stringify(VALID),
       }),
     );
@@ -144,7 +141,7 @@ describe("본문 검사 (docs/api-v2.md 10.7)", () => {
 });
 
 describe("성공과 AI 실패", () => {
-  it("잠금을 푼 요청이면 할 일 목록이 200으로 오고 DB의 그 주는 바뀌지 않는다", async () => {
+  it("AI가 켜지고 동의한 요청이면 할 일 목록이 200으로 오고 DB의 그 주는 바뀌지 않는다", async () => {
     await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
     askModel
       .mockResolvedValueOnce({

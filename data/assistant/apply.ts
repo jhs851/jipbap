@@ -13,6 +13,7 @@ import "server-only";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import {
   type ApplyAssistantActionsResult,
   type ApplyLine,
@@ -223,9 +224,10 @@ function needsOutKind(action: AssistantAction): boolean {
  */
 export async function applyAssistantActions(
   lines: readonly ApplyLine[],
-  options: { today: string },
+  options: { today: string; userId: UserId },
   db: Database = getDb(),
 ): Promise<ApplyAssistantActionsResult> {
+  const { userId } = options;
   if (lines.length === 0 || lines.length > MAX_APPLY_LINES) {
     return { ok: false, reason: "invalid_input" };
   }
@@ -240,23 +242,27 @@ export async function applyAssistantActions(
 
   try {
     await db.transaction(async (tx) => {
-      await lockPlanWrites(tx);
+      await lockPlanWrites(tx, userId);
       const rejected: ApplyRejection[] = [];
       for (const [index, line] of lines.entries()) {
         const { action, basis } = line;
         const stateOf = async () => {
           if (isSettingsAction(action)) {
-            return JSON.stringify(await loadSettingsState(tx, action));
+            return JSON.stringify(await loadSettingsState(tx, userId, action));
           }
           const weekStart = weekStartOfAction(action);
           if (weekStart === null) throw new Error("주가 없는 식단 줄");
-          return basisPartOf(action, await loadWeekSnapshot(tx, weekStart));
+          return basisPartOf(
+            action,
+            await loadWeekSnapshot(tx, userId, weekStart),
+          );
         };
         if ((await stateOf()) !== basis.before) {
           rejected.push({ index, reason: "changed_since_proposal" });
           continue;
         }
         const outcome = await runAssistantAction(tx, action, {
+          userId,
           today: options.today,
           mode: "apply",
         });

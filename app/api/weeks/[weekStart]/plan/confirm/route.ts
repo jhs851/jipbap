@@ -19,12 +19,14 @@ export function POST(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/plan/confirm">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const today = await getTodayForApi(request);
-    return apiJson(await confirmWeekPlan(weekStart, undefined, { today }));
+    return apiJson(
+      await confirmWeekPlan(userId, weekStart, undefined, { today }),
+    );
   });
 }

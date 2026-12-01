@@ -17,19 +17,27 @@ import { readJsonObjectBody } from "../_shared/json-body.ts";
 import { runApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
-    const body: SettingsSuccess = { ok: true, view: await getSettingsView() };
+  return runApi(request, async (userId) => {
+    const body: SettingsSuccess = {
+      ok: true,
+      view: await getSettingsView(userId),
+    };
     return apiJson(body);
   });
 }
 
 export function PUT(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const { dailyKcal, dailyProteinG, cheatWeekday, cheatSlot } = body.body;
     return apiJson(
-      await saveSettings({ dailyKcal, dailyProteinG, cheatWeekday, cheatSlot }),
+      await saveSettings(userId, {
+        dailyKcal,
+        dailyProteinG,
+        cheatWeekday,
+        cheatSlot,
+      }),
     );
   });
 }

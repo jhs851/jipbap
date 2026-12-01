@@ -6,19 +6,22 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "../testing/test-database.ts";
-import { seedDatabase } from "./seed-database.ts";
+import { insertApprovedUser, TEST_OWNER } from "../testing/test-owner.ts";
+import { seedDatabase, seedUserDefaults } from "./seed-database.ts";
 
 // 메모리 DB(PGlite)에 마이그레이션을 적용하고 시드를 "두 번" 넣은 뒤 DB에서 읽어 검사한다.
 // 기대값은 SPEC 4장과 docs/tickets.md B-03, B-04의 인수 조건에서 직접 옮겨 적었다.
 // (시드 파일의 값을 가져다 비교하지 않는다. 같은 오타가 양쪽에 들어가는 것을 막으려는 것이다.)
 let test: TestDatabase;
-let firstRun: Awaited<ReturnType<typeof seedDatabase>>;
-let secondRun: Awaited<ReturnType<typeof seedDatabase>>;
+let firstRun: Awaited<ReturnType<typeof seedUserDefaults>>;
+let secondRun: Awaited<ReturnType<typeof seedUserDefaults>>;
 
+// v3 (B3-11): 시드는 계정 한 사람의 기본값이다. 테스트 계정(TEST_OWNER)에 두 번 넣는다.
 beforeAll(async () => {
   test = await createTestDatabase();
-  firstRun = await seedDatabase(test.db);
-  secondRun = await seedDatabase(test.db);
+  await insertApprovedUser(test.db, TEST_OWNER);
+  firstRun = await seedUserDefaults(test.db, TEST_OWNER);
+  secondRun = await seedUserDefaults(test.db, TEST_OWNER);
 });
 
 afterAll(async () => {
@@ -242,7 +245,7 @@ describe("B-03 재료 시드", () => {
       .set({ coupangQuery: "소고기 등심 구이용" })
       .where(eq(ingredients.name, "등심"));
 
-    await seedDatabase(test.db);
+    await seedUserDefaults(test.db, TEST_OWNER);
 
     const [row] = await test.db
       .select()
@@ -469,5 +472,22 @@ describe("B-04 레시피 시드 19개", () => {
     expect(await test.db.select().from(recipes)).toHaveLength(19);
     // 연결 수: 점심 4+4+6+7+5+6+4+6 = 42, 저녁 5+7+5+5+5+5+5 = 37, 간식 2×4 = 8
     expect(await test.db.select().from(recipeIngredients)).toHaveLength(87);
+  });
+});
+
+describe("v3 공용 시드 단계 (배포 자동화·운영 setup·pnpm db:seed, 리더십 A안)", () => {
+  it("주인 없는 줄을 넣지 않고 건너뜀을 돌려준다. DB는 그대로다", async () => {
+    const count = async () => ({
+      ingredients: (await test.db.select().from(ingredients)).length,
+      recipes: (await test.db.select().from(recipes)).length,
+    });
+    const before = await count();
+    expect(await seedDatabase(test.db)).toEqual({
+      ingredientsAdded: 0,
+      recipesAdded: 0,
+      settingsAdded: false,
+      skipped: true,
+    });
+    expect(await count()).toEqual(before);
   });
 });

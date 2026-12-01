@@ -17,6 +17,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import type {
   AssistantActionPreview,
   AssistantActionRequest,
@@ -26,6 +27,8 @@ import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 
 /** 도구를 부를 때 서버가 넘기는 것. AI가 정하지 않는다. */
 export type AssistantToolContext = {
+  /** 요청의 주인 (v3 B3-09). */
+  userId: UserId;
   /** 앱용 API의 오늘 (getTodayForApi). */
   today: string;
   /** 같은 문장에서 이미 받아들인 줄. 새 줄은 이 줄들을 적용한 상태 위에서 미리 본다. */
@@ -358,7 +361,7 @@ export async function runAssistantTool(
   if (!parsed.ok) return parsed;
   const previews = await previewAssistantActions(
     [...context.pending, parsed.request],
-    { today: context.today },
+    { today: context.today, userId: context.userId },
     context.db ?? getDb(),
   );
   const preview = previews.at(-1);

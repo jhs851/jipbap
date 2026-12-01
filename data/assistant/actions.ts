@@ -16,6 +16,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import {
   type AssistantAction,
   type AssistantActionOutcome,
@@ -59,6 +60,8 @@ export function newRegenerateSeed(): number {
 }
 
 export type RunActionOptions = {
+  /** 요청의 주인 (v3 B3-09). 식단·장보기·평가·기억 줄은 이 사람의 데이터에만 돈다. */
+  userId: UserId;
   /** 앱용 API의 오늘 (getTodayForApi). */
   today: string;
   /**
@@ -71,11 +74,14 @@ export type RunActionOptions = {
 /** 그 주의 장보기 목록에 그 품목이 있는가. 확정된 목록이 없으면 null(판단은 saveShoppingCheck에 맡긴다). */
 async function isOnShoppingList(
   tx: Database,
+  userId: UserId,
   weekStart: string,
   ingredientId: number,
   today: string,
 ): Promise<boolean | null> {
-  const view = await getShoppingListViewForApp(weekStart, tx, { today });
+  const view = await getShoppingListViewForApp(userId, weekStart, tx, {
+    today,
+  });
   if (view.list === null) return null;
   return view.list.categories.some((group) =>
     group.items.some((item) => item.ingredientId === ingredientId),
@@ -91,8 +97,11 @@ export async function runAssistantAction(
   action: AssistantAction,
   options: RunActionOptions,
 ): Promise<AssistantActionOutcome> {
-  if (isSettingsAction(action)) return runSettingsAction(tx, action);
+  if (isSettingsAction(action)) {
+    return runSettingsAction(tx, options.userId, action);
+  }
   const at = { today: options.today };
+  const { userId } = options;
   switch (action.type) {
     case "mark_meal_out": {
       if (action.kind === null && options.mode === "apply") {
@@ -100,6 +109,7 @@ export async function runAssistantAction(
       }
       const kind = action.kind ?? "eat_out";
       return saveMealOut(
+        userId,
         { date: action.date, slot: action.slot, kind },
         tx,
         at,
@@ -107,21 +117,28 @@ export async function runAssistantAction(
     }
     case "swap_meal":
       return saveMealSwap(
+        userId,
         { date: action.date, slot: action.slot, recipeId: action.recipeId },
         tx,
         at,
       );
     case "release_meal_out":
-      return releaseMealOut({ date: action.date, slot: action.slot }, tx, at);
+      return releaseMealOut(
+        userId,
+        { date: action.date, slot: action.slot },
+        tx,
+        at,
+      );
     case "regenerate_week":
       return regenerateWeekPlan(
+        userId,
         action.weekStart,
         tx,
         { today: options.today, seed: action.seed },
         { keepPastDays: action.keepPastDays },
       );
     case "confirm_week":
-      return confirmWeekPlan(action.weekStart, tx, at);
+      return confirmWeekPlan(userId, action.weekStart, tx, at);
     case "set_shopping_check": {
       const input = {
         weekStart: action.weekStart,
@@ -131,6 +148,7 @@ export async function runAssistantAction(
       if (isWeekStart(action.weekStart)) {
         const onList = await isOnShoppingList(
           tx,
+          userId,
           action.weekStart,
           action.ingredientId,
           options.today,
@@ -139,13 +157,14 @@ export async function runAssistantAction(
           return { ok: false, reason: "not_on_shopping_list" };
         }
       }
-      return saveShoppingCheck(input, tx, at);
+      return saveShoppingCheck(userId, input, tx, at);
     }
     case "remember_meal_out": {
       if (action.kind === null && options.mode === "apply") {
         return { ok: false, reason: "out_kind_not_chosen" };
       }
       return rememberMealOut(
+        userId,
         {
           date: action.date,
           slot: action.slot,
@@ -158,12 +177,14 @@ export async function runAssistantAction(
     case "rate_meal":
       if (action.rating === null) {
         return clearMealRating(
+          userId,
           { date: action.date, slot: action.slot },
           tx,
           at,
         );
       }
       return saveMealRating(
+        userId,
         { date: action.date, slot: action.slot, rating: action.rating },
         tx,
         at,
@@ -178,13 +199,16 @@ type Resolved =
 /** "다른 걸로" 교체: 그 칸의 첫 교체 후보 (화면의 교체 시트 맨 위와 같다). */
 async function resolveAnySwap(
   tx: Database,
+  userId: UserId,
   target: { date: string; slot: Slot },
   today: string,
 ): Promise<Resolved> {
   if (!isDateString(target.date)) {
     return { ok: false, outcome: { ok: false, reason: "invalid_input" } };
   }
-  const view = await getWeekPlanView(weekStartOf(target.date), tx, { today });
+  const view = await getWeekPlanView(userId, weekStartOf(target.date), tx, {
+    today,
+  });
   if (view.period === "past") {
     return { ok: false, outcome: { ok: false, reason: "past_week" } };
   }
@@ -221,21 +245,24 @@ async function resolveAnySwap(
  */
 async function resolveRequest(
   tx: Database,
+  userId: UserId,
   request: AssistantActionRequest,
   today: string,
 ): Promise<Resolved> {
-  if (isSettingsRequest(request)) return resolveSettingsRequest(tx, request);
+  if (isSettingsRequest(request)) {
+    return resolveSettingsRequest(tx, userId, request);
+  }
   if (request.type === "swap_meal") {
     if (request.recipeId !== null) {
       return { ok: true, action: { ...request, recipeId: request.recipeId } };
     }
-    return resolveAnySwap(tx, request, today);
+    return resolveAnySwap(tx, userId, request, today);
   }
   if (request.type === "mark_meal_out" && isDateString(request.date)) {
     const weekStart = weekStartOf(request.date);
     if (
       weekStart > weekStartOf(today) &&
-      (await loadSavedWeek(tx, weekStart)) === null
+      (await loadSavedWeek(tx, userId, weekStart)) === null
     ) {
       // 식단이 아직 없는 뒤 주: 기억해 두기 (v2 Q30 B). 4주 뒤의 주보다 뒤면 rememberMealOut이 too_far_ahead로 거절한다 (B-7)
       return { ok: true, action: { ...request, type: "remember_meal_out" } };
@@ -260,9 +287,10 @@ class PreviewRollback extends Error {
  */
 export async function previewAssistantActions(
   actions: readonly AssistantActionRequest[],
-  options: { today: string },
+  options: { today: string; userId: UserId },
   db: Database = getDb(),
 ): Promise<AssistantActionPreview[]> {
+  const { userId } = options;
   const weekStarts = [
     ...new Set(
       actions
@@ -280,15 +308,22 @@ export async function previewAssistantActions(
   try {
     await db.transaction(async (tx) => {
       // 적용과 같은 순서로 식단 쓰기를 한 줄로 세운다. 미리 보는 사이 다른 쓰기가 끼어들지 않는다.
-      await lockPlanWrites(tx);
+      await lockPlanWrites(tx, userId);
       const snapshotAll = () =>
         Promise.all(
-          weekStarts.map((weekStart) => loadWeekSnapshot(tx, weekStart)),
+          weekStarts.map((weekStart) =>
+            loadWeekSnapshot(tx, userId, weekStart),
+          ),
         );
       let before = await snapshotAll();
       const previews: AssistantActionPreview[] = [];
       for (const request of actions) {
-        const resolved = await resolveRequest(tx, request, options.today);
+        const resolved = await resolveRequest(
+          tx,
+          userId,
+          request,
+          options.today,
+        );
         if (!resolved.ok) {
           previews.push({
             action: request,
@@ -301,9 +336,10 @@ export async function previewAssistantActions(
         }
         const { action } = resolved;
         const stateBefore = isSettingsAction(action)
-          ? await loadSettingsState(tx, action)
+          ? await loadSettingsState(tx, userId, action)
           : null;
         const outcome = await runAssistantAction(tx, action, {
+          userId,
           today: options.today,
           mode: "preview",
         });
@@ -324,7 +360,7 @@ export async function previewAssistantActions(
           )
           .filter((week) => week !== null);
         if (isSettingsAction(action)) {
-          const stateAfter = await loadSettingsState(tx, action);
+          const stateAfter = await loadSettingsState(tx, userId, action);
           previews.push({
             action,
             outcome,

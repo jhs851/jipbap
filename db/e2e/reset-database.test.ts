@@ -3,6 +3,7 @@ import { count, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAuth } from "../../data/auth-core.ts";
 import { MIGRATIONS_FOLDER } from "../migrations-folder.ts";
 import * as schema from "../schema.ts";
 import {
@@ -14,7 +15,6 @@ import {
   shoppingChecks,
   weeklyPlans,
 } from "../schema.ts";
-import { seedDatabase } from "../seed/seed-database.ts";
 import { SEED_DISLIKED_INGREDIENTS } from "../seed/settings.ts";
 import { insertWeekPlan } from "../testing/insert-week-plan.ts";
 import {
@@ -22,13 +22,20 @@ import {
   MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "../testing/test-database.ts";
+import { seedTestOwner, TEST_OWNER } from "../testing/test-owner.ts";
+import { updateSettings } from "../testing/update-settings.ts";
+import { E2E_ACCOUNT, E2E_AUTH_BASE_URL } from "./account.ts";
 import {
   assertE2eMarker,
   createE2eMarker,
   hasE2eMarker,
   isEmptyDatabase,
 } from "./marker.ts";
-import { listAppTableNames, resetDatabase } from "./reset-database.ts";
+import {
+  e2eAccountId,
+  listAppTableNames,
+  resetDatabase,
+} from "./reset-database.ts";
 
 // B-21 4·5번: DB 초기화. 메모리 DB(PGlite)에서 검사한다. 실제 Supabase 프로젝트에 대고 시험하지 않는다.
 
@@ -50,7 +57,7 @@ const WEEK = {
 
 /** 식단, "집에 있음" 체크, 직접 추가한 레시피, 바꾼 설정이 든 DB를 만든다. */
 async function fillWithUserData(test: TestDatabase) {
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
   await insertWeekPlan(test.db, WEEK);
   const [plan] = await test.db.select().from(weeklyPlans);
   const [tofu] = await test.db
@@ -62,6 +69,7 @@ async function fillWithUserData(test: TestDatabase) {
     .insert(shoppingChecks)
     .values({ planId: plan.id, ingredientId: tofu.id, haveAtHome: true });
   await test.db.insert(recipes).values({
+    userId: TEST_OWNER,
     name: "직접 추가한 레시피",
     slot: "lunch",
     mainProtein: "chicken",
@@ -106,7 +114,7 @@ describe("E2E 테스트용 표시는 빈 DB에만 만들 수 있다", () => {
       expect(await hasE2eMarker(db)).toBe(true);
       // 표시가 생긴 뒤에 마이그레이션과 시드를 넣어도 표시는 남고, 다시 만들어도 그대로다.
       await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-      await seedDatabase(db);
+      await resetDatabase(db);
       await createE2eMarker(db);
       expect(await hasE2eMarker(db)).toBe(true);
       expect(await isEmptyDatabase(db)).toBe(false);
@@ -197,6 +205,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       ingredientsAdded: 23,
       recipesAdded: 19,
       settingsAdded: true,
+      userId: expect.any(String),
     });
     const after = await snapshot(test);
     expect(after.ingredients).toHaveLength(23);
@@ -209,9 +218,8 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
     expect(after.checks).toHaveLength(0);
     expect(after.settings).toEqual([
       {
-        id: 1,
-        // v3 마이그레이션 A의 주인 칸 (B3-06). 시드 줄은 주인이 없다
-        userId: null,
+        // v3: 설정은 고정 계정(db/e2e/account.ts)의 것이다 (B3-11)
+        userId: seeded.userId,
         dailyKcal: 1800,
         dailyProteinG: 165,
         cheatWeekday: "sun",
@@ -257,8 +265,11 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
   it("비우는 대상은 db/schema.ts의 테이블 전부다 (B-02의 7개와 v2의 평가 표·AI 잠금 실패 기록)", () => {
     expect(listAppTableNames().sort()).toEqual([
       "account",
-      "ai_unlock_failures",
+      "ai_usage",
       "app_state",
+      "consent_records",
+      "deleted_accounts",
+      "extension_tokens",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",
@@ -275,5 +286,135 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "verification",
       "weekly_plans",
     ]);
+  });
+});
+
+describe("v3: 초기화하면 승인된 고정 계정이 하나 있고 전환 뒤 모드다", () => {
+  beforeEach(async () => {
+    const client = new PGlite();
+    const db = drizzle(client, { schema });
+    test = { client, db, close: () => client.close() };
+    await createE2eMarker(db);
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  }, MIGRATED_DATABASE_TIMEOUT_MS);
+
+  it("계정은 고정 이메일 하나이고 승인됨·관리자·AI 켜짐이며, 시드와 식단의 주인이다", async () => {
+    const { userId } = await resetDatabase(test.db);
+    await insertWeekPlan(test.db, WEEK);
+
+    const users = await test.db.select().from(schema.authUsers);
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({
+      id: userId,
+      email: E2E_ACCOUNT.email,
+      status: "approved",
+      role: "admin",
+      aiEnabled: true,
+      autoCartEnabled: true,
+    });
+    expect(await e2eAccountId(test.db)).toBe(userId);
+    // AI 첫 사용 동의가 있다 (B3-13): 앱 E2E가 동의 화면 없이 AI를 쓴다
+    expect(await test.db.select().from(schema.consentRecords)).toMatchObject([
+      { userId, kind: "ai" },
+    ]);
+    const owners = new Set(
+      [
+        ...(await test.db.select().from(recipes)),
+        ...(await test.db.select().from(ingredients)),
+        ...(await test.db.select().from(settings)),
+        ...(await test.db.select().from(weeklyPlans)),
+      ].map((row) => row.userId),
+    );
+    expect(owners).toEqual(new Set([userId]));
+    const [state] = await test.db.select().from(schema.appState);
+    expect(state?.multiUserSince).not.toBeNull();
+    // 가입이 만든 세션은 남기지 않는다
+    expect(await test.db.select().from(schema.authSessions)).toEqual([]);
+  });
+
+  it("고정 이메일·비밀번호로 로그인된다 (비밀번호 해시는 로그인 라이브러리가 만든다)", async () => {
+    const { userId } = await resetDatabase(test.db);
+    const auth = createAuth({
+      db: test.db,
+      secret: "another-server-secret-0123456789abcdef",
+      baseURL: E2E_AUTH_BASE_URL,
+    });
+    const response = await auth.handler(
+      new Request(`${E2E_AUTH_BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: E2E_AUTH_BASE_URL,
+          "x-forwarded-for": "127.0.0.2",
+        },
+        body: JSON.stringify({
+          email: E2E_ACCOUNT.email,
+          password: E2E_ACCOUNT.password,
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).user.id).toBe(userId);
+  });
+
+  it("앱 Maestro 준비(e2e/app-prepare/)와 sign-in.yaml: 준비한 식단·설정·기억이 고정 계정의 것이고, 앱의 이메일 로그인(expo-origin, 3100 서버)이 그 계정 세션을 준다", async () => {
+    const { userId } = await resetDatabase(test.db);
+    // e2e/app-prepare/*.ts와 같은 길: 주인을 적지 않은 식단, e2eAccountId의 설정, userId를 적은 기억
+    await insertWeekPlan(test.db, WEEK);
+    await updateSettings(test.db, await e2eAccountId(test.db), {
+      dailyProteinG: 200,
+    });
+    await test.db.insert(schema.rememberedMeals).values({
+      userId,
+      date: "2026-12-09",
+      slot: "dinner",
+      weekStart: "2026-12-07",
+      kind: "eat_out",
+    });
+    const [plan] = await test.db.select().from(weeklyPlans);
+    expect(plan?.userId).toBe(userId);
+    const [setting] = await test.db.select().from(settings);
+    expect(setting).toMatchObject({ userId, dailyProteinG: 200 });
+
+    // mobile/scripts/maestro.sh가 띄우는 서버와 같은 주소, 앱처럼 Origin 대신 expo-origin을 싣는다
+    const base = "http://127.0.0.1:3100";
+    const auth = createAuth({
+      db: test.db,
+      secret: "jipbap-e2e-auth-secret-0123456789abcdef",
+      baseURL: base,
+    });
+    const signedIn = await auth.handler(
+      new Request(`${base}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "expo-origin": "jipbap://",
+          "x-forwarded-for": "127.0.0.3",
+        },
+        body: JSON.stringify({
+          email: E2E_ACCOUNT.email,
+          password: E2E_ACCOUNT.password,
+        }),
+      }),
+    );
+    expect(signedIn.status).toBe(200);
+    const cookie = (
+      signedIn.headers
+        .getSetCookie()
+        .find((each) => each.includes("session_token")) ?? ""
+    ).split(";")[0];
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie: cookie ?? "" }),
+    });
+    expect(session?.user.id).toBe(userId);
+    // 입구의 비밀번호 바꾸기 단계(B3-19)에 걸리지 않는다
+    expect(session?.user.mustChangePassword).toBe(false);
+    expect(session?.user.status).toBe("approved");
+  });
+
+  it("두 번 초기화해도 계정은 하나다", async () => {
+    await resetDatabase(test.db);
+    await resetDatabase(test.db);
+    expect(await test.db.select().from(schema.authUsers)).toHaveLength(1);
   });
 });

@@ -5,6 +5,8 @@
  * - `DELETE`: 지운다. 저장한 상품이 없던 재료도 ok다.
  * - 재료 id는 주소에서만 가져온다. 양의 정수 숫자가 아니면 400 invalid_input이다 (5.2와 같은 readPathId).
  * - 주소·1개의 양의 검사와 거절(200)은 data/가 한다. 잠금은 없다 (Q-EXT6).
+ *
+ * 쿠팡 확장도 부른다: 세션 쿠키 대신 확장 토큰(`Authorization: Bearer`)도 받는다 (v3 B3-18, runExtensionApi).
  */
 
 import {
@@ -14,13 +16,13 @@ import {
 import { apiJson, rejectAtApiLayer } from "../../../_shared/api-json.ts";
 import { readJsonObjectBody } from "../../../_shared/json-body.ts";
 import { readPathId } from "../../../_shared/path-id.ts";
-import { runApi } from "../../../_shared/run-api.ts";
+import { runExtensionApi } from "../../../_shared/run-api.ts";
 
 export function PUT(
   request: Request,
   ctx: RouteContext<"/api/ingredients/[ingredientId]/coupang-product">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runExtensionApi(request, async (userId) => {
     const ingredientId = readPathId((await ctx.params).ingredientId);
     if (ingredientId === null) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
@@ -30,7 +32,7 @@ export function PUT(
       url: body.body.url,
       unitAmount: body.body.unitAmount,
     };
-    return apiJson(await saveCoupangProduct(input));
+    return apiJson(await saveCoupangProduct(userId, input));
   });
 }
 
@@ -38,9 +40,9 @@ export function DELETE(
   request: Request,
   ctx: RouteContext<"/api/ingredients/[ingredientId]/coupang-product">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runExtensionApi(request, async (userId) => {
     const ingredientId = readPathId((await ctx.params).ingredientId);
     if (ingredientId === null) return rejectAtApiLayer("invalid_input");
-    return apiJson(await removeCoupangProduct({ ingredientId }));
+    return apiJson(await removeCoupangProduct(userId, { ingredientId }));
   });
 }

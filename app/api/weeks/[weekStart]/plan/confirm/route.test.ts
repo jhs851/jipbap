@@ -8,6 +8,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-03 앱용 API: 확정. 실제 route.ts의 POST를 부르고, 주 상태는 B2-02의 실제 route.ts(GET)로 읽는다.
@@ -129,7 +130,9 @@ describe("요청 모양이 틀림 (docs/api-v2.md 2.3·2.4)", () => {
       new Request(`http://localhost/api/weeks/${THIS_WEEK}/plan/confirm`, {
         method: "POST",
         body: "{}",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: withTestSession({
+          "Content-Type": "application/x-www-form-urlencoded",
+        }),
       }),
       routeParams({ weekStart: THIS_WEEK }),
     );

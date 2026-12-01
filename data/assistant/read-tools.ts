@@ -14,6 +14,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { isWeekStart } from "../../domain/date.ts";
 import { getMenuRatingHistory } from "../meal-rating.ts";
@@ -24,6 +25,8 @@ import { getShoppingListViewForApp } from "../shopping-list.ts";
 import { getWeekPlanView } from "../week-plan.ts";
 
 export type AssistantReadContext = {
+  /** 요청의 주인 (v3 B3-09). */
+  userId: UserId;
   /** 앱용 API의 오늘 (getTodayForApi). 과거·이번·미래 주를 가른다. */
   today: string;
   db: Database;
@@ -70,7 +73,7 @@ const READ_NOTE =
   "읽기만 한다. 저장하지 않는다. 결과의 숫자를 그대로 답에 쓴다 (계산해서 새 숫자를 만들지 않는다).";
 
 async function readWeekPlan(weekStart: string, context: AssistantReadContext) {
-  const view = await getWeekPlanView(weekStart, context.db, {
+  const view = await getWeekPlanView(context.userId, weekStart, context.db, {
     today: context.today,
   });
   // 하루 기준 (지금 설정). 판정은 칼로리 90~110%, 단백질 90% 이상이다
@@ -118,9 +121,14 @@ async function readShoppingList(
   weekStart: string,
   context: AssistantReadContext,
 ) {
-  const view = await getShoppingListViewForApp(weekStart, context.db, {
-    today: context.today,
-  });
+  const view = await getShoppingListViewForApp(
+    context.userId,
+    weekStart,
+    context.db,
+    {
+      today: context.today,
+    },
+  );
   if (view.list === null) {
     // 확정된 식단이 없으면 장보기 목록이 없다 (초안뿐이어도, B2-30 3번)
     return { weekStart, period: view.period, list: null };
@@ -183,7 +191,7 @@ async function readIngredientNutrition(
   context: AssistantReadContext,
 ) {
   const matched = matchByName(
-    await getRecipeFormIngredients(context.db),
+    await getRecipeFormIngredients(context.userId, context.db),
     input.ingredientName,
   );
   return {
@@ -250,7 +258,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     description: `레시피 목록을 읽는다 (기존 레시피 풀). 레시피마다 이름, 끼니, 칼로리(kcal), 단백질(proteinG), 탄수(carbG)·지방(fatG, 값 없음은 null), 활성 여부가 온다. 같은 이름이 점심·저녁에 따로 있을 수 있다. 만드는 법은 answer_recipe_steps로 답한다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => {
-      const { groups } = await getRecipeListView(context.db);
+      const { groups } = await getRecipeListView(context.userId, context.db);
       return {
         recipes: groups.flatMap((group) =>
           group.recipes.map((recipe) => ({
@@ -271,7 +279,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     description: `먹은 뒤 평가의 메뉴별 이력을 읽는다 (기존 getMenuRatingHistory). 메뉴마다 또 먹을래(again)와 별로(meh) 횟수가 온다. 평가가 없는 메뉴는 없다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => ({
-      menus: await getMenuRatingHistory(context.db),
+      menus: await getMenuRatingHistory(context.userId, context.db),
     }),
   }),
   defineReadTool({
@@ -280,7 +288,11 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     input: WeekInput,
     read: async (input, context) => ({
       weekStart: input.weekStart,
-      meals: await getRememberedMeals(input.weekStart, context.db),
+      meals: await getRememberedMeals(
+        context.userId,
+        input.weekStart,
+        context.db,
+      ),
     }),
   }),
   defineReadTool({
@@ -288,7 +300,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     description: `설정을 읽는다 (기존 getSettingsView). 하루 기준(dailyKcal, dailyProteinG, dailyCarbG, dailyFatG), 치팅 칸(cheatWeekday, cheatSlot), 싫어하는 재료 문장이 온다. 칼로리는 기준의 90~110%, 단백질은 90% 이상이면 기준 충족이다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => {
-      const settings = await getSettingsView(context.db);
+      const settings = await getSettingsView(context.userId, context.db);
       return {
         dailyKcal: settings.dailyKcal,
         dailyProteinG: settings.dailyProteinG,

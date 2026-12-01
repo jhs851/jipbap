@@ -16,12 +16,12 @@ export function GET(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/remembered-meals">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const body: RememberedMealsSuccess = {
       ok: true,
-      view: await getRememberedMeals(weekStart),
+      view: await getRememberedMeals(userId, weekStart),
     };
     return apiJson(body);
   });

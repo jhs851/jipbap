@@ -7,16 +7,16 @@
  * 앱이 만들 수 없는 설정(예: 단백질 20 g)으로 화면을 시험하는 일도 막는다.
  */
 import { eq } from "drizzle-orm";
+import type { UserId } from "../../domain/account.ts";
 import type { Settings } from "../../domain/settings.ts";
 import { parseSettingsInput } from "../../domain/settings-input.ts";
 import type { Database } from "../database.ts";
 import { settings } from "../schema.ts";
 
-/** 설정은 한 줄뿐이고 그 줄의 id다 (db/schema.ts의 settings_single_row_check). */
-const SETTINGS_ID = 1;
-
+/** userId의 설정 줄을 바꾼다 (v3 B3-11: 설정은 사람마다 한 줄). */
 export async function updateSettings(
   db: Database,
+  userId: UserId,
   patch: Partial<Settings>,
 ): Promise<Settings> {
   return db.transaction(async (tx) => {
@@ -28,7 +28,7 @@ export async function updateSettings(
         cheatSlot: settings.cheatSlot,
       })
       .from(settings)
-      .where(eq(settings.id, SETTINGS_ID));
+      .where(eq(settings.userId, userId));
     if (current === undefined) {
       throw new Error("설정 줄이 없다. 시드를 먼저 넣어야 한다.");
     }
@@ -42,7 +42,7 @@ export async function updateSettings(
     await tx
       .update(settings)
       .set(parsed.settings)
-      .where(eq(settings.id, SETTINGS_ID));
+      .where(eq(settings.userId, userId));
     return parsed.settings;
   });
 }

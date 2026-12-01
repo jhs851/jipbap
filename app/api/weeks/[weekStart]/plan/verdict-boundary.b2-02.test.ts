@@ -42,7 +42,7 @@ type Target = { kcal: number; proteinG: number };
 
 /** 간식·저녁의 합. 시드 값을 읽는다 (여기에 다시 적지 않는다). 같은 이름이 점심·저녁에 다 있어 슬롯으로 찾는다. */
 async function snackAndDinner(): Promise<Target> {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   const pick = (slot: "snack" | "dinner", name: string) => {
     const found = groups
       .find((group) => group.slot === slot)
@@ -61,11 +61,12 @@ async function snackAndDinner(): Promise<Target> {
 /** 하루 합계가 target이 되는 점심 레시피를 더하고 그 이름을 돌려준다. */
 async function lunchFor(name: string, target: Target): Promise<string> {
   const rest = await snackAndDinner();
-  const rice = (await getRecipeFormIngredients(test.db)).find(
+  const rice = (await getRecipeFormIngredients(test.userId, test.db)).find(
     (ingredient) => ingredient.name === "현미밥",
   );
   if (rice === undefined) throw new Error("현미밥이 없다");
   const result = await addRecipe(
+    test.userId,
     {
       slot: "lunch",
       name,
@@ -172,6 +173,7 @@ describe("B2-02 5번: 단백질 기준의 딱 90%", () => {
     ];
     await insertBoundaryWeek(targets);
     const saved = await saveSettings(
+      test.userId,
       {
         dailyKcal: 1800,
         dailyProteinG: 160,

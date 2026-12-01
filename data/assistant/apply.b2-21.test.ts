@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   type ApplyLine,
   type AssistantAction,
@@ -102,6 +103,7 @@ async function wednesdayAndSaturday(): Promise<AssistantProposal> {
       selectedDay: null,
     },
     {
+      userId: TEST_OWNER,
       db: test.db,
       today: TODAY,
       askModel: model([
@@ -138,11 +140,15 @@ function chosen(
 }
 
 async function view() {
-  return getWeekPlanView(NEXT_WEEK, test.db, { today: TODAY });
+  return getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, { today: TODAY });
 }
 
 async function apply(lines: ApplyLine[]) {
-  return applyAssistantActions(lines, { today: TODAY }, test.db);
+  return applyAssistantActions(
+    lines,
+    { userId: TEST_OWNER, today: TODAY },
+    test.db,
+  );
 }
 
 describe("B2-21 1·2번: 확정된 주의 두 줄", () => {
@@ -163,9 +169,14 @@ describe("B2-21 1·2번: 확정된 주의 두 줄", () => {
     const menu = menuOf(await view());
     expect(menu[`${WED} dinner`]).toBe("eat_out");
     expect(menu[`${SAT} lunch`]).toBe("eat_out");
-    const list = await getShoppingListViewForApp(NEXT_WEEK, test.db, {
-      today: TODAY,
-    });
+    const list = await getShoppingListViewForApp(
+      TEST_OWNER,
+      NEXT_WEEK,
+      test.db,
+      {
+        today: TODAY,
+      },
+    );
     const names = (list.list?.categories ?? []).flatMap((group) =>
       group.items.map((item) => item.name),
     );
@@ -205,6 +216,7 @@ describe("B2-21 3번: 목록을 만든 뒤 바뀜 (함께 취소)", () => {
     const candidate = wednesday.swapCandidates[0];
     if (candidate === undefined) throw new Error("후보가 없다");
     await saveMealSwap(
+      TEST_OWNER,
       { date: WED, slot: "dinner", recipeId: candidate.recipe.id },
       test.db,
       { today: TODAY },
@@ -234,6 +246,7 @@ describe("B2-21 3번: 목록을 만든 뒤 바뀜 (함께 취소)", () => {
     const candidate = thursday.swapCandidates[0];
     if (candidate === undefined) throw new Error("후보가 없다");
     await saveMealSwap(
+      TEST_OWNER,
       { date: THU, slot: "lunch", recipeId: candidate.recipe.id },
       test.db,
       { today: TODAY },
@@ -256,9 +269,14 @@ describe("B2-21 4번: 적용 중 예상 못 한 오류", () => {
       status: "confirmed",
       days: DAYS,
     });
-    const list = await getShoppingListViewForApp(NEXT_WEEK, test.db, {
-      today: TODAY,
-    });
+    const list = await getShoppingListViewForApp(
+      TEST_OWNER,
+      NEXT_WEEK,
+      test.db,
+      {
+        today: TODAY,
+      },
+    );
     const egg = (list.list?.categories ?? [])
       .flatMap((group) => group.items)
       .find((item) => item.name === "계란");
@@ -270,6 +288,7 @@ describe("B2-21 4번: 적용 중 예상 못 한 오류", () => {
         selectedDay: null,
       },
       {
+        userId: TEST_OWNER,
         db: test.db,
         today: TODAY,
         askModel: model([
@@ -317,6 +336,7 @@ describe("B2-21 6·7번 (Q9 B): 초안 주의 예외 두 줄 + 새로 짜기", (
     const candidate = thursday.swapCandidates[0];
     if (candidate === undefined) throw new Error("후보가 없다");
     await saveMealSwap(
+      TEST_OWNER,
       { date: THU, slot: "lunch", recipeId: candidate.recipe.id },
       test.db,
       { today: TODAY },
@@ -417,6 +437,7 @@ describe("B2-21 9·10번 (Q30 B): 기억해 두기 줄", () => {
         selectedDay: null,
       },
       {
+        userId: TEST_OWNER,
         db: test.db,
         today: TODAY,
         askModel: model([
@@ -440,7 +461,7 @@ describe("B2-21 9·10번 (Q30 B): 기억해 두기 줄", () => {
 
     expect(await apply(lines)).toEqual({ ok: true, applied: 2 });
     expect((await view()).plan).toBeNull();
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual([
       { date: WED, slot: "dinner", kind: "eat_out", unappliedReason: null },
       {
         date: "2026-12-11",
@@ -453,7 +474,10 @@ describe("B2-21 9·10번 (Q30 B): 기억해 두기 줄", () => {
 
   it("10번: 목록을 받은 뒤 그 주 식단이 만들어지면 기억해 두기 줄은 changed_since_proposal이고 아무것도 기억되지 않는다", async () => {
     const lines = chosen(await rememberProposal());
-    await regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: 1 });
+    await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+      today: TODAY,
+      seed: 1,
+    });
 
     expect(await apply(lines)).toEqual({
       ok: false,
@@ -463,7 +487,9 @@ describe("B2-21 9·10번 (Q30 B): 기억해 두기 줄", () => {
         { index: 1, reason: "changed_since_proposal" },
       ],
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 });
 
@@ -481,6 +507,7 @@ describe("B2-21 11번의 원칙: 같은 줄이라도 결과가 미리 본 것과
         selectedDay: null,
       },
       {
+        userId: TEST_OWNER,
         db: test.db,
         today: TODAY,
         askModel: model([
@@ -532,7 +559,7 @@ describe("B2-21 11번의 원칙: 같은 줄이라도 결과가 미리 본 것과
       status: "confirmed",
       days: DAYS,
     });
-    const anshim = (await loadRecipePool(test.db)).find(
+    const anshim = (await loadRecipePool(test.db, TEST_OWNER)).find(
       (recipe) => recipe.slot === "lunch" && recipe.name === "소고기 안심 + 밥",
     );
     const action: AssistantAction = {
@@ -541,7 +568,10 @@ describe("B2-21 11번의 원칙: 같은 줄이라도 결과가 미리 본 것과
       slot: "lunch",
       recipeId: anshim?.id ?? 0,
     };
-    const now = basisPartOf(action, await loadWeekSnapshot(test.db, NEXT_WEEK));
+    const now = basisPartOf(
+      action,
+      await loadWeekSnapshot(test.db, TEST_OWNER, NEXT_WEEK),
+    );
 
     expect(
       await apply([{ action, basis: { before: now, after: now } }]),

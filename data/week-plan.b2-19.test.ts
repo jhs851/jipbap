@@ -4,6 +4,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { Weekday } from "../domain/settings.ts";
 import { saveMealRating } from "./meal-rating.ts";
 import {
@@ -58,19 +59,22 @@ describe("B2-19 13번: keepPastDays (v2 Q61 A)", () => {
     for (let seed = 1; seed <= 10; seed += 1) {
       await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
       await saveMealRating(
+        TEST_OWNER,
         { date: "2026-11-30", slot: "lunch", rating: "again" },
         test.db,
         at,
       );
       await saveMealRating(
+        TEST_OWNER,
         { date: "2026-12-01", slot: "dinner", rating: "meh" },
         test.db,
         at,
       );
-      const before = await getWeekPlanView(THIS_WEEK, test.db, at);
+      const before = await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, at);
 
       expect(
         await regenerateWeekPlan(
+          TEST_OWNER,
           THIS_WEEK,
           test.db,
           { ...at, seed },
@@ -78,7 +82,7 @@ describe("B2-19 13번: keepPastDays (v2 Q61 A)", () => {
         ),
       ).toMatchObject({ ok: true });
 
-      const after = await getWeekPlanView(THIS_WEEK, test.db, at);
+      const after = await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, at);
       expect(cellsBefore(menuOf(after), TODAY)).toEqual(
         cellsBefore(menuOf(before), TODAY),
       );
@@ -91,53 +95,71 @@ describe("B2-19 13번: keepPastDays (v2 Q61 A)", () => {
 
   it("옵션이 없으면(화면의 새로 짜기 버튼) 지금처럼 월·화도 새로 짤 수 있다: 같은 시드면 옵션 거짓과 같은 결과", async () => {
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 5 });
-    const plain = menuOf(await getWeekPlanView(THIS_WEEK, test.db, at));
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 5,
+    });
+    const plain = menuOf(
+      await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, at),
+    );
 
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
     await regenerateWeekPlan(
+      TEST_OWNER,
       THIS_WEEK,
       test.db,
       { ...at, seed: 5 },
       { keepPastDays: false },
     );
-    expect(menuOf(await getWeekPlanView(THIS_WEEK, test.db, at))).toEqual(
-      plain,
-    );
+    expect(
+      menuOf(await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, at)),
+    ).toEqual(plain);
   });
 
   it("미래 주(오늘보다 앞선 날이 없음)는 옵션이 있어도 없을 때와 같은 식단이다", async () => {
     await insertWeekPlan(test.db, { weekStart: NEXT_WEEK, days: DAYS });
-    await regenerateWeekPlan(NEXT_WEEK, test.db, { ...at, seed: 9 });
-    const plain = menuOf(await getWeekPlanView(NEXT_WEEK, test.db, at));
+    await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+      ...at,
+      seed: 9,
+    });
+    const plain = menuOf(
+      await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at),
+    );
 
     await insertWeekPlan(test.db, { weekStart: NEXT_WEEK, days: DAYS });
     await regenerateWeekPlan(
+      TEST_OWNER,
       NEXT_WEEK,
       test.db,
       { ...at, seed: 9 },
       { keepPastDays: true },
     );
-    expect(menuOf(await getWeekPlanView(NEXT_WEEK, test.db, at))).toEqual(
-      plain,
-    );
+    expect(
+      menuOf(await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at)),
+    ).toEqual(plain);
   });
 
   it("오늘이 월요일(이번 주 첫날)이면 그대로 둘 날이 없다", async () => {
     const monday = { today: THIS_WEEK };
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...monday, seed: 4 });
-    const plain = menuOf(await getWeekPlanView(THIS_WEEK, test.db, monday));
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...monday,
+      seed: 4,
+    });
+    const plain = menuOf(
+      await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, monday),
+    );
 
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
     await regenerateWeekPlan(
+      TEST_OWNER,
       THIS_WEEK,
       test.db,
       { ...monday, seed: 4 },
       { keepPastDays: true },
     );
-    expect(menuOf(await getWeekPlanView(THIS_WEEK, test.db, monday))).toEqual(
-      plain,
-    );
+    expect(
+      menuOf(await getWeekPlanView(TEST_OWNER, THIS_WEEK, test.db, monday)),
+    ).toEqual(plain);
   });
 });

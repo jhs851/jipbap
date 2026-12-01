@@ -6,11 +6,13 @@ import "server-only";
  * - 평가할 수 있는 칸의 판단은 domain/meal-rating.ts가 한다 (이번 주의 오늘·지난 점심·저녁 레시피 칸, v2 Q37·Q38).
  * - 쓰기 함수 하나가 사용자 동작 하나이고 트랜잭션 하나다 (R7). 거절은 값으로 돌려준다.
  * - 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다. 앱용 API는 getTodayForApi의 값을 넘긴다.
+ * - 첫 인자는 요청의 주인이다 (v3 B3-09). 평가 표(meal_ratings)는 주인 칸이 없고 식단(weekly_plans)을 거쳐 거른다.
  */
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { mealRatings, planItems, recipes, weeklyPlans } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import { weekStartOf } from "../domain/date.ts";
 import {
   type ClearMealRatingResult,
@@ -49,6 +51,7 @@ function toPlanItem(
 /** 칸을 찾아 평가할 수 있는지 본다. 평가할 수 있으면 그 칸의 식단 id와 레시피 id를 돌려준다. */
 async function findRatableCell(
   tx: Database,
+  userId: UserId,
   target: MealRef,
   today: string,
 ): Promise<
@@ -72,7 +75,12 @@ async function findRatableCell(
         eq(planItems.slot, target.slot),
       ),
     )
-    .where(eq(weeklyPlans.weekStart, weekStartOf(target.date)));
+    .where(
+      and(
+        eq(weeklyPlans.userId, userId),
+        eq(weeklyPlans.weekStart, weekStartOf(target.date)),
+      ),
+    );
   if (row === undefined) return { ok: false, reason: "no_plan" };
 
   const item = toPlanItem(target, row);
@@ -88,6 +96,7 @@ async function findRatableCell(
  * 이미 평가가 있으면 새 평가로 바꾼다 (한 끼에 하나, v2 Q38). 평가는 그 칸의 지금 레시피에 붙는다.
  */
 export async function saveMealRating(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: MealRatingOverrides = {},
@@ -100,7 +109,7 @@ export async function saveMealRating(
   const today = overrides.today ?? (await getToday());
 
   return db.transaction(async (tx) => {
-    const found = await findRatableCell(tx, target, today);
+    const found = await findRatableCell(tx, userId, target, today);
     if (!found.ok) return found;
     const values = {
       planId: found.cell.planId,
@@ -125,6 +134,7 @@ export async function saveMealRating(
  * 평가가 없던 칸도 ok다. 평가할 수 없는 칸(과거 주, 미래, 간식, 치팅·외식·스킵)은 저장과 같은 사유로 거절한다.
  */
 export async function clearMealRating(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: MealRatingOverrides = {},
@@ -134,7 +144,7 @@ export async function clearMealRating(
   const today = overrides.today ?? (await getToday());
 
   return db.transaction(async (tx) => {
-    const found = await findRatableCell(tx, target, today);
+    const found = await findRatableCell(tx, userId, target, today);
     if (!found.ok) return found;
     await tx
       .delete(mealRatings)
@@ -149,7 +159,7 @@ export async function clearMealRating(
   });
 }
 
-/** 한 식단의 평가 전부. 화면용 식단(getWeekPlanView)이 칸에 붙인다. */
+/** 한 식단의 평가 전부. 화면용 식단(getWeekPlanView)이 칸에 붙인다. planId는 그 사용자의 loadSavedWeek로 얻은 값이다. */
 export async function loadMealRatings(
   tx: Database,
   planId: number,
@@ -170,8 +180,10 @@ export async function loadMealRatings(
  * - 점심과 저녁의 같은 이름은 같은 메뉴로 센다 (SPEC 3장 규칙 2·9가 메뉴 이름 기준).
  * - 칸의 레시피가 평가 뒤에 바뀐 평가는 세지 않는다 (그 칸에서 그 메뉴를 먹지 않은 것이 됐다).
  * - 비활성 레시피의 평가도 센다. 평가가 없는 메뉴는 목록에 없다. 이름순(DB 정렬)이다.
+ * - 그 사용자의 식단에 붙은 평가만 센다 (B3-09).
  */
 export async function getMenuRatingHistory(
+  userId: UserId,
   db: Database = getDb(),
 ): Promise<MenuRatingCount[]> {
   const rows = await db
@@ -188,6 +200,13 @@ export async function getMenuRatingHistory(
         eq(planItems.date, mealRatings.date),
         eq(planItems.slot, mealRatings.slot),
         eq(planItems.recipeId, mealRatings.recipeId),
+      ),
+    )
+    .innerJoin(
+      weeklyPlans,
+      and(
+        eq(weeklyPlans.id, mealRatings.planId),
+        eq(weeklyPlans.userId, userId),
       ),
     )
     .innerJoin(recipes, eq(recipes.id, mealRatings.recipeId))

@@ -91,3 +91,61 @@ iOS 유형 OAuth 클라이언트는 심바가 만들었다 (2026-12-01). Client 
   - `@better-auth/expo`의 서버 플러그인 대신 그중 필요한 부분(머리글 옮기기)만 옮겼다. 앱 쪽 패키지를 루트 의존성으로 더하지 않으려는 것이다.
 - **개발 Metro 주소**: 개발용 빌드는 `jipbap://<Metro 주소>`를 실을 수 있다 (`expo-linking`의 `createURL`이 hostUri를 붙임). `jipbap://` 패턴이 이것도 받는다 (라이브러리의 `matchesOriginPattern`으로 확인, 테스트 있음).
   - `exp://`(Expo Go)는 넣지 않았다. 우리는 Expo Go를 쓰지 않는다.
+
+## 6. 계정 삭제 때 토큰을 실제로 취소하기 (B3-15 후속, F3-11 심사 제출 전 필수)
+
+리더십 결정(2026-12-01): 후속 티켓(B3-20)으로 둔다. 심사 제출(F3-11) 전에 끝낸다. **Apple만 한다(Google 취소는 하지 않음, 리더십 결정).**
+
+- **서버 구현됨 (B3-20, `v3/after-b`)**: `POST /api/me/apple-authorization`(`app/api/me/apple-authorization/route.ts`), 교환·저장 `data/apple-authorization.ts`, 교환 함수 `exchangeAppleAuthorizationCode`(`data/social-token-revocation.ts`). 테스트는 가짜 Apple 응답(`data/apple-authorization.b3-20.test.ts`).
+- 남은 것: fe가 로그인 직후 코드를 보내는 새 빌드, 심바의 6-4, be의 운영 확인.
+
+### 6-1. 지금 상태 (B3-15)
+
+- 취소 함수는 있다: `data/social-token-revocation.ts`. 계정 삭제·거절·신청서 전 정리가 모두 부른다.
+- 그런데 **취소할 토큰이 없다.**
+  - 앱은 로그인 때 ID 토큰만 보낸다.
+  - 라이브러리는 ID 토큰 로그인에서 본문의 `idToken.accessToken`·`refreshToken`만 저장한다(1.7.29 `api/routes/sign-in.mjs`).
+  - 그래서 account 줄의 두 칸이 비고, 취소는 늘 "건너뜀 — 저장된 토큰 없음"으로 기록된다.
+- 키가 없는 환경에서는 지금처럼 건너뛰고 기록한다(바꾸지 않음).
+
+### 6-2. Apple (필수: App Store 지침 5.1.1(v)의 "Sign in with Apple 토큰 취소")
+
+- **앱이 보낼 값 (fe)**
+  - `expo-apple-authentication`의 `signInAsync` 결과에 있는 `authorizationCode`.
+  - 이 값은 5분 안에 한 번만 쓸 수 있다(Apple 문서, **미확인**).
+  - 로그인이 성공한 직후 새 주소(아래)로 보낸다. 로그인 요청 본문에 섞지 않는다: 라이브러리의 본문 검사가 모르는 칸을 버린다.
+- **서버 (be)**: 새 주소 `POST /api/me/apple-authorization` `{ code }`
+  - 세션만 본다(신청서 전·대기도 부를 수 있다. 신청 취소도 취소 대상이기 때문이다).
+  - 서버가 `POST https://appleid.apple.com/auth/token`(`grant_type=authorization_code`, `client_id` = 번들 ID, `client_secret` = 4장의 ES256 JWT, `code`)으로 바꾼다.
+  - 받은 `refresh_token`을 그 사람의 apple account 줄 `refresh_token` 칸에 둔다. 취소 함수는 이미 refresh token을 먼저 쓴다.
+  - 키가 없으면 교환하지 않는다. 응답은 `{ ok: true, stored: false }`이고 기록만 남긴다. 앱은 결과와 상관없이 다음 화면으로 간다(로그인을 막지 않음).
+  - refresh token은 비밀이다. 응답·로그에 싣지 않는다. 백업에는 account 표와 함께 들어간다(age 암호화).
+  - 테스트: 가짜 fetch로 교환·저장, 키 없음 건너뜀, 다른 사람의 apple 줄에 쓰지 않음, 삭제 때 그 토큰으로 취소 요청이 나감.
+- **이미 Apple로 가입한 사람**: 저장된 refresh token이 없다. 앱이 다음 Apple 로그인 때 코드를 보내면 채워진다. 그 전에 지우면 지금처럼 건너뛴다(기록 남음).
+
+### 6-3. Google (하지 않음 — 리더십 결정, 아래는 검토 기록)
+
+- `GoogleSignin.getTokens()`의 access token은 1시간짜리라, 저장해도 삭제 때는 이미 끝나 있을 가능성이 크다(**미확인**: 끝난 access token의 revoke 결과).
+- 오래 쓸 refresh token을 받으려면 다음이 필요하다(서버 교환):
+  - Google Cloud에 **웹 유형** OAuth 클라이언트를 만든다.
+  - 앱 `configure({ webClientId, offlineAccess: true })`로 `serverAuthCode`를 받는다.
+  - 서버에 `GOOGLE_CLIENT_SECRET`(웹 클라이언트의 비밀 값)을 둔다.
+- **be 추천**: Apple만 먼저 한다. Google은 리더십이 따로 정한다(이득이 작고 비밀 값과 클라이언트가 하나 더 는다).
+
+### 6-4. 심바가 할 일 순서 (Apple)
+
+1. Apple Developer > Certificates, Identifiers & Profiles > **Keys** > + 를 누른다.
+2. 이름(예: `jipbap-siwa`)을 넣고 **Sign in with Apple**을 체크한다. Configure에서 Primary App ID로 `com.jhs851.jipbap`을 고른다. Register를 누른다.
+3. **Download**로 `.p8` 파일을 받는다. **한 번만 받을 수 있다.** 같은 화면의 **Key ID**(10자)를 적어 둔다.
+4. Membership 화면에서 **Team ID**(10자)를 적어 둔다.
+5. Vercel > Settings > Environment Variables > **Production**에 셋을 넣는다.
+   - `APPLE_TEAM_ID` = Team ID
+   - `APPLE_KEY_ID` = Key ID
+   - `APPLE_PRIVATE_KEY` = `.p8` 파일 내용 전체. 여러 줄 그대로 붙여 넣는다(`\n`으로 이어 붙여도 서버가 줄바꿈으로 바꾼다).
+   - 셋 다 Sensitive로 둔다. 채팅에 붙여 넣지 않는다.
+6. 새 배포 뒤 be가 운영 로그에서 "[계정 삭제] Apple 토큰 취소: 취소함"을 시험 계정으로 확인한다.
+7. `.p8` 파일은 저장소 밖 안전한 곳(암호 관리자)에 둔다. 잃으면 키를 새로 만들고 3~5를 다시 한다.
+
+### 6-5. 순서와 담당
+
+be(주소·교환·테스트) → fe(로그인 직후 코드 보내기, 새 빌드) → 심바(6-4) → be(운영 확인) → F3-11.

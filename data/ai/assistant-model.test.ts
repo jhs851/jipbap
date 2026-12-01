@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { UserId } from "../../domain/account.ts";
 import { AssistantModelError } from "../assistant/proposal.ts";
 
 // B2-19: 대화 입력의 Claude 호출 모양. 실제 API는 부르지 않는다 (SDK의 messages.create를 가짜로 바꾼다).
@@ -14,9 +15,13 @@ vi.mock("./claude.ts", async (importOriginal) => {
   };
 });
 
+const recordAiUsage = vi.hoisted(() => vi.fn());
+vi.mock("../ai-usage.ts", () => ({ recordAiUsage }));
+
 const { askClaudeAssistant } = await import("./assistant-model.ts");
 
 const REQUEST = {
+  userId: "user-x" as UserId,
   system: "지시문",
   tools: [
     {
@@ -31,6 +36,7 @@ const REQUEST = {
 
 afterEach(() => {
   create.mockReset();
+  recordAiUsage.mockReset();
   vi.unstubAllEnvs();
 });
 
@@ -76,6 +82,13 @@ describe("askClaudeAssistant", () => {
         },
       ],
     });
+    // B3-14 4번: 호출마다 그 사람의 사용량을 남긴다
+    expect(recordAiUsage).toHaveBeenCalledWith({
+      userId: "user-x",
+      kind: "assistant",
+      model: "claude-sonnet-5-5",
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
   });
 
   it("키가 없으면 부르지 않고 AssistantModelError다", async () => {
@@ -86,6 +99,7 @@ describe("askClaudeAssistant", () => {
       AssistantModelError,
     );
     expect(create).not.toHaveBeenCalled();
+    expect(recordAiUsage).not.toHaveBeenCalled();
   });
 
   it("AI 서비스 오류(SDK의 APIError)는 AssistantModelError로 바꾸고, 그 밖의 예외는 그대로 던진다", async () => {

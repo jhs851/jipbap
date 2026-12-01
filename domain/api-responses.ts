@@ -11,7 +11,6 @@
  */
 
 import type { AccountStatus, ApplicationError } from "./account.ts";
-import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
 import type {
   ApplyAssistantActionsResult,
   CreateAssistantProposalResult,
@@ -67,24 +66,35 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unsupported_media_type: 쓰기 요청인데 Content-Type이 application/json이 아님
  * - payload_too_large: 본문이 16 KB를 넘음
  * - unknown_endpoint: API 문서에 없는 주소
- * - ai_locked: AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (403, B2-16 2번)
- * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
+ * - ai_disabled: AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 (403, B3-13)
+ * - ai_consent_required: AI가 켜졌지만 지금 유효한 AI 첫 사용 동의가 없음 (403, B3-13)
+ * - too_many_attempts: 요청 한도를 넘음 (429). v2 AI 잠금 풀기에서 쓰던 이름을 확장 연결 코드 한도(B3-18)에 다시 쓴다
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
  * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
- *
- * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
+ * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
+ * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
+ * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
+ * - pairing_code_invalid: 확장 연결 코드가 없음·끝남(10분)·이미 씀 (400, B3-18)
+ * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 확장 연결 코드를 받으려 함 (403, B3-18)
+
  */
 export const API_LAYER_REJECTION_REASONS = [
   "invalid_input",
   "unsupported_media_type",
   "payload_too_large",
   "unknown_endpoint",
-  "ai_locked",
   "too_many_attempts",
   "unauthenticated",
   "application_incomplete",
   "pending_approval",
+  "not_admin",
+  "ai_disabled",
+  "ai_consent_required",
+  "password_change_required",
+  "no_password_login",
+  "pairing_code_invalid",
+  "auto_cart_disabled",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -308,43 +318,38 @@ export type ClearMealRatingResponse =
   | UnexpectedFailure;
 
 /**
- * `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). 틀린 코드는 200 wrong_code, 서버에 코드가 없으면 200 not_configured,
- * 시도 제한은 429 too_many_attempts.
- */
-export type UnlockAiResponse =
-  | Extract<
-      UnlockAiResult,
-      { ok: true } | { reason: "wrong_code" | "not_configured" }
-    >
-  | (ApiLayerRejection & { reason: "too_many_attempts" })
-  | WriteRequestRejection
-  | UnexpectedFailure;
-
-/** `GET /api/ai-lock/status` (B2-16, 9.1). Authorization: Bearer <unlockKey>를 보낸다. */
-export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
-
-/**
- * `POST /api/assistant/proposals` 문장 → 할 일 목록 (B2-19, 10.7). Authorization: Bearer <unlockKey>를 보낸다.
- * 저장하지 않는다. 잠금을 풀지 않았으면 403 ai_locked, 본문 모양이 틀리면 400 invalid_input (AI를 부르지 않는다).
+ * `POST /api/assistant/proposals` 문장 → 할 일 목록 (B2-19, 10.7).
+ * 저장하지 않는다. AI가 꺼졌거나 동의가 없으면 403(AiAccessRejection), 본문 모양이 틀리면 400 invalid_input (AI를 부르지 않는다).
  */
 export type AssistantProposalResponse =
   | CreateAssistantProposalResult
-  | (ApiLayerRejection & { reason: "ai_locked" })
+  | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
 
 /**
- * `POST /api/assistant/proposals/apply` 할 일 목록 적용 (B2-21, 10.9). Authorization: Bearer <unlockKey>를 보낸다.
+ * `POST /api/assistant/proposals/apply` 할 일 목록 적용 (B2-21, 10.9).
  * AI를 부르지 않는다. 거절은 200 `rejected`(아무것도 저장 안 함), 본문 모양이 틀리면 400 invalid_input.
  */
 export type ApplyAssistantProposalResponse =
   | Exclude<ApplyAssistantActionsResult, { reason: "invalid_input" }>
-  | (ApiLayerRejection & { reason: "ai_locked" })
+  | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). */
-export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };
+/** AI를 부르는 API의 AI 입구 거절 (403, B3-13): AI 꺼짐, AI 동의 없음. */
+export type AiAccessRejection = ApiLayerRejection & {
+  reason: "ai_disabled" | "ai_consent_required";
+};
+
+/** `POST /api/me/ai-consent` (B3-13). 받는 버전이 아니면 400 invalid_input. */
+export type AgreeToAiConsentResponse =
+  | { ok: true }
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/me/ai-consent` (B3-13). */
+export type WithdrawAiConsentResponse = { ok: true } | UnexpectedFailure;
 
 /** `POST /api/recipes/nutrition-estimate` 재료로 계산 (B2-27, 5.3). */
 export type EstimateRecipeNutritionResponse =
@@ -383,7 +388,7 @@ export type LoginProvider = "email" | "apple" | "google";
 
 /**
  * `GET /api/me`의 내 상태 (v3 B3-03 5번, docs/api-v3.md 3.2). 세션만 있으면 상태와 상관없이 온다.
- * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더한다.
+ * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더했다.
  */
 export type MeView = {
   name: string;
@@ -392,8 +397,15 @@ export type MeView = {
   status: AccountStatus;
   role: "user" | "admin";
   aiEnabled: boolean;
+  /**
+   * AI 첫 사용 동의 (B3-13). required: 지금 유효한 동의가 없음(처음·거둠·문구가 바뀜). AI 켜짐과 따로 온다.
+   * version: 지금 서버가 보여 줄 문구 버전. 앱은 동의할 때 **자기가 보여 준 문구의 버전**을 보낸다(설계 7.1).
+   */
+  aiConsent: { required: boolean; version: string };
   autoCartEnabled: boolean;
   mustChangePassword: boolean;
+  /** 승인 대기 신청 수. 관리자(심바)에게만 온다 (B3-12 7번, 265행 ③). 다른 계정은 칸이 없다. */
+  pendingApplicants?: number;
 };
 
 export type MeSuccess = { ok: true; me: MeView };
@@ -419,8 +431,154 @@ export type SubmitApplicationResponse =
   | (ApiLayerRejection & {
       reason:
         | "unauthenticated"
+        | "password_change_required"
         | "invalid_input"
         | "unsupported_media_type"
         | "payload_too_large";
     })
+  | UnexpectedFailure;
+
+/** 관리자 주소의 공통 거절 (B3-12, docs/api-v3.md 2장). 로그인 검사 순서(설계 1.7)에서 걸린 하나만 온다. */
+export type AdminAccessRejection = ApiLayerRejection & {
+  reason:
+    | "unauthenticated"
+    | "application_incomplete"
+    | "pending_approval"
+    | "password_change_required"
+    | "not_admin";
+};
+
+/** 관리자 주소에서 없는 사용자 id, 또는 그 동작의 대상이 아닌 상태의 사용자 (200, v2 레시피 id와 같은 규칙). */
+export type AdminNotFound = { ok: false; reason: "not_found" };
+
+/** 승인을 기다리는 신청자 한 명 (B3-12 1번). provider는 처음 들어온 로그인 수단. */
+export type Applicant = {
+  userId: string;
+  name: string;
+  email: string;
+  provider: LoginProvider;
+  /** 신청 시각 (ISO 8601). */
+  appliedAt: string;
+};
+
+/** `GET /api/admin/applicants`: 승인 대기 신청자, 신청 시각 순 (B3-12 1번). */
+export type ApplicantsSuccess = ViewSuccess<readonly Applicant[]>;
+
+export type ApplicantsResponse =
+  | ApplicantsSuccess
+  | AdminAccessRejection
+  | UnexpectedFailure;
+
+/** `POST /api/admin/applicants/{userId}/approve`·`/reject` (B3-12 3~6번). 본문은 `{}`. */
+export type DecideApplicantResult = { ok: true } | AdminNotFound;
+
+export type DecideApplicantResponse =
+  | DecideApplicantResult
+  | AdminAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** 승인된 사용자 한 명 (B3-12 1번, 승인 화면). */
+export type ApprovedUser = {
+  userId: string;
+  name: string;
+  /** 승인 시각 (ISO 8601). 마이그레이션 B가 승인한 심바 계정은 B 배포 시각이다. */
+  approvedAt: string | null;
+  aiEnabled: boolean;
+  autoCartEnabled: boolean;
+  /** 이메일+비밀번호로 로그인할 수 있는가 (임시 비밀번호 단추를 보일지, B3-19). */
+  hasPassword: boolean;
+  /** 부른 관리자 자신의 줄인가 (자기 줄은 AI 끄기 없음, D3-02 7번). 이름이 같은 사람이 있어도 정확하다. */
+  isSelf: boolean;
+  /** 이번 달(한국 1일 00:00부터) AI 호출 수와 대략 금액(달러) (B3-14 5번). 호출이 없으면 0. */
+  aiThisMonth: { calls: number; approxUsd: number };
+};
+
+/** `GET /api/admin/users`: 승인된 사용자, 승인 시각 순. */
+export type ApprovedUsersSuccess = ViewSuccess<readonly ApprovedUser[]>;
+
+export type ApprovedUsersResponse =
+  | ApprovedUsersSuccess
+  | AdminAccessRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/admin/users/{userId}/features` 본문: 바꿀 칸만 보낸다. 둘 다 없으면 400 invalid_input. */
+export type SetUserFeaturesInput = {
+  aiEnabled?: boolean;
+  autoCartEnabled?: boolean;
+};
+
+/** 승인된 사용자가 아니면(없음·신청자) not_found. */
+export type SetUserFeaturesResult = { ok: true } | AdminNotFound;
+
+export type SetUserFeaturesResponse =
+  | SetUserFeaturesResult
+  | AdminAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/admin/users/{userId}/temporary-password` (B3-19). 본문은 `{}`.
+ * temporaryPassword(12자)는 이 응답에 한 번만 실린다. 서버는 원문을 남기지 않는다. 그 사람의 모든 세션이 끝난다.
+ * 승인된 사용자가 아니면 200 not_found. 비밀번호 없는 계정이면 400 no_password_login(API 층 거절).
+ */
+export type IssueTemporaryPasswordSuccess = {
+  ok: true;
+  temporaryPassword: string;
+};
+
+/** data 함수의 결과 (no_password_login은 주소가 400으로 바꾼다). */
+export type IssueTemporaryPasswordResult =
+  | IssueTemporaryPasswordSuccess
+  | AdminNotFound
+  | { ok: false; reason: "no_password_login" };
+
+export type IssueTemporaryPasswordResponse =
+  | IssueTemporaryPasswordSuccess
+  | AdminNotFound
+  | AdminAccessRejection
+  | (ApiLayerRejection & { reason: "no_password_login" })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/extension/pairing-code` (B3-18): 8자리 연결 코드와 끝나는 시각(ISO 8601, 10분 뒤). */
+export type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
+
+export type PairingCodeResponse =
+  | PairingCodeSuccess
+  | (ApiLayerRejection & {
+      reason:
+        | "unauthenticated"
+        | "password_change_required"
+        | "application_incomplete"
+        | "pending_approval"
+        | "auto_cart_disabled";
+    })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/extension/token` (B3-18): 확장 토큰과 끝나는 시각(ISO 8601, 90일 뒤. 쓸 때마다 밀린다). */
+export type ExtensionTokenSuccess = {
+  ok: true;
+  token: string;
+  expiresAt: string;
+};
+
+export type ExtensionTokenResponse =
+  | ExtensionTokenSuccess
+  | (ApiLayerRejection & {
+      reason: "pairing_code_invalid" | "too_many_attempts";
+    })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/me/apple-authorization` (B3-20): Apple refresh token을 저장했는가. 키가 없거나 교환이 실패하면 stored: false. */
+export type AppleAuthorizationSuccess = { ok: true; stored: boolean };
+
+export type AppleAuthorizationResponse =
+  | AppleAuthorizationSuccess
+  | (ApiLayerRejection & {
+      reason: "unauthenticated" | "password_change_required";
+    })
+  | WriteRequestRejection
   | UnexpectedFailure;

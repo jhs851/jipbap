@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type {
   AssistantProposal,
   CreateAssistantProposalResult,
@@ -83,7 +84,13 @@ async function propose(
 ): Promise<AssistantProposal> {
   const result: CreateAssistantProposalResult = await createAssistantProposal(
     { text: "문장", viewedWeek, selectedDay: null },
-    { db: test.db, today, askModel: model.askModel, seed: () => 3 },
+    {
+      userId: TEST_OWNER,
+      db: test.db,
+      today,
+      askModel: model.askModel,
+      seed: () => 3,
+    },
   );
   if (!result.ok || !("proposal" in result)) {
     throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
@@ -104,7 +111,9 @@ const empty = {
 };
 
 async function itemIds(weekStart: string, today: string) {
-  const view = await getShoppingListViewForApp(weekStart, test.db, { today });
+  const view = await getShoppingListViewForApp(TEST_OWNER, weekStart, test.db, {
+    today,
+  });
   return new Map(
     (view.list?.categories ?? []).flatMap((group) =>
       group.items.map((item) => [item.name, item.ingredientId] as const),
@@ -203,8 +212,11 @@ describe('B2-20 2번: "확정"', () => {
       after: "confirmed",
     });
     expect(
-      (await getWeekPlanView(NEXT_WEEK, test.db, { today: "2026-12-06" })).plan
-        ?.status,
+      (
+        await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, {
+          today: "2026-12-06",
+        })
+      ).plan?.status,
     ).toBe("draft");
   });
 

@@ -9,7 +9,7 @@
 | 누가 | 어떻게 | 비고 |
 |---|---|---|
 | 앱 | `Cookie: <Better Auth 세션 쿠키>` | Expo 플러그인이 SecureStore에 둔 값을 `authClient.getCookie()`로 꺼내 싣는다 |
-| 확장 | `Authorization: Bearer <확장 토큰>` | 확장이 쓰는 주소에서만 받는다: 장보기 목록, 재료별 쿠팡 상품, 오늘, 보여줄 주 |
+| 확장 | `Authorization: Bearer <확장 토큰>` | 확장이 쓰는 주소에서만 받는다: `GET /api/weeks/{weekStart}/shopping-list`, `PUT·DELETE /api/ingredients/{ingredientId}/coupang-product` (오늘·보여줄 주는 원래 세션 없이 열림). 토큰이 있으면 쿠키보다 토큰을 본다. 그 밖의 주소에 실으면 401 (B3-18, `runExtensionApi`) |
 | 예약 작업 | `Authorization: Bearer <CRON_SECRET>` | 지금 그대로 |
 
 세션 없이 열리는 주소는 `docs/v3-auth-design.md` 5장 목록뿐이다.
@@ -27,8 +27,10 @@
 | `email_in_use_other_method` (Apple·Google이 이메일을 "확인 안 됨"으로 줘서 잇지 못함) | `OAUTH_LINK_ERROR` (메시지 `account not linked`). 설계의 409에서 라이브러리 값으로 바꿈 (B3-05, 테스트로 확인) | 401 |
 | (Apple·Google 토큰이 위조·만료·다른 앱 것) | `INVALID_TOKEN` | 401 |
 | `provider_unavailable` (서버에 그 수단의 키 설정 없음) | `PROVIDER_UNAVAILABLE` (우리 훅이 만듦) | 503 |
-| (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-19에서) | 400 |
-| (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-15에서). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
+| (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (B3-19 테스트로 확인) | 400 |
+| `temporary_password_expired` (이메일 로그인) | `TEMPORARY_PASSWORD_EXPIRED` (우리 훅이 만듦, B3-19). 비밀번호를 맞히기 전에 거절하므로 틀린 비밀번호여도 이 코드다 | 401 |
+| (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (B3-15 테스트로 확인). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
+| `reauthentication_required` (계정 삭제) | `REAUTHENTICATION_REQUIRED` (우리 훅이 만듦, B3-15). 비밀번호 계정인데 본문에 비밀번호가 없음, 또는 비밀번호 없는 계정인데 세션이 10분보다 오래됨 | 403 |
 | `too_many_attempts` (로그인·신청 요청 한도, B3-16) | 없음 (본문은 `{ message }`뿐). **HTTP 429로 가른다.** 남은 초는 `X-Retry-After` 머리글 | 429 |
 | `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
 
@@ -36,7 +38,7 @@
 
 | 코드 | HTTP | 언제 | 앱이 할 일 |
 |---|---|---|---|
-| `unauthenticated` | 401 | 세션·확장 토큰이 없음, 망가짐, 끝남(로그아웃·90일·삭제·재설정). **전환 뒤 모드에서만** 온다. 전환 전 모드(마이그레이션 B 전)에서는 세션 없는 요청을 v2처럼 처리한다 (B3-02, 구현됨) | 로그인 화면 |
+| `unauthenticated` | 401 | 세션·확장 토큰이 없음, 망가짐, 끝남(로그아웃·90일·삭제·재설정). 마이그레이션 B 전 운영 코드(main)는 **전환 뒤 모드에서만** 보내고 전환 전에는 세션 없는 요청을 v2처럼 처리한다 (B3-02). **B 뒤 코드(`v3/after-b`, B3-09)는 모드와 상관없이 늘 보낸다** (legacy 길 없음) | 로그인 화면 |
 | `invalid_credentials` | 401 | 이메일 또는 비밀번호가 틀림(어느 쪽인지 말하지 않음). 라이브러리 주소에서는 `INVALID_EMAIL_OR_PASSWORD` | "이메일 또는 비밀번호가 맞지 않아요" |
 | `temporary_password_expired` | 401 | 임시 비밀번호가 24시간을 넘김 | "심바에게 다시 받으세요" |
 | `too_many_attempts` | 429 | 로그인·신청·연결 코드 요청 한도(B3-16). v2의 같은 이름을 다시 씀. `Retry-After` 머리글 | 기다리라는 안내 |
@@ -45,17 +47,17 @@
 | `application_invalid` | 400 | 신청서 항목 오류. `errors`: `name`(`required`, `too_long` — 30자 초과), `age14`(`required`), `terms`(`required`, `outdated_version`) | 칸마다 문구 |
 | `application_incomplete` | 403 | Apple·Google로 들어왔지만 신청서를 아직 안 냄 | 신청서 화면 |
 | `pending_approval` | 403 | 신청자(승인 대기) | 승인 대기 화면 |
-| `password_change_required` | 403 | 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 | 새 비밀번호 화면 |
+| `password_change_required` | 403 | 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함. `GET /api/me`와 `/api/auth/change-password` 말고 모든 주소(관리자·신청서 주소 포함, B3-19 구현됨). 바꾸면 두 칸이 비고 그 세션 말고는 모두 끊긴다 | 새 비밀번호 화면 |
 | `not_admin` | 403 | 관리자 주소를 심바가 아닌 계정이 부름 | (앱은 이 주소를 심바에게만 보임) |
 | `ai_disabled` | 403 | AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 | AI 꺼짐 안내 |
 | `ai_consent_required` | 403 | AI가 켜졌지만 지금 문구 버전의 첫 사용 동의가 없음 | 동의 화면 |
 | `auto_cart_disabled` | 403 | 자동 담기용 확장 요청인데 그 사용자의 자동 담기가 꺼짐 | 확장이 "모두 담기"를 숨김 |
-| `reauthentication_required` | 403 | 계정 삭제인데 비밀번호도, 10분 안의 다시 로그인도 없음 | 비밀번호 입력 또는 다시 로그인 |
+| `reauthentication_required` | 403 | 계정 삭제인데 본인 확인이 없음(비밀번호 계정은 비밀번호, 소셜 계정은 10분 안 다시 로그인). 라이브러리 주소라 본문은 `{ code: "REAUTHENTICATION_REQUIRED" }` | 비밀번호 입력 또는 다시 로그인 |
 | `no_password_login` | 400 | Apple·Google로만 가입한 계정에 임시 비밀번호를 만들려 함 | (단추를 숨김) |
 | `pairing_code_invalid` | 400 | 확장 연결 코드가 없음·만료(10분)·이미 씀 | "앱에서 새 코드를 받으세요" |
 | `provider_unavailable` | 503 | 서버에 Apple·Google 키 설정이 없음(그 수단만 실패) | 다른 수단 안내 |
 
-없애는 코드: `ai_locked`(B3-13). 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
+없애는 코드: `ai_locked`(B3-13). **B3-13 구현 뒤 서버는 보내지 않는다.** AI 주소(대화 입력·할 일 적용)는 `ai_disabled`·`ai_consent_required`다. 타입(`domain/api-responses.ts`의 `ai_locked`·잠금 응답 타입, `domain/ai-lock.ts`)은 앱의 잠금 코드를 걷어낸 뒤(main b5079ff) 지웠다. 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
 
 검사 순서는 `docs/v3-auth-design.md` 1.7이다: 로그인 → 비밀번호 바꾸기 → 신청서 → 승인 대기 → 관리자 → AI. 앞에서 걸린 코드 하나만 온다.
 
@@ -73,29 +75,33 @@
 | 세션 보기 | `GET /api/auth/get-session` | 있음 | 앱은 보통 `GET /api/me`(3.2)를 쓴다 |
 | 로그아웃 (이 기기) | `POST /api/auth/sign-out` | 있음 | 이 기기 세션만 끝난다 |
 | 비밀번호 바꾸기 | `POST /api/auth/change-password` `{ currentPassword, newPassword, revokeOtherSessions: true }` | 있음 | 임시 비밀번호 상태를 푸는 유일한 길 |
-| 계정 삭제 (본인, 신청 취소 포함) | `POST /api/auth/delete-user` `{ password? }` | 있음 | 비밀번호 또는 10분 안 다시 로그인(설계 6장). 성공하면 그 사람의 모든 데이터가 지워진다 |
+| 계정 삭제 (본인, 신청 취소 포함) | `POST /api/auth/delete-user` `{ password? }` | 있음 | 비밀번호가 있는 계정은 `password` 필수, 비밀번호 없는 계정(Apple·Google)은 10분 안 다시 로그인(설계 6장). 성공하면 200 `{ success: true, message: "User deleted" }`, 세션 쿠키가 지워지고 그 사람의 모든 데이터가 한 트랜잭션으로 지워진다. 심바 계정도 지워진다 (B3-15, 구현됨) |
 
 ### 3.2 우리 주소
 
 | 주소 | 세션·상태 | 본문 → 결과 |
 |---|---|---|
-| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **B3-03 구현**: `aiConsent`(B3-13)와 `pendingApplicants`(B3-12) 밖의 칸이 온다. 타입은 `domain/api-responses.ts`의 `MeView` |
+| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **구현됨** (B3-03·12·13). `aiConsent.required`는 지금 유효한 동의가 없음(AI 켜짐과 따로 옴), `aiConsent.version`은 지금 서버가 보여 줄 문구 버전이다. 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
 | `POST /api/me/application` | 세션만(상태 무관) | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 400 `application_invalid`. 이미 낸 사람(대기·승인)은 200 `{ ok: false, reason: "already_applied" }`이고 아무것도 바꾸지 않는다 (B3-03, 구현됨) |
-| `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. 지금 버전이 아니면 400 `invalid_input` |
-| `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`) |
-| `GET /api/admin/applicants` | 관리자 | → 신청자 목록(신청 시각 순): `{ userId, name, email, provider, appliedAt }` |
-| `POST /api/admin/applicants/{userId}/approve` | 관리자 | → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경이 한 트랜잭션. 이미 승인됐으면 아무것도 안 하고 `{ ok: true }` |
-| `POST /api/admin/applicants/{userId}/reject` | 관리자 | → `{ ok: true }`. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능), 소셜이면 토큰 취소 |
-| `GET /api/admin/users` | 관리자 | → 승인된 사용자 목록: `{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }` (이번 달 = 한국 1일 00:00부터) |
-| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 다음 요청부터 바로 적용 |
-| `POST /api/admin/users/{userId}/temporary-password` | 관리자 | → `{ ok: true, temporaryPassword }` (한 번만). 그 사람의 세션·확장 토큰이 모두 끝난다. 비밀번호 없는 계정이면 `no_password_login` |
-| `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | → `{ ok: true, code, expiresAt }` (8자리, 10분) |
-| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }`. 실패는 `pairing_code_invalid`·`too_many_attempts` |
-| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃) |
+| `POST /api/me/apple-authorization` | 세션만(상태 무관, 임시 비밀번호 상태면 403 `password_change_required`) | `{ code }`(Apple 로그인 직후의 authorization code, 1~2048자) → `{ ok: true, stored }`. 서버가 Apple에서 refresh token으로 바꿔 그 사람의 apple 로그인 수단에 저장하고, 계정 삭제 때 그 값으로 Apple 토큰을 취소한다. 키가 없거나 교환이 실패하면 200 `stored: false`(로그인을 막지 않음, 앱은 결과와 상관없이 진행). Apple로 이어지지 않은 계정도 `stored: false`. 코드 모양이 틀리면 400 `invalid_input`. 타입 `AppleAuthorizationResponse` (B3-20, 구현됨) |
+| `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. `version`은 **앱이 보여 준 문구의 버전**(설계 7.1). 받는 버전(`domain/ai-consent.ts`의 `AI_CONSENT_VERSIONS`)이 아니면 400 `invalid_input`. 같은 버전의 유효한 동의가 있으면 줄을 더하지 않는다. AI 켜짐과 상관없이 받는다 (B3-13, 구현됨) |
+| `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`. 기록은 지우지 않고 거둔 시각을 적는다. 다시 동의할 수 있다) (B3-13, 구현됨) |
+| `GET /api/admin/applicants` | 관리자 | → `{ ok: true, view: [{ userId, name, email, provider, appliedAt }] }`. 승인 대기만, 신청 시각 순. `provider`는 처음 붙은 로그인 수단 (B3-12, 구현됨) |
+| `POST /api/admin/applicants/{userId}/approve` | 관리자 | `{}` → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경(승인됨·AI 꺼짐·자동 담기 꺼짐)이 한 트랜잭션(사용자 줄 `for update`). 이미 승인됐으면 아무것도 안 하고 `{ ok: true }`. 없는 id·신청서 전은 `not_found` (B3-12, 구현됨) |
+| `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 계정 삭제와 같은 함수라 소셜 토큰 취소·지운 번호 기록을 한다 (B3-15) |
+| `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, isSelf, aiThisMonth: { calls, approxUsd } }] }`. `isSelf`는 부른 관리자 자신의 줄만 true (fe 요청) 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
+| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. `autoCartEnabled: false`면 그 사람의 확장 연결 코드·토큰도 지운다(B3-18, 결정 ④). 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
+| `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션·확장 토큰이 모두 끝나고 `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |
+| `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | `{}` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 새로 받으면 앞 코드는 끝남). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. 타입 `PairingCodeResponse` (B3-18, 구현됨) |
+| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·자동 담기 꺼짐), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, 구현됨) |
+| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
 
-- 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다.
+- 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
+- 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
+- `GET /api/me`의 `pendingApplicants`는 관리자에게만 있고, 다른 계정에는 칸이 없다 (B3-12 구현됨).
+- AI 사용량 (B3-14 구현됨): 대화 입력·레시피 초안·일요일 판정의 Claude 호출마다 `ai_usage`에 한 줄(`data/ai-usage.ts`의 `recordAiUsage`). 기록이 실패해도 요청은 실패하지 않는다. 앱 안의 전체 월 비용 경보는 두지 않는다(심바 결정, Console 알림 사용, README 9-5).
 - 내보내기 주소는 없다(Q-T3-2 C). 심바는 AI·자동 담기를 끄는 것으로 대신한다.
-- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지운다.
+- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지웠다. 옛 빌드가 부르면 없는 주소의 404 `unknown_endpoint`다(B 뒤라 다른 주소는 어차피 401). `ai_unlock_failures` 표는 `0025`가 지운다. 타입 `domain/ai-lock.ts`·`ai_locked`는 지웠다(앱 잠금 코드를 걷어낸 뒤).
 
 ### 3.3 예
 
@@ -112,3 +118,70 @@ GET /api/weeks/2026-12-07/plan          (위 사용자)
 POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 → 403 { "ok": false, "reason": "ai_disabled" }
 ```
+
+## 4. 사용자별 데이터 (B3-09 식단, B3-10 레시피·재료, B3-11 설정·기억·AI, `v3/after-b`)
+
+마이그레이션 B 뒤 코드다. 심바가 가입해 B가 운영에 나가기 전까지 `v3/after-b` 브랜치에만 있다. **앱이 보내는 요청과 받는 응답의 모양은 v2와 같다.** 바뀐 것은 "누구의 데이터인가"뿐이다.
+
+### 4.1 앱이 알아야 할 것
+
+- 모든 앱용 API(설계 5장의 세션 없는 주소 말고)는 세션이 있어야 한다. 세션이 없으면 늘 401 `unauthenticated`다 (B 전 운영의 "세션 없으면 v2처럼"은 없다).
+- 식단·칸·교체·외식/스킵·확정·평가·장보기·기억해 둔 일정, 레시피·재료·상시 재고·쿠팡 상품, 설정(기준·탄수지방·싫어하는 재료·평가 알림)은 **로그인한 계정의 것만** 읽고 바꾼다. AI 대화 입력이 AI에게 보내는 문맥·도구 결과도 그 사람의 것뿐이다. 같은 월요일에 두 사람이 각자 식단을 가진다(주 하나에 식단 하나는 사람마다, `0020_weekly_plans_per_user`).
+- 다른 사람의 데이터를 가리키는 값(날짜·끼니, 레시피 번호, 재료 번호)을 보내도 **"없음"과 같은 응답**이다. 다른 사람의 데이터가 있다는 사실은 응답에서 알 수 없다. 새 거절 코드는 없다.
+
+| 주소 | 다른 사람의 것만 있을 때 | 같은 응답이 나오는 경우 |
+|---|---|---|
+| `GET /api/weeks/{weekStart}/plan` | `view.plan: null` | 그 주에 식단이 없음 |
+| `POST …/plan/confirm` | 200 `no_plan` | 그 주에 식단이 없음 |
+| `POST …/plan/regenerate` | 자기 식단을 새로 만든다. 다른 사람의 식단·기억은 쓰지 않는다 | — |
+| `PUT /api/meals/{date}/{slot}/recipe`, `PUT·DELETE …/out`, `PUT·DELETE …/rating` | 200 `no_plan` | 그 날짜에 식단이 없음 |
+| `PUT …/recipe` (자기 식단에 다른 사람의 레시피 번호) | 200 `not_a_candidate` | 교체 후보가 아닌 레시피 |
+| `GET /api/weeks/{weekStart}/shopping-list` | `view.list: null` | 확정된 식단이 없음 |
+| `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` (다른 사람의 재료 번호) | 200 `unknown_ingredient` (자기 확정 식단이 없으면 `no_confirmed_plan`) | 없는 재료 번호 |
+| `GET /api/weeks/{weekStart}/remembered-meals`, `GET /api/remembered-meals` | 빈 목록 | 기억이 없음 |
+| `DELETE /api/remembered-meals/{date}/{slot}` | 200 `{ ok: true }`, 다른 사람의 기억은 그대로 | 없던 끼니 |
+| `GET /api/recipes`, `GET /api/ingredients`, `GET /api/staples` | 자기 레시피·재료만 온다 | — |
+| `GET·PUT /api/recipes/{recipeId}`, `PUT …/active` (다른 사람의 레시피 번호) | 200 `not_found` | 없는 레시피 번호 |
+| `POST /api/recipes`, `PUT /api/recipes/{recipeId}`, `POST /api/recipes/nutrition-estimate` (재료 줄에 다른 사람의 재료 번호) | 200 `invalid_input`, 그 줄 `unknown_ingredient` | 없는 재료 번호 |
+| `PUT /api/staples/{ingredientId}`, `PUT·DELETE /api/ingredients/{ingredientId}/coupang-product` (다른 사람의 재료 번호) | 200 `unknown_ingredient` | 없는 재료 번호 |
+| `POST /api/recipes`의 `Idempotency-Key` | 다른 사람이 같은 키를 보냈어도 새 요청이다(각자 레시피가 생김) | — |
+| `GET·PUT /api/settings`, `PUT /api/settings/nutrition-extra·disliked-ingredients·rating-reminders` | 자기 설정 한 줄만 읽고 바꾼다 | — |
+
+- 같은 이름의 재료(예: "양파")를 사람마다 따로 가진다. 한 사람이 상시 재고·쿠팡 검색어·저장한 상품을 바꿔도 다른 사람의 것은 그대로다.
+
+자동 테스트: `app/api/mixing-plan.b3-09.test.ts`(식단 쪽), `app/api/mixing-recipes.b3-10.test.ts`(레시피·재료 쪽), `app/api/mixing-settings.b3-11.test.ts`(설정·기억), `data/assistant/mixing-context.b3-11.test.ts`(AI에게 보내는 내용). 두 계정 X·Y, 위 표의 주소마다.
+
+### 4.2 서버 안 (be 다음 사람용)
+
+- **입구**: `data/access.ts`의 `resolveApiAccess`는 `{ ok: true, userId }` 또는 거절이다. `runApi(request, work)`·`runAiApi`의 `work`는 `userId: UserId`를 받는다.
+- **data 함수**: 첫 인자가 `userId: UserId`다. 예: `getWeekPlanView(userId, weekStart, db?, { today })`, `saveMealSwap(userId, input, db?, { today })`, `createSundayDraft(userId, deps, db?, overrides)`, `getRecipeListView(userId, db?)`, `updateRecipe(userId, input, db?)`, `setStapleIngredient(userId, input, db?)`, `saveCoupangProduct(userId, input, db?)`. AI의 설정 줄은 `runSettingsAction(tx, userId, action)`·`loadSettingsState(tx, userId, action)`, 레시피 초안은 `createRecipeDraft(source, { userId, … })`다. 트랜잭션을 받는 내부 함수(`data/week-store.ts`, `loadShoppingIngredients` 등)는 `(tx, userId, …)` 순서다.
+- **거르는 법**: 주인 칸이 있는 표(`weekly_plans`, `recipes`, `ingredients`, `remembered_meals`, `recipe_idempotency_keys`)는 `user_id` 조건, 자식 표는 부모를 거친다(`plan_items`·`shopping_checks`·`meal_ratings` → 식단, `recipe_ingredients` → 레시피, `ingredient_coupang_products` → 재료). 칸에 넣는 레시피가 그 사람의 것인지 `replaceWeekItems`·`setMealRecipe`가 한 번 더 본다(어긋나면 예외).
+- **레시피에 넣는 재료**: `parseRecipeInput`에 그 사람의 재료 목록만 넘긴다. 그래서 다른 사람의 재료 번호는 없는 번호와 같은 `unknown_ingredient` 줄 오류다. 줄의 쿠팡 검색어를 고치는 UPDATE에도 주인 조건을 한 번 더 건다.
+- **키에 주인을 넣은 표** (`0021_owner_keys`): `settings`는 `user_id`가 기본 키(예전 `id = 1` 칸과 한 줄 검사는 지움), `remembered_meals`는 `(user_id, date, slot)`, `recipe_idempotency_keys`는 `(user_id, key)`. 세 표의 `user_id`는 not null이다. 24시간 지난 중복 방지 키 지우기는 사람과 상관없이 한다(값을 돌려주지 않는 정리라 섞임이 아니다).
+- **설정**: `getSettings(userId, db?)`, `getSettingsView(userId, db?)`, `saveSettings(userId, input, db?)` 등. 그 사람의 설정 줄이 없으면 던진다(500). 승인된 계정은 승인 때 기본값 한 줄을 받는다(B3-12). 그 전에는 테스트 준비물이 넣는다(`copyRecipesTo`, `insertDefaultSettings`).
+- **시드**: `db/seed/seed-database.ts`의 `seedUserDefaults(db, userId)`가 그 사람의 재료·레시피·설정을 넣는다(없는 것만). 공용 시드 단계 `seedDatabase(db)`는 주인 없는 줄을 넣지 않고 늘 "건너뜀"이다(설계 2장 시드 줄).
+- **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, userLockKeyOf(user_id))`다(FNV-1a 32비트, `data/week-store.ts`). 레시피 쓰기도 `(7002, userLockKeyOf(user_id))`로 사람마다다. 다른 사람의 쓰기는 기다리지 않는다.
+- **일요일 초안 예약 작업** (B3-17): `findSundayDraftUsers()`는 승인된 사용자 전원 `{ userId, aiJudgeAllowed }[]`다. 사람마다 `createSundayDraft`를 부르고, AI 판정기는 키가 있고 `aiJudgeAllowed`(AI 켜짐 + `hasCurrentAiConsent`, B3-13부터 `consent_records`의 유효한 동의)일 때만 넘긴다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 몇 명까지 되는지 어림은 설계 4.1.
+- **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료·설정 읽기·쓰기(문맥의 레시피 목록·상시 재고·설정, 읽기 도구, 만드는 법 답, 설정 줄, 레시피 초안의 기존 재료·같은 이름 레시피·싫어하는 재료)는 그 사람의 것만 쓴다.
+- **테스트 준비물**: `createSeededDatabase()`는 시드를 `TEST_OWNER`(db/testing/test-owner.ts)의 것으로 채우고 전환 뒤 모드로 둔다. 앱용 API 테스트(`setUpRouteTestDatabase`)는 로그인 라이브러리로 승인된 계정을 만들고(`test.userId`) 그 세션 쿠키를 `apiRequest`·`jsonRequest`가 저절로 싣는다. `new Request`를 직접 만드는 테스트는 머리글을 `withTestSession(...)`으로 감싼다. 둘째 계정은 `test.signUpApprovedUser(email)`, 그 사람의 레시피는 `test.copyRecipesTo(userId, " (Y)")`.
+
+### 4.3 C(B3-08) 뒤
+
+- 사용자별 표 여섯의 `user_id`는 not null이다. 재료 이름은 사람마다 고유(`(user_id, name)`)라 X와 Y가 같은 이름("양파")을 따로 가진다. 같은 사람 안에서는 지금처럼 `name_taken`이다.
+- 둘째 사용자는 승인 API(B3-12)부터 생긴다. 승인 때 기본 레시피·재료·설정을 `seedUserDefaults`로 넣는다.
+
+### 4.4 E2E 계정 (fe·qa용, 개발 전용)
+
+E2E용 로컬 DB(`pnpm e2e:db`, 이 PC 안 메모리 DB)는 B 뒤 운영처럼 **전환 뒤 모드**다. 세션 없는 앱 요청은 401이므로, 앱 Maestro·확장 E2E·qa는 아래 계정으로 로그인한다.
+
+| 항목 | 값 |
+|---|---|
+| 이메일 | `e2e@example.com` |
+| 비밀번호 | `e2e-dev-password-1234` |
+| 상태 | 승인됨·관리자·AI 켜짐·자동 담기 켜짐 (B가 심바 계정에 하는 것과 같음) |
+| 데이터 | 그 계정의 시드: 재료 23개, 레시피 19개(id 1~19), 설정 기본값. 식단 0개 |
+
+- **개발 전용 값이고 운영 비밀이 아니다.** 운영·개발 Supabase에는 이 계정을 만들지 않는다. 값은 `db/e2e/account.ts` 한 곳에 있다.
+- `pnpm e2e:db`(띄울 때)와 `pnpm e2e:db:reset`·`resetE2eDatabase()`(초기화)가 표를 비우고, 로그인 라이브러리의 이메일 가입으로 이 계정을 다시 만든다(비밀번호 해시 때문에 줄을 직접 넣지 않는다). 초기화하면 계정 id가 바뀌고 이전 세션은 사라진다. 앱은 초기화 뒤 다시 로그인한다.
+- 준비 함수 `insertE2eWeekPlan`·`updateE2eSettings`는 이 계정의 데이터를 바꾼다. 표에 바로 넣는 준비(예: `e2e/app-prepare/f2-46.ts`의 기억해 둔 일정)는 `resetE2eDatabase()`가 돌려주는 `userId`를 쓴다.
+- **fe 할 일 (다음 묶음)**: Maestro 흐름 맨 앞에 로그인 단계를 넣어야 한다(지금 흐름은 로그인 없이 시작한다). 쿠팡 확장 E2E도 확장 토큰(B3-18) 전까지는 세션이 필요한 주소에서 401을 받는다.

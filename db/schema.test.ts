@@ -14,6 +14,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
+import { insertApprovedUser, TEST_OWNER } from "./testing/test-owner.ts";
 
 // 운영과 같은 마이그레이션 파일을 메모리 DB(PGlite)에 적용하고 검사한다.
 // 테스트끼리 영향을 주지 않도록 테스트마다 다른 이름과 다른 주를 쓴다.
@@ -21,6 +22,7 @@ let test: TestDatabase;
 
 beforeAll(async () => {
   test = await createTestDatabase();
+  await insertApprovedUser(test.db, TEST_OWNER);
 });
 
 afterAll(async () => {
@@ -31,6 +33,7 @@ async function insertRecipe(name: string) {
   const [row] = await test.db
     .insert(recipes)
     .values({
+      userId: TEST_OWNER,
       name,
       slot: "lunch",
       mainProtein: "beef",
@@ -45,16 +48,22 @@ async function insertRecipe(name: string) {
 async function insertIngredient(name: string) {
   const [row] = await test.db
     .insert(ingredients)
-    .values({ name, category: "protein", unit: "g", coupangQuery: name })
+    .values({
+      userId: TEST_OWNER,
+      name,
+      category: "protein",
+      unit: "g",
+      coupangQuery: name,
+    })
     .returning();
   if (row === undefined) throw new Error("재료를 넣지 못했다");
   return row;
 }
 
-async function insertPlan(weekStart: string) {
+async function insertPlan(weekStart: string, userId: string = TEST_OWNER) {
   const [row] = await test.db
     .insert(weeklyPlans)
-    .values({ weekStart })
+    .values({ weekStart, userId })
     .returning();
   if (row === undefined) throw new Error("식단을 넣지 못했다");
   return row;
@@ -179,7 +188,40 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     ],
     rate_limit: ["id", "key", "count", "last_request"],
     app_state: ["id", "multi_user_since"],
-    ai_unlock_failures: ["id", "failed_at"],
+    // AI 호출 기록 (B3-14)
+    ai_usage: [
+      "id",
+      "user_id",
+      "called_at",
+      "kind",
+      "model",
+      "input_tokens",
+      "output_tokens",
+      "cache_write_tokens",
+      "cache_read_tokens",
+      "approx_usd",
+    ],
+    // 지운 계정 번호 (B3-15): 번호와 시각만, 이메일·이름 없음
+    deleted_accounts: ["user_id", "deleted_at"],
+    // 확장 연결 코드·토큰 (B3-18): 해시만
+    extension_tokens: [
+      "id",
+      "user_id",
+      "kind",
+      "token_hash",
+      "created_at",
+      "expires_at",
+      "last_used_at",
+    ],
+    // AI 첫 사용 동의 기록 (B3-13)
+    consent_records: [
+      "id",
+      "user_id",
+      "kind",
+      "version",
+      "agreed_at",
+      "withdrawn_at",
+    ],
     recipe_idempotency_keys: ["key", "user_id", "recipe_id", "created_at"],
     ingredient_coupang_products: [
       "ingredient_id",
@@ -228,7 +270,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     },
   );
 
-  it("SPEC 7장에 없는 컬럼은 settings.id(설정을 한 줄로 고정하는 키)와 v2가 더한 컬럼뿐이다", async () => {
+  it("SPEC 7장에 없는 컬럼은 v2·v3가 더한 컬럼뿐이다 (v3 B3-11에서 settings.id를 지우고 user_id가 키)", async () => {
     const result = await test.db.execute<{ name: string }>(
       sql`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`,
     );
@@ -239,7 +281,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       .map((row) => row.name)
       .filter((name) => !specNames.includes(name));
 
-    expect(extra.sort()).toEqual(["settings.id", ...V2_COLUMNS].sort());
+    expect(extra.sort()).toEqual([...V2_COLUMNS].sort());
   });
 });
 
@@ -247,6 +289,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("recipes.slot은 lunch, dinner, snack을 받는다", async () => {
     await test.db.insert(recipes).values([
       {
+        userId: TEST_OWNER,
         name: "값-점심",
         slot: "lunch",
         mainProtein: "beef",
@@ -254,6 +297,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
         proteinG: 0,
       },
       {
+        userId: TEST_OWNER,
         name: "값-저녁",
         slot: "dinner",
         mainProtein: "pork",
@@ -261,6 +305,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
         proteinG: 0,
       },
       {
+        userId: TEST_OWNER,
         name: "값-간식",
         slot: "snack",
         mainProtein: null,
@@ -273,7 +318,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("recipes.slot에 다른 값(breakfast)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('아침', 'breakfast', 'beef', 500, 30)`,
+        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '아침', 'breakfast', 'beef', 500, 30)`,
       ),
       "recipes_slot_check",
     );
@@ -312,7 +357,11 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
     const draft = await insertPlan("2026-01-19");
     const [confirmed] = await test.db
       .insert(weeklyPlans)
-      .values({ weekStart: "2026-01-26", status: "confirmed" })
+      .values({
+        userId: TEST_OWNER,
+        weekStart: "2026-01-26",
+        status: "confirmed",
+      })
       .returning();
 
     expect(draft.status).toBe("draft");
@@ -322,7 +371,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("weekly_plans.status에 다른 값(done)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into weekly_plans (week_start, status) values ('2026-02-02', 'done')`,
+        sql`insert into weekly_plans (user_id, week_start, status) values (${TEST_OWNER}, '2026-02-02', 'done')`,
       ),
       "weekly_plans_status_check",
     );
@@ -340,13 +389,15 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   });
 });
 
-describe("B-02 3번: 같은 week_start로 weekly_plans를 두 개 만들 수 없다", () => {
+describe("B-02 3번 (v3 B3-09 2번): 한 사용자가 같은 week_start로 weekly_plans를 두 개 만들 수 없다", () => {
   it("두 번째 삽입이 거절되고 그 주의 식단은 하나로 남는다", async () => {
     await insertPlan("2026-11-30");
 
     await expectRejectedBy(
-      test.db.insert(weeklyPlans).values({ weekStart: "2026-11-30" }),
-      "weekly_plans_week_start_unique",
+      test.db
+        .insert(weeklyPlans)
+        .values({ weekStart: "2026-11-30", userId: TEST_OWNER }),
+      "weekly_plans_user_week_start_unique",
     );
     const rows = await test.db
       .select()
@@ -358,6 +409,20 @@ describe("B-02 3번: 같은 week_start로 weekly_plans를 두 개 만들 수 없
   it("다른 주는 함께 저장된다", async () => {
     await insertPlan("2026-12-07");
     await insertPlan("2026-12-14");
+  });
+
+  it("다른 사용자는 같은 주에 자기 식단을 가진다", async () => {
+    await insertApprovedUser(test.db, "schema-other" as typeof TEST_OWNER);
+    await insertPlan("2026-12-21");
+    await insertPlan("2026-12-21", "schema-other");
+    const rows = await test.db
+      .select()
+      .from(weeklyPlans)
+      .where(eq(weeklyPlans.weekStart, "2026-12-21"));
+    expect(rows.map((row) => row.userId).sort()).toEqual([
+      "schema-other",
+      TEST_OWNER,
+    ]);
   });
 });
 
@@ -429,9 +494,13 @@ describe("B-02 7번: 재료의 단위", () => {
     "단위 %s를 저장하고 그대로 읽는다",
     async (unit) => {
       const name = `단위-${unit}`;
-      await test.db
-        .insert(ingredients)
-        .values({ name, category: "protein", unit, coupangQuery: name });
+      await test.db.insert(ingredients).values({
+        userId: TEST_OWNER,
+        name,
+        category: "protein",
+        unit,
+        coupangQuery: name,
+      });
 
       const [row] = await test.db
         .select()
@@ -444,7 +513,7 @@ describe("B-02 7번: 재료의 단위", () => {
   it("목록에 없는 단위(kg)는 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into ingredients (name, category, unit, coupang_query) values ('단위-kg', 'protein', 'kg', '단위-kg')`,
+        sql`insert into ingredients (user_id, name, category, unit, coupang_query) values (${TEST_OWNER}, '단위-kg', 'protein', 'kg', '단위-kg')`,
       ),
       "ingredients_unit_check",
     );
@@ -455,6 +524,7 @@ describe("B-02 7번: 재료의 단위", () => {
     const [garlic] = await test.db
       .insert(ingredients)
       .values({
+        userId: TEST_OWNER,
         name: "분량-마늘",
         category: "veg_seasoning",
         unit: "쪽",
@@ -464,6 +534,7 @@ describe("B-02 7번: 재료의 단위", () => {
     const [tofu] = await test.db
       .insert(ingredients)
       .values({
+        userId: TEST_OWNER,
         name: "분량-두부",
         category: "protein",
         unit: "모",
@@ -508,7 +579,9 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("week_start가 월요일이 아니면 거절된다", async () => {
     await expectRejectedBy(
       // 2026-12-02는 수요일이다.
-      test.db.insert(weeklyPlans).values({ weekStart: "2026-12-02" }),
+      test.db
+        .insert(weeklyPlans)
+        .values({ userId: TEST_OWNER, weekStart: "2026-12-02" }),
       "weekly_plans_week_start_is_monday_check",
     );
   });
@@ -529,18 +602,19 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
   });
 
-  it("같은 이름의 재료를 두 번 만들 수 없다", async () => {
+  it("한 사람은 같은 이름의 재료를 두 번 만들 수 없다 (v3 C: 고유 조건은 (user_id, name))", async () => {
     await insertIngredient("이름-중복");
 
     await expectRejectedBy(
       insertIngredient("이름-중복"),
-      "ingredients_name_unique",
+      "ingredients_user_name_unique",
     );
   });
 
   it("간식에 주 단백질을 넣거나, 점심·저녁에서 주 단백질을 비우면 거절된다 (Q2)", async () => {
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "분류-간식",
         slot: "snack",
         mainProtein: "beef",
@@ -551,6 +625,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "분류-저녁",
         slot: "dinner",
         mainProtein: null,
@@ -564,7 +639,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("주 단백질에 5개 분류 밖의 값(lamb)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('양고기', 'lunch', 'lamb', 500, 30)`,
+        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '양고기', 'lunch', 'lamb', 500, 30)`,
       ),
       "recipes_main_protein_check",
     );
@@ -573,6 +648,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("칼로리가 0 이하이거나 단백질이 음수면 거절된다", async () => {
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "숫자-칼로리",
         slot: "lunch",
         mainProtein: "beef",
@@ -583,6 +659,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "숫자-단백질",
         slot: "lunch",
         mainProtein: "beef",
@@ -595,6 +672,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
   it("단위가 없는 재료(분량을 정하지 않는 품목)는 상시 재고여야 한다 (N5)", async () => {
     await test.db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "단위없음-상시재고",
       category: "veg_seasoning",
       unit: null,
@@ -604,6 +682,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
     await expectRejectedBy(
       test.db.insert(ingredients).values({
+        userId: TEST_OWNER,
         name: "단위없음-일반",
         category: "veg_seasoning",
         unit: null,
@@ -648,6 +727,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
   it("구매 단위는 숫자 목록으로 저장된다 (계란 10구·15구)", async () => {
     await test.db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "묶음-계란",
       category: "protein",
       unit: "개",
@@ -726,7 +806,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
   });
 
-  it("설정은 한 줄뿐이고, 치팅 끼니에 간식은 저장되지 않는다 (Q11)", async () => {
+  it("설정은 사람마다 한 줄이고(주인 없는 줄은 없음), 치팅 끼니에 간식은 저장되지 않는다 (Q11, v3 B3-11)", async () => {
     const base = {
       dailyKcal: 1800,
       dailyProteinG: 165,
@@ -735,19 +815,24 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into settings (daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (1800, 165, 'sun', 'snack')`,
+        sql`insert into settings (user_id, daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (${TEST_OWNER}, 1800, 165, 'sun', 'snack')`,
       ),
       "settings_cheat_slot_check",
     );
-    await test.db.insert(settings).values({ ...base, cheatSlot: "lunch" });
+    await test.db
+      .insert(settings)
+      .values({ ...base, userId: TEST_OWNER, cheatSlot: "lunch" });
     await expectRejectedBy(
-      test.db.insert(settings).values({ ...base, cheatSlot: "dinner" }),
+      test.db
+        .insert(settings)
+        .values({ ...base, userId: TEST_OWNER, cheatSlot: "dinner" }),
       "settings_pkey",
     );
-    await expectRejectedBy(
-      test.db.insert(settings).values({ ...base, id: 2, cheatSlot: "dinner" }),
-      "settings_single_row_check",
-    );
+    await expect(
+      test.db.execute(
+        sql`insert into settings (daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (1800, 165, 'sun', 'lunch')`,
+      ),
+    ).rejects.toThrow();
     expect(await test.db.select().from(settings)).toHaveLength(1);
   });
 });

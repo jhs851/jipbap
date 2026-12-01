@@ -5,8 +5,8 @@ import {
   type TestDatabase,
 } from "../db/testing/test-database.ts";
 import { TERMS_VERSION } from "../domain/account.ts";
-import { APP_ORIGIN, type Auth, createAuth } from "./auth.ts";
 import { withOrigin } from "./auth-app-origin.ts";
+import { APP_ORIGIN, type Auth, createAuth } from "./auth-core.ts";
 import { nextClientIp } from "./testing/client-ip.ts";
 
 // 앱(Expo)의 쿠키 실린 POST가 Better Auth의 출처 검사를 지나는지 (fe가 찾은 빈틈, 2026-12-01).

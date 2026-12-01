@@ -86,12 +86,13 @@ async function cellsOf(weekStart: string) {
 
 /** 그 슬롯의 활성 레시피를 keep개만 남기고 비활성화한다. */
 async function leaveActive(slot: Slot, keep: number): Promise<void> {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   const active = (
     groups.find((group) => group.slot === slot)?.recipes ?? []
   ).filter((recipe) => recipe.isActive);
   for (const recipe of active.slice(keep)) {
     const result = await setRecipeActive(
+      test.userId,
       { recipeId: recipe.id, isActive: false },
       test.db,
     );
@@ -170,7 +171,7 @@ describe("B2-03 7번: 같은 주에 새로 짜기를 거의 동시에 두 번", 
   const SEED_B = 22;
 
   async function runWith(seed: number) {
-    const result = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+    const result = await regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
       today: TODAY,
       seed,
     });
@@ -186,8 +187,14 @@ describe("B2-03 7번: 같은 주에 새로 짜기를 거의 동시에 두 번", 
     expect(await runWith(SEED_A)).toEqual(planA);
 
     const [first, second] = await Promise.all([
-      regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: SEED_A }),
-      regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: SEED_B }),
+      regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: SEED_A,
+      }),
+      regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: SEED_B,
+      }),
     ]);
     expect(first.ok && second.ok).toBe(true);
 

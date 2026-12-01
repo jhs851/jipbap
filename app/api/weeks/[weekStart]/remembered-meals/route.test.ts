@@ -53,7 +53,9 @@ async function rememberTwo() {
     ["2026-12-11", "lunch", "skip"],
   ] as const) {
     expect(
-      await rememberMealOut({ date, slot, kind }, test.db, { today: SUNDAY }),
+      await rememberMealOut(test.userId, { date, slot, kind }, test.db, {
+        today: SUNDAY,
+      }),
     ).toEqual({ ok: true });
   }
 }

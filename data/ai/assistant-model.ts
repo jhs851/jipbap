@@ -8,10 +8,11 @@ import "server-only";
  * - 지시문과 도구 정의는 늘 같아서 프롬프트 캐시의 앞부분이 된다 (지시문 끝에 cache_control).
  * - 응답 내용(content)은 고치지 않고 다음 요청에 되돌려 보낸다 (생각 블록 포함).
  * - AI 서비스 오류와 키 없음은 AssistantModelError로 바꾼다 (화면은 "기존 화면으로 하세요" 문구, D2-12 2번).
- * - 로그에는 사용 토큰 수만 남긴다. 문장과 응답은 남기지 않는다.
+ * - 로그에는 사용 토큰 수만 남긴다. 문장과 응답은 남기지 않는다. 호출마다 그 사람의 AI 사용량을 남긴다 (B3-14, data/ai-usage.ts).
  * - 2026-11-30 기준 실제 호출로 확인하지 않았다 (밤사이 실제 호출 금지, 심바 결정). 아침에 로컬 개발용 키로 확인한다.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { recordAiUsage } from "../ai-usage.ts";
 import {
   type AskAssistantModel,
   AssistantModelError,
@@ -22,6 +23,7 @@ import { AI_MODEL, getClaudeClient, hasAiKey, logAiUsage } from "./claude.ts";
 const MAX_TOKENS = 16_000;
 
 export const askClaudeAssistant: AskAssistantModel = async ({
+  userId,
   system,
   tools,
   messages,
@@ -50,6 +52,12 @@ export const askClaudeAssistant: AskAssistantModel = async ({
     throw error;
   }
   logAiUsage("대화 입력", response.usage);
+  await recordAiUsage({
+    userId,
+    kind: "assistant",
+    model: AI_MODEL,
+    usage: response.usage,
+  });
   return {
     stopReason: response.stop_reason,
     content: response.content,

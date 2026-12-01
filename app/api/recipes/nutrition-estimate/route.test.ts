@@ -5,6 +5,7 @@ import type { RecipeFormIngredientsSuccess } from "../../../../domain/api-respon
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-27 재료로 계산 API. 실제 route.ts의 POST를 부른다 (docs/api-v2.md 7.1). 재료 id는 GET /api/ingredients로 찾는다.
@@ -72,7 +73,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
   });
 
   it("5번: 계산을 불러도 레시피와 재료가 바뀌지 않는다", async () => {
-    const recipes = await getRecipeListView(test.db);
+    const recipes = await getRecipeListView(test.userId, test.db);
     const ingredients = await (
       await GET_INGREDIENTS(apiRequest("GET", "/api/ingredients"))
     ).json();
@@ -87,7 +88,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
       },
     ]);
 
-    expect(await getRecipeListView(test.db)).toEqual(recipes);
+    expect(await getRecipeListView(test.userId, test.db)).toEqual(recipes);
     expect(
       await (
         await GET_INGREDIENTS(apiRequest("GET", "/api/ingredients"))
@@ -111,9 +112,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
     });
   });
 
-  it("6번: AI 잠금과 상관없이 부를 수 있다 (코드가 설정돼 있어도 값 없이 된다)", async () => {
-    vi.stubEnv("AI_LOCK_CODE", "test-code-abcdefghijklmnopqrstuvwx");
-
+  it("6번: AI 입구와 상관없이 부를 수 있다 (AI가 꺼진 사용자도 된다)", async () => {
     expect((await estimate([])).status).toBe(200);
   });
 
@@ -122,7 +121,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
       new Request("http://localhost/api/recipes/nutrition-estimate", {
         method: "POST",
         body: "{}",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 

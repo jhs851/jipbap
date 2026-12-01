@@ -107,6 +107,7 @@ describe("handleWakeRequest: 계정 정리 (B3-15 8번)", () => {
   it("깨우기 뒤 정리를 부르고, 로그에는 개수만 남긴다", async () => {
     const housekeep = vi.fn(async () => ({
       deletedIncomplete: 2,
+      purgedDeletedAccountIds: 4,
       accounts: { incomplete: 1, pending: 3, approved: 1 },
     }));
     const response = await handleWakeRequest(request(`Bearer ${SECRET}`), {
@@ -117,7 +118,7 @@ describe("handleWakeRequest: 계정 정리 (B3-15 8번)", () => {
     expect(response.status).toBe(200);
     expect(housekeep).toHaveBeenCalledTimes(1);
     expect(loggedText()).toContain(
-      "[계정 정리] 신청서 전 24시간 지난 계정 2개 지움. 지금 계정: incomplete 1, pending 3, approved 1",
+      "[계정 정리] 신청서 전 24시간 지난 계정 2개 지움. 90일 지난 지운 계정 번호 4개 지움. 지금 계정: incomplete 1, pending 3, approved 1",
     );
   });
 

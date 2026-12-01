@@ -11,10 +11,21 @@
 import { count, eq, sql } from "drizzle-orm";
 import { type AppDatabase, connect } from "./client.ts";
 import { describeError, runScript } from "./run-script.ts";
-import { ingredients } from "./schema.ts";
+import { authUsers, ingredients } from "./schema.ts";
 
 const TABLE_COUNT = 7;
 const PROBE_NAME = "__db_verify_probe__";
+/** 시험 줄의 주인 (v3: 재료는 주인이 있어야 한다). 시험 트랜잭션과 함께 취소된다. */
+const PROBE_USER = "__db_verify_probe_user__";
+
+async function insertProbeUser(tx: AppDatabase): Promise<string> {
+  await tx.insert(authUsers).values({
+    id: PROBE_USER,
+    name: PROBE_USER,
+    email: `${PROBE_USER}@example.invalid`,
+  });
+  return PROBE_USER;
+}
 
 class Rollback extends Error {}
 
@@ -67,6 +78,7 @@ async function verifyReadWriteInTransaction(db: AppDatabase): Promise<void> {
   try {
     await db.transaction(async (tx) => {
       await tx.insert(ingredients).values({
+        userId: await insertProbeUser(tx as AppDatabase),
         name: PROBE_NAME,
         category: "protein",
         unit: "g",
@@ -104,6 +116,7 @@ async function verifyReadWriteInTransaction(db: AppDatabase): Promise<void> {
   try {
     await db.transaction(async (tx) => {
       const probe = {
+        userId: await insertProbeUser(tx as AppDatabase),
         name: PROBE_NAME,
         category: "protein",
         unit: "g",
@@ -141,6 +154,7 @@ async function verifyClosedToAnon(db: AppDatabase): Promise<void> {
   try {
     await db.transaction(async (tx) => {
       await tx.insert(ingredients).values({
+        userId: await insertProbeUser(tx as AppDatabase),
         name: PROBE_NAME,
         category: "protein",
         unit: "g",

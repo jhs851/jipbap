@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ingredients, recipes } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   type AssistantProposal,
   isResolvedAction,
@@ -49,6 +50,7 @@ afterAll(async () => {
 });
 
 const context = (): AssistantToolContext => ({
+  userId: TEST_OWNER,
   today: TODAY,
   pending: [],
   db: test.db,
@@ -103,7 +105,7 @@ describe("B2-29 1·2번: 하루 칼로리·단백질 기준", () => {
     expect(preview.fields).toEqual([
       { field: "dailyKcal", before: 1800, after: 2000 },
     ]);
-    expect((await getSettings(test.db)).dailyKcal).toBe(1800);
+    expect((await getSettings(TEST_OWNER, test.db)).dailyKcal).toBe(1800);
   });
 
   it.each([
@@ -247,12 +249,15 @@ describe("B2-29 4·5번: 상시 재고, 싫어하는 재료, 탄수·지방 기�
       reason: "ingredient_not_found",
     });
     expect(
-      (await getStapleSettingsView(test.db)).staples.map((item) => item.name),
+      (await getStapleSettingsView(TEST_OWNER, test.db)).staples.map(
+        (item) => item.name,
+      ),
     ).not.toContain("양파");
   });
 
   it('"싫어하는 재료에 버섯 추가해 줘": 문장의 바뀌기 전 전문과 뒤 전문. 500자를 넘으면 too_long', async () => {
-    const before = (await getSettingsView(test.db)).dislikedIngredients;
+    const before = (await getSettingsView(TEST_OWNER, test.db))
+      .dislikedIngredients;
     const after = `${before} 버섯도 싫다.`;
     const preview = previewOf(
       await runAssistantTool(
@@ -331,7 +336,11 @@ describe("B2-29 6·7·8번: 레시피와 재료", () => {
       .select({ id: recipes.id })
       .from(recipes)
       .where(eq(recipes.name, "제육볶음 + 밥"));
-    await setRecipeActive({ recipeId: jeyuk?.id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: jeyuk?.id, isActive: false },
+      test.db,
+    );
     const on = previewOf(
       await runAssistantTool(
         "propose_set_recipe_active",
@@ -479,7 +488,7 @@ function model(...turns: readonly (readonly Call[])[]): AskAssistantModel {
 async function propose(...calls: Call[]): Promise<AssistantProposal> {
   const result = await createAssistantProposal(
     { text: "문장", viewedWeek: "2026-11-30", selectedDay: null },
-    { db: test.db, today: TODAY, askModel: model(calls) },
+    { userId: TEST_OWNER, db: test.db, today: TODAY, askModel: model(calls) },
   );
   if (!result.ok || !("proposal" in result)) {
     throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
@@ -529,7 +538,11 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       return { action, basis };
     });
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: true,
       applied: 2,
@@ -541,10 +554,14 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       return { action, basis };
     });
     expect(
-      await applyAssistantActions(cheatLines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        cheatLines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toMatchObject({ ok: true });
 
-    expect(await getSettings(test.db)).toEqual({
+    expect(await getSettings(TEST_OWNER, test.db)).toEqual({
       dailyKcal: 2000,
       dailyProteinG: 165,
       cheatWeekday: "sat",
@@ -554,9 +571,9 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       .select({ id: recipes.id })
       .from(recipes)
       .where(eq(recipes.name, "소고기 안심 + 밥"));
-    expect((await getRecipeEditView(ansim?.id, test.db))?.recipe.kcal).toBe(
-      680,
-    );
+    expect(
+      (await getRecipeEditView(TEST_OWNER, ansim?.id, test.db))?.recipe.kcal,
+    ).toBe(680);
   });
 
   it("B2-21 11번: 목록을 받은 뒤 설정 화면에서 칼로리를 바꾸면 그 줄은 changed_since_proposal이고 화면에서 바꾼 값을 덮어쓰지 않는다", async () => {
@@ -567,6 +584,7 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       return { action, basis };
     });
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 1900,
         dailyProteinG: 165,
@@ -577,13 +595,17 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
     );
 
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: false,
       reason: "rejected",
       rejected: [{ index: 0, reason: "changed_since_proposal" }],
     });
-    expect((await getSettings(test.db)).dailyKcal).toBe(1900);
+    expect((await getSettings(TEST_OWNER, test.db)).dailyKcal).toBe(1900);
   });
 
   it("거절된 설정·레시피 줄은 사유가 된다: 항목별 오류(fieldErrors), 후보(candidates)가 함께 온다", async () => {
@@ -657,7 +679,9 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
       { field: "dinner.enabled", before: true, after: false },
     ]);
     // 미리 보기는 저장하지 않는다
-    expect((await getSettingsView(test.db)).ratingReminders).toEqual({
+    expect(
+      (await getSettingsView(TEST_OWNER, test.db)).ratingReminders,
+    ).toEqual({
       lunch: { enabled: true, time: "14:00" },
       dinner: { enabled: true, time: "21:00" },
     });
@@ -696,6 +720,7 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
       currentValues: [{ field: "lunch.time", value: "14:00" }],
     });
     await saveRatingReminders(
+      TEST_OWNER,
       {
         lunch: { enabled: true, time: "14:00" },
         dinner: { enabled: false, time: "21:00" },
@@ -730,9 +755,13 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
     });
     expect(lines).toHaveLength(1);
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({ ok: true, applied: 1 });
-    const view = await getSettingsView(test.db);
+    const view = await getSettingsView(TEST_OWNER, test.db);
     expect(view.ratingReminders).toEqual({
       lunch: { enabled: true, time: "13:00" },
       dinner: { enabled: true, time: "21:00" },
@@ -760,6 +789,7 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
       return { action, basis };
     });
     await saveRatingReminders(
+      TEST_OWNER,
       {
         lunch: { enabled: true, time: "15:00" },
         dinner: { enabled: true, time: "21:00" },
@@ -767,14 +797,18 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
       test.db,
     );
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: false,
       reason: "rejected",
       rejected: [{ index: 0, reason: "changed_since_proposal" }],
     });
-    expect((await getSettingsView(test.db)).ratingReminders.lunch.time).toBe(
-      "15:00",
-    );
+    expect(
+      (await getSettingsView(TEST_OWNER, test.db)).ratingReminders.lunch.time,
+    ).toBe("15:00");
   });
 });

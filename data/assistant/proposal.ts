@@ -18,11 +18,12 @@ import "server-only";
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import { recipes } from "../../db/schema.ts";
+import type { UserId } from "../../domain/account.ts";
 import type {
   AssistantActionOutcome,
   AssistantActionPreview,
@@ -71,6 +72,8 @@ export type ModelReply = {
 };
 
 export type AskAssistantModel = (request: {
+  /** 요청의 주인. AI 사용량을 이 사람의 것으로 남긴다 (B3-14). */
+  userId: UserId;
   system: string;
   tools: Anthropic.Tool[];
   messages: Anthropic.MessageParam[];
@@ -92,6 +95,8 @@ export type CreateAssistantProposalDeps = {
   fetchOptions?: FetchPageOptions;
   /** 생략하면 앱의 DB. 테스트는 메모리 DB를 넘긴다. */
   db?: Database;
+  /** 요청의 주인 (v3 B3-09, 앱용 API의 입구 검사가 만든 값). */
+  userId: UserId;
   today: string;
   askModel: AskAssistantModel;
   /** 테스트에서 새로 짜기 시드를 고정할 때만. */
@@ -192,6 +197,7 @@ const FINISHING_TOOLS = new Set([
 /** 만드는 법의 답 (서버가 만든 글) 또는 사유. */
 async function recipeStepsAnswer(
   db: Database,
+  userId: UserId,
   recipeName: string,
 ): Promise<
   { ok: true; text: string } | { ok: false; note: AssistantProposalNote }
@@ -199,6 +205,7 @@ async function recipeStepsAnswer(
   const rows = await db
     .select({ name: recipes.name, slot: recipes.slot, steps: recipes.steps })
     .from(recipes)
+    .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
   const matched = matchByName(rows, recipeName);
   const [found] = matched;
@@ -444,6 +451,7 @@ async function runToolLoop(
 ): Promise<Loop> {
   const context = await buildAssistantContext(
     {
+      userId: deps.userId,
       today: deps.today,
       viewedWeek: input.viewedWeek,
       selectedDay: input.selectedDay,
@@ -471,6 +479,7 @@ async function runToolLoop(
     let reply: ModelReply;
     try {
       reply = await deps.askModel({
+        userId: deps.userId,
         system: ASSISTANT_SYSTEM,
         tools,
         messages,
@@ -525,6 +534,7 @@ async function runToolLoop(
         if (parsed.success) {
           const steps = await recipeStepsAnswer(
             deps.db,
+            deps.userId,
             parsed.data.recipeName,
           );
           if (steps.ok) {
@@ -557,6 +567,7 @@ async function runToolLoop(
       }
       if (isAssistantReadTool(use.name)) {
         const read = await runAssistantReadTool(use.name, use.input, {
+          userId: deps.userId,
           today: deps.today,
           db: deps.db,
         });
@@ -605,7 +616,7 @@ async function runToolLoop(
       const others = accepted.filter((request) => targetKey(request) !== key);
       const previews = await previewAssistantActions(
         [...others, parsed.request],
-        { today: deps.today },
+        { today: deps.today, userId: deps.userId },
         deps.db,
       );
       const preview = previews.at(-1);
@@ -667,6 +678,7 @@ async function recipeDraftResult(
   skippedOthers: boolean,
 ): Promise<CreateAssistantProposalResult> {
   const result = await createRecipeDraft(source, {
+    userId: deps.userId,
     db: deps.db,
     askModel: deps.askRecipeModel ?? askClaudeRecipeDraft,
     fetchOptions: deps.fetchOptions,
@@ -744,7 +756,8 @@ export async function createAssistantProposal(
   });
   for (const weekStart of exceptionWeeks) {
     if (rest.has(weekStart)) continue;
-    if ((await loadSavedWeek(deps.db, weekStart))?.status !== "draft") continue;
+    const saved = await loadSavedWeek(deps.db, deps.userId, weekStart);
+    if (saved?.status !== "draft") continue;
     rest.add(weekStart);
     requests.push({
       type: "regenerate_week",
@@ -762,7 +775,7 @@ export async function createAssistantProposal(
 
   const previews = await previewAssistantActions(
     ordered,
-    { today: deps.today },
+    { today: deps.today, userId: deps.userId },
     deps.db,
   );
   const lines: AssistantProposalLine[] = [];

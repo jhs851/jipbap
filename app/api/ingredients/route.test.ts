@@ -24,7 +24,9 @@ describe("GET /api/ingredients (B2-07 6번이 쓰는 폼용 재료 목록)", () 
     const body: RecipeFormIngredientsSuccess = await response.json();
     expect(body).toEqual({
       ok: true,
-      view: JSON.parse(JSON.stringify(await getRecipeFormIngredients(test.db))),
+      view: JSON.parse(
+        JSON.stringify(await getRecipeFormIngredients(test.userId, test.db)),
+      ),
     });
     expect(
       body.view.find((ingredient) => ingredient.name === "목살"),

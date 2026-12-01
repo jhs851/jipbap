@@ -5,6 +5,7 @@ import "server-only";
  * 바깥 트랜잭션(tx) 안에서 부른다. 쓰지 않는다.
  */
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import type {
   CellState,
   ShoppingNeed,
@@ -27,10 +28,11 @@ import { loadRecipePool, loadSavedWeek } from "../week-store.ts";
 
 export async function loadWeekSnapshot(
   tx: Database,
+  userId: UserId,
   weekStart: string,
 ): Promise<WeekSnapshot> {
-  const saved = await loadSavedWeek(tx, weekStart);
-  const remembered = (await getRememberedMeals(weekStart, tx)).map(
+  const saved = await loadSavedWeek(tx, userId, weekStart);
+  const remembered = (await getRememberedMeals(userId, weekStart, tx)).map(
     ({ date, slot, kind }) => ({ date, slot, kind }),
   );
   if (saved === null) {
@@ -45,9 +47,9 @@ export async function loadWeekSnapshot(
       remembered,
     };
   }
-  const recipes = await loadRecipePool(tx);
+  const recipes = await loadRecipePool(tx, userId);
   const findRecipe = createRecipeLookup(recipes);
-  const ingredients = await loadShoppingIngredients(tx);
+  const ingredients = await loadShoppingIngredients(tx, userId);
 
   const cells: CellState[] = saved.plan.items.map((item) => ({
     date: item.date,
@@ -58,13 +60,17 @@ export async function loadWeekSnapshot(
         ? toMealRecipeView(item.recipeId, findRecipe)
         : null,
   }));
-  const days = judgeWeekPlan(saved.plan, recipes, await getSettings(tx));
+  const days = judgeWeekPlan(
+    saved.plan,
+    recipes,
+    await getSettings(userId, tx),
+  );
 
   // 초안이어도 "확정하면 이 목록"을 비교한다 (확인 화면의 장보기 변화)
   const built = buildShoppingList({
     saved: { status: "confirmed", plan: saved.plan },
     ingredients,
-    recipeIngredients: await loadRecipeIngredients(tx),
+    recipeIngredients: await loadRecipeIngredients(tx, userId),
   });
   const needs: ShoppingNeed[] = built.ok
     ? built.list.categories.flatMap((group) =>

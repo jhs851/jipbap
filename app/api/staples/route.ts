@@ -12,10 +12,10 @@ import { apiJson } from "../_shared/api-json.ts";
 import { runApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const body: StapleSettingsSuccess = {
       ok: true,
-      view: await getStapleSettingsView(),
+      view: await getStapleSettingsView(userId),
     };
     return apiJson(body);
   });

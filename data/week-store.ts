@@ -3,10 +3,14 @@ import "server-only";
 /**
  * 주간 식단을 DB에서 읽고 쓰는 질의. data/week-plan.ts와 data/meal-change.ts가 함께 쓴다.
  * 화면이 직접 부르는 함수는 여기에 없다. 모든 함수는 트랜잭션(tx)이나 DB를 첫 인자로 받는다.
+ *
+ * v3 B3-09: 식단(weekly_plans)과 레시피(recipes)는 주인(user_id)으로 거른다. 칸(plan_items)은 식단을 거쳐 거른다.
+ * planId를 받는 함수는 넘긴 쪽이 그 사용자의 loadSavedWeek로 얻은 값만 넘긴다.
  */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { planItems, recipes, weeklyPlans } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import type { RecipeCarbFat } from "../domain/carb-fat-totals.ts";
 import { addDays, weekDates } from "../domain/date.ts";
 import {
@@ -23,7 +27,7 @@ import type { DislikedNotExcludedReason } from "../domain/sunday-draft.ts";
 /** 한 주의 칸 수 (7일 × 3끼). */
 const ITEMS_PER_WEEK = 21;
 
-/** 식단 쓰기를 한 줄로 세우는 잠금의 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다. */
+/** 식단 쓰기를 한 줄로 세우는 잠금의 첫 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다. 둘째 번호는 사용자다. */
 const PLAN_WRITE_LOCK = 7001;
 
 /**
@@ -32,12 +36,32 @@ const PLAN_WRITE_LOCK = 7001;
  * 쓰기는 "지금 식단을 읽고 → 규칙을 검사하고 → 저장"하는 순서다. 두 요청이 동시에 읽으면
  * 서로의 변경을 모른 채 검사해서, 각자는 규칙을 지켰는데 합치면 어기는 식단이 남을 수 있다
  * (예: 화요일과 수요일 점심을 동시에 같은 메뉴로 교체). 앞뒤 주의 경계까지 보므로 주 하나만 잠가서는 모자란다.
- * 혼자 쓰는 앱이라 식단 쓰기 전체를 한 줄로 세워도 기다릴 일이 거의 없다.
+ * 한 사람의 식단 쓰기 전체를 한 줄로 세워도 기다릴 일이 거의 없다.
  *
- * 잠금은 트랜잭션이 끝나면(성공이든 취소든) 저절로 풀린다. v3에서 user_id가 생기면 사용자별 번호로 나눈다.
+ * 잠금은 사용자마다다 (v3 B3-09): 번호 두 개짜리 잠금 (PLAN_WRITE_LOCK, 사용자 id의 32비트 해시)이다. 다른 사람의 쓰기는 기다리지 않는다.
+ * 두 사용자의 해시가 우연히 같으면 그 둘이 한 줄로 설 뿐이라 결과는 같다.
+ * 잠금은 트랜잭션이 끝나면(성공이든 취소든) 저절로 풀린다.
  */
-export async function lockPlanWrites(tx: Database): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${PLAN_WRITE_LOCK})`);
+export async function lockPlanWrites(
+  tx: Database,
+  userId: UserId,
+): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(${PLAN_WRITE_LOCK}::int4, ${userLockKeyOf(userId)}::int4)`,
+  );
+}
+
+/**
+ * 사용자 id를 잠금 번호(부호 있는 32비트 정수)로 바꾼다. FNV-1a 32비트 해시다.
+ * 문서화되지 않은 Postgres 내부 함수(hashtext)에 기대지 않으려고 앱에서 계산한다. 같은 id면 늘 같은 번호다.
+ */
+export function userLockKeyOf(userId: UserId): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < userId.length; index++) {
+    hash ^= userId.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash | 0;
 }
 
 export type SavedWeek = {
@@ -55,6 +79,7 @@ function slotOrder(item: PlanItem): number {
 /** 그 주에 저장된 식단을 읽는다. 없으면 null이다. 칸은 날짜순, 같은 날은 점심·간식·저녁 순서다. */
 export async function loadSavedWeek(
   tx: Database,
+  userId: UserId,
   weekStart: string,
 ): Promise<SavedWeek | null> {
   const [row] = await tx
@@ -64,7 +89,9 @@ export async function loadSavedWeek(
       dislikedNotExcluded: weeklyPlans.dislikedNotExcluded,
     })
     .from(weeklyPlans)
-    .where(eq(weeklyPlans.weekStart, weekStart));
+    .where(
+      and(eq(weeklyPlans.userId, userId), eq(weeklyPlans.weekStart, weekStart)),
+    );
   if (row === undefined) return null;
 
   const rows = await tx
@@ -103,8 +130,11 @@ export async function loadSavedWeek(
   };
 }
 
-/** 레시피 풀. 비활성 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5). id순이다. */
-export async function loadRecipePool(tx: Database): Promise<PoolRecipe[]> {
+/** 그 사용자의 레시피 풀. 비활성 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5). id순이다. */
+export async function loadRecipePool(
+  tx: Database,
+  userId: UserId,
+): Promise<PoolRecipe[]> {
   return tx
     .select({
       id: recipes.id,
@@ -116,6 +146,7 @@ export async function loadRecipePool(tx: Database): Promise<PoolRecipe[]> {
       isActive: recipes.isActive,
     })
     .from(recipes)
+    .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
 }
 
@@ -125,6 +156,7 @@ export async function loadRecipePool(tx: Database): Promise<PoolRecipe[]> {
  */
 export async function loadRecipeCarbFat(
   tx: Database,
+  userId: UserId,
 ): Promise<Map<number, RecipeCarbFat>> {
   const rows = await tx
     .select({
@@ -133,7 +165,8 @@ export async function loadRecipeCarbFat(
       fatG: recipes.fatG,
       estimated: recipes.carbFatEstimated,
     })
-    .from(recipes);
+    .from(recipes)
+    .where(eq(recipes.userId, userId));
   return new Map(
     rows.map(
       ({ id, ...carbFat }) => [id, carbFat] satisfies [number, RecipeCarbFat],
@@ -147,17 +180,21 @@ export async function loadRecipeCarbFat(
  */
 export async function loadWeekBoundary(
   tx: Database,
+  userId: UserId,
   weekStart: string,
 ): Promise<WeekBoundary> {
   const previousSunday = addDays(weekStart, -1);
   const nextMonday = addDays(weekStart, 7);
   // 칸(plan_items)에는 레시피의 id만 있어서 이름을 얻으려면 레시피 표와 이어 붙인다 (join).
+  // 칸의 주인은 식단을 거쳐 정해진다 (B3-09).
   const rows = await tx
     .select({ date: planItems.date, name: recipes.name })
     .from(planItems)
+    .innerJoin(weeklyPlans, eq(planItems.planId, weeklyPlans.id))
     .innerJoin(recipes, eq(planItems.recipeId, recipes.id))
     .where(
       and(
+        eq(weeklyPlans.userId, userId),
         inArray(planItems.date, [previousSunday, nextMonday]),
         inArray(planItems.slot, ["lunch", "dinner"]),
       ),
@@ -172,26 +209,50 @@ export async function loadWeekBoundary(
 }
 
 /**
- * 그 주의 식단을 새 21칸으로 바꾼다. 식단 줄이 없으면 초안으로 만든다. 있으면 그 줄을 그대로 쓰고 칸만 바꾼다
- * (같은 주에 식단은 하나뿐이다. 식단 줄을 지우지 않으므로 그 주의 "집에 있음" 체크는 건드리지 않는다).
- */
-/**
  * 그 주의 식단에 "싫어하는 재료를 빼지 못함"의 이유를 적거나(일요일 초안) 비운다(손으로 새로 짜기) (B2-15 9·10번).
  * 식단이 저장된 뒤에 부른다.
  */
 export async function setDislikedNotExcluded(
   tx: Database,
+  userId: UserId,
   weekStart: string,
   reason: DislikedNotExcludedReason | null,
 ): Promise<void> {
   await tx
     .update(weeklyPlans)
     .set({ dislikedNotExcluded: reason })
-    .where(eq(weeklyPlans.weekStart, weekStart));
+    .where(
+      and(eq(weeklyPlans.userId, userId), eq(weeklyPlans.weekStart, weekStart)),
+    );
 }
 
+/**
+ * 칸에 넣을 레시피가 모두 그 사용자의 것인지 본다 (설계 2장 "고른 레시피가 같은 사용자의 것인지 검사", B3-09).
+ * 레시피는 그 사용자의 풀에서만 고르므로 어긋나면 넘긴 쪽의 실수다. 오류를 던져 트랜잭션 전체를 취소한다.
+ */
+async function assertOwnRecipes(
+  tx: Database,
+  userId: UserId,
+  recipeIds: readonly number[],
+): Promise<void> {
+  const wanted = [...new Set(recipeIds)];
+  if (wanted.length === 0) return;
+  const owned = await tx
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(and(eq(recipes.userId, userId), inArray(recipes.id, wanted)));
+  if (owned.length !== wanted.length) {
+    throw new Error("그 사용자의 것이 아닌 레시피를 칸에 넣으려 했다");
+  }
+}
+
+/**
+ * 그 사용자의 그 주 식단을 새 21칸으로 바꾼다. 식단 줄이 없으면 초안으로 만든다. 있으면 그 줄을 그대로 쓰고 칸만 바꾼다
+ * (한 사용자의 같은 주에 식단은 하나뿐이다. 식단 줄을 지우지 않으므로 그 주의 "집에 있음" 체크는 건드리지 않는다).
+ */
 export async function replaceWeekItems(
   tx: Database,
+  userId: UserId,
   plan: WeekPlan,
 ): Promise<void> {
   // 칸의 날짜가 그 주 안에 있어야 한다는 규칙은 DB가 지키지 못해서 여기서 지킨다 (db/README.md).
@@ -203,11 +264,19 @@ export async function replaceWeekItems(
     throw new Error(`${plan.weekStart} 주의 21칸이 아닌 식단은 저장할 수 없다`);
   }
 
+  await assertOwnRecipes(
+    tx,
+    userId,
+    plan.items.flatMap((item) =>
+      item.recipeId === null ? [] : [item.recipeId],
+    ),
+  );
+
   const [row] = await tx
     .insert(weeklyPlans)
-    .values({ weekStart: plan.weekStart })
+    .values({ userId, weekStart: plan.weekStart })
     .onConflictDoUpdate({
-      target: weeklyPlans.weekStart,
+      target: [weeklyPlans.userId, weeklyPlans.weekStart],
       set: { weekStart: plan.weekStart },
     })
     .returning({ id: weeklyPlans.id });
@@ -225,13 +294,15 @@ export async function replaceWeekItems(
   );
 }
 
-/** 칸 하나를 그 레시피로 바꾼다. */
+/** 칸 하나를 그 레시피로 바꾼다. planId는 그 사용자의 식단이다. */
 export async function setMealRecipe(
   tx: Database,
+  userId: UserId,
   planId: number,
   target: MealRef,
   recipeId: number,
 ): Promise<void> {
+  await assertOwnRecipes(tx, userId, [recipeId]);
   await updateMeal(tx, planId, target, { kind: "recipe", recipeId });
 }
 

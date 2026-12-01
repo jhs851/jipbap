@@ -8,6 +8,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-03 앱용 API: 새로 짜기. 실제 route.ts의 POST를 부르고, 결과는 B2-02의 실제 route.ts(GET)로 읽어 확인한다.
@@ -172,7 +173,7 @@ describe("요청 모양이 틀림 (docs/api-v2.md 2.3·2.4)", () => {
       new Request(`http://localhost/api/weeks/${THIS_WEEK}/plan/regenerate`, {
         method: "POST",
         body: "{}",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ weekStart: THIS_WEEK }),
     );
@@ -189,7 +190,7 @@ describe("요청 모양이 틀림 (docs/api-v2.md 2.3·2.4)", () => {
     const response = await POST(
       new Request(`http://localhost/api/weeks/${THIS_WEEK}/plan/regenerate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: withTestSession({ "Content-Type": "application/json" }),
       }),
       routeParams({ weekStart: THIS_WEEK }),
     );

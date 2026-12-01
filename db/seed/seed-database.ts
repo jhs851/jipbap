@@ -1,14 +1,24 @@
 /**
- * 시드를 DB에 넣는다 (B-03 재료, B-04 레시피, B-05 설정 기본값). 실제 DB와 테스트용 메모리 DB에 같은 함수를 쓴다.
+ * 시드(기본 재료 23개·레시피 19개·설정 기본값, SPEC 4장)를 DB에 넣는다. 실제 DB와 테스트용 메모리 DB에 같은 함수를 쓴다.
  *
- * 여러 번 실행해도 중복이 생기지 않는다. "없는 것만 넣는다"가 규칙이다.
- * - 재료: 같은 이름이 이미 있으면 건드리지 않는다 (ingredients.name은 고유하다).
+ * v3 (B3-11, docs/v3-auth-design.md 2장): 시드는 "계정 한 사람의 기본값"이다.
+ * - seedUserDefaults(db, userId): 그 사람의 재료·레시피·설정을 넣는다. 테스트 준비물, E2E 초기화, 승인 때 복사(B3-12)가 쓴다.
+ * - seedDatabase(db): 배포 자동화·운영 setup·`pnpm db:seed`의 "공용 시드" 단계. 주인 없는 줄은 이제 넣을 수 없으므로
+ *   (설정의 기본 키가 user_id, C 뒤에는 모든 표의 user_id가 not null) 아무것도 넣지 않고 "건너뜀"을 돌려준다 (리더십 A안).
+ *   새 사용자의 기본값은 승인 때 복사로 넣는다. 호출부(db/ci/run.ts, db/production/setup.ts)의 로그는 "새로 넣은 재료 0개,
+ *   레시피 0개, 설정 기본값 이미 있음"으로 찍힌다. 호출부는 deny 경로라 그대로 둔다 (설계 4장).
+ * - seedWithoutOwner(db): 마이그레이션 테스트 전용. 0021 전 모양의 DB(주인 칸이 없거나 비워 둘 수 있는 DB)에 v2처럼 주인 없는 시드를 넣는다.
+ *
+ * 여러 번 실행해도 중복이 생기지 않는다. "없는 것만 넣는다"가 규칙이다 (그 사람 안에서).
+ * - 재료: 같은 이름이 이미 있으면 건드리지 않는다.
  * - 레시피: 같은 끼니에 같은 이름이 이미 있으면 그 레시피와 재료 연결을 건드리지 않는다.
- * - 설정: 설정 줄이 이미 있으면 건드리지 않는다 (설정은 한 줄뿐이다).
+ * - 설정: 그 사람의 설정 줄이 이미 있으면 건드리지 않는다.
  * 그래서 앱에서 고친 값(쿠팡 검색어, 칼로리, 설정 등)이 시드를 다시 돌려도 되돌아가지 않는다.
  *
  * 전체가 트랜잭션 하나다. 중간에 실패하면 아무것도 들어가지 않는다.
  */
+import { type AnyColumn, eq, isNull, type SQL } from "drizzle-orm";
+import type { UserId } from "../../domain/account.ts";
 import type { Database } from "../database.ts";
 import {
   ingredients,
@@ -50,105 +60,165 @@ export type SeedResult = {
   settingsAdded: boolean;
 };
 
-export async function seedDatabase(db: Database): Promise<SeedResult> {
-  return db.transaction(async (tx) => {
-    const addedIngredients = await tx
-      .insert(ingredients)
-      .values(
-        SEED_INGREDIENTS.map((ingredient) => {
-          // 재료 영양 값과 출처 (B2-28). 단위가 없는 5개는 없다
-          const nutrition = SEED_INGREDIENT_NUTRITION.find(
-            (entry) => entry.name === ingredient.name,
-          );
-          return {
-            name: ingredient.name,
-            category: ingredient.category,
-            unit: ingredient.unit,
-            isStaple: ingredient.isStaple,
-            coupangQuery: ingredient.coupangQuery ?? ingredient.name,
-            packSize: ingredient.packSize ?? null,
-            nutritionKcal: nutrition?.nutrition.kcal ?? null,
-            nutritionProteinG: nutrition?.nutrition.proteinG ?? null,
-            nutritionCarbG: nutrition?.nutrition.carbG ?? null,
-            nutritionFatG: nutrition?.nutrition.fatG ?? null,
-            nutritionSource: nutrition?.source ?? null,
-          };
-        }),
-      )
-      .onConflictDoNothing({ target: ingredients.name })
-      .returning({ id: ingredients.id });
+/** 공용 시드 단계의 결과. skipped면 아무것도 넣지 않았다 (숫자는 0, settingsAdded는 false). */
+export type PublicSeedResult = SeedResult & { skipped: true };
 
-    const ingredientRows = await tx
-      .select({ id: ingredients.id, name: ingredients.name })
-      .from(ingredients);
-    const ingredientIdByName = new Map(
-      ingredientRows.map((row) => [row.name, row.id]),
-    );
+/**
+ * 공용 시드 단계 (배포 자동화·운영 setup·`pnpm db:seed`). v3에서는 주인 없는 줄을 넣지 않으므로 늘 건너뛴다.
+ * 계정이 생긴 DB(전환 뒤 모드이거나 user가 있는 DB)는 사람마다 이미 자기 데이터가 있고, 계정이 없는 빈 DB는 데이터를 줄 사람이 없다.
+ * 새 사용자의 기본값은 승인 때 seedUserDefaults로 넣는다 (B3-12).
+ */
+export async function seedDatabase(_db: Database): Promise<PublicSeedResult> {
+  return {
+    ingredientsAdded: 0,
+    recipesAdded: 0,
+    settingsAdded: false,
+    skipped: true,
+  };
+}
 
-    const recipeRows = await tx
-      .select({ slot: recipes.slot, name: recipes.name })
-      .from(recipes);
-    const existingRecipes = new Set(
-      recipeRows.map((row) => `${row.slot}/${row.name}`),
-    );
+/** 그 사람의 기본값을 넣는다 (없는 것만). userId의 user 줄이 먼저 있어야 한다. */
+export async function seedUserDefaults(
+  db: Database,
+  userId: UserId,
+): Promise<SeedResult> {
+  return db.transaction((tx) => insertSeed(tx, userId));
+}
 
-    let recipesAdded = 0;
-    for (const recipe of SEED_RECIPES) {
-      if (existingRecipes.has(`${recipe.slot}/${recipe.name}`)) {
-        continue;
-      }
+/**
+ * 마이그레이션 테스트 전용: 주인 없는 v2 시드를 넣는다. 0021 전 모양의 DB(설정의 id = 1 기본값이 살아 있음)에서만 쓴다.
+ * 앱·배포 코드는 쓰지 않는다.
+ */
+export async function seedWithoutOwner(db: Database): Promise<SeedResult> {
+  return db.transaction((tx) => insertSeed(tx, null));
+}
 
-      const carbFat = carbFatOf(recipe);
-      const [inserted] = await tx
-        .insert(recipes)
-        .values({
-          name: recipe.name,
-          slot: recipe.slot,
-          mainProtein: recipe.mainProtein,
-          kcal: recipe.kcal,
-          proteinG: recipe.proteinG,
-          // 탄수·지방은 PO2-01 추정치다 (B2-11, recipe-carb-fat.ts)
-          carbG: roundCarbFat(carbFat.carbG),
-          fatG: roundCarbFat(carbFat.fatG),
-          carbFatEstimated: true,
-        })
-        .returning({ id: recipes.id });
-      if (inserted === undefined) {
-        throw new Error(`레시피를 넣지 못했습니다: ${recipe.name}`);
-      }
+async function insertSeed(
+  tx: Database,
+  owner: UserId | null,
+): Promise<SeedResult> {
+  const ownedBy = (column: AnyColumn): SQL =>
+    owner === null ? isNull(column) : eq(column, owner);
+  // 주인 없는 시드(seedWithoutOwner)는 user_id를 비워 둘 수 있는 옛 모양 DB에서만 쓴다. 지금 스키마 타입은 not null이라 형만 맞춘다.
+  const ownerValue = { userId: owner as UserId };
+  const existingNames = new Set(
+    (
+      await tx
+        .select({ name: ingredients.name })
+        .from(ingredients)
+        .where(ownedBy(ingredients.userId))
+    ).map((row) => row.name),
+  );
+  const newIngredients = SEED_INGREDIENTS.filter(
+    (ingredient) => !existingNames.has(ingredient.name),
+  );
+  const addedIngredients =
+    newIngredients.length === 0
+      ? []
+      : await tx
+          .insert(ingredients)
+          .values(
+            newIngredients.map((ingredient) => {
+              // 재료 영양 값과 출처 (B2-28). 단위가 없는 5개는 없다
+              const nutrition = SEED_INGREDIENT_NUTRITION.find(
+                (entry) => entry.name === ingredient.name,
+              );
+              return {
+                ...ownerValue,
+                name: ingredient.name,
+                category: ingredient.category,
+                unit: ingredient.unit,
+                isStaple: ingredient.isStaple,
+                coupangQuery: ingredient.coupangQuery ?? ingredient.name,
+                packSize: ingredient.packSize ?? null,
+                nutritionKcal: nutrition?.nutrition.kcal ?? null,
+                nutritionProteinG: nutrition?.nutrition.proteinG ?? null,
+                nutritionCarbG: nutrition?.nutrition.carbG ?? null,
+                nutritionFatG: nutrition?.nutrition.fatG ?? null,
+                nutritionSource: nutrition?.source ?? null,
+              };
+            }),
+          )
+          .returning({ id: ingredients.id });
 
-      await tx.insert(recipeIngredients).values(
-        recipe.ingredients.map((item) => {
-          const ingredientId = ingredientIdByName.get(item.name);
-          if (ingredientId === undefined) {
-            throw new Error(
-              `시드 레시피 "${recipe.name}"의 재료 "${item.name}"이 재료 시드에 없습니다.`,
-            );
-          }
-          return {
-            recipeId: inserted.id,
-            ingredientId,
-            amount: item.amount,
-          };
-        }),
-      );
-      recipesAdded += 1;
+  const ingredientRows = await tx
+    .select({ id: ingredients.id, name: ingredients.name })
+    .from(ingredients)
+    .where(ownedBy(ingredients.userId));
+  const ingredientIdByName = new Map(
+    ingredientRows.map((row) => [row.name, row.id]),
+  );
+
+  const recipeRows = await tx
+    .select({ slot: recipes.slot, name: recipes.name })
+    .from(recipes)
+    .where(ownedBy(recipes.userId));
+  const existingRecipes = new Set(
+    recipeRows.map((row) => `${row.slot}/${row.name}`),
+  );
+
+  let recipesAdded = 0;
+  for (const recipe of SEED_RECIPES) {
+    if (existingRecipes.has(`${recipe.slot}/${recipe.name}`)) {
+      continue;
     }
 
-    const addedSettings = await tx
-      .insert(settings)
+    const carbFat = carbFatOf(recipe);
+    const [inserted] = await tx
+      .insert(recipes)
       .values({
-        ...SEED_SETTINGS,
-        ...SEED_CARB_FAT_STANDARD,
-        dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+        ...ownerValue,
+        name: recipe.name,
+        slot: recipe.slot,
+        mainProtein: recipe.mainProtein,
+        kcal: recipe.kcal,
+        proteinG: recipe.proteinG,
+        // 탄수·지방은 PO2-01 추정치다 (B2-11, recipe-carb-fat.ts)
+        carbG: roundCarbFat(carbFat.carbG),
+        fatG: roundCarbFat(carbFat.fatG),
+        carbFatEstimated: true,
       })
-      .onConflictDoNothing({ target: settings.id })
-      .returning({ id: settings.id });
+      .returning({ id: recipes.id });
+    if (inserted === undefined) {
+      throw new Error(`레시피를 넣지 못했습니다: ${recipe.name}`);
+    }
 
-    return {
-      ingredientsAdded: addedIngredients.length,
-      recipesAdded,
-      settingsAdded: addedSettings.length > 0,
-    };
-  });
+    await tx.insert(recipeIngredients).values(
+      recipe.ingredients.map((item) => {
+        const ingredientId = ingredientIdByName.get(item.name);
+        if (ingredientId === undefined) {
+          throw new Error(
+            `시드 레시피 "${recipe.name}"의 재료 "${item.name}"이 재료 시드에 없습니다.`,
+          );
+        }
+        return {
+          recipeId: inserted.id,
+          ingredientId,
+          amount: item.amount,
+        };
+      }),
+    );
+    recipesAdded += 1;
+  }
+
+  // 설정: 그 사람의 줄이 없을 때만. 주인 없는 시드(0021 전 DB)는 DB 기본값 id = 1 한 줄이다.
+  const [existingSettings] = await tx
+    .select({ userId: settings.userId })
+    .from(settings)
+    .where(owner === null ? undefined : eq(settings.userId, owner))
+    .limit(1);
+  if (existingSettings === undefined) {
+    await tx.insert(settings).values({
+      ...(owner === null ? {} : { userId: owner }),
+      ...SEED_SETTINGS,
+      ...SEED_CARB_FAT_STANDARD,
+      dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+    } as typeof settings.$inferInsert);
+  }
+
+  return {
+    ingredientsAdded: addedIngredients.length,
+    recipesAdded,
+    settingsAdded: existingSettings === undefined,
+  };
 }

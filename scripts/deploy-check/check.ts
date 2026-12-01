@@ -10,7 +10,7 @@
  *   비교 없이 한 번만 돌려 배포가 정상인지 본다. 응답 본문은 --out 파일에만 남고 출력하지 않는다 (운영 데이터).
  *
  * - **읽기만 한다.** 운영 데이터를 바꾸는 요청(저장·체크·새로 짜기 등)은 부르지 않는다. 쓰기 경로는 주소 모양 거절(400)만 본다.
- * - AI는 부르지 않는다: 대화 입력은 잠금을 풀지 않은 요청이 403 ai_locked인지만 본다(AI 서비스에 닿지 않는다).
+ * - AI는 부르지 않는다: 대화 입력·적용은 세션 없는 요청이 AI 입구에서 막히는지만 본다(AI 서비스에 닿지 않는다). v2 AI 잠금 주소는 B3-13에서 지웠다.
  * - 예약 작업은 비밀 값 없이 불러 401로 막히는지만 본다. Vercel에 등록·실행된 기록은 대시보드에서 본다 (README 5-4).
  * - 모든 응답에 검색 엔진 제외(X-Robots-Tag: noindex)가 있는지 본다 (SPEC 8장, B2-24 5번).
  * - 비교는 같은 날(한국 날짜) 돌린 두 결과에서 의미가 있다. 날짜가 다르면 날짜에 따라 바뀌는 칸이 달라진다.
@@ -166,19 +166,14 @@ async function probes(): Promise<Probe[]> {
       },
     },
     {
-      name: "AI 잠금 상태 (값 없이)",
-      method: "GET",
-      path: "/api/ai-lock/status",
-    },
-    {
-      name: "대화 입력 (잠금 안 풂 → 403, AI 안 부름)",
+      name: "대화 입력 (AI 입구에서 막힘, AI 안 부름)",
       expect: 403,
       method: "POST",
       path: "/api/assistant/proposals",
       body: { text: "점검", viewedWeek: thisWeek, selectedDay: null },
     },
     {
-      name: "대화 적용 (잠금 안 풂 → 403)",
+      name: "대화 적용 (AI 입구에서 막힘)",
       expect: 403,
       method: "POST",
       path: "/api/assistant/proposals/apply",

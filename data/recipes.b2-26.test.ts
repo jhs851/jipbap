@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ingredients, recipes, settings, weeklyPlans } from "../db/schema.ts";
-import { seedDatabase } from "../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../db/seed/settings.ts";
 import { insertWeekPlan } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { seedTestOwner, TEST_OWNER } from "../db/testing/test-owner.ts";
 import {
   getRecipeEditView,
   getRecipeFormIngredients,
@@ -32,7 +32,7 @@ beforeEach(async () => {
   await test.db.delete(weeklyPlans);
   await test.db.delete(recipes);
   await test.db.delete(ingredients);
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
   await test.db.update(settings).set(SEED_SETTINGS);
   await test.db
     .update(ingredients)
@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 async function sirloin() {
-  const found = (await getRecipeFormIngredients(test.db)).find(
+  const found = (await getRecipeFormIngredients(TEST_OWNER, test.db)).find(
     (ingredient) => ingredient.name === "등심",
   );
   if (found === undefined) throw new Error("등심이 있어야 한다");
@@ -66,10 +66,11 @@ async function editSirloinRecipe(
     .from(recipes)
     .where(eq(recipes.name, "소고기 등심 + 밥"));
   if (row === undefined) throw new Error("레시피가 있어야 한다");
-  const view = await getRecipeEditView(row.id, test.db);
+  const view = await getRecipeEditView(TEST_OWNER, row.id, test.db);
   if (view === null) throw new Error("레시피가 있어야 한다");
   const sirloinId = (await sirloin()).id;
   return updateRecipe(
+    TEST_OWNER,
     {
       recipeId: row.id,
       name: view.recipe.name,
@@ -159,8 +160,13 @@ describe("B2-26 5번: 단위가 없는 5개는 영양 값을 갖지 않는다", 
 describe("B2-26 7번: 재료 영양 값은 식단 생성과 장보기에 쓰이지 않는다", () => {
   it("같은 시드로 만든 식단과 그 장보기가 영양 값을 지우기 전과 같다", async () => {
     const make = async () => {
-      await regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: 5 });
-      const plan = await getWeekPlanView(NEXT_WEEK, test.db, { today: TODAY });
+      await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: 5,
+      });
+      const plan = await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: TODAY,
+      });
       await insertWeekPlan(test.db, {
         weekStart: "2026-12-14",
         status: "confirmed",
@@ -173,9 +179,14 @@ describe("B2-26 7번: 재료 영양 값은 식단 생성과 장보기에 쓰이�
       });
       return {
         plan: plan.plan,
-        shopping: await getShoppingListViewForApp("2026-12-14", test.db, {
-          today: TODAY,
-        }),
+        shopping: await getShoppingListViewForApp(
+          TEST_OWNER,
+          "2026-12-14",
+          test.db,
+          {
+            today: TODAY,
+          },
+        ),
       };
     };
     const withNutrition = await make();

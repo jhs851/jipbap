@@ -13,6 +13,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-04 앱용 API: 끼니 교체. 실제 route.ts의 PUT을 부르고, 후보와 결과는 B2-02의 실제 route.ts(GET)로 읽는다.
@@ -182,11 +183,12 @@ describe("B2-04 3번: 후보가 없는 칸", () => {
   it("빈 후보 목록이 오고 오류가 아니다", async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
     // 점심 풀에 지금 화요일 점심(두부 김치찌개)만 남긴다.
-    const { groups } = await getRecipeListView(test.db);
+    const { groups } = await getRecipeListView(test.userId, test.db);
     for (const recipe of groups.find((group) => group.slot === "lunch")
       ?.recipes ?? []) {
       if (recipe.name !== "두부 김치찌개 + 밥") {
         await setRecipeActive(
+          test.userId,
           { recipeId: recipe.id, isActive: false },
           test.db,
         );
@@ -297,7 +299,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/meals/${TUE}/lunch/recipe`, {
         method: "PUT",
         body: JSON.stringify({ recipeId: 1 }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ date: TUE, slot: "lunch" }),
     );

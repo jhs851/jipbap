@@ -34,11 +34,17 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
     ["unsupported_media_type", 415],
     ["payload_too_large", 413],
     ["unknown_endpoint", 404],
-    ["ai_locked", 403],
     ["too_many_attempts", 429],
     ["unauthenticated", 401],
     ["application_incomplete", 403],
     ["pending_approval", 403],
+    ["not_admin", 403],
+    ["ai_disabled", 403],
+    ["ai_consent_required", 403],
+    ["password_change_required", 403],
+    ["no_password_login", 400],
+    ["pairing_code_invalid", 400],
+    ["auto_cart_disabled", 403],
   ] as const)("%s는 %i과 { ok: false, reason }", async (reason, status) => {
     const response = rejectAtApiLayer(reason);
     expect(response.status).toBe(status);
@@ -53,11 +59,17 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
         "payload_too_large",
         "unknown_endpoint",
         "unsupported_media_type",
-        "ai_locked",
         "too_many_attempts",
         "unauthenticated",
         "application_incomplete",
         "pending_approval",
+        "not_admin",
+        "ai_disabled",
+        "ai_consent_required",
+        "password_change_required",
+        "no_password_login",
+        "pairing_code_invalid",
+        "auto_cart_disabled",
       ].sort(),
     );
   });

@@ -24,6 +24,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { AI_USAGE_KINDS } from "../domain/ai-usage.ts";
 import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import {
@@ -53,19 +54,21 @@ function isOneOf(column: AnyPgColumn, values: readonly string[]): SQL {
 
 /**
  * 사용자별 데이터의 주인 칸 (v3, docs/v3-auth-design.md 2장). 사용자 줄을 지우면 그 사람의 줄이 함께 지워진다.
- * 마이그레이션 A(B3-06)에서는 빈칸을 허용한다. 지금 데이터는 주인 없는 줄이고, B(B3-07)가 심바 계정으로 채운다.
+ * 마이그레이션 A(B3-06)에서 빈칸 허용으로 더했고, B(B3-07)가 심바 계정으로 채웠고, C(B3-08, 0022)와 0021에서 빈칸 금지가 됐다.
  */
 function ownerColumn() {
-  return text("user_id").references(() => authUsers.id, {
-    onDelete: "cascade",
-  });
+  return text("user_id")
+    .notNull()
+    .references(() => authUsers.id, {
+      onDelete: "cascade",
+    });
 }
 
 export const recipes = pgTable(
   "recipes",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     name: text("name").notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
@@ -111,7 +114,7 @@ export const ingredients = pgTable(
   "ingredients",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     name: text("name").notNull(),
     category: text("category", { enum: INGREDIENT_CATEGORIES }).notNull(),
@@ -148,7 +151,8 @@ export const ingredients = pgTable(
     nutritionSource: text("nutrition_source"),
   },
   (table) => [
-    unique("ingredients_name_unique").on(table.name),
+    // 재료 이름은 사람마다 고유하다 (C, B3-08). 다른 사람은 같은 이름("양파")을 따로 가진다
+    unique("ingredients_user_name_unique").on(table.userId, table.name),
     check(
       "ingredients_category_check",
       isOneOf(table.category, INGREDIENT_CATEGORIES),
@@ -211,7 +215,7 @@ export const weeklyPlans = pgTable(
   "weekly_plans",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     // 그 주의 월요일. 코드에서는 YYYY-MM-DD 문자열로만 다룬다.
     weekStart: date("week_start", { mode: "string" }).notNull(),
@@ -225,7 +229,11 @@ export const weeklyPlans = pgTable(
     }),
   },
   (table) => [
-    unique("weekly_plans_week_start_unique").on(table.weekStart),
+    // 주 하나에 식단 하나는 사용자마다다 (v3 B3-09, 0020). 두 사람이 같은 월요일에 각자 식단을 가진다.
+    unique("weekly_plans_user_week_start_unique").on(
+      table.userId,
+      table.weekStart,
+    ),
     check("weekly_plans_status_check", isOneOf(table.status, PLAN_STATUSES)),
     check(
       "weekly_plans_disliked_not_excluded_check",
@@ -293,24 +301,34 @@ export const shoppingChecks = pgTable(
 /**
  * 레시피 추가의 Idempotency-Key (docs/api-v2.md 5.3). 앱이 같은 폼을 다시 보내도 레시피가 하나만 생기게 처음 만든 id를 기억한다.
  * 24시간 지난 줄은 다음 추가 때 지운다. 레시피는 지우지 않으므로 cascade는 테스트 정리에만 쓰인다.
+ * 키는 사람마다다 (v3 B3-10 조회, B3-11 0021 기본 키 (user_id, key)): 다른 사람이 같은 키를 보내도 새 요청이다.
  */
-export const recipeIdempotencyKeys = pgTable("recipe_idempotency_keys", {
-  key: text("key").primaryKey(),
-  // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
-  userId: ownerColumn(),
-  recipeId: integer("recipe_id")
-    .notNull()
-    .references(() => recipes.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-}).enableRLS();
+export const recipeIdempotencyKeys = pgTable(
+  "recipe_idempotency_keys",
+  {
+    key: text("key").notNull(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
+    userId: ownerColumn(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "recipe_idempotency_keys_pk",
+      columns: [table.userId, table.key],
+    }),
+  ],
+).enableRLS();
 
 /**
  * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장에서만 저장한다 (Q-EXT4).
  * url은 domain/coupang-product.ts의 normalizeCoupangProductUrl로 맞춘 모양이다. unit_amount는 그 재료의 단위로 적은
  * 상품 1개의 양이고, 단위가 없는 재료(김치 등)만 null이다 (재료 표를 봐야 하는 조건이라 data/가 지킨다).
- * v3에서 사용자를 붙이면 user_id를 더하고 기본 키를 (user_id, ingredient_id)로 바꾼다.
+ * v3: 주인 칸이 없다. 재료를 거쳐 그 재료의 주인 것이다 (설계 2장, data/coupang-products.ts).
  */
 export const ingredientCoupangProducts = pgTable(
   "ingredient_coupang_products",
@@ -343,10 +361,8 @@ export const ingredientCoupangProducts = pgTable(
 export const settings = pgTable(
   "settings",
   {
-    // 설정은 한 줄뿐이다. id를 1로 고정해 두 번째 줄이 생기지 못하게 한다.
-    id: integer("id").primaryKey().default(1),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
-    userId: ownerColumn(),
+    // 사람마다 한 줄이다 (v3 B3-11, 0021: 예전의 id = 1 한 줄 대신 user_id가 기본 키).
+    userId: ownerColumn().primaryKey(),
     dailyKcal: integer("daily_kcal").notNull(),
     dailyProteinG: integer("daily_protein_g").notNull(),
     cheatWeekday: text("cheat_weekday", { enum: WEEKDAYS }).notNull(),
@@ -373,7 +389,6 @@ export const settings = pgTable(
       .default(RATING_REMINDER_DEFAULTS.dinner.time),
   },
   (table) => [
-    check("settings_single_row_check", sql`${table.id} = 1`),
     check(
       "settings_disliked_ingredients_length_check",
       sql`char_length(${table.dislikedIngredients}) <= ${sql.raw(String(DISLIKED_INGREDIENTS_MAX_LENGTH))}`,
@@ -445,7 +460,7 @@ export const rememberedMeals = pgTable(
   {
     date: date("date", { mode: "string" }).notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
     userId: ownerColumn(),
     weekStart: date("week_start", { mode: "string" }).notNull(),
     kind: text("kind", { enum: REMEMBERED_MEAL_KINDS }).notNull(),
@@ -459,7 +474,7 @@ export const rememberedMeals = pgTable(
   (table) => [
     primaryKey({
       name: "remembered_meals_pk",
-      columns: [table.date, table.slot],
+      columns: [table.userId, table.date, table.slot],
     }),
     check("remembered_meals_slot_check", isOneOf(table.slot, SLOTS)),
     check(
@@ -472,15 +487,6 @@ export const rememberedMeals = pgTable(
     ),
   ],
 ).enableRLS();
-
-/**
- * AI 잠금 풀기의 틀린 시도 기록 (B2-16 7번, docs/api-v2.md 9.3). 10분 동안 10번 틀리면 그 뒤 잠금 풀기를 멈춘다.
- * 받은 코드는 남기지 않는다. 시각만 남기고, 10분이 지난 줄은 다음 시도 때 지운다.
- */
-export const aiUnlockFailures = pgTable("ai_unlock_failures", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  failedAt: timestamp("failed_at", { withTimezone: true }).notNull(),
-}).enableRLS();
 
 /*
  * v3 계정 (B3-01, docs/v3-auth-design.md). 로그인 라이브러리 Better Auth 1.7의 표 넷과 요청 한도 표.
@@ -611,6 +617,111 @@ export const authRateLimits = pgTable("rate_limit", {
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+}).enableRLS();
+
+/**
+ * AI 첫 사용 동의 기록 (v3 B3-13·14, docs/v3-auth-design.md 2장·7.1). 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력).
+ * - version: 앱이 보낸(앱이 보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts.
+ * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts).
+ * - 가입 동의는 user 칸에 둔다(설계 1.2 B3-03). 그래서 kind는 지금 'ai' 하나다.
+ */
+export const consentRecords = pgTable(
+  "consent_records",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["ai"] }).notNull(),
+    version: text("version").notNull(),
+    agreedAt: timestamp("agreed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("consent_records_user_id_idx").on(table.userId, table.kind),
+    check("consent_records_kind_check", isOneOf(table.kind, ["ai"])),
+  ],
+).enableRLS();
+
+/**
+ * AI 호출 기록 (v3 B3-14, docs/v3-auth-design.md 2장). Claude 호출 하나에 한 줄: 누가, 언제, 어느 길(대화·초안·일요일 판정),
+ * 토큰 수와 대략 금액(그때의 가격표, domain/ai-usage.ts). 월 합계는 질의로 낸다. 보낸 문장·받은 내용은 남기지 않는다.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    calledAt: timestamp("called_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    kind: text("kind", { enum: AI_USAGE_KINDS }).notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    approxUsd: numeric("approx_usd", {
+      precision: 12,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
+  },
+  (table) => [
+    index("ai_usage_user_id_called_at_idx").on(table.userId, table.calledAt),
+    index("ai_usage_called_at_idx").on(table.calledAt),
+    check("ai_usage_kind_check", isOneOf(table.kind, AI_USAGE_KINDS)),
+  ],
+).enableRLS();
+
+/** 확장 연결 표의 줄 종류: 앱이 보여 주는 연결 코드(10분, 한 번), 확장이 쓰는 토큰(90일 미사용이면 끝). */
+export const EXTENSION_TOKEN_KINDS = ["pairing", "token"] as const;
+
+/**
+ * 쿠팡 PC 확장의 연결 코드와 토큰 (v3 B3-18, docs/v3-auth-design.md 1.6). 원문은 저장하지 않고 SHA-256(hex)만 둔다.
+ * - pairing: 앱(자동 담기가 켜진 승인된 사용자)이 받은 8자리 코드. 10분 뒤 끝나고, 토큰으로 바꾸면 줄을 지운다(한 번만).
+ * - token: 확장이 `Authorization: Bearer`로 싣는 무작위 32바이트. 쓸 때마다 끝나는 시각을 지금 + 90일로 민다(90일 미사용이면 끝).
+ * 계정 삭제는 외래 키(cascade)로, 임시 비밀번호 발급·확장 로그아웃은 줄을 지워 끝낸다.
+ */
+export const extensionTokens = pgTable(
+  "extension_tokens",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: EXTENSION_TOKEN_KINDS }).notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("extension_tokens_user_id_idx").on(table.userId),
+    check(
+      "extension_tokens_kind_check",
+      isOneOf(table.kind, EXTENSION_TOKEN_KINDS),
+    ),
+  ],
+).enableRLS();
+
+/**
+ * 지운 계정 번호 (v3 B3-15, docs/v3-auth-design.md 6장, 처리방침 "복원 때 지운 계정 다시 지움").
+ * 계정을 지울 때 번호와 지운 시각만 남긴다. 이메일·이름은 없다. user를 가리키지 않는다(가리킬 줄이 이미 없다).
+ * - 백업을 복원하면 이 표에 있는 번호의 계정을 다시 지운다(db/backup/backup-data.ts). 백업에 남은 지운 사람의 데이터가 되살아나지 않게.
+ * - 백업 보관 기간(90일)이 지나면 그 번호가 든 백업이 없으므로 줄을 지운다(매일 예약 작업, data/account-deletion.ts).
+ */
+export const deletedAccounts = pgTable("deleted_accounts", {
+  userId: text("user_id").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 }).enableRLS();
 
 /**

@@ -6,11 +6,14 @@ import "server-only";
  * - 부르는 곳은 쿠팡 PC 확장의 서비스 워커뿐이다 (Q-EXT4: 앱에서는 저장하지 않는다). 잠금은 없다 (Q-EXT6).
  * - 읽기는 따로 없다. 장보기 읽기(data/shopping-list.ts)가 품목마다 상품과 채울 수량을 함께 돌려준다.
  * - 테스트는 db에 메모리 DB를 넘긴다. 앱에서는 생략한다.
+ * - 사용자별 (v3 B3-10): 첫 인자는 요청의 주인이다. 상품 표에는 주인 칸이 없고 재료를 거쳐 거른다.
+ *   다른 사람의 재료 번호는 unknown_ingredient다 (없는 재료와 같다).
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { ingredientCoupangProducts, ingredients } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import {
   isValidUnitAmount,
   normalizeCoupangProductUrl,
@@ -23,12 +26,18 @@ function readIngredientId(value: unknown): number | null {
   return value > 0 ? value : null;
 }
 
-/** 그 재료를 잡아 둔다. 확인과 저장 사이에 재료가 지워지지 않게 한다. 없으면 undefined. */
-async function lockIngredient(tx: Database, ingredientId: number) {
+/** 그 사람의 그 재료를 잡아 둔다. 확인과 저장 사이에 재료가 지워지지 않게 한다. 없거나 다른 사람의 것이면 undefined. */
+async function lockIngredient(
+  tx: Database,
+  userId: UserId,
+  ingredientId: number,
+) {
   const [ingredient] = await tx
     .select({ id: ingredients.id, unit: ingredients.unit })
     .from(ingredients)
-    .where(eq(ingredients.id, ingredientId))
+    .where(
+      and(eq(ingredients.id, ingredientId), eq(ingredients.userId, userId)),
+    )
     .for("share");
   return ingredient;
 }
@@ -47,6 +56,7 @@ async function lockIngredient(tx: Database, ingredientId: number) {
  * 상시 재고 품목도 저장한다 (5번). 주소는 맞춘 모양으로 저장하고 그 값을 돌려준다 (6번, domain/coupang-product.ts).
  */
 export async function saveCoupangProduct(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<SaveCoupangProductResult> {
@@ -64,7 +74,7 @@ export async function saveCoupangProduct(
   }
 
   return db.transaction(async (tx) => {
-    const ingredient = await lockIngredient(tx, ingredientId);
+    const ingredient = await lockIngredient(tx, userId, ingredientId);
     if (ingredient === undefined) {
       return { ok: false, reason: "unknown_ingredient" };
     }
@@ -91,6 +101,7 @@ export async function saveCoupangProduct(
  * 저장한 상품이 없던 재료도 ok다 (같은 요청을 두 번 보내도 결과가 같다). 그런 재료가 없으면 unknown_ingredient.
  */
 export async function removeCoupangProduct(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<RemoveCoupangProductResult> {
@@ -103,7 +114,7 @@ export async function removeCoupangProduct(
   if (ingredientId === null) return { ok: false, reason: "invalid_input" };
 
   return db.transaction(async (tx) => {
-    const ingredient = await lockIngredient(tx, ingredientId);
+    const ingredient = await lockIngredient(tx, userId, ingredientId);
     if (ingredient === undefined) {
       return { ok: false, reason: "unknown_ingredient" };
     }

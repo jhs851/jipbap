@@ -16,11 +16,21 @@ import { randomInt } from "node:crypto";
  *
  * Vercel 예약 실행은 실패해도 다시 부르지 않고, 드물게 두 번 부를 수 있다. 1번 덕분에 두 번 불러도 초안은 하나다.
  * 실패하면 다음 주는 "식단 없음"으로 남고 심바가 새로 짜기로 만들 수 있다 (B2-15 8번).
+ *
+ * v3 B3-09: 한 번 실행은 한 사용자의 초안이다 (첫 인자). 그 사람의 식단·레시피·평가·기억만 쓴다.
+ * 예약 작업이 누구에게 돌지는 findSundayDraftUsers가 정한다 (B3-17): 승인된 사용자 전원이고,
+ * 사람마다 AI 켜짐·AI 첫 사용 동의가 있을 때만 판정기를 넘긴다.
  */
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import { ingredients, recipeIngredients } from "../db/schema.ts";
+import {
+  authUsers,
+  ingredients,
+  recipeIngredients,
+  recipes,
+} from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import {
   type GenerateRefusal,
   generateWeekPlan,
@@ -32,6 +42,7 @@ import {
   excludeRecipes,
   sundayDraftWeekOf,
 } from "../domain/sunday-draft.ts";
+import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getMenuRatingHistory } from "./meal-rating.ts";
 import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
@@ -96,12 +107,19 @@ export type SundayDraftResult =
 
 const SEED_RANGE = 2 ** 32;
 
-async function loadJudgeRecipes(tx: Database): Promise<DislikedJudgeRecipe[]> {
-  const pool = (await loadRecipePool(tx)).filter((recipe) => recipe.isActive);
+async function loadJudgeRecipes(
+  tx: Database,
+  userId: UserId,
+): Promise<DislikedJudgeRecipe[]> {
+  const pool = (await loadRecipePool(tx, userId)).filter(
+    (recipe) => recipe.isActive,
+  );
   const lines = await tx
     .select({ recipeId: recipeIngredients.recipeId, name: ingredients.name })
     .from(recipeIngredients)
-    .innerJoin(ingredients, eq(ingredients.id, recipeIngredients.ingredientId));
+    .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
+    .innerJoin(ingredients, eq(ingredients.id, recipeIngredients.ingredientId))
+    .where(eq(recipes.userId, userId));
   return pool.map((recipe) => ({
     id: recipe.id,
     name: recipe.name,
@@ -117,15 +135,19 @@ type Judgment =
   | { kind: "excluded"; ids: readonly number[] }
   | { kind: "failed" };
 
-async function judge(db: Database, deps: SundayDraftDeps): Promise<Judgment> {
-  const { dislikedIngredients } = await getSettingsView(db);
+async function judge(
+  db: Database,
+  userId: UserId,
+  deps: SundayDraftDeps,
+): Promise<Judgment> {
+  const { dislikedIngredients } = await getSettingsView(userId, db);
   if (dislikedIngredients.trim() === "") return { kind: "none" };
   // 문장은 있는데 판정할 수 없다 (서버에 AI 키가 없음): 판정 실패와 같다 (B2-15 9번)
   if (deps.judgeDisliked === undefined) return { kind: "failed" };
   try {
     const result = await deps.judgeDisliked({
       dislikedText: dislikedIngredients,
-      recipes: await loadJudgeRecipes(db),
+      recipes: await loadJudgeRecipes(db, userId),
     });
     return result.ok
       ? { kind: "excluded", ids: result.excludedRecipeIds }
@@ -137,6 +159,7 @@ async function judge(db: Database, deps: SundayDraftDeps): Promise<Judgment> {
 }
 
 export async function createSundayDraft(
+  userId: UserId,
   deps: SundayDraftDeps,
   db: Database = getDb(),
   overrides: SundayDraftOverrides = {},
@@ -144,33 +167,38 @@ export async function createSundayDraft(
   const today = overrides.today ?? (await getToday());
   const weekStart = sundayDraftWeekOf(today);
 
-  if ((await loadSavedWeek(db, weekStart)) !== null) {
+  if ((await loadSavedWeek(db, userId, weekStart)) !== null) {
     return { ok: true, created: false, weekStart, reason: "already_exists" };
   }
 
-  const judgment = await judge(db, deps);
+  const judgment = await judge(db, userId, deps);
   const wantedExclusions = judgment.kind === "excluded" ? judgment.ids : [];
   const seed = overrides.seed ?? randomInt(SEED_RANGE);
 
   return db.transaction(async (tx): Promise<SundayDraftResult> => {
-    await lockPlanWrites(tx);
+    await lockPlanWrites(tx, userId);
     // 판정을 기다리는 사이에 심바가 손으로 짰을 수 있다 (12번)
-    if ((await loadSavedWeek(tx, weekStart)) !== null) {
+    if ((await loadSavedWeek(tx, userId, weekStart)) !== null) {
       return { ok: true, created: false, weekStart, reason: "already_exists" };
     }
-    const settings = await getSettings(tx);
+    const settings = await getSettings(userId, tx);
     // 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
-    const remembered = await loadRememberedForNewPlan(tx, weekStart, settings);
-    const pool = await loadRecipePool(tx);
+    const remembered = await loadRememberedForNewPlan(
+      tx,
+      userId,
+      weekStart,
+      settings,
+    );
+    const pool = await loadRecipePool(tx, userId);
     const generateFrom = async (recipes: typeof pool) =>
       generateWeekPlan({
         weekStart,
         recipes,
         settings,
         fixedMeals: remembered.fixedMeals,
-        boundary: await loadWeekBoundary(tx, weekStart),
+        boundary: await loadWeekBoundary(tx, userId, weekStart),
         seed,
-        menuRatings: await getMenuRatingHistory(tx),
+        menuRatings: await getMenuRatingHistory(userId, tx),
       });
 
     let generated = await generateFrom(excludeRecipes(pool, wantedExclusions));
@@ -190,9 +218,10 @@ export async function createSundayDraft(
     if (!generated.ok) {
       return { ok: false, weekStart, reason: generated.reason };
     }
-    await replaceWeekItems(tx, generated.plan);
+    await replaceWeekItems(tx, userId, generated.plan);
     await setDislikedNotExcluded(
       tx,
+      userId,
       weekStart,
       dislikedNotExcluded?.reason ?? null,
     );
@@ -209,4 +238,35 @@ export async function createSundayDraft(
       rememberedUnapplied: remembered.unapplied,
     };
   });
+}
+
+/** 일요일 초안을 만들 사람 한 명과, 그 사람에게 AI 판정(싫어하는 재료)을 불러도 되는지. */
+export type SundayDraftUser = {
+  userId: UserId;
+  /** AI 켜짐이고 지금 문구 버전의 AI 첫 사용 동의가 있음 (B3-17 2·3번). false면 판정기를 넘기지 않는다. */
+  aiJudgeAllowed: boolean;
+};
+
+/**
+ * 일요일 예약 작업이 초안을 만들 사용자 (B3-17 1번): 승인된 사용자 전원, 만든 순서. 신청자·신청서 전 계정은 빠진다.
+ * 사람마다 AI 켜짐(user.ai_enabled)과 AI 첫 사용 동의(data/ai-consent.ts의 확인 지점)를 본다.
+ * 둘 다일 때만 AI 판정을 부른다. 아니면 판정 없이 만든다(판정 실패와 같은 처리, 팀 기본값).
+ */
+export async function findSundayDraftUsers(
+  db: Database = getDb(),
+): Promise<SundayDraftUser[]> {
+  const rows = await db
+    .select({ id: authUsers.id, aiEnabled: authUsers.aiEnabled })
+    .from(authUsers)
+    .where(eq(authUsers.status, "approved"))
+    .orderBy(asc(authUsers.createdAt), asc(authUsers.id));
+  const users: SundayDraftUser[] = [];
+  for (const row of rows) {
+    const userId = row.id as UserId;
+    users.push({
+      userId,
+      aiJudgeAllowed: row.aiEnabled && (await hasCurrentAiConsent(userId, db)),
+    });
+  }
+  return users;
 }

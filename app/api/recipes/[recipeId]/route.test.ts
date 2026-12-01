@@ -13,6 +13,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-07 앱용 API: 레시피 수정용 읽기와 수정. 실제 route.ts의 GET·PUT을 부르고, 목록은 GET /api/recipes,
@@ -206,7 +207,9 @@ describe("수정용 읽기", () => {
 
     expect(await readEdit(id)).toEqual({
       ok: true,
-      view: JSON.parse(JSON.stringify(await getRecipeEditView(id, test.db))),
+      view: JSON.parse(
+        JSON.stringify(await getRecipeEditView(test.userId, id, test.db)),
+      ),
     });
   });
 
@@ -226,7 +229,7 @@ describe("수정용 읽기", () => {
       new Request("http://localhost/api/recipes/1", {
         method: "PUT",
         body: "{}",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ recipeId: "1" }),
     );
@@ -264,6 +267,7 @@ describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
 
     // 웹 서버 액션(app/recipes/actions.ts)이 넘기는 모양 그대로: RecipeFormInput + recipeId, carbG·fatG 없음
     const web = await updateRecipe(
+      test.userId,
       { ...formOf(view), recipeId: id, kcal: 700 },
       test.db,
     );
@@ -358,7 +362,11 @@ describe("B2-11: 탄수·지방 추정 표시 (2026-11-29 심바 결정)", () =>
     const id = await test.recipeId("lunch", ANSIM);
     const { view } = await readEdit(id);
 
-    await updateRecipe({ ...formOf(view), recipeId: id, kcal: 660 }, test.db);
+    await updateRecipe(
+      test.userId,
+      { ...formOf(view), recipeId: id, kcal: 660 },
+      test.db,
+    );
 
     expect(await listItem("lunch", ANSIM)).toMatchObject({
       carbG: 39,

@@ -1,6 +1,9 @@
 /**
  * data/ 테스트가 쓰는 메모리 DB. 파일마다 한 번 띄우고(beforeAll), 테스트마다 시드 직후 상태로 되돌린다(beforeEach).
  * 테스트마다 새로 띄우면 마이그레이션을 매번 다시 적용해 느리다.
+ *
+ * 시드는 마이그레이션 B 뒤처럼 테스트 주인(TEST_OWNER)의 것으로 채우고 전환 뒤 모드로 둔다 (v3 B3-09).
+ * data/ 함수에는 첫 인자로 TEST_OWNER를 넘긴다.
  */
 
 import { inArray, isNotNull } from "drizzle-orm";
@@ -11,17 +14,17 @@ import {
   weeklyPlans,
 } from "../../db/schema.ts";
 import { SEED_INGREDIENTS } from "../../db/seed/ingredients.ts";
-import { seedDatabase } from "../../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../../db/seed/settings.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "../../db/testing/test-database.ts";
+import { seedTestOwner } from "../../db/testing/test-owner.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 
 export async function createSeededDatabase(): Promise<TestDatabase> {
   const test = await createTestDatabase();
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
   return test;
 }
 

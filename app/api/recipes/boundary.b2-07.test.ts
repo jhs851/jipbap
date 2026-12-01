@@ -32,7 +32,7 @@ const INTEGER_MAX = 2_147_483_647;
 const test = setUpRouteTestDatabase({ today: TODAY });
 
 async function ingredientId(name: string): Promise<number> {
-  const found = (await getRecipeFormIngredients(test.db)).find(
+  const found = (await getRecipeFormIngredients(test.userId, test.db)).find(
     (ingredient) => ingredient.name === name,
   );
   if (found === undefined) throw new Error(`없는 재료: ${name}`);
@@ -70,7 +70,7 @@ async function update(recipeId: number, body: unknown) {
 }
 
 async function dinnerNamed(name: string) {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   return (
     groups.find((group) => group.slot === "dinner")?.recipes ?? []
   ).filter((recipe) => recipe.name === name);
@@ -178,7 +178,7 @@ describe("B2-07 8번: 추가 — 거절되는 경계값은 웹 폼(v1 addRecipe)
       reason: "invalid_input",
       ...(expected as object),
     });
-    expect(api.body).toEqual(await addRecipe(input, test.db));
+    expect(api.body).toEqual(await addRecipe(test.userId, input, test.db));
     expect(await dinnerNamed(input.name)).toEqual([]);
   });
 });
@@ -213,7 +213,11 @@ describe("B2-07 8번: 추가 — 저장되는 경계값은 저장되고 그 값�
 
 describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () => {
   it("이름 41자·칼로리 0·분량 0은 같은 거절이 오고 레시피는 그대로다", async () => {
-    const created = await addRecipe(await baseInput("고칠 레시피"), test.db);
+    const created = await addRecipe(
+      test.userId,
+      await baseInput("고칠 레시피"),
+      test.db,
+    );
     if (!created.ok) throw new Error("추가하지 못했다");
     const recipeId = created.recipeId;
     for (const edit of [REJECTED[0][1], REJECTED[2][1], REJECTED[7][1]]) {
@@ -221,14 +225,18 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
       const api = await update(recipeId, input);
       expect(api.status).toBe(200);
       expect(api.body.ok).toBe(false);
-      expect(api.body).toEqual(await updateRecipe(input, test.db));
+      expect(api.body).toEqual(await updateRecipe(test.userId, input, test.db));
     }
     const [unchanged] = await dinnerNamed("고칠 레시피");
     expect(unchanged).toMatchObject({ kcal: 700, proteinG: 60 });
   });
 
   it("칼로리 정수 상한으로 고치면 저장된다", async () => {
-    const created = await addRecipe(await baseInput("고칠 레시피"), test.db);
+    const created = await addRecipe(
+      test.userId,
+      await baseInput("고칠 레시피"),
+      test.db,
+    );
     if (!created.ok) throw new Error("추가하지 못했다");
     const input = {
       ...(await baseInput("고칠 레시피")),
@@ -247,7 +255,7 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
 
 describe("B2-07 9번: 활성 점심 2개 중 하나를 비활성화", () => {
   it("비활성화는 저장되고(막지 않는다), 이어서 새로 짜기를 부르면 lunch_recipes_too_few다", async () => {
-    const { groups } = await getRecipeListView(test.db);
+    const { groups } = await getRecipeListView(test.userId, test.db);
     const lunches =
       groups.find((group) => group.slot === "lunch")?.recipes ?? [];
     for (const recipe of lunches.slice(2)) {

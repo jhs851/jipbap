@@ -11,8 +11,10 @@ import "server-only";
  * - 저장된 식단은 레시피의 id만 가리킨다. 그래서 수정한 칼로리·재료는 저장된 식단의 하루 합계와 장보기에 그대로 반영되고,
  *   비활성화한 레시피도 저장된 식단에는 남는다 (S5). 새 생성과 교체 후보는 활성 레시피만 쓴다 (domain/).
  * - 테스트는 마지막 인자로 메모리 DB를 넘긴다. 앱에서는 생략한다.
+ * - 사용자별 (v3 B3-10): 모든 함수의 첫 인자는 요청의 주인(userId)이다. 레시피·재료는 user_id로, 레시피 재료 줄은 레시피를 거쳐 거른다.
+ *   다른 사람의 레시피·재료 번호는 "없음"과 같다 (not_found, 재료 줄은 unknown_ingredient). 다른 사람의 것이 있다는 사실이 응답에 드러나지 않는다.
  */
-import { asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
@@ -21,6 +23,7 @@ import {
   recipeIngredients,
   recipes,
 } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import { IDEMPOTENCY_KEY_TTL_HOURS } from "../domain/idempotency-key.ts";
 import type { IngredientNutrition } from "../domain/ingredient-nutrition.ts";
 import {
@@ -44,16 +47,20 @@ import {
   type RecipeListItem,
   type RecipeListView,
 } from "../domain/recipe-pool-view.ts";
+import { userLockKeyOf } from "./week-store.ts";
 
 /**
- * 레시피 쓰기를 한 줄로 세우는 잠금의 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다
- * (식단 쓰기의 7001과 겹치지 않게 했다. data/week-store.ts).
- * 새 재료 이름이 겹치는지 확인하고 넣는 사이에 다른 요청이 같은 이름을 넣지 못하게 한다.
+ * 레시피 쓰기를 한 줄로 세우는 잠금의 첫 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다
+ * (식단 쓰기의 7001과 겹치지 않게 했다. data/week-store.ts). 둘째 번호는 사용자다 (v3 B3-10).
+ * 새 재료 이름이 겹치는지 확인하고 넣는 사이에 같은 사람의 다른 요청이 같은 이름을 넣지 못하게 한다.
+ * 재료 이름은 사람마다 고유하므로(C 뒤 (user_id, name)) 다른 사람의 쓰기는 기다리지 않는다.
  */
 const RECIPE_WRITE_LOCK = 7002;
 
-async function lockRecipeWrites(tx: Database): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${RECIPE_WRITE_LOCK})`);
+async function lockRecipeWrites(tx: Database, userId: UserId): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(${RECIPE_WRITE_LOCK}::int4, ${userLockKeyOf(userId)}::int4)`,
+  );
 }
 
 /** 양의 정수나 그런 글자("12")를 id로 읽는다. 아니면 null. */
@@ -84,6 +91,7 @@ const recipeColumns = {
 
 async function loadFormIngredients(
   tx: Database,
+  userId: UserId,
 ): Promise<RecipeFormIngredient[]> {
   const rows = await tx
     .select({
@@ -98,7 +106,8 @@ async function loadFormIngredients(
       fatG: ingredients.nutritionFatG,
       nutritionSource: ingredients.nutritionSource,
     })
-    .from(ingredients);
+    .from(ingredients)
+    .where(eq(ingredients.userId, userId));
   return buildRecipeFormIngredients(rows.map(withNutrition));
 }
 
@@ -125,23 +134,33 @@ function withNutrition<
   };
 }
 
-async function loadKnownIngredients(tx: Database): Promise<KnownIngredient[]> {
+/**
+ * 그 사람의 재료. 레시피 입력의 기존 재료 줄은 이 목록에 있는 id만 받는다(parseRecipeInput).
+ * 그래서 다른 사람의 재료 번호를 넣은 줄은 없는 재료와 같은 거절이다 (B3-10 3번).
+ */
+async function loadKnownIngredients(
+  tx: Database,
+  userId: UserId,
+): Promise<KnownIngredient[]> {
   return tx
     .select({
       id: ingredients.id,
       name: ingredients.name,
       unit: ingredients.unit,
     })
-    .from(ingredients);
+    .from(ingredients)
+    .where(eq(ingredients.userId, userId));
 }
 
 /** 레시피 목록. 슬롯 묶음 3개(점심, 저녁, 간식)이고 묶음 안은 만든 순서다. 비활성 레시피도 들어 있다. */
 export async function getRecipeListView(
+  userId: UserId,
   db: Database = getDb(),
 ): Promise<RecipeListView> {
   const rows: RecipeListItem[] = await db
     .select(recipeColumns)
     .from(recipes)
+    .where(eq(recipes.userId, userId))
     // 만든 순서. 시드 19개는 한 트랜잭션에서 들어가 created_at이 같으므로 id로 가린다.
     .orderBy(asc(recipes.createdAt), asc(recipes.id));
   return buildRecipeListView(rows);
@@ -149,9 +168,10 @@ export async function getRecipeListView(
 
 /** 추가 폼의 재료 선택 칸에 넣을 재료 전부. 이름 가나다순이고 재료마다 분량을 정하지 않는 품목인지가 온다 (B-18 11번). */
 export async function getRecipeFormIngredients(
+  userId: UserId,
   db: Database = getDb(),
 ): Promise<RecipeFormIngredient[]> {
-  return loadFormIngredients(db);
+  return loadFormIngredients(db, userId);
 }
 
 /**
@@ -159,6 +179,7 @@ export async function getRecipeFormIngredients(
  * recipeId는 주소의 글자("12")를 그대로 넘겨도 된다. 양의 정수가 아니면 null이다.
  */
 export async function getRecipeEditView(
+  userId: UserId,
   recipeId: unknown,
   db: Database = getDb(),
 ): Promise<RecipeEditView | null> {
@@ -170,7 +191,7 @@ export async function getRecipeEditView(
       const [recipe] = await tx
         .select({ ...recipeColumns, steps: recipes.steps })
         .from(recipes)
-        .where(eq(recipes.id, id));
+        .where(and(eq(recipes.id, id), eq(recipes.userId, userId)));
       if (recipe === undefined) return null;
       const lines = await tx
         .select({
@@ -182,7 +203,7 @@ export async function getRecipeEditView(
         .orderBy(asc(recipeIngredients.ingredientId));
       return {
         recipe: { ...recipe, lines },
-        ingredients: await loadFormIngredients(tx),
+        ingredients: await loadFormIngredients(tx, userId),
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -195,6 +216,7 @@ export async function getRecipeEditView(
  */
 async function saveLines(
   tx: Database,
+  owner: UserId,
   recipeId: number,
   parsed: ParsedRecipe,
 ): Promise<void> {
@@ -208,6 +230,8 @@ async function saveLines(
       const [created] = await tx
         .insert(ingredients)
         .values({
+          // 새 재료는 레시피 주인의 것이다 (식단·장보기가 주인으로 거른다)
+          userId: owner,
           name: line.name,
           category: line.category,
           unit: line.unit,
@@ -228,10 +252,16 @@ async function saveLines(
       continue;
     }
     if (line.coupangQuery !== null) {
+      // 기존 재료 줄은 parseRecipeInput이 그 사람의 재료만 받았다. 고치는 조건에도 주인을 한 번 더 건다.
       await tx
         .update(ingredients)
         .set({ coupangQuery: line.coupangQuery })
-        .where(eq(ingredients.id, line.ingredientId));
+        .where(
+          and(
+            eq(ingredients.id, line.ingredientId),
+            eq(ingredients.userId, owner),
+          ),
+        );
     }
     links.push({
       recipeId,
@@ -250,15 +280,18 @@ async function saveLines(
  * 레시피를 추가한다. 새 레시피는 활성이다 (B-18 1번).
  * 입력이 잘못되면 아무것도 저장하지 않고 항목별·재료 줄별 오류 코드를 돌려준다 (2·12번).
  * 재료 줄에서 새 재료를 만들거나(6번) 기존 재료의 쿠팡 검색어를 고칠 수 있다(7번).
+ * 새 레시피·새 재료·중복 방지 키는 userId의 것으로 저장한다. 중복 방지 키는 사람마다다:
+ * 다른 사람이 같은 키를 보냈어도 새 요청으로 다룬다 (B3-10 5번, 표의 기본 키 (user_id, key)).
  */
 export async function addRecipe(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   options: { idempotencyKey?: string | null } = {},
 ): Promise<AddRecipeResult> {
   const key = options.idempotencyKey ?? null;
   return db.transaction(async (tx) => {
-    await lockRecipeWrites(tx);
+    await lockRecipeWrites(tx, userId);
     if (key !== null) {
       // 같은 키로 이미 만들었으면 새로 만들지 않고 그 결과를 돌려준다 (앱의 다시 저장, api-v2 5.3)
       await tx
@@ -272,7 +305,12 @@ export async function addRecipe(
       const [seen] = await tx
         .select({ recipeId: recipeIdempotencyKeys.recipeId })
         .from(recipeIdempotencyKeys)
-        .where(eq(recipeIdempotencyKeys.key, key));
+        .where(
+          and(
+            eq(recipeIdempotencyKeys.userId, userId),
+            eq(recipeIdempotencyKeys.key, key),
+          ),
+        );
       if (seen !== undefined) {
         // 처음 결과와 같게: 저장된 레시피로 경고를 다시 낸다 (그사이 고치지 않았으면 처음과 같다)
         const [saved] = await tx
@@ -282,7 +320,9 @@ export async function addRecipe(
             proteinG: recipes.proteinG,
           })
           .from(recipes)
-          .where(eq(recipes.id, seen.recipeId));
+          .where(
+            and(eq(recipes.id, seen.recipeId), eq(recipes.userId, userId)),
+          );
         return {
           ok: true,
           recipeId: seen.recipeId,
@@ -290,7 +330,10 @@ export async function addRecipe(
         };
       }
     }
-    const parsed = parseRecipeInput(input, await loadKnownIngredients(tx));
+    const parsed = parseRecipeInput(
+      input,
+      await loadKnownIngredients(tx, userId),
+    );
     if (!parsed.ok) {
       return {
         ok: false,
@@ -307,6 +350,7 @@ export async function addRecipe(
     const [created] = await tx
       .insert(recipes)
       .values({
+        userId,
         name: recipe.name,
         slot: recipe.slot,
         mainProtein: recipe.mainProtein,
@@ -320,11 +364,11 @@ export async function addRecipe(
       })
       .returning({ id: recipes.id });
     if (created === undefined) throw new Error("레시피를 넣지 못했다");
-    await saveLines(tx, created.id, recipe);
+    await saveLines(tx, userId, created.id, recipe);
     if (key !== null) {
       await tx
         .insert(recipeIdempotencyKeys)
-        .values({ key, recipeId: created.id });
+        .values({ key, recipeId: created.id, userId });
     }
     // 목표 범위 밖이어도 저장한다. 경고만 함께 준다 (B-3, B2-40)
     return {
@@ -356,6 +400,7 @@ function changesCarbFat(
 }
 
 export async function updateRecipe(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<UpdateRecipeResult> {
@@ -367,7 +412,7 @@ export async function updateRecipe(
   if (recipeId === null) return { ok: false, reason: "not_found" };
 
   return db.transaction(async (tx) => {
-    await lockRecipeWrites(tx);
+    await lockRecipeWrites(tx, userId);
     const [stored] = await tx
       .select({
         id: recipes.id,
@@ -376,7 +421,7 @@ export async function updateRecipe(
         fatG: recipes.fatG,
       })
       .from(recipes)
-      .where(eq(recipes.id, recipeId))
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
       .for("update");
     if (stored === undefined) return { ok: false, reason: "not_found" };
     if (
@@ -389,7 +434,7 @@ export async function updateRecipe(
 
     const parsed = parseRecipeInput(
       { ...raw, slot: stored.slot },
-      await loadKnownIngredients(tx),
+      await loadKnownIngredients(tx, userId),
     );
     if (!parsed.ok) {
       return {
@@ -419,8 +464,8 @@ export async function updateRecipe(
         // 값을 고쳤으면 더는 추정치가 아니다 (B2-11). 같은 값을 그대로 보낸 저장은 표시를 그대로 둔다.
         ...(changesCarbFat(recipe, stored) ? { carbFatEstimated: false } : {}),
       })
-      .where(eq(recipes.id, recipeId));
-    await saveLines(tx, recipeId, recipe);
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+    await saveLines(tx, userId, recipeId, recipe);
     return {
       ok: true,
       recipeId,
@@ -436,6 +481,7 @@ export async function updateRecipe(
  * 같은 값으로 다시 불러도 ok다.
  */
 export async function setRecipeActive(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<SetRecipeActiveResult> {
@@ -453,7 +499,7 @@ export async function setRecipeActive(
   const updated = await db
     .update(recipes)
     .set({ isActive })
-    .where(eq(recipes.id, recipeId))
+    .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
     .returning({ id: recipes.id });
   if (updated.length === 0) return { ok: false, reason: "not_found" };
   return { ok: true, isActive };
@@ -465,6 +511,7 @@ export async function setRecipeActive(
  * 레시피와 재료에 아무것도 저장하지 않는다 (5번). 읽기만 하므로 트랜잭션 하나에서 읽는다.
  */
 export async function estimateRecipeFormNutrition(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<EstimateRecipeNutritionResult> {
@@ -478,7 +525,8 @@ export async function estimateRecipeFormNutrition(
       carbG: ingredients.nutritionCarbG,
       fatG: ingredients.nutritionFatG,
     })
-    .from(ingredients);
+    .from(ingredients)
+    .where(eq(ingredients.userId, userId));
   const parsed = parseNutritionEstimateInput(input, rows.map(withNutrition));
   if (!parsed.ok) {
     return {

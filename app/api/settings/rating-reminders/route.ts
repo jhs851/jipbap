@@ -13,10 +13,10 @@ import { readJsonObjectBody } from "../../_shared/json-body.ts";
 import { runApi } from "../../_shared/run-api.ts";
 
 export function PUT(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const { lunch, dinner } = body.body;
-    return apiJson(await saveRatingReminders({ lunch, dinner }));
+    return apiJson(await saveRatingReminders(userId, { lunch, dinner }));
   });
 }

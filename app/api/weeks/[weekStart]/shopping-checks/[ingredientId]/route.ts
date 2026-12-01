@@ -21,7 +21,7 @@ export function PUT(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/shopping-checks/[ingredientId]">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const params = await ctx.params;
     const ingredientId = readPathId(params.ingredientId);
     if (!isWeekStart(params.weekStart) || ingredientId === null) {
@@ -35,6 +35,8 @@ export function PUT(
       ingredientId,
       haveAtHome: body.body.haveAtHome,
     };
-    return apiJson(await saveShoppingCheck(input, undefined, { today }));
+    return apiJson(
+      await saveShoppingCheck(userId, input, undefined, { today }),
+    );
   });
 }

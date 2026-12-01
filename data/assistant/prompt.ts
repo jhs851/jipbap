@@ -9,6 +9,7 @@ import "server-only";
  * - 날짜를 문장에서 고르는 일은 AI가 하지만, 날짜표를 문맥으로 줘서 계산을 맡기지 않는다 (Q44: 요일만 말하면 보고 있는 주).
  */
 import type { Database } from "../../db/database.ts";
+import type { UserId } from "../../domain/account.ts";
 import {
   addDays,
   weekDates,
@@ -99,6 +100,8 @@ function dateTable(label: string, weekStart: string): string {
 }
 
 export type AssistantContextInput = {
+  /** 요청의 주인 (v3 B3-09). 그 사람의 식단·장보기만 문맥에 넣는다. */
+  userId: UserId;
   today: string;
   /** 앱에서 보고 있는(마지막으로 본) 주의 월요일 (Q44). */
   viewedWeek: string;
@@ -115,10 +118,10 @@ export async function buildAssistantContext(
   input: AssistantContextInput,
   db: Database,
 ): Promise<string> {
-  const { today, viewedWeek, selectedDay } = input;
+  const { userId, today, viewedWeek, selectedDay } = input;
   const thisWeek = weekStartOf(today);
-  const view = await getWeekPlanView(viewedWeek, db, { today });
-  const recipeList = await getRecipeListView(db);
+  const view = await getWeekPlanView(userId, viewedWeek, db, { today });
+  const recipeList = await getRecipeListView(userId, db);
 
   const lines: string[] = [
     `오늘: ${today} (${WEEKDAY_NAMES[weekdayOf(today)]})`,
@@ -162,7 +165,9 @@ export async function buildAssistantContext(
   }
 
   if (view.plan?.status === "confirmed") {
-    const shopping = await getShoppingListViewForApp(viewedWeek, db, { today });
+    const shopping = await getShoppingListViewForApp(userId, viewedWeek, db, {
+      today,
+    });
     const items = (shopping.list?.categories ?? []).flatMap((group) =>
       group.items.map(
         (item) =>
@@ -186,8 +191,8 @@ export async function buildAssistantContext(
   }
 
   // 설정·재료 (B2-29: 지금 값을 바탕으로 바뀐 값을 정한다)
-  const settings = await getSettingsView(db);
-  const staples = await getStapleSettingsView(db);
+  const settings = await getSettingsView(userId, db);
+  const staples = await getStapleSettingsView(userId, db);
   lines.push(
     "",
     `설정: 하루 칼로리 ${settings.dailyKcal} kcal, 단백질 ${settings.dailyProteinG} g, 탄수 ${settings.dailyCarbG} g, 지방 ${settings.dailyFatG} g, 치팅 ${WEEKDAY_NAMES[settings.cheatWeekday]}요일 ${SLOT_NAMES[settings.cheatSlot]}`,

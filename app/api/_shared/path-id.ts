@@ -10,3 +10,13 @@ export function readPathId(value: string): number | null {
   const id = Number(value);
   return Number.isSafeInteger(id) ? id : null;
 }
+
+/**
+ * 관리자 주소의 사용자 id(`/api/admin/.../{userId}`, B3-12). 로그인 라이브러리가 만든 글자 id다.
+ * 영문·숫자·`_`·`-`로 1~128자만 받고, 아니면 null(부르는 쪽이 400 invalid_input). 그런 사용자가 있는지는 data/ 함수가 본다.
+ */
+const USER_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+export function readPathUserId(value: string): string | null {
+  return USER_ID.test(value) ? value : null;
+}

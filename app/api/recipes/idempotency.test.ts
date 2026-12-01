@@ -19,7 +19,7 @@ const { POST } = await import("./route.ts");
 const test = setUpRouteTestDatabase({ today: "2026-12-02" });
 
 async function input(name = "테스트 닭다리", kcal: unknown = 700) {
-  const chicken = (await getRecipeFormIngredients(test.db)).find(
+  const chicken = (await getRecipeFormIngredients(test.userId, test.db)).find(
     (ingredient) => ingredient.name === "닭가슴살",
   );
   if (chicken === undefined) throw new Error("닭가슴살이 없다");
@@ -46,7 +46,7 @@ async function add(body: unknown, key?: string) {
 }
 
 async function countNamed(name: string) {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   return groups
     .flatMap((group) => group.recipes)
     .filter((recipe) => recipe.name === name).length;

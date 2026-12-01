@@ -12,10 +12,10 @@ import { apiJson } from "../_shared/api-json.ts";
 import { runApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const body: RecipeFormIngredientsSuccess = {
       ok: true,
-      view: await getRecipeFormIngredients(),
+      view: await getRecipeFormIngredients(userId),
     };
     return apiJson(body);
   });

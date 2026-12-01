@@ -13,6 +13,7 @@ import { RATING_REMINDER_DEFAULTS } from "../../../../domain/rating-reminder.ts"
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-12 D1 싫어하는 재료 문장. 실제 route.ts의 PUT과 GET /api/settings를 부른다 (docs/api-v2.md 7.1).
@@ -201,7 +202,7 @@ describe("B2-12 2번: 문장을 바꿔 저장한다", () => {
       new Request("http://localhost/api/settings/disliked-ingredients", {
         method: "PUT",
         body: JSON.stringify({ text: "오이" }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 
@@ -214,6 +215,7 @@ describe("B2-12 3번: v1 설정 저장은 문장을 지우지 않는다", () => 
     await saveText({ text: "오이, 가지" });
 
     const saved = await saveSettings(
+      test.userId,
       { ...V1_DEFAULTS, dailyKcal: 2000 },
       test.db,
     );
@@ -247,8 +249,13 @@ describe("B2-12 3번: v1 설정 저장은 문장을 지우지 않는다", () => 
 describe("B2-12 4번: 문장은 식단 생성에 쓰이지 않는다 (v2 Q21, Q32 추천안)", () => {
   it("같은 입력·같은 난수 시드면 문장을 바꾸기 전과 뒤의 식단이 같다", async () => {
     const generate = async () => {
-      await regenerateWeekPlan(THIS_WEEK, test.db, { today: TODAY, seed: 42 });
-      const view = await getWeekPlanView(THIS_WEEK, test.db, { today: TODAY });
+      await regenerateWeekPlan(test.userId, THIS_WEEK, test.db, {
+        today: TODAY,
+        seed: 42,
+      });
+      const view = await getWeekPlanView(test.userId, THIS_WEEK, test.db, {
+        today: TODAY,
+      });
       return view.plan?.days.map((day) =>
         day.meals.map((meal) => meal.recipe?.name ?? meal.kind),
       );
@@ -281,12 +288,14 @@ describe("B2-12 4번: 이미 저장된 식단", () => {
       sun: ["cheat", "셰이크 2스쿱 + 바나나", "연어 구이 + 밥"],
     };
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days });
-    const before = await getWeekPlanView(THIS_WEEK, test.db, { today: TODAY });
+    const before = await getWeekPlanView(test.userId, THIS_WEEK, test.db, {
+      today: TODAY,
+    });
 
     await saveText({ text: "연어" });
 
-    expect(await getWeekPlanView(THIS_WEEK, test.db, { today: TODAY })).toEqual(
-      before,
-    );
+    expect(
+      await getWeekPlanView(test.userId, THIS_WEEK, test.db, { today: TODAY }),
+    ).toEqual(before);
   });
 });

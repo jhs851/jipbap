@@ -16,6 +16,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-05 앱용 API: 외식/스킵 표시와 해제. 실제 route.ts의 PUT·DELETE를 부르고, 식단은 B2-02의 실제 route.ts(GET)로,
@@ -104,11 +105,15 @@ async function shoppingNames(weekStart = THIS_WEEK): Promise<string[]> {
 
 /** 저녁 풀에 "돼지 목살 구이 + 밥"만 남긴다. 수요일 점심 제육볶음과 주 단백질(돼지)이 겹쳐 수요일 저녁에 넣을 메뉴가 없다. */
 async function leaveOnlyMoksalDinner() {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   for (const recipe of groups.find((group) => group.slot === "dinner")
     ?.recipes ?? []) {
     if (recipe.name !== MOKSAL) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        test.userId,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
   }
 }
@@ -303,7 +308,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/meals/${WED}/dinner/out`, {
         method: "PUT",
         body: JSON.stringify({ kind: "eat_out" }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ date: WED, slot: "dinner" }),
     );

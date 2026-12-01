@@ -8,6 +8,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../_shared/testing/route-request.ts";
 
 // B2-07 앱용 API: 비활성화·다시 활성화. 실제 route.ts의 PUT을 부르고, 새로 짜기는 B2-03의 실제 route.ts로,
@@ -131,7 +132,7 @@ describe("그 밖의 거절", () => {
       new Request("http://localhost/api/recipes/1/active", {
         method: "PUT",
         body: JSON.stringify({ isActive: false }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ recipeId: "1" }),
     );

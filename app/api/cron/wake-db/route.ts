@@ -10,6 +10,7 @@
 import {
   countAccountsByStatus,
   deleteStaleIncompleteAccounts,
+  purgeDeletedAccountIds,
 } from "../../../../data/account-housekeeping.ts";
 import { deleteStaleRateLimits } from "../../../../data/rate-limit-housekeeping.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
@@ -31,6 +32,7 @@ export function GET(request: Request): Promise<Response> {
     },
     housekeep: async () => ({
       deletedIncomplete: await deleteStaleIncompleteAccounts(),
+      purgedDeletedAccountIds: await purgeDeletedAccountIds(),
       accounts: await countAccountsByStatus(),
     }),
   });

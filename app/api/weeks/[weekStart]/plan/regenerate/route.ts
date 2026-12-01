@@ -19,13 +19,15 @@ export function POST(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/plan/regenerate">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const today = await getTodayForApi(request);
     // db는 기본값(앱의 DB), 난수 시드는 매번 새로 뽑는다.
-    return apiJson(await regenerateWeekPlan(weekStart, undefined, { today }));
+    return apiJson(
+      await regenerateWeekPlan(userId, weekStart, undefined, { today }),
+    );
   });
 }

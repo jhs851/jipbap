@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authAccounts, authSessions, authUsers } from "../db/schema.ts";
+import {
+  authAccounts,
+  authSessions,
+  authUsers,
+  deletedAccounts,
+} from "../db/schema.ts";
 import {
   createTestDatabase,
   MIGRATED_DATABASE_TIMEOUT_MS,
@@ -29,6 +34,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await test.db.delete(authUsers);
+  await test.db.delete(deletedAccounts);
 });
 
 /** 상태와 만든 시각을 정해 사용자 한 명과 세션·로그인 수단을 넣는다. */
@@ -104,6 +110,38 @@ describe("deleteStaleIncompleteAccounts", () => {
       const rows = await test.db.select({ userId: table.userId }).from(table);
       expect(rows.map((row) => row.userId)).toEqual(["keep"]);
     }
+  });
+
+  it("Apple 토큰을 취소하고(3번과 같음) 지운 번호를 남긴다. 기록에 계정 번호가 없다", async () => {
+    await addUser("old", "incomplete", INCOMPLETE_ACCOUNT_TTL_MS + 1000);
+    await test.db
+      .update(authAccounts)
+      .set({ refreshToken: "apple-refresh" })
+      .where(eq(authAccounts.userId, "old"));
+    const calls: string[] = [];
+    const logs: string[] = [];
+    expect(
+      await deleteStaleIncompleteAccounts(test.db, NOW, {
+        revocation: {
+          fetch: async (input) => {
+            calls.push(String(input));
+            return new Response(null, { status: 200 });
+          },
+          apple: null,
+          now: () => NOW,
+          log: (message) => logs.push(message),
+        },
+      }),
+    ).toBe(1);
+    // 서버에 Apple 키가 없는 환경: 부르지 않고 건너뜀을 기록한다
+    expect(calls).toEqual([]);
+    expect(logs).toEqual([
+      "[계정 삭제] Apple 토큰 취소: 건너뜀 — 서버에 Apple 키 없음",
+    ]);
+    expect(logs.join("")).not.toContain("old");
+    expect(
+      (await test.db.select().from(deletedAccounts)).map((row) => row.userId),
+    ).toEqual(["old"]);
   });
 
   it("지울 계정이 없어도 실패하지 않고 0이다", async () => {

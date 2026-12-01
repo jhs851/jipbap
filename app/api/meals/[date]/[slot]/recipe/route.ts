@@ -21,13 +21,13 @@ export function PUT(
   request: Request,
   ctx: RouteContext<"/api/meals/[date]/[slot]/recipe">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const meal = readMealPath(await ctx.params);
     if (meal === null) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const today = await getTodayForApi(request);
     const input = { ...meal, recipeId: body.body.recipeId };
-    return apiJson(await saveMealSwap(input, undefined, { today }));
+    return apiJson(await saveMealSwap(userId, input, undefined, { today }));
   });
 }

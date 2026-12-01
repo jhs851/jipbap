@@ -129,7 +129,11 @@ describe("B2-04 5번: 거절되면 칸은 그대로다", () => {
   it("비활성 레시피는 후보에서 빠지고, 보내면 not_a_candidate", async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
     const candidate = firstCandidate(await readWeek(), TUE, "lunch");
-    await setRecipeActive({ recipeId: candidate.id, isActive: false }, test.db);
+    await setRecipeActive(
+      test.userId,
+      { recipeId: candidate.id, isActive: false },
+      test.db,
+    );
     const meal = mealOf(await readWeek(), TUE, "lunch");
     if (meal.kind !== "recipe") throw new Error("레시피 칸이어야 한다");
     expect(meal.swapCandidates.map((other) => other.recipe.id)).not.toContain(
