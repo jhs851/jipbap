@@ -25,6 +25,12 @@
       "expo-router",
       "expo-apple-authentication",
       [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1019875264328-3omq2leatg1flig463fvku6lohkp48o9"
+        }
+      ],
+      [
         "expo-notifications",
         {
           "enableRemoteNotifications": false

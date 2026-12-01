@@ -134,7 +134,11 @@ build_app() {
   fi
   local embed=$WORK/embed-$variant
   rm -rf "$embed" && mkdir -p "$embed"
+  # Google iOS 클라이언트 ID(공개 값)는 EAS 시뮬레이터 프로필과 같은 값 (없으면 Google 단추가 숨는다)
+  local google_id
+  google_id=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '')")
   (cd "$MOBILE" && EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 EXPO_PUBLIC_E2E_UNLOCK_KEY=$unlock \
+    EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$google_id \
     npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js \
       --bundle-output "$embed/main.jsbundle" --assets-dest "$embed") >>"$LOG" 2>&1 \
     || { echo "JS 번들 실패: $LOG" >&2; return 1; }
