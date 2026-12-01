@@ -27,6 +27,8 @@
 | `email_in_use_other_method` (Apple·Google이 이메일을 "확인 안 됨"으로 줘서 잇지 못함) | `OAUTH_LINK_ERROR` (메시지 `account not linked`). 설계의 409에서 라이브러리 값으로 바꿈 (B3-05, 테스트로 확인) | 401 |
 | (Apple·Google 토큰이 위조·만료·다른 앱 것) | `INVALID_TOKEN` | 401 |
 | `provider_unavailable` (서버에 그 수단의 키 설정 없음) | `PROVIDER_UNAVAILABLE` (우리 훅이 만듦) | 503 |
+| (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-19에서) | 400 |
+| (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-15에서). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
 | `too_many_attempts` (로그인·신청 요청 한도, B3-16) | 없음 (본문은 `{ message }`뿐). **HTTP 429로 가른다.** 남은 초는 `X-Retry-After` 머리글 | 429 |
 | `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
 
