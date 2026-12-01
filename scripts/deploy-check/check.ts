@@ -14,8 +14,13 @@
  * - 예약 작업은 비밀 값 없이 불러 401로 막히는지만 본다. Vercel에 등록·실행된 기록은 대시보드에서 본다 (README 5-4).
  * - 모든 응답에 검색 엔진 제외(X-Robots-Tag: noindex)가 있는지 본다 (SPEC 8장, B2-24 5번).
  * - 비교는 같은 날(한국 날짜) 돌린 두 결과에서 의미가 있다. 날짜가 다르면 날짜에 따라 바뀌는 칸이 달라진다.
+ * - v3 로그인 (docs/v3-auth-design.md 4·5장): 세션 없는 앱용 API는 마이그레이션 B 전(전환 전 모드)에는 v2처럼 200이고,
+ *   B 뒤(전환 뒤 모드)에는 401 unauthenticated다. 어느 쪽을 기대할지는 서버 응답이 아니라 이 커밋의 마이그레이션 목록으로 정한다
+ *   (B의 태그에 `multi_user`가 든다, B3-07). 서버가 잘못해 모두 401을 돌려도 B 전이면 점검이 실패하도록.
+ *   B 뒤에는 "세션 없이는 막힌다"를 본다. 세션을 실은 점검은 하지 않는다 (운영 계정의 비밀 값을 CI에 두지 않는다).
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 type Probe = {
   name: string;
@@ -24,6 +29,8 @@ type Probe = {
   body?: unknown;
   /** 정상일 때의 상태 코드. 없으면 200 (--strict가 본다). */
   expect?: number;
+  /** 세션 없이 열리는 주소(설계 5장: 오늘, 보여줄 주, 예약 작업, 웹 글)면 true. 아니면 B 뒤에 401을 기대한다. */
+  public?: boolean;
 };
 
 type Outcome = {
@@ -45,6 +52,16 @@ function arg(name: string): string | undefined {
 const base = (arg("base") ?? "https://jipbap.vercel.app").replace(/\/$/, "");
 const out = arg("out") ?? "deploy-check.json";
 const compareWith = arg("compare");
+
+/** 이 커밋에 마이그레이션 B(전환 뒤 모드로 바꾸는 것)가 들었는가. 저장소 맨 위에서 실행한다. */
+const afterMigrationB = (
+  JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), "db/migrations/meta/_journal.json"),
+      "utf8",
+    ),
+  ) as { entries: { tag: string }[] }
+).entries.some((entry) => entry.tag.includes("multi_user"));
 
 async function call(probe: Probe): Promise<Outcome> {
   const response = await fetch(`${base}${probe.path}`, {
@@ -71,7 +88,8 @@ async function call(probe: Probe): Promise<Outcome> {
     method: probe.method,
     path: probe.path,
     status: response.status,
-    expected: probe.expect ?? 200,
+    expected:
+      afterMigrationB && probe.public !== true ? 401 : (probe.expect ?? 200),
     noindex: (response.headers.get("x-robots-tag") ?? "").includes("noindex"),
     body,
   };
@@ -96,8 +114,19 @@ async function probes(): Promise<Probe[]> {
     ingredients.view?.find((ingredient) => ingredient.name === name)?.id ?? 0;
 
   return [
-    { name: "오늘", method: "GET", path: "/api/today" },
-    { name: "보여줄 주", method: "GET", path: "/api/week-to-show" },
+    { name: "오늘", method: "GET", path: "/api/today", public: true },
+    {
+      name: "보여줄 주",
+      method: "GET",
+      path: "/api/week-to-show",
+      public: true,
+    },
+    {
+      name: "내 상태 (세션 없이 → 401, 모드와 상관없음)",
+      method: "GET",
+      path: "/api/me",
+      expect: 401,
+    },
     {
       name: "이번 주 식단",
       method: "GET",
@@ -173,18 +202,25 @@ async function probes(): Promise<Probe[]> {
       expect: 401,
       method: "GET",
       path: "/api/cron/wake-db",
+      public: true,
     },
     {
       name: "일요일 초안 예약 작업 (비밀 값 없이 → 401)",
       expect: 401,
       method: "GET",
       path: "/api/cron/sunday-draft",
+      public: true,
     },
-    { name: "robots.txt", method: "GET", path: "/robots.txt" },
-    { name: "운영 주소 첫 화면", method: "GET", path: "/" },
+    { name: "robots.txt", method: "GET", path: "/robots.txt", public: true },
+    { name: "운영 주소 첫 화면", method: "GET", path: "/", public: true },
   ];
 }
 
+console.log(
+  afterMigrationB
+    ? "모드: 전환 뒤 (이 커밋에 마이그레이션 B가 있음) — 세션이 필요한 주소는 401을 기대"
+    : "모드: 전환 전 (마이그레이션 B 없음) — 세션 없는 앱 경로는 v2처럼 200을 기대",
+);
 const results: Outcome[] = [];
 for (const probe of await probes()) {
   results.push(await call(probe));
