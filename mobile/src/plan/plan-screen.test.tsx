@@ -874,19 +874,21 @@ describe("qa BUG2-10 가장 큰 손쉬운 사용 글자(AX5, 배율 약 3.1)의 
     windowSize.fontScale = 1;
   });
 
-  it("날짜 범위는 ~ 뒤에서 두 줄, 주 상태는 · 다음에서만 줄을 바꾸고 이번 주로는 아래 줄", async () => {
+  it("날짜 범위는 ~ 뒤에서 두 줄이고 화살표는 그 아래 줄, 주 상태는 덩어리마다 한 줄이고 이번 주로는 아래 줄 (2.3, 2026-12-01 고침)", async () => {
     windowSize.fontScale = 3.1;
     useServer("2026-12-02");
     server.weeks["2026-11-30"] = { status: "draft" };
     server.weeks["2026-12-07"] = { status: "draft" };
-    await openApp();
+    // 큰 글자에서는 주 상태가 덩어리마다 한 줄이라 openApp의 " · " 대기 대신 이 줄을 기다린다
+    await renderRouter(APP_DIR);
+    await screen.findByText(/^이번 주\s초안$/);
 
     const range = screen.getByText(/^11\.30\(월\) ~/);
     expect(range.props.children).toBe("11.30(월) ~\n12.6(일)");
 
     await fireEvent.press(screen.getByRole("button", { name: "다음 주" }));
-    const status = await screen.findByText(/^다음.주 · 초안$/);
-    expect(status.props.children).toBe("다음 주 · 초안");
+    const status = await screen.findByText(/^다음 주\s초안$/);
+    expect(status.props.children).toBe("다음 주\n초안");
     expect(screen.getByRole("button", { name: "이번 주로" })).toBeOnTheScreen();
   });
 

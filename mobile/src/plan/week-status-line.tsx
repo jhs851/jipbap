@@ -10,7 +10,6 @@ import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
 import { SkeletonBlock } from "../ui/skeleton-block";
 import { TextButton } from "../ui/text-button";
-import { joinBreakingAfterDots } from "./plan-format";
 
 type WeekStatusLineProps = {
   /** 불러오는 중이면 null */
@@ -24,8 +23,8 @@ type WeekStatusLineProps = {
 /**
  * 주 상태 줄 (docs/design-v2.md 2.3): `{주 라벨} · {초안 | 확정됨 | 식단 없음}`, 과거 주는 자물쇠와 `· 보기 전용`.
  * 이번 주면 가운데 정렬, 아니면 왼쪽 정렬 + "이번 주로". 두 경우 모두 높이 32.
- * 글자 배율 1.5 이상이면 "이번 주로"를 아래 줄(왼쪽 정렬, 위 4)로 내리고, 상태 글자는 `·` 다음에서만 줄을 바꾼다.
- * 32는 최소 높이가 된다 (1.5, qa BUG2-10).
+ * 글자 배율 1.5 이상이면 `·`로 이어진 덩어리를 덩어리마다 한 줄로 두고(`다음 주` / `식단 없음`, `·` 없음),
+ * "이번 주로"는 그 아래 줄(왼쪽 정렬, 위 4). 자물쇠는 첫 줄 앞. 32는 최소 높이가 된다 (1.5, 2.3, qa BUG2-10).
  */
 export function WeekStatusLine({
   text,
@@ -55,7 +54,11 @@ export function WeekStatusLine({
       ]}
     >
       <View
-        style={[styles.label, centered && styles.centered]}
+        style={[
+          styles.label,
+          centered && styles.centered,
+          stacked && styles.labelStacked,
+        ]}
         accessible
         accessibilityLabel={text.replaceAll(" · ", ", ")}
       >
@@ -66,8 +69,14 @@ export function WeekStatusLine({
             color={colors.inkMuted}
           />
         )}
-        <Text style={[styles.text, { color: colors.inkMuted }]}>
-          {stacked ? joinBreakingAfterDots(text.split(" · ")) : text}
+        <Text
+          style={[
+            styles.text,
+            centered && styles.textCentered,
+            { color: colors.inkMuted },
+          ]}
+        >
+          {stacked ? text.split(" · ").join("\n") : text}
         </Text>
       </View>
       {onGoToThisWeek !== null && (
@@ -100,5 +109,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xxs,
   },
+  // 쌓였을 때 자물쇠는 첫 줄 앞
+  labelStacked: { alignItems: "flex-start" },
   text: { ...font.subheadline, flexShrink: 1 },
+  textCentered: { textAlign: "center" },
 });

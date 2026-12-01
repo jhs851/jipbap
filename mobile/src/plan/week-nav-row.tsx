@@ -14,8 +14,8 @@ type WeekNavRowProps = {
 /**
  * 주 이동 줄 (docs/design-v2.md 2.3): 높이 44, 왼쪽 이전 주, 가운데 날짜 범위, 오른쪽 다음 주.
  * 단추는 44 × 44, 아이콘 20 accent. 횟수 제한이 없고 불러오는 동안에도 누를 수 있다. 진동 없음.
- * 글자 배율 1.5 이상이면 날짜 범위를 `~` 뒤에서 두 줄로 나눈다(`11.30(월) ~` / `12.6(일)`). 괄호가 홀로 끊기지 않게
- * 낱말 단위로만 바꾼다. 단추는 줄의 세로 가운데에 남는다 (1.5, qa BUG2-10).
+ * 글자 배율 1.5 이상이면 날짜 범위가 화면 폭 전체를 쓰고 `~` 뒤에서 두 줄로 나뉘며(`12.7(월) ~` / `12.13(일)`),
+ * 화살표 두 단추는 날짜 아래 줄의 양 끝(위 4)으로 내려간다. 글자는 줄이지 않는다 (1.5, 2.3, qa BUG2-10).
  */
 export function WeekNavRow({
   rangeLabel,
@@ -25,38 +25,58 @@ export function WeekNavRow({
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   const label = stacked ? rangeLabel.replace(" ~ ", " ~\n") : rangeLabel;
+  const previous = (
+    <FadePressable
+      accessibilityRole="button"
+      accessibilityLabel="이전 주"
+      onPress={onPrevious}
+      style={styles.button}
+    >
+      <SfSymbol
+        name="chevron.left"
+        size={size.iconButton}
+        color={colors.accent}
+      />
+    </FadePressable>
+  );
+  const next = (
+    <FadePressable
+      accessibilityRole="button"
+      accessibilityLabel="다음 주"
+      onPress={onNext}
+      style={styles.button}
+    >
+      <SfSymbol
+        name="chevron.right"
+        size={size.iconButton}
+        color={colors.accent}
+      />
+    </FadePressable>
+  );
+  const range = (
+    <Text
+      accessibilityRole="header"
+      style={[styles.range, { color: colors.ink }]}
+    >
+      {label}
+    </Text>
+  );
+  if (stacked) {
+    return (
+      <View style={styles.stacked}>
+        {range}
+        <View style={styles.buttons}>
+          {previous}
+          {next}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.row}>
-      <FadePressable
-        accessibilityRole="button"
-        accessibilityLabel="이전 주"
-        onPress={onPrevious}
-        style={styles.button}
-      >
-        <SfSymbol
-          name="chevron.left"
-          size={size.iconButton}
-          color={colors.accent}
-        />
-      </FadePressable>
-      <Text
-        accessibilityRole="header"
-        style={[styles.range, { color: colors.ink }]}
-      >
-        {label}
-      </Text>
-      <FadePressable
-        accessibilityRole="button"
-        accessibilityLabel="다음 주"
-        onPress={onNext}
-        style={styles.button}
-      >
-        <SfSymbol
-          name="chevron.right"
-          size={size.iconButton}
-          color={colors.accent}
-        />
-      </FadePressable>
+      {previous}
+      {range}
+      {next}
     </View>
   );
 }
@@ -68,6 +88,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: space.md,
   },
+  stacked: { paddingHorizontal: space.md, gap: space.xxs },
+  buttons: { flexDirection: "row", justifyContent: "space-between" },
   button: {
     width: size.hit,
     height: size.hit,
