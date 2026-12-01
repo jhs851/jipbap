@@ -14,6 +14,8 @@ type DislikedGroupProps = {
   /** 맨 위 오류 칸과 저장 횟수 (그 칸의 오류 줄로 VoiceOver 포커스, 5.3) */
   focus: { field: SettingsErrorField; token: number } | null;
   onChange: (patch: Partial<SettingsDraft>) => void;
+  /** 꼬리말. 기본은 설정의 문장 (온보딩은 다른 문장, design-v3 34.3) */
+  footer?: string;
 };
 
 /**
@@ -25,10 +27,11 @@ export function DislikedGroup({
   errors,
   focus,
   onChange,
+  footer = DISLIKED_FOOTER,
 }: DislikedGroupProps) {
   const code = errors.dislikedIngredients;
   return (
-    <FormGroup header="싫어하는 재료" footer={DISLIKED_FOOTER}>
+    <FormGroup header="싫어하는 재료" footer={footer}>
       <TextInputRow
         accessibilityLabel="싫어하는 재료"
         placeholder="예: 오이, 가지, 대부분의 채소"

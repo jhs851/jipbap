@@ -169,3 +169,12 @@ export const ACCOUNT_DELETE = {
 export const ACCOUNT_DELETE_FOOTER =
   "계정과 식단·레시피·평가·설정이 모두 지워집니다.";
 export const ACCOUNT_DELETED = "계정과 모든 데이터를 지웠습니다.";
+
+/** 온보딩 (design-v3 34.3) */
+export const ONBOARDING_TITLE = "승인됐습니다";
+export const ONBOARDING_BODY =
+  "기본 레시피 19개가 들어 있어 바로 다음 주 식단을 짤 수 있습니다. 하루 기준과 싫어하는 재료를 지금 넣거나, 건너뛰고 나중에 설정에서 바꿀 수 있습니다.";
+export const ONBOARDING_DISLIKED_FOOTER =
+  "일요일 자동 초안은 이 문장에 걸리는 레시피를 빼고 만듭니다.";
+export const ONBOARDING_SKIP_NOTE =
+  "건너뛰면 지금 보이는 값으로 시작합니다. 나중에 설정에서 바꿀 수 있습니다.";

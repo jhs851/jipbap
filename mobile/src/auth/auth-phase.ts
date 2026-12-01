@@ -11,10 +11,15 @@ export type AuthPhase =
   | "new-password"
   | "incomplete"
   | "pending"
+  /** 승인 직후 온보딩 (34.3). 로그인 묶음의 마지막 화면 */
+  | "onboarding"
   | "approved";
 
 export function authPhaseOf(session: AuthSession): AuthPhase {
   if (session.kind !== "signed-in") return session.kind;
   if (session.me?.mustChangePassword === true) return "new-password";
+  if (session.status === "approved" && session.onboarding === true) {
+    return "onboarding";
+  }
   return session.status;
 }

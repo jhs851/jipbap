@@ -324,7 +324,7 @@ describe("F3-04 3·5번 승인 대기 화면", () => {
     };
   }
 
-  it("신청 내용과 로그인 방법, 다시 확인하면 아직 승인 전, 승인되면 식단 탭으로", async () => {
+  it("신청 내용과 로그인 방법, 다시 확인하면 아직 승인 전, 승인되면 온보딩 (F3-04 3번)", async () => {
     pending();
     await renderRouter(APP_DIR);
     await screen.findByTestId("pending-screen");
@@ -338,7 +338,7 @@ describe("F3-04 3·5번 승인 대기 화면", () => {
 
     server.me = { ...server.me, status: "approved" };
     await fireEvent.press(screen.getByRole("button", { name: "다시 확인" }));
-    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(await screen.findByTestId("onboarding-screen")).toBeOnTheScreen();
   });
 
   it("신청 취소 → 확인 → 비밀번호 → 지움 → 로그인 첫 화면 + 완료 문구", async () => {
@@ -385,5 +385,70 @@ describe("F3-04 3·5번 승인 대기 화면", () => {
     await pressAlertButton("지우기", "");
 
     expect(screen.getByTestId("pending-screen")).toBeOnTheScreen();
+  });
+});
+
+describe("F3-09 온보딩 (34.3)", () => {
+  async function approvedFromPending() {
+    startServer();
+    knownStatus.value = "pending";
+    server.me = {
+      ...server.me,
+      name: "홍길동",
+      status: "pending",
+      role: "user",
+    };
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("pending-screen");
+    server.me = { ...server.me, status: "approved" };
+    await fireEvent.press(screen.getByRole("button", { name: "다시 확인" }));
+    return screen.findByTestId("onboarding-screen");
+  }
+
+  it("1번 대기 → 승인이면 온보딩, 건너뛰면 식단이고 저장하지 않는다", async () => {
+    await approvedFromPending();
+    expect(screen.getByText("승인됐습니다")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "건너뛰기" }));
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(server.calls.filter((c) => c.startsWith("PUT "))).toEqual([]);
+  });
+
+  it("2번 범위 밖 칼로리는 칸 아래 문구와 '입력을 확인해 주세요.', 넘어가지 않는다", async () => {
+    await approvedFromPending();
+    await fireEvent.changeText(
+      await screen.findByTestId("settings-kcal"),
+      "100",
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: "저장하고 시작" }),
+    );
+    expect(await screen.findByText("입력을 확인해 주세요.")).toBeOnTheScreen();
+    expect(screen.getByTestId("onboarding-screen")).toBeOnTheScreen();
+  });
+
+  it("저장하고 시작: 바뀐 칸만 저장하고 식단으로", async () => {
+    await approvedFromPending();
+    await fireEvent.changeText(
+      await screen.findByTestId("settings-kcal"),
+      "2000",
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: "저장하고 시작" }),
+    );
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(server.calls.filter((c) => c.startsWith("PUT "))).toEqual([
+      "PUT /api/settings",
+    ]);
+  });
+
+  it("5번 관리자(심바)는 대기 → 승인이어도 온보딩이 없다", async () => {
+    startServer();
+    knownStatus.value = "pending";
+    server.me = { ...server.me, status: "pending" };
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("pending-screen");
+    server.me = { ...server.me, status: "approved" };
+    await fireEvent.press(screen.getByRole("button", { name: "다시 확인" }));
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
   });
 });

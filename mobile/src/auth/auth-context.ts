@@ -15,7 +15,13 @@ export type AuthSession =
   | { kind: "booting" }
   | { kind: "signed-out"; notice: SignedOutNotice | null }
   | { kind: "me-failed"; retrying: boolean }
-  | { kind: "signed-in"; status: AccountStatus; me: MeView | null };
+  | {
+      kind: "signed-in";
+      status: AccountStatus;
+      me: MeView | null;
+      /** 승인 직후 온보딩을 아직 마치지 않음 (34.3) */
+      onboarding?: boolean;
+    };
 
 export type SignedOutNotice = {
   kind: "notice" | "done" | "failure";
@@ -48,6 +54,8 @@ export type AuthValue = {
   refreshMe: () => Promise<"ok" | "failed">;
   /** 로그아웃 (31.6): 서버 요청은 보내 보되 실패해도 로그인 첫 화면으로 */
   signOut: (notice?: SignedOutNotice) => Promise<void>;
+  /** 온보딩을 마치거나 건너뜀 (34.3): 표시를 지우고 탭 화면으로 */
+  finishOnboarding: () => void;
   /** 로그인 첫 화면의 안내를 치운다 (단추를 누르거나 다른 화면으로 들어갈 때, 31.7) */
   dismissNotice: () => void;
   /**
