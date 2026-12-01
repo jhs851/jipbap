@@ -15,25 +15,19 @@
  * 테스트마다 그 계정의 세션 쿠키를 route-request.ts의 apiRequest·jsonRequest가 저절로 싣는다. 그래서 v2 테스트는 호출을 고치지 않는다.
  * 두 사용자 섞임 검사는 signUpApprovedUser로 둘째 계정을 만든다.
  */
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
   aiUnlockFailures,
   appState,
   authUsers,
   ingredients,
-  recipeIdempotencyKeys,
   recipes,
   rememberedMeals,
   settings,
   weeklyPlans,
 } from "../../db/schema.ts";
-import { seedDatabase } from "../../db/seed/seed-database.ts";
-import {
-  SEED_CARB_FAT_STANDARD,
-  SEED_DISLIKED_INGREDIENTS,
-  SEED_SETTINGS,
-} from "../../db/seed/settings.ts";
+import { seedUserDefaults } from "../../db/seed/seed-database.ts";
 import {
   type DaySpec,
   insertWeekPlan,
@@ -110,7 +104,7 @@ async function signUpApproved(
 }
 
 /** 평가 요청 알림 칸의 처음 값 (B2-35). DB 칸의 기본값과 같다. */
-const RATING_REMINDER_COLUMNS_DEFAULT = {
+const _RATING_REMINDER_COLUMNS_DEFAULT = {
   lunchRatingReminderEnabled: RATING_REMINDER_DEFAULTS.lunch.enabled,
   lunchRatingReminderTime: RATING_REMINDER_DEFAULTS.lunch.time,
   dinnerRatingReminderEnabled: RATING_REMINDER_DEFAULTS.dinner.enabled,
@@ -134,24 +128,11 @@ async function resetToSeed(
   await db.delete(weeklyPlans);
   await db.delete(recipes);
   await db.delete(ingredients);
-  await seedDatabase(db);
-  await db.update(settings).set({
-    ...SEED_SETTINGS,
-    ...SEED_CARB_FAT_STANDARD,
-    dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
-    ...RATING_REMINDER_COLUMNS_DEFAULT,
-  });
-  // 마이그레이션 B 뒤처럼 모든 줄을 그 계정의 것으로 두고 전환 뒤 모드로 둔다 (B3-09)
-  for (const table of [
-    settings,
-    ingredients,
-    recipes,
-    weeklyPlans,
-    rememberedMeals,
-    recipeIdempotencyKeys,
-  ]) {
-    await db.update(table).set({ userId: owner });
-  }
+  await db.delete(settings);
+  // 다른 계정(섞임 검사의 Y)은 지운다. 그 사람의 줄도 함께 지워진다(on delete cascade)
+  await db.delete(authUsers).where(ne(authUsers.id, owner));
+  // 마이그레이션 B 뒤처럼 시드를 그 계정의 것으로 넣고 전환 뒤 모드로 둔다 (B3-09·B3-11)
+  await seedUserDefaults(db, owner);
   await db.update(appState).set({ multiUserSince: new Date() });
 }
 

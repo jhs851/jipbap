@@ -90,7 +90,7 @@ async function changeMeal<Result>(
     return change(tx, {
       saved,
       recipes: await loadRecipePool(tx, userId),
-      standard: await getSettings(tx),
+      standard: await getSettings(userId, tx),
       boundary: await loadWeekBoundary(tx, userId, weekStart),
     });
   });

@@ -10,7 +10,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { createAuth, getAuth } from "../../data/auth.ts";
+import { getAuth } from "../../data/auth.ts";
+import { createAuth } from "../../data/auth-core.ts";
 import { connectAppDb } from "../../data/testing/app-db-mock.ts";
 import { nextClientIp } from "../../data/testing/client-ip.ts";
 import {
@@ -311,10 +312,11 @@ describe("B3-02 2번: 망가진 세션 값, 다른 서버의 세션 값, 끝난 
     }
   });
 
-  it("살아 있는 세션이면 통과한다 (GET /api/settings 200)", async () => {
-    const settingsRoute = routes.find((route) => route.dir === "settings");
-    if (settingsRoute === undefined) throw new Error("settings 주소 없음");
-    const response = await call(settingsRoute, "GET", {
+  // 새 계정은 아직 데이터가 없다(설정 줄은 승인 때 B3-12). 빈 목록도 200인 레시피 목록으로 본다
+  it("살아 있는 세션이면 통과한다 (GET /api/recipes 200)", async () => {
+    const recipesRoute = routes.find((route) => route.dir === "recipes");
+    if (recipesRoute === undefined) throw new Error("recipes 주소 없음");
+    const response = await call(recipesRoute, "GET", {
       cookie: cookies.valid,
     });
     expect(response.status).toBe(200);

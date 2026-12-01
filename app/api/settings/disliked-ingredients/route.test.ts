@@ -215,6 +215,7 @@ describe("B2-12 3번: v1 설정 저장은 문장을 지우지 않는다", () => 
     await saveText({ text: "오이, 가지" });
 
     const saved = await saveSettings(
+      test.userId,
       { ...V1_DEFAULTS, dailyKcal: 2000 },
       test.db,
     );

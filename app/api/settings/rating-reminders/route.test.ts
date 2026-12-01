@@ -177,6 +177,7 @@ describe("B2-35 5번: 다른 설정 저장과 서로 지우지 않는다", () =>
     expect(
       (
         await saveSettings(
+          test.userId,
           {
             dailyKcal: 2000,
             dailyProteinG: 170,
@@ -187,17 +188,23 @@ describe("B2-35 5번: 다른 설정 저장과 서로 지우지 않는다", () =>
         )
       ).ok,
     ).toBe(true);
-    expect((await saveDislikedIngredients({ text: "오이" }, test.db)).ok).toBe(
-      true,
-    );
     expect(
-      (await saveCarbFatStandard({ dailyCarbG: 200, dailyFatG: 60 }, test.db))
+      (await saveDislikedIngredients(test.userId, { text: "오이" }, test.db))
         .ok,
+    ).toBe(true);
+    expect(
+      (
+        await saveCarbFatStandard(
+          test.userId,
+          { dailyCarbG: 200, dailyFatG: 60 },
+          test.db,
+        )
+      ).ok,
     ).toBe(true);
     expect(await readReminders()).toEqual(saved);
 
     await save(reminders([true, "13:00"], [true, "21:00"]));
-    expect(await getSettingsView(test.db)).toMatchObject({
+    expect(await getSettingsView(test.userId, test.db)).toMatchObject({
       dailyKcal: 2000,
       dailyProteinG: 170,
       cheatWeekday: "sat",

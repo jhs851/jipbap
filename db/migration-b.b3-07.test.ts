@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
-import { seedDatabase } from "./seed/seed-database.ts";
+import { seedWithoutOwner } from "./seed/seed-database.ts";
 import { insertWeekPlan } from "./testing/insert-week-plan.ts";
 import { createDatabaseMigratedUntil } from "./testing/migrated-until.ts";
 
@@ -43,7 +43,7 @@ const DAY = [
 /** A 상태 DB + 시드 + 심바의 사용 흔적. */
 async function prepare(): Promise<Prepared> {
   const test = await createDatabaseMigratedUntil(LAST_A);
-  await seedDatabase(test.db);
+  await seedWithoutOwner(test.db);
   await insertWeekPlan(test.db, {
     weekStart: "2026-11-23",
     status: "confirmed",
@@ -90,7 +90,8 @@ async function snapshot(client: PGlite) {
   for (const table of V2_TABLES) {
     out[table] = (
       await client.query<{ row: unknown }>(
-        `select to_jsonb(t) - 'user_id' as row from public."${table}" t order by 1`,
+        // settings의 id 칸(예전 한 줄 고정 키)은 0021이 지운다(B3-11). 값 비교에서 뺀다
+        `select to_jsonb(t) - 'user_id'${table === "settings" ? " - 'id'" : ""} as row from public."${table}" t order by 1`,
       )
     ).rows.map(({ row }) => row);
   }

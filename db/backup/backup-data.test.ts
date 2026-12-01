@@ -11,12 +11,12 @@ import {
   recipes,
   settings,
 } from "../schema.ts";
-import { seedDatabase } from "../seed/seed-database.ts";
 import { insertWeekPlan } from "../testing/insert-week-plan.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "../testing/test-database.ts";
+import { seedTestOwner } from "../testing/test-owner.ts";
 import {
   BACKUP_TABLES,
   type Backup,
@@ -37,7 +37,7 @@ const DAY = ["소고기 안심 + 밥", BANANA_2, "연어 구이 + 밥"] as const
 
 beforeAll(async () => {
   test = await createTestDatabase();
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
   dir = mkdtempSync(join(tmpdir(), "jipbap-backup-test-"));
   // 표마다 행이 있게 만든다: 확정 식단, 평가, 쿠팡 상품, 설정 값 바꿈
   await insertWeekPlan(test.db, {

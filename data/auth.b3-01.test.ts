@@ -7,7 +7,11 @@ import {
   type TestDatabase,
 } from "../db/testing/test-database.ts";
 import { TERMS_VERSION } from "../domain/account.ts";
-import { type Auth, createAuth, SESSION_EXPIRES_IN_SECONDS } from "./auth.ts";
+import {
+  type Auth,
+  createAuth,
+  SESSION_EXPIRES_IN_SECONDS,
+} from "./auth-core.ts";
 import { nextClientIp } from "./testing/client-ip.ts";
 
 // B3-01 로그인 라이브러리와 이메일 로그인 (서버). 실제 Better Auth 인스턴스를 메모리 DB(PGlite)에 붙여 HTTP 요청으로 부른다.

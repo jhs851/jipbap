@@ -23,7 +23,7 @@ export type WakeDatabaseResult = {
 export async function wakeDatabase(
   db: Database = getDb(),
 ): Promise<WakeDatabaseResult> {
-  await db.select({ id: settings.id }).from(settings).limit(1);
+  await db.select({ userId: settings.userId }).from(settings).limit(1);
   await db.select({ id: recipes.id }).from(recipes).limit(1);
   return { tables: ["settings", "recipes"] };
 }

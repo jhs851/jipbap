@@ -133,7 +133,7 @@ export async function createRecipeDraft(
   }
 
   const known = await loadKnown(db, deps.userId);
-  const { dislikedIngredients } = await getSettingsView(db);
+  const { dislikedIngredients } = await getSettingsView(deps.userId, db);
   let output: RecipeDraftModelOutput | null;
   try {
     output = await deps.askModel({

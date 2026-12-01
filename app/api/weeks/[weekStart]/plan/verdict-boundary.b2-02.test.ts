@@ -173,6 +173,7 @@ describe("B2-02 5번: 단백질 기준의 딱 90%", () => {
     ];
     await insertBoundaryWeek(targets);
     const saved = await saveSettings(
+      test.userId,
       {
         dailyKcal: 1800,
         dailyProteinG: 160,

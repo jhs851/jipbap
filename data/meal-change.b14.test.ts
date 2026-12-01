@@ -607,7 +607,7 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
         plan: saved.plan,
         target: { date: meal.date, slot: meal.slot },
         recipes: pool,
-        standard: await getSettings(test.db),
+        standard: await getSettings(TEST_OWNER, test.db),
         boundary: await loadWeekBoundary(test.db, TEST_OWNER, THIS_WEEK),
       });
       if (!expected.ok)
@@ -719,7 +719,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
   const target = { date: WED, slot: "dinner" } as const;
 
   it("기준 단백질 200 g에서 외식인 수요일 저녁을 해제하면 거절되지 않고, 규칙 2·3을 지키는 것 가운데 가장 가까운 저녁이 들어간다", async () => {
-    await saveSettings(HIGH_PROTEIN, test.db);
+    await saveSettings(TEST_OWNER, HIGH_PROTEIN, test.db);
     await givenWeek({ wed: ["제육볶음 + 밥", BANANA_2, "eat_out"] });
 
     const result = await releaseMealOut(TEST_OWNER, target, test.db, at);
@@ -744,7 +744,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
   });
 
   it("규칙 2·3을 지키는 레시피가 하나도 없을 때만 거절된다", async () => {
-    await saveSettings(HIGH_PROTEIN, test.db);
+    await saveSettings(TEST_OWNER, HIGH_PROTEIN, test.db);
     await givenWeek({ wed: ["제육볶음 + 밥", BANANA_2, "eat_out"] });
     await test.db
       .update(recipes)
@@ -766,7 +766,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
 
 describe("B-14 12번 (Q5 변경): 기준 벗어남인 날에도 B-12 11번의 후보를 적용할 수 있다", () => {
   it("기준 단백질 200 g: 화면용 후보에 넣어도 기준 벗어남인지가 함께 오고, 그 후보를 적용하면 저장된다", async () => {
-    await saveSettings(HIGH_PROTEIN, test.db);
+    await saveSettings(TEST_OWNER, HIGH_PROTEIN, test.db);
     await givenWeek();
     const target = { date: WED, slot: "lunch" } as const;
     const offered = mealOf(await view(), target);
@@ -797,7 +797,7 @@ describe("B-14 12번 (Q5 변경): 기준 벗어남인 날에도 B-12 11번의 �
   });
 
   it("벗어난 정도가 커져 후보에 없는 레시피는 2번대로 거절된다", async () => {
-    await saveSettings(HIGH_PROTEIN, test.db);
+    await saveSettings(TEST_OWNER, HIGH_PROTEIN, test.db);
     await givenWeek({ wed: ["소고기 등심 + 밥", BANANA_2, "연어 구이 + 밥"] });
     const before = await view();
 

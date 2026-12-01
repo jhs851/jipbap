@@ -127,7 +127,7 @@
 
 | 표 | 누구의 것 | 바꾸는 것 (C 기준) |
 |---|---|---|
-| `settings` | `user_id` 직접 (기본 키) | `id = 1` 고정 줄 → `user_id`가 기본 키. 승인 때 기본값 한 줄 |
+| `settings` | `user_id` 직접 (기본 키) | `id = 1` 고정 줄 → `user_id`가 기본 키 (B3-11, `0021`). 승인 때 기본값 한 줄 |
 | `recipes` | `user_id` 직접 | not null. 승인 때 기본 레시피 19개 복사(265행 ⑤) |
 | `ingredients` | `user_id` 직접 | 고유 `ingredients_name_unique (name)` → `(user_id, name)`. 승인 때 기본 재료 23개 복사(영양 값 포함) |
 | `recipe_ingredients` | 레시피를 거쳐 | 칸 없음. 레시피와 재료가 같은 사용자의 것인지 data 함수가 검사(B3-10) |
@@ -135,9 +135,9 @@
 | `plan_items` | 식단을 거쳐 | 칸 없음. 고른 레시피가 같은 사용자의 것인지 검사 |
 | `shopping_checks` | 식단을 거쳐 | 칸 없음. 재료가 같은 사용자의 것인지 검사 |
 | `meal_ratings` | 식단을 거쳐 | 칸 없음 |
-| `remembered_meals` | `user_id` 직접 | 기본 키 `(date, slot)` → `(user_id, date, slot)` |
+| `remembered_meals` | `user_id` 직접 | 기본 키 `(date, slot)` → `(user_id, date, slot)` (B3-11, `0021`) |
 | `ingredient_coupang_products` | 재료를 거쳐 | 칸 없음 |
-| `recipe_idempotency_keys` | `user_id` 직접 | 기본 키 `key` → `(user_id, key)`, `user_id` not null (C). 조회는 B3-10부터 `(user_id, key)`. 같은 키를 다른 사용자가 보내면 새 요청으로 다룬다(키 비교에 사용자 포함) |
+| `recipe_idempotency_keys` | `user_id` 직접 | 기본 키 `key` → `(user_id, key)`, `user_id` not null (B3-11, `0021`). 조회는 B3-10부터 `(user_id, key)`. 같은 키를 다른 사용자가 보내면 새 요청으로 다룬다(키 비교에 사용자 포함) |
 | `ai_unlock_failures` | — | **지운다** (C). AI 잠금을 걷어내므로(B3-13) |
 | **새** `user`, `session`, `account`, `verification` | Better Auth | `user`에 1.2·1.3의 칸. `account`에 로그인 수단(이메일 비밀번호 해시, Apple·Google 계정 번호). `verification`은 쓰지 않지만 라이브러리가 만든다 |
 | **새** `rate_limit` | Better Auth (요청 한도, DB 저장) | 사용자 것이 아님(IP·주소 기준). B3-16 |
@@ -147,7 +147,10 @@
 | **새** `app_state` | 서버 전체(한 줄) | `multi_user_since`: 마이그레이션 B가 채운다. 비어 있으면 "전환 전"(4장) |
 
 - 모든 `user_id`는 `user.id`를 `on delete cascade`로 가리킨다. 계정 삭제·거절 때 `user` 한 줄을 지우면 위 줄이 모두 함께 지워진다(B3-15 1·4번: 한 트랜잭션).
-- 시드: 지금 `pnpm db:seed`·운영 setup이 시드를 "주인 없는 줄"로 넣는다. C 뒤에는 그럴 수 없으므로, 시드는 **코드 안의 기본값**이 되고 승인 때 복사에 쓴다. 운영 setup의 시드 단계는 C와 함께 고친다(B3-08).
+- 시드: 예전에는 `pnpm db:seed`·운영 setup·배포 자동화가 시드를 "주인 없는 줄"로 넣었다. v3에서는 그럴 수 없으므로(설정의 기본 키가 `user_id`, C 뒤에는 모든 `user_id`가 not null) 시드는 **코드 안의 한 사람 기본값**이다(B3-11, 리더십 A안).
+  - `seedUserDefaults(db, userId)`: 그 사람의 재료 23·레시피 19·설정을 없는 것만 넣는다. 승인 때 복사(B3-12), 테스트 준비물, E2E 초기화가 쓴다.
+  - `seedDatabase(db)`(공용 시드 단계): 아무것도 넣지 않고 "건너뜀"을 돌려준다. 계정이 생긴 DB는 사람마다 이미 데이터가 있고, 계정이 없는 빈 DB는 데이터를 줄 사람이 없다.
+  - deny 경로라 호출부(`db/ci/run.ts`, `db/production/setup.ts`)는 그대로 둔다. 그래서 배포 로그가 "시드: 새로 넣은 재료 0개, 레시피 0개, 설정 기본값 이미 있음"으로 찍힌다. 계정이 없는 빈 DB에서도 "이미 있음"이라 문구가 조금 어긋난다. 리더십이 받아들인 것이다.
 - 관리자 표시: `user.role`(1.3).
 
 ## 3. 이메일 신청과 Apple·Google 신청이 겹칠 때, Apple 숨김 이메일 (B3-00 6번)
@@ -253,7 +256,7 @@
   - 쿠키 머리글이 없으면 로그인 라이브러리를 부르지 않는다(옛 빌드 요청은 `app_state` 한 번만 읽는다).
   - **빠뜨리지 않는 테스트** (`app/api/session-required.b3-02.test.ts`): `app/api` 아래 `route.ts`를 파일 시스템에서 모두 찾아 내보낸 메서드(GET·POST·PUT·PATCH·DELETE)마다 세션 없이, 망가진 쿠키·다른 서버의 쿠키·끝난 세션으로 부른다. 이 장의 표에 있는 주소만 예외 목록(`SESSIONLESS`)에 있고, 그 밖의 주소는 새로 생겨도 자동으로 401을 요구받는다. 예외 목록의 주소가 실제로 있는지도 본다.
   - "사용자 데이터에 닿지 않는다"는 그 테스트가 Drizzle의 질의 기록으로 본다: 세션 없는 거절은 `app_state`만, 쿠키가 있는 거절은 `app_state`·`session`·`user`만 읽는다.
-  - E2E 초기화(`db/e2e/reset-database.ts`)는 표를 비운 뒤 `app_state`를 전환 전 모드로 다시 넣는다. 백업은 `app_state`도 담는다.
+  - E2E 초기화(`db/e2e/reset-database.ts`)는 표를 비운 뒤 `app_state`를 **전환 뒤 모드**로 넣고, 고정 계정(`db/e2e/account.ts`)을 로그인 라이브러리로 가입·승인해 그 사람의 시드를 넣는다(`v3/after-b`, api-v3 4.4). 백업은 `app_state`도 담는다.
 - 운영 주소의 안내 페이지(`app/page.tsx`)는 API가 아니라 공개 그대로다.
 
 ## 6. 계정 삭제의 본인 확인 (B3-00 7번)

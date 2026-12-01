@@ -191,7 +191,7 @@ export async function buildAssistantContext(
   }
 
   // 설정·재료 (B2-29: 지금 값을 바탕으로 바뀐 값을 정한다)
-  const settings = await getSettingsView(db);
+  const settings = await getSettingsView(userId, db);
   const staples = await getStapleSettingsView(userId, db);
   lines.push(
     "",

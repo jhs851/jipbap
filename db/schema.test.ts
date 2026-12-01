@@ -230,7 +230,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     },
   );
 
-  it("SPEC 7장에 없는 컬럼은 settings.id(설정을 한 줄로 고정하는 키)와 v2가 더한 컬럼뿐이다", async () => {
+  it("SPEC 7장에 없는 컬럼은 v2·v3가 더한 컬럼뿐이다 (v3 B3-11에서 settings.id를 지우고 user_id가 키)", async () => {
     const result = await test.db.execute<{ name: string }>(
       sql`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`,
     );
@@ -241,7 +241,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       .map((row) => row.name)
       .filter((name) => !specNames.includes(name));
 
-    expect(extra.sort()).toEqual(["settings.id", ...V2_COLUMNS].sort());
+    expect(extra.sort()).toEqual([...V2_COLUMNS].sort());
   });
 });
 
@@ -744,7 +744,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
   });
 
-  it("설정은 한 줄뿐이고, 치팅 끼니에 간식은 저장되지 않는다 (Q11)", async () => {
+  it("설정은 사람마다 한 줄이고(주인 없는 줄은 없음), 치팅 끼니에 간식은 저장되지 않는다 (Q11, v3 B3-11)", async () => {
     const base = {
       dailyKcal: 1800,
       dailyProteinG: 165,
@@ -753,19 +753,24 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into settings (daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (1800, 165, 'sun', 'snack')`,
+        sql`insert into settings (user_id, daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (${TEST_OWNER}, 1800, 165, 'sun', 'snack')`,
       ),
       "settings_cheat_slot_check",
     );
-    await test.db.insert(settings).values({ ...base, cheatSlot: "lunch" });
+    await test.db
+      .insert(settings)
+      .values({ ...base, userId: TEST_OWNER, cheatSlot: "lunch" });
     await expectRejectedBy(
-      test.db.insert(settings).values({ ...base, cheatSlot: "dinner" }),
+      test.db
+        .insert(settings)
+        .values({ ...base, userId: TEST_OWNER, cheatSlot: "dinner" }),
       "settings_pkey",
     );
-    await expectRejectedBy(
-      test.db.insert(settings).values({ ...base, id: 2, cheatSlot: "dinner" }),
-      "settings_single_row_check",
-    );
+    await expect(
+      test.db.execute(
+        sql`insert into settings (daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values (1800, 165, 'sun', 'lunch')`,
+      ),
+    ).rejects.toThrow();
     expect(await test.db.select().from(settings)).toHaveLength(1);
   });
 });

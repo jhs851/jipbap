@@ -120,7 +120,7 @@ describe("저장은 v1 네 항목만 쓴다 (docs/api-v2.md 5.4)", () => {
       ok: true,
       settings: { ...DEFAULTS, dailyKcal: 2000 },
     });
-    expect(await getSettings(test.db)).toEqual({
+    expect(await getSettings(test.userId, test.db)).toEqual({
       ...DEFAULTS,
       dailyKcal: 2000,
     });

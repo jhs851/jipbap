@@ -4,12 +4,13 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import { settings } from "./schema.ts";
-import { seedDatabase } from "./seed/seed-database.ts";
+import { seedUserDefaults } from "./seed/seed-database.ts";
 import { SEED_DISLIKED_INGREDIENTS } from "./seed/settings.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
+import { insertApprovedUser, TEST_OWNER } from "./testing/test-owner.ts";
 
 // 마이그레이션 0002_disliked_ingredients.sql (B2-12 1번의 "데이터 반영").
 // 개발용·운영용 DB는 이미 설정 줄이 있다. 그 상태에서 칸을 더하면 빈 문장이 되고, 3번 문이 SPEC 3장의 문장을 넣는다.
@@ -28,6 +29,7 @@ let test: TestDatabase;
 
 beforeAll(async () => {
   test = await createTestDatabase();
+  await insertApprovedUser(test.db, TEST_OWNER);
 });
 
 afterAll(async () => {
@@ -38,13 +40,13 @@ async function dislikedText(): Promise<string | undefined> {
   const [row] = await test.db
     .select({ text: settings.dislikedIngredients })
     .from(settings)
-    .where(eq(settings.id, 1));
+    .where(eq(settings.userId, TEST_OWNER));
   return row?.text;
 }
 
 describe("마이그레이션 0002: 싫어하는 재료 문장", () => {
   it("빈 DB에 마이그레이션을 전부 적용한 뒤 시드를 넣으면 SPEC 3장의 문장이 들어간다 (운영용 프로젝트를 새로 만들 때의 순서)", async () => {
-    await seedDatabase(test.db);
+    await seedUserDefaults(test.db, TEST_OWNER);
 
     expect(await dislikedText()).toBe(SEED_DISLIKED_INGREDIENTS);
   });
@@ -71,7 +73,7 @@ describe("마이그레이션 0002: 싫어하는 재료 문장", () => {
     await test.db
       .update(settings)
       .set({ dislikedIngredients: "오이, 가지" })
-      .where(eq(settings.id, 1));
+      .where(eq(settings.userId, TEST_OWNER));
 
     await test.db.execute(sql.raw(MIGRATION[2] ?? ""));
 
@@ -83,7 +85,7 @@ describe("마이그레이션 0002: 싫어하는 재료 문장", () => {
       test.db
         .update(settings)
         .set({ dislikedIngredients: "가".repeat(501) })
-        .where(eq(settings.id, 1)),
+        .where(eq(settings.userId, TEST_OWNER)),
     ).rejects.toThrow();
   });
 });

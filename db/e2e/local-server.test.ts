@@ -7,7 +7,6 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "../migrations-folder.ts";
 import * as schema from "../schema.ts";
-import { seedDatabase } from "../seed/seed-database.ts";
 import { insertWeekPlan } from "../testing/insert-week-plan.ts";
 import { type LocalE2eServer, startLocalE2eServer } from "./local-server.ts";
 import { LOCAL_E2E_HOST } from "./local-target.ts";
@@ -57,7 +56,7 @@ beforeAll(async () => {
   const direct = drizzleLite(lite, { schema });
   await createE2eMarker(direct);
   await migrate(direct, { migrationsFolder: MIGRATIONS_FOLDER });
-  await seedDatabase(direct);
+  await resetDatabase(direct);
   server = await startLocalE2eServer(lite, 0);
 });
 

@@ -139,7 +139,7 @@ async function judge(
   userId: UserId,
   deps: SundayDraftDeps,
 ): Promise<Judgment> {
-  const { dislikedIngredients } = await getSettingsView(db);
+  const { dislikedIngredients } = await getSettingsView(userId, db);
   if (dislikedIngredients.trim() === "") return { kind: "none" };
   // 문장은 있는데 판정할 수 없다 (서버에 AI 키가 없음): 판정 실패와 같다 (B2-15 9번)
   if (deps.judgeDisliked === undefined) return { kind: "failed" };
@@ -180,7 +180,7 @@ export async function createSundayDraft(
     if ((await loadSavedWeek(tx, userId, weekStart)) !== null) {
       return { ok: true, created: false, weekStart, reason: "already_exists" };
     }
-    const settings = await getSettings(tx);
+    const settings = await getSettings(userId, tx);
     // 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
     const remembered = await loadRememberedForNewPlan(
       tx,

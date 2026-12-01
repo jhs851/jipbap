@@ -297,19 +297,28 @@ export const shoppingChecks = pgTable(
 /**
  * 레시피 추가의 Idempotency-Key (docs/api-v2.md 5.3). 앱이 같은 폼을 다시 보내도 레시피가 하나만 생기게 처음 만든 id를 기억한다.
  * 24시간 지난 줄은 다음 추가 때 지운다. 레시피는 지우지 않으므로 cascade는 테스트 정리에만 쓰인다.
- * 조회는 사람마다다 (v3 B3-10: (user_id, key)로 찾는다). 기본 키를 (user_id, key)로 바꾸는 일은 C(B3-08)에서 한다.
+ * 키는 사람마다다 (v3 B3-10 조회, B3-11 0021 기본 키 (user_id, key)): 다른 사람이 같은 키를 보내도 새 요청이다.
  */
-export const recipeIdempotencyKeys = pgTable("recipe_idempotency_keys", {
-  key: text("key").primaryKey(),
-  // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
-  userId: ownerColumn(),
-  recipeId: integer("recipe_id")
-    .notNull()
-    .references(() => recipes.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-}).enableRLS();
+export const recipeIdempotencyKeys = pgTable(
+  "recipe_idempotency_keys",
+  {
+    key: text("key").notNull(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
+    userId: ownerColumn().notNull(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "recipe_idempotency_keys_pk",
+      columns: [table.userId, table.key],
+    }),
+  ],
+).enableRLS();
 
 /**
  * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장에서만 저장한다 (Q-EXT4).
@@ -348,10 +357,8 @@ export const ingredientCoupangProducts = pgTable(
 export const settings = pgTable(
   "settings",
   {
-    // 설정은 한 줄뿐이다. id를 1로 고정해 두 번째 줄이 생기지 못하게 한다.
-    id: integer("id").primaryKey().default(1),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
-    userId: ownerColumn(),
+    // 사람마다 한 줄이다 (v3 B3-11, 0021: 예전의 id = 1 한 줄 대신 user_id가 기본 키).
+    userId: ownerColumn().primaryKey(),
     dailyKcal: integer("daily_kcal").notNull(),
     dailyProteinG: integer("daily_protein_g").notNull(),
     cheatWeekday: text("cheat_weekday", { enum: WEEKDAYS }).notNull(),
@@ -378,7 +385,6 @@ export const settings = pgTable(
       .default(RATING_REMINDER_DEFAULTS.dinner.time),
   },
   (table) => [
-    check("settings_single_row_check", sql`${table.id} = 1`),
     check(
       "settings_disliked_ingredients_length_check",
       sql`char_length(${table.dislikedIngredients}) <= ${sql.raw(String(DISLIKED_INGREDIENTS_MAX_LENGTH))}`,
@@ -450,8 +456,8 @@ export const rememberedMeals = pgTable(
   {
     date: date("date", { mode: "string" }).notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
-    userId: ownerColumn(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
+    userId: ownerColumn().notNull(),
     weekStart: date("week_start", { mode: "string" }).notNull(),
     kind: text("kind", { enum: REMEMBERED_MEAL_KINDS }).notNull(),
     unappliedReason: text("unapplied_reason", {
@@ -464,7 +470,7 @@ export const rememberedMeals = pgTable(
   (table) => [
     primaryKey({
       name: "remembered_meals_pk",
-      columns: [table.date, table.slot],
+      columns: [table.userId, table.date, table.slot],
     }),
     check("remembered_meals_slot_check", isOneOf(table.slot, SLOTS)),
     check(

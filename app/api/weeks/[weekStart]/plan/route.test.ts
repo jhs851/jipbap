@@ -225,6 +225,7 @@ describe("B2-02 3번: 식단이 없는 주", () => {
 describe("B2-02 4번: 기준을 못 맞춘 날", () => {
   it("기준 단백질 200 g으로 새로 짠 주는 월~토가 기준 벗어남(missed)이고 사유에 단백질 부족(protein_low)이 온다", async () => {
     await saveSettings(
+      test.userId,
       {
         dailyKcal: 1800,
         dailyProteinG: 200,

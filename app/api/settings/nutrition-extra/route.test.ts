@@ -70,7 +70,11 @@ describe("B2-10 3번: 설정의 탄수·지방 기준 (v2 Q40)", () => {
   it("웹 설정 화면의 저장(saveSettings)으로 칼로리를 저장해도 이 값은 지워지지 않는다", async () => {
     await saveStandard({ dailyCarbG: 120, dailyFatG: 45 });
 
-    await saveSettings({ ...V1_DEFAULTS, dailyKcal: 2000 }, test.db);
+    await saveSettings(
+      test.userId,
+      { ...V1_DEFAULTS, dailyKcal: 2000 },
+      test.db,
+    );
 
     expect(await readView()).toMatchObject({
       dailyKcal: 2000,

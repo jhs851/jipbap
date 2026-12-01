@@ -14,19 +14,17 @@ import {
   weeklyPlans,
 } from "../../db/schema.ts";
 import { SEED_INGREDIENTS } from "../../db/seed/ingredients.ts";
-import { seedDatabase } from "../../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../../db/seed/settings.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "../../db/testing/test-database.ts";
-import { claimOwnerlessRows } from "../../db/testing/test-owner.ts";
+import { seedTestOwner } from "../../db/testing/test-owner.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 
 export async function createSeededDatabase(): Promise<TestDatabase> {
   const test = await createTestDatabase();
-  await seedDatabase(test.db);
-  await claimOwnerlessRows(test.db);
+  await seedTestOwner(test.db);
   return test;
 }
 

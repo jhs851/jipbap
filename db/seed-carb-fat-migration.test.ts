@@ -5,11 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import { recipes } from "./schema.ts";
 import { roundCarbFat, SEED_RECIPE_CARB_FAT } from "./seed/recipe-carb-fat.ts";
-import { seedDatabase } from "./seed/seed-database.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
+import { seedTestOwner } from "./testing/test-owner.ts";
 
 // B2-11 1번: 시드 19개 레시피의 탄수·지방 추정치 (PO2-01, docs/v2-plan.md 7.5.1) "데이터 반영".
 // 새 DB는 시드가, 이미 시드가 든 개발용·운영용 DB는 마이그레이션 0004_seed_carb_fat.sql이 같은 값을 넣는다.
@@ -28,7 +28,7 @@ let test: TestDatabase;
 
 beforeAll(async () => {
   test = await createTestDatabase();
-  await seedDatabase(test.db);
+  await seedTestOwner(test.db);
 });
 
 afterAll(async () => {

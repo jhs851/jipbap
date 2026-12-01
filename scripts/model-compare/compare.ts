@@ -30,14 +30,13 @@ import {
 import { saveDislikedIngredients } from "../../data/settings.ts";
 import type { Database } from "../../db/database.ts";
 import { ingredients, recipeIngredients, recipes } from "../../db/schema.ts";
-import { seedDatabase } from "../../db/seed/seed-database.ts";
 import { SEED_DISLIKED_INGREDIENTS } from "../../db/seed/settings.ts";
 import {
   type DaySpec,
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import { createTestDatabase } from "../../db/testing/test-database.ts";
-import { claimOwnerlessRows, TEST_OWNER } from "../../db/testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { CreateAssistantProposalResult } from "../../domain/assistant-action.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import type { Weekday } from "../../domain/settings.ts";
@@ -650,7 +649,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
   const test = await createTestDatabase();
   try {
     const db = test.db;
-    await seedDatabase(db);
+    await seedTestOwner(db);
     const [cabbage] = await db
       .insert(ingredients)
       .values([
@@ -735,9 +734,12 @@ async function runCase(model: ModelKey, item: Case): Promise<Check> {
   const test = await createTestDatabase();
   try {
     const db = test.db;
-    await seedDatabase(db);
-    await claimOwnerlessRows(db);
-    await saveDislikedIngredients({ text: SEED_DISLIKED_INGREDIENTS }, db);
+    await seedTestOwner(db);
+    await saveDislikedIngredients(
+      TEST_OWNER,
+      { text: SEED_DISLIKED_INGREDIENTS },
+      db,
+    );
     await item.setup?.(db);
     const text = item.text.replace(
       "LINK",

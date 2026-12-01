@@ -8,6 +8,7 @@ import {
 import { getStapleSettingsView } from "../../data/staples.ts";
 import {
   readCoupangProductRows,
+  readIdempotencyKeyOwners,
   readIngredientRow,
 } from "../../data/testing/mixing-rows.ts";
 import {
@@ -424,9 +425,37 @@ describe("B3-10 4번: X가 비활성화해도 Y의 후보는 그대로다", () =
 });
 
 describe("B3-10 5번: 같은 중복 방지 키를 X와 Y가 따로 보낸다", () => {
-  // 조회는 이미 (user_id, key)라 Y가 X의 결과를 받지 않는다(addRecipe). 표의 기본 키가 아직 key 하나라서
-  // 같은 키를 둘째 사람이 넣으면 DB가 거절한다. 기본 키를 (user_id, key)로 바꾸는 C(B3-08)에서 이 검사를 채운다.
-  it.todo(
-    "서로의 요청을 이미 처리함으로 보지 않고 각자 레시피가 하나씩 생긴다 (C 뒤)",
-  );
+  it("서로의 요청을 이미 처리함으로 보지 않고 각자 레시피가 하나씩 생긴다 (기본 키 (user_id, key), 0021)", async () => {
+    const key = "form-3c2a7d2f-9b5e-4e2f-8b62-1a3d4f5e6b7c";
+    const add = (body: unknown, headers: Record<string, string>) =>
+      respond(
+        recipesRoute.POST(
+          jsonRequest("POST", "/api/recipes", body, {
+            "Idempotency-Key": key,
+            ...headers,
+          }),
+        ),
+      );
+    const xBody = recipeBody(await ingredientIdOf(test.userId, "닭가슴살"));
+    const yBody = recipeBody(await ingredientIdOf(y.userId, "닭가슴살 (Y)"));
+    const xFirst = await add(xBody, {});
+    const yFirst = await add(yBody, asY());
+    expect(xFirst.body.ok).toBe(true);
+    expect(yFirst.body.ok).toBe(true);
+    expect(yFirst.body.recipeId).not.toBe(xFirst.body.recipeId);
+    // 각자 다시 보내면 각자의 처음 결과다
+    expect(await add(xBody, {})).toEqual(xFirst);
+    expect(await add(yBody, asY())).toEqual(yFirst);
+
+    const named = async (userId: UserId) =>
+      (await getRecipeListView(userId, test.db)).groups
+        .flatMap((group) => group.recipes)
+        .filter((recipe) => recipe.name === "섞임 확인 닭")
+        .map((recipe) => recipe.id);
+    expect(await named(test.userId)).toEqual([xFirst.body.recipeId]);
+    expect(await named(y.userId)).toEqual([yFirst.body.recipeId]);
+    expect(new Set(await readIdempotencyKeyOwners(test.db, key))).toEqual(
+      new Set([test.userId, y.userId]),
+    );
+  });
 });

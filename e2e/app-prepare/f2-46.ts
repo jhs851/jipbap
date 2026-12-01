@@ -10,7 +10,7 @@ import { assertE2eMarker } from "../../db/e2e/marker.ts";
 import { resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import { rememberedMeals } from "../../db/schema.ts";
 
-await resetE2eDatabase();
+const { userId } = await resetE2eDatabase();
 const { db, close } = connectE2e();
 try {
   await assertE2eMarker(db);
@@ -20,30 +20,35 @@ try {
       slot: "dinner",
       weekStart: "2026-12-07",
       kind: "eat_out",
+      userId,
     },
     {
       date: "2026-12-16",
       slot: "dinner",
       weekStart: "2026-12-14",
       kind: "eat_out",
+      userId,
     },
     {
       date: "2026-12-22",
       slot: "lunch",
       weekStart: "2026-12-21",
       kind: "skip",
+      userId,
     },
     {
       date: "2026-12-23",
       slot: "dinner",
       weekStart: "2026-12-21",
       kind: "eat_out",
+      userId,
     },
     {
       date: "2026-12-30",
       slot: "dinner",
       weekStart: "2026-12-28",
       kind: "eat_out",
+      userId,
     },
   ]);
 } finally {

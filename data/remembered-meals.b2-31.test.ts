@@ -247,6 +247,7 @@ describe("B2-31 5번: 기억해 둘 수 없는 끼니", () => {
 
   it("치팅은 설정을 따른다: 치팅을 수요일 저녁으로 바꾸면 수요일 저녁이 cheat_cell이고 일요일 점심은 기억할 수 있다", async () => {
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 1800,
         dailyProteinG: 165,

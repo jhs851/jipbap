@@ -7,14 +7,13 @@ import {
   settings,
   weeklyPlans,
 } from "../db/schema.ts";
-import { seedDatabase } from "../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../db/seed/settings.ts";
 import {
   type DaySpec,
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
-import { claimOwnerlessRows, TEST_OWNER } from "../db/testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "../db/testing/test-owner.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { PlanStatus } from "../domain/plan.ts";
 import type {
@@ -78,8 +77,7 @@ beforeEach(async () => {
   await test.db.delete(weeklyPlans);
   await test.db.delete(recipes);
   await test.db.delete(ingredients);
-  await seedDatabase(test.db);
-  await claimOwnerlessRows(test.db);
+  await seedTestOwner(test.db);
   await test.db.update(settings).set(SEED_SETTINGS);
 });
 
@@ -218,7 +216,7 @@ function candidateCellsWith(view: WeekPlanView, id: number): number {
 /** 같은 입력으로 시드 1~100의 식단을 만들어 그 레시피가 나온 식단 수를 센다 (생성 반복 검사). */
 async function generatedWeeksWith(id: number): Promise<number> {
   const pool = await loadRecipePool(test.db, TEST_OWNER);
-  const current = await getSettings(test.db);
+  const current = await getSettings(TEST_OWNER, test.db);
   let count = 0;
   for (let seed = 1; seed <= 100; seed += 1) {
     const result = generateWeekPlan({

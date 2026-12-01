@@ -72,6 +72,7 @@ export async function runSettingsAction(
   switch (action.type) {
     case "save_settings":
       return saveSettings(
+        userId,
         {
           dailyKcal: action.dailyKcal,
           dailyProteinG: action.dailyProteinG,
@@ -82,11 +83,12 @@ export async function runSettingsAction(
       );
     case "save_carb_fat_standard":
       return saveCarbFatStandard(
+        userId,
         { dailyCarbG: action.dailyCarbG, dailyFatG: action.dailyFatG },
         tx,
       );
     case "save_disliked_ingredients":
-      return saveDislikedIngredients({ text: action.text }, tx);
+      return saveDislikedIngredients(userId, { text: action.text }, tx);
     case "set_staple":
       return setStapleIngredient(
         userId,
@@ -115,7 +117,7 @@ export async function runSettingsAction(
         tx,
       );
     case "save_rating_reminders":
-      return saveRatingReminders(action.ratingReminders, tx);
+      return saveRatingReminders(userId, action.ratingReminders, tx);
   }
 }
 
@@ -155,7 +157,7 @@ export async function loadSettingsState(
 ): Promise<Record<string, Value>> {
   switch (action.type) {
     case "save_settings": {
-      const view = await getSettingsView(tx);
+      const view = await getSettingsView(userId, tx);
       return {
         dailyKcal: view.dailyKcal,
         dailyProteinG: view.dailyProteinG,
@@ -164,12 +166,13 @@ export async function loadSettingsState(
       };
     }
     case "save_carb_fat_standard": {
-      const view = await getSettingsView(tx);
+      const view = await getSettingsView(userId, tx);
       return { dailyCarbG: view.dailyCarbG, dailyFatG: view.dailyFatG };
     }
     case "save_disliked_ingredients":
       return {
-        dislikedIngredients: (await getSettingsView(tx)).dislikedIngredients,
+        dislikedIngredients: (await getSettingsView(userId, tx))
+          .dislikedIngredients,
       };
     case "set_staple": {
       const row = (await loadIngredientRows(tx, userId)).find(
@@ -205,7 +208,8 @@ export async function loadSettingsState(
       return { isActive: row?.isActive ?? null };
     }
     case "save_rating_reminders": {
-      const { lunch, dinner } = (await getSettingsView(tx)).ratingReminders;
+      const { lunch, dinner } = (await getSettingsView(userId, tx))
+        .ratingReminders;
       return {
         "lunch.enabled": lunch.enabled,
         "lunch.time": lunch.time,
@@ -264,7 +268,7 @@ export async function resolveSettingsRequest(
   let action: SettingsAction;
   switch (request.type) {
     case "update_settings": {
-      const view = await getSettingsView(tx);
+      const view = await getSettingsView(userId, tx);
       action = {
         type: "save_settings",
         dailyKcal: request.dailyKcal ?? view.dailyKcal,
@@ -275,7 +279,7 @@ export async function resolveSettingsRequest(
       break;
     }
     case "update_carb_fat_standard": {
-      const view = await getSettingsView(tx);
+      const view = await getSettingsView(userId, tx);
       action = {
         type: "save_carb_fat_standard",
         dailyCarbG: request.dailyCarbG ?? view.dailyCarbG,
@@ -368,7 +372,8 @@ export async function resolveSettingsRequest(
       break;
     }
     case "update_rating_reminders": {
-      const { lunch, dinner } = (await getSettingsView(tx)).ratingReminders;
+      const { lunch, dinner } = (await getSettingsView(userId, tx))
+        .ratingReminders;
       action = {
         type: "save_rating_reminders",
         ratingReminders: {

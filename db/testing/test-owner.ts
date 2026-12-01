@@ -21,6 +21,12 @@ import {
   settings,
   weeklyPlans,
 } from "../schema.ts";
+import { type SeedResult, seedUserDefaults } from "../seed/seed-database.ts";
+import {
+  SEED_CARB_FAT_STANDARD,
+  SEED_DISLIKED_INGREDIENTS,
+  SEED_SETTINGS,
+} from "../seed/settings.ts";
 
 /** data/ 테스트의 기본 주인. createSeededDatabase가 시드를 이 계정의 것으로 채운다. */
 export const TEST_OWNER = "test-owner" as UserId;
@@ -57,6 +63,36 @@ const OWNED_TABLES = [
 ] as const;
 
 /**
+ * 승인된 계정(기본 TEST_OWNER)을 만들고 그 사람의 시드(재료·레시피·설정)를 넣은 뒤 전환 뒤 모드로 둔다 (v3 B3-11).
+ * 마이그레이션 B 뒤 운영의 심바 계정과 같은 모양이다. 넣은 시드 수를 돌려준다.
+ */
+export async function seedTestOwner(
+  db: Database,
+  userId: UserId = TEST_OWNER,
+): Promise<SeedResult> {
+  await insertApprovedUser(db, userId);
+  const seeded = await seedUserDefaults(db, userId);
+  await db.update(appState).set({ multiUserSince: sql`now()` });
+  return seeded;
+}
+
+/** 그 사람의 설정 줄을 시드 기본값으로 넣는다. 이미 있으면 그대로 둔다 (승인 때 복사 B3-12 전의 테스트 준비물). */
+export async function insertDefaultSettings(
+  db: Database,
+  userId: UserId,
+): Promise<void> {
+  await db
+    .insert(settings)
+    .values({
+      userId,
+      ...SEED_SETTINGS,
+      ...SEED_CARB_FAT_STANDARD,
+      dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+    })
+    .onConflictDoNothing();
+}
+
+/**
  * 주인 없는 줄을 모두 그 계정의 것으로 채우고 전환 뒤 모드로 둔다 (마이그레이션 B가 운영에서 하는 일과 같다).
  * 계정 줄이 없으면 승인된 계정으로 만든다.
  */
@@ -74,7 +110,7 @@ export async function claimOwnerlessRows(
 /**
  * from의 재료·레시피·레시피 재료 줄을 to의 것으로 복사한다 (두 사용자 섞임 검사, B3-09).
  * 재료 이름은 아직 전체에서 고유하므로(C 전, ingredients_name_unique) 복사본 이름 끝에 suffix를 붙인다. 레시피 이름은 그대로다.
- * 설정은 아직 한 줄뿐이라 복사하지 않는다 (B3-11). 복사한 레시피 id의 대응표(원래 id → 새 id)를 돌려준다.
+ * to에게 설정 줄이 없으면 시드 기본값으로 넣는다 (X의 설정을 복사하지 않는다). 복사한 레시피 id의 대응표(원래 id → 새 id)를 돌려준다.
  */
 export async function copyRecipesToUser(
   db: Database,
@@ -82,6 +118,7 @@ export async function copyRecipesToUser(
   to: UserId,
   suffix: string,
 ): Promise<Map<number, number>> {
+  await insertDefaultSettings(db, to);
   const ingredientIds = new Map<number, number>();
   const sourceIngredients = await db
     .select()

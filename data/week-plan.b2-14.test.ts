@@ -75,7 +75,7 @@ describe("B2-14: 새로 짜기는 평가 이력을 생성에 넘긴다", () => {
     const expected = generateWeekPlan({
       weekStart: NEXT_WEEK,
       recipes: await loadRecipePool(test.db, TEST_OWNER),
-      settings: await getSettings(test.db),
+      settings: await getSettings(TEST_OWNER, test.db),
       fixedMeals: [],
       boundary: await loadWeekBoundary(test.db, TEST_OWNER, NEXT_WEEK),
       seed: 7,

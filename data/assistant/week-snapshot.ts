@@ -60,7 +60,11 @@ export async function loadWeekSnapshot(
         ? toMealRecipeView(item.recipeId, findRecipe)
         : null,
   }));
-  const days = judgeWeekPlan(saved.plan, recipes, await getSettings(tx));
+  const days = judgeWeekPlan(
+    saved.plan,
+    recipes,
+    await getSettings(userId, tx),
+  );
 
   // 초안이어도 "확정하면 이 목록"을 비교한다 (확인 화면의 장보기 변화)
   const built = buildShoppingList({

@@ -1,11 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ingredients, recipes, settings, weeklyPlans } from "../db/schema.ts";
-import { seedDatabase } from "../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../db/seed/settings.ts";
 import { insertWeekPlan } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
-import { claimOwnerlessRows, TEST_OWNER } from "../db/testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "../db/testing/test-owner.ts";
 import {
   getRecipeEditView,
   getRecipeFormIngredients,
@@ -33,8 +32,7 @@ beforeEach(async () => {
   await test.db.delete(weeklyPlans);
   await test.db.delete(recipes);
   await test.db.delete(ingredients);
-  await seedDatabase(test.db);
-  await claimOwnerlessRows(test.db);
+  await seedTestOwner(test.db);
   await test.db.update(settings).set(SEED_SETTINGS);
   await test.db
     .update(ingredients)

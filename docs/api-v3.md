@@ -113,14 +113,14 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 → 403 { "ok": false, "reason": "ai_disabled" }
 ```
 
-## 4. 사용자별 데이터 (B3-09 식단, B3-10 레시피·재료, `v3/after-b`)
+## 4. 사용자별 데이터 (B3-09 식단, B3-10 레시피·재료, B3-11 설정·기억·AI, `v3/after-b`)
 
 마이그레이션 B 뒤 코드다. 심바가 가입해 B가 운영에 나가기 전까지 `v3/after-b` 브랜치에만 있다. **앱이 보내는 요청과 받는 응답의 모양은 v2와 같다.** 바뀐 것은 "누구의 데이터인가"뿐이다.
 
 ### 4.1 앱이 알아야 할 것
 
 - 모든 앱용 API(설계 5장의 세션 없는 주소 말고)는 세션이 있어야 한다. 세션이 없으면 늘 401 `unauthenticated`다 (B 전 운영의 "세션 없으면 v2처럼"은 없다).
-- 식단·칸·교체·외식/스킵·확정·평가·장보기·기억해 둔 일정, 레시피·재료·상시 재고·쿠팡 상품은 **로그인한 계정의 것만** 읽고 바꾼다. 같은 월요일에 두 사람이 각자 식단을 가진다(주 하나에 식단 하나는 사람마다, `0020_weekly_plans_per_user`).
+- 식단·칸·교체·외식/스킵·확정·평가·장보기·기억해 둔 일정, 레시피·재료·상시 재고·쿠팡 상품, 설정(기준·탄수지방·싫어하는 재료·평가 알림)은 **로그인한 계정의 것만** 읽고 바꾼다. AI 대화 입력이 AI에게 보내는 문맥·도구 결과도 그 사람의 것뿐이다. 같은 월요일에 두 사람이 각자 식단을 가진다(주 하나에 식단 하나는 사람마다, `0020_weekly_plans_per_user`).
 - 다른 사람의 데이터를 가리키는 값(날짜·끼니, 레시피 번호, 재료 번호)을 보내도 **"없음"과 같은 응답**이다. 다른 사람의 데이터가 있다는 사실은 응답에서 알 수 없다. 새 거절 코드는 없다.
 
 | 주소 | 다른 사람의 것만 있을 때 | 같은 응답이 나오는 경우 |
@@ -138,11 +138,12 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 | `GET·PUT /api/recipes/{recipeId}`, `PUT …/active` (다른 사람의 레시피 번호) | 200 `not_found` | 없는 레시피 번호 |
 | `POST /api/recipes`, `PUT /api/recipes/{recipeId}`, `POST /api/recipes/nutrition-estimate` (재료 줄에 다른 사람의 재료 번호) | 200 `invalid_input`, 그 줄 `unknown_ingredient` | 없는 재료 번호 |
 | `PUT /api/staples/{ingredientId}`, `PUT·DELETE /api/ingredients/{ingredientId}/coupang-product` (다른 사람의 재료 번호) | 200 `unknown_ingredient` | 없는 재료 번호 |
-| `POST /api/recipes`의 `Idempotency-Key` | 다른 사람의 키로는 다른 사람의 결과를 받지 않는다. 같은 키로 각자 레시피가 생기는 것은 C(B3-08) 뒤 | — |
+| `POST /api/recipes`의 `Idempotency-Key` | 다른 사람이 같은 키를 보냈어도 새 요청이다(각자 레시피가 생김) | — |
+| `GET·PUT /api/settings`, `PUT /api/settings/nutrition-extra·disliked-ingredients·rating-reminders` | 자기 설정 한 줄만 읽고 바꾼다 | — |
 
 - 같은 이름의 재료(예: "양파")를 사람마다 따로 가진다. 한 사람이 상시 재고·쿠팡 검색어·저장한 상품을 바꿔도 다른 사람의 것은 그대로다.
 
-자동 테스트: `app/api/mixing-plan.b3-09.test.ts`(식단 쪽), `app/api/mixing-recipes.b3-10.test.ts`(레시피·재료 쪽). 두 계정 X·Y, 위 표의 주소마다.
+자동 테스트: `app/api/mixing-plan.b3-09.test.ts`(식단 쪽), `app/api/mixing-recipes.b3-10.test.ts`(레시피·재료 쪽), `app/api/mixing-settings.b3-11.test.ts`(설정·기억), `data/assistant/mixing-context.b3-11.test.ts`(AI에게 보내는 내용). 두 계정 X·Y, 위 표의 주소마다.
 
 ### 4.2 서버 안 (be 다음 사람용)
 
@@ -150,17 +151,31 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 - **data 함수**: 첫 인자가 `userId: UserId`다. 예: `getWeekPlanView(userId, weekStart, db?, { today })`, `saveMealSwap(userId, input, db?, { today })`, `createSundayDraft(userId, deps, db?, overrides)`, `getRecipeListView(userId, db?)`, `updateRecipe(userId, input, db?)`, `setStapleIngredient(userId, input, db?)`, `saveCoupangProduct(userId, input, db?)`. AI의 설정 줄은 `runSettingsAction(tx, userId, action)`·`loadSettingsState(tx, userId, action)`, 레시피 초안은 `createRecipeDraft(source, { userId, … })`다. 트랜잭션을 받는 내부 함수(`data/week-store.ts`, `loadShoppingIngredients` 등)는 `(tx, userId, …)` 순서다.
 - **거르는 법**: 주인 칸이 있는 표(`weekly_plans`, `recipes`, `ingredients`, `remembered_meals`, `recipe_idempotency_keys`)는 `user_id` 조건, 자식 표는 부모를 거친다(`plan_items`·`shopping_checks`·`meal_ratings` → 식단, `recipe_ingredients` → 레시피, `ingredient_coupang_products` → 재료). 칸에 넣는 레시피가 그 사람의 것인지 `replaceWeekItems`·`setMealRecipe`가 한 번 더 본다(어긋나면 예외).
 - **레시피에 넣는 재료**: `parseRecipeInput`에 그 사람의 재료 목록만 넘긴다. 그래서 다른 사람의 재료 번호는 없는 번호와 같은 `unknown_ingredient` 줄 오류다. 줄의 쿠팡 검색어를 고치는 UPDATE에도 주인 조건을 한 번 더 건다.
-- **중복 방지 키**: 조회는 `(user_id, key)`다. 표의 기본 키는 아직 `key` 하나라, 다른 사람이 이미 쓴 키를 보내면 DB가 거절한다(500. 앱은 키를 UUID로 만들어 실제로는 겹치지 않는다). 기본 키를 `(user_id, key)`로 바꾸는 일은 C(B3-08)다. 24시간 지난 키 지우기는 사람과 상관없이 한다(값을 돌려주지 않는 정리라 섞임이 아니다).
+- **키에 주인을 넣은 표** (`0021_owner_keys`): `settings`는 `user_id`가 기본 키(예전 `id = 1` 칸과 한 줄 검사는 지움), `remembered_meals`는 `(user_id, date, slot)`, `recipe_idempotency_keys`는 `(user_id, key)`. 세 표의 `user_id`는 not null이다. 24시간 지난 중복 방지 키 지우기는 사람과 상관없이 한다(값을 돌려주지 않는 정리라 섞임이 아니다).
+- **설정**: `getSettings(userId, db?)`, `getSettingsView(userId, db?)`, `saveSettings(userId, input, db?)` 등. 그 사람의 설정 줄이 없으면 던진다(500). 승인된 계정은 승인 때 기본값 한 줄을 받는다(B3-12). 그 전에는 테스트 준비물이 넣는다(`copyRecipesTo`, `insertDefaultSettings`).
+- **시드**: `db/seed/seed-database.ts`의 `seedUserDefaults(db, userId)`가 그 사람의 재료·레시피·설정을 넣는다(없는 것만). 공용 시드 단계 `seedDatabase(db)`는 주인 없는 줄을 넣지 않고 늘 "건너뜀"이다(설계 2장 시드 줄).
 - **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, userLockKeyOf(user_id))`다(FNV-1a 32비트, `data/week-store.ts`). 레시피 쓰기도 `(7002, userLockKeyOf(user_id))`로 사람마다다. 다른 사람의 쓰기는 기다리지 않는다.
 - **일요일 초안 예약 작업**: `findSundayDraftUsers()`(지금은 승인된 관리자만)마다 `createSundayDraft`를 부른다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 승인된 사용자 전원과 사람마다의 AI 켜짐·동의는 **B3-17**이다.
-- **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료 쪽 읽기·쓰기(문맥의 레시피 목록·상시 재고, 읽기 도구, 만드는 법 답, 설정 줄의 레시피·재료 찾기, 레시피 초안의 기존 재료·같은 이름 레시피)는 그 사람의 것만 쓴다. 설정 쪽과 "AI에게 보내는 내용에 다른 계정이 없다" 테스트는 **B3-11**이다.
+- **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료·설정 읽기·쓰기(문맥의 레시피 목록·상시 재고·설정, 읽기 도구, 만드는 법 답, 설정 줄, 레시피 초안의 기존 재료·같은 이름 레시피·싫어하는 재료)는 그 사람의 것만 쓴다.
 - **테스트 준비물**: `createSeededDatabase()`는 시드를 `TEST_OWNER`(db/testing/test-owner.ts)의 것으로 채우고 전환 뒤 모드로 둔다. 앱용 API 테스트(`setUpRouteTestDatabase`)는 로그인 라이브러리로 승인된 계정을 만들고(`test.userId`) 그 세션 쿠키를 `apiRequest`·`jsonRequest`가 저절로 싣는다. `new Request`를 직접 만드는 테스트는 머리글을 `withTestSession(...)`으로 감싼다. 둘째 계정은 `test.signUpApprovedUser(email)`, 그 사람의 레시피는 `test.copyRecipesTo(userId, " (Y)")`.
 
-### 4.3 C(B3-08)·B3-11 전까지 남은 것
+### 4.3 C(B3-08) 전까지 남은 것
 
-- **설정**은 아직 한 줄(`id = 1`)이라 사용자 조건 없이 읽는다 (B3-11). 둘째 사용자가 생기면 심바의 기준·싫어하는 재료 문장을 함께 본다.
-- **기억해 둔 일정**의 기본 키가 아직 `(date, slot)`이다 (C). 다른 사람이 같은 끼니를 이미 기억했으면 기억해 두기가 예외(500)로 멈춘다(덮어쓰지 않는다).
-- **중복 방지 키**의 표 기본 키가 아직 `key` 하나다 (C. 4.2).
 - **재료 이름**이 아직 전체에서 고유하다 (C). 다른 사람이 이미 가진 이름으로 새 재료를 만들면 DB 고유 조건에 걸려 500이다. 그래서 테스트의 복사본 재료 이름 끝에 " (Y)"를 붙인다.
 - 둘째 사용자는 승인 API(B3-12) 전에는 생길 수 없어서, 위 한계가 운영에서 드러날 길은 아직 없다.
 
+### 4.4 E2E 계정 (fe·qa용, 개발 전용)
+
+E2E용 로컬 DB(`pnpm e2e:db`, 이 PC 안 메모리 DB)는 B 뒤 운영처럼 **전환 뒤 모드**다. 세션 없는 앱 요청은 401이므로, 앱 Maestro·확장 E2E·qa는 아래 계정으로 로그인한다.
+
+| 항목 | 값 |
+|---|---|
+| 이메일 | `e2e@example.com` |
+| 비밀번호 | `e2e-dev-password-1234` |
+| 상태 | 승인됨·관리자·AI 켜짐·자동 담기 켜짐 (B가 심바 계정에 하는 것과 같음) |
+| 데이터 | 그 계정의 시드: 재료 23개, 레시피 19개(id 1~19), 설정 기본값. 식단 0개 |
+
+- **개발 전용 값이고 운영 비밀이 아니다.** 운영·개발 Supabase에는 이 계정을 만들지 않는다. 값은 `db/e2e/account.ts` 한 곳에 있다.
+- `pnpm e2e:db`(띄울 때)와 `pnpm e2e:db:reset`·`resetE2eDatabase()`(초기화)가 표를 비우고, 로그인 라이브러리의 이메일 가입으로 이 계정을 다시 만든다(비밀번호 해시 때문에 줄을 직접 넣지 않는다). 초기화하면 계정 id가 바뀌고 이전 세션은 사라진다. 앱은 초기화 뒤 다시 로그인한다.
+- 준비 함수 `insertE2eWeekPlan`·`updateE2eSettings`는 이 계정의 데이터를 바꾼다. 표에 바로 넣는 준비(예: `e2e/app-prepare/f2-46.ts`의 기억해 둔 일정)는 `resetE2eDatabase()`가 돌려주는 `userId`를 쓴다.
+- **fe 할 일 (다음 묶음)**: Maestro 흐름 맨 앞에 로그인 단계를 넣어야 한다(지금 흐름은 로그인 없이 시작한다). 쿠팡 확장 E2E도 확장 토큰(B3-18) 전까지는 세션이 필요한 주소에서 401을 받는다.

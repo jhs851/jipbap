@@ -65,7 +65,7 @@ export async function rememberMealOut(
 
   return db.transaction(async (tx): Promise<RememberMealOutResult> => {
     await lockPlanWrites(tx, userId);
-    const lock = rememberLockOf(target, today, await getSettings(tx));
+    const lock = rememberLockOf(target, today, await getSettings(userId, tx));
     if (lock !== null) return { ok: false, reason: lock };
     const weekStart = weekStartOf(target.date);
     if ((await loadSavedWeek(tx, userId, weekStart)) !== null) {
@@ -79,21 +79,18 @@ export async function rememberMealOut(
           lt(rememberedMeals.date, today),
         ),
       );
-    const saved = await tx
+    // 기본 키가 (user_id, date, slot)이라 다른 사람의 같은 끼니와 겹치지 않는다 (B3-11, 0021)
+    await tx
       .insert(rememberedMeals)
       .values({ ...target, userId, weekStart, kind, unappliedReason: null })
       .onConflictDoUpdate({
-        target: [rememberedMeals.date, rememberedMeals.slot],
+        target: [
+          rememberedMeals.userId,
+          rememberedMeals.date,
+          rememberedMeals.slot,
+        ],
         set: { kind, unappliedReason: null, createdAt: sql`now()` },
-        // 같은 끼니의 줄이 다른 사람의 것이면 바꾸지 않는다 (기본 키가 아직 (date, slot)이라 생기는 C 전의 한계)
-        setWhere: eq(rememberedMeals.userId, userId),
-      })
-      .returning({ date: rememberedMeals.date });
-    if (saved.length !== 1) {
-      throw new Error(
-        "기억해 둔 일정의 같은 끼니를 다른 계정이 이미 쓰고 있다 (마이그레이션 C 전의 한계)",
-      );
-    }
+      });
     return { ok: true };
   });
 }

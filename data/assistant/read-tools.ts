@@ -300,7 +300,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     description: `설정을 읽는다 (기존 getSettingsView). 하루 기준(dailyKcal, dailyProteinG, dailyCarbG, dailyFatG), 치팅 칸(cheatWeekday, cheatSlot), 싫어하는 재료 문장이 온다. 칼로리는 기준의 90~110%, 단백질은 90% 이상이면 기준 충족이다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => {
-      const settings = await getSettingsView(context.db);
+      const settings = await getSettingsView(context.userId, context.db);
       return {
         dailyKcal: settings.dailyKcal,
         dailyProteinG: settings.dailyProteinG,

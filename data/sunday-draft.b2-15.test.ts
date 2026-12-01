@@ -68,7 +68,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   await restoreSeededState(test);
   // restoreSeededState는 v2 칸을 되돌리지 않는다. 싫어하는 재료 문장을 시드 값으로 둔다
-  await saveDislikedIngredients({ text: SEED_DISLIKED_INGREDIENTS }, test.db);
+  await saveDislikedIngredients(
+    TEST_OWNER,
+    { text: SEED_DISLIKED_INGREDIENTS },
+    test.db,
+  );
   await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: THIS_WEEK_DAYS });
 });
 
@@ -142,7 +146,7 @@ describe("B2-15 1·2번: 다음 주 식단이 없는 일요일", () => {
     const expected = generateWeekPlan({
       weekStart: NEXT_WEEK,
       recipes: await loadRecipePool(test.db, TEST_OWNER),
-      settings: await getSettings(test.db),
+      settings: await getSettings(TEST_OWNER, test.db),
       fixedMeals: [],
       boundary: await loadWeekBoundary(test.db, TEST_OWNER, NEXT_WEEK),
       seed: 11,
@@ -246,7 +250,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
   });
 
   it("9번: 문장이 비어 있으면 판정을 부르지 않고 빼는 것 없이 만든다. 알릴 것이 없다 (null)", async () => {
-    await saveDislikedIngredients({ text: "" }, test.db);
+    await saveDislikedIngredients(TEST_OWNER, { text: "" }, test.db);
     const judge = vi.fn<DislikedRecipeJudge>();
 
     expect(
@@ -267,7 +271,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
   });
 
   it("9번: 문장이 공백뿐이어도 비어 있는 것과 같다", async () => {
-    await saveDislikedIngredients({ text: "   " }, test.db);
+    await saveDislikedIngredients(TEST_OWNER, { text: "   " }, test.db);
     expect(
       await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, at),
     ).toMatchObject({
@@ -369,7 +373,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
     const expected = generateWeekPlan({
       weekStart: NEXT_WEEK,
       recipes: await loadRecipePool(test.db, TEST_OWNER),
-      settings: await getSettings(test.db),
+      settings: await getSettings(TEST_OWNER, test.db),
       fixedMeals: [],
       boundary: await loadWeekBoundary(test.db, TEST_OWNER, NEXT_WEEK),
       seed: 4,

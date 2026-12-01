@@ -69,7 +69,7 @@ describe("B-13 1번: 생성 결과를 저장하고 다시 불러온다", () => {
     const expected = generateWeekPlan({
       weekStart: THIS_WEEK,
       recipes: await loadRecipePool(test.db, TEST_OWNER),
-      settings: await getSettings(test.db),
+      settings: await getSettings(TEST_OWNER, test.db),
       fixedMeals: [],
       boundary: { previousSundayMenuNames: [], nextMondayMenuNames: [] },
       seed: 42,
@@ -437,6 +437,7 @@ describe("B-13 11번: 지금 설정의 기준값이 함께 온다", () => {
     });
 
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 2000,
         dailyProteinG: 165,
@@ -455,6 +456,7 @@ describe("B-13 11번: 지금 설정의 기준값이 함께 온다", () => {
   it("상태 표시는 지금 기준으로 다시 판정된다 (Q11): 2,000 kcal로 바꾸면 1,715 kcal인 월요일이 칼로리 부족이다", async () => {
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 2000,
         dailyProteinG: 165,
@@ -513,6 +515,7 @@ describe("B-13 13번: 새로 짠 결과에 기준을 맞추지 못한 날의 수
 
   it("기준 단백질이 200 g이고 외식·스킵이 없는 주면 6이다 (월~토. 치팅이 있는 일요일은 판정 제외)", async () => {
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 1800,
         dailyProteinG: 200,
@@ -571,6 +574,7 @@ describe("B-05 6번: 설정을 저장한 뒤 다시 불러온 21칸이 같다 (Q
     const before = await view(THIS_WEEK);
 
     const saved = await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 2000,
         dailyProteinG: 200,

@@ -75,12 +75,12 @@ export async function getWeekPlanView(
       return buildWeekPlanView({
         weekStart,
         today,
-        standard: await getSettings(tx),
+        standard: await getSettings(userId, tx),
         recipes: await loadRecipePool(tx, userId),
         boundary: await loadWeekBoundary(tx, userId, weekStart),
         saved,
         carbFat: {
-          standard: await getSettingsView(tx),
+          standard: await getSettingsView(userId, tx),
           byRecipeId: await loadRecipeCarbFat(tx, userId),
         },
         ratings: saved === null ? [] : await loadMealRatings(tx, saved.planId),
@@ -121,7 +121,7 @@ export async function regenerateWeekPlan(
       return { ok: false, reason: "confirmed_week" };
     }
 
-    const settings = await getSettings(tx);
+    const settings = await getSettings(userId, tx);
     const fixedMeals: FixedMeal[] = [];
     for (const item of saved?.plan.items ?? []) {
       if (item.kind === "eat_out" || item.kind === "skip") {

@@ -11,7 +11,6 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getSettingsView } from "../data/settings.ts";
 import { createSeededDatabase } from "../data/testing/seeded-database.ts";
 import {
   type Backup,
@@ -100,9 +99,9 @@ beforeAll(async () => {
      from recipes r where slot = 'dinner' limit 1`,
     `insert into shopping_checks (plan_id, ingredient_id, have_at_home) select (select id from weekly_plans limit 1), id, true from ingredients limit 2`,
     `insert into meal_ratings (plan_id, date, slot, recipe_id, rating) select plan_id, date, slot, recipe_id, 'again' from plan_items where slot = 'lunch' and kind = 'recipe' limit 2`,
-    `insert into remembered_meals (date, slot, week_start, kind) values ('2026-12-08', 'dinner', '2026-12-07', 'eat_out')`,
+    `insert into remembered_meals (user_id, date, slot, week_start, kind) values ('test-owner', '2026-12-08', 'dinner', '2026-12-07', 'eat_out')`,
     `insert into ingredient_coupang_products (ingredient_id, url) select id, 'https://www.coupang.com/vp/products/1' from ingredients limit 1`,
-    `insert into recipe_idempotency_keys (key, recipe_id) select 'key-1', id from recipes limit 1`,
+    `insert into recipe_idempotency_keys (key, recipe_id, user_id) select 'key-1', id, user_id from recipes limit 1`,
     `insert into ai_unlock_failures (failed_at) values (now())`,
   ]) {
     await full.client.query(statement);
@@ -129,8 +128,10 @@ beforeAll(async () => {
 
   // 3. 데이터를 옮긴다 (v2 칸만. 옛 DB에 없는 칸은 버려진다)
   for (const table of V2_TABLES) {
+    // 지금 스키마의 settings에는 id 칸이 없다(B3-11에서 user_id가 키). 0014 DB의 한 줄 고정 키 id = 1을 붙인다
+    const row = table === "settings" ? `to_jsonb(t) || '{"id": 1}'` : "t";
     const rows = await full.client.query<{ rows: unknown }>(
-      `select coalesce(json_agg(t), '[]'::json) as rows from public."${table}" t`,
+      `select coalesce(json_agg(${row}), '[]'::json) as rows from public."${table}" t`,
     );
     await old.query(
       `insert into public."${table}" overriding system value
@@ -233,15 +234,14 @@ describe("B3-06 마이그레이션 A", () => {
   });
 
   it("3번의 서버 쪽: A 뒤에도 v2 data 함수가 기존 데이터를 그대로 읽는다", async () => {
-    const db = drizzle(old, { schema });
-    const settings = await getSettingsView(db);
-    expect(settings.dailyKcal).toBeGreaterThan(0);
-    // 레시피 목록 함수는 이 브랜치(v3/after-b)에서 사용자별이 됐다(B3-10). 주인 없는 줄은 B가 채운 뒤에야 누군가의 것이다.
-    // A 운영 코드(main)의 v2 목록 함수가 읽는 것과 같은 질의(주인 조건 없는 전체 목록)로 본다.
-    const rows = await db
-      .select({ name: schema.recipes.name })
-      .from(schema.recipes);
-    const names = rows.map((recipe) => recipe.name);
+    // data 함수는 이 브랜치(v3/after-b)에서 사용자별이 됐다(B3-10·B3-11). 주인 없는 줄은 B가 채운 뒤에야 누군가의 것이다.
+    // A 운영 코드(main)의 v2 함수가 읽는 것과 같은 질의(주인 조건 없는 설정 id = 1 한 줄, 전체 레시피 목록)로 본다.
+    const settings = await old.query<{ daily_kcal: number }>(
+      "select daily_kcal from settings where id = 1",
+    );
+    expect(settings.rows[0]?.daily_kcal).toBeGreaterThan(0);
+    const rows = await old.query<{ name: string }>("select name from recipes");
+    const names = rows.rows.map((recipe) => recipe.name);
     expect(names).toContain("심바 레시피");
   });
 });

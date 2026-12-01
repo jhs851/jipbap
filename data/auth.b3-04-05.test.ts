@@ -16,7 +16,7 @@ import {
   type TestDatabase,
 } from "../db/testing/test-database.ts";
 import { TERMS_VERSION, type UserId } from "../domain/account.ts";
-import { type Auth, createAuth, IOS_BUNDLE_ID } from "./auth.ts";
+import { type Auth, createAuth, IOS_BUNDLE_ID } from "./auth-core.ts";
 import { submitApplication } from "./me.ts";
 import { nextClientIp } from "./testing/client-ip.ts";
 import {

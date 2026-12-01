@@ -157,6 +157,7 @@ describe("B2-32 3번: 기억한 뒤 치팅을 그 칸으로 바꾸면", () => {
   it("수요일 저녁은 치팅이고 그 일정은 표시되지 않으며, 반영하지 못한 기억이 결과와 기억 목록(unappliedReason)에 남는다", async () => {
     await rememberTwo();
     await saveSettings(
+      TEST_OWNER,
       {
         dailyKcal: 1800,
         dailyProteinG: 165,
