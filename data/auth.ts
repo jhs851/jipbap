@@ -124,7 +124,7 @@ async function appleUserInfo(
 
 export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
   return betterAuth({
-    appName: "집밥 플래너",
+    appName: "집밥",
     secret,
     baseURL,
     basePath: "/api/auth",
