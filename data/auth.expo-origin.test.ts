@@ -6,6 +6,7 @@ import {
 } from "../db/testing/test-database.ts";
 import { TERMS_VERSION } from "../domain/account.ts";
 import { APP_ORIGIN, type Auth, createAuth } from "./auth.ts";
+import { withOrigin } from "./auth-app-origin.ts";
 import { nextClientIp } from "./testing/client-ip.ts";
 
 // 앱(Expo)의 쿠키 실린 POST가 Better Auth의 출처 검사를 지나는지 (fe가 찾은 빈틈, 2026-12-01).
@@ -139,5 +140,48 @@ describe("출처 검사는 그대로 켜져 있다 (테스트 환경 기본값�
     const cookie = await signUp("expo-self@example.com");
     const response = await post("/sign-out", { cookie, origin: BASE }, {});
     expect(response.status).toBe(200);
+  });
+});
+
+describe("withOrigin: 들어온 요청을 고치지 않고 Origin만 바꾼 새 요청", () => {
+  it("주소·방법·본문을 그대로 옮기고 Origin을 단다", async () => {
+    const original = new Request(`${BASE}/api/auth/sign-in/email?x=1`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "expo-origin": APP_ORIGIN,
+      },
+      body: JSON.stringify({ email: "a@example.com" }),
+    });
+    const changed = withOrigin(original, APP_ORIGIN);
+    expect(changed.url).toBe(`${BASE}/api/auth/sign-in/email?x=1`);
+    expect(changed.method).toBe("POST");
+    expect(changed.headers.get("origin")).toBe(APP_ORIGIN);
+    expect(changed.headers.get("content-type")).toBe("application/json");
+    expect(await changed.json()).toEqual({ email: "a@example.com" });
+    expect(original.headers.get("origin")).toBeNull();
+  });
+
+  it("GET은 본문 없이 옮긴다", () => {
+    const changed = withOrigin(
+      new Request(`${BASE}/api/auth/get-session`),
+      APP_ORIGIN,
+    );
+    expect(changed.method).toBe("GET");
+    expect(changed.body).toBeNull();
+  });
+
+  it("Request로 알아보지 못하는 요청 모양(Next 서버의 요청 객체처럼)이어도 주소를 잃지 않는다 (f7a6213 버그)", () => {
+    const foreign = {
+      url: `${BASE}/api/auth/sign-out`,
+      method: "POST",
+      headers: new Headers({ cookie: "a=b" }),
+      body: null,
+      signal: new AbortController().signal,
+    } as unknown as Request;
+    const changed = withOrigin(foreign, APP_ORIGIN);
+    expect(changed.url).toBe(`${BASE}/api/auth/sign-out`);
+    expect(changed.headers.get("origin")).toBe(APP_ORIGIN);
+    expect(changed.headers.get("cookie")).toBe("a=b");
   });
 });

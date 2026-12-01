@@ -15,6 +15,27 @@ import type { BetterAuthPlugin } from "better-auth";
 
 export const EXPO_ORIGIN_HEADER = "expo-origin";
 
+/**
+ * Origin만 바꾼 새 요청. 들어온 요청 객체를 고치지 않는다.
+ *
+ * `new Request(request, …)`로 만들면 안 된다 (f7a6213의 버그): Next 서버가 넘기는 요청 객체는 이 런타임의 Request로
+ * 알아보지 못해 문자열 "[object Request]"로 바뀌고, "Failed to parse URL"로 500이 된다. vitest는 진짜 Next 요청을
+ * 거치지 않아 놓쳤다. 그래서 주소(문자열)·방법·머리글·본문을 하나씩 옮긴다. 본문은 스트림 그대로 넘긴다 (duplex: half).
+ * 실제 서버 확인: scripts/auth-smoke/check.ts.
+ */
+export function withOrigin(request: Request, origin: string): Request {
+  const headers = new Headers(request.headers);
+  headers.set("origin", origin);
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers,
+    signal: request.signal,
+    ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+  };
+  return new Request(request.url, init);
+}
+
 export function appOriginPlugin(): BetterAuthPlugin {
   return {
     id: "jipbap-app-origin",
@@ -22,10 +43,7 @@ export function appOriginPlugin(): BetterAuthPlugin {
       if (request.headers.get("origin")) return;
       const expoOrigin = request.headers.get(EXPO_ORIGIN_HEADER);
       if (!expoOrigin) return;
-      // Request의 머리글은 고칠 수 없는 경우가 있어(가드된 Headers) 새 Request로 만든다
-      const headers = new Headers(request.headers);
-      headers.set("origin", expoOrigin);
-      return { request: new Request(request, { headers }) };
+      return { request: withOrigin(request, expoOrigin) };
     },
   };
 }
