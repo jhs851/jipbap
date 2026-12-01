@@ -172,6 +172,7 @@ v1 `docs/design.md` 1.2의 규칙을 앱에 옮긴 것이다. "다시 로드"는
 | 토큰 | 크기 / 줄 높이 | 기본 굵기 | 쓰는 곳 |
 |---|---|---|---|
 | `largeTitle` | 34 / 41 | 700 | 장보기·레시피·설정의 큰 제목. **시스템 내비게이션 막대가 그린다** (앱이 직접 쓰지 않는다. 로딩 중에도 바로 보인다) |
+| `title1` (v3) | 28 / 34 | 700 | 로그인 첫 화면의 앱 이름 (design-v3 31.3)에만 |
 | `title2` | 22 / 28 | 700 | 빈 화면·오류 화면의 제목 |
 | `title3` | 20 / 25 | 600 | 고른 하루의 제목 (`월 11.30`) |
 | `headline` | 17 / 22 | 600 | 끼니의 메뉴 이름, 주 날짜 범위, 장보기 품목 이름과 살 양, 하루 합계 숫자, 버튼 글자 |
@@ -550,7 +551,7 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | 묶음 | 키 | 값의 출처 |
 |---|---|---|
 | `color.light`, `color.dark` | `canvas`, `surface`, `surfaceMuted`, `line`, `lineStrong`, `ink`, `inkMuted`, `inkDisabled`, `accent`, `onAccent`, `ok`, `warn`, `danger` (13개, 두 벌 모두 같은 키) | 1.4 표 |
-| `font` | `title2`, `title3`, `headline`, `body`, `subheadline`, `footnote`, `caption1`. 키마다 `fontSize`, `lineHeight`, `fontWeight`. `largeTitle`은 시스템이 그리므로 넣지 않는다 | 1.5 표 |
+| `font` | `title1`(v3), `title2`, `title3`, `headline`, `body`, `subheadline`, `footnote`, `caption1`. 키마다 `fontSize`, `lineHeight`, `fontWeight`. `largeTitle`은 시스템이 그리므로 넣지 않는다 | 1.5 표 |
 | `fontWeight` | `regular` 400, `semibold` 600, `bold` 700 (굵은 텍스트 대응이 필요하면 1.5의 한 단계 올림 규칙) | 1.5 |
 | `fontScale` | `stackAt` 1.5 (나란한 덩어리를 쌓는 배율), `dayRowMax` 1.3 (요일 줄 한도) | 1.5 |
 | `space` | `xxxs` 2 (요일 칸 안에만), `xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 24, `xl` 32 | 1.6 |
@@ -564,7 +565,7 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | `mealTime` | `snackDone` 17:00, `lunchDoneDefault` 14:00, `dinnerDoneDefault` 21:00 (한국 시간. 점심·저녁은 설정 값의 처음 값이고 사용자가 바꾼다, Q39 B. 위젯의 다음 끼니와 평가 요청 알림이 함께 쓴다) | 10.2, 11.5 |
 | `timeout` | `read` 15000, `write` 20000 (ms. 말로 시키기는 60000, 16.3) | 1.17 |
 | `layout` | `readableMax` 672 (넓은 배치 한 칸의 내용 폭 한도, 글자 배율을 곱한다), `wideAtWidth` 600 (가로 크기 등급을 읽을 수 없을 때만 쓰는 대비 값) | 1.16 |
-| `brand` (v3) | `google.light`·`google.dark` 각각 `fill`, `stroke`, `ink` (Google 로그인 단추에만). `size.appIcon` 64, `radius.appIcon` 14도 v3에서 더함 | design-v3 31.11 |
+| `brand` (v3) | `google.light`·`google.dark` 각각 `fill`, `stroke`, `ink` (Google 로그인 단추에만). `size.appIcon` 112·`appIconCompact` 80·`appIconSmall` 64, `ratio.appIconCorner` 0.2237, `font.title1` 28/34/700도 v3에서 더함 | design-v3 31.11 |
 
 - 탭 바·내비게이션 막대의 `tintColor`는 `color.*.accent`를 넘긴다. 위젯(10장)도 같은 색·글자 토큰을 쓴다.
 - SF Symbols 이름(1.8)은 토큰이 아니라 각 화면에서 쓴다. 목록 밖의 이름을 쓰려면 designer에게 묻는다.
