@@ -256,6 +256,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
     expect(listAppTableNames().sort()).toEqual([
       "account",
       "ai_unlock_failures",
+      "app_state",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",

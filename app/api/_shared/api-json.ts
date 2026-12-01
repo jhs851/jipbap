@@ -23,6 +23,7 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   unknown_endpoint: 404,
   ai_locked: 403,
   too_many_attempts: 429,
+  unauthenticated: 401,
 };
 
 /** 본문 하나를 JSON 응답으로 만든다. 성공과 data/의 규칙 거절은 200이다. */

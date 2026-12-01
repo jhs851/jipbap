@@ -16,10 +16,10 @@ import {
   resolveWeekToShow,
 } from "../../../domain/week-to-show.ts";
 import { apiJson } from "../_shared/api-json.ts";
-import { runApi } from "../_shared/run-api.ts";
+import { runPublicApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runPublicApi(request, async () => {
     const today = await getTodayForApi(request);
     const query = new URL(request.url).searchParams;
     const pickedOn = query.get("pickedOn");

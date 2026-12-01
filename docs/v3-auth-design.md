@@ -231,6 +231,12 @@
 | `GET /api/cron/wake-db`, `GET /api/cron/sunday-draft` 등 예약 작업 | 세션이 아니라 **예약 작업 비밀 값**(`CRON_SECRET`)으로만 열린다(v2 B2-15 11번). 세션이 있어도 비밀 값이 없으면 거절 |
 
 - 승인 대기·신청서 전 사용자는 세션이 있어도 3장·1.7의 허용 주소(내 상태, 신청서, 신청 취소, 로그아웃)만 된다.
+- **구현 (B3-02)**: 입구는 `data/access.ts`의 `resolveApiAccess`이고, `app/api/_shared/run-api.ts`의 `runApi`(AI 주소의 `runAiApi`도 이것을 거친다)가 일보다 먼저 부른다. 세션 없이 열리는 오늘·보여줄 주만 `runPublicApi`를 쓴다.
+  - 세션이 살아 있으면 그 사용자(`UserId`), 아니면 전환 전 모드에서는 `legacy`(v2처럼), 전환 뒤 모드에서는 401 `unauthenticated`다. `app_state` 줄이 없으면 전환 뒤로 본다(닫힌 쪽).
+  - 쿠키 머리글이 없으면 로그인 라이브러리를 부르지 않는다(옛 빌드 요청은 `app_state` 한 번만 읽는다).
+  - **빠뜨리지 않는 테스트** (`app/api/session-required.b3-02.test.ts`): `app/api` 아래 `route.ts`를 파일 시스템에서 모두 찾아 내보낸 메서드(GET·POST·PUT·PATCH·DELETE)마다 세션 없이, 망가진 쿠키·다른 서버의 쿠키·끝난 세션으로 부른다. 이 장의 표에 있는 주소만 예외 목록(`SESSIONLESS`)에 있고, 그 밖의 주소는 새로 생겨도 자동으로 401을 요구받는다. 예외 목록의 주소가 실제로 있는지도 본다.
+  - "사용자 데이터에 닿지 않는다"는 그 테스트가 Drizzle의 질의 기록으로 본다: 세션 없는 거절은 `app_state`만, 쿠키가 있는 거절은 `app_state`·`session`·`user`만 읽는다.
+  - E2E 초기화(`db/e2e/reset-database.ts`)는 표를 비운 뒤 `app_state`를 전환 전 모드로 다시 넣는다. 백업은 `app_state`도 담는다.
 - 운영 주소의 안내 페이지(`app/page.tsx`)는 API가 아니라 공개 그대로다.
 
 ## 6. 계정 삭제의 본인 확인 (B3-00 7번)

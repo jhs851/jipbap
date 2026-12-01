@@ -5,6 +5,11 @@ import { runApi } from "./run-api.ts";
 
 // B2-01 공통 응답 규칙: 예상 못 한 오류는 500 { ok: false, reason: "unexpected" } (docs/api-v2.md 2.2).
 
+// 로그인 검사(B3-02)는 app/api/session-required.b3-02.test.ts가 본다. 여기서는 전환 전 모드의 세션 없는 요청으로 둔다.
+vi.mock("../../../data/access.ts", () => ({
+  resolveApiAccess: async () => ({ ok: true, access: { kind: "legacy" } }),
+}));
+
 function request(headers: Record<string, string> = {}): Request {
   return new Request(
     "http://localhost/api/weeks/2026-12-07/plan?secret=query-value-xyz",

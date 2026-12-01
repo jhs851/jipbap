@@ -6,6 +6,11 @@ import { apiJson } from "./api-json.ts";
 // B2-16 2·6번: AI를 부르는 API는 runAiApi로 감싼다. 잠금을 풀지 않은 요청은 AI를 부르는 일(work)에 닿지 않는다.
 // T1의 실제 AI API(B2-17 이후)는 아직 없어서, AI 서비스를 부르는 자리를 가짜 함수로 둔다.
 
+// 로그인 검사(B3-02)는 app/api/session-required.b3-02.test.ts가 본다. 여기서는 전환 전 모드의 세션 없는 요청으로 둔다.
+vi.mock("../../../data/access.ts", () => ({
+  resolveApiAccess: async () => ({ ok: true, access: { kind: "legacy" } }),
+}));
+
 const CODE = "test-code-abcdefghijklmnopqrstuvwx";
 
 function aiRequest(headers: Record<string, string> = {}) {

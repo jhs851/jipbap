@@ -170,6 +170,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "updated_at",
     ],
     rate_limit: ["id", "key", "count", "last_request"],
+    app_state: ["id", "multi_user_since"],
     ai_unlock_failures: ["id", "failed_at"],
     recipe_idempotency_keys: ["key", "recipe_id", "created_at"],
     ingredient_coupang_products: [

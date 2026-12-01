@@ -36,6 +36,7 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
     ["unknown_endpoint", 404],
     ["ai_locked", 403],
     ["too_many_attempts", 429],
+    ["unauthenticated", 401],
   ] as const)("%s는 %i과 { ok: false, reason }", async (reason, status) => {
     const response = rejectAtApiLayer(reason);
     expect(response.status).toBe(status);
@@ -52,6 +53,7 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
         "unsupported_media_type",
         "ai_locked",
         "too_many_attempts",
+        "unauthenticated",
       ].sort(),
     );
   });

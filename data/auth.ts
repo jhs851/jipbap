@@ -99,11 +99,15 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
 
 export type Auth = ReturnType<typeof createAuth>;
 
-let cached: Auth | undefined;
+let cached: { auth: Auth; db: Database } | undefined;
 
-/** 운영·개발 서버의 인스턴스. 환경 변수가 없으면 시작하지 않는다 (키 없이 아무 세션이나 받는 일을 막는다). */
+/**
+ * 운영·개발 서버의 인스턴스. 환경 변수가 없으면 시작하지 않는다 (키 없이 아무 세션이나 받는 일을 막는다).
+ * 앱의 DB(getDb)가 바뀌면 새로 만든다. 운영에서는 getDb가 늘 같은 값이라 한 번만 만든다 (앱용 API 테스트는 DB를 바꿔 끼운다).
+ */
 export function getAuth(): Auth {
-  if (cached !== undefined) return cached;
+  const db = getDb();
+  if (cached !== undefined && cached.db === db) return cached.auth;
   const secret = process.env.BETTER_AUTH_SECRET;
   const baseURL = process.env.BETTER_AUTH_URL;
   if (secret === undefined || secret.length < 32) {
@@ -114,6 +118,7 @@ export function getAuth(): Auth {
   if (baseURL === undefined || baseURL === "") {
     throw new Error("BETTER_AUTH_URL이 없습니다 (.env.example)");
   }
-  cached = createAuth({ db: getDb(), secret, baseURL });
-  return cached;
+  const auth = createAuth({ db, secret, baseURL });
+  cached = { auth, db };
+  return auth;
 }

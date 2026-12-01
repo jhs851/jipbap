@@ -582,6 +582,20 @@ export const authRateLimits = pgTable("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 }).enableRLS();
 
+/**
+ * 서버 전체의 상태 한 줄 (B3-02, docs/v3-auth-design.md 4장).
+ * multi_user_since가 비었으면 "전환 전 모드"다: 세션 없는 앱용 API 요청을 v2처럼 받는다(옛 TestFlight 빌드).
+ * 마이그레이션 B가 채우고 한 번 채우면 되돌리지 않는다. 그 뒤로는 세션 없는 요청을 거절한다.
+ */
+export const appState = pgTable(
+  "app_state",
+  {
+    id: integer("id").primaryKey().default(1),
+    multiUserSince: timestamp("multi_user_since", { withTimezone: true }),
+  },
+  (table) => [check("app_state_single_row_check", sql`${table.id} = 1`)],
+).enableRLS();
+
 /** 테이블 한 줄의 타입. db/와 data/ 안에서만 쓴다. 화면에는 domain/의 타입으로 골라 준다 (R1). */
 export type RecipeRow = typeof recipes.$inferSelect;
 export type IngredientRow = typeof ingredients.$inferSelect;

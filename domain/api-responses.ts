@@ -68,6 +68,7 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unknown_endpoint: API 문서에 없는 주소
  * - ai_locked: AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (403, B2-16 2번)
  * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
+ * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  *
  * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
  */
@@ -78,6 +79,7 @@ export const API_LAYER_REJECTION_REASONS = [
   "unknown_endpoint",
   "ai_locked",
   "too_many_attempts",
+  "unauthenticated",
 ] as const;
 
 export type ApiLayerRejectionReason =

@@ -6,18 +6,19 @@
  * work를 부르지 않는다. 그래서 잠금을 풀지 않은 요청은 AI 서비스에 닿지 않는다 (2번).
  * 식단·장보기·레시피·설정·평가 API는 이 검사를 거치지 않는다 (6번).
  */
+import type { ApiAccess } from "../../../data/access.ts";
 import { isUnlockedRequest } from "../../../data/ai-lock-key.ts";
 import { rejectAtApiLayer } from "./api-json.ts";
 import { runApi } from "./run-api.ts";
 
 export function runAiApi(
   request: Request,
-  work: () => Promise<Response>,
+  work: (access: ApiAccess) => Promise<Response>,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (access) => {
     if (!isUnlockedRequest(request.headers.get("authorization"), process.env)) {
       return rejectAtApiLayer("ai_locked");
     }
-    return work();
+    return work(access);
   });
 }

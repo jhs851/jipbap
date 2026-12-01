@@ -13,10 +13,10 @@ import { getTodayForApi } from "../../../data/today.ts";
 import type { TodaySuccess } from "../../../domain/api-responses.ts";
 import { weekStartOf } from "../../../domain/date.ts";
 import { apiJson } from "../_shared/api-json.ts";
-import { runApi } from "../_shared/run-api.ts";
+import { runPublicApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runPublicApi(request, async () => {
     const today = await getTodayForApi(request);
     const body: TodaySuccess = {
       ok: true,
