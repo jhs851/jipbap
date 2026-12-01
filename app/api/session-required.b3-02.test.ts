@@ -56,7 +56,11 @@ const EXTENSION_ROUTES = new Set([
 ]);
 
 /** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */
-const SESSION_ONLY = new Set(["me", "me/application"]);
+const SESSION_ONLY = new Set([
+  "me",
+  "me/application",
+  "me/apple-authorization",
+]);
 
 /** 거절할 때 닿아도 되는 표: 세션 찾기(session, user). 사용자 데이터 표가 아니다. 모드(app_state)는 B3-09부터 읽지 않는다. */
 const GATE_TABLES = new Set(["session", "user"]);

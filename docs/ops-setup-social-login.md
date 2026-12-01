@@ -94,7 +94,10 @@ iOS 유형 OAuth 클라이언트는 심바가 만들었다 (2026-12-01). Client 
 
 ## 6. 계정 삭제 때 토큰을 실제로 취소하기 (B3-15 후속, F3-11 심사 제출 전 필수)
 
-리더십 결정(2026-12-01): 후속 티켓으로 둔다. 심사 제출(F3-11) 전에 끝낸다. 아래는 be의 계획이다.
+리더십 결정(2026-12-01): 후속 티켓(B3-20)으로 둔다. 심사 제출(F3-11) 전에 끝낸다. **Apple만 한다(Google 취소는 하지 않음, 리더십 결정).**
+
+- **서버 구현됨 (B3-20, `v3/after-b`)**: `POST /api/me/apple-authorization`(`app/api/me/apple-authorization/route.ts`), 교환·저장 `data/apple-authorization.ts`, 교환 함수 `exchangeAppleAuthorizationCode`(`data/social-token-revocation.ts`). 테스트는 가짜 Apple 응답(`data/apple-authorization.b3-20.test.ts`).
+- 남은 것: fe가 로그인 직후 코드를 보내는 새 빌드, 심바의 6-4, be의 운영 확인.
 
 ### 6-1. 지금 상태 (B3-15)
 
@@ -120,7 +123,7 @@ iOS 유형 OAuth 클라이언트는 심바가 만들었다 (2026-12-01). Client 
   - 테스트: 가짜 fetch로 교환·저장, 키 없음 건너뜀, 다른 사람의 apple 줄에 쓰지 않음, 삭제 때 그 토큰으로 취소 요청이 나감.
 - **이미 Apple로 가입한 사람**: 저장된 refresh token이 없다. 앱이 다음 Apple 로그인 때 코드를 보내면 채워진다. 그 전에 지우면 지금처럼 건너뛴다(기록 남음).
 
-### 6-3. Google (지침 요구는 없음. 설계 6장의 "연결 끊기")
+### 6-3. Google (하지 않음 — 리더십 결정, 아래는 검토 기록)
 
 - `GoogleSignin.getTokens()`의 access token은 1시간짜리라, 저장해도 삭제 때는 이미 끝나 있을 가능성이 크다(**미확인**: 끝난 access token의 revoke 결과).
 - 오래 쓸 refresh token을 받으려면 다음이 필요하다(서버 교환):

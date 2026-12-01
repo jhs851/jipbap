@@ -303,7 +303,7 @@
   - 본인 확인: `data/auth-core.ts`의 before 훅이 라이브러리보다 먼저 본다. 비밀번호가 있는 계정은 본문에 비밀번호가 있어야 하고(맞는지는 라이브러리), 비밀번호 없는 계정은 세션이 10분 안이어야 한다(`session.freshAge` 10분). 아니면 403 `REAUTHENTICATION_REQUIRED`. 라이브러리 기본(400 `SESSION_EXPIRED`, 비밀번호 계정도 10분 안이면 통과)보다 좁다.
   - 지우기: `beforeDelete`가 `data/account-deletion.ts`의 `deleteAccount`를 부른다. 토큰 취소 → 한 트랜잭션(지운 번호 기록 → 식단 → 레시피 → user). 식단 칸·평가 → 레시피, 레시피 재료 → 재료가 `restrict`라 user 한 줄만 지우면 cascade 순서에 걸린다(테스트로 확인). 그 뒤 라이브러리의 삭제는 지울 줄이 없어 쿠키만 지운다. 거절(`rejectApplicant`)·신청서 전 정리도 같은 함수다.
   - 지운 계정 번호: `deleted_accounts`(번호·시각만, `0026`). 복원(`db/backup/backup-data.ts`의 `restoreBackup`)은 이 표를 비우지 않고 백업의 줄을 더한 뒤, 끝나기 전에 그 번호의 계정을 다시 지운다. 90일 지난 줄은 매일 `wake-db`가 지운다. `db/production/restore.ts`는 고치지 않았다(같은 함수를 부름).
-  - 토큰 취소: `data/social-token-revocation.ts`. Apple은 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`로 쓸 때마다 5분짜리 client_secret(ES256)을 만든다. 키가 없거나 취소할 토큰(refresh·access)이 account 줄에 없으면 건너뛰고 기록한다. **지금 앱은 ID 토큰만 보내 토큰이 저장되지 않으므로 실제로는 늘 건너뛴다** (후속 계획: `docs/ops-setup-social-login.md` 6장) (10장 마지막 줄 확인됨: 네이티브 ID 토큰 로그인은 refresh token이 없다. 라이브러리는 본문 `idToken.accessToken`·`refreshToken`이 오면 저장한다).
+  - 토큰 취소: `data/social-token-revocation.ts`. Apple은 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`로 쓸 때마다 5분짜리 client_secret(ES256)을 만든다. 키가 없거나 취소할 토큰(refresh·access)이 account 줄에 없으면 건너뛰고 기록한다. **지금 앱은 ID 토큰만 보내 토큰이 저장되지 않으므로 실제로는 늘 건너뛴다** (B3-20: Apple은 앱이 로그인 직후 authorization code를 `POST /api/me/apple-authorization`으로 보내면 서버가 refresh token을 저장해 실제로 취소한다. Google 취소는 하지 않는다(리더십 결정). `docs/ops-setup-social-login.md` 6장) (10장 마지막 줄 확인됨: 네이티브 ID 토큰 로그인은 refresh token이 없다. 라이브러리는 본문 `idToken.accessToken`·`refreshToken`이 오면 저장한다).
 
 ## 7. 임시 비밀번호의 저장과 만료 (Q-T3-1 A, B3-19)
 

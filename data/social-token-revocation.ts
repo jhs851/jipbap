@@ -43,6 +43,7 @@ export type RevocationDeps = {
 };
 
 const APPLE_REVOKE_URL = "https://appleid.apple.com/auth/revoke";
+const APPLE_TOKEN_URL = "https://appleid.apple.com/auth/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 /** Apple client_secret JWT의 수명. 쓸 때마다 만들므로 짧게 둔다(Apple 상한 6개월). */
 const APPLE_SECRET_TTL_SECONDS = 5 * 60;
@@ -167,4 +168,46 @@ export async function revokeSocialAccounts(
     if (outcome !== null) outcomes.push(outcome);
   }
   return outcomes;
+}
+
+export type AppleCodeExchange =
+  | { ok: true; refreshToken: string }
+  | { ok: false; reason: "no_keys" | "failed" };
+
+/**
+ * 앱이 받은 Apple authorization code를 refresh token으로 바꾼다 (B3-20, docs/ops-setup-social-login.md 6장).
+ * `POST https://appleid.apple.com/auth/token` (grant_type=authorization_code). 키가 없으면 부르지 않는다. 던지지 않는다.
+ * 코드·토큰은 기록에 남기지 않는다.
+ */
+export async function exchangeAppleAuthorizationCode(
+  code: string,
+  deps: RevocationDeps,
+): Promise<AppleCodeExchange> {
+  if (deps.apple === null) {
+    deps.log("[Apple 연결] refresh token 받기: 건너뜀 — 서버에 Apple 키 없음");
+    return { ok: false, reason: "no_keys" };
+  }
+  try {
+    const response = await deps.fetch(APPLE_TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: deps.apple.clientId,
+        client_secret: appleClientSecret(deps.apple, deps.now()),
+        code,
+        grant_type: "authorization_code",
+      }).toString(),
+      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+    });
+    const body = response.ok
+      ? ((await response.json()) as { refresh_token?: unknown })
+      : {};
+    if (typeof body.refresh_token === "string" && body.refresh_token !== "") {
+      return { ok: true, refreshToken: body.refresh_token };
+    }
+  } catch {
+    // 아래에서 실패로 기록한다
+  }
+  deps.log("[Apple 연결] refresh token 받기: 실패 — 로그인은 그대로");
+  return { ok: false, reason: "failed" };
 }

@@ -571,3 +571,14 @@ export type ExtensionTokenResponse =
     })
   | WriteRequestRejection
   | UnexpectedFailure;
+
+/** `POST /api/me/apple-authorization` (B3-20): Apple refresh token을 저장했는가. 키가 없거나 교환이 실패하면 stored: false. */
+export type AppleAuthorizationSuccess = { ok: true; stored: boolean };
+
+export type AppleAuthorizationResponse =
+  | AppleAuthorizationSuccess
+  | (ApiLayerRejection & {
+      reason: "unauthenticated" | "password_change_required";
+    })
+  | WriteRequestRejection
+  | UnexpectedFailure;
