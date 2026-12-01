@@ -197,6 +197,34 @@ describe("서비스 워커가 받는 메시지 (docs/stack-v2.md 쿠팡 확장 �
     });
     expect(parsePopupMessage({ type: "getShoppingView" })).toBeNull();
     expect(isTabMessage({ type: "toggleExpanded" })).toBe(true);
+    expect(isTabMessage({ type: "connectionChanged" })).toBe(true);
     expect(isTabMessage({ type: "other" })).toBe(false);
+  });
+
+  it.each([parseContentMessage, parsePopupMessage])(
+    "연결 메시지는 판과 작은 창이 같이 보낸다 (design-v3 35.3·35.5)",
+    (parse) => {
+      expect(parse({ type: "getConnection" })).toEqual({
+        type: "getConnection",
+      });
+      expect(parse({ type: "pair", code: "48210937" })).toEqual({
+        type: "pair",
+        code: "48210937",
+      });
+      expect(parse({ type: "unpair" })).toEqual({ type: "unpair" });
+      expect(parse({ type: "closeConnectionNotice" })).toEqual({
+        type: "closeConnectionNotice",
+      });
+    },
+  );
+
+  it.each([
+    ["숫자 7개", { type: "pair", code: "4821093" }],
+    ["띄어쓰기", { type: "pair", code: "4821 0937" }],
+    ["숫자가 아님", { type: "pair", code: 48210937 }],
+    ["다른 칸", { type: "pair", code: "48210937", url: "https://x" }],
+  ])("연결 코드가 틀리면 받지 않는다: %s", (_, message) => {
+    expect(parseContentMessage(message)).toBeNull();
+    expect(parsePopupMessage(message)).toBeNull();
   });
 });

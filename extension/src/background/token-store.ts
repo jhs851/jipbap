@@ -4,7 +4,8 @@
  */
 import { browser } from "wxt/browser";
 
-const TOKEN_KEY = "extension-token";
+/** 저장 키. 서비스 워커가 이 키의 바뀜을 듣고 탭·아이콘을 고친다 (entrypoints/background.ts) */
+export const TOKEN_KEY = "extension-token";
 
 export type StoredToken = { token: string; expiresAt: string };
 

@@ -3,6 +3,8 @@ import {
   activeTabStatusOf,
   isCoupangTabUrl,
   isCoupangUrl,
+  POPUP_PATH,
+  popupFor,
 } from "./tab-status.ts";
 
 describe("F2-28 6번 · design-v2 20.9: 아이콘을 눌렀을 때의 안내", () => {
@@ -13,7 +15,8 @@ describe("F2-28 6번 · design-v2 20.9: 아이콘을 눌렀을 때의 안내", (
     ["https://www.coupang.com/np/checkout", "hidden", "hidden"],
     // 쿠팡 탭인데 붙었다는 알림이 없음: 새로 고쳐 달라 (20.13-1 ①)
     ["https://www.coupang.com/", null, "needs-reload"],
-    ["https://www.coupang.com/np/search?q=x", "mounted", "needs-reload"],
+    // 붙은 탭: 연결이 안 된 동안에만 작은 창이 뜬다 (design-v3 35.3)
+    ["https://www.coupang.com/np/search?q=x", "mounted", "mounted"],
   ] as const)("%s (%s) → %s", (url, status, expected) => {
     expect(activeTabStatusOf(url, status)).toBe(expected);
   });
@@ -39,5 +42,16 @@ describe("F2-28 6번 · design-v2 20.9: 아이콘을 눌렀을 때의 안내", (
     expect(isCoupangUrl("https://m.coupang.com/")).toBe(false);
     expect(isCoupangUrl("https://www.coupang.com.evil.example/")).toBe(false);
     expect(isCoupangUrl("not a url")).toBe(false);
+  });
+});
+
+describe("design-v3 35.3: 연결이 안 된 동안은 붙은 쿠팡 탭에서도 아이콘이 작은 창을 연다", () => {
+  it.each([
+    ["mounted", true, ""],
+    ["mounted", false, POPUP_PATH],
+    ["failed", true, POPUP_PATH],
+    ["hidden", false, POPUP_PATH],
+  ] as const)("%s, 연결 %s → 팝업 %j", (status, connected, popup) => {
+    expect(popupFor(status, connected)).toBe(popup);
   });
 });

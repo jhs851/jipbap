@@ -73,6 +73,20 @@ export async function writeTabStatus(
   }
 }
 
+/** 끼워 넣기 결과를 알린 탭 전부 (연결 바뀜을 알릴 탭, 아이콘 동작을 고칠 탭) */
+export async function readAllTabStatuses(): Promise<
+  { tabId: number; status: MountStatus }[]
+> {
+  const stored = await browser.storage.session.get(null);
+  return Object.entries(stored).flatMap(([key, value]) => {
+    if (!key.startsWith("tab:")) return [];
+    const tabId = Number(key.slice("tab:".length));
+    return Number.isSafeInteger(tabId)
+      ? [{ tabId, status: value as MountStatus }]
+      : [];
+  });
+}
+
 // ---- 주마다 마지막 장보기 (품목을 열 때 주소를 여기서 찾는다. 콘텐츠 스크립트가 보낸 주소는 믿지 않는다) ----
 
 function weekViewKey(weekStart: string): string {

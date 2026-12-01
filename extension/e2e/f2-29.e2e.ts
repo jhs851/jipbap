@@ -1,5 +1,6 @@
 /// <reference types="chrome" />
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
+import { connectExtension } from "./connect-extension.ts";
 import { expect, test } from "./extension-test.ts";
 import { handle, openPanel, panel, week } from "./locators.ts";
 
@@ -16,9 +17,11 @@ function moksalRow(page: Parameters<typeof panel>[0]) {
   });
 }
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   await resetE2eDatabase();
   await insertE2eWeekPlan(week("2026-12-07", "confirmed"));
+  // 계정 서버는 토큰 없는 확장 요청을 401로 돌려준다 (F3-10). 초기화 뒤에 연결한다
+  await connectExtension(context);
 });
 
 test('1번: 넓은 창(1600)에서 목살을 누르면 지금 탭이 쿠팡 검색 "돼지 목살 구이용 500g"으로 옮겨 가고, 목록은 펼친 채 열어봄이 붙는다', async ({

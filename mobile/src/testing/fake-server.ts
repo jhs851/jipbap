@@ -128,6 +128,13 @@ export type FakeServer = {
   unauthenticated: boolean;
   /** 받은 신청서 본문 (POST /api/me/application) */
   applicationBodies: unknown[];
+  /**
+   * 확장 연결 코드 (POST /api/extension/pairing-code, api-v3 3.2, B3-18 — v3/after-b에만 있다).
+   * issue: 새 코드(10분), auto_cart_disabled: 403, network: 서버에 닿지 못함, fail: 500
+   */
+  pairingReply: "issue" | "auto_cart_disabled" | "network" | "fail";
+  /** 내준 코드 (차례대로) */
+  pairingCodes: string[];
 };
 
 /** v1 기본 설정 (docs/design-v2.md 5.1) */
@@ -188,6 +195,8 @@ export function createFakeServer(today: string): FakeServer {
     },
     unauthenticated: false,
     applicationBodies: [],
+    pairingReply: "issue",
+    pairingCodes: [],
     aiConsentVersions: [],
     aiConsentWithdrawals: 0,
   };
@@ -243,6 +252,9 @@ export function installFakeServer(server: FakeServer): void {
         server.me = { ...server.me, status: "pending" };
         return json(200, { ok: true, status: "pending" });
       }
+      if (url.pathname === "/api/extension/pairing-code" && method === "POST") {
+        return pairingCodeReply(server);
+      }
       if (url.pathname === "/api/week-to-show") {
         if (server.failWeekToShow)
           return json(500, { ok: false, reason: "unexpected" });
@@ -277,6 +289,25 @@ export function installFakeServer(server: FakeServer): void {
       );
     },
   ) as typeof fetch;
+}
+
+/** 확장 연결 코드 (B3-18): 8자리, 10분. 새로 받으면 앞의 코드는 끝난다 */
+function pairingCodeReply(server: FakeServer): Response {
+  switch (server.pairingReply) {
+    case "network":
+      throw new TypeError("Network request failed");
+    case "fail":
+      return json(500, { ok: false, reason: "unexpected" });
+    case "auto_cart_disabled":
+      server.me = { ...server.me, autoCartEnabled: false };
+      return json(403, { ok: false, reason: "auto_cart_disabled" });
+    case "issue": {
+      const code = String(48210937 + server.pairingCodes.length);
+      server.pairingCodes.push(code);
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      return json(200, { ok: true, code, expiresAt });
+    }
+  }
 }
 
 /** 쓰기는 화면별 흉내에 차례로 묻는다. 아무도 받지 않으면 unknown_endpoint */

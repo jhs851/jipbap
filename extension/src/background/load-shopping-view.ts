@@ -32,6 +32,8 @@ export async function loadShoppingView(
     shoppingListPath(firstWeek),
     deps,
   );
+  // 연결이 끝남 (401·403 auto_cart_disabled): 토큰은 request-api가 auth.signedOut으로 이미 지웠다 (design-v3 35.4)
+  if (first.kind === "signed-out") return { kind: "signed-out" };
   if (first.kind !== "success") return { kind: "unexpected" };
   if (requestedWeekStart !== undefined || first.body.view.list !== null) {
     return {
@@ -47,6 +49,7 @@ export async function loadShoppingView(
     shoppingListPath(thisWeekStart),
     deps,
   );
+  if (thisWeek.kind === "signed-out") return { kind: "signed-out" };
   if (thisWeek.kind !== "success") return { kind: "unexpected" };
   return {
     kind: "ready",

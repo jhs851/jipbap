@@ -21,6 +21,11 @@ export default function SettingsLayout() {
         name="admin"
         options={{ title: "사용자 관리", headerLargeTitleEnabled: false }}
       />
+      {/* 확장 연결 (design-v3 35.2, 자동 담기가 켜진 계정만): 작은 제목, 뒤로 버튼 "설정" */}
+      <Stack.Screen
+        name="extension-pairing"
+        options={{ title: "확장 연결", headerLargeTitleEnabled: false }}
+      />
       {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다) */}
       <Stack.Screen
         name="temporary-password"

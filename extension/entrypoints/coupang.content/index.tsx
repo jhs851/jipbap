@@ -8,6 +8,7 @@ import { sendToBackground } from "../../src/content/send-to-background.ts";
 import { shadowModeFor } from "../../src/content/shadow-mode.ts";
 import { ShoppingOverlay } from "../../src/content/shopping-overlay.tsx";
 import { isHiddenPage } from "../../src/coupang-pages.ts";
+import connectCss from "../../src/ui/connect-form.css?inline";
 import tokensCss from "../../src/ui/tokens.css?inline";
 
 /**
@@ -36,7 +37,7 @@ export default defineContentScript({
         anchor: "body",
         append: "last",
         isolateEvents: true,
-        css: `${tokensCss}\n${panelCss}`,
+        css: `${tokensCss}\n${panelCss}\n${connectCss}`,
         onMount(container) {
           const root = createRoot(container);
           root.render(<ShoppingOverlay />);

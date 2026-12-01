@@ -5,6 +5,8 @@ import type { PanelView } from "./use-panel.ts";
 
 type Props = {
   view: PanelView;
+  /** 앱과 연결이 안 됨 (design-v3 35.4): 숫자 자리에 "연결" */
+  needsConnect?: boolean;
   /** "모두 담기"가 도는 중이면 "{k}/{n}" (design-v2 20.13-3: 판을 접으면 손잡이에 보인다) */
   cartProgress?: string | null;
   onPress: () => void;
@@ -25,14 +27,17 @@ function badgeOf(view: PanelView): { text: string; label: string } {
 /** 접힌 모양: 창 오른쪽 가장자리의 세로 탭 (design-v2 20.2 "손잡이") */
 export function ShoppingHandle({
   view,
+  needsConnect = false,
   cartProgress = null,
   onPress,
   ref,
 }: Props) {
   const badge =
-    cartProgress === null
-      ? badgeOf(view)
-      : { text: cartProgress, label: `, 담는 중 ${cartProgress}` };
+    cartProgress !== null
+      ? { text: cartProgress, label: `, 담는 중 ${cartProgress}` }
+      : needsConnect
+        ? { text: "연결", label: ", 앱과 연결 필요" }
+        : badgeOf(view);
   return (
     <button
       ref={ref}

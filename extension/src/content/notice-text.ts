@@ -50,5 +50,7 @@ export function noticeContent(notice: ResultNotice): {
         tone: "warn",
         text: `${notice.itemName}: 저장한 상품 화면이 열리지 않았습니다. 상품이 내려갔을 수 있습니다.`,
       };
+    case "paired":
+      return { tone: "ok", text: "앱과 연결했습니다." };
   }
 }

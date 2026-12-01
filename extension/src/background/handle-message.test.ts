@@ -117,6 +117,20 @@ describe("서비스 워커가 메시지를 받는 조건 (docs/stack-v2.md 쿠�
     expect(calls).toEqual([]);
   });
 
+  it("같은 작은 창을 탭으로 열어도(E2E) 우리 확장의 화면이다. 연결 메시지를 받는다 (design-v3 35.3)", async () => {
+    const { deps } = setup();
+    const popupInTab = {
+      ...popup,
+      tab: { id: 9, url: "chrome-extension://our-id/popup.html" },
+    };
+    expect(
+      await handleMessage({ type: "getConnection" }, popupInTab, deps),
+    ).toEqual({ connected: false, notice: null });
+    expect(
+      await handleMessage({ type: "getShoppingView" }, popupInTab, deps),
+    ).toBeNull();
+  });
+
   it("끼워 넣기 결과를 그 탭의 아이콘 상태로 넘긴다 (F2-28 6번)", async () => {
     const { deps } = setup();
     await handleMessage(

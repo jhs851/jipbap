@@ -2,6 +2,7 @@
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
 import { formatPurchase } from "../src/content/shopping-format.ts";
+import { connectExtension } from "./connect-extension.ts";
 import {
   API_BASE_URL,
   expect,
@@ -24,8 +25,10 @@ async function readShoppingList(weekStart: string) {
   return body.view.list.categories.flatMap((category) => category.items);
 }
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   await resetE2eDatabase();
+  // 계정 서버는 토큰 없는 확장 요청을 401로 돌려준다 (F3-10). 초기화 뒤에 연결한다
+  await connectExtension(context);
 });
 
 test("1번: 확장이 오류 없이 설치되고, 도구 막대 아이콘의 작은 창이 쿠팡이 아닌 탭에서 안내를 보인다", async ({

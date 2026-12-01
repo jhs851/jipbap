@@ -11,6 +11,7 @@ import {
   startCartRun,
   stopCartRun,
 } from "./cart-runner.ts";
+import { ConnectPanelBody } from "./connect-panel-body.tsx";
 import { type ActiveRow, ItemActionsContext } from "./item-actions-context.ts";
 import { PanelHead } from "./panel-head.tsx";
 import { PanelMessage } from "./panel-message.tsx";
@@ -29,12 +30,17 @@ import {
   summarizeShoppingList,
 } from "./shopping-summary.ts";
 import { StaleNotice } from "./stale-notice.tsx";
+import { UnpairButton } from "./unpair-button.tsx";
 import { useCartRun } from "./use-cart-run.ts";
+import type { Connection } from "./use-connection.ts";
 import type { Panel } from "./use-panel.ts";
 import { WeekRow } from "./week-row.tsx";
 
 type Props = {
   panel: Panel;
+  connection: Connection;
+  /** 앱과 연결이 안 됨: 머리 아래 연결 칸 (design-v3 35.3) */
+  needsConnect: boolean;
   hidden: boolean;
   onCollapse: () => void;
   collapseRef?: Ref<HTMLButtonElement>;
@@ -67,6 +73,8 @@ function weekWhileLoading(panel: Panel): { weekStart: string; line: string } {
  */
 export function ShoppingPanel({
   panel,
+  connection,
+  needsConnect,
   hidden,
   onCollapse,
   collapseRef,
@@ -169,124 +177,139 @@ export function ShoppingPanel({
       }}
     >
       <PanelHead onCollapse={onCollapse} collapseRef={collapseRef} />
-      <WeekRow
-        line={week.line}
-        disabled={cartBusy}
-        onPrevious={() => {
-          leaveCart();
-          panel.moveWeek(week.weekStart, -7);
-        }}
-        onNext={() => {
-          leaveCart();
-          panel.moveWeek(week.weekStart, 7);
-        }}
-      />
-      {summary !== null ? (
-        <p className="counts">{formatCounts(summary)}</p>
-      ) : null}
-      {cartRun !== null && cartBusy ? (
-        <CartProgress run={cartRun} onStop={stopCartRun} />
-      ) : cartRun !== null && cartFinished ? (
-        <CartResult
-          run={cartRun}
-          canRetry={(cartTargets?.targets.length ?? 0) > 0}
-          onOpenCart={openCart}
-          onRetry={() => setConfirming(true)}
-          onClose={leaveCart}
+      {needsConnect && connection.state !== null ? (
+        <ConnectPanelBody
+          state={connection.state}
+          hidden={hidden}
+          onSubmit={connection.pair}
+          onPaired={() => panel.showNotice({ kind: "paired" })}
+          onCloseNotice={connection.closeNotice}
         />
-      ) : cartTargets !== null ? (
-        <CartAllButton
-          count={cartTargets.targets.length}
-          emptyReason={
-            cartTargets.targets.length === 0
-              ? cartEmptyReason(cartTargets.excluded)
-              : null
-          }
-          onPress={() => setConfirming(true)}
-        />
-      ) : null}
-      {view.kind === "ready" && view.stale && !staleDismissed ? (
-        <StaleNotice
-          onRetry={panel.reload}
-          onDismiss={() => setStaleDismissed(true)}
-        />
-      ) : panel.notice !== null ? (
-        <ResultNotice
-          notice={panel.notice}
-          onClose={panel.closeNotice}
-          onSearch={(ingredientId) =>
-            panel.openSearch(week.weekStart, ingredientId)
-          }
-        />
-      ) : null}
-      <div className="scroll" ref={scrollRef} onScroll={onScroll}>
-        {view.kind === "loading" ? (
-          <>
-            <p className="guide">
-              품목을 누르면 쿠팡에서 엽니다. 장바구니 담기는 직접 누릅니다.
-            </p>
-            <PanelSkeleton />
-          </>
-        ) : null}
-        {view.kind === "unexpected" ? (
-          <PanelMessage
-            role="alert"
-            title="목록을 불러오지 못했습니다"
-            body="잠시 뒤 다시 시도해 주세요. 계속 안 되면 앱의 장보기 탭에서 쿠팡 링크를 써 주세요."
-            action={{ label: "다시 시도", onPress: panel.reload }}
-          />
-        ) : null}
-        {view.kind === "ready" && summary === null ? (
-          <PanelMessage
-            title="이 주에는 확정한 식단이 없습니다"
-            body="앱에서 식단을 확정하면 장보기 목록이 만들어집니다."
-          />
-        ) : null}
-        {confirming &&
-        !cartBusy &&
-        cartTargets !== null &&
-        view.kind === "ready" ? (
-          <CartConfirm
-            targets={cartTargets}
-            onCancel={() => setConfirming(false)}
-            onStart={() => startCart(view.data.view.weekStart)}
-          />
-        ) : summary !== null && view.kind === "ready" ? (
-          <ItemActionsContext.Provider
-            value={{
-              weekStart: view.data.view.weekStart,
-              opened: view.data.opened,
-              cartMarks: view.data.cartMarks,
-              busy: cartBusy,
-              active: activeRow,
-              setActive: setActiveRow,
-              openItem: (ingredientId) => {
-                leaveCart();
-                panel.openItem(view.data.view.weekStart, ingredientId);
-              },
-              openSearch: (ingredientId) => {
-                leaveCart();
-                panel.openSearch(view.data.view.weekStart, ingredientId);
-              },
-              saveProduct: (ingredientId, unitAmount) =>
-                panel.saveProduct(
-                  view.data.view.weekStart,
-                  ingredientId,
-                  itemNameOf(summary, ingredientId),
-                  unitAmount,
-                ),
-              removeProduct: (ingredientId) =>
-                panel.removeProduct(
-                  view.data.view.weekStart,
-                  ingredientId,
-                  itemNameOf(summary, ingredientId),
-                ),
+      ) : (
+        <>
+          <WeekRow
+            line={week.line}
+            disabled={cartBusy}
+            onPrevious={() => {
+              leaveCart();
+              panel.moveWeek(week.weekStart, -7);
             }}
-          >
-            <ShoppingListContent summary={summary} />
-          </ItemActionsContext.Provider>
-        ) : null}
-      </div>
+            onNext={() => {
+              leaveCart();
+              panel.moveWeek(week.weekStart, 7);
+            }}
+          />
+          {summary !== null ? (
+            <p className="counts">{formatCounts(summary)}</p>
+          ) : null}
+          {cartRun !== null && cartBusy ? (
+            <CartProgress run={cartRun} onStop={stopCartRun} />
+          ) : cartRun !== null && cartFinished ? (
+            <CartResult
+              run={cartRun}
+              canRetry={(cartTargets?.targets.length ?? 0) > 0}
+              onOpenCart={openCart}
+              onRetry={() => setConfirming(true)}
+              onClose={leaveCart}
+            />
+          ) : cartTargets !== null ? (
+            <CartAllButton
+              count={cartTargets.targets.length}
+              emptyReason={
+                cartTargets.targets.length === 0
+                  ? cartEmptyReason(cartTargets.excluded)
+                  : null
+              }
+              onPress={() => setConfirming(true)}
+            />
+          ) : null}
+          {view.kind === "ready" && view.stale && !staleDismissed ? (
+            <StaleNotice
+              onRetry={panel.reload}
+              onDismiss={() => setStaleDismissed(true)}
+            />
+          ) : panel.notice !== null ? (
+            <ResultNotice
+              notice={panel.notice}
+              onClose={panel.closeNotice}
+              onSearch={(ingredientId) =>
+                panel.openSearch(week.weekStart, ingredientId)
+              }
+            />
+          ) : null}
+          <div className="scroll" ref={scrollRef} onScroll={onScroll}>
+            {view.kind === "loading" ? (
+              <>
+                <p className="guide">
+                  품목을 누르면 쿠팡에서 엽니다. 장바구니 담기는 직접 누릅니다.
+                </p>
+                <PanelSkeleton />
+              </>
+            ) : null}
+            {view.kind === "unexpected" ? (
+              <PanelMessage
+                role="alert"
+                title="목록을 불러오지 못했습니다"
+                body="잠시 뒤 다시 시도해 주세요. 계속 안 되면 앱의 장보기 탭에서 쿠팡 링크를 써 주세요."
+                action={{ label: "다시 시도", onPress: panel.reload }}
+              />
+            ) : null}
+            {view.kind === "ready" && summary === null ? (
+              <PanelMessage
+                title="이 주에는 확정한 식단이 없습니다"
+                body="앱에서 식단을 확정하면 장보기 목록이 만들어집니다."
+              />
+            ) : null}
+            {confirming &&
+            !cartBusy &&
+            cartTargets !== null &&
+            view.kind === "ready" ? (
+              <CartConfirm
+                targets={cartTargets}
+                onCancel={() => setConfirming(false)}
+                onStart={() => startCart(view.data.view.weekStart)}
+              />
+            ) : summary !== null && view.kind === "ready" ? (
+              <ItemActionsContext.Provider
+                value={{
+                  weekStart: view.data.view.weekStart,
+                  opened: view.data.opened,
+                  cartMarks: view.data.cartMarks,
+                  busy: cartBusy,
+                  active: activeRow,
+                  setActive: setActiveRow,
+                  openItem: (ingredientId) => {
+                    leaveCart();
+                    panel.openItem(view.data.view.weekStart, ingredientId);
+                  },
+                  openSearch: (ingredientId) => {
+                    leaveCart();
+                    panel.openSearch(view.data.view.weekStart, ingredientId);
+                  },
+                  saveProduct: (ingredientId, unitAmount) =>
+                    panel.saveProduct(
+                      view.data.view.weekStart,
+                      ingredientId,
+                      itemNameOf(summary, ingredientId),
+                      unitAmount,
+                    ),
+                  removeProduct: (ingredientId) =>
+                    panel.removeProduct(
+                      view.data.view.weekStart,
+                      ingredientId,
+                      itemNameOf(summary, ingredientId),
+                    ),
+                }}
+              >
+                <ShoppingListContent summary={summary} />
+              </ItemActionsContext.Provider>
+            ) : null}
+            {connection.state?.connected === true && view.kind !== "loading" ? (
+              <UnpairButton disabled={cartBusy} onUnpair={connection.unpair} />
+            ) : null}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

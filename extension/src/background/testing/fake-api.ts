@@ -7,7 +7,9 @@ import type {
 } from "../../../../domain/shopping-list-view.ts";
 import type { RequestApiDeps } from "../request-api.ts";
 
-export type FakeReply = { status: number; body: string } | "network-error";
+export type FakeReply =
+  | { status: number; body: string; headers?: Record<string, string> }
+  | "network-error";
 
 export type FakeCall = { path: string; headers: Record<string, string> };
 
@@ -27,7 +29,7 @@ export function fakeApi(replies: Record<string, FakeReply>): {
     if (reply === "network-error") throw new TypeError("Failed to fetch");
     return new Response(reply.body, {
       status: reply.status,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...reply.headers },
     });
   };
   return {

@@ -1,16 +1,18 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { cartTabRemoved } from "../src/background/cart-run.ts";
+import { endConnection } from "../src/background/connection.ts";
 import { handleMessage } from "../src/background/handle-message.ts";
 import {
+  connectionChanged,
   getActiveTabStatus,
   resetTabStatus,
   setTabMountStatus,
 } from "../src/background/tab-status.ts";
 import {
-  clearToken,
   readToken,
   restrictTokenStorage,
+  TOKEN_KEY,
 } from "../src/background/token-store.ts";
 import type { TabMessage } from "../src/messages.ts";
 
@@ -28,7 +30,7 @@ export default defineBackground(() => {
       extensionVersion: browser.runtime.getManifest().version,
       extensionId: browser.runtime.id,
       fetch: (...args) => fetch(...args),
-      auth: { readToken, signedOut: clearToken },
+      auth: { readToken, signedOut: endConnection },
       setTabMountStatus,
       getActiveTabStatus,
       navigateTab: async (tabId, url) => {
@@ -42,6 +44,13 @@ export default defineBackground(() => {
     );
     // 비동기로 답한다. Promise를 돌려주는 방식은 Chrome 148부터라 `true`를 돌려준다 (Chrome 메시지 문서).
     return true;
+  });
+
+  // 연결·끊기·끝남 (design-v3 35.3~35.5): 아이콘 동작과 열린 쿠팡 탭의 목록을 바로 바꾼다
+  browser.storage.local.onChanged.addListener((changes) => {
+    const change = changes[TOKEN_KEY];
+    if (change === undefined) return;
+    connectionChanged(change.newValue !== undefined).catch(() => {});
   });
 
   // 목록이 붙은 쿠팡 탭에서는 팝업이 없어 이 이벤트가 온다: 목록을 펴고 접는다 (design-v2 20.2).

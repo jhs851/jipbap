@@ -20,6 +20,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function asShoppingViewResult(value: unknown): ShoppingViewResult {
+  if (isRecord(value) && value.kind === "signed-out")
+    return { kind: "signed-out" };
   if (isRecord(value) && value.kind === "ready" && isRecord(value.view)) {
     return value as ShoppingViewResult;
   }

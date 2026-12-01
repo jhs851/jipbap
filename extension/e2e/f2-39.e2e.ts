@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
+import { connectExtension } from "./connect-extension.ts";
 import {
   expect,
   PRODUCT_GONE_PATH,
@@ -30,9 +31,11 @@ function quantityInput(page: Page) {
   return page.locator('input[type="text"][maxlength="6"]');
 }
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   await resetE2eDatabase();
   await insertE2eWeekPlan(week("2026-12-07", "confirmed"));
+  // 계정 서버는 토큰 없는 확장 요청을 401로 돌려준다 (F3-10). 초기화 뒤에 연결한다
+  await connectExtension(context);
 });
 
 test("1번·6번: 목살을 누르면 저장한 상품 화면이 열리고 수량 칸에 1, 목록은 펼친 채. 새로 고치면 다시 채우지 않는다", async ({

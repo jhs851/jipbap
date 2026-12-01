@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
+import { connectExtension } from "./connect-extension.ts";
 import { API_BASE_URL, expect, test } from "./extension-test.ts";
 import { openPanel, panel, week } from "./locators.ts";
 
@@ -40,9 +41,11 @@ async function saveAmount(page: Page, amount: string) {
   await input.press("Enter");
 }
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   await resetE2eDatabase();
   await insertE2eWeekPlan(week("2026-12-07", "confirmed"));
+  // 계정 서버는 토큰 없는 확장 요청을 401로 돌려준다 (F3-10). 초기화 뒤에 연결한다
+  await connectExtension(context);
 });
 
 async function newPage(context: BrowserContext, url: string) {

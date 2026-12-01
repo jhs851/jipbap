@@ -12,10 +12,13 @@ import { isProductPage } from "../coupang-pages.ts";
 import {
   type ActiveTabReply,
   type CartRunReply,
+  type ConnectionMessage,
+  type ConnectionState,
   type ContentMessage,
   type FillResult,
   type MountStatus,
   type OpenItemResult,
+  type PairReply,
   type PanelStateResult,
   type PanelUiState,
   type PendingFillReply,
@@ -41,6 +44,12 @@ import {
   takeCartStep,
 } from "./cart-run.ts";
 import { readCartMarks } from "./cart-store.ts";
+import {
+  closeConnectionNotice,
+  connect,
+  disconnect,
+  readConnection,
+} from "./connection.ts";
 import { removeCoupangProduct, saveCoupangProduct } from "./coupang-product.ts";
 import { loadShoppingView } from "./load-shopping-view.ts";
 import {
@@ -97,6 +106,8 @@ type Reply =
   | PendingFillReply
   | CartRunReply
   | StartCartRunReply
+  | ConnectionState
+  | PairReply
   | { notice: ResultNotice | null }
   | { ok: true };
 
@@ -114,6 +125,11 @@ async function getShoppingView(
   weekStart: string | undefined,
   deps: HandleMessageDeps,
 ): Promise<ShoppingViewResult> {
+  // 앱과 연결이 안 됐으면 서버를 부르지 않는다 (design-v3 35.3)
+  // (auth가 없는 deps는 토큰 이전의 단위 테스트다)
+  if (deps.auth !== undefined && (await deps.auth.readToken()) === null) {
+    return { kind: "signed-out" };
+  }
   const result = await loadShoppingView(deps, weekStart);
   if (result.kind !== "ready") return result;
   // 다음 화면의 첫 그림(design-v2 20.8 "기억한 값이 있음")과 품목 열기에 쓴다. 실패는 기억하지 않는다.
@@ -256,6 +272,30 @@ async function reportFill(
   return { notice };
 }
 
+/** 판과 작은 창이 같이 쓰는 연결 메시지 (design-v3 35.3·35.5). fromPanel이면 성공 알림을 판의 결과 알림 자리에 둔다 */
+async function dispatchConnection(
+  message: ConnectionMessage,
+  deps: HandleMessageDeps,
+  fromPanel: boolean,
+): Promise<Reply> {
+  switch (message.type) {
+    case "getConnection":
+      return readConnection();
+    case "pair": {
+      const reply = await connect(deps, message.code);
+      if (reply.kind === "paired" && fromPanel) {
+        await writeNotice({ kind: "paired" });
+      }
+      return reply;
+    }
+    case "unpair":
+      return disconnect(deps);
+    case "closeConnectionNotice":
+      await closeConnectionNotice();
+      return readConnection();
+  }
+}
+
 async function dispatchContent(
   message: ContentMessage,
   tab: SenderTab,
@@ -314,6 +354,11 @@ async function dispatchContent(
     case "openCart":
       await openCart(tab, deps);
       return { ok: true };
+    case "getConnection":
+    case "pair":
+    case "unpair":
+    case "closeConnectionNotice":
+      return dispatchConnection(message, deps, true);
   }
 }
 
@@ -324,13 +369,17 @@ export async function handleMessage(
 ): Promise<Reply | null> {
   if (sender.id !== deps.extensionId) return null;
 
-  if (sender.tab === undefined) {
-    // 우리 확장의 화면(팝업)
-    if (!sender.url?.startsWith(`chrome-extension://${deps.extensionId}/`)) {
-      return null;
-    }
+  // 우리 확장의 화면(팝업). 도구 막대의 작은 창에는 탭이 없고, 같은 화면을 탭으로 열면(E2E) 탭이 있다.
+  // 콘텐츠 스크립트의 sender.url은 그 쿠팡 페이지 주소라 이 갈래에 들지 않는다
+  const fromExtensionPage =
+    sender.url?.startsWith(`chrome-extension://${deps.extensionId}/`) === true;
+  if (sender.tab === undefined || fromExtensionPage) {
+    if (!fromExtensionPage) return null;
     const message = parsePopupMessage(raw);
-    return message === null ? null : deps.getActiveTabStatus();
+    if (message === null) return null;
+    return message.type === "getActiveTabStatus"
+      ? deps.getActiveTabStatus()
+      : dispatchConnection(message, deps, false);
   }
 
   const { id, url } = sender.tab;

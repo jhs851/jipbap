@@ -8,6 +8,8 @@
  * - 펼침은 창 폭이 `ext.minWidth` 이상일 때만 (20.2). 좁아지면 접는다.
  * - 품목을 누르면 서비스 워커가 그 탭을 쿠팡으로 옮긴다 (F2-29). 창이 `ext.wideWidth`보다 좁으면 옮긴 화면에서 접혀 있다 (20.2).
  * - 결과 알림(20.7)은 서비스 워커가 기억한 하나를 받는다.
+ * - (v3) 앱과 연결됐을 때만 읽는다 (design-v3 35.3). 연결이 안 됨 → 됨으로 바뀌면 "처음 읽는 중"부터 다시 읽는다.
+ *   읽기가 "연결 끝남"을 받으면 onSignedOut으로 알린다 (보이던 목록은 그대로 두고, 판이 연결 칸으로 바꾼다).
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -74,9 +76,18 @@ export type Panel = {
     ingredientId: number,
     itemName: string,
   ) => Promise<RemoveProductResult>;
+  /** 결과 알림 자리에 알림을 둔다 (판에서 연결함, design-v3 35.3) */
+  showNotice: (notice: ResultNotice) => void;
 };
 
-export function usePanel(): Panel {
+type UsePanelOptions = {
+  /** 앱과 연결됐는가 (모르면 null). true일 때만 읽는다 */
+  connected: boolean | null;
+  /** 읽기가 연결 끝남(401·403 auto_cart_disabled)을 받았다 */
+  onSignedOut: () => void;
+};
+
+export function usePanel({ connected, onSignedOut }: UsePanelOptions): Panel {
   const [ui, setUi] = useState<PanelUiState>(INITIAL_PANEL_UI_STATE);
   const [view, setView] = useState<PanelView>({ kind: "loading" });
   const [readCount, setReadCount] = useState(0);
@@ -85,6 +96,11 @@ export function usePanel(): Panel {
   const started = useRef(false);
   const changedBeforeStart = useRef<Partial<PanelUiState>>({});
   const latestRead = useRef(0);
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
+  /** 연결을 몰라 건너뛴 읽기가 있다 */
+  const skippedRead = useRef(false);
+  const previousConnected = useRef(connected);
   const width = useWindowWidth();
   const tooNarrow = !canExpand(width);
 
@@ -159,12 +175,21 @@ export function usePanel(): Panel {
   // biome-ignore lint/correctness/useExhaustiveDependencies: readCount는 다시 읽기의 계기다. 주는 그때의 ui.weekStart를 쓴다
   useEffect(() => {
     if (!started.current) return;
+    if (connectedRef.current !== true) {
+      skippedRead.current = true;
+      return;
+    }
+    skippedRead.current = false;
     const readId = latestRead.current + 1;
     latestRead.current = readId;
     const weekStart = ui.weekStart ?? undefined;
     sendToBackground({ type: "getShoppingView", weekStart }).then((reply) => {
       if (latestRead.current !== readId) return;
       const result = asShoppingViewResult(reply);
+      if (result.kind === "signed-out") {
+        onSignedOut();
+        return;
+      }
       setView((before) => {
         if (result.kind === "ready") {
           return { kind: "ready", data: result, stale: false };
@@ -175,6 +200,20 @@ export function usePanel(): Panel {
       });
     });
   }, [readCount]);
+
+  // 연결이 바뀜 (design-v3 35.3·35.4): 안 됨 → 됨이면 처음 읽는 중부터, 모르던 사이 건너뛴 읽기는 지금
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 연결이 바뀌는 순간에만
+  useEffect(() => {
+    const before = previousConnected.current;
+    previousConnected.current = connected;
+    if (connected !== true) return;
+    if (before === false) {
+      setView({ kind: "loading" });
+      setReadCount((n) => n + 1);
+    } else if (skippedRead.current) {
+      setReadCount((n) => n + 1);
+    }
+  }, [connected]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -188,7 +227,7 @@ export function usePanel(): Panel {
   // 도구 막대 아이콘 (서비스 워커가 알려 준다)
   useEffect(() => {
     const onMessage = (message: unknown) => {
-      if (!isTabMessage(message)) return;
+      if (!isTabMessage(message) || message.type !== "toggleExpanded") return;
       // 좁은 창에서는 펼치지 않는다 (20.2). 기억한 값도 바꾸지 않아, 창을 넓혔을 때 저절로 펼쳐지지 않게 한다.
       if (!canExpand(window.innerWidth)) return;
       setUi((current) => {
@@ -266,5 +305,6 @@ export function usePanel(): Panel {
       }
       return result;
     },
+    showNotice: setNotice,
   };
 }

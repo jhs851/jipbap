@@ -1023,3 +1023,28 @@ button:focus-visible {
 .item-button:disabled .cart-row-mark {
   color: var(--jipbap-ink-disabled);
 }
+
+/* ---- 앱과 연결 (design-v3 35.3·35.5) ---- */
+
+/* 연결 칸: 판 머리 아래, 좌우 16. 위 간격은 명세 없음: 결과 알림 자리처럼 8 */
+.connect-area {
+  padding: var(--jipbap-space-xs) var(--jipbap-space-md) 0;
+}
+
+/* 판 맨 아래, 집에 있음 묶음 다음 16 */
+.unpair-area {
+  margin: var(--jipbap-space-md) var(--jipbap-space-md) 0;
+}
+
+/* 12 inkMuted, 밑줄 없음, 누르는 영역 높이 32 */
+.unpair-button {
+  height: 32px;
+  font-size: var(--jipbap-tiny-size);
+  line-height: var(--jipbap-tiny-line);
+  color: var(--jipbap-ink-muted);
+}
+
+.unpair-button:disabled {
+  color: var(--jipbap-ink-disabled);
+  cursor: default;
+}

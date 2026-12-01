@@ -157,7 +157,9 @@ export type ResultNotice =
   /** 채울 일을 받지 못함 (시간 초과 등) */
   | { kind: "fill_failed"; itemName: string; quantity: number }
   /** 옮긴 뒤 탭 주소가 저장한 상품 화면이 아님 (상품이 내려감 등). 검색으로 가는 길을 함께 보인다 */
-  | { kind: "product_not_opened"; itemName: string; ingredientId: number };
+  | { kind: "product_not_opened"; itemName: string; ingredientId: number }
+  /** 판의 연결 칸에서 앱과 연결함 (design-v3 35.3) */
+  | { kind: "paired" };
 
 /** 수량 칸 채우기 결과 (F2-39, src/content/fill-quantity.ts) */
 export type FillResult = "filled" | "not_found" | "mismatch";
@@ -172,6 +174,8 @@ export type PendingFillReply =
 
 export type ShoppingViewResult =
   | ShoppingViewReady
+  /** 앱과 연결이 안 됐거나 끝남 (design-v3 35.3·35.4). 연결 칸을 보인다 */
+  | { kind: "signed-out" }
   /** 서버에 닿지 못함, 500, JSON이 아님, 모르는 거절 (docs/api-v2.md 2.2). */
   | { kind: "unexpected" };
 
@@ -242,13 +246,54 @@ export type ContentMessage =
   /** 결과 목록 닫기 */
   | { type: "closeCartRun" }
   /** 쿠팡 장바구니 화면을 지금 탭에서 연다 (결과 목록의 "장바구니 보기") */
-  | { type: "openCart" };
+  | { type: "openCart" }
+  | ConnectionMessage;
+
+/** 연결 메시지 (design-v3 35.3·35.5). 판(콘텐츠 스크립트)과 작은 창(팝업)이 같이 쓴다 */
+export type ConnectionMessage =
+  /** 연결됐는가와 연결 칸 위 알림 */
+  | { type: "getConnection" }
+  /** 앱에서 받은 연결 코드로 연결. 코드는 숫자 8개만 받는다 */
+  | { type: "pair"; code: string }
+  /** 이 PC에서 연결 끊기 */
+  | { type: "unpair" }
+  /** 연결 칸 위 알림 닫기 */
+  | { type: "closeConnectionNotice" };
+
+/**
+ * 연결 칸 위 알림 (design-v3 35.4·35.5).
+ * ended: 목록·상품 요청이 401 또는 403 auto_cart_disabled를 받아 연결이 끝남 (warn)
+ * unpaired: 연결 끊기를 서버가 받음(성공 또는 401) (ok)
+ * unpaired-unreported: 이 PC에서는 지웠지만 서버에 알리지 못함 (warn)
+ */
+export type ConnectionNotice = "ended" | "unpaired" | "unpaired-unreported";
+
+export type ConnectionState = {
+  connected: boolean;
+  notice: ConnectionNotice | null;
+};
+
+/** pair의 답 (35.3 "누른 뒤") */
+export type PairReply =
+  | { kind: "paired" }
+  /** 400 pairing_code_invalid */
+  | { kind: "invalid-code" }
+  /** 429 too_many_attempts. Retry-After(초)가 없으면 null */
+  | { kind: "too-many"; retryAfterSeconds: number | null }
+  /** 서버에 닿지 못함 */
+  | { kind: "unreachable" }
+  | { kind: "failed" };
 
 /** 팝업(확장 화면) → 서비스 워커 */
-export type PopupMessage = { type: "getActiveTabStatus" };
+export type PopupMessage = { type: "getActiveTabStatus" } | ConnectionMessage;
 
-/** 서비스 워커 → 콘텐츠 스크립트 (도구 막대 아이콘을 눌렀을 때) */
-export type TabMessage = { type: "toggleExpanded" };
+/**
+ * 서비스 워커 → 콘텐츠 스크립트.
+ * toggleExpanded: 도구 막대 아이콘을 눌렀을 때. connectionChanged: 연결됨·안 됨이 바뀜 (다른 탭·작은 창에서 연결·끊기, 35.3)
+ */
+export type TabMessage =
+  | { type: "toggleExpanded" }
+  | { type: "connectionChanged" };
 
 export type PanelStateResult = {
   ui: PanelUiState;
@@ -278,10 +323,8 @@ export type OpenItemResult =
  * needs-reload: 쿠팡 탭인데 목록이 붙었다는 알림이 없다 (확장을 켜기 전에 연 탭, 확장을 다시 읽어 들인 뒤의 탭).
  */
 export type ActiveTabStatus =
-  | "failed"
-  | "hidden"
-  | "needs-reload"
-  | "not-coupang";
+  /** 목록이 붙은 쿠팡 탭. 연결이 안 된 동안에만 이 탭에서 작은 창이 뜬다 (design-v3 35.3) */
+  "mounted" | "failed" | "hidden" | "needs-reload" | "not-coupang";
 
 export type ActiveTabReply = { status: ActiveTabStatus; tabId: number | null };
 
@@ -464,16 +507,42 @@ export function parseContentMessage(value: unknown): ContentMessage | null {
           }
         : null;
     default:
+      return parseConnectionMessage(value);
+  }
+}
+
+/** 연결 코드: 숫자 정확히 8개 (화면이 숫자만 골라 보낸다, design-v3 35.3) */
+const PAIRING_CODE_PATTERN = /^\d{8}$/;
+
+function parseConnectionMessage(
+  value: Record<string, unknown>,
+): ConnectionMessage | null {
+  switch (value.type) {
+    case "getConnection":
+    case "unpair":
+    case "closeConnectionNotice":
+      return { type: value.type };
+    case "pair":
+      return hasOnlyKeys(value, ["type", "code"]) &&
+        typeof value.code === "string" &&
+        PAIRING_CODE_PATTERN.test(value.code)
+        ? { type: "pair", code: value.code }
+        : null;
+    default:
       return null;
   }
 }
 
 export function parsePopupMessage(value: unknown): PopupMessage | null {
-  return isRecord(value) && value.type === "getActiveTabStatus"
+  if (!isRecord(value)) return null;
+  return value.type === "getActiveTabStatus"
     ? { type: "getActiveTabStatus" }
-    : null;
+    : parseConnectionMessage(value);
 }
 
 export function isTabMessage(value: unknown): value is TabMessage {
-  return isRecord(value) && value.type === "toggleExpanded";
+  return (
+    isRecord(value) &&
+    (value.type === "toggleExpanded" || value.type === "connectionChanged")
+  );
 }

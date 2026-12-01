@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "./fade-pressable";
+import { SfSymbol, type SfSymbolName } from "./sf-symbol";
 
 type SecondaryButtonProps = {
   label: string;
@@ -11,6 +12,8 @@ type SecondaryButtonProps = {
   busy?: boolean;
   /** 누를 수 없음: 글자 inkDisabled, 바탕 surfaceMuted 그대로 (1.7) */
   disabled?: boolean;
+  /** 글자 앞 아이콘 (확장 연결의 "복사했습니다" 앞 checkmark, design-v3 35.2) */
+  icon?: SfSymbolName;
 };
 
 /** 보조 버튼: 폭 전체, 높이 50, 바탕 surfaceMuted, 글자 accent headline (docs/design-v2.md 1.7). */
@@ -20,6 +23,7 @@ export function SecondaryButton({
   busyLabel,
   busy = false,
   disabled = false,
+  icon,
 }: SecondaryButtonProps) {
   const colors = useColors();
   const inactive = busy || disabled;
@@ -34,6 +38,13 @@ export function SecondaryButton({
     >
       <View style={styles.row}>
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
+        {!busy && icon !== undefined && (
+          <SfSymbol
+            name={icon}
+            size={size.iconSmall}
+            color={disabled ? colors.inkDisabled : colors.accent}
+          />
+        )}
         <Text
           style={[
             styles.label,

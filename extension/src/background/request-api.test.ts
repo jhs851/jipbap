@@ -19,11 +19,17 @@ describe("서비스 워커의 API 호출 (docs/api-v2.md 2.2·2.4)", () => {
     ["400 invalid_input", json({ ok: false, reason: "invalid_input" }, 400)],
     ["JSON이 아님(405 빈 본문)", { status: 405, body: "" }],
     ["배열", json([1, 2])],
-    ["네트워크 실패", "network-error" as const],
   ])("%s → 예상 못 한 오류", async (_, reply) => {
     const { deps } = fakeApi({ "/api/today": reply });
     expect(await requestApi("/api/today", deps)).toEqual({
       kind: "unexpected",
+    });
+  });
+
+  it("서버에 닿지 못하면 unreachable (연결 칸의 문구가 다르다, design-v3 35.3)", async () => {
+    const { deps } = fakeApi({ "/api/today": "network-error" });
+    expect(await requestApi("/api/today", deps)).toEqual({
+      kind: "unreachable",
     });
   });
 });

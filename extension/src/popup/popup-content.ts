@@ -12,6 +12,13 @@ export const COUPANG_HOME_URL = "https://www.coupang.com/";
 
 export function popupContentFor(status: ActiveTabStatus): PopupContent {
   switch (status) {
+    // 목록이 붙은 쿠팡 탭: 연결된 뒤에는 이 창이 뜨지 않는다 (아이콘이 판을 펴고 접는다). 연결한 직후 창이 아직 열려 있을 때뿐
+    case "mounted":
+      return {
+        title: "쿠팡에서 보입니다",
+        body: "오른쪽의 장보기 손잡이를 눌러 목록을 보세요.",
+        action: null,
+      };
     case "failed":
       return {
         title: "쿠팡 화면에 목록을 붙이지 못했습니다",
