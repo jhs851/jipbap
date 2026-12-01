@@ -106,6 +106,7 @@
   - 90일은 "마지막 사용에서 90일"이다: 토큰을 쓸 때마다 `expires_at`을 지금 + 90일로 민다.
   - 연결 코드 → 토큰 한도는 로그인 라이브러리의 `rate_limit` 표를 같이 쓴다(키 `extension-token:<IP>`, 10분에 10번, 맞든 틀리든).
   - 앱 로그아웃(`/api/auth/sign-out`)은 확장 토큰을 끝내지 않는다(이 기기 세션만). 확장은 자기 로그아웃으로 끝낸다.
+  - 심바가 자동 담기를 끄면(`PUT …/features`) 그 사람의 확장 코드·토큰을 지운다(리더십 결정 B, 결정 ④: 확장은 자동 담기가 켜진 사람만). 그래서 "확장에 로그인했지만 모두 담기는 못 씀" 상태는 없다.
 - **버린 대안**
   - R-5의 "쿠키 시험 → 안 되면 토큰": 쿠키를 받을 웹 로그인 화면이 없어 시험의 전제가 사라졌다.
   - Better Auth bearer 플러그인(세션 토큰을 그대로 머리글로): 확장에 세션을 새로 만들어 줄 공개 서버 함수가 문서에 없다(**미확인**). 이것도 결국 연결 코드가 필요하다.
@@ -302,7 +303,7 @@
   - 본인 확인: `data/auth-core.ts`의 before 훅이 라이브러리보다 먼저 본다. 비밀번호가 있는 계정은 본문에 비밀번호가 있어야 하고(맞는지는 라이브러리), 비밀번호 없는 계정은 세션이 10분 안이어야 한다(`session.freshAge` 10분). 아니면 403 `REAUTHENTICATION_REQUIRED`. 라이브러리 기본(400 `SESSION_EXPIRED`, 비밀번호 계정도 10분 안이면 통과)보다 좁다.
   - 지우기: `beforeDelete`가 `data/account-deletion.ts`의 `deleteAccount`를 부른다. 토큰 취소 → 한 트랜잭션(지운 번호 기록 → 식단 → 레시피 → user). 식단 칸·평가 → 레시피, 레시피 재료 → 재료가 `restrict`라 user 한 줄만 지우면 cascade 순서에 걸린다(테스트로 확인). 그 뒤 라이브러리의 삭제는 지울 줄이 없어 쿠키만 지운다. 거절(`rejectApplicant`)·신청서 전 정리도 같은 함수다.
   - 지운 계정 번호: `deleted_accounts`(번호·시각만, `0026`). 복원(`db/backup/backup-data.ts`의 `restoreBackup`)은 이 표를 비우지 않고 백업의 줄을 더한 뒤, 끝나기 전에 그 번호의 계정을 다시 지운다. 90일 지난 줄은 매일 `wake-db`가 지운다. `db/production/restore.ts`는 고치지 않았다(같은 함수를 부름).
-  - 토큰 취소: `data/social-token-revocation.ts`. Apple은 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`로 쓸 때마다 5분짜리 client_secret(ES256)을 만든다. 키가 없거나 취소할 토큰(refresh·access)이 account 줄에 없으면 건너뛰고 기록한다. **지금 앱은 ID 토큰만 보내 토큰이 저장되지 않으므로 실제로는 늘 건너뛴다** (10장 마지막 줄 확인됨: 네이티브 ID 토큰 로그인은 refresh token이 없다. 라이브러리는 본문 `idToken.accessToken`·`refreshToken`이 오면 저장한다).
+  - 토큰 취소: `data/social-token-revocation.ts`. Apple은 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`로 쓸 때마다 5분짜리 client_secret(ES256)을 만든다. 키가 없거나 취소할 토큰(refresh·access)이 account 줄에 없으면 건너뛰고 기록한다. **지금 앱은 ID 토큰만 보내 토큰이 저장되지 않으므로 실제로는 늘 건너뛴다** (후속 계획: `docs/ops-setup-social-login.md` 6장) (10장 마지막 줄 확인됨: 네이티브 ID 토큰 로그인은 refresh token이 없다. 라이브러리는 본문 `idToken.accessToken`·`refreshToken`이 오면 저장한다).
 
 ## 7. 임시 비밀번호의 저장과 만료 (Q-T3-1 A, B3-19)
 

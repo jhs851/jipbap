@@ -38,6 +38,7 @@ const temporaryPasswordRoute = await import(
   "../admin/users/[userId]/temporary-password/route.ts"
 );
 const authRoute = await import("../auth/[...all]/route.ts");
+const featuresRoute = await import("../admin/users/[userId]/features/route.ts");
 
 const NEXT_WEEK = "2026-12-07";
 const SNACK = "셰이크 2스쿱 + 바나나";
@@ -322,6 +323,27 @@ describe("B3-18 4번: 토큰이 끝나는 때", () => {
     expect(issued.status).toBe(200);
     expect((await shoppingList(token)).status).toBe(401);
     expect(await readExtensionTokenRows(test.db, x.userId)).toEqual([]);
+  });
+
+  it("심바가 그 사람의 자동 담기를 끔 (결정 ④: 확장은 자동 담기가 켜진 사람만)", async () => {
+    const x = await test.signUpApprovedUser("x3@example.com");
+    await setAutoCart(test.db, x.userId, true);
+    const { code } = await (await pairingCode({ cookie: x.cookie })).json();
+    const { token } = await (await exchange(code)).json();
+    // 다른 사람(심바)의 토큰은 그대로여야 한다
+    const own = await linkExtension();
+    const setFeatures = (body: unknown) =>
+      featuresRoute.PUT(
+        jsonRequest("PUT", `/api/admin/users/${x.userId}/features`, body),
+        routeParams({ userId: x.userId }),
+      );
+    // AI만 바꾸면 토큰은 그대로다
+    expect((await setFeatures({ aiEnabled: true })).status).toBe(200);
+    expect((await shoppingList(token)).status).toBe(200);
+    expect((await setFeatures({ autoCartEnabled: false })).status).toBe(200);
+    expect((await shoppingList(token)).status).toBe(401);
+    expect(await readExtensionTokenRows(test.db, x.userId)).toEqual([]);
+    expect((await shoppingList(own)).status).toBe(200);
   });
 
   it("계정 삭제", async () => {

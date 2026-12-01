@@ -217,24 +217,36 @@ export async function listApprovedUsers(
 /**
  * 승인된 사용자의 AI·자동 담기 켜고 끄기 (B3-12, B3-13 1번). 보낸 칸만 바꾼다.
  * 세션 쿠키 캐시를 끄고 있어(설계 1.2) 그 사람의 다음 요청부터 바로 적용된다. 승인된 사용자가 아니면 not_found.
+ * 자동 담기를 끄면 그 사람의 확장 연결 코드·토큰을 같은 트랜잭션에서 지운다(확장 로그아웃, B3-18).
  */
 export async function setUserFeatures(
   userId: string,
   input: SetUserFeaturesInput,
   db: Database = getDb(),
 ): Promise<SetUserFeaturesResult> {
-  const updated = await db
-    .update(authUsers)
-    .set({
-      ...(input.aiEnabled === undefined ? {} : { aiEnabled: input.aiEnabled }),
-      ...(input.autoCartEnabled === undefined
-        ? {}
-        : { autoCartEnabled: input.autoCartEnabled }),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(authUsers.id, userId), eq(authUsers.status, "approved")))
-    .returning({ id: authUsers.id });
-  return updated.length === 0 ? NOT_FOUND : { ok: true };
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(authUsers)
+      .set({
+        ...(input.aiEnabled === undefined
+          ? {}
+          : { aiEnabled: input.aiEnabled }),
+        ...(input.autoCartEnabled === undefined
+          ? {}
+          : { autoCartEnabled: input.autoCartEnabled }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(authUsers.id, userId), eq(authUsers.status, "approved")))
+      .returning({ id: authUsers.id });
+    if (updated.length === 0) return NOT_FOUND;
+    // 자동 담기를 끄면 확장 연결 코드·토큰도 끝낸다 (B3-18, 결정 ④: 확장은 자동 담기가 켜진 사람만)
+    if (input.autoCartEnabled === false) {
+      await tx
+        .delete(extensionTokens)
+        .where(eq(extensionTokens.userId, userId));
+    }
+    return { ok: true } as const;
+  });
 }
 
 /** 임시 비밀번호를 만들 때 쓰는 것: 무작위 수와 로그인 라이브러리의 비밀번호 해시 (테스트가 바꿔 끼울 수 있다). */
