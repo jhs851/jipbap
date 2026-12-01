@@ -1,6 +1,6 @@
 # API 문서 (v3): 계정
 
-- 상태: **초안. B3-00 설계(`docs/v3-auth-design.md`)와 함께 심바 컨펌 전.** 컨펌 뒤 구현하면서 이 문서를 고쳐 간다.
+- 상태: **컨펌됨 (2026-12-01, decisions)**. 구현하면서 이 문서를 고쳐 간다.
 - v2 앱용 API(`docs/api-v2.md`)는 그대로이고, 전환 뒤에는 모두 아래 1장의 세션 검사를 먼저 거친다. 데이터는 그 사용자의 것만 읽고 쓴다.
 - 공통 규칙(JSON, `Content-Type`, 본문 16 KB, 2.3의 주소 값 검사)은 api-v2 2장 그대로다.
 
@@ -25,7 +25,7 @@
 | `temporary_password_expired` | 401 | 임시 비밀번호가 24시간을 넘김 | "심바에게 다시 받으세요" |
 | `too_many_attempts` | 429 | 로그인·신청·연결 코드 요청 한도(B3-16). v2의 같은 이름을 다시 씀. `Retry-After` 머리글 | 기다리라는 안내 |
 | `email_in_use` | 409 | 이메일 신청인데 같은 이메일의 계정이 있음 | 원래 방법으로 로그인 안내 |
-| `email_in_use_other_method` | 409 | Apple·Google 로그인인데 같은 이메일의 다른 수단 계정이 있음(자동으로 잇지 않음) | "이메일과 비밀번호로 로그인하세요" |
+| `email_in_use_other_method` | 409 | Apple·Google 로그인인데 같은 이메일의 계정이 있고, 그 로그인이 이메일을 "확인 안 됨"으로 줘서 잇지 못함(드묾). 확인된 이메일이면 **자동으로 이어지고** 이메일 계정의 비밀번호는 무효화된다(설계 3장) | 원래 방법으로 로그인 안내 |
 | `application_invalid` | 400 | 신청서 항목 오류. `errors`: `name`(`required`, `too_long` — 30자 초과), `age14`(`required`), `terms`(`required`, `outdated_version`) | 칸마다 문구 |
 | `application_incomplete` | 403 | Apple·Google로 들어왔지만 신청서를 아직 안 냄 | 신청서 화면 |
 | `pending_approval` | 403 | 신청자(승인 대기) | 승인 대기 화면 |
@@ -53,7 +53,7 @@
 |---|---|---|---|
 | 이메일 신청 | `POST /api/auth/sign-up/email` | 없음 | 본문: `email`, `password`(8~128자), `name`, `age14: true`, `termsVersion`. 성공하면 세션이 생기고 상태 `pending`. 메일은 보내지 않음 |
 | 이메일 로그인 | `POST /api/auth/sign-in/email` | 없음 | 실패는 `invalid_credentials`·`temporary_password_expired`·`too_many_attempts` |
-| Apple·Google 로그인 (앱, 네이티브 ID 토큰) | `POST /api/auth/sign-in/social` `{ provider: "apple" \| "google", idToken: { token, nonce? } }` | 없음 | 처음이면 계정이 생기고 상태 `incomplete` → 신청서(3.2) |
+| Apple·Google 로그인 (앱, 네이티브 ID 토큰) | `POST /api/auth/sign-in/social` `{ provider: "apple" \| "google", idToken: { token, nonce? } }` | 없음 | 처음이면 계정이 생기고 상태 `incomplete` → 신청서(3.2). 같은 이메일의 이메일 계정이 있으면 그 계정에 이어지고 그 비밀번호는 무효화(설계 3장) |
 | 세션 보기 | `GET /api/auth/get-session` | 있음 | 앱은 보통 `GET /api/me`(3.2)를 쓴다 |
 | 로그아웃 (이 기기) | `POST /api/auth/sign-out` | 있음 | 이 기기 세션만 끝난다 |
 | 비밀번호 바꾸기 | `POST /api/auth/change-password` `{ currentPassword, newPassword, revokeOtherSessions: true }` | 있음 | 임시 비밀번호 상태를 푸는 유일한 길 |
