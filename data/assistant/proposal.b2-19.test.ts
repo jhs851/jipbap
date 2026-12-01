@@ -7,6 +7,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type {
   AssistantProposal,
   CreateAssistantProposalResult,
@@ -105,6 +106,7 @@ async function propose(
       selectedDay: null,
     },
     {
+      userId: TEST_OWNER,
       db: test.db,
       today: options.today ?? SUNDAY,
       askModel: model.askModel,
@@ -127,11 +129,11 @@ function weekOf(change: readonly WeekChange[] | null): WeekChange {
 }
 
 async function viewOf(weekStart: string, today = SUNDAY) {
-  return getWeekPlanView(weekStart, test.db, { today });
+  return getWeekPlanView(TEST_OWNER, weekStart, test.db, { today });
 }
 
 async function recipeId(slot: string, name: string): Promise<number> {
-  const found = (await loadRecipePool(test.db)).find(
+  const found = (await loadRecipePool(test.db, TEST_OWNER)).find(
     (recipe) => recipe.slot === slot && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피 ${name}`);
@@ -246,11 +248,13 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
     const wednesday = "2026-12-09";
     await insertWeekPlan(test.db, { weekStart: NEXT_WEEK, days: DAYS });
     await saveMealRating(
+      TEST_OWNER,
       { date: "2026-12-07", slot: "lunch", rating: "again" },
       test.db,
       { today: wednesday },
     );
     await saveMealRating(
+      TEST_OWNER,
       { date: "2026-12-08", slot: "dinner", rating: "meh" },
       test.db,
       { today: wednesday },
@@ -626,7 +630,9 @@ describe("B2-19 8번 (v2 Q30 B): 다음 주 식단이 없을 때는 기억해 �
       { date: "2026-12-11", slot: "lunch", before: null, after: "eat_out" },
     ]);
     expect((await viewOf(NEXT_WEEK)).plan).toBeNull();
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 
   it("4주 뒤의 주보다 뒤는 too_far_ahead (B-7), 식단이 없는 이번 주는 no_plan(먼저 새로 짜기) 사유다", async () => {

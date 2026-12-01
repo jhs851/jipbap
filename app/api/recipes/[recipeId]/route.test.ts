@@ -13,6 +13,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-07 앱용 API: 레시피 수정용 읽기와 수정. 실제 route.ts의 GET·PUT을 부르고, 목록은 GET /api/recipes,
@@ -226,7 +227,7 @@ describe("수정용 읽기", () => {
       new Request("http://localhost/api/recipes/1", {
         method: "PUT",
         body: "{}",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ recipeId: "1" }),
     );

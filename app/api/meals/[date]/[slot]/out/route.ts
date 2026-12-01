@@ -23,22 +23,22 @@ import { readMealPath } from "../meal-path.ts";
 type Context = RouteContext<"/api/meals/[date]/[slot]/out">;
 
 export function PUT(request: Request, ctx: Context): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const meal = readMealPath(await ctx.params);
     if (meal === null) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const today = await getTodayForApi(request);
     const input = { ...meal, kind: body.body.kind };
-    return apiJson(await saveMealOut(input, undefined, { today }));
+    return apiJson(await saveMealOut(userId, input, undefined, { today }));
   });
 }
 
 export function DELETE(request: Request, ctx: Context): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const meal = readMealPath(await ctx.params);
     if (meal === null) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
-    return apiJson(await releaseMealOut(meal, undefined, { today }));
+    return apiJson(await releaseMealOut(userId, meal, undefined, { today }));
   });
 }

@@ -14,6 +14,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
+import { insertApprovedUser, TEST_OWNER } from "./testing/test-owner.ts";
 
 // 운영과 같은 마이그레이션 파일을 메모리 DB(PGlite)에 적용하고 검사한다.
 // 테스트끼리 영향을 주지 않도록 테스트마다 다른 이름과 다른 주를 쓴다.
@@ -21,6 +22,7 @@ let test: TestDatabase;
 
 beforeAll(async () => {
   test = await createTestDatabase();
+  await insertApprovedUser(test.db, TEST_OWNER);
 });
 
 afterAll(async () => {
@@ -51,10 +53,10 @@ async function insertIngredient(name: string) {
   return row;
 }
 
-async function insertPlan(weekStart: string) {
+async function insertPlan(weekStart: string, userId: string = TEST_OWNER) {
   const [row] = await test.db
     .insert(weeklyPlans)
-    .values({ weekStart })
+    .values({ weekStart, userId })
     .returning();
   if (row === undefined) throw new Error("식단을 넣지 못했다");
   return row;
@@ -340,13 +342,15 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   });
 });
 
-describe("B-02 3번: 같은 week_start로 weekly_plans를 두 개 만들 수 없다", () => {
+describe("B-02 3번 (v3 B3-09 2번): 한 사용자가 같은 week_start로 weekly_plans를 두 개 만들 수 없다", () => {
   it("두 번째 삽입이 거절되고 그 주의 식단은 하나로 남는다", async () => {
     await insertPlan("2026-11-30");
 
     await expectRejectedBy(
-      test.db.insert(weeklyPlans).values({ weekStart: "2026-11-30" }),
-      "weekly_plans_week_start_unique",
+      test.db
+        .insert(weeklyPlans)
+        .values({ weekStart: "2026-11-30", userId: TEST_OWNER }),
+      "weekly_plans_user_week_start_unique",
     );
     const rows = await test.db
       .select()
@@ -358,6 +362,20 @@ describe("B-02 3번: 같은 week_start로 weekly_plans를 두 개 만들 수 없
   it("다른 주는 함께 저장된다", async () => {
     await insertPlan("2026-12-07");
     await insertPlan("2026-12-14");
+  });
+
+  it("다른 사용자는 같은 주에 자기 식단을 가진다", async () => {
+    await insertApprovedUser(test.db, "schema-other" as typeof TEST_OWNER);
+    await insertPlan("2026-12-21");
+    await insertPlan("2026-12-21", "schema-other");
+    const rows = await test.db
+      .select()
+      .from(weeklyPlans)
+      .where(eq(weeklyPlans.weekStart, "2026-12-21"));
+    expect(rows.map((row) => row.userId).sort()).toEqual([
+      "schema-other",
+      TEST_OWNER,
+    ]);
   });
 });
 

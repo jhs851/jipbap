@@ -22,12 +22,12 @@ export function GET(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/plan">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
     // db는 기본값(앱의 DB)을 쓴다.
-    const view = await getWeekPlanView(weekStart, undefined, { today });
+    const view = await getWeekPlanView(userId, weekStart, undefined, { today });
     const body: WeekPlanSuccess = { ok: true, view };
     return apiJson(body);
   });

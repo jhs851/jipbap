@@ -36,14 +36,14 @@ export function GET(request: Request): Promise<Response> {
 }
 
 export function POST(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     // 선택 머리글 Idempotency-Key: 같은 키로 이미 만든 레시피가 있으면 그 결과를 돌려준다 (5.3)
     const key = readIdempotencyKey(request.headers.get(IDEMPOTENCY_KEY_HEADER));
     if (key === "invalid") return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     return apiJson(
-      await addRecipe(body.body, undefined, { idempotencyKey: key }),
+      await addRecipe(userId, body.body, undefined, { idempotencyKey: key }),
     );
   });
 }

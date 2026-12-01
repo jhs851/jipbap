@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import { RECIPE_STEPS_MAX_LENGTH } from "../domain/recipe-input.ts";
 import {
   addRecipe,
@@ -47,7 +48,7 @@ async function stepsOf(recipeId: number) {
 }
 
 async function added(extra: Record<string, unknown> = {}) {
-  const result = await addRecipe(await input(extra), test.db);
+  const result = await addRecipe(TEST_OWNER, await input(extra), test.db);
   if (!result.ok) throw new Error(JSON.stringify(result));
   return result.recipeId;
 }
@@ -103,7 +104,11 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
       [123, "not_text"],
     ] as const) {
       expect(
-        await addRecipe(await input({ name: "거절 시험", steps }), test.db),
+        await addRecipe(
+          TEST_OWNER,
+          await input({ name: "거절 시험", steps }),
+          test.db,
+        ),
       ).toEqual({
         ok: false,
         reason: "invalid_input",

@@ -5,6 +5,7 @@ import { seedDatabase } from "../db/seed/seed-database.ts";
 import { SEED_SETTINGS } from "../db/seed/settings.ts";
 import { insertWeekPlan } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { claimOwnerlessRows, TEST_OWNER } from "../db/testing/test-owner.ts";
 import {
   getRecipeEditView,
   getRecipeFormIngredients,
@@ -33,6 +34,7 @@ beforeEach(async () => {
   await test.db.delete(recipes);
   await test.db.delete(ingredients);
   await seedDatabase(test.db);
+  await claimOwnerlessRows(test.db);
   await test.db.update(settings).set(SEED_SETTINGS);
   await test.db
     .update(ingredients)
@@ -159,8 +161,13 @@ describe("B2-26 5번: 단위가 없는 5개는 영양 값을 갖지 않는다", 
 describe("B2-26 7번: 재료 영양 값은 식단 생성과 장보기에 쓰이지 않는다", () => {
   it("같은 시드로 만든 식단과 그 장보기가 영양 값을 지우기 전과 같다", async () => {
     const make = async () => {
-      await regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: 5 });
-      const plan = await getWeekPlanView(NEXT_WEEK, test.db, { today: TODAY });
+      await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: 5,
+      });
+      const plan = await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: TODAY,
+      });
       await insertWeekPlan(test.db, {
         weekStart: "2026-12-14",
         status: "confirmed",
@@ -173,9 +180,14 @@ describe("B2-26 7번: 재료 영양 값은 식단 생성과 장보기에 쓰이�
       });
       return {
         plan: plan.plan,
-        shopping: await getShoppingListViewForApp("2026-12-14", test.db, {
-          today: TODAY,
-        }),
+        shopping: await getShoppingListViewForApp(
+          TEST_OWNER,
+          "2026-12-14",
+          test.db,
+          {
+            today: TODAY,
+          },
+        ),
       };
     };
     const withNutrition = await make();

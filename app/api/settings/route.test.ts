@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { getSettings } from "../../../data/settings.ts";
 import { setUpRouteTestDatabase } from "../../../data/testing/route-test-database.ts";
 import type { SettingsSuccess } from "../../../domain/api-responses.ts";
-import { apiRequest, jsonRequest } from "../_shared/testing/route-request.ts";
+import {
+  apiRequest,
+  jsonRequest,
+  withTestSession,
+} from "../_shared/testing/route-request.ts";
 
 // B2-08 앱용 API: 설정 읽기와 저장. 실제 route.ts의 GET·PUT을 부른다. 앱의 DB만 메모리 DB로 바꿔 끼운다 (docs/api-v2.md 7.1).
 // 상시 재고 품목(1번의 나머지)과 4번은 app/api/staples의 테스트가 본다.
@@ -137,7 +141,7 @@ describe("저장은 v1 네 항목만 쓴다 (docs/api-v2.md 5.4)", () => {
       new Request("http://localhost/api/settings", {
         method: "PUT",
         body: JSON.stringify({ ...DEFAULTS, dailyKcal: 2000 }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 

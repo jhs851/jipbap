@@ -10,11 +10,19 @@
  *     (await import("<상대 경로>/data/testing/app-db-mock.ts")).appDbMock);
  *   const { GET } = await import("./route.ts");
  *   const test = setUpRouteTestDatabase({ today: "2026-12-02" });
+ *
+ * v3 B3-09 (마이그레이션 B 뒤): 파일마다 로그인 라이브러리로 승인된 계정 하나를 만들고(test.userId), 시드를 그 계정의 것으로 채운다.
+ * 테스트마다 그 계정의 세션 쿠키를 route-request.ts의 apiRequest·jsonRequest가 저절로 싣는다. 그래서 v2 테스트는 호출을 고치지 않는다.
+ * 두 사용자 섞임 검사는 signUpApprovedUser로 둘째 계정을 만든다.
  */
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
   aiUnlockFailures,
+  appState,
+  authUsers,
   ingredients,
+  recipeIdempotencyKeys,
   recipes,
   rememberedMeals,
   settings,
@@ -35,12 +43,71 @@ import {
   MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "../../db/testing/test-database.ts";
+import { copyRecipesToUser } from "../../db/testing/test-owner.ts";
+import { TERMS_VERSION, type UserId } from "../../domain/account.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
+import { getAuth } from "../auth.ts";
 import { getRecipeListView } from "../recipes.ts";
 import { connectAppDb } from "./app-db-mock.ts";
+import { nextClientIp } from "./client-ip.ts";
+import { setRouteTestSessionCookie } from "./route-session.ts";
 import { createSeededDatabase } from "./seeded-database.ts";
+
+/** 로그인 라이브러리의 환경 변수 (테스트 전용 값). */
+const AUTH_SECRET = "route-test-secret-0123456789abcdefghij";
+const AUTH_BASE_URL = "http://localhost:3000";
+
+function stubAuthEnv(): void {
+  vi.stubEnv("BETTER_AUTH_SECRET", AUTH_SECRET);
+  vi.stubEnv("BETTER_AUTH_URL", AUTH_BASE_URL);
+}
+
+/** 로그인한 계정 하나: 그 사람의 id와, 요청에 실을 세션 쿠키 ("이름=값"). */
+export type RouteTestUser = { userId: UserId; cookie: string };
+
+/**
+ * 이메일 신청으로 계정을 만들고 승인한다 (B3-01·B3-03). 앱의 DB가 붙어 있고 로그인 환경 변수가 있어야 한다.
+ * 신청은 승인 대기로 시작하고(신청서 칸은 훅이 채운다), 상태를 승인됨으로 바꾼다 (승인 API는 B3-12).
+ */
+async function signUpApproved(
+  db: TestDatabase["db"],
+  email: string,
+): Promise<RouteTestUser> {
+  const response = await getAuth().handler(
+    new Request(`${AUTH_BASE_URL}/api/auth/sign-up/email`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: AUTH_BASE_URL,
+        "x-forwarded-for": nextClientIp(),
+      },
+      body: JSON.stringify({
+        email,
+        password: "password-123",
+        name: "테스트",
+        age14: true,
+        termsVersion: TERMS_VERSION,
+      }),
+    }),
+  );
+  if (response.status !== 200) {
+    throw new Error(`테스트 계정을 만들지 못했다: ${response.status}`);
+  }
+  const cookie = response.headers
+    .getSetCookie()
+    .find((each) => each.includes("session_token"))
+    ?.split(";")[0];
+  if (cookie === undefined) throw new Error("세션 쿠키가 없다");
+  const [user] = await db
+    .update(authUsers)
+    .set({ status: "approved", approvedAt: new Date() })
+    .where(eq(authUsers.email, email))
+    .returning({ id: authUsers.id });
+  if (user === undefined) throw new Error("테스트 계정을 찾지 못했다");
+  return { userId: user.id as UserId, cookie };
+}
 
 /** 평가 요청 알림 칸의 처음 값 (B2-35). DB 칸의 기본값과 같다. */
 const RATING_REMINDER_COLUMNS_DEFAULT = {
@@ -58,7 +125,10 @@ export type WeekDays = Record<Weekday, DaySpec>;
  * 시드를 다시 넣는다 (data/recipes.b18.test.ts와 같은 방법). 그래서 id는 테스트마다 바뀐다. id는 목록에서 찾아 쓴다.
  * 레시피 삭제는 앱의 기능이 아니다. 테스트 준비에서만 지운다.
  */
-async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
+async function resetToSeed(
+  db: TestDatabase["db"],
+  owner: UserId,
+): Promise<void> {
   await db.delete(aiUnlockFailures);
   await db.delete(rememberedMeals);
   await db.delete(weeklyPlans);
@@ -71,12 +141,33 @@ async function resetToSeed(db: TestDatabase["db"]): Promise<void> {
     dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
     ...RATING_REMINDER_COLUMNS_DEFAULT,
   });
+  // 마이그레이션 B 뒤처럼 모든 줄을 그 계정의 것으로 두고 전환 뒤 모드로 둔다 (B3-09)
+  for (const table of [
+    settings,
+    ingredients,
+    recipes,
+    weeklyPlans,
+    rememberedMeals,
+    recipeIdempotencyKeys,
+  ]) {
+    await db.update(table).set({ userId: owner });
+  }
+  await db.update(appState).set({ multiUserSince: new Date() });
 }
 
 export type RouteTestDatabase = {
   /** 테스트 DB. 시작 상태를 만들거나 data/ 함수로 직접 비교할 때 쓴다. */
   readonly db: TestDatabase["db"];
-  /** 메뉴 이름으로 적은 한 주를 규칙 검사 없이 넣는다 (db/testing/insert-week-plan.ts). */
+  /** 요청이 저절로 싣는 세션의 계정 (승인됨). 시드는 이 계정의 것이다. data/ 함수를 직접 부를 때 첫 인자로 넘긴다. */
+  readonly userId: UserId;
+  /** 승인된 계정을 하나 더 만든다 (두 사용자 섞임 검사). 데이터는 없다. 요청에 그 cookie를 넘기면 그 사람으로 부른다. */
+  signUpApprovedUser(email: string): Promise<RouteTestUser>;
+  /**
+   * test.userId의 재료·레시피를 그 사용자의 것으로 복사한다 (db/testing/test-owner.ts의 copyRecipesToUser).
+   * 재료 이름은 C 전이라 끝에 suffix가 붙는다. 원래 레시피 id → 복사본 id 대응표를 돌려준다.
+   */
+  copyRecipesTo(userId: UserId, suffix: string): Promise<Map<number, number>>;
+  /** 메뉴 이름으로 적은 한 주를 규칙 검사 없이 넣는다 (db/testing/insert-week-plan.ts). userId를 생략하면 test.userId의 식단이다. */
   insertWeekPlan(spec: WeekPlanSpec): Promise<void>;
   /** 그 슬롯에서 그 이름인 레시피의 id. 없으면 던진다. */
   recipeId(slot: Slot, name: string): Promise<number>;
@@ -92,18 +183,29 @@ export function setUpRouteTestDatabase(options: {
   today: string;
 }): RouteTestDatabase {
   let test: TestDatabase | undefined;
+  let owner: RouteTestUser | undefined;
   const current = (): TestDatabase => {
     if (test === undefined) throw new Error("테스트 DB가 아직 없다");
     return test;
   };
+  const currentOwner = (): RouteTestUser => {
+    if (owner === undefined) throw new Error("테스트 계정이 아직 없다");
+    return owner;
+  };
 
   beforeAll(async () => {
     test = await createSeededDatabase();
+    connectAppDb(test.db);
+    stubAuthEnv();
+    owner = await signUpApproved(test.db, "route-test-owner@example.com");
+    vi.unstubAllEnvs();
   }, MIGRATED_DATABASE_TIMEOUT_MS);
 
   beforeEach(async () => {
-    await resetToSeed(current().db);
+    await resetToSeed(current().db, currentOwner().userId);
     connectAppDb(current().db);
+    stubAuthEnv();
+    setRouteTestSessionCookie(currentOwner().cookie);
     vi.stubEnv("VERCEL", undefined);
     vi.stubEnv("VERCEL_ENV", undefined);
     vi.stubEnv("VERCEL_URL", undefined);
@@ -116,6 +218,7 @@ export function setUpRouteTestDatabase(options: {
   });
 
   afterAll(async () => {
+    setRouteTestSessionCookie(null);
     connectAppDb(undefined);
     await test?.close();
   });
@@ -124,7 +227,20 @@ export function setUpRouteTestDatabase(options: {
     get db() {
       return current().db;
     },
-    insertWeekPlan: (spec) => insertWeekPlan(current().db, spec),
+    get userId() {
+      return currentOwner().userId;
+    },
+    signUpApprovedUser: (email) => {
+      stubAuthEnv();
+      return signUpApproved(current().db, email);
+    },
+    copyRecipesTo: (userId, suffix) =>
+      copyRecipesToUser(current().db, currentOwner().userId, userId, suffix),
+    insertWeekPlan: (spec) =>
+      insertWeekPlan(current().db, {
+        ...spec,
+        userId: spec.userId ?? currentOwner().userId,
+      }),
     recipeId: async (slot, name) => {
       const { groups } = await getRecipeListView(current().db);
       const found = groups

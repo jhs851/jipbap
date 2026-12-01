@@ -12,6 +12,7 @@ import {
 } from "vitest";
 import { ingredients, recipes, settings } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import { RECIPE_STEPS_MAX_LENGTH } from "../../domain/recipe-input.ts";
 import type { AskRecipeDraftModel } from "../ai/recipe-draft-model.ts";
@@ -332,7 +333,7 @@ describe("B2-22 4·5·6·11·12번", () => {
 
   it("5·6번: 초안을 그대로 레시피 추가(B2-07)로 저장하면 일반 레시피로 저장되고 활성이며, 추정 표시가 없다", async () => {
     const { draft } = await draftOf(DAKGALBI);
-    const saved = await addRecipe(draft.input, test.db);
+    const saved = await addRecipe(TEST_OWNER, draft.input, test.db);
     onTestFinished(async () => {
       // 다른 테스트가 새 재료(닭다리살)를 기존 재료로 보지 않게 지운다
       await test.db.delete(recipes).where(eq(recipes.name, "닭갈비 + 밥"));

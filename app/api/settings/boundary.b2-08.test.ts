@@ -101,7 +101,7 @@ describe("B2-08 5번: 치팅 칸을 외식으로 표시해 둔 칸으로 옮긴�
     await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
     await saveCheat("wed", "dinner");
 
-    const result = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+    const result = await regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
       today: TODAY,
       seed: 7,
     });

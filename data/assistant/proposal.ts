@@ -23,6 +23,7 @@ import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import { recipes } from "../../db/schema.ts";
+import type { UserId } from "../../domain/account.ts";
 import type {
   AssistantActionOutcome,
   AssistantActionPreview,
@@ -92,6 +93,8 @@ export type CreateAssistantProposalDeps = {
   fetchOptions?: FetchPageOptions;
   /** 생략하면 앱의 DB. 테스트는 메모리 DB를 넘긴다. */
   db?: Database;
+  /** 요청의 주인 (v3 B3-09, 앱용 API의 입구 검사가 만든 값). */
+  userId: UserId;
   today: string;
   askModel: AskAssistantModel;
   /** 테스트에서 새로 짜기 시드를 고정할 때만. */
@@ -444,6 +447,7 @@ async function runToolLoop(
 ): Promise<Loop> {
   const context = await buildAssistantContext(
     {
+      userId: deps.userId,
       today: deps.today,
       viewedWeek: input.viewedWeek,
       selectedDay: input.selectedDay,
@@ -557,6 +561,7 @@ async function runToolLoop(
       }
       if (isAssistantReadTool(use.name)) {
         const read = await runAssistantReadTool(use.name, use.input, {
+          userId: deps.userId,
           today: deps.today,
           db: deps.db,
         });
@@ -605,7 +610,7 @@ async function runToolLoop(
       const others = accepted.filter((request) => targetKey(request) !== key);
       const previews = await previewAssistantActions(
         [...others, parsed.request],
-        { today: deps.today },
+        { today: deps.today, userId: deps.userId },
         deps.db,
       );
       const preview = previews.at(-1);
@@ -744,7 +749,8 @@ export async function createAssistantProposal(
   });
   for (const weekStart of exceptionWeeks) {
     if (rest.has(weekStart)) continue;
-    if ((await loadSavedWeek(deps.db, weekStart))?.status !== "draft") continue;
+    const saved = await loadSavedWeek(deps.db, deps.userId, weekStart);
+    if (saved?.status !== "draft") continue;
     rest.add(weekStart);
     requests.push({
       type: "regenerate_week",
@@ -762,7 +768,7 @@ export async function createAssistantProposal(
 
   const previews = await previewAssistantActions(
     ordered,
-    { today: deps.today },
+    { today: deps.today, userId: deps.userId },
     deps.db,
   );
   const lines: AssistantProposalLine[] = [];

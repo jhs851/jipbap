@@ -4,6 +4,7 @@ import { setUpRouteTestDatabase } from "../../../../data/testing/route-test-data
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-16 AI 잠금: 잠금 풀기와 상태. 실제 route.ts를 부른다 (docs/api-v2.md 7.1, 9장).
@@ -122,7 +123,7 @@ describe("B2-16 1번: 잠금 풀기", () => {
       new Request("http://localhost/api/ai-lock/unlock", {
         method: "POST",
         body: JSON.stringify({ code: CODE }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 

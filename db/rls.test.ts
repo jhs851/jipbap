@@ -128,8 +128,8 @@ describe("RLS를 켠 상태에서 테이블 소유 계정(서버)의 읽기·쓰
     await expect(
       db.transaction(async (tx) => {
         await tx.insert(weeklyPlans).values({ weekStart: "2026-11-30" });
-        // 같은 주를 한 번 더 넣어 일부러 실패시킨다.
-        await tx.insert(weeklyPlans).values({ weekStart: "2026-11-30" });
+        // 월요일이 아닌 주를 넣어 일부러 실패시킨다 (같은 주 두 번은 B3-09부터 주인이 없으면 실패하지 않는다).
+        await tx.insert(weeklyPlans).values({ weekStart: "2026-12-01" });
       }),
     ).rejects.toThrow();
 

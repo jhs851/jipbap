@@ -17,12 +17,12 @@ import { apiJson, rejectAtApiLayer } from "../../../_shared/api-json.ts";
 import { readJsonObjectBody } from "../../../_shared/json-body.ts";
 
 export function POST(request: Request): Promise<Response> {
-  return runAiApi(request, async () => {
+  return runAiApi(request, async (userId) => {
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const lines = readApplyLines(body.body.lines);
     if (lines === null) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
-    return apiJson(await applyAssistantActions(lines, { today }));
+    return apiJson(await applyAssistantActions(lines, { today, userId }));
   });
 }

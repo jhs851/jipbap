@@ -15,6 +15,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../_shared/testing/route-request.ts";
 
 // B2-23 재료별 쿠팡 상품 저장, B2-34 확장이 채울 수량. 실제 route.ts의 PUT·DELETE와 장보기 GET을 부른다 (docs/api-v2.md 5.1·5.5).
@@ -399,6 +400,7 @@ describe("B2-34: 채울 수량은 서버가 계산해 장보기에 담는다", (
     await save(pork, { url: PORK_URL, unitAmount: 500 });
     const before = await item("목살");
     await saveShoppingCheck(
+      test.userId,
       { weekStart: THIS_WEEK, ingredientId: pork, haveAtHome: true },
       test.db,
       { today: TODAY },
@@ -440,7 +442,7 @@ describe("API 층의 거절", () => {
     const plain = await PUT(
       new Request(`http://localhost${path(pork)}`, {
         method: "PUT",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
         body: JSON.stringify({ url: PORK_URL, unitAmount: 500 }),
       }),
       routeParams({ ingredientId: String(pork) }),

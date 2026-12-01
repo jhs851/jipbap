@@ -11,6 +11,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-08 앱용 API: 상시 재고 추가·해제(PUT /api/staples/{ingredientId}). 재료 id와 결과는 GET /api/staples로 읽는다.
@@ -181,7 +182,7 @@ describe("그 밖의 거절", () => {
       new Request("http://localhost/api/staples/1", {
         method: "PUT",
         body: JSON.stringify({ isStaple: true }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ ingredientId: "1" }),
     );

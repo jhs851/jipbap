@@ -21,6 +21,7 @@ import {
   recipeIngredients,
   recipes,
 } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import { IDEMPOTENCY_KEY_TTL_HOURS } from "../domain/idempotency-key.ts";
 import type { IngredientNutrition } from "../domain/ingredient-nutrition.ts";
 import {
@@ -195,6 +196,7 @@ export async function getRecipeEditView(
  */
 async function saveLines(
   tx: Database,
+  owner: UserId | null,
   recipeId: number,
   parsed: ParsedRecipe,
 ): Promise<void> {
@@ -208,6 +210,8 @@ async function saveLines(
       const [created] = await tx
         .insert(ingredients)
         .values({
+          // 새 재료의 주인 (B3-09: 식단·장보기가 주인으로 거르므로 새 재료는 만든 사람의 것이어야 보인다)
+          ...(owner === null ? {} : { userId: owner }),
           name: line.name,
           category: line.category,
           unit: line.unit,
@@ -246,12 +250,26 @@ async function saveLines(
   await tx.insert(recipeIngredients).values(links);
 }
 
+/** 레시피의 주인. 수정 때 새로 만드는 재료를 같은 사람의 것으로 둔다 (B3-09. 수정의 사용자 조건은 B3-10). */
+async function recipeOwner(
+  tx: Database,
+  recipeId: number,
+): Promise<UserId | null> {
+  const [row] = await tx
+    .select({ userId: recipes.userId })
+    .from(recipes)
+    .where(eq(recipes.id, recipeId));
+  return (row?.userId ?? null) as UserId | null;
+}
+
 /**
  * 레시피를 추가한다. 새 레시피는 활성이다 (B-18 1번).
  * 입력이 잘못되면 아무것도 저장하지 않고 항목별·재료 줄별 오류 코드를 돌려준다 (2·12번).
  * 재료 줄에서 새 재료를 만들거나(6번) 기존 재료의 쿠팡 검색어를 고칠 수 있다(7번).
+ * 새 레시피·새 재료·중복 방지 키는 userId의 것으로 저장한다 (B3-09에서 저장만 먼저 함. 읽기의 사용자 조건과 섞임 검사는 B3-10).
  */
 export async function addRecipe(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   options: { idempotencyKey?: string | null } = {},
@@ -307,6 +325,7 @@ export async function addRecipe(
     const [created] = await tx
       .insert(recipes)
       .values({
+        userId,
         name: recipe.name,
         slot: recipe.slot,
         mainProtein: recipe.mainProtein,
@@ -320,11 +339,11 @@ export async function addRecipe(
       })
       .returning({ id: recipes.id });
     if (created === undefined) throw new Error("레시피를 넣지 못했다");
-    await saveLines(tx, created.id, recipe);
+    await saveLines(tx, userId, created.id, recipe);
     if (key !== null) {
       await tx
         .insert(recipeIdempotencyKeys)
-        .values({ key, recipeId: created.id });
+        .values({ key, recipeId: created.id, userId });
     }
     // 목표 범위 밖이어도 저장한다. 경고만 함께 준다 (B-3, B2-40)
     return {
@@ -420,7 +439,7 @@ export async function updateRecipe(
         ...(changesCarbFat(recipe, stored) ? { carbFatEstimated: false } : {}),
       })
       .where(eq(recipes.id, recipeId));
-    await saveLines(tx, recipeId, recipe);
+    await saveLines(tx, await recipeOwner(tx, recipeId), recipeId, recipe);
     return {
       ok: true,
       recipeId,

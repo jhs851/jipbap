@@ -175,7 +175,7 @@ v1은 사용자가 한 명이라 `user_id`가 없다. v3에서 로그인을 붙�
 | `recipes` | 둔다 | 없음 (이름이 고유하지 않다) | 시드를 사용자마다 넣을지, 공용 레시피를 둘지 정해야 한다 (SPEC 9장 v3 "레시피 풀 공유"). 시드의 "이미 있나" 검사(끼니 + 이름)에 사용자를 더한다 |
 | `ingredients` | 둔다 | `ingredients_name_unique`: (`name`) → (`user_id`, `name`) | 상시 재고 여부(`is_staple`)와 쿠팡 검색어가 사용자마다 달라진다. 시드의 `on conflict (name)`도 (`user_id`, `name`)으로 바꾼다 |
 | `recipe_ingredients` | 두지 않는다 | 없음 | `recipes`를 거쳐 사용자가 정해진다. 레시피와 재료가 같은 사용자의 것인지는 `data/` 함수가 검사한다 |
-| `weekly_plans` | 둔다 | `weekly_plans_week_start_unique`: (`week_start`) → (`user_id`, `week_start`) | B-02 3번의 "같은 주에 식단 하나"가 "사용자마다 같은 주에 하나"가 된다 |
+| `weekly_plans` | 둔다 | `weekly_plans_week_start_unique`: (`week_start`) → `weekly_plans_user_week_start_unique` (`user_id`, `week_start`). C를 기다리지 않고 B3-09의 `0020_weekly_plans_per_user`로 했다 | B-02 3번의 "같은 주에 식단 하나"가 "사용자마다 같은 주에 하나"가 된다 |
 | `plan_items` | 두지 않는다 | 없음 | `weekly_plans`를 거쳐 사용자가 정해진다 |
 | `shopping_checks` | 두지 않는다 | 없음 | `weekly_plans`를 거쳐 사용자가 정해진다 |
 | `settings` | 둔다 | `settings_single_row_check`(`id = 1`)를 지우고, 키를 `id`에서 `user_id`로 바꾼다 | "한 줄뿐"이 "사용자마다 한 줄"이 된다. 가입할 때 기본값 한 줄을 넣는다 |

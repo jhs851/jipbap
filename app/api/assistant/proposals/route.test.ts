@@ -6,7 +6,10 @@ import {
   setUpRouteTestDatabase,
   type WeekDays,
 } from "../../../../data/testing/route-test-database.ts";
-import { jsonRequest } from "../../_shared/testing/route-request.ts";
+import {
+  jsonRequest,
+  withTestSession,
+} from "../../_shared/testing/route-request.ts";
 
 // B2-19 9번과 API 모양: 실제 route.ts의 POST를 부른다. AI 호출(askClaudeAssistant)은 가짜로 바꿔 끼운다 (실제 호출 없음).
 
@@ -131,10 +134,10 @@ describe("본문 검사 (docs/api-v2.md 10.7)", () => {
     const response = await POST(
       new Request("http://localhost/api/assistant/proposals", {
         method: "POST",
-        headers: {
+        headers: withTestSession({
           "Content-Type": "text/plain",
           Authorization: `Bearer ${unlockKeyOf(CODE)}`,
-        },
+        }),
         body: JSON.stringify(VALID),
       }),
     );

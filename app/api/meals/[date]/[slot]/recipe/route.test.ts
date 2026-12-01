@@ -13,6 +13,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-04 앱용 API: 끼니 교체. 실제 route.ts의 PUT을 부르고, 후보와 결과는 B2-02의 실제 route.ts(GET)로 읽는다.
@@ -297,7 +298,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/meals/${TUE}/lunch/recipe`, {
         method: "PUT",
         body: JSON.stringify({ recipeId: 1 }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ date: TUE, slot: "lunch" }),
     );

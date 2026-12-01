@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { PlanStatus } from "../domain/plan.ts";
 import type { Weekday } from "../domain/settings.ts";
 import type {
@@ -84,7 +85,9 @@ async function check(weekStart: string, name: string, haveAtHome = true) {
 }
 
 async function view(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListViewForApp(weekStart, test.db, { today: TODAY });
+  return getShoppingListViewForApp(TEST_OWNER, weekStart, test.db, {
+    today: TODAY,
+  });
 }
 
 function itemsOf(result: ShoppingListView): ShoppingItemView[] {

@@ -22,11 +22,11 @@ export function GET(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/shopping-list">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
-    const view = await getShoppingListViewForApp(weekStart, undefined, {
+    const view = await getShoppingListViewForApp(userId, weekStart, undefined, {
       today,
     });
     const body: ShoppingListSuccess = { ok: true, view };

@@ -945,7 +945,7 @@ GET /api/ai-lock/status  Authorization: Bearer <unlockKey>  → { ok: true, unlo
 | 파일 | 하는 일 |
 |---|---|
 | `app/api/cron/sunday-draft/route.ts` | `GET /api/cron/sunday-draft`. `/api/cron/wake-db`와 같은 `CRON_SECRET` 검사(`cron-auth.ts`). 틀리면 401이고 DB에 닿지 않는다. 결과를 JSON으로 돌려주고, 생성이 거절되거나 예외면 500(Vercel 로그에 실패로 보이게). 앱이 부르는 API가 아니다 |
-| `data/sunday-draft.ts` | `createSundayDraft(deps, db, overrides)`. 흐름은 아래 |
+| `data/sunday-draft.ts` | `createSundayDraft(deps, db, overrides)`. 흐름은 아래. (v3 B3-09에서 바꿈) 첫 인자에 사용자가 붙고(`createSundayDraft(userId, deps, …)`), 예약 작업은 `findSundayDraftUsers()`마다 부른다 — `docs/api-v3.md` 4.2 |
 | `domain/sunday-draft.ts` | `sundayDraftWeekOf(today)`(오늘이 속한 주의 다음 주 월요일), AI 판정의 모양 `DislikedRecipeJudge`, `excludeRecipes`(판정 결과로 풀에서 뺌), 빼지 못한 이유 `DISLIKED_NOT_EXCLUDED_REASONS` |
 
 흐름 (한 번 실행 = 다음 주 초안 하나):

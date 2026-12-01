@@ -63,7 +63,7 @@ const MARK: AssistantAction = {
 async function lineFor(action: AssistantAction) {
   const [preview] = await previewAssistantActions(
     [action],
-    { today: TODAY },
+    { userId: test.userId, today: TODAY },
     test.db,
   );
   if (preview?.basis == null) throw new Error("미리 보기가 거절됐다");
@@ -79,7 +79,9 @@ describe("B2-21 5번: 잠금은 검사하고 AI는 부르지 않는다", () => {
     );
 
     expect(response.status).toBe(403);
-    const view = await getWeekPlanView(NEXT_WEEK, test.db, { today: TODAY });
+    const view = await getWeekPlanView(test.userId, NEXT_WEEK, test.db, {
+      today: TODAY,
+    });
     expect(view.plan?.days[2]?.meals[2]?.kind).toBe("recipe");
   });
 
@@ -90,7 +92,9 @@ describe("B2-21 5번: 잠금은 검사하고 AI는 부르지 않는다", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, applied: 1 });
     expect(askModel).not.toHaveBeenCalled();
-    const view = await getWeekPlanView(NEXT_WEEK, test.db, { today: TODAY });
+    const view = await getWeekPlanView(test.userId, NEXT_WEEK, test.db, {
+      today: TODAY,
+    });
     expect(view.plan?.days[2]?.meals[2]?.kind).toBe("eat_out");
   });
 });

@@ -155,9 +155,14 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
     });
 
     const body = await read(THIS_WEEK);
-    const app = await getShoppingListViewForApp(THIS_WEEK, test.db, {
-      today: TODAY,
-    });
+    const app = await getShoppingListViewForApp(
+      test.userId,
+      THIS_WEEK,
+      test.db,
+      {
+        today: TODAY,
+      },
+    );
 
     expect(body).toEqual({ ok: true, view: JSON.parse(JSON.stringify(app)) });
   });

@@ -37,6 +37,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import { createTestDatabase } from "../../db/testing/test-database.ts";
+import { claimOwnerlessRows, TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { CreateAssistantProposalResult } from "../../domain/assistant-action.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import type { Weekday } from "../../domain/settings.ts";
@@ -735,6 +736,7 @@ async function runCase(model: ModelKey, item: Case): Promise<Check> {
   try {
     const db = test.db;
     await seedDatabase(db);
+    await claimOwnerlessRows(db);
     await saveDislikedIngredients({ text: SEED_DISLIKED_INGREDIENTS }, db);
     await item.setup?.(db);
     const text = item.text.replace(
@@ -745,6 +747,7 @@ async function runCase(model: ModelKey, item: Case): Promise<Check> {
       { text, viewedWeek: item.viewedWeek, selectedDay: null },
       {
         db,
+        userId: TEST_OWNER,
         today: item.today,
         askModel: assistantModel(model),
         askRecipeModel: recipeModel(model),

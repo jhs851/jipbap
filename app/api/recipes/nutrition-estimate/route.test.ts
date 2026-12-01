@@ -5,6 +5,7 @@ import type { RecipeFormIngredientsSuccess } from "../../../../domain/api-respon
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-27 재료로 계산 API. 실제 route.ts의 POST를 부른다 (docs/api-v2.md 7.1). 재료 id는 GET /api/ingredients로 찾는다.
@@ -122,7 +123,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
       new Request("http://localhost/api/recipes/nutrition-estimate", {
         method: "POST",
         body: "{}",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 

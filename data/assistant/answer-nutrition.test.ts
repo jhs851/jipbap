@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import { ingredients } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -42,7 +43,7 @@ async function read(ingredientName: string, amount: number | null = null) {
   const result = await runAssistantReadTool(
     "read_ingredient_nutrition",
     { ingredientName, amount },
-    { today: TODAY, db: test.db },
+    { userId: TEST_OWNER, today: TODAY, db: test.db },
   );
   if (!result.ok) throw new Error(result.reason);
   return result.data as {
@@ -196,7 +197,7 @@ describe("read_ingredient_nutrition (도구를 AI 없이 직접 부름)", () => 
       await runAssistantReadTool(
         "read_ingredient_nutrition",
         { ingredientName: "두부" },
-        { today: TODAY, db: test.db },
+        { userId: TEST_OWNER, today: TODAY, db: test.db },
       ),
     ).toEqual({ ok: false, reason: "invalid_input" });
   });
@@ -227,7 +228,7 @@ function scriptedModel(...turns: readonly (readonly Call[])[]) {
 async function ask(askModel: AskAssistantModel, text: string) {
   const result = await createAssistantProposal(
     { text, viewedWeek: "2026-11-30", selectedDay: null },
-    { db: test.db, today: TODAY, askModel },
+    { userId: TEST_OWNER, db: test.db, today: TODAY, askModel },
   );
   if (!result.ok || !("proposal" in result)) {
     throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);

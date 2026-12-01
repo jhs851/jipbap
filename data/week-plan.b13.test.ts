@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { Weekday } from "../domain/settings.ts";
 import { getSettings, saveSettings } from "./settings.ts";
@@ -60,14 +61,14 @@ afterAll(async () => {
 });
 
 async function view(weekStart: string, today = TODAY) {
-  return getWeekPlanView(weekStart, test.db, { today });
+  return getWeekPlanView(TEST_OWNER, weekStart, test.db, { today });
 }
 
 describe("B-13 1번: 생성 결과를 저장하고 다시 불러온다", () => {
   it("2026-11-30 주를 새로 짜서 저장한 뒤 불러오면 21칸이 저장 전의 생성 결과와 같고 status는 draft다", async () => {
     const expected = generateWeekPlan({
       weekStart: THIS_WEEK,
-      recipes: await loadRecipePool(test.db),
+      recipes: await loadRecipePool(test.db, TEST_OWNER),
       settings: await getSettings(test.db),
       fixedMeals: [],
       boundary: { previousSundayMenuNames: [], nextMondayMenuNames: [] },
@@ -75,7 +76,7 @@ describe("B-13 1번: 생성 결과를 저장하고 다시 불러온다", () => {
     });
     if (!expected.ok) throw new Error("생성돼야 한다");
 
-    const result = await regenerateWeekPlan(THIS_WEEK, test.db, {
+    const result = await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
       ...at,
       seed: 42,
     });
@@ -88,7 +89,10 @@ describe("B-13 1번: 생성 결과를 저장하고 다시 불러온다", () => {
   });
 
   it("불러온 식단은 월~일 7일이고 하루는 점심, 간식, 저녁 순서다", async () => {
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 1 });
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 1,
+    });
     const loaded = await view(THIS_WEEK);
 
     expect(loaded.plan?.days.map((day) => day.weekday)).toEqual([
@@ -127,10 +131,13 @@ describe("B-13 1번: 생성 결과를 저장하고 다시 불러온다", () => {
 
 describe("B-13 3번: 초안이 있는 주를 새로 짜면 새 결과로 바뀐다", () => {
   it("그 주 식단은 하나뿐이고 메뉴가 새 결과로 바뀐다", async () => {
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 1 });
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 1,
+    });
     const before = cellsOf(await view(THIS_WEEK));
 
-    const result = await regenerateWeekPlan(THIS_WEEK, test.db, {
+    const result = await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
       ...at,
       seed: 2,
     });
@@ -154,7 +161,7 @@ describe("B-13 3번: 초안이 있는 주를 새로 짜면 새 결과로 바뀐�
     });
 
     for (const seed of [1, 2, 3, 4, 5]) {
-      const result = await regenerateWeekPlan(THIS_WEEK, test.db, {
+      const result = await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
         ...at,
         seed,
       });
@@ -176,7 +183,9 @@ describe("B-13 4번: 확정", () => {
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: DAYS });
     const before = cellsOf(await view(THIS_WEEK));
 
-    expect(await confirmWeekPlan(THIS_WEEK, test.db, at)).toEqual({ ok: true });
+    expect(await confirmWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at)).toEqual({
+      ok: true,
+    });
 
     const after = await view(THIS_WEEK);
     expect(after.plan?.status).toBe("confirmed");
@@ -189,12 +198,14 @@ describe("B-13 4번: 확정", () => {
       status: "confirmed",
       days: DAYS,
     });
-    expect(await confirmWeekPlan(THIS_WEEK, test.db, at)).toEqual({ ok: true });
+    expect(await confirmWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at)).toEqual({
+      ok: true,
+    });
     expect((await view(THIS_WEEK)).plan?.status).toBe("confirmed");
   });
 
   it("식단이 없는 주는 확정할 수 없다", async () => {
-    expect(await confirmWeekPlan(THIS_WEEK, test.db, at)).toEqual({
+    expect(await confirmWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at)).toEqual({
       ok: false,
       reason: "no_plan",
     });
@@ -210,7 +221,7 @@ describe("B-13 5번: 확정된 식단은 새로 짤 수 없다 (Q6)", () => {
     });
     const before = await view(THIS_WEEK);
 
-    const result = await regenerateWeekPlan(THIS_WEEK, test.db, {
+    const result = await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
       ...at,
       seed: 7,
     });
@@ -234,14 +245,14 @@ describe("B-13 6번: 앞 주 일요일과 뒤 주 월요일의 저장된 칸을 
   });
 
   it("경계의 점심·저녁 메뉴 이름을 읽는다. 간식과 치팅은 들어 있지 않다", async () => {
-    expect(await loadWeekBoundary(test.db, THIS_WEEK)).toEqual({
+    expect(await loadWeekBoundary(test.db, TEST_OWNER, THIS_WEEK)).toEqual({
       previousSundayMenuNames: ["돼지 목살 구이 + 밥"],
       nextMondayMenuNames: ["소고기 등심 + 밥", "연어 구이 + 밥"],
     });
   });
 
   it("앞뒤 주의 식단이 없으면 빈 배열이다", async () => {
-    expect(await loadWeekBoundary(test.db, "2027-01-04")).toEqual({
+    expect(await loadWeekBoundary(test.db, TEST_OWNER, "2027-01-04")).toEqual({
       previousSundayMenuNames: [],
       nextMondayMenuNames: [],
     });
@@ -251,7 +262,7 @@ describe("B-13 6번: 앞 주 일요일과 뒤 주 월요일의 저장된 칸을 
     let sawDifferentPlans = false;
     let first: unknown = null;
     for (let seed = 1; seed <= 30; seed++) {
-      const result = await regenerateWeekPlan(THIS_WEEK, test.db, {
+      const result = await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
         ...at,
         seed,
       });
@@ -274,8 +285,14 @@ describe("B-13 6번: 앞 주 일요일과 뒤 주 월요일의 저장된 칸을 
 describe("B-13 7번: 주마다 따로 저장되고 따로 불러온다 (Q7)", () => {
   it("세 주를 각각 불러오면 각 주의 21칸이 오고, 한 주를 바꿔도 다른 두 주는 바뀌지 않는다", async () => {
     await insertWeekPlan(test.db, { weekStart: LAST_WEEK, days: DAYS });
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 3 });
-    await regenerateWeekPlan(NEXT_WEEK, test.db, { ...at, seed: 4 });
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 3,
+    });
+    await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+      ...at,
+      seed: 4,
+    });
 
     const before = {
       last: await view(LAST_WEEK),
@@ -293,7 +310,10 @@ describe("B-13 7번: 주마다 따로 저장되고 따로 불러온다 (Q7)", ()
       expect(loaded.weekStart).toBe(weekStart);
     }
 
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 99 });
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 99,
+    });
 
     expect(cellsOf(await view(THIS_WEEK))).not.toEqual(cellsOf(before.current));
     expect(cellsOf(await view(LAST_WEEK))).toEqual(cellsOf(before.last));
@@ -318,7 +338,7 @@ describe("B-13 8번: 저장된 적 없는 주는 오류가 아니라 식단 없�
 
 describe("B-13 9번: 과거 주에는 저장도 확정도 할 수 없다 (N1)", () => {
   it("오늘이 2026-12-02일 때 2026-11-23 주를 새로 짜려 하면 거절되고 이유가 온다. 식단은 생기지 않는다", async () => {
-    const result = await regenerateWeekPlan(LAST_WEEK, test.db, {
+    const result = await regenerateWeekPlan(TEST_OWNER, LAST_WEEK, test.db, {
       ...at,
       seed: 1,
     });
@@ -331,9 +351,12 @@ describe("B-13 9번: 과거 주에는 저장도 확정도 할 수 없다 (N1)", 
     const before = await view(LAST_WEEK);
 
     expect(
-      await regenerateWeekPlan(LAST_WEEK, test.db, { ...at, seed: 1 }),
+      await regenerateWeekPlan(TEST_OWNER, LAST_WEEK, test.db, {
+        ...at,
+        seed: 1,
+      }),
     ).toEqual({ ok: false, reason: "past_week" });
-    expect(await confirmWeekPlan(LAST_WEEK, test.db, at)).toEqual({
+    expect(await confirmWeekPlan(TEST_OWNER, LAST_WEEK, test.db, at)).toEqual({
       ok: false,
       reason: "past_week",
     });
@@ -343,11 +366,16 @@ describe("B-13 9번: 과거 주에는 저장도 확정도 할 수 없다 (N1)", 
 
   it("일요일(2026-12-06)에는 그 주가 아직 이번 주라 저장되고, 다음 날(2026-12-07)에는 과거 주라 거절된다", async () => {
     expect(
-      (await regenerateWeekPlan(THIS_WEEK, test.db, { today: "2026-12-06" }))
-        .ok,
+      (
+        await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+          today: "2026-12-06",
+        })
+      ).ok,
     ).toBe(true);
     expect(
-      await regenerateWeekPlan(THIS_WEEK, test.db, { today: "2026-12-07" }),
+      await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+        today: "2026-12-07",
+      }),
     ).toEqual({ ok: false, reason: "past_week" });
   });
 });
@@ -355,7 +383,12 @@ describe("B-13 9번: 과거 주에는 저장도 확정도 할 수 없다 (N1)", 
 describe("B-13 10번: 이번 주와 미래 주에는 저장된다 (N3)", () => {
   it("오늘이 2026-12-02일 때 2026-11-30, 2026-12-07, 2027-01-04 주를 새로 짜면 저장된다", async () => {
     for (const weekStart of [THIS_WEEK, NEXT_WEEK, "2027-01-04"]) {
-      const result = await regenerateWeekPlan(weekStart, test.db, at);
+      const result = await regenerateWeekPlan(
+        TEST_OWNER,
+        weekStart,
+        test.db,
+        at,
+      );
       expect(result.ok, weekStart).toBe(true);
       expect(cellsOf(await view(weekStart))).toHaveLength(21);
     }
@@ -364,7 +397,7 @@ describe("B-13 10번: 이번 주와 미래 주에는 저장된다 (N3)", () => {
   it("난수 시드를 넘기지 않으면 매번 새로 뽑는다 (여러 번 짜면 다른 식단이 나온다)", async () => {
     const menus = new Set<string>();
     for (let count = 0; count < 5; count++) {
-      await regenerateWeekPlan(THIS_WEEK, test.db, at);
+      await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at);
       menus.add(JSON.stringify(menuOf(await view(THIS_WEEK))));
     }
     expect(menus.size).toBeGreaterThan(1);
@@ -379,14 +412,18 @@ describe("B-13 10번: 이번 주와 미래 주에는 저장된다 (N3)", () => {
       undefined,
       20261130,
     ]) {
-      expect(await regenerateWeekPlan(weekStart, test.db, at)).toEqual({
+      expect(
+        await regenerateWeekPlan(TEST_OWNER, weekStart, test.db, at),
+      ).toEqual({
         ok: false,
         reason: "invalid_input",
       });
-      expect(await confirmWeekPlan(weekStart, test.db, at)).toEqual({
-        ok: false,
-        reason: "invalid_input",
-      });
+      expect(await confirmWeekPlan(TEST_OWNER, weekStart, test.db, at)).toEqual(
+        {
+          ok: false,
+          reason: "invalid_input",
+        },
+      );
     }
     expect(await test.db.select().from(weeklyPlans)).toHaveLength(0);
   });
@@ -466,7 +503,10 @@ describe("B-13 13번: 새로 짠 결과에 기준을 맞추지 못한 날의 수
   it("기본 설정과 시드 풀이면 0이다", async () => {
     for (const seed of [1, 2, 3]) {
       expect(
-        await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed }),
+        await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+          ...at,
+          seed,
+        }),
       ).toEqual({ ok: true, missedDayCount: 0 });
     }
   });
@@ -482,7 +522,10 @@ describe("B-13 13번: 새로 짠 결과에 기준을 맞추지 못한 날의 수
       test.db,
     );
     expect(
-      await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 1 }),
+      await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+        ...at,
+        seed: 1,
+      }),
     ).toEqual({ ok: true, missedDayCount: 6 });
 
     const statuses = (await view(THIS_WEEK)).plan?.days.map(
@@ -509,7 +552,9 @@ describe("B-13: 레시피가 모자라 만들 수 없으면 사유와 함께 거
       .set({ isActive: false })
       .where(and(eq(recipes.slot, "lunch"), ne(recipes.name, "제육볶음 + 밥")));
 
-    expect(await regenerateWeekPlan(THIS_WEEK, test.db, at)).toEqual({
+    expect(
+      await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at),
+    ).toEqual({
       ok: false,
       reason: "lunch_recipes_too_few",
     });
@@ -519,7 +564,10 @@ describe("B-13: 레시피가 모자라 만들 수 없으면 사유와 함께 거
 
 describe("B-05 6번: 설정을 저장한 뒤 다시 불러온 21칸이 같다 (Q11)", () => {
   it("설정 네 항목을 모두 바꿔도 불러온 식단의 21칸과 상태가 그대로다", async () => {
-    await regenerateWeekPlan(THIS_WEEK, test.db, { ...at, seed: 5 });
+    await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, {
+      ...at,
+      seed: 5,
+    });
     const before = await view(THIS_WEEK);
 
     const saved = await saveSettings(

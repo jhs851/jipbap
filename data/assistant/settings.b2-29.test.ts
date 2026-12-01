@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ingredients, recipes } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   type AssistantProposal,
   isResolvedAction,
@@ -49,6 +50,7 @@ afterAll(async () => {
 });
 
 const context = (): AssistantToolContext => ({
+  userId: TEST_OWNER,
   today: TODAY,
   pending: [],
   db: test.db,
@@ -479,7 +481,7 @@ function model(...turns: readonly (readonly Call[])[]): AskAssistantModel {
 async function propose(...calls: Call[]): Promise<AssistantProposal> {
   const result = await createAssistantProposal(
     { text: "문장", viewedWeek: "2026-11-30", selectedDay: null },
-    { db: test.db, today: TODAY, askModel: model(calls) },
+    { userId: TEST_OWNER, db: test.db, today: TODAY, askModel: model(calls) },
   );
   if (!result.ok || !("proposal" in result)) {
     throw new Error(result.ok ? "레시피 초안이 왔다" : result.reason);
@@ -529,7 +531,11 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       return { action, basis };
     });
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: true,
       applied: 2,
@@ -541,7 +547,11 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       return { action, basis };
     });
     expect(
-      await applyAssistantActions(cheatLines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        cheatLines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toMatchObject({ ok: true });
 
     expect(await getSettings(test.db)).toEqual({
@@ -577,7 +587,11 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
     );
 
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: false,
       reason: "rejected",
@@ -730,7 +744,11 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
     });
     expect(lines).toHaveLength(1);
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({ ok: true, applied: 1 });
     const view = await getSettingsView(test.db);
     expect(view.ratingReminders).toEqual({
@@ -767,7 +785,11 @@ describe("B2-29 4번 (Q39 B): 평가 요청 알림 (B2-35의 값)", () => {
       test.db,
     );
     expect(
-      await applyAssistantActions(lines, { today: TODAY }, test.db),
+      await applyAssistantActions(
+        lines,
+        { userId: TEST_OWNER, today: TODAY },
+        test.db,
+      ),
     ).toEqual({
       ok: false,
       reason: "rejected",

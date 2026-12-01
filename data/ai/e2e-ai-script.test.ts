@@ -8,6 +8,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { createAssistantProposal } from "../assistant/proposal.ts";
 import {
@@ -105,7 +106,13 @@ describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초�
     if (models === null) throw new Error("켜져야 한다");
     return createAssistantProposal(
       { text, viewedWeek: "2026-12-07", selectedDay: null },
-      { db: test.db, today: "2026-12-06", seed: () => 7, ...models },
+      {
+        userId: TEST_OWNER,
+        db: test.db,
+        today: "2026-12-06",
+        seed: () => 7,
+        ...models,
+      },
     );
   }
 

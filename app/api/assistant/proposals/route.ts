@@ -34,13 +34,15 @@ function readInput(body: Record<string, unknown>) {
 }
 
 export function POST(request: Request): Promise<Response> {
-  return runAiApi(request, async () => {
+  return runAiApi(request, async (userId) => {
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const input = readInput(body.body);
     if (input === null) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
     const models = e2eAiModels() ?? { askModel: askClaudeAssistant };
-    return apiJson(await createAssistantProposal(input, { today, ...models }));
+    return apiJson(
+      await createAssistantProposal(input, { userId, today, ...models }),
+    );
   });
 }

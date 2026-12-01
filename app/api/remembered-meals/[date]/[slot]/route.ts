@@ -14,9 +14,9 @@ export function DELETE(
   request: Request,
   ctx: RouteContext<"/api/remembered-meals/[date]/[slot]">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const meal = readMealPath(await ctx.params);
     if (meal === null) return rejectAtApiLayer("invalid_input");
-    return apiJson(await forgetRememberedMeal(meal));
+    return apiJson(await forgetRememberedMeal(userId, meal));
   });
 }

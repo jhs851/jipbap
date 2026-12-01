@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { MealRef } from "../domain/plan.ts";
 import type { Weekday } from "../domain/settings.ts";
 import { findSwapCandidates } from "../domain/swap-candidates.ts";
@@ -86,11 +87,11 @@ async function givenWeek(
 }
 
 async function view(weekStart = THIS_WEEK): Promise<WeekPlanView> {
-  return getWeekPlanView(weekStart, test.db, at);
+  return getWeekPlanView(TEST_OWNER, weekStart, test.db, at);
 }
 
 async function recipeId(slot: string, name: string): Promise<number> {
-  const pool = await loadRecipePool(test.db);
+  const pool = await loadRecipePool(test.db, TEST_OWNER);
   const found = pool.find(
     (recipe) => recipe.slot === slot && recipe.name === name,
   );
@@ -126,6 +127,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
     expect(candidateNames(await view(), target)).toContain("소고기 등심 + 밥");
 
     const result = await saveMealSwap(
+      TEST_OWNER,
       { ...target, recipeId: await recipeId("lunch", "소고기 등심 + 밥") },
       test.db,
       at,
@@ -160,6 +162,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
     ).toMatchObject({ from: { name: EGG_1 }, to: { name: BANANA_2 } });
 
     const result = await saveMealSwap(
+      TEST_OWNER,
       { ...target, recipeId: tofu },
       test.db,
       at,
@@ -212,6 +215,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
     try {
       await expect(
         saveMealSwap(
+          TEST_OWNER,
           {
             date: TUE,
             slot: "lunch",
@@ -231,6 +235,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
 
     // 장치를 걷어낸 뒤에는 같은 교체가 둘 다 저장된다.
     const result = await saveMealSwap(
+      TEST_OWNER,
       {
         date: TUE,
         slot: "lunch",
@@ -259,7 +264,12 @@ describe("B-14 2번: 후보 목록에 없는 레시피는 거절된다", () => {
       99999,
     ]) {
       expect(
-        await saveMealSwap({ ...target, recipeId: id }, test.db, at),
+        await saveMealSwap(
+          TEST_OWNER,
+          { ...target, recipeId: id },
+          test.db,
+          at,
+        ),
       ).toEqual({ ok: false, reason: "not_a_candidate" });
     }
     expect(await view()).toEqual(before);
@@ -275,26 +285,33 @@ describe("B-14 2번: 후보 목록에 없는 레시피는 거절된다", () => {
       { date: TUE, slot: "lunch", recipeId: "1" },
       { date: TUE, slot: "lunch" },
     ]) {
-      expect(await saveMealSwap(input, test.db, at)).toEqual({
+      expect(await saveMealSwap(TEST_OWNER, input, test.db, at)).toEqual({
         ok: false,
         reason: "invalid_input",
       });
     }
     expect(
       await saveMealOut(
+        TEST_OWNER,
         { date: TUE, slot: "lunch", kind: "cheat" },
         test.db,
         at,
       ),
     ).toEqual({ ok: false, reason: "invalid_input" });
     expect(
-      await releaseMealOut({ date: "2026-13-45", slot: "lunch" }, test.db, at),
+      await releaseMealOut(
+        TEST_OWNER,
+        { date: "2026-13-45", slot: "lunch" },
+        test.db,
+        at,
+      ),
     ).toEqual({ ok: false, reason: "invalid_input" });
   });
 
   it("식단이 없는 주의 칸은 거절된다", async () => {
     expect(
       await saveMealOut(
+        TEST_OWNER,
         { date: TUE, slot: "lunch", kind: "skip" },
         test.db,
         at,
@@ -310,6 +327,7 @@ describe("B-14 3번 [규칙 7]: 외식으로 표시하면 그 칸만 비워진�
     expect(menuOf(await view())[`${WED} dinner`]).toBe("연어 구이 + 밥");
 
     const result = await saveMealOut(
+      TEST_OWNER,
       { date: WED, slot: "dinner", kind: "eat_out" },
       test.db,
       at,
@@ -328,7 +346,12 @@ describe("B-14 3번 [규칙 7]: 외식으로 표시하면 그 칸만 비워진�
 
   it("스킵도 같다", async () => {
     await givenWeek();
-    await saveMealOut({ date: WED, slot: "snack", kind: "skip" }, test.db, at);
+    await saveMealOut(
+      TEST_OWNER,
+      { date: WED, slot: "snack", kind: "skip" },
+      test.db,
+      at,
+    );
     expect(mealOf(await view(), { date: WED, slot: "snack" })).toMatchObject({
       kind: "skip",
       recipe: null,
@@ -341,12 +364,12 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
   it("외식으로 표시한 수요일 저녁을 해제하면 저녁 레시피가 들어가고, 이웃한 날과 이름이 겹치지 않고, 점심과 주 단백질이 다르고, 그 날이 기준 충족이다", async () => {
     await givenWeek();
     const target = { date: WED, slot: "dinner" } as const;
-    await saveMealOut({ ...target, kind: "eat_out" }, test.db, at);
+    await saveMealOut(TEST_OWNER, { ...target, kind: "eat_out" }, test.db, at);
 
-    const result = await releaseMealOut(target, test.db, at);
+    const result = await releaseMealOut(TEST_OWNER, target, test.db, at);
 
     if (!result.ok) throw new Error(`해제돼야 한다: ${result.reason}`);
-    const pool = await loadRecipePool(test.db);
+    const pool = await loadRecipePool(test.db, TEST_OWNER);
     const filled = pool.find((recipe) => recipe.id === result.recipe.id);
     const menu = menuOf(await view());
     expect(filled?.slot).toBe("dinner");
@@ -372,7 +395,7 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
   it("지키는 레시피가 없으면 해제가 거절되고 이유가 온다. 칸은 외식 그대로다", async () => {
     await givenWeek();
     const target = { date: WED, slot: "dinner" } as const;
-    await saveMealOut({ ...target, kind: "eat_out" }, test.db, at);
+    await saveMealOut(TEST_OWNER, { ...target, kind: "eat_out" }, test.db, at);
     // 저녁 풀에 돼지 목살 구이만 남긴다. 수요일 점심 제육볶음과 주 단백질(돼지)이 겹친다.
     await test.db
       .update(recipes)
@@ -385,7 +408,7 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
       );
     const before = await view();
 
-    const result = await releaseMealOut(target, test.db, at);
+    const result = await releaseMealOut(TEST_OWNER, target, test.db, at);
 
     expect(result).toEqual({ ok: false, reason: "no_recipe_fits" });
     expect(await view()).toEqual(before);
@@ -395,7 +418,12 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
   it("외식·스킵이 아닌 칸은 해제할 수 없다", async () => {
     await givenWeek();
     expect(
-      await releaseMealOut({ date: WED, slot: "dinner" }, test.db, at),
+      await releaseMealOut(
+        TEST_OWNER,
+        { date: WED, slot: "dinner" },
+        test.db,
+        at,
+      ),
     ).toEqual({ ok: false, reason: "not_marked_out" });
   });
 
@@ -403,6 +431,7 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
     await givenWeek({ wed: ["제육볶음 + 밥", BANANA_2, "skip"] });
     expect(
       await saveMealSwap(
+        TEST_OWNER,
         {
           date: WED,
           slot: "dinner",
@@ -424,18 +453,21 @@ describe("B-14 5번: 치팅 칸은 바꿀 수 없다", () => {
 
     expect(
       await saveMealSwap(
+        TEST_OWNER,
         { ...cheat, recipeId: await recipeId("lunch", "제육볶음 + 밥") },
         test.db,
         at,
       ),
     ).toEqual(refused);
     expect(
-      await saveMealOut({ ...cheat, kind: "eat_out" }, test.db, at),
+      await saveMealOut(TEST_OWNER, { ...cheat, kind: "eat_out" }, test.db, at),
     ).toEqual(refused);
-    expect(await saveMealOut({ ...cheat, kind: "skip" }, test.db, at)).toEqual(
+    expect(
+      await saveMealOut(TEST_OWNER, { ...cheat, kind: "skip" }, test.db, at),
+    ).toEqual(refused);
+    expect(await releaseMealOut(TEST_OWNER, cheat, test.db, at)).toEqual(
       refused,
     );
-    expect(await releaseMealOut(cheat, test.db, at)).toEqual(refused);
     expect(await view()).toEqual(before);
   });
 });
@@ -445,6 +477,7 @@ describe("B-14 6번: 확정된 식단도 바꿀 수 있고 확정 상태는 그�
     await givenWeek({}, { status: "confirmed" });
 
     const swapped = await saveMealSwap(
+      TEST_OWNER,
       {
         date: TUE,
         slot: "lunch",
@@ -457,6 +490,7 @@ describe("B-14 6번: 확정된 식단도 바꿀 수 있고 확정 상태는 그�
     expect((await view()).plan?.status).toBe("confirmed");
 
     const marked = await saveMealOut(
+      TEST_OWNER,
       { date: WED, slot: "dinner", kind: "eat_out" },
       test.db,
       at,
@@ -468,6 +502,7 @@ describe("B-14 6번: 확정된 식단도 바꿀 수 있고 확정 상태는 그�
     expect(menuOf(afterMark)[`${WED} dinner`]).toBe("eat_out");
 
     const released = await releaseMealOut(
+      TEST_OWNER,
       { date: WED, slot: "dinner" },
       test.db,
       at,
@@ -488,6 +523,7 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
 
     expect(
       await saveMealSwap(
+        TEST_OWNER,
         {
           date: "2026-11-24",
           slot: "lunch",
@@ -500,6 +536,7 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
     for (const kind of ["eat_out", "skip"]) {
       expect(
         await saveMealOut(
+          TEST_OWNER,
           { date: "2026-11-24", slot: "dinner", kind },
           test.db,
           at,
@@ -507,7 +544,12 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
       ).toEqual(refused);
     }
     expect(
-      await releaseMealOut({ date: "2026-11-25", slot: "dinner" }, test.db, at),
+      await releaseMealOut(
+        TEST_OWNER,
+        { date: "2026-11-25", slot: "dinner" },
+        test.db,
+        at,
+      ),
     ).toEqual(refused);
     expect(await view(LAST_WEEK)).toEqual(before);
   });
@@ -527,6 +569,7 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
     expect(names.length).toBeGreaterThan(0);
 
     const swapped = await saveMealSwap(
+      TEST_OWNER,
       {
         date: MON,
         slot: "lunch",
@@ -538,6 +581,7 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
     expect(swapped.ok).toBe(true);
     expect(
       await saveMealOut(
+        TEST_OWNER,
         { date: MON, slot: "dinner", kind: "eat_out" },
         test.db,
         at,
@@ -552,9 +596,9 @@ describe("B-14 7번: 과거 주는 바꿀 수 없고, 이번 주의 지난 날�
 
 describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함께 온다 (R2)", () => {
   async function expectCandidatesMatchDomain(loaded: WeekPlanView) {
-    const saved = await loadSavedWeek(test.db, THIS_WEEK);
+    const saved = await loadSavedWeek(test.db, TEST_OWNER, THIS_WEEK);
     if (saved === null) throw new Error("식단이 있어야 한다");
-    const pool = await loadRecipePool(test.db);
+    const pool = await loadRecipePool(test.db, TEST_OWNER);
     let recipeCells = 0;
     for (const meal of loaded.plan?.days.flatMap((day) => day.meals) ?? []) {
       if (meal.kind !== "recipe") continue;
@@ -564,7 +608,7 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
         target: { date: meal.date, slot: meal.slot },
         recipes: pool,
         standard: await getSettings(test.db),
-        boundary: await loadWeekBoundary(test.db, THIS_WEEK),
+        boundary: await loadWeekBoundary(test.db, TEST_OWNER, THIS_WEEK),
       });
       if (!expected.ok)
         throw new Error("레시피 칸은 후보를 구할 수 있어야 한다");
@@ -650,6 +694,7 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
     );
 
     await saveMealSwap(
+      TEST_OWNER,
       { ...target, recipeId: await recipeId("lunch", "소고기 등심 + 밥") },
       test.db,
       at,
@@ -677,7 +722,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
     await saveSettings(HIGH_PROTEIN, test.db);
     await givenWeek({ wed: ["제육볶음 + 밥", BANANA_2, "eat_out"] });
 
-    const result = await releaseMealOut(target, test.db, at);
+    const result = await releaseMealOut(TEST_OWNER, target, test.db, at);
 
     // 수요일 점심 제육(돼지), 화요일 저녁 닭가슴살, 목요일 저녁 대구 구이, 목요일 점심 차돌박이.
     // 규칙 2·3을 지키는 저녁: 연어 구이(55 g), 새우 + 두부, 소고기 등심(65 g).
@@ -711,7 +756,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
         ),
       );
 
-    expect(await releaseMealOut(target, test.db, at)).toEqual({
+    expect(await releaseMealOut(TEST_OWNER, target, test.db, at)).toEqual({
       ok: false,
       reason: "no_recipe_fits",
     });
@@ -736,6 +781,7 @@ describe("B-14 12번 (Q5 변경): 기준 벗어남인 날에도 B-12 11번의 �
     expect(sirloin).toMatchObject({ staysMissed: true, snackChange: null });
 
     const result = await saveMealSwap(
+      TEST_OWNER,
       { ...target, recipeId: sirloin?.recipe.id },
       test.db,
       at,
@@ -759,6 +805,7 @@ describe("B-14 12번 (Q5 변경): 기준 벗어남인 날에도 B-12 11번의 �
       // 소고기 안심은 월요일 점심이라 수요일과 이웃하지 않는다. 규칙 2가 아니라 벗어난 정도 때문에 빠진다.
       expect(
         await saveMealSwap(
+          TEST_OWNER,
           { date: WED, slot: "lunch", recipeId: await recipeId("lunch", name) },
           test.db,
           at,

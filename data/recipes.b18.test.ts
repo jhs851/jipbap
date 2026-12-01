@@ -14,6 +14,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { claimOwnerlessRows, TEST_OWNER } from "../db/testing/test-owner.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { PlanStatus } from "../domain/plan.ts";
 import type {
@@ -78,6 +79,7 @@ beforeEach(async () => {
   await test.db.delete(recipes);
   await test.db.delete(ingredients);
   await seedDatabase(test.db);
+  await claimOwnerlessRows(test.db);
   await test.db.update(settings).set(SEED_SETTINGS);
 });
 
@@ -182,11 +184,11 @@ async function insert(weekStart: string, status: PlanStatus) {
 }
 
 async function planView(weekStart: string): Promise<WeekPlanView> {
-  return getWeekPlanView(weekStart, test.db, at);
+  return getWeekPlanView(TEST_OWNER, weekStart, test.db, at);
 }
 
 async function shoppingView(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListViewForApp(weekStart, test.db, at);
+  return getShoppingListViewForApp(TEST_OWNER, weekStart, test.db, at);
 }
 
 function shoppingItem(view: ShoppingListView, name: string) {
@@ -215,7 +217,7 @@ function candidateCellsWith(view: WeekPlanView, id: number): number {
 
 /** 같은 입력으로 시드 1~100의 식단을 만들어 그 레시피가 나온 식단 수를 센다 (생성 반복 검사). */
 async function generatedWeeksWith(id: number): Promise<number> {
-  const pool = await loadRecipePool(test.db);
+  const pool = await loadRecipePool(test.db, TEST_OWNER);
   const current = await getSettings(test.db);
   let count = 0;
   for (let seed = 1; seed <= 100; seed += 1) {
@@ -235,7 +237,7 @@ async function generatedWeeksWith(id: number): Promise<number> {
 
 describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료가 연결된다", () => {
   it("'테스트 닭다리'(저녁, 닭, 닭가슴살 200 g + 현미밥 1개, 700 kcal, 60 g)", async () => {
-    const result = await addRecipe(await drumstickInput(), test.db);
+    const result = await addRecipe(TEST_OWNER, await drumstickInput(), test.db);
     if (!result.ok) throw new Error(`저장돼야 한다: ${JSON.stringify(result)}`);
 
     const [row] = await test.db
@@ -257,7 +259,7 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
   });
 
   it("추가한 레시피는 목록의 저녁 묶음 맨 뒤에 나온다 (F-09 1번)", async () => {
-    await addRecipe(await drumstickInput(), test.db);
+    await addRecipe(TEST_OWNER, await drumstickInput(), test.db);
     const list = await getRecipeListView(test.db);
     const dinner = list.groups.find((group) => group.slot === "dinner");
     expect(dinner?.recipes.at(-1)?.name).toBe("테스트 닭다리");
@@ -266,6 +268,7 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
 
   it("폼에서 온 글자 값('700', '0.5', 선택 칸의 '12')도 받는다", async () => {
     const result = await addRecipe(
+      TEST_OWNER,
       {
         slot: "lunch",
         name: "  두부 덮밥  ",
@@ -297,6 +300,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
   it("이름·슬롯·주 단백질·칼로리·단백질이 비었고 재료가 0개", async () => {
     const before = await snapshot();
     const result = await addRecipe(
+      TEST_OWNER,
       {
         slot: "",
         name: " ",
@@ -327,7 +331,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
 
   it("점심·저녁인데 주 단백질이 비었음", async () => {
     const input = { ...(await drumstickInput()), mainProtein: "" };
-    const result = await addRecipe(input, test.db);
+    const result = await addRecipe(TEST_OWNER, input, test.db);
     expect(result).toMatchObject({
       ok: false,
       errors: [{ field: "mainProtein", code: "required" }],
@@ -336,6 +340,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
 
   it("간식은 주 단백질 없이 저장된다", async () => {
     const result = await addRecipe(
+      TEST_OWNER,
       {
         slot: "snack",
         name: "셰이크 1스쿱 + 사과",
@@ -354,7 +359,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
 
   it.each([0, -100, "0"])("칼로리 %s는 out_of_range", async (kcal) => {
     const input = { ...(await drumstickInput()), kcal };
-    expect(await addRecipe(input, test.db)).toMatchObject({
+    expect(await addRecipe(TEST_OWNER, input, test.db)).toMatchObject({
       ok: false,
       errors: [{ field: "kcal", code: "out_of_range" }],
     });
@@ -363,6 +368,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
   it("재료 줄에 문제가 있으면 몇 번째 줄인지 함께 온다 (재료를 고르지 않음)", async () => {
     const input = await drumstickInput();
     const result = await addRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: [
@@ -514,6 +520,7 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
     expect(candidateCellsWith(await planView(THIS_WEEK), id)).toBe(0);
     expect(
       await saveMealSwap(
+        TEST_OWNER,
         { date: cell.date, slot: cell.slot, recipeId: id },
         test.db,
         at,
@@ -533,7 +540,7 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
     const id = await recipeId("lunch", TENDERLOIN);
     await setRecipeActive({ recipeId: id, isActive: false }, test.db);
     for (let seed = 1; seed <= 10; seed += 1) {
-      const result = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+      const result = await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
         ...at,
         seed,
       });
@@ -596,6 +603,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
   it("'부채살'이 이름·카테고리·단위·검색어와 함께 생기고 레시피에 연결된다", async () => {
     const input = await drumstickInput();
     const result = await addRecipe(
+      TEST_OWNER,
       {
         ...input,
         mainProtein: "beef",
@@ -642,6 +650,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
   it("검색어를 비우면 재료 이름이 검색어가 된다", async () => {
     const input = await drumstickInput();
     await addRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: [
@@ -668,6 +677,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
     const before = await snapshot();
     const input = await drumstickInput();
     const result = await addRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: [
@@ -810,6 +820,7 @@ describe("B-18 9번 (S3): 싫어하는 재료가 들어도 막지 않는다", ()
   it("새 재료 '브로콜리'가 든 레시피가 저장된다", async () => {
     const input = await drumstickInput();
     const result = await addRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: [
@@ -947,6 +958,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
     const result =
       mode === "add"
         ? await addRecipe(
+            TEST_OWNER,
             {
               ...(await drumstickInput()),
               ingredients: [kimchi, rice, line],
@@ -1020,6 +1032,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
   it("같은 레시피에서 김치·다진마늘·고추장·올리브유·소금·후추는 분량 없이 저장된다", async () => {
     const names = ["김치", "다진마늘", "고추장", "올리브유", "소금·후추"];
     const result = await addRecipe(
+      TEST_OWNER,
       {
         ...(await drumstickInput()),
         ingredients: [

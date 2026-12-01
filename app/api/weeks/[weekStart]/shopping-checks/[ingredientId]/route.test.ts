@@ -9,6 +9,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-06 앱용 API: "집에 있음" 체크. 실제 route.ts의 PUT을 부르고, 결과는 B2-06의 장보기 읽기 route.ts(GET)로 읽는다.
@@ -238,7 +239,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/weeks/${THIS_WEEK}/shopping-checks/1`, {
         method: "PUT",
         body: JSON.stringify({ haveAtHome: true }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ weekStart: THIS_WEEK, ingredientId: "1" }),
     );

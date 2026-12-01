@@ -6,9 +6,12 @@ import "server-only";
  * - 함수 하나가 사용자 동작 하나이고 DB 트랜잭션 하나다 (R7). 간식이 함께 바뀌는 교체도 둘 다 저장되거나 둘 다 안 된다.
  * - 화면이 보낸 값을 믿지 않는다. 저장하기 직전에 지금 DB의 식단으로 후보를 다시 구해 검사한다.
  * - 확정된 주도 바꿀 수 있고 확정 상태는 그대로다 (Q6). 과거 주는 거절한다 (N1). 이번 주의 지난 날은 바꿀 수 있다.
+ * - 첫 인자는 요청의 주인이다 (v3 B3-09). 칸은 그 사람의 식단에서만 찾는다. 다른 사람의 식단만 있는 날짜는
+ *   식단이 없는 날과 같은 no_plan이다 (있다는 사실도 알리지 않는다).
  */
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
+import type { UserId } from "../domain/account.ts";
 import { isDateString, weekStartOf } from "../domain/date.ts";
 import { judgeWeekPlan } from "../domain/judge-week-plan.ts";
 import type { MealRef, WeekBoundary, WeekPlan } from "../domain/plan.ts";
@@ -68,6 +71,7 @@ type Loaded = {
  * change가 돌려준 값이 그대로 결과다. change가 예외를 던지면 트랜잭션 전체가 취소된다.
  */
 async function changeMeal<Result>(
+  userId: UserId,
   target: MealRef,
   db: Database,
   overrides: MealChangeOverrides,
@@ -80,14 +84,14 @@ async function changeMeal<Result>(
   }
 
   return db.transaction(async (tx) => {
-    await lockPlanWrites(tx);
-    const saved = await loadSavedWeek(tx, weekStart);
+    await lockPlanWrites(tx, userId);
+    const saved = await loadSavedWeek(tx, userId, weekStart);
     if (saved === null) return { ok: false, reason: "no_plan" };
     return change(tx, {
       saved,
-      recipes: await loadRecipePool(tx),
+      recipes: await loadRecipePool(tx, userId),
       standard: await getSettings(tx),
-      boundary: await loadWeekBoundary(tx, weekStart),
+      boundary: await loadWeekBoundary(tx, userId, weekStart),
     });
   });
 }
@@ -105,14 +109,16 @@ function kindOf(plan: WeekPlan, target: MealRef) {
 /** 후보를 저장한다. 간식이 함께 바뀌는 후보면 간식 칸도 같은 트랜잭션에서 바꾼다. */
 async function applyCandidate(
   tx: Database,
+  userId: UserId,
   planId: number,
   target: MealRef,
   candidate: SwapCandidate,
 ): Promise<void> {
-  await setMealRecipe(tx, planId, target, candidate.recipeId);
+  await setMealRecipe(tx, userId, planId, target, candidate.recipeId);
   if (candidate.snackChange !== null) {
     await setMealRecipe(
       tx,
+      userId,
       planId,
       { date: target.date, slot: "snack" },
       candidate.snackChange.toRecipeId,
@@ -125,6 +131,7 @@ async function applyCandidate(
  * 간식이 함께 바뀌는 후보면 간식도 바뀌고, 결과에 무엇에서 무엇으로 바뀌었는지가 들어 있다.
  */
 export async function saveMealSwap(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: MealChangeOverrides = {},
@@ -135,7 +142,7 @@ export async function saveMealSwap(
     return { ok: false, reason: "invalid_input" };
   }
 
-  return changeMeal(target, db, overrides, async (tx, loaded) => {
+  return changeMeal(userId, target, db, overrides, async (tx, loaded) => {
     const { saved, recipes, standard, boundary } = loaded;
     const kind = kindOf(saved.plan, target);
     if (kind === "eat_out" || kind === "skip") {
@@ -155,7 +162,7 @@ export async function saveMealSwap(
     if (candidate === undefined)
       return { ok: false, reason: "not_a_candidate" };
 
-    await applyCandidate(tx, saved.planId, target, candidate);
+    await applyCandidate(tx, userId, saved.planId, target, candidate);
     return {
       ok: true,
       snackChange: toSnackChangeView(
@@ -171,6 +178,7 @@ export async function saveMealSwap(
  * 그 칸만 비우고 다른 20칸은 건드리지 않는다. 치팅 칸은 거절한다.
  */
 export async function saveMealOut(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: MealChangeOverrides = {},
@@ -181,7 +189,7 @@ export async function saveMealOut(
     return { ok: false, reason: "invalid_input" };
   }
 
-  return changeMeal(target, db, overrides, async (tx, { saved }) => {
+  return changeMeal(userId, target, db, overrides, async (tx, { saved }) => {
     if (kindOf(saved.plan, target) === "cheat") {
       return { ok: false, reason: "cheat_cell" };
     }
@@ -195,6 +203,7 @@ export async function saveMealOut(
  * 만드는 것이 자동으로 들어간다 (Q8, Q5 변경). 그런 레시피가 없으면 거절하고 칸은 그대로다.
  */
 export async function releaseMealOut(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: MealChangeOverrides = {},
@@ -202,7 +211,7 @@ export async function releaseMealOut(
   const target = readMealRef(input);
   if (target === null) return { ok: false, reason: "invalid_input" };
 
-  return changeMeal(target, db, overrides, async (tx, loaded) => {
+  return changeMeal(userId, target, db, overrides, async (tx, loaded) => {
     const { saved, recipes, standard, boundary } = loaded;
     if (kindOf(saved.plan, target) === "recipe") {
       return { ok: false, reason: "not_marked_out" };
@@ -218,9 +227,9 @@ export async function releaseMealOut(
     const { candidate } = chosen;
     if (candidate === null) return { ok: false, reason: "no_recipe_fits" };
 
-    await applyCandidate(tx, saved.planId, target, candidate);
+    await applyCandidate(tx, userId, saved.planId, target, candidate);
 
-    const after = await loadSavedWeek(tx, saved.plan.weekStart);
+    const after = await loadSavedWeek(tx, userId, saved.plan.weekStart);
     const day = judgeWeekPlan(
       after?.plan ?? saved.plan,
       recipes,

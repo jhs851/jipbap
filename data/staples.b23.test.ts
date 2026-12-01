@@ -11,6 +11,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { Weekday } from "../domain/settings.ts";
 import type { ShoppingItemView } from "../domain/shopping-list-view.ts";
 import { addRecipe, getRecipeFormIngredients } from "./recipes.ts";
@@ -25,7 +26,7 @@ import {
 } from "./testing/seeded-database.ts";
 
 // B-23 상시 재고 품목 추가·해제 저장. 메모리 DB(PGlite)에 마이그레이션과 시드를 적용한 뒤 검사한다.
-// 장보기 결과는 장보기 화면이 부르는 getShoppingListViewForApp(B-16)로, 레시피 폼은 B-18 함수로 확인한다.
+// 장보기 결과는 장보기 화면이 부르는 getShoppingListViewForApp(TEST_OWNER, B-16)로, 레시피 폼은 B-18 함수로 확인한다.
 // 오늘은 2026-12-02(수), 식단은 이번 주(2026-11-30 주)의 확정 식단이다.
 
 const TODAY = "2026-12-02";
@@ -88,7 +89,7 @@ async function insertConfirmedWeek() {
 }
 
 async function shoppingItem(name: string): Promise<ShoppingItemView> {
-  const view = await getShoppingListViewForApp(THIS_WEEK, test.db, {
+  const view = await getShoppingListViewForApp(TEST_OWNER, THIS_WEEK, test.db, {
     today: TODAY,
   });
   if (view.list === null) throw new Error("확정된 식단의 목록이 나와야 한다");
@@ -301,6 +302,7 @@ describe("B-23 8번: 추가·해제는 저장된 식단과 '집에 있음' 체�
     const onion = await ingredientId("양파");
     expect(
       await saveShoppingCheck(
+        TEST_OWNER,
         { weekStart: THIS_WEEK, ingredientId: onion, haveAtHome: true },
         test.db,
         { today: TODAY },
@@ -346,6 +348,7 @@ describe("B-23 9번 (B-18 11·12번, 2026-11-29 결정): 상시 재고로 추가
     ).toEqual([...FIXED_FIVE].sort());
 
     const result = await addRecipe(
+      TEST_OWNER,
       {
         slot: "dinner",
         name: "양파 분량 없는 레시피",

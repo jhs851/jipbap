@@ -8,14 +8,32 @@
  * - 싫어하는 재료 판정(v2 Q32)은 Claude API로 한다 (data/ai/disliked-judge.ts). 키(ANTHROPIC_API_KEY)가 없거나
  *   판정이 실패하면 빼지 않고 만들고, 빼고 나니 레시피가 모자라도 빼지 않고 만든다 (172·194행, B2-15 9·10번).
  *   그 사실은 식단에 남아 앱이 알린다(4.1 plan.dislikedNotExcluded). 로그에도 남긴다.
- * - 로그에는 결과(만듦/이미 있음/거절 사유)만 남긴다. 응답은 저장되지 않게 한다.
+ * - v3 B3-09: 사용자마다 한 번씩 createSundayDraft를 부른다. 누구에게 도는지는 data/의 findSundayDraftUsers(지금은 관리자만,
+ *   승인된 사용자 전원은 B3-17)가 정한다. 한 사람이 거절되거나 예외가 나도 다음 사람은 돈다. 하나라도 실패하면 500이다.
+ * - 로그와 응답에는 결과(만듦/이미 있음/거절 사유)만 남긴다. 사용자 id·이메일은 남기지 않는다(몇 번째 사람인지만). 응답은 저장되지 않게 한다.
  */
 import { hasAiKey } from "../../../../data/ai/claude.ts";
 import { createDislikedRecipeJudge } from "../../../../data/ai/disliked-judge.ts";
-import { createSundayDraft } from "../../../../data/sunday-draft.ts";
+import {
+  createSundayDraft,
+  findSundayDraftUsers,
+  type SundayDraftResult,
+} from "../../../../data/sunday-draft.ts";
 import { isCronRequestAuthorized } from "../wake-db/cron-auth.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+type UserDraftResult = SundayDraftResult | { ok: false; reason: "unexpected" };
+
+function describeResult(result: UserDraftResult): string {
+  if (!result.ok) return `만들지 못함 (${result.reason})`;
+  if (!result.created) return `만들지 않음 (${result.reason})`;
+  const disliked =
+    result.dislikedNotExcluded === null
+      ? ""
+      : `, 싫어하는 재료를 빼지 못함: ${result.dislikedNotExcluded.reason}`;
+  return `만듦 (기준 못 맞춘 날 ${result.missedDayCount}일${disliked})`;
+}
 
 export async function GET(request: Request): Promise<Response> {
   if (
@@ -33,26 +51,30 @@ export async function GET(request: Request): Promise<Response> {
         "[일요일 초안] ANTHROPIC_API_KEY가 없어 싫은 재료 판정 없이 만듭니다",
       );
     }
-    const result = await createSundayDraft({
-      judgeDisliked: hasAiKey() ? createDislikedRecipeJudge() : undefined,
-    });
-    console.info(
-      `[일요일 초안] ${result.weekStart}: ${
-        !result.ok
-          ? `만들지 못함 (${result.reason})`
-          : result.created
-            ? `만듦 (기준 못 맞춘 날 ${result.missedDayCount}일${
-                result.dislikedNotExcluded === null
-                  ? ""
-                  : `, 싫어하는 재료를 빼지 못함: ${result.dislikedNotExcluded.reason}`
-              })`
-            : `만들지 않음 (${result.reason})`
-      }`,
+    const users = await findSundayDraftUsers();
+    if (users.length === 0) {
+      console.warn("[일요일 초안] 초안을 만들 사용자가 없습니다");
+    }
+    const results: UserDraftResult[] = [];
+    for (const [index, userId] of users.entries()) {
+      const label = `[일요일 초안] 사용자 ${index + 1}/${users.length}`;
+      try {
+        const result = await createSundayDraft(userId, {
+          judgeDisliked: hasAiKey() ? createDislikedRecipeJudge() : undefined,
+        });
+        console.info(`${label} ${result.weekStart}: ${describeResult(result)}`);
+        results.push(result);
+      } catch (error) {
+        // 한 사람의 실패가 다른 사람의 초안을 막지 않는다
+        console.error(`${label} 실패했습니다`, error);
+        results.push({ ok: false, reason: "unexpected" });
+      }
+    }
+    const ok = results.every((result) => result.ok);
+    return Response.json(
+      { ok, results },
+      { status: ok ? 200 : 500, headers: NO_STORE },
     );
-    return Response.json(result, {
-      status: result.ok ? 200 : 500,
-      headers: NO_STORE,
-    });
   } catch (error) {
     console.error("[일요일 초안] 실패했습니다", error);
     return Response.json({ ok: false }, { status: 500, headers: NO_STORE });

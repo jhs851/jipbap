@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   type AssistantAction,
   type AssistantActionRequest,
@@ -90,15 +91,21 @@ async function givenWeek(
 function context(
   overrides: Partial<AssistantToolContext> = {},
 ): AssistantToolContext {
-  return { today: TODAY, pending: [], db: test.db, ...overrides };
+  return {
+    userId: TEST_OWNER,
+    today: TODAY,
+    pending: [],
+    db: test.db,
+    ...overrides,
+  };
 }
 
 async function view(weekStart = THIS_WEEK): Promise<WeekPlanView> {
-  return getWeekPlanView(weekStart, test.db, { today: TODAY });
+  return getWeekPlanView(TEST_OWNER, weekStart, test.db, { today: TODAY });
 }
 
 async function recipeId(slot: string, name: string): Promise<number> {
-  const found = (await loadRecipePool(test.db)).find(
+  const found = (await loadRecipePool(test.db, TEST_OWNER)).find(
     (recipe) => recipe.slot === slot && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
@@ -290,7 +297,9 @@ describe("B2-19 8번 (v2 Q30 B): 식단이 없는 뒤 주의 외식·스킵은 �
         { date: "2026-12-09", slot: "dinner", before: null, after: "eat_out" },
       ],
     });
-    expect(await getRememberedMeals("2026-12-07", test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, "2026-12-07", test.db)).toEqual(
+      [],
+    );
   });
 
   it("4주 뒤의 주보다 뒤는 too_far_ahead (B-7: 4주 뒤의 주까지 기억), 다음 주의 치팅 칸은 cheat_cell", async () => {
@@ -347,7 +356,11 @@ describe("B2-19 8번 (v2 Q30 B): 식단이 없는 뒤 주의 외식·스킵은 �
     } as const;
     expect(
       await test.db.transaction((tx) =>
-        runAssistantAction(tx, action, { today: TODAY, mode: "apply" }),
+        runAssistantAction(tx, action, {
+          userId: TEST_OWNER,
+          today: TODAY,
+          mode: "apply",
+        }),
       ),
     ).toEqual({ ok: false, reason: "out_kind_not_chosen" });
     expect(
@@ -355,13 +368,13 @@ describe("B2-19 8번 (v2 Q30 B): 식단이 없는 뒤 주의 외식·스킵은 �
         runAssistantAction(
           tx,
           { ...action, kind: "skip" },
-          { today: TODAY, mode: "apply" },
+          { userId: TEST_OWNER, today: TODAY, mode: "apply" },
         ),
       ),
     ).toEqual({ ok: true });
-    expect(await getRememberedMeals("2026-12-07", test.db)).toMatchObject([
-      { date: "2026-12-09", slot: "dinner", kind: "skip" },
-    ]);
+    expect(
+      await getRememberedMeals(TEST_OWNER, "2026-12-07", test.db),
+    ).toMatchObject([{ date: "2026-12-09", slot: "dinner", kind: "skip" }]);
   });
 });
 
@@ -479,6 +492,7 @@ describe("B2-18 3번: 도구는 저장하지 않고 바뀌는 칸·합계·장�
 
     const outcome = await test.db.transaction((tx) =>
       runAssistantAction(tx, resolved(previewOf(result).action), {
+        userId: TEST_OWNER,
         today: TODAY,
         mode: "apply",
       }),
@@ -617,9 +631,14 @@ describe("B2-18 3번: 도구는 저장하지 않고 바뀌는 칸·합계·장�
     expect(weekChangeOf(result).checks).toEqual([
       { ingredientId: egg, name: "계란", before: false, after: true },
     ]);
-    const list = await getShoppingListViewForApp(THIS_WEEK, test.db, {
-      today: TODAY,
-    });
+    const list = await getShoppingListViewForApp(
+      TEST_OWNER,
+      THIS_WEEK,
+      test.db,
+      {
+        today: TODAY,
+      },
+    );
     const eggItem = list.list?.categories
       .flatMap((group) => group.items)
       .find((item) => item.ingredientId === egg);
@@ -735,6 +754,7 @@ describe("B2-18 5번: 새로 짜기 미리 보기의 메뉴가 적용 때 저장
     // B2-21의 적용과 같은 길: 같은 줄을 기존 함수로, 이번에는 커밋한다
     const outcome = await test.db.transaction((tx) =>
       runAssistantAction(tx, resolved(preview.action), {
+        userId: TEST_OWNER,
         today: TODAY,
         mode: "apply",
       }),
@@ -763,6 +783,7 @@ describe("B2-18 5번: 새로 짜기 미리 보기의 메뉴가 적용 때 저장
       }
       await test.db.transaction((tx) =>
         runAssistantAction(tx, resolved(previewOf(result).action), {
+          userId: TEST_OWNER,
           today: TODAY,
           mode: "apply",
         }),
@@ -890,6 +911,7 @@ describe("B2-18 경계: 상태와 값의 끝", () => {
     expect(today.outcome).toEqual({ ok: true, rating: "again" });
 
     await saveMealRating(
+      TEST_OWNER,
       { date: TUE, slot: "dinner", rating: "meh" },
       test.db,
       { today: TODAY },

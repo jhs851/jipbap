@@ -225,7 +225,11 @@ export const weeklyPlans = pgTable(
     }),
   },
   (table) => [
-    unique("weekly_plans_week_start_unique").on(table.weekStart),
+    // 주 하나에 식단 하나는 사용자마다다 (v3 B3-09, 0020). 두 사람이 같은 월요일에 각자 식단을 가진다.
+    unique("weekly_plans_user_week_start_unique").on(
+      table.userId,
+      table.weekStart,
+    ),
     check("weekly_plans_status_check", isOneOf(table.status, PLAN_STATUSES)),
     check(
       "weekly_plans_disliked_not_excluded_check",

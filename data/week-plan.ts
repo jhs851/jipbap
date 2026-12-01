@@ -7,10 +7,13 @@ import "server-only";
  * - 규칙에 따른 거절은 값으로 돌려준다. 예외는 DB 연결 실패 같은 예상 못 한 오류뿐이다.
  * - 과거 주는 보기 전용이다 (N1). "오늘"은 서버가 구한다 (data/today.ts).
  * - 테스트는 db에 메모리 DB를, overrides에 오늘과 난수 시드를 넘긴다. 앱에서는 둘 다 생략한다.
+ * - 첫 인자는 요청의 주인(UserId, 입구 검사가 만든 값)이다. 그 사람의 식단·레시피·평가만 읽고 바꾼다 (v3 B3-09).
+ *   설정은 아직 한 줄뿐이라 사용자 조건 없이 읽는다 (B3-11에서 사용자마다로 바꾼다).
  */
 import { randomInt } from "node:crypto";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
+import type { UserId } from "../domain/account.ts";
 import { isWeekStart } from "../domain/date.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { FixedMeal } from "../domain/plan.ts";
@@ -55,6 +58,7 @@ const SEED_RANGE = 2 ** 32;
  * 월요일이 아니면 넘긴 쪽의 실수이므로 오류를 던진다.
  */
 export async function getWeekPlanView(
+  userId: UserId,
   weekStart: string,
   db: Database = getDb(),
   overrides: Pick<WeekPlanOverrides, "today"> = {},
@@ -67,17 +71,17 @@ export async function getWeekPlanView(
   // 질의 여러 개가 같은 순간의 DB를 보게 한다. 읽는 사이에 다른 요청이 식단을 바꿔도 섞인 결과가 나오지 않는다.
   return db.transaction(
     async (tx) => {
-      const saved = await loadSavedWeek(tx, weekStart);
+      const saved = await loadSavedWeek(tx, userId, weekStart);
       return buildWeekPlanView({
         weekStart,
         today,
         standard: await getSettings(tx),
-        recipes: await loadRecipePool(tx),
-        boundary: await loadWeekBoundary(tx, weekStart),
+        recipes: await loadRecipePool(tx, userId),
+        boundary: await loadWeekBoundary(tx, userId, weekStart),
         saved,
         carbFat: {
           standard: await getSettingsView(tx),
-          byRecipeId: await loadRecipeCarbFat(tx),
+          byRecipeId: await loadRecipeCarbFat(tx, userId),
         },
         ratings: saved === null ? [] : await loadMealRatings(tx, saved.planId),
       });
@@ -97,6 +101,7 @@ export async function getWeekPlanView(
  * 거절되면 아무것도 바뀌지 않는다.
  */
 export async function regenerateWeekPlan(
+  userId: UserId,
   weekStart: unknown,
   db: Database = getDb(),
   overrides: WeekPlanOverrides = {},
@@ -110,8 +115,8 @@ export async function regenerateWeekPlan(
   const seed = overrides.seed ?? randomInt(SEED_RANGE);
 
   return db.transaction(async (tx) => {
-    await lockPlanWrites(tx);
-    const saved = await loadSavedWeek(tx, weekStart);
+    await lockPlanWrites(tx, userId);
+    const saved = await loadSavedWeek(tx, userId, weekStart);
     if (saved?.status === "confirmed") {
       return { ok: false, reason: "confirmed_week" };
     }
@@ -126,7 +131,7 @@ export async function regenerateWeekPlan(
     // 그 주를 처음 만들 때는 기억해 둔 일정을 외식·스킵으로 둔다 (B2-32, v2 Q30 B)
     const remembered =
       saved === null
-        ? await loadRememberedForNewPlan(tx, weekStart, settings)
+        ? await loadRememberedForNewPlan(tx, userId, weekStart, settings)
         : null;
     fixedMeals.push(...(remembered?.fixedMeals ?? []));
     const keptItems =
@@ -135,20 +140,20 @@ export async function regenerateWeekPlan(
         : [];
     const generated = generateWeekPlan({
       weekStart,
-      recipes: await loadRecipePool(tx),
+      recipes: await loadRecipePool(tx, userId),
       settings,
       fixedMeals,
-      boundary: await loadWeekBoundary(tx, weekStart),
+      boundary: await loadWeekBoundary(tx, userId, weekStart),
       seed,
       // 평가는 우선순위 맨 끝으로 반영한다 (B2-14, v2 Q12·Q53)
-      menuRatings: await getMenuRatingHistory(tx),
+      menuRatings: await getMenuRatingHistory(userId, tx),
       keptItems,
     });
     if (!generated.ok) return generated;
 
-    await replaceWeekItems(tx, generated.plan);
+    await replaceWeekItems(tx, userId, generated.plan);
     // 손으로 짠 식단은 일요일 초안이 아니다. "싫어하는 재료를 빼지 못함" 안내를 지운다 (B2-15 9·10번)
-    await setDislikedNotExcluded(tx, weekStart, null);
+    await setDislikedNotExcluded(tx, userId, weekStart, null);
     await remembered?.settle();
     return { ok: true, missedDayCount: generated.missedDays.length };
   });
@@ -159,6 +164,7 @@ export async function regenerateWeekPlan(
  * 과거 주와 식단이 없는 주는 거절한다.
  */
 export async function confirmWeekPlan(
+  userId: UserId,
   weekStart: unknown,
   db: Database = getDb(),
   overrides: Pick<WeekPlanOverrides, "today"> = {},
@@ -170,8 +176,8 @@ export async function confirmWeekPlan(
   }
 
   return db.transaction(async (tx) => {
-    await lockPlanWrites(tx);
-    const saved = await loadSavedWeek(tx, weekStart);
+    await lockPlanWrites(tx, userId);
+    const saved = await loadSavedWeek(tx, userId, weekStart);
     if (saved === null) return { ok: false, reason: "no_plan" };
     await setWeekStatus(tx, saved.planId, "confirmed");
     return { ok: true };

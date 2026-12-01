@@ -66,6 +66,7 @@ async function lunchFor(name: string, target: Target): Promise<string> {
   );
   if (rice === undefined) throw new Error("현미밥이 없다");
   const result = await addRecipe(
+    test.userId,
     {
       slot: "lunch",
       name,

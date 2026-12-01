@@ -7,8 +7,8 @@
  * - 로그에는 메서드, 경로, 앱이 보낸 X-Jipbap-Client(어느 빌드인지, 2.4)와 오류를 남긴다.
  *   주소의 질의 문자열, 본문, Authorization 머리글은 남기지 않는다.
  * - 로그인 검사 (v3 B3-02, docs/v3-auth-design.md 1.7·5장): runApi는 일(work)을 하기 전에 입구 검사(data/access.ts)를 한다.
- *   전환 뒤 모드에서 세션이 없으면 401 unauthenticated이고 work를 부르지 않는다(사용자 데이터에 닿지 않는다).
- *   work는 그 요청의 주인(ApiAccess)을 받는다. 신청서 전·승인 대기는 403(B3-03 3번)이다.
+ *   세션이 없으면 401 unauthenticated이고 work를 부르지 않는다(사용자 데이터에 닿지 않는다).
+ *   work는 그 요청의 주인(UserId)을 받아 data/ 함수의 첫 인자로 넘긴다 (B3-09). 신청서 전·승인 대기는 403(B3-03 3번)이다.
  *   세션 없이 열리는 주소(설계 5장의 오늘·보여줄 주)만 runPublicApi를, 내 상태·신청서는 runSessionApi를 쓴다.
  *   새 주소가 어느 쪽을 쓰는지는 app/api/session-required.b3-02.test.ts가 route.ts를 모두 찾아 확인한다.
  * - Next.js가 내부 동작(빌드 때 미리 만들기를 멈추는 신호 등)으로 던지는 오류는 잡지 않고 다시 던진다
@@ -16,11 +16,11 @@
  */
 import { unstable_rethrow } from "next/navigation";
 import {
-  type ApiAccess,
   resolveApiAccess,
   resolveSessionUser,
   type SessionUser,
 } from "../../../data/access.ts";
+import type { UserId } from "../../../domain/account.ts";
 import { rejectAtApiLayer, unexpectedFailure } from "./api-json.ts";
 
 /** 로그에 남길 X-Jipbap-Client 값의 최대 길이. 밖에서 온 값이라 잘라서 남긴다. */
@@ -37,18 +37,18 @@ function describeRequest(request: Request): string {
 /** 로그인을 요구하는 앱용 API. 입구 검사를 통과하면 그 요청의 주인을 work에 넘긴다. */
 export function runApi(
   request: Request,
-  work: (access: ApiAccess) => Promise<Response>,
+  work: (userId: UserId) => Promise<Response>,
 ): Promise<Response> {
   return runPublicApi(request, async () => {
     const result = await resolveApiAccess(request.headers);
     if (!result.ok) return rejectAtApiLayer(result.reason);
-    return work(result.access);
+    return work(result.userId);
   });
 }
 
 /**
  * 세션만 보는 앱용 API (내 상태, 신청서, B3-03). 신청서 전·대기인 사람도 부른다.
- * 전환 전 모드에서도 세션이 없으면 401이다 (주인 없는 요청에는 "나"가 없다).
+ * 세션이 없으면 401이다.
  */
 export function runSessionApi(
   request: Request,

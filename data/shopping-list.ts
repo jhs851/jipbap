@@ -6,6 +6,8 @@ import "server-only";
  * - 읽기: getShoppingListViewForApp. 합산, 구매량, 쿠팡 링크, 합산 내역, 저장된 "집에 있음" 체크, 과거 주 여부가 한 번에 온다.
  * - 쓰기: saveShoppingCheck. "집에 있음" 체크와 해제를 저장한다. 과거 주는 거절한다 (L4).
  * - 테스트는 db에 메모리 DB를, overrides에 오늘을 넘긴다. 앱에서는 둘 다 생략한다.
+ * - 첫 인자는 요청의 주인이다 (v3 B3-09). 식단·재료·레시피는 주인 칸으로, 체크(shopping_checks)는 식단을 거쳐,
+ *   레시피 재료 줄은 레시피를 거쳐, 저장한 쿠팡 상품은 재료를 거쳐 거른다.
  */
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
@@ -14,9 +16,11 @@ import {
   ingredientCoupangProducts,
   ingredients,
   recipeIngredients,
+  recipes,
   shoppingChecks,
   weeklyPlans,
 } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import { isWeekStart } from "../domain/date.ts";
 import type {
   SaveShoppingCheckInput,
@@ -39,10 +43,11 @@ export type ShoppingListOverrides = {
 };
 
 /**
- * 재료 전부와 저장해 둔 쿠팡 상품 (B2-23). id순(시드 순서)이 장보기 묶음 안 품목의 순서다. data/assistant/도 쓴다.
+ * 그 사용자의 재료 전부와 저장해 둔 쿠팡 상품 (B2-23). id순(시드 순서)이 장보기 묶음 안 품목의 순서다. data/assistant/도 쓴다.
  */
 export async function loadShoppingIngredients(
   tx: Database,
+  userId: UserId,
 ): Promise<ShoppingViewIngredient[]> {
   const rows = await tx
     .select({
@@ -61,6 +66,7 @@ export async function loadShoppingIngredients(
       ingredientCoupangProducts,
       eq(ingredientCoupangProducts.ingredientId, ingredients.id),
     )
+    .where(eq(ingredients.userId, userId))
     .orderBy(asc(ingredients.id));
   return rows.map(({ productUrl, productUnitAmount, ...ingredient }) => ({
     ...ingredient,
@@ -71,8 +77,10 @@ export async function loadShoppingIngredients(
   }));
 }
 
+/** 그 사용자의 레시피 재료 줄. 레시피를 거쳐 거른다. */
 export async function loadRecipeIngredients(
   tx: Database,
+  userId: UserId,
 ): Promise<RecipeIngredientAmount[]> {
   return tx
     .select({
@@ -80,10 +88,12 @@ export async function loadRecipeIngredients(
       ingredientId: recipeIngredients.ingredientId,
       amount: recipeIngredients.amount,
     })
-    .from(recipeIngredients);
+    .from(recipeIngredients)
+    .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
+    .where(eq(recipes.userId, userId));
 }
 
-/** 그 식단에서 "집에 있음"으로 체크된 재료의 id. */
+/** 그 식단에서 "집에 있음"으로 체크된 재료의 id. planId는 그 사용자의 loadSavedWeek로 얻은 값이다. */
 export async function loadCheckedIngredientIds(
   tx: Database,
   planId: number,
@@ -108,6 +118,7 @@ export async function loadCheckedIngredientIds(
  * 무게를 붙이지 않던 웹 장보기 화면용 getShoppingListView는 웹 화면과 함께 걷어냈다 (B2-24, Q48).
  */
 export async function getShoppingListViewForApp(
+  userId: UserId,
   weekStart: string,
   db: Database = getDb(),
   overrides: ShoppingListOverrides = {},
@@ -120,14 +131,14 @@ export async function getShoppingListViewForApp(
   // 질의 여러 개가 같은 순간의 DB를 보게 한다. 읽는 사이에 식단이나 체크가 바뀌어도 섞인 결과가 나오지 않는다.
   return db.transaction(
     async (tx) => {
-      const saved = await loadSavedWeek(tx, weekStart);
+      const saved = await loadSavedWeek(tx, userId, weekStart);
       return buildShoppingListView({
         weekStart,
         today,
         saved,
-        ingredients: await loadShoppingIngredients(tx),
-        recipeIngredients: await loadRecipeIngredients(tx),
-        recipes: await loadRecipePool(tx),
+        ingredients: await loadShoppingIngredients(tx, userId),
+        recipeIngredients: await loadRecipeIngredients(tx, userId),
+        recipes: await loadRecipePool(tx, userId),
         checkedIngredientIds:
           saved === null
             ? []
@@ -162,9 +173,11 @@ function readCheckInput(input: unknown): SaveShoppingCheckInput | null {
  * - 그 주의 목록에 지금 없는 재료(외식 표시로 빠진 재료 등)여도 재료가 있으면 저장한다.
  *   목록은 식단에 있는 품목만 보이므로 화면에 나타나지 않고, 그 재료가 다시 식단에 들어오면 체크된 채로 보인다.
  * - 같은 값으로 다시 부르면 달라지는 것 없이 ok다.
+ * - 다른 사용자의 재료 번호는 없는 재료와 같은 unknown_ingredient다 (B3-09 3번).
  * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/archive/api.md 6장, V5).
  */
 export async function saveShoppingCheck(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
   overrides: ShoppingListOverrides = {},
@@ -184,6 +197,7 @@ export async function saveShoppingCheck(
       .from(weeklyPlans)
       .where(
         and(
+          eq(weeklyPlans.userId, userId),
           eq(weeklyPlans.weekStart, weekStart),
           eq(weeklyPlans.status, "confirmed"),
         ),
@@ -195,7 +209,9 @@ export async function saveShoppingCheck(
     const [ingredient] = await tx
       .select({ id: ingredients.id })
       .from(ingredients)
-      .where(eq(ingredients.id, ingredientId))
+      .where(
+        and(eq(ingredients.id, ingredientId), eq(ingredients.userId, userId)),
+      )
       .for("share");
     if (ingredient === undefined) {
       return { ok: false, reason: "unknown_ingredient" };

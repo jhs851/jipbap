@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recipes } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -53,7 +54,12 @@ async function ask(recipeName: string) {
       viewedWeek: "2026-11-30",
       selectedDay: null,
     },
-    { db: test.db, today: "2026-12-02", askModel: model.askModel },
+    {
+      userId: TEST_OWNER,
+      db: test.db,
+      today: "2026-12-02",
+      askModel: model.askModel,
+    },
   );
   if (!result.ok || !("proposal" in result)) throw new Error("목록이 아니다");
   return { proposal: result.proposal, calls: model.calls() };

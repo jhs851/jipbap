@@ -49,8 +49,8 @@ const SESSIONLESS: Record<
 /** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */
 const SESSION_ONLY = new Set(["me", "me/application"]);
 
-/** 거절할 때 닿아도 되는 표: 모드(app_state)와 세션 찾기(session, user). 사용자 데이터 표가 아니다. */
-const GATE_TABLES = new Set(["app_state", "session", "user"]);
+/** 거절할 때 닿아도 되는 표: 세션 찾기(session, user). 사용자 데이터 표가 아니다. 모드(app_state)는 B3-09부터 읽지 않는다. */
+const GATE_TABLES = new Set(["session", "user"]);
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 type Method = (typeof METHODS)[number];
@@ -269,11 +269,8 @@ describe("B3-02 1번: 전환 뒤 모드에서 세션 없이 부르면 401 unauth
         ok: false,
         reason: "unauthenticated",
       });
-      // 세션 없는 요청은 모드(app_state)만 읽는다. 세션만 보는 주소(SESSION_ONLY)는 그것도 읽지 않는다.
-      const touched = test.queries.flatMap(tablesIn);
-      expect(touched, label).toEqual(
-        SESSION_ONLY.has(route.dir) ? [] : ["app_state"],
-      );
+      // 세션 없는 요청은 DB에 닿지 않는다 (B3-09: 모드를 보지 않고 늘 거절)
+      expect(test.queries.flatMap(tablesIn), label).toEqual([]);
     }
   });
 
@@ -342,7 +339,7 @@ describe("B3-03 3번: 신청서 전·승인 대기의 세션은 사용자 데이
     }
   });
 
-  it("전환 전 모드에서도 승인 대기 세션은 403이다 (새 빌드로 신청한 사람)", async () => {
+  it("전환 전 표시가 남아 있어도 승인 대기 세션은 403이다", async () => {
     await test.setMultiUserMode(false);
     const settingsRoute = routes.find((route) => route.dir === "settings");
     if (settingsRoute === undefined) throw new Error("settings 주소 없음");
@@ -369,14 +366,17 @@ describe("B3-02 3번: 예약 작업 주소는 세션이 아니라 비밀 값으�
   );
 });
 
-describe("B3-02 4번: 전환 전 모드(마이그레이션 B 전)에서는 지금의 TestFlight 빌드가 그대로 쓴다", () => {
-  it("세션 없는 요청이 v2처럼 처리된다 (설정 읽기 200, 식단 읽기 200)", async () => {
+describe("B3-09: 마이그레이션 B 뒤 코드에는 전환 전 모드의 legacy 길(세션 없는 요청을 v2처럼 받음)이 없다", () => {
+  it("app_state가 전환 전 표시(multi_user_since 빔)여도 세션 없는 요청은 401이고 DB에 닿지 않는다", async () => {
     await test.setMultiUserMode(false);
     for (const dir of ["settings", "weeks/[weekStart]/plan"]) {
       const route = routes.find((candidate) => candidate.dir === dir);
       if (route === undefined) throw new Error(`${dir} 없음`);
+      test.queries.length = 0;
       const response = await call(route, "GET");
-      expect(response.status, dir).toBe(200);
+      expect(response.status, dir).toBe(401);
+      expect((await response.json()).reason, dir).toBe("unauthenticated");
+      expect(test.queries.flatMap(tablesIn), dir).toEqual([]);
     }
   });
 

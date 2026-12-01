@@ -178,7 +178,7 @@ describe("B2-07 8번: 추가 — 거절되는 경계값은 웹 폼(v1 addRecipe)
       reason: "invalid_input",
       ...(expected as object),
     });
-    expect(api.body).toEqual(await addRecipe(input, test.db));
+    expect(api.body).toEqual(await addRecipe(test.userId, input, test.db));
     expect(await dinnerNamed(input.name)).toEqual([]);
   });
 });
@@ -213,7 +213,11 @@ describe("B2-07 8번: 추가 — 저장되는 경계값은 저장되고 그 값�
 
 describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () => {
   it("이름 41자·칼로리 0·분량 0은 같은 거절이 오고 레시피는 그대로다", async () => {
-    const created = await addRecipe(await baseInput("고칠 레시피"), test.db);
+    const created = await addRecipe(
+      test.userId,
+      await baseInput("고칠 레시피"),
+      test.db,
+    );
     if (!created.ok) throw new Error("추가하지 못했다");
     const recipeId = created.recipeId;
     for (const edit of [REJECTED[0][1], REJECTED[2][1], REJECTED[7][1]]) {
@@ -228,7 +232,11 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
   });
 
   it("칼로리 정수 상한으로 고치면 저장된다", async () => {
-    const created = await addRecipe(await baseInput("고칠 레시피"), test.db);
+    const created = await addRecipe(
+      test.userId,
+      await baseInput("고칠 레시피"),
+      test.db,
+    );
     if (!created.ok) throw new Error("추가하지 못했다");
     const input = {
       ...(await baseInput("고칠 레시피")),

@@ -16,6 +16,7 @@ import {
   apiRequest,
   jsonRequest,
   routeParams,
+  withTestSession,
 } from "../../../../_shared/testing/route-request.ts";
 
 // B2-05 앱용 API: 외식/스킵 표시와 해제. 실제 route.ts의 PUT·DELETE를 부르고, 식단은 B2-02의 실제 route.ts(GET)로,
@@ -303,7 +304,7 @@ describe("그 밖의 거절", () => {
       new Request(`http://localhost/api/meals/${WED}/dinner/out`, {
         method: "PUT",
         body: JSON.stringify({ kind: "eat_out" }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
       routeParams({ date: WED, slot: "dinner" }),
     );

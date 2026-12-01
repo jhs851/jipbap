@@ -83,7 +83,9 @@ function daysOf(body: WeekPlanSuccess) {
 /** 웹 식단 화면(app/(plan)/week-plan.tsx)이 같은 주에 받는 값. JSON을 거친 모양으로 맞춘다. */
 async function webView(weekStart: string, today = TODAY) {
   return JSON.parse(
-    JSON.stringify(await getWeekPlanView(weekStart, test.db, { today })),
+    JSON.stringify(
+      await getWeekPlanView(test.userId, weekStart, test.db, { today }),
+    ),
   );
 }
 
@@ -232,7 +234,10 @@ describe("B2-02 4번: 기준을 못 맞춘 날", () => {
       test.db,
     );
     expect(
-      await regenerateWeekPlan(THIS_WEEK, test.db, { today: TODAY, seed: 1 }),
+      await regenerateWeekPlan(test.userId, THIS_WEEK, test.db, {
+        today: TODAY,
+        seed: 1,
+      }),
     ).toEqual({ ok: true, missedDayCount: 6 });
 
     const body = await read(THIS_WEEK);
@@ -415,6 +420,7 @@ describe("B2-15 9·10번 (구현 뒤 추가·바뀐 조건): 일요일 초안이
       "../../../../../data/sunday-draft.ts"
     );
     const result = await createSundayDraft(
+      test.userId,
       { judgeDisliked: async () => ({ ok: false }) },
       test.db,
       { today: "2026-12-06", seed: 2 },
@@ -437,6 +443,7 @@ describe("B2-15 9·10번 (구현 뒤 추가·바뀐 조건): 일요일 초안이
       groups.find((group) => group.slot === "lunch")?.recipes ?? []
     ).map((recipe) => recipe.id);
     await createSundayDraft(
+      test.userId,
       {
         judgeDisliked: async () => ({
           ok: true,

@@ -170,7 +170,7 @@ describe("B2-03 7번: 같은 주에 새로 짜기를 거의 동시에 두 번", 
   const SEED_B = 22;
 
   async function runWith(seed: number) {
-    const result = await regenerateWeekPlan(NEXT_WEEK, test.db, {
+    const result = await regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
       today: TODAY,
       seed,
     });
@@ -186,8 +186,14 @@ describe("B2-03 7번: 같은 주에 새로 짜기를 거의 동시에 두 번", 
     expect(await runWith(SEED_A)).toEqual(planA);
 
     const [first, second] = await Promise.all([
-      regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: SEED_A }),
-      regenerateWeekPlan(NEXT_WEEK, test.db, { today: TODAY, seed: SEED_B }),
+      regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: SEED_A,
+      }),
+      regenerateWeekPlan(test.userId, NEXT_WEEK, test.db, {
+        today: TODAY,
+        seed: SEED_B,
+      }),
     ]);
     expect(first.ok && second.ok).toBe(true);
 

@@ -13,6 +13,7 @@ import type {
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-35 평가 요청 알림 시각 저장 (v2 Q39 B, 2026-11-30 리더십 결정 A: 서버 저장, 30분 단위, 점심 11:00 ~ 16:00, 저녁 18:00 ~ 23:30).
@@ -159,7 +160,7 @@ describe("B2-35 3번 (경계): 범위의 양 끝은 저장되고 바깥과 틀�
     const plain = await PUT(
       new Request("http://localhost/api/settings/rating-reminders", {
         method: "PUT",
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
         body: "{}",
       }),
     );

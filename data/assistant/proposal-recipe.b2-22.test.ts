@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import type { AskRecipeDraftModel } from "../ai/recipe-draft-model.ts";
 import {
@@ -106,6 +107,7 @@ async function send(
   return createAssistantProposal(
     { text, viewedWeek: "2026-11-30", selectedDay: null },
     {
+      userId: TEST_OWNER,
       db: test.db,
       today: "2026-12-02",
       askModel: model.askModel,

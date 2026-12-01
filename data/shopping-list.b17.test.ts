@@ -6,6 +6,7 @@ import {
   insertWeekPlan,
 } from "../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { PlanStatus } from "../domain/plan.ts";
 import type { Weekday } from "../domain/settings.ts";
 import type {
@@ -24,7 +25,7 @@ import {
 
 // B-17 장보기 "집에 있음" 체크 저장. 메모리 DB(PGlite)에 마이그레이션과 시드를 적용한 뒤 검사한다.
 // 날짜는 docs/tickets.md B-17에서 옮겨 적었다. 오늘은 2026-12-02(수)로 둔다.
-// 저장은 saveShoppingCheck로 하고, 결과는 장보기 화면이 부르는 getShoppingListViewForApp(B-16 10번)로 확인한다.
+// 저장은 saveShoppingCheck로 하고, 결과는 장보기 화면이 부르는 getShoppingListViewForApp(TEST_OWNER, B-16 10번)로 확인한다.
 
 const TODAY = "2026-12-02";
 const LAST_WEEK = "2026-11-23";
@@ -82,6 +83,7 @@ async function save(
   today = TODAY,
 ) {
   return saveShoppingCheck(
+    TEST_OWNER,
     { weekStart, ingredientId: await ingredientId(name), haveAtHome },
     test.db,
     { today },
@@ -89,7 +91,9 @@ async function save(
 }
 
 async function view(weekStart: string): Promise<ShoppingListView> {
-  return getShoppingListViewForApp(weekStart, test.db, { today: TODAY });
+  return getShoppingListViewForApp(TEST_OWNER, weekStart, test.db, {
+    today: TODAY,
+  });
 }
 
 function itemsOf(result: ShoppingListView): ShoppingItemView[] {
@@ -199,6 +203,7 @@ describe("B-17 5번: 체크한 재료가 외식 표시로 식단에서 사라짐
 
     expect(
       await saveMealOut(
+        TEST_OWNER,
         { date: "2026-12-02", slot: "dinner", kind: "eat_out" },
         test.db,
         { today: TODAY },
@@ -213,6 +218,7 @@ describe("B-17 5번: 체크한 재료가 외식 표시로 식단에서 사라짐
   it("목록에 지금 없는 재료여도 체크와 해제는 저장된다 (오류가 아니다)", async () => {
     await insert(THIS_WEEK);
     await saveMealOut(
+      TEST_OWNER,
       { date: "2026-12-02", slot: "dinner", kind: "eat_out" },
       test.db,
       { today: TODAY },
@@ -294,6 +300,7 @@ describe("saveShoppingCheck: 그 밖의 거절", () => {
     await insert(THIS_WEEK);
     expect(
       await saveShoppingCheck(
+        TEST_OWNER,
         { weekStart: THIS_WEEK, ingredientId: 999_999, haveAtHome: true },
         test.db,
         { today: TODAY },
@@ -318,7 +325,7 @@ describe("saveShoppingCheck: 그 밖의 거절", () => {
     ];
     for (const input of bad) {
       expect(
-        await saveShoppingCheck(input, test.db, { today: TODAY }),
+        await saveShoppingCheck(TEST_OWNER, input, test.db, { today: TODAY }),
         JSON.stringify(input),
       ).toEqual({ ok: false, reason: "invalid_input" });
     }

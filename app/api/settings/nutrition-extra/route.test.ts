@@ -11,6 +11,7 @@ import { RATING_REMINDER_DEFAULTS } from "../../../../domain/rating-reminder.ts"
 import {
   apiRequest,
   jsonRequest,
+  withTestSession,
 } from "../../_shared/testing/route-request.ts";
 
 // B2-10 3·4번: 하루 탄수화물·지방 기준(v2 Q40)과 "보여 주기만"(v2 Q10). 실제 route.ts의 PUT과 GET /api/settings를 부른다.
@@ -152,7 +153,7 @@ describe("B2-10 3번: 설정의 탄수·지방 기준 (v2 Q40)", () => {
       new Request("http://localhost/api/settings/nutrition-extra", {
         method: "PUT",
         body: JSON.stringify({ dailyCarbG: 120, dailyFatG: 45 }),
-        headers: { "Content-Type": "text/plain" },
+        headers: withTestSession({ "Content-Type": "text/plain" }),
       }),
     );
 
@@ -162,8 +163,11 @@ describe("B2-10 3번: 설정의 탄수·지방 기준 (v2 Q40)", () => {
 
 describe("B2-10 4번: 탄수·지방은 식단 생성과 하루 판정에 쓰이지 않는다 (v2 Q10)", () => {
   async function generate() {
-    await regenerateWeekPlan(THIS_WEEK, test.db, { today: TODAY, seed: 42 });
-    return getWeekPlanView(THIS_WEEK, test.db, { today: TODAY });
+    await regenerateWeekPlan(test.userId, THIS_WEEK, test.db, {
+      today: TODAY,
+      seed: 42,
+    });
+    return getWeekPlanView(test.userId, THIS_WEEK, test.db, { today: TODAY });
   }
 
   it("레시피에 탄수·지방을 넣고 기준을 바꿔도, 같은 입력·같은 난수 시드로 만든 식단과 하루 판정이 전과 같다", async () => {

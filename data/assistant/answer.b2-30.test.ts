@@ -5,6 +5,7 @@ import {
   insertWeekPlan,
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
+import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type {
   AssistantProposal,
   CreateAssistantProposalResult,
@@ -92,6 +93,7 @@ afterAll(async () => {
 
 async function read(name: string, input: Record<string, unknown> = {}) {
   const result = await runAssistantReadTool(name, input, {
+    userId: TEST_OWNER,
     today: SUNDAY,
     db: test.db,
   });
@@ -140,7 +142,13 @@ async function ask(
 ): Promise<CreateAssistantProposalResult> {
   return createAssistantProposal(
     { text, viewedWeek, selectedDay: null },
-    { db: test.db, today: SUNDAY, askModel: model.askModel, seed: () => 7 },
+    {
+      userId: TEST_OWNER,
+      db: test.db,
+      today: SUNDAY,
+      askModel: model.askModel,
+      seed: () => 7,
+    },
   );
 }
 
@@ -162,7 +170,7 @@ function toolResultsOf(request: Parameters<AskAssistantModel>[0]) {
 
 async function snapshot() {
   return {
-    next: await getWeekPlanView(NEXT_WEEK, test.db, at),
+    next: await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at),
     recipes: await getRecipeListView(test.db),
   };
 }
@@ -174,7 +182,7 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
 
   it("1번: read_week_plan의 모자란 날은 수요일·금요일이고, 날마다 단백질이 B2-02로 읽은 값과 같다", async () => {
     const week = await read("read_week_plan", { weekStart: NEXT_WEEK });
-    const view = await getWeekPlanView(NEXT_WEEK, test.db, at);
+    const view = await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at);
 
     expect(week.plan.status).toBe("draft");
     expect(week.plan.missedDays).toEqual([WED, FRI]);
@@ -197,7 +205,7 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
 
   it("2번: 목요일 저녁 메뉴가 B2-02의 그 칸과 같다", async () => {
     const week = await read("read_week_plan", { weekStart: NEXT_WEEK });
-    const view = await getWeekPlanView(NEXT_WEEK, test.db, at);
+    const view = await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at);
     const thursdayDinner = view.plan?.days[3].meals[2];
 
     expect(week.plan.days[3].meals[2]).toMatchObject({
@@ -220,7 +228,12 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
     const pork = confirmed.list.find(
       (item: { name: string }) => item.name === "목살",
     );
-    const shopping = await getShoppingListViewForApp(THIS_WEEK, test.db, at);
+    const shopping = await getShoppingListViewForApp(
+      TEST_OWNER,
+      THIS_WEEK,
+      test.db,
+      at,
+    );
     const fromView = shopping.list?.categories
       .flatMap((group) => group.items)
       .find((item) => item.name === "목살");
@@ -252,7 +265,12 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
       ["2026-12-02", "lunch", "meh"],
       ["2026-12-03", "lunch", "again"],
     ] as const) {
-      const saved = await saveMealRating({ date, slot, rating }, test.db, at);
+      const saved = await saveMealRating(
+        TEST_OWNER,
+        { date, slot, rating },
+        test.db,
+        at,
+      );
       expect(saved.ok).toBe(true);
     }
     const { menus } = await read("read_meal_ratings");
@@ -314,21 +332,21 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
       await runAssistantReadTool(
         "read_week_plan",
         { weekStart: WED },
-        { today: SUNDAY, db: test.db },
+        { userId: TEST_OWNER, today: SUNDAY, db: test.db },
       ),
     ).toEqual({ ok: false, reason: "invalid_input" });
     expect(
       await runAssistantReadTool(
         "read_weather",
         {},
-        { today: SUNDAY, db: test.db },
+        { userId: TEST_OWNER, today: SUNDAY, db: test.db },
       ),
     ).toEqual({ ok: false, reason: "unknown_tool" });
     expect(
       await runAssistantReadTool(
         "read_recipes",
         { extra: 1 },
-        { today: SUNDAY, db: test.db },
+        { userId: TEST_OWNER, today: SUNDAY, db: test.db },
       ),
     ).toEqual({ ok: false, reason: "invalid_input" });
     for (const name of ["read_week_plan", "read_shopping_list"]) {
@@ -441,6 +459,7 @@ describe("B2-30 1~5·7·9·10번: 문장 → 답 (가짜 AI)", () => {
 
     await insertWeekPlan(test.db, { weekStart: THIS_WEEK, days: B15_DAYS });
     await saveMealRating(
+      TEST_OWNER,
       { date: "2026-12-01", slot: "dinner", rating: "meh" },
       test.db,
       at,

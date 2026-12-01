@@ -12,11 +12,11 @@ import { apiJson } from "../_shared/api-json.ts";
 import { runApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const today = await getTodayForApi(request);
     const body: UpcomingRememberedMealsSuccess = {
       ok: true,
-      view: await getUpcomingRememberedMeals(undefined, { today }),
+      view: await getUpcomingRememberedMeals(userId, undefined, { today }),
     };
     return apiJson(body);
   });

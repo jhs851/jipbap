@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { rememberedMeals } from "../db/schema.ts";
 import type { TestDatabase } from "../db/testing/test-database.ts";
+import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import { getRecipeListView, setRecipeActive } from "./recipes.ts";
 import { getRememberedMeals, rememberMealOut } from "./remembered-meals.ts";
 import { saveSettings } from "./settings.ts";
@@ -40,6 +41,7 @@ afterAll(async () => {
 async function rememberTwo(today = SUNDAY) {
   expect(
     await rememberMealOut(
+      TEST_OWNER,
       { date: "2026-12-09", slot: "dinner", kind: "eat_out" },
       test.db,
       { today },
@@ -47,6 +49,7 @@ async function rememberTwo(today = SUNDAY) {
   ).toEqual({ ok: true });
   expect(
     await rememberMealOut(
+      TEST_OWNER,
       { date: "2026-12-11", slot: "lunch", kind: "skip" },
       test.db,
       { today },
@@ -55,7 +58,7 @@ async function rememberTwo(today = SUNDAY) {
 }
 
 async function nextWeek(today = SUNDAY) {
-  return getWeekPlanView(NEXT_WEEK, test.db, { today });
+  return getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, { today });
 }
 
 /** 그 주 21칸의 종류. 기억한 두 칸을 빼고는 레시피(일요일 점심은 치팅)여야 한다. */
@@ -80,7 +83,7 @@ describe("B2-32 1번: 일요일 초안이 기억을 반영한다", () => {
     async (seed) => {
       await rememberTwo();
 
-      const result = await createSundayDraft(NO_JUDGE, test.db, {
+      const result = await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
         today: SUNDAY,
         seed,
       });
@@ -95,7 +98,9 @@ describe("B2-32 1번: 일요일 초안이 기억을 반영한다", () => {
         [WED_DINNER]: "eat_out",
         [FRI_LUNCH]: "skip",
       });
-      expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+      expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+        [],
+      );
     },
   );
 });
@@ -105,7 +110,7 @@ describe("B2-32 2번: 토요일에 손으로 새로 짜기로 처음 만들면",
     await rememberTwo(SATURDAY);
 
     expect(
-      await regenerateWeekPlan(NEXT_WEEK, test.db, {
+      await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
         today: SATURDAY,
         seed: 4,
       }),
@@ -116,19 +121,30 @@ describe("B2-32 2번: 토요일에 손으로 새로 짜기로 처음 만들면",
       [WED_DINNER]: "eat_out",
       [FRI_LUNCH]: "skip",
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
 
     expect(
-      await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 5 }),
+      await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
+        today: SUNDAY,
+        seed: 5,
+      }),
     ).toMatchObject({ created: false, reason: "already_exists" });
     expect(await nextWeek(SATURDAY)).toEqual(made);
   });
 
   it("이미 있는 초안을 다시 짜면 기억이 아니라 그 초안의 외식·스킵 칸이 남는다 (Q8 그대로)", async () => {
     await rememberTwo(SATURDAY);
-    await regenerateWeekPlan(NEXT_WEEK, test.db, { today: SATURDAY, seed: 4 });
+    await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+      today: SATURDAY,
+      seed: 4,
+    });
 
-    await regenerateWeekPlan(NEXT_WEEK, test.db, { today: SATURDAY, seed: 9 });
+    await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+      today: SATURDAY,
+      seed: 9,
+    });
 
     expectFilledExcept(menuOf(await nextWeek(SATURDAY)), {
       [WED_DINNER]: "eat_out",
@@ -150,7 +166,7 @@ describe("B2-32 3번: 기억한 뒤 치팅을 그 칸으로 바꾸면", () => {
       test.db,
     );
 
-    const result = await createSundayDraft(NO_JUDGE, test.db, {
+    const result = await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
       today: SUNDAY,
       seed: 1,
     });
@@ -166,7 +182,7 @@ describe("B2-32 3번: 기억한 뒤 치팅을 그 칸으로 바꾸면", () => {
     expect(menu[FRI_LUNCH]).toBe("skip");
     // 일요일 점심은 이제 치팅이 아니다
     expect(menu["2026-12-13 lunch"]).not.toBe("cheat");
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual([
       {
         date: "2026-12-09",
         slot: "dinner",
@@ -189,27 +205,37 @@ describe("B2-32 4번: 예약 작업이 실패하면 기억이 남는다", () => 
     }
 
     expect(
-      await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 1 }),
+      await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
+        today: SUNDAY,
+        seed: 1,
+      }),
     ).toEqual({
       ok: false,
       weekStart: NEXT_WEEK,
       reason: "lunch_recipes_too_few",
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toHaveLength(2);
+    expect(
+      await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db),
+    ).toHaveLength(2);
     expect((await nextWeek()).plan).toBeNull();
 
     for (const recipe of lunches) {
       await setRecipeActive({ recipeId: recipe.id, isActive: true }, test.db);
     }
     expect(
-      await regenerateWeekPlan(NEXT_WEEK, test.db, { today: SUNDAY, seed: 2 }),
+      await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: SUNDAY,
+        seed: 2,
+      }),
     ).toMatchObject({ ok: true });
 
     expectFilledExcept(menuOf(await nextWeek()), {
       [WED_DINNER]: "eat_out",
       [FRI_LUNCH]: "skip",
     });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 
   it("손으로 새로 짜기가 거절돼도 기억은 남는다", async () => {
@@ -223,19 +249,27 @@ describe("B2-32 4번: 예약 작업이 실패하면 기억이 남는다", () => 
     }
 
     expect(
-      await regenerateWeekPlan(NEXT_WEEK, test.db, { today: SUNDAY, seed: 2 }),
+      await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
+        today: SUNDAY,
+        seed: 2,
+      }),
     ).toEqual({ ok: false, reason: "lunch_recipes_too_few" });
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toHaveLength(2);
+    expect(
+      await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db),
+    ).toHaveLength(2);
   });
 });
 
 describe("B2-32 5번: 같은 일요일에 예약 작업이 두 번 돌면", () => {
   it("기억은 한 번만 반영되고 두 번째는 오류 없이 already_exists다", async () => {
     await rememberTwo();
-    await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 1 });
+    await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
+      today: SUNDAY,
+      seed: 1,
+    });
     const first = await nextWeek();
 
-    const second = await createSundayDraft(NO_JUDGE, test.db, {
+    const second = await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
       today: SUNDAY,
       seed: 2,
     });
@@ -247,14 +281,19 @@ describe("B2-32 5번: 같은 일요일에 예약 작업이 두 번 돌면", () =
       reason: "already_exists",
     });
     expect(await nextWeek()).toEqual(first);
-    expect(await getRememberedMeals(NEXT_WEEK, test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, NEXT_WEEK, test.db)).toEqual(
+      [],
+    );
   });
 });
 
 describe("기억이 없는 주", () => {
   it("기억이 없으면 반영 수 0이고 평소처럼 만든다", async () => {
     expect(
-      await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 1 }),
+      await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
+        today: SUNDAY,
+        seed: 1,
+      }),
     ).toMatchObject({
       created: true,
       rememberedApplied: 0,
@@ -270,27 +309,34 @@ describe("B-7 (B2-41 3번): 4주 뒤까지의 기억은 그 주를 처음 만들
       slot: "dinner",
       kind: "eat_out",
     } as const;
-    expect(await rememberMealOut(far, test.db, { today: SUNDAY })).toEqual({
+    expect(
+      await rememberMealOut(TEST_OWNER, far, test.db, { today: SUNDAY }),
+    ).toEqual({
       ok: true,
     });
 
     expect(
-      await createSundayDraft(NO_JUDGE, test.db, { today: SUNDAY, seed: 5 }),
+      await createSundayDraft(TEST_OWNER, NO_JUDGE, test.db, {
+        today: SUNDAY,
+        seed: 5,
+      }),
     ).toMatchObject({ created: true });
-    expect(await getRememberedMeals("2026-12-21", test.db)).toEqual([
-      { ...far, unappliedReason: null },
-    ]);
+    expect(await getRememberedMeals(TEST_OWNER, "2026-12-21", test.db)).toEqual(
+      [{ ...far, unappliedReason: null }],
+    );
 
     expect(
-      await regenerateWeekPlan("2026-12-21", test.db, {
+      await regenerateWeekPlan(TEST_OWNER, "2026-12-21", test.db, {
         today: "2026-12-20",
         seed: 3,
       }),
     ).toMatchObject({ ok: true });
-    const made = await getWeekPlanView("2026-12-21", test.db, {
+    const made = await getWeekPlanView(TEST_OWNER, "2026-12-21", test.db, {
       today: "2026-12-20",
     });
     expect(menuOf(made)["2026-12-23 dinner"]).toBe("eat_out");
-    expect(await getRememberedMeals("2026-12-21", test.db)).toEqual([]);
+    expect(await getRememberedMeals(TEST_OWNER, "2026-12-21", test.db)).toEqual(
+      [],
+    );
   });
 });
