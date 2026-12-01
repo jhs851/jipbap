@@ -16,7 +16,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "../testing/test-database.ts";
-import { seedTestOwner } from "../testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "../testing/test-owner.ts";
 import {
   BACKUP_TABLES,
   type Backup,
@@ -107,6 +107,7 @@ describe("내보내기 → 바꾸기 → 복원", () => {
       rating: "again",
     });
     await test.db.insert(recipes).values({
+      userId: TEST_OWNER,
       name: "복원 뒤 사라질 레시피",
       slot: "snack",
       kcal: 100,
@@ -138,6 +139,7 @@ describe("내보내기 → 바꾸기 → 복원", () => {
     const [added] = await test.db
       .insert(recipes)
       .values({
+        userId: TEST_OWNER,
         name: "복원 뒤 새 레시피",
         slot: "snack",
         kcal: 100,

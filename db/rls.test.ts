@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import * as schema from "./schema.ts";
 import { ingredients, weeklyPlans } from "./schema.ts";
+import { insertApprovedUser, TEST_OWNER } from "./testing/test-owner.ts";
 
 /**
  * RLS(행 단위 보안)를 정책 없이 켠 상태를 검사한다 (docs/stack.md 4.6).
@@ -48,6 +49,8 @@ beforeAll(async () => {
   `);
   await client.exec("set role app_owner");
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  // 사용자별 표의 주인 (C 뒤 빈칸 금지)
+  await insertApprovedUser(db, TEST_OWNER);
   await client.exec(`
     grant usage on schema public to outsider;
     grant all on all tables in schema public to outsider;
@@ -102,6 +105,7 @@ describe("RLS를 켠 상태에서 테이블 소유 계정(서버)의 읽기·쓰
     const [inserted] = await db
       .insert(ingredients)
       .values({
+        userId: TEST_OWNER,
         name: "소유자-재료",
         category: "protein",
         unit: "g",
@@ -127,9 +131,13 @@ describe("RLS를 켠 상태에서 테이블 소유 계정(서버)의 읽기·쓰
   it("묶음 트랜잭션: 중간에 실패하면 앞의 쓰기도 취소된다", async () => {
     await expect(
       db.transaction(async (tx) => {
-        await tx.insert(weeklyPlans).values({ weekStart: "2026-11-30" });
+        await tx
+          .insert(weeklyPlans)
+          .values({ userId: TEST_OWNER, weekStart: "2026-11-30" });
         // 월요일이 아닌 주를 넣어 일부러 실패시킨다 (같은 주 두 번은 B3-09부터 주인이 없으면 실패하지 않는다).
-        await tx.insert(weeklyPlans).values({ weekStart: "2026-12-01" });
+        await tx
+          .insert(weeklyPlans)
+          .values({ userId: TEST_OWNER, weekStart: "2026-12-01" });
       }),
     ).rejects.toThrow();
 
@@ -140,6 +148,7 @@ describe("RLS를 켠 상태에서 테이블 소유 계정(서버)의 읽기·쓰
 describe("RLS를 켠 상태에서 소유자가 아닌 계정", () => {
   it("테이블 권한을 다 받아도 한 줄도 읽지 못하고 넣지도 못한다", async () => {
     await db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "잠긴-재료",
       category: "protein",
       unit: "g",
@@ -152,7 +161,7 @@ describe("RLS를 켠 상태에서 소유자가 아닌 계정", () => {
       expect(visible).toEqual([]);
 
       const insert = db.execute(
-        sql`insert into ingredients (name, category, unit, coupang_query) values ('밖에서', 'protein', 'g', '밖에서')`,
+        sql`insert into ingredients (user_id, name, category, unit, coupang_query) values ('test-owner', '밖에서', 'protein', 'g', '밖에서')`,
       );
       await expect(insert).rejects.toMatchObject({
         cause: {

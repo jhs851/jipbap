@@ -214,7 +214,7 @@ describe("B-05 6번: 설정을 바꿔도 저장된 식단은 그대로다 (Q11)"
     const pool = await test.db.select().from(recipes);
     const [plan] = await test.db
       .insert(weeklyPlans)
-      .values({ weekStart: "2026-11-30" })
+      .values({ userId: TEST_OWNER, weekStart: "2026-11-30" })
       .returning();
     if (plan === undefined) throw new Error("식단을 넣지 못했다");
     await test.db.insert(planItems).values(

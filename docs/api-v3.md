@@ -155,14 +155,14 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 - **설정**: `getSettings(userId, db?)`, `getSettingsView(userId, db?)`, `saveSettings(userId, input, db?)` 등. 그 사람의 설정 줄이 없으면 던진다(500). 승인된 계정은 승인 때 기본값 한 줄을 받는다(B3-12). 그 전에는 테스트 준비물이 넣는다(`copyRecipesTo`, `insertDefaultSettings`).
 - **시드**: `db/seed/seed-database.ts`의 `seedUserDefaults(db, userId)`가 그 사람의 재료·레시피·설정을 넣는다(없는 것만). 공용 시드 단계 `seedDatabase(db)`는 주인 없는 줄을 넣지 않고 늘 "건너뜀"이다(설계 2장 시드 줄).
 - **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, userLockKeyOf(user_id))`다(FNV-1a 32비트, `data/week-store.ts`). 레시피 쓰기도 `(7002, userLockKeyOf(user_id))`로 사람마다다. 다른 사람의 쓰기는 기다리지 않는다.
-- **일요일 초안 예약 작업**: `findSundayDraftUsers()`(지금은 승인된 관리자만)마다 `createSundayDraft`를 부른다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 승인된 사용자 전원과 사람마다의 AI 켜짐·동의는 **B3-17**이다.
+- **일요일 초안 예약 작업** (B3-17): `findSundayDraftUsers()`는 승인된 사용자 전원 `{ userId, aiJudgeAllowed }[]`다. 사람마다 `createSundayDraft`를 부르고, AI 판정기는 키가 있고 `aiJudgeAllowed`(AI 켜짐 + `hasCurrentAiConsent`, B3-13 전에는 관리자만)일 때만 넘긴다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 몇 명까지 되는지 어림은 설계 4.1.
 - **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료·설정 읽기·쓰기(문맥의 레시피 목록·상시 재고·설정, 읽기 도구, 만드는 법 답, 설정 줄, 레시피 초안의 기존 재료·같은 이름 레시피·싫어하는 재료)는 그 사람의 것만 쓴다.
 - **테스트 준비물**: `createSeededDatabase()`는 시드를 `TEST_OWNER`(db/testing/test-owner.ts)의 것으로 채우고 전환 뒤 모드로 둔다. 앱용 API 테스트(`setUpRouteTestDatabase`)는 로그인 라이브러리로 승인된 계정을 만들고(`test.userId`) 그 세션 쿠키를 `apiRequest`·`jsonRequest`가 저절로 싣는다. `new Request`를 직접 만드는 테스트는 머리글을 `withTestSession(...)`으로 감싼다. 둘째 계정은 `test.signUpApprovedUser(email)`, 그 사람의 레시피는 `test.copyRecipesTo(userId, " (Y)")`.
 
-### 4.3 C(B3-08) 전까지 남은 것
+### 4.3 C(B3-08) 뒤
 
-- **재료 이름**이 아직 전체에서 고유하다 (C). 다른 사람이 이미 가진 이름으로 새 재료를 만들면 DB 고유 조건에 걸려 500이다. 그래서 테스트의 복사본 재료 이름 끝에 " (Y)"를 붙인다.
-- 둘째 사용자는 승인 API(B3-12) 전에는 생길 수 없어서, 위 한계가 운영에서 드러날 길은 아직 없다.
+- 사용자별 표 여섯의 `user_id`는 not null이다. 재료 이름은 사람마다 고유(`(user_id, name)`)라 X와 Y가 같은 이름("양파")을 따로 가진다. 같은 사람 안에서는 지금처럼 `name_taken`이다.
+- 둘째 사용자는 승인 API(B3-12)부터 생긴다. 승인 때 기본 레시피·재료·설정을 `seedUserDefaults`로 넣는다.
 
 ### 4.4 E2E 계정 (fe·qa용, 개발 전용)
 

@@ -99,7 +99,8 @@ async function insertSeed(
 ): Promise<SeedResult> {
   const ownedBy = (column: AnyColumn): SQL =>
     owner === null ? isNull(column) : eq(column, owner);
-  const ownerValue = owner === null ? {} : { userId: owner };
+  // 주인 없는 시드(seedWithoutOwner)는 user_id를 비워 둘 수 있는 옛 모양 DB에서만 쓴다. 지금 스키마 타입은 not null이라 형만 맞춘다.
+  const ownerValue = { userId: owner as UserId };
   const existingNames = new Set(
     (
       await tx

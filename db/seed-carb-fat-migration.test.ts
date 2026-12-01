@@ -9,7 +9,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
-import { seedTestOwner } from "./testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "./testing/test-owner.ts";
 
 // B2-11 1번: 시드 19개 레시피의 탄수·지방 추정치 (PO2-01, docs/v2-plan.md 7.5.1) "데이터 반영".
 // 새 DB는 시드가, 이미 시드가 든 개발용·운영용 DB는 마이그레이션 0004_seed_carb_fat.sql이 같은 값을 넣는다.
@@ -87,6 +87,7 @@ describe("B2-11 1번: 시드 탄수·지방 추정치", () => {
       .update(recipes)
       .set({ carbG: null, fatG: null, carbFatEstimated: false });
     await test.db.insert(recipes).values({
+      userId: TEST_OWNER,
       name: "직접 추가한 레시피",
       slot: "dinner",
       mainProtein: "chicken",

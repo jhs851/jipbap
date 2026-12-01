@@ -66,7 +66,8 @@ export async function insertWeekPlan(
       .values({
         weekStart: spec.weekStart,
         status: spec.status ?? "draft",
-        userId,
+        // 주인 없는 식단은 user_id를 비워 둘 수 있는 옛 모양 DB(마이그레이션 테스트)에서만 생긴다. 형만 맞춘다
+        userId: userId as string,
       })
       .returning({ id: weeklyPlans.id });
     if (plan === undefined) throw new Error("식단을 넣지 못했다");

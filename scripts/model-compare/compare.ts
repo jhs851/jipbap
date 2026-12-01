@@ -654,12 +654,14 @@ async function runJudge(model: ModelKey): Promise<Check> {
       .insert(ingredients)
       .values([
         {
+          userId: TEST_OWNER,
           name: "양배추",
           category: "veg_seasoning",
           unit: "g",
           coupangQuery: "양배추",
         },
         {
+          userId: TEST_OWNER,
           name: "당근",
           category: "veg_seasoning",
           unit: "개",
@@ -674,6 +676,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
       .insert(recipes)
       .values([
         {
+          userId: TEST_OWNER,
           name: "양배추 당근 볶음 + 밥",
           slot: "dinner",
           mainProtein: "pork",
@@ -681,6 +684,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
           proteinG: 50,
         },
         {
+          userId: TEST_OWNER,
           name: "김치 양파 볶음밥 + 밥",
           slot: "lunch",
           mainProtein: "pork",

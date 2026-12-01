@@ -33,6 +33,7 @@ async function insertRecipe(name: string) {
   const [row] = await test.db
     .insert(recipes)
     .values({
+      userId: TEST_OWNER,
       name,
       slot: "lunch",
       mainProtein: "beef",
@@ -47,7 +48,13 @@ async function insertRecipe(name: string) {
 async function insertIngredient(name: string) {
   const [row] = await test.db
     .insert(ingredients)
-    .values({ name, category: "protein", unit: "g", coupangQuery: name })
+    .values({
+      userId: TEST_OWNER,
+      name,
+      category: "protein",
+      unit: "g",
+      coupangQuery: name,
+    })
     .returning();
   if (row === undefined) throw new Error("재료를 넣지 못했다");
   return row;
@@ -249,6 +256,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("recipes.slot은 lunch, dinner, snack을 받는다", async () => {
     await test.db.insert(recipes).values([
       {
+        userId: TEST_OWNER,
         name: "값-점심",
         slot: "lunch",
         mainProtein: "beef",
@@ -256,6 +264,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
         proteinG: 0,
       },
       {
+        userId: TEST_OWNER,
         name: "값-저녁",
         slot: "dinner",
         mainProtein: "pork",
@@ -263,6 +272,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
         proteinG: 0,
       },
       {
+        userId: TEST_OWNER,
         name: "값-간식",
         slot: "snack",
         mainProtein: null,
@@ -275,7 +285,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("recipes.slot에 다른 값(breakfast)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('아침', 'breakfast', 'beef', 500, 30)`,
+        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '아침', 'breakfast', 'beef', 500, 30)`,
       ),
       "recipes_slot_check",
     );
@@ -314,7 +324,11 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
     const draft = await insertPlan("2026-01-19");
     const [confirmed] = await test.db
       .insert(weeklyPlans)
-      .values({ weekStart: "2026-01-26", status: "confirmed" })
+      .values({
+        userId: TEST_OWNER,
+        weekStart: "2026-01-26",
+        status: "confirmed",
+      })
       .returning();
 
     expect(draft.status).toBe("draft");
@@ -324,7 +338,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
   it("weekly_plans.status에 다른 값(done)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into weekly_plans (week_start, status) values ('2026-02-02', 'done')`,
+        sql`insert into weekly_plans (user_id, week_start, status) values (${TEST_OWNER}, '2026-02-02', 'done')`,
       ),
       "weekly_plans_status_check",
     );
@@ -447,9 +461,13 @@ describe("B-02 7번: 재료의 단위", () => {
     "단위 %s를 저장하고 그대로 읽는다",
     async (unit) => {
       const name = `단위-${unit}`;
-      await test.db
-        .insert(ingredients)
-        .values({ name, category: "protein", unit, coupangQuery: name });
+      await test.db.insert(ingredients).values({
+        userId: TEST_OWNER,
+        name,
+        category: "protein",
+        unit,
+        coupangQuery: name,
+      });
 
       const [row] = await test.db
         .select()
@@ -462,7 +480,7 @@ describe("B-02 7번: 재료의 단위", () => {
   it("목록에 없는 단위(kg)는 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into ingredients (name, category, unit, coupang_query) values ('단위-kg', 'protein', 'kg', '단위-kg')`,
+        sql`insert into ingredients (user_id, name, category, unit, coupang_query) values (${TEST_OWNER}, '단위-kg', 'protein', 'kg', '단위-kg')`,
       ),
       "ingredients_unit_check",
     );
@@ -473,6 +491,7 @@ describe("B-02 7번: 재료의 단위", () => {
     const [garlic] = await test.db
       .insert(ingredients)
       .values({
+        userId: TEST_OWNER,
         name: "분량-마늘",
         category: "veg_seasoning",
         unit: "쪽",
@@ -482,6 +501,7 @@ describe("B-02 7번: 재료의 단위", () => {
     const [tofu] = await test.db
       .insert(ingredients)
       .values({
+        userId: TEST_OWNER,
         name: "분량-두부",
         category: "protein",
         unit: "모",
@@ -526,7 +546,9 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("week_start가 월요일이 아니면 거절된다", async () => {
     await expectRejectedBy(
       // 2026-12-02는 수요일이다.
-      test.db.insert(weeklyPlans).values({ weekStart: "2026-12-02" }),
+      test.db
+        .insert(weeklyPlans)
+        .values({ userId: TEST_OWNER, weekStart: "2026-12-02" }),
       "weekly_plans_week_start_is_monday_check",
     );
   });
@@ -547,18 +569,19 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
   });
 
-  it("같은 이름의 재료를 두 번 만들 수 없다", async () => {
+  it("한 사람은 같은 이름의 재료를 두 번 만들 수 없다 (v3 C: 고유 조건은 (user_id, name))", async () => {
     await insertIngredient("이름-중복");
 
     await expectRejectedBy(
       insertIngredient("이름-중복"),
-      "ingredients_name_unique",
+      "ingredients_user_name_unique",
     );
   });
 
   it("간식에 주 단백질을 넣거나, 점심·저녁에서 주 단백질을 비우면 거절된다 (Q2)", async () => {
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "분류-간식",
         slot: "snack",
         mainProtein: "beef",
@@ -569,6 +592,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "분류-저녁",
         slot: "dinner",
         mainProtein: null,
@@ -582,7 +606,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("주 단백질에 5개 분류 밖의 값(lamb)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (name, slot, main_protein, kcal, protein_g) values ('양고기', 'lunch', 'lamb', 500, 30)`,
+        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '양고기', 'lunch', 'lamb', 500, 30)`,
       ),
       "recipes_main_protein_check",
     );
@@ -591,6 +615,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
   it("칼로리가 0 이하이거나 단백질이 음수면 거절된다", async () => {
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "숫자-칼로리",
         slot: "lunch",
         mainProtein: "beef",
@@ -601,6 +626,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
     await expectRejectedBy(
       test.db.insert(recipes).values({
+        userId: TEST_OWNER,
         name: "숫자-단백질",
         slot: "lunch",
         mainProtein: "beef",
@@ -613,6 +639,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
   it("단위가 없는 재료(분량을 정하지 않는 품목)는 상시 재고여야 한다 (N5)", async () => {
     await test.db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "단위없음-상시재고",
       category: "veg_seasoning",
       unit: null,
@@ -622,6 +649,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
     await expectRejectedBy(
       test.db.insert(ingredients).values({
+        userId: TEST_OWNER,
         name: "단위없음-일반",
         category: "veg_seasoning",
         unit: null,
@@ -666,6 +694,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
 
   it("구매 단위는 숫자 목록으로 저장된다 (계란 10구·15구)", async () => {
     await test.db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "묶음-계란",
       category: "protein",
       unit: "개",

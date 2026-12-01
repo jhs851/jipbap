@@ -145,7 +145,7 @@ export type RouteTestDatabase = {
   signUpApprovedUser(email: string): Promise<RouteTestUser>;
   /**
    * test.userId의 재료·레시피를 그 사용자의 것으로 복사한다 (db/testing/test-owner.ts의 copyRecipesToUser).
-   * 재료 이름은 C 전이라 끝에 suffix가 붙는다. 원래 레시피 id → 복사본 id 대응표를 돌려준다.
+   * 재료 이름 끝에 suffix가 붙는다(빈 문자열이면 같은 이름, C 뒤). 원래 레시피 id → 복사본 id 대응표를 돌려준다.
    */
   copyRecipesTo(userId: UserId, suffix: string): Promise<Map<number, number>>;
   /** 메뉴 이름으로 적은 한 주를 규칙 검사 없이 넣는다 (db/testing/insert-week-plan.ts). userId를 생략하면 test.userId의 식단이다. */

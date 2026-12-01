@@ -12,7 +12,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "./testing/test-database.ts";
-import { seedTestOwner } from "./testing/test-owner.ts";
+import { seedTestOwner, TEST_OWNER } from "./testing/test-owner.ts";
 
 // B2-28 1·3번: 재료 영양 값 반영 (PO2-02, docs/v2-nutrition.md 9장). 새 DB는 시드가, 이미 시드가 든 개발용·운영용 DB는
 // 마이그레이션 0008_seed_ingredient_nutrition.sql이 같은 값을 넣는다.
@@ -128,6 +128,7 @@ describe("B2-28 1번: 재료 영양 값 반영", () => {
       })
       .where(eq(ingredients.name, "등심"));
     await test.db.insert(ingredients).values({
+      userId: TEST_OWNER,
       name: "테스트 닭다리",
       category: "protein",
       unit: "g",

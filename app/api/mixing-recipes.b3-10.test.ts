@@ -24,7 +24,7 @@ import {
 
 // B3-10 레시피·재료·쿠팡 상품 영역 두 사용자 섞임 검사 (docs/tickets-v3.md B3-10 1~5번, 설계 1.7·2장).
 // X는 setUpRouteTestDatabase의 계정(test.userId, 요청에 저절로 실리는 세션)이고 시드는 X의 것이다.
-// Y는 둘째 승인된 계정이다. X의 레시피·재료를 복사해 Y의 것으로 준다(재료 이름은 C 전이라 끝에 " (Y)").
+// Y는 둘째 승인된 계정이다. X의 레시피·재료를 같은 이름 그대로 복사해 Y의 것으로 준다(C 뒤 재료 이름은 사람마다 고유, B3-10 2번).
 // 주소마다: Y가 X의 레시피·재료 번호로 불러도 없는 번호와 같은 응답이고, X의 데이터는 그대로다.
 
 vi.mock(
@@ -60,7 +60,7 @@ beforeEach(async () => {
   // 시드 되돌리기가 레시피·재료를 모두 지우므로 Y의 데이터도 테스트마다 다시 만든다
   yCount += 1;
   y = await test.signUpApprovedUser(`recipes-y${yCount}@example.com`);
-  yRecipeOf = await test.copyRecipesTo(y.userId, " (Y)");
+  yRecipeOf = await test.copyRecipesTo(y.userId, "");
 });
 
 function asY(): Record<string, string> {
@@ -167,7 +167,7 @@ describe("B3-10 1번: Y가 X의 레시피 번호를 부르면 없는 레시피�
   it("PUT 수정: not_found이고 X의 레시피는 그대로다", async () => {
     const xId = await moksalOfX();
     const before = await getRecipeEditView(test.userId, xId, test.db);
-    const yIngredient = await ingredientIdOf(y.userId, "닭가슴살 (Y)");
+    const yIngredient = await ingredientIdOf(y.userId, "닭가슴살");
     const call = (id: number) =>
       respond(
         recipeRoute.PUT(
@@ -365,7 +365,7 @@ describe("B3-10 1·2번: 재료 쓰기는 그 사람의 것만", () => {
 
   it("2번: X가 자기 닭가슴살의 상시 재고·쿠팡 검색어·상품을 바꿔도 Y의 닭가슴살은 그대로다", async () => {
     const xChicken = await ingredientIdOf(test.userId, "닭가슴살");
-    const yChicken = await ingredientIdOf(y.userId, "닭가슴살 (Y)");
+    const yChicken = await ingredientIdOf(y.userId, "닭가슴살");
     const yBefore = await ingredientRow(yChicken);
 
     const staple = await respond(
@@ -397,9 +397,48 @@ describe("B3-10 1·2번: 재료 쓰기는 그 사람의 것만", () => {
     expect(await ingredientRow(yChicken)).toEqual(yBefore);
     expect(await readCoupangProductRows(test.db, yChicken)).toEqual([]);
     const yStaples = await getStapleSettingsView(y.userId, test.db);
-    expect(yStaples.staples.some((item) => item.name === "닭가슴살 (Y)")).toBe(
+    expect(yStaples.staples.some((item) => item.name === "닭가슴살")).toBe(
       yBefore?.isStaple,
     );
+  });
+});
+
+describe("B3-10 2번: 새 재료 이름은 사람마다 고유하다 (C)", () => {
+  it("X가 만든 새 재료 이름을 Y도 만들 수 있고, 같은 사람 안에서는 겹칠 수 없다(name_taken)", async () => {
+    const xChicken = await ingredientIdOf(test.userId, "닭가슴살");
+    const yChicken = await ingredientIdOf(y.userId, "닭가슴살");
+    const withNew = (chicken: number, name: string) => ({
+      ...recipeBody(chicken, name),
+      ingredients: [
+        { kind: "existing", ingredientId: chicken, amount: 200 },
+        {
+          kind: "new",
+          name: "섞임 고수",
+          category: "veg_seasoning",
+          unit: "g",
+          amount: 5,
+          coupangQuery: "",
+        },
+      ],
+    });
+    const add = (body: unknown, headers: Record<string, string>) =>
+      respond(
+        recipesRoute.POST(jsonRequest("POST", "/api/recipes", body, headers)),
+      );
+    expect((await add(withNew(xChicken, "X 고수 닭"), {})).body.ok).toBe(true);
+    expect((await add(withNew(yChicken, "Y 고수 닭"), asY())).body.ok).toBe(
+      true,
+    );
+    const again = await add(withNew(yChicken, "Y 고수 닭 2"), asY());
+    expect(again.body.lineErrors).toEqual([
+      { line: 1, field: "newName", code: "name_taken" },
+    ]);
+    const named = async (userId: UserId) =>
+      (await getRecipeFormIngredients(userId, test.db)).filter(
+        (item) => item.name === "섞임 고수",
+      );
+    expect(await named(test.userId)).toHaveLength(1);
+    expect(await named(y.userId)).toHaveLength(1);
   });
 });
 
@@ -437,7 +476,7 @@ describe("B3-10 5번: 같은 중복 방지 키를 X와 Y가 따로 보낸다", (
         ),
       );
     const xBody = recipeBody(await ingredientIdOf(test.userId, "닭가슴살"));
-    const yBody = recipeBody(await ingredientIdOf(y.userId, "닭가슴살 (Y)"));
+    const yBody = recipeBody(await ingredientIdOf(y.userId, "닭가슴살"));
     const xFirst = await add(xBody, {});
     const yFirst = await add(yBody, asY());
     expect(xFirst.body.ok).toBe(true);

@@ -53,19 +53,21 @@ function isOneOf(column: AnyPgColumn, values: readonly string[]): SQL {
 
 /**
  * 사용자별 데이터의 주인 칸 (v3, docs/v3-auth-design.md 2장). 사용자 줄을 지우면 그 사람의 줄이 함께 지워진다.
- * 마이그레이션 A(B3-06)에서는 빈칸을 허용한다. 지금 데이터는 주인 없는 줄이고, B(B3-07)가 심바 계정으로 채운다.
+ * 마이그레이션 A(B3-06)에서 빈칸 허용으로 더했고, B(B3-07)가 심바 계정으로 채웠고, C(B3-08, 0022)와 0021에서 빈칸 금지가 됐다.
  */
 function ownerColumn() {
-  return text("user_id").references(() => authUsers.id, {
-    onDelete: "cascade",
-  });
+  return text("user_id")
+    .notNull()
+    .references(() => authUsers.id, {
+      onDelete: "cascade",
+    });
 }
 
 export const recipes = pgTable(
   "recipes",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     name: text("name").notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
@@ -111,7 +113,7 @@ export const ingredients = pgTable(
   "ingredients",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     name: text("name").notNull(),
     category: text("category", { enum: INGREDIENT_CATEGORIES }).notNull(),
@@ -148,7 +150,8 @@ export const ingredients = pgTable(
     nutritionSource: text("nutrition_source"),
   },
   (table) => [
-    unique("ingredients_name_unique").on(table.name),
+    // 재료 이름은 사람마다 고유하다 (C, B3-08). 다른 사람은 같은 이름("양파")을 따로 가진다
+    unique("ingredients_user_name_unique").on(table.userId, table.name),
     check(
       "ingredients_category_check",
       isOneOf(table.category, INGREDIENT_CATEGORIES),
@@ -211,7 +214,7 @@ export const weeklyPlans = pgTable(
   "weekly_plans",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     // 그 주의 월요일. 코드에서는 YYYY-MM-DD 문자열로만 다룬다.
     weekStart: date("week_start", { mode: "string" }).notNull(),
@@ -304,7 +307,7 @@ export const recipeIdempotencyKeys = pgTable(
   {
     key: text("key").notNull(),
     // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
-    userId: ownerColumn().notNull(),
+    userId: ownerColumn(),
     recipeId: integer("recipe_id")
       .notNull()
       .references(() => recipes.id, { onDelete: "cascade" }),
@@ -457,7 +460,7 @@ export const rememberedMeals = pgTable(
     date: date("date", { mode: "string" }).notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
     // 누구의 것 (v3 마이그레이션 A, B3-06). B가 채운 뒤 B3-11(0021)에서 기본 키에 넣었다.
-    userId: ownerColumn().notNull(),
+    userId: ownerColumn(),
     weekStart: date("week_start", { mode: "string" }).notNull(),
     kind: text("kind", { enum: REMEMBERED_MEAL_KINDS }).notNull(),
     unappliedReason: text("unapplied_reason", {
