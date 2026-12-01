@@ -15,14 +15,14 @@ export default function AppMovedNotice() {
         />
         <img
           src="/app-icon-light.png"
-          alt="집밥 플래너 앱 아이콘"
+          alt="집밥 앱 아이콘"
           width={96}
           height={96}
           // 어두운 화면에서만 1px 안쪽 테두리 line-strong: 어두운 아이콘 바탕이 페이지 바탕과 비슷해 모양이 사라진다 (23.2 2번)
           className="size-24 rounded-app-icon dark:outline-1 dark:outline-line-strong dark:-outline-offset-1"
         />
       </picture>
-      <h1 className="mt-6 text-title">집밥 플래너는 이제 iOS 앱에서 씁니다</h1>
+      <h1 className="mt-6 text-title">집밥은 이제 iOS 앱에서 씁니다</h1>
       <p className="mt-3 text-body text-ink-muted">
         식단, 장보기, 레시피, 설정을 모두 아이폰 앱에서 할 수 있습니다. 이 웹
         주소의 화면은 더 이상 쓰지 않습니다.
@@ -35,7 +35,7 @@ export default function AppMovedNotice() {
       </a>
       <p className="mt-3 text-caption text-ink-muted">
         지금은 초대받은 계정만 TestFlight로 받을 수 있습니다. 아이폰에서
-        TestFlight 앱을 열면 집밥 플래너가 보입니다.
+        TestFlight 앱을 열면 집밥이 보입니다.
         <span className="hidden desktop:inline"> 아이폰에서 열어 주세요.</span>
       </p>
       <p className="mt-1 hidden text-caption text-ink-muted standalone:block">

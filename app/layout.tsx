@@ -7,8 +7,8 @@ const PRETENDARD_STYLESHEET =
 
 export const metadata: Metadata = {
   // 브라우저 탭 제목 (design-v2 23.2)
-  title: "집밥 플래너",
-  description: "집밥 플래너는 이제 iOS 앱에서 씁니다",
+  title: "집밥",
+  description: "집밥은 이제 iOS 앱에서 씁니다",
   // 검색 엔진 제외 (T8). 같은 표시가 모든 응답의 X-Robots-Tag 헤더에도 있다 (next.config.ts).
   robots: { index: false, follow: false },
 };

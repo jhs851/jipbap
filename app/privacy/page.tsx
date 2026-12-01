@@ -10,7 +10,7 @@ import { PolicyBlocks } from "./policy-blocks.tsx";
  * 검색 엔진 제외는 사이트 전체 규칙(layout의 robots, next.config.ts의 X-Robots-Tag)을 그대로 따른다.
  */
 export const metadata: Metadata = {
-  title: "개인정보 처리방침 · 집밥 플래너",
+  title: "개인정보 처리방침 · 집밥",
 };
 
 export default function PrivacyPolicyPage() {
