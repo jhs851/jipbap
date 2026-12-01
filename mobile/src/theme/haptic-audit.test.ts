@@ -132,6 +132,14 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "문의 이메일 주소 복사 success, 처리방침을 열지 못함 error (34.2)",
   },
+  "extension-pairing/extension-pairing-screen.tsx": {
+    kinds: ["success"],
+    actions: "연결 코드 복사 success (design-v3 35.2)",
+  },
+  "extension-pairing/use-pairing-code.ts": {
+    kinds: ["error", "light"],
+    actions: "새 코드 받음 light, 코드 받기 실패·자동 담기 꺼짐 error (35.2)",
+  },
   "settings/use-rating-reminders.ts": {
     kinds: ["error"],
     actions:
