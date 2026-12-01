@@ -117,11 +117,14 @@ describe("인자와 검사 목록", () => {
   });
 
   it("회고 4장의 검사를 모두 ./node_modules/.bin으로 부른다 (pnpm 스크립트를 거치지 않는다)", () => {
-    expect(CHECK_STEPS.map((step) => `${step.dir} ${step.bin}`)).toEqual([
+    expect(
+      CHECK_STEPS.map((step) => `${step.dir} ${step.bin ?? step.script}`),
+    ).toEqual([
       ". next",
       ". tsc",
       ". biome",
       ". next",
+      ". scripts/auth-smoke/run.ts",
       ". vitest",
       "mobile tsc",
       "mobile jest",

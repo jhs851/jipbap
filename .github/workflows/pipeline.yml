@@ -184,6 +184,8 @@ jobs:
           node-version: 26.13.1
       # 응답 본문(운영 데이터)은 러너의 임시 파일에만 남고 올리지 않는다.
       - run: node scripts/deploy-check/check.ts --out "$RUNNER_TEMP/deploy-check.json" --strict
+      # 앱 모양의 로그인 요청이 운영 서버에서 500 없이 도는지 (DB에 쓰지 않는 길만: 틀린 비밀번호 401, 가짜 쿠키 로그아웃 200, 출처 없음 403)
+      - run: node scripts/auth-smoke/check.ts --base https://jipbap.vercel.app --read-only
 
   notify:
     name: 실패 알림
