@@ -45,7 +45,7 @@ push(main)
 
 ## 2. CI: GitHub에서 표준 검사 돌리기
 
-- **러너**: GitHub의 `ubuntu-latest` 표준 러너. 이 저장소는 public이라 **표준 러너는 무료이고 시간 한도가 없다** (GitHub 문서 "GitHub Actions billing": "The use of standard GitHub-hosted runners is free … In public repositories"). macOS 러너는 쓰지 않는다. jest-expo의 iOS 설정(`jest-expo/ios`)은 Node 안에서 도는 JS 테스트라 리눅스에서도 돈다. 다만 리눅스에서 512개가 다 통과하는지는 **첫 실행 전까지 미확인**이다.
+- **러너**: GitHub의 `ubuntu-latest` 표준 러너. 이 저장소는 public이라 **표준 러너는 무료이고 시간 한도가 없다** (GitHub 문서 "GitHub Actions billing": "The use of standard GitHub-hosted runners is free … In public repositories"). macOS 러너는 쓰지 않는다. jest-expo의 iOS 설정(`jest-expo/ios`)은 Node 안에서 도는 JS 테스트라 리눅스에서도 돈다. 리눅스에서도 512개가 모두 통과했다 (2026-12-01 실행 46538874644, jest 64초).
 - **같은 검사 목록을 쓴다.** `scripts/clean-check/check.ts`의 `CHECK_STEPS`가 검사 목록의 원본이다.
   - CI에는 `--here --only <root|mobile|extension>` 같은 모드를 더한다. 이 모드는 worktree, 잠금, 설치를 하지 않는다. CI는 이미 깨끗한 체크아웃이기 때문이다.
   - 그래서 맥과 CI가 같은 단계를 돈다. 단계를 바꿀 때 고칠 곳이 하나다.
@@ -77,7 +77,7 @@ push(main)
 - **추천은 가.** gpg 대신 age를 쓴다.
   - age는 키가 한 줄이고 명령이 단순하다 (`age -r <공개 키>`로 암호화, `age -d -i <비밀 키 파일>`로 풀기. age README).
   - Ubuntu 22.04 이후는 `apt install age`, 맥은 `brew install age`로 설치한다.
-- **암호화하는 것**: 백업 폴더(`manifest.json` + 표마다 `<표>.json`, `db/backup/backup-data.ts`)를 tar로 묶어 age로 암호화한다. 이름은 `prod-<한국 시각>-<커밋 7자리>.tar.age`이다. 평문 파일은 러너 디스크에서 바로 지운다. 러너는 작업이 끝나면 버려진다.
+- **암호화하는 것**: 백업 폴더(`manifest.json` + 표마다 `<표>.json`, `db/backup/backup-data.ts`)를 tar로 묶어 age로 암호화한다. 이름은 `<대상>-<한국 시각>-<커밋 7자리>.tar.gz.age`이다. 대상은 운영이면 `production`, 수동 시험이면 `staging`이다 (예: `production-2026-12-01_112843-b6b9c79.tar.gz.age`). 평문 파일은 러너 디스크에서 바로 지운다. 러너는 작업이 끝나면 버려진다.
 - **보관 기간**: artifact는 **90일**(public 저장소의 최대)로 둔다 (GitHub 문서 "artifact and log retention": public은 1~90일, 기본 90일).
   - 오래 둘 백업은 심바가 맥에 받아 둔다. 지금 `~/jipbap-backups/`와 같은 자리다.
   - 실행 기록(run)을 지우면 그 artifact도 지워진다. 실행 기록은 지우지 않는다.
@@ -87,10 +87,10 @@ push(main)
 
 복원 도구는 지금 그대로 쓴다. 바뀌는 것은 "백업 폴더를 어디서 얻나"뿐이다.
 
-1. 받기: `gh run download <실행 번호> -n prod-…tar.age`. 또는 GitHub 실행 화면에서 내려받는다.
-2. 풀기: `age -d -i ~/jipbap-backups/age-key.txt prod-….tar.age | tar -x -C ~/jipbap-backups/`. 그러면 `~/jipbap-backups/prod-<시각>/`이 생긴다.
-3. 넣어 보기 (개발용 DB): `pnpm db:restore:dev ~/jipbap-backups/prod-<시각> --yes`. 운영 백업이 제대로인지 확인한다.
-4. 운영에 넣기: `pnpm db:prod:restore ~/jipbap-backups/prod-<시각>`. **지금처럼 심바가 TTY에서만** 한다. 운영의 지금 상태를 먼저 백업하고, `restore`를 직접 쳐야 진행한다.
+1. 받기: `gh run download <실행 번호> -n production-….tar.gz.age`. 또는 GitHub 실행 화면에서 내려받는다.
+2. 풀기: `age -d -i ~/jipbap-backups/age-key.txt production-….tar.gz.age | tar -xz -C ~/jipbap-backups/`. 그러면 `~/jipbap-backups/production-<시각>-<커밋>/`이 생긴다.
+3. 넣어 보기 (개발용 DB): `pnpm db:restore:dev ~/jipbap-backups/production-<시각>-<커밋> --yes`. 운영 백업이 제대로인지 확인한다.
+4. 운영에 넣기: `pnpm db:prod:restore ~/jipbap-backups/production-<시각>-<커밋>`. **지금처럼 심바가 TTY에서만** 한다. 운영의 지금 상태를 먼저 백업하고, `restore`를 직접 쳐야 진행한다.
 
 - 운영 복원은 자동화하지 않는다. 데이터를 통째로 바꾸는 일이라 사람이 한다.
 - 받기·풀기는 비밀 키가 심바의 맥에만 있으므로 심바가 한다. 팀은 3번(개발용 DB에 넣어 보기)을 맡을 수 있다. 심바가 풀어 둔 폴더 경로를 받으면 된다.
@@ -132,7 +132,7 @@ push(main)
   - 다르면 배포하지 않고 끝낸다 (성공 처리). 더 새 push의 실행이 이어서 같은 순서로 배포한다 (`concurrency`가 줄 세운다).
   - 그래서 검사를 통과하지 않았거나 마이그레이션 전인 커밋이 배포되지 않는다.
 - **배포를 기다리는 법**: Vercel이 그 커밋에 남기는 상태(`gh api repos/…/commits/<sha>/status`의 Vercel 항목)가 success가 될 때까지 최대 15분 기다린다. 지금 사람이 확인하던 방법과 같다.
-- **확인할 것 (미확인)**: `deploymentEnabled: false`인 브랜치에서도 배포 훅이 도는지. 문서에는 "`github.enabled = false`이면 훅이 안 돈다"만 있다. 심바가 설정한 뒤 첫 실행에서 확인한다. 안 돌면 나로 바꾼다.
+- **확인됨**: `deploymentEnabled: false`인 main에서도 배포 훅이 돈다. 첫 운영 실행(46560922157)에서 훅 전에는 커밋의 Vercel 상태가 없었고, 훅을 부르고 9초 뒤 pending, 35초 뒤 success가 됐다.
 
 ### 5.2 비밀 두는 곳
 
@@ -235,10 +235,12 @@ GitHub 쪽 장치로 이 길을 완전히 막기는 어렵다.
 
 ## 10. 미확인 목록
 
-- 리눅스 러너에서 mobile jest 512개가 모두 통과하는지, 걸리는 시간.
-- `deploymentEnabled: false`인 main에서 배포 훅이 도는지.
-- Expo 로봇의 Developer 역할로 iOS 제출까지 되는지.
-- GitHub 러너에서 Supabase 세션 모드 풀러로 붙는지. 풀러는 IPv4를 받는다고 알고 있지만 이번에 문서를 다시 보지는 않았다.
+- Expo 로봇의 Developer 역할로 iOS 제출까지 되는지 (fe의 EAS 래퍼 첫 실행).
+
+**확인된 것 (2026-12-01)**
+- 리눅스 러너에서 mobile jest 512개 통과, 64초 (실행 46538874644).
+- 수동 시험 staging 성공 (실행 46555442363, 심바).
+- 첫 운영 실행 성공 (실행 46560922157): GitHub 러너가 Supabase 세션 모드 풀러로 붙음, 적용 0개, 백업 5,367바이트, `deploymentEnabled: false`인 main에서 배포 훅이 돎, 배포 점검 통과, 로그에 주소·훅 주소 0건.
 
 ## 출처 (2026-12-01에 직접 읽음)
 

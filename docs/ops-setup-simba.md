@@ -97,7 +97,7 @@ gh variable set AGE_RECIPIENT --body "$(age-keygen -y ~/jipbap-backups/age-key.t
    ```
 
    - 실행 번호는 실행 화면 주소의 `/runs/` 뒤 숫자다.
-   - `gh run download`는 `archive: false`로 올린 파일을 그대로 내려받는다. 혹시 zip으로 받아지면 먼저 푼다 (**미확인**, 첫 시험에서 확인).
+   - `gh run download`는 `archive: false`로 올린 파일을 그대로 내려받는다. 혹시 zip으로 받아지면 먼저 푼다.
 
 A가 끝나면 리더십에게 "스테이징 초록, 로그에 주소 없음, 백업 풀림"을 알린다. 문제가 있으면 실행 링크만 알린다 (로그 내용을 붙이지 않는다).
 
@@ -133,11 +133,11 @@ GitHub 오른쪽 위 프로필 > **Settings** > **Notifications** > **Actions**�
 3. **리더십**이 1번 커밋을 push한다. 이 push가 첫 운영 실행이다: 검사 → DB(production) → 배포 → 배포 점검.
 4. 확인할 것
    - 다섯 작업이 모두 초록인지.
-   - Artifacts에 `prod-…tar.gz.age`가 있는지.
+   - Artifacts에 `production-…tar.gz.age`가 있는지.
    - `DB` 로그에 "새로 적용 0개"와 시드 줄이 있는지.
    - `Vercel 배포` 작업이 "배포 훅을 불렀다" 뒤 `success`로 끝났는지.
    - Vercel Deployments에 "Deploy Hook" 표시가 붙은 배포가 새로 생겼는지.
-5. **배포 훅이 돌지 않으면** (`deploymentEnabled: false`인 브랜치에서 훅이 도는지는 미확인이다)
+5. **배포 훅이 돌지 않으면** (첫 운영 실행 46560922157에서는 돌았다)
    - Vercel에서 가장 최근 배포를 **Redeploy**해 운영을 맞춘다.
    - 그다음 `JIPBAP_PIPELINE_PRODUCTION`을 `off`로 바꾸고(웹 화면) be에게 알린다.
 

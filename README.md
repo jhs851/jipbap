@@ -418,7 +418,7 @@ pnpm db:prod:restore ~/jipbap-backups/prod-2026-12-06_210512
 - **켜진 뒤에는 5-2의 사람 setup과 5-6의 손 점검이 평소에는 필요 없다.**
   - 큰 배포의 전후 본문 비교(`--compare`)만 지금처럼 맥에서 돌린다.
   - 켜기 전에는 5-2·5-6 그대로다.
-- **백업 받기와 복원**: 실행 화면의 Artifacts에서 `prod-<시각>-<커밋>.tar.gz.age`를 받는다 (90일 보관).
+- **백업 받기와 복원**: 실행 화면의 Artifacts에서 `production-<시각>-<커밋>.tar.gz.age`를 받는다 (90일 보관. 수동 시험 실행은 `staging-…`).
   1. `age -d -i ~/jipbap-backups/age-key.txt <파일> | tar -xz -C ~/jipbap-backups`로 푼다 (비밀 키는 심바만 가진다).
   2. 그 폴더를 `pnpm db:restore:dev <폴더> --yes`(개발용에 넣어 보기) 또는 `pnpm db:prod:restore <폴더>`(운영, 심바, 터미널)에 넘긴다.
 - **코드 되돌리기**는 5-6과 같다: Vercel에서 이전 배포를 Promote to Production 한다. 그다음 `git revert` 커밋을 push하면 다시 정상 순서로 돈다.
