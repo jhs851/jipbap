@@ -26,7 +26,11 @@ export type SfSymbolName =
   | "hand.thumbsdown.fill"
   | "lock.open.fill"
   | "sparkles"
-  | "arrow.up.circle.fill";
+  | "arrow.up.circle.fill"
+  // v3 로그인 묶음 (design-v3 31.11)
+  | "hourglass"
+  | "eye"
+  | "eye.slash";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -63,6 +67,10 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "lock.open.fill": "",
   sparkles: "",
   "arrow.up.circle.fill": "↑",
+  // 승인 대기 머리 그림(31.6, VoiceOver에서 숨김)과 비밀번호 보이기 단추(이름이 뜻을 맡는다)
+  hourglass: "",
+  eye: "◉",
+  "eye.slash": "◎",
 };
 
 type SfSymbolProps = {

@@ -15,6 +15,7 @@ import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { AccountGroup } from "./account-group";
 import { NotificationGroup } from "./notification-group";
 import { SettingsForm } from "./settings-form";
 import { useSettings, useStaples } from "./settings-requests";
@@ -84,6 +85,7 @@ export function SettingsScreen() {
     const failed = !loading;
     return (
       <ReadableScroll testID="settings-screen">
+        <AccountGroup />
         {failed ? (
           <LoadError
             onRetry={retry}
@@ -102,6 +104,7 @@ export function SettingsScreen() {
 
   return (
     <ReadableScroll testID="settings-screen" scrollRef={scrollRef}>
+      <AccountGroup />
       {refreshFailed && (
         <View style={styles.notice}>
           <NoticeLine

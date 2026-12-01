@@ -1,0 +1,22 @@
+import { Stack } from "expo-router";
+import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
+
+/** 설정 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1). */
+export default function SettingsLayout() {
+  return (
+    <Stack>
+      {/* 큰 제목 (스크롤하면 작은 제목으로 접힌다. docs/design-v2.md 1.1) */}
+      <Stack.Screen
+        name="index"
+        options={{ title: "설정", headerLargeTitleEnabled: true }}
+      />
+      {/* 내 계정 (design-v3 34.2): 작은 제목, 뒤로 버튼 "설정" */}
+      <Stack.Screen
+        name="account"
+        options={{ title: "내 계정", headerLargeTitleEnabled: false }}
+      />
+      {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
+      <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
+    </Stack>
+  );
+}

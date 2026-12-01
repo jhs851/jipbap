@@ -56,3 +56,13 @@ export function writeViewedWeek(value: StoredViewedWeek): void {
     // 기억하지 못해도 화면 동작에는 영향이 없다.
   }
 }
+
+/** 잊는다 (로그아웃·로그인 끝남, F3-01 6번). 다음에 열면 오늘이 속한 주가 보인다 */
+export function clearViewedWeek(): void {
+  try {
+    const file = storageFile();
+    if (file.exists) file.writeSync("null");
+  } catch {
+    // 다음에 주를 고를 때 덮인다
+  }
+}

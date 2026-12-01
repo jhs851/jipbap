@@ -1,0 +1,331 @@
+import { router } from "expo-router";
+import {
+  act,
+  fireEvent,
+  renderRouter,
+  screen,
+  waitFor,
+} from "expo-router/testing-library";
+import { Alert, type AlertButton } from "react-native";
+import {
+  createFakeServer,
+  type FakeServer,
+  installFakeServer,
+} from "../testing/fake-server";
+import type { TodayTimelineEntry } from "../widget/build-today-timeline";
+
+// F3-01 (design-v3 31.2~31.4·31.7·31.8, 34.2 로그아웃). 로그인 라이브러리는 testing/auth-client-mock.ts의 대역이다.
+
+jest.mock("expo-file-system", () => {
+  const files = new Map<string, string>();
+  class File {
+    private readonly path: string;
+    constructor(directory: string, name: string) {
+      this.path = `${directory}/${name}`;
+    }
+    get exists() {
+      return files.has(this.path);
+    }
+    create() {
+      files.set(this.path, "");
+    }
+    textSync() {
+      return files.get(this.path) ?? "";
+    }
+    writeSync(text: string) {
+      files.set(this.path, text);
+    }
+  }
+  return { File, Paths: { document: "doc" }, __files: files };
+});
+jest.mock("../ui/native-availability", () => ({
+  nativeAvailability: {
+    symbols: false,
+    expoUi: false,
+    notifications: true,
+    widgets: true,
+  },
+}));
+jest.mock("expo-haptics", () => ({
+  notificationAsync: jest.fn(),
+  impactAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+  NotificationFeedbackType: { Success: "s", Warning: "w", Error: "e" },
+  ImpactFeedbackStyle: { Light: "l" },
+}));
+
+type FakeAuth = {
+  cookie: string;
+  signInError: { status: number; code?: string } | null;
+  signInRetryAfter: string | null;
+  changePasswordError: { status: number; code?: string } | null;
+  signOutCalls: number;
+  signInBodies: unknown[];
+};
+const { fakeAuth, authClient } = jest.requireMock<{
+  fakeAuth: FakeAuth;
+  authClient: {
+    signIn: { email: jest.Mock | ((...args: never[]) => unknown) };
+  };
+}>("./auth-client");
+const { knownStatus } = jest.requireMock<{
+  knownStatus: { value: string | null };
+}>("./known-status-storage");
+const { __files: storedFiles } = jest.requireMock<{
+  __files: Map<string, string>;
+}>("expo-file-system");
+const { __state: widgets } = jest.requireMock<{
+  __state: { timelines: TodayTimelineEntry[][] };
+}>("expo-widgets");
+const { __state: notifications, cancelAllScheduledNotificationsAsync } =
+  jest.requireMock<{
+    __state: { permission: string; scheduled: unknown[] };
+    cancelAllScheduledNotificationsAsync: jest.Mock;
+  }>("expo-notifications");
+
+const APP_DIR = "./src/app";
+let server: FakeServer;
+let alertSpy: jest.SpyInstance;
+
+function useServer() {
+  server = createFakeServer("2026-12-02");
+  installFakeServer(server);
+}
+
+function signedOut() {
+  fakeAuth.cookie = "";
+  knownStatus.value = null;
+}
+
+async function pressAlertButton(text: string) {
+  const buttons = (alertSpy.mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
+  const button = buttons.find((item) => item.text === text);
+  await act(async () => button?.onPress?.());
+}
+
+async function signInWith(email: string, password: string) {
+  await fireEvent.press(
+    screen.getByRole("button", { name: "이메일로 로그인" }),
+  );
+  await fireEvent.changeText(await screen.findByTestId("sign-in-email"), email);
+  await fireEvent.changeText(screen.getByTestId("sign-in-password"), password);
+  await fireEvent(screen.getByTestId("sign-in-password"), "submitEditing");
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  storedFiles.clear();
+  widgets.timelines.length = 0;
+  alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+});
+
+afterEach(() => alertSpy.mockRestore());
+
+describe("F3-01 1번 로그인 안 된 앱", () => {
+  it("로그인 첫 화면이 서버를 부르지 않고 보이고 탭 화면은 없다", async () => {
+    useServer();
+    signedOut();
+    await renderRouter(APP_DIR);
+
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(screen.getByText("집밥 플래너")).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "초대받은 사람만 쓰는 식단 앱입니다. 처음이면 신청하고, 심바가 승인하면 바로 쓸 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId("plan-screen")).toBeNull();
+    expect(server.calls).toEqual([]);
+  });
+});
+
+describe("F3-01 2·3번 이메일 로그인과 결과 문구 (31.4)", () => {
+  it("두 칸이 차야 로그인이고, 성공하면 /api/me로 상태를 읽어 탭 화면이 열리고 상태를 기억한다", async () => {
+    useServer();
+    signedOut();
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+
+    await signInWith(" Simba@Example.com ", "correct-password");
+
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(fakeAuth.signInBodies[0]).toEqual({
+      email: "Simba@Example.com",
+      password: "correct-password",
+    });
+    expect(server.calls).toContain("GET /api/me");
+    expect(knownStatus.value).toBe("approved");
+  });
+
+  it.each([
+    [
+      "틀린 비밀번호",
+      { status: 401, code: "INVALID_EMAIL_OR_PASSWORD" },
+      null,
+      "이메일 또는 비밀번호가 맞지 않습니다. Apple이나 Google로 신청했다면 그 방법으로 로그인해 주세요.",
+    ],
+    [
+      "너무 많은 시도 (남은 90초 → 2분)",
+      { status: 429 },
+      "90",
+      "로그인 시도가 너무 많습니다. 2분 뒤 다시 해 주세요.",
+    ],
+    [
+      "서버 오류",
+      { status: 500 },
+      null,
+      "로그인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+    ],
+  ])("%s", async (_name, error, retryAfter, text) => {
+    useServer();
+    signedOut();
+    fakeAuth.signInError = error;
+    fakeAuth.signInRetryAfter = retryAfter;
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+
+    await signInWith("simba@example.com", "wrong-password");
+
+    expect(await screen.findByText(text)).toBeOnTheScreen();
+    expect(screen.queryByTestId("plan-screen")).toBeNull();
+    const password = screen.getByTestId("sign-in-password");
+    expect(password.props.value).toBe(
+      error.status === 401 ? "" : "wrong-password",
+    );
+  });
+
+  it("서버에 닿지 못하면 인터넷 연결 문구이고 '맞지 않습니다'가 아니다 (F3-01 3번)", async () => {
+    useServer();
+    signedOut();
+    const original = authClient.signIn.email;
+    authClient.signIn.email = async () => {
+      throw new TypeError("Network request failed");
+    };
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+
+    await signInWith("simba@example.com", "password1");
+
+    expect(
+      await screen.findByText(
+        "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/맞지 않습니다/)).toBeNull();
+    authClient.signIn.email = original;
+  });
+});
+
+describe("F3-01 4번 로그인된 앱에서 서버가 '로그인 안 됨' (31.7)", () => {
+  it.each([
+    [
+      "approved",
+      "로그인이 끝나 다시 로그인해야 합니다. 저장하지 않은 입력은 사라졌습니다.",
+    ],
+    [
+      "pending",
+      "신청이 받아들여지지 않아 신청 정보를 지웠습니다. 다시 신청할 수 있습니다.",
+    ],
+  ])("마지막으로 안 상태 %s → 로그인 첫 화면 + 안내", async (status, text) => {
+    useServer();
+    knownStatus.value = status;
+    server.unauthenticated = true;
+    await renderRouter(APP_DIR);
+
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    expect(knownStatus.value).toBeNull();
+  });
+});
+
+describe("F3-01 5·6번 로그아웃 (34.2)과 다른 계정", () => {
+  it("내 계정 → 로그아웃 확인 → 위젯은 '받지 못함', 예약 알림 취소, 기억한 값 지움, 로그인 첫 화면", async () => {
+    useServer();
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("plan-screen");
+    await act(async () => router.push("/settings/account"));
+    await screen.findByTestId("account-screen");
+    expect(screen.getByText("이메일 · simba@example.com")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId("account-sign-out"));
+    expect(alertSpy.mock.calls.at(-1)?.[0]).toBe("로그아웃할까요?");
+    await pressAlertButton("로그아웃");
+
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(fakeAuth.signOutCalls).toBe(1);
+    expect(fakeAuth.cookie).toBe("jipbap.session_token=test");
+    expect(cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
+    expect(notifications.scheduled).toEqual([]);
+    const last = widgets.timelines.at(-1)?.[0]?.props.content;
+    expect(last).toMatchObject({ kind: "unknown" });
+    expect(knownStatus.value).toBeNull();
+    // 31.3에 안내는 없다
+    expect(screen.queryByText(/로그인이 끝나/)).toBeNull();
+  });
+
+  it("X로 본 식단은 로그아웃 뒤 Y로 로그인하면 남지 않는다 (서버 데이터 캐시를 비운다)", async () => {
+    useServer();
+    server.weeks["2026-11-30"] = { status: "confirmed" };
+    await renderRouter(APP_DIR);
+    await screen.findByText("이번 주 · 확정됨");
+    await act(async () => router.push("/settings/account"));
+    await fireEvent.press(await screen.findByTestId("account-sign-out"));
+    await pressAlertButton("로그아웃");
+    await screen.findByTestId("login-screen");
+
+    // Y의 서버: 식단 없음
+    delete server.weeks["2026-11-30"];
+    server.me = { ...server.me, name: "Y", email: "y@example.com" };
+    await signInWith("y@example.com", "password-y");
+
+    expect(await screen.findByText("이번 주 · 식단 없음")).toBeOnTheScreen();
+    expect(screen.queryByText("이번 주 · 확정됨")).toBeNull();
+  });
+});
+
+describe("31.2 내 상태를 읽지 못함", () => {
+  it("세션은 있고 상태를 모르는데 /api/me가 실패하면 오류 화면과 로그아웃", async () => {
+    useServer();
+    knownStatus.value = null;
+    server.hold = new Promise(() => {});
+    globalThis.fetch = jest.fn(async () => {
+      throw new TypeError("Network request failed");
+    }) as typeof fetch;
+    await renderRouter(APP_DIR);
+
+    expect(await screen.findByTestId("me-failed-screen")).toBeOnTheScreen();
+    expect(screen.getByText("화면을 불러오지 못했습니다")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "로그아웃" }));
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+  });
+});
+
+describe("31.8 임시 비밀번호로 로그인하면 새 비밀번호", () => {
+  it("탭 화면 대신 새 비밀번호 화면, 방금 친 임시 비밀번호가 채워지고 앱이 먼저 검사한다", async () => {
+    useServer();
+    signedOut();
+    server.me = { ...server.me, mustChangePassword: true };
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+    await signInWith("simba@example.com", "temp-1234");
+
+    expect(await screen.findByTestId("new-password-screen")).toBeOnTheScreen();
+    expect(screen.getByLabelText("임시 비밀번호").props.value).toBe(
+      "temp-1234",
+    );
+    expect(screen.queryByTestId("plan-screen")).toBeNull();
+
+    await fireEvent.changeText(
+      screen.getByLabelText("새 비밀번호 (8자 이상)"),
+      "short",
+    );
+    await fireEvent(
+      screen.getByLabelText("새 비밀번호 (8자 이상)"),
+      "submitEditing",
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/8자 이상이어야/)).toBeNull(),
+    );
+  });
+});

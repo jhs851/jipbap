@@ -47,3 +47,13 @@ export function writeOpenedCoupang(value: OpenedCoupang): void {
     // 기억하지 못해도 쿠팡은 열린다. 다음에 열 때 표시가 없을 뿐이다.
   }
 }
+
+/** 잊는다 (로그아웃·로그인 끝남: 다음 사람에게 앞 사람의 "열어봄"이 보이지 않게, F3-01 6번) */
+export function clearOpenedCoupang(): void {
+  try {
+    const file = storageFile();
+    if (file.exists) file.writeSync("null");
+  } catch {
+    // 다음에 열어봄을 기록할 때 덮인다
+  }
+}

@@ -10,7 +10,11 @@ module.exports = {
     "<rootDir>/src/testing/window-defaults.ts",
   ],
   // 화면 테스트의 findBy·waitFor 한도 (qa BUG2-03)
-  setupFilesAfterEnv: ["<rootDir>/src/testing/async-timeouts.ts"],
+  // 로그인 라이브러리 클라이언트 대역: 기본은 승인된 사람이 로그인한 아이폰 (design-v3 31.2)
+  setupFilesAfterEnv: [
+    "<rootDir>/src/testing/async-timeouts.ts",
+    "<rootDir>/src/testing/auth-client-mock.ts",
+  ],
   // qa BUG2-03: 기본 5초는 이 iMac에서 작업자 5개가 앱 전체를 그리는 테스트를 동시에 돌리면 넘었다(143개 실패).
   // 테스트 하나의 한도를 30초로 두고(부하가 큰 때 잰 가장 느린 테스트 약 3.7초의 여러 배), 작업자는 코어의 절반(이 맥 3개)으로 줄인다.
   // 작업자 5개와 3개의 전체 시간은 같았고(44초·43초) 테스트 하나의 시간은 절반이 됐다 (2026-12-01 fe 측정)

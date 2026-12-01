@@ -212,3 +212,18 @@ export function buildTodayTimeline({
     ...entries.slice(currentIndex + 1),
   ];
 }
+
+/**
+ * 로그아웃·로그인 끝남 뒤의 위젯 (F3-01 5번): 앞 사람의 식단 대신 "오늘 식단을 아직 받지 못했습니다 / 눌러서 앱 열기"
+ * (10장의 데이터를 받지 못한 칸). 다음 사람이 로그인하면 식단을 읽어 다시 넘긴다.
+ */
+export function buildSignedOutTimeline({
+  now,
+  palette,
+  link,
+}: Pick<
+  BuildTodayTimelineInput,
+  "now" | "palette" | "link"
+>): TodayTimelineEntry[] {
+  return [{ date: now, props: emptyProps({ palette, link }, "unknown") }];
+}

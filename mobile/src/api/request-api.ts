@@ -5,16 +5,21 @@
  * - 본문이 JSON이고 `ok === true` → 성공
  * - 본문이 JSON이고 `ok === false`이며 `reason`이 그 API의 거절 사유 목록 안 → 거절
  * - 그 밖의 모든 경우(500, 405·429의 빈 본문이나 HTML, 네트워크 실패, JSON이 아님, 모르는 reason) → 예상 못 한 오류
+ *
+ * v3 계정 (docs/api-v3.md 1장): 기기에 둔 세션 쿠키를 `Cookie` 머리글로 싣는다. 서버가 401 `unauthenticated`를 돌려주면
+ * (세션 끝남·삭제·재설정) 로그인 모듈에 알려 로그인 화면으로 바꾸고, 이 요청은 예상 못 한 오류로 끝낸다 (design-v3 31.7).
  */
 import { nativeBuildVersion } from "expo-application";
 import { timeout } from "../theme/tokens";
+import { notifyUnauthenticated, sessionCookie } from "./session-link";
 
 type Rejection = { ok: false; reason: string };
 
 export type ApiResult<TSuccess, TRejection extends Rejection> =
   | { kind: "success"; body: TSuccess }
   | { kind: "rejected"; body: TRejection }
-  | { kind: "unexpected" };
+  /** network: 서버에 닿지 못함(응답 자체가 없음, 시간 초과·멈춤 제외). 로그인 묶음이 "인터넷 연결" 문구를 가른다 (design-v3 31.3) */
+  | { kind: "unexpected"; network?: boolean };
 
 type RequestApiOptions<TRejection extends Rejection> = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -78,6 +83,7 @@ export async function requestApi<
   if (bearer !== undefined) headers.Authorization = `Bearer ${bearer}`;
   if (idempotencyKey !== undefined) headers["Idempotency-Key"] = idempotencyKey;
 
+  // 시간 제한은 기기의 세션 쿠키를 읽는 것부터 센다 (부른 순간부터 15·20초)
   const abort = new AbortController();
   const timer =
     timeoutMs === undefined
@@ -86,18 +92,27 @@ export async function requestApi<
   const stop = () => abort.abort();
   signal?.addEventListener("abort", stop);
   let parsed: unknown;
+  let status = 0;
   try {
-    if (signal?.aborted) return { kind: "unexpected" };
+    const cookie = await sessionCookie();
+    if (cookie !== "") headers.Cookie = cookie;
+    // 쿠키를 읽는 사이 시간이 다 됐거나 부른 쪽이 멈췄으면 보내지 않는다
+    if (signal?.aborted || abort.signal.aborted) return { kind: "unexpected" };
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: writes ? JSON.stringify(body ?? {}) : undefined,
       signal: abort.signal,
+      // 쿠키는 위에서 직접 싣는다. iOS가 따로 기억해 둔 쿠키를 섞지 않는다
+      credentials: "omit",
     });
+    status = response.status;
     parsed = await response.json();
   } catch {
     // 서버에 닿지 못함, 시간 초과, 멈춤, 본문이 JSON이 아님(빈 본문, HTML 오류 페이지)
-    return { kind: "unexpected" };
+    return status === 0 && !abort.signal.aborted
+      ? { kind: "unexpected", network: true }
+      : { kind: "unexpected" };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
@@ -105,6 +120,10 @@ export async function requestApi<
   if (abort.signal.aborted) return { kind: "unexpected" };
 
   if (!isRecord(parsed)) return { kind: "unexpected" };
+  if (status === 401 && parsed.reason === "unauthenticated") {
+    notifyUnauthenticated();
+    return { kind: "unexpected" };
+  }
   if (parsed.ok === true) return { kind: "success", body: parsed as TSuccess };
   if (
     parsed.ok === false &&

@@ -11,7 +11,10 @@
     "development": {
       "extends": "base",
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1019875264328-3omq2leatg1flig463fvku6lohkp48o9.apps.googleusercontent.com"
+      }
     },
     "simulator": {
       "extends": "base",
@@ -19,14 +22,16 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://127.0.0.1:3100"
+        "EXPO_PUBLIC_API_BASE_URL": "http://127.0.0.1:3100",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1019875264328-3omq2leatg1flig463fvku6lohkp48o9.apps.googleusercontent.com"
       }
     },
     "production": {
       "extends": "base",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://jipbap.vercel.app"
+        "EXPO_PUBLIC_API_BASE_URL": "https://jipbap.vercel.app",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1019875264328-3omq2leatg1flig463fvku6lohkp48o9.apps.googleusercontent.com"
       }
     }
   },

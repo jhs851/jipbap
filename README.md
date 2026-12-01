@@ -94,6 +94,7 @@ pnpm db:seed
 | `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
 | `pnpm test:lock <명령>` | 테스트 잠금을 잡고 명령을 돌린다 (아래 "E2E 테스트 서버와 잠금") |
 | `node scripts/clean-check/check.ts` | 표준 검사: 커밋 하나를 깨끗한 worktree에서 설치부터 전부 검사한다 (아래 "표준 검사와 커밋 전 검사") |
+| `node scripts/auth-smoke/run.ts` | 로그인 스모크: 빌드한 Next 서버 + E2E용 로컬 DB에 앱(Expo) 모양의 요청(가입·로그인·세션·로그아웃, `expo-origin`)을 보내 500 없이 도는지 본다. 테스트 잠금을 잡는다. `--no-build`는 이미 빌드한 `.next`를 쓴다. vitest가 못 잡는 "진짜 Next 요청 객체" 문제를 잡는다 (2026-12-01 f7a6213 버그) |
 | `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 확장 E2E(`pnpm --filter extension e2e`)는 알아서 띄우고, 앱 Maestro는 손으로 띄운다 |
 | `pnpm e2e:db:reset` | 띄워 둔 E2E용 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. Supabase의 DB(개발용, 운영용)에는 접속하지 않는다 |
 

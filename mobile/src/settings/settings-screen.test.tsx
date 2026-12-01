@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "expo-router/testing-library";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import {
   createFakeServer,
   type FakeServer,
@@ -642,6 +642,18 @@ describe("F2-21 싫어하는 재료 (design-v2 13.6, 13.8)", () => {
 describe("F2-40 평가 요청 알림 시각 (design-v2 11.5)", () => {
   const lunchTime = () =>
     screen.getByRole("button", { name: /^점심 평가 요청 시각, / });
+
+  it("스위치는 줄 가운데에 선다 (iOS Switch 기본 alignSelf flex-start를 덮는다, 심바 실기기 2026-12-01)", async () => {
+    useServer();
+    await openSettings();
+    for (const slot of ["lunch", "dinner"]) {
+      expect(
+        StyleSheet.flatten(
+          screen.getByTestId(`settings-reminder-${slot}`).props.style,
+        ),
+      ).toMatchObject({ alignSelf: "center" });
+    }
+  });
 
   it("1번: 처음에는 점심 켜짐 오후 2:00, 저녁 켜짐 오후 9:00", async () => {
     useServer();

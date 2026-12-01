@@ -6,17 +6,35 @@ type TextButtonRowProps = {
   label: string;
   onPress: () => void;
   testID?: string;
+  /** 글자 색: 기본 accent, 지우기처럼 되돌릴 수 없는 동작은 danger (design-v3 31.6 신청 취소) */
+  tone?: "accent" | "danger";
+  /** 누를 수 없음 (다른 처리 중): 글자 inkDisabled (v2 1.7) */
+  disabled?: boolean;
+  /** 처리 중: 이 글자로 바뀌고 누를 수 없다 ("지우는 중…", 31.10) */
+  busyLabel?: string;
+  busy?: boolean;
 };
 
 /**
  * 묶음 안의 글자 버튼 칸 (docs/design-v2.md 11.5 "글자 버튼 칸"): 칸 전체가 단추, 글자 `body` `accent` 왼쪽 정렬.
  * 누르는 동안 칸 바탕이 surfaceMuted (1.7 "목록 칸 전체가 누르는 곳이면").
  */
-export function TextButtonRow({ label, onPress, testID }: TextButtonRowProps) {
+export function TextButtonRow({
+  label,
+  onPress,
+  testID,
+  tone = "accent",
+  disabled = false,
+  busyLabel,
+  busy = false,
+}: TextButtonRowProps) {
   const colors = useColors();
+  const inactive = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [
@@ -24,7 +42,14 @@ export function TextButtonRow({ label, onPress, testID }: TextButtonRowProps) {
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
-      <Text style={[styles.label, { color: colors.accent }]}>{label}</Text>
+      <Text
+        style={[
+          styles.label,
+          { color: inactive ? colors.inkDisabled : colors[tone] },
+        ]}
+      >
+        {busy ? (busyLabel ?? label) : label}
+      </Text>
     </Pressable>
   );
 }

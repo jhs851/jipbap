@@ -134,7 +134,11 @@ build_app() {
   fi
   local embed=$WORK/embed-$variant
   rm -rf "$embed" && mkdir -p "$embed"
+  # Google iOS 클라이언트 ID(공개 값)는 EAS 시뮬레이터 프로필과 같은 값 (없으면 Google 단추가 숨는다)
+  local google_id
+  google_id=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '')")
   (cd "$MOBILE" && EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 EXPO_PUBLIC_E2E_UNLOCK_KEY=$unlock \
+    EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$google_id \
     npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js \
       --bundle-output "$embed/main.jsbundle" --assets-dest "$embed") >>"$LOG" 2>&1 \
     || { echo "JS 번들 실패: $LOG" >&2; return 1; }
@@ -174,7 +178,9 @@ start_server() {
   elif [[ "$server" != "plain" ]]; then
     extra=(AI_LOCK_CODE=$LOCK_CODE E2E_AI_SCRIPT=e2e/ai-scripts/$server.json)
   fi
+  # 로그인 라이브러리(v3): E2E 전용 서명 키와 이 서버 주소. 운영 값과 무관하다
   env DATABASE_URL=$DB_URL DATABASE_URL_SESSION=$DB_URL E2E_TODAY=$today "${extra[@]}" \
+    BETTER_AUTH_SECRET=jipbap-e2e-auth-secret-0123456789abcdef BETTER_AUTH_URL=http://127.0.0.1:3100 \
     pnpm start --port 3100 >>"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in {1..60}; do curl -s http://127.0.0.1:3100/api/today >/dev/null && return 0; sleep 1; done

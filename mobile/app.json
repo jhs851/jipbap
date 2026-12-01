@@ -9,8 +9,11 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.jhs851.jipbap",
+      "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "ko",
+        "CFBundleLocalizations": ["ko"]
       },
       "icon": {
         "light": "./assets/images/ios-light.png",
@@ -20,6 +23,13 @@
     },
     "plugins": [
       "expo-router",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1019875264328-3omq2leatg1flig463fvku6lohkp48o9"
+        }
+      ],
       [
         "expo-notifications",
         {

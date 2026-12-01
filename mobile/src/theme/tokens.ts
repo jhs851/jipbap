@@ -82,6 +82,8 @@ export const space = {
 export const radius = {
   control: 12,
   group: 16,
+  /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.3·31.11, 연속 곡선 borderCurve continuous) */
+  appIcon: 14,
 } as const;
 
 /** 고정 크기 (1.6). 모두 최소값이다. */
@@ -105,6 +107,21 @@ export const size = {
   iconSmall: 13,
   iconButton: 20,
   iconState: 32,
+  /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.11). 글자 배율을 곱하지 않는다 */
+  appIcon: 64,
+  /** Google 로그인 단추의 "G" 로고 (design-v3 31.3). 글자 배율을 곱한다 */
+  googleLogo: 20,
+} as const;
+
+/**
+ * 브랜드 색 (design-v3 31.11): Google 로그인 단추에만 쓴다 (Google "Sign in with Google branding guidelines", 2026-12-01).
+ * 앱의 다른 곳에 쓰지 않는다. 테두리는 1 (안쪽).
+ */
+export const brand = {
+  google: {
+    light: { fill: "#FFFFFF", stroke: "#747775", ink: "#1F1F1F" },
+    dark: { fill: "#131314", stroke: "#8E918F", ink: "#E3E3E3" },
+  },
 } as const;
 
 /** 테두리 두께 (1.6). 구분선은 StyleSheet.hairlineWidth이고 토큰이 아니다. */
