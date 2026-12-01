@@ -64,6 +64,9 @@ export function ratingReminderRows({
             onChange({ ...value, [slot]: { ...reminder, enabled } })
           }
           testID={`settings-reminder-${slot}`}
+          // RN의 iOS Switch는 기본 스타일에 alignSelf: "flex-start"를 넣어 줄의 alignItems: "center"를 무시하고 위에 붙는다
+          // (심바 실기기 2026-12-01). 나란한 줄에서는 가운데로 되돌린다. 쌓인 줄은 라벨 아래 왼쪽이라 기본 그대로
+          style={stacked ? undefined : styles.switchCentered}
         />
       </View>,
     );
@@ -111,5 +114,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   label: { ...font.body, flexShrink: 1 },
+  switchCentered: { alignSelf: "center" },
   notice: { paddingHorizontal: space.md, paddingVertical: space.xs },
 });
