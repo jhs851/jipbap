@@ -11,6 +11,9 @@ export const metadata: Metadata = {
   description: "집밥은 이제 iOS 앱에서 씁니다",
   // 검색 엔진 제외 (T8). 같은 표시가 모든 응답의 X-Robots-Tag 헤더에도 있다 (next.config.ts).
   robots: { index: false, follow: false },
+  // Search Console 소유 확인 (URL 접두어 속성, HTML 태그 방식). Google OAuth 브랜드 확인의 홈페이지 요건이다.
+  // 공개 페이지에 나가는 확인용 값이라 비밀이 아니다. noindex 페이지도 이 태그로 확인된다.
+  verification: { google: "WPb2VaW1V0smKIRjQ1Rjz9eGUMp9bClEtU_eR0gSgTI" },
 };
 
 export const viewport: Viewport = {
