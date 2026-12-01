@@ -171,7 +171,7 @@
 |---|---|---|
 | 이메일 신청, 같은 이메일의 계정(어느 수단이든)이 이미 있음 | 새 계정을 만들지 않음 | 422 `email_in_use` (라이브러리 코드 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`) "이미 이 이메일로 신청한 계정이 있어요. 원래 방법으로 로그인하세요" |
 | Apple·Google 로그인, 같은 이메일의 이메일+비밀번호 계정이 있음 | **이어서** 그 계정으로 들어감. 그 계정의 비밀번호는 무효화 | 200 (세션). 앱은 평소처럼 진행 |
-| Apple·Google 로그인, 같은 이메일의 계정이 있지만 그 로그인이 이메일을 "확인 안 됨"으로 줌 (드묾) | 잇지 않음, 새 계정도 만들지 않음 | 409 `email_in_use_other_method` (Better Auth `account not linked`를 바꿔 보냄) |
+| Apple·Google 로그인, 같은 이메일의 계정이 있지만 그 로그인이 이메일을 "확인 안 됨"으로 줌 (드묾) | 잇지 않음, 새 계정도 만들지 않음 | `email_in_use_other_method`: 라이브러리 값 401 `OAUTH_LINK_ERROR`를 그대로 보낸다 (B3-05에서 409 대신 라이브러리 값으로 바꿈, api-v3 2장) |
 | Apple로 들어온 계정에 같은 사람이 Google로 들어옴 (Apple이 실제 이메일을 준 경우) | 이어짐. 비밀번호가 없으므로 무효화할 것 없음 | 200 |
 | 같은 Apple·Google 계정으로 다시 로그인 | 계정 번호(`sub`)로 찾음. 이메일과 상관없음 | 같은 계정, 상태 그대로 |
 | 로그인한 뒤 다른 수단을 직접 잇기 | v3에서 열지 않음 | — |
@@ -305,8 +305,9 @@
 
 - ~~admin 플러그인의 impersonate를 끌 수 있는지~~ → **확인됨 (1.7.29 소스)**: 역할 권한(`ac`, `roles`)으로 admin 역할에서 `impersonate`를 뺀다. 우리 admin 역할은 `user: [list, get, set-password, delete]`, `session: [list, revoke]`만 갖는다.
 - Better Auth Expo 플러그인이 Expo SDK 58에서 그대로 되는지. 문서는 SDK 55 기준이다. **선언 확인**(npm, 2026-12-01): `@better-auth/expo@1.7.29`의 peer는 `expo-secure-store >=12.5`, `expo-linking >=7`, `expo-constants >=17`, `expo-network >=8.0.7`, `expo-web-browser >=14`라 SDK 58 모듈(58.x)과 맞는다. 실제 빌드·실행은 F3-01에서 확인한다 (1.4).
-- 확인 안 된 이메일을 주는 소셜 로그인에서 Better Auth가 돌려주는 오류 모양(소스상 `account not linked`). 이것을 409 `email_in_use_other_method`로 바꿔 보내는 위치 (3장). 비밀번호를 비운 계정의 이메일 로그인 결과 (B3-05 테스트).
-- 이메일 가입 요청에 신청서 칸(이름·만 14세·동의 버전)을 실을 때 before 훅에서 본문을 읽는 방법. 문서의 훅 예시는 `ctx.body`를 쓴다 (3장).
+- ~~확인 안 된 이메일을 주는 소셜 로그인의 오류 모양, 비밀번호를 비운 계정의 이메일 로그인 결과~~ → **확인됨 (B3-05 테스트)**: 401 `OAUTH_LINK_ERROR`, 비밀번호를 비운 계정은 401 `INVALID_EMAIL_OR_PASSWORD`(틀린 비밀번호와 같음).
+- ~~이메일 가입 요청에 신청서 칸을 실을 때 훅에서 본문을 읽는 방법~~ → **확인됨 (B3-03)**: before 훅이 `ctx.body`를 읽어 검사한다. 본문 칸 이름이 서버 전용 사용자 칸과 같으면 라이브러리가 `FIELD_NOT_ALLOWED`로 거절하므로 저장 칸 이름을 달리 둔다.
+- **B3-04 구현에서 더함**: Apple ID 토큰에 이메일이 없으면(두 번째 로그인) 라이브러리는 로그인을 거절한다(`USER_EMAIL_NOT_FOUND`). 그래서 Apple의 `getUserInfo`를 바꿔, 이미 이어진 Apple 계정(sub)이면 그 사용자의 이메일을 쓴다(`data/auth.ts`의 `appleUserInfo`). 처음 보는 sub에 이메일도 없으면 그대로 거절이다. 실제 Apple이 두 번째 로그인 토큰에 이메일을 넣는지는 SB3-01 1번 뒤 실기기로 확인한다.
 - `setUserPassword`·`revokeUserSessions`·`removeUser`를 우리 승인 API(서버)에서 부를 때 관리자 세션 머리글을 그대로 넘기면 되는지. 문서 예시는 모두 `headers`를 넘긴다 (1.3, 7장).
 - Apple 토큰 취소에 필요한 값(refresh token)을 Better Auth가 `account` 표에 저장하는지. 네이티브 ID 토큰 로그인이면 refresh token이 없을 수 있어, 취소 방식이 달라질 수 있다 (6장).
 

@@ -13,6 +13,8 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import type { AppleProfile } from "better-auth/social-providers";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
@@ -39,15 +41,81 @@ export const SIGN_IN_LIMIT = { window: 10 * 60, max: 10 } as const;
 /** 신청(이메일 가입) 한도: 같은 IP에서 1시간에 5번. 승인제라 남용은 신청 목록이 지저분해지는 정도다 (B3-16 설명). */
 export const SIGN_UP_LIMIT = { window: 60 * 60, max: 5 } as const;
 
+/**
+ * 아이폰 앱의 번들 ID (mobile/app.json의 ios.bundleIdentifier, 공개 값). 앱이 OS 로그인 창으로 받은
+ * Apple ID 토큰의 받는 쪽(aud)이 이 값이다. 테스트가 app.json과 같은지 본다.
+ */
+export const IOS_BUNDLE_ID = "com.jhs851.jipbap";
+
+/** Apple·Google 로그인 설정 (B3-04·05). 없는 수단은 꺼진다: 그 수단만 503 PROVIDER_UNAVAILABLE이다. */
+export type SocialOptions = {
+  /** Apple Services ID. 운영은 APPLE_CLIENT_ID. 비밀 값(APPLE_CLIENT_SECRET)은 토큰 취소(B3-15)에 쓴다. */
+  apple?: { clientId: string; clientSecret?: string };
+  /** Google OAuth 클라이언트 ID들 (ID 토큰의 aud로 받을 값). 운영은 GOOGLE_CLIENT_ID(쉼표로 여럿). */
+  google?: { clientIds: string[]; clientSecret?: string };
+};
+
 export type AuthOptions = {
   db: Database;
   /** 세션 쿠키 서명 키. 운영은 환경 변수 BETTER_AUTH_SECRET. */
   secret: string;
   /** 서버 주소 (예: https://jipbap.vercel.app). */
   baseURL: string;
+  social?: SocialOptions;
 };
 
-export function createAuth({ db, secret, baseURL }: AuthOptions) {
+const SOCIAL_PROVIDERS = ["apple", "google"] as const;
+
+/** 서명 검사가 끝난 JWT의 본문을 읽는다 (라이브러리가 getUserInfo 전에 검사한다). */
+function jwtPayload(token: string): Record<string, unknown> {
+  const payload = token.split(".")[1] ?? "";
+  return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+}
+
+/**
+ * Apple ID 토큰의 사용자 정보 (B3-04 4번). 라이브러리 기본과 같고 하나만 다르다:
+ * 토큰에 이메일이 없으면 이미 이어진 Apple 계정(sub)의 사용자 이메일을 쓴다.
+ * Apple은 이메일을 첫 로그인 때만 줄 수 있는데(R-5 1.2), 라이브러리는 이메일이 없으면 로그인을 거절하기 때문이다.
+ * 처음 보는 sub인데 이메일도 없으면 그대로 거절된다 (라이브러리의 USER_EMAIL_NOT_FOUND).
+ */
+async function appleUserInfo(
+  db: Database,
+  token: {
+    idToken?: string;
+    user?: { name?: { firstName?: string; lastName?: string } };
+  },
+) {
+  if (token.idToken === undefined) return null;
+  const profile = jwtPayload(token.idToken);
+  const sub = typeof profile.sub === "string" ? profile.sub : "";
+  let email = typeof profile.email === "string" ? profile.email : undefined;
+  if (email === undefined && sub !== "") {
+    const [linked] = await db
+      .select({ email: authUsers.email })
+      .from(authAccounts)
+      .innerJoin(authUsers, eq(authUsers.id, authAccounts.userId))
+      .where(
+        and(
+          eq(authAccounts.providerId, "apple"),
+          eq(authAccounts.accountId, sub),
+        ),
+      );
+    email = linked?.email;
+  }
+  const name = token.user?.name
+    ? `${token.user.name.firstName ?? ""} ${token.user.name.lastName ?? ""}`.trim()
+    : typeof profile.name === "string"
+      ? profile.name
+      : "";
+  const emailVerified =
+    profile.email_verified === true || profile.email_verified === "true";
+  return {
+    user: { name, email, emailVerified },
+    data: { ...profile, name } as AppleProfile,
+  };
+}
+
+export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
   return betterAuth({
     appName: "집밥 플래너",
     secret,
@@ -63,6 +131,32 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
         rateLimit: authRateLimits,
       },
     }),
+    socialProviders: {
+      ...(social.apple === undefined
+        ? {}
+        : {
+            apple: {
+              clientId: social.apple.clientId,
+              clientSecret: social.apple.clientSecret ?? "",
+              appBundleIdentifier: IOS_BUNDLE_ID,
+              getUserInfo: (token) => appleUserInfo(db, token),
+            },
+          }),
+      ...(social.google === undefined
+        ? {}
+        : {
+            google: {
+              clientId: social.google.clientIds,
+              clientSecret: social.google.clientSecret ?? "",
+            },
+          }),
+    },
+    account: {
+      // 같은 이메일은 자동으로 잇는다 (설계 3장, 2026-12-01 컨펌). 우리 이메일 계정은 메일 확인을 하지 않으므로
+      // 라이브러리 기본값(기존 계정의 이메일이 확인돼야 이음)을 끈다. 대신 이을 때 이메일 계정의 비밀번호를 무효화한다 (아래 account 훅).
+      // 잇는 쪽(Apple·Google)이 이메일을 "확인됨"으로 줄 때만 잇는다 (라이브러리 기본).
+      accountLinking: { enabled: true, requireLocalEmailVerified: false },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -94,6 +188,29 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
       },
     },
     databaseHooks: {
+      account: {
+        create: {
+          // Apple·Google 로그인 수단이 붙으면, 같은 사람의 이메일+비밀번호 수단의 비밀번호를 지운다 (설계 3장 팀 기본값).
+          // 남의 이메일로 먼저 신청해 둔 사람의 비밀번호가 진짜 주인 계정에 남지 않게 한다. 다시 쓰려면 임시 비밀번호(B3-19).
+          after: async (account) => {
+            if (
+              account.providerId !== "apple" &&
+              account.providerId !== "google"
+            ) {
+              return;
+            }
+            await db
+              .update(authAccounts)
+              .set({ password: null, updatedAt: new Date() })
+              .where(
+                and(
+                  eq(authAccounts.userId, account.userId),
+                  eq(authAccounts.providerId, "credential"),
+                ),
+              );
+          },
+        },
+      },
       user: {
         create: {
           // 이메일 신청은 신청서를 함께 낸 것이다 (before 훅이 이미 검사함). 바로 승인 대기다.
@@ -131,6 +248,21 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
     telemetry: { enabled: false },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/social") {
+          // 서버에 키 설정이 없는 수단은 그 수단만 실패한다 (B3-04·05 6번)
+          const provider = (ctx.body as { provider?: unknown } | undefined)
+            ?.provider;
+          const configured = SOCIAL_PROVIDERS.filter(
+            (name) => social[name] !== undefined,
+          ) as string[];
+          if (typeof provider === "string" && !configured.includes(provider)) {
+            throw new APIError("SERVICE_UNAVAILABLE", {
+              code: "PROVIDER_UNAVAILABLE",
+              message: "이 로그인 수단은 지금 쓸 수 없습니다",
+            });
+          }
+          return;
+        }
         if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email") {
           return;
         }
@@ -168,6 +300,29 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
 
 export type Auth = ReturnType<typeof createAuth>;
 
+/** 환경 변수의 Apple·Google 설정. 값이 없는 수단은 꺼진다. */
+function socialFromEnv(): SocialOptions {
+  const social: SocialOptions = {};
+  const appleClientId = process.env.APPLE_CLIENT_ID;
+  if (appleClientId !== undefined && appleClientId !== "") {
+    social.apple = {
+      clientId: appleClientId,
+      clientSecret: process.env.APPLE_CLIENT_SECRET,
+    };
+  }
+  const googleClientIds = (process.env.GOOGLE_CLIENT_ID ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id !== "");
+  if (googleClientIds.length > 0) {
+    social.google = {
+      clientIds: googleClientIds,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    };
+  }
+  return social;
+}
+
 let cached: { auth: Auth; db: Database } | undefined;
 
 /**
@@ -187,7 +342,7 @@ export function getAuth(): Auth {
   if (baseURL === undefined || baseURL === "") {
     throw new Error("BETTER_AUTH_URL이 없습니다 (.env.example)");
   }
-  const auth = createAuth({ db, secret, baseURL });
+  const auth = createAuth({ db, secret, baseURL, social: socialFromEnv() });
   cached = { auth, db };
   return auth;
 }

@@ -24,6 +24,9 @@
 |---|---|---|
 | `invalid_credentials` | `INVALID_EMAIL_OR_PASSWORD` (틀린 비밀번호, 없는 이메일 모두) | 401 |
 | `email_in_use` (이메일 신청) | `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` | 422 |
+| `email_in_use_other_method` (Apple·Google이 이메일을 "확인 안 됨"으로 줘서 잇지 못함) | `OAUTH_LINK_ERROR` (메시지 `account not linked`). 설계의 409에서 라이브러리 값으로 바꿈 (B3-05, 테스트로 확인) | 401 |
+| (Apple·Google 토큰이 위조·만료·다른 앱 것) | `INVALID_TOKEN` | 401 |
+| `provider_unavailable` (서버에 그 수단의 키 설정 없음) | `PROVIDER_UNAVAILABLE` (우리 훅이 만듦) | 503 |
 | `too_many_attempts` (로그인·신청 요청 한도, B3-16) | 없음 (본문은 `{ message }`뿐). **HTTP 429로 가른다.** 남은 초는 `X-Retry-After` 머리글 | 429 |
 | `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
 
@@ -36,7 +39,7 @@
 | `temporary_password_expired` | 401 | 임시 비밀번호가 24시간을 넘김 | "심바에게 다시 받으세요" |
 | `too_many_attempts` | 429 | 로그인·신청·연결 코드 요청 한도(B3-16). v2의 같은 이름을 다시 씀. `Retry-After` 머리글 | 기다리라는 안내 |
 | `email_in_use` | 422 | 이메일 신청인데 같은 이메일의 계정이 있음. 라이브러리 코드 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`(상태 422, 설계의 409에서 라이브러리 값으로 바꿈) | 원래 방법으로 로그인 안내 |
-| `email_in_use_other_method` | 409 | Apple·Google 로그인인데 같은 이메일의 계정이 있고, 그 로그인이 이메일을 "확인 안 됨"으로 줘서 잇지 못함(드묾). 확인된 이메일이면 **자동으로 이어지고** 이메일 계정의 비밀번호는 무효화된다(설계 3장) | 원래 방법으로 로그인 안내 |
+| `email_in_use_other_method` | 401 (라이브러리 `OAUTH_LINK_ERROR`) | Apple·Google 로그인인데 같은 이메일의 계정이 있고, 그 로그인이 이메일을 "확인 안 됨"으로 줘서 잇지 못함(드묾). 확인된 이메일이면 **자동으로 이어지고** 이메일 계정의 비밀번호는 무효화된다(설계 3장) | 원래 방법으로 로그인 안내 |
 | `application_invalid` | 400 | 신청서 항목 오류. `errors`: `name`(`required`, `too_long` — 30자 초과), `age14`(`required`), `terms`(`required`, `outdated_version`) | 칸마다 문구 |
 | `application_incomplete` | 403 | Apple·Google로 들어왔지만 신청서를 아직 안 냄 | 신청서 화면 |
 | `pending_approval` | 403 | 신청자(승인 대기) | 승인 대기 화면 |
