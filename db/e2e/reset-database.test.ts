@@ -23,6 +23,7 @@ import {
   type TestDatabase,
 } from "../testing/test-database.ts";
 import { seedTestOwner, TEST_OWNER } from "../testing/test-owner.ts";
+import { updateSettings } from "../testing/update-settings.ts";
 import { E2E_ACCOUNT, E2E_AUTH_BASE_URL } from "./account.ts";
 import {
   assertE2eMarker,
@@ -354,6 +355,61 @@ describe("v3: 초기화하면 승인된 고정 계정이 하나 있고 전환 �
     );
     expect(response.status).toBe(200);
     expect((await response.json()).user.id).toBe(userId);
+  });
+
+  it("앱 Maestro 준비(e2e/app-prepare/)와 sign-in.yaml: 준비한 식단·설정·기억이 고정 계정의 것이고, 앱의 이메일 로그인(expo-origin, 3100 서버)이 그 계정 세션을 준다", async () => {
+    const { userId } = await resetDatabase(test.db);
+    // e2e/app-prepare/*.ts와 같은 길: 주인을 적지 않은 식단, e2eAccountId의 설정, userId를 적은 기억
+    await insertWeekPlan(test.db, WEEK);
+    await updateSettings(test.db, await e2eAccountId(test.db), {
+      dailyProteinG: 200,
+    });
+    await test.db.insert(schema.rememberedMeals).values({
+      userId,
+      date: "2026-12-09",
+      slot: "dinner",
+      weekStart: "2026-12-07",
+      kind: "eat_out",
+    });
+    const [plan] = await test.db.select().from(weeklyPlans);
+    expect(plan?.userId).toBe(userId);
+    const [setting] = await test.db.select().from(settings);
+    expect(setting).toMatchObject({ userId, dailyProteinG: 200 });
+
+    // mobile/scripts/maestro.sh가 띄우는 서버와 같은 주소, 앱처럼 Origin 대신 expo-origin을 싣는다
+    const base = "http://127.0.0.1:3100";
+    const auth = createAuth({
+      db: test.db,
+      secret: "jipbap-e2e-auth-secret-0123456789abcdef",
+      baseURL: base,
+    });
+    const signedIn = await auth.handler(
+      new Request(`${base}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "expo-origin": "jipbap://",
+          "x-forwarded-for": "127.0.0.3",
+        },
+        body: JSON.stringify({
+          email: E2E_ACCOUNT.email,
+          password: E2E_ACCOUNT.password,
+        }),
+      }),
+    );
+    expect(signedIn.status).toBe(200);
+    const cookie = (
+      signedIn.headers
+        .getSetCookie()
+        .find((each) => each.includes("session_token")) ?? ""
+    ).split(";")[0];
+    const session = await auth.api.getSession({
+      headers: new Headers({ cookie: cookie ?? "" }),
+    });
+    expect(session?.user.id).toBe(userId);
+    // 입구의 비밀번호 바꾸기 단계(B3-19)에 걸리지 않는다
+    expect(session?.user.mustChangePassword).toBe(false);
+    expect(session?.user.status).toBe("approved");
   });
 
   it("두 번 초기화해도 계정은 하나다", async () => {
