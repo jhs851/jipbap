@@ -96,7 +96,7 @@
 - 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
 - 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
 - `GET /api/me`의 `pendingApplicants`는 관리자에게만 있고, 다른 계정에는 칸이 없다 (B3-12 구현됨).
-- AI 사용량 (B3-14 구현됨): 대화 입력·레시피 초안·일요일 판정의 Claude 호출마다 `ai_usage`에 한 줄(`data/ai-usage.ts`의 `recordAiUsage`). 기록이 실패해도 요청은 실패하지 않는다. 전체 월 비용 경보(합 $10)는 서버 기록에 남는다(README 9-5).
+- AI 사용량 (B3-14 구현됨): 대화 입력·레시피 초안·일요일 판정의 Claude 호출마다 `ai_usage`에 한 줄(`data/ai-usage.ts`의 `recordAiUsage`). 기록이 실패해도 요청은 실패하지 않는다. 앱 안의 전체 월 비용 경보는 두지 않는다(심바 결정, Console 알림 사용, README 9-5).
 - 내보내기 주소는 없다(Q-T3-2 C). 심바는 AI·자동 담기를 끄는 것으로 대신한다.
 - v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지운다.
 

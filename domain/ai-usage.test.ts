@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  AI_MONTHLY_ALERT_USD,
-  approxUsdOf,
-  crossesMonthlyAlert,
-  kstMonthRange,
-  kstMonthStart,
-} from "./ai-usage.ts";
+import { approxUsdOf, kstMonthRange, kstMonthStart } from "./ai-usage.ts";
 
-// B3-14 4·5·6번: 대략 금액, 이번 달 경계(한국 1일 00:00), 전체 월 비용 경보.
+// B3-14 4·5번: 대략 금액, 이번 달 경계(한국 1일 00:00). 6번 전체 월 비용 경보는 심바 결정으로 두지 않는다(Console 알림).
 
 describe("kstMonthStart: 한국 시각 매달 1일 00:00", () => {
   it.each([
@@ -67,16 +61,5 @@ describe("approxUsdOf: 토큰 × Sonnet 5.5 가격", () => {
         cache_creation_input_tokens: null,
       }),
     ).toBeCloseTo(2, 10);
-  });
-});
-
-describe("crossesMonthlyAlert: 경보 값을 처음 넘는 호출에서만", () => {
-  it.each([
-    [0, AI_MONTHLY_ALERT_USD, false],
-    [AI_MONTHLY_ALERT_USD, AI_MONTHLY_ALERT_USD + 0.01, true],
-    [AI_MONTHLY_ALERT_USD - 1, AI_MONTHLY_ALERT_USD + 1, true],
-    [AI_MONTHLY_ALERT_USD + 1, AI_MONTHLY_ALERT_USD + 2, false],
-  ])("%d → %d: %s", (before, after, crossed) => {
-    expect(crossesMonthlyAlert(before, after)).toBe(crossed);
   });
 });

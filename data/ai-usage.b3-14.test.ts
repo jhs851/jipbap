@@ -14,17 +14,11 @@ import {
 } from "../db/testing/test-database.ts";
 import { insertApprovedUser, TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { UserId } from "../domain/account.ts";
-import { AI_MONTHLY_ALERT_USD } from "../domain/ai-usage.ts";
 import { listApprovedUsers } from "./admin.ts";
-import {
-  getMonthlyAiTotalUsd,
-  getMonthlyAiUsageByUser,
-  recordAiUsage,
-  reportMonthlyAiCost,
-} from "./ai-usage.ts";
+import { getMonthlyAiUsageByUser, recordAiUsage } from "./ai-usage.ts";
 import { createSeededDatabase } from "./testing/seeded-database.ts";
 
-// B3-14 4~6번: 사용자별 AI 호출 기록, 이번 달(한국 1일 00:00부터) 합계, 전체 월 비용 경보.
+// B3-14 4·5번: 사용자별 AI 호출 기록, 이번 달(한국 1일 00:00부터) 합계. 앱 안 비용 경보는 없다(심바 결정).
 
 const OTHER = "other-user" as UserId;
 /** 한국 12월 1일 00:00 = UTC 11월 30일 15:00. */
@@ -130,7 +124,6 @@ describe("B3-14 5번: 이번 달은 한국 날짜 1일 00:00부터", () => {
     expect(usage.get(TEST_OWNER)?.calls).toBe(2);
     expect(usage.get(TEST_OWNER)?.approxUsd).toBeCloseTo(6, 6);
     expect(usage.get(OTHER)?.calls).toBe(1);
-    expect(await getMonthlyAiTotalUsd(test.db, IN_DECEMBER)).toBeCloseTo(14, 6);
 
     // 11월 30일 23:59(한국)에 보면 11월 호출 하나뿐
     const november = await getMonthlyAiUsageByUser(
@@ -149,42 +142,5 @@ describe("B3-14 5번: 이번 달은 한국 날짜 1일 00:00부터", () => {
     expect(owner?.aiThisMonth.calls).toBe(2);
     expect(owner?.aiThisMonth.approxUsd).toBeCloseTo(0.75, 6);
     expect(other?.aiThisMonth).toEqual({ calls: 0, approxUsd: 0 });
-  });
-});
-
-describe("B3-14 6번: 전체 월 비용 경보", () => {
-  it("모든 사용자의 이번 달 합이 경보 값을 처음 넘는 호출에서 한 번 경보가 남는다", async () => {
-    const alert = vi.spyOn(console, "error").mockImplementation(() => {});
-    const half = AI_MONTHLY_ALERT_USD / 2;
-    await record(TEST_OWNER, half, IN_DECEMBER);
-    await record(OTHER, half, IN_DECEMBER);
-    expect(alert).not.toHaveBeenCalled();
-    // 지난달 호출은 이번 달 합에 들지 않는다
-    await record(OTHER, AI_MONTHLY_ALERT_USD, new Date("2026-11-15T00:00:00Z"));
-    expect(alert).not.toHaveBeenCalled();
-
-    await record(OTHER, 0.01, IN_DECEMBER);
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(String(alert.mock.calls[0]?.[0])).toContain("[AI 비용 경보]");
-    await record(TEST_OWNER, 1, IN_DECEMBER);
-    expect(alert).toHaveBeenCalledTimes(1);
-  });
-
-  it("매일 보고: 넘었으면 경보 줄, 아니면 합계 한 줄만", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const alert = vi.spyOn(console, "error").mockImplementation(() => {});
-    await record(TEST_OWNER, 1, IN_DECEMBER);
-    expect(await reportMonthlyAiCost(test.db, IN_DECEMBER)).toBeCloseTo(1, 6);
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(alert).not.toHaveBeenCalled();
-
-    await record(TEST_OWNER, AI_MONTHLY_ALERT_USD, IN_DECEMBER);
-    alert.mockClear();
-    await reportMonthlyAiCost(test.db, IN_DECEMBER);
-    expect(alert).toHaveBeenCalledTimes(1);
-    // 로그에 사용자 id를 남기지 않는다
-    for (const call of [...info.mock.calls, ...alert.mock.calls]) {
-      expect(String(call[0])).not.toContain(TEST_OWNER);
-    }
   });
 });

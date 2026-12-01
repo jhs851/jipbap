@@ -31,9 +31,6 @@ export const AI_PRICE_USD_PER_MTOK = {
   cacheRead: 0.1,
 } as const;
 
-/** 전체 사용자의 이번 달 대략 금액이 이 값을 넘으면 경보를 남긴다 (B3-14 6번, be 결정 팀 기본값). README에 적는다. */
-export const AI_MONTHLY_ALERT_USD = 10;
-
 /** 호출 하나의 대략 금액 (달러). */
 export function approxUsdOf(usage: AiTokenUsage): number {
   const perToken = (pricePerMtok: number) => pricePerMtok / 1_000_000;
@@ -66,13 +63,4 @@ export function kstMonthRange(now: Date): { start: Date; end: Date } {
       KST_OFFSET_MS,
   );
   return { start, end };
-}
-
-/** 이번 달 합계가 이 호출로 경보 값을 처음 넘었는가 (넘기 전 합계 ≤ 경보 값 < 넘은 뒤 합계). */
-export function crossesMonthlyAlert(
-  totalBeforeUsd: number,
-  totalAfterUsd: number,
-  alertUsd: number = AI_MONTHLY_ALERT_USD,
-): boolean {
-  return totalBeforeUsd <= alertUsd && totalAfterUsd > alertUsd;
 }
