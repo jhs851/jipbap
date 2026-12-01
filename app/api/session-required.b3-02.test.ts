@@ -12,6 +12,7 @@ import {
 } from "vitest";
 import { createAuth, getAuth } from "../../data/auth.ts";
 import { connectAppDb } from "../../data/testing/app-db-mock.ts";
+import { nextClientIp } from "../../data/testing/client-ip.ts";
 import {
   createQueryLoggedDatabase,
   type QueryLoggedDatabase,
@@ -158,7 +159,11 @@ async function signUp(
   const response = await auth.handler(
     new Request(`${BASE}/api/auth/sign-up/email`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: BASE },
+      headers: {
+        "content-type": "application/json",
+        origin: BASE,
+        "x-forwarded-for": nextClientIp(),
+      },
       body: JSON.stringify({
         email,
         password: "password-123",

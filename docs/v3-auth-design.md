@@ -234,6 +234,11 @@
 | `/api/[...path]` (없는 주소의 404) | 지금처럼 |
 | `GET /api/cron/wake-db`, `GET /api/cron/sunday-draft` 등 예약 작업 | 세션이 아니라 **예약 작업 비밀 값**(`CRON_SECRET`)으로만 열린다(v2 B2-15 11번). 세션이 있어도 비밀 값이 없으면 거절 |
 
+- **요청 한도 (B3-16, 구현됨)**: Better Auth 내장 한도를 `storage: "database"`(`rate_limit` 표)로 켠다. Vercel 함수 여러 대가 같은 표를 보므로 함께 센다(테스트: 인스턴스 둘이 한 DB에서 합쳐 걸림).
+  - 같은 IP·같은 주소의 **모든 시도**(맞든 틀리든)를 센다. 이메일·Apple·Google 로그인: 10분에 10번. 이메일 신청: 1시간에 5번. 그 밖의 `/api/auth/*`는 라이브러리 기본(10초에 100번).
+  - IP는 `x-forwarded-for`다. Vercel은 이 머리글을 덮어써 클라이언트가 속일 수 없다(Vercel 문서 "Request headers", 2026-12-01 확인).
+  - 넘으면 429와 `X-Retry-After`(초). 이미 로그인한 기기의 세션 보기·앱 API는 이 한도와 상관없다(주소가 다름).
+  - 버린 대안: 틀린 시도만 세기. 라이브러리에 없는 기능이라 직접 만들어야 하고, 사람이 10분에 10번 넘게 로그인할 일이 없어 이득이 작다.
 - 승인 대기·신청서 전 사용자는 세션이 있어도 3장·1.7의 허용 주소(내 상태, 신청서, 신청 취소, 로그아웃)만 된다.
 - **구현 (B3-02)**: 입구는 `data/access.ts`의 `resolveApiAccess`이고, `app/api/_shared/run-api.ts`의 `runApi`(AI 주소의 `runAiApi`도 이것을 거친다)가 일보다 먼저 부른다. 세션 없이 열리는 오늘·보여줄 주만 `runPublicApi`를 쓴다.
   - 세션이 살아 있으면 그 사용자(`UserId`), 아니면 전환 전 모드에서는 `legacy`(v2처럼), 전환 뒤 모드에서는 401 `unauthenticated`다. `app_state` 줄이 없으면 전환 뒤로 본다(닫힌 쪽).

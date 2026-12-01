@@ -34,6 +34,11 @@ const DAY_SECONDS = 60 * 60 * 24;
 export const SESSION_EXPIRES_IN_SECONDS = 90 * DAY_SECONDS;
 export const SESSION_UPDATE_AGE_SECONDS = DAY_SECONDS;
 
+/** 로그인 시도 한도: 같은 IP에서 10분에 10번 (v2 AI 잠금 풀기와 같은 크기). 11번째부터 남은 시간 동안 거절. */
+export const SIGN_IN_LIMIT = { window: 10 * 60, max: 10 } as const;
+/** 신청(이메일 가입) 한도: 같은 IP에서 1시간에 5번. 승인제라 남용은 신청 목록이 지저분해지는 정도다 (B3-16 설명). */
+export const SIGN_UP_LIMIT = { window: 60 * 60, max: 5 } as const;
+
 export type AuthOptions = {
   db: Database;
   /** 세션 쿠키 서명 키. 운영은 환경 변수 BETTER_AUTH_SECRET. */
@@ -108,6 +113,19 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
             };
           },
         },
+      },
+    },
+    // 요청 한도 (B3-16, 설계 5장). 같은 IP·같은 주소의 요청 수를 DB(rate_limit 표)에서 센다.
+    // Vercel 함수가 여러 대여도 같은 표를 보므로 함께 센다. 맞든 틀리든 모든 시도를 센다.
+    // IP는 x-forwarded-for(라이브러리 기본)이고, Vercel은 이 머리글을 덮어써 클라이언트가 속일 수 없다 (Vercel 문서 Request headers).
+    // 한도를 넘으면 라이브러리가 429와 X-Retry-After(초)를 돌려준다. 앱은 429를 too_many_attempts로 본다 (api-v3 2장).
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      customRules: {
+        "/sign-in/email": SIGN_IN_LIMIT,
+        "/sign-in/social": SIGN_IN_LIMIT,
+        "/sign-up/email": SIGN_UP_LIMIT,
       },
     },
     telemetry: { enabled: false },

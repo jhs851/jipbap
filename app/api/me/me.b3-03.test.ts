@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getAuth } from "../../../data/auth.ts";
 import { connectAppDb } from "../../../data/testing/app-db-mock.ts";
+import { nextClientIp } from "../../../data/testing/client-ip.ts";
 import { createSeededDatabase } from "../../../data/testing/seeded-database.ts";
 import { TERMS_VERSION } from "../../../domain/account.ts";
 
@@ -58,7 +59,11 @@ function signUpRequest(body: Record<string, unknown>): Promise<Response> {
   return getAuth().handler(
     new Request(`${BASE}/api/auth/sign-up/email`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: BASE },
+      headers: {
+        "content-type": "application/json",
+        origin: BASE,
+        "x-forwarded-for": nextClientIp(),
+      },
       body: JSON.stringify(body),
     }),
   );
