@@ -5,6 +5,8 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listAppTableNames } from "../e2e/reset-database.ts";
 import {
+  authUsers,
+  deletedAccounts,
   ingredientCoupangProducts,
   ingredients,
   mealRatings,
@@ -183,6 +185,49 @@ describe("내보내기 → 바꾸기 → 복원", () => {
       /복원한 행 수가 다릅니다/,
     );
     expect(normalized(await exportBackup(test.db, "test"))).toEqual(before);
+  });
+});
+
+describe("B3-15: 지운 계정은 복원 뒤에도 지워져 있다 (처리방침, 설계 6장)", () => {
+  it("백업 뒤에 지운 계정은 복원이 끝나기 전에 다시 지워지고, 지운 번호 표는 백업의 줄과 지금 줄을 모두 남긴다", async () => {
+    // 백업 전에 지운 계정 하나(번호만 남음), 백업에 들어갈 계정 하나
+    await test.db.insert(deletedAccounts).values({ userId: "gone-before" });
+    await test.db.insert(authUsers).values({
+      id: "gone-after",
+      name: "지울 사람",
+      email: "gone@example.com",
+    });
+    const backup = await exportBackup(test.db, "test");
+    expect(backup.manifest.rowCounts.deleted_accounts).toBe(1);
+
+    // 백업 뒤에 그 계정을 지운다 (data/account-deletion.ts가 하는 일)
+    await test.db.insert(deletedAccounts).values({ userId: "gone-after" });
+    await test.db.delete(authUsers).where(eq(authUsers.id, "gone-after"));
+
+    const restored = await restoreBackup(test.db, backup);
+    expect(restored.reDeletedAccounts).toBe(1);
+    expect(
+      await test.db
+        .select()
+        .from(authUsers)
+        .where(eq(authUsers.id, "gone-after")),
+    ).toEqual([]);
+    expect(
+      (await test.db.select().from(deletedAccounts))
+        .map((row) => row.userId)
+        .sort(),
+    ).toEqual(["gone-after", "gone-before"]);
+    // 다른 계정(TEST_OWNER)의 데이터는 그대로다
+    expect(
+      (
+        await test.db
+          .select()
+          .from(authUsers)
+          .where(eq(authUsers.id, TEST_OWNER))
+      ).length,
+    ).toBe(1);
+    expect(restored.rowCounts.recipes).toBe(backup.manifest.rowCounts.recipes);
+    await test.db.delete(deletedAccounts);
   });
 });
 

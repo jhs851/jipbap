@@ -31,6 +31,10 @@ import {
   generateTemporaryPassword,
   temporaryPasswordExpiresAt,
 } from "../domain/temporary-password.ts";
+import {
+  type DeleteAccountOptions,
+  deleteAccount,
+} from "./account-deletion.ts";
 import { getMonthlyAiUsageByUser } from "./ai-usage.ts";
 import { getAuth } from "./auth.ts";
 
@@ -138,26 +142,25 @@ export async function approveApplicant(
 /**
  * 신청자 거절 (B3-12 6번). 신청자(pending)만 받고, 그 계정을 바로 지운다.
  * 이름·이메일·가입 동의(user 칸)·세션·로그인 수단(account)이 함께 지워져 같은 이메일·같은 Apple·Google 계정으로 다시 신청할 수 있다.
+ * 계정 삭제(B3-15)와 같은 함수다: Apple·Google 토큰을 취소하고(실패해도 계속), 지운 번호를 남긴다.
  * 승인된 사람·신청서 전·없는 id는 not_found다(승인된 사람을 지우는 길은 없다, B3-12 8번).
  */
 export async function rejectApplicant(
   userId: string,
   db: Database = getDb(),
+  options: Omit<DeleteAccountOptions, "onlyIf"> = {},
 ): Promise<DecideApplicantResult> {
-  return db.transaction(async (tx) => {
-    const [user] = await tx
-      .select({ status: authUsers.status })
-      .from(authUsers)
-      .where(eq(authUsers.id, userId))
-      .for("update");
-    if (user === undefined || user.status !== "pending") return NOT_FOUND;
-    // TODO(B3-15): Apple·Google 토큰 취소. 계정 삭제(B3-15 3번)와 같은 함수를 여기서 부른다.
-    // 그 함수가 아직 없다. 실패해도 삭제는 계속한다(설계 6장).
-    await tx
-      .delete(authUsers)
-      .where(and(eq(authUsers.id, userId), eq(authUsers.status, "pending")));
-    return { ok: true };
+  const [user] = await db
+    .select({ status: authUsers.status })
+    .from(authUsers)
+    .where(eq(authUsers.id, userId));
+  if (user === undefined || user.status !== "pending") return NOT_FOUND;
+  // 토큰 취소 뒤 지우기 직전에 다시 본다(그 사이 승인됐으면 지우지 않는다)
+  const deleted = await deleteAccount(db, userId, {
+    ...options,
+    onlyIf: (current) => current.status === "pending",
   });
+  return deleted ? { ok: true } : NOT_FOUND;
 }
 
 /** 승인된 사용자, 승인 시각 순 (B3-12 1번, 승인 화면). 이번 달 AI 사용량을 함께 (B3-14 5번). */

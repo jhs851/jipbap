@@ -294,6 +294,11 @@
 - 우리 표는 `on delete cascade`로 함께 지워진다(2장).
 - 신청자의 신청 취소, 심바의 거절도 같은 삭제를 쓴다. 거절은 관리자 함수 `removeUser`라 본인 확인이 없다.
 - 심바 계정도 지울 수 있다(B3-15 6번). 그 뒤에는 승인 화면을 볼 계정이 없다(README 운영 안내).
+- **구현 (B3-15)**
+  - 본인 확인: `data/auth-core.ts`의 before 훅이 라이브러리보다 먼저 본다. 비밀번호가 있는 계정은 본문에 비밀번호가 있어야 하고(맞는지는 라이브러리), 비밀번호 없는 계정은 세션이 10분 안이어야 한다(`session.freshAge` 10분). 아니면 403 `REAUTHENTICATION_REQUIRED`. 라이브러리 기본(400 `SESSION_EXPIRED`, 비밀번호 계정도 10분 안이면 통과)보다 좁다.
+  - 지우기: `beforeDelete`가 `data/account-deletion.ts`의 `deleteAccount`를 부른다. 토큰 취소 → 한 트랜잭션(지운 번호 기록 → 식단 → 레시피 → user). 식단 칸·평가 → 레시피, 레시피 재료 → 재료가 `restrict`라 user 한 줄만 지우면 cascade 순서에 걸린다(테스트로 확인). 그 뒤 라이브러리의 삭제는 지울 줄이 없어 쿠키만 지운다. 거절(`rejectApplicant`)·신청서 전 정리도 같은 함수다.
+  - 지운 계정 번호: `deleted_accounts`(번호·시각만, `0026`). 복원(`db/backup/backup-data.ts`의 `restoreBackup`)은 이 표를 비우지 않고 백업의 줄을 더한 뒤, 끝나기 전에 그 번호의 계정을 다시 지운다. 90일 지난 줄은 매일 `wake-db`가 지운다. `db/production/restore.ts`는 고치지 않았다(같은 함수를 부름).
+  - 토큰 취소: `data/social-token-revocation.ts`. Apple은 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`로 쓸 때마다 5분짜리 client_secret(ES256)을 만든다. 키가 없거나 취소할 토큰(refresh·access)이 account 줄에 없으면 건너뛰고 기록한다. **지금 앱은 ID 토큰만 보내 토큰이 저장되지 않으므로 실제로는 늘 건너뛴다** (10장 마지막 줄 확인됨: 네이티브 ID 토큰 로그인은 refresh token이 없다. 라이브러리는 본문 `idToken.accessToken`·`refreshToken`이 오면 저장한다).
 
 ## 7. 임시 비밀번호의 저장과 만료 (Q-T3-1 A, B3-19)
 
@@ -358,7 +363,7 @@ designer 요청은 "앱 먼저, 서버 나중"이다. 다만 지금 서버는 **
 - ~~이메일 가입 요청에 신청서 칸을 실을 때 훅에서 본문을 읽는 방법~~ → **확인됨 (B3-03)**: before 훅이 `ctx.body`를 읽어 검사한다. 본문 칸 이름이 서버 전용 사용자 칸과 같으면 라이브러리가 `FIELD_NOT_ALLOWED`로 거절하므로 저장 칸 이름을 달리 둔다.
 - **B3-04 구현에서 더함**: Apple ID 토큰에 이메일이 없으면(두 번째 로그인) 라이브러리는 로그인을 거절한다(`USER_EMAIL_NOT_FOUND`). 그래서 Apple의 `getUserInfo`를 바꿔, 이미 이어진 Apple 계정(sub)이면 그 사용자의 이메일을 쓴다(`data/auth.ts`의 `appleUserInfo`). 처음 보는 sub에 이메일도 없으면 그대로 거절이다. 실제 Apple이 두 번째 로그인 토큰에 이메일을 넣는지는 SB3-01 1번 뒤 실기기로 확인한다.
 - `setUserPassword`·`revokeUserSessions`·`removeUser`를 우리 승인 API(서버)에서 부를 때 관리자 세션 머리글을 그대로 넘기면 되는지. 문서 예시는 모두 `headers`를 넘긴다 (1.3, 7장).
-- Apple 토큰 취소에 필요한 값(refresh token)을 Better Auth가 `account` 표에 저장하는지. 네이티브 ID 토큰 로그인이면 refresh token이 없을 수 있어, 취소 방식이 달라질 수 있다 (6장).
+- ~~Apple 토큰 취소에 필요한 값(refresh token)을 Better Auth가 `account` 표에 저장하는지~~ → **확인됨 (B3-15, 1.7.29 `api/routes/sign-in.mjs`)**: ID 토큰 로그인은 본문의 `idToken.accessToken`·`idToken.refreshToken`만 저장한다. 앱이 ID 토큰만 보내므로 지금은 없다. Apple은 authorization code를 서버가 교환해야 refresh token을 얻는다(남은 일, B3-15 보고).
 
 ## 11. 출처 (모두 2026-12-01 확인)
 

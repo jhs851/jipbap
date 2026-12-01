@@ -29,7 +29,8 @@
 | `provider_unavailable` (서버에 그 수단의 키 설정 없음) | `PROVIDER_UNAVAILABLE` (우리 훅이 만듦) | 503 |
 | (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (B3-19 테스트로 확인) | 400 |
 | `temporary_password_expired` (이메일 로그인) | `TEMPORARY_PASSWORD_EXPIRED` (우리 훅이 만듦, B3-19). 비밀번호를 맞히기 전에 거절하므로 틀린 비밀번호여도 이 코드다 | 401 |
-| (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-15에서). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
+| (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (B3-15 테스트로 확인). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
+| `reauthentication_required` (계정 삭제) | `REAUTHENTICATION_REQUIRED` (우리 훅이 만듦, B3-15). 비밀번호 계정인데 본문에 비밀번호가 없음, 또는 비밀번호 없는 계정인데 세션이 10분보다 오래됨 | 403 |
 | `too_many_attempts` (로그인·신청 요청 한도, B3-16) | 없음 (본문은 `{ message }`뿐). **HTTP 429로 가른다.** 남은 초는 `X-Retry-After` 머리글 | 429 |
 | `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
 
@@ -51,7 +52,7 @@
 | `ai_disabled` | 403 | AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 | AI 꺼짐 안내 |
 | `ai_consent_required` | 403 | AI가 켜졌지만 지금 문구 버전의 첫 사용 동의가 없음 | 동의 화면 |
 | `auto_cart_disabled` | 403 | 자동 담기용 확장 요청인데 그 사용자의 자동 담기가 꺼짐 | 확장이 "모두 담기"를 숨김 |
-| `reauthentication_required` | 403 | 계정 삭제인데 비밀번호도, 10분 안의 다시 로그인도 없음 | 비밀번호 입력 또는 다시 로그인 |
+| `reauthentication_required` | 403 | 계정 삭제인데 본인 확인이 없음(비밀번호 계정은 비밀번호, 소셜 계정은 10분 안 다시 로그인). 라이브러리 주소라 본문은 `{ code: "REAUTHENTICATION_REQUIRED" }` | 비밀번호 입력 또는 다시 로그인 |
 | `no_password_login` | 400 | Apple·Google로만 가입한 계정에 임시 비밀번호를 만들려 함 | (단추를 숨김) |
 | `pairing_code_invalid` | 400 | 확장 연결 코드가 없음·만료(10분)·이미 씀 | "앱에서 새 코드를 받으세요" |
 | `provider_unavailable` | 503 | 서버에 Apple·Google 키 설정이 없음(그 수단만 실패) | 다른 수단 안내 |
@@ -74,7 +75,7 @@
 | 세션 보기 | `GET /api/auth/get-session` | 있음 | 앱은 보통 `GET /api/me`(3.2)를 쓴다 |
 | 로그아웃 (이 기기) | `POST /api/auth/sign-out` | 있음 | 이 기기 세션만 끝난다 |
 | 비밀번호 바꾸기 | `POST /api/auth/change-password` `{ currentPassword, newPassword, revokeOtherSessions: true }` | 있음 | 임시 비밀번호 상태를 푸는 유일한 길 |
-| 계정 삭제 (본인, 신청 취소 포함) | `POST /api/auth/delete-user` `{ password? }` | 있음 | 비밀번호 또는 10분 안 다시 로그인(설계 6장). 성공하면 그 사람의 모든 데이터가 지워진다 |
+| 계정 삭제 (본인, 신청 취소 포함) | `POST /api/auth/delete-user` `{ password? }` | 있음 | 비밀번호가 있는 계정은 `password` 필수, 비밀번호 없는 계정(Apple·Google)은 10분 안 다시 로그인(설계 6장). 성공하면 200 `{ success: true, message: "User deleted" }`, 세션 쿠키가 지워지고 그 사람의 모든 데이터가 한 트랜잭션으로 지워진다. 심바 계정도 지워진다 (B3-15, 구현됨) |
 
 ### 3.2 우리 주소
 
@@ -86,7 +87,7 @@
 | `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`. 기록은 지우지 않고 거둔 시각을 적는다. 다시 동의할 수 있다) (B3-13, 구현됨) |
 | `GET /api/admin/applicants` | 관리자 | → `{ ok: true, view: [{ userId, name, email, provider, appliedAt }] }`. 승인 대기만, 신청 시각 순. `provider`는 처음 붙은 로그인 수단 (B3-12, 구현됨) |
 | `POST /api/admin/applicants/{userId}/approve` | 관리자 | `{}` → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경(승인됨·AI 꺼짐·자동 담기 꺼짐)이 한 트랜잭션(사용자 줄 `for update`). 이미 승인됐으면 아무것도 안 하고 `{ ok: true }`. 없는 id·신청서 전은 `not_found` (B3-12, 구현됨) |
-| `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 소셜 토큰 취소는 B3-15의 함수가 생기면 붙인다(지금은 자리만) |
+| `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 계정 삭제와 같은 함수라 소셜 토큰 취소·지운 번호 기록을 한다 (B3-15) |
 | `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }] }` 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
 | `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션·확장 토큰이 모두 끝나고 `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |

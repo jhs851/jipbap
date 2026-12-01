@@ -26,6 +26,8 @@ export const BACKUP_FORMAT = 1;
  * app_state(전환 전/뒤 모드, B3-02)도 넣는다: 복원 뒤에도 모드가 그대로다.
  * consent_records(AI 동의 기록, B3-13)도 넣는다: 누가 언제 어느 버전에 동의했는지가 복원 뒤에도 남게.
  * ai_usage(AI 호출 기록, B3-14)도 넣는다: 복원 뒤에도 이번 달 사용량·비용 경보가 이어지게.
+ * deleted_accounts(지운 계정 번호, B3-15)는 맨 뒤다. 복원 때 비우지 않고 백업의 줄을 **더한다**(MERGED_TABLES).
+ * 그리고 복원이 끝나기 전에 이 표에 있는 번호의 계정을 다시 지운다. 백업 뒤에 지운 사람이 되살아나지 않게 한다.
  */
 export const BACKUP_TABLES = [
   "user",
@@ -47,7 +49,14 @@ export const BACKUP_TABLES = [
   "ingredient_coupang_products",
   "recipe_idempotency_keys",
   "app_state",
+  "deleted_accounts",
 ] as const;
+
+/**
+ * 복원 때 비우지 않고 백업의 줄을 더하는 표. 지금 DB의 줄(백업 뒤에 지운 계정)과 백업의 줄을 모두 남긴다.
+ * 새 DB에 복원할 때도 백업 안의 지운 번호가 남는다. 행 수 검사는 "백업보다 적지 않음"이다.
+ */
+const MERGED_TABLES: ReadonlySet<string> = new Set(["deleted_accounts"]);
 
 export type BackupManifest = {
   format: number;
@@ -201,7 +210,11 @@ export function readBackup(folder: string): Backup {
   return { manifest, tables };
 }
 
-export type RestoreResult = { rowCounts: Record<string, number> };
+export type RestoreResult = {
+  rowCounts: Record<string, number>;
+  /** 복원한 뒤 지운 계정 번호 표(deleted_accounts)로 다시 지운 계정 수 (B3-15). 행 수(rowCounts)는 다시 지우기 전 값이다. */
+  reDeletedAccounts: number;
+};
 
 /**
  * 백업으로 DB의 우리 표를 통째로 바꾼다. 표를 비우고 백업의 행을 그대로 넣는다 (지금 있는 데이터는 사라진다).
@@ -231,14 +244,20 @@ export async function restoreBackup(
       );
     }
     const all = sql.join(
-      names.map((name) => table(name)),
+      names
+        .filter((name) => !MERGED_TABLES.has(name))
+        .map((name) => table(name)),
       sql`, `,
     );
     await tx.execute(sql`truncate table ${all} restart identity cascade`);
     for (const name of names) {
       await tx.execute(
-        sql`insert into ${table(name)} overriding system value
-            select * from json_populate_recordset(null::${table(name)}, ${backup.tables[name]}::json)`,
+        MERGED_TABLES.has(name)
+          ? sql`insert into ${table(name)}
+                select * from json_populate_recordset(null::${table(name)}, ${backup.tables[name]}::json)
+                on conflict do nothing`
+          : sql`insert into ${table(name)} overriding system value
+                select * from json_populate_recordset(null::${table(name)}, ${backup.tables[name]}::json)`,
       );
       // 자동 번호(identity) 칸은 가장 큰 값 뒤에서 이어지게 한다
       const identity = rowsOf<{ column_name: string }>(
@@ -263,12 +282,25 @@ export async function restoreBackup(
         ),
       );
       rowCounts[name] = result[0]?.count ?? 0;
-      if (rowCounts[name] !== backup.manifest.rowCounts[name]) {
+      const expected = backup.manifest.rowCounts[name] ?? 0;
+      const matches = MERGED_TABLES.has(name)
+        ? rowCounts[name] >= expected
+        : rowCounts[name] === expected;
+      if (!matches) {
         throw new Error(
           `복원한 행 수가 다릅니다: ${name} ${rowCounts[name]}행 (백업 ${backup.manifest.rowCounts[name]}행). 되돌렸습니다.`,
         );
       }
     }
-    return { rowCounts };
+    // 지운 계정을 다시 지운다 (B3-15, 처리방침). 그 사람의 줄은 user를 가리키는 외래 키(on delete cascade)로 함께 지워진다
+    let reDeletedAccounts = 0;
+    if (names.includes("deleted_accounts")) {
+      reDeletedAccounts = rowsOf<{ id: string }>(
+        await tx.execute(
+          sql`delete from public."user" where id in (select user_id from public.deleted_accounts) returning id`,
+        ),
+      ).length;
+    }
+    return { rowCounts, reDeletedAccounts };
   });
 }

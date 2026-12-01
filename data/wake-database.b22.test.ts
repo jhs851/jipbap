@@ -111,6 +111,7 @@ describe("wakeDatabase", () => {
       "ai_usage",
       "app_state",
       "consent_records",
+      "deleted_accounts",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",

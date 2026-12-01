@@ -679,6 +679,19 @@ export const aiUsage = pgTable(
 ).enableRLS();
 
 /**
+ * 지운 계정 번호 (v3 B3-15, docs/v3-auth-design.md 6장, 처리방침 "복원 때 지운 계정 다시 지움").
+ * 계정을 지울 때 번호와 지운 시각만 남긴다. 이메일·이름은 없다. user를 가리키지 않는다(가리킬 줄이 이미 없다).
+ * - 백업을 복원하면 이 표에 있는 번호의 계정을 다시 지운다(db/backup/backup-data.ts). 백업에 남은 지운 사람의 데이터가 되살아나지 않게.
+ * - 백업 보관 기간(90일)이 지나면 그 번호가 든 백업이 없으므로 줄을 지운다(매일 예약 작업, data/account-deletion.ts).
+ */
+export const deletedAccounts = pgTable("deleted_accounts", {
+  userId: text("user_id").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+}).enableRLS();
+
+/**
  * 서버 전체의 상태 한 줄 (B3-02, docs/v3-auth-design.md 4장).
  * multi_user_since가 비었으면 "전환 전 모드"다: 세션 없는 앱용 API 요청을 v2처럼 받는다(옛 TestFlight 빌드).
  * 마이그레이션 B가 채우고 한 번 채우면 되돌리지 않는다. 그 뒤로는 세션 없는 요청을 거절한다.

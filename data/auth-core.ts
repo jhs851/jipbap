@@ -12,9 +12,13 @@
  */
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
 import type { AppleProfile } from "better-auth/social-providers";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNotNull, ne } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import {
   authAccounts,
@@ -29,13 +33,20 @@ import {
   TERMS_VERSIONS,
 } from "../domain/account.ts";
 import { isTemporaryPasswordExpired } from "../domain/temporary-password.ts";
+import { deleteAccount } from "./account-deletion.ts";
 import { appOriginPlugin } from "./auth-app-origin.ts";
+import {
+  defaultRevocationDeps,
+  type RevocationDeps,
+} from "./social-token-revocation.ts";
 
 const DAY_SECONDS = 60 * 60 * 24;
 
 /** 로그인 유지 기간 (팀 기본값 90일). 하루에 한 번 이상 쓰면 그때부터 다시 90일이다. */
 export const SESSION_EXPIRES_IN_SECONDS = 90 * DAY_SECONDS;
 export const SESSION_UPDATE_AGE_SECONDS = DAY_SECONDS;
+/** 계정 삭제의 "방금 로그인함": 세션을 만든 지 10분 안 (설계 6장). 라이브러리의 다른 민감한 동작에도 쓰이지만 우리는 삭제에만 쓴다. */
+export const FRESH_SESSION_SECONDS = 10 * 60;
 
 /** 로그인 시도 한도: 같은 IP에서 10분에 10번 (v2 AI 잠금 풀기와 같은 크기). 11번째부터 남은 시간 동안 거절. */
 export const SIGN_IN_LIMIT = { window: 10 * 60, max: 10 } as const;
@@ -71,6 +82,8 @@ export type AuthOptions = {
   social?: SocialOptions;
   /** 지금 시각. 임시 비밀번호 만료 경계 테스트가 바꿔 끼운다 (B3-19 3번). 기본은 시계. */
   now?: () => Date;
+  /** 계정 삭제 때 Apple·Google 토큰 취소에 쓰는 것 (B3-15 3번). 테스트는 가짜 fetch를 넘긴다. 기본은 환경 변수·실제 fetch. */
+  revocation?: () => RevocationDeps;
 };
 
 const SOCIAL_PROVIDERS = ["apple", "google"] as const;
@@ -188,12 +201,49 @@ async function finishTemporaryPassword(
   });
 }
 
+/**
+ * 계정 삭제 전 본인 확인 (B3-15 2번, 설계 6장). 라이브러리 검사보다 먼저, 수단에 맞는 확인을 요구한다.
+ * - 비밀번호가 있는 계정(이메일+비밀번호): 본문에 비밀번호가 있어야 한다. 맞는지는 라이브러리가 본다(틀리면 400 INVALID_PASSWORD).
+ * - 비밀번호가 없는 계정(Apple·Google로만): 세션을 만든 지 10분 안이어야 한다(다시 로그인).
+ * 아니면 403 REAUTHENTICATION_REQUIRED이고 아무것도 지우지 않는다. 라이브러리 기본(400 SESSION_EXPIRED, 비밀번호 계정도 10분 안이면 통과)보다 좁다.
+ */
+async function requireReauthentication(
+  db: Database,
+  userId: string,
+  sessionCreatedAt: Date,
+  password: unknown,
+  now: Date,
+): Promise<void> {
+  const [credential] = await db
+    .select({ id: authAccounts.id })
+    .from(authAccounts)
+    .where(
+      and(
+        eq(authAccounts.userId, userId),
+        eq(authAccounts.providerId, "credential"),
+        isNotNull(authAccounts.password),
+      ),
+    );
+  const confirmed =
+    credential !== undefined
+      ? typeof password === "string" && password !== ""
+      : now.getTime() - sessionCreatedAt.getTime() <
+        FRESH_SESSION_SECONDS * 1000;
+  if (!confirmed) {
+    throw new APIError("FORBIDDEN", {
+      code: "REAUTHENTICATION_REQUIRED",
+      message: "본인 확인이 필요합니다",
+    });
+  }
+}
+
 export function createAuth({
   db,
   secret,
   baseURL,
   social = {},
   now = () => new Date(),
+  revocation = defaultRevocationDeps,
 }: AuthOptions) {
   return betterAuth({
     appName: "집밥 플래너",
@@ -249,9 +299,22 @@ export function createAuth({
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
+      freshAge: FRESH_SESSION_SECONDS,
       cookieCache: { enabled: false },
     },
     user: {
+      // 계정 삭제 (B3-15, 설계 6장). 메일 확인은 없다. 본인 확인은 위 hooks.before의 /delete-user.
+      // 지우는 일은 beforeDelete에서 우리 함수(data/account-deletion.ts)가 한 트랜잭션으로 끝낸다: 토큰 취소 → 지운 번호 기록 → user 줄 삭제(cascade).
+      // 그 뒤 라이브러리의 삭제는 지울 줄이 없어 아무것도 하지 않고, 세션 쿠키만 지운다.
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          await deleteAccount(db, user.id, {
+            now: now(),
+            revocation: revocation(),
+          });
+        },
+      },
       // 앱 칸은 서버만 쓴다 (설계 1.2). 가입 요청 본문으로는 바꿀 수 없다.
       additionalFields: {
         status: { type: "string", input: false, defaultValue: "incomplete" },
@@ -345,6 +408,19 @@ export function createAuth({
     advanced: { disableOriginCheck: false },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/delete-user") {
+          const session = await getSessionFromCtx(ctx);
+          // 세션이 없으면 라이브러리가 401로 거절한다
+          if (session === null) return;
+          await requireReauthentication(
+            db,
+            session.user.id,
+            new Date(session.session.createdAt),
+            (ctx.body as { password?: unknown } | undefined)?.password,
+            now(),
+          );
+          return;
+        }
         if (ctx.path === "/sign-in/social") {
           // 서버에 키 설정이 없는 수단은 그 수단만 실패한다 (B3-04·05 6번)
           const provider = (ctx.body as { provider?: unknown } | undefined)

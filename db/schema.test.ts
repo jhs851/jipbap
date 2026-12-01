@@ -201,6 +201,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "cache_read_tokens",
       "approx_usd",
     ],
+    // 지운 계정 번호 (B3-15): 번호와 시각만, 이메일·이름 없음
+    deleted_accounts: ["user_id", "deleted_at"],
     // AI 첫 사용 동의 기록 (B3-13)
     consent_records: [
       "id",
