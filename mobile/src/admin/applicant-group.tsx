@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
+import type { Applicant } from "../../../domain/api-responses.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 import { type NoticeKind, NoticeLine } from "../ui/notice-line";
 import { NO_APPLICANTS } from "./admin-messages";
-import type { Applicant } from "./admin-types";
 import { ApplicantRow } from "./applicant-row";
 
 type ApplicantGroupProps = {

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, StyleSheet, View } from "react-native";
+import type { ApprovedUser } from "../../../domain/api-responses.ts";
 import { useAuth } from "../auth/auth-context";
 import { OFFLINE } from "../auth/auth-messages";
 import { REFRESH_FAILED } from "../plan/plan-messages";
@@ -31,7 +32,6 @@ import {
   issueTemporaryPassword,
   setUserAi,
 } from "./admin-requests";
-import type { ApprovedUser } from "./admin-types";
 import { ApplicantGroup } from "./applicant-group";
 import {
   onIssuedPasswordClosed,
@@ -58,7 +58,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function AdminScreen() {
   const queryClient = useQueryClient();
   const { applicants, users } = useAdminLists();
-  const { session, refreshMe } = useAuth();
+  const { refreshMe } = useAuth();
   const [busy, setBusy] = useState<Busy>(null);
   const [applicantNotice, setApplicantNotice] = useState<Notice | null>(null);
   const [userNotices, setUserNotices] = useState<Record<string, Notice>>({});
@@ -289,14 +289,9 @@ export function AdminScreen() {
     );
   }
 
-  const me = session.kind === "signed-in" ? session.me : null;
-  const selfId =
-    users.data.find((user) => user.role === "admin")?.userId ??
-    users.data.find((user) => me !== null && user.name === me.name)?.userId ??
-    null;
   const ordered = [
-    ...users.data.filter((user) => user.userId === selfId),
-    ...users.data.filter((user) => user.userId !== selfId),
+    ...users.data.filter((user) => user.isSelf),
+    ...users.data.filter((user) => !user.isSelf),
   ];
   const refreshFailed = applicants.isError || users.isError;
 
@@ -323,7 +318,6 @@ export function AdminScreen() {
           key={user.userId}
           header={index === 0 ? `사용자 ${users.data.length}` : undefined}
           user={user}
-          self={user.userId === selfId}
           last={index === ordered.length - 1}
           pendingAi={
             busy?.kind === "ai" && busy.userId === user.userId

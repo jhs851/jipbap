@@ -1,0 +1,14 @@
+# 공통 단계: 화면 왼쪽 가장자리(묶음 밖 여백)를 밀어 TARGET이 보일 때까지 아래로 내린다.
+# scrollUntilVisible은 화면 가운데에서 밀어서, 가운데에 분절 버튼(치팅밀 끼니 점심·저녁)이 오면 그 버튼이 손짓을 가져가 화면이 움직이지 않는다
+# (SE, 설정 맨 위에 계정 묶음이 생긴 뒤). 부르는 쪽: runFlow file + env TARGET
+appId: com.jhs851.jipbap
+---
+- repeat:
+    while:
+      notVisible: ${TARGET}
+    times: 15
+    commands:
+      - swipe:
+          start: 3%, 70%
+          end: 3%, 40%
+          duration: 400

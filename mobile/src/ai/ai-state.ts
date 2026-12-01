@@ -18,18 +18,10 @@ export type AiState =
   | "outdated"
   | "enabled";
 
-/**
- * `aiConsent`는 v3/after-b(B3-13)의 MeView에 있다. 메인의 타입에는 아직 없어 여기서만 넓혀 읽는다.
- * merge 뒤에는 MeView에 들어오므로 이 타입을 지운다 (F3-08 보고).
- */
-type MeWithAiConsent = MeView & {
-  aiConsent?: { required: boolean; version: string };
-};
-
 export function aiStateOf(me: MeView | null): AiState {
   if (me === null) return "unknown";
   if (!me.aiEnabled) return "disabled";
-  const consent = (me as MeWithAiConsent).aiConsent;
-  if (consent === undefined || !consent.required) return "enabled";
+  const consent = me.aiConsent;
+  if (!consent.required) return "enabled";
   return AI_CONSENT_TEXT_VERSION < consent.version ? "outdated" : "required";
 }

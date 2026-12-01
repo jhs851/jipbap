@@ -15,7 +15,7 @@ import {
   installFakeServer,
 } from "../testing/fake-server";
 
-// F3-08 (v2 14장, design-v3 33장). 서버 응답(B3-13)은 v3/after-b에만 있어 가짜 서버로 본다.
+// F3-08 (v2 14장, design-v3 33장). 서버 응답(B3-13)은 가짜 서버로 본다.
 
 jest.mock("expo-file-system", () => ({
   File: class {

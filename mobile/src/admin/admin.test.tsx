@@ -15,7 +15,7 @@ import {
   installAdminFake,
 } from "./testing/admin-fake";
 
-// F3-06·F3-07 (design-v3 32장). 관리자 API(B3-12·14·19)는 v3/after-b에만 있어 가짜로 본다.
+// F3-06·F3-07 (design-v3 32장). 관리자 API(B3-12·14·19)는 가짜 서버로 본다.
 
 jest.mock("expo-file-system", () => ({
   File: class {
@@ -181,6 +181,7 @@ describe("F3-07 사용자 목록", () => {
         aiEnabled: false,
         autoCartEnabled: false,
         hasPassword: true,
+        isSelf: false,
         aiThisMonth: { calls: 0, approxUsd: 0 },
       },
       {
@@ -190,6 +191,7 @@ describe("F3-07 사용자 목록", () => {
         aiEnabled: true,
         autoCartEnabled: false,
         hasPassword: false,
+        isSelf: false,
         aiThisMonth: { calls: 3, approxUsd: 0.004 },
       },
     ];

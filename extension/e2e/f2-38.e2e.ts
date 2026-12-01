@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
+import { appFetch } from "./app-session.ts";
 import { connectExtension } from "./connect-extension.ts";
 import { API_BASE_URL, expect, test } from "./extension-test.ts";
 import { openPanel, panel, week } from "./locators.ts";
@@ -17,9 +18,7 @@ const PRODUCT_A_SAVED =
 const PRODUCT_B = "https://www.coupang.com/vp/products/1444872149";
 
 async function moksalProduct() {
-  const response = await fetch(
-    `${API_BASE_URL}/api/weeks/2026-12-07/shopping-list`,
-  );
+  const response = await appFetch(`/api/weeks/2026-12-07/shopping-list`);
   const body = (await response.json()) as ShoppingListSuccess;
   const items = body.view.list?.categories.flatMap((c) => c.items) ?? [];
   return items.find((item) => item.name === "목살")?.coupangProduct ?? null;

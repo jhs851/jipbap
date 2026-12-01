@@ -1,0 +1,170 @@
+# 캡처 묶음 F3 새 사용자 쪽: 온보딩(F3-09, design-v3 34.3), AI 꺼짐 안내와 첫 사용 동의(F3-08, 33장), 일반 계정의 내 계정(F3-05, 34.2).
+# 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+# 시작 상태: `node e2e/app-prepare/f3-new-user.ts` (새 사용자 승인 대기, 하늘 승인·AI 켜짐·동의 전). 비밀번호는 개발 전용 capture-pass-1.
+appId: com.jhs851.jipbap
+name: 캡처 F3 새 사용자
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이메일로 로그인"
+    timeout: 30000
+# 승인 대기를 이 아이폰이 본다 (온보딩은 대기 → 승인을 본 아이폰에만 나온다, 34.3)
+- tapOn: "이메일로 로그인"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "new-user@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "capture-pass-1"
+- tapOn: "로그인"
+- extendedWaitUntil:
+    visible: "지금 안 함|Not Now|승인을 기다리고 있습니다"
+    timeout: 30000
+- tapOn:
+    text: "지금 안 함|Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible: "승인을 기다리고 있습니다"
+    timeout: 10000
+- runScript:
+    file: f3-approve.js
+    env:
+      EMAIL: "new-user@example.com"
+- assertTrue: ${output.approveStatus == 200}
+- scrollUntilVisible:
+    element: "다시 확인"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
+- tapOn: "다시 확인"
+# 34.3 온보딩
+- extendedWaitUntil:
+    visible: "하루 영양 기준"
+    timeout: 20000
+- takeScreenshot: f3-09-onboarding-top
+# 키보드를 연 상태 (단위를 눌러 칸 끝에서 시작한다)
+- tapOn: "kcal"
+- takeScreenshot: f3-09-onboarding-keyboard
+# 범위 밖 → v2 설정과 같은 문구, 넘어가지 않음
+- eraseText: 6
+- inputText: "999"
+- tapOn: "완료"
+- scrollUntilVisible:
+    element: "저장하고 시작"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저장하고 시작"
+- extendedWaitUntil:
+    visible: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
+    timeout: 20000
+- takeScreenshot: f3-09-onboarding-invalid
+- scrollUntilVisible:
+    element: "건너뛰기"
+    direction: DOWN
+- takeScreenshot: f3-09-onboarding-bottom
+# 앱을 닫았다 다시 열면 온보딩이 다시 나온다 (마치지 않았으므로, 34.3)
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "하루 영양 기준"
+    timeout: 30000
+- takeScreenshot: f3-09-onboarding-reopened
+- scrollUntilVisible:
+    element: "건너뛰기"
+    direction: DOWN
+- tapOn: "건너뛰기"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 20000
+- takeScreenshot: f3-09-plan-after-skip
+# 33.1 AI 꺼짐: 막대 → 안내 경고창
+- tapOn: "말로 시키기.*"
+- extendedWaitUntil:
+    visible: "말로 시키기가 꺼져 있습니다"
+    timeout: 10000
+- takeScreenshot: f3-08-disabled-alert
+- tapOn: "확인"
+# 설정: 사용자 관리 줄 없음(일반 계정), AI 꺼짐
+- tapOn: "설정"
+- extendedWaitUntil:
+    visible: "내 계정.*"
+    timeout: 20000
+- takeScreenshot: f3-06-settings-account-group-user
+- scrollUntilVisible:
+    element:
+      id: "settings-ai"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-08-settings-ai-disabled
+# 34.2 내 계정 (일반 계정)
+- scrollUntilVisible:
+    element:
+      id: "settings-account-row"
+    direction: UP
+- tapOn:
+    id: "settings-account-row"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+- takeScreenshot: f3-05-account-user
+- scrollUntilVisible:
+    element:
+      id: "account-delete"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "account-delete"
+- extendedWaitUntil:
+    visible: "계정을 지울까요?"
+    timeout: 10000
+- takeScreenshot: f3-05-delete-user-alert
+- tapOn: "취소"
+# 로그아웃 → 하늘(AI 켜짐·동의 전)
+- tapOn:
+    id: "account-sign-out"
+- extendedWaitUntil:
+    visible: "로그아웃할까요?"
+    timeout: 10000
+- tapOn:
+    text: "로그아웃"
+    index: 1
+- extendedWaitUntil:
+    visible: "이메일로 로그인"
+    timeout: 20000
+- tapOn: "이메일로 로그인"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "ai-user@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "capture-pass-1"
+- tapOn: "로그인"
+- extendedWaitUntil:
+    visible: "지금 안 함|Not Now|식단"
+    timeout: 30000
+- tapOn:
+    text: "지금 안 함|Not Now"
+    optional: true
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 20000
+# 33.2 동의 시트
+- tapOn: "말로 시키기.*"
+- extendedWaitUntil:
+    visible: "말로 시키기를 쓰기 전에"
+    timeout: 10000
+- takeScreenshot: f3-08-consent-top
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: f3-08-consent-bottom
+- tapOn: "동의하지 않음"
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "settings-ai"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-08-settings-ai-required

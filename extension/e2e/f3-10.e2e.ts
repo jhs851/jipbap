@@ -1,7 +1,11 @@
 import { mkdirSync } from "node:fs";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
-import { connectExtension, extensionWorker } from "./connect-extension.ts";
+import {
+  connectExtension,
+  e2eToken,
+  extensionWorker,
+} from "./connect-extension.ts";
 import { API_BASE_URL, expect, test } from "./extension-test.ts";
 import { handle, openPanel, panel, week } from "./locators.ts";
 
@@ -80,11 +84,8 @@ async function fakeTokenApi(
       });
     switch (reply.next) {
       case "paired":
-        return json(200, {
-          ok: true,
-          token: "e2e-paired-token-0123456789abcdefghijklmnop",
-          expiresAt: "2027-03-01T00:00:00.000Z",
-        });
+        // 서버가 토큰을 확인하므로(B3-18) 가짜 값이 아니라 E2E 계정으로 받은 진짜 토큰을 돌려준다
+        return json(200, { ok: true, ...(await e2eToken()) });
       case "invalid":
         return json(400, { ok: false, reason: "pairing_code_invalid" });
       case "too-many":

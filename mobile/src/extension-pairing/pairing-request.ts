@@ -1,11 +1,8 @@
 /**
  * `POST /api/extension/pairing-code` (api-v3 3.2, B3-18): 승인됨 + 자동 담기가 켜진 계정만. 10분, 한 번만, 새로 받으면 앞 코드는 끝난다.
- * 응답 타입 `PairingCodeResponse`는 v3/after-b의 domain/api-responses.ts에 있다. merge 뒤 그 타입으로 바꾼다.
  */
+import type { PairingCodeSuccess } from "../../../domain/api-responses.ts";
 import { requestApi } from "../api/request-api";
-
-/** v3/after-b의 PairingCodeSuccess와 같은 모양 */
-type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
 
 export type PairingCodeOutcome =
   | { kind: "issued"; code: string; expiresAt: string }

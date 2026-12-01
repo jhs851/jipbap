@@ -1,9 +1,9 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import { CART_BETWEEN_ITEMS_MS } from "../src/cart-timing.ts";
+import { appFetch } from "./app-session.ts";
 import { connectExtension } from "./connect-extension.ts";
 import {
-  API_BASE_URL,
   type CartEntry,
   expect,
   FAKE_PRODUCT,
@@ -634,10 +634,9 @@ test("묶음 옵션 (규칙 보강): n을 나누어떨어지게 하는 가장 �
       chosen = { name: item.name, unit: item.unit, quantity };
       break;
     }
-    await fetch(
-      `${API_BASE_URL}/api/ingredients/${item.ingredientId}/coupang-product`,
-      { method: "DELETE" },
-    );
+    await appFetch(`/api/ingredients/${item.ingredientId}/coupang-product`, {
+      method: "DELETE",
+    });
   }
   expect(chosen, "채울 수량이 4 이상 짝수인 모·개 품목").not.toBeNull();
   if (chosen === null) return;

@@ -134,11 +134,14 @@ build_app() {
   fi
   local embed=$WORK/embed-$variant
   rm -rf "$embed" && mkdir -p "$embed"
-  # Google iOS 클라이언트 ID(공개 값)는 EAS 시뮬레이터 프로필과 같은 값 (없으면 Google 단추가 숨는다)
-  local google_id
+  # 공개 값은 EAS 시뮬레이터 프로필과 같은 값: Google iOS 클라이언트 ID(없으면 Google 단추가 숨는다),
+  # 처리방침 주소·문의 이메일(없으면 설정 계정 줄의 그 칸이 숨는다, design-v3 34장)
+  local google_id privacy_url contact_email
   google_id=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '')")
+  privacy_url=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_PRIVACY_URL ?? '')")
+  contact_email=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_CONTACT_EMAIL ?? '')")
   (cd "$MOBILE" && EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 EXPO_PUBLIC_E2E_UNLOCK_KEY=$unlock \
-    EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$google_id \
+    EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$google_id EXPO_PUBLIC_PRIVACY_URL=$privacy_url EXPO_PUBLIC_CONTACT_EMAIL=$contact_email \
     npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js \
       --bundle-output "$embed/main.jsbundle" --assets-dest "$embed") >>"$LOG" 2>&1 \
     || { echo "JS 번들 실패: $LOG" >&2; return 1; }

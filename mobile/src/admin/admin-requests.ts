@@ -2,8 +2,9 @@
  * 사용자 관리 API (docs/api-v3.md 3.2). 응답은 requestApi가 api-v2 2.2대로 나눈다.
  * 관리자 주소의 거절: 200 not_found(없는 사람·그 동작의 대상이 아님), 403 not_admin, 400 no_password_login.
  */
+
+import type { Applicant, ApprovedUser } from "../../../domain/api-responses.ts";
 import { requestApi } from "../api/request-api";
-import type { Applicant, ApprovedUser } from "./admin-types";
 
 type NotFound = { ok: false; reason: "not_found" };
 type NotAdmin = { ok: false; reason: "not_admin" };

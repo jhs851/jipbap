@@ -2,8 +2,12 @@
  * 사용자 관리 API의 가짜 (docs/api-v3.md 3.2 `/api/admin/*`). installFakeServer 뒤에 설치하면 이 주소들만 여기서 받고
  * 나머지는 원래 가짜 서버로 넘긴다. 승인·거절하면 가짜 서버의 me.pendingApplicants도 맞춘다.
  */
+
+import type {
+  Applicant,
+  ApprovedUser,
+} from "../../../../domain/api-responses.ts";
 import type { FakeServer } from "../../testing/fake-server";
-import type { Applicant, ApprovedUser } from "../admin-types";
 
 export type AdminFake = {
   applicants: Applicant[];
@@ -23,6 +27,7 @@ export const SIMBA: ApprovedUser = {
   aiEnabled: true,
   autoCartEnabled: true,
   hasPassword: true,
+  isSelf: true,
   aiThisMonth: { calls: 12, approxUsd: 0.34 },
 };
 
@@ -102,6 +107,7 @@ export function installAdminFake(fake: AdminFake, server: FakeServer): void {
               aiEnabled: false,
               autoCartEnabled: false,
               hasPassword: found.provider === "email",
+              isSelf: false,
               aiThisMonth: { calls: 0, approxUsd: 0 },
             },
           ];

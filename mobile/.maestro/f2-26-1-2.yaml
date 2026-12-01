@@ -39,7 +39,8 @@ name: F2-26 1·2번 레시피 추가 초안
     element: "칼로리, AI 추정.*"
     direction: UP
     centerElement: true
-- tapOn: "칼로리, AI 추정.*"
+# 값 칸(오른쪽 정렬)을 바로 누르면 커서가 값 앞에 놓여 지우기가 먹지 않는다. 단위를 눌러 칸 끝에서 시작한다
+- tapOn: "kcal"
 - eraseText: 10
 - inputText: "450"
 - tapOn: "완료"

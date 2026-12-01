@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
+import { E2E_AUTH_SECRET } from "../db/e2e/account.ts";
 import { LOCAL_E2E_PORT } from "../db/e2e/local-target.ts";
 import { readE2eServerEnv } from "../db/e2e/server-env.ts";
 
@@ -50,6 +51,9 @@ export default defineConfig({
       env: {
         // 빼면 안 된다: 빼면 서버가 .env.local의 개발용 DB에 접속한다 (루트 playwright.config.ts와 같은 이유)
         ...readE2eServerEnv(),
+        // 로그인 라이브러리(v3): E2E 전용 서명 키(개발 전용, 운영 비밀 아님)와 이 서버 주소. 없으면 서버가 모든 요청에서 멈춘다
+        BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
+        BETTER_AUTH_URL: BASE_URL,
         // F2-28 2번의 오늘: 2026-12-06(일)
         E2E_TODAY: "2026-12-06",
       },

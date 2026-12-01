@@ -1,15 +1,14 @@
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
 import type { ShoppingItemView } from "../../domain/shopping-list-view.ts";
-import { API_BASE_URL, expect } from "./extension-test.ts";
+import { appFetch } from "./app-session.ts";
+import { expect } from "./extension-test.ts";
 
-/** 확장 E2E가 시작 상태를 만들 때 부르는 앱용 API (상품 저장, 집에 있음). 확장을 거치지 않는다 */
+/** 확장 E2E가 시작 상태를 만들 때 부르는 앱용 API (상품 저장, 집에 있음). 확장을 거치지 않고 앱 세션으로 부른다 */
 
 export async function shoppingItems(
   weekStart = "2026-12-07",
 ): Promise<ShoppingItemView[]> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/weeks/${weekStart}/shopping-list`,
-  );
+  const response = await appFetch(`/api/weeks/${weekStart}/shopping-list`);
   const body = (await response.json()) as ShoppingListSuccess;
   return body.view.list?.categories.flatMap((c) => c.items) ?? [];
 }
@@ -29,8 +28,8 @@ export async function saveProduct(
   unitAmount: number | null,
 ): Promise<void> {
   const { ingredientId } = await shoppingItem(name);
-  const response = await fetch(
-    `${API_BASE_URL}/api/ingredients/${ingredientId}/coupang-product`,
+  const response = await appFetch(
+    `/api/ingredients/${ingredientId}/coupang-product`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -45,8 +44,8 @@ export async function checkAtHome(
   weekStart = "2026-12-07",
 ): Promise<void> {
   const { ingredientId } = await shoppingItem(name, weekStart);
-  const response = await fetch(
-    `${API_BASE_URL}/api/weeks/${weekStart}/shopping-checks/${ingredientId}`,
+  const response = await appFetch(
+    `/api/weeks/${weekStart}/shopping-checks/${ingredientId}`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

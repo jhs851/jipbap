@@ -6,14 +6,6 @@
  */
 
 import type { MeView } from "../../../domain/api-responses.ts";
-
-/** aiConsent(B3-13)·pendingApplicants(B3-12)는 v3/after-b의 MeView에 있다. merge 뒤에는 MeView로 바꾼다 */
-export type FakeMe = MeView & {
-  aiConsent: { required: boolean; version: string };
-  /** 관리자에게만 (B3-12) */
-  pendingApplicants?: number;
-};
-
 import { weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import {
@@ -120,7 +112,7 @@ export type FakeServer = {
   failCarbFatWrite: boolean;
   calls: string[];
   /** GET /api/me (api-v3 3.2). 기본은 승인된 관리자, AI 켜짐·동의함 */
-  me: FakeMe;
+  me: MeView;
   /** 받은 AI 동의 (POST /api/me/ai-consent의 version)와 거두기 수 */
   aiConsentVersions: string[];
   aiConsentWithdrawals: number;
@@ -129,13 +121,13 @@ export type FakeServer = {
   /** 받은 신청서 본문 (POST /api/me/application) */
   applicationBodies: unknown[];
   /**
-   * 확장 연결 코드 (POST /api/extension/pairing-code, api-v3 3.2, B3-18 — v3/after-b에만 있다).
+   * 확장 연결 코드 (POST /api/extension/pairing-code, api-v3 3.2, B3-18).
    * issue: 새 코드(10분), auto_cart_disabled: 403, network: 서버에 닿지 못함, fail: 500
    */
   pairingReply: "issue" | "auto_cart_disabled" | "network" | "fail";
   /** 내준 코드 (차례대로) */
   pairingCodes: string[];
-  /** 받은 Apple authorization code (POST /api/me/apple-authorization, api-v3 3.2, B3-20 — v3/after-b에만 있다) */
+  /** 받은 Apple authorization code (POST /api/me/apple-authorization, api-v3 3.2, B3-20) */
   appleAuthorizationCodes: string[];
   /** stored: { ok: true, stored: true }, network: 서버에 닿지 못함, fail: 500 */
   appleAuthorizationReply: "stored" | "network" | "fail";

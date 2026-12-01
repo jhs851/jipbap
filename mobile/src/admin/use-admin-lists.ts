@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Applicant, ApprovedUser } from "../../../domain/api-responses.ts";
 import { readApplicants, readApprovedUsers } from "./admin-requests";
-import type { Applicant, ApprovedUser } from "./admin-types";
 
 export const APPLICANTS_QUERY_KEY = ["admin", "applicants"] as const;
 export const ADMIN_USERS_QUERY_KEY = ["admin", "users"] as const;

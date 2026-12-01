@@ -1,0 +1,185 @@
+# 캡처 묶음 F3 관리자 쪽: 사용자 관리(F3-06·07, design-v3 32장), 내 계정(F3-05, 34.2), 확장 연결(35.2).
+# 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+# 시작 상태: `node e2e/app-prepare/f3-admin.ts` (신청 2건 민지·준호, 승인된 서연 AI 켜짐). E2E 관리자 계정으로 들어간다.
+# 지우기·임시 비밀번호·거절처럼 되돌릴 수 없는 동작은 경고창까지만 찍고 취소한다 (승인 하나와 거절 하나는 실제로 해서 빈 목록을 본다).
+appId: com.jhs851.jipbap
+name: 캡처 F3 관리자
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- tapOn: "설정"
+# 32.1 설정 첫 묶음: 내 계정 + 사용자 관리(신청 2)
+- extendedWaitUntil:
+    visible: "사용자 관리.*"
+    timeout: 20000
+- takeScreenshot: f3-06-settings-account-group
+- tapOn:
+    id: "settings-admin-row"
+- extendedWaitUntil:
+    visible:
+      id: "admin-applicants"
+    timeout: 20000
+- takeScreenshot: f3-06-admin-top
+# 32.3 승인 경고창
+- scrollUntilVisible:
+    element: "민지 승인"
+    direction: DOWN
+    centerElement: true
+- tapOn: "민지 승인"
+- extendedWaitUntil:
+    visible: "민지님을 승인할까요?"
+    timeout: 10000
+- takeScreenshot: f3-06-approve-alert
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
+- tapOn:
+    text: "승인"
+    below: "민지님을 승인할까요\\?"
+    rightOf: "취소"
+    optional: true
+- tapOn:
+    text: "승인"
+    below: "민지님을 승인할까요\\?"
+    above: "취소"
+    optional: true
+- extendedWaitUntil:
+    visible: "민지님을 승인했습니다."
+    timeout: 20000
+- takeScreenshot: f3-06-approved
+# 32.3 거절 경고창 → 취소(그대로) → 다시 거절해 빈 목록
+- scrollUntilVisible:
+    element: "준호 거절"
+    direction: DOWN
+    centerElement: true
+- tapOn: "준호 거절"
+- extendedWaitUntil:
+    visible: "준호님의 신청을 거절할까요?"
+    timeout: 10000
+- takeScreenshot: f3-06-reject-alert
+- tapOn: "취소"
+- tapOn: "준호 거절"
+- extendedWaitUntil:
+    visible: "준호님의 신청을 거절할까요?"
+    timeout: 10000
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
+- tapOn:
+    text: "거절"
+    below: "준호님의 신청을 거절할까요\\?"
+    rightOf: "취소"
+    optional: true
+- tapOn:
+    text: "거절"
+    below: "준호님의 신청을 거절할까요\\?"
+    above: "취소"
+    optional: true
+- extendedWaitUntil:
+    visible: "기다리는 신청이 없습니다."
+    timeout: 20000
+- takeScreenshot: f3-06-empty
+# 32.4 사용자 목록: 나(심바 자리) 맨 위, 서연·민지
+- scrollUntilVisible:
+    element: "민지 AI"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-07-users
+- tapOn: "민지 AI"
+- extendedWaitUntil:
+    visible: "민지님에게 AI를 켤까요?"
+    timeout: 10000
+- takeScreenshot: f3-07-ai-on-alert
+- tapOn: "취소"
+# 임시 비밀번호: 경고창 → 만들기 → 시트(한 번만 보임)
+- scrollUntilVisible:
+    element: "임시 비밀번호 만들기"
+    direction: DOWN
+    centerElement: true
+- tapOn: "임시 비밀번호 만들기"
+- extendedWaitUntil:
+    visible: ".*님의 임시 비밀번호를 만들까요\\?"
+    timeout: 10000
+- takeScreenshot: f3-07-password-alert
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
+- tapOn:
+    text: "만들기"
+    below: ".*님의 임시 비밀번호를 만들까요\\?"
+    rightOf: "취소"
+    optional: true
+- tapOn:
+    text: "만들기"
+    below: ".*님의 임시 비밀번호를 만들까요\\?"
+    above: "취소"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "temporary-password-sheet"
+    timeout: 20000
+- takeScreenshot: f3-07-password-sheet
+- scrollUntilVisible:
+    element: "닫기"
+    direction: DOWN
+- tapOn: "닫기"
+- extendedWaitUntil:
+    visible: "임시 비밀번호를 만들었습니다.*"
+    timeout: 10000
+- takeScreenshot: f3-07-password-done
+- scrollUntilVisible:
+    element: "이번 달은 한국 시간.*"
+    direction: DOWN
+- takeScreenshot: f3-07-users-bottom
+# 34.2 내 계정 (관리자)
+- tapOn: "설정"
+- extendedWaitUntil:
+    visible: "내 계정.*"
+    timeout: 10000
+- tapOn:
+    id: "settings-account-row"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+- takeScreenshot: f3-05-account-admin
+- scrollUntilVisible:
+    element:
+      id: "account-delete"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-05-account-admin-bottom
+- tapOn:
+    id: "account-delete"
+- extendedWaitUntil:
+    visible: "관리자 계정을 지울까요?"
+    timeout: 10000
+- takeScreenshot: f3-05-delete-admin-alert
+# 본인 확인 비밀번호 칸 (키보드). 보안 칸의 글자는 iOS가 캡처에서 가린다. 취소한다
+- tapOn: "그래도 지우기"
+- extendedWaitUntil:
+    visible: "비밀번호 확인"
+    timeout: 10000
+- takeScreenshot: f3-05-delete-password-keyboard
+- tapOn: "취소"
+# 35.2 확장 연결
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "settings-extension-row"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-10-settings-extension-group
+- tapOn:
+    id: "settings-extension-row"
+- extendedWaitUntil:
+    visible: "곧 끝남.*|.*남음"
+    timeout: 20000
+- takeScreenshot: f3-10-pairing-code
+- tapOn: "복사"
+- takeScreenshot: f3-10-pairing-copied
+- scrollUntilVisible:
+    element: "새 코드를 받으면.*"
+    direction: DOWN
+- takeScreenshot: f3-10-pairing-bottom

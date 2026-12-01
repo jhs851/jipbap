@@ -28,7 +28,7 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 # 쿠팡(시뮬레이터에서는 Safari)에 다녀온다 (앱을 끄지 않고 앞으로 데려온다)
 - launchApp:
     stopApp: false
-- runFlow: sign-in.yaml
+# 앱을 끄지 않았으므로 로그인은 그대로다 (장보기 탭은 탭 바가 접혀 "식단" 글자가 없다)
 - extendedWaitUntil:
     visible: "목살 열어봄, 쿠팡에서 다시 찾기.*"
     timeout: 20000

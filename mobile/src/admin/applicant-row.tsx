@@ -5,13 +5,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import type { Applicant } from "../../../domain/api-responses.ts";
 import { loginMethodLabel } from "../auth/login-method-label";
 import { font, fontScale, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
 import { formatKstDateTime, formatKstForReader } from "./admin-format";
 import { DECISION } from "./admin-messages";
-import type { Applicant } from "./admin-types";
 
 type ApplicantRowProps = {
   applicant: Applicant;

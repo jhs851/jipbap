@@ -25,18 +25,24 @@ name: F2-12 1번 설정
 - assertVisible: "1800"
 - assertVisible: "165"
 - takeScreenshot: f2-12-1-top
-- scrollUntilVisible:
-    element: ".*다음에 새로 짤 때부터 반영됩니다.*"
-    direction: DOWN
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: ".*다음에 새로 짤 때부터 반영됩니다.*"
 # 맨 위로 (칼로리 칸이 내비게이션 막대 밑에 걸리지 않게): 상태 막대를 누른다
 - tapOn:
     point: 50%, 1%
 - waitForAnimationToEnd
 # 2번: 범위 밖은 거절, 칸 아래 문구
-- tapOn: "칼로리"
+# 값 칸(오른쪽 정렬)을 바로 누르면 커서가 값 앞에 놓여 지우기가 먹지 않는다. 단위를 눌러 칸 끝에서 시작한다
+- tapOn: "kcal"
 - eraseText: 6
 - inputText: "999"
 - tapOn: "완료"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "저장"
 # 저장 단추가 떠 있는 탭 바 아래에 있으면 가운데로 올린 뒤 누른다
 - scrollUntilVisible:
     element: "저장"
@@ -61,10 +67,14 @@ name: F2-12 1번 설정
 - tapOn:
     point: 50%, 1%
 - waitForAnimationToEnd
-- tapOn: "칼로리"
+- tapOn: "kcal"
 - eraseText: 6
 - inputText: "2000"
 - tapOn: "완료"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "저장"
 # 저장 단추가 떠 있는 탭 바 아래에 있으면 가운데로 올린 뒤 누른다
 - scrollUntilVisible:
     element: "저장"
@@ -76,13 +86,21 @@ name: F2-12 1번 설정
     timeout: 20000
 - assertNotVisible: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
 # 3번: 치팅을 토요일 저녁으로
+# 설정 맨 위에 계정 묶음(v3)이 생겨 SE에서는 치팅밀 칸이 첫 화면 아래(떠 있는 막대 밑)에 있다
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: "치팅밀 요일.*"
-    direction: UP
+    direction: DOWN
     centerElement: true
 - tapOn: "치팅밀 요일.*"
 - tapOn: "토요일"
 - tapOn: "저녁"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "저장"
 - scrollUntilVisible:
     element: "저장"
     direction: DOWN
@@ -106,7 +124,11 @@ name: F2-12 1번 설정
 - scrollUntilVisible:
     element: "2000"
     direction: UP
-- assertVisible: "토요일"
+# 계정 묶음(v3) 때문에 SE에서는 치팅밀 칸이 첫 화면 아래다
+- scrollUntilVisible:
+    element: "토요일"
+    direction: DOWN
+    centerElement: true
 - assertNotVisible: "저장했습니다."
 # 3번: 다음 주 새로 짜기 → 토요일 저녁이 치팅
 # 아래로 스크롤하면 탭 바가 작아지므로(iOS 26) 상태 막대를 눌러 맨 위로 올려 탭을 펼친다
@@ -122,6 +144,11 @@ name: F2-12 1번 설정
 - extendedWaitUntil:
     visible: "다음 주, 초안.*"
     timeout: 30000
+# 초안 훑어보기 아래의 요일 줄은 SE에서 대화 막대 밑에 걸린다. 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element: "토 12.12, 12월 12일 토요일, .*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "토 12.12, 12월 12일 토요일, .*"
 - scrollUntilVisible:
     element: ".*저녁.*치팅밀.*"
@@ -134,11 +161,14 @@ name: F2-12 1번 설정
     commands:
       - tapOn: "닫기"
 # 이미 저장된 이번 주의 치팅(일요일 점심)은 그대로
-# 이번 주로 돌아간다 (주 상태 줄 오른쪽 "이번 주로")
-- scrollUntilVisible:
-    element: "이번 주로"
-    direction: UP
-    centerElement: true
+# 이번 주로 돌아간다 (주 상태 줄 오른쪽 "이번 주로"). 상태 막대를 눌러 맨 위로 올린다
+# (위로 쓸기는 가운데가 끼니 칸이면 시작하지 못해 맨 위에 닿지 않았다)
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "이번 주로"
+    timeout: 10000
 - tapOn: "이번 주로"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
@@ -164,16 +194,23 @@ name: F2-12 1번 설정
     point: 50%, 1%
 - waitForAnimationToEnd
 - tapOn: "설정"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "추가할 품목.*"
 - scrollUntilVisible:
     element: "추가할 품목.*"
     direction: DOWN
     centerElement: true
 - assertVisible: "단백질 파우더 상시 재고 해제"
 - tapOn: "추가할 품목.*"
-# 메뉴 항목이 많아(가나다순) 양파가 보일 때까지 메뉴 안을 스크롤한다
-- scrollUntilVisible:
-    element: "양파"
-    direction: DOWN
+# 메뉴 항목이 많아(가나다순) 메뉴 안을 끝까지 민다. 메뉴 밖 항목도 계층에 잡혀 scrollUntilVisible은 밀지 않고 넘어간다
+# (계정 묶음 뒤 이 칸이 화면 아래쪽이라 메뉴가 위로 펼쳐져 짧다)
+- swipe:
+    start: 25%, 75%
+    end: 25%, 15%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn: "양파"
 - tapOn: "추가"
 - extendedWaitUntil:
@@ -195,6 +232,10 @@ name: F2-12 1번 설정
     point: 50%, 1%
 - waitForAnimationToEnd
 - tapOn: "설정"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "양파 상시 재고 해제"
 - scrollUntilVisible:
     element: "양파 상시 재고 해제"
     direction: DOWN

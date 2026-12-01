@@ -27,7 +27,7 @@ name: F2-44 1·3번 저장한 쿠팡 상품 열기
 # 쿠팡(시뮬레이터에서는 Safari)에 다녀온다
 - launchApp:
     stopApp: false
-- runFlow: sign-in.yaml
+# 앱을 끄지 않았으므로 로그인은 그대로다 (장보기 탭은 탭 바가 접혀 "식단" 글자가 없다)
 - extendedWaitUntil:
     visible: "목살 열어봄, 저장한 상품 다시 열기.*"
     timeout: 20000

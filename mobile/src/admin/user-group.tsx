@@ -5,6 +5,7 @@ import {
   Text,
   View,
 } from "react-native";
+import type { ApprovedUser } from "../../../domain/api-responses.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
@@ -17,14 +18,11 @@ import {
   MAKING_TEMPORARY_PASSWORD,
   USAGE_FOOTER,
 } from "./admin-messages";
-import type { ApprovedUser } from "./admin-types";
 
 type UserGroupProps = {
   user: ApprovedUser;
   /** 첫 묶음의 머리말 **사용자 {n}** (32.2) */
   header?: string;
-  /** 심바 자신: 이름 뒤 (나), 오른쪽 관리자, AI는 늘 켜짐 값, 임시 비밀번호 없음 (32.4) */
-  self: boolean;
   /** 마지막 묶음이면 꼬리말 (이번 달 세는 법) */
   last: boolean;
   /** 보내는 중인 AI 값 (스위치는 새 값 모습, 32.4) */
@@ -41,7 +39,6 @@ type UserGroupProps = {
 export function UserGroup({
   user,
   header,
-  self,
   last,
   pendingAi,
   makingPassword,
@@ -51,6 +48,8 @@ export function UserGroup({
   onMakePassword,
 }: UserGroupProps) {
   const colors = useColors();
+  /** 심바 자신: 이름 뒤 (나), 오른쪽 관리자, AI는 늘 켜짐 값, 임시 비밀번호 없음 (32.4) */
+  const self = user.isSelf;
   const aiValue = pendingAi ?? user.aiEnabled;
   const name = self ? `${user.name} (나)` : user.name;
   return (

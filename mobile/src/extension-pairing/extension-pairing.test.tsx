@@ -14,7 +14,7 @@ import {
   remainingVoice,
 } from "./pairing-countdown";
 
-// F3-10 앱 쪽 (design-v3 35.1·35.2). 연결 코드 주소(B3-18)는 v3/after-b에만 있어 가짜 서버로 본다.
+// F3-10 앱 쪽 (design-v3 35.1·35.2). 연결 코드 주소(B3-18)는 가짜 서버로 본다.
 
 jest.mock("expo-file-system", () => ({
   File: class {

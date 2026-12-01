@@ -59,7 +59,8 @@ name: F2-11 1번 레시피 추가와 수정
 - extendedWaitUntil:
     visible: "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요."
     timeout: 20000
-- tapOn: "칼로리"
+# 값 칸(오른쪽 정렬)을 바로 누르면 커서가 값 앞에 놓여 지우기가 먹지 않는다. 단위를 눌러 칸 끝에서 시작한다
+- tapOn: "kcal"
 - eraseText: 5
 - tapOn: "완료"
 - tapOn: "저장"
@@ -67,7 +68,7 @@ name: F2-11 1번 레시피 추가와 수정
     visible: ".*칼로리를 입력해 주세요.*"
     timeout: 20000
 - takeScreenshot: f2-11-1-error
-- tapOn: "칼로리"
+- tapOn: "kcal"
 - inputText: "680"
 - tapOn: "완료"
 - tapOn: "저장"

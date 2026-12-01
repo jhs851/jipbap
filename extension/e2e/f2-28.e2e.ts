@@ -2,6 +2,7 @@
 import { insertE2eWeekPlan, resetE2eDatabase } from "../../db/e2e/prepare.ts";
 import type { ShoppingListSuccess } from "../../domain/api-responses.ts";
 import { formatPurchase } from "../src/content/shopping-format.ts";
+import { appFetch } from "./app-session.ts";
 import { connectExtension } from "./connect-extension.ts";
 import {
   API_BASE_URL,
@@ -17,9 +18,7 @@ import { handle, openPanel, panel, week } from "./locators.ts";
  */
 
 async function readShoppingList(weekStart: string) {
-  const response = await fetch(
-    `${API_BASE_URL}/api/weeks/${weekStart}/shopping-list`,
-  );
+  const response = await appFetch(`/api/weeks/${weekStart}/shopping-list`);
   const body = (await response.json()) as ShoppingListSuccess;
   if (body.view.list === null) throw new Error(`${weekStart} 주에 목록이 없다`);
   return body.view.list.categories.flatMap((category) => category.items);
@@ -119,8 +118,8 @@ test("3번: 앱에서 목살을 집에 있음으로 체크하면 다시 열었�
   const items = await readShoppingList("2026-12-07");
   const moksal = items.find((item) => item.name === "목살");
   if (moksal === undefined) throw new Error("목살이 없다");
-  const saved = await fetch(
-    `${API_BASE_URL}/api/weeks/2026-12-07/shopping-checks/${moksal.ingredientId}`,
+  const saved = await appFetch(
+    `/api/weeks/2026-12-07/shopping-checks/${moksal.ingredientId}`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
