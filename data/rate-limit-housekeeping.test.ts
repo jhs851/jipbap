@@ -62,7 +62,7 @@ describe("rate_limit 정리", () => {
   });
 
   it("보관 시간은 24시간이다 (가장 긴 한도 창 1시간보다 길어 판정이 달라지지 않는다)", async () => {
-    const { SIGN_IN_LIMIT, SIGN_UP_LIMIT } = await import("./auth.ts");
+    const { SIGN_IN_LIMIT, SIGN_UP_LIMIT } = await import("./auth-core.ts");
     expect(RATE_LIMIT_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
     expect(RATE_LIMIT_RETENTION_MS).toBeGreaterThan(
       Math.max(SIGN_IN_LIMIT.window, SIGN_UP_LIMIT.window) * 1000,
