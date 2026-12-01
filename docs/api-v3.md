@@ -57,7 +57,7 @@
 | `pairing_code_invalid` | 400 | 확장 연결 코드가 없음·만료(10분)·이미 씀 | "앱에서 새 코드를 받으세요" |
 | `provider_unavailable` | 503 | 서버에 Apple·Google 키 설정이 없음(그 수단만 실패) | 다른 수단 안내 |
 
-없애는 코드: `ai_locked`(B3-13). **B3-13 구현 뒤 서버는 보내지 않는다.** AI 주소(대화 입력·할 일 적용)는 `ai_disabled`·`ai_consent_required`다. 타입(`domain/api-responses.ts`)의 `ai_locked`는 앱의 잠금 코드(`mobile/src/ai-lock`)를 걷어낼 때 함께 지운다. 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
+없애는 코드: `ai_locked`(B3-13). **B3-13 구현 뒤 서버는 보내지 않는다.** AI 주소(대화 입력·할 일 적용)는 `ai_disabled`·`ai_consent_required`다. 타입(`domain/api-responses.ts`의 `ai_locked`·잠금 응답 타입, `domain/ai-lock.ts`)은 앱의 잠금 코드를 걷어낸 뒤(main b5079ff) 지웠다. 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
 
 검사 순서는 `docs/v3-auth-design.md` 1.7이다: 로그인 → 비밀번호 바꾸기 → 신청서 → 승인 대기 → 관리자 → AI. 앞에서 걸린 코드 하나만 온다.
 
@@ -100,7 +100,7 @@
 - `GET /api/me`의 `pendingApplicants`는 관리자에게만 있고, 다른 계정에는 칸이 없다 (B3-12 구현됨).
 - AI 사용량 (B3-14 구현됨): 대화 입력·레시피 초안·일요일 판정의 Claude 호출마다 `ai_usage`에 한 줄(`data/ai-usage.ts`의 `recordAiUsage`). 기록이 실패해도 요청은 실패하지 않는다. 앱 안의 전체 월 비용 경보는 두지 않는다(심바 결정, Console 알림 사용, README 9-5).
 - 내보내기 주소는 없다(Q-T3-2 C). 심바는 AI·자동 담기를 끄는 것으로 대신한다.
-- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지웠다. 옛 빌드가 부르면 없는 주소의 404 `unknown_endpoint`다(B 뒤라 다른 주소는 어차피 401). `ai_unlock_failures` 표는 `0025`가 지운다. 타입 `domain/ai-lock.ts`·`ai_locked`는 앱의 잠금 코드를 걷어낸 뒤 지운다.
+- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지웠다. 옛 빌드가 부르면 없는 주소의 404 `unknown_endpoint`다(B 뒤라 다른 주소는 어차피 401). `ai_unlock_failures` 표는 `0025`가 지운다. 타입 `domain/ai-lock.ts`·`ai_locked`는 지웠다(앱 잠금 코드를 걷어낸 뒤).
 
 ### 3.3 예
 

@@ -21,7 +21,6 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   unsupported_media_type: 415,
   payload_too_large: 413,
   unknown_endpoint: 404,
-  ai_locked: 403,
   too_many_attempts: 429,
   unauthenticated: 401,
   application_incomplete: 403,

@@ -11,7 +11,6 @@
  */
 
 import type { AccountStatus, ApplicationError } from "./account.ts";
-import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
 import type {
   ApplyAssistantActionsResult,
   CreateAssistantProposalResult,
@@ -67,25 +66,22 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unsupported_media_type: 쓰기 요청인데 Content-Type이 application/json이 아님
  * - payload_too_large: 본문이 16 KB를 넘음
  * - unknown_endpoint: API 문서에 없는 주소
- * - ai_locked: v2 AI 잠금 (403, B2-16 2번). **B3-13부터 서버는 보내지 않는다.** 앱의 잠금 코드(mobile/src/ai-lock)를 걷어낼 때 함께 지운다
  * - ai_disabled: AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 (403, B3-13)
  * - ai_consent_required: AI가 켜졌지만 지금 유효한 AI 첫 사용 동의가 없음 (403, B3-13)
- * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
+ * - too_many_attempts: 요청 한도를 넘음 (429). v2 AI 잠금 풀기에서 쓰던 이름을 확장 연결 코드 한도(B3-18)에 다시 쓴다
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
  * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
  * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
  * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
  * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
- *
- * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
+
  */
 export const API_LAYER_REJECTION_REASONS = [
   "invalid_input",
   "unsupported_media_type",
   "payload_too_large",
   "unknown_endpoint",
-  "ai_locked",
   "too_many_attempts",
   "unauthenticated",
   "application_incomplete",
@@ -318,45 +314,24 @@ export type ClearMealRatingResponse =
   | UnexpectedFailure;
 
 /**
- * `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). **주소는 B3-13에서 지웠다.** 앱의 잠금 코드를 걷어낼 때 이 타입도 지운다. 틀린 코드는 200 wrong_code, 서버에 코드가 없으면 200 not_configured,
- * 시도 제한은 429 too_many_attempts.
- */
-export type UnlockAiResponse =
-  | Extract<
-      UnlockAiResult,
-      { ok: true } | { reason: "wrong_code" | "not_configured" }
-    >
-  | (ApiLayerRejection & { reason: "too_many_attempts" })
-  | WriteRequestRejection
-  | UnexpectedFailure;
-
-/** `GET /api/ai-lock/status` (B2-16, 9.1). **주소는 B3-13에서 지웠다.** 앱의 잠금 코드를 걷어낼 때 이 타입도 지운다. */
-export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
-
-/**
- * `POST /api/assistant/proposals` 문장 → 할 일 목록 (B2-19, 10.7). Authorization: Bearer <unlockKey>를 보낸다.
- * 저장하지 않는다. 잠금을 풀지 않았으면 403 ai_locked, 본문 모양이 틀리면 400 invalid_input (AI를 부르지 않는다).
+ * `POST /api/assistant/proposals` 문장 → 할 일 목록 (B2-19, 10.7).
+ * 저장하지 않는다. AI가 꺼졌거나 동의가 없으면 403(AiAccessRejection), 본문 모양이 틀리면 400 invalid_input (AI를 부르지 않는다).
  */
 export type AssistantProposalResponse =
   | CreateAssistantProposalResult
-  | (ApiLayerRejection & { reason: "ai_locked" })
   | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
 
 /**
- * `POST /api/assistant/proposals/apply` 할 일 목록 적용 (B2-21, 10.9). Authorization: Bearer <unlockKey>를 보낸다.
+ * `POST /api/assistant/proposals/apply` 할 일 목록 적용 (B2-21, 10.9).
  * AI를 부르지 않는다. 거절은 200 `rejected`(아무것도 저장 안 함), 본문 모양이 틀리면 400 invalid_input.
  */
 export type ApplyAssistantProposalResponse =
   | Exclude<ApplyAssistantActionsResult, { reason: "invalid_input" }>
-  | (ApiLayerRejection & { reason: "ai_locked" })
   | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
-
-/** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). B3-13부터 서버는 보내지 않는다. */
-export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };
 
 /** AI를 부르는 API의 AI 입구 거절 (403, B3-13): AI 꺼짐, AI 동의 없음. */
 export type AiAccessRejection = ApiLayerRejection & {
