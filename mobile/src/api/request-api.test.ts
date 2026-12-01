@@ -1,5 +1,6 @@
 import type { TodaySuccess } from "../../../domain/api-responses.ts";
 import { requestApi } from "./request-api";
+import { onUnauthenticated, setSessionCookieSource } from "./session-link";
 
 jest.mock("expo-application", () => ({ nativeBuildVersion: "7" }));
 
@@ -17,6 +18,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 beforeEach(() => {
+  // 이 파일은 세션이 없는 요청을 본다 (세션 쿠키는 맨 아래 v3 묶음에서)
+  setSessionCookieSource(async () => "");
   process.env.EXPO_PUBLIC_API_BASE_URL = BASE_URL;
   fetchMock.mockReset();
   globalThis.fetch = fetchMock;
@@ -147,7 +150,9 @@ describe("api-v2 2.2 거절과 예상 못 한 오류는 본문으로 나눈다",
   it("서버에 닿지 못하면 예상 못 한 오류다", async () => {
     fetchMock.mockRejectedValue(new TypeError("Network request failed"));
 
-    expect(await requestApi("/api/today")).toEqual({ kind: "unexpected" });
+    expect(await requestApi("/api/today")).toMatchObject({
+      kind: "unexpected",
+    });
   });
 });
 
@@ -253,5 +258,39 @@ describe("F2-01 6번·design-v2 1.17 기본 시간 제한 (읽기 15초, 쓰기 
 
     expect(await pending).toEqual({ kind: "unexpected" });
     jest.useRealTimers();
+  });
+});
+
+describe("v3 계정 (api-v3 1장, design-v3 31.7)", () => {
+  it("기기에 둔 세션 쿠키를 Cookie 머리글로 싣고 iOS가 따로 기억한 쿠키는 섞지 않는다", async () => {
+    setSessionCookieSource(async () => "jipbap.session_token=abc");
+    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
+
+    await requestApi("/api/today");
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(init?.headers).toMatchObject({ Cookie: "jipbap.session_token=abc" });
+    expect(init?.credentials).toBe("omit");
+  });
+
+  it("401 unauthenticated면 로그인 모듈에 알리고 예상 못 한 오류로 끝난다", async () => {
+    const listener = jest.fn();
+    const off = onUnauthenticated(listener);
+    fetchMock.mockResolvedValue(
+      jsonResponse(401, { ok: false, reason: "unauthenticated" }),
+    );
+
+    expect(await requestApi("/api/today")).toEqual({ kind: "unexpected" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it("서버에 닿지 못하면 network 표시가 붙는다 (로그인 묶음의 인터넷 연결 문구, 31.3)", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Network request failed"));
+
+    expect(await requestApi("/api/today")).toEqual({
+      kind: "unexpected",
+      network: true,
+    });
   });
 });

@@ -72,6 +72,25 @@ async function applyWaiting(): Promise<void> {
   }
 }
 
+/**
+ * 맡겨 둔 예약을 모두 지운다 (로그아웃·로그인 끝남, F3-01 5번). 지난번 목록도 잊어서,
+ * 다음 사람이 로그인하면 그 사람의 목록으로 처음부터 다시 넣는다. 진행 중인 적용이 끝난 뒤에 지운다.
+ */
+export function cancelAllScheduledNotifications(): Promise<void> {
+  waiting = null;
+  running = running.then(async () => {
+    applied = null;
+    const module = notificationsModule();
+    if (module === null) return;
+    try {
+      await module.cancelAllScheduledNotificationsAsync();
+    } catch {
+      // 다음 적용 때 처음부터 다시 넣는다
+    }
+  });
+  return running;
+}
+
 /** 테스트에서 "지난번 목록"을 잊게 한다 */
 export function forgetAppliedNotifications(): void {
   applied = null;

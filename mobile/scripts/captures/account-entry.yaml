@@ -1,0 +1,85 @@
+# 캡처 묶음 v3 로그인 묶음 (design-v3 31.12 캡처 목록 1·3·4·5·6·7·8, F3-01·F3-04).
+# 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+# 신청 → 승인 대기는 진짜 서버(3100, E2E DB)의 로그인 라이브러리로 간다. 매번 다른 이메일을 쓴다.
+# Apple·Google 단추는 그 네이티브가 든 새 빌드부터 보인다 (지금 시뮬레이터 빌드에는 없다).
+appId: com.jhs851.jipbap
+name: 캡처 로그인 묶음
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "이메일로 로그인"
+    timeout: 30000
+- takeScreenshot: login
+# 31.4 키보드가 올라온 모습
+- tapOn: "이메일로 로그인"
+- tapOn:
+    id: "sign-in-email"
+- inputText: "hong@example.com"
+- takeScreenshot: email-sign-in-keyboard
+- tapOn:
+    id: "sign-in-password"
+- takeScreenshot: email-sign-in-password-keyboard
+- hideKeyboard
+- back
+# 31.5 신청서: 빈 채로 내서 오류를 모두 띄운다
+- extendedWaitUntil:
+    visible: "이메일로 신청하기"
+    timeout: 10000
+- tapOn: "이메일로 신청하기"
+- extendedWaitUntil:
+    visible: "신청"
+    timeout: 10000
+- tapOn: "신청"
+- takeScreenshot: apply-errors-top
+- scrollUntilVisible:
+    element: "처리방침에 동의해야 신청할 수 있습니다."
+    direction: DOWN
+- takeScreenshot: apply-errors-bottom
+- scrollUntilVisible:
+    element:
+      id: "apply-email"
+    direction: UP
+- tapOn:
+    id: "apply-email"
+- evalScript: ${output.email = 'cap' + Date.now() + '@example.com'}
+- inputText: ${output.email}
+- tapOn:
+    id: "apply-password"
+- takeScreenshot: apply-password-keyboard
+- inputText: "capture-pass-1"
+- tapOn:
+    id: "apply-name"
+- inputText: "캡처"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "만 14세 이상입니다"
+    direction: DOWN
+- tapOn: "만 14세 이상입니다"
+- tapOn: "처리방침을 읽었고 가입에 동의합니다"
+- tapOn: "신청"
+# 31.6 승인 대기 + "아직 승인 전입니다."
+- extendedWaitUntil:
+    visible: "승인을 기다리고 있습니다"
+    timeout: 30000
+- tapOn: "다시 확인"
+- extendedWaitUntil:
+    visible: "아직 승인 전입니다."
+    timeout: 20000
+- takeScreenshot: pending-still
+# 31.10 비밀번호 칸이 있는 경고창 (지우지 않고 취소)
+- scrollUntilVisible:
+    element: "신청 취소"
+    direction: DOWN
+- tapOn: "신청 취소"
+- extendedWaitUntil:
+    visible: "신청을 취소할까요?"
+    timeout: 10000
+- tapOn:
+    text: "신청 취소"
+    index: 1
+- extendedWaitUntil:
+    visible: "비밀번호 확인"
+    timeout: 10000
+- takeScreenshot: cancel-password-prompt
+- tapOn: "취소"

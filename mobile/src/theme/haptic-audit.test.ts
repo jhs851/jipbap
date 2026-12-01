@@ -77,6 +77,43 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "light"],
     actions: "기억해 둔 일정 지우기 light, 실패·거절 error (17.3)",
   },
+  // v3 로그인 묶음 (design-v3 31장, 34.2): 실패 error, 성공·복사 success, 31.7 로그인 끝남 안내 warning
+  "auth/auth-provider.tsx": {
+    kinds: ["warning"],
+    actions: "로그인이 끝나 로그인 첫 화면 + 안내 warning (31.7)",
+  },
+  "auth/login-screen.tsx": {
+    kinds: ["error"],
+    actions: "처리방침을 열지 못함 error (31.9)",
+  },
+  "auth/social-sign-in-buttons.tsx": {
+    kinds: ["error"],
+    actions: "Apple·Google 로그인 실패 error (31.3)",
+  },
+  "auth/email-sign-in-screen.tsx": {
+    kinds: ["error", "success"],
+    actions: "로그인 실패 error, 문의 이메일 주소 복사 success (31.4)",
+  },
+  "auth/application-screen.tsx": {
+    kinds: ["error", "success"],
+    actions: "신청 성공 success, 칸 오류·실패 error (31.5)",
+  },
+  "auth/pending-screen.tsx": {
+    kinds: ["error"],
+    actions: "상태를 확인하지 못함 error (31.6. 승인되면 화면이 바뀜)",
+  },
+  "auth/new-password-screen.tsx": {
+    kinds: ["error", "success"],
+    actions: "비밀번호 바꾸기 success, 칸 오류·실패 error (31.8)",
+  },
+  "auth/use-account-deletion.ts": {
+    kinds: ["error", "success"],
+    actions: "계정 지우기(신청 취소) success, 실패 error (31.10)",
+  },
+  "settings/account-screen.tsx": {
+    kinds: ["error", "success"],
+    actions: "문의 이메일 주소 복사 success, 처리방침을 열지 못함 error (34.2)",
+  },
   "settings/use-rating-reminders.ts": {
     kinds: ["error"],
     actions:

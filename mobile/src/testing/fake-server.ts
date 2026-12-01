@@ -5,6 +5,7 @@
  * recipes/testing/fake-recipe-api.ts, settings/testing/fake-settings-api.ts.
  */
 
+import type { MeView } from "../../../domain/api-responses.ts";
 import { weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import {
@@ -110,6 +111,12 @@ export type FakeServer = {
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
   failCarbFatWrite: boolean;
   calls: string[];
+  /** GET /api/me (api-v3 3.2). 기본은 승인된 관리자 */
+  me: MeView;
+  /** 참이면 모든 앱 요청이 401 unauthenticated (세션 끝남·삭제, design-v3 31.7) */
+  unauthenticated: boolean;
+  /** 받은 신청서 본문 (POST /api/me/application) */
+  applicationBodies: unknown[];
 };
 
 /** v1 기본 설정 (docs/design-v2.md 5.1) */
@@ -157,6 +164,18 @@ export function createFakeServer(today: string): FakeServer {
     failEstimate: false,
     failCarbFatWrite: false,
     calls: [],
+    me: {
+      name: "심바",
+      email: "simba@example.com",
+      providers: ["email"],
+      status: "approved",
+      role: "admin",
+      aiEnabled: true,
+      autoCartEnabled: true,
+      mustChangePassword: false,
+    },
+    unauthenticated: false,
+    applicationBodies: [],
   };
 }
 
@@ -172,6 +191,21 @@ export function installFakeServer(server: FakeServer): void {
       ];
       if (key !== undefined) server.idempotencyKeys.push(key);
       if (server.hold !== null) await server.hold;
+      if (server.unauthenticated) {
+        return json(401, { ok: false, reason: "unauthenticated" });
+      }
+      if (url.pathname === "/api/me") {
+        return json(200, { ok: true, me: server.me });
+      }
+      // 신청서 (api-v3 3.2, B3-03): 신청서 전이면 대기로, 이미 낸 사람은 already_applied
+      if (url.pathname === "/api/me/application" && method === "POST") {
+        server.applicationBodies.push(JSON.parse(String(init?.body)));
+        if (server.me.status !== "incomplete") {
+          return json(200, { ok: false, reason: "already_applied" });
+        }
+        server.me = { ...server.me, status: "pending" };
+        return json(200, { ok: true, status: "pending" });
+      }
       if (url.pathname === "/api/week-to-show") {
         if (server.failWeekToShow)
           return json(500, { ok: false, reason: "unexpected" });
