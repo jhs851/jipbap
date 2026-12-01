@@ -12,7 +12,7 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 | 사용자별 데이터 | **모든 표에 `user_id`**, 가입 때 시드 레시피·재료를 그 사용자 것으로 복사 | 레시피·재료에 사용자의 검색어·상시 재고·쿠팡 상품이 섞여 있어 공용으로 두기 어렵다. 공유(V3-5)는 "복사해 가기"로 나중에 |
 | 막는 곳 | **서버 코드**(모든 data/ 함수가 `UserId`를 받음) + RLS는 켠 채 정책 없음(Data API 차단용) | 앱은 Supabase에 소유자 계정으로만 접속하므로 RLS가 우리 질의를 막지 못한다 |
 | AI 잠금 | **AI_LOCK_CODE 없앰 → 로그인 + 사용자별 AI 한도** | 공개 앱에서 공용 코드는 나눠 줄 수 없다 |
-| 운영 요금제 | 공개 시작부터 **Supabase Pro($25/월)**, Vercel은 사용량을 보고 Pro($20/월) | 무료 Supabase는 1주 쓰지 않으면 멈추고 자동 백업이 없다 |
+| 운영 요금제 | 공개 시작부터 **Supabase Pro($25/월) + Vercel Pro($20/월)** | 무료 Supabase는 1주 쓰지 않으면 멈추고 자동 백업이 없다. Vercel 이용 약관이 Hobby를 "개인적 또는 비상업적 사용"으로 묶는다(4.1) |
 | 가장 큰 비용 | **AI** | 사용자 1,000명이 v2처럼 쓰면 월 수천 달러. 사용자별 한도가 공개 전 필수다 |
 
 ## 1. 가입·로그인 방식
@@ -39,7 +39,7 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 | 방식 | 사용자 경험 | 필요한 것 | App Store | 비고 |
 |---|---|---|---|---|
 | 이메일 + 비밀번호 | 가입 폼, 메일 인증 | 메일 발송(인증·재설정) + 도메인 | 단독이면 4.8 예외 | 봇 가입·비밀번호 재사용 위험 → 캡차·요청 한도 |
-| Apple로 로그인 | 아이폰에서 한 번 누르면 끝, 이메일 숨김 가능 | Apple Developer 계정, Services ID, 키(.p8), 돌아올 HTTPS 주소 | 4.8 조건을 맞춤 | 이메일은 **첫 로그인 때만** 온다(Better Auth 문서). 계정 삭제 때 토큰 취소 필요. 안드로이드는 웹 흐름 |
+| Apple로 로그인 | 아이폰에서 한 번 누르면 끝, 이메일 숨김 가능 | Apple Developer 계정(SB-01에서 이미 가입), Services ID, 키(.p8), 돌아올 HTTPS 주소 | 4.8 조건을 맞춤 | 이메일은 **첫 로그인 때만** 온다(Better Auth 문서). 계정 삭제 때 토큰 취소 필요. 안드로이드는 웹 흐름 |
 | 카카오 | 한국 사용자에게 익숙 | 카카오 개발자 앱, 이메일 동의는 **비즈 앱**만 | 넣으면 Apple 로그인 필요 | 이메일 없이 가입하는 경우를 처리해야 한다 |
 | Google | 익숙 | Google Cloud OAuth 클라이언트 | 넣으면 Apple 로그인 필요 | 한국 1인 식단 앱에서는 카카오보다 덜 쓰일 것으로 봄(미확인) |
 
@@ -163,11 +163,15 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 | Supabase | DB 500 MB, MAU 5만, egress 5 GB, **1주 쓰지 않으면 멈춤, 자동 백업 없음** | Pro $25/월: 디스크 8 GB, MAU 10만, egress 250 GB, 매일 백업 7일, 멈추지 않음 | https://supabase.com/pricing |
 | Vercel | Hobby: 함수 호출 월 100만, Active CPU 월 4시간, 전송 100 GB, 넘으면 살 수 없음 | Pro $20/월(좌석), 사용량 포함 크레딧 $20, 호출 100만 넘으면 100만당 $0.60 | https://vercel.com/pricing |
 | Resend | 월 3,000통, 하루 100통 | Pro $20/월 5만 통 | https://resend.com/pricing |
-| Apple Developer Program | — | 연 $99 (**미확인**, 이번에 확인하지 않음) | — |
+| Apple Developer Program | SB-01에서 **이미 가입**(TestFlight에 쓰는 중) | 연회비는 이미 내는 중이라 공개로 새로 드는 비용이 아니다 | — |
 | Chrome 웹 스토어 등록 | — | 한 번 $5 (**미확인**) | — |
 | 도메인 | — | 연 1~3만 원대 (**미확인**) | — |
 
-- Vercel Hobby가 비상업용으로 묶이는지는 요금·Hobby·공정 사용 페이지에 그런 문장이 **없었다**(https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines). 이용 약관(https://vercel.com/legal/terms)은 읽지 않아 **미확인**이다. 무료 공개 앱이라도 공개 전 약관을 확인한다.
+- **Vercel Hobby는 공개 서비스에 쓰지 않는다.** Vercel 이용 약관(https://vercel.com/legal/terms , "Last Updated October 19, 2026") 4장 "Hobby Plan"은 이렇게 쓴다: "You shall only use the Services under a Hobby plan for your personal or non-commercial use." 같은 장에서 Vercel은 Hobby 프로젝트를 "with or without notice" 내릴 수 있다고 한다.
+  - 약관은 "commercial"을 따로 정의하지 않는다. 그래서 무료 공개 앱이 "비상업적"인지는 해석에 달렸다.
+  - 남이 가입해 쓰는 공개 서비스는 "personal" 사용이 아니다. 나중에 유료화·광고 가능성도 있다. 그리고 내려지면 서비스 전체가 멈춘다. 그래서 be는 **공개 시점에 Pro($20/월)로 올리는 것을 추천**한다.
+  - 요금·Hobby·공정 사용 안내 페이지(https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines)에는 이 문장이 없고 약관에만 있다.
+  - 이 결론은 be의 약관 읽기다. 법률 판단이 필요하면 po의 정책 조사(Q-V3-P10)와 함께 전문가에게 확인한다.
 - DB 크기 어림: 한 사용자가 1년 쓰면 식단 칸 약 1,100줄, 평가·체크·기억이 몇백 줄, 레시피·재료 복사 몇십 줄이다. 줄당 수백 바이트로 보면 1 MB 안쪽이다(어림). 1,000명이어도 1 GB 안쪽이라 Pro 8 GB로 충분하다.
 
 ### 4.2 사용자 수별 어림
@@ -179,11 +183,11 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 
 | 사용자 | 앱 요청 (월) | Vercel | Supabase | 메일 | AI (한도 없음) | AI (한도 월 $1/명) | 합계 (한도 있음) |
 |---|---|---|---|---|---|---|---|
-| 10 | 약 1.5만 | Hobby $0 | **Pro $25** (멈춤·백업 때문) | 무료 | 약 $39 | $5 | 약 **$30** |
-| 100 | 약 15만 | Hobby $0 (CPU 4시간은 지켜봄) | Pro $25 | 무료 | 약 $385 | $50 | 약 **$75** |
-| 1,000 | 약 150만 | **Pro $20** (호출 100만 넘음) | Pro $25 | 가입 몰리면 Pro $20 | 약 $3,850 | $500 | 약 **$545~565** |
+| 10 | 약 1.5만 | **Pro $20** (약관) | **Pro $25** (멈춤·백업 때문) | 무료 | 약 $39 | $5 | 약 **$50** |
+| 100 | 약 15만 | Pro $20 (포함 크레딧 안) | Pro $25 | 무료 | 약 $385 | $50 | 약 **$95** |
+| 1,000 | 약 150만 | Pro $20 (+ 호출이 100만 넘는 만큼 100만당 $0.60) | Pro $25 | 가입 몰리면 Pro $20 | 약 $3,850 | $500 | 약 **$545~565** |
 
-- 연간 고정비(Apple $99, 도메인)는 따로다.
+- 연간 고정비(도메인)는 따로다. Apple Developer는 SB-01부터 이미 내고 있다.
 - **AI가 비용의 대부분**이다. 한도 없이 1,000명이 심바처럼 쓰면 월 수천 달러가 나온다. 공개 전에 사용자별 한도(3.3)를 반드시 두고, 무료 한도의 크기와 유료화 여부를 정해야 한다(유료화는 v3 범위 밖, 심바 결정).
 - AI 비율·사용량 가정이 가장 크게 흔들린다. 공개 뒤 `ai_usage`로 실제 값을 보고 한도를 고친다.
 
@@ -197,7 +201,7 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 | fe | 약 9 | 로그인·가입·인증 대기·재설정 화면, Apple 로그인(네이티브), 세션 보관·로그아웃, 잠금 화면 걷어내기, 계정 삭제, AI 한도 표시, 확장 로그인, Maestro 흐름 |
 | designer | 약 4 | 가입·로그인·재설정·삭제·한도 화면, 첫 실행 흐름(V3-4 온보딩과 맞춤) |
 | po | 약 2 | 티켓·인수 조건, 개인정보 처리방침·이용 약관 초안 범위 |
-| 심바 | — | Apple Developer 가입·키, 카카오(2차), 도메인·Resend 가입, Supabase Pro 결제, 첫 계정 가입 |
+| 심바 | — | Apple 로그인 키·Services ID(Developer 계정은 SB-01에서 이미 있음), 카카오(2차), 도메인·Resend 가입, Supabase Pro 결제, 첫 계정 가입 |
 
 ### 5.2 순서
 
@@ -219,8 +223,7 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 - Better Auth Expo에서 카카오 네이티브 idToken 로그인: Expo 페이지는 Google·Apple·Facebook만, 카카오 페이지는 idToken 길이 있다고 해 서로 다르다
 - MV3 확장 서비스 워커에서 로그인 쿠키가 실리는지
 - 4.8에서 카카오가 "서드파티 로그인"으로 취급되는지(지침 예시에 없음). 4.8·5.1.1(v) 원문(이번에는 요약으로 읽음)
-- Vercel 이용 약관의 상업적 사용 문구
-- Apple Developer·Chrome 웹 스토어·도메인 가격
+- Chrome 웹 스토어 등록비·도메인 가격, 무료 공개 앱이 Vercel 약관의 "non-commercial"에 드는지(약관에 정의 없음)
 - 지운 계정의 데이터가 백업에 90일 남는 것의 법적 문제
 
 ## 7. 출처 (모두 2026-12-01 확인)
@@ -229,6 +232,6 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 - https://developer.apple.com/support/offering-account-deletion-in-your-app/
 - https://www.better-auth.com/docs/authentication/email-password , /docs/authentication/apple , /docs/authentication/kakao , /docs/plugins/generic-oauth , /docs/concepts/rate-limit , /docs/concepts/users-accounts , /docs/integrations/expo , /docs/plugins/captcha
 - https://supabase.com/pricing , https://supabase.com/docs/guides/auth/auth-smtp , https://supabase.com/docs/guides/auth/social-login/auth-apple , https://supabase.com/docs/guides/auth/social-login/auth-kakao , https://supabase.com/docs/guides/auth/rate-limits
-- https://vercel.com/pricing , https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines
+- https://vercel.com/pricing , https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines , https://vercel.com/legal/terms (4장 Hobby Plan)
 - https://resend.com/pricing , https://clerk.com/pricing
 - 지난 조사: `docs/v3-auth-research.md` (2026-11-29)
