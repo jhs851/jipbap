@@ -8,8 +8,9 @@
  * - 싫어하는 재료 판정(v2 Q32)은 Claude API로 한다 (data/ai/disliked-judge.ts). 키(ANTHROPIC_API_KEY)가 없거나
  *   판정이 실패하면 빼지 않고 만들고, 빼고 나니 레시피가 모자라도 빼지 않고 만든다 (172·194행, B2-15 9·10번).
  *   그 사실은 식단에 남아 앱이 알린다(4.1 plan.dislikedNotExcluded). 로그에도 남긴다.
- * - v3 B3-09: 사용자마다 한 번씩 createSundayDraft를 부른다. 누구에게 도는지는 data/의 findSundayDraftUsers(지금은 관리자만,
- *   승인된 사용자 전원은 B3-17)가 정한다. 한 사람이 거절되거나 예외가 나도 다음 사람은 돈다. 하나라도 실패하면 500이다.
+ * - v3 B3-09·B3-17: 승인된 사용자마다 한 번씩 createSundayDraft를 부른다 (data/의 findSundayDraftUsers).
+ *   AI 판정기는 키가 있고 그 사람이 AI 켜짐·AI 첫 사용 동의일 때만 넘긴다. 아니면 판정 없이 만든다(판정 실패와 같은 처리).
+ *   한 사람이 거절되거나 예외가 나도 다음 사람은 돈다. 하나라도 실패하면 500이다.
  * - 로그와 응답에는 결과(만듦/이미 있음/거절 사유)만 남긴다. 사용자 id·이메일은 남기지 않는다(몇 번째 사람인지만). 응답은 저장되지 않게 한다.
  */
 import { hasAiKey } from "../../../../data/ai/claude.ts";
@@ -56,12 +57,19 @@ export async function GET(request: Request): Promise<Response> {
       console.warn("[일요일 초안] 초안을 만들 사용자가 없습니다");
     }
     const results: UserDraftResult[] = [];
-    for (const [index, userId] of users.entries()) {
+    for (const [index, user] of users.entries()) {
       const label = `[일요일 초안] 사용자 ${index + 1}/${users.length}`;
       try {
-        const result = await createSundayDraft(userId, {
-          judgeDisliked: hasAiKey() ? createDislikedRecipeJudge() : undefined,
+        const result = await createSundayDraft(user.userId, {
+          // AI가 꺼졌거나 동의 전인 사람에게는 AI를 부르지 않는다 (B3-17 3번)
+          judgeDisliked:
+            hasAiKey() && user.aiJudgeAllowed
+              ? createDislikedRecipeJudge()
+              : undefined,
         });
+        if (!user.aiJudgeAllowed) {
+          console.info(`${label} AI 꺼짐 또는 동의 전이라 판정 없이 만듭니다`);
+        }
         console.info(`${label} ${result.weekStart}: ${describeResult(result)}`);
         results.push(result);
       } catch (error) {

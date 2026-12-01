@@ -20,7 +20,9 @@ function request(authorization?: string): Request {
 }
 
 beforeEach(() => {
-  findSundayDraftUsers.mockResolvedValue(["user-a"]);
+  findSundayDraftUsers.mockResolvedValue([
+    { userId: "user-a", aiJudgeAllowed: true },
+  ]);
 });
 
 afterEach(() => {
@@ -115,7 +117,10 @@ describe("GET /api/cron/sunday-draft", () => {
     vi.stubEnv("CRON_SECRET", SECRET);
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    findSundayDraftUsers.mockResolvedValue(["user-a", "user-b"]);
+    findSundayDraftUsers.mockResolvedValue([
+      { userId: "user-a", aiJudgeAllowed: true },
+      { userId: "user-b", aiJudgeAllowed: true },
+    ]);
     createSundayDraft
       .mockRejectedValueOnce(new Error("user-a의 DB 오류"))
       .mockResolvedValueOnce({
@@ -154,6 +159,32 @@ describe("GET /api/cron/sunday-draft", () => {
       .join("\n");
     expect(logged).toContain("사용자 2/2");
     expect(logged).not.toContain("user-b");
+  });
+
+  it("B3-17 3번: 키가 있어도 AI 꺼짐·동의 전인 사람에게는 판정기를 넘기지 않는다 (AI를 부르지 않는다)", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    findSundayDraftUsers.mockResolvedValue([
+      { userId: "user-a", aiJudgeAllowed: true },
+      { userId: "user-b", aiJudgeAllowed: false },
+    ]);
+    createSundayDraft.mockResolvedValue({
+      ok: true,
+      created: false,
+      weekStart: "2026-12-07",
+      reason: "already_exists",
+    });
+
+    const response = await GET(request(`Bearer ${SECRET}`));
+
+    expect(response.status).toBe(200);
+    expect(createSundayDraft).toHaveBeenNthCalledWith(1, "user-a", {
+      judgeDisliked: expect.any(Function),
+    });
+    expect(createSundayDraft).toHaveBeenNthCalledWith(2, "user-b", {
+      judgeDisliked: undefined,
+    });
   });
 
   it("초안을 만들 사용자가 없으면 아무것도 부르지 않고 200이다", async () => {

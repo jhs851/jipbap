@@ -18,8 +18,8 @@ import { randomInt } from "node:crypto";
  * 실패하면 다음 주는 "식단 없음"으로 남고 심바가 새로 짜기로 만들 수 있다 (B2-15 8번).
  *
  * v3 B3-09: 한 번 실행은 한 사용자의 초안이다 (첫 인자). 그 사람의 식단·레시피·평가·기억만 쓴다.
- * 예약 작업이 누구에게 돌지는 findSundayDraftUsers가 정한다. 지금은 관리자(심바 계정)만이고,
- * 승인된 사용자 전원과 사용자별 AI 켜짐·동의 확인은 B3-17이 한다 (B3-13·14의 AI 켜기·동의가 있어야 하므로).
+ * 예약 작업이 누구에게 돌지는 findSundayDraftUsers가 정한다 (B3-17): 승인된 사용자 전원이고,
+ * 사람마다 AI 켜짐·AI 첫 사용 동의가 있을 때만 판정기를 넘긴다.
  */
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
@@ -42,6 +42,7 @@ import {
   excludeRecipes,
   sundayDraftWeekOf,
 } from "../domain/sunday-draft.ts";
+import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getMenuRatingHistory } from "./meal-rating.ts";
 import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
@@ -239,17 +240,33 @@ export async function createSundayDraft(
   });
 }
 
+/** 일요일 초안을 만들 사람 한 명과, 그 사람에게 AI 판정(싫어하는 재료)을 불러도 되는지. */
+export type SundayDraftUser = {
+  userId: UserId;
+  /** AI 켜짐이고 지금 문구 버전의 AI 첫 사용 동의가 있음 (B3-17 2·3번). false면 판정기를 넘기지 않는다. */
+  aiJudgeAllowed: boolean;
+};
+
 /**
- * 일요일 예약 작업이 초안을 만들 사용자 (B3-09). 지금은 승인된 관리자(심바 계정)만이고 만든 순서다.
- * B3-17이 "승인된 사용자 전원"으로 넓히고 사용자마다 AI 켜짐·동의를 본다. 그 전에 다른 사용자에게 AI 판정을 부르지 않으려고 좁혀 둔다.
+ * 일요일 예약 작업이 초안을 만들 사용자 (B3-17 1번): 승인된 사용자 전원, 만든 순서. 신청자·신청서 전 계정은 빠진다.
+ * 사람마다 AI 켜짐(user.ai_enabled)과 AI 첫 사용 동의(data/ai-consent.ts의 확인 지점)를 본다.
+ * 둘 다일 때만 AI 판정을 부른다. 아니면 판정 없이 만든다(판정 실패와 같은 처리, 팀 기본값).
  */
 export async function findSundayDraftUsers(
   db: Database = getDb(),
-): Promise<UserId[]> {
+): Promise<SundayDraftUser[]> {
   const rows = await db
-    .select({ id: authUsers.id })
+    .select({ id: authUsers.id, aiEnabled: authUsers.aiEnabled })
     .from(authUsers)
-    .where(and(eq(authUsers.status, "approved"), eq(authUsers.role, "admin")))
+    .where(eq(authUsers.status, "approved"))
     .orderBy(asc(authUsers.createdAt), asc(authUsers.id));
-  return rows.map((row) => row.id as UserId);
+  const users: SundayDraftUser[] = [];
+  for (const row of rows) {
+    const userId = row.id as UserId;
+    users.push({
+      userId,
+      aiJudgeAllowed: row.aiEnabled && (await hasCurrentAiConsent(userId, db)),
+    });
+  }
+  return users;
 }
