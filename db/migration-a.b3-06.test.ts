@@ -34,6 +34,8 @@ import { insertWeekPlan } from "./testing/insert-week-plan.ts";
 
 /** v2 마지막 마이그레이션. 운영 DB가 지금 여기까지 적용돼 있다. */
 const LAST_V2_MIGRATION = "0014_recipe_steps";
+/** 마이그레이션 A의 끝. */
+const LAST_A_MIGRATION = "0018_owner_columns";
 
 /** v2 표 (넣는 순서: 참조되는 표가 먼저). */
 const V2_TABLES = [
@@ -163,10 +165,23 @@ beforeAll(async () => {
     readBackup(join(folder, "backup")),
   );
 
-  // 5. A 적용 (0015 이후 전부)
-  await migrate(drizzle(old, { schema }), {
-    migrationsFolder: MIGRATIONS_FOLDER,
-  });
+  // 5. A 적용 (0015~0018). B(0019)는 계정이 필요해서 따로 본다 (db/migration-b.b3-07.test.ts)
+  const aFolder = join(folder, "until-a");
+  cpSync(MIGRATIONS_FOLDER, aFolder, { recursive: true });
+  const aJournalPath = join(aFolder, "meta", "_journal.json");
+  const aJournal = JSON.parse(readFileSync(aJournalPath, "utf8")) as Journal;
+  const lastA = aJournal.entries.findIndex(
+    (entry) => entry.tag === LAST_A_MIGRATION,
+  );
+  expect(lastA).toBeGreaterThan(lastIndex);
+  writeFileSync(
+    aJournalPath,
+    JSON.stringify({
+      ...aJournal,
+      entries: aJournal.entries.slice(0, lastA + 1),
+    }),
+  );
+  await migrate(drizzle(old, { schema }), { migrationsFolder: aFolder });
 }, 60_000);
 
 afterAll(async () => {
