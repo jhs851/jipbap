@@ -39,6 +39,23 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 
 네이티브 모듈(새 `expo-*` 패키지, `app.json`의 plugins·infoPlist)을 바꾸면 두 빌드를 다시 만든다. JS만 바꾸면 그대로 쓴다.
 
+## EAS 빌드 래퍼 (팀이 돌림, 2026-12-01부터)
+
+`mobile/scripts/eas-build.sh`로 개발용·시뮬레이터·운영 빌드를 돌린다 (docs/ops-automation-design.md 8장. 개발용·시뮬레이터도 받는 것은 2026-12-01 심바 결정). 아래 "개발용 빌드를 아이폰에 설치하는 순서", "TestFlight에 올리는 순서"의 손 명령은 래퍼가 막혔을 때 심바가 한 번 돌리는 데 쓴다.
+
+```sh
+mobile/scripts/eas-build.sh count                    # 이번 달 iOS 빌드 수(프로필별)만 본다
+printf 'y\n' | mobile/scripts/eas-build.sh simulator  # y는 남은 빌드 수를 본 뒤 준다
+mobile/scripts/eas-build.sh development              # 터미널이면 직접 y를 친다
+mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 올리기)까지
+```
+
+- 토큰: Expo 로봇 토큰을 키체인 항목 `jipbap-expo-robot`(계정 `jipbap`)에 둔다. 심바가 `security add-generic-password -s jipbap-expo-robot -a jipbap -w`로 넣는다(값은 프롬프트에). 래퍼는 EAS CLI 프로세스의 `EXPO_TOKEN`으로만 넘기고 찍지 않는다.
+- 빌드 전에 멈추는 경우: 앱 쪽 경로(`mobile/`, `domain/`, 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`)에 커밋 안 된 변경이 있음, HEAD가 표준 검사를 통과하지 못함(래퍼가 통과를 본 커밋은 다시 검사하지 않는다), `y`를 받지 못함.
+- 출력은 빌드 링크와 결과만이다. 전체 로그는 `$TMPDIR/jipbap-eas/<시각>-<프로필>.log`.
+- `--non-interactive`라 Apple 쪽 확인(App ID 기능 맞추기, 프로비저닝 프로파일 다시 만들기)이 필요하면 오류 줄만 보이고 멈춘다. 그때는 심바가 아래 손 명령(`npx eas-cli@27.11.0 build -p ios --profile <프로필>`)으로 한 번 돌린다.
+- `simulator`는 끝나면 `~/jipbap-sim-app/<오늘 날짜>/app.app`으로 내려받아 푼다. 같은 날짜에 이미 있으면 지우지 않고 멈춘다.
+
 ## 개발용 빌드를 아이폰에 설치하는 순서 (심바)
 
 처음 한 번만 하는 것:
