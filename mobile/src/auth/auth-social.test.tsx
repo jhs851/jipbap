@@ -314,3 +314,102 @@ describe("F3-03 Google로 계속하기", () => {
     ).toBeOnTheScreen();
   });
 });
+
+describe("F3-13 Apple authorizationCode 보내기 (api-v3 3.2)", () => {
+  function appleGivesCode(code: string | null) {
+    apple.signInAsync.mockResolvedValue({
+      identityToken: "apple-id-token",
+      authorizationCode: code,
+      fullName: null,
+    });
+  }
+
+  it("로그인으로 세션이 생긴 뒤 { code }를 세션 쿠키와 함께 보내고, 기록(로그)에 남기지 않는다", async () => {
+    const logs = (["log", "info", "warn", "error"] as const).map((name) =>
+      jest.spyOn(console, name),
+    );
+    await openLogin();
+    appleGivesCode("apple-auth-code");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Apple로 계속하기" }),
+    );
+
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(server.appleAuthorizationCodes).toEqual(["apple-auth-code"]);
+    const sent = (globalThis.fetch as jest.Mock).mock.calls.find(([input]) =>
+      String(input).endsWith("/api/me/apple-authorization"),
+    );
+    expect(sent?.[1]?.headers?.Cookie).toBe("jipbap.session_token=social");
+    // 로그인(세션)이 먼저, /api/me로 다음 화면을 정하기 전에 보낸다
+    expect(
+      server.calls.indexOf("POST /api/me/apple-authorization"),
+    ).toBeLessThan(server.calls.indexOf("GET /api/me"));
+    for (const spy of logs) {
+      for (const args of spy.mock.calls) {
+        expect(JSON.stringify(args)).not.toContain("apple-auth-code");
+      }
+      spy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["서버 오류 500", "fail"],
+    ["서버에 닿지 못함", "network"],
+  ] as const)(
+    "%s여도 다음 화면으로 가고 문구·진동이 없다",
+    async (_name, reply) => {
+      await openLogin();
+      server.appleAuthorizationReply = reply;
+      server.me = { ...server.me, status: "pending", role: "user" };
+      appleGivesCode("apple-auth-code");
+      await fireEvent.press(
+        screen.getByRole("button", { name: "Apple로 계속하기" }),
+      );
+
+      expect(await screen.findByTestId("pending-screen")).toBeOnTheScreen();
+      expect(server.appleAuthorizationCodes).toEqual(["apple-auth-code"]);
+      expect(haptics.notificationAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Apple이 code를 주지 않으면(null) 보내지 않고 로그인은 된다", async () => {
+    await openLogin();
+    appleGivesCode(null);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Apple로 계속하기" }),
+    );
+
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(server.calls).not.toContain("POST /api/me/apple-authorization");
+  });
+
+  it("로그인이 서버에서 거절되면 보내지 않는다", async () => {
+    await openLogin();
+    appleGivesCode("apple-auth-code");
+    fakeAuth.socialError = { status: 401, code: "INVALID_TOKEN" };
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Apple로 계속하기" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Apple 로그인을 확인하지 못했습니다. 다시 시도해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(server.calls).not.toContain("POST /api/me/apple-authorization");
+  });
+
+  it("Google 로그인은 보내지 않는다 (F3-13 5번)", async () => {
+    await openLogin();
+    google.GoogleSignin.signIn.mockResolvedValue({
+      type: "success",
+      data: { idToken: "google-id-token" },
+    });
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Google로 계속하기" }),
+    );
+
+    expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+    expect(server.calls).not.toContain("POST /api/me/apple-authorization");
+  });
+});

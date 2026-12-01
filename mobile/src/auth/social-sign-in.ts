@@ -6,8 +6,12 @@
  * - 창을 닫으면 "canceled" (문구 없음, D3-01 5번). 창 자체의 그 밖 오류는 "system-failed".
  * - 서버 응답은 31.3 결과 문구 표대로 나눈다: 503 PROVIDER_UNAVAILABLE, 401 OAUTH_LINK_ERROR·INVALID_TOKEN, 429, 응답 없음(오프라인), 그 밖.
  * - Google 라이브러리는 터보 모듈을 불러오는 순간 없으면 죽으므로, 있는 빌드에서만 require한다.
+ * - Apple 로그인이 성공해 세션이 생기면, Apple이 준 `authorizationCode`를 `POST /api/me/apple-authorization` `{ code }`로 보낸다
+ *   (F3-13, api-v3 3.2). 서버가 계정 삭제 때 Apple 토큰을 취소하는 데 쓴다. 결과와 상관없이 로그인은 성공으로 끝난다.
+ *   code는 이 함수의 변수에만 있고 기기에 적거나 기록(로그)에 남기지 않는다. Google은 보내지 않는다 (리더십 결정).
  */
 import * as AppleAuthentication from "expo-apple-authentication";
+import { requestApi } from "../api/request-api";
 import { timeout } from "../theme/tokens";
 import { nativeAvailability } from "../ui/native-availability";
 import { authClient } from "./auth-client";
@@ -30,6 +34,8 @@ type ProviderToken =
       kind: "token";
       token: string;
       user?: { name: { firstName?: string; lastName?: string } };
+      /** Apple만: 토큰 취소용 일회 코드 (F3-13). 주지 않으면 null */
+      authorizationCode?: string | null;
     }
   | { kind: "canceled" }
   | { kind: "unavailable" }
@@ -70,6 +76,7 @@ async function appleToken(): Promise<ProviderToken> {
     return {
       kind: "token",
       token: credential.identityToken,
+      authorizationCode: credential.authorizationCode,
       ...(given !== undefined || family !== undefined
         ? { user: { name: { firstName: given, lastName: family } } }
         : {}),
@@ -180,5 +187,25 @@ export async function signInWithProvider(
   const token = provider === "apple" ? await appleToken() : await googleToken();
   if (token.kind !== "token") return token;
   onSending?.();
-  return sendToken(provider, token);
+  const result = await sendToken(provider, token);
+  if (
+    provider === "apple" &&
+    result.kind === "success" &&
+    typeof token.authorizationCode === "string"
+  ) {
+    await sendAppleAuthorization(token.authorizationCode);
+  }
+  return result;
+}
+
+/**
+ * Apple 토큰 취소에 쓸 코드를 서버에 넘긴다 (F3-13, api-v3 3.2 `{ ok: true, stored }`).
+ * 실패(네트워크, 400·403, 시간 초과)해도 무시한다. 다음 Apple 로그인 때 새 코드로 다시 보낸다.
+ * 계정 지우기의 본인 확인(31.10)도 이 길을 지나므로, 지우기 요청보다 먼저 서버에 닿게 기다린다.
+ */
+async function sendAppleAuthorization(code: string): Promise<void> {
+  await requestApi<{ ok: true }>("/api/me/apple-authorization", {
+    method: "POST",
+    body: { code },
+  });
 }

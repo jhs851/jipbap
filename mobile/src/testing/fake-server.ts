@@ -135,6 +135,10 @@ export type FakeServer = {
   pairingReply: "issue" | "auto_cart_disabled" | "network" | "fail";
   /** 내준 코드 (차례대로) */
   pairingCodes: string[];
+  /** 받은 Apple authorization code (POST /api/me/apple-authorization, api-v3 3.2, B3-20 — v3/after-b에만 있다) */
+  appleAuthorizationCodes: string[];
+  /** stored: { ok: true, stored: true }, network: 서버에 닿지 못함, fail: 500 */
+  appleAuthorizationReply: "stored" | "network" | "fail";
 };
 
 /** v1 기본 설정 (docs/design-v2.md 5.1) */
@@ -197,6 +201,8 @@ export function createFakeServer(today: string): FakeServer {
     applicationBodies: [],
     pairingReply: "issue",
     pairingCodes: [],
+    appleAuthorizationCodes: [],
+    appleAuthorizationReply: "stored",
     aiConsentVersions: [],
     aiConsentWithdrawals: 0,
   };
@@ -251,6 +257,17 @@ export function installFakeServer(server: FakeServer): void {
         }
         server.me = { ...server.me, status: "pending" };
         return json(200, { ok: true, status: "pending" });
+      }
+      if (url.pathname === "/api/me/apple-authorization" && method === "POST") {
+        const { code } = JSON.parse(String(init?.body)) as { code: string };
+        server.appleAuthorizationCodes.push(code);
+        if (server.appleAuthorizationReply === "network") {
+          throw new TypeError("Network request failed");
+        }
+        if (server.appleAuthorizationReply === "fail") {
+          return json(500, { ok: false, reason: "unexpected" });
+        }
+        return json(200, { ok: true, stored: true });
       }
       if (url.pathname === "/api/extension/pairing-code" && method === "POST") {
         return pairingCodeReply(server);
