@@ -69,7 +69,11 @@ export function AccountScreen() {
       {me !== null && (
         <FormGroup header="계정">
           <ValueRow label="이름" value={me.name} />
-          <ValueRow label="로그인 방법" value={loginMethodLabel(me)} />
+          <ValueRow
+            label="로그인 방법"
+            value={loginMethodLabel(me)}
+            alwaysStacked
+          />
         </FormGroup>
       )}
       <FormGroup footer={CONTACT_FOOTER}>

@@ -186,6 +186,26 @@ async function fillValid() {
   );
 }
 
+describe("31.5 새 비밀번호 칸의 안내 글자", () => {
+  it("비었을 때 앱이 겹쳐 그리고(VoiceOver는 칸 이름), 입력하면 사라진다", async () => {
+    startServer();
+    await openEmailApply();
+    const field = screen.getByTestId("apply-password");
+    expect(field.props.placeholder).toBeUndefined();
+    expect(field).toHaveAccessibleName("비밀번호 (8자 이상)");
+    expect(
+      screen.getByText("비밀번호 (8자 이상)", { includeHiddenElements: true }),
+    ).not.toBeVisible();
+
+    await fireEvent.changeText(field, "a");
+    expect(
+      screen.queryByText("비밀번호 (8자 이상)", {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+  });
+});
+
 describe("F3-04 2번 이메일 신청", () => {
   it("성공하면 승인 대기 화면 (앞뒤 공백을 뗀 이메일·이름, 지금 동의 버전)", async () => {
     startServer();

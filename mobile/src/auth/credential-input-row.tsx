@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import {
   StyleSheet,
+  Text,
   TextInput,
   type TextInputInstance,
   View,
@@ -50,45 +51,59 @@ export function CredentialInputRow({
 }: CredentialInputRowProps) {
   const colors = useColors();
   const secret = kind === "password" || kind === "new-password";
+  // 새 비밀번호 칸의 안내 글자는 글자 크기를 따라 커지지 않는다(시뮬레이터 AX5 캡처). 비었을 때 앱이 겹쳐 그린다 (31.5)
+  const drawnPlaceholder = kind === "new-password" && value === "";
   return (
     <View style={styles.row}>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={placeholder}
-        placeholder={placeholder}
-        placeholderTextColor={colors.inkMuted}
-        value={value}
-        onChangeText={onChangeText}
-        editable={editable}
-        autoFocus={autoFocus}
-        keyboardType={kind === "email" ? "email-address" : "default"}
-        autoCapitalize={kind === "name" ? "sentences" : "none"}
-        autoCorrect={kind === "name"}
-        textContentType={
-          kind === "email"
-            ? "username"
-            : kind === "password"
-              ? "password"
-              : kind === "new-password"
-                ? "newPassword"
-                : "name"
-        }
-        autoComplete={
-          kind === "email"
-            ? "email"
-            : kind === "password"
-              ? "current-password"
-              : kind === "new-password"
-                ? "new-password"
-                : "name"
-        }
-        secureTextEntry={secret && reveal?.shown !== true}
-        returnKeyType={returnKeyType}
-        submitBehavior={returnKeyType === "next" ? "submit" : "blurAndSubmit"}
-        onSubmitEditing={onSubmitEditing}
-        testID={testID}
-        style={[styles.input, { color: colors.ink }]}
-      />
+      <View style={styles.field}>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={placeholder}
+          placeholder={drawnPlaceholder ? undefined : placeholder}
+          placeholderTextColor={colors.inkMuted}
+          value={value}
+          onChangeText={onChangeText}
+          editable={editable}
+          autoFocus={autoFocus}
+          keyboardType={kind === "email" ? "email-address" : "default"}
+          autoCapitalize={kind === "name" ? "sentences" : "none"}
+          autoCorrect={kind === "name"}
+          textContentType={
+            kind === "email"
+              ? "username"
+              : kind === "password"
+                ? "password"
+                : kind === "new-password"
+                  ? "newPassword"
+                  : "name"
+          }
+          autoComplete={
+            kind === "email"
+              ? "email"
+              : kind === "password"
+                ? "current-password"
+                : kind === "new-password"
+                  ? "new-password"
+                  : "name"
+          }
+          secureTextEntry={secret && reveal?.shown !== true}
+          returnKeyType={returnKeyType}
+          submitBehavior={returnKeyType === "next" ? "submit" : "blurAndSubmit"}
+          onSubmitEditing={onSubmitEditing}
+          testID={testID}
+          style={[styles.input, { color: colors.ink }]}
+        />
+        {drawnPlaceholder && (
+          <Text
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.placeholder, { color: colors.inkMuted }]}
+          >
+            {placeholder}
+          </Text>
+        )}
+      </View>
       {reveal !== undefined && (
         <FadePressable
           accessibilityRole="button"
@@ -124,7 +139,9 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
   },
-  input: { ...font.body, flex: 1, paddingVertical: space.sm - space.xxs },
+  field: { flex: 1, justifyContent: "center" },
+  input: { ...font.body, paddingVertical: space.sm - space.xxs },
+  placeholder: { ...font.body, position: "absolute", left: 0, right: 0 },
   reveal: {
     width: size.hit,
     height: size.hit,

@@ -150,5 +150,10 @@ export function EmailSignInScreen() {
 
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingTop: space.xs },
-  links: { alignItems: "center", marginTop: space.lg },
+  // 좌우 16 안쪽 (큰 글자에서 줄을 바꿔도 화면 가장자리에 붙지 않게, 31.4)
+  links: {
+    alignItems: "center",
+    marginTop: space.lg,
+    paddingHorizontal: space.md,
+  },
 });

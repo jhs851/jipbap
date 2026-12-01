@@ -106,7 +106,11 @@ export function PendingScreen() {
       {me !== null && (
         <FormGroup header="신청 내용">
           <ValueRow label="이름" value={me.name} />
-          <ValueRow label="로그인 방법" value={loginMethodLabel(me)} />
+          <ValueRow
+            label="로그인 방법"
+            value={loginMethodLabel(me)}
+            alwaysStacked
+          />
         </FormGroup>
       )}
       <View style={styles.check}>

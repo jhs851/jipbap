@@ -51,13 +51,7 @@ export function LoginScreen() {
   }
 
   const description = (
-    <Text
-      style={[
-        styles.body,
-        stacked && styles.centered,
-        { color: colors.inkMuted },
-      ]}
-    >
+    <Text style={[styles.body, { color: colors.inkMuted }]}>
       {LOGIN_DESCRIPTION}
     </Text>
   );
@@ -115,12 +109,20 @@ export function LoginScreen() {
               onPress={() => go("/apply")}
             />
           </View>
-          <View style={styles.footer}>
+          <View style={[styles.footer, stacked && styles.footerStacked]}>
             {stacked && description}
-            <Text style={[styles.footnote, { color: colors.inkMuted }]}>
+            <Text
+              style={[
+                styles.footnote,
+                stacked && styles.footnoteStacked,
+                { color: colors.inkMuted },
+              ]}
+            >
               {LOGIN_FOOTER}
             </Text>
-            <TextButton label="처리방침 보기" onPress={showPolicy} />
+            <View style={styles.policy}>
+              <TextButton label="처리방침 보기" onPress={showPolicy} />
+            </View>
           </View>
         </View>
       </View>
@@ -139,8 +141,10 @@ const styles = StyleSheet.create({
   head: { alignItems: "flex-start", gap: space.xs },
   title: { ...font.title2, marginTop: space.md - space.xs },
   body: { ...font.body },
-  // 큰 글자에서 꼬리 글 앞으로 옮긴 설명은 꼬리 글처럼 가운데
-  centered: { textAlign: "center" },
+  // 큰 글자에서 꼬리 글 앞으로 옮긴 설명과 꼬리 글은 왼쪽 정렬 (글자 버튼만 가운데, 31.12)
+  footerStacked: { alignItems: "stretch" },
+  policy: { alignItems: "center" },
+  footnoteStacked: { textAlign: "left" },
   spacer: { flexGrow: 1, minHeight: space.xl },
   actions: { gap: space.sm },
   apply: { alignItems: "center", marginTop: space.xs - space.sm },
