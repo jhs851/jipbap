@@ -9,7 +9,7 @@
 | 누가 | 어떻게 | 비고 |
 |---|---|---|
 | 앱 | `Cookie: <Better Auth 세션 쿠키>` | Expo 플러그인이 SecureStore에 둔 값을 `authClient.getCookie()`로 꺼내 싣는다 |
-| 확장 | `Authorization: Bearer <확장 토큰>` | 확장이 쓰는 주소에서만 받는다: 장보기 목록, 재료별 쿠팡 상품, 오늘, 보여줄 주 |
+| 확장 | `Authorization: Bearer <확장 토큰>` | 확장이 쓰는 주소에서만 받는다: `GET /api/weeks/{weekStart}/shopping-list`, `PUT·DELETE /api/ingredients/{ingredientId}/coupang-product` (오늘·보여줄 주는 원래 세션 없이 열림). 토큰이 있으면 쿠키보다 토큰을 본다. 그 밖의 주소에 실으면 401 (B3-18, `runExtensionApi`) |
 | 예약 작업 | `Authorization: Bearer <CRON_SECRET>` | 지금 그대로 |
 
 세션 없이 열리는 주소는 `docs/v3-auth-design.md` 5장 목록뿐이다.
@@ -91,9 +91,9 @@
 | `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }] }` 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
 | `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션·확장 토큰이 모두 끝나고 `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |
-| `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | → `{ ok: true, code, expiresAt }` (8자리, 10분) |
-| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }`. 실패는 `pairing_code_invalid`·`too_many_attempts` |
-| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃) |
+| `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | `{}` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 새로 받으면 앞 코드는 끝남). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. 타입 `PairingCodeResponse` (B3-18, 구현됨) |
+| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·자동 담기 꺼짐), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, 구현됨) |
+| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
 
 - 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
 - 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).

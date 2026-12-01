@@ -18,6 +18,7 @@ import { unstable_rethrow } from "next/navigation";
 import {
   resolveAdminAccess,
   resolveApiAccess,
+  resolveExtensionAccess,
   resolveSessionUser,
   type SessionUser,
 } from "../../../data/access.ts";
@@ -42,6 +43,21 @@ export function runApi(
 ): Promise<Response> {
   return runPublicApi(request, async () => {
     const result = await resolveApiAccess(request.headers);
+    if (!result.ok) return rejectAtApiLayer(result.reason);
+    return work(result.userId);
+  });
+}
+
+/**
+ * 쿠팡 확장도 쓰는 앱용 API (장보기 목록, 재료별 쿠팡 상품, B3-18). 세션 쿠키 또는 확장 토큰(`Authorization: Bearer`)을 받는다.
+ * 그 밖의 주소는 runApi(세션 쿠키만)다.
+ */
+export function runExtensionApi(
+  request: Request,
+  work: (userId: UserId) => Promise<Response>,
+): Promise<Response> {
+  return runPublicApi(request, async () => {
+    const result = await resolveExtensionAccess(request.headers);
     if (!result.ok) return rejectAtApiLayer(result.reason);
     return work(result.userId);
   });

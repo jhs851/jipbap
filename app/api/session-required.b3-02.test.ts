@@ -37,7 +37,7 @@ const BASE = "http://localhost:3000";
 /** 세션 없이 열리는 주소 (설계 5장). 값은 그 주소가 세션 없이 무엇을 돌려주는지. */
 const SESSIONLESS: Record<
   string,
-  "public" | "unknown_endpoint" | "library" | "cron"
+  "public" | "unknown_endpoint" | "library" | "cron" | "extension_token"
 > = {
   today: "public",
   "week-to-show": "public",
@@ -45,7 +45,15 @@ const SESSIONLESS: Record<
   "auth/[...all]": "library",
   "cron/wake-db": "cron",
   "cron/sunday-draft": "cron",
+  // 확장 연결 코드 → 토큰 (B3-18). POST는 코드가 증명, DELETE(확장 로그아웃)는 확장 토큰이 있어야 한다
+  "extension/token": "extension_token",
 };
+
+/** 확장 토큰(`Authorization: Bearer`)도 받는 주소 (B3-18, 설계 1.6). 그 밖의 주소는 토큰을 받지 않는다. */
+const EXTENSION_ROUTES = new Set([
+  "weeks/[weekStart]/shopping-list",
+  "ingredients/[ingredientId]/coupang-product",
+]);
 
 /** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */
 const SESSION_ONLY = new Set(["me", "me/application"]);
@@ -387,6 +395,44 @@ describe("B3-19 2번: 임시 비밀번호 세션은 내 상태 말고 모든 주
     });
     expect(response.status).toBe(200);
     expect((await response.json()).me.mustChangePassword).toBe(true);
+  });
+});
+
+describe("B3-18: 확장 토큰은 확장 주소에서만 받고, 토큰 주소는 세션 없이 연다", () => {
+  it("살아 있는 확장 토큰을 실어도 확장 주소 밖은 모두 401이고 사용자 데이터에 닿지 않는다", async () => {
+    const token = "a".repeat(43);
+    await test.plain.execute(
+      `insert into extension_tokens (user_id, kind, token_hash, expires_at)
+       select id, 'token', encode(sha256('${token}'::bytea), 'hex'), now() + interval '1 day'
+       from "user" where email = 'valid@example.com'`,
+    );
+    for (const [label, method, route] of protectedCases()) {
+      if (EXTENSION_ROUTES.has(route.dir)) continue;
+      test.queries.length = 0;
+      const response = await call(route, method, {
+        authorization: `Bearer ${token}`,
+      });
+      expect(response.status, label).toBe(401);
+      expect(test.queries.flatMap(tablesIn), label).toEqual([]);
+    }
+    for (const dir of EXTENSION_ROUTES) {
+      const route = routes.find((candidate) => candidate.dir === dir);
+      expect(route, dir).toBeDefined();
+    }
+  });
+
+  it("POST /api/extension/token은 세션 없이 열린다(틀린 코드는 400), DELETE는 토큰이 없으면 401", async () => {
+    const route = routes.find(
+      (candidate) => candidate.dir === "extension/token",
+    );
+    if (route === undefined) throw new Error("extension/token 없음");
+    const posted = await call(route, "POST", {
+      "x-forwarded-for": nextClientIp(),
+    });
+    expect(posted.status).toBe(400);
+    expect((await posted.json()).reason).toBe("pairing_code_invalid");
+    const deleted = await call(route, "DELETE");
+    expect(deleted.status).toBe(401);
   });
 });
 

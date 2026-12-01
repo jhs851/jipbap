@@ -21,6 +21,7 @@ import {
   appState,
   authUsers,
   consentRecords,
+  extensionTokens,
   ingredients,
   recipes,
   rememberedMeals,
@@ -143,6 +144,8 @@ async function resetToSeed(
   await db.delete(settings);
   // AI는 꺼짐·동의 없음에서 시작한다 (새로 승인된 사용자와 같다, B3-13). AI 주소 테스트는 enableAi로 켠다
   await db.delete(consentRecords);
+  // 확장 연결 코드·토큰도 없는 상태에서 시작한다 (B3-18)
+  await db.delete(extensionTokens);
   await db
     .update(authUsers)
     .set({
@@ -150,6 +153,7 @@ async function resetToSeed(
       role: null,
       mustChangePassword: false,
       tempPasswordExpiresAt: null,
+      autoCartEnabled: false,
     })
     .where(eq(authUsers.id, owner));
   // 다른 계정(섞임 검사의 Y)은 지운다. 그 사람의 줄도 함께 지워진다(on delete cascade)

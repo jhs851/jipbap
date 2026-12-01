@@ -8,6 +8,7 @@ import {
   authSessions,
   authUsers,
   consentRecords,
+  extensionTokens,
   ingredients,
   recipes,
   settings,
@@ -126,4 +127,40 @@ export async function setTemporaryPasswordState(
   state: { mustChangePassword?: boolean; tempPasswordExpiresAt?: Date | null },
 ): Promise<void> {
   await db.update(authUsers).set(state).where(eq(authUsers.id, userId));
+}
+
+/** 자동 담기를 켜거나 끈다 (확장 연결 코드 검사, B3-18). */
+export async function setAutoCart(
+  db: Db,
+  userId: string,
+  enabled: boolean,
+): Promise<void> {
+  await db
+    .update(authUsers)
+    .set({ autoCartEnabled: enabled })
+    .where(eq(authUsers.id, userId));
+}
+
+/** 그 사람의 확장 연결 코드·토큰 줄 (B3-18). */
+export function readExtensionTokenRows(db: Db, userId: string) {
+  return db
+    .select()
+    .from(extensionTokens)
+    .where(eq(extensionTokens.userId, userId))
+    .orderBy(asc(extensionTokens.id));
+}
+
+/** 그 사람의 확장 연결 코드·토큰의 끝나는 시각을 바꾼다 (만료 검사, B3-18). */
+export async function setExtensionTokenExpiry(
+  db: Db,
+  userId: string,
+  kind: "pairing" | "token",
+  expiresAt: Date,
+): Promise<void> {
+  await db
+    .update(extensionTokens)
+    .set({ expiresAt })
+    .where(
+      and(eq(extensionTokens.userId, userId), eq(extensionTokens.kind, kind)),
+    );
 }

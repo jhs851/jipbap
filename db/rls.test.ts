@@ -25,6 +25,7 @@ const TABLES = [
   "app_state",
   "consent_records",
   "deleted_accounts",
+  "extension_tokens",
   "ingredient_coupang_products",
   "ingredients",
   "meal_ratings",

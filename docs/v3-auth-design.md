@@ -102,6 +102,10 @@
   - 계정 삭제(`on delete cascade`)
   - 비밀번호 재설정(임시 비밀번호를 만들 때 그 사용자의 확장 토큰도 지움)
   - 90일 미사용
+- **구현 (B3-18)**: 표 `extension_tokens`(`0027`, `kind` = `pairing`·`token`, SHA-256 hex만). 함수는 `data/extension-tokens.ts`, 입구는 `data/access.ts`의 `resolveExtensionAccess`·`app/api/_shared/run-api.ts`의 `runExtensionApi`.
+  - 90일은 "마지막 사용에서 90일"이다: 토큰을 쓸 때마다 `expires_at`을 지금 + 90일로 민다.
+  - 연결 코드 → 토큰 한도는 로그인 라이브러리의 `rate_limit` 표를 같이 쓴다(키 `extension-token:<IP>`, 10분에 10번, 맞든 틀리든).
+  - 앱 로그아웃(`/api/auth/sign-out`)은 확장 토큰을 끝내지 않는다(이 기기 세션만). 확장은 자기 로그아웃으로 끝낸다.
 - **버린 대안**
   - R-5의 "쿠키 시험 → 안 되면 토큰": 쿠키를 받을 웹 로그인 화면이 없어 시험의 전제가 사라졌다.
   - Better Auth bearer 플러그인(세션 토큰을 그대로 머리글로): 확장에 세션을 새로 만들어 줄 공개 서버 함수가 문서에 없다(**미확인**). 이것도 결국 연결 코드가 필요하다.
@@ -258,7 +262,7 @@
 | `GET /api/today` | 한국 날짜만 준다. 사용자 데이터가 없다 |
 | `GET /api/week-to-show` | 주소의 날짜로 보여줄 주를 계산할 뿐이다 |
 | `/api/auth/*` (Better Auth: 이메일 가입·로그인, Apple·Google 로그인, 세션 보기, 로그아웃) | 로그인 자체. 요청 한도(B3-16)가 걸린다. 세션이 필요한 하위 주소(비밀번호 바꾸기, 계정 삭제, 관리자 함수)는 라이브러리가 스스로 세션을 본다 |
-| `POST /api/extension/token` | 연결 코드를 토큰으로 바꾸는 곳. 코드가 곧 증명이다. 요청 한도가 걸린다 |
+| `POST /api/extension/token` | 연결 코드를 토큰으로 바꾸는 곳. 코드가 곧 증명이다. 요청 한도가 걸린다. 같은 주소의 `DELETE`(확장 로그아웃)는 확장 토큰이 있어야 한다 (B3-18, `SESSIONLESS`의 `extension_token`) |
 | `/api/[...path]` (없는 주소의 404) | 지금처럼 |
 | `GET /api/cron/wake-db`, `GET /api/cron/sunday-draft` 등 예약 작업 | 세션이 아니라 **예약 작업 비밀 값**(`CRON_SECRET`)으로만 열린다(v2 B2-15 11번). 세션이 있어도 비밀 값이 없으면 거절 |
 

@@ -75,6 +75,8 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
  * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
  * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
+ * - pairing_code_invalid: 확장 연결 코드가 없음·끝남(10분)·이미 씀 (400, B3-18)
+ * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 확장 연결 코드를 받으려 함 (403, B3-18)
 
  */
 export const API_LAYER_REJECTION_REASONS = [
@@ -91,6 +93,8 @@ export const API_LAYER_REJECTION_REASONS = [
   "ai_consent_required",
   "password_change_required",
   "no_password_login",
+  "pairing_code_invalid",
+  "auto_cart_disabled",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -532,5 +536,36 @@ export type IssueTemporaryPasswordResponse =
   | AdminNotFound
   | AdminAccessRejection
   | (ApiLayerRejection & { reason: "no_password_login" })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/extension/pairing-code` (B3-18): 8자리 연결 코드와 끝나는 시각(ISO 8601, 10분 뒤). */
+export type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
+
+export type PairingCodeResponse =
+  | PairingCodeSuccess
+  | (ApiLayerRejection & {
+      reason:
+        | "unauthenticated"
+        | "password_change_required"
+        | "application_incomplete"
+        | "pending_approval"
+        | "auto_cart_disabled";
+    })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/extension/token` (B3-18): 확장 토큰과 끝나는 시각(ISO 8601, 90일 뒤. 쓸 때마다 밀린다). */
+export type ExtensionTokenSuccess = {
+  ok: true;
+  token: string;
+  expiresAt: string;
+};
+
+export type ExtensionTokenResponse =
+  | ExtensionTokenSuccess
+  | (ApiLayerRejection & {
+      reason: "pairing_code_invalid" | "too_many_attempts";
+    })
   | WriteRequestRejection
   | UnexpectedFailure;

@@ -678,6 +678,39 @@ export const aiUsage = pgTable(
   ],
 ).enableRLS();
 
+/** 확장 연결 표의 줄 종류: 앱이 보여 주는 연결 코드(10분, 한 번), 확장이 쓰는 토큰(90일 미사용이면 끝). */
+export const EXTENSION_TOKEN_KINDS = ["pairing", "token"] as const;
+
+/**
+ * 쿠팡 PC 확장의 연결 코드와 토큰 (v3 B3-18, docs/v3-auth-design.md 1.6). 원문은 저장하지 않고 SHA-256(hex)만 둔다.
+ * - pairing: 앱(자동 담기가 켜진 승인된 사용자)이 받은 8자리 코드. 10분 뒤 끝나고, 토큰으로 바꾸면 줄을 지운다(한 번만).
+ * - token: 확장이 `Authorization: Bearer`로 싣는 무작위 32바이트. 쓸 때마다 끝나는 시각을 지금 + 90일로 민다(90일 미사용이면 끝).
+ * 계정 삭제는 외래 키(cascade)로, 임시 비밀번호 발급·확장 로그아웃은 줄을 지워 끝낸다.
+ */
+export const extensionTokens = pgTable(
+  "extension_tokens",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: EXTENSION_TOKEN_KINDS }).notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("extension_tokens_user_id_idx").on(table.userId),
+    check(
+      "extension_tokens_kind_check",
+      isOneOf(table.kind, EXTENSION_TOKEN_KINDS),
+    ),
+  ],
+).enableRLS();
+
 /**
  * 지운 계정 번호 (v3 B3-15, docs/v3-auth-design.md 6장, 처리방침 "복원 때 지운 계정 다시 지움").
  * 계정을 지울 때 번호와 지운 시각만 남긴다. 이메일·이름은 없다. user를 가리키지 않는다(가리킬 줄이 이미 없다).

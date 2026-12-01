@@ -14,7 +14,12 @@ import { randomInt } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import { authAccounts, authSessions, authUsers } from "../db/schema.ts";
+import {
+  authAccounts,
+  authSessions,
+  authUsers,
+  extensionTokens,
+} from "../db/schema.ts";
 import { seedUserDefaults } from "../db/seed/seed-database.ts";
 import type { UserId } from "../domain/account.ts";
 import type {
@@ -252,7 +257,7 @@ const defaultTemporaryPasswordDeps: TemporaryPasswordDeps = {
  *    Apple·Google로만 들어왔거나, 소셜 로그인이 이어지며 비밀번호가 무효화된 계정이다(설계 3장).
  * 3. 그 수단의 비밀번호를 새 해시로 바꾼다. 원문은 DB·서버 기록 어디에도 남기지 않고 돌려주기만 한다.
  * 4. mustChangePassword = true, tempPasswordExpiresAt = 지금 + 24시간.
- * 5. 그 사람의 세션을 모두 지운다(모든 기기 로그아웃). 확장 토큰은 B3-18에서 함께 지운다.
+ * 5. 그 사람의 세션과 확장 연결 코드·토큰을 모두 지운다(모든 기기·확장 로그아웃, 설계 1.6).
  *
  * admin 플러그인의 setUserPassword를 쓰지 않는 이유: 플러그인을 켜지 않았고(data/access.ts), 그 함수는 비밀번호 수단이 없는
  * 계정에 새로 만들어 버리며 우리 트랜잭션 밖에서 돈다(1.7.29 소스 plugins/admin/routes.mjs). 해시는 라이브러리 것을 그대로 쓴다.
@@ -295,6 +300,7 @@ export async function issueTemporaryPassword(
       })
       .where(eq(authUsers.id, userId));
     await tx.delete(authSessions).where(eq(authSessions.userId, userId));
+    await tx.delete(extensionTokens).where(eq(extensionTokens.userId, userId));
     return { ok: true, temporaryPassword } as const;
   });
 }
