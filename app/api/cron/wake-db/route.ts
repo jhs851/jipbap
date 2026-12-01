@@ -11,13 +11,24 @@ import {
   countAccountsByStatus,
   deleteStaleIncompleteAccounts,
 } from "../../../../data/account-housekeeping.ts";
+import { deleteStaleRateLimits } from "../../../../data/rate-limit-housekeeping.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
 import { handleWakeRequest } from "./wake-request.ts";
 
 export function GET(request: Request): Promise<Response> {
   return handleWakeRequest(request, {
     cronSecret: process.env.CRON_SECRET,
-    wake: () => wakeDatabase(),
+    wake: async () => {
+      const woke = await wakeDatabase();
+      // 로그인 시도 기록(IP) 정리: 마지막 시도 뒤 24시간 (처리방침 "최대 이틀"). 실패해도 깨우기는 성공이다
+      await deleteStaleRateLimits().then(
+        (deleted) =>
+          console.info(`[시도 기록 정리] 24시간 지난 줄 ${deleted}개 지움`),
+        (error: unknown) =>
+          console.error("[시도 기록 정리] 실패했습니다", error),
+      );
+      return woke;
+    },
     housekeep: async () => ({
       deletedIncomplete: await deleteStaleIncompleteAccounts(),
       accounts: await countAccountsByStatus(),
