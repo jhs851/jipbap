@@ -23,7 +23,15 @@ export function ValueRow({ label, value, testID }: ValueRowProps) {
       style={[styles.row, stacked && styles.stacked]}
     >
       <Text style={[styles.text, { color: colors.ink }]}>{label}</Text>
-      <Text style={[styles.text, { color: colors.inkMuted }]}>{value}</Text>
+      <Text
+        style={[
+          styles.text,
+          !stacked && styles.value,
+          { color: colors.inkMuted },
+        ]}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
@@ -45,4 +53,6 @@ const styles = StyleSheet.create({
     gap: space.xxs,
   },
   text: { ...font.body },
+  // 긴 값(이메일 주소 등)은 칸 밖으로 넘지 않고 라벨 옆에서 줄을 바꾼다
+  value: { flexShrink: 1, textAlign: "right" },
 });

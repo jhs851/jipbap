@@ -146,14 +146,15 @@ export function PendingScreen() {
 }
 
 const styles = StyleSheet.create({
+  // 머리는 왼쪽 정렬 (시안 v3-pending-light)
   head: {
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space.xs,
     paddingHorizontal: space.md,
     paddingTop: space.xl,
   },
-  title: { ...font.title2, textAlign: "center" },
-  body: { ...font.body, textAlign: "center" },
+  title: { ...font.title2 },
+  body: { ...font.body },
   check: { gap: space.xs, paddingHorizontal: space.md, marginTop: space.lg },
   failure: { paddingHorizontal: space.md, paddingTop: space.xs },
 });

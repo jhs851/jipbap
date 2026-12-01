@@ -1,6 +1,6 @@
 # 캡처 묶음 v3 로그인 묶음 (design-v3 31.12 캡처 목록 1·3·4·5·6·7·8, F3-01·F3-04).
 # 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
-# 신청 → 승인 대기는 진짜 서버(3100, E2E DB)의 로그인 라이브러리로 간다. 매번 다른 이메일을 쓴다.
+# 승인 대기는 진짜 서버(3100, E2E DB)의 로그인 라이브러리로 만든 계정으로 이메일 로그인해 들어간다. 매번 다른 이메일을 쓴다.
 # Apple·Google 단추는 그 네이티브가 든 새 빌드부터 보인다 (지금 시뮬레이터 빌드에는 없다).
 appId: com.jhs851.jipbap
 name: 캡처 로그인 묶음
@@ -19,9 +19,9 @@ name: 캡처 로그인 묶음
 - takeScreenshot: email-sign-in-keyboard
 - tapOn:
     id: "sign-in-password"
+# 보안 칸의 키보드와 글자는 iOS가 화면 캡처에서 가린다 (찍혀도 비어 보인다)
 - takeScreenshot: email-sign-in-password-keyboard
-- hideKeyboard
-- back
+- tapOn: "뒤로"
 # 31.5 신청서: 빈 채로 내서 오류를 모두 띄운다
 - extendedWaitUntil:
     visible: "이메일로 신청하기"
@@ -32,36 +32,58 @@ name: 캡처 로그인 묶음
     timeout: 10000
 - tapOn: "신청"
 - takeScreenshot: apply-errors-top
+# 키보드는 내리지 않는다 (가장 큰 글자에서 Maestro hideKeyboard 뒤 스크롤 손짓이 먹지 않았다, 12/1 시뮬레이터)
+# 가장 큰 글자에서는 신청서가 아주 길다 (빨리 내린다)
 - scrollUntilVisible:
     element: "처리방침에 동의해야 신청할 수 있습니다."
     direction: DOWN
+    speed: 100
+    timeout: 180000
+    visibilityPercentage: 10
 - takeScreenshot: apply-errors-bottom
+# 보안 칸의 키보드는 화면 캡처에 찍히지 않고, 떠 있는 동안 스크롤 손짓을 막는다. 그래서 맨 끝에 한다
 - scrollUntilVisible:
     element:
-      id: "apply-email"
+      id: "apply-password"
     direction: UP
-- tapOn:
-    id: "apply-email"
-- evalScript: ${output.email = 'cap' + Date.now() + '@example.com'}
-- inputText: ${output.email}
+    speed: 100
+    timeout: 180000
+    visibilityPercentage: 10
 - tapOn:
     id: "apply-password"
 - takeScreenshot: apply-password-keyboard
-- inputText: "capture-pass-1"
+- tapOn: "뒤로"
+# 승인 대기 계정을 서버에 바로 만들고 이메일 로그인으로 들어간다
+- evalScript: ${output.email = 'cap' + Date.now() + '@example.com'}
+- runScript:
+    file: account-entry-sign-up.js
+    env:
+      TERMS_VERSION: "2026-12-01"
+- assertTrue: ${output.signUpStatus == 200}
+- tapOn: "이메일로 로그인"
 - tapOn:
-    id: "apply-name"
-- inputText: "캡처"
-- hideKeyboard
-- scrollUntilVisible:
-    element: "만 14세 이상입니다"
-    direction: DOWN
-- tapOn: "만 14세 이상입니다"
-- tapOn: "처리방침을 읽었고 가입에 동의합니다"
-- tapOn: "신청"
+    id: "sign-in-email"
+- inputText: ${output.email}
+- tapOn:
+    id: "sign-in-password"
+- inputText: "capture-pass-1"
+- tapOn: "로그인"
 # 31.6 승인 대기 + "아직 승인 전입니다."
+# iOS "암호를 저장하겠습니까?" 시스템 창이 먼저 뜨면 닫는다
+- extendedWaitUntil:
+    visible: "지금 안 함|Not Now|승인을 기다리고 있습니다"
+    timeout: 30000
+- tapOn:
+    text: "지금 안 함|Not Now"
+    optional: true
 - extendedWaitUntil:
     visible: "승인을 기다리고 있습니다"
-    timeout: 30000
+    timeout: 10000
+- scrollUntilVisible:
+    element: "다시 확인"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
 - tapOn: "다시 확인"
 - extendedWaitUntil:
     visible: "아직 승인 전입니다."
@@ -71,13 +93,21 @@ name: 캡처 로그인 묶음
 - scrollUntilVisible:
     element: "신청 취소"
     direction: DOWN
+    timeout: 60000
+    visibilityPercentage: 10
 - tapOn: "신청 취소"
 - extendedWaitUntil:
     visible: "신청을 취소할까요?"
     timeout: 10000
+# 경고창 단추: 보통은 나란히, 큰 글자에서는 위아래로 쌓인다
 - tapOn:
     text: "신청 취소"
-    index: 1
+    rightOf: "그대로 두기"
+    optional: true
+- tapOn:
+    text: "신청 취소"
+    above: "그대로 두기"
+    optional: true
 - extendedWaitUntil:
     visible: "비밀번호 확인"
     timeout: 10000

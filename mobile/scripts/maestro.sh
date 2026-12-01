@@ -174,7 +174,9 @@ start_server() {
   elif [[ "$server" != "plain" ]]; then
     extra=(AI_LOCK_CODE=$LOCK_CODE E2E_AI_SCRIPT=e2e/ai-scripts/$server.json)
   fi
+  # 로그인 라이브러리(v3): E2E 전용 서명 키와 이 서버 주소. 운영 값과 무관하다
   env DATABASE_URL=$DB_URL DATABASE_URL_SESSION=$DB_URL E2E_TODAY=$today "${extra[@]}" \
+    BETTER_AUTH_SECRET=jipbap-e2e-auth-secret-0123456789abcdef BETTER_AUTH_URL=http://127.0.0.1:3100 \
     pnpm start --port 3100 >>"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in {1..60}; do curl -s http://127.0.0.1:3100/api/today >/dev/null && return 0; sleep 1; done

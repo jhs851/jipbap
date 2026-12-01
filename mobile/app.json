@@ -11,7 +11,9 @@
       "bundleIdentifier": "com.jhs851.jipbap",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "ko",
+        "CFBundleLocalizations": ["ko"]
       },
       "icon": {
         "light": "./assets/images/ios-light.png",

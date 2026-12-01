@@ -51,7 +51,13 @@ export function LoginScreen() {
   }
 
   const description = (
-    <Text style={[styles.body, { color: colors.inkMuted }]}>
+    <Text
+      style={[
+        styles.body,
+        stacked && styles.centered,
+        { color: colors.inkMuted },
+      ]}
+    >
       {LOGIN_DESCRIPTION}
     </Text>
   );
@@ -129,13 +135,12 @@ const styles = StyleSheet.create({
     paddingTop: space.xl,
     paddingBottom: space.md,
   },
-  head: { alignItems: "center", gap: space.xs },
-  title: {
-    ...font.title2,
-    marginTop: space.md - space.xs,
-    textAlign: "center",
-  },
-  body: { ...font.body, textAlign: "center" },
+  // 머리는 왼쪽 정렬 (시안 v3-login-light)
+  head: { alignItems: "flex-start", gap: space.xs },
+  title: { ...font.title2, marginTop: space.md - space.xs },
+  body: { ...font.body },
+  // 큰 글자에서 꼬리 글 앞으로 옮긴 설명은 꼬리 글처럼 가운데
+  centered: { textAlign: "center" },
   spacer: { flexGrow: 1, minHeight: space.xl },
   actions: { gap: space.sm },
   apply: { alignItems: "center", marginTop: space.xs - space.sm },
