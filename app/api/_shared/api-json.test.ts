@@ -42,6 +42,8 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
     ["not_admin", 403],
     ["ai_disabled", 403],
     ["ai_consent_required", 403],
+    ["password_change_required", 403],
+    ["no_password_login", 400],
   ] as const)("%s는 %i과 { ok: false, reason }", async (reason, status) => {
     const response = rejectAtApiLayer(reason);
     expect(response.status).toBe(status);
@@ -64,6 +66,8 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
         "not_admin",
         "ai_disabled",
         "ai_consent_required",
+        "password_change_required",
+        "no_password_login",
       ].sort(),
     );
   });

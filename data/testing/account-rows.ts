@@ -2,7 +2,7 @@
  * 승인 API 검사(app/api/admin/*.test.ts, B3-12)와 AI 동의 검사(B3-13)가 계정과 그 사람의 줄을 보거나 준비하려고 쓰는 함수.
  * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
  */
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import {
   authAccounts,
   authSessions,
@@ -89,4 +89,41 @@ export function readConsentRows(db: Db, userId: string) {
     .from(consentRecords)
     .where(eq(consentRecords.userId, userId))
     .orderBy(asc(consentRecords.id));
+}
+
+/** 그 사람의 이메일+비밀번호 수단의 해시 (B3-19). 수단이 없거나 비밀번호가 비었으면 null. */
+export async function readCredentialHash(
+  db: Db,
+  userId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ password: authAccounts.password })
+    .from(authAccounts)
+    .where(
+      and(
+        eq(authAccounts.userId, userId),
+        eq(authAccounts.providerId, "credential"),
+      ),
+    );
+  return row?.password ?? null;
+}
+
+/** 비밀번호를 비운다: 소셜 로그인이 이어지며 비밀번호가 무효화된 계정과 같은 모양 (설계 3장, B3-19 4번). */
+export async function clearCredentialPassword(
+  db: Db,
+  userId: string,
+): Promise<void> {
+  await db
+    .update(authAccounts)
+    .set({ password: null })
+    .where(eq(authAccounts.userId, userId));
+}
+
+/** 임시 비밀번호 칸을 직접 둔다 (만료·비밀번호 바꾸기 단계 검사, B3-19). */
+export async function setTemporaryPasswordState(
+  db: Db,
+  userId: string,
+  state: { mustChangePassword?: boolean; tempPasswordExpiresAt?: Date | null },
+): Promise<void> {
+  await db.update(authUsers).set(state).where(eq(authUsers.id, userId));
 }

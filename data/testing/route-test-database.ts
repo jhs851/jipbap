@@ -145,7 +145,12 @@ async function resetToSeed(
   await db.delete(consentRecords);
   await db
     .update(authUsers)
-    .set({ aiEnabled: false, role: null })
+    .set({
+      aiEnabled: false,
+      role: null,
+      mustChangePassword: false,
+      tempPasswordExpiresAt: null,
+    })
     .where(eq(authUsers.id, owner));
   // 다른 계정(섞임 검사의 Y)은 지운다. 그 사람의 줄도 함께 지워진다(on delete cascade)
   await db.delete(authUsers).where(ne(authUsers.id, owner));

@@ -14,7 +14,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import type { AppleProfile } from "better-auth/social-providers";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import {
   authAccounts,
@@ -28,6 +28,7 @@ import {
   normalizeEmail,
   TERMS_VERSIONS,
 } from "../domain/account.ts";
+import { isTemporaryPasswordExpired } from "../domain/temporary-password.ts";
 import { appOriginPlugin } from "./auth-app-origin.ts";
 
 const DAY_SECONDS = 60 * 60 * 24;
@@ -68,6 +69,8 @@ export type AuthOptions = {
   /** 서버 주소 (예: https://jipbap.vercel.app). */
   baseURL: string;
   social?: SocialOptions;
+  /** 지금 시각. 임시 비밀번호 만료 경계 테스트가 바꿔 끼운다 (B3-19 3번). 기본은 시계. */
+  now?: () => Date;
 };
 
 const SOCIAL_PROVIDERS = ["apple", "google"] as const;
@@ -121,7 +124,77 @@ async function appleUserInfo(
   };
 }
 
-export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
+/**
+ * 이메일 로그인 전: 그 이메일의 임시 비밀번호가 끝났으면 401 TEMPORARY_PASSWORD_EXPIRED (B3-19 3번, 설계 7장).
+ * 비밀번호를 맞히기 전에 거절한다(맞는 임시 비밀번호여도 마찬가지). 앱은 "심바에게 다시 받으세요"를 보인다.
+ */
+async function rejectExpiredTemporaryPassword(
+  db: Database,
+  email: string,
+  now: Date,
+): Promise<void> {
+  const [user] = await db
+    .select({
+      mustChangePassword: authUsers.mustChangePassword,
+      tempPasswordExpiresAt: authUsers.tempPasswordExpiresAt,
+    })
+    .from(authUsers)
+    .where(eq(authUsers.email, email));
+  if (
+    user?.mustChangePassword === true &&
+    user.tempPasswordExpiresAt !== null &&
+    isTemporaryPasswordExpired(user.tempPasswordExpiresAt, now)
+  ) {
+    throw new APIError("UNAUTHORIZED", {
+      code: "TEMPORARY_PASSWORD_EXPIRED",
+      message: "임시 비밀번호가 끝났습니다",
+    });
+  }
+}
+
+/**
+ * 비밀번호를 바꾼 뒤: 임시 비밀번호 상태였으면 두 칸을 비우고, 지금 세션 말고는 모두 끊는다 (B3-19 2번, 설계 7장).
+ * 앱은 revokeOtherSessions: true로 부르지만, 서버도 한 번 더 끊는다(임시 비밀번호로 다른 기기에서 들어온 세션이 남지 않게).
+ */
+async function finishTemporaryPassword(
+  db: Database,
+  userId: string,
+  keepSessionId: string | undefined,
+  now: Date,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const cleared = await tx
+      .update(authUsers)
+      .set({
+        mustChangePassword: false,
+        tempPasswordExpiresAt: null,
+        updatedAt: now,
+      })
+      .where(
+        and(eq(authUsers.id, userId), eq(authUsers.mustChangePassword, true)),
+      )
+      .returning({ id: authUsers.id });
+    if (cleared.length === 0) return;
+    await tx
+      .delete(authSessions)
+      .where(
+        keepSessionId === undefined
+          ? eq(authSessions.userId, userId)
+          : and(
+              eq(authSessions.userId, userId),
+              ne(authSessions.id, keepSessionId),
+            ),
+      );
+  });
+}
+
+export function createAuth({
+  db,
+  secret,
+  baseURL,
+  social = {},
+  now = () => new Date(),
+}: AuthOptions) {
   return betterAuth({
     appName: "집밥 플래너",
     secret,
@@ -298,6 +371,7 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
           throw new APIError("BAD_REQUEST", { message: "이메일이 비었습니다" });
         }
         if (ctx.path === "/sign-in/email") {
+          await rejectExpiredTemporaryPassword(db, email, now());
           return { context: { body: { ...body, email } } };
         }
         // 이메일 신청: 신청서(이름, 만 14세, 가입 동의)가 맞지 않으면 계정을 만들지 않는다 (B3-03 2번).
@@ -317,6 +391,14 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
         return {
           context: { body: { ...body, email, name: application.name } },
         };
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") return;
+        // 실패(틀린 지금 비밀번호 등)면 returned가 오류다. 그때는 아무것도 바꾸지 않는다
+        if (ctx.context.returned instanceof Error) return;
+        const kept = ctx.context.newSession ?? ctx.context.session;
+        if (kept === null || kept === undefined) return;
+        await finishTemporaryPassword(db, kept.user.id, kept.session.id, now());
       }),
     },
   });

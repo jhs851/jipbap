@@ -10,10 +10,11 @@ import "server-only";
  * - 거절은 신청자(pending)만 받는다. user 줄 하나를 지우면 세션·로그인 수단이 외래 키(on delete cascade)로 함께 지워진다.
  *   신청자는 식단·레시피 줄이 없다(기본값은 승인 때 복사).
  */
+import { randomInt } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import { authAccounts, authUsers } from "../db/schema.ts";
+import { authAccounts, authSessions, authUsers } from "../db/schema.ts";
 import { seedUserDefaults } from "../db/seed/seed-database.ts";
 import type { UserId } from "../domain/account.ts";
 import type {
@@ -21,11 +22,17 @@ import type {
   Applicant,
   ApprovedUser,
   DecideApplicantResult,
+  IssueTemporaryPasswordResult,
   LoginProvider,
   SetUserFeaturesInput,
   SetUserFeaturesResult,
 } from "../domain/api-responses.ts";
+import {
+  generateTemporaryPassword,
+  temporaryPasswordExpiresAt,
+} from "../domain/temporary-password.ts";
 import { getMonthlyAiUsageByUser } from "./ai-usage.ts";
+import { getAuth } from "./auth.ts";
 
 const NOT_FOUND: AdminNotFound = { ok: false, reason: "not_found" };
 
@@ -220,4 +227,71 @@ export async function setUserFeatures(
     .where(and(eq(authUsers.id, userId), eq(authUsers.status, "approved")))
     .returning({ id: authUsers.id });
   return updated.length === 0 ? NOT_FOUND : { ok: true };
+}
+
+/** 임시 비밀번호를 만들 때 쓰는 것: 무작위 수와 로그인 라이브러리의 비밀번호 해시 (테스트가 바꿔 끼울 수 있다). */
+export type TemporaryPasswordDeps = {
+  randomInt: (max: number) => number;
+  hash: (password: string) => Promise<string>;
+};
+
+const defaultTemporaryPasswordDeps: TemporaryPasswordDeps = {
+  randomInt: (max) => randomInt(max),
+  // 라이브러리가 로그인 때 쓰는 것과 같은 해시 함수 (기본 scrypt, 설정을 바꾸면 따라간다)
+  hash: async (password) => (await getAuth().$context).password.hash(password),
+};
+
+/**
+ * 임시 비밀번호 발급 (B3-19, 설계 7장). 승인된 사용자만 받는다(없음·신청자·신청서 전은 not_found).
+ * 한 트랜잭션에서:
+ * 1. 그 사용자 줄을 `for update`로 잡는다.
+ * 2. 이메일+비밀번호 수단(credential, 비밀번호 있음)이 없으면 no_password_login이고 아무것도 바꾸지 않는다.
+ *    Apple·Google로만 들어왔거나, 소셜 로그인이 이어지며 비밀번호가 무효화된 계정이다(설계 3장).
+ * 3. 그 수단의 비밀번호를 새 해시로 바꾼다. 원문은 DB·서버 기록 어디에도 남기지 않고 돌려주기만 한다.
+ * 4. mustChangePassword = true, tempPasswordExpiresAt = 지금 + 24시간.
+ * 5. 그 사람의 세션을 모두 지운다(모든 기기 로그아웃). 확장 토큰은 B3-18에서 함께 지운다.
+ *
+ * admin 플러그인의 setUserPassword를 쓰지 않는 이유: 플러그인을 켜지 않았고(data/access.ts), 그 함수는 비밀번호 수단이 없는
+ * 계정에 새로 만들어 버리며 우리 트랜잭션 밖에서 돈다(1.7.29 소스 plugins/admin/routes.mjs). 해시는 라이브러리 것을 그대로 쓴다.
+ */
+export async function issueTemporaryPassword(
+  userId: string,
+  db: Database = getDb(),
+  now: Date = new Date(),
+  deps: TemporaryPasswordDeps = defaultTemporaryPasswordDeps,
+): Promise<IssueTemporaryPasswordResult> {
+  const temporaryPassword = generateTemporaryPassword(deps.randomInt);
+  const hashed = await deps.hash(temporaryPassword);
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .select({ status: authUsers.status })
+      .from(authUsers)
+      .where(eq(authUsers.id, userId))
+      .for("update");
+    if (user === undefined || user.status !== "approved") return NOT_FOUND;
+    const updated = await tx
+      .update(authAccounts)
+      .set({ password: hashed, updatedAt: now })
+      .where(
+        and(
+          eq(authAccounts.userId, userId),
+          eq(authAccounts.providerId, "credential"),
+          isNotNull(authAccounts.password),
+        ),
+      )
+      .returning({ id: authAccounts.id });
+    if (updated.length === 0) {
+      return { ok: false, reason: "no_password_login" } as const;
+    }
+    await tx
+      .update(authUsers)
+      .set({
+        mustChangePassword: true,
+        tempPasswordExpiresAt: temporaryPasswordExpiresAt(now),
+        updatedAt: now,
+      })
+      .where(eq(authUsers.id, userId));
+    await tx.delete(authSessions).where(eq(authSessions.userId, userId));
+    return { ok: true, temporaryPassword } as const;
+  });
 }

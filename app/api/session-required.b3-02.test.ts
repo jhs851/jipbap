@@ -186,6 +186,7 @@ const cookies = {
   expired: "",
   pending: "",
   incomplete: "",
+  mustChangePassword: "",
 };
 
 beforeAll(async () => {
@@ -211,6 +212,13 @@ beforeAll(async () => {
   ]) {
     await test.plain.execute(statement);
   }
+  // 임시 비밀번호로 들어와 아직 바꾸지 않은 승인된 사용자 (B3-19)
+  cookies.mustChangePassword = await signUp(getAuth(), "temp@example.com");
+  await test.plain.execute(
+    `update "user" set status = 'approved', must_change_password = true,
+       temp_password_expires_at = now() + interval '1 day'
+     where email = 'temp@example.com'`,
+  );
   // 다른 서버(다른 서명 키)가 만든 세션 값. 같은 DB에 줄이 있어도 서명이 틀리다.
   const otherServer = createAuth({
     db: test.plain,
@@ -350,6 +358,35 @@ describe("B3-03 3번: 신청서 전·승인 대기의 세션은 사용자 데이
     });
     expect(response.status).toBe(403);
     expect((await response.json()).reason).toBe("pending_approval");
+  });
+});
+
+describe("B3-19 2번: 임시 비밀번호 세션은 내 상태 말고 모든 주소에서 403 password_change_required이고 사용자 데이터에 닿지 않는다", () => {
+  it("로그인이 필요한 모든 주소·메서드 (내 상태 GET /api/me만 예외)", async () => {
+    for (const [label, method, route] of protectedCases()) {
+      if (route.dir === "me") continue;
+      test.queries.length = 0;
+      const response = await call(route, method, {
+        cookie: cookies.mustChangePassword,
+      });
+      expect(response.status, label).toBe(403);
+      expect((await response.json()).reason, label).toBe(
+        "password_change_required",
+      );
+      for (const table of test.queries.flatMap(tablesIn)) {
+        expect(GATE_TABLES.has(table), `${label}: ${table}`).toBe(true);
+      }
+    }
+  });
+
+  it("내 상태는 200이고 mustChangePassword: true", async () => {
+    const route = routes.find((candidate) => candidate.dir === "me");
+    if (route === undefined) throw new Error("me 주소 없음");
+    const response = await call(route, "GET", {
+      cookie: cookies.mustChangePassword,
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).me.mustChangePassword).toBe(true);
   });
 });
 

@@ -8,16 +8,17 @@ import "server-only";
  * 1. 세션: 쿠키가 있고 살아 있으면 그 사용자다. 없거나 망가졌거나 끝났으면 늘 `unauthenticated`다.
  *    마이그레이션 B 뒤 코드(v3/after-b, B3-09)라 전환 전 모드의 legacy 길(세션 없는 요청을 v2처럼 받음)은 없앴다.
  *    app_state를 읽지 않는다. 주인 없는 요청이 사용자 데이터에 닿을 길이 코드에 없다.
- * 2. 상태 (승인된 사용자의 주소, B3-03 3번): 신청서 전이면 `application_incomplete`, 승인 대기면 `pending_approval`.
+ * 2. 비밀번호 바꾸기 (B3-19, 설계 1.7의 2번): 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정했으면 `password_change_required`.
+ *    예외는 내 상태(`GET /api/me`)와 라이브러리의 비밀번호 바꾸기(`/api/auth/change-password`, 이 입구를 거치지 않음)뿐이다.
+ * 3. 상태 (승인된 사용자의 주소, B3-03 3번): 신청서 전이면 `application_incomplete`, 승인 대기면 `pending_approval`.
  *
- * 3. 관리자 (관리자 주소, B3-12): 2까지 통과한 뒤 `user.role`이 admin이 아니면 `not_admin`.
+ * 4. 관리자 (관리자 주소, B3-12): 3까지 통과한 뒤 `user.role`이 admin이 아니면 `not_admin`.
  *    역할은 세션의 사용자 값이 아니라 user 표에서 읽는다(admin 플러그인을 켜지 않아 세션 값에 role이 없다).
  *
- * 4. AI (AI를 부르는 주소, B3-13): 2까지 통과한 뒤 `user.ai_enabled`가 아니면 `ai_disabled`,
+ * 5. AI (AI를 부르는 주소, B3-13): 3까지 통과한 뒤 `user.ai_enabled`가 아니면 `ai_disabled`,
  *    지금 유효한 AI 동의가 없으면 `ai_consent_required` (data/ai-consent.ts). v2의 AI 잠금 코드는 보지 않는다.
  *
  * 이 검사는 세션 표·사용자 표(AI 주소는 동의 표도)만 읽는다. 거절할 때 사용자 데이터(식단·레시피·설정 등)에 닿지 않는다.
- * 비밀번호 바꾸기 검사는 B3-19가 설계 1.7의 순서대로 더한다.
  */
 import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
@@ -27,10 +28,16 @@ import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getAuth } from "./auth.ts";
 
 /** 세션만 보는 주소(내 상태, 신청서)가 받는 사용자. 상태는 아무것이나다. */
-export type SessionUser = { userId: UserId; status: AccountStatus };
+export type SessionUser = {
+  userId: UserId;
+  status: AccountStatus;
+  /** 임시 비밀번호로 들어와 아직 바꾸지 않음 (B3-19). 신청서 주소는 이때 거절한다. */
+  mustChangePassword: boolean;
+};
 
 export type AccessRejectionReason =
   | "unauthenticated"
+  | "password_change_required"
   | "application_incomplete"
   | "pending_approval";
 
@@ -65,6 +72,7 @@ async function sessionUser(headers: Headers): Promise<SessionUser | null> {
   return {
     userId: session.user.id as UserId,
     status: session.user.status as AccountStatus,
+    mustChangePassword: session.user.mustChangePassword === true,
   };
 }
 
@@ -74,6 +82,9 @@ export async function resolveApiAccess(
 ): Promise<ApiAccessResult> {
   const user = await sessionUser(headers);
   if (user === null) return { ok: false, reason: "unauthenticated" };
+  if (user.mustChangePassword) {
+    return { ok: false, reason: "password_change_required" };
+  }
   if (user.status === "incomplete") {
     return { ok: false, reason: "application_incomplete" };
   }
@@ -83,7 +94,7 @@ export async function resolveApiAccess(
   return { ok: true, userId: user.userId };
 }
 
-/** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사 뒤에 역할을 본다 (설계 1.7의 5번). */
+/** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사(비밀번호 바꾸기 포함) 뒤에 역할을 본다 (설계 1.7의 5번). */
 export async function resolveAdminAccess(
   headers: Headers,
 ): Promise<AdminAccessResult> {

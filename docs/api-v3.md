@@ -27,7 +27,8 @@
 | `email_in_use_other_method` (Apple·Google이 이메일을 "확인 안 됨"으로 줘서 잇지 못함) | `OAUTH_LINK_ERROR` (메시지 `account not linked`). 설계의 409에서 라이브러리 값으로 바꿈 (B3-05, 테스트로 확인) | 401 |
 | (Apple·Google 토큰이 위조·만료·다른 앱 것) | `INVALID_TOKEN` | 401 |
 | `provider_unavailable` (서버에 그 수단의 키 설정 없음) | `PROVIDER_UNAVAILABLE` (우리 훅이 만듦) | 503 |
-| (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-19에서) | 400 |
+| (비밀번호 바꾸기 `/change-password`에서 지금 비밀번호가 틀림) | `INVALID_PASSWORD` (B3-19 테스트로 확인) | 400 |
+| `temporary_password_expired` (이메일 로그인) | `TEMPORARY_PASSWORD_EXPIRED` (우리 훅이 만듦, B3-19). 비밀번호를 맞히기 전에 거절하므로 틀린 비밀번호여도 이 코드다 | 401 |
 | (계정 삭제 `/delete-user`에서 비밀번호가 틀림) | `INVALID_PASSWORD` (1.7.29 소스 확인, 테스트는 B3-15에서). 로그인 실패의 `INVALID_EMAIL_OR_PASSWORD`(401)와 코드·상태가 다르다 | 400 |
 | `too_many_attempts` (로그인·신청 요청 한도, B3-16) | 없음 (본문은 `{ message }`뿐). **HTTP 429로 가른다.** 남은 초는 `X-Retry-After` 머리글 | 429 |
 | `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
@@ -45,7 +46,7 @@
 | `application_invalid` | 400 | 신청서 항목 오류. `errors`: `name`(`required`, `too_long` — 30자 초과), `age14`(`required`), `terms`(`required`, `outdated_version`) | 칸마다 문구 |
 | `application_incomplete` | 403 | Apple·Google로 들어왔지만 신청서를 아직 안 냄 | 신청서 화면 |
 | `pending_approval` | 403 | 신청자(승인 대기) | 승인 대기 화면 |
-| `password_change_required` | 403 | 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 | 새 비밀번호 화면 |
+| `password_change_required` | 403 | 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함. `GET /api/me`와 `/api/auth/change-password` 말고 모든 주소(관리자·신청서 주소 포함, B3-19 구현됨). 바꾸면 두 칸이 비고 그 세션 말고는 모두 끊긴다 | 새 비밀번호 화면 |
 | `not_admin` | 403 | 관리자 주소를 심바가 아닌 계정이 부름 | (앱은 이 주소를 심바에게만 보임) |
 | `ai_disabled` | 403 | AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 | AI 꺼짐 안내 |
 | `ai_consent_required` | 403 | AI가 켜졌지만 지금 문구 버전의 첫 사용 동의가 없음 | 동의 화면 |
@@ -88,7 +89,7 @@
 | `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 소셜 토큰 취소는 B3-15의 함수가 생기면 붙인다(지금은 자리만) |
 | `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, aiThisMonth: { calls, approxUsd } }] }` 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
 | `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
-| `POST /api/admin/users/{userId}/temporary-password` | 관리자 | → `{ ok: true, temporaryPassword }` (한 번만). 그 사람의 세션·확장 토큰이 모두 끝난다. 비밀번호 없는 계정이면 `no_password_login` |
+| `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션·확장 토큰이 모두 끝나고 `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |
 | `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | → `{ ok: true, code, expiresAt }` (8자리, 10분) |
 | `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }`. 실패는 `pairing_code_invalid`·`too_many_attempts` |
 | `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃) |

@@ -75,6 +75,8 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
  * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
  * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
+ * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
+ * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
  *
  * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
  */
@@ -91,6 +93,8 @@ export const API_LAYER_REJECTION_REASONS = [
   "not_admin",
   "ai_disabled",
   "ai_consent_required",
+  "password_change_required",
+  "no_password_login",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -448,6 +452,7 @@ export type SubmitApplicationResponse =
   | (ApiLayerRejection & {
       reason:
         | "unauthenticated"
+        | "password_change_required"
         | "invalid_input"
         | "unsupported_media_type"
         | "payload_too_large";
@@ -460,6 +465,7 @@ export type AdminAccessRejection = ApiLayerRejection & {
     | "unauthenticated"
     | "application_incomplete"
     | "pending_approval"
+    | "password_change_required"
     | "not_admin";
 };
 
@@ -527,5 +533,29 @@ export type SetUserFeaturesResult = { ok: true } | AdminNotFound;
 export type SetUserFeaturesResponse =
   | SetUserFeaturesResult
   | AdminAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/admin/users/{userId}/temporary-password` (B3-19). 본문은 `{}`.
+ * temporaryPassword(12자)는 이 응답에 한 번만 실린다. 서버는 원문을 남기지 않는다. 그 사람의 모든 세션이 끝난다.
+ * 승인된 사용자가 아니면 200 not_found. 비밀번호 없는 계정이면 400 no_password_login(API 층 거절).
+ */
+export type IssueTemporaryPasswordSuccess = {
+  ok: true;
+  temporaryPassword: string;
+};
+
+/** data 함수의 결과 (no_password_login은 주소가 400으로 바꾼다). */
+export type IssueTemporaryPasswordResult =
+  | IssueTemporaryPasswordSuccess
+  | AdminNotFound
+  | { ok: false; reason: "no_password_login" };
+
+export type IssueTemporaryPasswordResponse =
+  | IssueTemporaryPasswordSuccess
+  | AdminNotFound
+  | AdminAccessRejection
+  | (ApiLayerRejection & { reason: "no_password_login" })
   | WriteRequestRejection
   | UnexpectedFailure;

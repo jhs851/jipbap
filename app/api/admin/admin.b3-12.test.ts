@@ -29,6 +29,9 @@ const approveRoute = await import("./applicants/[userId]/approve/route.ts");
 const rejectRoute = await import("./applicants/[userId]/reject/route.ts");
 const usersRoute = await import("./users/route.ts");
 const featuresRoute = await import("./users/[userId]/features/route.ts");
+const temporaryPasswordRoute = await import(
+  "./users/[userId]/temporary-password/route.ts"
+);
 const meRoute = await import("../me/route.ts");
 const regenerateRoute = await import(
   "../weeks/[weekStart]/plan/regenerate/route.ts"
@@ -97,6 +100,19 @@ describe("B3-12 2번: 관리자가 아니면 승인 화면용 API가 모두 거�
         "PUT …/features",
         (headers: Record<string, string>) =>
           setFeatures(target.approved, { aiEnabled: true }, headers),
+      ],
+      [
+        "POST …/temporary-password (B3-19 5번)",
+        (headers: Record<string, string>) =>
+          temporaryPasswordRoute.POST(
+            jsonRequest(
+              "POST",
+              `/api/admin/users/${target.approved}/temporary-password`,
+              {},
+              headers,
+            ),
+            routeParams({ userId: target.approved }),
+          ),
       ],
     ] as const;
   }
@@ -444,19 +460,19 @@ describe("B3-12 7번: 관리자의 내 상태에 대기 신청 수", () => {
 });
 
 describe("B3-12 8번: 승인된 사람을 신청자로 되돌리거나 지우는 길이 없다 (Q-T3-2 C)", () => {
-  it("관리자 주소는 목록·승인·거절·기능 켜고 끄기뿐이다", () => {
+  it("관리자 주소는 목록·승인·거절·기능 켜고 끄기·임시 비밀번호뿐이다", () => {
     const adminDir = dirname(fileURLToPath(import.meta.url));
     const routes = readdirSync(adminDir, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith("route.ts"))
       .map((file) => dirname(file).split(sep).join("/"))
       .sort();
-    // B3-19가 임시 비밀번호(users/[userId]/temporary-password)를 더할 때 이 목록을 함께 고친다
     expect(routes).toEqual([
       "applicants",
       "applicants/[userId]/approve",
       "applicants/[userId]/reject",
       "users",
       "users/[userId]/features",
+      "users/[userId]/temporary-password",
     ]);
   });
 

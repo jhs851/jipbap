@@ -309,6 +309,9 @@
 - 임시 비밀번호로 로그인한 세션은 1.7의 2단계에 걸린다. 비밀번호 바꾸기(`/api/auth/change-password`, 지금 비밀번호 = 임시 비밀번호)와 내 상태만 되고, 나머지는 403 `password_change_required`다.
   - 바꾸면 after 훅이 두 칸을 지우고 다른 세션을 끊는다(`revokeOtherSessions`).
 - Apple·Google로만 가입한 사람에게는 비밀번호가 없다. 재설정 주소는 400 `no_password_login`이고, 승인 화면은 단추를 숨긴다(B3-19 4번).
+- **구현 (B3-19)**: admin 플러그인은 켜지 않았다(B3-12부터 역할은 `user.role`을 직접 읽음). 1.7.29 소스(`plugins/admin/routes.mjs`)의 `setUserPassword`는 비밀번호 수단이 없으면 새로 만들어 버리고 우리 트랜잭션 밖에서 돈다. 그래서 `data/admin.ts`의 `issueTemporaryPassword`가 라이브러리의 해시 함수(`auth.$context.password.hash`, 로그인과 같은 scrypt)로 해시만 만들고, 비밀번호 바꾸기·두 칸·세션 지우기를 Drizzle 한 트랜잭션으로 한다. 원문은 `domain/temporary-password.ts`가 만들고 응답에만 싣는다.
+  - 만료 훅은 `data/auth-core.ts`의 이메일 로그인 before 훅이다. 비밀번호 확인 전에 거절하므로 틀린 비밀번호도 `TEMPORARY_PASSWORD_EXPIRED`다(그 이메일에 끝난 임시 비밀번호가 있다는 것이 드러나지만, 계정은 승인제라 남이 얻을 것이 작다).
+  - 비밀번호 바꾸기 after 훅은 앱이 `revokeOtherSessions`를 빠뜨려도 지금 세션 말고는 끊는다.
 
 ## 7.1 동의 문구 버전을 올리는 순서 (운영 안내, designer 33.6 요청)
 

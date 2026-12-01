@@ -29,6 +29,8 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   not_admin: 403,
   ai_disabled: 403,
   ai_consent_required: 403,
+  password_change_required: 403,
+  no_password_login: 400,
 };
 
 /** 본문 하나를 JSON 응답으로 만든다. 성공과 data/의 규칙 거절은 200이다. */
