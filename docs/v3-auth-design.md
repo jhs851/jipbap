@@ -1,0 +1,285 @@
+# v3 계정 설계 (B3-00, be, 2026-12-01)
+
+- 상태: **초안. 심바 컨펌 전** (TEAM.md "3번을 시작하기 전에 기술 스택을 제안하고 컨펌"). 컨펌 전에는 B3-01 이후 티켓을 시작하지 않는다. 패키지 설치와 DB 변경도 하지 않았다.
+- 범위: `docs/tickets-v3.md` 묶음 다(계정). decisions.md 2026-12-01 행들을 따른다.
+  - 초대제: 가입 신청 → 심바 승인.
+  - 로그인 수단: 이메일·Apple·Google.
+  - 가입 메일 없음.
+  - 작은 결정 8개.
+  - Q-T3-1 A: 임시 비밀번호.
+  - Q-T3-2 C: 내보내기 없음.
+- 근거 조사: `docs/v3-research-auth-public.md`(R-5), `docs/v3-auth-research.md`.
+- API(새 주소·거절 사유 코드)는 `docs/api-v3.md`에 따로 적었다 (B3-00 5번).
+- 인수 조건 대조는 맨 끝 9장.
+
+## 0. 먼저 알아 둘 말 (프론트엔드 개발자를 위한 풀이)
+
+- **세션**: "이 요청을 보낸 사람이 누구인가"를 서버가 기억하는 방법이다.
+  - 로그인하면 서버가 DB의 `session` 표에 줄 하나(누구, 언제까지)를 만들고, 그 줄을 가리키는 긴 무작위 값(세션 토큰)을 앱에 준다.
+  - 앱은 다음 요청마다 그 값을 보낸다(쿠키 머리글). 서버는 DB에서 그 값을 찾아 사람을 알아낸다.
+  - 로그아웃은 그 줄을 지우는 것이다. 그래서 서버가 언제든 끊을 수 있다.
+  - JWT처럼 값 안에 정보를 넣어 두고 서버가 DB를 안 보는 방식과 다르다.
+- **쿠키와 토큰**: 둘 다 "세션 값을 실어 보내는 그릇"이다.
+  - 브라우저는 쿠키를 알아서 붙인다. 앱(React Native)과 확장의 서비스 워커는 그렇지 않아서, 저장해 둔 값을 직접 머리글에 넣어야 한다.
+  - 쿠키로 넣으면 `Cookie: …`, 토큰으로 넣으면 `Authorization: Bearer …`다.
+- **OAuth / 소셜 로그인 (Apple, Google)**: 비밀번호를 우리가 받지 않고, Apple·Google이 "이 사람은 이 계정이 맞다"는 서명된 증명서를 준다.
+  - 이 증명서가 **ID 토큰**(JWT)이다. 우리 서버는 Apple·Google의 공개 키로 서명을 검사하고, 그 안의 계정 번호(`sub`)로 사람을 찾거나 만든 뒤 우리 세션을 만든다.
+  - 아이폰 앱은 화면을 웹으로 넘기지 않고 OS의 로그인 창(Apple은 `expo-apple-authentication`)으로 ID 토큰을 받는다. 그것을 우리 서버에 보내는 "네이티브 ID 토큰" 방식을 쓴다.
+- **비밀번호 저장**: 원문을 저장하지 않고 되돌릴 수 없는 해시만 저장한다. Better Auth 기본은 scrypt다. 로그인 때 입력값을 같은 방식으로 해시해 비교한다.
+
+## 1. 선택, 이유, 버린 대안 (B3-00 1번)
+
+### 1.1 로그인 라이브러리: Better Auth 1.7.x
+
+- **선택**: Better Auth.
+  - 2026-12-01 기준 안정판은 1.7.29다(npm `latest`, GitHub "Latest" 2026-11-28). 1.8.0은 아직 beta다.
+  - 설치는 B3-01에서 그때의 1.7.x 최신으로 정확한 버전을 고정한다.
+- **이유**
+  - 사용자·세션 표가 우리 Supabase Postgres에 Drizzle 스키마로 들어온다. 계정 삭제·백업·마이그레이션이 한 DB에서 끝난다.
+  - 이메일+비밀번호, Apple·Google(네이티브 ID 토큰 포함), 요청 한도(DB 저장), 계정 삭제 훅, 관리자 기능(역할, 다른 사람의 비밀번호 설정, 세션 끊기)이 내장이다.
+  - 앱과 확장에 Supabase 키를 내보내지 않는다는 v1·v2 스택 결정을 그대로 지킨다. 비용은 0원이다.
+- **버린 대안**
+  - Supabase Auth: 앱에 Supabase 주소·공개 키를 내보내야 해 스택 결정을 뒤집는다. 사용자 표가 `auth` 스키마로 따로 간다.
+  - Clerk: 데이터가 Clerk 서버에 있고, 사용자 수에 따라 돈이 든다.
+  - 직접 구현: 비밀번호 해시·세션·Apple 서명 검사를 우리가 짜야 해 위험하다.
+
+### 1.2 신청·승인 상태를 어디에 두나: `user` 표의 추가 칸
+
+- **선택**: Better Auth `user` 표에 우리 칸을 더한다(`additionalFields`, 모두 `input: false`).
+  - `input: false`는 가입 요청 본문이나 소셜 프로필로는 이 칸을 못 정한다는 뜻이다. 서버만 쓴다.
+  - 더할 칸: `status`(`incomplete` 신청서 전 / `pending` 승인 대기 / `approved`), `appliedAt`, `approvedAt`, `aiEnabled`, `autoCartEnabled`, `mustChangePassword`, `tempPasswordExpiresAt`. 역할 `role`은 1.3.
+- **이유**: 세션을 확인할 때 Better Auth가 사용자 줄을 함께 읽어 오므로, 상태 검사에 추가 질의가 없다. 승인·AI 끄기가 **다음 요청부터 바로** 적용되도록 세션 쿠키 캐시를 끈다(`cookieCache` 꺼짐 = 요청마다 DB에서 세션과 사용자를 읽음). 사용자가 몇 명이라 DB 부담은 없다.
+- **버린 대안**
+  - 별도 표 `members`: 상태를 볼 때마다 한 번 더 읽는다. 라이브러리 표와 분리돼 깔끔하지만 이득이 작다.
+  - admin 플러그인의 "차단(ban)"으로 신청자를 표현: 차단은 세션을 모두 끊어서, 신청자가 "승인 대기" 화면을 볼 수 없다.
+- 동의 기록(가입 동의·AI 첫 사용 동의, 버전·시각·거둠)은 이력이 필요하므로 따로 `consent_records` 표에 둔다(2장).
+
+### 1.3 관리자(심바 계정) 구분: Better Auth admin 플러그인의 `role = 'admin'`
+
+- **선택**: admin 플러그인을 켜고 심바 계정의 `user.role`을 `admin`으로 둔다. 기본값은 `user`다.
+  - 마이그레이션 B가 심바 계정에 넣는다(4장). 환경 변수 `adminUserIds`는 쓰지 않는다.
+  - 서버의 승인 API(우리 주소)는 `role === 'admin'`을 검사한다.
+  - 비밀번호 재설정·세션 끊기·계정 지우기는 플러그인의 서버 함수(`setUserPassword`, `revokeUserSessions`, `removeUser`)를 쓴다.
+- **이유**: 남의 비밀번호를 바꾸고 세션을 끊는 일은 라이브러리 안쪽(해시 방식, 세션 표)을 알아야 한다. 문서로 공개된 함수를 쓰는 편이 안전하다.
+- **주의**:
+  - 플러그인은 `/api/auth/admin/*` 주소도 연다. 관리자만 부를 수 있지만 앱은 이 주소를 쓰지 않고 우리 주소(`/api/admin/*`)만 쓴다.
+  - "다른 사람으로 들어가기(impersonate)" 주소도 관리자에게 열린다. 끌 수 있는지 B3-01에서 확인한다(**미확인**). 못 끄면 우리 경로 보호(proxy)에서 그 주소를 막는다.
+- **버린 대안**
+  - 환경 변수의 관리자 이메일: 이메일을 바꾸거나 Apple 숨김 주소면 맞지 않는다. 키 값을 바꾸려면 재배포가 필요하다.
+  - 우리 칸 `isAdmin`: 플러그인 함수를 쓰려면 어차피 `role`이 필요하다.
+
+### 1.4 앱이 세션을 어디에 보관하나: Expo SecureStore (Keychain)
+
+- **선택**: Better Auth Expo 플러그인(`@better-auth/expo`, `expoClient({ storage: SecureStore })`)이 세션 쿠키를 iOS Keychain에 저장한다.
+  - 앱의 기존 요청 함수(`request-api`)는 `authClient.getCookie()`로 꺼내 `Cookie` 머리글에 싣는다.
+  - 서버 `trustedOrigins`에 앱 스킴(`jipbap://` 등)을 넣는다.
+  - Expo 문서가 SDK 55 기준으로 쓰여 있다. 우리 앱은 SDK 58이므로 맞는지 F3-01에서 확인한다(**미확인**).
+- **이유**: v2 AI 잠금 값도 SecureStore에 두었다(F2-23). 같은 보관소이고, 앱 밖에서 읽히지 않는다.
+- **버린 대안**: AsyncStorage(암호화 없음), 메모리만(앱을 닫으면 로그아웃).
+
+### 1.5 로그인 유지 기간: 90일, 쓰면 늘어남 (B3-00 6번)
+
+- 세션 만료 `expiresIn` 90일(팀 기본값). `updateAge` 1일이라, 하루에 한 번 이상 쓰면 그때부터 다시 90일이다.
+- 그래서 **마지막으로 쓴 날에서 약 90일 동안 아무것도 안 하면** 로그인이 끝난다. 기본 7일에서 바꾼다.
+- 확장 토큰(1.6)도 같은 90일이다.
+
+### 1.6 쿠팡 PC 확장 로그인: 앱에서 받은 연결 코드 → 확장 전용 토큰
+
+- **선택**: 앱의 설정(심바 계정, 자동 담기 켜진 사용자)에서 "확장 연결"을 누르면 8자리 연결 코드가 보인다. 코드는 10분 뒤 만료되고 한 번만 쓸 수 있다.
+  - 확장 팝업에 코드를 넣으면 확장이 `POST /api/extension/token`으로 바꿔 **확장 전용 토큰**(무작위 32바이트)을 받는다. `chrome.storage.local`에 둔다.
+  - 이후 `Authorization: Bearer <토큰>`으로 부른다.
+  - 서버는 토큰의 SHA-256만 저장하고(`extension_tokens`), 90일·마지막 사용 시각을 둔다.
+  - 이 토큰은 **확장이 쓰는 주소에서만** 받는다: 장보기 목록, 재료별 쿠팡 상품, 오늘·보여줄 주.
+- **이유**
+  - 웹 화면을 걷어내서(F2-30) 확장이 쿠키를 빌려 올 "웹 로그인 화면"이 없다.
+  - Apple·Google 로그인을 확장 안에서 하려면 `chrome.identity` 웹 흐름을 새로 붙여야 한다.
+  - 코드 방식은 심바가 어떤 수단으로 가입했든 같다.
+  - MV3 서비스 워커의 쿠키 동작(R-5 미확인)을 시험할 필요가 없다. Better Auth 확장 가이드는 Plasmo 기반에 쿠키를 쓴다고만 하고 전송 방식은 적혀 있지 않다(2026-12-01).
+- **끝나는 때** (B3-18 4번):
+  - 확장의 로그아웃(`DELETE /api/extension/token`)
+  - 계정 삭제(`on delete cascade`)
+  - 비밀번호 재설정(임시 비밀번호를 만들 때 그 사용자의 확장 토큰도 지움)
+  - 90일 미사용
+- **버린 대안**
+  - R-5의 "쿠키 시험 → 안 되면 토큰": 쿠키를 받을 웹 로그인 화면이 없어 시험의 전제가 사라졌다.
+  - Better Auth bearer 플러그인(세션 토큰을 그대로 머리글로): 확장에 세션을 새로 만들어 줄 공개 서버 함수가 문서에 없다(**미확인**). 이것도 결국 연결 코드가 필요하다.
+
+### 1.7 접근을 어디서 막나: 서버 코드, 입구 한 곳 (R-5 2.2)
+
+- **선택**: 모든 Route Handler가 지금의 `runApi`처럼 한 함수 `requireAccess(request, need)`(이름은 B3-02)를 먼저 부른다. 이 함수가 아래 순서로 검사하고 `UserId`(브랜드 타입)를 돌려준다. 거절 코드는 `docs/api-v3.md` 2장에 있다.
+  1. 세션 또는 확장 토큰이 있는가 → 없으면 `unauthenticated`
+  2. `mustChangePassword`인가 → 그러면 비밀번호 바꾸기·내 상태만 됨, 나머지는 `password_change_required`
+  3. `status`가 `incomplete`인가 → 신청서·내 상태·신청 취소만 됨, 나머지는 `application_incomplete`
+  4. `pending`인가 → 내 상태·신청 취소·로그아웃만 됨, 나머지는 `pending_approval`
+  5. 관리자 주소인가 → `role !== 'admin'`이면 `not_admin`
+  6. AI를 부르는 주소인가 → `aiEnabled`가 아니면 `ai_disabled`, 지금 문구 버전의 동의가 없으면 `ai_consent_required`
+- `data/` 함수는 모두 `userId: UserId`를 첫 인자로 받는다. 모든 질의에 사용자 조건을 건다.
+  - `UserId`는 `requireAccess`만 만들 수 있는 타입이라, 입구를 거치지 않고는 data 함수를 부를 수 없다.
+  - PGlite로 두 사용자 섞임 검사를 표·주소마다 둔다(B3-09~11).
+- RLS는 지금처럼 **켜고 정책 없이** 둔다(Data API로는 아무도 못 읽음). 서버는 소유자 계정으로 붙으므로 RLS가 우리 질의를 막지 않는다. 이것은 알고 고른 것이다.
+- **버린 대안**
+  - RLS를 주 방어로: 소유자에게도 걸려면 `FORCE`와 요청마다 `set local`이 필요하다. 트랜잭션 모드 풀러에서는 모든 질의를 트랜잭션으로 감싸야 한다.
+  - proxy.ts에서 막기: 세션 확인에 DB 조회가 필요하다. proxy는 쿠키 존재만 보는 곳이라 실제 판정은 입구에서 한다.
+
+## 2. 표마다 "누구의 것" (B3-00 2번)
+
+| 표 | 누구의 것 | 바꾸는 것 (C 기준) |
+|---|---|---|
+| `settings` | `user_id` 직접 (기본 키) | `id = 1` 고정 줄 → `user_id`가 기본 키. 승인 때 기본값 한 줄 |
+| `recipes` | `user_id` 직접 | not null. 승인 때 기본 레시피 19개 복사(265행 ⑤) |
+| `ingredients` | `user_id` 직접 | 고유 `ingredients_name_unique (name)` → `(user_id, name)`. 승인 때 기본 재료 23개 복사(영양 값 포함) |
+| `recipe_ingredients` | 레시피를 거쳐 | 칸 없음. 레시피와 재료가 같은 사용자의 것인지 data 함수가 검사(B3-10) |
+| `weekly_plans` | `user_id` 직접 | 고유 `(week_start)` → `(user_id, week_start)` |
+| `plan_items` | 식단을 거쳐 | 칸 없음. 고른 레시피가 같은 사용자의 것인지 검사 |
+| `shopping_checks` | 식단을 거쳐 | 칸 없음. 재료가 같은 사용자의 것인지 검사 |
+| `meal_ratings` | 식단을 거쳐 | 칸 없음 |
+| `remembered_meals` | `user_id` 직접 | 기본 키 `(date, slot)` → `(user_id, date, slot)` |
+| `ingredient_coupang_products` | 재료를 거쳐 | 칸 없음 |
+| `recipe_idempotency_keys` | `user_id` 직접 | 키는 그대로 기본 키이고 `user_id`를 더한다. 같은 키를 다른 사용자가 보내면 새 요청으로 다룬다(키 비교에 사용자 포함) |
+| `ai_unlock_failures` | — | **지운다** (C). AI 잠금을 걷어내므로(B3-13) |
+| **새** `user`, `session`, `account`, `verification` | Better Auth | `user`에 1.2·1.3의 칸. `account`에 로그인 수단(이메일 비밀번호 해시, Apple·Google 계정 번호). `verification`은 쓰지 않지만 라이브러리가 만든다 |
+| **새** `rate_limit` | Better Auth (요청 한도, DB 저장) | 사용자 것이 아님(IP·주소 기준). B3-16 |
+| **새** `consent_records` | `user_id` 직접 | 종류(`terms` 가입 동의 / `ai` AI 첫 사용 동의), 문구 버전, 동의 시각, 거둔 시각 |
+| **새** `ai_usage` | `user_id` 직접 | 호출마다 한 줄: 시각, 길(대화·초안·일요일 판정), 입력·출력·캐시 토큰, 대략 금액. 월 합계는 질의로(B3-14) |
+| **새** `extension_tokens` | `user_id` 직접 | 토큰 해시, 만든 시각, 마지막 사용, 만료. 연결 코드도 같은 표에 `kind = 'pairing'`(10분)으로 |
+| **새** `app_state` | 서버 전체(한 줄) | `multi_user_since`: 마이그레이션 B가 채운다. 비어 있으면 "전환 전"(4장) |
+
+- 모든 `user_id`는 `user.id`를 `on delete cascade`로 가리킨다. 계정 삭제·거절 때 `user` 한 줄을 지우면 위 줄이 모두 함께 지워진다(B3-15 1·4번: 한 트랜잭션).
+- 시드: 지금 `pnpm db:seed`·운영 setup이 시드를 "주인 없는 줄"로 넣는다. C 뒤에는 그럴 수 없으므로, 시드는 **코드 안의 기본값**이 되고 승인 때 복사에 쓴다. 운영 setup의 시드 단계는 C와 함께 고친다(B3-08).
+- 관리자 표시: `user.role`(1.3).
+
+## 3. 이메일 신청과 Apple·Google 신청이 겹칠 때, Apple 숨김 이메일 (B3-00 6번)
+
+- 이메일 정리: 앞뒤 공백을 떼고 소문자로 바꿔 저장·비교한다(`A@x.com `과 `a@x.com`은 같음). Better Auth의 처리와 별개로 우리 before 훅에서 한 번 더 한다(B3-01 3번).
+- **우리 이메일은 "확인되지 않은" 이메일이다.** 가입 메일을 보내지 않으므로(264행) 이메일로 신청한 사람이 그 주소의 주인인지 아무도 확인하지 않았다.
+  - 그래서 Better Auth의 기본 "같은 이메일이면 소셜 계정을 기존 계정에 자동으로 잇기"(Google이 확인한 이메일이면 이어 버림)를 **끈다**(`accountLinking.disableImplicitLinking: true`).
+  - 켜 두면, 누가 남의 이메일로 먼저 이메일 신청을 해 두었을 때 진짜 주인이 Google로 들어오는 순간 그 계정에 이어져 둘이 한 계정을 쓰게 된다.
+
+| 상황 | 처리 | 응답 |
+|---|---|---|
+| 이메일 신청, 같은 이메일의 계정(어느 수단이든)이 이미 있음 | 새 계정을 만들지 않음 | 409 `email_in_use` "이미 이 이메일로 신청한 계정이 있어요. 원래 방법으로 로그인하세요" |
+| Apple·Google 로그인, 같은 이메일의 **다른 수단** 계정이 있음 | 잇지 않음, 새 계정도 만들지 않음 | 409 `email_in_use_other_method` (Better Auth `account_not_linked`를 바꿔 보냄). 앱이 "이메일과 비밀번호로 로그인하세요" 안내 |
+| 같은 Apple·Google 계정으로 다시 로그인 | 계정 번호(`sub`)로 찾음. 이메일과 상관없음 | 같은 계정, 상태 그대로 |
+| 로그인한 뒤 다른 수단을 직접 잇기 | v3에서 열지 않음 | — |
+
+- 초대제라 이메일이 있는지 알려 주는 것(가입 여부 노출)의 위험보다 안내의 명확함을 택했다. 로그인 실패는 "이메일 또는 비밀번호가 틀림" 한 코드로 둔다(B3-01 1번).
+- **Apple이 이메일을 숨길 때**: Apple은 `…@privaterelay.appleid.com` 중계 주소를 준다. 이 주소를 그대로 이메일로 저장한다.
+  - 승인 화면에서 심바는 신청서의 **이름**과 로그인 수단 표시("Apple, 이메일 숨김")로 알아본다(B3-04 3번). 그래서 신청서의 이름은 필수다.
+  - Apple은 이름·이메일을 **첫 로그인 때만** 준다. 두 번째부터는 `sub`로만 찾으므로 실패하지 않는다(B3-04 4번).
+- **소셜 신청의 신청서**: Apple·Google로 처음 들어오면 Better Auth가 계정을 바로 만든다. 그래서 우리 상태는 `incomplete`(신청서 전)로 시작한다.
+  - 앱이 신청서(이름, 만 14세 이상, 처리방침 동의)를 받아 `POST /api/me/application`으로 보내면 `pending`이 된다.
+  - 이메일 신청은 가입 요청 본문에 같은 칸을 함께 보내고, 빠지면 before 훅이 계정을 만들지 않는다(B3-03 2번).
+  - 이름은 앞뒤 공백을 뗀 뒤 1~30자다(글자 수, B3-03 2번의 상한).
+  - `incomplete`로 24시간 넘게 남은 계정은 매일 예약 작업이 지운다(소셜 로그인만 하고 떠난 사람의 정보를 남기지 않음).
+
+## 4. 마이그레이션 A·B·C의 배포 순서와 기존 앱 (B3-00 3번)
+
+지금 심바의 TestFlight 빌드(로그인 없음)를 "옛 빌드", 로그인 화면이 든 빌드를 "새 빌드"라 부른다. 운영 배포는 자동이다(CI 통과 → 암호화 백업 → 마이그레이션 → 배포).
+
+| 단계 | 운영에 나가는 것 | 옛 빌드 | 새 빌드 |
+|---|---|---|---|
+| 1. **A 배포** (B3-06과 B3-01~05·16의 서버 코드) | Better Auth 표와 우리 새 표, 기존 표에 `user_id`(빈칸 허용). 로그인·신청 주소 열림. `app_state.multi_user_since`는 비어 있음 = **전환 전 모드** | **그대로 된다.** 전환 전 모드에서는 세션이 없는 앱용 API 요청을 v2처럼 처리한다(기존 줄 = 주인 없는 줄). AI 잠금도 그대로 | (아직 없음) |
+| 2. **새 빌드** (F3-01~04, TestFlight) | — | 심바가 새 빌드를 설치하면 사라진다 | 로그인·신청 화면. 전환 전 모드에서 로그인한 사람은 상태가 `pending`이라 "승인 대기" 화면만 본다 |
+| 3. **심바 가입** (진행 순서 5, SB3-01 4번) | 심바가 새 빌드에서 이메일·Apple·Google 중 하나로 신청한다 | — | 심바도 **"승인 대기" 화면**을 본다. 문구는 "곧 데이터를 연결해요" 쪽으로 designer가 정한다(D3). B 배포가 끝날 때까지(보통 10~30분) |
+| 4. **B 배포** (B3-07) — 심바가 "가입함"을 알린 뒤에만 커밋 | 데이터 마이그레이션(아래) + **전환 뒤 모드** 코드. 모든 앱용 API가 승인된 세션을 요구(B3-02·03의 검사 켜짐) | 401 `unauthenticated`. 옛 빌드는 더 쓰지 않는다 | 승인 대기가 풀리고 지난 식단·레시피가 그대로 보인다(SB3-01 5번) |
+| 5. **data 함수 사용자 조건** (B3-09·10·11) | 질의마다 `user_id` 조건 | — | 겉보기 변화 없음(사용자가 심바 한 명) |
+| 6. **C 배포** (B3-08) | 빈칸 금지, 고유 조건 `(user_id, …)`, `ai_unlock_failures` 삭제, 시드 단계 변경 | — | 변화 없음 |
+| 7. 승인 화면(B3-12 이후) | 둘째 사용자부터 승인 가능 | — | — |
+
+- **전환 전/뒤 모드를 무엇으로 가르나**: `app_state.multi_user_since`가 비었는가. B 마이그레이션 SQL이 채우고, 한 번 채우면 되돌리지 않는다.
+  - "승인된 사용자 수가 0인가" 같은 계산으로 가르지 않는다. 심바 계정이 지워지면 다시 아무나 열리는 길이 생기기 때문이다.
+- **B 마이그레이션이 하는 일** (한 트랜잭션):
+  1. `user` 표에 사람이 **정확히 한 명**이 아니면 실패한다(배포가 멈추고 리더십이 본다).
+  2. 그 사람을 `status = approved`, `role = admin`, `aiEnabled = true`, `autoCartEnabled = true`로 둔다.
+  3. 모든 표의 `user_id`가 빈 줄을 그 사람으로 채운다. `settings`의 `id = 1` 줄을 그 사람 줄로 옮긴다.
+  4. `multi_user_since`를 지금 시각으로 채운다.
+  - 사람 id를 커밋에 적지 않는다(개인정보, 자동 배포).
+- **위험**: A 배포부터 B 배포 사이에 가입 주소는 인터넷에 열려 있다. 누군가 자동으로 신청하면 B의 "정확히 한 명"이 실패한다. 실패는 안전한 쪽이다(아무 데이터도 옮기지 않음). 그때는 리더십이 그 신청을 지울지 정한다. 요청 한도(B3-16)가 A와 함께 나가 빈도를 줄인다.
+- **AI 잠금 전환**:
+  - B 뒤 B3-13까지는 AI 주소가 "승인된 세션 + 지금의 AI 잠금 값"을 함께 본다. 심바 기기에 잠금 값이 남아 있으므로 그대로 쓴다.
+  - B3-13에서 잠금을 걷어내고 `aiEnabled` + AI 동의로 바꾼다.
+
+## 5. 세션 없이 부를 수 있는 API (B3-00 4번)
+
+전환 뒤 모드에서 **아래만** 세션 없이 열린다. 그 밖의 모든 `app/api/**` 주소는 세션(확장 주소는 확장 토큰도)을 요구한다. B3-02의 자동 테스트는 `app/api` 아래 `route.ts`를 모두 찾아 이 목록과 대조한다(주소 목록을 손으로 적지 않는다).
+
+| 주소 | 이유 |
+|---|---|
+| `GET /api/today` | 한국 날짜만 준다. 사용자 데이터가 없다 |
+| `GET /api/week-to-show` | 주소의 날짜로 보여줄 주를 계산할 뿐이다 |
+| `/api/auth/*` (Better Auth: 이메일 가입·로그인, Apple·Google 로그인, 세션 보기, 로그아웃) | 로그인 자체. 요청 한도(B3-16)가 걸린다. 세션이 필요한 하위 주소(비밀번호 바꾸기, 계정 삭제, 관리자 함수)는 라이브러리가 스스로 세션을 본다 |
+| `POST /api/extension/token` | 연결 코드를 토큰으로 바꾸는 곳. 코드가 곧 증명이다. 요청 한도가 걸린다 |
+| `/api/[...path]` (없는 주소의 404) | 지금처럼 |
+| `GET /api/cron/wake-db`, `GET /api/cron/sunday-draft` 등 예약 작업 | 세션이 아니라 **예약 작업 비밀 값**(`CRON_SECRET`)으로만 열린다(v2 B2-15 11번). 세션이 있어도 비밀 값이 없으면 거절 |
+
+- 승인 대기·신청서 전 사용자는 세션이 있어도 3장·1.7의 허용 주소(내 상태, 신청서, 신청 취소, 로그아웃)만 된다.
+- 운영 주소의 안내 페이지(`app/page.tsx`)는 API가 아니라 공개 그대로다.
+
+## 6. 계정 삭제의 본인 확인 (B3-00 7번)
+
+가입 메일이 없으므로 메일 링크는 쓰지 않는다(264행). Better Auth `deleteUser`(`/api/auth/delete-user`)가 받는 두 가지 확인 중 하나를 요구한다.
+
+| 로그인 수단 | 본인 확인 | 앱 흐름 |
+|---|---|---|
+| 이메일+비밀번호가 있는 계정 | **지금 비밀번호**를 다시 입력 | 설정 → 계정 삭제 → 비밀번호 입력 → 확인 |
+| Apple·Google로만 들어온 계정 | **10분 안에 다시 로그인한 세션**("fresh session") | 설정 → 계정 삭제 → "본인 확인을 위해 다시 로그인" → Apple·Google 창 → 바로 삭제 확인 |
+
+- `session.freshAge`를 10분으로 둔다(기본 1일). 이 값은 라이브러리의 다른 "민감한 동작"에도 같이 쓰이지만, 우리는 계정 삭제 말고 쓰지 않는다.
+- 둘 다 없으면 403 `reauthentication_required`이고 아무것도 지우지 않는다(B3-15 2번).
+- 지우기 전 훅(`beforeDelete`)에서 할 일:
+  - Apple이면 Apple REST API로 토큰을 취소하고, Google이면 연결을 끊는다(토큰 revoke).
+  - 실패해도 삭제는 계속하고 실패를 서버 기록에 남긴다(B3-15 3번).
+- 우리 표는 `on delete cascade`로 함께 지워진다(2장).
+- 신청자의 신청 취소, 심바의 거절도 같은 삭제를 쓴다. 거절은 관리자 함수 `removeUser`라 본인 확인이 없다.
+- 심바 계정도 지울 수 있다(B3-15 6번). 그 뒤에는 승인 화면을 볼 계정이 없다(README 운영 안내).
+
+## 7. 임시 비밀번호의 저장과 만료 (Q-T3-1 A, B3-19)
+
+- 심바가 승인 화면에서 "비밀번호 재설정"을 누르면 서버가 한 트랜잭션으로 이렇게 한다.
+  1. 무작위 임시 비밀번호(12자, 헷갈리는 글자 0/O·1/l 뺌)를 만든다.
+  2. admin 플러그인 `setUserPassword`로 **해시만** 저장한다. 원문은 DB·서버 기록 어디에도 남지 않고 응답에 **한 번만** 실린다.
+  3. `mustChangePassword = true`, `tempPasswordExpiresAt = 지금 + 24시간`으로 둔다.
+  4. `revokeUserSessions`로 그 사람의 모든 세션을 끊고, 그 사람의 확장 토큰도 지운다.
+- 만료: 이메일 로그인 before 훅이 `mustChangePassword`이고 `tempPasswordExpiresAt`이 지났으면 거절한다.
+  - 거절 코드는 401 `temporary_password_expired`다. 맞는 임시 비밀번호여도 마찬가지다.
+  - 경계는 "만든 시각 + 24시간 정각부터 못 씀"이다(B3-19 3번).
+  - 심바가 다시 재설정하면 새 24시간이다.
+- 임시 비밀번호로 로그인한 세션은 1.7의 2단계에 걸린다. 비밀번호 바꾸기(`/api/auth/change-password`, 지금 비밀번호 = 임시 비밀번호)와 내 상태만 되고, 나머지는 403 `password_change_required`다.
+  - 바꾸면 after 훅이 두 칸을 지우고 다른 세션을 끊는다(`revokeOtherSessions`).
+- Apple·Google로만 가입한 사람에게는 비밀번호가 없다. 재설정 주소는 400 `no_password_login`이고, 승인 화면은 단추를 숨긴다(B3-19 4번).
+
+## 8. 거절 사유 코드와 옛 코드
+
+새 코드·HTTP 상태·새 주소는 `docs/api-v3.md`에 있다. 옛 코드는 이렇게 한다.
+- `ai_locked`(403): **B3-13에서 없앤다.** AI 잠금 대신 `ai_disabled`·`ai_consent_required`를 쓴다.
+- 잠금 풀기 주소(`/api/ai-lock/unlock`, `/api/ai-lock/status`): B3-13에서 지운다. 옛 빌드가 부르면 없는 주소의 404 JSON이다(서버 오류가 아님, B3-13 5번). 옛 빌드는 이미 B 뒤에 401이다.
+- `too_many_attempts`(429): **남긴다.** 이제 로그인·신청·연결 코드의 요청 한도(B3-16)에 같은 이름을 쓴다. 앱의 기존 문구를 그대로 쓸 수 있다.
+
+## 9. 인수 조건 대조
+
+| B3-00 | 위치 |
+|---|---|
+| 1 선택·이유·버린 대안 (라이브러리, 신청·승인 상태, 관리자, 앱 세션 보관, 확장 로그인, 막는 곳) | 1.1, 1.2, 1.3, 1.4, 1.6, 1.7 |
+| 2 표마다 누구의 것 (목록 12개 + 새 표) | 2장 |
+| 3 A·B·C 순서, 옛 빌드, 심바가 가입하는 빌드·시점, 가입 뒤 B 전까지의 화면 | 4장 |
+| 4 세션 없이 부를 수 있는 API, 예약 작업 비밀 값 | 5장 |
+| 5 새 주소와 거절 코드의 이름·HTTP 상태, `ai_locked`·`too_many_attempts` | `docs/api-v3.md`, 8장 |
+| 6 로그인 유지 90일, 같은 이메일 겹침, Apple 숨김 이메일 | 1.5, 3장 |
+| 7 계정 삭제 본인 확인 (메일 없음) | 6장 |
+| 8 심바 컨펌과 decisions 행 | 컨펌 뒤 리더십이 적는다 |
+
+## 10. 미확인 (구현 첫 티켓에서 확인)
+
+- admin 플러그인의 impersonate 주소를 끌 수 있는지 (1.3). 못 끄면 proxy에서 막는다.
+- Better Auth Expo 플러그인이 Expo SDK 58에서 그대로 되는지. 문서는 SDK 55 기준이다 (1.4, F3-01).
+- `disableImplicitLinking`일 때 같은 이메일의 소셜 로그인에서 Better Auth가 돌려주는 정확한 오류 모양. 문서상 `account_not_linked`다. 이것을 409 `email_in_use_other_method`로 바꿔 보내는 위치 (3장).
+- 이메일 가입 요청에 신청서 칸(이름·만 14세·동의 버전)을 실을 때 before 훅에서 본문을 읽는 방법. 문서의 훅 예시는 `ctx.body`를 쓴다 (3장).
+- `setUserPassword`·`revokeUserSessions`·`removeUser`를 우리 승인 API(서버)에서 부를 때 관리자 세션 머리글을 그대로 넘기면 되는지. 문서 예시는 모두 `headers`를 넘긴다 (1.3, 7장).
+- Apple 토큰 취소에 필요한 값(refresh token)을 Better Auth가 `account` 표에 저장하는지. 네이티브 ID 토큰 로그인이면 refresh token이 없을 수 있어, 취소 방식이 달라질 수 있다 (6장).
+
+## 11. 출처 (모두 2026-12-01 확인)
+
+- https://registry.npmjs.org/better-auth/latest (1.7.29), https://github.com/better-auth/better-auth/releases (v1.7.29 Latest, v1.8.0-beta.12 Pre-release)
+- https://www.better-auth.com/docs/plugins/admin , /docs/concepts/session-management , /docs/concepts/users-accounts (account linking, deleteUser, changePassword) , /docs/concepts/database (additionalFields) , /docs/concepts/hooks , /docs/concepts/rate-limit , /docs/plugins/bearer , /docs/guides/browser-extension-guide , /docs/integrations/expo , /docs/authentication/apple , /docs/authentication/email-password
+- https://developer.apple.com/support/offering-account-deletion-in-your-app/
+- 앞선 조사: `docs/v3-research-auth-public.md` (R-5), `docs/v3-auth-research.md`
