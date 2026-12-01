@@ -1,0 +1,27 @@
+# 캡처 묶음 F3 공통 단계: 로그인 첫 화면에서 EMAIL·PASSWORD로 이메일 로그인한다.
+# 가장 큰 글자(AX5)에서는 로그인 단추 덩어리가 첫 화면 아래라 화면 자체를 기다린 뒤 내려서 누른다 (account-entry.yaml과 같은 이유).
+# 끝나면 iOS "암호를 저장하겠습니까?" 창이 뜨면 닫는다. 그다음 화면(승인 대기·식단)은 부르는 쪽이 기다린다.
+appId: com.jhs851.jipbap
+---
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "이메일로 로그인"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "이메일로 로그인"
+- tapOn:
+    id: "sign-in-email"
+- inputText: ${EMAIL}
+- tapOn:
+    id: "sign-in-password"
+- inputText: ${PASSWORD}
+- tapOn: "로그인"
+- extendedWaitUntil:
+    visible: "지금 안 함|Not Now|승인을 기다리고 있습니다|식단"
+    timeout: 30000
+- tapOn:
+    text: "지금 안 함|Not Now"
+    optional: true

@@ -6,24 +6,12 @@ name: 캡처 F3 새 사용자
 ---
 - launchApp:
     clearState: true
-- extendedWaitUntil:
-    visible: "이메일로 로그인"
-    timeout: 30000
 # 승인 대기를 이 아이폰이 본다 (온보딩은 대기 → 승인을 본 아이폰에만 나온다, 34.3)
-- tapOn: "이메일로 로그인"
-- tapOn:
-    id: "sign-in-email"
-- inputText: "new-user@example.com"
-- tapOn:
-    id: "sign-in-password"
-- inputText: "capture-pass-1"
-- tapOn: "로그인"
-- extendedWaitUntil:
-    visible: "지금 안 함|Not Now|승인을 기다리고 있습니다"
-    timeout: 30000
-- tapOn:
-    text: "지금 안 함|Not Now"
-    optional: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "new-user@example.com"
+      PASSWORD: "capture-pass-1"
 - extendedWaitUntil:
     visible: "승인을 기다리고 있습니다"
     timeout: 10000
@@ -40,10 +28,15 @@ name: 캡처 F3 새 사용자
 - tapOn: "다시 확인"
 # 34.3 온보딩
 - extendedWaitUntil:
-    visible: "하루 영양 기준"
+    visible:
+      id: "onboarding-screen"
     timeout: 20000
 - takeScreenshot: f3-09-onboarding-top
 # 키보드를 연 상태 (단위를 눌러 칸 끝에서 시작한다)
+- scrollUntilVisible:
+    element: "kcal"
+    direction: DOWN
+    centerElement: true
 - tapOn: "kcal"
 - takeScreenshot: f3-09-onboarding-keyboard
 # 범위 밖 → v2 설정과 같은 문구, 넘어가지 않음
@@ -67,7 +60,8 @@ name: 캡처 F3 새 사용자
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "하루 영양 기준"
+    visible:
+      id: "onboarding-screen"
     timeout: 30000
 - takeScreenshot: f3-09-onboarding-reopened
 - scrollUntilVisible:
@@ -91,6 +85,10 @@ name: 캡처 F3 새 사용자
     visible: "내 계정.*"
     timeout: 20000
 - takeScreenshot: f3-06-settings-account-group-user
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "AI 기능은 .*|.*AI를 켜 두었습니다.*"
 - scrollUntilVisible:
     element:
       id: "settings-ai"
@@ -130,23 +128,11 @@ name: 캡처 F3 새 사용자
 - tapOn:
     text: "로그아웃"
     index: 1
-- extendedWaitUntil:
-    visible: "이메일로 로그인"
-    timeout: 20000
-- tapOn: "이메일로 로그인"
-- tapOn:
-    id: "sign-in-email"
-- inputText: "ai-user@example.com"
-- tapOn:
-    id: "sign-in-password"
-- inputText: "capture-pass-1"
-- tapOn: "로그인"
-- extendedWaitUntil:
-    visible: "지금 안 함|Not Now|식단"
-    timeout: 30000
-- tapOn:
-    text: "지금 안 함|Not Now"
-    optional: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "ai-user@example.com"
+      PASSWORD: "capture-pass-1"
 - extendedWaitUntil:
     visible: "식단"
     timeout: 20000
@@ -162,6 +148,10 @@ name: 캡처 F3 새 사용자
 - takeScreenshot: f3-08-consent-bottom
 - tapOn: "동의하지 않음"
 - tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "AI 기능은 .*|.*AI를 켜 두었습니다.*"
 - scrollUntilVisible:
     element:
       id: "settings-ai"

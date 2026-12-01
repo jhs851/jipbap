@@ -7,7 +7,11 @@ name: 캡처 F3 관리자
 ---
 - launchApp:
     clearState: true
-- runFlow: ../../.maestro/sign-in.yaml
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
 - extendedWaitUntil:
     visible: "식단"
     timeout: 30000
@@ -34,18 +38,23 @@ name: 캡처 F3 관리자
     visible: "민지님을 승인할까요?"
     timeout: 10000
 - takeScreenshot: f3-06-approve-alert
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
 # 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
 - tapOn:
     text: "승인"
     below: "민지님을 승인할까요\\?"
     rightOf: "취소"
     optional: true
-- tapOn:
-    text: "승인"
-    below: "민지님을 승인할까요\\?"
-    above: "취소"
-    optional: true
+- waitForAnimationToEnd
+# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
+- runFlow:
+    when:
+      visible: "민지님을 승인할까요\\?"
+    commands:
+      - tapOn:
+          text: "승인"
+          below: "민지님을 승인할까요\\?"
+          above: "취소"
 - extendedWaitUntil:
     visible: "민지님을 승인했습니다."
     timeout: 20000
@@ -65,18 +74,23 @@ name: 캡처 F3 관리자
 - extendedWaitUntil:
     visible: "준호님의 신청을 거절할까요?"
     timeout: 10000
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
 # 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
 - tapOn:
     text: "거절"
     below: "준호님의 신청을 거절할까요\\?"
     rightOf: "취소"
     optional: true
-- tapOn:
-    text: "거절"
-    below: "준호님의 신청을 거절할까요\\?"
-    above: "취소"
-    optional: true
+- waitForAnimationToEnd
+# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
+- runFlow:
+    when:
+      visible: "준호님의 신청을 거절할까요\\?"
+    commands:
+      - tapOn:
+          text: "거절"
+          below: "준호님의 신청을 거절할까요\\?"
+          above: "취소"
 - extendedWaitUntil:
     visible: "기다리는 신청이 없습니다."
     timeout: 20000
@@ -103,18 +117,23 @@ name: 캡처 F3 관리자
     visible: ".*님의 임시 비밀번호를 만들까요\\?"
     timeout: 10000
 - takeScreenshot: f3-07-password-alert
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히) 또는 취소 위(큰 글자에서 쌓임).
+# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
 # 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
 - tapOn:
     text: "만들기"
     below: ".*님의 임시 비밀번호를 만들까요\\?"
     rightOf: "취소"
     optional: true
-- tapOn:
-    text: "만들기"
-    below: ".*님의 임시 비밀번호를 만들까요\\?"
-    above: "취소"
-    optional: true
+- waitForAnimationToEnd
+# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
+- runFlow:
+    when:
+      visible: ".*님의 임시 비밀번호를 만들까요\\?"
+    commands:
+      - tapOn:
+          text: "만들기"
+          below: ".*님의 임시 비밀번호를 만들까요\\?"
+          above: "취소"
 - extendedWaitUntil:
     visible:
       id: "temporary-password-sheet"
