@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from "expo-router/testing-library";
-import { Alert, type AlertButton } from "react-native";
+import { Alert, type AlertButton, Dimensions } from "react-native";
 import {
   createFakeServer,
   type FakeServer,
@@ -128,7 +128,7 @@ describe("F3-01 1번 로그인 안 된 앱", () => {
     await renderRouter(APP_DIR);
 
     expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
-    expect(screen.getByText("집밥 플래너")).toBeOnTheScreen();
+    expect(screen.getByText("집밥")).toBeOnTheScreen();
     expect(
       screen.getByText(
         "초대받은 사람만 쓰는 식단 앱입니다. 처음이면 신청하고, 심바가 승인하면 바로 쓸 수 있습니다.",
@@ -136,6 +136,83 @@ describe("F3-01 1번 로그인 안 된 앱", () => {
     ).toBeOnTheScreen();
     expect(screen.queryByTestId("plan-screen")).toBeNull();
     expect(server.calls).toEqual([]);
+  });
+});
+
+describe("31.3 앱 아이콘 크기 (창 높이와 글자 배율, 모서리 = 크기 × 0.2237)", () => {
+  const original = {
+    window: Dimensions.get("window"),
+    screen: Dimensions.get("screen"),
+  };
+
+  function setWindow(height: number, fontScale: number) {
+    Dimensions.set({
+      window: { ...original.window, height, fontScale },
+      screen: { ...original.screen, height, fontScale },
+    });
+  }
+
+  afterEach(() => Dimensions.set(original));
+
+  it.each([
+    ["큰 화면 (17 Pro Max 956)", 956, 1, 112],
+    ["경계: 높이 700", 700, 1, 112],
+    ["높이 699", 699, 1, 80],
+    ["작은 화면 (SE 667)", 667, 1, 80],
+    ["큰 글자 1.5, 큰 화면", 956, 1.5, 64],
+    ["큰 글자 AX5, 작은 화면", 667, 3.1, 64],
+    ["글자 1.4, 큰 화면", 956, 1.4, 112],
+  ])("%s → %d", async (_name, height, fontScale, expected) => {
+    useServer();
+    signedOut();
+    setWindow(height, fontScale);
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+
+    const icon = screen.getByTestId("app-icon-mark", {
+      includeHiddenElements: true,
+    });
+    expect(icon).toHaveStyle({
+      width: expected,
+      height: expected,
+      borderRadius: expected * 0.2237,
+    });
+  });
+
+  it("창 높이가 바뀌면 다시 정한다 (112 → 80)", async () => {
+    useServer();
+    signedOut();
+    setWindow(956, 1);
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+    expect(
+      screen.getByTestId("app-icon-mark", { includeHiddenElements: true }),
+    ).toHaveStyle({ width: 112 });
+
+    await act(async () => setWindow(644, 1));
+
+    expect(
+      screen.getByTestId("app-icon-mark", { includeHiddenElements: true }),
+    ).toHaveStyle({ width: 80 });
+  });
+
+  it.each([
+    ["기본 글자: 가운데", 1, true],
+    ["큰 글자: 단추 아래로 옮겨 왼쪽 정렬 (31.12)", 3.1, false],
+  ])("설명 정렬, %s", async (_name, fontScale, centered) => {
+    useServer();
+    signedOut();
+    setWindow(667, fontScale);
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("login-screen");
+
+    const description = screen.getByText(/^초대받은 사람만 쓰는 식단 앱입니다/);
+    if (centered) {
+      expect(description).toHaveStyle({ textAlign: "center" });
+    } else {
+      expect(description).not.toHaveStyle({ textAlign: "center" });
+    }
+    expect(screen.getByText("집밥")).toHaveStyle({ textAlign: "center" });
   });
 });
 

@@ -50,6 +50,8 @@ export const fontWeight = {
 
 /** 글자 단계 (1.5 표, 기본 글자 크기일 때의 값). largeTitle은 시스템 내비게이션 막대가 그리므로 없다. */
 export const font = {
+  /** 로그인 첫 화면의 앱 이름에만 (design-v3 31.3, iOS Title 1) */
+  title1: { fontSize: 28, lineHeight: 34, fontWeight: fontWeight.bold },
   title2: { fontSize: 22, lineHeight: 28, fontWeight: fontWeight.bold },
   title3: { fontSize: 20, lineHeight: 25, fontWeight: fontWeight.semibold },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.semibold },
@@ -82,8 +84,12 @@ export const space = {
 export const radius = {
   control: 12,
   group: 16,
-  /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.3·31.11, 연속 곡선 borderCurve continuous) */
-  appIcon: 14,
+} as const;
+
+/** 비율 (design-v3 31.11). */
+export const ratio = {
+  /** 로그인 첫 화면의 앱 아이콘 그림 모서리 = 크기 × 이 값 (연속 곡선 borderCurve continuous, 31.3) */
+  appIconCorner: 0.2237,
 } as const;
 
 /** 고정 크기 (1.6). 모두 최소값이다. */
@@ -107,8 +113,12 @@ export const size = {
   iconSmall: 13,
   iconButton: 20,
   iconState: 32,
-  /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.11). 글자 배율을 곱하지 않는다 */
-  appIcon: 64,
+  /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.3·31.11). 글자 배율을 곱하지 않는다. 보통 */
+  appIcon: 112,
+  /** 같은 그림, 안전 영역 안 높이가 낮은 창 (700 미만) */
+  appIconCompact: 80,
+  /** 같은 그림, 큰 글자 (배율 1.5 이상) */
+  appIconSmall: 64,
   /** Google 로그인 단추의 "G" 로고 (design-v3 31.3). 글자 배율을 곱한다 */
   googleLogo: 20,
 } as const;

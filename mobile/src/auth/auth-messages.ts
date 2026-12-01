@@ -15,7 +15,7 @@ export function contactEmail(): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-export const LOGIN_TITLE = "집밥 플래너";
+export const LOGIN_TITLE = "집밥";
 export const LOGIN_DESCRIPTION = `초대받은 사람만 쓰는 식단 앱입니다. 처음이면 신청하고, ${OPERATOR}가 승인하면 바로 쓸 수 있습니다.`;
 export const LOGIN_FOOTER =
   "처음 계속하면 신청서를 씁니다. 신청서를 내지 않으면 받은 정보는 24시간 안에 지워집니다.";

@@ -1,12 +1,14 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { font, fontScale, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
 import { SecondaryButton } from "../ui/secondary-button";
 import { TextButton } from "../ui/text-button";
 import { AppIconMark } from "./app-icon-mark";
+import { appIconSize } from "./app-icon-size";
 import { useAuth } from "./auth-context";
 import {
   LOGIN_DESCRIPTION,
@@ -21,16 +23,24 @@ import { SocialSignInButtons } from "./social-sign-in-buttons";
 type ScreenNotice = { kind: "failure" | "progress"; text: string };
 
 /**
- * 로그인 첫 화면 (docs/design-v3/01-account-entry.md 31.3). 탭 바·내비게이션 막대가 없다. 바탕 canvas.
- * 머리(앱 아이콘, 제목, 설명)는 위, 단추 덩어리(Apple·Google·이메일로 로그인·이메일로 신청하기, 꼬리 글, 처리방침)는 아래에 붙는다.
- * 짧은 화면이면 전체가 스크롤된다. 글자 배율 1.5 이상이면 설명을 단추 덩어리 아래(꼬리 글 앞)로 옮긴다 (31.12).
+ * 로그인 첫 화면 (docs/design-v3/01-account-entry.md 31.3, 방향 A "아이콘 가운데"). 탭 바·내비게이션 막대가 없다. 바탕 canvas.
+ * 단추 덩어리(Apple·Google·이메일로 로그인·이메일로 신청하기, 꼬리 글, 처리방침)는 아래에 붙는다.
+ * 머리(앱 아이콘, 제목, 설명, 가운데 정렬)는 위 안전 영역과 단추 덩어리 사이의 세로 가운데에 두고, 양쪽에서 32 이상 띄운다.
+ * 자리가 모자라면 위 32에 붙고 전체가 스크롤된다. 아이콘 크기는 창이 바뀔 때마다 다시 정한다 (app-icon-size).
+ * 글자 배율 1.5 이상이면 설명을 단추 덩어리 아래(꼬리 글 앞)로 옮겨 왼쪽 정렬하고, 머리는 위 32에 붙인다 (31.12).
  * 단추 덩어리 맨 위 알림 줄: 31.7 안내(로그인 끝남·거절)나 신청 취소 완료, Apple·Google 진행·실패.
  * Apple·Google 단추는 그 네이티브가 든 빌드에서만 보인다 (social-sign-in-buttons).
  */
 export function LoginScreen() {
   const colors = useColors();
   const { session, dismissNotice } = useAuth();
-  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const dimensions = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const stacked = dimensions.fontScale >= fontScale.stackAt;
+  const iconSize = appIconSize(
+    dimensions.height - insets.top - insets.bottom,
+    dimensions.fontScale,
+  );
   const [notice, setNotice] = useState<ScreenNotice | null>(null);
   // Apple·Google 단추를 이메일로 로그인 단추의 높이에 맞춘다 (31.3, 글자가 커지면 같이 커진다)
   const [buttonHeight, setButtonHeight] = useState<number>(size.buttonLarge);
@@ -51,7 +61,13 @@ export function LoginScreen() {
   }
 
   const description = (
-    <Text style={[styles.body, { color: colors.inkMuted }]}>
+    <Text
+      style={[
+        styles.body,
+        !stacked && styles.centered,
+        { color: colors.inkMuted },
+      ]}
+    >
       {LOGIN_DESCRIPTION}
     </Text>
   );
@@ -59,11 +75,12 @@ export function LoginScreen() {
   return (
     <AuthScroll testID="login-screen" fill>
       <View style={styles.container}>
+        <View style={stacked ? styles.topPinned : styles.spacer} />
         <View style={styles.head}>
-          <AppIconMark />
+          <AppIconMark size={iconSize} />
           <Text
             accessibilityRole="header"
-            style={[styles.title, { color: colors.ink }]}
+            style={[styles.title, styles.centered, { color: colors.ink }]}
           >
             {LOGIN_TITLE}
           </Text>
@@ -134,18 +151,21 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: space.md,
-    paddingTop: space.xl,
     paddingBottom: space.md,
   },
-  // 머리는 왼쪽 정렬 (시안 v3-login-light)
-  head: { alignItems: "flex-start", gap: space.xs },
-  title: { ...font.title2, marginTop: space.md - space.xs },
+  // 머리는 가운데 정렬 (방향 A, 시안 v3-login-a). 아이콘 → 20 → 제목 → 8 → 설명
+  head: { alignItems: "center", gap: space.xs },
+  title: { ...font.title1, marginTop: space.sm },
   body: { ...font.body },
+  centered: { textAlign: "center" },
+  // 머리 위아래 빈 자리: 같은 비율로 늘어나 머리가 세로 가운데에 오고, 모자라면 둘 다 32에서 멈춘다
+  spacer: { flexGrow: 1, minHeight: space.xl },
+  // 큰 글자: 머리는 위 안전 영역에서 32에 붙는다 (가운데 맞추기 없음, 31.12)
+  topPinned: { height: space.xl },
   // 큰 글자에서 꼬리 글 앞으로 옮긴 설명과 꼬리 글은 왼쪽 정렬 (글자 버튼만 가운데, 31.12)
   footerStacked: { alignItems: "stretch" },
   policy: { alignItems: "center" },
   footnoteStacked: { textAlign: "left" },
-  spacer: { flexGrow: 1, minHeight: space.xl },
   actions: { gap: space.sm },
   apply: { alignItems: "center", marginTop: space.xs - space.sm },
   footer: {

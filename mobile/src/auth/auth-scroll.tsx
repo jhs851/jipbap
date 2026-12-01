@@ -14,7 +14,11 @@ import { useWideLayout } from "../ui/use-wide-layout";
 type AuthScrollProps = {
   testID: string;
   children: ReactNode;
-  /** 내용이 화면보다 짧을 때 화면 높이를 채운다 (로그인 첫 화면: 단추 덩어리를 아래에 붙이려고, 31.3) */
+  /**
+   * 내용이 화면보다 짧을 때 위아래 안전 영역 안의 높이를 채운다 (로그인 첫 화면: 단추 덩어리를 아래에 붙이려고, 31.3).
+   * 스크롤 뷰가 안전 영역만큼 내용을 안쪽으로 밀므로(contentInsetAdjustmentBehavior) 창 높이가 아니라 안전 영역 안 높이다.
+   * 창 높이로 채우면 안전 영역만큼 넘쳐 늘 스크롤되고 맨 아래 여백이 화면 밖으로 나간다.
+   */
   fill?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"];
   scrollRef?: Ref<ScrollViewInstance>;
@@ -35,7 +39,7 @@ export function AuthScroll({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const wide = useWideLayout();
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const containerWidth = Math.min(
     width - insets.left - insets.right,
     layout.readableMax * fontScale + space.md * 2,
@@ -54,7 +58,7 @@ export function AuthScroll({
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },
-        fill && styles.fill,
+        fill && { minHeight: height - insets.top - insets.bottom },
       ]}
     >
       <View
