@@ -5,6 +5,7 @@ name: F2-06 1번 2번 외식과 스킵
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000

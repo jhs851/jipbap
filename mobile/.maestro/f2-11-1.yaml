@@ -7,6 +7,7 @@ name: F2-11 1번 레시피 추가와 수정
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - tapOn: "레시피"
 - extendedWaitUntil:
     visible: "활성 8 / 전체 8"

@@ -7,6 +7,7 @@ name: F2-37 기억해 둔 일정
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 20000
@@ -15,6 +16,7 @@ name: F2-37 기억해 둔 일정
     visible: "다음 주, 식단 없음.*"
     timeout: 20000
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - inputText: "next wed dinner party"
@@ -48,6 +50,7 @@ name: F2-37 기억해 둔 일정
 # 앱이 다시 나타나도 없다
 - stopApp
 - launchApp
+- runFlow: sign-in.yaml
 # 다시 열면 보던 주(다음 주)가 그대로이거나 이번 주다 (1.3). 다음 주로 맞춘다
 - runFlow:
     when:

@@ -73,6 +73,10 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["success"],
     actions: "임시 비밀번호 복사 success (32.4)",
   },
+  "auth/onboarding-screen.tsx": {
+    kinds: ["error", "success"],
+    actions: "온보딩 저장 success, 입력 거절·실패 error (design-v3 34.3)",
+  },
   "ai/ai-group.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 거두기 success, 실패 error (v2 14.5)",

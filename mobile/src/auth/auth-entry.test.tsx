@@ -329,3 +329,90 @@ describe("31.8 임시 비밀번호로 로그인하면 새 비밀번호", () => {
     );
   });
 });
+
+describe("F3-05 계정 삭제 (34.2, 31.10)", () => {
+  let promptSpy: jest.SpyInstance;
+  beforeEach(() => {
+    promptSpy = jest.spyOn(Alert, "prompt").mockImplementation(() => {});
+  });
+  afterEach(() => promptSpy.mockRestore());
+
+  async function openAccount() {
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("plan-screen");
+    await act(async () => router.push("/settings/account"));
+    await screen.findByTestId("account-screen");
+  }
+
+  async function pressPromptButton(text: string, value: string) {
+    const buttons = (promptSpy.mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
+    await act(async () =>
+      (
+        buttons.find((b) => b.text === text)?.onPress as
+          | ((v: string) => void)
+          | undefined
+      )?.(value),
+    );
+  }
+
+  it("1·2번 내 계정 → 계정 삭제 → 확인 → 비밀번호 → 로그인 화면과 완료 문구, 위젯·알림 지움", async () => {
+    useServer();
+    server.me = { ...server.me, role: "user" };
+    await openAccount();
+    await fireEvent.press(screen.getByTestId("account-delete"));
+    expect(alertSpy.mock.calls.at(-1)?.[0]).toBe("계정을 지울까요?");
+    await pressAlertButton("지우기");
+    expect(promptSpy.mock.calls.at(-1)?.[0]).toBe("비밀번호 확인");
+    await pressPromptButton("지우기", "my-password");
+
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(
+      screen.getByText("계정과 모든 데이터를 지웠습니다."),
+    ).toBeOnTheScreen();
+    expect(cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
+    expect(widgets.timelines.at(-1)?.[0]?.props.content).toMatchObject({
+      kind: "unknown",
+    });
+  });
+
+  it("3번 확인 창에서 취소하면 그대로", async () => {
+    useServer();
+    await openAccount();
+    await fireEvent.press(screen.getByTestId("account-delete"));
+    await pressAlertButton("취소");
+    expect(promptSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId("account-screen")).toBeOnTheScreen();
+  });
+
+  it("4번 오프라인: 지워진 것처럼 보이지 않고 실패 문구, 로그인 그대로", async () => {
+    useServer();
+    server.me = { ...server.me, role: "user" };
+    (fakeAuth as unknown as { deleteUserError: unknown }).deleteUserError = {
+      status: 0,
+    };
+    await openAccount();
+    await fireEvent.press(screen.getByTestId("account-delete"));
+    await pressAlertButton("지우기");
+    await pressPromptButton("지우기", "my-password");
+
+    expect(
+      await screen.findByText(
+        "서버에 연결하지 못해 지우지 않았습니다. 인터넷 연결을 확인하고 다시 해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId("account-screen")).toBeOnTheScreen();
+  });
+
+  it("5번 심바 계정은 더 강한 경고와 '그래도 지우기'", async () => {
+    useServer();
+    await openAccount();
+    await fireEvent.press(screen.getByTestId("account-delete"));
+    const [title, body, buttons] = alertSpy.mock.calls.at(-1) ?? [];
+    expect(title).toBe("관리자 계정을 지울까요?");
+    expect(body).toMatch(/^이 계정을 지우면 새 신청을 승인하고/);
+    expect((buttons as AlertButton[]).map((b) => b.text)).toEqual([
+      "취소",
+      "그래도 지우기",
+    ]);
+  });
+});

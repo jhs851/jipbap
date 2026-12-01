@@ -4,6 +4,7 @@ name: F2-01 1번 2번 탭 이동
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - assertVisible:
     id: "plan-screen"
 - tapOn: "장보기"

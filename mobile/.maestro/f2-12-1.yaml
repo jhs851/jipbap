@@ -7,6 +7,7 @@ name: F2-12 1번 설정
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 # 앞선 실행이 남긴 "'집밥'에서 열겠습니까?" 시스템 경고창이 있으면 닫는다 (이 흐름과 무관)
 - runFlow:
     when:

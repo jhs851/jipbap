@@ -6,6 +6,7 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
@@ -26,6 +27,7 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 # 앱을 다시 열어도 남는다 (서버 저장)
 - stopApp
 - launchApp
+- runFlow: sign-in.yaml
 - tapOn: "장보기"
 - extendedWaitUntil:
     visible: "살 것 .* · 집에 있음 1"

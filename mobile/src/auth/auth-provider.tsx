@@ -16,6 +16,10 @@ import {
   writeKnownStatus,
 } from "./known-status-storage";
 import { fetchMe } from "./me-request";
+import {
+  readOnboardingNeeded,
+  writeOnboardingNeeded,
+} from "./onboarding-storage";
 import { signInEmail } from "./sign-in-email";
 import { signOutOnServer } from "./sign-out-on-server";
 import { signInWithProvider } from "./social-sign-in";
@@ -39,7 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // 마지막으로 안 상태가 승인됨이면 첫 그림부터 탭 화면이다 (31.2). 기다렸다 바꾸면 위젯·알림으로 연 주소를 잃는다
   const [session, setSession] = useState<AuthSession>(() =>
     readKnownStatus() === "approved"
-      ? { kind: "signed-in", status: "approved", me: null }
+      ? {
+          kind: "signed-in",
+          status: "approved",
+          me: null,
+          onboarding: readOnboardingNeeded(),
+        }
       : { kind: "booting" },
   );
   // 같은 401이 여러 요청에서 잇달아 와도 한 번만 정리한다
@@ -51,8 +60,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = await fetchMe();
     if (me === null) return "failed";
     if (!me.mustChangePassword) takeTypedPassword();
+    // 승인 대기에서 승인으로 바뀐 것을 이 아이폰이 봤다 → 온보딩 (34.3). 관리자(심바)는 이미 쓰던 데이터가 있어 뺀다
+    const becameApproved =
+      me.status === "approved" &&
+      readKnownStatus() === "pending" &&
+      me.role !== "admin";
+    if (becameApproved) writeOnboardingNeeded(true);
     writeKnownStatus(me.status);
-    setSession({ kind: "signed-in", status: me.status, me });
+    setSession({
+      kind: "signed-in",
+      status: me.status,
+      me,
+      onboarding:
+        me.status === "approved" && (becameApproved || readOnboardingNeeded()),
+    });
     return "ok";
   }
 
@@ -140,6 +161,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
       }
       return result;
+    },
+    finishOnboarding: () => {
+      writeOnboardingNeeded(false);
+      setSession((current) =>
+        current.kind === "signed-in"
+          ? { ...current, onboarding: false }
+          : current,
+      );
     },
     signOut: async (notice) => {
       ending.current = true;

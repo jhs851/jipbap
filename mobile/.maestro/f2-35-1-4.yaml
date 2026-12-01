@@ -7,11 +7,13 @@ name: F2-35 설정·레시피 줄
 ---
 - launchApp:
     clearState: true
+- runFlow: sign-in.yaml
 - tapOn: "설정"
 - extendedWaitUntil:
     visible: "칼로리"
     timeout: 20000
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - inputText: "kcal 2000"
@@ -31,6 +33,7 @@ name: F2-35 설정·레시피 줄
 - takeScreenshot: f2-35-4-cancelled
 # 1번: 다시 보내 적용
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn: "보내기"
 - extendedWaitUntil:
     visible: "1,800 → 2,000 kcal"
@@ -48,6 +51,7 @@ name: F2-35 설정·레시피 줄
 - takeScreenshot: f2-35-1-applied
 # 3번: 범위 밖
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - eraseText: 20
@@ -60,6 +64,7 @@ name: F2-35 설정·레시피 줄
 - tapOn: "닫기"
 # 2번: 레시피 비활성화
 - tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
 - tapOn:
     id: "assistant-input"
 - eraseText: 20

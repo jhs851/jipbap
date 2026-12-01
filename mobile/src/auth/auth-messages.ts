@@ -148,3 +148,33 @@ export const SIGN_OUT_BODY =
   "이 아이폰의 위젯 내용과 예약한 알림이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.";
 export const CONTACT_FOOTER =
   "내 정보의 사본이나 처리 멈춤을 원하면 문의 이메일로 보내 주세요.";
+
+/** 계정 삭제 (design-v3 34.2) */
+export const ACCOUNT_DELETE_BODY =
+  "식단, 레시피, 재료와 저장한 쿠팡 상품, 평가, 기억해 둔 일정, 설정이 모두 바로 지워지고 되돌릴 수 없습니다. 계정을 지운 뒤에도, 지우기 전에 만든 암호화 백업에 각각 만든 날부터 최대 90일 남을 수 있습니다. 백업은 장애 때 서비스를 되살리는 데만 씁니다.";
+export const ACCOUNT_DELETE = {
+  user: {
+    title: "계정을 지울까요?",
+    body: ACCOUNT_DELETE_BODY,
+    keep: "취소",
+    destroy: "지우기",
+  },
+  admin: {
+    title: "관리자 계정을 지울까요?",
+    body: `이 계정을 지우면 새 신청을 승인하고 AI를 켜고 끌 사람이 없어집니다. 다른 사용자는 지금처럼 쓰지만, 다시 관리자를 두려면 서버에서 손으로 고쳐야 합니다.\n${ACCOUNT_DELETE_BODY}`,
+    keep: "취소",
+    destroy: "그래도 지우기",
+  },
+} as const;
+export const ACCOUNT_DELETE_FOOTER =
+  "계정과 식단·레시피·평가·설정이 모두 지워집니다.";
+export const ACCOUNT_DELETED = "계정과 모든 데이터를 지웠습니다.";
+
+/** 온보딩 (design-v3 34.3) */
+export const ONBOARDING_TITLE = "승인됐습니다";
+export const ONBOARDING_BODY =
+  "기본 레시피 19개가 들어 있어 바로 다음 주 식단을 짤 수 있습니다. 하루 기준과 싫어하는 재료를 지금 넣거나, 건너뛰고 나중에 설정에서 바꿀 수 있습니다.";
+export const ONBOARDING_DISLIKED_FOOTER =
+  "일요일 자동 초안은 이 문장에 걸리는 레시피를 빼고 만듭니다.";
+export const ONBOARDING_SKIP_NOTE =
+  "건너뛰면 지금 보이는 값으로 시작합니다. 나중에 설정에서 바꿀 수 있습니다.";

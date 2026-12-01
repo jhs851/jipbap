@@ -6,6 +6,7 @@ name: 캡처 식단 주 줄과 장보기
 ---
 - launchApp:
     clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 30000

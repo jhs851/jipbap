@@ -44,6 +44,9 @@ export default function AuthLayout() {
       <Stack.Protected guard={phase === "pending"}>
         <Stack.Screen name="pending" options={{ headerShown: false }} />
       </Stack.Protected>
+      <Stack.Protected guard={phase === "onboarding"}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+      </Stack.Protected>
       <Stack.Protected guard={phase === "new-password"}>
         <Stack.Screen
           name="new-password"

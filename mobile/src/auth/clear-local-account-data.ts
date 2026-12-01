@@ -1,6 +1,6 @@
 /**
  * 이 기기에 남은 앞 사람의 값을 지운다 (F3-01 5·6번: 로그아웃, 로그인 끝남, 계정 바꿈).
- * - 세션 값(Keychain), 마지막으로 안 상태
+ * - 세션 값(Keychain), 마지막으로 안 상태, "온보딩 필요" 표시(34.3)
  * - 앱이 기억해 둔 값: 보던 주, 쿠팡 "열어봄"
  * - 서버 데이터 캐시 (식단·장보기·레시피·설정)
  * - 위젯: "오늘 식단을 아직 받지 못했습니다"로 바꾼다 (다음 로그인 전까지 앞 사람의 식단이 보이지 않게)
@@ -16,6 +16,7 @@ import { buildSignedOutTimeline } from "../widget/build-today-timeline";
 import { pushTodayTimeline } from "../widget/push-today-timeline";
 import { widgetPalette } from "../widget/widget-palette";
 import { clearKnownStatus } from "./known-status-storage";
+import { writeOnboardingNeeded } from "./onboarding-storage";
 import { clearSessionStorage } from "./session-storage";
 
 export async function clearLocalAccountData(
@@ -23,6 +24,7 @@ export async function clearLocalAccountData(
 ): Promise<void> {
   await clearSessionStorage();
   clearKnownStatus();
+  writeOnboardingNeeded(false);
   clearViewedWeek();
   clearOpenedCoupang();
   queryClient.clear();
