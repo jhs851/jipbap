@@ -287,8 +287,12 @@ button:focus-visible {
   font-weight: 600;
 }
 
-/* 5번부터 판 안에서 스크롤. 끝에 닿아도 쿠팡 페이지로 넘어가지 않는다 */
+/*
+ * 5번부터 판 안에서 스크롤. 끝에 닿아도 쿠팡 페이지로 넘어가지 않는다.
+ * 위 8은 고정 영역의 아래 안쪽 여백 (20.3): 고정 영역의 마지막 덩어리와 경계(선) 사이. 스크롤 칸 밖이라 목록은 그 아래에서 잘린다.
+ */
 .scroll {
+  margin-top: var(--jipbap-space-xs);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -311,8 +315,9 @@ button:focus-visible {
   background: var(--jipbap-line);
 }
 
+/* 위 4: 고정 영역 아래 안쪽 여백 8과 더해 마지막 덩어리 → 안내 줄 12 (20.3) */
 .guide {
-  margin: var(--jipbap-space-sm) var(--jipbap-space-md) 0;
+  margin: var(--jipbap-space-xxs) var(--jipbap-space-md) 0;
   font-size: var(--jipbap-tiny-size);
   line-height: var(--jipbap-tiny-line);
   color: var(--jipbap-ink-muted);

@@ -310,6 +310,13 @@ test("35.5 판 맨 아래 '이 PC에서 연결 끊기'와 확인 줄, 끊으면 
     scrollArea.evaluate((el) => getComputedStyle(el, "::before").content);
   await expect(scrollArea).not.toHaveClass(/scroll-scrolled/);
   expect(await edgeLine()).toBe("none");
+  // 맨 위에서는 마지막 덩어리 → 안내 줄 12 (고정 영역 아래 8 + 안내 줄 위 4, 20.3)
+  const topGap = await panel(page).evaluate((el) => {
+    const fixed = el.querySelector(".cart-area")?.getBoundingClientRect();
+    const guide = el.querySelector(".guide")?.getBoundingClientRect();
+    return fixed && guide ? guide.top - fixed.bottom : null;
+  });
+  expect(topGap).toBe(12);
   const unpair = panel(page).getByRole("button", {
     name: "이 PC에서 연결 끊기",
   });
@@ -322,7 +329,8 @@ test("35.5 판 맨 아래 '이 PC에서 연결 끊기'와 확인 줄, 끊으면 
   const lineTop = await scrollArea.evaluate(
     (el) => el.getBoundingClientRect().top,
   );
-  expect(lineTop).toBe(fixedBottom);
+  // 고정 영역 아래 안쪽 여백 8 뒤에 선 (20.3)
+  expect(lineTop).toBe(fixedBottom + 8);
   await capture(page, "4-panel-unpair-button");
   await unpair.click();
   await expect(
