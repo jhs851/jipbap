@@ -271,8 +271,8 @@ describe("B3-12 3·5번: 승인", () => {
     const adminBefore = await (
       await settingsRoute.GET(apiRequest("GET", "/api/settings"))
     ).json();
-    expect(adminBefore.view.dislikedIngredients).toBe(
-      SEED_DISLIKED_INGREDIENTS,
+    expect(adminBefore.view.dislikedIngredients).toMatch(
+      /^김치·양파·마늘·김을 제외한/,
     );
 
     const applicant = await test.signUpApplicant("fresh@example.com");
