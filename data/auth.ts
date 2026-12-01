@@ -29,6 +29,7 @@ import {
   normalizeEmail,
   TERMS_VERSION,
 } from "../domain/account.ts";
+import { appOriginPlugin } from "./auth-app-origin.ts";
 
 const DAY_SECONDS = 60 * 60 * 24;
 
@@ -47,11 +48,17 @@ export const SIGN_UP_LIMIT = { window: 60 * 60, max: 5 } as const;
  */
 export const IOS_BUNDLE_ID = "com.jhs851.jipbap";
 
+/** 앱의 출처: mobile/app.json의 scheme("jipbap")으로 @better-auth/expo 클라이언트가 expo-origin 머리글에 싣는 값. */
+export const APP_ORIGIN = "jipbap://";
+
 /** Apple·Google 로그인 설정 (B3-04·05). 없는 수단은 꺼진다: 그 수단만 503 PROVIDER_UNAVAILABLE이다. */
 export type SocialOptions = {
-  /** Apple Services ID. 운영은 APPLE_CLIENT_ID. 비밀 값(APPLE_CLIENT_SECRET)은 토큰 취소(B3-15)에 쓴다. */
+  /**
+   * 운영은 APPLE_CLIENT_ID = 번들 ID. ID 토큰의 aud는 appBundleIdentifier(IOS_BUNDLE_ID)로 검사하므로 이 값은 켜고 끄는 데 쓰인다.
+   * 비밀 값(APPLE_CLIENT_SECRET)은 ID 토큰 검사에 쓰지 않는다. 토큰 취소(B3-15)에서 다시 정한다 (docs/ops-setup-social-login.md 4장).
+   */
   apple?: { clientId: string; clientSecret?: string };
-  /** Google OAuth 클라이언트 ID들 (ID 토큰의 aud로 받을 값). 운영은 GOOGLE_CLIENT_ID(쉼표로 여럿). */
+  /** Google OAuth 클라이언트 ID들 (ID 토큰의 aud로 받을 값, iOS 클라이언트). 운영은 GOOGLE_CLIENT_ID(쉼표로 여럿). 비밀 값은 네이티브 로그인에 필요 없다. */
   google?: { clientIds: string[]; clientSecret?: string };
 };
 
@@ -121,6 +128,10 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
     secret,
     baseURL,
     basePath: "/api/auth",
+    // 앱의 출처 (data/auth-app-origin.ts). 서버 자신의 주소(baseURL)는 라이브러리가 늘 믿는다.
+    // 개발용 Metro 주소(exp://…)는 넣지 않는다: 앱은 Expo Go가 아니라 개발용 빌드라 개발 때도 jipbap://를 싣는다.
+    trustedOrigins: [APP_ORIGIN],
+    plugins: [appOriginPlugin()],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
@@ -246,6 +257,8 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
       },
     },
     telemetry: { enabled: false },
+    // 출처 검사를 늘 켠다. 라이브러리는 테스트 환경에서 기본으로 끄는데, 그러면 테스트가 운영과 다르게 통과한다.
+    advanced: { disableOriginCheck: false },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === "/sign-in/social") {
