@@ -60,8 +60,8 @@ export function ConnectForm({ onSubmit, onPaired, showNote = false }: Props) {
     <form className="connect" onSubmit={submit}>
       <h2 className="connect-title">앱과 연결해 주세요</h2>
       <p className="connect-body">
-        아이폰의 집밥 플래너 앱 &gt; 설정 &gt; 쿠팡 PC 확장 &gt; 확장 연결에서
-        받은 8자리 코드를 넣어 주세요. 쿠팡 자동 담기가 켜진 계정만 연결할 수
+        아이폰의 집밥 앱 &gt; 설정 &gt; 쿠팡 PC 확장 &gt; 확장 연결에서 받은
+        8자리 코드를 넣어 주세요. 쿠팡 자동 담기가 켜진 계정만 연결할 수
         있습니다.
       </p>
       <input
