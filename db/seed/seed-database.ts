@@ -2,7 +2,9 @@
  * 시드(기본 재료 23개·레시피 19개·설정 기본값, SPEC 4장)를 DB에 넣는다. 실제 DB와 테스트용 메모리 DB에 같은 함수를 쓴다.
  *
  * v3 (B3-11, docs/v3-auth-design.md 2장): 시드는 "계정 한 사람의 기본값"이다.
- * - seedUserDefaults(db, userId): 그 사람의 재료·레시피·설정을 넣는다. 테스트 준비물, E2E 초기화, 승인 때 복사(B3-12)가 쓴다.
+ * - seedUserDefaults(db, userId, options?): 그 사람의 재료·레시피·설정을 넣는다. 테스트 준비물, E2E 초기화, 승인 때 복사(B3-12)가 쓴다.
+ *   싫어하는 재료 문장은 기본이 빈 문자열이다(새 사용자는 빈 칸으로 시작). 심바의 문장(SEED_DISLIKED_INGREDIENTS)은 심바 계정을
+ *   흉내 내는 준비물(E2E 고정 계정, 테스트 계정)만 options로 넘긴다. 승인(data/admin.ts)은 넘기지 않는다.
  * - seedDatabase(db): 배포 자동화·운영 setup·`pnpm db:seed`의 "공용 시드" 단계. 주인 없는 줄은 이제 넣을 수 없으므로
  *   (설정의 기본 키가 user_id, C 뒤에는 모든 표의 user_id가 not null) 아무것도 넣지 않고 "건너뜀"을 돌려준다 (리더십 A안).
  *   새 사용자의 기본값은 승인 때 복사로 넣는다. 호출부(db/ci/run.ts, db/production/setup.ts)의 로그는 "새로 넣은 재료 0개,
@@ -77,12 +79,25 @@ export async function seedDatabase(_db: Database): Promise<PublicSeedResult> {
   };
 }
 
+/** 새 사용자의 싫어하는 재료 문장: 빈 칸 (심바의 문장이 다른 계정에 들어가지 않게). */
+export const NEW_USER_DISLIKED_INGREDIENTS = "";
+
+export type SeedUserOptions = {
+  /**
+   * 설정 줄을 새로 넣을 때의 싫어하는 재료 문장. 기본은 NEW_USER_DISLIKED_INGREDIENTS(빈 칸).
+   * 심바 계정을 흉내 내는 준비물만 SEED_DISLIKED_INGREDIENTS를 넘긴다.
+   */
+  readonly dislikedIngredients?: string;
+};
+
 /** 그 사람의 기본값을 넣는다 (없는 것만). userId의 user 줄이 먼저 있어야 한다. */
 export async function seedUserDefaults(
   db: Database,
   userId: UserId,
+  options: SeedUserOptions = {},
 ): Promise<SeedResult> {
-  return db.transaction((tx) => insertSeed(tx, userId));
+  const disliked = options.dislikedIngredients ?? NEW_USER_DISLIKED_INGREDIENTS;
+  return db.transaction((tx) => insertSeed(tx, userId, disliked));
 }
 
 /**
@@ -90,12 +105,15 @@ export async function seedUserDefaults(
  * 앱·배포 코드는 쓰지 않는다.
  */
 export async function seedWithoutOwner(db: Database): Promise<SeedResult> {
-  return db.transaction((tx) => insertSeed(tx, null));
+  return db.transaction((tx) =>
+    insertSeed(tx, null, SEED_DISLIKED_INGREDIENTS),
+  );
 }
 
 async function insertSeed(
   tx: Database,
   owner: UserId | null,
+  dislikedIngredients: string,
 ): Promise<SeedResult> {
   const ownedBy = (column: AnyColumn): SQL =>
     owner === null ? isNull(column) : eq(column, owner);
@@ -212,7 +230,7 @@ async function insertSeed(
       ...(owner === null ? {} : { userId: owner }),
       ...SEED_SETTINGS,
       ...SEED_CARB_FAT_STANDARD,
-      dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+      dislikedIngredients,
     } as typeof settings.$inferInsert);
   }
 

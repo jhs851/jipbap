@@ -5,6 +5,7 @@
  * 2. 고정 계정(db/e2e/account.ts)을 로그인 라이브러리의 이메일 가입으로 만든다. 줄을 직접 넣지 않는다(비밀번호 해시).
  *    그 계정은 마이그레이션 B가 심바 계정에 하는 것처럼 승인됨·관리자·AI 켜짐·자동 담기 켜짐이다.
  * 3. 그 계정의 시드(재료 23개, 레시피 19개, 설정 기본값)를 넣는다. 레시피 id는 시드 순서대로 1~19다. 식단은 0개다.
+ *    싫어하는 재료 문장은 심바 계정처럼 SPEC 3장의 문장이다. 이 계정이 승인하는 새 사용자는 빈 칸으로 시작한다(승인 때 복사, B3-12).
  *
  * E2E용 표시가 없는 DB에서는 아무것도 지우지 않고 오류를 던진다 (db/e2e/marker.ts).
  * 비우기·가입·시드는 트랜잭션 하나다. 중간에 실패하면 초기화 전 상태로 남는다.
@@ -17,6 +18,7 @@ import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
 import type { Database } from "../database.ts";
 import * as schema from "../schema.ts";
 import { type SeedResult, seedUserDefaults } from "../seed/seed-database.ts";
+import { SEED_DISLIKED_INGREDIENTS } from "../seed/settings.ts";
 import { E2E_ACCOUNT, E2E_AUTH_BASE_URL, E2E_AUTH_SECRET } from "./account.ts";
 import { assertE2eMarker } from "./marker.ts";
 
@@ -96,7 +98,9 @@ export async function resetDatabase(db: Database): Promise<E2eResetResult> {
       .insert(schema.appState)
       .values({ id: 1, multiUserSince: new Date() });
     const userId = await signUpE2eAccount(tx);
-    const seeded = await seedUserDefaults(tx, userId);
+    const seeded = await seedUserDefaults(tx, userId, {
+      dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+    });
     return { ...seeded, userId };
   });
 }

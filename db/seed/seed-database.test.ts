@@ -1,13 +1,20 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { UserId } from "../../domain/account.ts";
 import type { MainProtein, Slot } from "../../domain/recipe.ts";
-import { ingredients, recipeIngredients, recipes } from "../schema.ts";
+import {
+  ingredients,
+  recipeIngredients,
+  recipes,
+  settings,
+} from "../schema.ts";
 import {
   createTestDatabase,
   type TestDatabase,
 } from "../testing/test-database.ts";
 import { insertApprovedUser, TEST_OWNER } from "../testing/test-owner.ts";
 import { seedDatabase, seedUserDefaults } from "./seed-database.ts";
+import { SEED_DISLIKED_INGREDIENTS } from "./settings.ts";
 
 // 메모리 DB(PGlite)에 마이그레이션을 적용하고 시드를 "두 번" 넣은 뒤 DB에서 읽어 검사한다.
 // 기대값은 SPEC 4장과 docs/tickets.md B-03, B-04의 인수 조건에서 직접 옮겨 적었다.
@@ -489,5 +496,35 @@ describe("v3 공용 시드 단계 (배포 자동화·운영 setup·pnpm db:seed,
       skipped: true,
     });
     expect(await count()).toEqual(before);
+  });
+});
+
+describe("싫어하는 재료 문장: 새 사용자는 빈 칸 (승인 때 복사, B3-12)", () => {
+  async function dislikedOf(userId: UserId): Promise<string | undefined> {
+    const [row] = await test.db
+      .select({ text: settings.dislikedIngredients })
+      .from(settings)
+      .where(eq(settings.userId, userId));
+    return row?.text;
+  }
+
+  it("options 없이 넣으면 빈 문장이다. 심바의 문장(SPEC 3장)은 들어가지 않는다", async () => {
+    const fresh = "seed-fresh-user" as UserId;
+    await insertApprovedUser(test.db, fresh);
+    await seedUserDefaults(test.db, fresh);
+
+    expect(await dislikedOf(fresh)).toBe("");
+  });
+
+  it("심바 계정을 흉내 내는 준비물은 문장을 넘겨 넣는다. 이미 줄이 있으면 다시 넣어도 바뀌지 않는다", async () => {
+    const simbaLike = "seed-simba-like" as UserId;
+    await insertApprovedUser(test.db, simbaLike);
+    await seedUserDefaults(test.db, simbaLike, {
+      dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+    });
+    expect(await dislikedOf(simbaLike)).toBe(SEED_DISLIKED_INGREDIENTS);
+
+    await seedUserDefaults(test.db, simbaLike);
+    expect(await dislikedOf(simbaLike)).toBe(SEED_DISLIKED_INGREDIENTS);
   });
 });

@@ -10,6 +10,7 @@ import {
 } from "../../../data/testing/account-rows.ts";
 import { setUpRouteTestDatabase } from "../../../data/testing/route-test-database.ts";
 import { TERMS_VERSION } from "../../../domain/account.ts";
+import { RATING_REMINDER_DEFAULTS } from "../../../domain/rating-reminder.ts";
 import {
   apiRequest,
   jsonRequest,
@@ -33,6 +34,7 @@ const temporaryPasswordRoute = await import(
   "./users/[userId]/temporary-password/route.ts"
 );
 const meRoute = await import("../me/route.ts");
+const settingsRoute = await import("../settings/route.ts");
 const regenerateRoute = await import(
   "../weeks/[weekStart]/plan/regenerate/route.ts"
 );
@@ -256,6 +258,49 @@ describe("B3-12 3·5번: 승인", () => {
       `select count(*)::int as n from recipes where user_id = '${applicant.userId}' and name like '%(심바 고침)'`,
     );
     expect(copied.rows[0]).toEqual({ n: 0 });
+  });
+
+  it("새 사용자의 설정은 코드의 기본값이고 싫어하는 재료는 빈 칸이다. 관리자(다른 계정)의 설정은 하나도 들어가지 않는다", async () => {
+    // 관리자의 설정을 모든 칸에서 기본값과 다르게 둔다. 싫어하는 재료는 심바의 문장(SPEC 3장) 그대로다
+    await test.db.execute(
+      `update settings set daily_kcal = 2222, daily_protein_g = 123, cheat_weekday = 'wed', cheat_slot = 'dinner',
+         daily_carb_g = 222, daily_fat_g = 77, lunch_rating_reminder_enabled = false, lunch_rating_reminder_time = '13:30',
+         dinner_rating_reminder_enabled = false, dinner_rating_reminder_time = '20:30'
+       where user_id = '${test.userId}'`,
+    );
+    const adminBefore = await (
+      await settingsRoute.GET(apiRequest("GET", "/api/settings"))
+    ).json();
+    expect(adminBefore.view.dislikedIngredients).toBe(
+      SEED_DISLIKED_INGREDIENTS,
+    );
+
+    const applicant = await test.signUpApplicant("fresh@example.com");
+    await approve(applicant.userId);
+
+    const response = await settingsRoute.GET(
+      apiRequest("GET", "/api/settings", { cookie: applicant.cookie }),
+    );
+    expect(await response.json()).toEqual({
+      ok: true,
+      view: {
+        // 코드의 기본값 (db/seed/settings.ts. app/에서는 db/를 import하지 않아 값으로 적는다)
+        dailyKcal: 1800,
+        dailyProteinG: 165,
+        cheatWeekday: "sun",
+        cheatSlot: "lunch",
+        dailyCarbG: 150,
+        dailyFatG: 50,
+        dislikedIngredients: "",
+        ratingReminders: RATING_REMINDER_DEFAULTS,
+      },
+    });
+    // 관리자의 설정은 그대로다
+    expect(
+      await (
+        await settingsRoute.GET(apiRequest("GET", "/api/settings"))
+      ).json(),
+    ).toEqual(adminBefore);
   });
 
   it("승인된 사람으로 새로 짜기가 실패 없이 된다", async () => {

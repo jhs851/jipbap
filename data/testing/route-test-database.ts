@@ -29,6 +29,7 @@ import {
   weeklyPlans,
 } from "../../db/schema.ts";
 import { seedUserDefaults } from "../../db/seed/seed-database.ts";
+import { SEED_DISLIKED_INGREDIENTS } from "../../db/seed/settings.ts";
 import {
   type DaySpec,
   insertWeekPlan,
@@ -159,7 +160,9 @@ async function resetToSeed(
   // 다른 계정(섞임 검사의 Y)은 지운다. 그 사람의 줄도 함께 지워진다(on delete cascade)
   await db.delete(authUsers).where(ne(authUsers.id, owner));
   // 마이그레이션 B 뒤처럼 시드를 그 계정의 것으로 넣고 전환 뒤 모드로 둔다 (B3-09·B3-11)
-  await seedUserDefaults(db, owner);
+  await seedUserDefaults(db, owner, {
+    dislikedIngredients: SEED_DISLIKED_INGREDIENTS,
+  });
   await db.update(appState).set({ multiUserSince: new Date() });
 }
 

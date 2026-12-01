@@ -45,10 +45,10 @@ async function dislikedText(): Promise<string | undefined> {
 }
 
 describe("마이그레이션 0002: 싫어하는 재료 문장", () => {
-  it("빈 DB에 마이그레이션을 전부 적용한 뒤 시드를 넣으면 SPEC 3장의 문장이 들어간다 (운영용 프로젝트를 새로 만들 때의 순서)", async () => {
+  it("빈 DB에 마이그레이션을 전부 적용한 뒤 새 사용자 시드를 넣으면 빈 문장이다 (0002의 3번 문은 적용 때 한 번만 돈다, 승인 때 복사 B3-12)", async () => {
     await seedUserDefaults(test.db, TEST_OWNER);
 
-    expect(await dislikedText()).toBe(SEED_DISLIKED_INGREDIENTS);
+    expect(await dislikedText()).toBe("");
   });
 
   it("이미 설정 줄이 있는 DB(개발용·운영용과 같은 상태)에 적용하면 빈 문장이 SPEC 3장의 문장이 된다", async () => {
