@@ -108,7 +108,6 @@ describe("wakeDatabase", () => {
     expect(await publicTables()).toEqual(before);
     expect(before).toEqual([
       "account",
-      "ai_unlock_failures",
       "ai_usage",
       "app_state",
       "consent_records",

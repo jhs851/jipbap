@@ -48,7 +48,6 @@ const V2_TABLES = [
   "remembered_meals",
   "ingredient_coupang_products",
   "recipe_idempotency_keys",
-  "ai_unlock_failures",
 ] as const;
 
 /** A가 user_id를 더하는 표 (설계 2장의 "user_id 직접"). */
@@ -102,7 +101,6 @@ beforeAll(async () => {
     `insert into remembered_meals (user_id, date, slot, week_start, kind) values ('test-owner', '2026-12-08', 'dinner', '2026-12-07', 'eat_out')`,
     `insert into ingredient_coupang_products (ingredient_id, url) select id, 'https://www.coupang.com/vp/products/1' from ingredients limit 1`,
     `insert into recipe_idempotency_keys (key, recipe_id, user_id) select 'key-1', id, user_id from recipes limit 1`,
-    `insert into ai_unlock_failures (failed_at) values (now())`,
   ]) {
     await full.client.query(statement);
   }

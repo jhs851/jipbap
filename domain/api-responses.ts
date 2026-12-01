@@ -314,7 +314,7 @@ export type ClearMealRatingResponse =
   | UnexpectedFailure;
 
 /**
- * `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). 틀린 코드는 200 wrong_code, 서버에 코드가 없으면 200 not_configured,
+ * `POST /api/ai-lock/unlock` 잠금 풀기 (B2-16, 9.1). **주소는 B3-13에서 지웠다.** 앱의 잠금 코드를 걷어낼 때 이 타입도 지운다. 틀린 코드는 200 wrong_code, 서버에 코드가 없으면 200 not_configured,
  * 시도 제한은 429 too_many_attempts.
  */
 export type UnlockAiResponse =
@@ -326,7 +326,7 @@ export type UnlockAiResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `GET /api/ai-lock/status` (B2-16, 9.1). Authorization: Bearer <unlockKey>를 보낸다. */
+/** `GET /api/ai-lock/status` (B2-16, 9.1). **주소는 B3-13에서 지웠다.** 앱의 잠금 코드를 걷어낼 때 이 타입도 지운다. */
 export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
 
 /**

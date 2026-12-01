@@ -18,7 +18,6 @@
 import { eq, ne } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
-  aiUnlockFailures,
   appState,
   authUsers,
   consentRecords,
@@ -137,7 +136,6 @@ async function resetToSeed(
   db: TestDatabase["db"],
   owner: UserId,
 ): Promise<void> {
-  await db.delete(aiUnlockFailures);
   await db.delete(rememberedMeals);
   await db.delete(weeklyPlans);
   await db.delete(recipes);

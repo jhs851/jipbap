@@ -488,15 +488,6 @@ export const rememberedMeals = pgTable(
   ],
 ).enableRLS();
 
-/**
- * AI 잠금 풀기의 틀린 시도 기록 (B2-16 7번, docs/api-v2.md 9.3). 10분 동안 10번 틀리면 그 뒤 잠금 풀기를 멈춘다.
- * 받은 코드는 남기지 않는다. 시각만 남기고, 10분이 지난 줄은 다음 시도 때 지운다.
- */
-export const aiUnlockFailures = pgTable("ai_unlock_failures", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  failedAt: timestamp("failed_at", { withTimezone: true }).notNull(),
-}).enableRLS();
-
 /*
  * v3 계정 (B3-01, docs/v3-auth-design.md). 로그인 라이브러리 Better Auth 1.7의 표 넷과 요청 한도 표.
  * 칸 이름·형식은 라이브러리가 기대하는 모양 그대로다 (getAuthTables로 확인, id는 라이브러리가 만드는 글자).

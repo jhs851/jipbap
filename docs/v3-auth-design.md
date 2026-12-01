@@ -324,13 +324,14 @@ designer 요청은 "앱 먼저, 서버 나중"이다. 다만 지금 서버는 **
 - **구현 (B3-13)**: 두 동의 모두 "받는 버전 목록 + 보낸 버전 저장"이다.
   - 가입 동의: `domain/account.ts`의 `TERMS_VERSIONS`(받는 목록)와 `TERMS_VERSION`(가장 새 버전). `checkApplication`이 목록 안인지 보고, 이메일 신청 훅·`POST /api/me/application`이 보낸 버전을 그대로 저장한다.
   - AI 동의: `domain/ai-consent.ts`의 `AI_CONSENT_VERSIONS`(받는 목록·유효한 동의)와 `AI_CONSENT_VERSION`(`/api/me`가 알려 주는 지금 문구 버전). 1단계에서는 목록에 새 버전을 더하고 `AI_CONSENT_VERSION`은 옛 버전에 둔다. 2단계(새 앱이 나감) 뒤 `AI_CONSENT_VERSION`을 새 버전으로, 3단계에서 목록에서 옛 버전을 뺀다. 옛 버전 동의자는 3단계부터 다시 동의한다.
+  - **`/api/me`의 `aiConsent.version`이 새 버전으로 바뀌는 때: 2단계가 끝난 뒤(새 앱이 나간 뒤) 서버 배포 한 번**이다. 1단계와 2단계 동안에는 옛 버전이 온다. 그래서 2단계 직후 잠깐은 새 앱(새 버전)이 서버보다 앞선다. 앱의 "버전이 다르면 업데이트 경고창" 규칙은 **앱 버전이 서버 버전보다 옛것일 때만** 경고창이고, 앱이 더 새것이면 그대로 동의 시트를 띄워 자기 버전을 보낸다(서버는 1단계부터 받는다). 버전 값은 날짜 글자(`YYYY-MM-DD`)라 글자 비교로 앞뒤를 정한다.
   - 앱은 동의할 때 `/api/me`의 값이 아니라 **자기가 보여 준 문구의 버전**을 보낸다. 1단계 동안 옛 앱이 `/api/me`를 따라 새 버전을 보내는 일을 막기 위해서다(design-v3 03 52행과 다름, fe·designer에 알림).
 
 ## 8. 거절 사유 코드와 옛 코드
 
 새 코드·HTTP 상태·새 주소는 `docs/api-v3.md`에 있다. 옛 코드는 이렇게 한다.
 - `ai_locked`(403): **B3-13에서 없앤다.** AI 잠금 대신 `ai_disabled`·`ai_consent_required`를 쓴다.
-- 잠금 풀기 주소(`/api/ai-lock/unlock`, `/api/ai-lock/status`): B3-13에서 지운다. 옛 빌드가 부르면 없는 주소의 404 JSON이다(서버 오류가 아님, B3-13 5번). 옛 빌드는 이미 B 뒤에 401이다.
+- 잠금 풀기 주소(`/api/ai-lock/unlock`, `/api/ai-lock/status`): B3-13에서 지웠다(표는 `0025_drop_ai_unlock_failures`). 옛 빌드가 부르면 없는 주소의 404 JSON이다(서버 오류가 아님, B3-13 5번). 옛 빌드는 이미 B 뒤에 401이다.
 - `too_many_attempts`(429): **남긴다.** 이제 로그인·신청·연결 코드의 요청 한도(B3-16)에 같은 이름을 쓴다. 앱의 기존 문구를 그대로 쓸 수 있다.
 
 ## 9. 인수 조건 대조

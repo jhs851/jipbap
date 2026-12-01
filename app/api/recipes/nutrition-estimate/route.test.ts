@@ -112,9 +112,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
     });
   });
 
-  it("6번: AI 잠금과 상관없이 부를 수 있다 (코드가 설정돼 있어도 값 없이 된다)", async () => {
-    vi.stubEnv("AI_LOCK_CODE", "test-code-abcdefghijklmnopqrstuvwx");
-
+  it("6번: AI 입구와 상관없이 부를 수 있다 (AI가 꺼진 사용자도 된다)", async () => {
     expect((await estimate([])).status).toBe(200);
   });
 

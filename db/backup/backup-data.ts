@@ -21,7 +21,6 @@ export const BACKUP_FORMAT = 1;
 
 /**
  * 백업·복원하는 표. 넣는 순서(참조되는 표가 먼저)다. db/schema.ts의 표가 늘면 여기에도 더한다 (테스트가 알린다).
- * ai_unlock_failures(AI 잠금 틀린 시도 기록)도 넣는다: 복원 뒤에도 10분 제한이 이어지게.
  * v3 계정 표(B3-01)도 모두 넣는다: 계정·로그인 수단(비밀번호 해시)은 데이터이고, 세션을 넣어 복원 뒤에도 로그인이 이어지게 한다.
  * 백업은 암호화해 둔다 (운영 자동화 설계). user가 다른 계정 표보다 먼저다.
  * app_state(전환 전/뒤 모드, B3-02)도 넣는다: 복원 뒤에도 모드가 그대로다.
@@ -47,7 +46,6 @@ export const BACKUP_TABLES = [
   "remembered_meals",
   "ingredient_coupang_products",
   "recipe_idempotency_keys",
-  "ai_unlock_failures",
   "app_state",
 ] as const;
 

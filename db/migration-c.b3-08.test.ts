@@ -29,7 +29,6 @@ const ALL_V2 = [
   "shopping_checks",
   "meal_ratings",
   "ingredient_coupang_products",
-  "ai_unlock_failures",
 ] as const;
 const DAY = [
   "제육볶음 + 밥",

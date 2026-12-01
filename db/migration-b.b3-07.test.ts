@@ -29,7 +29,6 @@ const V2_TABLES = [
   "shopping_checks",
   "meal_ratings",
   "ingredient_coupang_products",
-  "ai_unlock_failures",
 ] as const;
 
 type Prepared = Awaited<ReturnType<typeof createDatabaseMigratedUntil>>;

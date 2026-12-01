@@ -14,10 +14,12 @@ import {
  * 여기 없는 파일이나 종류가 나오면 아래 테스트가 실패한다. 새 항목은 그 마이그레이션 커밋에서 더한다(이 폴더는 deny라 심바 허락 필요).
  * - 0021 (B3-11): settings 키를 user_id로(id 칸 지움), remembered_meals·recipe_idempotency_keys 기본 키에 user_id → SET NOT NULL, DROP COLUMN
  * - 0022 (B3-08 C): 사용자별 표 여섯의 user_id not null (빈칸이 있으면 실패) → SET NOT NULL
+ * - 0025 (B3-13): AI 잠금 실패 기록 표(ai_unlock_failures)를 지움 → DROP TABLE (2026-12-01 심바 허락)
  */
 const REVIEWED_DESTRUCTIVE: Readonly<Record<string, readonly string[]>> = {
   "0021_owner_keys.sql": ["SET NOT NULL", "DROP COLUMN"],
   "0022_multi_user_c.sql": ["SET NOT NULL"],
+  "0025_drop_ai_unlock_failures.sql": ["DROP TABLE"],
 };
 
 const kinds = (sql: string) =>

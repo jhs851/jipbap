@@ -98,7 +98,7 @@
 - `GET /api/me`의 `pendingApplicants`는 관리자에게만 있고, 다른 계정에는 칸이 없다 (B3-12 구현됨).
 - AI 사용량 (B3-14 구현됨): 대화 입력·레시피 초안·일요일 판정의 Claude 호출마다 `ai_usage`에 한 줄(`data/ai-usage.ts`의 `recordAiUsage`). 기록이 실패해도 요청은 실패하지 않는다. 앱 안의 전체 월 비용 경보는 두지 않는다(심바 결정, Console 알림 사용, README 9-5).
 - 내보내기 주소는 없다(Q-T3-2 C). 심바는 AI·자동 담기를 끄는 것으로 대신한다.
-- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지운다.
+- v2 잠금 주소(`/api/ai-lock/*`)는 B3-13에서 지웠다. 옛 빌드가 부르면 없는 주소의 404 `unknown_endpoint`다(B 뒤라 다른 주소는 어차피 401). `ai_unlock_failures` 표는 `0025`가 지운다. 타입 `domain/ai-lock.ts`·`ai_locked`는 앱의 잠금 코드를 걷어낸 뒤 지운다.
 
 ### 3.3 예
 

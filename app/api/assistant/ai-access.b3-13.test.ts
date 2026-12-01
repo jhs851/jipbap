@@ -117,8 +117,7 @@ describe("B3-13 1번: 심바가 켜고, 사용자가 동의하면 AI가 되고, 
     expect(askModel).toHaveBeenCalledTimes(1);
   });
 
-  it("AI 잠금 코드 환경 변수가 없어도(잠금 풀기 값 없이) AI가 켜진 사용자는 AI를 쓴다 (5번)", async () => {
-    vi.stubEnv("AI_LOCK_CODE", undefined);
+  it("AI 잠금 코드·잠금 풀기 값 없이 AI가 켜지고 동의한 사용자는 AI를 쓴다 (5번)", async () => {
     await test.enableAi();
     const response = await ask();
     expect(response.status).toBe(200);
