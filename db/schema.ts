@@ -628,6 +628,32 @@ export const authRateLimits = pgTable("rate_limit", {
 }).enableRLS();
 
 /**
+ * AI 첫 사용 동의 기록 (v3 B3-13·14, docs/v3-auth-design.md 2장·7.1). 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력).
+ * - version: 앱이 보낸(앱이 보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts.
+ * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts).
+ * - 가입 동의는 user 칸에 둔다(설계 1.2 B3-03). 그래서 kind는 지금 'ai' 하나다.
+ */
+export const consentRecords = pgTable(
+  "consent_records",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["ai"] }).notNull(),
+    version: text("version").notNull(),
+    agreedAt: timestamp("agreed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("consent_records_user_id_idx").on(table.userId, table.kind),
+    check("consent_records_kind_check", isOneOf(table.kind, ["ai"])),
+  ],
+).enableRLS();
+
+/**
  * 서버 전체의 상태 한 줄 (B3-02, docs/v3-auth-design.md 4장).
  * multi_user_since가 비었으면 "전환 전 모드"다: 세션 없는 앱용 API 요청을 v2처럼 받는다(옛 TestFlight 빌드).
  * 마이그레이션 B가 채우고 한 번 채우면 되돌리지 않는다. 그 뒤로는 세션 없는 요청을 거절한다.

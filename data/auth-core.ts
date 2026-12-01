@@ -26,7 +26,7 @@ import {
 import {
   checkApplication,
   normalizeEmail,
-  TERMS_VERSION,
+  TERMS_VERSIONS,
 } from "../domain/account.ts";
 
 const DAY_SECONDS = 60 * 60 * 24;
@@ -216,6 +216,18 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
           // Apple·Google로 처음 들어온 계정은 기본값 그대로 신청서 전(incomplete)이다.
           before: async (user, ctx) => {
             if (ctx?.path !== "/sign-up/email") return;
+            // 앱이 보낸(보여 준) 가입 동의 버전을 그대로 저장한다 (설계 7.1). 위 hooks.before가 받는 버전인지 이미 검사했다
+            const termsVersion = (ctx.body as { termsVersion?: unknown })
+              .termsVersion;
+            if (
+              typeof termsVersion !== "string" ||
+              !TERMS_VERSIONS.includes(termsVersion)
+            ) {
+              throw new APIError("BAD_REQUEST", {
+                code: "APPLICATION_INVALID",
+                message: "신청서 항목이 맞지 않습니다",
+              });
+            }
             const now = new Date();
             return {
               data: {
@@ -223,7 +235,7 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
                 status: "pending",
                 appliedAt: now,
                 age14ConfirmedAt: now,
-                termsAgreedVersion: TERMS_VERSION,
+                termsAgreedVersion: termsVersion,
                 termsAgreedAt: now,
               },
             };
@@ -276,7 +288,7 @@ export function createAuth({ db, secret, baseURL, social = {} }: AuthOptions) {
           return { context: { body: { ...body, email } } };
         }
         // 이메일 신청: 신청서(이름, 만 14세, 가입 동의)가 맞지 않으면 계정을 만들지 않는다 (B3-03 2번).
-        // 신청서의 시각·버전은 위 databaseHooks가 서버 값으로 채운다. 본문의 age14·termsVersion은 라이브러리가 쓰지 않는다.
+        // 신청서의 시각은 위 databaseHooks가 서버 값으로, 버전은 본문의 termsVersion 그대로 채운다. 본문의 age14는 라이브러리가 쓰지 않는다.
         const application = checkApplication({
           name: body.name,
           age14: body.age14,

@@ -67,7 +67,9 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unsupported_media_type: 쓰기 요청인데 Content-Type이 application/json이 아님
  * - payload_too_large: 본문이 16 KB를 넘음
  * - unknown_endpoint: API 문서에 없는 주소
- * - ai_locked: AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (403, B2-16 2번)
+ * - ai_locked: v2 AI 잠금 (403, B2-16 2번). **B3-13부터 서버는 보내지 않는다.** 앱의 잠금 코드(mobile/src/ai-lock)를 걷어낼 때 함께 지운다
+ * - ai_disabled: AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 (403, B3-13)
+ * - ai_consent_required: AI가 켜졌지만 지금 유효한 AI 첫 사용 동의가 없음 (403, B3-13)
  * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
@@ -87,6 +89,8 @@ export const API_LAYER_REJECTION_REASONS = [
   "application_incomplete",
   "pending_approval",
   "not_admin",
+  "ai_disabled",
+  "ai_consent_required",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -332,6 +336,7 @@ export type AiLockStatusResponse = AiLockStatus | UnexpectedFailure;
 export type AssistantProposalResponse =
   | CreateAssistantProposalResult
   | (ApiLayerRejection & { reason: "ai_locked" })
+  | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
 
@@ -342,11 +347,26 @@ export type AssistantProposalResponse =
 export type ApplyAssistantProposalResponse =
   | Exclude<ApplyAssistantActionsResult, { reason: "invalid_input" }>
   | (ApiLayerRejection & { reason: "ai_locked" })
+  | AiAccessRejection
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). */
+/** AI를 부르는 API(T1, B2-17 이후)가 잠금을 풀지 않은 요청에 돌려주는 본문 (403). B3-13부터 서버는 보내지 않는다. */
 export type AiLockedRejection = ApiLayerRejection & { reason: "ai_locked" };
+
+/** AI를 부르는 API의 AI 입구 거절 (403, B3-13): AI 꺼짐, AI 동의 없음. */
+export type AiAccessRejection = ApiLayerRejection & {
+  reason: "ai_disabled" | "ai_consent_required";
+};
+
+/** `POST /api/me/ai-consent` (B3-13). 받는 버전이 아니면 400 invalid_input. */
+export type AgreeToAiConsentResponse =
+  | { ok: true }
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/me/ai-consent` (B3-13). */
+export type WithdrawAiConsentResponse = { ok: true } | UnexpectedFailure;
 
 /** `POST /api/recipes/nutrition-estimate` 재료로 계산 (B2-27, 5.3). */
 export type EstimateRecipeNutritionResponse =
@@ -385,7 +405,7 @@ export type LoginProvider = "email" | "apple" | "google";
 
 /**
  * `GET /api/me`의 내 상태 (v3 B3-03 5번, docs/api-v3.md 3.2). 세션만 있으면 상태와 상관없이 온다.
- * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더한다.
+ * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더했다.
  */
 export type MeView = {
   name: string;
@@ -394,6 +414,11 @@ export type MeView = {
   status: AccountStatus;
   role: "user" | "admin";
   aiEnabled: boolean;
+  /**
+   * AI 첫 사용 동의 (B3-13). required: 지금 유효한 동의가 없음(처음·거둠·문구가 바뀜). AI 켜짐과 따로 온다.
+   * version: 지금 서버가 보여 줄 문구 버전. 앱은 동의할 때 **자기가 보여 준 문구의 버전**을 보낸다(설계 7.1).
+   */
+  aiConsent: { required: boolean; version: string };
   autoCartEnabled: boolean;
   mustChangePassword: boolean;
   /** 승인 대기 신청 수. 관리자(심바)에게만 온다 (B3-12 7번, 265행 ③). 다른 계정은 칸이 없다. */

@@ -14,7 +14,6 @@ import { authAccounts, authUsers } from "../db/schema.ts";
 import {
   type AccountStatus,
   checkApplication,
-  TERMS_VERSION,
   type UserId,
 } from "../domain/account.ts";
 import type {
@@ -23,6 +22,7 @@ import type {
   SubmitApplicationResult,
 } from "../domain/api-responses.ts";
 import { countPendingApplicants } from "./admin.ts";
+import { getAiConsentView } from "./ai-consent.ts";
 
 /** 라이브러리의 로그인 수단 이름 → 앱에 보이는 이름. */
 const PROVIDERS: Record<string, LoginProvider> = {
@@ -61,6 +61,7 @@ export async function getMe(
     status: user.status as AccountStatus,
     role: isAdmin ? "admin" : "user",
     aiEnabled: user.aiEnabled,
+    aiConsent: await getAiConsentView(userId, db),
     autoCartEnabled: user.autoCartEnabled,
     mustChangePassword: user.mustChangePassword,
     // 대기 신청 수는 관리자에게만 (B3-12 7번)
@@ -89,7 +90,7 @@ export async function submitApplication(
       status: "pending",
       appliedAt: now,
       age14ConfirmedAt: now,
-      termsAgreedVersion: TERMS_VERSION,
+      termsAgreedVersion: application.termsVersion,
       termsAgreedAt: now,
       updatedAt: now,
     })

@@ -13,6 +13,7 @@ import { eq, getTableName, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { createAuth } from "../../data/auth-core.ts";
 import { TERMS_VERSION, type UserId } from "../../domain/account.ts";
+import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
 import type { Database } from "../database.ts";
 import * as schema from "../schema.ts";
 import { type SeedResult, seedUserDefaults } from "../seed/seed-database.ts";
@@ -69,6 +70,10 @@ async function signUpE2eAccount(tx: Database): Promise<UserId> {
     .where(eq(schema.authUsers.email, E2E_ACCOUNT.email))
     .returning({ id: schema.authUsers.id });
   if (user === undefined) throw new Error("E2E 계정을 찾지 못했습니다");
+  // AI 첫 사용 동의 (B3-13): 앱 E2E 흐름이 동의 화면 없이 AI 대화를 쓰도록 지금 문구 버전에 동의해 둔다
+  await tx
+    .insert(schema.consentRecords)
+    .values({ userId: user.id, kind: "ai", version: AI_CONSENT_VERSION });
   // 가입 응답이 만든 세션은 쓰지 않는다. 앱은 로그인으로 새 세션을 받는다.
   await tx
     .delete(schema.authSessions)

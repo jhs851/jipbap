@@ -21,6 +21,7 @@ import {
   aiUnlockFailures,
   appState,
   authUsers,
+  consentRecords,
   ingredients,
   recipes,
   rememberedMeals,
@@ -39,6 +40,7 @@ import {
 } from "../../db/testing/test-database.ts";
 import { copyRecipesToUser } from "../../db/testing/test-owner.ts";
 import { TERMS_VERSION, type UserId } from "../../domain/account.ts";
+import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
 import { RATING_REMINDER_DEFAULTS } from "../../domain/rating-reminder.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
@@ -141,6 +143,12 @@ async function resetToSeed(
   await db.delete(recipes);
   await db.delete(ingredients);
   await db.delete(settings);
+  // AI는 꺼짐·동의 없음에서 시작한다 (새로 승인된 사용자와 같다, B3-13). AI 주소 테스트는 enableAi로 켠다
+  await db.delete(consentRecords);
+  await db
+    .update(authUsers)
+    .set({ aiEnabled: false, role: null })
+    .where(eq(authUsers.id, owner));
   // 다른 계정(섞임 검사의 Y)은 지운다. 그 사람의 줄도 함께 지워진다(on delete cascade)
   await db.delete(authUsers).where(ne(authUsers.id, owner));
   // 마이그레이션 B 뒤처럼 시드를 그 계정의 것으로 넣고 전환 뒤 모드로 둔다 (B3-09·B3-11)
@@ -155,6 +163,8 @@ export type RouteTestDatabase = {
   readonly userId: UserId;
   /** 승인된 계정을 하나 더 만든다 (두 사용자 섞임 검사). 데이터는 없다. 요청에 그 cookie를 넘기면 그 사람으로 부른다. */
   signUpApprovedUser(email: string): Promise<RouteTestUser>;
+  /** 그 계정(기본 test.userId)의 AI를 켜고 지금 문구 버전에 동의해 둔다 (AI 주소 테스트, B3-13). */
+  enableAi(userId?: UserId): Promise<void>;
   /** 이메일로 신청만 한 계정(승인 대기)을 만든다 (승인 API 검사, B3-12). */
   signUpApplicant(email: string): Promise<RouteTestUser>;
   /**
@@ -228,6 +238,16 @@ export function setUpRouteTestDatabase(options: {
     signUpApprovedUser: (email) => {
       stubAuthEnv();
       return signUpApproved(current().db, email);
+    },
+    enableAi: async (userId) => {
+      const target = userId ?? currentOwner().userId;
+      await current()
+        .db.update(authUsers)
+        .set({ aiEnabled: true })
+        .where(eq(authUsers.id, target));
+      await current()
+        .db.insert(consentRecords)
+        .values({ userId: target, kind: "ai", version: AI_CONSENT_VERSION });
     },
     signUpApplicant: (email) => {
       stubAuthEnv();

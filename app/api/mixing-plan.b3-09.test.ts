@@ -494,20 +494,18 @@ describe("B3-09: 주 경계와 일요일 초안도 사용자마다다", () => {
     ).toEqual(xBefore);
   });
 
-  it("B3-17 1~3번: 일요일 예약 작업의 사용자는 승인된 사용자 전원(만든 순서)이고, AI 판정은 AI 켜짐·동의(지금은 관리자)일 때만이다", async () => {
-    // X(관리자 아님, AI 꺼짐), Y(AI 꺼짐): 둘 다 초안은 만들고 판정은 없다
+  it("B3-17 1~3번: 일요일 예약 작업의 사용자는 승인된 사용자 전원(만든 순서)이고, AI 판정은 AI 켜짐·동의일 때만이다 (B3-13부터 동의는 consent_records)", async () => {
+    // X(AI 꺼짐), Y(AI 꺼짐): 둘 다 초안은 만들고 판정은 없다
     expect(await findSundayDraftUsers(test.db)).toEqual([
       { userId: test.userId, aiJudgeAllowed: false },
       { userId: y.userId, aiJudgeAllowed: false },
     ]);
-    // Y가 AI 켜짐이어도 동의 전(관리자가 아님)이면 판정하지 않는다
+    // Y가 AI 켜짐이어도 동의 전이면 판정하지 않는다 (관리자여도 마찬가지)
     await test.db.execute(
-      `update "user" set ai_enabled = true where id = '${y.userId}'`,
+      `update "user" set ai_enabled = true, role = 'admin' where id = '${y.userId}'`,
     );
-    // X가 관리자·AI 켜짐이면(심바 계정) 판정한다
-    await test.db.execute(
-      `update "user" set role = 'admin', ai_enabled = true where id = '${test.userId}'`,
-    );
+    // X가 AI 켜짐·동의면 판정한다
+    await test.enableAi();
     // 신청자는 빠진다
     await test.db.execute(
       `insert into "user" (id, name, email, status, applied_at, age14_confirmed_at, terms_agreed_version, terms_agreed_at)

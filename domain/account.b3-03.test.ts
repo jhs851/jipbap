@@ -3,6 +3,7 @@ import {
   APPLICANT_NAME_MAX,
   checkApplication,
   TERMS_VERSION,
+  TERMS_VERSIONS,
 } from "./account.ts";
 
 // B3-03 2번 신청서 검사의 경계 (이름 1~30자, 앞뒤 공백 제외, 글자 수는 코드 포인트).
@@ -29,7 +30,17 @@ describe("checkApplication", () => {
     expect(checkApplication({ name: "  김심바 ", ...OK })).toEqual({
       ok: true,
       name: "김심바",
+      termsVersion: TERMS_VERSION,
     });
+  });
+
+  it("받는 가입 동의 버전은 모두 받고, 보낸 버전을 그대로 돌려준다 (설계 7.1, 저장용)", () => {
+    expect(TERMS_VERSIONS).toContain(TERMS_VERSION);
+    for (const termsVersion of TERMS_VERSIONS) {
+      expect(
+        checkApplication({ name: "이름", age14: true, termsVersion }),
+      ).toEqual({ ok: true, name: "이름", termsVersion });
+    }
   });
 
   it.each([

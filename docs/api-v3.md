@@ -55,7 +55,7 @@
 | `pairing_code_invalid` | 400 | 확장 연결 코드가 없음·만료(10분)·이미 씀 | "앱에서 새 코드를 받으세요" |
 | `provider_unavailable` | 503 | 서버에 Apple·Google 키 설정이 없음(그 수단만 실패) | 다른 수단 안내 |
 
-없애는 코드: `ai_locked`(B3-13). 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
+없애는 코드: `ai_locked`(B3-13). **B3-13 구현 뒤 서버는 보내지 않는다.** AI 주소(대화 입력·할 일 적용)는 `ai_disabled`·`ai_consent_required`다. 타입(`domain/api-responses.ts`)의 `ai_locked`는 앱의 잠금 코드(`mobile/src/ai-lock`)를 걷어낼 때 함께 지운다. 남기는 코드: `too_many_attempts`(위). v2의 데이터 거절 코드(`invalid_input`, `not_found` 등)는 그대로다.
 
 검사 순서는 `docs/v3-auth-design.md` 1.7이다: 로그인 → 비밀번호 바꾸기 → 신청서 → 승인 대기 → 관리자 → AI. 앞에서 걸린 코드 하나만 온다.
 
@@ -79,10 +79,10 @@
 
 | 주소 | 세션·상태 | 본문 → 결과 |
 |---|---|---|
-| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **B3-03 구현**: `aiConsent`(B3-13)와 `pendingApplicants`(B3-12) 밖의 칸이 온다. 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
+| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **구현됨** (B3-03·12·13). `aiConsent.required`는 지금 유효한 동의가 없음(AI 켜짐과 따로 옴), `aiConsent.version`은 지금 서버가 보여 줄 문구 버전이다. 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
 | `POST /api/me/application` | 세션만(상태 무관) | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 400 `application_invalid`. 이미 낸 사람(대기·승인)은 200 `{ ok: false, reason: "already_applied" }`이고 아무것도 바꾸지 않는다 (B3-03, 구현됨) |
-| `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. 지금 버전이 아니면 400 `invalid_input` |
-| `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`) |
+| `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. `version`은 **앱이 보여 준 문구의 버전**(설계 7.1). 받는 버전(`domain/ai-consent.ts`의 `AI_CONSENT_VERSIONS`)이 아니면 400 `invalid_input`. 같은 버전의 유효한 동의가 있으면 줄을 더하지 않는다. AI 켜짐과 상관없이 받는다 (B3-13, 구현됨) |
+| `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`. 기록은 지우지 않고 거둔 시각을 적는다. 다시 동의할 수 있다) (B3-13, 구현됨) |
 | `GET /api/admin/applicants` | 관리자 | → `{ ok: true, view: [{ userId, name, email, provider, appliedAt }] }`. 승인 대기만, 신청 시각 순. `provider`는 처음 붙은 로그인 수단 (B3-12, 구현됨) |
 | `POST /api/admin/applicants/{userId}/approve` | 관리자 | `{}` → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사와 상태 변경(승인됨·AI 꺼짐·자동 담기 꺼짐)이 한 트랜잭션(사용자 줄 `for update`). 이미 승인됐으면 아무것도 안 하고 `{ ok: true }`. 없는 id·신청서 전은 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 소셜 토큰 취소는 B3-15의 함수가 생기면 붙인다(지금은 자리만) |
@@ -157,7 +157,7 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 - **설정**: `getSettings(userId, db?)`, `getSettingsView(userId, db?)`, `saveSettings(userId, input, db?)` 등. 그 사람의 설정 줄이 없으면 던진다(500). 승인된 계정은 승인 때 기본값 한 줄을 받는다(B3-12). 그 전에는 테스트 준비물이 넣는다(`copyRecipesTo`, `insertDefaultSettings`).
 - **시드**: `db/seed/seed-database.ts`의 `seedUserDefaults(db, userId)`가 그 사람의 재료·레시피·설정을 넣는다(없는 것만). 공용 시드 단계 `seedDatabase(db)`는 주인 없는 줄을 넣지 않고 늘 "건너뜀"이다(설계 2장 시드 줄).
 - **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, userLockKeyOf(user_id))`다(FNV-1a 32비트, `data/week-store.ts`). 레시피 쓰기도 `(7002, userLockKeyOf(user_id))`로 사람마다다. 다른 사람의 쓰기는 기다리지 않는다.
-- **일요일 초안 예약 작업** (B3-17): `findSundayDraftUsers()`는 승인된 사용자 전원 `{ userId, aiJudgeAllowed }[]`다. 사람마다 `createSundayDraft`를 부르고, AI 판정기는 키가 있고 `aiJudgeAllowed`(AI 켜짐 + `hasCurrentAiConsent`, B3-13 전에는 관리자만)일 때만 넘긴다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 몇 명까지 되는지 어림은 설계 4.1.
+- **일요일 초안 예약 작업** (B3-17): `findSundayDraftUsers()`는 승인된 사용자 전원 `{ userId, aiJudgeAllowed }[]`다. 사람마다 `createSundayDraft`를 부르고, AI 판정기는 키가 있고 `aiJudgeAllowed`(AI 켜짐 + `hasCurrentAiConsent`, B3-13부터 `consent_records`의 유효한 동의)일 때만 넘긴다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 몇 명까지 되는지 어림은 설계 4.1.
 - **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료·설정 읽기·쓰기(문맥의 레시피 목록·상시 재고·설정, 읽기 도구, 만드는 법 답, 설정 줄, 레시피 초안의 기존 재료·같은 이름 레시피·싫어하는 재료)는 그 사람의 것만 쓴다.
 - **테스트 준비물**: `createSeededDatabase()`는 시드를 `TEST_OWNER`(db/testing/test-owner.ts)의 것으로 채우고 전환 뒤 모드로 둔다. 앱용 API 테스트(`setUpRouteTestDatabase`)는 로그인 라이브러리로 승인된 계정을 만들고(`test.userId`) 그 세션 쿠키를 `apiRequest`·`jsonRequest`가 저절로 싣는다. `new Request`를 직접 만드는 테스트는 머리글을 `withTestSession(...)`으로 감싼다. 둘째 계정은 `test.signUpApprovedUser(email)`, 그 사람의 레시피는 `test.copyRecipesTo(userId, " (Y)")`.
 

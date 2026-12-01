@@ -23,6 +23,7 @@ const TABLES = [
   "account",
   "ai_unlock_failures",
   "app_state",
+  "consent_records",
   "ingredient_coupang_products",
   "ingredients",
   "meal_ratings",

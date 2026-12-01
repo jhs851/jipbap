@@ -1,7 +1,7 @@
 /**
  * `POST /api/assistant/proposals`: T1 문장 → 할 일 목록 (B2-19, docs/api-v2.md 10.7).
  *
- * - AI를 부르므로 runAiApi로 감싼다. 잠금을 풀지 않은 요청은 403 ai_locked이고 AI 서비스에 닿지 않는다 (B2-16 2번).
+ * - AI를 부르므로 runAiApi로 감싼다. AI가 꺼진 사용자는 403 ai_disabled, 동의 전이면 403 ai_consent_required이고 AI 서비스에 닿지 않는다 (B3-13).
  * - 본문 `{ text, viewedWeek, selectedDay }`. text는 앞뒤 공백을 뗀 뒤 1~4,000자(레시피 글도 이 주소로 받는다, 10.8), viewedWeek는 월요일 날짜, selectedDay는
  *   날짜나 null. 모양이 틀리면 400 invalid_input이고 AI를 부르지 않는다.
  * - 결과는 저장하지 않은 할 일 목록이다 (200). AI 쪽 실패는 200 ai_failed, 4번 안에 못 끝내면 200 too_many_steps.

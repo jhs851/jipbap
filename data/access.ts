@@ -13,13 +13,17 @@ import "server-only";
  * 3. 관리자 (관리자 주소, B3-12): 2까지 통과한 뒤 `user.role`이 admin이 아니면 `not_admin`.
  *    역할은 세션의 사용자 값이 아니라 user 표에서 읽는다(admin 플러그인을 켜지 않아 세션 값에 role이 없다).
  *
- * 이 검사는 세션 표·사용자 표만 읽는다. 거절할 때 사용자 데이터(식단·레시피·설정 등)에 닿지 않는다.
- * 비밀번호 바꾸기·AI 검사는 뒤 티켓(B3-13·19)이 설계 1.7의 순서대로 더한다.
+ * 4. AI (AI를 부르는 주소, B3-13): 2까지 통과한 뒤 `user.ai_enabled`가 아니면 `ai_disabled`,
+ *    지금 유효한 AI 동의가 없으면 `ai_consent_required` (data/ai-consent.ts). v2의 AI 잠금 코드는 보지 않는다.
+ *
+ * 이 검사는 세션 표·사용자 표(AI 주소는 동의 표도)만 읽는다. 거절할 때 사용자 데이터(식단·레시피·설정 등)에 닿지 않는다.
+ * 비밀번호 바꾸기 검사는 B3-19가 설계 1.7의 순서대로 더한다.
  */
 import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { authUsers } from "../db/schema.ts";
 import type { AccountStatus, UserId } from "../domain/account.ts";
+import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getAuth } from "./auth.ts";
 
 /** 세션만 보는 주소(내 상태, 신청서)가 받는 사용자. 상태는 아무것이나다. */
@@ -29,6 +33,13 @@ export type AccessRejectionReason =
   | "unauthenticated"
   | "application_incomplete"
   | "pending_approval";
+
+export type AiAccessResult =
+  | { ok: true; userId: UserId }
+  | {
+      ok: false;
+      reason: AccessRejectionReason | "ai_disabled" | "ai_consent_required";
+    };
 
 export type AdminAccessResult =
   | { ok: true; userId: UserId }
@@ -80,6 +91,26 @@ export async function resolveAdminAccess(
   if (!access.ok) return access;
   if (!(await isAdmin(access.userId))) {
     return { ok: false, reason: "not_admin" };
+  }
+  return access;
+}
+
+/**
+ * AI를 부르는 주소 (대화 입력·할 일 적용, 설계 1.7의 6번). 승인된 사용자 검사 뒤 AI 켜짐, 그다음 동의를 본다.
+ * 심바가 AI를 끄면 그 사람의 다음 요청부터 ai_disabled다(세션 쿠키 캐시를 끄고 요청마다 user 줄을 읽는다).
+ */
+export async function resolveAiAccess(
+  headers: Headers,
+): Promise<AiAccessResult> {
+  const access = await resolveApiAccess(headers);
+  if (!access.ok) return access;
+  const [user] = await getDb()
+    .select({ aiEnabled: authUsers.aiEnabled })
+    .from(authUsers)
+    .where(eq(authUsers.id, access.userId));
+  if (user?.aiEnabled !== true) return { ok: false, reason: "ai_disabled" };
+  if (!(await hasCurrentAiConsent(access.userId))) {
+    return { ok: false, reason: "ai_consent_required" };
   }
   return access;
 }

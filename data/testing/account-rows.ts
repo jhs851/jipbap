@@ -1,12 +1,13 @@
 /**
- * 승인 API 검사(app/api/admin/*.test.ts, B3-12)가 계정과 그 사람의 줄을 보거나 준비하려고 쓰는 함수.
+ * 승인 API 검사(app/api/admin/*.test.ts, B3-12)와 AI 동의 검사(B3-13)가 계정과 그 사람의 줄을 보거나 준비하려고 쓰는 함수.
  * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
  */
-import { count, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import {
   authAccounts,
   authSessions,
   authUsers,
+  consentRecords,
   ingredients,
   recipes,
   settings,
@@ -79,4 +80,13 @@ export async function countUserRows(db: Db, userId: string) {
         .where(eq(authAccounts.userId, userId)),
     ),
   };
+}
+
+/** 그 사람의 AI 동의 기록, 넣은 순서. */
+export function readConsentRows(db: Db, userId: string) {
+  return db
+    .select()
+    .from(consentRecords)
+    .where(eq(consentRecords.userId, userId))
+    .orderBy(asc(consentRecords.id));
 }

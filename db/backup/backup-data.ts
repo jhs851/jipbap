@@ -25,6 +25,7 @@ export const BACKUP_FORMAT = 1;
  * v3 계정 표(B3-01)도 모두 넣는다: 계정·로그인 수단(비밀번호 해시)은 데이터이고, 세션을 넣어 복원 뒤에도 로그인이 이어지게 한다.
  * 백업은 암호화해 둔다 (운영 자동화 설계). user가 다른 계정 표보다 먼저다.
  * app_state(전환 전/뒤 모드, B3-02)도 넣는다: 복원 뒤에도 모드가 그대로다.
+ * consent_records(AI 동의 기록, B3-13)도 넣는다: 누가 언제 어느 버전에 동의했는지가 복원 뒤에도 남게.
  */
 export const BACKUP_TABLES = [
   "user",
@@ -32,6 +33,7 @@ export const BACKUP_TABLES = [
   "account",
   "verification",
   "rate_limit",
+  "consent_records",
   "settings",
   "ingredients",
   "recipes",

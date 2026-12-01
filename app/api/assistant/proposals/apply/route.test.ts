@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unlockKeyOf } from "../../../../../data/ai-lock-key.ts";
 import { previewAssistantActions } from "../../../../../data/assistant/actions.ts";
 import {
   setUpRouteTestDatabase,
@@ -23,7 +22,6 @@ vi.mock("../../../../../data/ai/assistant-model.ts", () => ({
 
 const { POST } = await import("./route.ts");
 
-const CODE = "test-code-abcdefghijklmnopqrstuvwx";
 const TODAY = "2026-12-06";
 const NEXT_WEEK = "2026-12-07";
 const BANANA_2 = "셰이크 2스쿱 + 바나나";
@@ -39,17 +37,13 @@ const DAYS: WeekDays = {
 
 const test = setUpRouteTestDatabase({ today: TODAY });
 
-beforeEach(() => {
+beforeEach(async () => {
   askModel.mockReset();
-  vi.stubEnv("AI_LOCK_CODE", CODE);
+  await test.enableAi();
 });
 
-function send(body: unknown, authorization = `Bearer ${unlockKeyOf(CODE)}`) {
-  return POST(
-    jsonRequest("POST", "/api/assistant/proposals/apply", body, {
-      Authorization: authorization,
-    }),
-  );
+function send(body: unknown) {
+  return POST(jsonRequest("POST", "/api/assistant/proposals/apply", body));
 }
 
 const MARK: AssistantAction = {
@@ -70,22 +64,22 @@ async function lineFor(action: AssistantAction) {
   return { action, basis: preview.basis };
 }
 
-describe("B2-21 5번: 잠금은 검사하고 AI는 부르지 않는다", () => {
-  it("잠금을 풀지 않은 요청은 403 ai_locked이고 저장되지 않는다", async () => {
+describe("B2-21 5번 (B3-13 6번): AI 켜짐은 검사하고 AI는 부르지 않는다", () => {
+  it("AI가 꺼진 뒤의 적용 요청은 403 ai_disabled이고 저장되지 않는다", async () => {
     await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
-    const response = await send(
-      { lines: [await lineFor(MARK)] },
-      "Bearer 0000",
-    );
+    const line = await lineFor(MARK);
+    await test.db.execute(`update "user" set ai_enabled = false`);
+    const response = await send({ lines: [line] });
 
     expect(response.status).toBe(403);
+    expect((await response.json()).reason).toBe("ai_disabled");
     const view = await getWeekPlanView(test.userId, NEXT_WEEK, test.db, {
       today: TODAY,
     });
     expect(view.plan?.days[2]?.meals[2]?.kind).toBe("recipe");
   });
 
-  it("잠금을 푼 요청이면 저장되고 AI 호출 함수는 한 번도 불리지 않는다", async () => {
+  it("AI가 켜지고 동의한 요청이면 저장되고 AI 호출 함수는 한 번도 불리지 않는다", async () => {
     await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
     const response = await send({ lines: [await lineFor(MARK)] });
 

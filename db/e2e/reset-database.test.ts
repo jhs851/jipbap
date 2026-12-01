@@ -266,6 +266,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "account",
       "ai_unlock_failures",
       "app_state",
+      "consent_records",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",
@@ -309,6 +310,10 @@ describe("v3: 초기화하면 승인된 고정 계정이 하나 있고 전환 �
       autoCartEnabled: true,
     });
     expect(await e2eAccountId(test.db)).toBe(userId);
+    // AI 첫 사용 동의가 있다 (B3-13): 앱 E2E가 동의 화면 없이 AI를 쓴다
+    expect(await test.db.select().from(schema.consentRecords)).toMatchObject([
+      { userId, kind: "ai" },
+    ]);
     const owners = new Set(
       [
         ...(await test.db.select().from(recipes)),

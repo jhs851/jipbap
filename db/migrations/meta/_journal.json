@@ -162,6 +162,13 @@
       "when": 1796102706346,
       "tag": "0022_multi_user_c",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796105805087,
+      "tag": "0023_ai_consent",
+      "breakpoints": true
     }
   ]
 }

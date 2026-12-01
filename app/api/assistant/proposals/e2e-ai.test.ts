@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unlockKeyOf } from "../../../../data/ai-lock-key.ts";
 import {
   setUpRouteTestDatabase,
   type WeekDays,
@@ -22,7 +21,6 @@ vi.mock("../../../../data/ai/assistant-model.ts", () => ({
 
 const { POST } = await import("./route.ts");
 
-const CODE = "jipbap-e2e-lock-code-000001";
 const SAMPLE = new URL(
   "../../../../e2e/ai-scripts/sample.json",
   import.meta.url,
@@ -40,21 +38,20 @@ const DAYS: WeekDays = {
 
 const test = setUpRouteTestDatabase({ today: "2026-12-06" });
 
-beforeEach(() => {
+beforeEach(async () => {
   realModel.mockReset();
-  vi.stubEnv("AI_LOCK_CODE", CODE);
+  await test.enableAi();
   vi.stubEnv("E2E_AI_SCRIPT", SAMPLE);
   vi.stubEnv("DATABASE_URL", "postgresql://e2e@127.0.0.1:54329/postgres");
 });
 
 function send(text: string) {
   return POST(
-    jsonRequest(
-      "POST",
-      "/api/assistant/proposals",
-      { text, viewedWeek: "2026-12-07", selectedDay: null },
-      { Authorization: `Bearer ${unlockKeyOf(CODE)}` },
-    ),
+    jsonRequest("POST", "/api/assistant/proposals", {
+      text,
+      viewedWeek: "2026-12-07",
+      selectedDay: null,
+    }),
   );
 }
 
