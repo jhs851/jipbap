@@ -304,10 +304,25 @@ test("35.5 판 맨 아래 '이 PC에서 연결 끊기'와 확인 줄, 끊으면 
   await openPanel(page);
   await expect(panel(page).locator("li.item").first()).toBeVisible();
 
+  // 고정 영역과 스크롤 영역의 경계 (design-v2 20.3): 맨 위에서는 선이 없고, 스크롤하면 고정 영역 아래 끝에 1px line
+  const scrollArea = panel(page).locator(".scroll");
+  const edgeLine = () =>
+    scrollArea.evaluate((el) => getComputedStyle(el, "::before").content);
+  await expect(scrollArea).not.toHaveClass(/scroll-scrolled/);
+  expect(await edgeLine()).toBe("none");
   const unpair = panel(page).getByRole("button", {
     name: "이 PC에서 연결 끊기",
   });
   await unpair.scrollIntoViewIfNeeded();
+  await expect(scrollArea).toHaveClass(/scroll-scrolled/);
+  expect(await edgeLine()).toBe('""');
+  const fixedBottom = await panel(page)
+    .locator(".cart-area")
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  const lineTop = await scrollArea.evaluate(
+    (el) => el.getBoundingClientRect().top,
+  );
+  expect(lineTop).toBe(fixedBottom);
   await capture(page, "4-panel-unpair-button");
   await unpair.click();
   await expect(

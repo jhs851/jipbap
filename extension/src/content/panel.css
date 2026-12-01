@@ -296,6 +296,21 @@ button:focus-visible {
   padding-bottom: var(--jipbap-space-md);
 }
 
+/*
+ * 고정 영역과 스크롤 영역의 경계 (20.3): 위로 올라간 내용이 있을 때만 위 끝에 1px line. 움직임 없음.
+ * 스크롤 칸 맨 위에 붙어 있는 선이라 목록 자리를 밀지 않는다 (margin-bottom -1). 품목 줄(position: relative)보다 위, 뒤에 오는 "…" 메뉴(z-index 1)보다는 아래에 그린다.
+ */
+.scroll-scrolled::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 1px;
+  margin-bottom: -1px;
+  background: var(--jipbap-line);
+}
+
 .guide {
   margin: var(--jipbap-space-sm) var(--jipbap-space-md) 0;
   font-size: var(--jipbap-tiny-size);

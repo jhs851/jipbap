@@ -82,6 +82,8 @@ export function ShoppingPanel({
   const { view } = panel;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [staleDismissed, setStaleDismissed] = useState(false);
+  // 위로 올라간 내용이 있으면 고정 영역 아래 끝에 구분선 (design-v2 20.3 "고정 영역과 스크롤 영역의 경계")
+  const [scrolled, setScrolled] = useState(false);
   // "…" 메뉴·저장 칸·지우기 확인은 판 전체에서 한 번에 하나 (20.6)
   const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -151,6 +153,7 @@ export function ShoppingPanel({
   }
 
   function onScroll() {
+    setScrolled((scrollRef.current?.scrollTop ?? 0) > 0);
     if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
     scrollTimer.current = setTimeout(() => {
       if (scrollRef.current !== null)
@@ -237,7 +240,11 @@ export function ShoppingPanel({
               }
             />
           ) : null}
-          <div className="scroll" ref={scrollRef} onScroll={onScroll}>
+          <div
+            className={scrolled ? "scroll scroll-scrolled" : "scroll"}
+            ref={scrollRef}
+            onScroll={onScroll}
+          >
             {view.kind === "loading" ? (
               <>
                 <p className="guide">
