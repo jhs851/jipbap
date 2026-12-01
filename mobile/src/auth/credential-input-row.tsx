@@ -91,7 +91,11 @@ export function CredentialInputRow({
           submitBehavior={returnKeyType === "next" ? "submit" : "blurAndSubmit"}
           onSubmitEditing={onSubmitEditing}
           testID={testID}
-          style={[styles.input, { color: colors.ink }]}
+          style={[
+            styles.input,
+            drawnPlaceholder && styles.inputOverPlaceholder,
+            { color: colors.ink },
+          ]}
         />
         {drawnPlaceholder && (
           <Text
@@ -141,7 +145,15 @@ const styles = StyleSheet.create({
   },
   field: { flex: 1, justifyContent: "center" },
   input: { ...font.body, paddingVertical: space.sm - space.xxs },
-  placeholder: { ...font.body, position: "absolute", left: 0, right: 0 },
+  // 겹쳐 그린 안내 글자가 칸 높이를 정한다 (큰 글자에서 줄을 바꾸면 칸이 높아진다). 입력 칸은 그 위를 덮는다
+  placeholder: { ...font.body, paddingVertical: space.sm - space.xxs },
+  inputOverPlaceholder: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   reveal: {
     width: size.hit,
     height: size.hit,
