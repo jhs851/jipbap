@@ -156,18 +156,7 @@ describe("api-v2 2.2 거절과 예상 못 한 오류는 본문으로 나눈다",
   });
 });
 
-describe("F2-23·F2-24 AI API의 잠금 풀기 값과 기다리는 한도", () => {
-  it("bearer를 주면 Authorization 머리글로 보낸다 (api-v2 2.4, 9장)", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
-
-    await requestApi("/api/ai-lock/status", { bearer: "abc123" });
-
-    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
-      "X-Jipbap-Client": "ios/7",
-      Authorization: "Bearer abc123",
-    });
-  });
-
+describe("F2-24 AI API의 기다리는 한도", () => {
   it("한도 안에 답이 없으면 예상 못 한 오류로 끝난다 (1.17)", async () => {
     jest.useFakeTimers();
     fetchMock.mockImplementation(

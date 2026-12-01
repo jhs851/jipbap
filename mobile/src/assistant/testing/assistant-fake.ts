@@ -1,5 +1,5 @@
 /**
- * AI 잠금·말로 시키기 API의 가짜 (docs/api-v2.md 9장, 10.7, 10.9). installFakeServer 뒤에 설치하면
+ * 말로 시키기 API의 가짜 (docs/api-v2.md 10.7, 10.9, api-v3 2장 AI 입구). installFakeServer 뒤에 설치하면
  * 이 주소들만 여기서 받고 나머지는 원래 가짜 서버로 넘긴다. AI는 부르지 않는다: 목록은 테스트가 정해 둔다.
  */
 import type {
@@ -11,22 +11,9 @@ import { weekDates, weekStartOf } from "../../../../domain/date.ts";
 import type { RecipeDraft } from "../../../../domain/recipe-draft.ts";
 import type { FakeServer } from "../../testing/fake-server";
 
-export const UNLOCK_CODE = "correct-horse-battery-staple";
-export const UNLOCK_KEY = "a".repeat(64);
-
 export type AssistantFake = {
-  /** 서버의 잠금 코드. null이면 not_configured */
-  code: string | null;
-  /** 이 아이폰의 값이 지금 코드와 맞는가 (false면 상태 읽기 unlocked: false, AI API 403) */
-  keyValid: boolean;
-  /** 틀린 시도가 많아 멈춤 (429) */
-  tooManyAttempts: boolean;
-  /** 잠금 풀기·상태가 500 */
-  failLock: boolean;
-  /** 있으면 잠금 풀기를 이 약속이 풀릴 때까지 미룬다 */
-  holdUnlock: Promise<void> | null;
-  /** 받은 잠금 풀기 코드 */
-  unlockCodes: string[];
+  /** AI 입구 (api-v3 2장): 켜짐이면 통과, 아니면 두 AI 주소가 403 그 사유 */
+  access: "enabled" | "ai_disabled" | "ai_consent_required";
   /** 목록 만들기의 답. 함수면 받은 본문으로 정한다 */
   proposal:
     | { ok: true; proposal: AssistantProposal }
@@ -36,7 +23,6 @@ export type AssistantFake = {
   /** 있으면 목록 만들기를 이 약속이 풀릴 때까지 미룬다 */
   holdProposal: Promise<void> | null;
   proposalBodies: ProposalBody[];
-  proposalAuth: (string | null)[];
   /** 적용의 답. 없으면 칸 줄을 가짜 서버의 식단에 반영하고 성공 */
   applyResult:
     | { ok: false; reason: "rejected"; rejected: ApplyRejection[] }
@@ -55,16 +41,10 @@ export type ProposalBody = {
 
 export function createAssistantFake(): AssistantFake {
   return {
-    code: UNLOCK_CODE,
-    keyValid: true,
-    tooManyAttempts: false,
-    failLock: false,
-    holdUnlock: null,
-    unlockCodes: [],
+    access: "enabled",
     proposal: { ok: true, proposal: { lines: [], notes: [], answer: null } },
     holdProposal: null,
     proposalBodies: [],
-    proposalAuth: [],
     applyResult: null,
     regenerated: {},
     applyBodies: [],
@@ -78,11 +58,6 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-function authOf(init?: RequestInit): string | null {
-  const headers = (init?.headers ?? {}) as Record<string, string>;
-  return headers.Authorization ?? null;
-}
-
 export function installAssistantFake(
   fake: AssistantFake,
   server: FakeServer,
@@ -92,42 +67,16 @@ export function installAssistantFake(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const path = url.pathname;
-      if (
-        !path.startsWith("/api/ai-lock") &&
-        !path.startsWith("/api/assistant")
-      ) {
+      if (!path.startsWith("/api/assistant")) {
         return previous(input, init);
       }
       server.calls.push(`${init?.method ?? "GET"} ${path}`);
-      const auth = authOf(init);
-      const keyOk = fake.keyValid && auth === `Bearer ${UNLOCK_KEY}`;
-      if (path === "/api/ai-lock/unlock") {
-        if (fake.failLock)
-          return json(500, { ok: false, reason: "unexpected" });
-        const { code } = JSON.parse(String(init?.body)) as { code: string };
-        fake.unlockCodes.push(code);
-        if (fake.holdUnlock !== null) await fake.holdUnlock;
-        if (fake.tooManyAttempts) {
-          return json(429, { ok: false, reason: "too_many_attempts" });
-        }
-        if (fake.code === null) {
-          return json(200, { ok: false, reason: "not_configured" });
-        }
-        // 서버는 앞뒤 공백을 떼고 비교한다 (api-v2 9장 B2-16 8번)
-        return code.trim() === fake.code
-          ? json(200, { ok: true, unlockKey: UNLOCK_KEY })
-          : json(200, { ok: false, reason: "wrong_code" });
+      if (fake.access !== "enabled") {
+        return json(403, { ok: false, reason: fake.access });
       }
-      if (path === "/api/ai-lock/status") {
-        if (fake.failLock)
-          return json(500, { ok: false, reason: "unexpected" });
-        return json(200, { ok: true, unlocked: keyOk });
-      }
-      if (!keyOk) return json(403, { ok: false, reason: "ai_locked" });
       if (path === "/api/assistant/proposals") {
         const body = JSON.parse(String(init?.body)) as ProposalBody;
         fake.proposalBodies.push(body);
-        fake.proposalAuth.push(auth);
         if (fake.holdProposal !== null) await fake.holdProposal;
         const answer =
           typeof fake.proposal === "function"

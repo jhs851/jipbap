@@ -17,7 +17,6 @@ import {
   type AssistantFake,
   createAssistantFake,
   installAssistantFake,
-  UNLOCK_KEY,
 } from "./testing/assistant-fake";
 import { openSheet, openUnlockedApp, sendText } from "./testing/open-assistant";
 import {
@@ -30,10 +29,7 @@ import {
   WEEK,
   weekChange,
 } from "./testing/proposal-fixtures";
-import {
-  resetSecureStore,
-  secureStoreState,
-} from "./testing/secure-store-mock";
+import { resetSecureStore } from "./testing/secure-store-mock";
 
 jest.mock("expo-file-system", () => ({
   File: class {
@@ -98,7 +94,7 @@ async function openOnWeek() {
 const lines = () => screen.getAllByTestId("assistant-line");
 
 describe("F2-24 1번 보내면 확인 화면에 세 줄이 보이고 식단은 아직 그대로다", () => {
-  it("보던 주와 고른 요일을 함께 잠금 풀기 값으로 보낸다", async () => {
+  it("보던 주와 고른 요일을 함께 보낸다", async () => {
     await openOnWeek();
     expect(
       screen.getByText("다음 주 · 12.7(월) ~ 12.13(일) 기준"),
@@ -112,7 +108,6 @@ describe("F2-24 1번 보내면 확인 화면에 세 줄이 보이고 식단은 �
     expect(fake.proposalBodies).toEqual([
       { text: SENTENCE, viewedWeek: WEEK, selectedDay: "2026-12-09" },
     ]);
-    expect(fake.proposalAuth).toEqual([`Bearer ${UNLOCK_KEY}`]);
   });
 
   it("세 줄이 명세의 모양으로 보인다", async () => {
@@ -445,19 +440,35 @@ describe("F2-24 4번 AI 실패: 실패 문구, 입력한 글은 입력칸에 남
     );
   });
 
-  it("코드가 바뀌어 다시 잠김(403): 다시 잠김 문구, 막대가 잠긴다 (F2-23 4번)", async () => {
-    await openOnWeek();
-    // 시트를 연 뒤 서버의 코드가 바뀜
-    fake.keyValid = false;
-    await sendText(SENTENCE);
+  it.each([
+    [
+      "ai_disabled",
+      "심바가 AI를 꺼서 보내지 못했습니다. 쓰고 싶으면 심바에게 요청해 주세요.",
+    ],
+    [
+      "ai_consent_required",
+      "AI 사용 동의가 필요합니다. 이 창을 닫고 말로 시키기를 다시 누르면 동의 화면이 나옵니다.",
+    ],
+  ] as const)(
+    "쓰는 중에 %s(403): 14.6 문구, 입력은 칸에 남고 /api/me를 다시 읽는다 (F3-08 5번)",
+    async (reason, text) => {
+      await openOnWeek();
+      fake.access = reason;
+      const meReads = server.calls.filter(
+        (call) => call === "GET /api/me",
+      ).length;
+      await sendText(SENTENCE);
 
-    expect(
-      await screen.findByText(
-        "잠금 코드가 바뀌어 다시 잠겼습니다. 설정의 AI 잠금에 새 코드를 넣어 주세요.",
-      ),
-    ).toBeOnTheScreen();
-    expect(secureStoreState.values.get("ai-lock.unlock-key")).toBeUndefined();
-  });
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+      expect(screen.getByLabelText("말로 시키기 입력")).toHaveProp(
+        "defaultValue",
+        SENTENCE,
+      );
+      expect(
+        server.calls.filter((call) => call === "GET /api/me").length,
+      ).toBeGreaterThan(meReads);
+    },
+  );
 });
 
 describe("F2-24 6번 고르기 줄: 고르기 전에는 적용되지 않고, 외식을 고르면 외식으로 보인다", () => {

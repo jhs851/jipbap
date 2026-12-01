@@ -7,7 +7,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { AiLockGroup } from "../ai-lock/ai-lock-group";
+import { AiGroup } from "../ai/ai-group";
 import { clearSettingsAppliedNotice } from "../assistant/settings-applied-notice";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
@@ -135,7 +135,7 @@ export function SettingsScreen() {
         />
         <StapleGroup view={staples.data} />
         <NotificationGroup />
-        <AiLockGroup />
+        <AiGroup />
       </View>
     </ReadableScroll>
   );

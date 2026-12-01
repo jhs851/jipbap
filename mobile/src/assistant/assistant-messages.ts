@@ -15,9 +15,6 @@ export const EXAMPLES = {
 export type AssistantTab = keyof typeof EXAMPLES;
 
 export const BAR_HINT = "두 번 탭하면 입력 창이 열립니다";
-export const LOCKED_BAR_LABEL = "말로 시키기 · 잠김";
-export const LOCKED_BAR_READER = "말로 시키기, 잠김";
-export const LOCKED_BAR_HINT = "두 번 탭하면 잠금을 푸는 방법이 나옵니다";
 
 /** 입력칸 (16.2, 16.12-1) */
 export const DICTATION_HELP = "키보드의 마이크를 눌러 말로 넣을 수도 있습니다.";

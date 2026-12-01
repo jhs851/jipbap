@@ -6,8 +6,8 @@ import type {
   AssistantProposalLine,
 } from "../../../domain/assistant-action.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
-import { useAiLock } from "../ai-lock/ai-lock-context";
-import { RELOCKED_SHEET_NOTICE } from "../ai-lock/ai-lock-messages";
+import { SHEET_AI_DISABLED, SHEET_CONSENT_REQUIRED } from "../ai/ai-messages";
+import { useAuth } from "../auth/auth-context";
 import { PLAN_WRITE_KEY, whenNoPlanWrite } from "../plan/plan-refresh";
 import { haptic } from "../theme/tokens";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
@@ -50,6 +50,13 @@ export function textLength(text: string): number {
   return [...text.trim()].length;
 }
 
+/** 쓰는 중에 꺼지거나 동의가 필요해짐 (14.6) */
+function aiRejectionText(
+  reason: "ai_disabled" | "ai_consent_required",
+): string {
+  return reason === "ai_disabled" ? SHEET_AI_DISABLED : SHEET_CONSENT_REQUIRED;
+}
+
 export function canSend(text: string): boolean {
   const length = textLength(text);
   return length > 0 && length <= MAX_TEXT_LENGTH;
@@ -71,7 +78,7 @@ export function useAssistantSession({
   onApplied,
 }: SessionOptions) {
   const queryClient = useQueryClient();
-  const lock = useAiLock();
+  const { refreshMe } = useAuth();
   const { viewed } = useViewedWeek();
   const [phase, setPhase] = useState<SessionPhase>({ kind: "idle" });
   const [choices, setChoices] = useState<Choices>({});
@@ -105,8 +112,7 @@ export function useAssistantSession({
   }
 
   async function send(text: string) {
-    const unlockKey = lock.unlockKey;
-    if (!canSend(text) || viewed === null || unlockKey === null) return;
+    if (!canSend(text) || viewed === null) return;
     stopWaiting();
     const id = requestRef.current;
     const controller = new AbortController();
@@ -128,7 +134,6 @@ export function useAssistantSession({
       text,
       viewedWeek: viewed.weekStart,
       selectedDay: viewed.day,
-      unlockKey,
       signal: controller.signal,
     });
     if (id !== requestRef.current) return;
@@ -159,9 +164,11 @@ export function useAssistantSession({
     }
     if (result.kind === "rejected") {
       switch (result.body.reason) {
-        case "ai_locked":
-          lock.relock();
-          fail(RELOCKED_SHEET_NOTICE);
+        case "ai_disabled":
+        case "ai_consent_required":
+          // 그사이 심바가 껐거나 동의가 필요해짐 (14.6): 입력은 칸에 남고, 상태를 다시 읽어 막대를 고친다
+          void refreshMe();
+          fail(aiRejectionText(result.body.reason));
           return;
         case "too_many_steps":
           fail(TOO_MANY_STEPS);
@@ -190,7 +197,7 @@ export function useAssistantSession({
     mutationFn: async () => {
       const request = applyRequestOf(lines, choices);
       const picked = includedLines(lines, choices);
-      const result = await applyProposal(request.lines, lock.unlockKey ?? "");
+      const result = await applyProposal(request.lines);
       return { result, request, picked };
     },
     onMutate: () => setApplyState({ kind: "applying" }),
@@ -206,10 +213,11 @@ export function useAssistantSession({
         return;
       }
       if (result.kind === "rejected") {
-        if (result.body.reason === "ai_locked") {
-          lock.relock();
+        if (result.body.reason !== "rejected") {
+          // 적용 전에 서버가 막음: 아무것도 저장되지 않았다 (14.6)
+          void refreshMe();
           setApplyState({ kind: "idle" });
-          fail(RELOCKED_SHEET_NOTICE);
+          fail(aiRejectionText(result.body.reason));
           return;
         }
         const byLine: Record<string, string> = {};

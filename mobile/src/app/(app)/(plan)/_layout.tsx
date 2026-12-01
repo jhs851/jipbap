@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { CONSENT_SHEET_OPTIONS } from "../../../ai/consent-sheet-options";
 import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
 
 /**
@@ -26,6 +27,8 @@ export default function PlanLayout() {
       />
       {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
+      {/* AI 사용 동의 시트 (design-v3 33장) */}
+      <Stack.Screen name="ai-consent" options={CONSENT_SHEET_OPTIONS} />
     </Stack>
   );
 }

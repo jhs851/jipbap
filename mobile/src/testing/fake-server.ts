@@ -6,6 +6,14 @@
  */
 
 import type { MeView } from "../../../domain/api-responses.ts";
+
+/** aiConsent(B3-13)·pendingApplicants(B3-12)는 v3/after-b의 MeView에 있다. merge 뒤에는 MeView로 바꾼다 */
+export type FakeMe = MeView & {
+  aiConsent: { required: boolean; version: string };
+  /** 관리자에게만 (B3-12) */
+  pendingApplicants?: number;
+};
+
 import { weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import {
@@ -111,8 +119,11 @@ export type FakeServer = {
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
   failCarbFatWrite: boolean;
   calls: string[];
-  /** GET /api/me (api-v3 3.2). 기본은 승인된 관리자 */
-  me: MeView;
+  /** GET /api/me (api-v3 3.2). 기본은 승인된 관리자, AI 켜짐·동의함 */
+  me: FakeMe;
+  /** 받은 AI 동의 (POST /api/me/ai-consent의 version)와 거두기 수 */
+  aiConsentVersions: string[];
+  aiConsentWithdrawals: number;
   /** 참이면 모든 앱 요청이 401 unauthenticated (세션 끝남·삭제, design-v3 31.7) */
   unauthenticated: boolean;
   /** 받은 신청서 본문 (POST /api/me/application) */
@@ -177,6 +188,8 @@ export function createFakeServer(today: string): FakeServer {
     },
     unauthenticated: false,
     applicationBodies: [],
+    aiConsentVersions: [],
+    aiConsentWithdrawals: 0,
   };
 }
 
@@ -194,6 +207,29 @@ export function installFakeServer(server: FakeServer): void {
       if (server.hold !== null) await server.hold;
       if (server.unauthenticated) {
         return json(401, { ok: false, reason: "unauthenticated" });
+      }
+      // AI 첫 사용 동의 (api-v3 3.2, B3-13): 받는 버전은 2026-12-01 하나
+      if (url.pathname === "/api/me/ai-consent" && method === "POST") {
+        const { version } = JSON.parse(String(init?.body)) as {
+          version: string;
+        };
+        server.aiConsentVersions.push(version);
+        if (version !== "2026-12-01") {
+          return json(400, { ok: false, reason: "invalid_input" });
+        }
+        server.me = {
+          ...server.me,
+          aiConsent: { ...server.me.aiConsent, required: false },
+        };
+        return json(200, { ok: true });
+      }
+      if (url.pathname === "/api/me/ai-consent" && method === "DELETE") {
+        server.aiConsentWithdrawals += 1;
+        server.me = {
+          ...server.me,
+          aiConsent: { ...server.me.aiConsent, required: true },
+        };
+        return json(200, { ok: true });
       }
       if (url.pathname === "/api/me") {
         return json(200, { ok: true, me: server.me });

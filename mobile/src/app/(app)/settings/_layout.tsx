@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { CONSENT_SHEET_OPTIONS } from "../../../ai/consent-sheet-options";
 import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
 
 /** 설정 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1). */
@@ -15,8 +16,25 @@ export default function SettingsLayout() {
         name="account"
         options={{ title: "내 계정", headerLargeTitleEnabled: false }}
       />
+      {/* 사용자 관리 (design-v3 32장, 심바 계정만): 작은 제목, 뒤로 버튼 "설정" */}
+      <Stack.Screen
+        name="admin"
+        options={{ title: "사용자 관리", headerLargeTitleEnabled: false }}
+      />
+      {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다) */}
+      <Stack.Screen
+        name="temporary-password"
+        options={{
+          presentation: "formSheet",
+          sheetAllowedDetents: [1],
+          headerShown: false,
+          gestureEnabled: false,
+        }}
+      />
       {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
+      {/* AI 사용 동의 시트 (design-v3 33장) */}
+      <Stack.Screen name="ai-consent" options={CONSENT_SHEET_OPTIONS} />
     </Stack>
   );
 }

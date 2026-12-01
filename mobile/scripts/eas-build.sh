@@ -127,6 +127,7 @@ summary=$(node -e '
   for (const b of builds) {
     const link = `https://expo.dev/accounts/${b.project?.ownerAccount?.name ?? "jhs851"}/projects/${b.project?.slug ?? "jipbap"}/builds/${b.id}`;
     console.log(`결과 ${b.status} · ${b.buildProfile} · ${link}`);
+    if (b.error?.message) console.log(`EAS 오류 ${b.error.errorCode ?? ""}: ${b.error.message}`);
     if (b.artifacts?.applicationArchiveUrl) console.log(`ARCHIVE ${b.artifacts.applicationArchiveUrl}`);
   }' "$OUT")
 print -r -- "$summary" | grep -v '^ARCHIVE '

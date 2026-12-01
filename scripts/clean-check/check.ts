@@ -11,7 +11,7 @@
  *    - 설치 뒤 worktree의 node_modules 링크가 worktree 밖을 가리키면 멈춘다.
  *    - 메인 트리의 node_modules 기록(.modules.yaml)이 검사 도중 바뀌면 멈춘다 (12/1 공용 링크 808개 사고).
  * 4. `./node_modules/.bin/…`을 직접 부른다 (pnpm 스크립트를 거치지 않는다):
- *    루트 next typegen·tsc·biome·next build·vitest, mobile tsc·jest, extension tsc·biome·vitest.
+ *    루트 next typegen·tsc·biome·next build·로그인 스모크(빌드한 서버, scripts/auth-smoke/run.ts)·vitest, mobile tsc·jest, extension tsc·biome·vitest.
  *    하나가 실패해도 나머지를 끝까지 돌리고 마지막에 표로 보인다. 하나라도 실패하면 종료 코드 1.
  * 5. 끝나면(성공·실패·Ctrl+C) worktree를 지운다. --keep이면 남기고 경로를 알려 준다.
  *
@@ -44,16 +44,32 @@ export type CheckStep = {
   name: string;
   /** worktree 안의 폴더 */
   dir: (typeof PACKAGE_DIRS)[number];
-  /** 그 폴더의 node_modules/.bin 안 실행 파일 */
-  bin: string;
   args: readonly string[];
-};
+} & (
+  | {
+      /** 그 폴더의 node_modules/.bin 안 실행 파일 */
+      bin: string;
+      script?: undefined;
+    }
+  | {
+      /** 그 폴더 기준 Node 스크립트 경로. 지금 돌고 있는 Node로 부른다 */
+      script: string;
+      bin?: undefined;
+    }
+);
 
 export const CHECK_STEPS: readonly CheckStep[] = [
   { name: "루트 next typegen", dir: ".", bin: "next", args: ["typegen"] },
   { name: "루트 tsc", dir: ".", bin: "tsc", args: ["--noEmit"] },
   { name: "루트 biome", dir: ".", bin: "biome", args: ["check"] },
   { name: "루트 next build", dir: ".", bin: "next", args: ["build"] },
+  // 빌드한 Next 서버 + E2E용 로컬 DB에 앱 모양의 로그인 요청을 보낸다 (vitest가 못 잡는 실제 요청 객체 문제, 1ebe7db)
+  {
+    name: "루트 로그인 스모크 (빌드한 서버)",
+    dir: ".",
+    script: "scripts/auth-smoke/run.ts",
+    args: ["--no-build"],
+  },
   { name: "루트 vitest", dir: ".", bin: "vitest", args: ["run"] },
   { name: "mobile tsc", dir: "mobile", bin: "tsc", args: ["--noEmit"] },
   { name: "mobile jest", dir: "mobile", bin: "jest", args: ["--ci"] },
@@ -114,15 +130,15 @@ async function runSteps(
   const results: { step: CheckStep; code: number; seconds: number }[] = [];
   for (const step of steps) {
     const cwd = join(root, step.dir);
+    const [command, args] =
+      step.script === undefined
+        ? [join(cwd, "node_modules", ".bin", step.bin), step.args]
+        : [process.execPath, [join(cwd, step.script), ...step.args]];
     console.log(
-      `\n[표준 검사] ▶ ${step.name}: ${step.dir}/node_modules/.bin/${step.bin} ${step.args.join(" ")}`,
+      `\n[표준 검사] ▶ ${step.name}: ${step.script === undefined ? `${step.dir}/node_modules/.bin/${step.bin}` : `node ${step.script}`} ${step.args.join(" ")}`,
     );
     const started = Date.now();
-    const code = await run(
-      join(cwd, "node_modules", ".bin", step.bin),
-      step.args,
-      cwd,
-    );
+    const code = await run(command, args, cwd);
     results.push({ step, code, seconds: (Date.now() - started) / 1000 });
   }
   console.log(`\n[표준 검사] ${label} 결과`);

@@ -109,7 +109,7 @@ node scripts/clean-check/check.ts --ref fd1b4a3   # 커밋을 골라 검사
 node scripts/clean-check/check.ts --keep          # 실패를 들여다보려고 worktree를 남긴다 (경로를 알려 준다)
 ```
 
-- **하는 일**: 테스트 잠금을 잡고(이미 잠금 안이면 그대로) → 임시 폴더에 그 커밋의 git worktree를 만들고 → 그 안에서만 `pnpm install --frozen-lockfile` → `./node_modules/.bin/…`을 직접 불러 루트 next typegen·tsc·biome·next build·vitest, mobile tsc·jest, extension tsc·biome·vitest를 차례로 돌린다. 하나가 실패해도 끝까지 돌리고 마지막에 통과·실패 표를 보인다. 하나라도 실패하면 종료 코드 1이다. 끝나면(Ctrl+C 포함) worktree를 지운다.
+- **하는 일**: 테스트 잠금을 잡고(이미 잠금 안이면 그대로) → 임시 폴더에 그 커밋의 git worktree를 만들고 → 그 안에서만 `pnpm install --frozen-lockfile` → `./node_modules/.bin/…`을 직접 불러 루트 next typegen·tsc·biome·next build·로그인 스모크(빌드한 서버 + E2E DB, `scripts/auth-smoke/run.ts --no-build`)·vitest, mobile tsc·jest, extension tsc·biome·vitest를 차례로 돌린다. 하나가 실패해도 끝까지 돌리고 마지막에 통과·실패 표를 보인다. 하나라도 실패하면 종료 코드 1이다. 끝나면(Ctrl+C 포함) worktree를 지운다.
 - **작업 트리의 커밋 안 된 변경은 검사하지 않는다.** 검사할 것을 먼저 커밋한다.
 - `--here [--only . | mobile | extension]`: GitHub Actions용이다 (아래 5-7). 잠금·worktree·설치 없이 저장소 폴더에서 검사만 돈다. 맥에서는 쓰지 않는다.
 - **막는 것** (12/1 공용 링크 808개 사고): 설치 전에 worktree에 node_modules가 있으면(링크든 복사든) 멈춘다. 설치 뒤 worktree 밖을 가리키거나 끊어진 링크가 있으면 멈춘다. 검사 도중 메인 트리의 `node_modules/.modules.yaml`이 바뀌면 실패로 알린다(누가 메인 트리에 설치한 것이니 리더십에 보고).
@@ -416,7 +416,7 @@ pnpm db:prod:restore ~/jipbap-backups/prod-2026-12-06_210512
 
 - **모든 push·PR**: 표준 검사(`scripts/clean-check/check.ts --here`)를 root·mobile·extension 세 작업으로 돌린다. 비밀은 쓰지 않는다.
 - **수동 실행 (staging)**: Actions > pipeline > Run workflow. 개발용 DB에 plan → 백업(age 암호화) → 마이그레이션·시드를 시험한다. 배포는 하지 않는다.
-- **main push (production)**: 저장소 변수 `JIPBAP_PIPELINE_PRODUCTION`이 `on`일 때만 운영 단계가 돈다. 순서는 검사 → plan(파괴적 SQL은 경고만) → 백업 → 마이그레이션·시드 → Vercel 배포 훅 → 배포 점검(`deploy-check --strict`)이다. 사람 승인 없이 이어서 돌고, 앞 단계가 실패하면 뒤 단계는 하지 않는다.
+- **main push (production)**: 저장소 변수 `JIPBAP_PIPELINE_PRODUCTION`이 `on`일 때만 운영 단계가 돈다. 순서는 검사 → plan(파괴적 SQL은 경고만) → 백업 → 마이그레이션·시드 → Vercel 배포 훅 → 배포 점검(`deploy-check --strict`, 로그인 스모크 `--read-only`)이다. 사람 승인 없이 이어서 돌고, 앞 단계가 실패하면 뒤 단계는 하지 않는다.
   - 멈추면 실패 메일이 오고, 저장소에 이슈 `파이프라인 멈춤 …`이 열린다.
 - **켜진 뒤에는 5-2의 사람 setup과 5-6의 손 점검이 평소에는 필요 없다.**
   - 큰 배포의 전후 본문 비교(`--compare`)만 지금처럼 맥에서 돌린다.

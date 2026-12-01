@@ -1,6 +1,7 @@
 /**
- * 말로 시키기 API (docs/api-v2.md 10.7·10.8·10.9). 두 API 모두 `Authorization: Bearer <잠금 풀기 값>`을 보낸다.
- * 응답은 requestApi가 api-v2 2.2대로 나눈다. 403 ai_locked, 400 invalid_input, 413은 문구가 따로 있어 거절로 받는다 (16.12-1).
+ * 말로 시키기 API (docs/api-v2.md 10.7·10.8·10.9). 세션 쿠키로 누구인지 안다 (v3, 잠금 풀기 값은 없어졌다).
+ * 응답은 requestApi가 api-v2 2.2대로 나눈다. 403 ai_disabled·ai_consent_required(api-v3 2장), 400 invalid_input, 413은
+ * 문구가 따로 있어 거절로 받는다 (16.12-1, v2 14.6).
  */
 import type {
   ApplyLine,
@@ -20,7 +21,8 @@ type ProposalRejection = {
   reason:
     | "too_many_steps"
     | "ai_failed"
-    | "ai_locked"
+    | "ai_disabled"
+    | "ai_consent_required"
     | "invalid_input"
     | "payload_too_large";
 };
@@ -29,7 +31,6 @@ export function requestProposal(input: {
   text: string;
   viewedWeek: string;
   selectedDay: string | null;
-  unlockKey: string;
   signal: AbortSignal;
 }) {
   return requestApi<ProposalSuccess, ProposalRejection>(
@@ -41,11 +42,11 @@ export function requestProposal(input: {
         viewedWeek: input.viewedWeek,
         selectedDay: input.selectedDay,
       },
-      bearer: input.unlockKey,
       rejectionReasons: [
         "too_many_steps",
         "ai_failed",
-        "ai_locked",
+        "ai_disabled",
+        "ai_consent_required",
         "invalid_input",
         "payload_too_large",
       ],
@@ -58,17 +59,16 @@ export function requestProposal(input: {
 
 type ApplyRejected =
   | { ok: false; reason: "rejected"; rejected: ApplyRejection[] }
-  | { ok: false; reason: "ai_locked" };
+  | { ok: false; reason: "ai_disabled" | "ai_consent_required" };
 
 /** 적용은 AI를 부르지 않는 쓰기라 20초 한도다 (1.17). */
-export function applyProposal(lines: ApplyLine[], unlockKey: string) {
+export function applyProposal(lines: ApplyLine[]) {
   return requestApi<{ ok: true; applied: number }, ApplyRejected>(
     "/api/assistant/proposals/apply",
     {
       method: "POST",
       body: { lines },
-      bearer: unlockKey,
-      rejectionReasons: ["rejected", "ai_locked"],
+      rejectionReasons: ["rejected", "ai_disabled", "ai_consent_required"],
       timeoutMs: timeout.write,
     },
   );

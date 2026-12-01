@@ -1,27 +1,25 @@
 import { router, usePathname } from "expo-router";
 import { useRef } from "react";
 import {
-  Alert,
   type GestureResponderEvent,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { useAiLock } from "../ai-lock/ai-lock-context";
-import { LOCKED_ALERT } from "../ai-lock/ai-lock-messages";
+import { consentHref } from "../ai/ai-consent-paths";
+import {
+  DISABLED_BAR_HINT,
+  DISABLED_BAR_LABEL,
+  DISABLED_BAR_READER,
+} from "../ai/ai-messages";
+import { showAiAlert } from "../ai/show-ai-alert";
+import { useAiState } from "../ai/use-ai-state";
 import { reportBottomAccessoryTop } from "../navigation/bottom-accessory-inset";
 import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
 import { SfSymbol } from "../ui/sf-symbol";
-import {
-  BAR_HINT,
-  EXAMPLES,
-  LOCKED_BAR_HINT,
-  LOCKED_BAR_LABEL,
-  LOCKED_BAR_READER,
-  SHEET_TITLE,
-} from "./assistant-messages";
+import { BAR_HINT, EXAMPLES, SHEET_TITLE } from "./assistant-messages";
 import { TALK_PATHS, tabOfPath } from "./assistant-tab";
 
 /**
@@ -38,17 +36,18 @@ type AssistantBarProps = {
 
 /**
  * 대화 막대 (docs/design-v2.md 16.1, 14.2): 탭 바 위 부속 막대, 4개 탭 같은 자리. 막대 전체가 하나의 단추다.
- * - 풀림: `sparkles` + **말로 시키기** + 탭마다의 예시(한 줄, 넘치면 끝을 자름). 누르면 그 탭 위에 확인 시트가 열린다.
- * - 잠김: `lock.fill` + **말로 시키기 · 잠김**. 누르면 "설정에서 잠금을 푸세요" 경고창 (Q25 B). 문장을 보낼 수 없다.
+ * - 보통: `sparkles` + **말로 시키기** + 탭마다의 예시(한 줄, 넘치면 끝을 자름). 켜짐이면 그 탭 위에 대화 시트,
+ *   동의 전이면 동의 시트(design-v3 33장), 앱의 동의 문구가 옛것이면 "앱을 업데이트해 주세요" 경고창.
+ * - 꺼짐: `sparkles`(inkMuted) + **말로 시키기 · 꺼짐**. 누르면 경고창 (14.3). 문장을 보낼 수 없다.
  */
 export function AssistantBar({
   compact,
   reportsTop = false,
 }: AssistantBarProps) {
   const colors = useColors();
-  const lock = useAiLock();
+  const ai = useAiState();
   const tab = tabOfPath(usePathname());
-  const locked = lock.unlockKey === null;
+  const disabled = ai === "disabled";
   // 누른 자리. 손가락이 움직였으면(스크롤 몸짓이 막대에서 시작함) 누르기로 보지 않는다
   const pressStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -62,36 +61,25 @@ export function AssistantBar({
     );
   }
 
-  function openLockedAlert() {
-    Alert.alert(
-      LOCKED_ALERT.title,
-      lock.relocked ? LOCKED_ALERT.relockedBody : LOCKED_ALERT.body,
-      [
-        { text: LOCKED_ALERT.close, style: "cancel" },
-        {
-          text: LOCKED_ALERT.toSettings,
-          onPress: () => {
-            lock.requestCodeFocus();
-            router.navigate("/settings");
-          },
-        },
-      ],
-    );
+  function open() {
+    if (ai === "disabled" || ai === "outdated") showAiAlert(ai);
+    else if (ai === "required") router.push(consentHref(tab, "bar"));
+    // 켜짐, 또는 아직 모름(서버가 거절하면 14.6 문구로 알린다)
+    else router.push(TALK_PATHS[tab]);
   }
 
   return (
     <FadePressable
       accessibilityRole="button"
-      accessibilityLabel={locked ? LOCKED_BAR_READER : SHEET_TITLE}
-      accessibilityHint={locked ? LOCKED_BAR_HINT : BAR_HINT}
+      accessibilityLabel={disabled ? DISABLED_BAR_READER : SHEET_TITLE}
+      accessibilityHint={disabled ? DISABLED_BAR_HINT : BAR_HINT}
       onPressIn={(event) => {
         const { pageX, pageY } = event.nativeEvent;
         pressStart.current = { x: pageX, y: pageY };
       }}
       onPress={(event) => {
         if (moved(event)) return;
-        if (locked) openLockedAlert();
-        else router.push(TALK_PATHS[tab]);
+        open();
       }}
       onLayout={
         reportsTop
@@ -108,10 +96,10 @@ export function AssistantBar({
       testID="assistant-bar"
       style={styles.bar}
     >
-      {locked ? (
+      {disabled ? (
         <View style={styles.row}>
           <SfSymbol
-            name="lock.fill"
+            name="sparkles"
             textStyle="subheadline"
             color={colors.inkMuted}
           />
@@ -119,7 +107,7 @@ export function AssistantBar({
             numberOfLines={1}
             style={[styles.text, { color: colors.inkMuted }]}
           >
-            {LOCKED_BAR_LABEL}
+            {DISABLED_BAR_LABEL}
           </Text>
         </View>
       ) : (

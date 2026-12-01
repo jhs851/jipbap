@@ -27,8 +27,6 @@ type RequestApiOptions<TRejection extends Rejection> = {
   body?: Record<string, unknown>;
   /** 이 API의 거절 사유 목록. 목록 밖의 reason은 예상 못 한 오류다. */
   rejectionReasons?: readonly TRejection["reason"][];
-  /** AI를 부르는 API에만: `Authorization: Bearer <잠금 풀기 값>` (docs/api-v2.md 2.4, 9장) */
-  bearer?: string;
   /**
    * 이 시간(ms)이 지나도 답이 없으면 예상 못 한 오류로 본다 (docs/design-v2.md 1.17 시간 제한).
    * 주지 않으면 읽기(GET) timeout.read 15초, 쓰기 timeout.write 20초
@@ -69,7 +67,6 @@ export async function requestApi<
     method = "GET",
     body,
     rejectionReasons = [],
-    bearer,
     timeoutMs = method === "GET" ? timeout.read : timeout.write,
     signal,
     idempotencyKey,
@@ -80,7 +77,6 @@ export async function requestApi<
   const writes = method === "POST" || method === "PUT";
   const headers: Record<string, string> = { "X-Jipbap-Client": clientHeader() };
   if (writes) headers["Content-Type"] = "application/json";
-  if (bearer !== undefined) headers.Authorization = `Bearer ${bearer}`;
   if (idempotencyKey !== undefined) headers["Idempotency-Key"] = idempotencyKey;
 
   // 시간 제한은 기기의 세션 쿠키를 읽는 것부터 센다 (부른 순간부터 15·20초)
