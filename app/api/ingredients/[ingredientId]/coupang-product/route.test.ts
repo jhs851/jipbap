@@ -66,7 +66,7 @@ const OTHER_PORK_URL =
 const test = setUpRouteTestDatabase({ today: TODAY });
 
 async function ingredientId(name: string): Promise<number> {
-  const found = (await getRecipeFormIngredients(test.db)).find(
+  const found = (await getRecipeFormIngredients(test.userId, test.db)).find(
     (ingredient) => ingredient.name === name,
   );
   if (found === undefined) throw new Error(`없는 재료: ${name}`);
@@ -327,9 +327,17 @@ describe("B2-23 5번, B2-34 4번: 상시 재고 품목", () => {
     const { setStapleIngredient } = await import(
       "../../../../../data/staples.ts"
     );
-    await setStapleIngredient({ ingredientId: pork, isStaple: true }, test.db);
+    await setStapleIngredient(
+      test.userId,
+      { ingredientId: pork, isStaple: true },
+      test.db,
+    );
     expect((await item("목살")).coupangProduct?.fillQuantity).toBeNull();
-    await setStapleIngredient({ ingredientId: pork, isStaple: false }, test.db);
+    await setStapleIngredient(
+      test.userId,
+      { ingredientId: pork, isStaple: false },
+      test.db,
+    );
     expect((await item("목살")).coupangProduct?.fillQuantity).toBe(1);
   });
 });

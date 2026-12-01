@@ -197,11 +197,15 @@ describe("B2-32 4번: 예약 작업이 실패하면 기억이 남는다", () => 
   it("점심이 모자라 초안을 만들지 못하면 기억은 그대로이고, 레시피를 되살린 뒤 손으로 새로 짜면 2번처럼 반영된다", async () => {
     await rememberTwo();
     const lunches =
-      (await getRecipeListView(test.db)).groups.find(
+      (await getRecipeListView(TEST_OWNER, test.db)).groups.find(
         (group) => group.slot === "lunch",
       )?.recipes ?? [];
     for (const recipe of lunches.slice(1)) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
 
     expect(
@@ -220,7 +224,11 @@ describe("B2-32 4번: 예약 작업이 실패하면 기억이 남는다", () => 
     expect((await nextWeek()).plan).toBeNull();
 
     for (const recipe of lunches) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: true }, test.db);
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: recipe.id, isActive: true },
+        test.db,
+      );
     }
     expect(
       await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
@@ -241,11 +249,15 @@ describe("B2-32 4번: 예약 작업이 실패하면 기억이 남는다", () => 
   it("손으로 새로 짜기가 거절돼도 기억은 남는다", async () => {
     await rememberTwo();
     const lunches =
-      (await getRecipeListView(test.db)).groups.find(
+      (await getRecipeListView(TEST_OWNER, test.db)).groups.find(
         (group) => group.slot === "lunch",
       )?.recipes ?? [];
     for (const recipe of lunches.slice(1)) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
 
     expect(

@@ -7,10 +7,12 @@ import "server-only";
  *   setStapleIngredient, setIngredientCoupangQuery, updateRecipe, setRecipeActive). 미리 보기면 되돌리고 적용이면 커밋한다.
  * - resolveSettingsRequest: AI가 말한 이름과 바꿀 값을 지금 값과 합쳐 줄로 정한다. 지금 값과 같으면 already_set.
  * - loadSettingsState: 그 줄이 건드리는 값들. 확인 화면의 "지금 값 → 새 값"(fields)과 적용 기준(basis)에 쓴다.
+ * - 사용자별 (v3 B3-10): userId는 요청의 주인이다. 이름으로 찾는 레시피·재료와 바꾸는 줄은 그 사람의 것뿐이다.
  */
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Database } from "../../db/database.ts";
 import { ingredients, recipes } from "../../db/schema.ts";
+import type { UserId } from "../../domain/account.ts";
 import type {
   AssistantActionOutcome,
   AssistantActionRequest,
@@ -64,6 +66,7 @@ export function isSettingsRequest(
 /** 줄을 기존 쓰기 함수로 돌린다. */
 export async function runSettingsAction(
   tx: Database,
+  userId: UserId,
   action: SettingsAction,
 ): Promise<AssistantActionOutcome> {
   switch (action.type) {
@@ -86,11 +89,13 @@ export async function runSettingsAction(
       return saveDislikedIngredients({ text: action.text }, tx);
     case "set_staple":
       return setStapleIngredient(
+        userId,
         { ingredientId: action.ingredientId, isStaple: action.isStaple },
         tx,
       );
     case "set_ingredient_query":
       return setIngredientCoupangQuery(
+        userId,
         {
           ingredientId: action.ingredientId,
           coupangQuery: action.coupangQuery,
@@ -98,9 +103,14 @@ export async function runSettingsAction(
         tx,
       );
     case "update_recipe":
-      return updateRecipe({ recipeId: action.recipeId, ...action.input }, tx);
+      return updateRecipe(
+        userId,
+        { recipeId: action.recipeId, ...action.input },
+        tx,
+      );
     case "set_recipe_active":
       return setRecipeActive(
+        userId,
         { recipeId: action.recipeId, isActive: action.isActive },
         tx,
       );
@@ -111,7 +121,7 @@ export async function runSettingsAction(
 
 type Value = string | number | boolean | null;
 
-async function loadIngredientRows(tx: Database) {
+async function loadIngredientRows(tx: Database, userId: UserId) {
   return tx
     .select({
       id: ingredients.id,
@@ -120,10 +130,11 @@ async function loadIngredientRows(tx: Database) {
       coupangQuery: ingredients.coupangQuery,
     })
     .from(ingredients)
+    .where(eq(ingredients.userId, userId))
     .orderBy(asc(ingredients.id));
 }
 
-async function loadRecipeRows(tx: Database) {
+async function loadRecipeRows(tx: Database, userId: UserId) {
   return tx
     .select({
       id: recipes.id,
@@ -132,12 +143,14 @@ async function loadRecipeRows(tx: Database) {
       isActive: recipes.isActive,
     })
     .from(recipes)
+    .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
 }
 
 /** 그 줄이 건드리는 값들 (항목 이름 → 값). 레시피·재료가 없으면 빈 값. */
 export async function loadSettingsState(
   tx: Database,
+  userId: UserId,
   action: SettingsAction,
 ): Promise<Record<string, Value>> {
   switch (action.type) {
@@ -159,19 +172,19 @@ export async function loadSettingsState(
         dislikedIngredients: (await getSettingsView(tx)).dislikedIngredients,
       };
     case "set_staple": {
-      const row = (await loadIngredientRows(tx)).find(
+      const row = (await loadIngredientRows(tx, userId)).find(
         (item) => item.id === action.ingredientId,
       );
       return { isStaple: row?.isStaple ?? null };
     }
     case "set_ingredient_query": {
-      const row = (await loadIngredientRows(tx)).find(
+      const row = (await loadIngredientRows(tx, userId)).find(
         (item) => item.id === action.ingredientId,
       );
       return { coupangQuery: row?.coupangQuery ?? null };
     }
     case "update_recipe": {
-      const view = await getRecipeEditView(action.recipeId, tx);
+      const view = await getRecipeEditView(userId, action.recipeId, tx);
       if (view === null) return { exists: false };
       const { recipe } = view;
       return {
@@ -186,7 +199,7 @@ export async function loadSettingsState(
       };
     }
     case "set_recipe_active": {
-      const row = (await loadRecipeRows(tx)).find(
+      const row = (await loadRecipeRows(tx, userId)).find(
         (item) => item.id === action.recipeId,
       );
       return { isActive: row?.isActive ?? null };
@@ -245,6 +258,7 @@ function findOne<Item extends { name: string; slot?: Slot }>(
 /** 하려는 일을 지금 값으로 합쳐 줄로 정한다. 지금 값과 같으면 already_set. */
 export async function resolveSettingsRequest(
   tx: Database,
+  userId: UserId,
   request: SettingsActionRequest | SettingsAction,
 ): Promise<ResolvedSettings> {
   let action: SettingsAction;
@@ -275,7 +289,7 @@ export async function resolveSettingsRequest(
         return refuse({ ok: false, reason: "ingredient_nutrition_locked" });
       }
       const matched = matchByName(
-        await loadIngredientRows(tx),
+        await loadIngredientRows(tx, userId),
         request.ingredientName,
       );
       const found = matched[0];
@@ -312,12 +326,12 @@ export async function resolveSettingsRequest(
     }
     case "update_recipe_by_name": {
       const found = findOne(
-        await loadRecipeRows(tx),
+        await loadRecipeRows(tx, userId),
         request.recipeName,
         request.slot,
       );
       if (!found.ok) return refuse(found.outcome);
-      const view = await getRecipeEditView(found.item.id, tx);
+      const view = await getRecipeEditView(userId, found.item.id, tx);
       if (view === null)
         return refuse({ ok: false, reason: "recipe_not_found" });
       const { recipe } = view;
@@ -341,7 +355,7 @@ export async function resolveSettingsRequest(
     }
     case "set_recipe_active_by_name": {
       const found = findOne(
-        await loadRecipeRows(tx),
+        await loadRecipeRows(tx, userId),
         request.recipeName,
         request.slot,
       );
@@ -374,7 +388,7 @@ export async function resolveSettingsRequest(
       action = request;
   }
   // 바꾸는 값이 하나도 없으면(이미 그 값) 줄을 만들지 않는다 (B2-29 2번)
-  const before = await loadSettingsState(tx, action);
+  const before = await loadSettingsState(tx, userId, action);
   const target = targetStateOf(action);
   if (target !== null && sameState(before, target)) {
     const asked = askedFields(request);

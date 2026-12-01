@@ -19,12 +19,12 @@ export function PUT(
   request: Request,
   ctx: RouteContext<"/api/staples/[ingredientId]">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const ingredientId = readPathId((await ctx.params).ingredientId);
     if (ingredientId === null) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const input = { ingredientId, isStaple: body.body.isStaple };
-    return apiJson(await setStapleIngredient(input));
+    return apiJson(await setStapleIngredient(userId, input));
   });
 }

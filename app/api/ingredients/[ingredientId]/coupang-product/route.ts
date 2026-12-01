@@ -20,7 +20,7 @@ export function PUT(
   request: Request,
   ctx: RouteContext<"/api/ingredients/[ingredientId]/coupang-product">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const ingredientId = readPathId((await ctx.params).ingredientId);
     if (ingredientId === null) return rejectAtApiLayer("invalid_input");
     const body = await readJsonObjectBody(request);
@@ -30,7 +30,7 @@ export function PUT(
       url: body.body.url,
       unitAmount: body.body.unitAmount,
     };
-    return apiJson(await saveCoupangProduct(input));
+    return apiJson(await saveCoupangProduct(userId, input));
   });
 }
 
@@ -38,9 +38,9 @@ export function DELETE(
   request: Request,
   ctx: RouteContext<"/api/ingredients/[ingredientId]/coupang-product">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const ingredientId = readPathId((await ctx.params).ingredientId);
     if (ingredientId === null) return rejectAtApiLayer("invalid_input");
-    return apiJson(await removeCoupangProduct({ ingredientId }));
+    return apiJson(await removeCoupangProduct(userId, { ingredientId }));
   });
 }

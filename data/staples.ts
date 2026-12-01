@@ -9,11 +9,13 @@ import "server-only";
  * - 바뀌는 것은 ingredients.is_staple 하나뿐이다. 저장된 식단과 "집에 있음" 체크는 건드리지 않는다 (8번).
  *   장보기는 읽을 때마다 지금의 is_staple로 합산하므로, 확정된 주의 장보기도 바로 바뀐다 (3번·4번).
  * - 테스트는 마지막 인자로 메모리 DB를 넘긴다. 앱에서는 생략한다.
+ * - 사용자별 (v3 B3-10): 첫 인자는 요청의 주인이다. 그 사람의 재료만 읽고 바꾼다. 다른 사람의 재료 번호는 unknown_ingredient다.
  */
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { ingredients } from "../db/schema.ts";
+import type { UserId } from "../domain/account.ts";
 import {
   buildStapleSettingsView,
   isRemovableStaple,
@@ -24,6 +26,7 @@ import {
 
 /** 설정 화면의 상시 재고 카드에 보일 값을 읽는다. */
 export async function getStapleSettingsView(
+  userId: UserId,
   db: Database = getDb(),
 ): Promise<StapleSettingsView> {
   const rows = await db
@@ -34,6 +37,7 @@ export async function getStapleSettingsView(
       isStaple: ingredients.isStaple,
     })
     .from(ingredients)
+    .where(eq(ingredients.userId, userId))
     .orderBy(asc(ingredients.id));
   return buildStapleSettingsView(rows);
 }
@@ -69,6 +73,7 @@ function readInput(input: unknown): SetStapleIngredientInput | null {
  * - DB 오류는 예외로 던진다. 서버 액션이 잡아 unexpected로 바꾼다 (docs/archive/api.md 6장, V5).
  */
 export async function setStapleIngredient(
+  userId: UserId,
   input: unknown,
   db: Database = getDb(),
 ): Promise<SetStapleIngredientResult> {
@@ -80,7 +85,9 @@ export async function setStapleIngredient(
     const [ingredient] = await tx
       .select({ unit: ingredients.unit })
       .from(ingredients)
-      .where(eq(ingredients.id, ingredientId))
+      .where(
+        and(eq(ingredients.id, ingredientId), eq(ingredients.userId, userId)),
+      )
       // 확인과 저장 사이에 다른 요청이 같은 재료를 바꾸지 못하게 그 줄을 잡아 둔다.
       .for("update");
     if (ingredient === undefined) {
@@ -93,7 +100,9 @@ export async function setStapleIngredient(
     await tx
       .update(ingredients)
       .set({ isStaple })
-      .where(eq(ingredients.id, ingredientId));
+      .where(
+        and(eq(ingredients.id, ingredientId), eq(ingredients.userId, userId)),
+      );
     return { ok: true, isStaple };
   });
 }

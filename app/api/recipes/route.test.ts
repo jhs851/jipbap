@@ -118,7 +118,7 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
     expect((await readList()).view).toEqual(
       JSON.parse(
         JSON.stringify({
-          ...(await getRecipeListView(test.db)),
+          ...(await getRecipeListView(test.userId, test.db)),
           targetRanges: MEAL_TARGET_RANGES,
         }),
       ),

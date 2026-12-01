@@ -86,12 +86,13 @@ async function cellsOf(weekStart: string) {
 
 /** 그 슬롯의 활성 레시피를 keep개만 남기고 비활성화한다. */
 async function leaveActive(slot: Slot, keep: number): Promise<void> {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   const active = (
     groups.find((group) => group.slot === slot)?.recipes ?? []
   ).filter((recipe) => recipe.isActive);
   for (const recipe of active.slice(keep)) {
     const result = await setRecipeActive(
+      test.userId,
       { recipeId: recipe.id, isActive: false },
       test.db,
     );

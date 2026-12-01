@@ -73,7 +73,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
   });
 
   it("5번: 계산을 불러도 레시피와 재료가 바뀌지 않는다", async () => {
-    const recipes = await getRecipeListView(test.db);
+    const recipes = await getRecipeListView(test.userId, test.db);
     const ingredients = await (
       await GET_INGREDIENTS(apiRequest("GET", "/api/ingredients"))
     ).json();
@@ -88,7 +88,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
       },
     ]);
 
-    expect(await getRecipeListView(test.db)).toEqual(recipes);
+    expect(await getRecipeListView(test.userId, test.db)).toEqual(recipes);
     expect(
       await (
         await GET_INGREDIENTS(apiRequest("GET", "/api/ingredients"))

@@ -249,7 +249,9 @@ describe("B2-29 4·5번: 상시 재고, 싫어하는 재료, 탄수·지방 기�
       reason: "ingredient_not_found",
     });
     expect(
-      (await getStapleSettingsView(test.db)).staples.map((item) => item.name),
+      (await getStapleSettingsView(TEST_OWNER, test.db)).staples.map(
+        (item) => item.name,
+      ),
     ).not.toContain("양파");
   });
 
@@ -333,7 +335,11 @@ describe("B2-29 6·7·8번: 레시피와 재료", () => {
       .select({ id: recipes.id })
       .from(recipes)
       .where(eq(recipes.name, "제육볶음 + 밥"));
-    await setRecipeActive({ recipeId: jeyuk?.id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: jeyuk?.id, isActive: false },
+      test.db,
+    );
     const on = previewOf(
       await runAssistantTool(
         "propose_set_recipe_active",
@@ -564,9 +570,9 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
       .select({ id: recipes.id })
       .from(recipes)
       .where(eq(recipes.name, "소고기 안심 + 밥"));
-    expect((await getRecipeEditView(ansim?.id, test.db))?.recipe.kcal).toBe(
-      680,
-    );
+    expect(
+      (await getRecipeEditView(TEST_OWNER, ansim?.id, test.db))?.recipe.kcal,
+    ).toBe(680);
   });
 
   it("B2-21 11번: 목록을 받은 뒤 설정 화면에서 칼로리를 바꾸면 그 줄은 changed_since_proposal이고 화면에서 바꾼 값을 덮어쓰지 않는다", async () => {

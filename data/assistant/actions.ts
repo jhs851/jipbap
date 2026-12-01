@@ -97,7 +97,9 @@ export async function runAssistantAction(
   action: AssistantAction,
   options: RunActionOptions,
 ): Promise<AssistantActionOutcome> {
-  if (isSettingsAction(action)) return runSettingsAction(tx, action);
+  if (isSettingsAction(action)) {
+    return runSettingsAction(tx, options.userId, action);
+  }
   const at = { today: options.today };
   const { userId } = options;
   switch (action.type) {
@@ -247,7 +249,9 @@ async function resolveRequest(
   request: AssistantActionRequest,
   today: string,
 ): Promise<Resolved> {
-  if (isSettingsRequest(request)) return resolveSettingsRequest(tx, request);
+  if (isSettingsRequest(request)) {
+    return resolveSettingsRequest(tx, userId, request);
+  }
   if (request.type === "swap_meal") {
     if (request.recipeId !== null) {
       return { ok: true, action: { ...request, recipeId: request.recipeId } };
@@ -332,7 +336,7 @@ export async function previewAssistantActions(
         }
         const { action } = resolved;
         const stateBefore = isSettingsAction(action)
-          ? await loadSettingsState(tx, action)
+          ? await loadSettingsState(tx, userId, action)
           : null;
         const outcome = await runAssistantAction(tx, action, {
           userId,
@@ -356,7 +360,7 @@ export async function previewAssistantActions(
           )
           .filter((week) => week !== null);
         if (isSettingsAction(action)) {
-          const stateAfter = await loadSettingsState(tx, action);
+          const stateAfter = await loadSettingsState(tx, userId, action);
           previews.push({
             action,
             outcome,

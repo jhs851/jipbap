@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 async function input(extra: Record<string, unknown> = {}) {
-  const chicken = (await getRecipeFormIngredients(test.db)).find(
+  const chicken = (await getRecipeFormIngredients(TEST_OWNER, test.db)).find(
     (ingredient) => ingredient.name === "닭가슴살",
   );
   return {
@@ -44,7 +44,7 @@ async function input(extra: Record<string, unknown> = {}) {
 }
 
 async function stepsOf(recipeId: number) {
-  return (await getRecipeEditView(recipeId, test.db))?.recipe.steps;
+  return (await getRecipeEditView(TEST_OWNER, recipeId, test.db))?.recipe.steps;
 }
 
 async function added(extra: Record<string, unknown> = {}) {
@@ -78,17 +78,23 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
   it("수정에서 생략하면 지금 값 그대로(웹 폼은 보내지 않는다), 비우면 지운다, 보내면 바뀐다", async () => {
     const id = await added({ steps: "처음 순서" });
     expect(
-      await updateRecipe({ recipeId: id, ...(await input()) }, test.db),
+      await updateRecipe(
+        TEST_OWNER,
+        { recipeId: id, ...(await input()) },
+        test.db,
+      ),
     ).toEqual({ ok: true, recipeId: id, warnings: expect.any(Array) });
     expect(await stepsOf(id)).toBe("처음 순서");
 
     await updateRecipe(
+      TEST_OWNER,
       { recipeId: id, ...(await input({ steps: "바꾼 순서" })) },
       test.db,
     );
     expect(await stepsOf(id)).toBe("바꾼 순서");
 
     await updateRecipe(
+      TEST_OWNER,
       { recipeId: id, ...(await input({ steps: "" })) },
       test.db,
     );
@@ -131,6 +137,7 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
     const id = await added({ steps: "처음 순서" });
     expect(
       await updateRecipe(
+        TEST_OWNER,
         {
           recipeId: id,
           ...(await input({ steps: "가".repeat(RECIPE_STEPS_MAX_LENGTH + 1) })),

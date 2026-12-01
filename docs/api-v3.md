@@ -113,14 +113,14 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 → 403 { "ok": false, "reason": "ai_disabled" }
 ```
 
-## 4. 사용자별 데이터 (B3-09 식단 영역, `v3/after-b`)
+## 4. 사용자별 데이터 (B3-09 식단, B3-10 레시피·재료, `v3/after-b`)
 
 마이그레이션 B 뒤 코드다. 심바가 가입해 B가 운영에 나가기 전까지 `v3/after-b` 브랜치에만 있다. **앱이 보내는 요청과 받는 응답의 모양은 v2와 같다.** 바뀐 것은 "누구의 데이터인가"뿐이다.
 
 ### 4.1 앱이 알아야 할 것
 
 - 모든 앱용 API(설계 5장의 세션 없는 주소 말고)는 세션이 있어야 한다. 세션이 없으면 늘 401 `unauthenticated`다 (B 전 운영의 "세션 없으면 v2처럼"은 없다).
-- 식단·칸·교체·외식/스킵·확정·평가·장보기·기억해 둔 일정은 **로그인한 계정의 것만** 읽고 바꾼다. 같은 월요일에 두 사람이 각자 식단을 가진다(주 하나에 식단 하나는 사람마다, `0020_weekly_plans_per_user`).
+- 식단·칸·교체·외식/스킵·확정·평가·장보기·기억해 둔 일정, 레시피·재료·상시 재고·쿠팡 상품은 **로그인한 계정의 것만** 읽고 바꾼다. 같은 월요일에 두 사람이 각자 식단을 가진다(주 하나에 식단 하나는 사람마다, `0020_weekly_plans_per_user`).
 - 다른 사람의 데이터를 가리키는 값(날짜·끼니, 레시피 번호, 재료 번호)을 보내도 **"없음"과 같은 응답**이다. 다른 사람의 데이터가 있다는 사실은 응답에서 알 수 없다. 새 거절 코드는 없다.
 
 | 주소 | 다른 사람의 것만 있을 때 | 같은 응답이 나오는 경우 |
@@ -134,24 +134,33 @@ POST /api/assistant/proposals            (위 사용자, AI 꺼짐)
 | `PUT /api/weeks/{weekStart}/shopping-checks/{ingredientId}` (다른 사람의 재료 번호) | 200 `unknown_ingredient` (자기 확정 식단이 없으면 `no_confirmed_plan`) | 없는 재료 번호 |
 | `GET /api/weeks/{weekStart}/remembered-meals`, `GET /api/remembered-meals` | 빈 목록 | 기억이 없음 |
 | `DELETE /api/remembered-meals/{date}/{slot}` | 200 `{ ok: true }`, 다른 사람의 기억은 그대로 | 없던 끼니 |
+| `GET /api/recipes`, `GET /api/ingredients`, `GET /api/staples` | 자기 레시피·재료만 온다 | — |
+| `GET·PUT /api/recipes/{recipeId}`, `PUT …/active` (다른 사람의 레시피 번호) | 200 `not_found` | 없는 레시피 번호 |
+| `POST /api/recipes`, `PUT /api/recipes/{recipeId}`, `POST /api/recipes/nutrition-estimate` (재료 줄에 다른 사람의 재료 번호) | 200 `invalid_input`, 그 줄 `unknown_ingredient` | 없는 재료 번호 |
+| `PUT /api/staples/{ingredientId}`, `PUT·DELETE /api/ingredients/{ingredientId}/coupang-product` (다른 사람의 재료 번호) | 200 `unknown_ingredient` | 없는 재료 번호 |
+| `POST /api/recipes`의 `Idempotency-Key` | 다른 사람의 키로는 다른 사람의 결과를 받지 않는다. 같은 키로 각자 레시피가 생기는 것은 C(B3-08) 뒤 | — |
 
-자동 테스트: `app/api/mixing-plan.b3-09.test.ts` (두 계정 X·Y, 위 표의 주소마다).
+- 같은 이름의 재료(예: "양파")를 사람마다 따로 가진다. 한 사람이 상시 재고·쿠팡 검색어·저장한 상품을 바꿔도 다른 사람의 것은 그대로다.
+
+자동 테스트: `app/api/mixing-plan.b3-09.test.ts`(식단 쪽), `app/api/mixing-recipes.b3-10.test.ts`(레시피·재료 쪽). 두 계정 X·Y, 위 표의 주소마다.
 
 ### 4.2 서버 안 (be 다음 사람용)
 
 - **입구**: `data/access.ts`의 `resolveApiAccess`는 `{ ok: true, userId }` 또는 거절이다. `runApi(request, work)`·`runAiApi`의 `work`는 `userId: UserId`를 받는다.
-- **data 함수**: 첫 인자가 `userId: UserId`다. 예: `getWeekPlanView(userId, weekStart, db?, { today })`, `saveMealSwap(userId, input, db?, { today })`, `createSundayDraft(userId, deps, db?, overrides)`. 트랜잭션을 받는 내부 함수(`data/week-store.ts`, `loadShoppingIngredients` 등)는 `(tx, userId, …)` 순서다.
-- **거르는 법**: 주인 칸이 있는 표(`weekly_plans`, `recipes`, `ingredients`, `remembered_meals`)는 `user_id` 조건, 자식 표는 부모를 거친다(`plan_items`·`shopping_checks`·`meal_ratings` → 식단, `recipe_ingredients` → 레시피). 칸에 넣는 레시피가 그 사람의 것인지 `replaceWeekItems`·`setMealRecipe`가 한 번 더 본다(어긋나면 예외).
-- **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, hashtext(user_id))`다. 다른 사람의 식단 쓰기는 기다리지 않는다.
+- **data 함수**: 첫 인자가 `userId: UserId`다. 예: `getWeekPlanView(userId, weekStart, db?, { today })`, `saveMealSwap(userId, input, db?, { today })`, `createSundayDraft(userId, deps, db?, overrides)`, `getRecipeListView(userId, db?)`, `updateRecipe(userId, input, db?)`, `setStapleIngredient(userId, input, db?)`, `saveCoupangProduct(userId, input, db?)`. AI의 설정 줄은 `runSettingsAction(tx, userId, action)`·`loadSettingsState(tx, userId, action)`, 레시피 초안은 `createRecipeDraft(source, { userId, … })`다. 트랜잭션을 받는 내부 함수(`data/week-store.ts`, `loadShoppingIngredients` 등)는 `(tx, userId, …)` 순서다.
+- **거르는 법**: 주인 칸이 있는 표(`weekly_plans`, `recipes`, `ingredients`, `remembered_meals`, `recipe_idempotency_keys`)는 `user_id` 조건, 자식 표는 부모를 거친다(`plan_items`·`shopping_checks`·`meal_ratings` → 식단, `recipe_ingredients` → 레시피, `ingredient_coupang_products` → 재료). 칸에 넣는 레시피가 그 사람의 것인지 `replaceWeekItems`·`setMealRecipe`가 한 번 더 본다(어긋나면 예외).
+- **레시피에 넣는 재료**: `parseRecipeInput`에 그 사람의 재료 목록만 넘긴다. 그래서 다른 사람의 재료 번호는 없는 번호와 같은 `unknown_ingredient` 줄 오류다. 줄의 쿠팡 검색어를 고치는 UPDATE에도 주인 조건을 한 번 더 건다.
+- **중복 방지 키**: 조회는 `(user_id, key)`다. 표의 기본 키는 아직 `key` 하나라, 다른 사람이 이미 쓴 키를 보내면 DB가 거절한다(500. 앱은 키를 UUID로 만들어 실제로는 겹치지 않는다). 기본 키를 `(user_id, key)`로 바꾸는 일은 C(B3-08)다. 24시간 지난 키 지우기는 사람과 상관없이 한다(값을 돌려주지 않는 정리라 섞임이 아니다).
+- **잠금**: `lockPlanWrites(tx, userId)`는 번호 두 개짜리 권고 잠금 `(7001, userLockKeyOf(user_id))`다(FNV-1a 32비트, `data/week-store.ts`). 레시피 쓰기도 `(7002, userLockKeyOf(user_id))`로 사람마다다. 다른 사람의 쓰기는 기다리지 않는다.
 - **일요일 초안 예약 작업**: `findSundayDraftUsers()`(지금은 승인된 관리자만)마다 `createSundayDraft`를 부른다. 한 사람이 실패해도 다음 사람은 돈다. 응답은 `{ ok, results: [사람마다 결과] }`이고 하나라도 실패면 500이다. 로그·응답에 사용자 id를 남기지 않는다(`사용자 1/1`). 승인된 사용자 전원과 사람마다의 AI 켜짐·동의는 **B3-17**이다.
-- **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단 쪽 읽기·쓰기는 그 사람의 것만 쓴다. 레시피 목록·설정 쪽과 "AI에게 보내는 내용에 다른 계정이 없다" 테스트는 **B3-11**이다.
+- **AI 길**: 대화 입력(`createAssistantProposal`)·적용(`applyAssistantActions`)·도구 문맥에 `userId`를 넘긴다. 식단·레시피·재료 쪽 읽기·쓰기(문맥의 레시피 목록·상시 재고, 읽기 도구, 만드는 법 답, 설정 줄의 레시피·재료 찾기, 레시피 초안의 기존 재료·같은 이름 레시피)는 그 사람의 것만 쓴다. 설정 쪽과 "AI에게 보내는 내용에 다른 계정이 없다" 테스트는 **B3-11**이다.
 - **테스트 준비물**: `createSeededDatabase()`는 시드를 `TEST_OWNER`(db/testing/test-owner.ts)의 것으로 채우고 전환 뒤 모드로 둔다. 앱용 API 테스트(`setUpRouteTestDatabase`)는 로그인 라이브러리로 승인된 계정을 만들고(`test.userId`) 그 세션 쿠키를 `apiRequest`·`jsonRequest`가 저절로 싣는다. `new Request`를 직접 만드는 테스트는 머리글을 `withTestSession(...)`으로 감싼다. 둘째 계정은 `test.signUpApprovedUser(email)`, 그 사람의 레시피는 `test.copyRecipesTo(userId, " (Y)")`.
 
-### 4.3 C(B3-08)·B3-10·B3-11 전까지 남은 것
+### 4.3 C(B3-08)·B3-11 전까지 남은 것
 
 - **설정**은 아직 한 줄(`id = 1`)이라 사용자 조건 없이 읽는다 (B3-11). 둘째 사용자가 생기면 심바의 기준·싫어하는 재료 문장을 함께 본다.
 - **기억해 둔 일정**의 기본 키가 아직 `(date, slot)`이다 (C). 다른 사람이 같은 끼니를 이미 기억했으면 기억해 두기가 예외(500)로 멈춘다(덮어쓰지 않는다).
-- **재료 이름**이 아직 전체에서 고유하다 (C). 
-- **레시피·재료 읽기**(레시피 목록·폼·수정·상시 재고·쿠팡 상품)는 아직 사용자 조건이 없다 (B3-10). 새 레시피·새 재료·중복 방지 키를 **저장할 때 주인을 채우는 것**만 B3-09에서 했다(`addRecipe(userId, …)`, 수정 때 새 재료는 레시피 주인의 것). 이것이 없으면 새 레시피가 식단 생성에 보이지 않는다.
+- **중복 방지 키**의 표 기본 키가 아직 `key` 하나다 (C. 4.2).
+- **재료 이름**이 아직 전체에서 고유하다 (C). 다른 사람이 이미 가진 이름으로 새 재료를 만들면 DB 고유 조건에 걸려 500이다. 그래서 테스트의 복사본 재료 이름 끝에 " (Y)"를 붙인다.
 - 둘째 사용자는 승인 API(B3-12) 전에는 생길 수 없어서, 위 한계가 운영에서 드러날 길은 아직 없다.
 

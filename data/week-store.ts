@@ -47,7 +47,7 @@ export async function lockPlanWrites(
   userId: UserId,
 ): Promise<void> {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(${PLAN_WRITE_LOCK}::int4, ${planLockKeyOf(userId)}::int4)`,
+    sql`select pg_advisory_xact_lock(${PLAN_WRITE_LOCK}::int4, ${userLockKeyOf(userId)}::int4)`,
   );
 }
 
@@ -55,7 +55,7 @@ export async function lockPlanWrites(
  * 사용자 id를 잠금 번호(부호 있는 32비트 정수)로 바꾼다. FNV-1a 32비트 해시다.
  * 문서화되지 않은 Postgres 내부 함수(hashtext)에 기대지 않으려고 앱에서 계산한다. 같은 id면 늘 같은 번호다.
  */
-export function planLockKeyOf(userId: UserId): number {
+export function userLockKeyOf(userId: UserId): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < userId.length; index++) {
     hash ^= userId.charCodeAt(index);

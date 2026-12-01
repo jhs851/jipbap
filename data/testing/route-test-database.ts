@@ -242,7 +242,10 @@ export function setUpRouteTestDatabase(options: {
         userId: spec.userId ?? currentOwner().userId,
       }),
     recipeId: async (slot, name) => {
-      const { groups } = await getRecipeListView(current().db);
+      const { groups } = await getRecipeListView(
+        currentOwner().userId,
+        current().db,
+      );
       const found = groups
         .find((group) => group.slot === slot)
         ?.recipes.find((recipe) => recipe.name === name);

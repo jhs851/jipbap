@@ -327,7 +327,11 @@ describe("B2-13 5번: 레시피를 비활성화하거나 이름을 고쳐도 평
     await rate(TUE, "dinner", "meh");
     const id = await test.recipeId("dinner", SALMON);
 
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
+    await setRecipeActive(
+      test.userId,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
 
     expect(await getMenuRatingHistory(test.userId, test.db)).toEqual([
       { name: SALMON, again: 0, meh: 1 },
@@ -340,10 +344,11 @@ describe("B2-13 5번: 레시피를 비활성화하거나 이름을 고쳐도 평
     await rate(MON, "dinner", "meh");
     await rate(TUE, "dinner", "meh");
     const id = await test.recipeId("dinner", SALMON);
-    const edit = await getRecipeEditView(id, test.db);
+    const edit = await getRecipeEditView(test.userId, id, test.db);
     if (edit === null) throw new Error("레시피가 있어야 한다");
 
     const renamed = await updateRecipe(
+      test.userId,
       {
         recipeId: id,
         name: "연어 스테이크 + 밥",

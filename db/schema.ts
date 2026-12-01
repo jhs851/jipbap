@@ -297,6 +297,7 @@ export const shoppingChecks = pgTable(
 /**
  * 레시피 추가의 Idempotency-Key (docs/api-v2.md 5.3). 앱이 같은 폼을 다시 보내도 레시피가 하나만 생기게 처음 만든 id를 기억한다.
  * 24시간 지난 줄은 다음 추가 때 지운다. 레시피는 지우지 않으므로 cascade는 테스트 정리에만 쓰인다.
+ * 조회는 사람마다다 (v3 B3-10: (user_id, key)로 찾는다). 기본 키를 (user_id, key)로 바꾸는 일은 C(B3-08)에서 한다.
  */
 export const recipeIdempotencyKeys = pgTable("recipe_idempotency_keys", {
   key: text("key").primaryKey(),
@@ -314,7 +315,7 @@ export const recipeIdempotencyKeys = pgTable("recipe_idempotency_keys", {
  * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장에서만 저장한다 (Q-EXT4).
  * url은 domain/coupang-product.ts의 normalizeCoupangProductUrl로 맞춘 모양이다. unit_amount는 그 재료의 단위로 적은
  * 상품 1개의 양이고, 단위가 없는 재료(김치 등)만 null이다 (재료 표를 봐야 하는 조건이라 data/가 지킨다).
- * v3에서 사용자를 붙이면 user_id를 더하고 기본 키를 (user_id, ingredient_id)로 바꾼다.
+ * v3: 주인 칸이 없다. 재료를 거쳐 그 재료의 주인 것이다 (설계 2장, data/coupang-products.ts).
  */
 export const ingredientCoupangProducts = pgTable(
   "ingredient_coupang_products",

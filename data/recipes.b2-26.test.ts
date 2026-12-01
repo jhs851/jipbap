@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 
 async function sirloin() {
-  const found = (await getRecipeFormIngredients(test.db)).find(
+  const found = (await getRecipeFormIngredients(TEST_OWNER, test.db)).find(
     (ingredient) => ingredient.name === "등심",
   );
   if (found === undefined) throw new Error("등심이 있어야 한다");
@@ -68,10 +68,11 @@ async function editSirloinRecipe(
     .from(recipes)
     .where(eq(recipes.name, "소고기 등심 + 밥"));
   if (row === undefined) throw new Error("레시피가 있어야 한다");
-  const view = await getRecipeEditView(row.id, test.db);
+  const view = await getRecipeEditView(TEST_OWNER, row.id, test.db);
   if (view === null) throw new Error("레시피가 있어야 한다");
   const sirloinId = (await sirloin()).id;
   return updateRecipe(
+    TEST_OWNER,
     {
       recipeId: row.id,
       name: view.recipe.name,

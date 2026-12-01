@@ -304,10 +304,9 @@ describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~5번, v2 Q54~Q56
       days: TOFU_EGG_DAYS,
     });
     const stored = new Map(
-      (await getRecipeFormIngredients(test.db)).map((ingredient) => [
-        ingredient.name,
-        ingredient.coupangQuery,
-      ]),
+      (await getRecipeFormIngredients(test.userId, test.db)).map(
+        (ingredient) => [ingredient.name, ingredient.coupangQuery],
+      ),
     );
 
     const items = itemsOf(await read(THIS_WEEK));
@@ -335,12 +334,13 @@ describe("B2-25 쿠팡 검색어에 그람 수 넣기 (be 몫 2~5번, v2 Q54~Q56
   it("5번 (Q56): 닭가슴살 검색어를 '닭가슴살 1kg'으로 고쳐 두면 540 g이 필요한 주에도 무게가 두 번 붙지 않는다", async () => {
     const chicken = "닭가슴살 스테이크 + 밥";
     const id = await test.recipeId("dinner", chicken);
-    const edit = await getRecipeEditView(id, test.db);
+    const edit = await getRecipeEditView(test.userId, id, test.db);
     if (edit === null) throw new Error("레시피가 있어야 한다");
     const chickenId = edit.ingredients.find(
       (ingredient) => ingredient.name === "닭가슴살",
     )?.id;
     const saved = await updateRecipe(
+      test.userId,
       {
         recipeId: id,
         name: edit.recipe.name,

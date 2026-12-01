@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 async function input(name: string) {
-  const chicken = (await getRecipeFormIngredients(test.db)).find(
+  const chicken = (await getRecipeFormIngredients(TEST_OWNER, test.db)).find(
     (ingredient) => ingredient.name === "닭가슴살",
   );
   return {

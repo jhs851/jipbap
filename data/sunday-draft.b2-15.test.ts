@@ -384,7 +384,11 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
       (recipe) => recipe.slot === "lunch",
     );
     for (const recipe of lunches.slice(1)) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
 
     const result = await createSundayDraft(
@@ -476,7 +480,11 @@ describe('B2-15 9·10번: "싫어하는 재료를 빼지 못함" 표시가 남�
       (recipe) => recipe.slot === "lunch",
     );
     for (const recipe of lunches.slice(1)) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
     expect(
       await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, at),

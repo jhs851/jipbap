@@ -18,9 +18,9 @@ import { runApi } from "../../_shared/run-api.ts";
 type Context = RouteContext<"/api/recipes/[recipeId]">;
 
 export function GET(request: Request, ctx: Context): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { recipeId } = await ctx.params;
-    const view = await getRecipeEditView(recipeId);
+    const view = await getRecipeEditView(userId, recipeId);
     const body: RecipeEditResponse =
       view === null ? { ok: false, reason: "not_found" } : { ok: true, view };
     return apiJson(body);
@@ -28,10 +28,10 @@ export function GET(request: Request, ctx: Context): Promise<Response> {
 }
 
 export function PUT(request: Request, ctx: Context): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { recipeId } = await ctx.params;
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
-    return apiJson(await updateRecipe({ ...body.body, recipeId }));
+    return apiJson(await updateRecipe(userId, { ...body.body, recipeId }));
   });
 }

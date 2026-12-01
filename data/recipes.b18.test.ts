@@ -133,7 +133,7 @@ async function drumstickInput(): Promise<RecipeFormInput> {
 
 /** 수정 폼이 처음 열렸을 때의 값 그대로 (getRecipeEditView). */
 async function editInputOf(id: number) {
-  const view = await getRecipeEditView(id, test.db);
+  const view = await getRecipeEditView(TEST_OWNER, id, test.db);
   if (view === null) throw new Error(`레시피가 없다: id ${id}`);
   const { recipe } = view;
   return {
@@ -260,7 +260,7 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
 
   it("추가한 레시피는 목록의 저녁 묶음 맨 뒤에 나온다 (F-09 1번)", async () => {
     await addRecipe(TEST_OWNER, await drumstickInput(), test.db);
-    const list = await getRecipeListView(test.db);
+    const list = await getRecipeListView(TEST_OWNER, test.db);
     const dinner = list.groups.find((group) => group.slot === "dinner");
     expect(dinner?.recipes.at(-1)?.name).toBe("테스트 닭다리");
     expect(dinner).toMatchObject({ activeCount: 8, totalCount: 8 });
@@ -287,7 +287,7 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
       test.db,
     );
     if (!result.ok) throw new Error(`저장돼야 한다: ${JSON.stringify(result)}`);
-    const view = await getRecipeEditView(result.recipeId, test.db);
+    const view = await getRecipeEditView(TEST_OWNER, result.recipeId, test.db);
     expect(view?.recipe).toMatchObject({ name: "두부 덮밥", kcal: 640 });
     expect(await linksOf(result.recipeId)).toEqual([
       { name: "두부", amount: 0.5 },
@@ -393,6 +393,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
     const id = await recipeId("lunch", TENDERLOIN);
     const before = await snapshot();
     const result = await updateRecipe(
+      TEST_OWNER,
       { ...(await editInputOf(id)), kcal: 0, name: "" },
       test.db,
     );
@@ -416,6 +417,7 @@ describe("B-18 3번 (S5): 수정한 값은 다시 불러온 레시피와 저장�
     expect(before.kcal).toBe(650 + 340 + 695);
 
     const result = await updateRecipe(
+      TEST_OWNER,
       { ...(await editInputOf(id)), kcal: 680 },
       test.db,
     );
@@ -425,7 +427,9 @@ describe("B-18 3번 (S5): 수정한 값은 다시 불러온 레시피와 저장�
       warnings: expect.any(Array),
     });
 
-    expect((await getRecipeEditView(id, test.db))?.recipe.kcal).toBe(680);
+    expect(
+      (await getRecipeEditView(TEST_OWNER, id, test.db))?.recipe.kcal,
+    ).toBe(680);
     const monday = mondayOf(await planView(THIS_WEEK));
     expect(monday.meals[0]).toMatchObject({
       kind: "recipe",
@@ -446,6 +450,7 @@ describe("B-18 3번 (S5): 수정한 값은 다시 불러온 레시피와 저장�
     const input = await editInputOf(id);
     const tenderloin = await ingredientId("안심");
     await updateRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: input.ingredients.map((line) =>
@@ -468,6 +473,7 @@ describe("B-18 3번 (S5): 수정한 값은 다시 불러온 레시피와 저장�
     const input = await editInputOf(id);
     const egg = await ingredientId("계란");
     await updateRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: input.ingredients.filter(
@@ -489,7 +495,11 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
     await insert(THIS_WEEK, "confirmed");
     const id = await recipeId("lunch", TENDERLOIN);
     expect(
-      await setRecipeActive({ recipeId: id, isActive: false }, test.db),
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: id, isActive: false },
+        test.db,
+      ),
     ).toEqual({ ok: true, isActive: false });
 
     expect(mondayOf(await planView(THIS_WEEK)).meals[0]).toMatchObject({
@@ -516,7 +526,11 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
       );
     if (cell === undefined) throw new Error("후보로 나오는 칸이 있어야 한다");
 
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
     expect(candidateCellsWith(await planView(THIS_WEEK), id)).toBe(0);
     expect(
       await saveMealSwap(
@@ -532,13 +546,21 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
     const id = await recipeId("lunch", TENDERLOIN);
     expect(await generatedWeeksWith(id)).toBeGreaterThan(0);
 
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
     expect(await generatedWeeksWith(id)).toBe(0);
   });
 
   it("새로 짜기(regenerateWeekPlan)로 저장한 식단에도 나오지 않는다", async () => {
     const id = await recipeId("lunch", TENDERLOIN);
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
     for (let seed = 1; seed <= 10; seed += 1) {
       const result = await regenerateWeekPlan(TEST_OWNER, NEXT_WEEK, test.db, {
         ...at,
@@ -554,9 +576,13 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
 
   it("목록에는 비활성으로 남고 자리가 그대로다", async () => {
     const id = await recipeId("lunch", TENDERLOIN);
-    const before = await getRecipeListView(test.db);
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
-    const after = await getRecipeListView(test.db);
+    const before = await getRecipeListView(TEST_OWNER, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
+    const after = await getRecipeListView(TEST_OWNER, test.db);
 
     const lunchOf = (view: typeof before) =>
       view.groups.find((group) => group.slot === "lunch");
@@ -574,9 +600,17 @@ describe("B-18 5번: 다시 활성화하면 생성·교체 후보에 다시 나�
   it("교체 후보와 생성 결과에 다시 나온다", async () => {
     await insert(THIS_WEEK, "draft");
     const id = await recipeId("lunch", TENDERLOIN);
-    await setRecipeActive({ recipeId: id, isActive: false }, test.db);
+    await setRecipeActive(
+      TEST_OWNER,
+      { recipeId: id, isActive: false },
+      test.db,
+    );
     expect(
-      await setRecipeActive({ recipeId: id, isActive: true }, test.db),
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: id, isActive: true },
+        test.db,
+      ),
     ).toEqual({ ok: true, isActive: true });
 
     expect(candidateCellsWith(await planView(THIS_WEEK), id)).toBeGreaterThan(
@@ -588,13 +622,25 @@ describe("B-18 5번: 다시 활성화하면 생성·교체 후보에 다시 나�
   it("같은 값으로 다시 불러도 ok이고, 없는 레시피와 잘못된 값은 거절된다", async () => {
     const id = await recipeId("lunch", TENDERLOIN);
     expect(
-      await setRecipeActive({ recipeId: id, isActive: true }, test.db),
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: id, isActive: true },
+        test.db,
+      ),
     ).toEqual({ ok: true, isActive: true });
     expect(
-      await setRecipeActive({ recipeId: 999_999, isActive: false }, test.db),
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: 999_999, isActive: false },
+        test.db,
+      ),
     ).toEqual({ ok: false, reason: "not_found" });
     expect(
-      await setRecipeActive({ recipeId: id, isActive: "false" }, test.db),
+      await setRecipeActive(
+        TEST_OWNER,
+        { recipeId: id, isActive: "false" },
+        test.db,
+      ),
     ).toEqual({ ok: false, reason: "invalid_input" });
   });
 });
@@ -640,7 +686,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
       { name: "부채살", amount: 200 },
     ]);
     // 다음 폼부터 선택 칸에 나온다.
-    const options = await getRecipeFormIngredients(test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options.find((option) => option.name === "부채살")).toMatchObject({
       unit: "g",
       noAmount: false,
@@ -708,6 +754,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
     const id = await recipeId("lunch", TENDERLOIN);
     const input = await editInputOf(id);
     await updateRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: [
@@ -747,6 +794,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
     const input = await editInputOf(id);
     const sirloin = await ingredientId("등심");
     const result = await updateRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: input.ingredients.map((line) =>
@@ -764,7 +812,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
       "소고기 등심 구이용 300g",
     );
     // 이 재료를 쓰는 다른 레시피의 폼에도 같은 검색어가 보인다.
-    const options = await getRecipeFormIngredients(test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options.find((option) => option.name === "등심")?.coupangQuery).toBe(
       "소고기 등심 구이용",
     );
@@ -775,6 +823,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
     const input = await editInputOf(id);
     const neck = await ingredientId("목살");
     await updateRecipe(
+      TEST_OWNER,
       {
         ...input,
         ingredients: input.ingredients.map((line) =>
@@ -785,7 +834,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
       },
       test.db,
     );
-    const options = await getRecipeFormIngredients(test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options.find((option) => option.name === "목살")?.coupangQuery).toBe(
       "목살",
     );
@@ -793,8 +842,8 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
 
   it("검색어를 보내지 않으면 지금 검색어 그대로다", async () => {
     const id = await recipeId("lunch", "돼지 목살 구이 + 밥");
-    await updateRecipe(await editInputOf(id), test.db);
-    const options = await getRecipeFormIngredients(test.db);
+    await updateRecipe(TEST_OWNER, await editInputOf(id), test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options.find((option) => option.name === "목살")?.coupangQuery).toBe(
       "돼지 목살 구이용",
     );
@@ -846,6 +895,7 @@ describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
     const id = await recipeId("lunch", TENDERLOIN);
     const before = await snapshot();
     const result = await updateRecipe(
+      TEST_OWNER,
       { ...(await editInputOf(id)), slot: "dinner", kcal: 680 },
       test.db,
     );
@@ -857,15 +907,23 @@ describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
     const id = await recipeId("lunch", TENDERLOIN);
     const input = await editInputOf(id);
     expect(
-      await updateRecipe({ ...input, slot: "lunch", kcal: 660 }, test.db),
+      await updateRecipe(
+        TEST_OWNER,
+        { ...input, slot: "lunch", kcal: 660 },
+        test.db,
+      ),
     ).toEqual({ ok: true, recipeId: id, warnings: expect.any(Array) });
     const { slot: _slot, ...withoutSlot } = input;
-    expect(await updateRecipe({ ...withoutSlot, kcal: 670 }, test.db)).toEqual({
+    expect(
+      await updateRecipe(TEST_OWNER, { ...withoutSlot, kcal: 670 }, test.db),
+    ).toEqual({
       ok: true,
       recipeId: id,
       warnings: expect.any(Array),
     });
-    expect((await getRecipeEditView(id, test.db))?.recipe).toMatchObject({
+    expect(
+      (await getRecipeEditView(TEST_OWNER, id, test.db))?.recipe,
+    ).toMatchObject({
       slot: "lunch",
       kcal: 670,
     });
@@ -874,9 +932,11 @@ describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
   it("없는 레시피의 수정은 not_found다", async () => {
     const input = await editInputOf(await recipeId("lunch", TENDERLOIN));
     expect(
-      await updateRecipe({ ...input, recipeId: 999_999 }, test.db),
+      await updateRecipe(TEST_OWNER, { ...input, recipeId: 999_999 }, test.db),
     ).toEqual({ ok: false, reason: "not_found" });
-    expect(await updateRecipe({ ...input, recipeId: "abc" }, test.db)).toEqual({
+    expect(
+      await updateRecipe(TEST_OWNER, { ...input, recipeId: "abc" }, test.db),
+    ).toEqual({
       ok: false,
       reason: "not_found",
     });
@@ -885,7 +945,7 @@ describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
 
 describe("B-18 11번: 레시피 폼의 재료 목록에 '분량을 정하지 않는 품목인지'가 온다", () => {
   it("김치, 다진마늘, 고추장, 올리브유, 소금·후추만 noAmount이고 목살과 단백질 파우더는 아니다", async () => {
-    const options = await getRecipeFormIngredients(test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options).toHaveLength(23);
     expect(
       options
@@ -904,7 +964,7 @@ describe("B-18 11번: 레시피 폼의 재료 목록에 '분량을 정하지 않
   });
 
   it("이름 가나다순이다 (docs/design.md 4.3의 선택 칸)", async () => {
-    const names = (await getRecipeFormIngredients(test.db)).map(
+    const names = (await getRecipeFormIngredients(TEST_OWNER, test.db)).map(
       (option) => option.name,
     );
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "ko")));
@@ -916,7 +976,7 @@ describe("B-18 11번: 레시피 폼의 재료 목록에 '분량을 정하지 않
       .update(ingredients)
       .set({ isStaple: true })
       .where(eq(ingredients.name, "양파"));
-    const options = await getRecipeFormIngredients(test.db);
+    const options = await getRecipeFormIngredients(TEST_OWNER, test.db);
     expect(options.find((option) => option.name === "양파")?.noAmount).toBe(
       false,
     );
@@ -924,7 +984,7 @@ describe("B-18 11번: 레시피 폼의 재료 목록에 '분량을 정하지 않
 
   it("수정 폼은 레시피와 재료 줄, 선택 칸을 한 번에 준다. 없는 레시피는 null이다", async () => {
     const id = await recipeId("lunch", TENDERLOIN);
-    const view = await getRecipeEditView(String(id), test.db);
+    const view = await getRecipeEditView(TEST_OWNER, String(id), test.db);
     expect(view?.recipe).toMatchObject({
       id,
       name: TENDERLOIN,
@@ -941,8 +1001,8 @@ describe("B-18 11번: 레시피 폼의 재료 목록에 '분량을 정하지 않
       ],
     });
     expect(view?.ingredients).toHaveLength(23);
-    expect(await getRecipeEditView(999_999, test.db)).toBeNull();
-    expect(await getRecipeEditView("abc", test.db)).toBeNull();
+    expect(await getRecipeEditView(TEST_OWNER, 999_999, test.db)).toBeNull();
+    expect(await getRecipeEditView(TEST_OWNER, "abc", test.db)).toBeNull();
   });
 });
 
@@ -966,6 +1026,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
             test.db,
           )
         : await updateRecipe(
+            TEST_OWNER,
             {
               ...(await editInputOf(await recipeId("lunch", TENDERLOIN))),
               ingredients: [kimchi, rice, line],
@@ -1062,6 +1123,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
     expect(
       (
         await updateRecipe(
+          TEST_OWNER,
           { ...input, ingredients: [...input.ingredients, existing(onion, 1)] },
           test.db,
         )

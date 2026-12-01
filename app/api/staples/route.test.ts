@@ -41,7 +41,9 @@ describe("B2-08 1번: 기본 설정의 상시 재고 품목", () => {
 
   it("view 전체가 웹 설정 화면이 받는 값(getStapleSettingsView)과 같다", async () => {
     expect((await read()).view).toEqual(
-      JSON.parse(JSON.stringify(await getStapleSettingsView(test.db))),
+      JSON.parse(
+        JSON.stringify(await getStapleSettingsView(test.userId, test.db)),
+      ),
     );
   });
 });

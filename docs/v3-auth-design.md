@@ -131,13 +131,13 @@
 | `recipes` | `user_id` 직접 | not null. 승인 때 기본 레시피 19개 복사(265행 ⑤) |
 | `ingredients` | `user_id` 직접 | 고유 `ingredients_name_unique (name)` → `(user_id, name)`. 승인 때 기본 재료 23개 복사(영양 값 포함) |
 | `recipe_ingredients` | 레시피를 거쳐 | 칸 없음. 레시피와 재료가 같은 사용자의 것인지 data 함수가 검사(B3-10) |
-| `weekly_plans` | `user_id` 직접 | 고유 `(week_start)` → `(user_id, week_start)` |
+| `weekly_plans` | `user_id` 직접 | 고유 `(week_start)` → `(user_id, week_start)` (B3-09에서 앞당김, `0020`) |
 | `plan_items` | 식단을 거쳐 | 칸 없음. 고른 레시피가 같은 사용자의 것인지 검사 |
 | `shopping_checks` | 식단을 거쳐 | 칸 없음. 재료가 같은 사용자의 것인지 검사 |
 | `meal_ratings` | 식단을 거쳐 | 칸 없음 |
 | `remembered_meals` | `user_id` 직접 | 기본 키 `(date, slot)` → `(user_id, date, slot)` |
 | `ingredient_coupang_products` | 재료를 거쳐 | 칸 없음 |
-| `recipe_idempotency_keys` | `user_id` 직접 | 키는 그대로 기본 키이고 `user_id`를 더한다. 같은 키를 다른 사용자가 보내면 새 요청으로 다룬다(키 비교에 사용자 포함) |
+| `recipe_idempotency_keys` | `user_id` 직접 | 기본 키 `key` → `(user_id, key)`, `user_id` not null (C). 조회는 B3-10부터 `(user_id, key)`. 같은 키를 다른 사용자가 보내면 새 요청으로 다룬다(키 비교에 사용자 포함) |
 | `ai_unlock_failures` | — | **지운다** (C). AI 잠금을 걷어내므로(B3-13) |
 | **새** `user`, `session`, `account`, `verification` | Better Auth | `user`에 1.2·1.3의 칸. `account`에 로그인 수단(이메일 비밀번호 해시, Apple·Google 계정 번호). `verification`은 쓰지 않지만 라이브러리가 만든다 |
 | **새** `rate_limit` | Better Auth (요청 한도, DB 저장) | 사용자 것이 아님(IP·주소 기준). B3-16 |

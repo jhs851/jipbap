@@ -105,11 +105,15 @@ async function shoppingNames(weekStart = THIS_WEEK): Promise<string[]> {
 
 /** 저녁 풀에 "돼지 목살 구이 + 밥"만 남긴다. 수요일 점심 제육볶음과 주 단백질(돼지)이 겹쳐 수요일 저녁에 넣을 메뉴가 없다. */
 async function leaveOnlyMoksalDinner() {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   for (const recipe of groups.find((group) => group.slot === "dinner")
     ?.recipes ?? []) {
     if (recipe.name !== MOKSAL) {
-      await setRecipeActive({ recipeId: recipe.id, isActive: false }, test.db);
+      await setRecipeActive(
+        test.userId,
+        { recipeId: recipe.id, isActive: false },
+        test.db,
+      );
     }
   }
 }

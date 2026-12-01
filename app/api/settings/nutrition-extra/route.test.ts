@@ -178,9 +178,10 @@ describe("B2-10 4번: 탄수·지방은 식단 생성과 하루 판정에 쓰이
       (recipe) => recipe.id,
     );
     for (const id of ids) {
-      const edit = await getRecipeEditView(id, test.db);
+      const edit = await getRecipeEditView(test.userId, id, test.db);
       if (edit === null) throw new Error("레시피가 있어야 한다");
       const saved = await updateRecipe(
+        test.userId,
         {
           recipeId: id,
           name: edit.recipe.name,

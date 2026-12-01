@@ -32,7 +32,7 @@ const INTEGER_MAX = 2_147_483_647;
 const test = setUpRouteTestDatabase({ today: TODAY });
 
 async function ingredientId(name: string): Promise<number> {
-  const found = (await getRecipeFormIngredients(test.db)).find(
+  const found = (await getRecipeFormIngredients(test.userId, test.db)).find(
     (ingredient) => ingredient.name === name,
   );
   if (found === undefined) throw new Error(`없는 재료: ${name}`);
@@ -70,7 +70,7 @@ async function update(recipeId: number, body: unknown) {
 }
 
 async function dinnerNamed(name: string) {
-  const { groups } = await getRecipeListView(test.db);
+  const { groups } = await getRecipeListView(test.userId, test.db);
   return (
     groups.find((group) => group.slot === "dinner")?.recipes ?? []
   ).filter((recipe) => recipe.name === name);
@@ -225,7 +225,7 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
       const api = await update(recipeId, input);
       expect(api.status).toBe(200);
       expect(api.body.ok).toBe(false);
-      expect(api.body).toEqual(await updateRecipe(input, test.db));
+      expect(api.body).toEqual(await updateRecipe(test.userId, input, test.db));
     }
     const [unchanged] = await dinnerNamed("고칠 레시피");
     expect(unchanged).toMatchObject({ kcal: 700, proteinG: 60 });
@@ -255,7 +255,7 @@ describe("B2-07 8번: 수정 — 웹 폼(v1 updateRecipe)과 같은 결과", () 
 
 describe("B2-07 9번: 활성 점심 2개 중 하나를 비활성화", () => {
   it("비활성화는 저장되고(막지 않는다), 이어서 새로 짜기를 부르면 lunch_recipes_too_few다", async () => {
-    const { groups } = await getRecipeListView(test.db);
+    const { groups } = await getRecipeListView(test.userId, test.db);
     const lunches =
       groups.find((group) => group.slot === "lunch")?.recipes ?? [];
     for (const recipe of lunches.slice(2)) {

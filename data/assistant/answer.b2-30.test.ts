@@ -171,7 +171,7 @@ function toolResultsOf(request: Parameters<AskAssistantModel>[0]) {
 async function snapshot() {
   return {
     next: await getWeekPlanView(TEST_OWNER, NEXT_WEEK, test.db, at),
-    recipes: await getRecipeListView(test.db),
+    recipes: await getRecipeListView(TEST_OWNER, test.db),
   };
 }
 
@@ -252,7 +252,7 @@ describe("B2-30 6번: 읽기 도구를 AI 없이 직접 부른다 (값은 기존
     const jeyuk = recipes.find(
       (recipe: { name: string }) => recipe.name === "제육볶음 + 밥",
     );
-    const { groups } = await getRecipeListView(test.db);
+    const { groups } = await getRecipeListView(TEST_OWNER, test.db);
     const fromView = groups
       .flatMap((group) => group.recipes)
       .find((recipe) => recipe.name === "제육볶음 + 밥");

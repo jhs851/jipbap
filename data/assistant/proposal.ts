@@ -18,7 +18,7 @@ import "server-only";
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
@@ -195,6 +195,7 @@ const FINISHING_TOOLS = new Set([
 /** 만드는 법의 답 (서버가 만든 글) 또는 사유. */
 async function recipeStepsAnswer(
   db: Database,
+  userId: UserId,
   recipeName: string,
 ): Promise<
   { ok: true; text: string } | { ok: false; note: AssistantProposalNote }
@@ -202,6 +203,7 @@ async function recipeStepsAnswer(
   const rows = await db
     .select({ name: recipes.name, slot: recipes.slot, steps: recipes.steps })
     .from(recipes)
+    .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
   const matched = matchByName(rows, recipeName);
   const [found] = matched;
@@ -529,6 +531,7 @@ async function runToolLoop(
         if (parsed.success) {
           const steps = await recipeStepsAnswer(
             deps.db,
+            deps.userId,
             parsed.data.recipeName,
           );
           if (steps.ok) {
@@ -672,6 +675,7 @@ async function recipeDraftResult(
   skippedOthers: boolean,
 ): Promise<CreateAssistantProposalResult> {
   const result = await createRecipeDraft(source, {
+    userId: deps.userId,
     db: deps.db,
     askModel: deps.askRecipeModel ?? askClaudeRecipeDraft,
     fetchOptions: deps.fetchOptions,

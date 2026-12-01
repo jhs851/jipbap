@@ -15,11 +15,11 @@ export function PUT(
   request: Request,
   ctx: RouteContext<"/api/recipes/[recipeId]/active">,
 ): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const { recipeId } = await ctx.params;
     const body = await readJsonObjectBody(request);
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const input = { recipeId, isActive: body.body.isActive };
-    return apiJson(await setRecipeActive(input));
+    return apiJson(await setRecipeActive(userId, input));
   });
 }

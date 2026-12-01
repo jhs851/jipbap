@@ -100,7 +100,7 @@ describe('B2-14 4번 (Q12): "별로"가 여러 번인 메뉴', () => {
   it("비활성화되지 않고 레시피 목록에 활성으로 남는다", async () => {
     await rateSalmonMehTwice();
 
-    const dinner = (await getRecipeListView(test.db)).groups.find(
+    const dinner = (await getRecipeListView(TEST_OWNER, test.db)).groups.find(
       (group) => group.slot === "dinner",
     );
 

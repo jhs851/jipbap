@@ -248,7 +248,7 @@ export async function applyAssistantActions(
         const { action, basis } = line;
         const stateOf = async () => {
           if (isSettingsAction(action)) {
-            return JSON.stringify(await loadSettingsState(tx, action));
+            return JSON.stringify(await loadSettingsState(tx, userId, action));
           }
           const weekStart = weekStartOfAction(action);
           if (weekStart === null) throw new Error("주가 없는 식단 줄");

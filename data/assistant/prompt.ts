@@ -121,7 +121,7 @@ export async function buildAssistantContext(
   const { userId, today, viewedWeek, selectedDay } = input;
   const thisWeek = weekStartOf(today);
   const view = await getWeekPlanView(userId, viewedWeek, db, { today });
-  const recipeList = await getRecipeListView(db);
+  const recipeList = await getRecipeListView(userId, db);
 
   const lines: string[] = [
     `오늘: ${today} (${WEEKDAY_NAMES[weekdayOf(today)]})`,
@@ -192,7 +192,7 @@ export async function buildAssistantContext(
 
   // 설정·재료 (B2-29: 지금 값을 바탕으로 바뀐 값을 정한다)
   const settings = await getSettingsView(db);
-  const staples = await getStapleSettingsView(db);
+  const staples = await getStapleSettingsView(userId, db);
   lines.push(
     "",
     `설정: 하루 칼로리 ${settings.dailyKcal} kcal, 단백질 ${settings.dailyProteinG} g, 탄수 ${settings.dailyCarbG} g, 지방 ${settings.dailyFatG} g, 치팅 ${WEEKDAY_NAMES[settings.cheatWeekday]}요일 ${SLOT_NAMES[settings.cheatSlot]}`,

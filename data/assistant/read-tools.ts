@@ -191,7 +191,7 @@ async function readIngredientNutrition(
   context: AssistantReadContext,
 ) {
   const matched = matchByName(
-    await getRecipeFormIngredients(context.db),
+    await getRecipeFormIngredients(context.userId, context.db),
     input.ingredientName,
   );
   return {
@@ -258,7 +258,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
     description: `레시피 목록을 읽는다 (기존 레시피 풀). 레시피마다 이름, 끼니, 칼로리(kcal), 단백질(proteinG), 탄수(carbG)·지방(fatG, 값 없음은 null), 활성 여부가 온다. 같은 이름이 점심·저녁에 따로 있을 수 있다. 만드는 법은 answer_recipe_steps로 답한다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => {
-      const { groups } = await getRecipeListView(context.db);
+      const { groups } = await getRecipeListView(context.userId, context.db);
       return {
         recipes: groups.flatMap((group) =>
           group.recipes.map((recipe) => ({

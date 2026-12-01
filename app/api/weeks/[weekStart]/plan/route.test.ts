@@ -311,9 +311,10 @@ describe("B2-11 하루 탄수·지방 합계 (v2 A4, Q10·Q41)", () => {
   it("3번 (Q41): 그 날 레시피 하나의 탄수 값이 비어 있으면 그 날 탄수 합계는 null(값 없음)이고, 지방은 더한다", async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
     const id = await test.recipeId("snack", BANANA_2);
-    const edit = await getRecipeEditView(id, test.db);
+    const edit = await getRecipeEditView(test.userId, id, test.db);
     if (edit === null) throw new Error("레시피가 있어야 한다");
     await updateRecipe(
+      test.userId,
       {
         recipeId: id,
         name: edit.recipe.name,
@@ -382,9 +383,10 @@ describe("B2-11 하루 탄수·지방 합계 (v2 A4, Q10·Q41)", () => {
   it("7번 (구현 뒤 추가된 조건, 경계): 지방 값만 빈 레시피가 든 날은 지방만 값 없음이고 탄수는 더한다 (3번의 반대)", async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
     const id = await test.recipeId("snack", BANANA_2);
-    const edit = await getRecipeEditView(id, test.db);
+    const edit = await getRecipeEditView(test.userId, id, test.db);
     if (edit === null) throw new Error("레시피가 있어야 한다");
     await updateRecipe(
+      test.userId,
       {
         recipeId: id,
         name: edit.recipe.name,
@@ -438,7 +440,7 @@ describe("B2-15 9·10번 (구현 뒤 추가·바뀐 조건): 일요일 초안이
     );
     const { groups } = await (
       await import("../../../../../data/recipes.ts")
-    ).getRecipeListView(test.db);
+    ).getRecipeListView(test.userId, test.db);
     const lunchIds = (
       groups.find((group) => group.slot === "lunch")?.recipes ?? []
     ).map((recipe) => recipe.id);

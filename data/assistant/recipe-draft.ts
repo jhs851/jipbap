@@ -8,10 +8,11 @@ import "server-only";
  * 3. 서버가 재료를 기존 재료에 맞추고, 현미밥을 넣고, 여러 인분이면 1인분으로 나눈다 (domain/recipe-draft.ts).
  * 4. 칼로리·단백질·탄수·지방은 "재료로 계산"(B2-27의 estimateRecipeFormNutrition)으로 낸다. AI의 숫자를 쓰지 않는다.
  */
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import { ingredients, recipes } from "../../db/schema.ts";
+import type { UserId } from "../../domain/account.ts";
 import { pageTextOf } from "../../domain/page-text.ts";
 import {
   type CreateRecipeDraftResult,
@@ -39,13 +40,18 @@ export type RecipeDraftSource =
   | { kind: "link"; url: string; words: string };
 
 export type CreateRecipeDraftDeps = {
+  /** 요청의 주인 (v3 B3-10). 기존 재료 맞추기·같은 이름 레시피·재료로 계산은 이 사람의 것만 본다. */
+  userId: UserId;
   askModel: AskRecipeDraftModel;
   db?: Database;
   /** 링크 읽기 옵션 (테스트에서 이름 풀기·시험 서버를 바꿔 끼운다). */
   fetchOptions?: FetchPageOptions;
 };
 
-async function loadKnown(db: Database): Promise<DraftKnownIngredient[]> {
+async function loadKnown(
+  db: Database,
+  userId: UserId,
+): Promise<DraftKnownIngredient[]> {
   return db
     .select({
       id: ingredients.id,
@@ -53,6 +59,7 @@ async function loadKnown(db: Database): Promise<DraftKnownIngredient[]> {
       unit: ingredients.unit,
     })
     .from(ingredients)
+    .where(eq(ingredients.userId, userId))
     .orderBy(asc(ingredients.id));
 }
 
@@ -88,6 +95,7 @@ function promptOf(
 
 async function sameNameRecipe(
   db: Database,
+  userId: UserId,
   output: RecipeDraftModelOutput,
 ): Promise<{
   id: number;
@@ -96,7 +104,8 @@ async function sameNameRecipe(
 } | null> {
   const rows = await db
     .select({ id: recipes.id, name: recipes.name, slot: recipes.slot })
-    .from(recipes);
+    .from(recipes)
+    .where(eq(recipes.userId, userId));
   // 이름은 슬롯과 상관없이 비교한다. 점심 "제육볶음 + 밥"이 있는데 저녁 초안이 같은 이름이면 그것도 알린다 (2026-11-30 실제 호출 확인).
   const key = normalizeIngredientName(output.name);
   const same = rows.filter((row) => normalizeIngredientName(row.name) === key);
@@ -123,7 +132,7 @@ export async function createRecipeDraft(
     material = { kind: "menu", text: source.text };
   }
 
-  const known = await loadKnown(db);
+  const known = await loadKnown(db, deps.userId);
   const { dislikedIngredients } = await getSettingsView(db);
   let output: RecipeDraftModelOutput | null;
   try {
@@ -161,7 +170,11 @@ export async function createRecipeDraft(
         : line.name,
     );
   const estimateOf = (lines: typeof drafted.lines) =>
-    estimateRecipeFormNutrition({ ingredients: lines.filter(computable) }, db);
+    estimateRecipeFormNutrition(
+      deps.userId,
+      { ingredients: lines.filter(computable) },
+      db,
+    );
 
   let estimate = await estimateOf(drafted.lines);
   if (!estimate.ok) {
@@ -214,7 +227,7 @@ export async function createRecipeDraft(
           noNutritionIngredients: numbers.noNutritionIngredients,
           newIngredientNames: drafted.newIngredientNames,
           unitMismatchIngredients: drafted.unitMismatchIngredients,
-          sameNameRecipe: await sameNameRecipe(db, output),
+          sameNameRecipe: await sameNameRecipe(db, deps.userId, output),
           servings: {
             source: output.servings,
             dividedToOne: drafted.dividedToOne,

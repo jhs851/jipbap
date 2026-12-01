@@ -11,7 +11,6 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getRecipeListView } from "../data/recipes.ts";
 import { getSettingsView } from "../data/settings.ts";
 import { createSeededDatabase } from "../data/testing/seeded-database.ts";
 import {
@@ -237,10 +236,12 @@ describe("B3-06 마이그레이션 A", () => {
     const db = drizzle(old, { schema });
     const settings = await getSettingsView(db);
     expect(settings.dailyKcal).toBeGreaterThan(0);
-    const { groups } = await getRecipeListView(db);
-    const names = groups.flatMap((group) =>
-      group.recipes.map((recipe) => recipe.name),
-    );
+    // 레시피 목록 함수는 이 브랜치(v3/after-b)에서 사용자별이 됐다(B3-10). 주인 없는 줄은 B가 채운 뒤에야 누군가의 것이다.
+    // A 운영 코드(main)의 v2 목록 함수가 읽는 것과 같은 질의(주인 조건 없는 전체 목록)로 본다.
+    const rows = await db
+      .select({ name: schema.recipes.name })
+      .from(schema.recipes);
+    const names = rows.map((recipe) => recipe.name);
     expect(names).toContain("심바 레시피");
   });
 });

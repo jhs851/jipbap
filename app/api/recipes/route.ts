@@ -22,12 +22,12 @@ import { readJsonObjectBody } from "../_shared/json-body.ts";
 import { runApi } from "../_shared/run-api.ts";
 
 export function GET(request: Request): Promise<Response> {
-  return runApi(request, async () => {
+  return runApi(request, async (userId) => {
     const body: RecipeListSuccess = {
       ok: true,
       // 끼니별 목표 범위 (B-3, B2-40): 앱이 SPEC 값을 따로 들고 있지 않게 서버가 준다
       view: {
-        ...(await getRecipeListView()),
+        ...(await getRecipeListView(userId)),
         targetRanges: MEAL_TARGET_RANGES,
       },
     };
