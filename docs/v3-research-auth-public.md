@@ -235,3 +235,69 @@ v3를 **공개**(가입 공개, App Store, 확장 외부 배포)하기로 했고
 - https://vercel.com/pricing , https://vercel.com/docs/plans/hobby , https://vercel.com/docs/limits/fair-use-guidelines , https://vercel.com/legal/terms (4장 Hobby Plan)
 - https://resend.com/pricing , https://clerk.com/pricing
 - 지난 조사: `docs/v3-auth-research.md` (2026-11-29)
+
+## 8. 초대제로 바뀐 뒤 덧붙임 (2026-12-01)
+
+decisions.md 2026-12-01 두 행에 따라 v3는 **전체 공개가 아니라 초대제**가 됐다. 앱은 App Store에 올리지만 가입은 막는다. 쓰려는 사람이 가입을 신청하고 심바가 승인한다. 로그인은 이메일·Apple·Google이고 카카오는 없다. AI와 쿠팡 자동 담기는 사용자마다 켜며, 기본값은 꺼짐이다. 그래서 위 1~5장 중 아래는 바뀐다.
+
+- **빠지는 것**: 카카오(1.2), 사용자별 AI 비용 한도(3.3), 캡차(3.2).
+- **바뀌는 것**: 4장 비용표의 AI 열. AI를 켜 준 사람 수만큼만 든다. 심바 한 명이면 api-v2 13.8의 월 약 $2.6에 대화형을 더한 값이다.
+- **그대로인 것**: 이메일 인증·재설정 메일, 계정 삭제(App Store), 요청 한도(database 저장), 사용자별 데이터, Vercel 약관(4.1).
+
+### 8.1 Google 로그인에 Google의 OAuth 앱 확인이 필요한가
+
+출처는 모두 2026-12-01 확인이다.
+- https://support.google.com/cloud/answer/13463073
+- https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification
+- https://support.google.com/cloud/answer/15549945
+- https://support.google.com/cloud/answer/7454865
+
+- **앱 확인(verification)은 필요 없다.** 우리는 로그인에 `openid`, `email`, `profile`만 쓴다. 문서: "If your app utilizes only non-sensitive scopes, it is not mandatory for your app to complete the app verification process."
+- **사용자 100명 한도도 걸리지 않는다.**
+  - 미확인 앱의 "새 사용자 100명" 한도는 확인받지 않은 민감·제한 범위를 요청할 때의 것이다(15549945).
+  - 앱이 "Testing" 상태여도, 이름·이메일·프로필만 요청하면 시험 사용자 목록에 없어도 되고 경고도 뜨지 않는다. 7일 만료도 없다(15549945).
+  - 다만 "Testing" 상태의 시험 사용자 100명 한도와 이 예외가 어떻게 겹치는지는 문서가 설명하지 않는다. 그래서 **"In production"(Publish app)으로 두는 것을 추천**한다.
+- **브랜드 확인(brand verification)은 선택이다.** 동의 화면에 앱 이름·로고를 보이려면 필요하다(External + Published + 이름·로고 표시일 때).
+  - 조건: 승인된 도메인을 Google Search Console에서 확인한다. 홈페이지가 공개돼 있어야 하고, 같은 도메인에 개인정보 처리방침이 있어야 한다. 자동 검사는 보통 몇 분, 수동은 2~3 영업일이다.
+  - 하지 않으면 동의 화면에 우리 앱 이름·로고가 확인된 표시로 나오지 않는다(로그인 자체는 된다).
+  - 우리 도메인과 처리방침 페이지가 생긴 뒤에 하면 된다.
+- 문서끼리 어긋나는 곳: 7454865에는 "사용자용 앱을 내기 전에 확인을 받아야 한다"는 일반 문장도 있다. 범위별로 더 구체적인 13463073과 브랜드 확인 페이지를 따랐다. 구현 때 Google Cloud 콘솔에서 실제 상태를 확인한다.
+- 그 밖: Google 로그인을 넣으면 App Store 4.8 때문에 Apple 로그인도 있어야 한다. Apple 로그인은 이미 넣기로 했다.
+
+### 8.2 Supabase 무료의 "1주 미사용 정지"에 매일 도는 예약 작업이 "사용"으로 치나
+
+출처: https://supabase.com/docs/guides/platform/project-pausing , https://supabase.com/pricing (2026-12-01).
+
+- 문서의 정의: "A Free plan project is considered inactive if it does not receive sufficient user database activity over the past week." 숫자 기준은 없다. 다만 이렇게 쓴다: "Typically a few user requests to the database each day over the previous week is enough to keep the project from being paused."
+- 활동으로 드는 예: 대시보드 방문, "making API calls to your project or sending requests via your connected application."
+- **예약 작업(자동 질의)이 "user database activity"로 치는지는 문서가 말하지 않는다 → 미확인.**
+  - 우리는 v1부터 매일 03:00 `/api/cron/wake-db`(vercel.json, B-22)가 DB에 질의한다. "하루 몇 번의 요청이면 충분하다"는 문장에 기대면 충분할 수도 있다.
+  - 하지만 문서가 "user"라고 쓰므로 보장은 없다.
+  - v1 B-22 4번(실행 로그 확인)은 심바가 2026-12-01 12시대에 보기로 했고, 정지가 실제로 막혔는지는 아직 기록이 없다.
+- 정지되면 경고 메일이 약 1주 전에 오고, 1년 안에는 되살릴 수 있다. **유료 요금제는 정지되지 않는다.**
+- be 의견: 초대제로 몇 명이 쓰면 매일 실제 사용자 요청이 생겨 정지 걱정이 줄어든다. 확실히 하려면 (가) Supabase 지원에 묻거나, (나) Pro로 올린다. 고정비는 "나중에 정함"(decisions)이므로 지금은 B-22 기록과 경고 메일을 지켜보는 것으로 충분하다.
+
+### 8.3 묶음 다 티켓 다시 어림 (초대제, be 몫)
+
+반나절 크기 기준이다. 5.1의 be 약 14개를 초대제로 다시 셌다.
+
+| 티켓 | 수 | 메모 |
+|---|---|---|
+| Better Auth 설치와 표, 세션 확인 입구·`UserId` | 2 | 그대로 |
+| 이메일 가입·인증·재설정 + Resend | 2 | 그대로. 가입 = "가입 신청" |
+| Apple 로그인 | 1 | 그대로 |
+| **Google 로그인** | 1 | 새로. 앱 확인 불필요(8.1) |
+| **가입 신청 상태** (신청·승인·거절, 승인 전에는 세션이 있어도 앱 API를 막음) | 1 | 새로. Better Auth admin 플러그인(역할·차단)을 쓸지 우리 칸 하나로 할지 첫 티켓에서 정함 |
+| **심바 승인 API** (신청 목록, 승인·거절, 심바만 부름) + 승인 때 시드 레시피·재료·설정 복사 | 2 | 새로 |
+| **사용자별 기능 켜기** (AI, 쿠팡 자동 담기. 기본 꺼짐) + AI 주소·확장의 자동 담기에서 검사 | 1~2 | 새로. AI_LOCK_CODE 걷어내기를 함께 한다 |
+| `user_id` 마이그레이션 A·B·C + 심바 데이터 옮기기 | 3 | 그대로 |
+| data/ 함수 전부 `userId` + 두 사용자 섞임 테스트 | 3 | 그대로 |
+| 계정 삭제 (+ Apple·Google 토큰 취소) | 1 | 그대로 |
+| 요청 한도 (database 저장) | 1 | 캡차는 뺌 |
+| 일요일 초안 사용자별 | 1 | 그대로 (AI 판정은 AI 켠 사용자만) |
+| 확장 로그인 | 1 | 그대로 |
+| ~~사용자별 AI 비용 한도~~, ~~캡차~~ | − | 뺌 |
+| **합계** | **약 20~21** | 5.1의 약 14개는 데이터 옮기기·섞임 테스트를 낮게 잡았다. 초대제로 늘어난 몫(신청·승인·기능 켜기, Google)은 약 4~5개다 |
+
+- fe·designer·po 몫은 따로 어림해야 한다. 가입 신청 대기 화면, 심바 전용 승인 화면, 기능 켜기 표시, Google 로그인 버튼이 더해진다.
+- 위험은 5.3과 같다. 더해지는 것: 승인 전 사용자가 세션을 가진 채 앱 API를 부르는 길을 모두 막아야 한다(입구에서 한 번에 검사). 심바만 부를 수 있는 관리 주소가 처음 생긴다(역할 검사와 테스트).
