@@ -111,6 +111,11 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "settings.dinner_rating_reminder_time",
     // B-5 만드는 법 (B2-36)
     "recipes.steps",
+    // v3 마이그레이션 A "누구의 것" (B3-06, docs/v3-auth-design.md 2장)
+    "settings.user_id",
+    "recipes.user_id",
+    "ingredients.user_id",
+    "weekly_plans.user_id",
   ];
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {
@@ -175,7 +180,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     rate_limit: ["id", "key", "count", "last_request"],
     app_state: ["id", "multi_user_since"],
     ai_unlock_failures: ["id", "failed_at"],
-    recipe_idempotency_keys: ["key", "recipe_id", "created_at"],
+    recipe_idempotency_keys: ["key", "user_id", "recipe_id", "created_at"],
     ingredient_coupang_products: [
       "ingredient_id",
       "url",
@@ -185,6 +190,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     remembered_meals: [
       "date",
       "slot",
+      "user_id",
       "week_start",
       "kind",
       "unapplied_reason",

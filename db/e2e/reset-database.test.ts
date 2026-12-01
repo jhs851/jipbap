@@ -210,6 +210,8 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
     expect(after.settings).toEqual([
       {
         id: 1,
+        // v3 마이그레이션 A의 주인 칸 (B3-06). 시드 줄은 주인이 없다
+        userId: null,
         dailyKcal: 1800,
         dailyProteinG: 165,
         cheatWeekday: "sun",

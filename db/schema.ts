@@ -51,10 +51,22 @@ function isOneOf(column: AnyPgColumn, values: readonly string[]): SQL {
   return sql`${column} in (${sql.raw(list)})`;
 }
 
+/**
+ * 사용자별 데이터의 주인 칸 (v3, docs/v3-auth-design.md 2장). 사용자 줄을 지우면 그 사람의 줄이 함께 지워진다.
+ * 마이그레이션 A(B3-06)에서는 빈칸을 허용한다. 지금 데이터는 주인 없는 줄이고, B(B3-07)가 심바 계정으로 채운다.
+ */
+function ownerColumn() {
+  return text("user_id").references(() => authUsers.id, {
+    onDelete: "cascade",
+  });
+}
+
 export const recipes = pgTable(
   "recipes",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    userId: ownerColumn(),
     name: text("name").notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
     // 간식은 주 단백질이 없다(null). 점심과 저녁은 반드시 있다.
@@ -99,6 +111,8 @@ export const ingredients = pgTable(
   "ingredients",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    userId: ownerColumn(),
     name: text("name").notNull(),
     category: text("category", { enum: INGREDIENT_CATEGORIES }).notNull(),
     // 단위가 null이면 "분량을 정하지 않는 품목"이다 (김치, 다진마늘, 고추장, 올리브유, 소금·후추).
@@ -197,6 +211,8 @@ export const weeklyPlans = pgTable(
   "weekly_plans",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    userId: ownerColumn(),
     // 그 주의 월요일. 코드에서는 YYYY-MM-DD 문자열로만 다룬다.
     weekStart: date("week_start", { mode: "string" }).notNull(),
     status: text("status", { enum: PLAN_STATUSES }).notNull().default("draft"),
@@ -280,6 +296,8 @@ export const shoppingChecks = pgTable(
  */
 export const recipeIdempotencyKeys = pgTable("recipe_idempotency_keys", {
   key: text("key").primaryKey(),
+  // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+  userId: ownerColumn(),
   recipeId: integer("recipe_id")
     .notNull()
     .references(() => recipes.id, { onDelete: "cascade" }),
@@ -327,6 +345,8 @@ export const settings = pgTable(
   {
     // 설정은 한 줄뿐이다. id를 1로 고정해 두 번째 줄이 생기지 못하게 한다.
     id: integer("id").primaryKey().default(1),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    userId: ownerColumn(),
     dailyKcal: integer("daily_kcal").notNull(),
     dailyProteinG: integer("daily_protein_g").notNull(),
     cheatWeekday: text("cheat_weekday", { enum: WEEKDAYS }).notNull(),
@@ -425,6 +445,8 @@ export const rememberedMeals = pgTable(
   {
     date: date("date", { mode: "string" }).notNull(),
     slot: text("slot", { enum: SLOTS }).notNull(),
+    // 누구의 것 (v3 마이그레이션 A, B3-06). A에서는 비어 있고 B가 심바 계정으로 채운다. C에서 not null.
+    userId: ownerColumn(),
     weekStart: date("week_start", { mode: "string" }).notNull(),
     kind: text("kind", { enum: REMEMBERED_MEAL_KINDS }).notNull(),
     unappliedReason: text("unapplied_reason", {
