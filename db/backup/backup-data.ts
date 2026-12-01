@@ -54,7 +54,10 @@ export type BackupManifest = {
   /** 어느 DB인지 사람이 알아보는 이름 (dev, prod). 접속 주소는 적지 않는다. */
   source: string;
   migrations: { applied: number; lastHash: string | null };
-  /** 표마다 행 수. 복원 뒤 같은지 본다. */
+  /**
+   * 표마다 행 수. 복원 뒤 같은지 본다. 백업한 표만 들어 있다: BACKUP_TABLES 가운데 그 DB에 아직 없는 표
+   * (새 마이그레이션 전의 DB, 예: 마이그레이션 A 직전의 운영 백업에는 계정 표가 없다)는 빠진다.
+   */
   rowCounts: Record<string, number>;
 };
 
@@ -97,6 +100,22 @@ function table(name: string) {
   return sql`public.${sql.identifier(name)}`;
 }
 
+/**
+ * BACKUP_TABLES 가운데 지금 DB에 있는 표 (넣는 순서 그대로).
+ * 자동화는 새 커밋의 코드로 "마이그레이션 전" DB를 백업하므로, 이번에 새로 생길 표는 아직 없다 (B3-06에서 발견).
+ */
+async function existingBackupTables(db: Database): Promise<string[]> {
+  const present = new Set(
+    rowsOf<{ name: string }>(
+      await db.execute(
+        sql`select table_name as name from information_schema.tables
+            where table_schema = 'public' and table_type = 'BASE TABLE'`,
+      ),
+    ).map((row) => row.name),
+  );
+  return BACKUP_TABLES.filter((name) => present.has(name));
+}
+
 /** 지금 DB의 우리 표를 모두 읽는다. 쓰지 않는다. */
 export async function exportBackup(
   db: Database,
@@ -107,7 +126,7 @@ export async function exportBackup(
     async (tx) => {
       const tables: Record<string, string> = {};
       const rowCounts: Record<string, number> = {};
-      for (const name of BACKUP_TABLES) {
+      for (const name of await existingBackupTables(tx)) {
         const result = rowsOf<{ rows: string }>(
           await tx.execute(
             sql`select coalesce(json_agg(t), '[]'::json)::text as rows from ${table(name)} t`,
@@ -168,7 +187,7 @@ export function readBackup(folder: string): Backup {
     throw new Error(`모르는 백업 형식입니다: ${manifest.format}`);
   }
   const tables: Record<string, string> = {};
-  for (const name of BACKUP_TABLES) {
+  for (const name of BACKUP_TABLES.filter((n) => n in manifest.rowCounts)) {
     tables[name] = readFileSync(join(folder, `${name}.json`), "utf8");
     const rows = JSON.parse(tables[name]) as unknown[];
     if (rows.length !== manifest.rowCounts[name]) {
@@ -201,12 +220,20 @@ export async function restoreBackup(
     );
   }
   return db.transaction(async (tx) => {
+    // 마이그레이션 상태가 같으므로 지금 DB의 표와 백업한 표가 같아야 한다
+    const names = await existingBackupTables(tx);
+    const missing = names.filter((name) => backup.tables[name] === undefined);
+    if (missing.length > 0) {
+      throw new Error(
+        `백업에 없는 표가 있습니다: ${missing.join(", ")}. 아무것도 바꾸지 않았습니다.`,
+      );
+    }
     const all = sql.join(
-      BACKUP_TABLES.map((name) => table(name)),
+      names.map((name) => table(name)),
       sql`, `,
     );
     await tx.execute(sql`truncate table ${all} restart identity cascade`);
-    for (const name of BACKUP_TABLES) {
+    for (const name of names) {
       await tx.execute(
         sql`insert into ${table(name)} overriding system value
             select * from json_populate_recordset(null::${table(name)}, ${backup.tables[name]}::json)`,
@@ -227,7 +254,7 @@ export async function restoreBackup(
       }
     }
     const rowCounts: Record<string, number> = {};
-    for (const name of BACKUP_TABLES) {
+    for (const name of names) {
       const result = rowsOf<{ count: number }>(
         await tx.execute(
           sql`select count(*)::int as count from ${table(name)}`,

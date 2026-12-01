@@ -14,6 +14,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getRecipeListView } from "../data/recipes.ts";
 import { getSettingsView } from "../data/settings.ts";
 import { createSeededDatabase } from "../data/testing/seeded-database.ts";
+import {
+  type Backup,
+  exportBackup,
+  readBackup,
+  restoreBackup,
+  writeBackup,
+} from "./backup/backup-data.ts";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import * as schema from "./schema.ts";
 import { insertWeekPlan } from "./testing/insert-week-plan.ts";
@@ -60,6 +67,8 @@ let folder: string;
 let old: PGlite;
 const beforeCounts: Record<string, number> = {};
 const beforeRows: Record<string, unknown[]> = {};
+/** 자동화가 A 직전에 만드는 백업 (새 커밋의 코드로 0014 상태 DB를 백업한다). */
+let preBackup: Backup;
 
 async function rowsOf(client: PGlite, table: string): Promise<unknown[]> {
   const result = await client.query<{ row: Record<string, unknown> }>(
@@ -146,7 +155,15 @@ beforeAll(async () => {
     beforeCounts[table] = beforeRows[table].length;
   }
 
-  // 4. A 적용 (0015 이후 전부)
+  // 4. 자동화의 순서대로 A 직전 백업 (이 커밋의 백업 코드로). 같은 DB에 다시 복원해도 된다
+  preBackup = await exportBackup(drizzle(old, { schema }), "prod");
+  writeBackup(join(folder, "backup"), preBackup);
+  await restoreBackup(
+    drizzle(old, { schema }),
+    readBackup(join(folder, "backup")),
+  );
+
+  // 5. A 적용 (0015 이후 전부)
   await migrate(drizzle(old, { schema }), {
     migrationsFolder: MIGRATIONS_FOLDER,
   });
@@ -161,6 +178,17 @@ describe("B3-06 마이그레이션 A", () => {
   it("운영 모양의 데이터가 표마다 있다 (빈 표로 시험하지 않는다)", () => {
     for (const table of V2_TABLES) {
       expect(beforeCounts[table], table).toBeGreaterThan(0);
+    }
+  });
+
+  it("1번: A 직전 백업이 된다 (아직 없는 계정 표는 빼고 v2 표를 모두 담는다)", () => {
+    expect(Object.keys(preBackup.manifest.rowCounts).sort()).toEqual(
+      [...V2_TABLES].sort(),
+    );
+    for (const table of V2_TABLES) {
+      expect(preBackup.manifest.rowCounts[table], table).toBe(
+        beforeCounts[table],
+      );
     }
   });
 
