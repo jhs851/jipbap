@@ -46,6 +46,14 @@ async function capture(target: Page | Locator, name: string) {
   });
 }
 
+/**
+ * 작은 창은 Chrome이 내용 크기로 창을 정한다 (popup.css에 높이 없음). 그래서 화면 전체가 아니라 내용(`main.popup`, 폭 320)만 찍는다.
+ * (화면 높이를 줄여 찍으면 headless Chromium이 이전 크기의 그림을 섞어 내서 쓰지 않는다)
+ */
+async function capturePopup(popup: Page, name: string) {
+  await capture(popup.locator("main.popup"), name);
+}
+
 /** 연결 주소 흉내. 받은 요청을 남긴다 */
 async function fakeTokenApi(
   context: BrowserContext,
@@ -99,7 +107,7 @@ async function popupPage(context: BrowserContext): Promise<Page> {
   const worker = await extensionWorker(context);
   const extensionId = new URL(worker.url()).host;
   const popup = await context.newPage();
-  // 작은 창 폭 320 (design-v2 20.9). 높이는 캡처를 위해 내용에 맞춘다
+  // 작은 창 폭 320 (design-v2 20.9). 찍을 때는 내용만 찍는다 (capturePopup)
   await popup.setViewportSize({ width: 320, height: 420 });
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   return popup;
@@ -126,7 +134,7 @@ test("35.3 작은 창: 연결 안 됨이면 어느 탭에서든 연결 칸. 숫�
   // 처음 열리면 코드 칸에 초점
   await expect(codeInput(popup)).toBeFocused();
   await expect(connectButton(popup)).toBeDisabled();
-  await capture(popup, "1-popup-empty");
+  await capturePopup(popup, "1-popup-empty");
 
   // 숫자만, 네 자리마다 띄움, 8개를 넘으면 앞 8개
   await codeInput(popup).fill(" 4821-0937 55");
@@ -151,7 +159,7 @@ test("35.3 작은 창: 연결 안 됨이면 어느 탭에서든 연결 칸. 숫�
         input.selectionEnd - (input.selectionStart ?? 0) === input.value.length,
     ),
   ).toBe(true);
-  await capture(popup, "1-popup-error-invalid");
+  await capturePopup(popup, "1-popup-error-invalid");
 
   reply.next = "too-many";
   await connectButton(popup).click();
@@ -164,7 +172,7 @@ test("35.3 작은 창: 연결 안 됨이면 어느 탭에서든 연결 칸. 숫�
   await expect(error).toHaveText(
     "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.",
   );
-  await capture(popup, "1-popup-error-network");
+  await capturePopup(popup, "1-popup-error-network");
 
   reply.next = "paired";
   await connectButton(popup).click();
@@ -175,7 +183,7 @@ test("35.3 작은 창: 연결 안 됨이면 어느 탭에서든 연결 칸. 숫�
     popup.getByText("쿠팡을 열면 오른쪽에 장보기 목록이 보입니다."),
   ).toBeVisible();
   await expect(popup.getByRole("button", { name: "쿠팡 열기" })).toBeVisible();
-  await capture(popup, "1-popup-paired");
+  await capturePopup(popup, "1-popup-paired");
 
   // 다시 열면 연결된 작은 창: 맨 아래 "앱과 연결됨 · 연결 끊기"
   await popup.reload();
@@ -183,7 +191,7 @@ test("35.3 작은 창: 연결 안 됨이면 어느 탭에서든 연결 칸. 숫�
     popup.getByRole("heading", { name: "쿠팡에서 보입니다" }),
   ).toBeVisible();
   await expect(popup.getByText("앱과 연결됨")).toBeVisible();
-  await capture(popup, "1-popup-connected");
+  await capturePopup(popup, "1-popup-connected");
 });
 
 test("35.3·35.4 판: 손잡이 '연결', 판을 펴면 연결 칸. 연결하면 목록과 '앱과 연결했습니다.', 다른 탭도 바로 연결 모양 (캡처 2)", async ({
@@ -343,9 +351,9 @@ test("35.5 작은 창의 연결 끊기", async ({ context }) => {
   const popup = await popupPage(context);
   await popup.getByRole("button", { name: "연결 끊기" }).click();
   await expect(popup.getByRole("button", { name: "취소" })).toBeFocused();
-  await capture(popup, "4-popup-unpair-confirm");
+  await capturePopup(popup, "4-popup-unpair-confirm");
   await popup.getByRole("button", { name: "끊기" }).click();
   await expect(popup.getByText("이 PC에서 연결을 끊었습니다.")).toBeVisible();
   await expect(codeInput(popup)).toBeVisible();
-  await capture(popup, "4-popup-unpaired");
+  await capturePopup(popup, "4-popup-unpaired");
 });
