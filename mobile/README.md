@@ -70,6 +70,7 @@ mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 
 5. `npx eas-cli@27.11.0 build -p ios --profile development` — 처음에는 Apple 계정 로그인과 인증서·프로비저닝 프로파일 생성을 묻는다. 묻는 대로 Apple 계정으로 로그인하고 "EAS가 만들기"를 고른다. 번들 ID를 물으면 리더십이 정한 값을 넣는다.
 6. 빌드가 끝나면(무료 요금제는 대기가 길 수 있다) 터미널의 QR 코드 또는 주소를 아이폰 카메라로 열어 설치한다.
 7. 맥에서 `pnpm --filter mobile start`를 띄우고 아이폰에서 앱을 열면 Metro에 붙는다 (같은 와이파이).
+   - 개발용 빌드의 JS는 Metro가 `mobile/.env.local`(각자의 파일, git에 없음)을 읽는다. eas.json의 `env`는 들어가지 않는다. 처리방침 링크를 열려면 그 파일에 `EXPO_PUBLIC_PRIVACY_URL=https://jipbap.vercel.app/privacy`를 넣는다 (문의 이메일·Google iOS 클라이언트 ID도 같다).
 
 ## TestFlight에 올리는 순서와 90일 갱신 (F2-02, 심바)
 

@@ -5,6 +5,9 @@
  * - 본문이 JSON이고 `ok === true` → 성공
  * - 본문이 JSON이고 `ok === false`이며 `reason`이 그 API의 거절 사유 목록 안 → 거절
  * - 그 밖의 모든 경우(500, 405·429의 빈 본문이나 HTML, 네트워크 실패, JSON이 아님, 모르는 reason) → 예상 못 한 오류
+ *
+ * v3 확장 로그인 (api-v3 1장, B3-18, F3-10): 토큰이 있으면 `Authorization: Bearer <토큰>`을 싣는다.
+ * 서버가 401 `unauthenticated`를 주면(기간 지남·앱 로그아웃·비밀번호 재설정·자동 담기 꺼짐) 토큰을 지우고 로그인 안 됨으로 알린다.
  */
 
 type Rejection = { ok: false; reason: string };
@@ -12,7 +15,9 @@ type Rejection = { ok: false; reason: string };
 export type ApiResult<TSuccess, TRejection extends Rejection = Rejection> =
   | { kind: "success"; body: TSuccess }
   | { kind: "rejected"; body: TRejection }
-  | { kind: "unexpected" };
+  | { kind: "unexpected" }
+  /** 401 unauthenticated: 토큰을 지웠다. 확장은 로그인 안 됨으로 돌아간다 */
+  | { kind: "signed-out" };
 
 export type RequestApiDeps = {
   /** 서버 주소 (wxt.config.ts의 빌드 모드별 값). */
@@ -20,11 +25,17 @@ export type RequestApiDeps = {
   /** manifest의 version. 머리글 `X-Jipbap-Client: chrome-extension/<버전>`에 쓴다 (docs/api-v2.md 2.4). */
   extensionVersion: string;
   fetch: typeof fetch;
+  /** 확장 토큰 (token-store.ts). 없으면(테스트·옛 호출) 머리글 없이 보낸다 */
+  auth?: {
+    readToken: () => Promise<string | null>;
+    /** 401을 받았을 때: 토큰을 지운다 */
+    signedOut: () => Promise<void>;
+  };
 };
 
 type RequestOptions<TRejection extends Rejection> = {
-  method?: "GET" | "PUT" | "DELETE";
-  /** PUT의 본문 (2.4: 쓰기는 언제나 JSON 객체 하나) */
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** POST·PUT의 본문 (2.4: 쓰기는 언제나 JSON 객체 하나) */
   body?: Record<string, unknown>;
   /** 이 API의 거절 사유. 목록 밖의 reason은 예상 못 한 오류다 */
   rejectionReasons?: readonly TRejection["reason"][];
@@ -46,22 +57,31 @@ export async function requestApi<
   const headers: Record<string, string> = {
     "X-Jipbap-Client": `chrome-extension/${deps.extensionVersion}`,
   };
-  if (method === "PUT") headers["Content-Type"] = "application/json";
+  const writes = method === "PUT" || method === "POST";
+  if (writes) headers["Content-Type"] = "application/json";
+  const token = (await deps.auth?.readToken()) ?? null;
+  if (token !== null) headers.Authorization = `Bearer ${token}`;
 
   let parsed: unknown;
+  let status = 0;
   try {
     const response = await deps.fetch(`${deps.baseUrl}${path}`, {
       method,
       headers,
-      body: method === "PUT" ? JSON.stringify(body ?? {}) : undefined,
+      body: writes ? JSON.stringify(body ?? {}) : undefined,
       // 서버도 Cache-Control: no-store를 붙인다 (docs/api-v2.md 6장). 확장 쪽에서도 캐시를 쓰지 않는다.
       cache: "no-store",
     });
+    status = response.status;
     parsed = await response.json();
   } catch {
     return { kind: "unexpected" };
   }
   if (!isRecord(parsed)) return { kind: "unexpected" };
+  if (status === 401 && parsed.reason === "unauthenticated") {
+    await deps.auth?.signedOut();
+    return { kind: "signed-out" };
+  }
   if (parsed.ok === true) return { kind: "success", body: parsed as TSuccess };
   if (
     parsed.ok === false &&

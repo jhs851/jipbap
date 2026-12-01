@@ -7,6 +7,11 @@ import {
   resetTabStatus,
   setTabMountStatus,
 } from "../src/background/tab-status.ts";
+import {
+  clearToken,
+  readToken,
+  restrictTokenStorage,
+} from "../src/background/token-store.ts";
 import type { TabMessage } from "../src/messages.ts";
 
 /**
@@ -15,12 +20,15 @@ import type { TabMessage } from "../src/messages.ts";
  * - 잠들었다 깨어나도 상태를 변수에 두지 않는다 (storage.session, src/background/panel-store.ts).
  */
 export default defineBackground(() => {
+  // 확장 토큰은 확장 자신의 화면만 읽는다 (docs/stack-v2.md E.12)
+  void restrictTokenStorage();
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleMessage(message, sender, {
       baseUrl: import.meta.env.JIPBAP_API_BASE_URL,
       extensionVersion: browser.runtime.getManifest().version,
       extensionId: browser.runtime.id,
       fetch: (...args) => fetch(...args),
+      auth: { readToken, signedOut: clearToken },
       setTabMountStatus,
       getActiveTabStatus,
       navigateTab: async (tabId, url) => {
