@@ -3,7 +3,7 @@ import { StyleSheet, useColorScheme, View } from "react-native";
 import { radius } from "../theme/tokens";
 
 type AppleSignInButtonProps = {
-  /** 이메일로 로그인 단추의 높이 (31.3: 셋의 높이를 맞춘다. Apple 글자 크기는 시스템이 높이로 정한다) */
+  /** 로그인 단추 셋이 맞추는 높이 (31.3: 셋 중 가장 높아야 하는 단추의 높이. Apple 글자 크기는 시스템이 높이로 정한다) */
   height: number;
   disabled: boolean;
   onPress: () => void;

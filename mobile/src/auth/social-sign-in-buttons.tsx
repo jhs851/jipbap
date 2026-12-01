@@ -17,8 +17,10 @@ import type { SocialSignInResult } from "./social-sign-in";
 import { socialSignInAvailable } from "./social-sign-in";
 
 type SocialSignInButtonsProps = {
-  /** 이메일로 로그인 단추의 높이. Apple·Google 단추를 여기에 맞춘다 (31.3) */
+  /** 로그인 단추 셋이 맞추는 높이 (31.3: 셋 중 가장 높아야 하는 단추의 높이) */
   buttonHeight: number;
+  /** Google 단추가 내용만으로 가질 높이 (큰 글자에서 셋 중 가장 높아질 수 있다) */
+  onGoogleHeight: (height: number) => void;
   disabled: boolean;
   /** 시스템 창이 토큰을 주고 서버에 보내기 시작할 때: 단추 덩어리 맨 위 진행 알림 줄 */
   onStart: (progressText: string) => void;
@@ -59,6 +61,7 @@ function failureText(
  */
 export function SocialSignInButtons({
   buttonHeight,
+  onGoogleHeight,
   disabled,
   onStart,
   onFinish,
@@ -86,6 +89,7 @@ export function SocialSignInButtons({
       {socialSignInAvailable("google") && (
         <GoogleSignInButton
           height={buttonHeight}
+          onNaturalHeight={onGoogleHeight}
           disabled={disabled}
           onPress={() => void start("google")}
         />

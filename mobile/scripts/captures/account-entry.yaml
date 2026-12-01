@@ -14,6 +14,13 @@ name: 캡처 로그인 묶음
     timeout: 30000
 - takeScreenshot: login
 # 가장 큰 글자에서는 단추 덩어리가 화면 아래로 밀린다 (31.12). 내려서 나머지도 찍는다
+# 로그인 단추 셋의 높이가 같은지 (31.3: 셋 중 가장 높은 것에 맞춤) Google 단추 아래 끝까지 보이게 한 장
+- scrollUntilVisible:
+    element:
+      id: "email-sign-in-button"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: login-buttons
 - scrollUntilVisible:
     element: "처리방침 보기"
     direction: DOWN

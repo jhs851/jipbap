@@ -413,3 +413,57 @@ describe("F3-13 Apple authorizationCode 보내기 (api-v3 3.2)", () => {
     expect(server.calls).not.toContain("POST /api/me/apple-authorization");
   });
 });
+
+describe("31.3 로그인 단추 셋의 높이: 셋 중 가장 높아야 하는 것에 맞춘다", () => {
+  // 누르는 영역(Pressable) 안의 보이는 바탕에 높이가 붙는다 (FadePressable)
+  function face(name: string) {
+    const button = screen.getByRole("button", { name });
+    return button.children[0] as typeof button;
+  }
+
+  function layout(height: number) {
+    return { nativeEvent: { layout: { x: 0, y: 0, width: 343, height } } };
+  }
+
+  it("큰 글자에서 Google 글자가 여러 줄이면 이메일 단추가 그 높이로 늘고, Google·Apple이 그 높이를 받는다", async () => {
+    await openLogin();
+    const email = screen.getByTestId("email-sign-in-button");
+
+    // Google 내용(로고·글자 세 줄) 200 + 테두리 1 × 2
+    await act(async () =>
+      fireEvent(
+        screen.getByTestId("google-sign-in-content"),
+        "layout",
+        layout(200),
+      ),
+    );
+    expect(face("이메일로 로그인")).toHaveStyle({ minHeight: 202 });
+
+    // 이메일 단추가 그 높이로 그려지면 Google 단추도 그 높이
+    await act(async () => fireEvent(email, "layout", layout(202)));
+    expect(face("Google로 계속하기")).toHaveStyle({
+      minHeight: 202,
+    });
+  });
+
+  it("글자가 다시 작아지면 함께 줄어든다 (보통은 이메일 단추가 정한다, 최소 50)", async () => {
+    await openLogin();
+    const content = screen.getByTestId("google-sign-in-content");
+
+    await act(async () => fireEvent(content, "layout", layout(200)));
+    expect(face("이메일로 로그인")).toHaveStyle({ minHeight: 202 });
+    await act(async () => fireEvent(content, "layout", layout(22)));
+    expect(face("이메일로 로그인")).toHaveStyle({ minHeight: 50 });
+
+    await act(async () =>
+      fireEvent(
+        screen.getByTestId("email-sign-in-button"),
+        "layout",
+        layout(50),
+      ),
+    );
+    expect(face("Google로 계속하기")).toHaveStyle({
+      minHeight: 50,
+    });
+  });
+});

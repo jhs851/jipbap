@@ -42,7 +42,10 @@ export function LoginScreen() {
     dimensions.fontScale,
   );
   const [notice, setNotice] = useState<ScreenNotice | null>(null);
-  // Apple·Google 단추를 이메일로 로그인 단추의 높이에 맞춘다 (31.3, 글자가 커지면 같이 커진다)
+  // 로그인 단추 셋의 높이를 셋 중 가장 높아야 하는 것에 맞춘다 (31.3).
+  // Google 단추가 내용만으로 가질 높이를 이메일로 로그인 단추의 최소 높이로 주고, 그렇게 정해진 이메일 단추의 높이에
+  // Apple·Google을 맞춘다. 내용 높이만 재므로 글자가 작아지면 다시 줄어든다 (맞춘 높이를 다시 재서 커지기만 하는 일이 없다).
+  const [googleHeight, setGoogleHeight] = useState(0);
   const [buttonHeight, setButtonHeight] = useState<number>(size.buttonLarge);
   const busy = notice?.kind === "progress";
   const sessionNotice = session.kind === "signed-out" ? session.notice : null;
@@ -97,6 +100,7 @@ export function LoginScreen() {
           )}
           <SocialSignInButtons
             buttonHeight={buttonHeight}
+            onGoogleHeight={setGoogleHeight}
             disabled={busy}
             onStart={(text) => {
               dismissNotice();
@@ -109,12 +113,14 @@ export function LoginScreen() {
             }
           />
           <View
+            testID="email-sign-in-button"
             onLayout={(event) =>
               setButtonHeight(event.nativeEvent.layout.height)
             }
           >
             <SecondaryButton
               label="이메일로 로그인"
+              minHeight={googleHeight}
               disabled={busy}
               onPress={() => go("/email-sign-in")}
             />

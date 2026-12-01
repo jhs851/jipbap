@@ -14,6 +14,8 @@ type SecondaryButtonProps = {
   disabled?: boolean;
   /** 글자 앞 아이콘 (확장 연결의 "복사했습니다" 앞 checkmark, design-v3 35.2) */
   icon?: SfSymbolName;
+  /** 다른 단추에 높이를 맞출 때의 최소 높이 (로그인 첫 화면의 로그인 단추 셋, design-v3 31.3). 50보다 작으면 50 */
+  minHeight?: number;
 };
 
 /** 보조 버튼: 폭 전체, 높이 50, 바탕 surfaceMuted, 글자 accent headline (docs/design-v2.md 1.7). */
@@ -24,6 +26,7 @@ export function SecondaryButton({
   busy = false,
   disabled = false,
   icon,
+  minHeight,
 }: SecondaryButtonProps) {
   const colors = useColors();
   const inactive = busy || disabled;
@@ -34,7 +37,13 @@ export function SecondaryButton({
       accessibilityState={{ busy, disabled: inactive }}
       disabled={inactive}
       onPress={onPress}
-      style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
+      style={[
+        styles.button,
+        minHeight !== undefined && {
+          minHeight: Math.max(size.buttonLarge, minHeight),
+        },
+        { backgroundColor: colors.surfaceMuted },
+      ]}
     >
       <View style={styles.row}>
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}

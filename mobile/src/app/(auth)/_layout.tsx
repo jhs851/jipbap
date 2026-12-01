@@ -22,7 +22,12 @@ export default function AuthLayout() {
         <Stack.Screen name="starting" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={phase === "signed-out"}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
+        {/* 로그인 첫 화면은 상태가 바뀔 때만 열린다(시작 → 로그인 전, 로그아웃). 그때는 움직임 없이 바뀐다 (31.2).
+            묶음 기본값 "default"를 받으면 앱을 켤 때 시작 화면 위로 밀려 들어와, 끝나기 전 캡처에 왼쪽 끝 1px 조각이 남았다 (31.12 캡처 결과 13번) */}
+        <Stack.Screen
+          name="login"
+          options={{ headerShown: false, animation: "none" }}
+        />
         <Stack.Screen
           name="email-sign-in"
           options={{ title: "이메일로 로그인", headerBackTitle: "뒤로" }}

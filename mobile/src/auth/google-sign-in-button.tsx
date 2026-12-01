@@ -15,8 +15,10 @@ const LOGO = {
 } as const;
 
 type GoogleSignInButtonProps = {
-  /** 이메일로 로그인 단추의 높이 (31.3: 셋의 높이를 맞춘다) */
+  /** 로그인 단추 셋이 맞추는 높이 (31.3: 셋 중 가장 높아야 하는 단추의 높이) */
   height: number;
+  /** 이 단추가 내용만으로 가질 높이(로고·글자 줄 + 테두리). 큰 글자에서 글자가 여러 줄이 되면 셋 중 가장 높아진다 (31.3) */
+  onNaturalHeight: (height: number) => void;
   disabled: boolean;
   onPress: () => void;
 };
@@ -29,6 +31,7 @@ type GoogleSignInButtonProps = {
  */
 export function GoogleSignInButton({
   height,
+  onNaturalHeight,
   disabled,
   onPress,
 }: GoogleSignInButtonProps) {
@@ -53,7 +56,15 @@ export function GoogleSignInButton({
         },
       ]}
     >
-      <View style={styles.row}>
+      <View
+        testID="google-sign-in-content"
+        style={styles.row}
+        onLayout={(event) =>
+          onNaturalHeight(
+            event.nativeEvent.layout.height + borderWidth.control * 2,
+          )
+        }
+      >
         <Image
           source={LOGO[scheme]}
           style={{
