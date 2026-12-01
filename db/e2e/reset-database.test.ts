@@ -36,6 +36,7 @@ import {
   listAppTableNames,
   resetDatabase,
 } from "./reset-database.ts";
+import { readE2eServerEnv } from "./server-env.ts";
 
 // B-21 4·5번: DB 초기화. 메모리 DB(PGlite)에서 검사한다. 실제 Supabase 프로젝트에 대고 시험하지 않는다.
 
@@ -376,11 +377,12 @@ describe("v3: 초기화하면 승인된 고정 계정이 하나 있고 전환 �
     const [setting] = await test.db.select().from(settings);
     expect(setting).toMatchObject({ userId, dailyProteinG: 200 });
 
-    // mobile/scripts/maestro.sh가 띄우는 서버와 같은 주소, 앱처럼 Origin 대신 expo-origin을 싣는다
-    const base = "http://127.0.0.1:3100";
+    // mobile/scripts/maestro.sh가 띄우는 서버와 같은 주소·서명 키(db/e2e/server-env.ts), 앱처럼 Origin 대신 expo-origin을 싣는다
+    const serverEnv = readE2eServerEnv();
+    const base = serverEnv.BETTER_AUTH_URL;
     const auth = createAuth({
       db: test.db,
-      secret: "jipbap-e2e-auth-secret-0123456789abcdef",
+      secret: serverEnv.BETTER_AUTH_SECRET,
       baseURL: base,
     });
     const signedIn = await auth.handler(

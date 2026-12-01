@@ -121,7 +121,12 @@ fi
 pnpm e2e:db >>"$OUT/e2e-db.log" 2>&1 &
 DB_PID=$!
 for _ in {1..60}; do grep -q "듣는 중" "$OUT/e2e-db.log" && break; sleep 1; done
-DB_URL=$(node -e "import('./db/e2e/local-target.ts').then(m=>console.log(m.LOCAL_E2E_DATABASE_URL))")
+# 서버 환경 변수(E2E DB 주소, 로그인 서명 키·서버 주소)는 확장 E2E와 같은 곳(db/e2e/server-env.ts)에서 받는다
+SERVER_ENV=("${(@f)$(node db/e2e/print-server-env.ts)}")
+if [[ ${#SERVER_ENV[@]} -lt 4 ]]; then
+  echo "E2E 서버 환경 변수를 읽지 못했습니다 (db/e2e/print-server-env.ts)" >&2
+  exit 1
+fi
 
 # 2) 시뮬레이터 앱 (지금 JS 번들을 끼운 것). 필요한 변형만 만든다
 build_app() {
@@ -181,9 +186,8 @@ start_server() {
   elif [[ "$server" != "plain" ]]; then
     extra=(AI_LOCK_CODE=$LOCK_CODE E2E_AI_SCRIPT=e2e/ai-scripts/$server.json)
   fi
-  # 로그인 라이브러리(v3): E2E 전용 서명 키와 이 서버 주소. 운영 값과 무관하다
-  env DATABASE_URL=$DB_URL DATABASE_URL_SESSION=$DB_URL E2E_TODAY=$today "${extra[@]}" \
-    BETTER_AUTH_SECRET=jipbap-e2e-auth-secret-0123456789abcdef BETTER_AUTH_URL=http://127.0.0.1:3100 \
+  # SERVER_ENV: E2E DB 주소와 로그인 라이브러리(v3)의 E2E 전용 서명 키·서버 주소 (db/e2e/server-env.ts). 운영 값과 무관하다
+  env "${SERVER_ENV[@]}" E2E_TODAY=$today "${extra[@]}" \
     pnpm start --port 3100 >>"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in {1..60}; do curl -s http://127.0.0.1:3100/api/today >/dev/null && return 0; sleep 1; done
