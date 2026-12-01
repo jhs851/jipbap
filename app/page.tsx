@@ -46,6 +46,13 @@ export default function AppMovedNotice() {
         PC에서는 Chrome 쿠팡 확장으로 이번 주 장보기 목록을 쿠팡 화면 안에서 볼
         수 있습니다.
       </p>
+      {/* 처리방침 (F3-12 1번). 본문 빈칸이 남아 있는 동안 이 주소는 404다 (app/privacy/page.tsx) */}
+      <a
+        href="/privacy"
+        className="mt-4 text-caption text-ink-muted underline underline-offset-2"
+      >
+        개인정보 처리방침
+      </a>
     </div>
   );
 }
