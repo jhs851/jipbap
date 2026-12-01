@@ -16,6 +16,7 @@ import {
   createQueryLoggedDatabase,
   type QueryLoggedDatabase,
 } from "../../data/testing/query-logged-database.ts";
+import { TERMS_VERSION } from "../../domain/account.ts";
 
 // B3-02 모든 앱용 API에 로그인 요구 (docs/v3-auth-design.md 1.7·4장·5장).
 //
@@ -43,6 +44,9 @@ const SESSIONLESS: Record<
   "cron/wake-db": "cron",
   "cron/sunday-draft": "cron",
 };
+
+/** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */
+const SESSION_ONLY = new Set(["me", "me/application"]);
 
 /** 거절할 때 닿아도 되는 표: 모드(app_state)와 세션 찾기(session, user). 사용자 데이터 표가 아니다. */
 const GATE_TABLES = new Set(["app_state", "session", "user"]);
@@ -155,7 +159,13 @@ async function signUp(
     new Request(`${BASE}/api/auth/sign-up/email`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: BASE },
-      body: JSON.stringify({ email, password: "password-123", name: "테스트" }),
+      body: JSON.stringify({
+        email,
+        password: "password-123",
+        name: "테스트",
+        age14: true,
+        termsVersion: TERMS_VERSION,
+      }),
     }),
   );
   expect(response.status).toBe(200);
@@ -164,7 +174,13 @@ async function signUp(
 
 let test: QueryLoggedDatabase;
 let routes: Route[];
-const cookies = { valid: "", foreign: "", expired: "" };
+const cookies = {
+  valid: "",
+  foreign: "",
+  expired: "",
+  pending: "",
+  incomplete: "",
+};
 
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
@@ -175,6 +191,20 @@ beforeAll(async () => {
   routes = await discoverRoutes();
 
   cookies.valid = await signUp(getAuth(), "valid@example.com");
+  await test.plain.execute(
+    `update "user" set status = 'approved' where email = 'valid@example.com'`,
+  );
+  // 이메일 신청자는 승인 대기다 (B3-03 1번)
+  cookies.pending = await signUp(getAuth(), "pending@example.com");
+  // 신청서 전(Apple·Google로 처음 들어온 사람)은 라이브러리가 기본값으로 만든다. 여기서는 줄을 직접 만든다.
+  cookies.incomplete = await signUp(getAuth(), "incomplete@example.com");
+  for (const statement of [
+    `alter table "user" disable trigger user_status_forward_only`,
+    `update "user" set status = 'incomplete' where email = 'incomplete@example.com'`,
+    `alter table "user" enable trigger user_status_forward_only`,
+  ]) {
+    await test.plain.execute(statement);
+  }
   // 다른 서버(다른 서명 키)가 만든 세션 값. 같은 DB에 줄이 있어도 서명이 틀리다.
   const otherServer = createAuth({
     db: test.plain,
@@ -234,8 +264,11 @@ describe("B3-02 1번: 전환 뒤 모드에서 세션 없이 부르면 401 unauth
         ok: false,
         reason: "unauthenticated",
       });
+      // 세션 없는 요청은 모드(app_state)만 읽는다. 세션만 보는 주소(SESSION_ONLY)는 그것도 읽지 않는다.
       const touched = test.queries.flatMap(tablesIn);
-      expect(touched, label).toEqual(["app_state"]);
+      expect(touched, label).toEqual(
+        SESSION_ONLY.has(route.dir) ? [] : ["app_state"],
+      );
     }
   });
 
@@ -284,6 +317,35 @@ describe("B3-02 2번: 망가진 세션 값, 다른 서버의 세션 값, 끝난 
     });
     expect(response.status).toBe(200);
     expect((await response.json()).ok).toBe(true);
+  });
+});
+
+describe("B3-03 3번: 신청서 전·승인 대기의 세션은 사용자 데이터 주소에서 403이고 아무것도 읽거나 바꾸지 않는다", () => {
+  it.each([
+    ["승인 대기", () => cookies.pending, "pending_approval"],
+    ["신청서 전", () => cookies.incomplete, "application_incomplete"],
+  ])("%s", async (_label, cookieOf, reason) => {
+    for (const [label, method, route] of protectedCases()) {
+      if (SESSION_ONLY.has(route.dir)) continue;
+      test.queries.length = 0;
+      const response = await call(route, method, { cookie: cookieOf() });
+      expect(response.status, label).toBe(403);
+      expect((await response.json()).reason, label).toBe(reason);
+      for (const table of test.queries.flatMap(tablesIn)) {
+        expect(GATE_TABLES.has(table), `${label}: ${table}`).toBe(true);
+      }
+    }
+  });
+
+  it("전환 전 모드에서도 승인 대기 세션은 403이다 (새 빌드로 신청한 사람)", async () => {
+    await test.setMultiUserMode(false);
+    const settingsRoute = routes.find((route) => route.dir === "settings");
+    if (settingsRoute === undefined) throw new Error("settings 주소 없음");
+    const response = await call(settingsRoute, "GET", {
+      cookie: cookies.pending,
+    });
+    expect(response.status).toBe(403);
+    expect((await response.json()).reason).toBe("pending_approval");
   });
 });
 

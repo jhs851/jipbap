@@ -134,6 +134,9 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "auto_cart_enabled",
       "must_change_password",
       "temp_password_expires_at",
+      "age14_confirmed_at",
+      "terms_agreed_version",
+      "terms_agreed_at",
     ],
     session: [
       "id",

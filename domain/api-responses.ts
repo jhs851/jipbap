@@ -10,6 +10,7 @@
  * 그 밖의 모든 경우(500, 네트워크 실패, JSON이 아님, 모르는 reason)는 예상 못 한 오류다.
  */
 
+import type { AccountStatus, ApplicationError } from "./account.ts";
 import type { AiLockStatus, UnlockAiResult } from "./ai-lock.ts";
 import type {
   ApplyAssistantActionsResult,
@@ -69,6 +70,8 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - ai_locked: AI를 부르는 API에 잠금 풀기 값이 없거나 맞지 않음 (403, B2-16 2번)
  * - too_many_attempts: 잠금 풀기를 최근 10분 동안 10번 틀려 멈춤 (429, B2-16 7번)
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
+ * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
+ * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
  *
  * 잠금 풀기에서 코드가 틀린 wrong_code는 규칙에 따른 거절이라 여기가 아니라 200 본문이다 (UnlockAiResult).
  */
@@ -80,6 +83,8 @@ export const API_LAYER_REJECTION_REASONS = [
   "ai_locked",
   "too_many_attempts",
   "unauthenticated",
+  "application_incomplete",
+  "pending_approval",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -371,4 +376,51 @@ export type UpcomingRememberedMealsResponse =
 export type ForgetRememberedMealResponse =
   | ForgetRememberedMealResult
   | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** 로그인 수단 (v3, docs/api-v3.md 3.2). 이메일+비밀번호는 "email". */
+export type LoginProvider = "email" | "apple" | "google";
+
+/**
+ * `GET /api/me`의 내 상태 (v3 B3-03 5번, docs/api-v3.md 3.2). 세션만 있으면 상태와 상관없이 온다.
+ * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더한다.
+ */
+export type MeView = {
+  name: string;
+  email: string;
+  providers: LoginProvider[];
+  status: AccountStatus;
+  role: "user" | "admin";
+  aiEnabled: boolean;
+  autoCartEnabled: boolean;
+  mustChangePassword: boolean;
+};
+
+export type MeSuccess = { ok: true; me: MeView };
+
+export type MeResponse =
+  | MeSuccess
+  | (ApiLayerRejection & { reason: "unauthenticated" })
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/me/application` (v3 B3-03, docs/api-v3.md 3.2). Apple·Google로 들어온 사람이 신청서를 낸다.
+ * - 성공: 승인 대기가 된다.
+ * - application_invalid (400): 항목 오류. errors에 칸마다의 코드.
+ * - already_applied (200): 이미 신청서를 냈다(대기·승인). 아무것도 바꾸지 않는다.
+ */
+export type SubmitApplicationResult =
+  | { ok: true; status: "pending" }
+  | { ok: false; reason: "application_invalid"; errors: ApplicationError[] }
+  | { ok: false; reason: "already_applied" };
+
+export type SubmitApplicationResponse =
+  | SubmitApplicationResult
+  | (ApiLayerRejection & {
+      reason:
+        | "unauthenticated"
+        | "invalid_input"
+        | "unsupported_media_type"
+        | "payload_too_large";
+    })
   | UnexpectedFailure;

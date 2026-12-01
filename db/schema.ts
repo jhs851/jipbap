@@ -499,11 +499,20 @@ export const authUsers = pgTable(
     tempPasswordExpiresAt: timestamp("temp_password_expires_at", {
       withTimezone: true,
     }),
+    // 신청서 (B3-03 1번): 만 14세 이상 확인 시각, 동의한 가입 문구 버전과 그 시각. 신청 때 한 번 정해진다.
+    age14ConfirmedAt: timestamp("age14_confirmed_at", { withTimezone: true }),
+    termsAgreedVersion: text("terms_agreed_version"),
+    termsAgreedAt: timestamp("terms_agreed_at", { withTimezone: true }),
   },
   (table) => [
     check(
       "user_status_check",
       sql`${table.status} in ('incomplete', 'pending', 'approved')`,
+    ),
+    // 신청서를 낸 사람(대기·승인)은 이름 말고도 신청 시각, 만 14세 확인, 가입 동의가 반드시 있다
+    check(
+      "user_application_check",
+      sql`${table.status} = 'incomplete' or (${table.appliedAt} is not null and ${table.age14ConfirmedAt} is not null and ${table.termsAgreedVersion} is not null and ${table.termsAgreedAt} is not null)`,
     ),
   ],
 ).enableRLS();

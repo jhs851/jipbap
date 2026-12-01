@@ -37,6 +37,8 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
     ["ai_locked", 403],
     ["too_many_attempts", 429],
     ["unauthenticated", 401],
+    ["application_incomplete", 403],
+    ["pending_approval", 403],
   ] as const)("%s는 %i과 { ok: false, reason }", async (reason, status) => {
     const response = rejectAtApiLayer(reason);
     expect(response.status).toBe(status);
@@ -54,6 +56,8 @@ describe("rejectAtApiLayer: API 층의 거절 (B2-01 3번)", () => {
         "ai_locked",
         "too_many_attempts",
         "unauthenticated",
+        "application_incomplete",
+        "pending_approval",
       ].sort(),
     );
   });

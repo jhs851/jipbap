@@ -53,6 +53,8 @@
   - 별도 표 `members`: 상태를 볼 때마다 한 번 더 읽는다. 라이브러리 표와 분리돼 깔끔하지만 이득이 작다.
   - admin 플러그인의 "차단(ban)"으로 신청자를 표현: 차단은 세션을 모두 끊어서, 신청자가 "승인 대기" 화면을 볼 수 없다.
 - 동의 기록(가입 동의·AI 첫 사용 동의, 버전·시각·거둠)은 이력이 필요하므로 따로 `consent_records` 표에 둔다(2장).
+  - **B3-03 구현에서 바꿈**: 가입 동의와 만 14세 확인은 `user`의 칸(`age14_confirmed_at`, `terms_agreed_version`, `terms_agreed_at`)에 둔다. 이메일 신청은 라이브러리가 사용자 줄을 넣는 바로 그 insert에 이 값이 들어가야 "신청서 없는 계정"이 생기지 않는다(라이브러리의 Drizzle 연결은 기본으로 트랜잭션을 쓰지 않고, 연결 1개짜리 풀에서 훅이 따로 질의하면 멈출 수 있다). 가입 동의는 한 번 정해지고 거두지 않으므로 이력이 필요 없다. `consent_records`는 AI 동의(B3-13)에만 쓴다.
+  - DB 제약 `user_application_check`: 대기·승인인 줄은 신청 시각·만 14세 확인·동의 버전·동의 시각이 반드시 있다. 트리거 `user_status_forward_only`: 상태는 앞으로만(신청서 전 → 대기 → 승인) 간다. 승인을 거두는 길이 DB에도 없다(B3-03 6번). 지우기(계정 삭제)는 된다.
 
 ### 1.3 관리자(심바 계정) 구분: Better Auth admin 플러그인의 `role = 'admin'`
 
@@ -139,7 +141,7 @@
 | `ai_unlock_failures` | — | **지운다** (C). AI 잠금을 걷어내므로(B3-13) |
 | **새** `user`, `session`, `account`, `verification` | Better Auth | `user`에 1.2·1.3의 칸. `account`에 로그인 수단(이메일 비밀번호 해시, Apple·Google 계정 번호). `verification`은 쓰지 않지만 라이브러리가 만든다 |
 | **새** `rate_limit` | Better Auth (요청 한도, DB 저장) | 사용자 것이 아님(IP·주소 기준). B3-16 |
-| **새** `consent_records` | `user_id` 직접 | 종류(`terms` 가입 동의 / `ai` AI 첫 사용 동의), 문구 버전, 동의 시각, 거둔 시각 |
+| **새** `consent_records` | `user_id` 직접 | AI 첫 사용 동의(B3-13): 문구 버전, 동의 시각, 거둔 시각. 가입 동의는 `user` 칸에 둔다(1.2, B3-03에서 바꿈) |
 | **새** `ai_usage` | `user_id` 직접 | 호출마다 한 줄: 시각, 길(대화·초안·일요일 판정), 입력·출력·캐시 토큰, 대략 금액. 월 합계는 질의로(B3-14) |
 | **새** `extension_tokens` | `user_id` 직접 | 토큰 해시, 만든 시각, 마지막 사용, 만료. 연결 코드도 같은 표에 `kind = 'pairing'`(10분)으로 |
 | **새** `app_state` | 서버 전체(한 줄) | `multi_user_since`: 마이그레이션 B가 채운다. 비어 있으면 "전환 전"(4장) |
@@ -181,7 +183,9 @@
 - **소셜 신청의 신청서**: Apple·Google로 처음 들어오면 Better Auth가 계정을 바로 만든다. 그래서 우리 상태는 `incomplete`(신청서 전)로 시작한다.
   - 앱이 신청서(이름, 만 14세 이상, 처리방침 동의)를 받아 `POST /api/me/application`으로 보내면 `pending`이 된다.
   - 이메일 신청은 가입 요청 본문에 같은 칸을 함께 보내고, 빠지면 before 훅이 계정을 만들지 않는다(B3-03 2번).
-  - 이름은 앞뒤 공백을 뗀 뒤 1~30자다(글자 수, B3-03 2번의 상한).
+  - 이름은 앞뒤 공백을 뗀 뒤 1~30자다(글자 수 = 코드 포인트, B3-03 2번의 상한). 검사는 `domain/account.ts`의 `checkApplication` 하나를 이메일 신청 훅과 `POST /api/me/application`이 함께 쓴다.
+  - 가입 동의 문구 버전은 `domain/account.ts`의 `TERMS_VERSION`(지금 `2026-12-01`)이다. 처리방침 문구를 바꾸면 이 값을 바꾼다. 앱이 옛 버전을 보내면 `outdated_version`이다.
+  - 이메일 신청 본문의 `termsVersion`은 앱이 보여 준 버전이고, 저장 칸 이름은 `termsAgreedVersion`이다(라이브러리가 본문과 같은 이름의 서버 전용 칸을 "바꿀 수 없는 칸"으로 거절하므로 이름을 달리 둠).
   - `incomplete`로 24시간 넘게 남은 계정은 매일 예약 작업이 지운다(소셜 로그인만 하고 떠난 사람의 정보를 남기지 않음).
 
 ## 4. 마이그레이션 A·B·C의 배포 순서와 기존 앱 (B3-00 3번)

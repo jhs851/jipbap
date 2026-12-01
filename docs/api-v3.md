@@ -24,6 +24,7 @@
 |---|---|---|
 | `invalid_credentials` | `INVALID_EMAIL_OR_PASSWORD` (틀린 비밀번호, 없는 이메일 모두) | 401 |
 | `email_in_use` (이메일 신청) | `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` | 422 |
+| `application_invalid` (이메일 신청) | `APPLICATION_INVALID` (우리 훅이 만듦). 본문에 `errors: [{ field, code }]`가 우리 주소와 같은 모양으로 온다 (B3-03) | 400 |
 
 나머지 라이브러리 주소의 코드는 구현하면서 이 표에 더한다. 우리 주소(3.2)는 아래 표의 `reason` 그대로다.
 
@@ -72,8 +73,8 @@
 
 | 주소 | 세션·상태 | 본문 → 결과 |
 |---|---|---|
-| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③) |
-| `POST /api/me/application` | `incomplete` | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 `application_invalid` |
+| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **B3-03 구현**: `aiConsent`(B3-13)와 `pendingApplicants`(B3-12) 밖의 칸이 온다. 타입은 `domain/api-responses.ts`의 `MeView` |
+| `POST /api/me/application` | 세션만(상태 무관) | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 400 `application_invalid`. 이미 낸 사람(대기·승인)은 200 `{ ok: false, reason: "already_applied" }`이고 아무것도 바꾸지 않는다 (B3-03, 구현됨) |
 | `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. 지금 버전이 아니면 400 `invalid_input` |
 | `DELETE /api/me/ai-consent` | 승인됨 | → `{ ok: true }` (동의 거둠, 다음 AI 요청부터 `ai_consent_required`) |
 | `GET /api/admin/applicants` | 관리자 | → 신청자 목록(신청 시각 순): `{ userId, name, email, provider, appliedAt }` |

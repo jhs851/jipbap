@@ -22,7 +22,11 @@ import {
   authUsers,
   authVerifications,
 } from "../db/schema.ts";
-import { normalizeEmail } from "../domain/account.ts";
+import {
+  checkApplication,
+  normalizeEmail,
+  TERMS_VERSION,
+} from "../domain/account.ts";
 
 const DAY_SECONDS = 60 * 60 * 24;
 
@@ -76,22 +80,69 @@ export function createAuth({ db, secret, baseURL }: AuthOptions) {
           input: false,
           defaultValue: false,
         },
+        // 신청서 (B3-03). 이메일 신청이면 가입 훅이, Apple·Google이면 POST /api/me/application이 채운다.
+        appliedAt: { type: "date", input: false, required: false },
+        age14ConfirmedAt: { type: "date", input: false, required: false },
+        // 본문의 termsVersion(앱이 보낸 버전)과 이름이 겹치면 라이브러리가 "바꿀 수 없는 칸"으로 거절하므로 이름을 달리 둔다
+        termsAgreedVersion: { type: "string", input: false, required: false },
+        termsAgreedAt: { type: "date", input: false, required: false },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // 이메일 신청은 신청서를 함께 낸 것이다 (before 훅이 이미 검사함). 바로 승인 대기다.
+          // Apple·Google로 처음 들어온 계정은 기본값 그대로 신청서 전(incomplete)이다.
+          before: async (user, ctx) => {
+            if (ctx?.path !== "/sign-up/email") return;
+            const now = new Date();
+            return {
+              data: {
+                ...user,
+                status: "pending",
+                appliedAt: now,
+                age14ConfirmedAt: now,
+                termsAgreedVersion: TERMS_VERSION,
+                termsAgreedAt: now,
+              },
+            };
+          },
+        },
       },
     },
     telemetry: { enabled: false },
     hooks: {
-      // 이메일은 앞뒤 공백을 떼고 소문자로 다룬다 (B3-01 3번, 설계 3장)
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-up/email" && ctx.path !== "/sign-in/email") {
           return;
         }
         const body = ctx.body as Record<string, unknown> | undefined;
         if (body === undefined || typeof body.email !== "string") return;
+        // 이메일은 앞뒤 공백을 떼고 소문자로 다룬다 (B3-01 3번, 설계 3장)
         const email = normalizeEmail(body.email);
         if (email === "") {
           throw new APIError("BAD_REQUEST", { message: "이메일이 비었습니다" });
         }
-        return { context: { body: { ...body, email } } };
+        if (ctx.path === "/sign-in/email") {
+          return { context: { body: { ...body, email } } };
+        }
+        // 이메일 신청: 신청서(이름, 만 14세, 가입 동의)가 맞지 않으면 계정을 만들지 않는다 (B3-03 2번).
+        // 신청서의 시각·버전은 위 databaseHooks가 서버 값으로 채운다. 본문의 age14·termsVersion은 라이브러리가 쓰지 않는다.
+        const application = checkApplication({
+          name: body.name,
+          age14: body.age14,
+          termsVersion: body.termsVersion,
+        });
+        if (!application.ok) {
+          throw new APIError("BAD_REQUEST", {
+            code: "APPLICATION_INVALID",
+            message: "신청서 항목이 맞지 않습니다",
+            errors: application.errors,
+          });
+        }
+        return {
+          context: { body: { ...body, email, name: application.name } },
+        };
       }),
     },
   });

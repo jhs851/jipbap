@@ -12,3 +12,54 @@ export function normalizeEmail(email: string): string {
  * data/ 함수가 이 타입을 받으면, 입구를 거치지 않은 글자를 사용자 id로 넘길 수 없다.
  */
 export type UserId = string & { readonly __brand: "UserId" };
+
+/** 계정 상태 (설계 1.2): 신청서 전(Apple·Google로 처음 들어옴) → 승인 대기 → 승인됨. 승인을 거두는 길은 없다 (B3-03 6번). */
+export const ACCOUNT_STATUSES = ["incomplete", "pending", "approved"] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
+/** 신청서의 이름 상한 (글자 수, 앞뒤 공백을 뗀 뒤). 설계 3장. */
+export const APPLICANT_NAME_MAX = 30;
+
+/**
+ * 지금 처리방침·가입 동의 문구의 버전. 앱은 신청 때 자기가 보여 준 버전을 보낸다.
+ * 문구를 바꾸면 이 값을 바꾼다. 옛 버전을 보낸 신청은 outdated_version으로 거절된다 (앱이 새 문구를 다시 보여 준다).
+ */
+export const TERMS_VERSION = "2026-12-01";
+
+export type ApplicationField = "name" | "age14" | "terms";
+export type ApplicationErrorCode = "required" | "too_long" | "outdated_version";
+export type ApplicationError = {
+  field: ApplicationField;
+  code: ApplicationErrorCode;
+};
+
+export type ApplicationCheck =
+  | { ok: true; name: string }
+  | { ok: false; errors: ApplicationError[] };
+
+/**
+ * 신청서 검사 (B3-03 2번, docs/api-v3.md 2장 application_invalid).
+ * - 이름: 앞뒤 공백을 뗀 뒤 1~30자. 글자 수는 코드 포인트로 센다(한글 한 글자 = 1, 이모지 한 개 = 1 이상).
+ * - 만 14세 이상 확인: 정확히 true.
+ * - 가입 동의: 지금 문구 버전(TERMS_VERSION). 다른 글자면 outdated_version, 없으면 required.
+ * 틀린 항목을 모두 돌려준다.
+ */
+export function checkApplication(input: {
+  name: unknown;
+  age14: unknown;
+  termsVersion: unknown;
+}): ApplicationCheck {
+  const errors: ApplicationError[] = [];
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (name === "") errors.push({ field: "name", code: "required" });
+  else if ([...name].length > APPLICANT_NAME_MAX) {
+    errors.push({ field: "name", code: "too_long" });
+  }
+  if (input.age14 !== true) errors.push({ field: "age14", code: "required" });
+  if (typeof input.termsVersion !== "string" || input.termsVersion === "") {
+    errors.push({ field: "terms", code: "required" });
+  } else if (input.termsVersion !== TERMS_VERSION) {
+    errors.push({ field: "terms", code: "outdated_version" });
+  }
+  return errors.length === 0 ? { ok: true, name } : { ok: false, errors };
+}
