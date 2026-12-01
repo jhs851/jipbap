@@ -254,17 +254,22 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
 
   it("비우는 대상은 db/schema.ts의 테이블 전부다 (B-02의 7개와 v2의 평가 표·AI 잠금 실패 기록)", () => {
     expect(listAppTableNames().sort()).toEqual([
+      "account",
       "ai_unlock_failures",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",
       "plan_items",
+      "rate_limit",
       "recipe_idempotency_keys",
       "recipe_ingredients",
       "recipes",
       "remembered_meals",
+      "session",
       "settings",
       "shopping_checks",
+      "user",
+      "verification",
       "weekly_plans",
     ]);
   });

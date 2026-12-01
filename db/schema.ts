@@ -11,9 +11,11 @@
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
+  index,
   integer,
   numeric,
   pgTable,
@@ -456,6 +458,128 @@ export const rememberedMeals = pgTable(
 export const aiUnlockFailures = pgTable("ai_unlock_failures", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   failedAt: timestamp("failed_at", { withTimezone: true }).notNull(),
+}).enableRLS();
+
+/*
+ * v3 계정 (B3-01, docs/v3-auth-design.md). 로그인 라이브러리 Better Auth 1.7의 표 넷과 요청 한도 표.
+ * 칸 이름·형식은 라이브러리가 기대하는 모양 그대로다 (getAuthTables로 확인, id는 라이브러리가 만드는 글자).
+ * 앱 쪽 칸(신청·승인 상태 등)은 user 표에 더한 칸이고 라이브러리 입력으로는 바꿀 수 없다 (input: false, data/auth.ts).
+ * Data API로는 아무도 못 읽게 RLS를 켠다 (서버는 소유자로 붙는다, 설계 1.7).
+ */
+export const authUsers = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // admin 플러그인 (설계 1.3)
+    role: text("role"),
+    banned: boolean("banned").default(false),
+    banReason: text("ban_reason"),
+    banExpires: timestamp("ban_expires", { withTimezone: true }),
+    // 앱 칸 (설계 1.2): 신청서 전 → 승인 대기 → 승인됨
+    status: text("status", { enum: ["incomplete", "pending", "approved"] })
+      .notNull()
+      .default("incomplete"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    aiEnabled: boolean("ai_enabled").notNull().default(false),
+    autoCartEnabled: boolean("auto_cart_enabled").notNull().default(false),
+    mustChangePassword: boolean("must_change_password")
+      .notNull()
+      .default(false),
+    tempPasswordExpiresAt: timestamp("temp_password_expires_at", {
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    check(
+      "user_status_check",
+      sql`${table.status} in ('incomplete', 'pending', 'approved')`,
+    ),
+  ],
+).enableRLS();
+
+export const authSessions = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    impersonatedBy: text("impersonated_by"),
+  },
+  (table) => [index("session_user_id_idx").on(table.userId)],
+).enableRLS();
+
+export const authAccounts = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    scope: text("scope"),
+    // 이메일+비밀번호 계정(provider_id = 'credential')의 해시. 원문은 없다
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("account_user_id_idx").on(table.userId)],
+).enableRLS();
+
+export const authVerifications = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)],
+).enableRLS();
+
+/** 로그인·신청 요청 한도 (B3-16). 함수 여러 대에 걸쳐 세도록 DB에 둔다 (설계 3.2). */
+export const authRateLimits = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 }).enableRLS();
 
 /** 테이블 한 줄의 타입. db/와 data/ 안에서만 쓴다. 화면에는 domain/의 타입으로 골라 준다 (R1). */

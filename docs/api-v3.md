@@ -18,13 +18,22 @@
 
 모양은 v2의 API 층 거절과 같다: `{ ok: false, reason: "<코드>" }`. 항목 오류가 있으면 `errors: [{ field, code }]`를 더한다.
 
+**로그인 라이브러리 주소(`/api/auth/*`)는 라이브러리의 오류 모양을 그대로 쓴다**: `{ code, message }`와 그 HTTP 상태. 앱은 `authClient`가 주는 `error.code`로 가른다. 아래 표의 우리 이름과의 대응 (1.7.29에서 테스트로 확인, `data/auth.b3-01.test.ts`):
+
+| 우리 이름 | 라이브러리 `code` | HTTP |
+|---|---|---|
+| `invalid_credentials` | `INVALID_EMAIL_OR_PASSWORD` (틀린 비밀번호, 없는 이메일 모두) | 401 |
+| `email_in_use` (이메일 신청) | `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` | 422 |
+
+나머지 라이브러리 주소의 코드는 구현하면서 이 표에 더한다. 우리 주소(3.2)는 아래 표의 `reason` 그대로다.
+
 | 코드 | HTTP | 언제 | 앱이 할 일 |
 |---|---|---|---|
 | `unauthenticated` | 401 | 세션·확장 토큰이 없음, 망가짐, 끝남(로그아웃·90일·삭제·재설정) | 로그인 화면 |
-| `invalid_credentials` | 401 | 이메일 또는 비밀번호가 틀림(어느 쪽인지 말하지 않음) | "이메일 또는 비밀번호가 맞지 않아요" |
+| `invalid_credentials` | 401 | 이메일 또는 비밀번호가 틀림(어느 쪽인지 말하지 않음). 라이브러리 주소에서는 `INVALID_EMAIL_OR_PASSWORD` | "이메일 또는 비밀번호가 맞지 않아요" |
 | `temporary_password_expired` | 401 | 임시 비밀번호가 24시간을 넘김 | "심바에게 다시 받으세요" |
 | `too_many_attempts` | 429 | 로그인·신청·연결 코드 요청 한도(B3-16). v2의 같은 이름을 다시 씀. `Retry-After` 머리글 | 기다리라는 안내 |
-| `email_in_use` | 409 | 이메일 신청인데 같은 이메일의 계정이 있음 | 원래 방법으로 로그인 안내 |
+| `email_in_use` | 422 | 이메일 신청인데 같은 이메일의 계정이 있음. 라이브러리 코드 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`(상태 422, 설계의 409에서 라이브러리 값으로 바꿈) | 원래 방법으로 로그인 안내 |
 | `email_in_use_other_method` | 409 | Apple·Google 로그인인데 같은 이메일의 계정이 있고, 그 로그인이 이메일을 "확인 안 됨"으로 줘서 잇지 못함(드묾). 확인된 이메일이면 **자동으로 이어지고** 이메일 계정의 비밀번호는 무효화된다(설계 3장) | 원래 방법으로 로그인 안내 |
 | `application_invalid` | 400 | 신청서 항목 오류. `errors`: `name`(`required`, `too_long` — 30자 초과), `age14`(`required`), `terms`(`required`, `outdated_version`) | 칸마다 문구 |
 | `application_incomplete` | 403 | Apple·Google로 들어왔지만 신청서를 아직 안 냄 | 신청서 화면 |

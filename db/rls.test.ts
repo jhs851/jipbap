@@ -19,17 +19,22 @@ const client = new PGlite();
 const db = drizzle(client, { schema });
 
 const TABLES = [
+  "account",
   "ai_unlock_failures",
   "ingredient_coupang_products",
   "ingredients",
   "meal_ratings",
   "plan_items",
+  "rate_limit",
   "recipe_idempotency_keys",
   "recipe_ingredients",
   "recipes",
   "remembered_meals",
+  "session",
   "settings",
   "shopping_checks",
+  "user",
+  "verification",
   "weekly_plans",
 ];
 
