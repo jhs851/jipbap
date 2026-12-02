@@ -1,0 +1,16 @@
+# App Store 스크린샷 공통 단계: 앱을 새로 열고 식단 탭에서 다음 주(12.7 ~ 12.13)로 간다. 보던 주가 남아 있으면 그대로 둔다.
+# STATE: 기다릴 주 상태 (초안 | 확정됨)
+appId: com.jhs851.jipbap
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "(이번|다음) 주, .*"
+    timeout: 30000
+- runFlow:
+    when:
+      notVisible: "다음 주, .*"
+    commands:
+      - tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, ${STATE}.*"
+    timeout: 20000

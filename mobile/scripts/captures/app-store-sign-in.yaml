@@ -1,0 +1,14 @@
+# App Store 스크린샷 (44.4.1) 큰 화면 기기: 같은 시험 계정으로 로그인만 한다 (승인·온보딩·AI 동의는 중간 화면 기기에서 끝남).
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 큰 화면 로그인
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "screenshot@example.com"
+      PASSWORD: "capture-pass-1"
+- extendedWaitUntil:
+    visible: "(이번|다음) 주, .*"
+    timeout: 20000

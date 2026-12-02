@@ -1,0 +1,17 @@
+# App Store 스크린샷 1번 뒤 (44.4.2): 오른쪽 위 확정. 처음 확정한 뒤 한 번 뜨는 알림 권한 앞 경고창(F2-17)은 "나중에"로 닫는다.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 확정
+---
+- runFlow:
+    file: app-store-next-week.yaml
+    env:
+      STATE: "초안"
+- tapOn: "확정"
+- extendedWaitUntil:
+    visible: "다음 주, 확정됨.*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "알림을 받을까요?"
+    commands:
+      - tapOn: "나중에"

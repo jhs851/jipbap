@@ -1,0 +1,14 @@
+# App Store 스크린샷 2번 02-plan-day (44.4.2): 식단, 다음 주 확정됨, 고른 날(DAY: 요일 줄 접근성 이름 앞부분, run.ts가 정함), 맨 위.
+# 앱을 새로 열어 확정 알림 줄("확정했습니다…")이 남지 않게 한다.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 2번
+---
+- runFlow:
+    file: app-store-next-week.yaml
+    env:
+      STATE: "확정됨"
+- tapOn: "${DAY}.*"
+- assertVisible:
+    text: "${DAY}.*"
+    selected: true
+- waitForAnimationToEnd

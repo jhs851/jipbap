@@ -1,0 +1,15 @@
+# App Store 스크린샷 1번 01-plan-draft (44.4.2): 식단, 다음 주 초안, 초안 훑어보기 펼침, 맨 위. 캡처는 run.ts가 simctl로 찍는다.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 1번
+---
+- runFlow:
+    file: app-store-next-week.yaml
+    env:
+      STATE: "초안"
+- runFlow:
+    when:
+      notVisible: "월 12.7, 12월 7일 월요일, .*"
+    commands:
+      - tapOn: "초안 훑어보기"
+- assertVisible: "월 12.7, 12월 7일 월요일, .*"
+- waitForAnimationToEnd

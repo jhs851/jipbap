@@ -1,0 +1,14 @@
+# App Store 스크린샷 4번 04-recipes (44.4.2): 레시피 탭, 바꾼 것 없음(기본 레시피), 맨 위.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 4번
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "(이번|다음) 주, .*"
+    timeout: 30000
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible:
+      id: "recipes-screen"
+    timeout: 20000
+- waitForAnimationToEnd

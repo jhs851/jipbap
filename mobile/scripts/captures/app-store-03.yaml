@@ -1,0 +1,17 @@
+# App Store 스크린샷 3번 03-shopping (44.4.2): 장보기, 다음 주 확정 목록, 단백질 묶음 첫 품목(ITEM)의 합산 내역 펼침, 맨 위.
+# "집에 있음" 체크 2개는 서버에 저장되므로 run.ts가 주소로 한 번만 한다. 펼침은 기기에만 남아 기기마다 누른다.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 3번
+---
+- runFlow:
+    file: app-store-next-week.yaml
+    env:
+      STATE: "확정됨"
+- tapOn:
+    text: "장보기"
+    index: 0
+- extendedWaitUntil:
+    visible: "다음 주, 12.7.*"
+    timeout: 20000
+- tapOn: "${ITEM} .*, 합산 내역"
+- waitForAnimationToEnd

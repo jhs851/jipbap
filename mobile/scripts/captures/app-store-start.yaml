@@ -1,0 +1,38 @@
+# App Store 스크린샷 (44.4.1) 2단계, 중간 화면 기기만: 승인된 뒤 다시 확인 → 온보딩 건너뛰기(기본 1,800 kcal · 단백질 165 g)
+# → 대화 막대에서 AI 첫 사용 동의 → 대화 시트를 닫는다. 동의는 서버에 남으므로 큰 화면 기기에서는 다시 하지 않는다.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 온보딩과 AI 동의
+---
+- scrollUntilVisible:
+    element: "다시 확인"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
+- tapOn: "다시 확인"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-screen"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "건너뛰기"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
+- tapOn: "건너뛰기"
+- extendedWaitUntil:
+    visible: "(이번|다음) 주, .*"
+    timeout: 20000
+- tapOn: "말로 시키기.*"
+- extendedWaitUntil:
+    visible: "말로 시키기를 쓰기 전에"
+    timeout: 10000
+- runFlow: ../../.maestro/ai-consent.yaml
+- extendedWaitUntil:
+    visible:
+      id: "assistant-input"
+    timeout: 20000
+- tapOn: "닫기"
+- extendedWaitUntil:
+    notVisible:
+      id: "assistant-input"
+    timeout: 10000

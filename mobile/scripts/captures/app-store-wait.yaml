@@ -1,0 +1,15 @@
+# App Store 스크린샷 (docs/design-v3/14-app-store.md 44.4) 1단계, 중간 화면 기기만: 신청만 한 시험 계정으로 로그인해 승인 대기를 본다.
+# 승인·AI 켜기는 이 흐름이 끝난 뒤 e2e/app-store-screenshots/run.ts가 한다. 비밀번호는 개발 전용 capture-pass-1.
+appId: com.jhs851.jipbap
+name: App Store 스크린샷 승인 대기
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "screenshot@example.com"
+      PASSWORD: "capture-pass-1"
+- extendedWaitUntil:
+    visible: "승인을 기다리고 있습니다"
+    timeout: 20000
