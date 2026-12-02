@@ -6,6 +6,7 @@ import {
   View,
 } from "react-native";
 import type { DayView, MealView } from "../../../domain/week-plan-view.ts";
+import { RecipeIcon } from "../recipes/recipe-icon";
 import {
   type ColorToken,
   font,
@@ -27,11 +28,17 @@ import { formatDayForReader, formatDayShort, SLOT_LABELS } from "./plan-format";
 function menuOf(meal: MealView | undefined): {
   text: string;
   color: ColorToken;
+  /** 그림 (design-v3 39.3). 외식·스킵·치팅은 undefined(빈 16 + 4) */
+  protein?: string | null;
 } {
   if (meal === undefined) return { text: "", color: "inkMuted" };
   switch (meal.kind) {
     case "recipe":
-      return { text: meal.recipe.name, color: "ink" };
+      return {
+        text: meal.recipe.name,
+        color: "ink",
+        protein: meal.recipe.mainProtein,
+      };
     case "eat_out":
       return { text: "외식", color: "inkMuted" };
     case "skip":
@@ -101,9 +108,20 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
             <Text style={[styles.slot, { color: colors.inkMuted }]}>
               {slot}
             </Text>
-            <Text style={[styles.menu, { color: colors[menu.color] }]}>
-              {menu.text}
-            </Text>
+            <View style={styles.menuWithIcon}>
+              {/* 그림 16 + 4, 메뉴 이름 첫 줄 가운데 (design-v3 39.3) */}
+              <View
+                style={[
+                  styles.iconSlot,
+                  { height: font.subheadline.lineHeight * scale },
+                ]}
+              >
+                <RecipeIcon protein={menu.protein} size="inline" />
+              </View>
+              <Text style={[styles.menu, { color: colors[menu.color] }]}>
+                {menu.text}
+              </Text>
+            </View>
           </View>
         ))}
       </View>
@@ -127,6 +145,13 @@ const styles = StyleSheet.create({
   status: { ...font.caption1, fontWeight: fontWeight.semibold },
   menus: { flex: 1 },
   menuLine: { flexDirection: "row", alignItems: "baseline", gap: space.xxs },
+  menuWithIcon: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.xxs,
+  },
+  iconSlot: { justifyContent: "center" },
   menu: { ...font.subheadline, flex: 1 },
   slot: { ...font.footnote },
 });

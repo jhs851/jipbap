@@ -1,7 +1,14 @@
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { MealRating } from "../../../domain/meal-rating.ts";
 import type { MealView } from "../../../domain/week-plan-view.ts";
-import { type ColorToken, font, size, space } from "../theme/tokens";
+import { RecipeIcon } from "../recipes/recipe-icon";
+import { type ColorToken, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
 import { OutlinePill } from "../ui/outline-pill";
@@ -123,6 +130,8 @@ export function MealRow({
   saving,
 }: MealRowProps) {
   const colors = useColors();
+  // 큰 글자면 그림을 칸 가운데가 아니라 글자 첫 줄 위에 맞춘다 (design-v3 39.4)
+  const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
   const slot = SLOT_LABELS[meal.slot];
   const { name, nameColor, detail } = linesOf(meal);
   // 평가 표시는 레시피 칸에만 붙는다. 평가할 수 없게 된 칸(과거 주 등)도 있으면 그대로 보인다 (12.3)
@@ -185,6 +194,13 @@ export function MealRow({
 
   return (
     <View style={styles.row} testID={`meal-${meal.slot}`}>
+      {/* 그림 24 + 12. 외식·스킵·치팅은 같은 폭의 빈 자리 (design-v3 39.3) */}
+      <View style={iconTop && styles.iconTop}>
+        <RecipeIcon
+          protein={meal.kind === "recipe" ? meal.recipe.mainProtein : undefined}
+          size="meal"
+        />
+      </View>
       <View style={styles.text}>
         <View accessible accessibilityLabel={forReader(readerParts.join(", "))}>
           <Text style={[styles.slot, { color: colors.inkMuted }]}>{slot}</Text>
@@ -222,6 +238,7 @@ const styles = StyleSheet.create({
     paddingLeft: space.md,
     paddingRight: PADDING_RIGHT,
   },
+  iconTop: { alignSelf: "flex-start" },
   text: { flex: 1 },
   slot: { ...font.footnote },
   // 알약은 이름 뒤 8, 넘치면 다음 줄로 (36.5)

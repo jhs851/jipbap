@@ -1,4 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
 import {
   CARB_FAT_ESTIMATED_LABEL,
@@ -7,11 +13,12 @@ import {
   joinBreakingAfterDots,
   macroParts,
 } from "../plan/plan-format";
-import { font, size, space } from "../theme/tokens";
+import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { formatRecipeLine } from "./recipe-format";
+import { RecipeIcon } from "./recipe-icon";
 
 /**
  * 4.1의 칸 값 가운데 1.15 토큰 목록에 없는 것 (designer 검토 R4: 토큰으로 옮길지 designer가 1.15에서 정한다):
@@ -33,6 +40,8 @@ type RecipeRowProps = {
  */
 export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
   const colors = useColors();
+  // 큰 글자면 그림을 칸 가운데가 아니라 첫 줄 위에 맞춘다 (design-v3 39.4)
+  const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
   const line = formatRecipeLine(recipe, showMeals);
   const macros = macroParts(recipe.carbG, recipe.proteinG, recipe.fatG);
   const label = [
@@ -54,6 +63,9 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
+      <View style={[styles.icon, iconTop && styles.iconTop]}>
+        <RecipeIcon protein={recipe.mainProtein} size="list" />
+      </View>
       <View style={styles.text}>
         <View style={styles.nameLine}>
           <Text
@@ -97,6 +109,9 @@ const styles = StyleSheet.create({
     paddingVertical: ROW.paddingVertical,
     paddingHorizontal: space.md,
   },
+  // 그림과 글자 사이 12 (칸의 gap 8 + 4, design-v3 39.3)
+  icon: { marginRight: space.xxs },
+  iconTop: { alignSelf: "flex-start" },
   text: { flex: 1 },
   nameLine: {
     flexDirection: "row",

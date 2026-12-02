@@ -14,6 +14,7 @@ import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextButton } from "../ui/text-button";
 import { formatMeals } from "./recipe-format";
+import { RecipeIcon } from "./recipe-icon";
 
 /** 이 칸에서 처리 중인 동작 */
 export type TrashRowBusy = "restore" | "purge";
@@ -38,7 +39,7 @@ type TrashRowProps = {
 /**
  * 휴지통의 칸 (design-v3 36.4): 이름(+ 비활성 알약) → `{끼니} · {12.2(수)} 삭제` → (쓰인 적 있으면) 자물쇠 줄 →
  * 되살리기 · 완전히 삭제. 칸 전체를 누르는 곳이 아니다. 단추 둘은 한 줄에 안 들어가면 완전히 삭제가 다음 줄로 내려간다.
- * 레시피 그림(28)은 F3-18이 이름 앞에 붙인다.
+ * 그림(28)은 이름 첫 줄 앞에 둔다 (39.3).
  */
 export function TrashRow({
   recipe,
@@ -78,11 +79,15 @@ export function TrashRow({
   return (
     <View style={styles.row} testID={`trash-${recipe.id}`}>
       <View accessible accessibilityLabel={forReader(reader)}>
-        <View style={styles.nameLine}>
-          <Text style={[styles.name, { color: colors.ink }]}>
-            {recipe.name}
-          </Text>
-          {!recipe.isActive && <OutlinePill label="비활성" />}
+        <View style={styles.head}>
+          {/* 그림 28 + 12, 이름 첫 줄과 위를 맞춘다 (design-v3 39.3) */}
+          <RecipeIcon protein={recipe.mainProtein} size="list" />
+          <View style={styles.nameLine}>
+            <Text style={[styles.name, { color: colors.ink }]}>
+              {recipe.name}
+            </Text>
+            {!recipe.isActive && <OutlinePill label="비활성" />}
+          </View>
         </View>
         <Text style={[styles.meta, { color: colors.inkMuted }]}>
           {`${meals} · ${formatKstDay(recipe.hiddenAt)} 삭제`}
@@ -132,7 +137,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
+  head: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   nameLine: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",

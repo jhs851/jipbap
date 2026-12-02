@@ -67,6 +67,8 @@ export const fontScale = {
   stackAt: 1.5,
   /** 요일 줄 글자가 커지는 한도. */
   dayRowMax: 1.3,
+  /** 레시피 그림이 글자를 따라 커지는 한도 (design-v3 39.4) */
+  recipeIconMax: 1.5,
 } as const;
 
 /** 간격 (1.6). 4의 배수만 쓴다. 예외는 xxxs 2 하나(요일 칸 안의 줄 사이에만). */
@@ -121,6 +123,8 @@ export const size = {
   appIconSmall: 64,
   /** Google 로그인 단추의 "G" 로고 (design-v3 31.3). 글자 배율을 곱한다 */
   googleLogo: 20,
+  /** 레시피 그림 (design-v3 39.3): 목록·휴지통·레시피 보기 머리 28, 식단 끼니 칸·교체 후보 24, 훑어보기 16. 배율은 1.5까지 곱한다 */
+  recipeIcon: { list: 28, meal: 24, inline: 16 },
 } as const;
 
 /**

@@ -6,6 +6,7 @@ import {
   View,
 } from "react-native";
 import type { SwapCandidateView } from "../../../domain/week-plan-view.ts";
+import { RecipeIcon } from "../recipes/recipe-icon";
 import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -54,6 +55,10 @@ export function SwapCandidateRow({
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
+      {/* 그림 24 + 12 (design-v3 39.3) */}
+      <View style={styles.icon}>
+        <RecipeIcon protein={recipe.mainProtein} size="meal" />
+      </View>
       <View style={styles.text}>
         <Text style={[styles.name, { color: colors.ink }]}>{recipe.name}</Text>
         <Text style={[styles.detail, { color: colors.inkMuted }]}>
@@ -96,6 +101,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
+  icon: { marginRight: space.xxs },
   text: { flex: 1 },
   name: { ...font.headline },
   detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },
