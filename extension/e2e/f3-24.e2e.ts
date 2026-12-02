@@ -134,6 +134,10 @@ test("2·4번: 집에 있음이면 집에 있음 줄에 분량 없음, 모두 �
   await saveProduct("맛술", "https://www.coupang.com/vp/products/240", null);
   await checkAtHome("맛술");
   const page = await newPage(context);
+  // 집에 있음 묶음은 접혀 있다 (design-v2 20.4)
+  await panel(page)
+    .getByRole("button", { name: /^집에 있음 \d+$/ })
+    .click();
   await expect(
     panel(page)
       .locator("li.home-item", { hasText: "맛술" })
