@@ -16,12 +16,20 @@ export type ShoppingUsage = {
   recipeName: string;
   /** 재료의 단위로 센 분량. 분량을 정하지 않는 품목(김치 등)은 null이다. */
   amount: number | null;
+  /**
+   * 그 끼니의 레시피가 두 끼 레시피인가 (v3 B3-25, design-v3 38.7 "두 끼" 표시). 늘 온다.
+   * 남은 끼니 칸은 줄이 없으므로 true인 줄은 늘 처음 끼니이고, amount는 두 끼 몫이다.
+   * 서버(shoppingBreakdown)는 늘 넣는다. 선택 칸인 것은 이 칸 전에 만든 앱 테스트 값이 그대로 타입 검사를 지나게 하려는 것이고, 없으면 false로 본다.
+   */
+  twoMeals?: boolean;
 };
 
-/** 레시피 id와 이름. 식단에 든 레시피가 모두 있어야 한다 (비활성 레시피 포함). */
+/** 레시피 id와 이름, 두 끼 여부. 식단에 든 레시피가 모두 있어야 한다 (비활성 레시피 포함). */
 export type ShoppingRecipeName = {
   id: number;
   name: string;
+  /** 두 끼 레시피인가 (B3-25). 없으면 false로 본다. */
+  twoMeals?: boolean;
 };
 
 function slotOrder(item: PlanItem): number {
@@ -44,7 +52,7 @@ export function shoppingBreakdown(
   recipes: readonly ShoppingRecipeName[],
   recipeIngredients: readonly RecipeIngredientAmount[],
 ): Map<number, ShoppingUsage[]> {
-  const names = new Map(recipes.map((recipe) => [recipe.id, recipe.name]));
+  const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const byRecipe = new Map<number, RecipeIngredientAmount[]>();
   for (const row of recipeIngredients) {
     const rows = byRecipe.get(row.recipeId) ?? [];
@@ -56,8 +64,8 @@ export function shoppingBreakdown(
   for (const item of inMealOrder(plan.items)) {
     // 남은 끼니 칸(B3-26)은 재료를 더하지 않는다
     if (item.kind !== "recipe" || item.leftoverOf) continue;
-    const recipeName = names.get(item.recipeId);
-    if (recipeName === undefined) {
+    const recipe = byId.get(item.recipeId);
+    if (recipe === undefined) {
       throw new Error(`레시피 목록에 없는 레시피다: id ${item.recipeId}`);
     }
     for (const row of byRecipe.get(item.recipeId) ?? []) {
@@ -66,8 +74,9 @@ export function shoppingBreakdown(
         date: item.date,
         weekday: weekdayOf(item.date),
         slot: item.slot,
-        recipeName,
+        recipeName: recipe.name,
         amount: row.amount,
+        twoMeals: recipe.twoMeals === true,
       });
       usages.set(row.ingredientId, lines);
     }

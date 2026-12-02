@@ -477,6 +477,8 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
   - 저장 경고(`warnings`)는 한 끼 몫으로 판정한다 (1,400 kcal → 700 kcal로 점심 범위 안이라 경고 없음).
 - 하루 합계·규칙 5 판정·생성·교체 후보·외식 해제 채우기·기준 조합 수(휴지통 확인 창)는 모두 한 끼 몫이다 (`loadRecipePool`이 반을 넘긴다). 수정하면 이미 들어간 칸에도 바로 반영된다 (SPEC 3장).
 - 장보기: 두 끼 레시피가 든 칸(처음 끼니)마다 두 끼 몫 재료가 한 번 들어간다. 생성은 남은 끼니 칸을 만들지 않는다 (7.2에서 사용자가 고른다).
+- 장보기 합산 내역 줄(`ShoppingUsage`, `GET /api/weeks/{weekStart}/shopping-list`의 품목 `usages`)에 `twoMeals: boolean`이 늘 온다 (design-v3 38.7 "두 끼" 표시). 그 끼니의 레시피가 두 끼 레시피면 `true`이고, 남은 끼니 칸은 줄이 없으므로 `true`인 줄은 늘 처음 끼니이며 `amount`는 두 끼 몫이다. 예: `{ "date": "2026-12-09", "weekday": "wed", "slot": "lunch", "recipeName": "두부 김치찌개 + 밥", "amount": 260, "twoMeals": true }`. 타입은 앱의 옛 테스트 값 때문에 선택 칸(`twoMeals?`)이고 없으면 `false`로 본다. 앱·확장·대화가 같은 합산 함수(`domain/shopping-breakdown.ts`)를 쓰지만, 확장은 `usages`를 그리지 않고 대화의 `read_shopping_list`는 `usages`를 AI에게 넘기지 않아 둘 다 바뀌는 것이 없다.
+  - **옛 TestFlight 빌드**: `twoMeals`를 읽지 않는다. 합산 내역 줄은 전처럼 "수 점심 · 두부 김치찌개 + 밥 · 260 g"(두 끼 몫 분량, 표시 없음)으로 보인다. 멈추지 않는다.
 - **옛 TestFlight 빌드**: `twoMeals`·`perMeal`을 읽지 않는다. 두 끼 레시피는 목록·수정 폼에 두 끼 몫(예: 1,400 kcal)으로 보이고, 식단 칸에는 한 끼 몫(700 kcal)으로 보인다. 옛 빌드가 수정 저장하면(`twoMeals`를 보내지 않음) 두 끼 표시는 그대로다. 멈추지 않는다.
 - DB: `recipes.two_meals` (boolean, 기본 false). 마이그레이션 `0035_recipe_two_meals`.
 

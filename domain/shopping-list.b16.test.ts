@@ -346,6 +346,7 @@ describe("B-16 7번 [5장-7]: 합산 내역은 어느 날 어느 끼니의 어�
         slot: "lunch",
         recipeName: "제육볶음 + 밥",
         amount: 180,
+        twoMeals: false,
       },
       {
         date: "2026-12-01",
@@ -353,6 +354,7 @@ describe("B-16 7번 [5장-7]: 합산 내역은 어느 날 어느 끼니의 어�
         slot: "lunch",
         recipeName: "돼지 목살 구이 + 밥",
         amount: 200,
+        twoMeals: false,
       },
       {
         date: "2026-12-02",
@@ -360,6 +362,7 @@ describe("B-16 7번 [5장-7]: 합산 내역은 어느 날 어느 끼니의 어�
         slot: "lunch",
         recipeName: "두부 김치찌개 + 밥",
         amount: 130,
+        twoMeals: false,
       },
     ]);
     expect(pork.unit).toBe("g");
@@ -432,6 +435,7 @@ describe("B-16 9번: 상시 재고 품목의 합산 내역", () => {
       slot: "lunch",
       recipeName: "제육볶음 + 밥",
       amount: null,
+      twoMeals: false,
     });
     // 점심 6끼 + 저녁 7끼에 전부 김치가 든다
     expect(kimchi?.usages).toHaveLength(13);
@@ -448,6 +452,7 @@ describe("B-16 9번: 상시 재고 품목의 합산 내역", () => {
       slot: "snack",
       recipeName: "셰이크 2스쿱 + 바나나",
       amount: 2,
+      twoMeals: false,
     });
     expect(powder?.usages).toHaveLength(7);
   });
