@@ -1,0 +1,2016 @@
+/**
+ * 두 계정 섞임 회귀 검사의 본문 (QA3-01, docs/qa-report-v3.md 2·3절. qa 스크립트를 옮긴 것).
+ * 빌드한 Next 서버 + E2E용 로컬 DB(127.0.0.1:54329)에 앱과 같은 요청을 보낸다. 서버·DB는 run.ts가 띄운다.
+ *
+ * 계정: X = E2E 고정 계정(승인됨·관리자·AI 켜짐·자동 담기 켜짐, 심바 역할), Y = 이메일 신청 뒤 X가 승인한 사람,
+ * Z = 신청만 한 사람(승인 대기). 확인 번호([1]~[9])는 QA3-01 인수 조건 번호다.
+ *
+ * - 서버의 오늘은 2026-12-06(일)이어야 한다(예약 작업 4번). 나머지 요청은 X-E2E-Today 2026-12-08(화)로 보낸다.
+ * - 가짜 AI 대본은 run.ts가 임시 폴더에 복사해 준다. 이 검사가 실행 중에 줄을 더한다(X의 번호가 들어간 대본).
+ * - 부른 주소를 모아 endpoints.ts의 "call" 주소를 모두 불렀는지 마지막에 확인한다.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import pg from "pg";
+import { E2E_ACCOUNT } from "../../db/e2e/account.ts";
+import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
+import { TERMS_VERSION } from "../../domain/account.ts";
+import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
+import { ENDPOINTS, endpointKeyOf } from "./endpoints.ts";
+
+/** 서버를 띄울 때 줄 오늘 (예약 작업이 도는 일요일) */
+export const SERVER_TODAY = "2026-12-06";
+
+const W = "2026-12-07"; // X·Y 둘 다 식단이 있는 주
+const W_NEXT = "2026-12-14"; // 기억해 둔 일정의 주 (식단 없음)
+const W_XONLY = "2026-12-21"; // X만 식단이 있는 주
+const TODAY = "2026-12-08"; // 화요일 (예약 작업 뒤의 요청 오늘)
+const SHARED_IDEMPOTENCY_KEY = "qa3-01-shared-key-0001";
+
+const X_MARKERS = [
+  "QA엑스레시피",
+  "QA엑스전용재료",
+  "QA엑스재료",
+  "QA엑스싫어함",
+  "9100001",
+];
+const Y_MARKERS = ["QA와이레시피", "QA와이재료", "QA와이싫어함", "9200002"];
+
+type Json = unknown;
+type Res = { status: number; json: Json };
+export type Check = {
+  c: string;
+  name: string;
+  pass: boolean;
+  detail?: unknown;
+};
+
+export type MixingOptions = {
+  /** 서버 주소 (예: http://127.0.0.1:3100) */
+  base: string;
+  /** 서버의 E2E_AI_SCRIPT와 같은 파일. 이 검사가 줄을 더한다 */
+  aiScriptPath: string;
+  /** 서버의 CRON_SECRET과 같은 값 */
+  cronSecret: string;
+};
+
+class User {
+  jar = new Map<string, string>();
+  label: string;
+  email: string;
+  password: string;
+  constructor(label: string, email: string, password: string) {
+    this.label = label;
+    this.email = email;
+    this.password = password;
+  }
+  cookie(): string {
+    return [...this.jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+  }
+  take(response: Response) {
+    for (const raw of response.headers.getSetCookie()) {
+      const [pair] = raw.split(";");
+      const at = pair.indexOf("=");
+      const name = pair.slice(0, at);
+      const value = pair.slice(at + 1);
+      if (value === "" || /max-age=0/i.test(raw)) this.jar.delete(name);
+      else this.jar.set(name, value);
+    }
+  }
+}
+
+const X_PASSWORD = E2E_ACCOUNT.password;
+const Y_PASSWORD = "qa-y-password-1234"; // 개발 전용
+const Z_PASSWORD = "qa-z-password-1234"; // 개발 전용
+
+type Foreign = {
+  recipes: Set<number>;
+  ingredients: Set<number>;
+  markers: string[];
+};
+type IdKind = "recipe" | "ingredient" | null;
+type ShoppingItem = {
+  ingredientId: number;
+  name: string;
+  haveAtHome: boolean;
+  coupangProduct: { url: string } | null;
+};
+type PlanMeal = {
+  date: string;
+  slot: string;
+  kind: string;
+  recipe: { id: number; name: string } | null;
+  swapCandidates: { recipe: { id: number } }[];
+  rating: string | null;
+};
+type Plan = null | {
+  status: string;
+  days: { date: string; meals: PlanMeal[] }[];
+};
+type Line = {
+  preview: {
+    action: Record<string, unknown>;
+    basis: unknown;
+    outcome: unknown;
+  };
+};
+
+const okOf = (r: Res) => (r.json as { ok?: boolean }).ok === true;
+const reasonOf = (r: Res) => (r.json as { reason?: string }).reason;
+
+/** 응답 안의 남의 레시피·재료 번호와 남이 넣은 글자를 찾는다 */
+function scan(json: Json, foreign: Foreign, defaultIdKind: IdKind): string[] {
+  const hits: string[] = [];
+  const text = JSON.stringify(json);
+  for (const marker of foreign.markers)
+    if (text.includes(marker)) hits.push(`표시 ${marker}`);
+  const walk = (node: unknown, path: string) => {
+    if (Array.isArray(node)) {
+      node.forEach((child, i) => {
+        walk(child, `${path}[${i}]`);
+      });
+      return;
+    }
+    if (node === null || typeof node !== "object") return;
+    const obj = node as Record<string, unknown>;
+    const looksIngredient =
+      "unit" in obj || "category" in obj || "removable" in obj;
+    const looksRecipe = "kcal" in obj || "mainProtein" in obj;
+    for (const [key, value] of Object.entries(obj)) {
+      if (typeof value === "number") {
+        if (key === "recipeId" && foreign.recipes.has(value))
+          hits.push(`${path}.${key}=${value} (남의 레시피)`);
+        if (key === "ingredientId" && foreign.ingredients.has(value))
+          hits.push(`${path}.${key}=${value} (남의 재료)`);
+        if (key === "id") {
+          const kind = looksIngredient
+            ? "ingredient"
+            : looksRecipe
+              ? "recipe"
+              : defaultIdKind;
+          if (kind === "recipe" && foreign.recipes.has(value))
+            hits.push(`${path}.id=${value} (남의 레시피)`);
+          if (kind === "ingredient" && foreign.ingredients.has(value))
+            hits.push(`${path}.id=${value} (남의 재료)`);
+        }
+      }
+      walk(value, `${path}.${key}`);
+    }
+  };
+  walk(json, "$");
+  return hits;
+}
+
+function cell(plan: Plan, date: string, slot: string): PlanMeal | null {
+  return (
+    plan?.days
+      .flatMap((d) => d.meals)
+      .find((m) => m.date === date && m.slot === slot) ?? null
+  );
+}
+
+function swappable(plan: Plan, avoid: string[]): PlanMeal | null {
+  const cells = plan?.days.flatMap((d) => d.meals) ?? [];
+  return (
+    cells.find(
+      (m) =>
+        m.date >= "2026-12-09" &&
+        m.slot !== "snack" &&
+        m.kind === "recipe" &&
+        m.swapCandidates.length > 0 &&
+        !avoid.includes(`${m.date}/${m.slot}`),
+    ) ?? null
+  );
+}
+
+function diffKeys(a: string, b: string): string[] {
+  const x = JSON.parse(a) as Record<string, Json>;
+  const y = JSON.parse(b) as Record<string, Json>;
+  return Object.keys(x).filter(
+    (k) => JSON.stringify(x[k]) !== JSON.stringify(y[k]),
+  );
+}
+
+export async function runMixingChecks(
+  options: MixingOptions,
+): Promise<Check[]> {
+  const { base, aiScriptPath, cronSecret } = options;
+  const checks: Check[] = [];
+  const called = new Set<string>();
+
+  function check(c: string, name: string, pass: boolean, detail?: unknown) {
+    checks.push({ c, name, pass, detail: pass ? undefined : detail });
+    console.log(
+      `${pass ? "통과" : "실패"} [${c}] ${name}${pass ? "" : `  → ${JSON.stringify(detail).slice(0, 600)}`}`,
+    );
+  }
+
+  async function call(
+    who: User | null,
+    method: string,
+    path: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+    today: string | null = TODAY,
+  ): Promise<Res> {
+    const key = endpointKeyOf(method, path);
+    if (key !== null) called.add(key);
+    const headers: Record<string, string> = {
+      "expo-origin": "jipbap://",
+      ...extra,
+    };
+    if (today !== null) headers["X-E2E-Today"] = today;
+    if (who !== null && who.jar.size > 0 && extra.authorization === undefined)
+      headers.cookie = who.cookie();
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: "manual",
+    });
+    who?.take(response);
+    const text = await response.text();
+    let json: Json = text;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // JSON이 아니면 글자 그대로 둔다
+    }
+    return { status: response.status, json };
+  }
+
+  const get = (who: User | null, path: string) => call(who, "GET", path);
+
+  async function signIn(user: User) {
+    const r = await call(
+      user,
+      "POST",
+      "/api/auth/sign-in/email",
+      { email: user.email, password: user.password },
+      {},
+      null,
+    );
+    if (r.status !== 200)
+      throw new Error(
+        `${user.label} 로그인 실패 ${r.status} ${JSON.stringify(r.json)}`,
+      );
+  }
+
+  async function signUp(user: User, name: string) {
+    const r = await call(
+      user,
+      "POST",
+      "/api/auth/sign-up/email",
+      {
+        email: user.email,
+        password: user.password,
+        name,
+        age14: true,
+        termsVersion: TERMS_VERSION,
+      },
+      {},
+      null,
+    );
+    if (r.status !== 200)
+      throw new Error(
+        `${user.label} 신청 실패 ${r.status} ${JSON.stringify(r.json)}`,
+      );
+  }
+
+  // ── DB (E2E 로컬 DB만, 읽기만). PGlite 서버는 연결을 하나씩 받으므로 질의마다 열고 닫는다 ──
+  async function sql<T = Record<string, unknown>>(
+    text: string,
+    params: unknown[] = [],
+  ): Promise<T[]> {
+    const client = new pg.Client({
+      connectionString: LOCAL_E2E_DATABASE_URL,
+      ssl: false,
+    });
+    await client.connect();
+    try {
+      return (await client.query(text, params)).rows as T[];
+    } finally {
+      await client.end();
+    }
+  }
+  async function userIdOf(email: string): Promise<string> {
+    const rows = await sql<{ id: string }>(
+      `select id from "user" where email = $1`,
+      [email],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) throw new Error(`사용자 없음: ${email}`);
+    return id;
+  }
+  async function idsOf(
+    table: "recipes" | "ingredients",
+    userId: string,
+  ): Promise<Set<number>> {
+    const rows = await sql<{ id: number }>(
+      `select id from ${table} where user_id = $1`,
+      [userId],
+    );
+    return new Set(rows.map((r) => Number(r.id)));
+  }
+  async function countRowsOf(userId: string): Promise<Record<string, number>> {
+    const q = async (text: string) =>
+      Number((await sql<{ n: string }>(text, [userId]))[0].n);
+    return {
+      user: await q(`select count(*) n from "user" where id = $1`),
+      session: await q(`select count(*) n from session where user_id = $1`),
+      account: await q(`select count(*) n from account where user_id = $1`),
+      weekly_plans: await q(
+        `select count(*) n from weekly_plans where user_id = $1`,
+      ),
+      plan_items: await q(
+        `select count(*) n from plan_items p join weekly_plans w on w.id = p.plan_id where w.user_id = $1`,
+      ),
+      shopping_checks: await q(
+        `select count(*) n from shopping_checks s join weekly_plans w on w.id = s.plan_id where w.user_id = $1`,
+      ),
+      meal_ratings: await q(
+        `select count(*) n from meal_ratings m join weekly_plans w on w.id = m.plan_id where w.user_id = $1`,
+      ),
+      recipes: await q(`select count(*) n from recipes where user_id = $1`),
+      recipe_ingredients: await q(
+        `select count(*) n from recipe_ingredients ri join recipes r on r.id = ri.recipe_id where r.user_id = $1`,
+      ),
+      ingredients: await q(
+        `select count(*) n from ingredients where user_id = $1`,
+      ),
+      ingredient_coupang_products: await q(
+        `select count(*) n from ingredient_coupang_products c join ingredients i on i.id = c.ingredient_id where i.user_id = $1`,
+      ),
+      remembered_meals: await q(
+        `select count(*) n from remembered_meals where user_id = $1`,
+      ),
+      recipe_idempotency_keys: await q(
+        `select count(*) n from recipe_idempotency_keys where user_id = $1`,
+      ),
+      settings: await q(`select count(*) n from settings where user_id = $1`),
+      consent_records: await q(
+        `select count(*) n from consent_records where user_id = $1`,
+      ),
+      ai_usage: await q(`select count(*) n from ai_usage where user_id = $1`),
+      extension_tokens: await q(
+        `select count(*) n from extension_tokens where user_id = $1`,
+      ),
+    };
+  }
+
+  /** 그 사람이 앱에서 읽는 모든 GET (탭·위젯이 쓰는 주소). 위젯은 식단 GET의 값을 쓴다 (api-v2 10.2) */
+  async function readAll(who: User, ownRecipeIds: number[]) {
+    const out: Record<string, { res: Res; idKind: IdKind }> = {};
+    const add = async (path: string, idKind: IdKind) => {
+      out[path] = { res: await get(who, path), idKind };
+    };
+    await add("/api/me", null);
+    for (const w of ["2026-11-30", W, W_NEXT, W_XONLY]) {
+      await add(`/api/weeks/${w}/plan`, "recipe");
+      await add(`/api/weeks/${w}/shopping-list`, "recipe");
+      await add(`/api/weeks/${w}/remembered-meals`, null);
+    }
+    await add("/api/remembered-meals", null);
+    await add("/api/recipes", "recipe");
+    await add("/api/ingredients", "ingredient");
+    await add("/api/staples", "ingredient");
+    await add("/api/settings", null);
+    for (const id of ownRecipeIds) await add(`/api/recipes/${id}`, "recipe");
+    return out;
+  }
+
+  function sweep(
+    c: string,
+    label: string,
+    reads: Awaited<ReturnType<typeof readAll>>,
+    foreign: Foreign,
+  ) {
+    let bad = 0;
+    for (const [path, { res, idKind }] of Object.entries(reads)) {
+      const hits = scan(res.json, foreign, idKind);
+      if (res.status !== 200 || hits.length > 0) {
+        bad += 1;
+        check(c, `${label} ${path}에 남의 것이 없다`, false, {
+          status: res.status,
+          hits,
+        });
+      }
+    }
+    check(
+      c,
+      `${label}: 읽기 주소 ${Object.keys(reads).length}개 모두 200이고 남의 레시피·재료 번호·표시 글자가 없다`,
+      bad === 0,
+      bad,
+    );
+  }
+
+  async function planOf(who: User, week: string): Promise<Plan> {
+    const r = await get(who, `/api/weeks/${week}/plan`);
+    return (r.json as { view: { plan: Plan } }).view.plan;
+  }
+
+  async function shoppingItems(
+    who: User,
+    week: string,
+    auth?: string,
+  ): Promise<ShoppingItem[] | null> {
+    const r =
+      auth === undefined
+        ? await get(who, `/api/weeks/${week}/shopping-list`)
+        : await call(
+            null,
+            "GET",
+            `/api/weeks/${week}/shopping-list`,
+            undefined,
+            { authorization: auth },
+          );
+    const list = (
+      r.json as {
+        view?: { list: null | { categories: { items: ShoppingItem[] }[] } };
+      }
+    ).view?.list;
+    if (list === undefined)
+      throw new Error(`장보기 읽기 실패 ${r.status} ${JSON.stringify(r.json)}`);
+    return list === null ? null : list.categories.flatMap((c) => c.items);
+  }
+
+  async function ingredientIdByName(who: User, name: string): Promise<number> {
+    const r = await get(who, "/api/ingredients");
+    const found = (
+      r.json as { view: { id: number; name: string }[] }
+    ).view.find((i) => i.name === name);
+    if (found === undefined)
+      throw new Error(`${who.label}의 재료 없음: ${name}`);
+    return found.id;
+  }
+
+  const propose = (who: User, text: string, viewedWeek: string) =>
+    call(who, "POST", "/api/assistant/proposals", {
+      text,
+      viewedWeek,
+      selectedDay: null,
+    });
+
+  async function proposeAndApply(who: User, text: string, viewedWeek: string) {
+    const proposal = await propose(who, text, viewedWeek);
+    const lines = (
+      (proposal.json as { proposal?: { lines: Line[] } }).proposal?.lines ?? []
+    ).filter((l) => l.preview.basis !== null);
+    if (lines.length === 0) return { proposal, apply: null };
+    const apply = await call(who, "POST", "/api/assistant/proposals/apply", {
+      lines: lines.map((l) => ({
+        action: l.preview.action,
+        basis: l.preview.basis,
+      })),
+    });
+    return { proposal, apply };
+  }
+
+  function addScriptEntry(text: string, turns: unknown[][]) {
+    const script = JSON.parse(readFileSync(aiScriptPath, "utf8")) as {
+      proposals: { text: string }[];
+    };
+    script.proposals = script.proposals.filter((p) => p.text !== text);
+    script.proposals.push({ text, turns } as { text: string });
+    writeFileSync(aiScriptPath, JSON.stringify(script, null, 2));
+  }
+
+  /** 한 사람의 데이터 전체(앱이 보는 값)를 한 덩어리로. 전후 비교용 */
+  async function snapshot(who: User, recipeIds: number[]): Promise<string> {
+    const reads = await readAll(who, recipeIds);
+    const plain: Record<string, Json> = {};
+    for (const [path, { res }] of Object.entries(reads)) plain[path] = res.json;
+    return JSON.stringify(plain);
+  }
+
+  // ── 실행 ─────────────────────────────────────────────────────────
+  const X = new User("X", E2E_ACCOUNT.email, X_PASSWORD);
+  const Y = new User("Y", "qa-y@example.com", Y_PASSWORD);
+  const Z = new User("Z", "qa-z@example.com", Z_PASSWORD);
+
+  async function setup() {
+    // 준비: X 로그인·AI 동의, Y·Z 신청, Y 승인
+    await signIn(X);
+    const meX = await get(X, "/api/me");
+    check(
+      "준비",
+      "X는 승인됨·관리자",
+      JSON.stringify(meX.json).includes('"status":"approved"') &&
+        JSON.stringify(meX.json).includes('"role":"admin"'),
+      meX.json,
+    );
+    const consent = await call(X, "POST", "/api/me/ai-consent", {
+      version: AI_CONSENT_VERSION,
+    });
+    check("준비", "X AI 동의 200", consent.status === 200, consent);
+    await signUp(Y, "QA와이");
+    await signUp(Z, "QA지");
+    await signIn(Y);
+    await signIn(Z);
+    const yId = await userIdOf(Y.email);
+    const zId = await userIdOf(Z.email);
+    const xId = await userIdOf(X.email);
+    const xSettingsBefore = await get(X, "/api/settings");
+    const approve = await call(
+      X,
+      "POST",
+      `/api/admin/applicants/${yId}/approve`,
+      {},
+    );
+    check(
+      "준비",
+      "심바(X)가 Y 승인 200 ok",
+      approve.status === 200 && okOf(approve),
+      approve,
+    );
+
+    // d86e6e1: 승인된 새 사용자의 싫어하는 재료는 빈 칸, 심바 문장 없음
+    const yView0 = (
+      (await get(Y, "/api/settings")).json as { view: Record<string, unknown> }
+    ).view;
+    const xView0 = (xSettingsBefore.json as { view: Record<string, unknown> })
+      .view;
+    check(
+      "d86e6e1",
+      "승인 직후 Y의 싫어하는 재료는 빈 칸",
+      yView0.dislikedIngredients === "",
+      yView0.dislikedIngredients,
+    );
+    check(
+      "d86e6e1",
+      "X(심바 흉내)의 싫어하는 재료 문장은 그대로 있고 Y에게 들어가지 않았다",
+      typeof xView0.dislikedIngredients === "string" &&
+        xView0.dislikedIngredients.length > 0 &&
+        !String(yView0.dislikedIngredients).includes(
+          String(xView0.dislikedIngredients),
+        ),
+      { x: xView0.dislikedIngredients, y: yView0.dislikedIngredients },
+    );
+    check(
+      "d86e6e1",
+      "Y 설정의 나머지는 코드 기본값 (1800/165/일 점심, 150/50, 알림 14:00·21:00 켜짐)",
+      yView0.dailyKcal === 1800 &&
+        yView0.dailyProteinG === 165 &&
+        yView0.cheatWeekday === "sun" &&
+        yView0.cheatSlot === "lunch" &&
+        yView0.dailyCarbG === 150 &&
+        yView0.dailyFatG === 50 &&
+        JSON.stringify(yView0.ratingReminders) ===
+          JSON.stringify({
+            lunch: { enabled: true, time: "14:00" },
+            dinner: { enabled: true, time: "21:00" },
+          }),
+      yView0,
+    );
+    const yRecipeIds0 = await idsOf("recipes", yId);
+    const yIngIds0 = await idsOf("ingredients", yId);
+    check(
+      "준비",
+      "Y는 승인 때 레시피 19·재료 23을 받았다",
+      yRecipeIds0.size === 19 && yIngIds0.size === 23,
+      {
+        r: yRecipeIds0.size,
+        i: yIngIds0.size,
+      },
+    );
+
+    // 4번: 일요일 예약 작업 (서버 오늘 2026-12-06 일요일)
+    const cron = await call(
+      null,
+      "GET",
+      "/api/cron/sunday-draft",
+      undefined,
+      { authorization: `Bearer ${cronSecret}` },
+      null,
+    );
+    const cronResults = (cron.json as { results?: unknown[] }).results ?? [];
+    check(
+      "4",
+      "예약 작업 200, 결과는 승인된 2명분(X·Y)",
+      cron.status === 200 && cronResults.length === 2,
+      cron,
+    );
+    const plansByUser = await sql<{ user_id: string; n: string }>(
+      `select user_id, count(*) n from weekly_plans where week_start = $1 group by user_id`,
+      [W],
+    );
+    const nOf = (id: string) =>
+      Number(plansByUser.find((r) => r.user_id === id)?.n ?? 0);
+    check(
+      "4",
+      "다음 주(12-07) 초안: X 1, Y 1, Z 0",
+      nOf(xId) === 1 && nOf(yId) === 1 && nOf(zId) === 0,
+      plansByUser,
+    );
+    const xRecipeIds = await idsOf("recipes", xId);
+    const itemsOwner = await sql<{
+      owner: string;
+      recipe_owner: string | null;
+    }>(
+      `select w.user_id owner, r.user_id recipe_owner from plan_items p join weekly_plans w on w.id = p.plan_id left join recipes r on r.id = p.recipe_id where w.week_start = $1 and p.kind = 'recipe'`,
+      [W],
+    );
+    const crossed = itemsOwner.filter((r) => r.owner !== r.recipe_owner);
+    check(
+      "4",
+      "X·Y 초안의 레시피 칸은 모두 자기 레시피 (DB에서 칸마다 주인 비교)",
+      crossed.length === 0 && itemsOwner.length > 0,
+      {
+        crossed: crossed.length,
+        total: itemsOwner.length,
+      },
+    );
+    const aiUsageAll = await sql<{ user_id: string; n: string }>(
+      `select user_id, count(*) n from ai_usage group by user_id`,
+    );
+    check(
+      "4",
+      "AI 서비스 호출 기록(ai_usage)에 Y 몫이 없다",
+      !aiUsageAll.some((r) => r.user_id === yId),
+      aiUsageAll,
+    );
+    const zPlan = await get(Z, `/api/weeks/${W}/plan`);
+    check(
+      "4",
+      "Z(신청자)는 식단 주소가 403 pending_approval",
+      zPlan.status === 403 && reasonOf(zPlan) === "pending_approval",
+      zPlan,
+    );
+
+    const yRecipeList = [...yRecipeIds0];
+    const xRecipeList = [...xRecipeIds];
+    const yPlanAfterCron = await snapshot(Y, yRecipeList);
+
+    // ── X의 행동 (1번) ──
+    const xRegen = await call(X, "POST", `/api/weeks/${W}/plan/regenerate`, {});
+    check("1-X", "X 새로 짜기 ok", okOf(xRegen), xRegen);
+
+    // 3번: AI 켜진 X가 대화 입력으로 "수요일 저녁 외식"을 적용
+    const yPlanBeforeAi = await planOf(Y, W);
+    const ai = await proposeAndApply(X, "수요일 저녁 외식", W);
+    check(
+      "3",
+      "X 대화 입력 200 ok",
+      ai.proposal.status === 200 && okOf(ai.proposal),
+      ai.proposal,
+    );
+    check(
+      "3",
+      "X 적용 200 ok",
+      ai.apply !== null && ai.apply.status === 200 && okOf(ai.apply),
+      ai.apply,
+    );
+    const xWed = cell(await planOf(X, W), "2026-12-09", "dinner");
+    check("3", "X의 수요일(12-09) 저녁이 외식", xWed?.kind === "eat_out", xWed);
+    const yPlanAfterAi = await planOf(Y, W);
+    check(
+      "3",
+      "Y의 식단은 그대로 (수요일 저녁 포함 21칸 전부 같음)",
+      JSON.stringify(yPlanBeforeAi) === JSON.stringify(yPlanAfterAi),
+      cell(yPlanAfterAi, "2026-12-09", "dinner"),
+    );
+    const yAi = await propose(Y, "수요일 저녁 외식", W);
+    check(
+      "3",
+      "Y의 대화 입력은 403 ai_disabled (꺼짐 안내)",
+      yAi.status === 403 && reasonOf(yAi) === "ai_disabled",
+      yAi,
+    );
+    const yApplyOff = await call(Y, "POST", "/api/assistant/proposals/apply", {
+      lines: [
+        {
+          action: {
+            type: "mark_meal_out",
+            date: "2026-12-09",
+            slot: "dinner",
+            kind: "eat_out",
+          },
+          basis: { before: "x", after: "y" },
+        },
+      ],
+    });
+    check(
+      "3",
+      "Y의 적용도 403 ai_disabled",
+      yApplyOff.status === 403 && reasonOf(yApplyOff) === "ai_disabled",
+      yApplyOff,
+    );
+    const adminUsers = await get(X, "/api/admin/users");
+    const usage = (
+      adminUsers.json as {
+        view: { isSelf: boolean; aiThisMonth: { calls: number } }[];
+      }
+    ).view;
+    check(
+      "3",
+      "승인 화면 사용자 목록에 X·Y가 있고 Y의 이번 달 AI 호출은 0",
+      usage.length === 2 &&
+        usage.find((u) => !u.isSelf)?.aiThisMonth.calls === 0,
+      usage,
+    );
+
+    // 교체·외식·평가·확정
+    let xPlan = await planOf(X, W);
+    const swapCell = swappable(xPlan, ["2026-12-11/dinner"]);
+    const swapTo = swapCell?.swapCandidates[0]?.recipe.id;
+    const xSwap = await call(
+      X,
+      "PUT",
+      `/api/meals/${swapCell?.date}/${swapCell?.slot}/recipe`,
+      { recipeId: swapTo },
+    );
+    check("1-X", "X 교체 ok", okOf(xSwap), { xSwap, swapCell });
+    const xOut = await call(X, "PUT", "/api/meals/2026-12-11/dinner/out", {
+      kind: "eat_out",
+    });
+    check("1-X", "X 외식 표시 ok", okOf(xOut), xOut);
+    xPlan = await planOf(X, W);
+    const rateSlot =
+      cell(xPlan, "2026-12-08", "lunch")?.kind === "recipe"
+        ? "lunch"
+        : "dinner";
+    const xRate = await call(
+      X,
+      "PUT",
+      `/api/meals/2026-12-08/${rateSlot}/rating`,
+      { rating: "again" },
+    );
+    check("1-X", "X 평가 ok", okOf(xRate), xRate);
+    const xConfirm = await call(X, "POST", `/api/weeks/${W}/plan/confirm`, {});
+    check("1-X", "X 확정 ok", okOf(xConfirm), xConfirm);
+
+    // 장보기 체크 (2번: 같은 이름 재료)
+    const xItems = (await shoppingItems(X, W)) ?? [];
+    const n1 = xItems.find((i) => !i.haveAtHome)?.name as string;
+    const xN1 = await ingredientIdByName(X, n1);
+    const xCheck = await call(
+      X,
+      "PUT",
+      `/api/weeks/${W}/shopping-checks/${xN1}`,
+      { haveAtHome: true },
+    );
+    check("1-X", `X 장보기 "${n1}" 집에 있음 ok`, okOf(xCheck), xCheck);
+
+    // 레시피 손으로 추가 (새 재료 포함, 중복 방지 키)
+    const xChicken = await ingredientIdByName(X, "닭가슴살");
+    const xAdd = await call(
+      X,
+      "POST",
+      "/api/recipes",
+      {
+        slot: "dinner",
+        name: "QA엑스레시피",
+        mainProtein: "chicken",
+        kcal: 700,
+        proteinG: 60,
+        ingredients: [
+          { kind: "existing", ingredientId: xChicken, amount: 200 },
+          {
+            kind: "new",
+            name: "QA엑스재료",
+            category: "veg_seasoning",
+            unit: "g",
+            coupangQuery: "",
+            amount: 50,
+          },
+          {
+            kind: "new",
+            name: "QA엑스전용재료",
+            category: "veg_seasoning",
+            unit: "g",
+            coupangQuery: "",
+            amount: 20,
+          },
+        ],
+      },
+      { "Idempotency-Key": SHARED_IDEMPOTENCY_KEY },
+    );
+    const xNewRecipe = (xAdd.json as { recipeId: number }).recipeId;
+    check(
+      "1-X",
+      "X 레시피 추가 ok (새 재료 QA엑스재료 포함)",
+      okOf(xAdd),
+      xAdd,
+    );
+    const xNewIng = await ingredientIdByName(X, "QA엑스재료");
+
+    // 비활성화
+    const xRecipes = (await get(X, "/api/recipes")).json as {
+      view: {
+        groups: {
+          slot: string;
+          recipes: { id: number; name: string; isActive: boolean }[];
+        }[];
+      };
+    };
+    const xDeact = xRecipes.view.groups
+      .find((g) => g.slot === "dinner")
+      ?.recipes.find((r) => r.isActive && r.name !== "QA엑스레시피") as {
+      id: number;
+      name: string;
+    };
+    const xDeactRes = await call(X, "PUT", `/api/recipes/${xDeact.id}/active`, {
+      isActive: false,
+    });
+    check(
+      "1-X",
+      `X 레시피 비활성화 ok (${xDeact.name})`,
+      okOf(xDeactRes),
+      xDeactRes,
+    );
+
+    // 상시 재고 (양파)
+    const xOnion = await ingredientIdByName(X, "양파");
+    const xStaple = await call(X, "PUT", `/api/staples/${xOnion}`, {
+      isStaple: true,
+    });
+    check("1-X", "X 상시 재고 양파 넣기 ok", okOf(xStaple), xStaple);
+
+    // 쿠팡 상품 저장 (확장 토큰)
+    const xCode = await call(X, "POST", "/api/extension/pairing-code", {});
+    const xTokenRes = await call(
+      null,
+      "POST",
+      "/api/extension/token",
+      { code: (xCode.json as { code: string }).code },
+      {},
+      null,
+    );
+    const xToken = `Bearer ${(xTokenRes.json as { token: string }).token}`;
+    check(
+      "1-X",
+      "X 확장 연결 (코드 → 토큰) ok",
+      xTokenRes.status === 200 && okOf(xTokenRes),
+      { xCode, xTokenRes },
+    );
+    const xCoupang = await call(
+      null,
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9100001", unitAmount: 1000 },
+      { authorization: xToken },
+    );
+    check("1-X", "X 쿠팡 상품 저장 ok (닭가슴살)", okOf(xCoupang), xCoupang);
+
+    // 설정 (기준, 싫어하는 재료, 탄수지방, 평가 시각)
+    const xs = [
+      await call(X, "PUT", "/api/settings", {
+        dailyKcal: 2100,
+        dailyProteinG: 170,
+        cheatWeekday: "sat",
+        cheatSlot: "dinner",
+      }),
+      await call(X, "PUT", "/api/settings/disliked-ingredients", {
+        text: "QA엑스싫어함 오이",
+      }),
+      await call(X, "PUT", "/api/settings/nutrition-extra", {
+        dailyCarbG: 155,
+        dailyFatG: 52,
+      }),
+      await call(X, "PUT", "/api/settings/rating-reminders", {
+        lunch: { enabled: true, time: "13:30" },
+        dinner: { enabled: false, time: "20:30" },
+      }),
+    ];
+    check("1-X", "X 설정 4가지 저장 ok", xs.every(okOf), xs);
+
+    // 기억해 둔 일정 (대화 입력, 식단 없는 다음 주)
+    const xRemember = await proposeAndApply(
+      X,
+      "다음 주 수요일 저녁 외식",
+      W_NEXT,
+    );
+    check(
+      "1-X",
+      "X 기억해 둔 일정 (12-16 저녁 외식) 적용 ok",
+      xRemember.apply !== null && okOf(xRemember.apply),
+      xRemember,
+    );
+    const xRem = await get(X, `/api/weeks/${W_NEXT}/remembered-meals`);
+    check(
+      "1-X",
+      "X의 12-14 주 기억 1개",
+      (xRem.json as { view: unknown[] }).view.length === 1,
+      xRem,
+    );
+
+    // X만 식단이 있는 주 (7번용)
+    const xr2 = await call(
+      X,
+      "POST",
+      `/api/weeks/${W_XONLY}/plan/regenerate`,
+      {},
+    );
+    const xc2 = await call(X, "POST", `/api/weeks/${W_XONLY}/plan/confirm`, {});
+    check("준비", "X만 12-21 주 식단·확정", okOf(xr2) && okOf(xc2), [xr2, xc2]);
+
+    const foreignForY: Foreign = {
+      recipes: await idsOf("recipes", xId),
+      ingredients: await idsOf("ingredients", xId),
+      markers: X_MARKERS,
+    };
+
+    // ── 1번: Y로 모든 읽기 주소를 보고 X의 것이 없다 ──
+    sweep("1", "Y", await readAll(Y, yRecipeList), foreignForY);
+    const yPlanNow = await planOf(Y, W);
+    check(
+      "1",
+      "Y의 12-07 주는 초안 그대로 (X의 확정이 옮지 않음)",
+      yPlanNow?.status === "draft",
+      yPlanNow?.status,
+    );
+    check(
+      "1",
+      "Y의 12-09 저녁·12-11 저녁은 외식이 아니다 (X의 외식이 옮지 않음)",
+      cell(yPlanNow, "2026-12-09", "dinner")?.kind !== "eat_out" &&
+        cell(yPlanNow, "2026-12-11", "dinner")?.kind !== "eat_out",
+      [
+        cell(yPlanNow, "2026-12-09", "dinner")?.kind,
+        cell(yPlanNow, "2026-12-11", "dinner")?.kind,
+      ],
+    );
+    check(
+      "1",
+      "Y의 12-07 주 칸에 평가가 하나도 없다",
+      (yPlanNow?.days.flatMap((d) => d.meals) ?? []).every(
+        (m) => m.rating === null,
+      ),
+      null,
+    );
+    const ySet = (await get(Y, "/api/settings")).json as {
+      view: Record<string, unknown>;
+    };
+    check(
+      "1",
+      "Y 설정은 기본값 그대로 (X의 2100·토 저녁·155/52·13:30 아님)",
+      JSON.stringify(ySet.view) === JSON.stringify(yView0),
+      ySet.view,
+    );
+    check(
+      "1",
+      "Y의 장보기(12-07)는 확정 전이라 목록 없음",
+      (await shoppingItems(Y, W)) === null,
+      null,
+    );
+    const yStaples = (await get(Y, "/api/staples")).json as {
+      view: { staples: { name: string }[] };
+    };
+    check(
+      "1",
+      "Y의 상시 재고에 양파가 없다 (X만 넣음)",
+      !yStaples.view.staples.some((s) => s.name === "양파"),
+      yStaples.view.staples.map((s) => s.name),
+    );
+    const yRecipesNow = (await get(Y, "/api/recipes")).json as {
+      view: {
+        groups: {
+          recipes: { id: number; name: string; isActive: boolean }[];
+        }[];
+      };
+    };
+    const yDeactTwin = yRecipesNow.view.groups
+      .flatMap((g) => g.recipes)
+      .find((r) => r.name === xDeact.name);
+    check(
+      "1",
+      `Y의 같은 이름 레시피(${xDeact.name})는 활성 그대로`,
+      yDeactTwin?.isActive === true,
+      yDeactTwin,
+    );
+    const yDiff = diffKeys(yPlanAfterCron, await snapshot(Y, yRecipeList));
+    check(
+      "1",
+      "앞의 모든 읽기 전후로 Y의 데이터가 예약 작업 직후와 같다",
+      yDiff.length === 0,
+      yDiff,
+    );
+
+    // ── 6번: Z(신청자)는 앱·확장 어디서도 데이터에 닿지 않는다 ──
+    const zTargets: [string, string, unknown?][] = [
+      ["GET", `/api/weeks/${W}/plan`],
+      ["POST", `/api/weeks/${W}/plan/regenerate`, {}],
+      ["POST", `/api/weeks/${W}/plan/confirm`, {}],
+      ["PUT", "/api/meals/2026-12-10/lunch/recipe", { recipeId: swapTo }],
+      ["PUT", "/api/meals/2026-12-10/lunch/out", { kind: "skip" }],
+      ["DELETE", "/api/meals/2026-12-11/dinner/out"],
+      ["PUT", "/api/meals/2026-12-08/lunch/rating", { rating: "meh" }],
+      ["DELETE", "/api/meals/2026-12-08/lunch/rating"],
+      ["GET", `/api/weeks/${W}/shopping-list`],
+      ["PUT", `/api/weeks/${W}/shopping-checks/${xN1}`, { haveAtHome: false }],
+      ["GET", `/api/weeks/${W_NEXT}/remembered-meals`],
+      ["GET", "/api/remembered-meals"],
+      ["DELETE", "/api/remembered-meals/2026-12-16/dinner"],
+      ["GET", "/api/recipes"],
+      [
+        "POST",
+        "/api/recipes",
+        {
+          slot: "dinner",
+          name: "Z",
+          mainProtein: "chicken",
+          kcal: 700,
+          proteinG: 60,
+          ingredients: [],
+        },
+      ],
+      ["GET", `/api/recipes/${xNewRecipe}`],
+      [
+        "PUT",
+        `/api/recipes/${xNewRecipe}`,
+        {
+          name: "Z",
+          mainProtein: "chicken",
+          kcal: 1,
+          proteinG: 1,
+          ingredients: [],
+        },
+      ],
+      ["PUT", `/api/recipes/${xNewRecipe}/active`, { isActive: false }],
+      ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
+      ["GET", "/api/ingredients"],
+      ["GET", "/api/staples"],
+      ["PUT", `/api/staples/${xOnion}`, { isStaple: false }],
+      [
+        "PUT",
+        `/api/ingredients/${xChicken}/coupang-product`,
+        { url: "https://www.coupang.com/vp/products/1", unitAmount: 1 },
+      ],
+      ["DELETE", `/api/ingredients/${xChicken}/coupang-product`],
+      ["GET", "/api/settings"],
+      [
+        "PUT",
+        "/api/settings",
+        {
+          dailyKcal: 1800,
+          dailyProteinG: 165,
+          cheatWeekday: "sun",
+          cheatSlot: "lunch",
+        },
+      ],
+      ["PUT", "/api/settings/disliked-ingredients", { text: "" }],
+      [
+        "PUT",
+        "/api/settings/nutrition-extra",
+        { dailyCarbG: 150, dailyFatG: 50 },
+      ],
+      [
+        "PUT",
+        "/api/settings/rating-reminders",
+        {
+          lunch: { enabled: true, time: "14:00" },
+          dinner: { enabled: true, time: "21:00" },
+        },
+      ],
+      [
+        "POST",
+        "/api/assistant/proposals",
+        { text: "수요일 저녁 외식", viewedWeek: W, selectedDay: null },
+      ],
+      ["POST", "/api/assistant/proposals/apply", { lines: [] }],
+      ["POST", "/api/me/ai-consent", { version: AI_CONSENT_VERSION }],
+      ["DELETE", "/api/me/ai-consent"],
+      ["POST", "/api/extension/pairing-code", {}],
+      ["GET", "/api/admin/applicants"],
+      ["GET", "/api/admin/users"],
+      ["POST", `/api/admin/applicants/${zId}/approve`, {}],
+      ["POST", `/api/admin/applicants/${zId}/reject`, {}],
+      ["PUT", `/api/admin/users/${yId}/features`, { aiEnabled: true }],
+      ["POST", `/api/admin/users/${xId}/temporary-password`, {}],
+    ];
+    const xSnapBeforeZ = await snapshot(X, xRecipeList);
+    let zBad = 0;
+    for (const [method, path, body] of zTargets) {
+      const r = await call(Z, method, path, body);
+      if (!(r.status === 403 && reasonOf(r) === "pending_approval")) {
+        zBad += 1;
+        check("6", `Z ${method} ${path} → 403 pending_approval`, false, r);
+      }
+    }
+    check(
+      "6",
+      `Z 세션: 사용자 데이터·AI·확장 연결·관리자 주소 ${zTargets.length}개 모두 403 pending_approval`,
+      zBad === 0,
+      zBad,
+    );
+    const zMe = await get(Z, "/api/me");
+    check(
+      "6",
+      "Z의 /api/me는 자기 상태(pending)만, 남의 이름·이메일 없음",
+      JSON.stringify(zMe.json).includes('"status":"pending"') &&
+        !JSON.stringify(zMe.json).includes(E2E_ACCOUNT.email) &&
+        !JSON.stringify(zMe.json).includes("qa-y@"),
+      zMe.json,
+    );
+    const zExt = await call(
+      null,
+      "GET",
+      `/api/weeks/${W}/shopping-list`,
+      undefined,
+      {
+        authorization: "Bearer zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      },
+    );
+    check(
+      "6",
+      "확장 토큰 없이(가짜 토큰) 장보기 401",
+      zExt.status === 401,
+      zExt,
+    );
+    const zDiff = diffKeys(xSnapBeforeZ, await snapshot(X, xRecipeList));
+    check("6", "Z의 시도 뒤 X의 데이터가 그대로", zDiff.length === 0, zDiff);
+    const zRows = await countRowsOf(zId);
+    check(
+      "6",
+      "Z에게 식단·레시피·재료·설정·확장 토큰이 하나도 생기지 않았다",
+      zRows.weekly_plans +
+        zRows.recipes +
+        zRows.ingredients +
+        zRows.settings +
+        zRows.extension_tokens +
+        zRows.consent_records ===
+        0,
+      zRows,
+    );
+
+    // ── 7번: Y의 세션으로 X의 칸·레시피·재료 번호를 넣어 직접 부름 ──
+    const xSnap7 = await snapshot(X, xRecipeList);
+    const xRowsBefore7 = await countRowsOf(xId);
+    const yAttack: { name: string; res: Res; expect: (r: Res) => boolean }[] =
+      [];
+    const attack = async (
+      name: string,
+      method: string,
+      path: string,
+      body: unknown,
+      expect: (r: Res) => boolean,
+      extra: Record<string, string> = {},
+    ) => {
+      yAttack.push({
+        name,
+        res: await call(Y, method, path, body, extra),
+        expect,
+      });
+    };
+    const is200 = (reason: string) => (r: Res) =>
+      r.status === 200 && reasonOf(r) === reason;
+    const isInvalidIngredient = (r: Res) =>
+      r.status === 200 &&
+      reasonOf(r) === "invalid_input" &&
+      JSON.stringify(r.json).includes("unknown_ingredient");
+    const notAdmin = (r: Res) =>
+      r.status === 403 && reasonOf(r) === "not_admin";
+    // X만 식단이 있는 주
+    await attack(
+      "GET 식단 (X만 있는 주)",
+      "GET",
+      `/api/weeks/${W_XONLY}/plan`,
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        (r.json as { view: { plan: null } }).view.plan === null,
+    );
+    await attack(
+      "POST 확정 (X만 있는 주)",
+      "POST",
+      `/api/weeks/${W_XONLY}/plan/confirm`,
+      {},
+      is200("no_plan"),
+    );
+    await attack(
+      "PUT 교체 (X만 있는 주의 칸, X 레시피)",
+      "PUT",
+      "/api/meals/2026-12-22/lunch/recipe",
+      { recipeId: xNewRecipe },
+      is200("no_plan"),
+    );
+    await attack(
+      "PUT 외식 (X만 있는 주의 칸)",
+      "PUT",
+      "/api/meals/2026-12-22/dinner/out",
+      { kind: "skip" },
+      is200("no_plan"),
+    );
+    await attack(
+      "DELETE 외식 해제 (X만 있는 주의 칸)",
+      "DELETE",
+      "/api/meals/2026-12-22/dinner/out",
+      undefined,
+      is200("no_plan"),
+    );
+    await attack(
+      "GET 장보기 (X만 확정한 주)",
+      "GET",
+      `/api/weeks/${W_XONLY}/shopping-list`,
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        (r.json as { view: { list: null } }).view.list === null,
+    );
+    await attack(
+      "PUT 장보기 체크 (X만 확정한 주, X 재료)",
+      "PUT",
+      `/api/weeks/${W_XONLY}/shopping-checks/${xN1}`,
+      { haveAtHome: false },
+      is200("no_confirmed_plan"),
+    );
+    // 둘 다 있는 주 (Y는 초안)
+    await attack(
+      "PUT 교체 (Y 칸에 X의 레시피)",
+      "PUT",
+      "/api/meals/2026-12-10/lunch/recipe",
+      { recipeId: swapTo },
+      is200("not_a_candidate"),
+    );
+    await attack(
+      "PUT 교체 (Y 칸에 X가 만든 레시피)",
+      "PUT",
+      "/api/meals/2026-12-10/dinner/recipe",
+      { recipeId: xNewRecipe },
+      is200("not_a_candidate"),
+    );
+    await attack(
+      "PUT 평가 X가 평가한 칸 (Y 자기 칸이 됨, 아래에서 지움)",
+      "PUT",
+      `/api/meals/2026-12-08/${rateSlot}/rating`,
+      { rating: "meh" },
+      (r) => r.status === 200,
+    );
+    await attack(
+      "DELETE 평가 같은 칸",
+      "DELETE",
+      `/api/meals/2026-12-08/${rateSlot}/rating`,
+      undefined,
+      (r) => r.status === 200,
+    );
+    // 기억
+    await attack(
+      "DELETE 기억 (X의 12-16 저녁)",
+      "DELETE",
+      "/api/remembered-meals/2026-12-16/dinner",
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    // 레시피
+    await attack(
+      "GET 레시피 수정 보기 (X 레시피)",
+      "GET",
+      `/api/recipes/${xNewRecipe}`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 레시피 수정 (X 레시피)",
+      "PUT",
+      `/api/recipes/${xNewRecipe}`,
+      {
+        name: "QA와이가바꾼이름",
+        mainProtein: "chicken",
+        kcal: 999,
+        proteinG: 60,
+        ingredients: [],
+      },
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 비활성화 (X 레시피)",
+      "PUT",
+      `/api/recipes/${xNewRecipe}/active`,
+      { isActive: false },
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 다시 활성화 (X가 끈 레시피)",
+      "PUT",
+      `/api/recipes/${xDeact.id}/active`,
+      { isActive: true },
+      is200("not_found"),
+    );
+    await attack(
+      "POST 레시피 추가 (X 재료 줄)",
+      "POST",
+      "/api/recipes",
+      {
+        slot: "dinner",
+        name: "QA와이침입",
+        mainProtein: "chicken",
+        kcal: 700,
+        proteinG: 60,
+        ingredients: [{ kind: "existing", ingredientId: xNewIng, amount: 10 }],
+      },
+      isInvalidIngredient,
+    );
+    const yOwnRecipe = yRecipeList[0];
+    const yOwnView = (await get(Y, `/api/recipes/${yOwnRecipe}`)).json as {
+      view: { recipe: Record<string, unknown> };
+    };
+    await attack(
+      "PUT 자기 레시피 수정에 X 재료 줄",
+      "PUT",
+      `/api/recipes/${yOwnRecipe}`,
+      {
+        name: yOwnView.view.recipe.name,
+        mainProtein: yOwnView.view.recipe.mainProtein,
+        kcal: yOwnView.view.recipe.kcal,
+        proteinG: yOwnView.view.recipe.proteinG,
+        ingredients: [
+          {
+            kind: "existing",
+            ingredientId: xChicken,
+            amount: 10,
+            coupangQuery: "QA와이가바꿈",
+          },
+        ],
+      },
+      isInvalidIngredient,
+    );
+    await attack(
+      "POST 재료로 계산 (X 재료)",
+      "POST",
+      "/api/recipes/nutrition-estimate",
+      {
+        ingredients: [
+          { kind: "existing", ingredientId: xChicken, amount: 100 },
+        ],
+      },
+      (r) =>
+        r.status === 200 &&
+        reasonOf(r) === "invalid_input" &&
+        !JSON.stringify(r.json).includes('"kcal":'),
+    );
+    // 재료
+    await attack(
+      "PUT 상시 재고 (X 양파 빼기)",
+      "PUT",
+      `/api/staples/${xOnion}`,
+      { isStaple: false },
+      is200("unknown_ingredient"),
+    );
+    await attack(
+      "PUT 상시 재고 (X 새 재료 넣기)",
+      "PUT",
+      `/api/staples/${xNewIng}`,
+      { isStaple: true },
+      is200("unknown_ingredient"),
+    );
+    await attack(
+      "PUT 쿠팡 상품 (세션, X 닭가슴살)",
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
+      is200("unknown_ingredient"),
+    );
+    await attack(
+      "DELETE 쿠팡 상품 (세션, X 닭가슴살)",
+      "DELETE",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      undefined,
+      is200("unknown_ingredient"),
+    );
+    // 관리자 (Y는 일반 사용자)
+    await attack(
+      "GET 관리자 사용자 목록",
+      "GET",
+      "/api/admin/users",
+      undefined,
+      notAdmin,
+    );
+    await attack(
+      "PUT 관리자 기능 켜기 (자기)",
+      "PUT",
+      `/api/admin/users/${yId}/features`,
+      { aiEnabled: true },
+      notAdmin,
+    );
+    await attack(
+      "POST 관리자 임시 비밀번호 (X)",
+      "POST",
+      `/api/admin/users/${xId}/temporary-password`,
+      {},
+      notAdmin,
+    );
+    await attack(
+      "POST 관리자 승인 (Z)",
+      "POST",
+      `/api/admin/applicants/${zId}/approve`,
+      {},
+      notAdmin,
+    );
+    await attack(
+      "POST 관리자 거절 (Z)",
+      "POST",
+      `/api/admin/applicants/${zId}/reject`,
+      {},
+      notAdmin,
+    );
+    await attack(
+      "GET 관리자 신청자 목록",
+      "GET",
+      "/api/admin/applicants",
+      undefined,
+      notAdmin,
+    );
+    // 확장: 자동 담기 꺼진 Y는 연결 못 함 (9번)
+    await attack(
+      "POST 확장 연결 코드 (자동 담기 꺼짐)",
+      "POST",
+      "/api/extension/pairing-code",
+      {},
+      (r) => r.status === 403 && reasonOf(r) === "auto_cart_disabled",
+    );
+    await attack(
+      "DELETE 확장 토큰을 세션으로",
+      "DELETE",
+      "/api/extension/token",
+      undefined,
+      (r) => r.status === 401,
+    );
+    for (const a of yAttack) {
+      const hits = scan(a.res.json, foreignForY, null);
+      check("7", `Y ${a.name}`, a.expect(a.res) && hits.length === 0, {
+        res: a.res,
+        hits,
+      });
+    }
+    const x7Diff = diffKeys(xSnap7, await snapshot(X, xRecipeList));
+    check(
+      "7",
+      "Y의 직접 호출 뒤 X의 데이터(앱이 읽는 모든 GET)가 그대로",
+      x7Diff.length === 0,
+      x7Diff,
+    );
+    const xRowsAfter7 = await countRowsOf(xId);
+    check(
+      "7",
+      "Y의 직접 호출 뒤 X의 표별 줄 수가 그대로",
+      JSON.stringify(xRowsBefore7) === JSON.stringify(xRowsAfter7),
+      {
+        xRowsBefore7,
+        xRowsAfter7,
+      },
+    );
+    const xCoupangDb = await sql<{ url: string }>(
+      `select url from ingredient_coupang_products where ingredient_id = $1`,
+      [xChicken],
+    );
+    check(
+      "7",
+      "X 닭가슴살 쿠팡 상품은 9100001 그대로",
+      xCoupangDb[0]?.url.includes("9100001") === true,
+      xCoupangDb,
+    );
+    const xQueryDb = await sql<{ coupang_query: string }>(
+      `select coupang_query from ingredients where id = $1`,
+      [xChicken],
+    );
+    check(
+      "7",
+      "X 닭가슴살 쿠팡 검색어가 Y의 값으로 바뀌지 않았다",
+      !String(xQueryDb[0]?.coupang_query).includes("QA와이"),
+      xQueryDb,
+    );
+
+    // ── 9번: 확장. Y(자동 담기 꺼짐)는 연결 못 함 → 위 7번. 켜 주면 자기 것만 ──
+    const featOn = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      autoCartEnabled: true,
+    });
+    check("9", "심바가 Y 자동 담기 켬", okOf(featOn), featOn);
+    const yCode = await call(Y, "POST", "/api/extension/pairing-code", {});
+    const yTokenRes = await call(
+      null,
+      "POST",
+      "/api/extension/token",
+      { code: (yCode.json as { code: string }).code },
+      {},
+      null,
+    );
+    const yToken = `Bearer ${(yTokenRes.json as { token: string }).token}`;
+    check("9", "Y 확장 연결 ok (자동 담기 켠 뒤)", okOf(yTokenRes), yTokenRes);
+    const reuse = await call(
+      null,
+      "POST",
+      "/api/extension/token",
+      { code: (xCode.json as { code: string }).code },
+      {},
+      null,
+    );
+    check(
+      "9",
+      "X가 이미 쓴 연결 코드로 토큰을 다시 받을 수 없다",
+      reuse.status === 400 && reasonOf(reuse) === "pairing_code_invalid",
+      reuse,
+    );
+    const yExtX = await call(
+      null,
+      "GET",
+      `/api/weeks/${W_XONLY}/shopping-list`,
+      undefined,
+      { authorization: yToken },
+    );
+    check(
+      "9",
+      "Y 토큰으로 X만 확정한 주 장보기 → list null",
+      yExtX.status === 200 &&
+        (yExtX.json as { view: { list: null } }).view.list === null,
+      yExtX,
+    );
+    const yExtW = await call(
+      null,
+      "GET",
+      `/api/weeks/${W}/shopping-list`,
+      undefined,
+      { authorization: yToken },
+    );
+    check(
+      "9",
+      "Y 토큰으로 12-07 장보기 → Y는 미확정이라 list null (X의 확정 목록이 아님)",
+      yExtW.status === 200 &&
+        (yExtW.json as { view: { list: null } }).view.list === null,
+      yExtW,
+    );
+    const yExtPut = await call(
+      null,
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
+      { authorization: yToken },
+    );
+    check(
+      "9",
+      "Y 토큰으로 X 재료 쿠팡 상품 저장 → unknown_ingredient",
+      reasonOf(yExtPut) === "unknown_ingredient",
+      yExtPut,
+    );
+    const yExtDel = await call(
+      null,
+      "DELETE",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      undefined,
+      {
+        authorization: yToken,
+      },
+    );
+    check(
+      "9",
+      "Y 토큰으로 X 재료 쿠팡 상품 지우기 → unknown_ingredient",
+      reasonOf(yExtDel) === "unknown_ingredient",
+      yExtDel,
+    );
+    const yExtOther = await call(null, "GET", "/api/settings", undefined, {
+      authorization: yToken,
+    });
+    check(
+      "9",
+      "Y 토큰은 확장 주소 밖(설정)에서 401",
+      yExtOther.status === 401,
+      yExtOther,
+    );
+
+    // ── Y의 행동 (1번 반대 방향, 2번) ──
+    const yRegen = await call(Y, "POST", `/api/weeks/${W}/plan/regenerate`, {});
+    check("1-Y", "Y 새로 짜기 ok", okOf(yRegen), yRegen);
+    let yPlan = await planOf(Y, W);
+    const ySwapCell = swappable(yPlan, ["2026-12-10/dinner"]);
+    const ySwap = await call(
+      Y,
+      "PUT",
+      `/api/meals/${ySwapCell?.date}/${ySwapCell?.slot}/recipe`,
+      {
+        recipeId: ySwapCell?.swapCandidates[0]?.recipe.id,
+      },
+    );
+    check("1-Y", "Y 교체 ok", okOf(ySwap), ySwap);
+    const yOut = await call(Y, "PUT", "/api/meals/2026-12-10/dinner/out", {
+      kind: "skip",
+    });
+    check("1-Y", "Y 스킵 표시 ok (12-10 저녁)", okOf(yOut), yOut);
+    yPlan = await planOf(Y, W);
+    const yRateSlot =
+      cell(yPlan, "2026-12-08", "dinner")?.kind === "recipe"
+        ? "dinner"
+        : "lunch";
+    const yRate = await call(
+      Y,
+      "PUT",
+      `/api/meals/2026-12-08/${yRateSlot}/rating`,
+      { rating: "meh" },
+    );
+    check("1-Y", "Y 평가 ok", okOf(yRate), yRate);
+    const yConfirm = await call(Y, "POST", `/api/weeks/${W}/plan/confirm`, {});
+    check("1-Y", "Y 확정 ok", okOf(yConfirm), yConfirm);
+    const yItems = (await shoppingItems(Y, W)) ?? [];
+    // 2번: 같은 이름 재료 — X가 체크한 n1이 Y 목록에 있으면 Y에서는 체크 안 됨이어야 한다
+    const yN1Item = yItems.find((i) => i.name === n1);
+    check(
+      "2",
+      `같은 이름 재료 "${n1}": X는 집에 있음, Y 목록에서는 체크 안 됨`,
+      yN1Item === undefined || yN1Item.haveAtHome === false,
+      yN1Item,
+    );
+    const n2Item = yItems.find(
+      (i) => i.name !== n1 && xItems.some((xi) => xi.name === i.name),
+    ) as ShoppingItem;
+    const yCheck = await call(
+      Y,
+      "PUT",
+      `/api/weeks/${W}/shopping-checks/${n2Item.ingredientId}`,
+      { haveAtHome: true },
+    );
+    check(
+      "1-Y",
+      `Y 장보기 "${n2Item.name}" 집에 있음 ok`,
+      okOf(yCheck),
+      yCheck,
+    );
+    const yChicken = await ingredientIdByName(Y, "닭가슴살");
+    const yAdd = await call(
+      Y,
+      "POST",
+      "/api/recipes",
+      {
+        slot: "dinner",
+        name: "QA와이레시피",
+        mainProtein: "chicken",
+        kcal: 650,
+        proteinG: 55,
+        ingredients: [
+          { kind: "existing", ingredientId: yChicken, amount: 150 },
+          {
+            kind: "new",
+            name: "QA엑스재료",
+            category: "veg_seasoning",
+            unit: "g",
+            coupangQuery: "",
+            amount: 30,
+          },
+          {
+            kind: "new",
+            name: "QA와이재료",
+            category: "veg_seasoning",
+            unit: "g",
+            coupangQuery: "",
+            amount: 30,
+          },
+        ],
+      },
+      { "Idempotency-Key": SHARED_IDEMPOTENCY_KEY },
+    );
+    check(
+      "1-Y",
+      "Y 레시피 추가 ok — X와 같은 중복 방지 키, X와 같은 새 재료 이름(QA엑스재료)도 Y 것으로 만들어짐",
+      okOf(yAdd) && (yAdd.json as { recipeId: number }).recipeId !== xNewRecipe,
+      yAdd,
+    );
+    const yDeactRes = await call(
+      Y,
+      "PUT",
+      `/api/recipes/${yRecipeList[1]}/active`,
+      { isActive: false },
+    );
+    check("1-Y", "Y 레시피 비활성화 ok", okOf(yDeactRes), yDeactRes);
+    const yBeansprout = await ingredientIdByName(Y, "숙주");
+    const yStaple = await call(Y, "PUT", `/api/staples/${yBeansprout}`, {
+      isStaple: true,
+    });
+    check("1-Y", "Y 상시 재고 숙주 넣기 ok", okOf(yStaple), yStaple);
+    const yCoupang = await call(
+      null,
+      "PUT",
+      `/api/ingredients/${yChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 500 },
+      { authorization: yToken },
+    );
+    check(
+      "1-Y",
+      "Y 쿠팡 상품 저장 ok (확장 토큰, 닭가슴살)",
+      okOf(yCoupang),
+      yCoupang,
+    );
+    const ys = [
+      await call(Y, "PUT", "/api/settings", {
+        dailyKcal: 1900,
+        dailyProteinG: 150,
+        cheatWeekday: "fri",
+        cheatSlot: "lunch",
+      }),
+      await call(Y, "PUT", "/api/settings/disliked-ingredients", {
+        text: "QA와이싫어함 가지",
+      }),
+      await call(Y, "PUT", "/api/settings/nutrition-extra", {
+        dailyCarbG: 140,
+        dailyFatG: 45,
+      }),
+      await call(Y, "PUT", "/api/settings/rating-reminders", {
+        lunch: { enabled: false, time: "12:00" },
+        dinner: { enabled: true, time: "19:00" },
+      }),
+    ];
+    check("1-Y", "Y 설정 4가지 저장 ok", ys.every(okOf), ys);
+
+    // Y 기억해 둔 일정 + AI로 X 것 건드리기: 심바가 Y AI를 잠시 켜고 Y가 동의
+    const aiOn = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      aiEnabled: true,
+    });
+    const yConsent = await call(Y, "POST", "/api/me/ai-consent", {
+      version: AI_CONSENT_VERSION,
+    });
+    check(
+      "준비",
+      "Y AI 잠시 켜기·동의",
+      okOf(aiOn) && yConsent.status === 200,
+      [aiOn, yConsent],
+    );
+    const yRemember = await proposeAndApply(
+      Y,
+      "다음 주 목요일 점심 스킵",
+      W_NEXT,
+    );
+    check(
+      "1-Y",
+      "Y 기억해 둔 일정 (12-17 점심 스킵) 적용 ok",
+      yRemember.apply !== null && okOf(yRemember.apply),
+      yRemember,
+    );
+
+    const xSnapAi = await snapshot(X, xRecipeList);
+    const yByName = await propose(Y, "엑스 것 건드리기", W);
+    const yByNameHits = scan(yByName.json, foreignForY, null).filter(
+      (h) => !h.startsWith("표시"),
+    );
+    const yByNameLines =
+      (yByName.json as { proposal?: { lines: Line[] } }).proposal?.lines ?? [];
+    check(
+      "7",
+      "Y AI가 X의 레시피·재료 이름으로 비활성화·상시 재고·검색어·수정을 시켜도 줄이 생기지 않고(사유만) X의 번호가 응답에 없다",
+      yByName.status === 200 &&
+        yByNameLines.filter((l) => l.preview.basis !== null).length === 0 &&
+        yByNameHits.length === 0,
+      { json: yByName.json, hits: yByNameHits },
+    );
+    addScriptEntry("엑스 번호 건드리기", [
+      [
+        {
+          name: "propose_swap_meal",
+          input: { date: "2026-12-12", slot: "lunch", recipeId: xNewRecipe },
+        },
+        {
+          name: "propose_shopping_check",
+          input: { weekStart: W, ingredientId: xN1, haveAtHome: false },
+        },
+        {
+          name: "propose_shopping_check",
+          input: { weekStart: W_XONLY, ingredientId: xN1, haveAtHome: true },
+        },
+        {
+          name: "propose_rate_meal",
+          input: { date: "2026-12-22", slot: "lunch", rating: "meh" },
+        },
+        { name: "propose_confirm_week", input: { weekStart: W_XONLY } },
+      ],
+      [],
+    ]);
+    const yById = await propose(Y, "엑스 번호 건드리기", W);
+    const yByIdLines =
+      (yById.json as { proposal?: { lines: Line[] } }).proposal?.lines ?? [];
+    check(
+      "7",
+      "Y AI가 X의 레시피·재료 번호와 X만 있는 주를 넣어도 적용할 줄이 없고 X의 이름이 응답에 없다",
+      yById.status === 200 &&
+        yByIdLines.filter((l) => l.preview.basis !== null).length === 0 &&
+        scan(yById.json, foreignForY, null).filter((h) => h.startsWith("표시"))
+          .length === 0,
+      yById.json,
+    );
+    // 미리 보기를 거치지 않고 꾸민 적용 줄
+    const forged = [
+      {
+        type: "swap_meal",
+        date: "2026-12-12",
+        slot: "lunch",
+        recipeId: xNewRecipe,
+      },
+      {
+        type: "set_shopping_check",
+        weekStart: W,
+        ingredientId: xN1,
+        haveAtHome: false,
+      },
+      { type: "set_recipe_active", recipeId: xNewRecipe, isActive: false },
+      { type: "set_staple", ingredientId: xOnion, isStaple: false },
+      {
+        type: "set_ingredient_query",
+        ingredientId: xChicken,
+        coupangQuery: "QA와이가바꿈",
+      },
+      { type: "confirm_week", weekStart: W_XONLY },
+    ];
+    for (const action of forged) {
+      const r = await call(Y, "POST", "/api/assistant/proposals/apply", {
+        lines: [{ action, basis: { before: "x", after: "y" } }],
+      });
+      check(
+        "7",
+        `Y 꾸민 적용 줄 ${action.type} → 저장 안 됨`,
+        (r.status === 200 && (r.json as { ok: boolean }).ok === false) ||
+          r.status === 400,
+        r,
+      );
+    }
+    const aiDiff = diffKeys(xSnapAi, await snapshot(X, xRecipeList));
+    check("7", "Y AI 시도 뒤 X의 데이터가 그대로", aiDiff.length === 0, aiDiff);
+    const aiOff = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      aiEnabled: false,
+    });
+    check("준비", "Y AI 다시 끄기", okOf(aiOff), aiOff);
+
+    // ── 1번 반대: X로 모든 읽기 주소를 보고 Y의 것이 없다 ──
+    const foreignForX: Foreign = {
+      recipes: await idsOf("recipes", yId),
+      ingredients: await idsOf("ingredients", yId),
+      markers: Y_MARKERS,
+    };
+    sweep(
+      "1",
+      "X",
+      await readAll(X, [...(await idsOf("recipes", xId))]),
+      foreignForX,
+    );
+    const xPlanNow = await planOf(X, W);
+    check(
+      "1",
+      "X의 12-10 저녁은 스킵이 아니다 (Y의 스킵이 옮지 않음)",
+      cell(xPlanNow, "2026-12-10", "dinner")?.kind !== "skip",
+      cell(xPlanNow, "2026-12-10", "dinner")?.kind,
+    );
+    const xSetNow = (
+      (await get(X, "/api/settings")).json as { view: Record<string, unknown> }
+    ).view;
+    check(
+      "1",
+      "X 설정은 X가 넣은 값 그대로 (2100/170/토 저녁, QA엑스싫어함, 155/52, 13:30)",
+      xSetNow.dailyKcal === 2100 &&
+        xSetNow.cheatWeekday === "sat" &&
+        xSetNow.dislikedIngredients === "QA엑스싫어함 오이" &&
+        xSetNow.dailyCarbG === 155 &&
+        JSON.stringify(xSetNow.ratingReminders) ===
+          JSON.stringify({
+            lunch: { enabled: true, time: "13:30" },
+            dinner: { enabled: false, time: "20:30" },
+          }),
+      xSetNow,
+    );
+    const xRemNow = await get(X, "/api/remembered-meals");
+    check(
+      "1",
+      "X의 기억은 12-16 저녁 하나 (Y의 12-17 점심 없음, Y의 DELETE로 지워지지 않음)",
+      JSON.stringify(xRemNow.json).includes("2026-12-16") &&
+        !JSON.stringify(xRemNow.json).includes("2026-12-17"),
+      xRemNow.json,
+    );
+    const yRemNow = await get(Y, "/api/remembered-meals");
+    check(
+      "1",
+      "Y의 기억은 12-17 점심 하나 (X의 12-16 없음)",
+      JSON.stringify(yRemNow.json).includes("2026-12-17") &&
+        !JSON.stringify(yRemNow.json).includes("2026-12-16"),
+      yRemNow.json,
+    );
+
+    // ── 2번: 같은 주, 같은 이름 재료의 확정·체크·상시 재고가 따로 ──
+    const xItemsNow = (await shoppingItems(X, W)) ?? [];
+    const yItemsNow = (await shoppingItems(Y, W)) ?? [];
+    const xN1Now = xItemsNow.find((i) => i.name === n1);
+    const xN2Now = xItemsNow.find((i) => i.name === n2Item.name);
+    const yN2Now = yItemsNow.find((i) => i.name === n2Item.name);
+    const yN1Now = yItemsNow.find((i) => i.name === n1);
+    check(
+      "2",
+      "둘 다 12-07 주 확정 (각자 확정)",
+      xPlanNow?.status === "confirmed" &&
+        (await planOf(Y, W))?.status === "confirmed",
+      null,
+    );
+    check(
+      "2",
+      `체크: X "${n1}" 참·Y "${n1}" 거짓, Y "${n2Item.name}" 참·X "${n2Item.name}" 거짓`,
+      xN1Now?.haveAtHome === true &&
+        (yN1Now === undefined || yN1Now.haveAtHome === false) &&
+        yN2Now?.haveAtHome === true &&
+        (xN2Now === undefined || xN2Now.haveAtHome === false),
+      { xN1Now, yN1Now, xN2Now, yN2Now },
+    );
+    const staplesOf = async (who: User) =>
+      (
+        (await get(who, "/api/staples")).json as {
+          view: { staples: { name: string }[] };
+        }
+      ).view.staples.map((s) => s.name);
+    const xSt = await staplesOf(X);
+    const ySt = await staplesOf(Y);
+    check(
+      "2",
+      "상시 재고: X는 양파 있음·숙주 없음, Y는 숙주 있음·양파 없음",
+      xSt.includes("양파") &&
+        !xSt.includes("숙주") &&
+        ySt.includes("숙주") &&
+        !ySt.includes("양파"),
+      { xSt, ySt },
+    );
+    const xChickenItem = xItemsNow.find((i) => i.ingredientId === xChicken);
+    const yChickenItem = yItemsNow.find((i) => i.ingredientId === yChicken);
+    check(
+      "2",
+      "쿠팡 상품: 같은 닭가슴살인데 X는 9100001, Y는 9200002 (목록에 있을 때)",
+      (xChickenItem === undefined ||
+        xChickenItem.coupangProduct?.url.includes("9100001") === true) &&
+        (yChickenItem === undefined ||
+          yChickenItem.coupangProduct?.url.includes("9200002") === true),
+      { x: xChickenItem?.coupangProduct, y: yChickenItem?.coupangProduct },
+    );
+    const sameName = await sql<{ n: string }>(
+      `select count(*) n from ingredients where name = 'QA엑스재료'`,
+    );
+    check(
+      "2",
+      "같은 새 재료 이름(QA엑스재료)을 X와 Y가 따로 가진다 (2줄)",
+      Number(sameName[0].n) === 2,
+      sameName,
+    );
+    const yExtW2 = (await shoppingItems(Y, W, yToken)) ?? [];
+    check(
+      "9",
+      "Y 토큰 장보기(12-07)는 Y 목록과 같고 X의 쿠팡 상품·번호가 없다",
+      JSON.stringify(yExtW2) === JSON.stringify(yItemsNow) &&
+        scan(yExtW2, foreignForY, null).length === 0,
+      scan(yExtW2, foreignForY, null),
+    );
+    const xExtW = (await shoppingItems(X, W, xToken)) ?? [];
+    check(
+      "9",
+      "X 토큰 장보기(12-07)는 X 목록과 같고 Y의 것이 없다",
+      JSON.stringify(xExtW) === JSON.stringify(xItemsNow) &&
+        scan(xExtW, foreignForX, null).length === 0,
+      scan(xExtW, foreignForX, null),
+    );
+
+    return { xId, yId, yToken };
+  }
+
+  // ── 8번: Y 계정 삭제 전후 X 줄 수 ──
+  async function deletion(state: { xId: string; yId: string; yToken: string }) {
+    const xBefore = await countRowsOf(state.xId);
+    const del = await call(
+      Y,
+      "POST",
+      "/api/auth/delete-user",
+      { password: Y_PASSWORD },
+      {},
+      null,
+    );
+    check("8", "Y 계정 삭제 200", del.status === 200, del);
+    const xAfter = await countRowsOf(state.xId);
+    const yAfter = await countRowsOf(state.yId);
+    check(
+      "8",
+      "X의 표별 줄 수가 삭제 전과 같다",
+      JSON.stringify(xBefore) === JSON.stringify(xAfter),
+      { xBefore, xAfter },
+    );
+    check(
+      "8",
+      "Y의 줄은 모두 지워졌다",
+      Object.values(yAfter).every((n) => n === 0),
+      yAfter,
+    );
+    const ext = await call(
+      null,
+      "GET",
+      `/api/weeks/${W}/shopping-list`,
+      undefined,
+      { authorization: state.yToken },
+    );
+    check("8", "삭제 뒤 Y의 확장 토큰은 401", ext.status === 401, ext);
+  }
+
+  try {
+    await deletion(await setup());
+  } catch (error) {
+    check(
+      "실행",
+      "검사가 끝까지 돌았다",
+      false,
+      String((error as Error).stack ?? error),
+    );
+  }
+
+  // 새 주소를 빠뜨리지 않는다: 표에서 "call"인 주소를 모두 불렀는지
+  const missed = Object.entries(ENDPOINTS)
+    .filter(([key, plan]) => plan === "call" && !called.has(key))
+    .map(([key]) => key);
+  check(
+    "주소",
+    `주소 표(endpoints.ts)의 "call" 주소를 모두 불렀다 (${called.size}개)`,
+    missed.length === 0,
+    missed,
+  );
+  return checks;
+}

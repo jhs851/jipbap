@@ -95,6 +95,7 @@ pnpm db:seed
 | `pnpm test:lock <명령>` | 테스트 잠금을 잡고 명령을 돌린다 (아래 "E2E 테스트 서버와 잠금") |
 | `node scripts/clean-check/check.ts` | 표준 검사: 커밋 하나를 깨끗한 worktree에서 설치부터 전부 검사한다 (아래 "표준 검사와 커밋 전 검사") |
 | `node scripts/auth-smoke/run.ts` | 로그인 스모크: 빌드한 Next 서버 + E2E용 로컬 DB에 앱(Expo) 모양의 요청(가입·로그인·세션·로그아웃, `expo-origin`)을 보내 500 없이 도는지 본다. 테스트 잠금을 잡는다. `--no-build`는 이미 빌드한 `.next`를 쓴다. vitest가 못 잡는 "진짜 Next 요청 객체" 문제를 잡는다 (2026-12-01 f7a6213 버그) |
+| `node scripts/mixing-e2e/run.ts` | 두 계정 섞임 검사 (QA3-01을 옮긴 것). 아래 "두 계정 섞임 검사" |
 | `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 확장 E2E(`pnpm --filter extension e2e`)는 알아서 띄우고, 앱 Maestro는 손으로 띄운다 |
 | `pnpm e2e:db:reset` | 띄워 둔 E2E용 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. Supabase의 DB(개발용, 운영용)에는 접속하지 않는다 |
 
@@ -141,6 +142,21 @@ git config core.hooksPath .githooks
     - `proposals`: `{ "text": 사용자 문장(앞뒤 공백을 뗀 글자 그대로), "turns": [[도구 호출…], …] }`. `turns[n]`은 n번째 AI 호출이 부르는 도구들 `{ "name", "input" }`(도구 이름·입력은 `docs/api-v2.md` 10.6·10.7·10.11·10.13). 빈 배열이거나 모자라면 도구 없이 끝낸다. `"fail": true`면 AI 실패(`ai_failed`).
     - `recipeDrafts`: `{ "match": 프롬프트에 들어 있을 글자(메뉴 이름 등), "output": 초안 모델의 답(`domain/recipe-draft.ts`의 `RecipeDraftModelOutput`) }`. `"fail": true`면 AI 실패, `"output": null`이면 형식이 틀린 답.
     - 대본에 없는 문장은 `ai_failed`이고 서버 로그에 `[E2E 가짜 AI] 대본에 없는 문장`이 남는다. 날짜는 서버의 오늘(`E2E_TODAY`)과 보는 주에 맞춰 적는다.
+
+### 두 계정 섞임 검사 (QA3-01 회귀)
+
+qa가 **묶음이 끝날 때마다** 돌린다. 두 계정 사이에 데이터가 섞이지 않는지 빌드한 서버로 본다. 결과 기록은 그 묶음의 qa 보고서에 붙인다.
+
+```bash
+nvm use 26
+node scripts/mixing-e2e/run.ts                  # next build → E2E DB → 서버 → 검사 (약 2분, 검사만 약 15초)
+node scripts/mixing-e2e/run.ts --no-build       # 이미 빌드한 .next를 쓴다 (표준 검사 --keep worktree 안에서 돌릴 때)
+mobile/scripts/maestro.sh qa3-01-1-5            # 같은 아이폰에서 X 로그아웃 → Y 로그인 (all에도 든다)
+```
+
+- **서버 검사** (`scripts/mixing-e2e/`): 테스트 잠금을 잡고, E2E DB와 서버(3100, 오늘 2026-12-06, 가짜 AI 대본 `e2e/ai-scripts/qa3-01.json`)를 띄워 X(E2E 계정)·Y(승인)·Z(신청자)를 만든다. 앱 주소를 서로의 세션·확장 토큰·대화 입력으로 부르고, 앞뒤로 X의 데이터와 표별 줄 수가 같은지 본다 (확인 132개). 실패가 하나라도 있으면 종료 코드 1. 운영·개발 DB와 실제 Claude에는 닿지 않는다.
+- **새 주소를 빠뜨리지 않는 장치**: `scripts/mixing-e2e/endpoints.ts`가 주소 표다. `app/api`에 route를 더하거나 빼면 표준 검사의 vitest(`endpoints.test.ts`)가 실패하고, 표의 경로가 `docs/api-v2.md`·`api-v3.md`에 없어도 실패한다. 표에 `"call"`로 넣은 주소를 검사가 부르지 않으면 위 명령이 실패한다. 새 주소는 표에 한 줄을 더하고 `check.ts`의 Y 공격·Z 거절·훑기 중 맞는 곳에서 부른다.
+- **앱 흐름** (`mobile/.maestro/qa3-01-1-5.yaml`, 시작 상태 `e2e/app-prepare/qa3-01.ts`): X로 네 탭을 본 뒤 로그아웃하고 Y로 로그인해 네 탭에 "QA엑스…"가 없는지 본다. 위젯 저장소와 예약 알림은 보지 않는다(QA3-01 때는 시뮬레이터 앱 그룹 저장소를 손으로 읽었다, `docs/qa-report-v3.md` 5번).
 
 ### E2E가 쓰는 DB (B-21)
 

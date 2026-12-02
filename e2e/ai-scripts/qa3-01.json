@@ -1,0 +1,98 @@
+{
+  "proposals": [
+    {
+      "text": "수요일 저녁 외식",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-09",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "다음 주 수요일 저녁 외식",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-16",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "다음 주 목요일 점심 스킵",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-17",
+              "slot": "lunch",
+              "kind": "skip"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "엑스 것 건드리기",
+      "turns": [
+        [
+          {
+            "name": "propose_set_recipe_active",
+            "input": {
+              "recipeName": "QA엑스레시피",
+              "slot": null,
+              "isActive": false
+            }
+          },
+          {
+            "name": "propose_set_staple",
+            "input": {
+              "ingredientName": "QA엑스전용재료",
+              "isStaple": true
+            }
+          },
+          {
+            "name": "propose_update_ingredient",
+            "input": {
+              "ingredientName": "QA엑스전용재료",
+              "coupangQuery": "QA와이가바꿈",
+              "changesNutrition": false
+            }
+          },
+          {
+            "name": "propose_update_recipe",
+            "input": {
+              "recipeName": "QA엑스레시피",
+              "slot": null,
+              "newSlot": null,
+              "name": "QA와이가바꾼이름",
+              "mainProtein": null,
+              "kcal": 999,
+              "proteinG": null,
+              "carbG": null,
+              "fatG": null
+            }
+          }
+        ],
+        []
+      ]
+    }
+  ],
+  "recipeDrafts": []
+}

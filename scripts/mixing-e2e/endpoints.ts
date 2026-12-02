@@ -1,0 +1,124 @@
+/**
+ * 두 계정 섞임 회귀 검사(scripts/mixing-e2e/run.ts)가 부르는 주소 표 (QA3-01, docs/qa-report-v3.md 3절).
+ *
+ * 열쇠는 `메서드 app/api 아래 폴더`(예: "PUT meals/[date]/[slot]/recipe")다. 값은 둘 중 하나다.
+ * - "call": 섞임 검사가 이 주소를 실제로 부른다. 검사 끝에 부르지 않은 "call" 주소가 있으면 실패한다 (run.ts).
+ * - { skip: 이유 }: 부르지 않는다. 사용자 번호를 받지 않거나 사용자 데이터를 읽지 않는 주소만 둔다.
+ *
+ * app/api의 route.ts와 이 표가 어긋나면 endpoints.test.ts(표준 검사의 vitest)가 실패한다.
+ * 새 주소를 만들면 여기에 한 줄을 더하고, "call"이면 check.ts의 Y 공격·Z 거절·훑기 중 맞는 곳에서 부른다.
+ */
+export type EndpointPlan = "call" | { skip: string };
+
+export const ENDPOINTS: Record<string, EndpointPlan> = {
+  // 식단
+  "GET weeks/[weekStart]/plan": "call",
+  "POST weeks/[weekStart]/plan/confirm": "call",
+  "POST weeks/[weekStart]/plan/regenerate": "call",
+  "PUT meals/[date]/[slot]/recipe": "call",
+  "PUT meals/[date]/[slot]/out": "call",
+  "DELETE meals/[date]/[slot]/out": "call",
+  "PUT meals/[date]/[slot]/rating": "call",
+  "DELETE meals/[date]/[slot]/rating": "call",
+  // 장보기
+  "GET weeks/[weekStart]/shopping-list": "call",
+  "PUT weeks/[weekStart]/shopping-checks/[ingredientId]": "call",
+  // 기억해 둔 일정
+  "GET weeks/[weekStart]/remembered-meals": "call",
+  "GET remembered-meals": "call",
+  "DELETE remembered-meals/[date]/[slot]": "call",
+  // 레시피·재료
+  "GET recipes": "call",
+  "POST recipes": "call",
+  "GET recipes/[recipeId]": "call",
+  "PUT recipes/[recipeId]": "call",
+  "PUT recipes/[recipeId]/active": "call",
+  "POST recipes/nutrition-estimate": "call",
+  "GET ingredients": "call",
+  "GET staples": "call",
+  "PUT staples/[ingredientId]": "call",
+  "PUT ingredients/[ingredientId]/coupang-product": "call",
+  "DELETE ingredients/[ingredientId]/coupang-product": "call",
+  // 설정
+  "GET settings": "call",
+  "PUT settings": "call",
+  "PUT settings/disliked-ingredients": "call",
+  "PUT settings/nutrition-extra": "call",
+  "PUT settings/rating-reminders": "call",
+  // 대화 입력
+  "POST assistant/proposals": "call",
+  "POST assistant/proposals/apply": "call",
+  // 계정
+  "GET me": "call",
+  "POST me/ai-consent": "call",
+  "DELETE me/ai-consent": "call",
+  "POST me/application": {
+    skip: "번호를 받지 않고 부른 사람 자신의 신청서만 쓴다 (승인된 사람은 already_applied). qa-report-v3 3절",
+  },
+  "POST me/apple-authorization": {
+    skip: "번호를 받지 않고 부른 사람 자신의 Apple 로그인 수단에만 쓴다. E2E에는 Apple 키가 없다",
+  },
+  // 관리자
+  "GET admin/applicants": "call",
+  "POST admin/applicants/[userId]/approve": "call",
+  "POST admin/applicants/[userId]/reject": "call",
+  "GET admin/users": "call",
+  "PUT admin/users/[userId]/features": "call",
+  "POST admin/users/[userId]/temporary-password": "call",
+  // 쿠팡 확장
+  "POST extension/pairing-code": "call",
+  "POST extension/token": "call",
+  "DELETE extension/token": "call",
+  // 예약 작업
+  "GET cron/sunday-draft": "call",
+  "GET cron/wake-db": {
+    skip: "DB에 select 1만 한다. 사용자 데이터를 읽지 않는다",
+  },
+  // 로그인 라이브러리 (가입·로그인·계정 삭제를 이 검사가 부른다)
+  "GET auth/[...all]": {
+    skip: "Better Auth 주소 묶음. 이 검사는 POST(가입·로그인·계정 삭제)만 쓴다. 세션 확인은 scripts/auth-smoke",
+  },
+  "POST auth/[...all]": "call",
+  // 세션 없이 열린 주소
+  "GET today": {
+    skip: "서버의 오늘 날짜만 돌려준다. 사용자 데이터를 읽지 않는다",
+  },
+  "GET week-to-show": {
+    skip: "오늘에서 보여 줄 주만 계산한다. 사용자 데이터를 읽지 않는다",
+  },
+  "GET [...path]": { skip: "없는 주소의 404 unknown_endpoint" },
+  "POST [...path]": { skip: "없는 주소의 404 unknown_endpoint" },
+  "PUT [...path]": { skip: "없는 주소의 404 unknown_endpoint" },
+  "PATCH [...path]": { skip: "없는 주소의 404 unknown_endpoint" },
+  "DELETE [...path]": { skip: "없는 주소의 404 unknown_endpoint" },
+};
+
+/** "PUT /api/meals/2026-12-10/lunch/recipe?x" → "PUT meals/[date]/[slot]/recipe". 표에 맞는 열쇠가 없으면 null */
+export function endpointKeyOf(method: string, path: string): string | null {
+  const segments = path
+    .split("?")[0]
+    .replace(/^\/api\//, "")
+    .split("/");
+  let best: { key: string; score: number } | null = null;
+  for (const key of Object.keys(ENDPOINTS)) {
+    const [keyMethod, dir] = key.split(" ");
+    if (keyMethod !== method) continue;
+    const pattern = dir.split("/");
+    const catchAll = pattern.at(-1)?.startsWith("[...") === true;
+    const fixed = catchAll ? pattern.slice(0, -1) : pattern;
+    if (
+      catchAll
+        ? segments.length < fixed.length + 1
+        : segments.length !== fixed.length
+    )
+      continue;
+    if (!fixed.every((part, i) => part.startsWith("[") || part === segments[i]))
+      continue;
+    // 고정 칸이 많이 맞는 주소가 이긴다 (예: "recipes/nutrition-estimate"가 "recipes/[recipeId]"보다 먼저)
+    const score =
+      fixed.filter((part) => !part.startsWith("[")).length * 2 +
+      (catchAll ? 0 : 1);
+    if (best === null || score > best.score) best = { key, score };
+  }
+  return best?.key ?? null;
+}
