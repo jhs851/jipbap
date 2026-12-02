@@ -21,6 +21,7 @@ import type {
   SaveCoupangProductResult,
 } from "./coupang-product.ts";
 import type { HidePreview } from "./daily-combos.ts";
+import type { DislikedCheckResult } from "./disliked-check.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type { LeftoverTargetsResult, PlaceLeftoverResult } from "./leftover.ts";
 import type {
@@ -187,6 +188,12 @@ export type SaveMealSwapResponse =
 /** `PUT /api/meals/{date}/{slot}/out` 외식·스킵 표시 (B2-05, 4.5). */
 export type SaveMealOutResponse =
   | SaveMealOutResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/recipes/disliked-check` 싫어하는 재료 검사 (v3 B3-28, api-v3 7.3). */
+export type DislikedCheckResponse =
+  | DislikedCheckResult
   | WriteRequestRejection
   | UnexpectedFailure;
 

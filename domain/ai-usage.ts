@@ -12,6 +12,8 @@ export const AI_USAGE_KINDS = [
   "assistant",
   "recipe_draft",
   "sunday_judge",
+  // 손으로 만든 레시피의 싫어하는 재료 검사 (v3 B3-28)
+  "disliked_check",
 ] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];
 

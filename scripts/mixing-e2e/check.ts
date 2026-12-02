@@ -1071,6 +1071,7 @@ export async function runMixingChecks(
       ["DELETE", `/api/recipes/${xHidden.id}`],
       ["GET", `/api/recipes/${xNewRecipe}/hide-preview`],
       ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
+      ["POST", "/api/recipes/disliked-check", { ingredients: [] }],
       ["GET", "/api/ingredients"],
       ["GET", "/api/staples"],
       ["POST", "/api/staples", { name: "Z", category: "veg_seasoning" }],
@@ -1361,6 +1362,20 @@ export async function runMixingChecks(
         ],
       },
       is200("not_found"),
+    );
+    await attack(
+      "POST 싫어하는 재료 검사 (X 레시피 번호, B3-28)",
+      "POST",
+      "/api/recipes/disliked-check",
+      {
+        recipeId: xNewRecipe,
+        ingredients: [{ kind: "existing", ingredientId: xChicken, amount: 10 }],
+      },
+      (r) =>
+        r.status === 200 &&
+        // Y는 AI가 꺼져 있어 먼저 not_checked가 오거나, 켜져 있으면 X의 레시피는 not_found다
+        ((r.json as { status?: string }).status === "not_checked" ||
+          (r.json as { reason?: string }).reason === "not_found"),
     );
     await attack(
       "PUT 비활성화 (X 레시피)",

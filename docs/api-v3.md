@@ -540,3 +540,43 @@ PUT /api/meals/{date}/{slot}/leftover   본문 { "targetDate": "2026-12-10", "ta
 - 두 끼 표시를 끄면 그 레시피의 남은 끼니 칸이 모두(모든 주) 보통 칸이 되어 재료가 장보기에 더해진다. 레시피 한 개 읽기의 `recipe.leftoverCellCount`가 그 칸 수다 (38.1 경고창).
 - **옛 TestFlight 빌드**: `leftover`·`leftoverRefill`을 읽지 않는다. 남은 끼니 칸은 같은 메뉴의 보통 칸으로 보이고, 장보기는 서버가 계산해 맞다. 옛 빌드에는 넣는 길이 없다.
 - DB: `plan_items.leftover_of_date`·`leftover_of_slot` (같은 식단의 처음 끼니 칸, 둘 다 있거나 둘 다 없음, 레시피 칸에만). 마이그레이션 `0036_plan_item_leftover`.
+
+### 7.3 싫어하는 재료 검사 (B3-28)
+
+```
+POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ …레시피 폼의 재료 줄 그대로… ] }
+```
+
+- 레시피 폼이 **저장 전에** 부른다. 아무것도 저장하지 않고 막지 않는다. 걸리면 앱이 확인(design-v3 43.3)을 보이고, 저장은 `POST/PUT /api/recipes`를 따로 부른다. `recipeId`는 수정일 때만 보낸다.
+- 세션만 있으면 부를 수 있다 (AI 주소의 `ai_disabled`·`ai_consent_required` 거절이 아니다). AI를 쓸 수 없는 사람은 AI를 부르지 않고 `not_checked`가 온다.
+- **시간 한도 8초** (`DISLIKED_CHECK_TIMEOUT_MS`, 앱 토큰 `timeout.dislikeCheck`도 8초. 서버는 Claude 호출에 8초 한도·재시도 없음). 앱이 8초 안에 답을 못 받으면 "검사 못 함"과 같이 그대로 저장한다.
+
+**응답** (`DislikedCheckResult`, `domain/disliked-check.ts`)
+
+```json
+{ "ok": true, "status": "found", "ingredients": ["파프리카"], "skipped": null }
+```
+
+| status | 뜻 | 앱 (43장) |
+|---|---|---|
+| `found` | 걸린 재료가 있다. `ingredients`는 폼의 재료 이름 그대로(기존 재료는 재료 이름, 새 재료는 줄에 적은 이름), 가나다순 | 경고창 "{파프리카}가 걸립니다" |
+| `clean` | 걸린 재료가 없다 | 그대로 저장 |
+| `not_checked` | AI를 부르지 않았다. `skipped`: `ai_disabled`, `ai_consent_required`(동의 전·거둠), `no_disliked_text`(문장이 빔), `ingredients_unchanged`(수정인데 재료 종류가 같음, 분량만 바꾼 것 포함), `no_ingredients`(이름을 알 수 있는 재료 줄이 없음) | 그대로 저장 |
+| `failed` | 판정 실패: 시간 초과, AI 오류, 거절·이상한 응답, 서버에 AI 키 없음(E2E 서버 포함) | 그대로 저장, 문구 없음 |
+
+- 거절: `{ ok: false, reason: "invalid_input" }`(본문이 객체가 아니거나 `ingredients`가 배열이 아님), `not_found`(그 사람의 레시피가 아닌 `recipeId`).
+- 문장은 요청한 사람 자기 설정의 것만 쓴다. 기존 재료 줄은 그 사람의 재료만 이름으로 바꾼다 (다른 사람의 재료 번호는 없는 재료와 같다).
+- AI를 부르면 그 사람의 AI 사용량에 종류 `disliked_check`로 남는다 (B3-14 4번). DB 검사 값에 더함: 마이그레이션 `0037_ai_usage_disliked_check`.
+- 일요일 초안의 판정과 AI 초안의 빼기는 그대로다.
+- **옛 TestFlight 빌드**는 이 주소를 부르지 않는다 (지금처럼 확인 없이 저장).
+
+**실제 호출 확인 (QA3-02 때 심바 허락을 받아 한 번에, 이번에는 하지 않음).** AI 켜짐·동의·심바의 싫어하는 재료 문장(`SEED_DISLIKED_INGREDIENTS`)으로 아래 6개를 부르고 결과를 보고에 붙인다.
+
+| # | 재료 | 기대 |
+|---|---|---|
+| 1 | 등심, 양파, 파프리카 | found [파프리카] |
+| 2 | 등심, 김치, 양파, 마늘, 숙주 | clean (문장의 예외: 김치·양파·마늘, 숙주는 차돌박이 볶음용 예외) |
+| 3 | 닭가슴살, 브로콜리, 현미밥 | found [브로콜리] |
+| 4 | 연어, 오이, 김 | found [오이] (김은 예외) |
+| 5 | 두부, 대파, 다진마늘 | found [대파] |
+| 6 | 단백질 파우더, 바나나 | clean |
