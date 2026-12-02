@@ -81,13 +81,46 @@ export function writeSettingsApi(
     server.settings = { ...server.settings, dislikedIngredients: parsed.text };
     return { ok: true, dislikedIngredients: parsed.text };
   }
+  // 새 재료 만들기 (api-v3 6.4): 분량 없음·상시 재고, 같은 이름(앞뒤 공백 뗌)은 name_taken
+  if (method === "POST" && path === "/api/staples") {
+    const input = JSON.parse(String(body)) as {
+      name: string;
+      category: string;
+    };
+    server.createdStapleBodies.push(input);
+    const name = input.name.trim();
+    const errors = [
+      ...(name === ""
+        ? [{ field: "name", code: "required" }]
+        : [...name].length > 40
+          ? [{ field: "name", code: "too_long" }]
+          : []),
+      ...(["protein", "carb", "veg_seasoning"].includes(input.category)
+        ? []
+        : [{ field: "category", code: "required" }]),
+    ];
+    if (errors.length > 0)
+      return { ok: false, reason: "invalid_input", errors };
+    if (server.stapleRows.some((row) => row.name === name)) {
+      return { ok: false, reason: "name_taken" };
+    }
+    const id = Math.max(0, ...server.stapleRows.map((row) => row.id)) + 1;
+    server.stapleRows = [
+      ...server.stapleRows,
+      { id, name, unit: null, isStaple: true, isFixedStaple: false },
+    ];
+    return {
+      ok: true,
+      ingredient: { id, name, removable: true, noAmount: true },
+    };
+  }
   const staple = /^\/api\/staples\/(\d+)$/.exec(path);
   if (method === "PUT" && staple !== null) {
     const id = Number(staple[1]);
     const { isStaple } = JSON.parse(String(body)) as { isStaple: boolean };
     const row = server.stapleRows.find((item) => item.id === id);
     if (row === undefined) return { ok: false, reason: "unknown_ingredient" };
-    if (!isStaple && row.unit === null) {
+    if (!isStaple && (row.isFixedStaple ?? row.unit === null)) {
       return { ok: false, reason: "not_removable" };
     }
     server.stapleRows = server.stapleRows.map((item) =>

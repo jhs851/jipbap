@@ -3,7 +3,7 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
   type IngredientCategory,
-  type IngredientUnit,
+  NO_AMOUNT_UNIT,
 } from "../../../domain/ingredient.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { CATEGORY_LABELS } from "../shopping/shopping-format";
@@ -26,6 +26,10 @@ import {
 } from "./recipe-draft";
 import { unitMismatchHint } from "./recipe-draft-messages";
 import type { LineMessages } from "./recipe-errors";
+
+const NO_AMOUNT_LABEL = "분량 없음";
+const NO_AMOUNT_HELP =
+  "분량 없는 재료는 상시 재고로 만들어집니다. 장보기에는 '재고 확인'으로 나오고, 영양 계산에는 들어가지 않습니다.";
 
 type IngredientLineGroupProps = {
   /** 1부터 센 번호 (머리말 "재료 {n}") */
@@ -57,7 +61,13 @@ export function IngredientLineGroup({
   const isNew = line.choice === NEW_INGREDIENT;
   const chosen = chosenIngredient(line, ingredients);
   const choiceLabel = isNew ? "새 재료" : (chosen?.name ?? null);
-  const unit = isNew ? line.unit || null : (chosen?.unit ?? null);
+  // 새 재료의 단위 "분량 없음" (design-v3 40.3): 분량 칸은 보기 전용, 영양 칸 없음
+  const newNoAmount = isNew && line.unit === NO_AMOUNT_UNIT;
+  const unit = isNew
+    ? line.unit === "" || line.unit === NO_AMOUNT_UNIT
+      ? null
+      : line.unit
+    : (chosen?.unit ?? null);
 
   const choiceRow = (
     <SelectRow
@@ -81,7 +91,7 @@ export function IngredientLineGroup({
   );
 
   const amountRow =
-    chosen?.noAmount === true ? (
+    chosen?.noAmount === true || newNoAmount ? (
       <View key="amount" style={styles.staticRow}>
         <Text style={[styles.label, { color: colors.ink }]}>분량</Text>
         <Text style={[styles.staticValue, { color: colors.inkMuted }]}>
@@ -164,16 +174,30 @@ export function IngredientLineGroup({
           key="unit"
           label="단위"
           accessibilityLabel={`${prefix} 단위`}
-          valueLabel={line.unit === "" ? null : line.unit}
+          valueLabel={
+            line.unit === ""
+              ? null
+              : line.unit === NO_AMOUNT_UNIT
+                ? NO_AMOUNT_LABEL
+                : line.unit
+          }
           disabled={disabled}
           invalid={errors.unit !== undefined}
-          options={INGREDIENT_UNITS.map((item) => ({
-            label: item,
-            value: item,
-          }))}
-          onSelect={(picked) => onChange({ unit: picked as IngredientUnit })}
+          options={[
+            ...INGREDIENT_UNITS.map((item) => ({ label: item, value: item })),
+            { label: NO_AMOUNT_LABEL, value: NO_AMOUNT_UNIT },
+          ]}
+          onSelect={(picked) => onChange({ unit: picked as LineDraft["unit"] })}
         />,
         errorRow("unit", errors.unit),
+        newNoAmount ? (
+          <Text
+            key="noAmountHelp"
+            style={[styles.help, { color: colors.inkMuted }]}
+          >
+            {NO_AMOUNT_HELP}
+          </Text>
+        ) : null,
         <TextInputRow
           key="coupangQuery"
           accessibilityLabel={`${prefix} 쿠팡 검색어`}
@@ -184,14 +208,16 @@ export function IngredientLineGroup({
         />,
         amountRow,
         errorRow("amount", errors.amount),
-        ...newIngredientNutritionRows({
-          prefix,
-          line,
-          errors,
-          disabled,
-          colors,
-          onChange,
-        }),
+        ...(newNoAmount
+          ? []
+          : newIngredientNutritionRows({
+              prefix,
+              line,
+              errors,
+              disabled,
+              colors,
+              onChange,
+            })),
         removeRow,
       ]
     : [

@@ -8,6 +8,7 @@ import type {
 } from "../../../domain/api-responses.ts";
 import type { SaveCarbFatStandardResult } from "../../../domain/carb-fat-standard.ts";
 import type { SaveDislikedIngredientsResult } from "../../../domain/disliked-ingredients.ts";
+import type { IngredientCategory } from "../../../domain/ingredient.ts";
 import type {
   RatingReminders,
   SaveRatingRemindersResult,
@@ -15,6 +16,7 @@ import type {
 import type { Settings, SettingsView } from "../../../domain/settings.ts";
 import type { SaveSettingsResult } from "../../../domain/settings-input.ts";
 import type {
+  CreateStapleIngredientResult,
   SetStapleIngredientResult,
   StapleSettingsView,
 } from "../../../domain/staple-settings.ts";
@@ -129,5 +131,22 @@ export function setStaple(
     method: "PUT",
     body: { isStaple },
     rejectionReasons: ["invalid_input", "unknown_ingredient", "not_removable"],
+  });
+}
+
+/** 새 재료 만들기 (`POST /api/staples`, api-v3 6.4): 분량 없는 재료로 생기고 상시 재고에 들어간다 */
+export function createStapleIngredient(
+  name: string,
+  category: IngredientCategory,
+): Promise<
+  ApiResult<
+    Success<CreateStapleIngredientResult>,
+    Refusal<CreateStapleIngredientResult>
+  >
+> {
+  return requestApi("/api/staples", {
+    method: "POST",
+    body: { name, category },
+    rejectionReasons: ["invalid_input", "name_taken"],
   });
 }

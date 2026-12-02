@@ -376,7 +376,7 @@ describe("F2-12 저장 규칙 (docs/design-v2.md 5.3, 5.4, 13.7)", () => {
       screen.getByRole("button", { name: "단백질 파우더 상시 재고 해제" }),
     );
 
-    await screen.findByText("분량을 정하지 않는 품목은 해제할 수 없습니다.");
+    await screen.findByText("기본 품목은 해제할 수 없습니다.");
     expect(
       screen.getByRole("button", { name: "단백질 파우더 상시 재고 해제" }),
     ).toBeOnTheScreen();

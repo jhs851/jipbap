@@ -95,7 +95,11 @@ export type FakeServer = {
     name: string;
     unit: IngredientUnit | null;
     isStaple: boolean;
+    /** 기본 품목 (v3 B3-29). 빠지면 v2 규칙(단위가 없으면 기본 품목) */
+    isFixedStaple?: boolean;
   }[];
+  /** 받은 새 재료 만들기 본문 (POST /api/staples, v3 B3-29) */
+  createdStapleBodies: unknown[];
   /** true면 설정 읽기가 500 */
   failSettings: boolean;
   /** true면 상시 재고 읽기가 500 */
@@ -167,6 +171,7 @@ export function createFakeServer(today: string): FakeServer {
     shopping: {},
     recipes: [],
     failTrash: false,
+    createdStapleBodies: [],
     hidePreview: { current: 141, afterHide: 120 },
     usedRecipeIds: [],
     hideAt: "2026-12-02T05:12:00.000Z",

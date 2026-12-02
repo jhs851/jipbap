@@ -37,6 +37,8 @@ import { showOptionsSheet } from "./show-options-sheet";
 export type SelectOption = {
   label: string;
   value: string;
+  /** 메뉴 항목의 부제 (시스템 메뉴의 보조 글자, design-v3 40.2 "분량 없음"). 동작 시트에서는 ` · 부제`로 붙인다 */
+  subtitle?: string;
   icon?: NonNullable<ComponentProps<typeof Button>["systemImage"]>;
 };
 
@@ -189,14 +191,22 @@ export function SelectRow({
             )
           }
         >
-          {options.map((option) => (
-            <Button
-              key={option.value}
-              label={option.label}
-              systemImage={option.icon}
-              onPress={() => onSelect(option.value)}
-            />
-          ))}
+          {options.map((option) =>
+            option.subtitle === undefined ? (
+              <Button
+                key={option.value}
+                label={option.label}
+                systemImage={option.icon}
+                onPress={() => onSelect(option.value)}
+              />
+            ) : (
+              // 글자 둘을 넣으면 시스템 메뉴가 둘째를 부제로 그린다
+              <Button key={option.value} onPress={() => onSelect(option.value)}>
+                <UiText>{option.label}</UiText>
+                <UiText>{option.subtitle}</UiText>
+              </Button>
+            ),
+          )}
         </Menu>
       </Host>
     );
@@ -211,7 +221,11 @@ export function SelectRow({
       testID={testID}
       onPress={() =>
         showOptionsSheet(
-          options.map((option) => option.label),
+          options.map((option) =>
+            option.subtitle === undefined
+              ? option.label
+              : `${option.label} · ${option.subtitle}`,
+          ),
           (index) => {
             const option = options[index];
             if (option !== undefined) onSelect(option.value);

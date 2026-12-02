@@ -1,6 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import type { StapleSettingsView } from "../../../domain/staple-settings.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { font, haptic, size, space } from "../theme/tokens";
@@ -11,11 +15,17 @@ import { SelectRow } from "../ui/select-row";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextButton } from "../ui/text-button";
 import {
+  removeNoAmountMessage,
+  removeNoAmountTitle,
+} from "./new-staple-messages";
+import {
   NOT_REMOVABLE,
   STAPLE_FOOTER,
   STAPLE_OTHER_REFUSAL,
 } from "./settings-messages";
 import { STAPLES_QUERY_KEY, setStaple } from "./settings-requests";
+import { STAPLE_WRITE_KEY } from "./staple-write-key";
+import { useNewStapleRows } from "./use-new-staple-rows";
 
 type StapleGroupProps = {
   view: StapleSettingsView;
@@ -23,8 +33,6 @@ type StapleGroupProps = {
 
 /** 진행 중인 일: 추가(add) 또는 해제할 품목 id */
 type Busy = "add" | number | null;
-
-const STAPLE_WRITE_KEY = ["staple-write"] as const;
 
 type StapleWrite = { ingredientId: number; isStaple: boolean; at: Busy };
 
@@ -70,10 +78,25 @@ export function StapleGroup({ view }: StapleGroupProps) {
     },
   });
   const busy: Busy = write.isPending ? (write.variables?.at ?? null) : null;
+  // 새 재료 만들기도 같은 열쇠라 그동안 추가·해제를 막는다 (40.1)
+  const groupBusy =
+    useIsMutating({ mutationKey: STAPLE_WRITE_KEY }) > 0 || busy !== null;
+  const newStapleRows = useNewStapleRows(view, groupBusy);
   function change(ingredientId: number, isStaple: boolean, at: Busy) {
     // 하나가 진행되는 동안 이 묶음의 다른 추가·해제는 받지 않는다 (5.4. 빠르게 두 번 누름도 여기서 막는다)
     if (queryClient.isMutating({ mutationKey: STAPLE_WRITE_KEY }) > 0) return;
     write.mutate({ ingredientId, isStaple, at });
+  }
+
+  // 사용자가 만든 분량 없는 재료는 빼기 전에 묻는다 (장보기에 처음 보는 모양으로 나오므로, 40.2)
+  function confirmRemoveNoAmount(ingredientId: number, name: string) {
+    Alert.alert(removeNoAmountTitle(name), removeNoAmountMessage(name), [
+      { text: "취소", style: "cancel" },
+      {
+        text: "빼기",
+        onPress: () => change(ingredientId, false, ingredientId),
+      },
+    ]);
   }
 
   const failureLine = (at: Busy) =>
@@ -105,8 +128,12 @@ export function StapleGroup({ view }: StapleGroupProps) {
               semibold={false}
               widthOf="해제 중…"
               accessibilityLabel={`${item.name} 상시 재고 해제`}
-              disabled={busy !== null}
-              onPress={() => change(item.id, false, item.id)}
+              disabled={groupBusy}
+              onPress={() =>
+                item.noAmount === true
+                  ? confirmRemoveNoAmount(item.id, item.name)
+                  : change(item.id, false, item.id)
+              }
             />
           ) : (
             <View style={styles.locked}>
@@ -129,10 +156,12 @@ export function StapleGroup({ view }: StapleGroupProps) {
             label="추가할 품목"
             valueLabel={pickedName}
             emptyLabel="품목 고르기"
-            disabled={busy !== null}
+            disabled={groupBusy}
             options={view.options.map((option) => ({
               label: option.name,
               value: String(option.id),
+              // 뺀 분량 없는 재료는 메뉴 부제 "분량 없음" (40.2)
+              ...(option.noAmount === true ? { subtitle: "분량 없음" } : {}),
             }))}
             onSelect={(value) => setPicked(Number(value))}
           />
@@ -141,13 +170,14 @@ export function StapleGroup({ view }: StapleGroupProps) {
           label={busy === "add" ? "추가 중…" : "추가"}
           textStyle="body"
           widthOf="추가 중…"
-          disabled={picked === null || busy !== null}
+          disabled={picked === null || groupBusy}
           onPress={() => {
             if (picked !== null) change(picked, true, "add");
           }}
         />
       </View>
       {failureLine("add")}
+      {newStapleRows}
     </FormGroup>
   );
 }

@@ -43,7 +43,10 @@ export function newIngredientNutritionRows({
   colors,
   onChange,
 }: Options): (ReactElement | null)[] {
-  const basis = line.unit === "" ? null : `${formatBasis(line.unit)}당`;
+  const basis =
+    line.unit === "" || line.unit === "none"
+      ? null
+      : `${formatBasis(line.unit)}당`;
   const setNutrition = (patch: Partial<NutritionDraft>) =>
     onChange({ nutrition: { ...line.nutrition, ...patch } });
   const errorOf = (key: keyof LineMessages) => {

@@ -65,6 +65,10 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "설정 저장 success (결과마다 한 번), 입력 거절·실패 error",
   },
+  "settings/use-new-staple-rows.tsx": {
+    kinds: ["error", "light"],
+    actions: "새 재료 만들기 light, 실패·거절 error (design-v3 40.1)",
+  },
   "settings/staple-group.tsx": {
     kinds: ["error", "light"],
     actions: "상시 재고 추가·해제 light, 실패·거절 error",

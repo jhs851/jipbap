@@ -222,9 +222,13 @@ name: F2-12 1번 설정
     point: 50%, 1%
 - waitForAnimationToEnd
 - tapOn: "장보기"
-- scrollUntilVisible:
-    element: "양파 재고 확인.*"
-    direction: DOWN
+# 가운데(쿠팡 단추 위)에서 미는 scrollUntilVisible은 접힌 탭 막대 밑에서 멈췄다 (qa-report-v3 "제출 전 전체 흐름" 3번).
+# 왼쪽 여백에서 민다
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "양파 재고 확인.*"
+- assertVisible: "양파 재고 확인.*"
 - takeScreenshot: f2-12-4-shopping-staple
 # 해제하면 수량으로 돌아온다
 # 아래로 스크롤하면 탭 바가 작아지므로(iOS 26) 상태 막대를 눌러 맨 위로 올려 탭을 펼친다

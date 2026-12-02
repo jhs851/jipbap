@@ -158,8 +158,7 @@ export const SETTINGS_LINES_FOOTER =
   "설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다. 하루 상태는 바뀐 기준으로 바로 다시 판정됩니다.";
 
 /** 설정·레시피 줄의 사유 (18.1) */
-export const NOT_REMOVABLE_STAPLE =
-  "분량을 정하지 않는 품목은 해제할 수 없습니다.";
+export const NOT_REMOVABLE_STAPLE = "기본 품목은 해제할 수 없습니다.";
 export function recipeAmbiguous(quote: string, candidates: string): string {
   return `"${quote}"이 든 레시피가 여럿입니다: ${candidates}. 레시피 이름을 넣어 다시 말해 주세요.`;
 }

@@ -1,0 +1,83 @@
+# 캡처 묶음 (TEAM.md): F3-20 설정 새 재료(닫힘·열림·키보드), 해제 확인 창, 레시피 폼 새 재료 줄 "분량 없음" (design-v3 40.1~40.3).
+# 시작 상태: e2e/app-prepare/f2-08.ts
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 상시 재고 새 재료
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "새 재료 만들기"
+- scrollUntilVisible:
+    element: "새 재료 만들기"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: settings-closed
+- tapOn: "새 재료 만들기"
+- inputText: "Mirin"
+- takeScreenshot: settings-keyboard
+- hideKeyboard
+- tapOn: "새 재료 카테고리.*"
+- tapOn: "채소·양념"
+- scrollUntilVisible:
+    element: "만들기"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: settings-open
+- tapOn: "만들기"
+- extendedWaitUntil:
+    visible: "Mirin 상시 재고 해제"
+    timeout: 20000
+- takeScreenshot: settings-created
+- scrollUntilVisible:
+    element: "Mirin 상시 재고 해제"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Mirin 상시 재고 해제"
+- extendedWaitUntil:
+    visible: "Mirin을\\(를\\) 상시 재고에서 뺄까요\\?"
+    timeout: 10000
+- takeScreenshot: settings-remove-confirm
+- runFlow:
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "Mirin을\\(를\\) 상시 재고에서 뺄까요\\?"
+      BUTTON: "취소"
+# 레시피 폼: 새 재료 줄 분량 없음
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "끼니"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "재료 1 재료.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 재료.*"
+- tapOn: "새 재료 만들기"
+- scrollUntilVisible:
+    element: "재료 1 단위.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 단위.*"
+- scrollUntilVisible:
+    element: "분량 없음"
+    direction: DOWN
+- tapOn: "분량 없음"
+- scrollUntilVisible:
+    element: "분량 없는 재료는 상시 재고로 만들어집니다.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: form-no-amount

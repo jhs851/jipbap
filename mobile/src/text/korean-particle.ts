@@ -6,6 +6,7 @@ type Pair = readonly [withFinal: string, withoutFinal: string];
 
 export const TOPIC: Pair = ["은", "는"];
 export const OBJECT: Pair = ["을", "를"];
+export const SUBJECT: Pair = ["이", "가"];
 
 export function withParticle(word: string, [withFinal, withoutFinal]: Pair) {
   const code = word.charCodeAt(word.length - 1) - 0xac00;

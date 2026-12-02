@@ -2,9 +2,10 @@
  * 레시피 폼이 들고 있는 입력값과, 그것을 be의 입력(RecipeFormInput)으로 바꾸는 함수 (docs/design-v2.md 4.4·4.5, docs/api-v2.md 5.3. 웹 app/recipes/_form/recipe-draft.ts와 같은 규칙).
  * 검사는 하지 않는다. 저장을 누르면 서버가 검사한다 (4.4).
  */
-import type {
-  IngredientCategory,
-  IngredientUnit,
+import {
+  type IngredientCategory,
+  type IngredientUnit,
+  NO_AMOUNT_UNIT,
 } from "../../../domain/ingredient.ts";
 import type { MainProtein, Slot } from "../../../domain/recipe.ts";
 import type { RecipeDraft as AssistantRecipeDraft } from "../../../domain/recipe-draft.ts";
@@ -31,7 +32,8 @@ export type LineDraft = {
   coupangQuery: string;
   newName: string;
   category: IngredientCategory | "";
-  unit: IngredientUnit | "";
+  /** 새 재료의 단위. "none"은 분량 없음 (분량 없는 재료로 만들어 상시 재고에 넣는다, design-v3 40.3) */
+  unit: IngredientUnit | typeof NO_AMOUNT_UNIT | "";
   /** 새 재료의 기준 분량당 영양 (15.6). 네 칸을 모두 넣거나 모두 비운다. 입력한 글자 그대로 */
   nutrition: NutritionDraft;
   /** 새 재료의 영양 출처 (비워도 된다) */
@@ -240,17 +242,20 @@ function toLineInput(
   ingredients: readonly RecipeFormIngredient[],
 ): RecipeLineInput {
   if (line.choice === NEW_INGREDIENT) {
+    // 분량 없음이면 분량·영양을 비워 보낸다 (분량을 보내면 거절, api-v3 6.4). 넣었던 값은 폼에 남는다 (40.3)
+    const noAmount = line.unit === NO_AMOUNT_UNIT;
     return {
       kind: "new",
       name: line.newName,
       category: line.category || null,
       unit: line.unit || null,
       coupangQuery: line.coupangQuery,
-      amount: line.amount,
+      amount: noAmount ? null : line.amount,
       // 네 칸이 모두 비었으면 값 없음 (B2-26). 일부만 넣으면 그대로 보내 서버가 빈 칸을 거절한다 (15.6)
-      nutrition: Object.values(line.nutrition).every((value) => value === "")
-        ? null
-        : line.nutrition,
+      nutrition:
+        noAmount || Object.values(line.nutrition).every((value) => value === "")
+          ? null
+          : line.nutrition,
       nutritionSource: line.nutritionSource,
     };
   }
