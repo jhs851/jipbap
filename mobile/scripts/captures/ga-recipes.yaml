@@ -24,6 +24,12 @@ name: 캡처 묶음 가 레시피
     visible: "끼니"
     timeout: 20000
 - takeScreenshot: add-meals
+# 이름 칸은 끼니·두 끼 묶음 아래라 대화 막대 밑에 있다: 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element:
+      id: "recipe-name"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "recipe-name"
 - takeScreenshot: add-keyboard
