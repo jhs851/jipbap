@@ -125,6 +125,11 @@ export type RecipeDetail = RecipeListItem & {
   lines: readonly RecipeDetailLine[];
   /** 만드는 법 (B-5, 조리 순서·메모). 없으면 null. 목록(RecipeListItem)에는 없다. 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다. */
   steps?: string | null;
+  /**
+   * 휴지통에 넣은 시각 (v3 B3-21, ISO 8601 UTC). 휴지통에 없으면 null. 레시피 보기 화면(F3-23)의 "휴지통" 표시에 쓴다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  hiddenAt?: string | null;
 };
 
 /** 수정 폼 화면이 한 번에 받는 값. */

@@ -53,7 +53,13 @@ export type PoolRecipe = {
   mainProtein: MainProtein | null;
   kcal: number;
   proteinG: number;
+  /**
+   * 새로 고를 수 있는가. 활성이고 휴지통에 없는 레시피만 true다 (v3 B3-21: data/가 숨긴 레시피를 false로 넘긴다).
+   * 그래서 새로 짜기·교체 후보·외식 해제 채우기·일요일 초안이 숨긴 레시피를 고르지 않는다.
+   */
   isActive: boolean;
+  /** 휴지통에 있는가 (v3 B3-21). 식단 칸의 "휴지통" 표시에 쓴다. 없으면 false로 본다. */
+  inTrash?: boolean;
 };
 
 /**

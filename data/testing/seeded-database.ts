@@ -32,7 +32,7 @@ const SEED_STAPLE_NAMES = SEED_INGREDIENTS.filter(
   (ingredient) => ingredient.isStaple,
 ).map((ingredient) => ingredient.name);
 
-/** 식단을 모두 지우고, 설정을 기본값으로, 레시피를 전부 활성으로, 상시 재고를 시드대로 되돌린다. */
+/** 식단을 모두 지우고, 설정을 기본값으로, 레시피를 전부 활성·숨기지 않음으로, 상시 재고를 시드대로 되돌린다. */
 export async function restoreSeededState(test: TestDatabase): Promise<void> {
   await test.db.delete(weeklyPlans);
   await test.db.update(settings).set({
@@ -43,7 +43,8 @@ export async function restoreSeededState(test: TestDatabase): Promise<void> {
     dinnerRatingReminderEnabled: RATING_REMINDER_DEFAULTS.dinner.enabled,
     dinnerRatingReminderTime: RATING_REMINDER_DEFAULTS.dinner.time,
   });
-  await test.db.update(recipes).set({ isActive: true });
+  // 휴지통의 레시피도 되살린다 (B3-21)
+  await test.db.update(recipes).set({ isActive: true, hiddenAt: null });
   // 단위가 없는 재료는 상시 재고여야 해서(ingredients_unitless_is_staple_check) 단위가 있는 재료만 먼저 내린다.
   await test.db
     .update(ingredients)

@@ -256,3 +256,54 @@ E2E용 로컬 DB(`pnpm e2e:db`, 이 PC 안 메모리 DB)는 B 뒤 운영처럼 *
 - **옛 `slot` 칸은 남아 있다** (스키마 이름 `legacySlot`). 읽지도 쓰지도 않는다. 옮기기 전 레시피에는 옛 값, 새 레시피에는 null. 칸을 지우는 `DROP COLUMN`은 `db/ci` 파괴적 SQL 검토 목록(deny 경로, 심바 허락)에 한 줄이 필요해 B3-23에 넣지 않았다.
 - 기본 레시피(시드)의 `meal`은 `db/seed/recipes.ts`에 적혀 있고(점심만 3·저녁만 3·둘 다 9·간식 4), 이미 있는 사용자를 옮긴 결과와 같은지 `db/recipe-meal-move.b3-23.test.ts`가 본다 (심바·다른 승인된 사용자·신청자·신청서 전 계정).
 - 끼니 칸을 쓰는 순수 함수: `servesSlot(meal, slot)`, `slotsOfMeal(meal)` (`domain/recipe.ts`).
+
+## 6. 묶음 가: 레시피 삭제·새 재료·ml·그림 (be-A 몫: B3-21·22·27·29·30·31·34)
+
+공통 규칙은 위 1~4장 그대로다(세션, 사용자별 데이터, 다른 사람의 번호는 "없음"과 같은 응답). 새 주소는 모두 두 계정 섞임 검사(`scripts/mixing-e2e/`)에 들어 있다.
+
+### 6.1 레시피 삭제(숨기기)와 휴지통 (B3-21)
+
+서버 낱말은 "숨기기", 화면 낱말은 "삭제"·"휴지통"이다 (화면 명세(v3) 36장). 표 `recipes`의 칸 `hidden_at`(숨긴 시각, 없으면 숨기지 않음)이다. 마이그레이션 `0031_recipe_hidden`.
+
+| 주소 | 본문 | 결과 (타입) |
+|---|---|---|
+| `PUT /api/recipes/{recipeId}/hidden` | `{ hidden: boolean }` (`true` 숨기기, `false` 되살리기) | `{ ok: true, hidden }` 또는 200 `invalid_input`(hidden이 참/거짓이 아님)·`not_found` (`SetRecipeHiddenResponse`) |
+| `GET /api/recipes/trash` | - | `{ ok: true, view: { recipes: RecipeTrashItem[] } }` (`RecipeTrashResponse`) |
+
+```ts
+type RecipeTrashItem = {
+  id: number; name: string;
+  meals: ("lunch" | "dinner" | "snack")[];   // 쓰일 끼니 (5.1과 같은 모양)
+  mainProtein: "beef" | "pork" | "chicken" | "seafood" | "tofu" | null;   // 간식은 null
+  isActive: boolean;     // 숨기기 전의 활성 여부. 되살리면 이 값 그대로 목록에 돌아온다
+  hiddenAt: string;      // 숨긴 시각 ISO 8601 (UTC). 앱이 한국 날짜로 바꿔 "12.2(수) 삭제"로 보인다
+};
+```
+
+- **숨긴 레시피가 빠지는 곳**: `GET /api/recipes`(목록과 묶음의 `activeCount`·`totalCount`), 새로 짜기, 교체 후보(`swapCandidates`), 외식·스킵 해제 채우기, 일요일 초안, 대화가 읽는 레시피 목록. 서버 안에서는 레시피 풀(`loadRecipePool`)이 숨긴 레시피를 "새로 고를 수 없음"(`isActive: false`)으로 넘긴다.
+- **그대로 남는 곳**: 이미 식단에 들어간 칸(지난·이번·미래 주), 그 주의 장보기·하루 합계, 평가와 평가 이력. 식단 칸의 레시피 값(`MealRecipeView`)에 **`inTrash: boolean`**이 더해졌다(휴지통 알약, 36.5). 교체 후보·간식 변화의 레시피는 늘 `false`다. 타입은 앱의 기존 시험 자료가 깨지지 않게 `inTrash?`(선택)이고 서버는 늘 보낸다.
+- **한 개 읽기**(`GET /api/recipes/{recipeId}`)는 숨긴 레시피도 된다 (레시피 보기 화면, B3-21 6번). `view.recipe.hiddenAt: string | null`이 더해졌다(숨기지 않았으면 `null`, 타입은 `hiddenAt?`).
+- **숨긴 레시피는 고칠 수 없다**: `PUT /api/recipes/{recipeId}`와 `PUT …/active`는 200 **`in_trash`**이고 아무것도 바꾸지 않는다. 되살린 뒤 고친다 (화면 명세(v3) 36.0·42.3).
+- **숨김과 활성은 따로다**: 숨기기·되살리기는 활성 여부·끼니를 바꾸지 않는다. 비활성 레시피를 숨겼다 되살리면 비활성 그대로다 (3번).
+- **두 번 눌러도 된다** (7번): 이미 숨긴 레시피를 또 숨기거나, 숨기지 않은 레시피를 되살리면 `{ ok: true, hidden }`이고 아무것도 바뀌지 않는다(숨긴 시각도 처음 그대로). 화면 명세 36.3 "이미 삭제됨 → 성공과 같이"가 이 경우다.
+- **같은 이름 (5번, be 결정: 둘 다 남는다)**: 휴지통에 같은 이름이 있어도 새 레시피를 만들 수 있고, 목록에 같은 이름이 있어도 되살릴 수 있다. 거절 코드는 없다. v1부터 같은 끼니에 같은 이름도 저장되므로(5.3 "입력 경계") 같은 규칙으로 둔다. 그래서 화면 명세 36.6의 두 같은 이름 문구는 **쓰지 않는다**.
+- 휴지통 순서: 숨긴 시각이 늦은 것부터, 같으면 id가 큰 것부터. 휴지통은 저절로 비우지 않는다.
+- 시드에서 복사된 레시피도 숨길 수 있다. X가 숨겨도 Y의 같은 이름 레시피는 그대로다 (4번).
+- 점심(또는 저녁)에 쓸 수 있는 레시피를 모두 숨기면 새로 짜기는 지금처럼 `lunch_recipes_too_few`·`dinner_recipes_too_few`다. 일요일 초안은 그 사람만 실패로 기록되고 다른 사람의 초안은 만들어진다 (8번).
+- **옛 TestFlight 빌드**: 숨기기 주소를 모르므로 숨기지 못한다. 다른 기기(새 빌드)에서 숨긴 레시피는 옛 빌드의 목록에서도 사라지고, 식단 칸에는 그대로 보인다(`inTrash`를 읽지 않아 알약 없음). 옛 빌드가 숨긴 레시피의 수정 폼을 열어 두었다가 저장하면 `in_trash`를 모르는 거절이라 "예상 못 한 오류" 문구가 나온다(멈추지 않는다).
+
+```
+PUT /api/recipes/<오징어볶음 id>/hidden   { "hidden": true }
+→ 200 { "ok": true, "hidden": true }
+GET /api/recipes/trash
+→ 200 { "ok": true, "view": { "recipes": [ { "id": <id>, "name": "오징어볶음 + 밥", "meals": ["lunch", "dinner"], "mainProtein": "seafood",
+        "isActive": true, "hiddenAt": "2026-12-02T05:12:00.000Z" } ] } }
+PUT /api/recipes/<오징어볶음 id>   { ...수정 }
+→ 200 { "ok": false, "reason": "in_trash" }
+PUT /api/recipes/<오징어볶음 id>/hidden   { "hidden": false }
+→ 200 { "ok": true, "hidden": false }
+PUT /api/recipes/<Y가 X의 번호>/hidden   { "hidden": true }
+→ 200 { "ok": false, "reason": "not_found" }
+```
+
+코드: `data/recipe-trash.ts`(`setRecipeHidden`, `getRecipeTrashView`), `data/recipes.ts`(`in_trash`), `domain/recipe-trash.ts`, `app/api/recipes/[recipeId]/hidden/route.ts`, `app/api/recipes/trash/route.ts`. 테스트: `data/recipes.b3-21.test.ts`(1~9번), `app/api/recipes/trash.b3-21.test.ts`(주소와 Y 세션).

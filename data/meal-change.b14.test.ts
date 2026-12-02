@@ -177,12 +177,14 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
           name: EGG_1,
           kcal: 190,
           proteinG: 31,
+          inTrash: false,
         },
         to: {
           id: await recipeId("snack", BANANA_2),
           name: BANANA_2,
           kcal: 340,
           proteinG: 50,
+          inTrash: false,
         },
       },
     });
@@ -653,6 +655,7 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
         name: "소고기 등심 + 밥",
         kcal: 720,
         proteinG: 60,
+        inTrash: false,
       },
       snackChange: null,
       staysMissed: false,

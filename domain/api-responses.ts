@@ -44,6 +44,7 @@ import type {
   RecipeFormIngredient,
   RecipeListView,
 } from "./recipe-pool-view.ts";
+import type { RecipeTrashView, SetRecipeHiddenResult } from "./recipe-trash.ts";
 import type {
   ForgetRememberedMealResult,
   RememberedMeal,
@@ -256,11 +257,22 @@ export type UpdateRecipeResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `PUT /api/recipes/{recipeId}/active` (B2-07, 5.3). */
+/** `PUT /api/recipes/{recipeId}/active` (B2-07, 5.3). 휴지통의 레시피는 in_trash (v3 B3-21). */
 export type SetRecipeActiveResponse =
   | SetRecipeActiveResult
   | WriteRequestRejection
   | UnexpectedFailure;
+
+/** `PUT /api/recipes/{recipeId}/hidden` 본문 `{ hidden: boolean }`: 숨기기(화면 "삭제")·되살리기 (v3 B3-21, api-v3 5장). */
+export type SetRecipeHiddenResponse =
+  | SetRecipeHiddenResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/recipes/trash`의 성공 본문 (v3 B3-21, api-v3 5장): 휴지통. */
+export type RecipeTrashSuccess = ViewSuccess<RecipeTrashView>;
+
+export type RecipeTrashResponse = RecipeTrashSuccess | UnexpectedFailure;
 
 /**
  * `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 네 항목에 싫어하는 재료 문장(B2-12)과 탄수·지방 기준(B2-10)을 더한 값이다

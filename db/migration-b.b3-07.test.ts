@@ -91,7 +91,8 @@ async function snapshot(client: PGlite) {
       await client.query<{ row: unknown }>(
         // settings의 id 칸(예전 한 줄 고정 키)은 0021이 지운다(B3-11). 값 비교에서 뺀다
         // 레시피의 끼니 칸은 뒤 마이그레이션(v3 B3-23, recipe_meal)이 slot → meal로 바꾼다. 그 결과는 db/recipe-meal-move.b3-23.test.ts가 본다
-        `select to_jsonb(t) - 'user_id' - 'slot' - 'meal'${table === "settings" ? " - 'id'" : ""} as row from public."${table}" t order by 1`,
+        // 숨긴 시각(v3 B3-21, recipe_hidden)도 뒤 마이그레이션이 더하는 칸이다 (옮기기 전에는 없다)
+        `select to_jsonb(t) - 'user_id' - 'slot' - 'meal' - 'hidden_at'${table === "settings" ? " - 'id'" : ""} as row from public."${table}" t order by 1`,
       )
     ).rows.map(({ row }) => row);
   }

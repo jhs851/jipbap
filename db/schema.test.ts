@@ -127,6 +127,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "weekly_plans.user_id",
     // v3 B3-23 쓰일 끼니 (옛 slot 칸은 SPEC 7장의 칸이라 그대로 남고 비워 둘 수 있게 됐다)
     "recipes.meal",
+    // v3 묶음 가: 레시피 숨기기·휴지통 (B3-21)
+    "recipes.hidden_at",
   ];
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {

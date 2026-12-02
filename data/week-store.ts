@@ -130,12 +130,16 @@ export async function loadSavedWeek(
   };
 }
 
-/** 그 사용자의 레시피 풀. 비활성 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5). id순이다. */
+/**
+ * 그 사용자의 레시피 풀. 비활성·숨긴 레시피도 들어 있다 (저장된 식단에 남아 있을 수 있다, S5·B3-21). id순이다.
+ * 숨긴 레시피(휴지통, B3-21)는 isActive를 false로 넘긴다: 풀의 isActive는 "새로 고를 수 있는가"라서
+ * 새로 짜기·교체 후보·외식 해제 채우기·일요일 초안이 숨긴 레시피를 고르지 않는다. 숨기기 전의 활성 여부는 DB에 그대로 있다.
+ */
 export async function loadRecipePool(
   tx: Database,
   userId: UserId,
 ): Promise<PoolRecipe[]> {
-  return tx
+  const rows = await tx
     .select({
       id: recipes.id,
       name: recipes.name,
@@ -144,10 +148,16 @@ export async function loadRecipePool(
       kcal: recipes.kcal,
       proteinG: recipes.proteinG,
       isActive: recipes.isActive,
+      hiddenAt: recipes.hiddenAt,
     })
     .from(recipes)
     .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
+  return rows.map(({ hiddenAt, isActive, ...recipe }) => ({
+    ...recipe,
+    isActive: isActive && hiddenAt === null,
+    inTrash: hiddenAt !== null,
+  }));
 }
 
 /**

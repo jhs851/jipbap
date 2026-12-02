@@ -372,6 +372,7 @@ export async function runMixingChecks(
     }
     await add("/api/remembered-meals", null);
     await add("/api/recipes", "recipe");
+    await add("/api/recipes/trash", "recipe");
     await add("/api/ingredients", "ingredient");
     await add("/api/staples", "ingredient");
     await add("/api/settings", null);
@@ -827,6 +828,25 @@ export async function runMixingChecks(
       xDeactRes,
     );
 
+    // 숨기기 (휴지통, B3-21): 점심 하나
+    const xHidden = xRecipes.view.groups
+      .find((g) => g.slot === "lunch")
+      ?.recipes.find((r) => r.isActive) as { id: number; name: string };
+    const xHiddenRes = await call(
+      X,
+      "PUT",
+      `/api/recipes/${xHidden.id}/hidden`,
+      {
+        hidden: true,
+      },
+    );
+    check(
+      "1-X",
+      `X 레시피 숨기기 ok (${xHidden.name})`,
+      okOf(xHiddenRes),
+      xHiddenRes,
+    );
+
     // 상시 재고 (양파)
     const xOnion = await ingredientIdByName(X, "양파");
     const xStaple = await call(X, "PUT", `/api/staples/${xOnion}`, {
@@ -1034,6 +1054,8 @@ export async function runMixingChecks(
         },
       ],
       ["PUT", `/api/recipes/${xNewRecipe}/active`, { isActive: false }],
+      ["PUT", `/api/recipes/${xNewRecipe}/hidden`, { hidden: true }],
+      ["GET", "/api/recipes/trash"],
       ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
       ["GET", "/api/ingredients"],
       ["GET", "/api/staples"],
@@ -1307,6 +1329,20 @@ export async function runMixingChecks(
       "PUT",
       `/api/recipes/${xDeact.id}/active`,
       { isActive: true },
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 숨기기 (X 레시피)",
+      "PUT",
+      `/api/recipes/${xNewRecipe}/hidden`,
+      { hidden: true },
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 되살리기 (X가 숨긴 레시피)",
+      "PUT",
+      `/api/recipes/${xHidden.id}/hidden`,
+      { hidden: false },
       is200("not_found"),
     );
     await attack(

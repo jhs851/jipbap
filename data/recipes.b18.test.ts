@@ -855,6 +855,7 @@ describe("B-18 7번 (Q10): 기존 재료의 쿠팡 검색어를 레시피 폼에
 });
 
 describe("B-18 8번: 레시피 삭제 기능이 없다", () => {
+  // v3 B3-21·B3-22에서 숨기기(휴지통)와 휴지통의 완전 삭제가 생겼다. 그 길은 data/recipe-trash.ts에만 있다.
   it("data/recipes.ts가 내보내는 함수에 삭제가 없다", () => {
     expect(Object.keys(recipeData).sort()).toEqual([
       "addRecipe",
@@ -863,6 +864,8 @@ describe("B-18 8번: 레시피 삭제 기능이 없다", () => {
       "getRecipeEditView",
       "getRecipeFormIngredients",
       "getRecipeListView",
+      // 레시피 번호 읽기 (data/recipe-trash.ts와 함께 쓴다)
+      "readRecipeId",
       "setRecipeActive",
       "updateRecipe",
     ]);

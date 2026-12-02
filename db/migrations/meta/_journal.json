@@ -218,6 +218,13 @@
       "when": 1796188979794,
       "tag": "0030_recipe_meal_only",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796190667539,
+      "tag": "0031_recipe_hidden",
+      "breakpoints": true
     }
   ]
 }

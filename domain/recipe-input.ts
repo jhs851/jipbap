@@ -311,20 +311,22 @@ export type AddRecipeResult =
  * - not_found: 그런 레시피가 없다 (id가 양의 정수가 아닌 경우 포함)
  * - slot_locked: 간식 ↔ 점심·저녁으로 바꾸려 했다 (L2, v3 B3-23 1번). 옛 slot으로 지금 끼니에 없는 끼니를 보낸 것도 같다.
  *   점심·저녁 사이(점심만 ↔ 저녁만 ↔ 둘 다)는 meals로 바꿀 수 있다. 아무것도 바뀌지 않는다
+ * - in_trash: 휴지통에 있는 레시피다 (v3 B3-21). 되살린 뒤에 고친다. 아무것도 바뀌지 않는다
  */
 export type UpdateRecipeResult =
   | { ok: true; recipeId: number; warnings?: TargetRangeWarning[] }
   | RecipeInputRefusal
-  | { ok: false; reason: "not_found" | "slot_locked" };
+  | { ok: false; reason: "not_found" | "slot_locked" | "in_trash" };
 
 /**
  * 비활성화·다시 활성화(setRecipeActive)의 결과.
  * - invalid_input: isActive가 참/거짓이 아니다
  * - not_found: 그런 레시피가 없다
+ * - in_trash: 휴지통에 있는 레시피다 (v3 B3-21). 되살린 뒤에 바꾼다. 아무것도 바뀌지 않는다
  */
 export type SetRecipeActiveResult =
   | { ok: true; isActive: boolean }
-  | { ok: false; reason: "invalid_input" | "not_found" };
+  | { ok: false; reason: "invalid_input" | "not_found" | "in_trash" };
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; code: RecipeErrorCode };
 

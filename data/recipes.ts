@@ -4,8 +4,10 @@ import "server-only";
 /**
  * 레시피 풀의 읽기와 쓰기 (B-18). 서버 전용이다.
  *
- * - 읽기: getRecipeListView(목록), getRecipeFormIngredients(추가 폼의 재료 선택 칸), getRecipeEditView(수정 폼).
- * - 쓰기: addRecipe(추가), updateRecipe(수정), setRecipeActive(비활성화·다시 활성화). 삭제는 없다 (B-18 8번).
+ * - 읽기: getRecipeListView(목록), getRecipeFormIngredients(추가 폼의 재료 선택 칸), getRecipeEditView(수정 폼·레시피 보기),
+ *   휴지통은 data/recipe-trash.ts (v3 B3-21·B3-22).
+ * - 쓰기: addRecipe(추가), updateRecipe(수정), setRecipeActive(비활성화·다시 활성화). 숨기기·완전 삭제는 data/recipe-trash.ts.
+ * - 숨긴 레시피(휴지통, B3-21)는 목록에 없고 고칠 수 없다(in_trash). 한 개 읽기는 된다(레시피 보기 화면이 숨긴 레시피 칸에서도 열린다).
  * - 쓰기 하나가 트랜잭션 하나다 (R7). 레시피, 재료 연결, 새 재료, 고친 쿠팡 검색어가 전부 저장되거나 전부 저장되지 않는다.
  * - 규칙에 따른 거절은 값으로 돌려준다. 예외는 DB 연결 실패 같은 예상 못 한 오류뿐이다 (V5).
  * - 저장된 식단은 레시피의 id만 가리킨다. 그래서 수정한 칼로리·재료는 저장된 식단의 하루 합계와 장보기에 그대로 반영되고,
@@ -14,7 +16,7 @@ import "server-only";
  * - 사용자별 (v3 B3-10): 모든 함수의 첫 인자는 요청의 주인(userId)이다. 레시피·재료는 user_id로, 레시피 재료 줄은 레시피를 거쳐 거른다.
  *   다른 사람의 레시피·재료 번호는 "없음"과 같다 (not_found, 재료 줄은 unknown_ingredient). 다른 사람의 것이 있다는 사실이 응답에 드러나지 않는다.
  */
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
@@ -65,8 +67,8 @@ async function lockRecipeWrites(tx: Database, userId: UserId): Promise<void> {
   );
 }
 
-/** 양의 정수나 그런 글자("12")를 id로 읽는다. 아니면 null. */
-function readRecipeId(value: unknown): number | null {
+/** 양의 정수나 그런 글자("12")를 id로 읽는다. 아니면 null. 휴지통(data/recipe-trash.ts)도 쓴다. */
+export function readRecipeId(value: unknown): number | null {
   const number = typeof value === "string" ? Number(value.trim()) : value;
   if (
     typeof number !== "number" ||
@@ -156,7 +158,7 @@ async function loadKnownIngredients(
 
 /**
  * 레시피 목록. 옛 묶음 3개(점심, 저녁, 간식, 묶음 안은 만든 순서)와 새 묶음 2개(점심·저녁, 간식, 이름 가나다순, B3-23)가 함께 온다.
- * 비활성 레시피도 들어 있다.
+ * 비활성 레시피도 들어 있다. 숨긴 레시피(휴지통)는 없다 (B3-21).
  */
 export async function getRecipeListView(
   userId: UserId,
@@ -165,7 +167,7 @@ export async function getRecipeListView(
   const rows: RecipeRow[] = await db
     .select(recipeColumns)
     .from(recipes)
-    .where(eq(recipes.userId, userId))
+    .where(and(eq(recipes.userId, userId), isNull(recipes.hiddenAt)))
     // 만든 순서. 시드 19개는 한 트랜잭션에서 들어가 created_at이 같으므로 id로 가린다.
     .orderBy(asc(recipes.createdAt), asc(recipes.id));
   return buildRecipeListView(rows);
@@ -182,6 +184,7 @@ export async function getRecipeFormIngredients(
 /**
  * 수정 폼에 채울 레시피와 재료 선택 칸. 그런 레시피가 없으면 null이다 (docs/design.md 4.5의 "레시피를 찾을 수 없습니다").
  * recipeId는 주소의 글자("12")를 그대로 넘겨도 된다. 양의 정수가 아니면 null이다.
+ * 숨긴 레시피도 읽힌다(레시피 보기 화면, B3-21 6번). recipe.hiddenAt이 숨긴 시각이고, 숨기지 않았으면 null이다.
  */
 export async function getRecipeEditView(
   userId: UserId,
@@ -193,12 +196,19 @@ export async function getRecipeEditView(
 
   return db.transaction(
     async (tx) => {
-      const [recipe] = await tx
-        .select({ ...recipeColumns, steps: recipes.steps })
+      const [row] = await tx
+        .select({
+          ...recipeColumns,
+          steps: recipes.steps,
+          hiddenAt: recipes.hiddenAt,
+        })
         .from(recipes)
         .where(and(eq(recipes.id, id), eq(recipes.userId, userId)));
-      if (recipe === undefined) return null;
-      const detail = toRecipeListItem(recipe);
+      if (row === undefined) return null;
+      const detail = toRecipeListItem({
+        ...row,
+        hiddenAt: row.hiddenAt?.toISOString() ?? null,
+      });
       const lines = await tx
         .select({
           ingredientId: recipeIngredients.ingredientId,
@@ -428,11 +438,14 @@ export async function updateRecipe(
         meal: recipes.meal,
         carbG: recipes.carbG,
         fatG: recipes.fatG,
+        hiddenAt: recipes.hiddenAt,
       })
       .from(recipes)
       .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
       .for("update");
     if (stored === undefined) return { ok: false, reason: "not_found" };
+    // 휴지통의 레시피는 되살린 뒤에 고친다 (B3-21, 화면 명세(v3) 36.0·42.3)
+    if (stored.hiddenAt !== null) return { ok: false, reason: "in_trash" };
     const meals = resolveUpdateMeals(raw, stored.meal);
     if (!meals.ok) return { ok: false, reason: "slot_locked" };
 
@@ -484,7 +497,7 @@ export async function updateRecipe(
  * 비활성화(isActive: false)나 다시 활성화(true)를 저장한다. input은 { recipeId, isActive }다.
  * 폼의 다른 입력은 저장하지 않는다 (docs/design.md 4.5).
  * 비활성 레시피는 새 생성과 교체 후보에서 빠지고, 저장된 식단에는 그대로 남는다 (4·5번, S5).
- * 같은 값으로 다시 불러도 ok다.
+ * 같은 값으로 다시 불러도 ok다. 휴지통의 레시피는 in_trash로 거절하고 바꾸지 않는다 (B3-21).
  */
 export async function setRecipeActive(
   userId: UserId,
@@ -502,13 +515,20 @@ export async function setRecipeActive(
   }
   const isActive = raw.isActive;
 
-  const updated = await db
-    .update(recipes)
-    .set({ isActive })
-    .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
-    .returning({ id: recipes.id });
-  if (updated.length === 0) return { ok: false, reason: "not_found" };
-  return { ok: true, isActive };
+  return db.transaction(async (tx) => {
+    const [stored] = await tx
+      .select({ hiddenAt: recipes.hiddenAt })
+      .from(recipes)
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
+      .for("update");
+    if (stored === undefined) return { ok: false, reason: "not_found" };
+    if (stored.hiddenAt !== null) return { ok: false, reason: "in_trash" };
+    await tx
+      .update(recipes)
+      .set({ isActive })
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+    return { ok: true, isActive };
+  });
 }
 
 /**

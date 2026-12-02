@@ -127,9 +127,27 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
       ),
     ).toEqual(Object.values(DAYS).flat());
     expect(days[0].meals.map((meal) => meal.recipe)).toEqual([
-      { id: expect.any(Number), name: ANSIM, kcal: 650, proteinG: 53 },
-      { id: expect.any(Number), name: BANANA_2, kcal: 340, proteinG: 50 },
-      { id: expect.any(Number), name: MOKSAL, kcal: 695, proteinG: 58 },
+      {
+        id: expect.any(Number),
+        name: ANSIM,
+        kcal: 650,
+        proteinG: 53,
+        inTrash: false,
+      },
+      {
+        id: expect.any(Number),
+        name: BANANA_2,
+        kcal: 340,
+        proteinG: 50,
+        inTrash: false,
+      },
+      {
+        id: expect.any(Number),
+        name: MOKSAL,
+        kcal: 695,
+        proteinG: 58,
+        inTrash: false,
+      },
     ]);
     // 레시피가 아닌 칸은 recipe가 null이다
     expect(days[1].meals[0]).toMatchObject({ kind: "eat_out", recipe: null });

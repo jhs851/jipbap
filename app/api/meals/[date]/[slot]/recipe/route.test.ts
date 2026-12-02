@@ -149,12 +149,14 @@ describe("B2-04 2번: 후보 하나로 교체한다", () => {
           name: EGG_1,
           kcal: 190,
           proteinG: 31,
+          inTrash: false,
         },
         to: {
           id: await test.recipeId("snack", BANANA_2),
           name: BANANA_2,
           kcal: 340,
           proteinG: 50,
+          inTrash: false,
         },
       },
     });

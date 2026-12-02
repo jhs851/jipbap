@@ -87,6 +87,9 @@ export const recipes = pgTable(
     // 앱에서 값을 고치면 false가 된다. 앱은 true면 "추정" 표시를 붙인다.
     carbFatEstimated: boolean("carb_fat_estimated").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    // 숨긴(휴지통에 넣은) 시각 (v3 B3-21). null이면 숨기지 않았다. 숨긴 레시피는 목록·새로 고르기에서 빠지고 저장된 식단에는 남는다.
+    // 활성 여부(is_active)와 따로 둔다: 되살리면 숨기기 전의 활성·비활성 그대로다 (B3-21 3번).
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     // 만드는 법 (B-5, 조리 순서·메모). 없으면 null. 식단 생성·판정에는 쓰지 않는다. 대화의 "만드는 법" 질문이 읽는다.
     steps: text("steps"),
     createdAt: timestamp("created_at", { withTimezone: true })
