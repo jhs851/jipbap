@@ -14,7 +14,10 @@ name: 캡처 묶음 가 상시 재고 새 재료
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
-- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "설정"
 - runFlow:
     file: ../../.maestro/scroll-down-gutter.yaml
     env:
@@ -51,13 +54,11 @@ name: 캡처 묶음 가 상시 재고 새 재료
     timeout: 10000
 - takeScreenshot: settings-remove-confirm
 - tapOn: "취소"
-# 레시피 폼: 새 재료 줄 분량 없음 (접힌 탭 막대는 화면을 아래로 끌어 펼친다)
-- swipe:
-    start: 50%, 35%
-    end: 50%, 70%
-    duration: 400
-- waitForAnimationToEnd
-- tapOn: "레시피"
+# 레시피 폼: 새 재료 줄 분량 없음
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "레시피"
 - extendedWaitUntil:
     visible: "활성 .* / 전체 .*"
     timeout: 20000
