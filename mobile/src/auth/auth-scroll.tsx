@@ -20,6 +20,11 @@ type AuthScrollProps = {
    * 창 높이로 채우면 안전 영역만큼 넘쳐 늘 스크롤되고 맨 아래 여백이 화면 밖으로 나간다.
    */
   fill?: boolean;
+  /**
+   * 내비게이션 막대가 없는 화면에서 스크롤 영역을 위 안전 영역 아래에서 시작한다. 상태 막대 자리는 `canvas` 고정 띠이고
+   * 내용이 그 밑으로 지나가지 않는다. 띠 아래 구분선은 없다 (온보딩, design-v3 34.3)
+   */
+  topBand?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"];
   scrollRef?: Ref<ScrollViewInstance>;
 };
@@ -33,6 +38,7 @@ export function AuthScroll({
   testID,
   children,
   fill = false,
+  topBand = false,
   refreshControl,
   scrollRef,
 }: AuthScrollProps) {
@@ -44,7 +50,7 @@ export function AuthScroll({
     width - insets.left - insets.right,
     layout.readableMax * fontScale + space.md * 2,
   );
-  return (
+  const scroll = (
     <ScrollView
       ref={scrollRef}
       testID={testID}
@@ -71,9 +77,22 @@ export function AuthScroll({
       </View>
     </ScrollView>
   );
+  if (!topBand) return scroll;
+  // 스크롤 뷰가 안전 영역과 겹치지 않으므로 iOS가 위 여백을 더하지 않는다 (아래 안전 영역·키보드 여백은 그대로)
+  return (
+    <View
+      style={[
+        styles.band,
+        { paddingTop: insets.top, backgroundColor: colors.canvas },
+      ]}
+    >
+      {scroll}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  band: { flex: 1 },
   fill: { flexGrow: 1 },
   centered: { alignSelf: "center" },
 });

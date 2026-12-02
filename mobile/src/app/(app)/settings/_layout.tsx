@@ -26,12 +26,13 @@ export default function SettingsLayout() {
         name="extension-pairing"
         options={{ title: "확장 연결", headerLargeTitleEnabled: false }}
       />
-      {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다) */}
+      {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다), 그래서 손잡이도 없다 */}
       <Stack.Screen
         name="temporary-password"
         options={{
           presentation: "formSheet",
           sheetAllowedDetents: [1],
+          sheetGrabberVisible: false,
           headerShown: false,
           gestureEnabled: false,
         }}

@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
-  type LayoutChangeEvent,
+  Keyboard,
   type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SettingsView } from "../../../domain/settings.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { DislikedGroup } from "../settings/disliked-group";
@@ -27,6 +28,7 @@ import {
 } from "../settings/settings-requests";
 import { font, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import type { FieldErrorFocusRequest } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
@@ -59,8 +61,8 @@ export function OnboardingScreen() {
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const sectionY = useRef(new Map<string, number>());
 
   const loaded = settings.data;
   const baseline = loaded === undefined ? null : draftFromSettings(loaded);
@@ -131,15 +133,14 @@ export function OnboardingScreen() {
       );
     }
     if (Object.keys(nextErrors).length > 0) {
+      // 34.3: 먼저 키보드를 내린다. 맨 위 오류 칸으로 스크롤하고 VoiceOver 포커스를 옮기는 것은 그 오류 줄이 그려진 뒤
+      // (revealError). 칸에 커서를 다시 놓지 않는다 (키보드가 다시 올라와 문구를 가린다)
+      Keyboard.dismiss();
       setErrors(nextErrors);
       setFailure(INVALID);
       const first = FIELD_ORDER.find((field) => nextErrors[field]);
       if (first !== undefined) {
         setFocus((old) => ({ field: first, token: (old?.token ?? 0) + 1 }));
-        const y = sectionY.current.get(
-          first === "dislikedIngredients" ? "disliked" : "nutrition",
-        );
-        if (y !== undefined) scrollRef.current?.scrollTo({ y, animated: true });
       }
       haptic.error();
       return;
@@ -153,11 +154,33 @@ export function OnboardingScreen() {
     finishOnboarding();
   }
 
-  const layout = (key: string) => (event: LayoutChangeEvent) =>
-    sectionY.current.set(key, event.nativeEvent.layout.y);
+  /**
+   * 맨 위 오류 줄이 그려지면: 키보드가 다 내려간 뒤 그 줄의 아래 끝이 화면 아래 16 위에 오게 스크롤한다
+   * (줄 바로 위가 그 칸이라 칸과 문구가 함께 보인다. 위쪽이면 맨 위로). 그다음 VoiceOver 포커스를 그 줄로.
+   */
+  function revealError({ view, focus }: FieldErrorFocusRequest) {
+    afterKeyboardHidden(() => {
+      const scroll = scrollRef.current;
+      const content = scroll?.getInnerViewRef() ?? null;
+      if (scroll === null || content === null) {
+        focus();
+        return;
+      }
+      view.measureLayout(content, (_x, y, _width, height) => {
+        scroll.measure((_left, _top, _scrollWidth, scrollHeight) => {
+          const visible = scrollHeight - insets.bottom;
+          scroll.scrollTo({
+            y: Math.max(0, y + height + space.md - visible),
+            animated: true,
+          });
+          focus();
+        });
+      });
+    });
+  }
 
   return (
-    <AuthScroll testID="onboarding-screen" scrollRef={scrollRef}>
+    <AuthScroll testID="onboarding-screen" scrollRef={scrollRef} topBand>
       <View style={styles.head}>
         <Text
           accessibilityRole="header"
@@ -183,23 +206,21 @@ export function OnboardingScreen() {
         )
       ) : (
         <>
-          <View onLayout={layout("nutrition")}>
-            <NutritionGroup
-              draft={current}
-              errors={errors}
-              focus={focus}
-              onChange={change}
-            />
-          </View>
-          <View onLayout={layout("disliked")}>
-            <DislikedGroup
-              draft={current}
-              errors={errors}
-              focus={focus}
-              onChange={change}
-              footer={ONBOARDING_DISLIKED_FOOTER}
-            />
-          </View>
+          <NutritionGroup
+            draft={current}
+            errors={errors}
+            focus={focus}
+            onChange={change}
+            onErrorFocusRequest={revealError}
+          />
+          <DislikedGroup
+            draft={current}
+            errors={errors}
+            focus={focus}
+            onChange={change}
+            onErrorFocusRequest={revealError}
+            footer={ONBOARDING_DISLIKED_FOOTER}
+          />
           <View style={styles.save}>
             <PrimaryButton
               label="저장하고 시작"
@@ -239,3 +260,24 @@ const styles = StyleSheet.create({
   },
   note: { ...font.footnote, textAlign: "center" },
 });
+
+/** 키보드가 떠 있으면 다 내려간 뒤에, 아니면 바로 부른다. 내려간 소식이 오지 않아도 잠시 뒤에는 부른다 */
+function afterKeyboardHidden(run: () => void) {
+  if (!Keyboard.isVisible()) {
+    run();
+    return;
+  }
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    subscription.remove();
+    clearTimeout(timer);
+    run();
+  };
+  const subscription = Keyboard.addListener("keyboardDidHide", once);
+  const timer = setTimeout(once, KEYBOARD_HIDE_WAIT_MS);
+}
+
+/** 키보드가 내려가는 움직임(약 0.25초)보다 넉넉히 */
+const KEYBOARD_HIDE_WAIT_MS = 600;

@@ -1,0 +1,69 @@
+# 캡처 묶음 공통 단계: 경고창(제목 TITLE)의 단추 BUTTON을 누른다. 취소 오른쪽(나란히)의 단추다.
+# 경고창 뒤 화면의 같은 글자(신청 칸의 "거절" 등)도 계층에 잡힌다. 가장 큰 글자에서는 뒤 화면 단추가 쌓여 폭 전체가 되어
+# 그 글자의 가운데가 "제목 아래·취소 오른쪽"에 들어오고, 계층 순서상 경고창 단추보다 먼저 골라진다.
+# 그래서 맞는 것을 앞에서부터 하나씩 누르고, 경고창이 남아 있으면 다음 것을 누른다 (뒤 화면 글자를 누르면 경고창 본문이 눌려 아무 일도 없다).
+appId: com.jhs851.jipbap
+---
+- waitForAnimationToEnd
+- tapOn:
+    text: ${BUTTON}
+    below: ${TITLE}
+    rightOf: "취소"
+    index: 0
+    optional: true
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: ${TITLE}
+    commands:
+      - tapOn:
+          text: ${BUTTON}
+          below: ${TITLE}
+          rightOf: "취소"
+          index: 1
+          optional: true
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: ${TITLE}
+    commands:
+      - tapOn:
+          text: ${BUTTON}
+          below: ${TITLE}
+          rightOf: "취소"
+          index: 2
+          optional: true
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: ${TITLE}
+    commands:
+      - tapOn:
+          text: ${BUTTON}
+          below: ${TITLE}
+          above: "취소"
+          index: 0
+          optional: true
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: ${TITLE}
+    commands:
+      - tapOn:
+          text: ${BUTTON}
+          below: ${TITLE}
+          above: "취소"
+          index: 1
+          optional: true
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: ${TITLE}
+    commands:
+      - tapOn:
+          text: ${BUTTON}
+          below: ${TITLE}
+          above: "취소"
+          index: 2
+          optional: true
+      - waitForAnimationToEnd

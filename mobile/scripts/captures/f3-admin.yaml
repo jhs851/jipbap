@@ -33,28 +33,17 @@ name: 캡처 F3 관리자
     element: "민지 승인"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "민지 승인"
 - extendedWaitUntil:
     visible: "민지님을 승인할까요?"
     timeout: 10000
 - takeScreenshot: f3-06-approve-alert
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
-# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
-- tapOn:
-    text: "승인"
-    below: "민지님을 승인할까요\\?"
-    rightOf: "취소"
-    optional: true
-- waitForAnimationToEnd
-# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
 - runFlow:
-    when:
-      visible: "민지님을 승인할까요\\?"
-    commands:
-      - tapOn:
-          text: "승인"
-          below: "민지님을 승인할까요\\?"
-          above: "취소"
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "민지님을 승인할까요\\?"
+      BUTTON: "승인"
 - extendedWaitUntil:
     visible: "민지님을 승인했습니다."
     timeout: 20000
@@ -64,6 +53,7 @@ name: 캡처 F3 관리자
     element: "준호 거절"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "준호 거절"
 - extendedWaitUntil:
     visible: "준호님의 신청을 거절할까요?"
@@ -74,32 +64,26 @@ name: 캡처 F3 관리자
 - extendedWaitUntil:
     visible: "준호님의 신청을 거절할까요?"
     timeout: 10000
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
-# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
-- tapOn:
-    text: "거절"
-    below: "준호님의 신청을 거절할까요\\?"
-    rightOf: "취소"
-    optional: true
-- waitForAnimationToEnd
-# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
 - runFlow:
-    when:
-      visible: "준호님의 신청을 거절할까요\\?"
-    commands:
-      - tapOn:
-          text: "거절"
-          below: "준호님의 신청을 거절할까요\\?"
-          above: "취소"
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "준호님의 신청을 거절할까요\\?"
+      BUTTON: "거절"
+# 큰 글자에서는 거절한 칸 자리가 빠지며 목록이 사용자 묶음 쪽에 머물러, 신청 묶음의 빈 칸 문구가 화면 위쪽 밖에 있다
 - extendedWaitUntil:
-    visible: "기다리는 신청이 없습니다."
+    visible: "준호님의 신청을 거절하고 지웠습니다."
     timeout: 20000
+- scrollUntilVisible:
+    element: "기다리는 신청이 없습니다."
+    direction: UP
+    timeout: 60000
 - takeScreenshot: f3-06-empty
 # 32.4 사용자 목록: 나(심바 자리) 맨 위, 서연·민지
 - scrollUntilVisible:
     element: "민지 AI"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - takeScreenshot: f3-07-users
 - tapOn: "민지 AI"
 - extendedWaitUntil:
@@ -107,55 +91,106 @@ name: 캡처 F3 관리자
     timeout: 10000
 - takeScreenshot: f3-07-ai-on-alert
 - tapOn: "취소"
+# 사용자 목록 맨 아래 (꼬리말). 임시 비밀번호를 만들기 전이라 완료 알림 줄이 없는 상태다
+- scrollUntilVisible:
+    element: "이번 달은 한국 시간.*"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: f3-07-users-bottom
 # 임시 비밀번호: 경고창 → 만들기 → 시트(한 번만 보임)
 - scrollUntilVisible:
     element: "임시 비밀번호 만들기"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "임시 비밀번호 만들기"
 - extendedWaitUntil:
     visible: ".*님의 임시 비밀번호를 만들까요\\?"
     timeout: 10000
 - takeScreenshot: f3-07-password-alert
-# 경고창 단추: 제목 아래이면서 취소 오른쪽(나란히). 쌓였으면 취소 위.
-# 경고창 뒤 화면의 같은 글자 단추도 계층에 잡히므로 두 조건을 함께 건다
-- tapOn:
-    text: "만들기"
-    below: ".*님의 임시 비밀번호를 만들까요\\?"
-    rightOf: "취소"
-    optional: true
-- waitForAnimationToEnd
-# 큰 글자에서 단추가 위아래로 쌓였으면 (경고창이 아직 있으면) 취소 위의 단추
 - runFlow:
-    when:
-      visible: ".*님의 임시 비밀번호를 만들까요\\?"
-    commands:
-      - tapOn:
-          text: "만들기"
-          below: ".*님의 임시 비밀번호를 만들까요\\?"
-          above: "취소"
+    file: f3-alert-button.yaml
+    env:
+      TITLE: ".*님의 임시 비밀번호를 만들까요\\?"
+      BUTTON: "만들기"
 - extendedWaitUntil:
     visible:
       id: "temporary-password-sheet"
     timeout: 20000
 - takeScreenshot: f3-07-password-sheet
+# 복사 → "복사했습니다" 앞 checkmark (32.4)
+- scrollUntilVisible:
+    element: "복사"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "복사"
+- takeScreenshot: f3-07-password-copied
+# 내린 상태 (내용이 시트보다 길면 머리 아래 구분선, 33.2-1. 짧으면 스크롤하지 않아 -copied와 같다)
 - scrollUntilVisible:
     element: "닫기"
     direction: DOWN
+    timeout: 60000
+- takeScreenshot: f3-07-password-sheet-bottom
 - tapOn: "닫기"
-- extendedWaitUntil:
-    visible: "임시 비밀번호를 만들었습니다.*"
-    timeout: 10000
-- takeScreenshot: f3-07-password-done
+# 완료 알림 줄은 사용자 묶음 아래라 큰 글자에서는 화면 아래쪽 밖일 수 있다
 - scrollUntilVisible:
-    element: "이번 달은 한국 시간.*"
+    element: "임시 비밀번호를 만들었습니다.*"
     direction: DOWN
-- takeScreenshot: f3-07-users-bottom
-# 34.2 내 계정 (관리자)
+    timeout: 60000
+- takeScreenshot: f3-07-password-done
+# 35.2 확장 연결
 - tapOn: "설정"
-- extendedWaitUntil:
-    visible: "내 계정.*"
-    timeout: 10000
+# 큰 글자에서는 설정 맨 아래 가까이라 멀다. 빠르게 쓸면 멈출 때 글자 칸이 눌려 키보드가 올라온 적이 있어 기본 속도로 오래 쓴다
+- scrollUntilVisible:
+    element:
+      id: "settings-extension-row"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- waitForAnimationToEnd
+# 그래도 쓸다가 글자 칸이 눌려 키보드가 올라왔으면 내리고 그 칸을 다시 가운데로
+- runFlow:
+    when:
+      visible: "완료"
+    commands:
+      - hideKeyboard
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element:
+            id: "settings-extension-row"
+          direction: DOWN
+          centerElement: true
+          timeout: 60000
+- takeScreenshot: f3-10-settings-extension-group
+- tapOn:
+    id: "settings-extension-row"
+# 큰 글자에서는 설명이 길어 코드 상자가 첫 화면 아래다. 상자 이름은 "연결 코드, …, 9분 59초 남음"
+- scrollUntilVisible:
+    element: ".*남음"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: f3-10-pairing-code
+- scrollUntilVisible:
+    element: "복사"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "복사"
+- takeScreenshot: f3-10-pairing-copied
+- scrollUntilVisible:
+    element: "새 코드를 받으면.*"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: f3-10-pairing-bottom
+# 34.2 내 계정 (관리자). 맨 끝에 둔다: 가장 큰 글자에서 비밀번호 확인 경고창의 취소가 눌리지 않는 일이 있어(키보드가 같이 떠 있음),
+# 그 뒤 단계가 막히지 않게 한다
+- tapOn: "설정"
+# 설정은 확장 연결 칸(맨 아래 가까이)까지 내려가 있다
+- scrollUntilVisible:
+    element:
+      id: "settings-account-row"
+    direction: UP
+    timeout: 240000
 - tapOn:
     id: "settings-account-row"
 - extendedWaitUntil:
@@ -168,6 +203,7 @@ name: 캡처 F3 관리자
       id: "account-delete"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - takeScreenshot: f3-05-account-admin-bottom
 - tapOn:
     id: "account-delete"
@@ -182,23 +218,10 @@ name: 캡처 F3 관리자
     timeout: 10000
 - takeScreenshot: f3-05-delete-password-keyboard
 - tapOn: "취소"
-# 35.2 확장 연결
-- tapOn: "설정"
-- scrollUntilVisible:
-    element:
-      id: "settings-extension-row"
-    direction: DOWN
-    centerElement: true
-- takeScreenshot: f3-10-settings-extension-group
-- tapOn:
-    id: "settings-extension-row"
-- extendedWaitUntil:
-    visible: "곧 끝남.*|.*남음"
-    timeout: 20000
-- takeScreenshot: f3-10-pairing-code
-- tapOn: "복사"
-- takeScreenshot: f3-10-pairing-copied
-- scrollUntilVisible:
-    element: "새 코드를 받으면.*"
-    direction: DOWN
-- takeScreenshot: f3-10-pairing-bottom
+# 경고창이 남았으면 한 번 더 (가장 큰 글자에서는 두 번 눌러도 남은 적이 있다. 흐름의 마지막 단계라 캡처에는 영향이 없다)
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "비밀번호 확인"
+    commands:
+      - tapOn: "취소"

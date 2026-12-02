@@ -1,11 +1,18 @@
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
 import { font, haptic, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { nativeAvailability } from "../ui/native-availability";
 import { PrimaryButton } from "../ui/primary-button";
 import { SecondaryButton } from "../ui/secondary-button";
+import { SheetHeader } from "../ui/sheet-header";
 import {
   COPIED,
   COPY,
@@ -19,13 +26,16 @@ import {
 } from "./temporary-password-store";
 
 /**
- * 임시 비밀번호 시트 (design-v3 32.4 3번): 크게 한 단계, 닫기 단추 없음, 쓸어 닫기 막음(화면 설정).
+ * 임시 비밀번호 시트 (design-v3 32.4 3번): 크게 한 단계, 닫기 단추 없음, 쓸어 닫기 막음·손잡이 없음(화면 설정).
+ * 머리는 33.2-1 (스크롤 밖 고정, 스크롤했을 때만 구분선). 비밀번호 상자 바탕은 시트 안 상자 규칙(밝은 canvas, 어두운 surfaceMuted).
  * 비밀번호는 메모리에만 있고 **닫기**를 누르면 버린다. 복사는 붙여 넣기 판(그 네이티브가 든 빌드에서만 단추가 보인다).
  */
 export function TemporaryPasswordSheet() {
   const colors = useColors();
+  const dark = useColorScheme() === "dark";
   const [issued] = useState(readIssuedPassword);
   const [copied, setCopied] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   function close() {
     closeIssuedPassword();
@@ -42,23 +52,32 @@ export function TemporaryPasswordSheet() {
   }
 
   return (
-    <View
-      testID="temporary-password-sheet"
-      style={[styles.sheet, { backgroundColor: colors.surface }]}
-    >
-      <Text
-        accessibilityRole="header"
-        style={[styles.header, { color: colors.ink }]}
+    <>
+      <Stack.Screen
+        options={{ contentStyle: { backgroundColor: colors.surface } }}
+      />
+      <SheetHeader title={TEMPORARY_PASSWORD_SHEET_TITLE} scrolled={scrolled} />
+      <ScrollView
+        testID="temporary-password-sheet"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollEventThrottle={16}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
       >
-        {TEMPORARY_PASSWORD_SHEET_TITLE}
-      </Text>
-      <ScrollView contentContainerStyle={styles.content}>
         {issued !== null && (
           <>
             <Text style={[styles.body, { color: colors.ink }]}>
               {temporaryPasswordBody(issued.name, issued.until)}
             </Text>
-            <View style={[styles.box, { backgroundColor: colors.canvas }]}>
+            <View
+              style={[
+                styles.box,
+                {
+                  backgroundColor: dark ? colors.surfaceMuted : colors.canvas,
+                },
+              ]}
+            >
               <Text
                 selectable
                 accessibilityLabel={[...issued.password].join(" ")}
@@ -70,7 +89,8 @@ export function TemporaryPasswordSheet() {
             {nativeAvailability.clipboard && (
               <View style={styles.copy}>
                 <SecondaryButton
-                  label={copied ? `✓ ${COPIED}` : COPY}
+                  label={copied ? COPIED : COPY}
+                  icon={copied ? "checkmark" : undefined}
                   onPress={() => void copy()}
                 />
               </View>
@@ -84,19 +104,13 @@ export function TemporaryPasswordSheet() {
           <PrimaryButton label="닫기" onPress={close} />
         </View>
       </ScrollView>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
-  header: {
-    ...font.headline,
-    textAlign: "center",
-    paddingTop: space.md,
-    paddingHorizontal: space.md,
-  },
-  content: { padding: space.md, paddingTop: space.lg },
+  scroll: { flex: 1 },
+  content: { padding: space.md },
   body: { ...font.body },
   box: {
     marginTop: space.lg,

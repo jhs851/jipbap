@@ -32,14 +32,46 @@ name: 캡처 F3 새 사용자
       id: "onboarding-screen"
     timeout: 20000
 - takeScreenshot: f3-09-onboarding-top
+# 찍는 순서: top → bottom(입력 전 보통 상태의 맨 아래) → keyboard(칼로리) → disliked-keyboard(여러 줄 칸 커서)
+# → invalid(거절: 키보드가 내려가고 칼로리 칸과 문구가 보임) → invalid-bottom(거절 뒤 맨 아래 알림 줄) → reopened(앱을 닫았다 연 뒤)
+# 맨 아래 꼬리 글까지 (건너뛰기만 보이면 꼬리 글이 화면 밖에 남는다)
+- scrollUntilVisible:
+    element: "건너뛰면 지금 보이는 값.*"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
+- takeScreenshot: f3-09-onboarding-bottom
 # 키보드를 연 상태 (단위를 눌러 칸 끝에서 시작한다)
 - scrollUntilVisible:
     element: "kcal"
-    direction: DOWN
+    direction: UP
     centerElement: true
+    timeout: 60000
 - tapOn: "kcal"
 - takeScreenshot: f3-09-onboarding-keyboard
-# 범위 밖 → v2 설정과 같은 문구, 넘어가지 않음
+- tapOn: "완료"
+# 싫어하는 재료 여러 줄 칸에 커서 (34.3, v2 13.6)
+- scrollUntilVisible:
+    element:
+      id: "settings-disliked"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: "settings-disliked"
+- takeScreenshot: f3-09-onboarding-disliked-keyboard
+# 여러 줄 칸의 완료 막대(InputAccessoryView)는 칸 자리에도 보이지 않는 같은 글자 뷰를 남긴다. 키보드 위의 것(칸 아래)을 누른다
+- tapOn:
+    text: "완료"
+    below:
+      id: "settings-disliked"
+# 범위 밖 → v2 설정과 같은 문구, 넘어가지 않음. 키보드를 내리고 칼로리 칸으로 스크롤한다 (34.3 동작 표)
+- scrollUntilVisible:
+    element: "kcal"
+    direction: UP
+    centerElement: true
+    timeout: 60000
+- tapOn: "kcal"
 - eraseText: 6
 - inputText: "999"
 - tapOn: "완료"
@@ -47,16 +79,21 @@ name: 캡처 F3 새 사용자
     element: "저장하고 시작"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "저장하고 시작"
 - extendedWaitUntil:
     visible: "칼로리는 1,000~5,000 kcal 사이로 입력해 주세요."
     timeout: 20000
+- waitForAnimationToEnd
 - takeScreenshot: f3-09-onboarding-invalid
+# 맨 아래 꼬리 글까지 (건너뛰기만 보이면 꼬리 글이 화면 밖에 남는다)
 - scrollUntilVisible:
-    element: "건너뛰기"
+    element: "건너뛰면 지금 보이는 값.*"
     direction: DOWN
-- takeScreenshot: f3-09-onboarding-bottom
-# 앱을 닫았다 다시 열면 온보딩이 다시 나온다 (마치지 않았으므로, 34.3)
+    speed: 100
+    timeout: 60000
+- takeScreenshot: f3-09-onboarding-invalid-bottom
+# 앱을 닫았다 다시 열면 온보딩이 다시 나온다 (마치지 않았으므로, 34.3). 입력은 남지 않고 서버 값으로 다시 시작한다
 - stopApp
 - launchApp
 - extendedWaitUntil:
@@ -67,6 +104,8 @@ name: 캡처 F3 새 사용자
 - scrollUntilVisible:
     element: "건너뛰기"
     direction: DOWN
+    speed: 100
+    timeout: 60000
 - tapOn: "건너뛰기"
 - extendedWaitUntil:
     visible: "식단"
@@ -94,12 +133,15 @@ name: 캡처 F3 새 사용자
       id: "settings-ai"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - takeScreenshot: f3-08-settings-ai-disabled
 # 34.2 내 계정 (일반 계정)
 - scrollUntilVisible:
     element:
       id: "settings-account-row"
     direction: UP
+    speed: 100
+    timeout: 120000
 - tapOn:
     id: "settings-account-row"
 - extendedWaitUntil:
@@ -112,6 +154,7 @@ name: 캡처 F3 새 사용자
       id: "account-delete"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "account-delete"
 - extendedWaitUntil:
@@ -145,6 +188,8 @@ name: 캡처 F3 새 사용자
 - scrollUntilVisible:
     element: "동의하지 않음"
     direction: DOWN
+    timeout: 60000
+- waitForAnimationToEnd
 - takeScreenshot: f3-08-consent-bottom
 - tapOn: "동의하지 않음"
 - tapOn: "설정"
@@ -157,4 +202,5 @@ name: 캡처 F3 새 사용자
       id: "settings-ai"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - takeScreenshot: f3-08-settings-ai-required

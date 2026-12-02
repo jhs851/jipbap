@@ -1,4 +1,7 @@
-import { FormFieldError } from "../ui/form-field-error";
+import {
+  type FieldErrorFocusRequest,
+  FormFieldError,
+} from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
 import { TextInputRow } from "../ui/text-input-row";
 import type {
@@ -14,6 +17,8 @@ type DislikedGroupProps = {
   /** 맨 위 오류 칸과 저장 횟수 (그 칸의 오류 줄로 VoiceOver 포커스, 5.3) */
   focus: { field: SettingsErrorField; token: number } | null;
   onChange: (patch: Partial<SettingsDraft>) => void;
+  /** 맨 위 오류 줄의 포커스를 부르는 쪽이 옮길 때 (온보딩, design-v3 34.3). 없으면 오류 줄이 바로 포커스를 받는다 */
+  onErrorFocusRequest?: (request: FieldErrorFocusRequest) => void;
   /** 꼬리말. 기본은 설정의 문장 (온보딩은 다른 문장, design-v3 34.3) */
   footer?: string;
 };
@@ -27,6 +32,7 @@ export function DislikedGroup({
   errors,
   focus,
   onChange,
+  onErrorFocusRequest,
   footer = DISLIKED_FOOTER,
 }: DislikedGroupProps) {
   const code = errors.dislikedIngredients;
@@ -49,6 +55,7 @@ export function DislikedGroup({
           focusToken={
             focus?.field === "dislikedIngredients" ? focus.token : undefined
           }
+          onFocusRequest={onErrorFocusRequest}
         />
       )}
     </FormGroup>

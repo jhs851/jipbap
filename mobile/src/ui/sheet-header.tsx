@@ -1,0 +1,55 @@
+import { StyleSheet, Text, View } from "react-native";
+import { font, size, space } from "../theme/tokens";
+import { useColors } from "../theme/use-colors";
+
+type SheetHeaderProps = {
+  title: string;
+  /** 시트 스크롤이 맨 위(0)가 아니면 머리 아래 끝에 `line` 구분선 (33.2-1). 바로 나타나고 사라진다 */
+  scrolled: boolean;
+};
+
+/**
+ * 앱이 그리는 시트 머리 (design-v3 33.2-1, 동의 시트·임시 비밀번호 시트 공통): 스크롤 밖 고정 영역,
+ * 바탕 `surface` 불투명, 위 안쪽 8 + 제목 줄 최소 44, 제목 `headline` 가운데(좌우 16, 줄을 바꾼다), 블러·그림자 없음.
+ *
+ * 시트 안 직접 자식으로 [이 머리, 스크롤] 둘만 둔다 (`collapsable={false}`로 납작해지지 않게).
+ * 둘을 View로 감싸면 react-native-screens의 시트 스크롤 보정이 스크롤을 시트 맨 위로 늘려
+ * 내용이 머리와 겹쳤다 (2026-12-02 F3 캡처, assistant-sheet.tsx의 주석과 같은 원인).
+ */
+export function SheetHeader({ title, scrolled }: SheetHeaderProps) {
+  const colors = useColors();
+  return (
+    <View
+      collapsable={false}
+      style={[
+        styles.header,
+        {
+          backgroundColor: colors.surface,
+          borderBottomColor: scrolled ? colors.line : colors.surface,
+        },
+      ]}
+    >
+      <View style={styles.titleRow}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: colors.ink }]}
+        >
+          {title}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingTop: space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  titleRow: {
+    minHeight: size.hit,
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+  },
+  title: { ...font.headline, textAlign: "center" },
+});
