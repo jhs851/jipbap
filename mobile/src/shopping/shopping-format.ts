@@ -58,14 +58,23 @@ export function neededLineOf(
   return `필요 ${formatAmount(neededAmount, unit)} → ${formatPurchase(purchase, unit)} 구매`;
 }
 
-/** 합산 내역 한 줄: `월 저녁 · 돼지 목살 구이 + 밥 · 200 g`. 분량이 없으면 끝의 분량을 뺀다 */
+/** 합산 내역 한 줄: `월 저녁 · 돼지 목살 구이 + 밥 · 200 g`. 두 끼 레시피면 `… + 밥 · 두 끼 · 260 g`. 분량이 없으면 끝의 분량을 뺀다 */
 export function formatUsage(
   usage: ShoppingUsage,
   unit: IngredientUnit | null,
 ): string {
-  const meal = `${WEEKDAY_SHORT[usage.weekday]} ${SLOT_LABELS[usage.slot]} · ${usage.recipeName}`;
+  // 두 끼 레시피(처음 끼니)의 줄은 메뉴 이름 뒤 `두 끼` (design-v3 38.7)
+  const meal = `${WEEKDAY_SHORT[usage.weekday]} ${SLOT_LABELS[usage.slot]} · ${usage.recipeName}${usage.twoMeals === true ? " · 두 끼" : ""}`;
   if (usage.amount === null || unit === null) return meal;
   return `${meal} · ${formatAmount(usage.amount, unit)}`;
+}
+
+/**
+ * 저장한 상품 버튼의 VoiceOver 힌트 뒷부분 (v2 3.10: 버튼 아래 글자 줄과 같은 뜻).
+ * 담을 수가 있으면 `1개 담으면 됩니다`, 없으면(재고 확인 품목 등) `수량은 직접 정합니다`.
+ */
+export function savedProductHintOf(item: ShoppingItemView): string {
+  return savedProductFillOf(item) ?? "수량은 직접 정합니다";
 }
 
 /** 저장한 상품에 담을 수: `1개 담으면 됩니다`. 재고 확인 품목처럼 서버가 수를 주지 않으면 null (22.3, B2-34) */
@@ -81,6 +90,10 @@ export function savedProductFillOf(item: ShoppingItemView): string | null {
 export function savedProductLineOf(item: ShoppingItemView): string {
   const unitAmount = item.coupangProduct?.unitAmount ?? null;
   const fill = savedProductFillOf(item);
+  // 분량 없는 살 것: 1개의 양이 없으므로 `저장한 상품 · 1개 담으면 됩니다` (design-v3 40.4, v2 3.10)
+  if (item.kind === "no_amount" && fill !== null) {
+    return `저장한 상품 · ${fill}`;
+  }
   if (item.kind !== "quantity" || unitAmount === null || fill === null) {
     return "저장한 상품 · 수량은 직접";
   }

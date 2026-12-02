@@ -18,11 +18,41 @@ describe("ml 표기 (design-v3 41.4)", () => {
           weekday: "wed",
           slot: "lunch",
           recipeName: "제육볶음 + 밥",
+          twoMeals: false,
           amount: 15,
         },
         "ml",
       ),
     ).toBe("수 점심 · 제육볶음 + 밥 · 15 ml");
+  });
+
+  it("두 끼 레시피의 줄에는 메뉴 이름 뒤 · 두 끼 (design-v3 38.7)", () => {
+    expect(
+      formatUsage(
+        {
+          date: "2026-12-09",
+          weekday: "wed",
+          slot: "lunch",
+          recipeName: "두부 김치찌개 + 밥",
+          twoMeals: true,
+          amount: 260,
+        },
+        "g",
+      ),
+    ).toBe("수 점심 · 두부 김치찌개 + 밥 · 두 끼 · 260 g");
+    expect(
+      formatUsage(
+        {
+          date: "2026-12-09",
+          weekday: "wed",
+          slot: "lunch",
+          recipeName: "두부 김치찌개 + 밥",
+          twoMeals: true,
+          amount: null,
+        },
+        null,
+      ),
+    ).toBe("수 점심 · 두부 김치찌개 + 밥 · 두 끼");
   });
 
   it("영양 기준은 100 ml (41.3)", () => {

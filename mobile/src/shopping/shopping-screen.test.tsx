@@ -564,12 +564,13 @@ describe("F2-44 저장한 쿠팡 상품 열기 (design-v2 22.3)", () => {
     expect(
       row.getByRole("button", { name: "목살 검색으로 찾기" }),
     ).toBeOnTheScreen();
-    // 재고 확인 품목은 수량을 직접
+    // 재고 확인 품목은 수량을 직접. 힌트도 같은 뜻 (v2 3.10)
+    const powder = within(screen.getByTestId("shopping-item-4"));
+    expect(powder.getByText("저장한 상품 · 수량은 직접")).toBeOnTheScreen();
     expect(
-      within(screen.getByTestId("shopping-item-4")).getByText(
-        "저장한 상품 · 수량은 직접",
-      ),
-    ).toBeOnTheScreen();
+      powder.getByRole("button", { name: /저장한 상품 열기$/ }).props
+        .accessibilityHint,
+    ).toBe("쿠팡 앱이나 Safari에서 열립니다. 수량은 직접 정합니다");
     // 저장하지 않은 품목은 그대로 (검색으로 찾기 버튼도 없다)
     const tofu = within(screen.getByTestId("shopping-item-2"));
     expect(

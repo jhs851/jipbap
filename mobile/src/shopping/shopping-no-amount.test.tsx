@@ -1,4 +1,9 @@
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import {
+  fireEvent,
+  renderRouter,
+  screen,
+  within,
+} from "expo-router/testing-library";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import {
   createFakeServer,
@@ -89,6 +94,7 @@ function withMatsul(extra: Partial<ShoppingItemView> = {}) {
         weekday: "wed",
         slot: "lunch",
         recipeName: "제육볶음 + 밥",
+        twoMeals: false,
         amount: null,
       },
     ],
@@ -137,5 +143,23 @@ describe("F3-24 분량 없는 살 것 줄 (design-v3 40.4)", () => {
     expect(screen.getByTestId("at-home-40")).toHaveTextContent(
       /맛술분량 없음$/,
     );
+  });
+
+  it("상품을 저장했으면 버튼 아래 줄과 힌트가 저장한 상품 · 1개 담으면 됩니다 (40.4, v2 3.10)", async () => {
+    useServer("2026-12-02");
+    server.shopping["2026-11-30"] = withMatsul({
+      coupangProduct: {
+        url: "https://www.coupang.com/vp/products/1",
+        unitAmount: null,
+        fillQuantity: 1,
+      },
+    } as Partial<ShoppingItemView>);
+    await openShopping();
+    const row = within(screen.getByTestId("shopping-item-40"));
+    expect(row.getByText("저장한 상품 · 1개 담으면 됩니다")).toBeOnTheScreen();
+    expect(
+      row.getByRole("button", { name: "맛술 쿠팡에서 저장한 상품 열기" }).props
+        .accessibilityHint,
+    ).toBe("쿠팡 앱이나 Safari에서 열립니다. 1개 담으면 됩니다");
   });
 });

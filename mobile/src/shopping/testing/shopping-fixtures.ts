@@ -30,6 +30,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
                 weekday: "mon",
                 slot: "lunch",
                 recipeName: "제육볶음 + 밥",
+                twoMeals: false,
                 amount: 180,
               },
               {
@@ -37,6 +38,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
                 weekday: "mon",
                 slot: "dinner",
                 recipeName: "돼지 목살 구이 + 밥",
+                twoMeals: false,
                 amount: 330,
               },
             ],
@@ -58,6 +60,7 @@ export function exampleShoppingList(): NonNullable<ShoppingListView["list"]> {
                 weekday: "wed",
                 slot: "lunch",
                 recipeName: "두부 김치찌개 + 밥",
+                twoMeals: false,
                 amount: 1.5,
               },
             ],

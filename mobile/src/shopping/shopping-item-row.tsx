@@ -24,7 +24,7 @@ import {
   formatUsage,
   NO_AMOUNT_LINE,
   neededLineOf,
-  savedProductFillOf,
+  savedProductHintOf,
   savedProductLineOf,
 } from "./shopping-format";
 import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
@@ -180,7 +180,7 @@ export function ShoppingItemRow({
           itemName={item.name}
           opened={opened}
           saved={saved}
-          savedHint={savedProductFillOf(item) ?? undefined}
+          savedHint={savedProductHintOf(item)}
           onPress={onOpenCoupang}
         />
       </View>
