@@ -61,7 +61,9 @@ export const RecipeDraftModelOutput = z
           unit: z
             .enum(INGREDIENT_UNITS)
             .nullable()
-            .describe("분량의 단위. 양념처럼 분량이 없으면 null"),
+            .describe(
+              "분량의 단위. 새 재료의 액체는 ml(1큰술 15 ml, 1작은술 5 ml, 1컵 200 ml), 가루·장은 g. 양념처럼 분량이 없으면 null",
+            ),
           category: z.enum(INGREDIENT_CATEGORIES),
           coupangQuery: z.string().describe("쿠팡에서 찾을 검색어"),
           nutrition: z
@@ -73,7 +75,7 @@ export const RecipeDraftModelOutput = z
             })
             .nullable()
             .describe(
-              "기존 재료 목록에 없는 새 재료만: g 단위면 100 g당, 그 밖은 1단위당 추정 영양. 기존 재료면 null",
+              "기존 재료 목록에 없는 새 재료만: g 단위면 100 g당, ml면 100 ml당, 그 밖은 1단위당 추정 영양. 기존 재료면 null",
             ),
         })
         .strict(),
