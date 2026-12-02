@@ -20,13 +20,16 @@ import {
   type ApplyRejection,
   type AssistantAction,
   basisPartOf,
-  isSettingsAction,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { lockPlanWrites } from "../week-store.ts";
-import { runAssistantAction } from "./actions.ts";
-import { loadSettingsState } from "./settings-actions.ts";
+import {
+  isStateAction,
+  isWeekAction,
+  loadStateOf,
+  runAssistantAction,
+} from "./actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 한 번에 적용할 수 있는 줄 수. 한 문장의 목록은 몇 줄이다 (be 판단). */
@@ -122,6 +125,23 @@ const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
       type: z.literal("set_recipe_active"),
       recipeId: Id,
       isActive: z.boolean(),
+    })
+    .strict(),
+  // 묶음 가 (B3-33): 휴지통 숨기기, 남은 끼니 넣기
+  z
+    .object({
+      type: z.literal("set_recipe_hidden"),
+      recipeId: Id,
+      hidden: z.literal(true),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("place_leftover"),
+      date: DateText,
+      slot: Slot,
+      targetDate: DateText,
+      targetSlot: Slot,
     })
     .strict(),
   z
@@ -247,9 +267,10 @@ export async function applyAssistantActions(
       for (const [index, line] of lines.entries()) {
         const { action, basis } = line;
         const stateOf = async () => {
-          if (isSettingsAction(action)) {
-            return JSON.stringify(await loadSettingsState(tx, userId, action));
+          if (isStateAction(action)) {
+            return JSON.stringify(await loadStateOf(tx, userId, action));
           }
+          if (!isWeekAction(action)) throw new Error("식단 줄이어야 한다");
           const weekStart = weekStartOfAction(action);
           if (weekStart === null) throw new Error("주가 없는 식단 줄");
           return basisPartOf(

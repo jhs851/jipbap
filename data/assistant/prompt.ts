@@ -18,6 +18,8 @@ import {
 } from "../../domain/date.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
+import type { LeftoverView } from "../../domain/week-plan-view.ts";
+import { getRecipeTrashView } from "../recipe-trash.ts";
 import { getRecipeListView } from "../recipes.ts";
 import { getSettingsView } from "../settings.ts";
 import { getShoppingListViewForApp } from "../shopping-list.ts";
@@ -55,6 +57,12 @@ export const ASSISTANT_SYSTEM = [
   "- 끼니 뒤 평가 요청 알림의 시각·켜고 끄기는 propose_update_rating_reminders다. 시각은 24시간제로 바꿔 넣고(점심 1시 = 13:00, 저녁 5시 반 = 17:30), 범위를 맞추려고 고치지 않는다(서버가 본다).",
   "- 레시피의 이름·칼로리·단백질·탄수·지방·주 단백질 바꾸기는 propose_update_recipe, 빼기(쓰지 않기)·다시 쓰기는 propose_set_recipe_active다. 레시피는 사용자가 말한 이름을 recipeName에 그대로 넣는다(서버가 찾는다). 슬롯을 바꾸라는 말은 newSlot에 넣는다.",
   "- 레시피의 만드는 법(조리 순서·메모)을 바꾸라는 말은 도구가 없다. report_unhandled(reason out_of_scope, screen recipes)로 알린다(긴 글은 레시피 화면에서 고친다).",
+  "",
+  "휴지통과 남은 끼니 (묶음 가, 도구가 있을 때만)",
+  "- 레시피를 지워 달라·삭제해 달라는 말은 propose_hide_recipe다(휴지통으로 숨긴다. 휴지통에서 되살릴 수 있다). 레시피는 이름을 recipeName에 그대로 넣는다.",
+  "- 휴지통에서 완전히 지우기, 휴지통에서 되살리기는 도구가 없다. report_unhandled(reason out_of_scope, screen recipes)로 알린다(앱의 레시피 화면 아래 휴지통에서 한다).",
+  "- 문맥의 '휴지통' 레시피는 새로 넣을 수 없다(교체에 쓰지 않는다). 휴지통 메뉴로 바꾸라는 말은 report_unhandled(reason out_of_scope, screen recipes, quote에 메뉴 이름)로 알린다.",
+  "- 두 끼 레시피의 남은 한 끼를 어느 끼니에 먹겠다는 말(김치찌개 남은 거 목요일 저녁에 먹을게)은 propose_place_leftover다. date·slot은 그 메뉴가 '두 끼, 처음 끼니'로 든 칸, targetDate·targetSlot은 먹을 칸이다. 넣을 수 있는지(같은 주, 처음 끼니 뒤의 점심·저녁)는 서버가 본다. 같은 메뉴의 처음 끼니가 없으면 부르지 말고 report_unhandled(reason not_understood, quote에 메뉴 이름)로 알린다.",
   "",
   "묻는 말에 답하기",
   "- 식단·장보기·레시피·평가·기억해 둔 일정·설정을 묻는 말은 먼저 읽기 도구(read_*)로 그 값을 읽고, answer_question으로 답한다. 문맥의 식단만 보고 답하지 않는다.",
@@ -109,6 +117,25 @@ export type AssistantContextInput = {
   selectedDay: string | null;
 };
 
+/** 레시피의 쓰일 끼니 글자 (design-v3 37.0). */
+function mealsText(meals: readonly Slot[]): string {
+  if (meals.includes("lunch") && meals.includes("dinner")) return "점심·저녁";
+  if (meals.includes("lunch")) return "점심만";
+  if (meals.includes("dinner")) return "저녁만";
+  return "간식";
+}
+
+/** 두 끼 레시피의 처음 끼니·남은 끼니 칸 표시 (B3-26). */
+function leftoverNote(leftover: LeftoverView | null): string {
+  if (leftover === null) return "";
+  if (leftover.role === "leftover") {
+    return ` (남은 끼니 칸: ${leftover.of.date} ${SLOT_NAMES[leftover.of.slot]}에 만든 것)`;
+  }
+  return leftover.at === null
+    ? " (두 끼, 처음 끼니: 남은 한 끼 아직 넣지 않음)"
+    : ` (두 끼, 처음 끼니: 남은 한 끼 → ${leftover.at.date} ${SLOT_NAMES[leftover.at.slot]})`;
+}
+
 function reminderText(reminder: { enabled: boolean; time: string }): string {
   return `${reminder.time} ${reminder.enabled ? "켜짐" : "꺼짐"}`;
 }
@@ -157,7 +184,7 @@ export async function buildAssistantContext(
         const lock =
           meal.locked === null ? "" : ` [바꿀 수 없음: ${meal.locked}]`;
         lines.push(
-          `- ${where}: #${meal.recipe.id} ${meal.recipe.name}${lock}` +
+          `- ${where}: #${meal.recipe.id} ${meal.recipe.name}${lock}${leftoverNote(meal.leftover ?? null)}${meal.recipe.inTrash ? " (휴지통)" : ""}` +
             (candidates === "" ? "" : ` (교체 후보: ${candidates})`),
         );
       }
@@ -179,16 +206,23 @@ export async function buildAssistantContext(
     lines.push("", "보고 있는 주의 장보기 품목: 없음 (확정된 식단이 없다)");
   }
 
-  lines.push("", "레시피 (비활성은 표시):");
-  for (const group of recipeList.groups) {
-    const names = group.recipes
+  // 끼니 여러 개(B3-23): 레시피마다 쓰일 끼니를 붙인다. 같은 레시피를 두 번 적지 않는다 (새 묶음 sections)
+  lines.push("", "레시피 (끼니, 두 끼·비활성은 표시):");
+  for (const section of recipeList.sections ?? []) {
+    const names = section.recipes
       .map(
         (recipe) =>
-          `#${recipe.id} ${recipe.name}${recipe.isActive ? "" : " (비활성)"}`,
+          `#${recipe.id} ${recipe.name} (${mealsText(recipe.meals ?? [recipe.slot])}${recipe.twoMeals ? ", 두 끼" : ""}${recipe.isActive ? "" : ", 비활성"})`,
       )
       .join(", ");
-    lines.push(`- ${SLOT_NAMES[group.slot]}: ${names}`);
+    lines.push(
+      `- ${section.section === "snack" ? "간식" : "점심·저녁"}: ${names}`,
+    );
   }
+  const trash = await getRecipeTrashView(userId, db);
+  lines.push(
+    `휴지통 (새로 넣을 수 없음): ${trash.recipes.length === 0 ? "없음" : trash.recipes.map((recipe) => recipe.name).join(", ")}`,
+  );
 
   // 설정·재료 (B2-29: 지금 값을 바탕으로 바뀐 값을 정한다)
   const settings = await getSettingsView(userId, db);

@@ -684,7 +684,8 @@ describe("B2-19 12번 (Q44): AI에게 주는 문맥의 날짜표", () => {
     expect(context).toContain("보고 있는 주의 식단 (초안):");
     expect(context).toMatch(/2026-12-09\(수\) 저녁: #\d+ 대구 구이 \+ 밥/);
     expect(context).toContain("교체 후보:");
-    expect(context).toMatch(/- 점심: #\d+ 소고기 등심 \+ 밥/);
+    // B3-23: 레시피는 점심·저녁 묶음 하나에 쓰일 끼니를 붙여 적는다
+    expect(context).toMatch(/- 점심·저녁: .*#\d+ 소고기 등심 \+ 밥 \(점심만\)/);
     expect(context.endsWith("문장: 수요일 저녁 회식")).toBe(true);
     // 지시문과 도구는 요청마다 같다 (캐시)
     expect(model.requests[0]?.tools.map((tool) => tool.name)).toContain(

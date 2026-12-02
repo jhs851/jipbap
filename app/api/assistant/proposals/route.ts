@@ -30,7 +30,11 @@ function readInput(body: Record<string, unknown>) {
   }
   if (!isWeekStart(viewedWeek)) return null;
   if (selectedDay !== null && !isDateString(selectedDay)) return null;
-  return { text: trimmed, viewedWeek, selectedDay };
+  // 앱이 그릴 줄 아는 기능 (B3-33, 선택). 글자 배열이 아니면 없는 것으로 본다
+  const features = Array.isArray(body.features)
+    ? body.features.filter((item): item is string => typeof item === "string")
+    : [];
+  return { text: trimmed, viewedWeek, selectedDay, features };
 }
 
 export function POST(request: Request): Promise<Response> {

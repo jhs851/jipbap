@@ -87,6 +87,11 @@ export type CreateAssistantProposalInput = {
   text: string;
   viewedWeek: string;
   selectedDay: string | null;
+  /**
+   * 앱이 그릴 줄 아는 기능 (v3 B3-33, 요청 본문 features). BUNDLE_GA_CHAT_FEATURE가 있으면 휴지통 숨기기·남은 끼니 넣기 도구를 준다.
+   * 없으면(옛 앱 빌드와 지금 앱) 전과 같다.
+   */
+  features?: readonly string[];
 };
 
 export type CreateAssistantProposalDeps = {
@@ -278,6 +283,12 @@ function targetKey(request: AssistantActionRequest): string {
     case "update_rating_reminders":
     case "save_rating_reminders":
       return "rating_reminders";
+    case "place_leftover":
+      return `leftover ${request.date} ${request.slot}`;
+    case "hide_recipe_by_name":
+      return `hide ${request.recipeName} ${request.slot}`;
+    case "set_recipe_hidden":
+      return `hide #${request.recipeId}`;
   }
 }
 
@@ -333,9 +344,11 @@ function noteFor(
     case "release_meal_out":
     case "remember_meal_out":
     case "rate_meal":
+    case "place_leftover":
       return note(reason, { date: request.date, slot: request.slot });
     case "update_recipe_by_name":
     case "set_recipe_active_by_name":
+    case "hide_recipe_by_name":
       return note(reason, {
         quote: request.recipeName,
         candidates,
@@ -463,7 +476,7 @@ async function runToolLoop(
     deps.db,
   );
   const tools = [
-    ...claudeAssistantTools(),
+    ...claudeAssistantTools(input.features ?? []),
     reportTool(),
     ...claudeAssistantReadTools(),
     answerTool(),
@@ -606,7 +619,12 @@ async function runToolLoop(
         });
         continue;
       }
-      const parsed = parseAssistantToolCall(use.name, use.input, deps);
+      const parsed = parseAssistantToolCall(
+        use.name,
+        use.input,
+        deps,
+        input.features ?? [],
+      );
       if (!parsed.ok) {
         results.push({
           type: "tool_result",

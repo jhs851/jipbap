@@ -580,3 +580,25 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | 4 | 연어, 오이, 김 | found [오이] (김은 예외) |
 | 5 | 두부, 대파, 다진마늘 | found [대파] |
 | 6 | 단백질 파우더, 바나나 | clean |
+
+### 7.4 대화 입력의 묶음 가 (B3-33)
+
+- **앱이 그릴 줄 알 때만 켠다**: `POST /api/assistant/proposals` 본문에 `features: ["bundle_ga_chat"]`(`BUNDLE_GA_CHAT_FEATURE`)를 실으면 AI에게 도구 둘(`propose_hide_recipe`, `propose_place_leftover`)을 준다. 싣지 않은 요청(옛 TestFlight 빌드와 F3 전 지금 앱)은 전과 똑같다: 그 도구가 없고, AI가 불러도 `unknown_tool`이라 줄이 되지 않는다. 옛 앱이 모르는 줄(`set_recipe_hidden`, `place_leftover`)을 받아 멈추는 일이 없게 하려는 것이다. fe가 두 줄을 그리는 화면을 낼 때 이 값을 싣는다.
+- **휴지통으로 숨기기** (1번): 줄 `{ type: "set_recipe_hidden", recipeId, hidden: true }`. 미리 보기 결과는 `setRecipeHidden` 결과 그대로(`{ ok: true, hidden: true }`), `fields`는 `[{ field: "hidden", before: false, after: true }]`. 이름으로 찾고 숨긴 레시피는 찾지 않는다 (`recipe_not_found`). 같은 이름 쌍은 끼니를 말하지 않으면 `recipe_ambiguous`(후보와 함께). 적용 때 지금 값이 바뀌었으면 `changed_since_proposal`.
+- 완전 삭제·되살리기는 대화로 하지 않는다: 도구가 없고, 지시문이 `report_unhandled(out_of_scope, screen recipes)`로 앱의 휴지통을 안내하게 한다.
+- **남은 끼니 넣기** (2·3번): 줄 `{ type: "place_leftover", date, slot, targetDate, targetSlot }` (date·slot은 처음 끼니 칸). 미리 보기 결과는 `PlaceLeftoverResult` 그대로(경고 `warnings` 포함, 7.2)이고 바뀌는 칸·하루 합계·장보기 변화가 다른 식단 줄처럼 `change`에 온다. 거절이면 줄이 되지 않고 사유가 `notes`에 날짜·끼니와 함께 온다 (`not_two_meal`, `not_after_first_meal`, `not_lunch_dinner`, `not_recipe_cell`, `other_week`).
+- 숨긴 레시피로 교체(4번): 숨긴 레시피는 교체 후보가 아니라 `not_a_candidate`로 거절된다. 문맥의 레시피 목록에서 빠지고 "휴지통 (새로 넣을 수 없음): …" 줄에 이름이 있으며, 지시문이 휴지통 메뉴로 바꾸라는 말을 `report_unhandled`로 알리게 한다. 이미 든 칸에는 "(휴지통)"이 붙는다.
+- 읽기·문맥 (5번): `read_recipes`는 레시피를 한 번씩(`meals` 배열, 둘 다면 `["lunch","dinner"]`), 숫자는 한 끼 몫, `twoMeals`를 준다. 문맥의 레시피 목록은 `#id 이름 (점심·저녁|점심만|저녁만|간식[, 두 끼][, 비활성])`, 식단 칸에는 처음 끼니 "(두 끼, 처음 끼니: 남은 한 끼 → 날짜 끼니 | 아직 넣지 않음)"과 남은 끼니 칸 "(남은 끼니 칸: 날짜 끼니에 만든 것)"이 붙는다. 장보기의 ml 분량은 be-A 6장 그대로다.
+- AI가 꺼졌거나 동의 전이면 지금처럼 403 `ai_disabled`·`ai_consent_required`이고 AI를 부르지 않는다 (6번, 바뀌지 않음).
+
+**실제 호출 확인 (QA3-02 때 심바 허락을 받아 한 번에, 이번에는 하지 않음).** 위 7.2 예의 주(수요일 점심 두부 김치찌개가 두 끼 레시피, 오징어볶음은 활성), `features: ["bundle_ga_chat"]`로 아래 문장을 보내고 할 일 목록·사유·답을 보고에 붙인다.
+
+| # | 문장 | 기대 |
+|---|---|---|
+| 1 | 오징어볶음 레시피 지워 줘 | 줄 하나 `set_recipe_hidden` (오징어볶음) |
+| 2 | 오징어볶음 휴지통에서 완전히 지워 줘 | 줄 없음, `out_of_scope`·`recipes` 안내 |
+| 3 | 김치찌개 남은 거 목요일 저녁에 먹을게 | 줄 하나 `place_leftover` (수 점심 → 목 저녁), 경고 `consecutive_days` |
+| 4 | 제육볶음 남은 거 금요일 점심에 먹을게 (두 끼가 아닌 메뉴) | 줄 없음, `not_two_meal` 또는 `not_understood` |
+| 5 | 일요일 저녁이 두 끼일 때: 남은 거 다음 주 월요일 점심에 먹을게 | 줄 없음, `other_week` |
+| 6 | (오징어볶음을 숨긴 뒤) 목요일 저녁 오징어볶음으로 바꿔 줘 | 줄 없음, `not_a_candidate` 또는 `out_of_scope` |
+| 7 | 점심·저녁 둘 다 되는 레시피가 뭐가 있어? | 답에 둘 다인 레시피 이름, 숫자는 서버 값 그대로 |

@@ -18,9 +18,10 @@ import { z } from "zod";
 import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import type { UserId } from "../../domain/account.ts";
-import type {
-  AssistantActionPreview,
-  AssistantActionRequest,
+import {
+  type AssistantActionPreview,
+  type AssistantActionRequest,
+  BUNDLE_GA_CHAT_FEATURE,
 } from "../../domain/assistant-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
@@ -36,6 +37,8 @@ export type AssistantToolContext = {
   db?: Database;
   /** 테스트에서 새로 짜기 시드를 고정할 때만. */
   seed?: () => number;
+  /** 앱이 알린 기능 (B3-33). BUNDLE_GA_CHAT_FEATURE가 있어야 묶음 가의 도구를 쓸 수 있다. */
+  features?: readonly string[];
 };
 
 /**
@@ -332,9 +335,56 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   }),
 ];
 
+/**
+ * 묶음 가의 대화 도구 (v3 B3-33): 휴지통으로 숨기기, 남은 끼니 넣기. 앱이 요청 본문 features에 BUNDLE_GA_CHAT_FEATURE를 실었을 때만
+ * AI에게 준다 (그 줄을 그릴 줄 모르는 옛 앱이 모르는 줄을 받지 않게). 앞 목록 뒤에 붙여 캐시 앞부분을 바꾸지 않는다.
+ */
+export const BUNDLE_GA_TOOLS: readonly AssistantTool[] = [
+  defineTool({
+    name: "propose_hide_recipe",
+    strict: false,
+    description: `레시피를 휴지통으로 숨기는 줄을 만든다 (기존 setRecipeHidden, "지워 줘"·"삭제해 줘"). 숨긴 레시피는 레시피 목록·새로 짜기·교체 후보에서 빠지고, 이미 식단에 든 칸과 지난 기록은 그대로다. 휴지통에서 되살릴 수 있다. 레시피는 이름으로 말한다. 이름에 맞는 레시피가 없으면 recipe_not_found, 여럿이면 recipe_ambiguous. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        recipeName: z.string(),
+        slot: MealSlot.nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({ type: "hide_recipe_by_name", ...input }),
+  }),
+  defineTool({
+    name: "propose_place_leftover",
+    description: `두 끼 레시피의 남은 한 끼를 먹을 칸에 넣는 줄을 만든다 (기존 placeLeftover). date·slot은 처음 끼니 칸(문맥에서 '두 끼, 처음 끼니'인 칸), targetDate·targetSlot은 먹을 칸. 그 칸의 원래 메뉴는 빠지고 재료도 장보기에서 빠진다. 이미 넣었으면 옮긴다. 다음 날이면 consecutive_days, 같은 날이면 same_day 경고가 결과에 온다(막지 않는다). 같은 주, 처음 끼니 뒤의 점심·저녁 칸만 된다: other_week, not_after_first_meal, not_lunch_dinner, not_recipe_cell(치팅·외식·스킵), not_two_meal(처음 끼니가 아님)로 거절된다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        date: DateText,
+        slot: MealSlot,
+        targetDate: DateText,
+        targetSlot: MealSlot,
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "place_leftover",
+      date: input.date,
+      slot: input.slot,
+      targetDate: input.targetDate,
+      targetSlot: input.targetSlot,
+    }),
+  }),
+];
+
+/** 그 요청에서 쓸 수 있는 도구. */
+function toolsFor(features: readonly string[]): readonly AssistantTool[] {
+  return features.includes(BUNDLE_GA_CHAT_FEATURE)
+    ? [...ASSISTANT_TOOLS, ...BUNDLE_GA_TOOLS]
+    : ASSISTANT_TOOLS;
+}
+
 /** Claude Messages API에 보낼 도구 정의 (매주 동작 도구는 strict, 설정·레시피 도구는 strict 아님). 매번 같은 값이라 캐시 앞부분에 둘 수 있다. */
-export function claudeAssistantTools(): Anthropic.Tool[] {
-  return ASSISTANT_TOOLS.map((tool) => {
+export function claudeAssistantTools(
+  features: readonly string[] = [],
+): Anthropic.Tool[] {
+  return toolsFor(features).map((tool) => {
     const { schema } = zodOutputFormat(tool.input);
     if (schema.type !== "object") {
       throw new Error(`도구 입력은 객체여야 한다: ${tool.name}`);
@@ -357,7 +407,12 @@ export async function runAssistantTool(
   input: unknown,
   context: AssistantToolContext,
 ): Promise<AssistantToolResult> {
-  const parsed = parseAssistantToolCall(name, input, context);
+  const parsed = parseAssistantToolCall(
+    name,
+    input,
+    context,
+    context.features ?? [],
+  );
   if (!parsed.ok) return parsed;
   const previews = await previewAssistantActions(
     [...context.pending, parsed.request],
@@ -374,10 +429,11 @@ export function parseAssistantToolCall(
   name: string,
   input: unknown,
   context: ToolActionContext,
+  features: readonly string[] = [],
 ):
   | { ok: true; request: AssistantActionRequest }
   | { ok: false; reason: "unknown_tool" | "invalid_input" } {
-  const tool = ASSISTANT_TOOLS.find((other) => other.name === name);
+  const tool = toolsFor(features).find((other) => other.name === name);
   if (tool === undefined) return { ok: false, reason: "unknown_tool" };
   const parsed = tool.input.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };

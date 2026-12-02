@@ -256,20 +256,22 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   }),
   defineReadTool({
     name: "read_recipes",
-    description: `레시피 목록을 읽는다 (기존 레시피 풀). 레시피마다 이름, 끼니, 칼로리(kcal), 단백질(proteinG), 탄수(carbG)·지방(fatG, 값 없음은 null), 활성 여부가 온다. 같은 이름이 점심·저녁에 따로 있을 수 있다. 만드는 법은 answer_recipe_steps로 답한다. ${READ_NOTE}`,
+    description: `레시피 목록을 읽는다 (기존 레시피 풀, 휴지통의 레시피는 없다). 레시피마다 이름, 쓰일 끼니(meals: lunch·dinner·snack, 둘이면 점심·저녁 둘 다), 칼로리(kcal), 단백질(proteinG), 탄수(carbG)·지방(fatG, 값 없음은 null), 활성 여부, 두 끼 레시피인지(twoMeals)가 온다. 숫자는 한 끼 몫이다(두 끼 레시피는 재료로 만든 두 끼 몫의 반). 같은 이름이 점심만·저녁만으로 따로 있을 수 있다. 만드는 법은 answer_recipe_steps로 답한다. ${READ_NOTE}`,
     input: NoInput,
     read: async (_input, context) => {
-      const { groups } = await getRecipeListView(context.userId, context.db);
+      // 끼니 여러 개(B3-23): 같은 레시피를 한 번만 (새 묶음 sections). 두 끼 레시피(B3-25)는 한 끼 몫
+      const { sections } = await getRecipeListView(context.userId, context.db);
       return {
-        recipes: groups.flatMap((group) =>
-          group.recipes.map((recipe) => ({
+        recipes: (sections ?? []).flatMap((section) =>
+          section.recipes.map((recipe) => ({
             name: recipe.name,
-            slot: recipe.slot,
-            kcal: recipe.kcal,
-            proteinG: recipe.proteinG,
-            carbG: recipe.carbG,
-            fatG: recipe.fatG,
+            meals: recipe.meals ?? [recipe.slot],
+            kcal: recipe.perMeal?.kcal ?? recipe.kcal,
+            proteinG: recipe.perMeal?.proteinG ?? recipe.proteinG,
+            carbG: recipe.perMeal?.carbG ?? recipe.carbG,
+            fatG: recipe.perMeal?.fatG ?? recipe.fatG,
             isActive: recipe.isActive,
+            twoMeals: recipe.twoMeals ?? false,
           })),
         ),
       };

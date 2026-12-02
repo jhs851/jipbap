@@ -24,12 +24,17 @@ import {
   type AssistantActionRequest,
   basisPartOf,
   diffWeekSnapshots,
+  isRecipeTrashAction,
   isSettingsAction,
+  type RecipeTrashAction,
+  type WeekAction,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import type { SettingsAction } from "../../domain/assistant-settings-action.ts";
 import { diffFields } from "../../domain/assistant-settings-action.ts";
 import { isDateString, isWeekStart, weekStartOf } from "../../domain/date.ts";
 import type { Slot } from "../../domain/recipe.ts";
+import { placeLeftover } from "../leftover.ts";
 import { releaseMealOut, saveMealOut, saveMealSwap } from "../meal-change.ts";
 import { clearMealRating, saveMealRating } from "../meal-rating.ts";
 import { rememberMealOut } from "../remembered-meals.ts";
@@ -49,6 +54,11 @@ import {
   resolveSettingsRequest,
   runSettingsAction,
 } from "./settings-actions.ts";
+import {
+  loadTrashState,
+  resolveHideRequest,
+  runTrashAction,
+} from "./trash-actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 난수 시드의 범위 (data/week-plan.ts와 같은 32비트 부호 없는 정수). */
@@ -99,6 +109,9 @@ export async function runAssistantAction(
 ): Promise<AssistantActionOutcome> {
   if (isSettingsAction(action)) {
     return runSettingsAction(tx, options.userId, action);
+  }
+  if (isRecipeTrashAction(action)) {
+    return runTrashAction(tx, options.userId, action);
   }
   const at = { today: options.today };
   const { userId } = options;
@@ -174,6 +187,18 @@ export async function runAssistantAction(
         at,
       );
     }
+    case "place_leftover":
+      return placeLeftover(
+        userId,
+        {
+          date: action.date,
+          slot: action.slot,
+          targetDate: action.targetDate,
+          targetSlot: action.targetSlot,
+        },
+        tx,
+        at,
+      );
     case "rate_meal":
       if (action.rating === null) {
         return clearMealRating(
@@ -252,6 +277,9 @@ async function resolveRequest(
   if (isSettingsRequest(request)) {
     return resolveSettingsRequest(tx, userId, request);
   }
+  if (request.type === "hide_recipe_by_name") {
+    return resolveHideRequest(tx, userId, request);
+  }
   if (request.type === "swap_meal") {
     if (request.recipeId !== null) {
       return { ok: true, action: { ...request, recipeId: request.recipeId } };
@@ -269,6 +297,29 @@ async function resolveRequest(
     }
   }
   return { ok: true, action: request };
+}
+
+/** 주가 없고 지금 값으로 비교하는 줄: 설정·레시피(B2-29)와 휴지통 숨기기(B3-33). */
+export function isStateAction(
+  action: AssistantAction,
+): action is SettingsAction | RecipeTrashAction {
+  return isSettingsAction(action) || isRecipeTrashAction(action);
+}
+
+/** 그 줄이 건드리는 지금 값. */
+export async function loadStateOf(
+  tx: Database,
+  userId: UserId,
+  action: SettingsAction | RecipeTrashAction,
+) {
+  return isRecipeTrashAction(action)
+    ? loadTrashState(tx, userId, action)
+    : loadSettingsState(tx, userId, action);
+}
+
+/** 식단 줄인가 (주가 있다). */
+export function isWeekAction(action: AssistantAction): action is WeekAction {
+  return !isStateAction(action);
 }
 
 /** 미리 보기를 마치고 트랜잭션을 되돌리기 위해 던지는 값. 바깥으로 나가지 않는다. */
@@ -335,8 +386,8 @@ export async function previewAssistantActions(
           continue;
         }
         const { action } = resolved;
-        const stateBefore = isSettingsAction(action)
-          ? await loadSettingsState(tx, userId, action)
+        const stateBefore = isStateAction(action)
+          ? await loadStateOf(tx, userId, action)
           : null;
         const outcome = await runAssistantAction(tx, action, {
           userId,
@@ -359,8 +410,8 @@ export async function previewAssistantActions(
             diffWeekSnapshots(snapshot, after[index] ?? snapshot),
           )
           .filter((week) => week !== null);
-        if (isSettingsAction(action)) {
-          const stateAfter = await loadSettingsState(tx, userId, action);
+        if (isStateAction(action)) {
+          const stateAfter = await loadStateOf(tx, userId, action);
           previews.push({
             action,
             outcome,
@@ -374,6 +425,7 @@ export async function previewAssistantActions(
           before = after;
           continue;
         }
+        if (!isWeekAction(action)) throw new Error("식단 줄이어야 한다");
         const index = weekStarts.indexOf(weekStartOfAction(action) ?? "");
         const weekBefore = before[index];
         const weekAfter = after[index];

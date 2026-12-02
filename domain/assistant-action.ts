@@ -20,6 +20,7 @@ import {
 import { weekStartOf } from "./date.ts";
 import type { DayVerdict } from "./day-verdict.ts";
 import type { IngredientUnit } from "./ingredient.ts";
+import type { PlaceLeftoverResult } from "./leftover.ts";
 import type {
   ClearMealRatingResult,
   MealRating,
@@ -35,6 +36,7 @@ import type {
 } from "./plan-change.ts";
 import type { Slot } from "./recipe.ts";
 import type { RecipeDraft, RecipeDraftRefusal } from "./recipe-draft.ts";
+import type { SetRecipeHiddenResult } from "./recipe-trash.ts";
 import type { RememberMealOutResult } from "./remembered-meal.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { MealRecipeView } from "./week-plan-view.ts";
@@ -83,10 +85,45 @@ export type WeekAction =
       date: string;
       slot: Slot;
       kind: "eat_out" | "skip" | null;
+    }
+  | {
+      /**
+       * 두 끼 레시피의 남은 끼니 넣기·옮기기 (v3 B3-26·B3-33, data/leftover.ts placeLeftover). date·slot은 처음 끼니 칸.
+       * 이틀 연속·같은 날 경고는 결과(outcome.warnings)에 함께 온다. 앱이 지원을 알린 요청에서만 나온다 (BUNDLE_GA_CHAT_FEATURE).
+       */
+      type: "place_leftover";
+      date: string;
+      slot: Slot;
+      targetDate: string;
+      targetSlot: Slot;
     };
 
-/** 할 일 한 줄: 식단을 건드리는 것(WeekAction)과 설정·레시피를 건드리는 것(SettingsAction, B2-29). */
-export type AssistantAction = WeekAction | SettingsAction;
+/**
+ * 레시피를 휴지통으로 숨기는 할 일 (v3 B3-21·B3-33, data/recipe-trash.ts setRecipeHidden). 대화로는 숨기기만 한다
+ * (되살리기·완전 삭제는 앱의 휴지통, 팀 기본값 1번). 설정·레시피 줄처럼 주가 없고 지금 값(hidden)으로 비교한다.
+ * 앱의 설정 줄 문구 표(SettingsAction)와 따로 둔다: 앱이 지원을 알린 요청에서만 나온다 (BUNDLE_GA_CHAT_FEATURE).
+ */
+export type RecipeTrashAction = {
+  type: "set_recipe_hidden";
+  recipeId: number;
+  hidden: true;
+};
+
+/** 할 일 한 줄: 식단을 건드리는 것(WeekAction), 설정·레시피를 건드리는 것(SettingsAction, B2-29), 휴지통 숨기기(B3-33). */
+export type AssistantAction = WeekAction | SettingsAction | RecipeTrashAction;
+
+/**
+ * 묶음 가의 대화 할 일(place_leftover, set_recipe_hidden)을 그릴 줄 아는 앱이 대화 요청 본문 features에 싣는 값 (B3-33).
+ * 싣지 않은 요청(옛 TestFlight 빌드와 지금 앱)에는 그 도구를 주지 않아 그런 줄이 나오지 않는다 (모르는 줄로 앱이 멈추지 않게).
+ */
+export const BUNDLE_GA_CHAT_FEATURE = "bundle_ga_chat";
+
+/** 휴지통 숨기기 줄인가. */
+export function isRecipeTrashAction(
+  action: AssistantAction | AssistantActionRequest,
+): action is RecipeTrashAction {
+  return action.type === "set_recipe_hidden";
+}
 
 /** 설정·레시피 할 일인가 (주가 없다). */
 export function isSettingsAction(
@@ -106,7 +143,10 @@ export type AssistantActionRequest =
   | Exclude<WeekAction, { type: "swap_meal" }>
   | { type: "swap_meal"; date: string; slot: Slot; recipeId: number | null }
   | SettingsAction
-  | SettingsActionRequest;
+  | SettingsActionRequest
+  | RecipeTrashAction
+  /** 이름으로 숨기기 (B3-33). 숨기지 않은 레시피에서 찾는다. slot을 주면 그 끼니에 쓰이는 레시피에서만. */
+  | { type: "hide_recipe_by_name"; recipeName: string; slot: Slot | null };
 
 /**
  * 할 일 단계에서 더해진 거절 (기존 함수의 거절 사유에 없는 것만).
@@ -130,6 +170,8 @@ export type AssistantActionOutcome =
   | SaveMealRatingResult
   | ClearMealRatingResult
   | RememberMealOutResult
+  | PlaceLeftoverResult
+  | SetRecipeHiddenResult
   | SettingsActionOutcome
   | { ok: false; reason: AssistantActionRefusal };
 
@@ -143,6 +185,8 @@ const RESOLVED_TYPES: readonly string[] = [
   "set_shopping_check",
   "rate_meal",
   "remember_meal_out",
+  "place_leftover",
+  "set_recipe_hidden",
   ...SETTINGS_ACTION_TYPES,
 ];
 
@@ -167,6 +211,7 @@ export function weekStartOfAction(
     case "release_meal_out":
     case "rate_meal":
     case "remember_meal_out":
+    case "place_leftover":
       return weekStartOf(action.date);
     default:
       return null;
@@ -515,6 +560,11 @@ export function basisPartOf(
           (item) => item.ingredientId === action.ingredientId,
         ),
       ]);
+    case "place_leftover":
+      // 처음 끼니 칸과 넣을 칸 (옮기면 옛 칸이 다시 채워지므로 그 주 칸 전부를 본다)
+      return JSON.stringify(
+        snapshot.cells.map((cell) => cellToken(snapshot, cell.date, cell.slot)),
+      );
     case "remember_meal_out":
       return JSON.stringify([
         snapshot.status,
