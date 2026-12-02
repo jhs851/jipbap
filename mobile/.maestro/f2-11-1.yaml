@@ -73,5 +73,5 @@ name: F2-11 1번 레시피 추가와 수정
 - tapOn: "완료"
 - tapOn: "저장"
 - extendedWaitUntil:
-    visible: '소고기 안심 \+ 밥, 점심·저녁, 소, 680 kcal, 탄수 .*, 단백질 53 g, .*'
+    visible: '소고기 안심 \+ 밥, 점심, 저녁, 소, 680 kcal, 탄수 .*, 단백질 53 g, .*'
     timeout: 20000

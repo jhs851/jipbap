@@ -36,11 +36,10 @@ name: F3-14 레시피 삭제와 휴지통
 - scrollUntilVisible:
     element: "휴지통, 1개"
     direction: DOWN
-    centerElement: true
 - assertNotVisible: '새우 볶음 \+ 밥, .*'
 - tapOn: "휴지통, 1개"
 - extendedWaitUntil:
-    visible: '새우 볶음 \+ 밥, 점심·저녁, 12월 \d+일 .*요일 삭제'
+    visible: '새우 볶음 \+ 밥, 점심, 저녁, 12월 \d+일 .*요일 삭제'
     timeout: 20000
 - takeScreenshot: f3-14-1-trash
 - tapOn: '새우 볶음 \+ 밥 되살리기'
@@ -76,10 +75,9 @@ name: F3-14 레시피 삭제와 휴지통
 - scrollUntilVisible:
     element: "휴지통, 1개"
     direction: DOWN
-    centerElement: true
 - tapOn: "휴지통, 1개"
 - extendedWaitUntil:
-    visible: '제육볶음 \+ 밥, 점심·저녁, .*, 식단 기록에 있어 휴지통에만 둘 수 있습니다\.'
+    visible: '제육볶음 \+ 밥, 점심, 저녁, .*, 식단 기록에 있어 휴지통에만 둘 수 있습니다\.'
     timeout: 20000
 - assertVisible:
     text: '제육볶음 \+ 밥 완전히 삭제'

@@ -40,5 +40,5 @@ name: F2-45 1번 레시피 폼 목표 범위 경고
 - assertVisible: "점심 목표 범위 620~780 kcal를 벗어납니다. 저장은 됩니다."
 - tapOn: "저장"
 - extendedWaitUntil:
-    visible: '소고기 안심 \+ 밥, 점심·저녁, 소, 800 kcal, .*'
+    visible: '소고기 안심 \+ 밥, 점심, 저녁, 소, 800 kcal, .*'
     timeout: 20000

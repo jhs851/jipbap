@@ -60,7 +60,6 @@ name: 캡처 묶음 가 레시피
 - scrollUntilVisible:
     element: "휴지통, 1개"
     direction: DOWN
-    centerElement: true
 - takeScreenshot: list-bottom-trash
 - tapOn: "휴지통, 1개"
 - extendedWaitUntil:

@@ -12,7 +12,7 @@ name: F2-10 1번 레시피 목록과 비활성화
     visible: "활성 15 / 전체 15"
     timeout: 20000
 - scrollUntilVisible:
-    element: '소고기 안심 \+ 밥, 점심·저녁, 소, 650 kcal, 탄수 .*, 단백질 53 g, 지방 .*'
+    element: '소고기 안심 \+ 밥, 점심, 저녁, 소, 650 kcal, 탄수 .*, 단백질 53 g, 지방 .*'
     direction: DOWN
 - scrollUntilVisible:
     element: "활성 4 / 전체 4"
@@ -59,7 +59,7 @@ name: F2-10 1번 레시피 목록과 비활성화
     timeout: 60000
 - tapOn: "다시 활성화"
 - extendedWaitUntil:
-    visible: '제육볶음 \+ 밥, 점심·저녁, .*'
+    visible: '제육볶음 \+ 밥, 점심, 저녁, .*'
     timeout: 20000
 - tapOn:
     point: 50%, 1%
