@@ -87,6 +87,12 @@ name: F3-20 설정의 새 재료와 해제
     direction: DOWN
     centerElement: true
 - tapOn: "추가할 품목.*"
+# 메뉴 항목이 많아 영문 이름(가나다 뒤)은 메뉴 끝에 있다. 메뉴 안을 끝까지 민다 (f2-12-1과 같은 방법)
+- swipe:
+    start: 25%, 75%
+    end: 25%, 15%
+    duration: 400
+- waitForAnimationToEnd
 - takeScreenshot: f3-20-1-options
 - tapOn: "Mirin.*"
 - tapOn: "추가"

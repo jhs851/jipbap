@@ -151,7 +151,7 @@ name: F2-12 1번 설정
     centerElement: true
 - tapOn: "토 12.12, 12월 12일 토요일, .*"
 - scrollUntilVisible:
-    element: ".*저녁.*치팅밀.*"
+    element: "저녁, 치팅밀.*"
     direction: DOWN
 - takeScreenshot: f2-12-3-cheat
 # 스크롤 몸짓이 떠 있는 대화 막대에서 시작하면 막대가 눌려 잠금 경고창이 뜬다 (보고함). 떠 있으면 닫는다
@@ -175,7 +175,7 @@ name: F2-12 1번 설정
     timeout: 20000
 - tapOn: "일 6 .*12월 6일 일요일.*"
 - scrollUntilVisible:
-    element: ".*점심.*치팅밀.*"
+    element: "점심, 치팅밀.*"
     direction: DOWN
 # 4번: 양파를 상시 재고에 추가 → 장보기에서 재고 확인
 # 아래로 스크롤하면 탭 바가 작아지므로(iOS 26) 상태 막대를 눌러 맨 위로 올려 탭을 펼친다

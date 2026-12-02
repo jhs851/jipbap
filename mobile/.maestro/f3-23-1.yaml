@@ -17,9 +17,15 @@ name: F3-23 레시피 보기
     visible: '제육볶음 \+ 밥'
     timeout: 20000
 - assertVisible: "점심, 저녁, 돼지"
-- assertVisible: "참기름, 15 ml"
-- assertVisible: "맛술, 분량 없음"
 - takeScreenshot: f3-23-1-view
+- scrollUntilVisible:
+    element: "참기름, 15 ml"
+    direction: DOWN
+- assertVisible: "맛술, 분량 없음"
+- takeScreenshot: f3-23-1-view-ingredients
+# 수정 막대 단추가 보이게 맨 위로
+- tapOn:
+    point: 50%, 1%
 - tapOn: "수정"
 - extendedWaitUntil:
     visible: "끼니를 바꿔도 .*"
