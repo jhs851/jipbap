@@ -54,6 +54,7 @@ export function TrashRow({
   const meals = formatMeals(recipe.meals);
   const reader = [
     recipe.name,
+    ...(recipe.twoMeals === true ? ["두 끼"] : []),
     ...(recipe.isActive ? [] : ["비활성"]),
     meals,
     `${formatKstDayForReader(recipe.hiddenAt)} 삭제`,
@@ -86,6 +87,8 @@ export function TrashRow({
             <Text style={[styles.name, { color: colors.ink }]}>
               {recipe.name}
             </Text>
+            {/* 두 끼 레시피면 이름 뒤 두 끼 알약 (design-v3 36.4, 38.2) */}
+            {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
             {!recipe.isActive && <OutlinePill label="비활성" />}
           </View>
         </View>

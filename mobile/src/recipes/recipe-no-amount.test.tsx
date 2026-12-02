@@ -137,3 +137,42 @@ describe("F3-20 3번 레시피 폼 새 재료 줄의 분량 없음 (design-v3 40
     });
   });
 });
+
+describe("상시 재고에서 뺀 분량 없는 재료 (api-v3 6.4 isStaple)", () => {
+  it("기존 재료로 고르면 분량 칸은 분량 없음만, 상시 재고인 김치는 분량 없음 · 상시 재고", async () => {
+    useServer();
+    server.ingredients = [
+      ...exampleIngredients().map((row) =>
+        row.noAmount ? { ...row, isStaple: true } : row,
+      ),
+      {
+        id: 90,
+        name: "맛술",
+        category: "veg_seasoning",
+        unit: null,
+        noAmount: true,
+        isStaple: false,
+        coupangQuery: "맛술",
+        nutrition: null,
+        nutritionSource: null,
+      },
+    ];
+    await renderRouter(APP_DIR, { initialUrl: "/recipes" });
+    await screen.findByRole("header", { name: "점심·저녁" });
+    await act(async () => router.push("/recipes/new"));
+    await screen.findByRole("button", { name: "막대 저장" });
+
+    pickNext("맛술");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "재료 1 재료, 고르기" }),
+    );
+    expect(form().getByText("분량 없음")).toBeOnTheScreen();
+    expect(form().queryByText("분량 없음 · 상시 재고")).toBeNull();
+
+    pickNext("김치");
+    await fireEvent.press(
+      screen.getByRole("button", { name: /^재료 1 재료, 맛술/ }),
+    );
+    expect(form().getByText("분량 없음 · 상시 재고")).toBeOnTheScreen();
+  });
+});

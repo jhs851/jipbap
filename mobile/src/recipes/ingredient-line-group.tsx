@@ -105,7 +105,10 @@ export function IngredientLineGroup({
       <View key="amount" style={styles.staticRow}>
         <Text style={[styles.label, { color: colors.ink }]}>분량</Text>
         <Text style={[styles.staticValue, { color: colors.inkMuted }]}>
-          분량 없음 · 상시 재고
+          {/* 상시 재고에서 뺀 사용자가 만든 분량 없는 재료는 "분량 없음"만 (api-v3 6.4 isStaple, design-v3 40.3) */}
+          {chosen?.isStaple === false && !newNoAmount
+            ? "분량 없음"
+            : "분량 없음 · 상시 재고"}
         </Text>
       </View>
     ) : (

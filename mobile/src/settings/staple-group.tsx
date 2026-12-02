@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { StapleSettingsView } from "../../../domain/staple-settings.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
+import { INGREDIENTS_QUERY_KEY } from "../recipes/recipe-requests";
 import { font, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
@@ -47,6 +48,11 @@ export function StapleGroup({ view }: StapleGroupProps) {
   const [failure, setFailure] = useState<{ at: Busy; text: string } | null>(
     null,
   );
+  // 레시피 폼의 재료 줄은 상시 재고 여부(isStaple)로 "분량 없음 · 상시 재고"와 "분량 없음"을 가른다 (api-v3 6.4)
+  function invalidateFormIngredients() {
+    queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY });
+    queryClient.invalidateQueries({ queryKey: ["recipe"] });
+  }
   const write = useMutation({
     mutationKey: STAPLE_WRITE_KEY,
     mutationFn: ({ ingredientId, isStaple }: StapleWrite) =>
@@ -57,6 +63,7 @@ export function StapleGroup({ view }: StapleGroupProps) {
         // 칸이 바뀐 목록이 보일 때 처리 중이 끝난다. 장보기의 "재고 확인" 표시도 바뀐다
         await queryClient.invalidateQueries({ queryKey: STAPLES_QUERY_KEY });
         queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
+        invalidateFormIngredients();
         if (at === "add") setPicked(null);
         haptic.light();
         return;
@@ -73,6 +80,7 @@ export function StapleGroup({ view }: StapleGroupProps) {
       if (outcome.kind === "unexpected") {
         // 서버에서는 저장됐을 수도 있어 조용히 다시 읽는다 (1.17)
         queryClient.invalidateQueries({ queryKey: STAPLES_QUERY_KEY });
+        invalidateFormIngredients();
       }
       haptic.error();
     },

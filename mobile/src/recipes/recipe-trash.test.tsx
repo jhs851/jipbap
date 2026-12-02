@@ -301,6 +301,22 @@ describe("F3-14 레시피 삭제와 휴지통", () => {
     expect(screen.getByTestId("trash-11")).toBeOnTheScreen();
   });
 
+  it("두 끼 레시피면 휴지통 칸 이름 뒤에 두 끼 알약 (design-v3 36.4)", async () => {
+    useServer();
+    server.recipes = server.recipes.map((recipe) =>
+      recipe.id === 12
+        ? { ...recipe, hiddenAt: server.hideAt, twoMeals: true }
+        : recipe,
+    );
+    await openTrash();
+    expect(
+      await screen.findByLabelText(
+        "제육볶음 + 밥, 두 끼, 비활성, 점심만, 12월 2일 수요일 삭제",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("두 끼")).toBeOnTheScreen();
+  });
+
   it("7번: 빈 휴지통 화면", async () => {
     useServer();
     await openTrash();

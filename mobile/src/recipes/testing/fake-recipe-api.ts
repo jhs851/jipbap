@@ -98,6 +98,7 @@ function trashOf(server: FakeServer) {
       meals: recipe.meals ?? [recipe.slot],
       mainProtein: recipe.mainProtein,
       isActive: recipe.isActive,
+      twoMeals: recipe.twoMeals ?? false,
       hiddenAt: String(recipe.hiddenAt),
       canPurge: !server.usedRecipeIds.includes(recipe.id),
     }));
