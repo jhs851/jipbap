@@ -47,9 +47,9 @@ export function formatRecipeLine(
   return parts.join(" · ");
 }
 
-/** 기준 분량: g 재료 `100 g`, 그 밖 `1개`·`1모` 등 (15.5) */
+/** 기준 분량: g 재료 `100 g`, ml 재료 `100 ml` (design-v3 41.3), 그 밖 `1개`·`1모` 등 (15.5) */
 export function formatBasis(unit: IngredientUnit): string {
-  return unit === "g" ? "100 g" : `1${unit}`;
+  return unit === "g" || unit === "ml" ? `100 ${unit}` : `1${unit}`;
 }
 
 /** 재료 영양 숫자: 소수 둘째 자리까지, 끝의 0은 뗀다 (`24.45`, `18.6`, `0`, 15.5) */

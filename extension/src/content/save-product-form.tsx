@@ -121,7 +121,9 @@ export function SaveProductForm({ item, onClose }: Props) {
           <p className="save-help">
             {unit === "g"
               ? "상품 이름에 적힌 무게를 넣어 주세요. 예: 500 g 상품이면 500"
-              : "상품 하나에 든 개수를 넣어 주세요. 예: 12개입이면 12"}
+              : unit === "ml"
+                ? "상품 이름에 적힌 용량을 ml로 넣어 주세요. 예: 1 L 상품이면 1000"
+                : "상품 하나에 든 개수를 넣어 주세요. 예: 12개입이면 12"}
           </p>
         </>
       )}

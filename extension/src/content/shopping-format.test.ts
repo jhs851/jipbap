@@ -13,6 +13,9 @@ describe("F2-28 2번: 구매량 표기가 앱 장보기 탭과 같다", () => {
     [{ amount: 510, packs: null }, "g", "510 g"],
     [{ amount: 1050, packs: null }, "g", "1,050 g"],
     [{ amount: 4, packs: null }, "모", "4모"],
+    // v3 ml: g처럼 띄우고 리터로 바꾸지 않는다 (design-v3 41.4)
+    [{ amount: 90, packs: null }, "ml", "90 ml"],
+    [{ amount: 1000, packs: null }, "ml", "1,000 ml"],
     [{ amount: 3.5, packs: null }, "모", "3.5모"],
     [{ amount: 20, packs: [{ size: 10, count: 2 }] }, "개", "10구 2판"],
     [

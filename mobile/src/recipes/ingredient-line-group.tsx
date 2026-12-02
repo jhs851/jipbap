@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   INGREDIENT_CATEGORIES,
@@ -6,6 +7,7 @@ import {
   NO_AMOUNT_UNIT,
 } from "../../../domain/ingredient.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { formatNumber } from "../plan/plan-format";
 import { CATEGORY_LABELS } from "../shopping/shopping-format";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -26,8 +28,14 @@ import {
 } from "./recipe-draft";
 import { unitMismatchHint } from "./recipe-draft-messages";
 import type { LineMessages } from "./recipe-errors";
+import { AMOUNT_MAX, addSpoon } from "./spoon-amount";
+import { SpoonHelpRow } from "./spoon-help-row";
 
 const NO_AMOUNT_LABEL = "분량 없음";
+const UNIT_HELP =
+  "액체(간장·식초·기름·물엿)는 ml, 가루·장(설탕·소금·고춧가루·고추장)은 g로 넣어 주세요.";
+const SPOON_NOT_NUMBER = "숫자로 입력해 주세요.";
+const SPOON_OVER_MAX = `분량은 ${formatNumber(AMOUNT_MAX)} ml까지 넣을 수 있습니다.`;
 const NO_AMOUNT_HELP =
   "분량 없는 재료는 상시 재고로 만들어집니다. 장보기에는 '재고 확인'으로 나오고, 영양 계산에는 들어가지 않습니다.";
 
@@ -57,6 +65,8 @@ export function IngredientLineGroup({
   onRemove,
 }: IngredientLineGroupProps) {
   const colors = useColors();
+  // 숟가락 도움 단추가 막은 이유 (41.2). 다음 동작(분량 고치기, 다른 단추)에서 다시 판단한다
+  const [spoonError, setSpoonError] = useState<string | null>(null);
   const prefix = `재료 ${number}`;
   const isNew = line.choice === NEW_INGREDIENT;
   const chosen = chosenIngredient(line, ingredients);
@@ -104,13 +114,43 @@ export function IngredientLineGroup({
         label="분량"
         accessibilityLabel={`${prefix} 분량`}
         value={line.amount}
-        onChangeText={(amount) => onChange({ amount })}
+        onChangeText={(amount) => {
+          setSpoonError(null);
+          onChange({ amount });
+        }}
         unit={unit}
         decimal
         editable={!disabled}
         invalid={errors.amount !== undefined}
       />
     );
+
+  // ml 줄에만 숟가락 도움 (41.2). 분량 없음·다른 단위 줄에는 없다
+  const spoonRows =
+    unit === "ml" && !newNoAmount && chosen?.noAmount !== true
+      ? [
+          <SpoonHelpRow
+            key="spoon"
+            prefix={prefix}
+            amount={line.amount}
+            disabled={disabled}
+            onAdd={(ml) => {
+              const result = addSpoon(line.amount, ml);
+              if (!result.ok) {
+                setSpoonError(
+                  result.reason === "not_number"
+                    ? SPOON_NOT_NUMBER
+                    : SPOON_OVER_MAX,
+                );
+                return;
+              }
+              setSpoonError(null);
+              onChange({ amount: result.amount });
+            }}
+          />,
+          errorRow("spoon", spoonError ?? undefined),
+        ]
+      : [];
 
   const removeLabel =
     chosen !== undefined ? `${chosen.name} 빼기` : `${prefix} 빼기`;
@@ -190,6 +230,9 @@ export function IngredientLineGroup({
           onSelect={(picked) => onChange({ unit: picked as LineDraft["unit"] })}
         />,
         errorRow("unit", errors.unit),
+        <Text key="unitHelp" style={[styles.help, { color: colors.inkMuted }]}>
+          {UNIT_HELP}
+        </Text>,
         newNoAmount ? (
           <Text
             key="noAmountHelp"
@@ -208,6 +251,7 @@ export function IngredientLineGroup({
         />,
         amountRow,
         errorRow("amount", errors.amount),
+        ...spoonRows,
         ...(newNoAmount
           ? []
           : newIngredientNutritionRows({
@@ -225,6 +269,7 @@ export function IngredientLineGroup({
         errorRow("ingredient", errors.ingredient),
         amountRow,
         errorRow("amount", errors.amount),
+        ...spoonRows,
         // 말로 시키기 초안에서 단위가 맞지 않아 비운 분량 (19.3 4'): 값을 넣으면 사라진다
         line.unitMismatch && line.amount.trim() === "" && chosen?.unit ? (
           <View key="unitMismatch" style={styles.hint}>

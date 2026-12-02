@@ -25,10 +25,12 @@ function formatDecimal(value: number): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-/** 수량: g만 띄운다 (`530 g`, `4모`, `12개`, `20쪽`) */
+/** 수량: g·ml만 띄운다 (`530 g`, `90 ml`, `4모`, `12개`, `20쪽`. ml은 리터로 바꾸지 않는다, design-v3 41.4) */
 export function formatAmount(amount: number, unit: IngredientUnit): string {
   const number = formatDecimal(amount);
-  return unit === "g" ? `${number} g` : `${number}${unit}`;
+  return unit === "g" || unit === "ml"
+    ? `${number} ${unit}`
+    : `${number}${unit}`;
 }
 
 /** 살 양: 판이 있으면 `10구 1판 + 15구 1판`, 없으면 수량 */

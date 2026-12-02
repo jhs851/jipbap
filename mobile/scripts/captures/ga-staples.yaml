@@ -81,3 +81,23 @@ name: 캡처 묶음 가 상시 재고 새 재료
     direction: DOWN
     centerElement: true
 - takeScreenshot: form-no-amount
+# F3-21 ml 줄: 단위 ml → 숟가락 도움, 분량 칸에 키보드(숫자 키패드 + 완료 막대), 상한 문구
+- scrollUntilVisible:
+    element: "재료 1 단위.*"
+    direction: UP
+    centerElement: true
+- tapOn: "재료 1 단위.*"
+- tapOn: "ml"
+- scrollUntilVisible:
+    element: "재료 1 1큰술 더하기"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 1큰술 더하기"
+- tapOn: "재료 1 1작은술 더하기"
+- takeScreenshot: form-ml-spoon
+- tapOn: "재료 1 분량"
+- takeScreenshot: form-ml-keyboard
+- eraseText: 6
+- inputText: "999990"
+- tapOn: "재료 1 1큰술 더하기"
+- takeScreenshot: form-ml-over-max
