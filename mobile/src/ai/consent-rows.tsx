@@ -1,6 +1,7 @@
-import { StyleSheet, Text, useColorScheme, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { CONSENT_ROWS } from "./ai-messages";
 
 /**
@@ -9,14 +10,9 @@ import { CONSENT_ROWS } from "./ai-messages";
  */
 export function ConsentRows() {
   const colors = useColors();
-  const dark = useColorScheme() === "dark";
+  const groupColors = useSheetGroupColors();
   return (
-    <View
-      style={[
-        styles.group,
-        { backgroundColor: dark ? colors.surfaceMuted : colors.canvas },
-      ]}
-    >
+    <View style={[styles.group, { backgroundColor: groupColors.group }]}>
       {CONSENT_ROWS.map((row, index) => (
         <View key={row.label}>
           {index > 0 && (

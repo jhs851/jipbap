@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Slot } from "../../../domain/recipe.ts";
 import { haptic } from "../theme/tokens";
 import {
+  type CellBefore,
+  cellBefore,
   leftoverChangeNotice,
-  leftoverSourceBefore,
 } from "./leftover-change-notices";
 import { SLOT_LABELS } from "./plan-format";
 import {
@@ -49,7 +50,7 @@ export function useMealOutActions(weekStart: string) {
       date,
       slot,
       kind,
-    }: MealRef & { kind: OutKind; reopenedFrom: MealRef | null }) =>
+    }: MealRef & { kind: OutKind; before: CellBefore }) =>
       markMealOut(date, slot, kind),
     onMutate: () => notices.clearNotices(),
     onSuccess: async (outcome, meal) => {
@@ -60,7 +61,7 @@ export function useMealOutActions(weekStart: string) {
       await refreshAfterPlanWrite(queryClient, weekStart);
       // 두 끼 칸을 표시했으면 그 칸 안에 알린다 (design-v3 38.3). 외식·스킵 표시는 그 밖의 완료 알림이 없다
       const notice = leftoverChangeNotice(
-        meal.reopenedFrom,
+        meal.before,
         outcome.body.leftoverRefill,
       );
       if (notice !== null) notices.setMealNotice(meal.date, meal.slot, notice);
@@ -124,7 +125,7 @@ export function useMealOutActions(weekStart: string) {
           date,
           slot,
           kind,
-          reopenedFrom: leftoverSourceBefore(queryClient, weekStart, {
+          before: cellBefore(queryClient, weekStart, {
             date,
             slot,
           }),

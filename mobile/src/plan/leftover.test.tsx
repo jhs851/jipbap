@@ -169,7 +169,10 @@ describe("F3-17 1번 처음 끼니 칸과 남은 끼니 넣기", () => {
     );
 
     const sheet = await screen.findByTestId("leftover-sheet");
-    expect(within(sheet).getByText("남은 끼니 넣기")).toBeOnTheScreen();
+    // 머리는 스크롤 밖 고정 영역 (design-v3 33.2-1, 38.4)
+    expect(
+      screen.getByRole("header", { name: "남은 끼니 넣기" }),
+    ).toBeOnTheScreen();
     expect(
       within(sheet).getByText("두부 김치찌개 + 밥 · 수 12.2 점심에 만듦"),
     ).toBeOnTheScreen();
@@ -346,9 +349,8 @@ describe("F3-17 8번 넣을 수 있는 칸이 없을 때", () => {
         "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다. 이 메뉴는 이번 주의 마지막 끼니라 넣을 칸이 없습니다.",
       ),
     ).toBeOnTheScreen();
-    expect(within(sheet).getAllByRole("button", { name: "닫기" })).toHaveLength(
-      2,
-    );
+    // 머리의 닫기와 칸 없음 자리의 닫기
+    expect(screen.getAllByRole("button", { name: "닫기" })).toHaveLength(2);
   });
 
   it("뒤 칸이 모두 외식·스킵·치팅이면 그 문구", async () => {
@@ -420,7 +422,9 @@ describe("옮기기 (design-v3 38.4·38.5)", () => {
     expect(screen.getByText("남은 한 끼 → 목 12.3 저녁")).toBeOnTheScreen();
     await pickMenu("점심", "남은 끼니 옮기기");
     const sheet = await screen.findByTestId("leftover-sheet");
-    expect(within(sheet).getByText("남은 끼니 옮기기")).toBeOnTheScreen();
+    expect(
+      screen.getByRole("header", { name: "남은 끼니 옮기기" }),
+    ).toBeOnTheScreen();
     expect(
       within(sheet).getByRole("button", {
         name: "목 12월 3일 저녁, 두부 김치찌개 + 밥, 지금 남은 끼니",
@@ -495,6 +499,86 @@ describe("F3-17 3·4번 두 끼 칸을 바꾸면", () => {
     );
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
       Haptics.NotificationFeedbackType.Warning,
+    );
+  });
+
+  it("다시 채울 맞는 메뉴가 없으면(recipe null) 원래 메뉴를 그대로 두었다고 알린다 (38.3, 확정한 주)", async () => {
+    useServer();
+    server.weeks["2026-11-30"] = {
+      status: "confirmed",
+      days: {
+        2: {
+          lunch: {
+            ...TOFU,
+            leftover: {
+              role: "first",
+              at: { date: "2026-12-03", slot: "dinner" },
+            },
+          },
+        },
+      },
+    };
+    server.leftoverRefill = {
+      date: "2026-12-03",
+      slot: "dinner",
+      recipe: null,
+      snackChange: null,
+    };
+    await openApp();
+
+    await pickMenu("점심", "외식으로 표시");
+
+    await screen.findByText(
+      "남은 끼니로 넣었던 목 12.3 저녁은 맞는 새 메뉴가 없어 두부 김치찌개 + 밥을 그대로 두었습니다. 이제 보통 끼니라 재료가 장보기에 더해집니다.",
+    );
+  });
+});
+
+describe("옮기기의 옛 칸을 채우지 못했을 때 (38.5)", () => {
+  it("초안이면 장보기 문장 없이 원래 메뉴를 그대로 두었다고 알린다", async () => {
+    useServer();
+    server.weeks["2026-11-30"] = {
+      status: "draft",
+      days: {
+        2: {
+          lunch: {
+            ...TOFU,
+            leftover: {
+              role: "first",
+              at: { date: "2026-12-03", slot: "dinner" },
+            },
+          },
+        },
+        3: {
+          dinner: { ...TOFU, leftover: { role: "leftover", of: WED_LUNCH } },
+        },
+      },
+    };
+    server.placeLeftover = () => ({
+      ok: true,
+      warnings: [],
+      unchanged: false,
+      replaced: { id: 1, name: "소고기 안심 + 밥", kcal: 650, proteinG: 53 },
+      verdict: { status: "met", kcal: 1700, proteinG: 150, reasons: [] },
+      refills: [
+        { date: "2026-12-03", slot: "dinner", recipe: null, snackChange: null },
+      ],
+    });
+    jest
+      .spyOn(Alert, "alert")
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.[1]?.onPress?.();
+      });
+    await openApp();
+    await pickMenu("점심", "남은 끼니 옮기기");
+    const sheet = await screen.findByTestId("leftover-sheet");
+    // 같은 날(목요일 점심)로 옮겨 옛 칸(목요일 저녁)의 알림도 같은 화면에서 본다
+    await fireEvent.press(
+      within(sheet).getByRole("button", { name: /^목 12월 3일 점심/ }),
+    );
+    await screen.findByText("남은 끼니를 옮겼습니다.");
+    await screen.findByText(
+      "남은 끼니를 옮겼고, 맞는 새 메뉴가 없어 두부 김치찌개 + 밥을 그대로 두었습니다.",
     );
   });
 });

@@ -8,7 +8,9 @@ import {
   leftoverRefusalMessage,
   MISSED_SUFFIX,
   MOVED_NOTICE,
+  movedAwayKeptNotice,
   movedAwayNotice,
+  otherTwoMealKeptNotice,
   otherTwoMealRefilledNotice,
   placedNotice,
 } from "./leftover-messages";
@@ -32,6 +34,8 @@ type UsePlaceLeftoverInput = {
   current: MealRef | null;
   /** 확정한 주면 완료 문구에 장보기 문장을 붙인다 (38.5) */
   confirmed: boolean;
+  /** 처음 끼니의 메뉴 이름 (옮기기의 옛 칸을 채우지 못했을 때 그대로 둔 메뉴) */
+  menuName: string;
 };
 
 const sameRef = (a: MealRef, b: MealRef) =>
@@ -47,6 +51,7 @@ export function usePlaceLeftover({
   first,
   current,
   confirmed,
+  menuName,
 }: UsePlaceLeftoverInput) {
   const queryClient = useQueryClient();
   const notices = usePlanNotices();
@@ -88,20 +93,21 @@ export function usePlaceLeftover({
       });
       let otherChanged = false;
       for (const refill of refills) {
-        if (refill.recipe === null) continue;
-        const name = refill.recipe.name;
-        if (current !== null && sameRef(refill, current)) {
-          notices.setMealNotice(refill.date, refill.slot, {
-            kind: "notice",
-            text: movedAwayNotice(name),
-          });
-        } else {
-          otherChanged = true;
-          notices.setMealNotice(refill.date, refill.slot, {
-            kind: "notice",
-            text: otherTwoMealRefilledNotice(target, name),
-          });
-        }
+        const moved = current !== null && sameRef(refill, current);
+        if (!moved) otherChanged = true;
+        // 맞는 새 메뉴가 없으면(recipe null) 그 칸은 원래 메뉴의 보통 칸으로 남는다 (38.5)
+        const text =
+          refill.recipe !== null
+            ? moved
+              ? movedAwayNotice(refill.recipe.name)
+              : otherTwoMealRefilledNotice(target, refill.recipe.name)
+            : moved
+              ? movedAwayKeptNotice(menuName, confirmed)
+              : otherTwoMealKeptNotice(target, replaced?.name ?? "", confirmed);
+        notices.setMealNotice(refill.date, refill.slot, {
+          kind: "notice",
+          text,
+        });
       }
       if (missed || otherChanged) haptic.warning();
       else haptic.light();

@@ -9,6 +9,7 @@ import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { formatMealRefForReader } from "./leftover-format";
 import {
   TARGET_BLOCKED,
@@ -39,6 +40,8 @@ export function LeftoverTargetRow({
   onPress,
 }: LeftoverTargetRowProps) {
   const colors = useColors();
+  // 누르는 동안 바탕은 시트 안 묶음 칸 규칙 (design-v3 33.2-1)
+  const groupColors = useSheetGroupColors();
   const { meal } = cell;
   const slot = SLOT_LABELS[cell.slot];
   const menu =
@@ -104,7 +107,7 @@ export function LeftoverTargetRow({
       testID={`leftover-target-${cell.date}-${cell.slot}`}
       style={({ pressed }) => [
         styles.row,
-        pressed && pressable && { backgroundColor: colors.surfaceMuted },
+        pressed && pressable && { backgroundColor: groupColors.pressed },
       ]}
     >
       <View style={styles.text}>

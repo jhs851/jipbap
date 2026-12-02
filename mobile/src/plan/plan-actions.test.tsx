@@ -408,7 +408,8 @@ describe("F2-05 끼니 교체", () => {
     await openApp();
 
     const sheet = await openSwap("화 1", "점심");
-    expect(within(sheet).getByText("점심 교체")).toBeOnTheScreen();
+    // 머리(제목·닫기)는 스크롤 밖 고정 영역이다 (design-v3 33.2-1)
+    expect(screen.getByRole("header", { name: "점심 교체" })).toBeOnTheScreen();
     expect(
       within(sheet).getByText("화 12.1 · 지금 메뉴: 오징어볶음 + 밥"),
     ).toBeOnTheScreen();
@@ -469,10 +470,10 @@ describe("F2-05 끼니 교체", () => {
     expect(
       within(sheet).getByText("바꿀 수 있는 메뉴가 없습니다"),
     ).toBeOnTheScreen();
-    // 위쪽 막대의 닫기와 후보 없음 자리의 닫기 두 개가 있다 (2.8). 아래의 보조 버튼을 누른다
+    // 위쪽 머리의 닫기와 후보 없음 자리의 닫기 두 개가 있다 (2.8). 아래의 보조 버튼(스크롤 안)을 누른다
+    expect(screen.getAllByRole("button", { name: "닫기" })).toHaveLength(2);
     const closeButtons = within(sheet).getAllByRole("button", { name: "닫기" });
-    expect(closeButtons).toHaveLength(2);
-    await fireEvent.press(closeButtons[1]);
+    await fireEvent.press(closeButtons[0]);
     await waitFor(() => expect(screen.queryByTestId("swap-sheet")).toBeNull());
     expect(
       within(screen.getByTestId("meal-lunch")).getByText("소고기 안심 + 밥"),
@@ -551,7 +552,7 @@ describe("F2-05 끼니 교체", () => {
       ),
     ).toBeNull();
 
-    await fireEvent.press(within(sheet).getByRole("button", { name: "닫기" }));
+    await fireEvent.press(screen.getByRole("button", { name: "닫기" }));
     await waitFor(() => expect(screen.queryByTestId("swap-sheet")).toBeNull());
     const second = await openSwap("목 3", "점심");
     expect(

@@ -2,17 +2,21 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { Fragment, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { weekStartOf } from "../../../domain/date.ts";
-import type { MealRef } from "../../../domain/plan.ts";
 import { SLOTS, type Slot } from "../../../domain/recipe.ts";
-import { font, haptic, radius, size, space } from "../theme/tokens";
+import { font, haptic, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { FadePressable } from "../ui/fade-pressable";
 import { NoticeLine } from "../ui/notice-line";
 import { SecondaryButton } from "../ui/secondary-button";
 import { SfSymbol } from "../ui/sf-symbol";
-import { leftoverChangeNotice } from "./leftover-change-notices";
+import { SheetCloseButton } from "../ui/sheet-close-button";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
+import { SheetHeader } from "../ui/sheet-header";
+import {
+  type CellBefore,
+  cellBefore,
+  leftoverChangeNotice,
+} from "./leftover-change-notices";
 import { formatDayShort, SLOT_LABELS } from "./plan-format";
 import {
   refusalMessage,
@@ -51,7 +55,9 @@ function isSlot(value: string): value is Slot {
  */
 export function SwapSheet({ date, slot }: SwapSheetProps) {
   const colors = useColors();
+  const groupColors = useSheetGroupColors();
   const queryClient = useQueryClient();
+  const [scrolled, setScrolled] = useState(false);
   const notices = usePlanNotices();
   const weekStart = weekStartOf(date);
   const { data: view } = useWeekPlan(weekStart);
@@ -66,15 +72,15 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
     }: {
       slot: Slot;
       recipeId: number;
-      /** 바꾸는 칸이 남은 끼니 칸이면 그 처음 끼니 (design-v3 38.3) */
-      reopenedFrom: MealRef | null;
+      /** 바꾸기 전의 그 칸 (두 끼 칸 알림, design-v3 38.3) */
+      before: CellBefore;
     }) => saveMealSwap(date, target, recipeId),
     onMutate: ({ recipeId }) => {
       setNotice(null);
       setSavingId(recipeId);
     },
     onSettled: () => setSavingId(null),
-    onSuccess: async (outcome, { slot: target, reopenedFrom }) => {
+    onSuccess: async (outcome, { slot: target, before }) => {
       if (outcome.kind !== "success") {
         setNotice({
           kind: "failure",
@@ -93,7 +99,7 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
       router.back();
       const change = outcome.body.snackChange;
       const leftoverNotice = leftoverChangeNotice(
-        reopenedFrom,
+        before,
         outcome.body.leftoverRefill,
       );
       if (leftoverNotice !== null) {
@@ -145,39 +151,29 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
   const slotLabel = SLOT_LABELS[slot];
 
   return (
-    // 아래 안전 영역은 시트 자리의 실제 값으로 둔다. useSafeAreaInsets는 시트 밖(탭 화면)의 값이라
-    // 탭 바·대화 막대 높이만큼 아래가 과하게 비었다 (말로 시키기 시트와 같은 방식, 16.7)
-    <SafeAreaView edges={["bottom"]} style={styles.sheet}>
+    // 머리는 스크롤 밖 고정, 시트 바탕 surface (design-v3 33.2-1, v2 2.8). 머리와 스크롤만 시트의 직접 자식으로 둔다 (sheet-header.tsx)
+    <>
+      {/* 저장하는 동안에는 아래로 쓸어 닫지 못한다 (1.12) */}
+      <Stack.Screen
+        options={{
+          gestureEnabled: !saving,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <SheetHeader
+        title={`${slotLabel} 교체`}
+        scrolled={scrolled}
+        trailing={<SheetCloseButton disabled={saving} />}
+      />
       <ScrollView
         testID="swap-sheet"
+        style={styles.scroll}
         // 시트는 Duo의 옆 레일보다 위에 그려지므로 좌우는 시트 자체 여백만 둔다 (심바 실기기)
         contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollEventThrottle={16}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
       >
-        {/* 저장하는 동안에는 아래로 쓸어 닫지 못한다 (1.12) */}
-        <Stack.Screen options={{ gestureEnabled: !saving }} />
-        <View style={styles.header}>
-          <View style={styles.headerSide} />
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, { color: colors.ink }]}
-          >
-            {`${slotLabel} 교체`}
-          </Text>
-          <FadePressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            accessibilityState={{ disabled: saving }}
-            disabled={saving}
-            onPress={() => router.back()}
-            style={styles.close}
-          >
-            <SfSymbol
-              name="xmark"
-              size={size.iconButton}
-              color={saving ? colors.inkDisabled : colors.accent}
-            />
-          </FadePressable>
-        </View>
         <Text style={[styles.current, { color: colors.inkMuted }]}>
           {`${formatDayShort(date)} · 지금 메뉴: ${meal.recipe.name}`}
         </Text>
@@ -217,7 +213,9 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                 </Text>
               </View>
             )}
-            <View style={[styles.group, { backgroundColor: colors.surface }]}>
+            <View
+              style={[styles.group, { backgroundColor: groupColors.group }]}
+            >
               {candidates.map((candidate, index) => (
                 <Fragment key={candidate.recipe.id}>
                   {index > 0 && (
@@ -238,10 +236,10 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                         swap.mutate({
                           slot,
                           recipeId: candidate.recipe.id,
-                          reopenedFrom:
-                            meal.leftover?.role === "leftover"
-                              ? meal.leftover.of
-                              : null,
+                          before: cellBefore(queryClient, weekStart, {
+                            date,
+                            slot,
+                          }),
                         }),
                       )
                     }
@@ -255,25 +253,17 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
-  content: { paddingHorizontal: space.md, paddingBottom: space.md },
-  header: {
-    minHeight: size.hit,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  headerSide: { width: size.hit },
-  title: { ...font.headline, flex: 1, textAlign: "center" },
-  close: {
-    width: size.hit,
-    height: size.hit,
-    alignItems: "center",
-    justifyContent: "center",
+  scroll: { flex: 1 },
+  // 내용 첫 줄은 머리 아래 16 (33.2-1)
+  content: {
+    paddingHorizontal: space.md,
+    paddingTop: space.md,
+    paddingBottom: space.md,
   },
   current: { ...font.subheadline },
   notice: { marginTop: space.xs },

@@ -2,6 +2,7 @@
  * 남은 끼니 문구 (design-v3 38.3~38.5). 문구는 명세의 굵은 글자 그대로이고, 중괄호 자리만 값으로 채운다.
  */
 import type { MealRef } from "../../../domain/plan.ts";
+import { OBJECT, TOPIC, withParticle } from "../text/korean-particle";
 import {
   formatMealRef,
   formatMealRefForReader,
@@ -43,6 +44,39 @@ export function leftoverRefilledNotice(
   menuName: string,
 ): string {
   return `남은 끼니로 넣었던 ${formatMealRef(cell)}에는 새 메뉴를 넣었습니다: ${menuName}`;
+}
+
+/**
+ * 다시 채울 맞는 메뉴가 없을 때 (refill의 recipe가 null: 그 칸은 원래 메뉴의 보통 칸으로 남고 재료가 장보기에 더해진다, 38.3·38.5).
+ * 확정한 주에만 장보기 문장을 붙인다.
+ */
+const NOW_REGULAR = "이제 보통 끼니라 재료가 장보기에 더해집니다.";
+function keptSentence(menuName: string, confirmed: boolean): string {
+  const kept = `맞는 새 메뉴가 없어 ${withParticle(menuName, OBJECT)} 그대로 두었습니다.`;
+  return confirmed ? `${kept} ${NOW_REGULAR}` : kept;
+}
+/** 처음 끼니를 바꿔 남은 끼니 칸을 채우지 못함 (38.3) */
+export function leftoverKeptNotice(
+  cell: MealRef,
+  menuName: string,
+  confirmed: boolean,
+): string {
+  return `남은 끼니로 넣었던 ${withParticle(formatMealRef(cell), TOPIC)} ${keptSentence(menuName, confirmed)}`;
+}
+/** 옮기기의 옛 칸을 채우지 못함 (38.5) */
+export function movedAwayKeptNotice(
+  menuName: string,
+  confirmed: boolean,
+): string {
+  return `남은 끼니를 옮겼고, ${keptSentence(menuName, confirmed)}`;
+}
+/** 다른 두 끼 메뉴의 남은 끼니 칸을 채우지 못함 (38.5) */
+export function otherTwoMealKeptNotice(
+  otherFirst: MealRef,
+  menuName: string,
+  confirmed: boolean,
+): string {
+  return `${formatMealRef(otherFirst)}의 두 끼 메뉴가 빠졌고, ${keptSentence(menuName, confirmed)}`;
 }
 
 /** 시트 (38.4) */
@@ -90,21 +124,21 @@ function droppedSentence({
   confirmed,
 }: WarningAlertInput): string {
   return confirmed
-    ? `${formatMealRefWeekday(target)}의 ${targetMenu}은 빠지고 그 재료도 장보기에서 빠집니다.`
-    : `${formatMealRefWeekday(target)}의 ${targetMenu}은 빠집니다.`;
+    ? `${formatMealRefWeekday(target)}의 ${withParticle(targetMenu, TOPIC)} 빠지고 그 재료도 장보기에서 빠집니다.`
+    : `${formatMealRefWeekday(target)}의 ${withParticle(targetMenu, TOPIC)} 빠집니다.`;
 }
 
 export function consecutiveAlert(input: WarningAlertInput) {
   return {
     title: "이틀 연속으로 먹게 됩니다",
-    body: `${input.menuName}을 ${formatMealRef(input.first)}과 ${formatMealRef(input.target)}에 먹습니다. ${droppedSentence(input)}`,
+    body: `${withParticle(input.menuName, OBJECT)} ${formatMealRef(input.first)}과 ${formatMealRef(input.target)}에 먹습니다. ${droppedSentence(input)}`,
   };
 }
 
 export function sameDayAlert(input: WarningAlertInput) {
   return {
     title: "같은 날 두 번 먹게 됩니다",
-    body: `${input.menuName}을 ${formatDayShort(input.first.date)} 점심과 저녁에 먹습니다. ${droppedSentence(input)}`,
+    body: `${withParticle(input.menuName, OBJECT)} ${formatDayShort(input.first.date)} 점심과 저녁에 먹습니다. ${droppedSentence(input)}`,
   };
 }
 
@@ -119,7 +153,7 @@ export function otherTwoMealBody(
     otherLeftoverAt === null
       ? "그 남은 한 끼도 사라집니다."
       : `그 남은 끼니(${formatMealRef(otherLeftoverAt)})에도 새 메뉴가 들어갑니다.`;
-  return `${formatMealRef(target)}의 ${targetMenu}은 두 끼 메뉴입니다. 넣으면 이 메뉴가 빠지고, ${tail}`;
+  return `${formatMealRef(target)}의 ${withParticle(targetMenu, TOPIC)} 두 끼 메뉴입니다. 넣으면 이 메뉴가 빠지고, ${tail}`;
 }
 
 export const MOVE_ALERT_TITLE = "남은 끼니를 옮길까요?";
@@ -130,8 +164,8 @@ export function moveAlertBody(from: MealRef, to: MealRef): string {
 /** 결과 (38.5) */
 export function placedNotice(replacedName: string, confirmed: boolean): string {
   return confirmed
-    ? `남은 끼니를 넣었습니다. ${replacedName}은 빠지고 그 재료도 장보기에서 빠졌습니다.`
-    : `남은 끼니를 넣었습니다. ${replacedName}은 빠졌습니다.`;
+    ? `남은 끼니를 넣었습니다. ${withParticle(replacedName, TOPIC)} 빠지고 그 재료도 장보기에서 빠졌습니다.`
+    : `남은 끼니를 넣었습니다. ${withParticle(replacedName, TOPIC)} 빠졌습니다.`;
 }
 export const MOVED_NOTICE = "남은 끼니를 옮겼습니다.";
 export const MISSED_SUFFIX = "이 날은 하루 기준을 맞추지 못했습니다.";

@@ -11,6 +11,7 @@ import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { formatNutrition, forReader } from "./plan-format";
 
 type SwapCandidateRowProps = {
@@ -34,6 +35,8 @@ export function SwapCandidateRow({
   onPress,
 }: SwapCandidateRowProps) {
   const colors = useColors();
+  // 누르는 동안 바탕은 시트 안 묶음 칸 규칙 (design-v3 33.2-1)
+  const groupColors = useSheetGroupColors();
   const { recipe, snackChange, staysMissed } = candidate;
   const nutrition = formatNutrition(recipe.kcal, recipe.proteinG);
   const judgement = staysMissed ? "! 넣어도 기준 벗어남" : "✓ 넣으면 기준 충족";
@@ -56,7 +59,7 @@ export function SwapCandidateRow({
       testID={`swap-candidate-${recipe.id}`}
       style={({ pressed }) => [
         styles.row,
-        pressed && { backgroundColor: colors.surfaceMuted },
+        pressed && { backgroundColor: groupColors.pressed },
       ]}
     >
       {/* 그림 24 + 12 (design-v3 39.3) */}

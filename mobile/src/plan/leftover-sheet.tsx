@@ -1,17 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { weekStartOf } from "../../../domain/date.ts";
 import type { MealRef } from "../../../domain/plan.ts";
 import { SLOTS, type Slot } from "../../../domain/recipe.ts";
-import { font, radius, size, space } from "../theme/tokens";
+import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { FadePressable } from "../ui/fade-pressable";
 import { NoticeLine } from "../ui/notice-line";
 import { SecondaryButton } from "../ui/secondary-button";
-import { SfSymbol } from "../ui/sf-symbol";
+import { SheetCloseButton } from "../ui/sheet-close-button";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
+import { SheetHeader } from "../ui/sheet-header";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import {
   consecutiveAlert,
@@ -94,7 +94,9 @@ function alertOf(
  */
 export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
   const colors = useColors();
+  const groupColors = useSheetGroupColors();
   const queryClient = useQueryClient();
+  const [scrolled, setScrolled] = useState(false);
   const weekStart = weekStartOf(date);
   const { data: view } = useWeekPlan(weekStart);
   const today = useViewedWeek().viewed?.today ?? "";
@@ -113,6 +115,7 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
     first,
     current,
     confirmed,
+    menuName: meal?.kind === "recipe" ? meal.recipe.name : "",
   });
 
   if (
@@ -142,37 +145,28 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
   }
 
   return (
-    // 아래 안전 영역은 시트 자리의 실제 값으로 둔다 (교체 시트와 같다)
-    <SafeAreaView edges={["bottom"]} style={styles.sheet}>
+    // 머리는 스크롤 밖 고정, 시트 바탕 surface (design-v3 33.2-1, 38.4). 머리와 스크롤만 시트의 직접 자식으로 둔다 (sheet-header.tsx)
+    <>
+      {/* 저장하는 동안에는 아래로 쓸어 닫지 못한다 (v2 1.12) */}
+      <Stack.Screen
+        options={{
+          gestureEnabled: !busy,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <SheetHeader
+        title={current === null ? PLACE_TITLE : MOVE_TITLE}
+        scrolled={scrolled}
+        trailing={<SheetCloseButton disabled={busy} />}
+      />
       <ScrollView
         testID="leftover-sheet"
+        style={styles.scroll}
         contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollEventThrottle={16}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
       >
-        {/* 저장하는 동안에는 아래로 쓸어 닫지 못한다 (v2 1.12) */}
-        <Stack.Screen options={{ gestureEnabled: !busy }} />
-        <View style={styles.header}>
-          <View style={styles.headerSide} />
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, { color: colors.ink }]}
-          >
-            {current === null ? PLACE_TITLE : MOVE_TITLE}
-          </Text>
-          <FadePressable
-            accessibilityRole="button"
-            accessibilityLabel="닫기"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={() => router.back()}
-            style={styles.close}
-          >
-            <SfSymbol
-              name="xmark"
-              size={size.iconButton}
-              color={busy ? colors.inkDisabled : colors.accent}
-            />
-          </FadePressable>
-        </View>
         <Text style={[styles.firstLine, { color: colors.inkMuted }]}>
           {sheetFirstLine(menuName, first)}
         </Text>
@@ -212,7 +206,7 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
                   {dayHeading(day.date, today)}
                 </Text>
                 <View
-                  style={[styles.group, { backgroundColor: colors.surface }]}
+                  style={[styles.group, { backgroundColor: groupColors.group }]}
                 >
                   {day.cells.map((cell, index) => (
                     <Fragment key={cell.slot}>
@@ -242,31 +236,24 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
-  content: { paddingHorizontal: space.md, paddingBottom: space.md },
-  header: {
-    minHeight: size.hit,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  headerSide: { width: size.hit },
-  title: { ...font.headline, flex: 1, textAlign: "center" },
-  close: {
-    width: size.hit,
-    height: size.hit,
-    alignItems: "center",
-    justifyContent: "center",
+  scroll: { flex: 1 },
+  // 내용 첫 줄은 머리 아래 16 (33.2-1)
+  content: {
+    paddingHorizontal: space.md,
+    paddingTop: space.md,
+    paddingBottom: space.md,
   },
   firstLine: { ...font.subheadline },
   notice: { marginTop: space.xs },
   help: { ...font.footnote, marginTop: space.sm },
-  day: { marginTop: space.sm },
-  dayHeading: { ...font.footnote, marginBottom: space.xxs },
+  // 도움말 → 첫 묶음 머리말 16, 묶음 → 다음 머리말 16, 머리말 → 묶음 8 (38.4, v2 1.6)
+  day: { marginTop: space.md },
+  dayHeading: { ...font.footnote, marginBottom: space.xs },
   group: { borderRadius: radius.group, overflow: "hidden" },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
   // 위아래 32, 좌우 16, 가운데. 본문 → 24 → 닫기 (38.4)
