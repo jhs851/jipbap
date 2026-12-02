@@ -48,14 +48,22 @@ export function menuNamesOf(day: ReadDay): string[] {
     .map((recipe) => recipe.name);
 }
 
-/** 규칙 1 위반: 칸의 끼니와 레시피의 끼니가 다른 칸. */
+/**
+ * 규칙 1을 생성 코드(servesSlot)를 빌리지 않고 따로 적는다: 점심 칸에는 점심만·둘 다, 저녁 칸에는 저녁만·둘 다, 간식 칸에는 간식.
+ */
+function fitsSlot(recipe: PoolRecipe, slot: "lunch" | "snack" | "dinner") {
+  if (slot === "snack") return recipe.meal === "snack";
+  return recipe.meal === slot || recipe.meal === "lunch_dinner";
+}
+
+/** 규칙 1 위반: 칸의 끼니에 쓸 수 없는 레시피가 든 칸. */
 export function findWrongSlotMeals(week: readonly ReadDay[]): string[] {
   const wrong: string[] = [];
   for (const day of week) {
     for (const slot of ["lunch", "snack", "dinner"] as const) {
       const recipe = day[slot].recipe;
-      if (recipe !== null && recipe.slot !== slot) {
-        wrong.push(`${day.weekday} ${slot}: ${recipe.slot} "${recipe.name}"`);
+      if (recipe !== null && !fitsSlot(recipe, slot)) {
+        wrong.push(`${day.weekday} ${slot}: ${recipe.meal} "${recipe.name}"`);
       }
     }
   }

@@ -9,6 +9,7 @@ import {
 import { insertApprovedUser, TEST_OWNER } from "../db/testing/test-owner.ts";
 import { weekDates } from "../domain/date.ts";
 import { DAY_SLOTS } from "../domain/plan.ts";
+import { servesSlot } from "../domain/recipe.ts";
 import { getSettings, saveSettings } from "./settings.ts";
 
 // B-05 설정 기본값과 저장. 메모리 DB(PGlite)에 마이그레이션과 시드를 적용한 뒤 검사한다.
@@ -221,7 +222,9 @@ describe("B-05 6번: 설정을 바꿔도 저장된 식단은 그대로다 (Q11)"
       weekDates("2026-11-30").flatMap((date) =>
         DAY_SLOTS.map((slot) => {
           const isCheat = date === "2026-12-06" && slot === "lunch";
-          const recipe = pool.find((candidate) => candidate.slot === slot);
+          const recipe = pool.find((candidate) =>
+            servesSlot(candidate.meal, slot),
+          );
           return {
             planId: plan.id,
             date,

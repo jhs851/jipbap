@@ -14,6 +14,7 @@ import {
   basisPartOf,
   isResolvedAction,
 } from "../../domain/assistant-action.ts";
+import { servesSlot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { saveMealSwap } from "../meal-change.ts";
 import { getRememberedMeals } from "../remembered-meals.ts";
@@ -560,7 +561,8 @@ describe("B2-21 11번의 원칙: 같은 줄이라도 결과가 미리 본 것과
       days: DAYS,
     });
     const anshim = (await loadRecipePool(test.db, TEST_OWNER)).find(
-      (recipe) => recipe.slot === "lunch" && recipe.name === "소고기 안심 + 밥",
+      (recipe) =>
+        servesSlot(recipe.meal, "lunch") && recipe.name === "소고기 안심 + 밥",
     );
     const action: AssistantAction = {
       type: "swap_meal",

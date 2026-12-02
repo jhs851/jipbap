@@ -13,13 +13,13 @@ const RECIPES = [
   {
     id: 3,
     name: "차돌박이 숙주볶음 + 밥",
-    slot: "lunch" as const,
+    meal: "lunch" as const,
     ingredientNames: ["차돌박이", "숙주", "현미밥", "김치"],
   },
   {
     id: 9,
     name: "테스트 양배추볶음 + 밥",
-    slot: "dinner" as const,
+    meal: "dinner" as const,
     ingredientNames: ["양배추", "현미밥"],
   },
 ];

@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ingredients, recipes } from "../../db/schema.ts";
 import {
@@ -13,6 +13,7 @@ import {
   isResolvedAction,
   type WeekChange,
 } from "../../domain/assistant-action.ts";
+import { type Slot, servesSlot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import type { WeekPlanView } from "../../domain/week-plan-view.ts";
 import { saveMealRating } from "../meal-rating.ts";
@@ -106,7 +107,7 @@ async function view(weekStart = THIS_WEEK): Promise<WeekPlanView> {
 
 async function recipeId(slot: string, name: string): Promise<number> {
   const found = (await loadRecipePool(test.db, TEST_OWNER)).find(
-    (recipe) => recipe.slot === slot && recipe.name === name,
+    (recipe) => servesSlot(recipe.meal, slot as Slot) && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
   return found.id;
@@ -410,7 +411,7 @@ describe('B2-19 3번: "다른 걸로" 교체 (recipeId null)', () => {
       .set({ isActive: false })
       .where(
         and(
-          eq(recipes.slot, "lunch"),
+          inArray(recipes.meal, ["lunch", "lunch_dinner"]),
           notInArray(recipes.name, ["두부 김치찌개 + 밥"]),
         ),
       );

@@ -14,7 +14,12 @@ import {
   findWrongSlotMeals,
   readWeek,
 } from "./testing/read-week.ts";
-import { deactivate, keepOnly, SEED_POOL } from "./testing/seed-pool.ts";
+import {
+  deactivate,
+  keepOnly,
+  LEGACY_SEED_POOL,
+  SEED_POOL,
+} from "./testing/seed-pool.ts";
 
 // B-10 규칙 6(가벼운 저녁)과 규칙끼리 충돌할 때의 동작.
 // 7번(v1 docs/api.md, 지금 docs/archive/api.md에 우선순위가 적혀 있다)은 문서 검사였고 v1 문서를 archive로 옮기며 뺐다 (v2 회고 클린업).
@@ -58,7 +63,7 @@ describe("B-10 3번: 가벼운 저녁 레시피가 없으면 다른 저녁으로
 
     for (const { plan } of generateRepeatedly({ recipes: pool })) {
       const dinner = dayOf(readWeek(plan, pool), "sun").dinner.recipe;
-      expect(dinner?.slot).toBe("dinner");
+      expect(["dinner", "lunch_dinner"]).toContain(dinner?.meal);
       expect(dinner?.isActive).toBe(true);
       expect(LIGHT_DINNERS).not.toContain(dinner?.name);
     }
@@ -86,7 +91,9 @@ describe("B-10 4번: 치팅 요일을 바꿔도 가벼운 저녁은 일요일이
 });
 
 describe("B-10 5번: 기준을 맞추는 조합이 없으면 가장 가까운 조합으로 채우고 표시한다 (Q4)", () => {
+  // 옮기기 전(v3 C-3 전) 시드 풀로 잰 값이다 (하루 최대 175 g). 옮긴 풀은 저녁 메뉴가 점심에도 와서 최대가 달라진다.
   const results = generateRepeatedly({
+    recipes: LEGACY_SEED_POOL,
     settings: { ...DEFAULT_SETTINGS, dailyProteinG: 200 },
   });
 
@@ -143,8 +150,9 @@ describe("B-10 5번: 기준을 맞추는 조합이 없으면 가장 가까운 �
     expect(closest.size).toBe(1);
 
     // 기본 기준(165 g)으로 만든 식단은 단백질을 최대로 채우려 하지 않으므로 월~토 합계가 더 적다.
-    const ordinary = generateRepeatedly().map((result) =>
-      weekProtein(result.days.filter((day) => day.verdict.status === "met")),
+    const ordinary = generateRepeatedly({ recipes: LEGACY_SEED_POOL }).map(
+      (result) =>
+        weekProtein(result.days.filter((day) => day.verdict.status === "met")),
     );
     const [closestProtein] = [...closest];
     for (const protein of ordinary) {
@@ -191,13 +199,17 @@ describe("B-10 설명: 규칙 5 > 규칙 4 > 규칙 6 순서로 포기한다 (Q4
     const lowKcalTofu: PoolRecipe = {
       id: 999,
       name: "저칼로리 두부",
-      slot: "lunch",
+      meal: "lunch",
       mainProtein: "tofu",
       kcal: 100,
       proteinG: 5,
       isActive: true,
     };
-    const pool = [...deactivate(SEED_POOL, "두부 김치찌개 + 밥"), lowKcalTofu];
+    // 옮기기 전(v3 C-3 전) 시드 풀로 만든 경우다 (저칼로리 두부를 점심에만 둔다)
+    const pool = [
+      ...deactivate(LEGACY_SEED_POOL, "두부 김치찌개 + 밥"),
+      lowKcalTofu,
+    ];
 
     // 길이 없는 단계를 끝까지 뒤지느라 한 번에 20ms쯤 걸려서 시드 20개만 본다.
     for (const result of generateForSeeds(SEEDS.slice(0, 20), {
@@ -231,7 +243,7 @@ describe("B-10 설명: 규칙 5 > 규칙 4 > 규칙 6 순서로 포기한다 (Q4
     for (const result of results) {
       const sunday = dayOf(readWeek(result.plan, SEED_POOL), "sun");
       expect(result.missedDays).toEqual([]);
-      expect(sunday.dinner.recipe?.slot).toBe("dinner");
+      expect(["dinner", "lunch_dinner"]).toContain(sunday.dinner.recipe?.meal);
       expect(LIGHT_DINNERS).not.toContain(sunday.dinner.recipe?.name);
     }
   });
@@ -242,7 +254,7 @@ describe("B-10 설명: 규칙 5 > 규칙 4 > 규칙 6 순서로 포기한다 (Q4
     const chickenLunch = (id: number): PoolRecipe => ({
       id,
       name: `닭 점심 ${id}`,
-      slot: "lunch",
+      meal: "lunch",
       mainProtein: "chicken",
       kcal: 700,
       proteinG: 55,
@@ -270,15 +282,15 @@ describe("B-10 설명: 규칙 5 > 규칙 4 > 규칙 6 순서로 포기한다 (Q4
     // 무작위로 고르면 대부분 소와 돼지로 채워진다.
     const recipe = (
       id: number,
-      slot: PoolRecipe["slot"],
+      meal: PoolRecipe["meal"],
       mainProtein: PoolRecipe["mainProtein"],
     ): PoolRecipe => ({
       id,
-      name: `${slot} ${id}`,
-      slot,
+      name: `${meal} ${id}`,
+      meal,
       mainProtein,
-      kcal: slot === "snack" ? 300 : 700,
-      proteinG: slot === "snack" ? 50 : 55,
+      kcal: meal === "snack" ? 300 : 700,
+      proteinG: meal === "snack" ? 50 : 55,
       isActive: true,
     });
     const pool = [

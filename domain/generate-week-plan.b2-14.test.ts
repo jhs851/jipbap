@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { menuWeightsOf } from "./meal-rating.ts";
 import { countBalanceViolations } from "./protein-balance.ts";
-import { LIGHT_DINNER_NAMES, MAIN_PROTEINS } from "./recipe.ts";
-import { generateRepeatedly } from "./testing/generation-fixtures.ts";
+import { LIGHT_DINNER_NAMES, MAIN_PROTEINS, servesSlot } from "./recipe.ts";
+import { generateRepeatedly as generateRepeatedlyFrom } from "./testing/generation-fixtures.ts";
 import {
   countRepeatExcess,
   countWeekMenus,
@@ -13,7 +13,13 @@ import {
   findWrongSlotMeals,
   readWeek,
 } from "./testing/read-week.ts";
-import { SEED_POOL } from "./testing/seed-pool.ts";
+import { LEGACY_SEED_POOL as SEED_POOL } from "./testing/seed-pool.ts";
+
+// 이 파일의 숫자(나온 횟수)는 끼니를 옮기기 전(v3 C-3 전) 시드 풀로 잰 값이다. 평가 반영은 풀 모양과 상관없는 규칙이라
+// 옛 풀로 그대로 지킨다. 옮긴 풀의 생성 검사는 generate-week-plan.b3-24.test.ts.
+const generateRepeatedly = (
+  overrides: Parameters<typeof generateRepeatedlyFrom>[0] = {},
+) => generateRepeatedlyFrom({ recipes: SEED_POOL, ...overrides });
 
 // B2-14 A3 평가를 생성에 반영 (v2 Q12: 빈도만 바꾼다, Q53: 우선순위 맨 끝 5 > 4 > 6 > 9 > 평가).
 // 생성 반복 검사(난수 시드 1~100)를 평가 전과 후에 같은 입력으로 돌려 비교한다.
@@ -190,7 +196,7 @@ describe("B2-14 6번 (구현 뒤 추가된 조건, 경계): 무게는 ±4 단계
 describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 결정 A): 모든 메뉴의 무게가 같으면 평가 전과 같다", () => {
   const ALL_MENUS = [
     ...new Set(
-      SEED_POOL.filter((recipe) => recipe.slot !== "snack").map(
+      SEED_POOL.filter((recipe) => recipe.meal !== "snack").map(
         (recipe) => recipe.name,
       ),
     ),
@@ -216,7 +222,7 @@ describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 �
   it("점심 메뉴만 같은 수만큼 별로면 같지 않다: 점심과 저녁에 같은 이름(돼지 목살 구이 + 밥)이 있어 저녁 목살의 무게도 내려간다 (평가는 메뉴 이름으로 묶는다, B2-13 4번)", () => {
     const lunchNames = [
       ...new Set(
-        SEED_POOL.filter((recipe) => recipe.slot === "lunch").map(
+        SEED_POOL.filter((recipe) => servesSlot(recipe.meal, "lunch")).map(
           (recipe) => recipe.name,
         ),
       ),
@@ -224,7 +230,7 @@ describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 �
     expect(
       SEED_POOL.some(
         (recipe) =>
-          recipe.slot === "dinner" && lunchNames.includes(recipe.name),
+          recipe.meal === "dinner" && lunchNames.includes(recipe.name),
       ),
     ).toBe(true);
     const lunchOnly = generateRepeatedly({

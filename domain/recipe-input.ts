@@ -23,7 +23,15 @@ import {
   type NutritionField,
 } from "./ingredient-nutrition.ts";
 import type { TargetRangeWarning } from "./meal-target-range.ts";
-import { MAIN_PROTEINS, type MainProtein, SLOTS, type Slot } from "./recipe.ts";
+import {
+  MAIN_PROTEINS,
+  type MainProtein,
+  type RecipeMeal,
+  SLOTS,
+  type Slot,
+  servesSlot,
+  slotsOfMeal,
+} from "./recipe.ts";
 
 /** 레시피 이름의 최대 글자 수 (docs/design.md 4.3). */
 export const RECIPE_NAME_MAX_LENGTH = 40;
@@ -55,6 +63,7 @@ const AMOUNT_DECIMALS = 2;
  * - duplicate: 같은 재료가 앞 줄에 이미 있음 (기존 재료는 같은 재료, 새 재료는 같은 이름)
  * - name_taken: 새 재료의 이름이 기존 재료와 같음
  * - unknown_ingredient: 그런 재료가 없음
+ * - snack_mixed: 끼니에 간식과 점심·저녁을 함께 골랐음 (v3 B3-23)
  */
 export const RECIPE_ERROR_CODES = [
   "required",
@@ -69,6 +78,7 @@ export const RECIPE_ERROR_CODES = [
   "duplicate",
   "name_taken",
   "unknown_ingredient",
+  "snack_mixed",
 ] as const;
 export type RecipeErrorCode = (typeof RECIPE_ERROR_CODES)[number];
 
@@ -113,6 +123,13 @@ export type CarbFatFieldError = { field: CarbFatField; code: RecipeErrorCode };
 export type StepsFieldError = { field: "steps"; code: RecipeErrorCode };
 
 /**
+ * 끼니 고르기 칸의 오류 (v3 B3-23). v1 RecipeField와 따로 둔다 (carbFatErrors와 같은 이유: 앱 폼의 RecipeField 문구 표).
+ * meals를 보낸 요청에서만 나온다. 옛 slot을 보낸 요청(옛 앱 빌드)의 오류는 지금처럼 errors의 slot이다.
+ * code: required(끼니가 비었음), invalid_choice(점심·저녁·간식이 아닌 값, 배열이 아님), snack_mixed(간식과 점심·저녁을 함께).
+ */
+export type MealsFieldError = { field: "meals"; code: RecipeErrorCode };
+
+/**
  * 새 재료 줄의 영양 칸 오류 (v2 1-D, B2-26). v1 RecipeLineField와 따로 둔다 (carbFatErrors와 같은 이유: 웹 폼의 문구 표).
  * field: kcal·proteinG·carbG·fatG 또는 출처 nutritionSource.
  */
@@ -134,7 +151,16 @@ export type RecipeLineError = {
  * 숫자 항목은 숫자나 숫자 모양의 글자, 비어 있으면 빈 글자나 null.
  */
 export type RecipeFormInput = {
-  /** 추가에서만 쓴다. 수정에서는 생략하거나 지금 슬롯을 그대로 보낸다 (L2). */
+  /**
+   * 쓰일 끼니 (v3 B3-23). 점심만 ["lunch"], 저녁만 ["dinner"], 둘 다 ["lunch", "dinner"], 간식 ["snack"].
+   * 순서·겹침은 보지 않는다. 비었거나 간식과 점심·저녁을 섞으면 mealsErrors로 거절한다.
+   * 수정에서 생략하면 지금 끼니 그대로다. 수정에서 간식 ↔ 점심·저녁으로 바꾸면 slot_locked로 거절한다 (v1 L2).
+   */
+  meals?: readonly string[] | null;
+  /**
+   * 옛 끼니 하나 (v1·v2 앱 빌드). meals가 없을 때만 읽는다. 추가에서는 그 끼니만인 레시피가 된다.
+   * 수정에서는 지금 끼니에 그 끼니 칸이 들어 있으면(둘 다인 레시피에 "lunch" 등) 지금 끼니 그대로이고, 아니면 slot_locked다.
+   */
   slot?: string | null;
   name: string;
   /** 간식이면 null이나 빈 글자. */
@@ -223,7 +249,7 @@ export type ParsedRecipeLine =
     };
 
 export type ParsedRecipe = {
-  slot: Slot;
+  meal: RecipeMeal;
   name: string;
   mainProtein: MainProtein | null;
   kcal: number;
@@ -245,6 +271,7 @@ export type ParseRecipeResult =
       carbFatErrors: CarbFatFieldError[];
       lineNutritionErrors: RecipeLineNutritionError[];
       stepsErrors: StepsFieldError[];
+      mealsErrors: MealsFieldError[];
     };
 
 /**
@@ -263,6 +290,10 @@ export type RecipeInputRefusal = {
    * 만드는 법 칸의 오류 (B-5). 서버는 거절이면 늘 보낸다(빈 배열 포함). 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
    */
   stepsErrors?: StepsFieldError[];
+  /**
+   * 끼니 고르기의 오류 (v3 B3-23). 서버는 거절이면 늘 보낸다(빈 배열 포함). 옛 앱 빌드와 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  mealsErrors?: MealsFieldError[];
 };
 
 /**
@@ -278,7 +309,8 @@ export type AddRecipeResult =
 /**
  * 레시피 수정(updateRecipe)의 결과.
  * - not_found: 그런 레시피가 없다 (id가 양의 정수가 아닌 경우 포함)
- * - slot_locked: 슬롯을 바꾸려 했다 (L2). 아무것도 바뀌지 않는다
+ * - slot_locked: 간식 ↔ 점심·저녁으로 바꾸려 했다 (L2, v3 B3-23 1번). 옛 slot으로 지금 끼니에 없는 끼니를 보낸 것도 같다.
+ *   점심·저녁 사이(점심만 ↔ 저녁만 ↔ 둘 다)는 meals로 바꿀 수 있다. 아무것도 바뀌지 않는다
  */
 export type UpdateRecipeResult =
   | { ok: true; recipeId: number; warnings?: TargetRangeWarning[] }
@@ -460,6 +492,71 @@ function readNewIngredientNutrition(item: Record<string, unknown>):
   };
 }
 
+type MealChoice =
+  | { ok: true; value: RecipeMeal }
+  | { ok: false; field: "meals" | "slot"; code: RecipeErrorCode };
+
+/**
+ * 끼니 고르기 (B3-23). meals(끼니 배열)가 있으면 그것을, 없으면 옛 slot(끼니 하나)을 읽는다.
+ * meals: 점심·저녁·간식만 받고, 비었으면 required, 간식과 점심·저녁을 함께면 snack_mixed다.
+ */
+function readMeal(raw: Record<string, unknown>): MealChoice {
+  if (raw.meals === undefined) {
+    const slot = readChoice(raw.slot, SLOTS);
+    return slot.ok ? slot : { ok: false, field: "slot", code: slot.code };
+  }
+  const meals = raw.meals;
+  if (meals === null || (Array.isArray(meals) && meals.length === 0)) {
+    return { ok: false, field: "meals", code: "required" };
+  }
+  if (!Array.isArray(meals)) {
+    return { ok: false, field: "meals", code: "invalid_choice" };
+  }
+  const slots = new Set<Slot>();
+  for (const value of meals) {
+    const slot = SLOTS.find((item) => item === value);
+    if (slot === undefined) {
+      return { ok: false, field: "meals", code: "invalid_choice" };
+    }
+    slots.add(slot);
+  }
+  if (slots.has("snack")) {
+    return slots.size === 1
+      ? { ok: true, value: "snack" }
+      : { ok: false, field: "meals", code: "snack_mixed" };
+  }
+  if (slots.size === 2) return { ok: true, value: "lunch_dinner" };
+  return { ok: true, value: slots.has("lunch") ? "lunch" : "dinner" };
+}
+
+/**
+ * 수정(updateRecipe)에서 저장할 끼니를 정한다 (B3-23 1·7번). 돌려준 meals를 parseRecipeInput의 입력에 넣는다.
+ * - meals를 보냄: 간식 ↔ 점심·저녁 바꾸기면 slot_locked. 그 밖은 보낸 그대로(잘못된 값은 parseRecipeInput이 mealsErrors로 거절).
+ * - 옛 slot만 보냄(옛 앱 빌드): 지금 끼니에 그 끼니 칸이 들어 있으면 지금 끼니 그대로(둘 다인 레시피를 "lunch"로 저장해도 둘 다로 남는다).
+ *   아니면 slot_locked (옛 앱은 수정에서 끼니를 바꾸지 못했다).
+ * - 둘 다 없음: 지금 끼니 그대로.
+ */
+export function resolveUpdateMeals(
+  input: unknown,
+  stored: RecipeMeal,
+): { ok: true; meals: unknown } | { ok: false; reason: "slot_locked" } {
+  const raw = recordOf(input);
+  const keep = { ok: true as const, meals: slotsOfMeal(stored) };
+  if (raw.meals !== undefined) {
+    const meal = readMeal(raw);
+    if (meal.ok && (meal.value === "snack") !== (stored === "snack")) {
+      return { ok: false, reason: "slot_locked" };
+    }
+    return { ok: true, meals: raw.meals };
+  }
+  if (raw.slot === undefined || raw.slot === null) return keep;
+  const slot = SLOTS.find((item) => item === raw.slot);
+  if (slot === undefined || !servesSlot(stored, slot)) {
+    return { ok: false, reason: "slot_locked" };
+  }
+  return keep;
+}
+
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
@@ -483,8 +580,13 @@ export function parseRecipeInput(
   const errors: RecipeFieldError[] = [];
   const lineErrors: RecipeLineError[] = [];
 
-  const slot = readChoice(raw.slot, SLOTS);
-  if (!slot.ok) errors.push({ field: "slot", code: slot.code });
+  const mealsErrors: MealsFieldError[] = [];
+  const meal = readMeal(raw);
+  if (!meal.ok) {
+    if (meal.field === "meals") {
+      mealsErrors.push({ field: "meals", code: meal.code });
+    } else errors.push({ field: "slot", code: meal.code });
+  }
 
   const name = readRequiredText(raw.name);
   if (!name.ok) errors.push({ field: "name", code: name.code });
@@ -492,17 +594,17 @@ export function parseRecipeInput(
     errors.push({ field: "name", code: "too_long" });
   }
 
-  // 간식은 주 단백질이 없다. 점심·저녁은 반드시 있다 (DB 제약 recipes_main_protein_by_slot_check와 같다).
+  // 간식은 주 단백질이 없다. 점심·저녁은 반드시 있다 (DB 제약 recipes_main_protein_by_meal_check와 같다).
   let mainProtein: MainProtein | null = null;
-  if (slot.ok && slot.value === "snack") {
+  if (meal.ok && meal.value === "snack") {
     if (!isBlank(raw.mainProtein)) {
       errors.push({ field: "mainProtein", code: "not_allowed" });
     }
   } else {
     const parsed = readChoice(raw.mainProtein, MAIN_PROTEINS);
     if (parsed.ok) mainProtein = parsed.value;
-    // 슬롯을 고르지 않았으면 "주 단백질을 골라 주세요"는 아직 띄우지 않는다. 고를 수 없는 값만 알린다.
-    else if (slot.ok || parsed.code === "invalid_choice") {
+    // 끼니를 고르지 않았으면 "주 단백질을 골라 주세요"는 아직 띄우지 않는다. 고를 수 없는 값만 알린다.
+    else if (meal.ok || parsed.code === "invalid_choice") {
       errors.push({ field: "mainProtein", code: parsed.code });
     }
   }
@@ -642,7 +744,8 @@ export function parseRecipeInput(
     carbFatErrors.length > 0 ||
     lineNutritionErrors.length > 0 ||
     stepsErrors.length > 0 ||
-    !slot.ok ||
+    mealsErrors.length > 0 ||
+    !meal.ok ||
     !name.ok ||
     !kcal.ok ||
     !proteinG.ok ||
@@ -657,12 +760,13 @@ export function parseRecipeInput(
       carbFatErrors,
       lineNutritionErrors,
       stepsErrors,
+      mealsErrors,
     };
   }
   return {
     ok: true,
     recipe: {
-      slot: slot.value,
+      meal: meal.value,
       name: name.value,
       mainProtein,
       kcal: kcal.value,

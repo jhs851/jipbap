@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { and, eq, ne } from "drizzle-orm";
+import { and, inArray, ne } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recipes } from "../../db/schema.ts";
 import {
@@ -13,6 +13,7 @@ import type {
   CreateAssistantProposalResult,
   WeekChange,
 } from "../../domain/assistant-action.ts";
+import { type Slot, servesSlot } from "../../domain/recipe.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import { saveMealRating } from "../meal-rating.ts";
 import { getRememberedMeals } from "../remembered-meals.ts";
@@ -134,7 +135,7 @@ async function viewOf(weekStart: string, today = SUNDAY) {
 
 async function recipeId(slot: string, name: string): Promise<number> {
   const found = (await loadRecipePool(test.db, TEST_OWNER)).find(
-    (recipe) => recipe.slot === slot && recipe.name === name,
+    (recipe) => servesSlot(recipe.meal, slot as Slot) && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피 ${name}`);
   return found.id;
@@ -278,7 +279,12 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
     await test.db
       .update(recipes)
       .set({ isActive: false })
-      .where(and(eq(recipes.slot, "lunch"), ne(recipes.name, "제육볶음 + 밥")));
+      .where(
+        and(
+          inArray(recipes.meal, ["lunch", "lunch_dinner"]),
+          ne(recipes.name, "제육볶음 + 밥"),
+        ),
+      );
     const model = scriptedModel([markOut("2026-12-10", "dinner", "eat_out")]);
 
     const { lines, notes } = proposalOf(await propose(model));
@@ -332,7 +338,10 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
       .update(recipes)
       .set({ isActive: false })
       .where(
-        and(eq(recipes.slot, "lunch"), ne(recipes.name, "두부 김치찌개 + 밥")),
+        and(
+          inArray(recipes.meal, ["lunch", "lunch_dinner"]),
+          ne(recipes.name, "두부 김치찌개 + 밥"),
+        ),
       );
     const model = scriptedModel([
       {

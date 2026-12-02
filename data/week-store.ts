@@ -139,7 +139,7 @@ export async function loadRecipePool(
     .select({
       id: recipes.id,
       name: recipes.name,
-      slot: recipes.slot,
+      meal: recipes.meal,
       mainProtein: recipes.mainProtein,
       kcal: recipes.kcal,
       proteinG: recipes.proteinG,

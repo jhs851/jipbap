@@ -10,12 +10,28 @@ import {
   nutritionBasisOf,
 } from "./ingredient-nutrition.ts";
 import type { MealTargetRanges } from "./meal-target-range.ts";
-import { type MainProtein, SLOTS, type Slot } from "./recipe.ts";
+import {
+  type MainProtein,
+  type RecipeMeal,
+  SLOTS,
+  type Slot,
+  servesSlot,
+  slotsOfMeal,
+} from "./recipe.ts";
 
 /** 목록의 레시피 한 줄 (docs/design.md 4.1). */
 export type RecipeListItem = {
   id: number;
   name: string;
+  /**
+   * 쓰일 끼니 (v3 B3-23). 점심만 ["lunch"], 저녁만 ["dinner"], 점심·저녁 ["lunch", "dinner"], 간식 ["snack"]. 화면은 이 값을 읽는다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  meals?: readonly Slot[];
+  /**
+   * 옛 끼니 하나 (v1·v2 앱 빌드가 읽는 값, docs/api-v3.md "끼니 여러 개"). 끼니가 하나면 그 끼니다.
+   * 점심·저녁 둘 다면: 옛 묶음(groups) 안에서는 그 묶음의 끼니, 그 밖(새 묶음 sections, 한 개 읽기)에서는 "lunch"다.
+   */
   slot: Slot;
   /** 간식이면 null. */
   mainProtein: MainProtein | null;
@@ -41,9 +57,31 @@ export type RecipeSlotGroup = {
   recipes: readonly RecipeListItem[];
 };
 
+/**
+ * 레시피 목록의 새 묶음 (v3 B3-23, design-v3 37.3). main은 점심·저녁 묶음(점심만·저녁만·점심·저녁 레시피 모두), snack은 간식 묶음.
+ */
+export const RECIPE_SECTIONS = ["main", "snack"] as const;
+export type RecipeSectionKey = (typeof RECIPE_SECTIONS)[number];
+
+/** 새 묶음 하나. 레시피는 이름 가나다순이고, 이름이 같으면 점심만 → 저녁만 → 점심·저녁 순이다 (design-v3 37.3). */
+export type RecipeSection = {
+  section: RecipeSectionKey;
+  activeCount: number;
+  totalCount: number;
+  recipes: readonly RecipeListItem[];
+};
+
 export type RecipeListView = {
-  /** 항상 3개: 점심, 저녁, 간식 순서. */
+  /**
+   * 옛 묶음 (v1·v2 앱 빌드). 항상 3개: 점심, 저녁, 간식 순서이고 묶음 안은 만든 순서다.
+   * 점심·저녁 둘 다인 레시피는 점심 묶음과 저녁 묶음에 모두 든다 (그 묶음에서의 slot은 묶음의 끼니).
+   */
   groups: readonly RecipeSlotGroup[];
+  /**
+   * 새 묶음 (v3 B3-23): 점심·저녁, 간식 순서로 항상 2개. 같은 레시피는 한 번만 든다. 새 앱은 이것을 그린다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  sections?: readonly RecipeSection[];
   /**
    * 끼니별 목표 범위 (B-3, B2-40, SPEC 2장 고정값). 레시피 폼이 칸에서 나올 때 경고에 쓴다.
    * 앱용 API(GET /api/recipes)는 늘 보낸다. 웹 화면은 읽지 않고, 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
@@ -96,18 +134,82 @@ export type RecipeEditView = {
   ingredients: readonly RecipeFormIngredient[];
 };
 
-/** 레시피를 슬롯 묶음 3개로 나눈다. recipes는 만든 순서로 넘긴다. */
+/** DB에서 읽은 레시피 한 줄. 끼니는 쓰일 끼니(meal) 하나로 온다. */
+export type RecipeRow = Omit<RecipeListItem, "meals" | "slot"> & {
+  meal: RecipeMeal;
+};
+
+/** 줄을 목록의 한 줄로 바꾼다. legacySlot은 옛 slot 값이고, 생략하면 쓰일 끼니의 첫 끼니다 (둘 다면 점심). */
+export function toRecipeListItem<Row extends RecipeRow>(
+  row: Row,
+  legacySlot?: Slot,
+): Omit<Row, "meal"> & { meals: Slot[]; slot: Slot } {
+  const { meal, ...rest } = row;
+  const meals = slotsOfMeal(meal);
+  return { ...rest, meals, slot: legacySlot ?? meals[0] };
+}
+
+/** 이름이 같을 때의 순서: 점심만 → 저녁만 → 점심·저녁 (design-v3 37.3). 간식 묶음에는 간식뿐이다. */
+const SAME_NAME_ORDER: Record<RecipeMeal, number> = {
+  lunch: 0,
+  dinner: 1,
+  lunch_dinner: 2,
+  snack: 3,
+};
+
+/**
+ * 목록 한 줄의 쓰일 끼니. DB 줄은 meal을 가진다. 이미 목록 모양인 줄(앱의 시험용 가짜 서버가 넘긴다)은 meals,
+ * 그것도 없으면 옛 slot 하나로 본다.
+ */
+function mealOfRow(row: RecipeRow | RecipeListItem): RecipeMeal {
+  if ("meal" in row) return row.meal;
+  const meals = row.meals ?? [row.slot];
+  if (meals.includes("snack")) return "snack";
+  if (meals.includes("lunch") && meals.includes("dinner")) {
+    return "lunch_dinner";
+  }
+  return meals.includes("dinner") ? "dinner" : "lunch";
+}
+
+/**
+ * 레시피를 옛 묶음 3개(groups)와 새 묶음 2개(sections)로 나눈다. rows는 만든 순서로 넘긴다.
+ * 가나다는 Intl의 한국어 정렬(localeCompare "ko")이다. 이름·끼니가 모두 같으면 만든 순서다.
+ */
 export function buildRecipeListView(
-  recipes: readonly RecipeListItem[],
+  input: readonly (RecipeRow | RecipeListItem)[],
 ): RecipeListView {
+  const rows: RecipeRow[] = input.map((row) => {
+    const { slot: _slot, meals: _meals, ...rest } = row as RecipeListItem;
+    return { ...(rest as Omit<RecipeRow, "meal">), meal: mealOfRow(row) };
+  });
+  const sorted = [...rows].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name, "ko") ||
+      SAME_NAME_ORDER[a.meal] - SAME_NAME_ORDER[b.meal],
+  );
+  const sectionOf = (row: RecipeRow): RecipeSectionKey =>
+    row.meal === "snack" ? "snack" : "main";
   return {
     groups: SLOTS.map((slot) => {
-      const inSlot = recipes.filter((recipe) => recipe.slot === slot);
+      const inSlot = rows
+        .filter((row) => servesSlot(row.meal, slot))
+        .map((row) => toRecipeListItem(row, slot));
       return {
         slot,
         activeCount: inSlot.filter((recipe) => recipe.isActive).length,
         totalCount: inSlot.length,
         recipes: inSlot,
+      };
+    }),
+    sections: RECIPE_SECTIONS.map((section) => {
+      const inSection = sorted
+        .filter((row) => sectionOf(row) === section)
+        .map((row) => toRecipeListItem(row));
+      return {
+        section,
+        activeCount: inSection.filter((recipe) => recipe.isActive).length,
+        totalCount: inSection.length,
+        recipes: inSection,
       };
     }),
   };

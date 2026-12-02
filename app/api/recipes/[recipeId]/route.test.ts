@@ -100,17 +100,21 @@ describe("B2-07 3번: 소고기 안심 + 밥 수정", () => {
     });
   });
 
-  it("수정에서 슬롯을 바꾸려 하면 거절 사유 slot_locked가 오고 저장되지 않는다 (v1 L2)", async () => {
+  it("수정에서 간식으로 바꾸려 하면(meals, 옛 앱의 slot 모두) 거절 사유 slot_locked가 오고 저장되지 않는다 (v1 L2, B3-23 1번)", async () => {
     const id = await test.recipeId("lunch", ANSIM);
     const { view } = await readEdit(id);
 
-    const response = await update(id, {
-      ...formOf(view),
-      slot: "dinner",
-      kcal: 680,
-    });
-
-    expect(await response.json()).toEqual({ ok: false, reason: "slot_locked" });
+    for (const change of [{ meals: ["snack"] }, { slot: "snack" }]) {
+      const response = await update(id, {
+        ...formOf(view),
+        ...change,
+        kcal: 680,
+      });
+      expect(await response.json()).toEqual({
+        ok: false,
+        reason: "slot_locked",
+      });
+    }
     expect(await listItem("lunch", ANSIM)).toMatchObject({ kcal: 650 });
   });
 
@@ -313,6 +317,7 @@ describe("B2-10: 수정에서의 탄수화물·지방 (v2 A4)", () => {
       carbFatErrors: [{ field: "fatG", code: "out_of_range" }],
       lineNutritionErrors: [],
       stepsErrors: [],
+      mealsErrors: [],
     });
     expect(await listItem("lunch", ANSIM)).toMatchObject({
       carbG: 39,

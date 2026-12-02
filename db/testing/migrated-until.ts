@@ -45,3 +45,21 @@ export async function createDatabaseMigratedUntil(lastTag: string) {
     close: () => client.close(),
   };
 }
+
+/**
+ * 이름이 suffix로 끝나는 마이그레이션의 바로 앞 태그 (예: "_recipe_meal_add" → 그 앞 태그).
+ * 번호가 바뀌어도(두 사람이 같은 번호를 만들어 다시 만든 경우) 테스트가 그 마이그레이션 "전" 상태를 가리키게 한다.
+ */
+export function tagBefore(suffix: string): string {
+  const journal = JSON.parse(
+    readFileSync(join(MIGRATIONS_FOLDER, "meta", "_journal.json"), "utf8"),
+  ) as Journal;
+  const index = journal.entries.findIndex((entry) =>
+    entry.tag.endsWith(suffix),
+  );
+  if (index < 1) throw new Error(`앞 태그가 없는 마이그레이션: ${suffix}`);
+  return journal.entries[index - 1].tag;
+}
+
+/** 끼니를 옮기기 전(v3 B3-23, recipe_meal_add 전) 마지막 태그. 레시피 표에 옛 slot 칸이 있다. */
+export const LAST_BEFORE_RECIPE_MEAL = tagBefore("_recipe_meal_add");

@@ -82,15 +82,24 @@ function add(body: unknown) {
 }
 
 describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
-  it("점심 8, 저녁 7, 간식 4개가 슬롯별로 이름·주 단백질·칼로리·단백질·활성 여부와 함께 온다", async () => {
+  it("옛 묶음(groups)은 점심 12, 저녁 12, 간식 4개(B3-23 뒤 둘 다 9개는 두 묶음에 모두), 새 묶음(sections)은 점심·저녁 15, 간식 4개가 이름·끼니·주 단백질·칼로리·단백질·활성 여부와 함께 온다", async () => {
     const { ok, view } = await readList();
 
     expect(ok).toBe(true);
     expect(
       view.groups.map((group) => [group.slot, group.recipes.length]),
     ).toEqual([
-      ["lunch", 8],
-      ["dinner", 7],
+      ["lunch", 12],
+      ["dinner", 12],
+      ["snack", 4],
+    ]);
+    expect(
+      view.sections?.map((section) => [
+        section.section,
+        section.recipes.length,
+      ]),
+    ).toEqual([
+      ["main", 15],
       ["snack", 4],
     ]);
     const lunch = view.groups[0].recipes.find(
@@ -99,6 +108,7 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
     expect(lunch).toEqual({
       id: expect.any(Number),
       name: "소고기 안심 + 밥",
+      meals: ["lunch", "dinner"],
       slot: "lunch",
       mainProtein: "beef",
       kcal: 650,
@@ -327,6 +337,7 @@ describe("B2-10 1번: 탄수화물·지방을 넣어 추가한다 (v2 A4)", () =
         carbFatErrors: [{ field: "carbG", code }],
         lineNutritionErrors: [],
         stepsErrors: [],
+        mealsErrors: [],
       });
       expect(await readList()).toEqual(before);
     },
@@ -379,6 +390,7 @@ describe("B2-10 6번 (구현 뒤 추가된 조건, 경계): 탄수·지방의 �
         carbFatErrors: [{ field, code }],
         lineNutritionErrors: [],
         stepsErrors: [],
+        mealsErrors: [],
       });
       expect(await readList()).toEqual(before);
     },
@@ -497,6 +509,7 @@ describe("B2-26: 새 재료를 만들 때 영양 값과 출처를 함께 저장�
         carbFatErrors: [],
         lineNutritionErrors: errors.map((error) => ({ line: 0, ...error })),
         stepsErrors: [],
+        mealsErrors: [],
       });
       expect(await readList()).toEqual(before);
       expect(await formIngredient("테스트 닭다리")).toBeUndefined();

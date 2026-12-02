@@ -27,7 +27,9 @@ describe("끼니별 목표 범위 판정 (B2-40)", () => {
     (slot, kcalMin, kcalMax, proteinMin, proteinMax) => {
       for (const kcal of [kcalMin, kcalMax]) {
         for (const proteinG of [proteinMin, proteinMax]) {
-          expect(targetRangeWarningsOf({ slot, kcal, proteinG })).toEqual([]);
+          expect(targetRangeWarningsOf({ meal: slot, kcal, proteinG })).toEqual(
+            [],
+          );
         }
       }
       const inside = { kcal: kcalMin, proteinG: proteinMin };
@@ -36,18 +38,26 @@ describe("끼니별 목표 범위 판정 (B2-40)", () => {
         ...MEAL_TARGET_RANGES[slot][field],
       });
       expect(
-        targetRangeWarningsOf({ slot, ...inside, kcal: kcalMin - 1 }),
+        targetRangeWarningsOf({ meal: slot, ...inside, kcal: kcalMin - 1 }),
       ).toEqual([{ field: "kcal", direction: "low", ...range("kcal") }]);
       expect(
-        targetRangeWarningsOf({ slot, ...inside, kcal: kcalMax + 1 }),
+        targetRangeWarningsOf({ meal: slot, ...inside, kcal: kcalMax + 1 }),
       ).toEqual([{ field: "kcal", direction: "high", ...range("kcal") }]);
       expect(
-        targetRangeWarningsOf({ slot, ...inside, proteinG: proteinMin - 1 }),
+        targetRangeWarningsOf({
+          meal: slot,
+          ...inside,
+          proteinG: proteinMin - 1,
+        }),
       ).toEqual([
         { field: "proteinG", direction: "low", ...range("proteinG") },
       ]);
       expect(
-        targetRangeWarningsOf({ slot, ...inside, proteinG: proteinMax + 1 }),
+        targetRangeWarningsOf({
+          meal: slot,
+          ...inside,
+          proteinG: proteinMax + 1,
+        }),
       ).toEqual([
         { field: "proteinG", direction: "high", ...range("proteinG") },
       ]);
@@ -56,13 +66,13 @@ describe("끼니별 목표 범위 판정 (B2-40)", () => {
 
   it("둘 다 벗어나면 칼로리·단백질 순서로 둘, 값이 없으면 그 항목은 판정하지 않는다", () => {
     expect(
-      targetRangeWarningsOf({ slot: "lunch", kcal: 900, proteinG: 30 }),
+      targetRangeWarningsOf({ meal: "lunch", kcal: 900, proteinG: 30 }),
     ).toMatchObject([
       { field: "kcal", direction: "high" },
       { field: "proteinG", direction: "low" },
     ]);
     expect(
-      targetRangeWarningsOf({ slot: "lunch", kcal: null, proteinG: null }),
+      targetRangeWarningsOf({ meal: "lunch", kcal: null, proteinG: null }),
     ).toEqual([]);
   });
 });

@@ -3,9 +3,31 @@
  * 순수한 값과 타입만 둔다. DB도 Next.js도 import하지 않는다.
  */
 
-/** 끼니. 점심 / 저녁 / 간식 (SPEC 2장). */
+/** 끼니. 점심 / 저녁 / 간식 (SPEC 2장). 식단 칸의 끼니다. */
 export const SLOTS = ["lunch", "dinner", "snack"] as const;
 export type Slot = (typeof SLOTS)[number];
+
+/**
+ * 레시피가 쓰일 끼니 (v3 C-3, B3-23 "끼니 고르기"). 점심만 / 저녁만 / 점심·저녁 둘 다 / 간식.
+ * 간식은 간식만이다 (간식과 점심·저녁을 함께 고를 수 없다). 식단 칸의 끼니(Slot)와 다른 값이다.
+ */
+export const RECIPE_MEALS = [
+  "lunch",
+  "dinner",
+  "lunch_dinner",
+  "snack",
+] as const;
+export type RecipeMeal = (typeof RECIPE_MEALS)[number];
+
+/** 그 레시피를 이 끼니 칸에 넣을 수 있는가 (규칙 1). 점심 칸에는 점심만·둘 다, 저녁 칸에는 저녁만·둘 다. */
+export function servesSlot(meal: RecipeMeal, slot: Slot): boolean {
+  return meal === slot || (meal === "lunch_dinner" && slot !== "snack");
+}
+
+/** 레시피가 쓰일 끼니 칸들. 점심·저녁 둘 다면 점심, 저녁 순서다. */
+export function slotsOfMeal(meal: RecipeMeal): Slot[] {
+  return meal === "lunch_dinner" ? ["lunch", "dinner"] : [meal];
+}
 
 /** 주 단백질 분류. 소 / 돼지 / 닭 / 해산물 / 두부. 규칙 3과 4가 함께 쓴다 (Q2). 간식은 분류가 없다. */
 export const MAIN_PROTEINS = [
@@ -25,7 +47,8 @@ export type MainProtein = (typeof MAIN_PROTEINS)[number];
 export type PoolRecipe = {
   id: number;
   name: string;
-  slot: Slot;
+  /** 쓰일 끼니 (B3-23). 새로 고를 때는 servesSlot으로 그 칸에 맞는지 본다. */
+  meal: RecipeMeal;
   /** 간식이면 null이다. */
   mainProtein: MainProtein | null;
   kcal: number;

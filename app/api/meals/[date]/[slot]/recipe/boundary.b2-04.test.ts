@@ -118,7 +118,8 @@ describe("B2-04 5번: 거절되면 칸은 그대로다", () => {
   it("점심 칸에 저녁 레시피는 not_a_candidate", async () => {
     await test.insertWeekPlan({ weekStart: THIS_WEEK, days: DAYS });
     const before = mealOf(await readWeek(), TUE, "lunch");
-    const recipeId = await recipeIdOf("dinner", "대구 구이 + 밥");
+    // 저녁만인 레시피 (B3-23 뒤 시드의 대구 구이는 점심·저녁 둘 다다)
+    const recipeId = await recipeIdOf("dinner", "차돌박이 숙주볶음 + 밥");
     expect(await swap(TUE, "lunch", { recipeId })).toEqual({
       status: 200,
       body: { ok: false, reason: "not_a_candidate" },

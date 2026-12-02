@@ -9,7 +9,11 @@ import {
   NO_BOUNDARY,
   WEEK_START,
 } from "./testing/generation-fixtures.ts";
-import { keepOnly, SEED_POOL } from "./testing/seed-pool.ts";
+// 이 파일의 채울 레시피는 끼니를 옮기기 전(v3 C-3 전) 시드 풀 기준이다. 옮긴 풀은 swap-candidates.b3-24.test.ts.
+import {
+  keepOnly,
+  LEGACY_SEED_POOL as SEED_POOL,
+} from "./testing/seed-pool.ts";
 
 // 외식·스킵 표시를 해제할 때 넣을 레시피 고르기 (B-14 4·10·11번의 순수 함수 부분).
 // 저장까지 포함한 검사는 data/meal-change.b14.test.ts에 있다.

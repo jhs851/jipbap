@@ -36,6 +36,7 @@ import type {
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { weekStartOf } from "../../domain/date.ts";
+import { slotsOfMeal } from "../../domain/recipe.ts";
 import {
   type AskRecipeDraftModel,
   askClaudeRecipeDraft,
@@ -202,11 +203,14 @@ async function recipeStepsAnswer(
 ): Promise<
   { ok: true; text: string } | { ok: false; note: AssistantProposalNote }
 > {
-  const rows = await db
-    .select({ name: recipes.name, slot: recipes.slot, steps: recipes.steps })
-    .from(recipes)
-    .where(eq(recipes.userId, userId))
-    .orderBy(asc(recipes.id));
+  // 같은 이름 레시피를 가리는 slot은 옛 끼니 하나다 (같은 이름 쌍은 점심만·저녁만이라 그 끼니, B3-23)
+  const rows = (
+    await db
+      .select({ name: recipes.name, meal: recipes.meal, steps: recipes.steps })
+      .from(recipes)
+      .where(eq(recipes.userId, userId))
+      .orderBy(asc(recipes.id))
+  ).map((row) => ({ ...row, slot: slotsOfMeal(row.meal)[0] }));
   const matched = matchByName(rows, recipeName);
   const [found] = matched;
   if (found === undefined) {

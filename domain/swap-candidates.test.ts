@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { judgeWeekPlan } from "./judge-week-plan.ts";
 import type { MealRef, PlanItem, WeekPlan } from "./plan.ts";
+import { servesSlot } from "./recipe.ts";
 import type { Weekday } from "./settings.ts";
 import { findSwapCandidates, type SwapCandidate } from "./swap-candidates.ts";
 import { buildPlan, type DaySpec } from "./testing/build-plan.ts";
@@ -11,7 +12,12 @@ import {
   SEEDS,
   WEEK_START,
 } from "./testing/generation-fixtures.ts";
-import { deactivate, SEED_POOL, seedRecipe } from "./testing/seed-pool.ts";
+// 이 파일의 후보 목록은 끼니를 옮기기 전(v3 C-3 전) 시드 풀 기준이다. 옮긴 풀의 교체 후보는 swap-candidates.b3-24.test.ts.
+import {
+  deactivate,
+  LEGACY_SEED_POOL as SEED_POOL,
+  legacySeedRecipe as seedRecipe,
+} from "./testing/seed-pool.ts";
 
 // B-12 규칙 8: 끼니 교체 후보. 후보는 규칙 2·3·5를 지키고 규칙 4·6은 적용하지 않는다 (Q5).
 
@@ -217,7 +223,7 @@ describe("B-12 4번 [규칙 8]: 후보는 같은 끼니 풀의 활성 레시피�
         expect(ids).not.toContain(item.recipeId);
         for (const id of ids) {
           const recipe = SEED_POOL.find((candidate) => candidate.id === id);
-          expect(recipe?.slot).toBe(item.slot);
+          expect(servesSlot(recipe?.meal ?? "snack", item.slot)).toBe(true);
           expect(recipe?.isActive).toBe(true);
         }
       }
@@ -412,7 +418,7 @@ describe("B-12 7번: 조건을 지키는 후보가 없으면 빈 목록이다", 
 
   it("그 끼니에 다른 활성 레시피가 없어도 빈 목록이다", () => {
     const pool = SEED_POOL.map((recipe) =>
-      recipe.slot === "snack" && recipe.name !== BANANA_1
+      recipe.meal === "snack" && recipe.name !== BANANA_1
         ? { ...recipe, isActive: false }
         : recipe,
     );

@@ -52,7 +52,7 @@ describe("통과하는 입력", () => {
     expect(parseRecipeInput(VALID, KNOWN)).toEqual({
       ok: true,
       recipe: {
-        slot: "dinner",
+        meal: "dinner",
         name: "테스트 닭다리",
         mainProtein: "chicken",
         kcal: 700,

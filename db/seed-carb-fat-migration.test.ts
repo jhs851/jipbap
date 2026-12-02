@@ -1,18 +1,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
-import { recipes } from "./schema.ts";
 import { roundCarbFat, SEED_RECIPE_CARB_FAT } from "./seed/recipe-carb-fat.ts";
+import { seedLegacyUserDefaults } from "./seed/seed-database.ts";
 import {
-  createTestDatabase,
-  type TestDatabase,
-} from "./testing/test-database.ts";
-import { seedTestOwner, TEST_OWNER } from "./testing/test-owner.ts";
+  createDatabaseMigratedUntil,
+  LAST_BEFORE_RECIPE_MEAL,
+} from "./testing/migrated-until.ts";
+import { insertApprovedUser, TEST_OWNER } from "./testing/test-owner.ts";
 
 // B2-11 1번: 시드 19개 레시피의 탄수·지방 추정치 (PO2-01, docs/v2-plan.md 7.5.1) "데이터 반영".
 // 새 DB는 시드가, 이미 시드가 든 개발용·운영용 DB는 마이그레이션 0004_seed_carb_fat.sql이 같은 값을 넣는다.
+// 0004는 레시피의 옛 slot 칸으로 레시피를 고른다. 그래서 끼니를 옮기기 전(v3 B3-23, 0028 전) 모양의 DB에서 시험한다.
 
 const STATEMENTS = readFileSync(
   resolve(MIGRATIONS_FOLDER, "0004_seed_carb_fat.sql"),
@@ -24,28 +25,32 @@ const STATEMENTS = readFileSync(
 /** 1번 문(칸 더하기)을 뺀 데이터 문들. */
 const DATA_STATEMENTS = STATEMENTS.slice(1);
 
-let test: TestDatabase;
+let test: Awaited<ReturnType<typeof createDatabaseMigratedUntil>>;
 
 beforeAll(async () => {
-  test = await createTestDatabase();
-  await seedTestOwner(test.db);
+  test = await createDatabaseMigratedUntil(LAST_BEFORE_RECIPE_MEAL);
+  await insertApprovedUser(test.db, TEST_OWNER);
+  await seedLegacyUserDefaults(test.db, TEST_OWNER);
 });
 
 afterAll(async () => {
   await test.close();
 });
 
-async function carbFatRows() {
-  return test.db
-    .select({
-      slot: recipes.slot,
-      name: recipes.name,
-      carbG: recipes.carbG,
-      fatG: recipes.fatG,
-      estimated: recipes.carbFatEstimated,
-    })
-    .from(recipes)
-    .orderBy(recipes.id);
+type CarbFatRow = {
+  slot: string;
+  name: string;
+  carbG: number | null;
+  fatG: number | null;
+  estimated: boolean;
+};
+
+async function carbFatRows(): Promise<CarbFatRow[]> {
+  const result = await test.db.execute(
+    sql`select slot, name, carb_g as "carbG", fat_g as "fatG", carb_fat_estimated as estimated
+      from recipes order by id`,
+  );
+  return (result as unknown as { rows: CarbFatRow[] }).rows;
 }
 
 const EXPECTED = SEED_RECIPE_CARB_FAT.map((entry) => ({
@@ -83,17 +88,13 @@ describe("B2-11 1번: 시드 탄수·지방 추정치", () => {
 
   it("이미 시드가 든 DB(값이 비어 있음)에 0004의 데이터 문을 실행하면 시드 19개에 같은 값이 들어가고, 직접 추가한 레시피는 비어 있다", async () => {
     // 0004 전의 상태로 되돌린다: 값과 추정 표시를 비우고, 심바가 직접 추가한 레시피를 하나 둔다
-    await test.db
-      .update(recipes)
-      .set({ carbG: null, fatG: null, carbFatEstimated: false });
-    await test.db.insert(recipes).values({
-      userId: TEST_OWNER,
-      name: "직접 추가한 레시피",
-      slot: "dinner",
-      mainProtein: "chicken",
-      kcal: 700,
-      proteinG: 60,
-    });
+    await test.db.execute(
+      sql`update recipes set carb_g = null, fat_g = null, carb_fat_estimated = false`,
+    );
+    await test.db.execute(
+      sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g)
+        values (${TEST_OWNER}, '직접 추가한 레시피', 'dinner', 'chicken', 700, 60)`,
+    );
 
     await runDataStatements();
 
@@ -109,12 +110,10 @@ describe("B2-11 1번: 시드 탄수·지방 추정치", () => {
   });
 
   it("다시 실행해도 결과가 같고, 앱에서 값을 고친 시드 레시피는 덮어쓰지 않는다", async () => {
-    await test.db
-      .update(recipes)
-      .set({ carbG: 45, fatG: 30, carbFatEstimated: false })
-      .where(
-        and(eq(recipes.slot, "lunch"), eq(recipes.name, "소고기 안심 + 밥")),
-      );
+    await test.db.execute(
+      sql`update recipes set carb_g = 45, fat_g = 30, carb_fat_estimated = false
+        where slot = 'lunch' and name = '소고기 안심 + 밥'`,
+    );
     const before = await carbFatRows();
 
     await runDataStatements();

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  getRecipeEditView,
   getRecipeListView,
   setRecipeActive,
+  updateRecipe,
 } from "../../../../../../data/recipes.ts";
 import {
   setUpRouteTestDatabase,
@@ -100,6 +102,35 @@ async function leaveActive(slot: Slot, keep: number): Promise<void> {
   }
 }
 
+/** 점심·저녁 둘 다인 레시피를 모두 저녁만으로 바꾼다 (레시피 수정 data 함수로). */
+async function narrowBothToDinner(): Promise<void> {
+  const { sections } = await getRecipeListView(test.userId, test.db);
+  for (const item of sections?.[0]?.recipes ?? []) {
+    if (item.meals?.length !== 2) continue;
+    const view = await getRecipeEditView(test.userId, item.id, test.db);
+    if (view === null) throw new Error("레시피가 없다");
+    const { recipe } = view;
+    const result = await updateRecipe(
+      test.userId,
+      {
+        recipeId: recipe.id,
+        meals: ["dinner"],
+        name: recipe.name,
+        mainProtein: recipe.mainProtein,
+        kcal: recipe.kcal,
+        proteinG: recipe.proteinG,
+        ingredients: recipe.lines.map((line) => ({
+          kind: "existing" as const,
+          ingredientId: line.ingredientId,
+          amount: line.amount,
+        })),
+      },
+      test.db,
+    );
+    expect(result.ok).toBe(true);
+  }
+}
+
 describe("B2-03 5번: 활성 레시피가 모자라면 거절하고 아무것도 저장하지 않는다", () => {
   it("활성 점심 1개: 식단이 없는 주는 lunch_recipes_too_few이고 식단이 생기지 않는다", async () => {
     await leaveActive("lunch", 1);
@@ -131,6 +162,8 @@ describe("B2-03 5번: 활성 레시피가 모자라면 거절하고 아무것도
   });
 
   it("활성 점심 2개(바로 위 경계)면 거절하지 않는다", async () => {
+    // B3-23 뒤 시드의 둘 다 9개는 점심에도 저녁에도 세므로, 저녁 풀을 그대로 두려고 저녁만으로 바꾼 뒤 점심을 줄인다
+    await narrowBothToDinner();
     await leaveActive("lunch", 2);
     const result = await callRegenerate(NEXT_WEEK);
     expect(result.status).toBe(200);

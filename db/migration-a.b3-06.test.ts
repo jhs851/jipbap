@@ -21,6 +21,7 @@ import {
 } from "./backup/backup-data.ts";
 import { MIGRATIONS_FOLDER } from "./migrations-folder.ts";
 import * as schema from "./schema.ts";
+import { SEED_RECIPES } from "./seed/recipes.ts";
 import { insertWeekPlan } from "./testing/insert-week-plan.ts";
 
 // B3-06 마이그레이션 A (계정 표와 "누구의 것" 칸). docs/v3-auth-design.md 4장.
@@ -62,6 +63,13 @@ const OWNED_TABLES = [
 
 type Journal = { entries: { tag: string }[] };
 
+/** recipes 줄 t의 옛 slot: 끼니 하나면 그 끼니, 둘 다면 SPEC 4장의 끼니(시드에 없는 이름은 점심). */
+const LEGACY_SLOT_SQL = `case when t.meal <> 'lunch_dinner' then t.meal when t.name in (${SEED_RECIPES.filter(
+  (recipe) => recipe.meal === "lunch_dinner" && recipe.slot === "dinner",
+)
+  .map((recipe) => `'${recipe.name}'`)
+  .join(", ")}) then 'dinner' else 'lunch' end`;
+
 let folder: string;
 let old: PGlite;
 const beforeCounts: Record<string, number> = {};
@@ -95,7 +103,7 @@ beforeAll(async () => {
     // 심바가 추가한 레시피: 저녁 레시피 하나를 이름만 바꿔 복사한다
     `insert into recipes overriding system value
      select (jsonb_populate_record(null::recipes, to_jsonb(r) || jsonb_build_object('id', (select max(id) + 1 from recipes), 'name', '심바 레시피'))).*
-     from recipes r where slot = 'dinner' limit 1`,
+     from recipes r where meal = 'dinner' limit 1`,
     `insert into shopping_checks (plan_id, ingredient_id, have_at_home) select (select id from weekly_plans limit 1), id, true from ingredients limit 2`,
     `insert into meal_ratings (plan_id, date, slot, recipe_id, rating) select plan_id, date, slot, recipe_id, 'again' from plan_items where slot = 'lunch' and kind = 'recipe' limit 2`,
     `insert into remembered_meals (user_id, date, slot, week_start, kind) values ('test-owner', '2026-12-08', 'dinner', '2026-12-07', 'eat_out')`,
@@ -127,7 +135,13 @@ beforeAll(async () => {
   // 3. 데이터를 옮긴다 (v2 칸만. 옛 DB에 없는 칸은 버려진다)
   for (const table of V2_TABLES) {
     // 지금 스키마의 settings에는 id 칸이 없다(B3-11에서 user_id가 키). 0014 DB의 한 줄 고정 키 id = 1을 붙인다
-    const row = table === "settings" ? `to_jsonb(t) || '{"id": 1}'` : "t";
+    // 지금 스키마의 recipes에는 옛 slot 칸 대신 meal 칸이 있다(v3 B3-23). 둘 다인 시드 레시피는 SPEC 4장의 끼니로 되돌린다
+    const row =
+      table === "settings"
+        ? `to_jsonb(t) || '{"id": 1}'`
+        : table === "recipes"
+          ? `to_jsonb(t) - 'meal' || jsonb_build_object('slot', ${LEGACY_SLOT_SQL})`
+          : "t";
     const rows = await full.client.query<{ rows: unknown }>(
       `select coalesce(json_agg(${row}), '[]'::json) as rows from public."${table}" t`,
     );

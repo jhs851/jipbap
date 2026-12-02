@@ -112,7 +112,9 @@ describe("B-06 5번: 치팅 요일·끼니를 설정에서 바꾼다", () => {
         recipe: null,
       });
       expect(dayOf(week, "sun").lunch.kind).toBe("recipe");
-      expect(dayOf(week, "sun").lunch.recipe?.slot).toBe("lunch");
+      expect(["lunch", "lunch_dinner"]).toContain(
+        dayOf(week, "sun").lunch.recipe?.meal,
+      );
       expect(plan.items.filter((item) => item.kind === "cheat")).toHaveLength(
         1,
       );

@@ -84,7 +84,7 @@ describe("B-08 5번 [규칙 5]: 판정 대상 날은 모두 기준 충족이다"
 describe("B-08 6번 [규칙 5-간식 조정]: 기준에 맞는 간식을 고른다", () => {
   const lunch = seedRecipe("lunch", "소고기 안심 + 밥");
   const dinner = seedRecipe("dinner", "돼지 목살 구이 + 밥");
-  const snacks = SEED_POOL.filter((recipe) => recipe.slot === "snack");
+  const snacks = SEED_POOL.filter((recipe) => recipe.meal === "snack");
   const total = (snack: PoolRecipe) => ({
     kcal: lunch.kcal + snack.kcal + dinner.kcal,
     proteinG: lunch.proteinG + snack.proteinG + dinner.proteinG,
@@ -203,14 +203,14 @@ describe("B-08 8번: 끼니별 목표 범위는 생성에 쓰이지 않는다 (S
     // SPEC 2장의 끼니별 범위(점심 620~780 kcal, 간식 190~340 kcal, 저녁 625~755 kcal) 밖의 값만 썼다.
     const recipe = (
       id: number,
-      slot: PoolRecipe["slot"],
+      meal: PoolRecipe["meal"],
       mainProtein: PoolRecipe["mainProtein"],
       kcal: number,
       proteinG: number,
     ): PoolRecipe => ({
       id,
       name: `범위 밖 ${id}`,
-      slot,
+      meal,
       mainProtein,
       kcal,
       proteinG,

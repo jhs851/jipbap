@@ -13,14 +13,15 @@
  *
  * 여러 번 실행해도 중복이 생기지 않는다. "없는 것만 넣는다"가 규칙이다 (그 사람 안에서).
  * - 재료: 같은 이름이 이미 있으면 건드리지 않는다.
- * - 레시피: 같은 끼니에 같은 이름이 이미 있으면 그 레시피와 재료 연결을 건드리지 않는다.
+ * - 레시피: 같은 이름이고 쓰일 끼니가 겹치는 레시피가 이미 있으면 그 레시피와 재료 연결을 건드리지 않는다.
  * - 설정: 그 사람의 설정 줄이 이미 있으면 건드리지 않는다.
  * 그래서 앱에서 고친 값(쿠팡 검색어, 칼로리, 설정 등)이 시드를 다시 돌려도 되돌아가지 않는다.
  *
  * 전체가 트랜잭션 하나다. 중간에 실패하면 아무것도 들어가지 않는다.
  */
-import { type AnyColumn, eq, isNull, type SQL } from "drizzle-orm";
+import { type AnyColumn, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { UserId } from "../../domain/account.ts";
+import { type Slot, slotsOfMeal } from "../../domain/recipe.ts";
 import type { Database } from "../database.ts";
 import {
   ingredients,
@@ -102,18 +103,69 @@ export async function seedUserDefaults(
 
 /**
  * 마이그레이션 테스트 전용: 주인 없는 v2 시드를 넣는다. 0021 전 모양의 DB(설정의 id = 1 기본값이 살아 있음)에서만 쓴다.
- * 앱·배포 코드는 쓰지 않는다.
+ * 레시피는 끼니를 옮기기 전 모양(slot 칸, SPEC 4장의 끼니)으로 넣는다. 앱·배포 코드는 쓰지 않는다.
  */
 export async function seedWithoutOwner(db: Database): Promise<SeedResult> {
   return db.transaction((tx) =>
-    insertSeed(tx, null, SEED_DISLIKED_INGREDIENTS),
+    insertSeed(tx, null, SEED_DISLIKED_INGREDIENTS, "legacy_slot"),
   );
+}
+
+/**
+ * 마이그레이션 테스트 전용: 끼니를 옮기기 전(0028 전) 모양의 DB에 그 사람의 기본값을 넣는다 (B3-23 마이그레이션 테스트).
+ * 레시피는 옛 slot 칸에 SPEC 4장의 끼니(점심 8·저녁 7·간식 4)로 들어간다. 그 밖은 seedUserDefaults와 같다.
+ */
+export async function seedLegacyUserDefaults(
+  db: Database,
+  userId: UserId,
+  options: SeedUserOptions = {},
+): Promise<SeedResult> {
+  const disliked = options.dislikedIngredients ?? NEW_USER_DISLIKED_INGREDIENTS;
+  return db.transaction((tx) =>
+    insertSeed(tx, userId, disliked, "legacy_slot"),
+  );
+}
+
+/**
+ * 레시피 표의 모양. current는 지금 스키마(meal 칸), legacy_slot은 끼니를 옮기기 전(0028 전)의 slot 칸이다.
+ * 옛 모양은 지금 스키마 객체로 넣을 수 없어(없는 칸까지 넣는다) SQL로 직접 넣는다.
+ */
+type RecipeShape = "current" | "legacy_slot";
+
+/** 이미 있는 레시피 하나 (그 사람 안). 끼니는 쓰일 끼니 칸들로 본다. */
+type ExistingRecipe = { name: string; slots: readonly Slot[] };
+
+async function loadExistingRecipes(
+  tx: Database,
+  ownedBy: SQL,
+  shape: RecipeShape,
+): Promise<ExistingRecipe[]> {
+  if (shape === "current") {
+    const rows = await tx
+      .select({ meal: recipes.meal, name: recipes.name })
+      .from(recipes)
+      .where(ownedBy);
+    return rows.map((row) => ({
+      name: row.name,
+      slots: slotsOfMeal(row.meal),
+    }));
+  }
+  const rows = rowsOf<{ slot: Slot; name: string }>(
+    await tx.execute(sql`select slot, name from recipes where ${ownedBy}`),
+  );
+  return rows.map((row) => ({ name: row.name, slots: [row.slot] }));
+}
+
+/** SQL로 직접 읽은 줄. pg와 PGlite 모두 결과의 rows에 줄이 있다. */
+function rowsOf<Row>(result: unknown): Row[] {
+  return (result as { rows: Row[] }).rows;
 }
 
 async function insertSeed(
   tx: Database,
   owner: UserId | null,
   dislikedIngredients: string,
+  shape: RecipeShape = "current",
 ): Promise<SeedResult> {
   const ownedBy = (column: AnyColumn): SQL =>
     owner === null ? isNull(column) : eq(column, owner);
@@ -167,36 +219,53 @@ async function insertSeed(
     ingredientRows.map((row) => [row.name, row.id]),
   );
 
-  const recipeRows = await tx
-    .select({ slot: recipes.slot, name: recipes.name })
-    .from(recipes)
-    .where(ownedBy(recipes.userId));
-  const existingRecipes = new Set(
-    recipeRows.map((row) => `${row.slot}/${row.name}`),
+  const existingRecipes = await loadExistingRecipes(
+    tx,
+    ownedBy(recipes.userId),
+    shape,
   );
 
   let recipesAdded = 0;
   for (const recipe of SEED_RECIPES) {
-    if (existingRecipes.has(`${recipe.slot}/${recipe.name}`)) {
+    // 같은 이름이고 쓰일 끼니가 하나라도 겹치는 레시피가 이미 있으면 건드리지 않는다 (같은 이름 쌍은 점심만·저녁만으로 따로 있다)
+    const seedSlots =
+      shape === "current" ? slotsOfMeal(recipe.meal) : [recipe.slot];
+    if (
+      existingRecipes.some(
+        (row) =>
+          row.name === recipe.name &&
+          row.slots.some((slot) => seedSlots.includes(slot)),
+      )
+    ) {
       continue;
     }
 
     const carbFat = carbFatOf(recipe);
-    const [inserted] = await tx
-      .insert(recipes)
-      .values({
-        ...ownerValue,
-        name: recipe.name,
-        slot: recipe.slot,
-        mainProtein: recipe.mainProtein,
-        kcal: recipe.kcal,
-        proteinG: recipe.proteinG,
-        // 탄수·지방은 PO2-01 추정치다 (B2-11, recipe-carb-fat.ts)
-        carbG: roundCarbFat(carbFat.carbG),
-        fatG: roundCarbFat(carbFat.fatG),
-        carbFatEstimated: true,
-      })
-      .returning({ id: recipes.id });
+    // 탄수·지방은 PO2-01 추정치다 (B2-11, recipe-carb-fat.ts)
+    const values = {
+      ...ownerValue,
+      name: recipe.name,
+      mainProtein: recipe.mainProtein,
+      kcal: recipe.kcal,
+      proteinG: recipe.proteinG,
+      carbG: roundCarbFat(carbFat.carbG),
+      fatG: roundCarbFat(carbFat.fatG),
+      carbFatEstimated: true,
+    };
+    const [inserted] =
+      shape === "current"
+        ? await tx
+            .insert(recipes)
+            .values({ ...values, meal: recipe.meal })
+            .returning({ id: recipes.id })
+        : rowsOf<{ id: number }>(
+            await tx.execute(
+              sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g, carb_g, fat_g, carb_fat_estimated)
+                values (${owner}, ${values.name}, ${recipe.slot}, ${values.mainProtein}, ${values.kcal}, ${values.proteinG},
+                  ${values.carbG}, ${values.fatG}, true)
+                returning id`,
+            ),
+          );
     if (inserted === undefined) {
       throw new Error(`레시피를 넣지 못했습니다: ${recipe.name}`);
     }

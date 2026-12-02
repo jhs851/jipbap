@@ -34,7 +34,12 @@ import {
   type ReadDay,
   readWeek,
 } from "./testing/read-week.ts";
-import { keepOnly, SEED_POOL, seedRecipe } from "./testing/seed-pool.ts";
+import {
+  keepOnly,
+  LEGACY_SEED_POOL,
+  SEED_POOL,
+  seedRecipe,
+} from "./testing/seed-pool.ts";
 import { buildWeekGraph } from "./week-graph.ts";
 import { layoutWeek } from "./week-layout.ts";
 
@@ -338,11 +343,19 @@ function bestScoreByBruteForce(
 describe("B-24 6번: 상한을 지킬 수 없으면 앞 규칙을 같은 수준으로 지키는 식단 가운데 반복이 가장 적은 식단", () => {
   for (const [label, settings] of Object.entries(CONFLICTING)) {
     it(`${label}: 생성 반복 검사의 100개가 모두, 다 늘어놓고 고른 가장 좋은 식단과 같은 점수다`, () => {
-      const best = bestScoreByBruteForce(settings, SEED_POOL);
+      // 옮기기 전(v3 C-3 전) 시드 풀로 본다. 옮긴 풀은 하루 조합이 늘어 다 늘어놓기(bestScoreByBruteForce의 크기 한도 10,000)를
+      // 넘는다 (2026-12-02 be 확인: 단백질 185 g 1,486,080, 칼로리 1,950 kcal 12,800).
+      const best = bestScoreByBruteForce(settings, LEGACY_SEED_POOL);
       // 규칙 9를 실제로 양보해야 하는 경우인지 확인한다.
       expect(best.repeatExcess).toBeGreaterThan(0);
-      for (const { plan } of generateRepeatedly({ settings })) {
-        const score = scoreWeek(readWeek(plan, SEED_POOL), MAIN_PROTEINS);
+      for (const { plan } of generateRepeatedly({
+        settings,
+        recipes: LEGACY_SEED_POOL,
+      })) {
+        const score = scoreWeek(
+          readWeek(plan, LEGACY_SEED_POOL),
+          MAIN_PROTEINS,
+        );
         expect(score).toEqual(best);
       }
     });

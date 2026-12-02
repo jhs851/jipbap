@@ -41,7 +41,7 @@ import {
   RATING_REMINDER_DEFAULTS,
   RATING_REMINDER_RANGES,
 } from "../domain/rating-reminder.ts";
-import { MAIN_PROTEINS, SLOTS } from "../domain/recipe.ts";
+import { MAIN_PROTEINS, RECIPE_MEALS, SLOTS } from "../domain/recipe.ts";
 import { RECIPE_STEPS_MAX_LENGTH } from "../domain/recipe-input.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
 import { DISLIKED_NOT_EXCLUDED_REASONS } from "../domain/sunday-draft.ts";
@@ -71,7 +71,11 @@ export const recipes = pgTable(
     // 누구의 것 (v3). A(B3-06)에서 빈칸 허용으로 더하고 B가 채운 뒤 C(B3-08, 0022)에서 not null.
     userId: ownerColumn(),
     name: text("name").notNull(),
-    slot: text("slot", { enum: SLOTS }).notNull(),
+    // 쓰일 끼니 (v3 B3-23): 점심만 / 저녁만 / 점심·저녁 둘 다 / 간식. 옛 slot 칸(끼니 하나)을 대신한다 (0028~0030).
+    meal: text("meal", { enum: RECIPE_MEALS }).notNull(),
+    // 옛 끼니 하나 (v1·v2). 0030부터 읽지도 쓰지도 않는다: 옮기기 전 레시피에는 옛 값이 남아 있고 새 레시피는 비어 있다.
+    // 칸을 지우는 문(DROP COLUMN)은 db/ci 검토 목록(심바 허락)이 필요해 따로 한다 (B3-23 보고).
+    legacySlot: text("slot", { enum: SLOTS }),
     // 간식은 주 단백질이 없다(null). 점심과 저녁은 반드시 있다.
     mainProtein: text("main_protein", { enum: MAIN_PROTEINS }),
     kcal: integer("kcal").notNull(),
@@ -90,7 +94,7 @@ export const recipes = pgTable(
       .defaultNow(),
   },
   (table) => [
-    check("recipes_slot_check", isOneOf(table.slot, SLOTS)),
+    check("recipes_meal_check", isOneOf(table.meal, RECIPE_MEALS)),
     check(
       "recipes_steps_length_check",
       sql`char_length(${table.steps}) between 1 and ${sql.raw(String(RECIPE_STEPS_MAX_LENGTH))}`,
@@ -100,8 +104,8 @@ export const recipes = pgTable(
       isOneOf(table.mainProtein, MAIN_PROTEINS),
     ),
     check(
-      "recipes_main_protein_by_slot_check",
-      sql`(${table.slot} = 'snack') = (${table.mainProtein} is null)`,
+      "recipes_main_protein_by_meal_check",
+      sql`(${table.meal} = 'snack') = (${table.mainProtein} is null)`,
     ),
     check("recipes_kcal_check", sql`${table.kcal} > 0`),
     check("recipes_protein_g_check", sql`${table.proteinG} >= 0`),

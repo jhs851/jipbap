@@ -10,7 +10,7 @@ function lunch(name: string): PoolRecipe {
   return {
     id: name.charCodeAt(0),
     name,
-    slot: "lunch",
+    meal: "lunch",
     mainProtein: "beef",
     kcal: 700,
     proteinG: 50,

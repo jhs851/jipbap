@@ -123,6 +123,7 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
         carbFatErrors: [],
         lineNutritionErrors: [],
         stepsErrors: [{ field: "steps", code }],
+        mealsErrors: [],
       });
     }
     const [row] = (
@@ -148,6 +149,7 @@ describe("만드는 법 저장과 읽기 (B-5)", () => {
       ok: false,
       reason: "invalid_input",
       stepsErrors: [{ field: "steps", code: "too_long" }],
+      mealsErrors: [],
     });
     expect(await stepsOf(id)).toBe("처음 순서");
   });

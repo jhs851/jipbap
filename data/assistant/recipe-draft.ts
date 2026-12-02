@@ -14,6 +14,7 @@ import type { Database } from "../../db/database.ts";
 import { ingredients, recipes } from "../../db/schema.ts";
 import type { UserId } from "../../domain/account.ts";
 import { pageTextOf } from "../../domain/page-text.ts";
+import { servesSlot, slotsOfMeal } from "../../domain/recipe.ts";
 import {
   type CreateRecipeDraftResult,
   type DraftKnownIngredient,
@@ -103,12 +104,21 @@ async function sameNameRecipe(
   slot: RecipeDraftModelOutput["slot"];
 } | null> {
   const rows = await db
-    .select({ id: recipes.id, name: recipes.name, slot: recipes.slot })
+    .select({ id: recipes.id, name: recipes.name, meal: recipes.meal })
     .from(recipes)
     .where(eq(recipes.userId, userId));
-  // 이름은 슬롯과 상관없이 비교한다. 점심 "제육볶음 + 밥"이 있는데 저녁 초안이 같은 이름이면 그것도 알린다 (2026-11-30 실제 호출 확인).
+  // 이름은 끼니와 상관없이 비교한다. 점심 "제육볶음 + 밥"이 있는데 저녁 초안이 같은 이름이면 그것도 알린다 (2026-11-30 실제 호출 확인).
+  // 알림의 slot은 옛 끼니 하나다: 초안의 끼니 칸에 쓰이는 레시피면 그 끼니, 아니면 그 레시피의 첫 끼니 (B3-23).
   const key = normalizeIngredientName(output.name);
-  const same = rows.filter((row) => normalizeIngredientName(row.name) === key);
+  const same = rows
+    .filter((row) => normalizeIngredientName(row.name) === key)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      slot: servesSlot(row.meal, output.slot)
+        ? output.slot
+        : slotsOfMeal(row.meal)[0],
+    }));
   return same.find((row) => row.slot === output.slot) ?? same[0] ?? null;
 }
 
@@ -207,6 +217,8 @@ export async function createRecipeDraft(
       ok: true,
       draft: {
         input: {
+          // 점심·저녁 초안은 둘 다로 온다 (B3-23 9번, 팀 기본값). 옛 앱 빌드는 slot(AI가 고른 끼니 하나)을 읽는다
+          meals: output.slot === "snack" ? ["snack"] : ["lunch", "dinner"],
           slot: output.slot,
           name: output.name.trim(),
           mainProtein: output.slot === "snack" ? null : output.mainProtein,

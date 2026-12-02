@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { UserId } from "../../domain/account.ts";
-import type { MainProtein, Slot } from "../../domain/recipe.ts";
+import type { MainProtein, RecipeMeal, Slot } from "../../domain/recipe.ts";
 import {
   ingredients,
   recipeIngredients,
@@ -35,6 +35,36 @@ afterAll(async () => {
   await test.close();
 });
 
+/**
+ * v3 B3-23: DB의 레시피는 SPEC 4장의 끼니(slot) 대신 쓰일 끼니(meal)를 가진다. 같은 이름 3쌍은 그 끼니 그대로이고,
+ * 나머지 점심·저녁 9개는 둘 다(lunch_dinner)다. 아래 표로 SPEC 4장의 끼니를 되찾아 "끼니/이름"으로 검사한다
+ * (시드 파일의 값을 가져다 쓰지 않는다).
+ */
+const SPEC_SLOT_OF_BOTH: Record<string, Slot> = {
+  "소고기 안심 + 밥": "lunch",
+  "제육볶음 + 밥": "lunch",
+  "오징어볶음 + 밥": "lunch",
+  "두부 김치찌개 + 밥": "lunch",
+  "새우 볶음 + 밥": "lunch",
+  "연어 구이 + 밥": "dinner",
+  "새우 + 두부 + 밥": "dinner",
+  "대구 구이 + 밥": "dinner",
+  "닭가슴살 스테이크 + 밥": "dinner",
+};
+
+function specSlotOf(row: { meal: RecipeMeal; name: string }): Slot {
+  if (row.meal !== "lunch_dinner") return row.meal;
+  const slot = SPEC_SLOT_OF_BOTH[row.name];
+  if (slot === undefined)
+    throw new Error(`둘 다 표에 없는 레시피: ${row.name}`);
+  return slot;
+}
+
+/** SPEC 4장의 끼니와 이름으로 DB의 쓰일 끼니를 고른다. */
+function mealOf(slot: Slot, name: string): RecipeMeal {
+  return SPEC_SLOT_OF_BOTH[name] === slot ? "lunch_dinner" : slot;
+}
+
 function allIngredients() {
   return test.db.select().from(ingredients).orderBy(asc(ingredients.id));
 }
@@ -46,7 +76,7 @@ async function ingredientsOf(slot: Slot, name: string) {
     .from(recipeIngredients)
     .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
     .innerJoin(ingredients, eq(ingredients.id, recipeIngredients.ingredientId))
-    .where(and(eq(recipes.slot, slot), eq(recipes.name, name)));
+    .where(and(eq(recipes.meal, mealOf(slot, name)), eq(recipes.name, name)));
   return Object.fromEntries(rows.map((row) => [row.name, row.amount]));
 }
 
@@ -54,7 +84,7 @@ async function ingredientsOf(slot: Slot, name: string) {
 async function recipesUsing(ingredientName: string) {
   const rows = await test.db
     .select({
-      slot: recipes.slot,
+      meal: recipes.meal,
       name: recipes.name,
       amount: recipeIngredients.amount,
     })
@@ -63,7 +93,10 @@ async function recipesUsing(ingredientName: string) {
     .innerJoin(ingredients, eq(ingredients.id, recipeIngredients.ingredientId))
     .where(eq(ingredients.name, ingredientName));
   return rows
-    .map((row) => ({ recipe: `${row.slot}/${row.name}`, amount: row.amount }))
+    .map((row) => ({
+      recipe: `${specSlotOf(row)}/${row.name}`,
+      amount: row.amount,
+    }))
     .sort((a, b) => a.recipe.localeCompare(b.recipe));
 }
 
@@ -270,7 +303,7 @@ describe("B-04 레시피 시드 19개", () => {
   it("1번: lunch 8, dinner 7, snack 4, 합계 19행이고 모두 활성이다", async () => {
     const rows = await test.db.select().from(recipes);
     const countOf = (slot: Slot) =>
-      rows.filter((row) => row.slot === slot).length;
+      rows.filter((row) => specSlotOf(row) === slot).length;
 
     expect(rows).toHaveLength(19);
     expect([countOf("lunch"), countOf("dinner"), countOf("snack")]).toEqual([
@@ -279,11 +312,32 @@ describe("B-04 레시피 시드 19개", () => {
     expect(rows.every((row) => row.isActive)).toBe(true);
   });
 
+  it("B3-23 5번: 쓰일 끼니는 점심만 3·저녁만 3·둘 다 9·간식 4다 (같은 이름 3쌍만 끼니 하나)", async () => {
+    const rows = await test.db.select().from(recipes);
+    const byMeal = (meal: RecipeMeal) =>
+      rows
+        .filter((row) => row.meal === meal)
+        .map((row) => row.name)
+        .sort();
+    const pairs = [
+      "돼지 목살 구이 + 밥",
+      "소고기 등심 + 밥",
+      "차돌박이 숙주볶음 + 밥",
+    ];
+    expect(byMeal("lunch")).toEqual(pairs);
+    expect(byMeal("dinner")).toEqual(pairs);
+    expect(byMeal("lunch_dinner")).toEqual(
+      Object.keys(SPEC_SLOT_OF_BOTH).sort(),
+    );
+    expect(byMeal("snack")).toHaveLength(4);
+  });
+
   it("2번: 19개의 칼로리·단백질이 SPEC 4장 표와 같다 (저녁은 괄호 밖 값)", async () => {
     const rows = await test.db.select().from(recipes);
     const actual = rows
       .map(
-        (row) => `${row.slot}/${row.name}: ${row.kcal} kcal, ${row.proteinG} g`,
+        (row) =>
+          `${specSlotOf(row)}/${row.name}: ${row.kcal} kcal, ${row.proteinG} g`,
       )
       .sort();
 
@@ -373,7 +427,7 @@ describe("B-04 레시피 시드 19개", () => {
   it("4번: 주 단백질 분류 (Q2). 간식 4개는 없다", async () => {
     const rows = await test.db.select().from(recipes);
     const actual: Record<string, MainProtein | null> = Object.fromEntries(
-      rows.map((row) => [`${row.slot}/${row.name}`, row.mainProtein]),
+      rows.map((row) => [`${specSlotOf(row)}/${row.name}`, row.mainProtein]),
     );
 
     expect(actual).toEqual({

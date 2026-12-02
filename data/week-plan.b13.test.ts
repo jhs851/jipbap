@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, inArray, ne } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recipes, weeklyPlans } from "../db/schema.ts";
 import {
@@ -513,12 +513,14 @@ describe("B-13 13번: 새로 짠 결과에 기준을 맞추지 못한 날의 수
     }
   });
 
-  it("기준 단백질이 200 g이고 외식·스킵이 없는 주면 6이다 (월~토. 치팅이 있는 일요일은 판정 제외)", async () => {
+  it("기준 단백질이 210 g이고 외식·스킵이 없는 주면 6이다 (월~토. 치팅이 있는 일요일은 판정 제외)", async () => {
+    // B3-23 뒤 시드 풀의 하루 단백질은 최대 180 g(닭가슴살 스테이크 점심 + 소고기 등심 저녁 + 셰이크 2스쿱 바나나)이라
+    // 210 g의 하한 189 g(90%)에 닿지 못한다. 옮기기 전 풀(최대 175 g)에서는 200 g이었다.
     await saveSettings(
       TEST_OWNER,
       {
         dailyKcal: 1800,
-        dailyProteinG: 200,
+        dailyProteinG: 210,
         cheatWeekday: "sun",
         cheatSlot: "lunch",
       },
@@ -553,7 +555,12 @@ describe("B-13: 레시피가 모자라 만들 수 없으면 사유와 함께 거
     await test.db
       .update(recipes)
       .set({ isActive: false })
-      .where(and(eq(recipes.slot, "lunch"), ne(recipes.name, "제육볶음 + 밥")));
+      .where(
+        and(
+          inArray(recipes.meal, ["lunch", "lunch_dinner"]),
+          ne(recipes.name, "제육볶음 + 밥"),
+        ),
+      );
 
     expect(
       await regenerateWeekPlan(TEST_OWNER, THIS_WEEK, test.db, at),

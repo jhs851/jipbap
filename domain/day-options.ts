@@ -2,13 +2,15 @@
  * 하루에 놓을 수 있는 (점심, 저녁) 조합을 만든다. 식단 생성의 첫 단계다.
  *
  * - 규칙 1: 점심은 점심 풀, 저녁은 저녁 풀, 간식은 간식 풀의 활성 레시피에서만 고른다.
+ *   점심·저녁 둘 다인 레시피(B3-23)는 점심 풀과 저녁 풀 모두에 든다.
  * - 규칙 3: 점심과 저녁의 주 단백질이 같은 조합은 만들지 않는다.
+ *   그래서 둘 다인 레시피가 같은 날 점심과 저녁에 함께 오지 않는다 (같은 레시피는 주 단백질이 같다, B3-24 2번).
  * - 규칙 5: 조합마다 "간식을 가장 잘 골랐을 때 기준에서 얼마나 벗어나는지"를 계산해 둔다.
  *   간식은 그 날의 합계에만 영향을 주므로 점심과 저녁이 정해지면 따로 고를 수 있다.
  */
 import { distanceFromStandard, type NutritionTotals } from "./day-verdict.ts";
 import type { PlanItem } from "./plan.ts";
-import type { PoolRecipe, Slot } from "./recipe.ts";
+import { type PoolRecipe, type Slot, servesSlot } from "./recipe.ts";
 import type { NutritionStandard } from "./settings.ts";
 import type { DayLayout } from "./week-layout.ts";
 
@@ -71,8 +73,11 @@ function hasSameMainProtein(lunch: PoolRecipe, dinner: PoolRecipe): boolean {
   return lunch.mainProtein !== null && lunch.mainProtein === dinner.mainProtein;
 }
 
+/** 그 끼니 칸에 넣을 수 있는 활성 레시피 (규칙 1, B3-24: 점심 칸에는 점심만·둘 다, 저녁 칸에는 저녁만·둘 다). */
 function activeOf(recipes: readonly PoolRecipe[], slot: Slot): PoolRecipe[] {
-  return recipes.filter((recipe) => recipe.isActive && recipe.slot === slot);
+  return recipes.filter(
+    (recipe) => recipe.isActive && servesSlot(recipe.meal, slot),
+  );
 }
 
 /**

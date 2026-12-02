@@ -15,6 +15,7 @@ import {
 import type { TestDatabase } from "../db/testing/test-database.ts";
 import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
+import { type Slot, servesSlot } from "../domain/recipe.ts";
 import type { Weekday } from "../domain/settings.ts";
 import type { DislikedRecipeJudge } from "../domain/sunday-draft.ts";
 import { saveMealOut } from "./meal-change.ts";
@@ -86,7 +87,7 @@ async function nextWeekView() {
 
 async function recipeIdOf(slot: string, name: string): Promise<number> {
   const found = (await loadRecipePool(test.db, TEST_OWNER)).find(
-    (recipe) => recipe.slot === slot && recipe.name === name,
+    (recipe) => servesSlot(recipe.meal, slot as Slot) && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
   return found.id;
@@ -342,7 +343,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
 
   it("10번: 빼고 나서 점심이 1개만 남으면 빼지 않은 풀로 초안을 만들고, too_few_recipes와 그 이유(lunch_recipes_too_few)가 남는다", async () => {
     const lunches = (await loadRecipePool(test.db, TEST_OWNER))
-      .filter((recipe) => recipe.slot === "lunch")
+      .filter((recipe) => servesSlot(recipe.meal, "lunch"))
       .map((recipe) => recipe.id);
     const wanted = lunches.slice(1);
 
@@ -385,7 +386,7 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
 
   it("10번: 빼지 않은 풀로도 거절되면(활성 점심 1개) 만들지 않고 다음 주는 식단 없음으로 남는다 (8번과 같은 상태)", async () => {
     const lunches = (await loadRecipePool(test.db, TEST_OWNER)).filter(
-      (recipe) => recipe.slot === "lunch",
+      (recipe) => servesSlot(recipe.meal, "lunch"),
     );
     for (const recipe of lunches.slice(1)) {
       await setRecipeActive(
@@ -418,7 +419,9 @@ describe("B2-15 6번 (Q32): 싫어하는 재료가 든 레시피는 이 초안�
   it("빼고 나서 점심이 2개 남으면 초안은 만들어지지만 기준을 못 맞추는 날이 생길 수 있다 (missedDayCount)", async () => {
     const keep = new Set(["소고기 안심 + 밥", "제육볶음 + 밥"]);
     const excluded = (await loadRecipePool(test.db, TEST_OWNER))
-      .filter((recipe) => recipe.slot === "lunch" && !keep.has(recipe.name))
+      .filter(
+        (recipe) => servesSlot(recipe.meal, "lunch") && !keep.has(recipe.name),
+      )
       .map((recipe) => recipe.id);
 
     const result = await createSundayDraft(
@@ -481,7 +484,7 @@ describe('B2-15 9·10번: "싫어하는 재료를 빼지 못함" 표시가 남�
   it("손으로 새로 짜기가 거절되면 표시는 그대로다", async () => {
     await draftWithJudgeFailed();
     const lunches = (await loadRecipePool(test.db, TEST_OWNER)).filter(
-      (recipe) => recipe.slot === "lunch",
+      (recipe) => servesSlot(recipe.meal, "lunch"),
     );
     for (const recipe of lunches.slice(1)) {
       await setRecipeActive(

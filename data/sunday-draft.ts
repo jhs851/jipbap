@@ -123,7 +123,7 @@ async function loadJudgeRecipes(
   return pool.map((recipe) => ({
     id: recipe.id,
     name: recipe.name,
-    slot: recipe.slot,
+    meal: recipe.meal,
     ingredientNames: lines
       .filter((line) => line.recipeId === recipe.id)
       .map((line) => line.name),

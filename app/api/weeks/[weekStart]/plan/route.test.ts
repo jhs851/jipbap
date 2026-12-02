@@ -223,12 +223,14 @@ describe("B2-02 3번: 식단이 없는 주", () => {
 });
 
 describe("B2-02 4번: 기준을 못 맞춘 날", () => {
-  it("기준 단백질 200 g으로 새로 짠 주는 월~토가 기준 벗어남(missed)이고 사유에 단백질 부족(protein_low)이 온다", async () => {
+  it("기준 단백질 210 g으로 새로 짠 주는 월~토가 기준 벗어남(missed)이고 사유에 단백질 부족(protein_low)이 온다", async () => {
+    // B3-23 뒤 시드 풀의 하루 단백질은 최대 180 g(닭가슴살 스테이크 점심 + 소고기 등심 저녁 + 셰이크 2스쿱 바나나)이라
+    // 210 g의 하한 189 g(90%)에 닿지 못한다. 옮기기 전 풀(최대 175 g)에서는 200 g이었다.
     await saveSettings(
       test.userId,
       {
         dailyKcal: 1800,
-        dailyProteinG: 200,
+        dailyProteinG: 210,
         cheatWeekday: "sun",
         cheatSlot: "lunch",
       },
@@ -244,7 +246,7 @@ describe("B2-02 4번: 기준을 못 맞춘 날", () => {
     const body = await read(THIS_WEEK);
     const days = daysOf(body);
 
-    expect(body.view.standard).toEqual({ dailyKcal: 1800, dailyProteinG: 200 });
+    expect(body.view.standard).toEqual({ dailyKcal: 1800, dailyProteinG: 210 });
     for (const day of days.slice(0, 6)) {
       expect(day.verdict.status, day.date).toBe("missed");
       expect(day.verdict.reasons, day.date).toContain("protein_low");

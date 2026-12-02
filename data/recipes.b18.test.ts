@@ -16,6 +16,7 @@ import type { TestDatabase } from "../db/testing/test-database.ts";
 import { seedTestOwner, TEST_OWNER } from "../db/testing/test-owner.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import type { PlanStatus } from "../domain/plan.ts";
+import { type Slot, servesSlot } from "../domain/recipe.ts";
 import type {
   RecipeFormInput,
   RecipeLineInput,
@@ -96,10 +97,10 @@ async function ingredientId(name: string): Promise<number> {
 
 async function recipeId(slot: string, name: string): Promise<number> {
   const [row] = await test.db
-    .select({ id: recipes.id, slot: recipes.slot })
+    .select({ id: recipes.id, meal: recipes.meal })
     .from(recipes)
     .where(eq(recipes.name, name))
-    .then((rows) => rows.filter((item) => item.slot === slot));
+    .then((rows) => rows.filter((item) => servesSlot(item.meal, slot as Slot)));
   if (row === undefined) throw new Error(`레시피가 없다: ${slot} ${name}`);
   return row.id;
 }
@@ -244,7 +245,7 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
       .where(eq(recipes.id, result.recipeId));
     expect(row).toMatchObject({
       name: "테스트 닭다리",
-      slot: "dinner",
+      meal: "dinner",
       mainProtein: "chicken",
       kcal: 700,
       proteinG: 60,
@@ -261,7 +262,8 @@ describe("B-18 1번: 레시피를 추가하면 활성으로 저장되고 재료�
     const list = await getRecipeListView(TEST_OWNER, test.db);
     const dinner = list.groups.find((group) => group.slot === "dinner");
     expect(dinner?.recipes.at(-1)?.name).toBe("테스트 닭다리");
-    expect(dinner).toMatchObject({ activeCount: 8, totalCount: 8 });
+    // 옛 묶음의 저녁은 저녁만 3 + 둘 다 9 (B3-23) + 새 레시피
+    expect(dinner).toMatchObject({ activeCount: 13, totalCount: 13 });
   });
 
   it("폼에서 온 글자 값('700', '0.5', 선택 칸의 '12')도 받는다", async () => {
@@ -323,6 +325,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
       carbFatErrors: [],
       lineNutritionErrors: [],
       stepsErrors: [],
+      mealsErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -384,6 +387,7 @@ describe("B-18 2번: 빈 항목, 0 이하 칼로리, 재료 0개는 저장되지
       carbFatErrors: [],
       lineNutritionErrors: [],
       stepsErrors: [],
+      mealsErrors: [],
     });
   });
 
@@ -590,7 +594,8 @@ describe("B-18 4번 (S5): 비활성화하면 저장된 식단에는 남고, 새 
     expect(
       lunchOf(after)?.recipes.find((recipe) => recipe.id === id),
     ).toMatchObject({ isActive: false });
-    expect(lunchOf(after)).toMatchObject({ activeCount: 7, totalCount: 8 });
+    // 옛 묶음의 점심은 점심만 3 + 둘 다 9 (B3-23)
+    expect(lunchOf(after)).toMatchObject({ activeCount: 11, totalCount: 12 });
   });
 });
 
@@ -744,6 +749,7 @@ describe("B-18 6번 (Q10): 새 재료를 레시피 폼에서 만든다", () => {
       carbFatErrors: [],
       lineNutritionErrors: [],
       stepsErrors: [],
+      mealsErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   });
@@ -889,8 +895,9 @@ describe("B-18 9번 (S3): 싫어하는 재료가 들어도 막지 않는다", ()
 });
 
 describe("B-18 10번 (L2): 수정에서 슬롯은 바꿀 수 없다", () => {
-  it("점심 '소고기 안심 + 밥'을 저녁으로 바꾸려 하면 거절되고 아무것도 바뀌지 않는다", async () => {
-    const id = await recipeId("lunch", TENDERLOIN);
+  // B3-23 뒤: 옛 slot으로는 끼니 하나인 레시피의 다른 끼니를 보낼 때 거절이다. 둘 다인 레시피(안심)는 data/recipes.b3-23.test.ts
+  it("점심만 '소고기 등심 + 밥'을 저녁으로 바꾸려 하면 거절되고 아무것도 바뀌지 않는다", async () => {
+    const id = await recipeId("lunch", "소고기 등심 + 밥");
     const before = await snapshot();
     const result = await updateRecipe(
       TEST_OWNER,
@@ -1039,6 +1046,7 @@ describe("B-18 12번 (2026-11-29 결정): 분량 없이 저장되는 재료는 N
       carbFatErrors: [],
       lineNutritionErrors: [],
       stepsErrors: [],
+      mealsErrors: [],
     });
     expect(await snapshot()).toEqual(before);
   }

@@ -31,7 +31,12 @@ import {
   type WeekPlan,
 } from "./plan.ts";
 import { createRandom, pickOne, type Random } from "./random.ts";
-import type { MainProtein, PoolRecipe, Slot } from "./recipe.ts";
+import {
+  type MainProtein,
+  type PoolRecipe,
+  type Slot,
+  servesSlot,
+} from "./recipe.ts";
 import type { Settings } from "./settings.ts";
 import { buildWeekGraph } from "./week-graph.ts";
 import { type DayLayout, layoutWeek } from "./week-layout.ts";
@@ -66,7 +71,8 @@ export type GenerateWeekPlanInput = {
 
 /**
  * 식단을 만들지 못한 이유.
- * - lunch_recipes_too_few / dinner_recipes_too_few: 점심(저녁) 활성 레시피가 2개 미만이라 규칙 2를 지킬 수 없다.
+ * - lunch_recipes_too_few / dinner_recipes_too_few: 점심(저녁)에 쓸 수 있는 활성 레시피(점심만·둘 다 / 저녁만·둘 다)가
+ *   2개 미만이라 규칙 2를 지킬 수 없다.
  * - not_enough_recipes: 그 밖에 레시피가 모자라 규칙 1·2·3을 지키는 한 주가 없다.
  */
 export const GENERATE_REFUSALS = [
@@ -91,8 +97,9 @@ export type GenerateWeekPlanResult =
 const MIN_RECIPES_PER_MEAL = 2;
 
 function countActive(recipes: readonly PoolRecipe[], slot: Slot): number {
-  return recipes.filter((recipe) => recipe.isActive && recipe.slot === slot)
-    .length;
+  return recipes.filter(
+    (recipe) => recipe.isActive && servesSlot(recipe.meal, slot),
+  ).length;
 }
 
 function fillsAny(layout: readonly DayLayout[], slot: Slot): boolean {
@@ -115,7 +122,7 @@ function explainRefusal(
 function listPoolProteins(recipes: readonly PoolRecipe[]): MainProtein[] {
   const proteins = new Set<MainProtein>();
   for (const recipe of recipes) {
-    if (!recipe.isActive || recipe.slot === "snack") continue;
+    if (!recipe.isActive || recipe.meal === "snack") continue;
     if (recipe.mainProtein !== null) proteins.add(recipe.mainProtein);
   }
   return [...proteins];

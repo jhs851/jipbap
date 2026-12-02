@@ -94,7 +94,7 @@ SPEC 7장의 7개다. SPEC에 없는 컬럼은 `settings.id` 하나뿐이다 (�
 
 | 테이블 | 한 줄이 뜻하는 것 | 키와 제약 |
 |---|---|---|
-| `recipes` | 레시피 하나 | `slot`은 lunch/dinner/snack. `main_protein`은 5개 분류 중 하나이고, 간식이면 비어 있고 점심·저녁이면 반드시 있다. `kcal` > 0, `protein_g` >= 0 |
+| `recipes` | 레시피 하나 | `meal`은 쓰일 끼니 lunch/dinner/lunch_dinner/snack (v3 B3-23, 점심·저녁 둘 다가 lunch_dinner). `main_protein`은 5개 분류 중 하나이고, 간식이면 비어 있고 점심·저녁이면 반드시 있다. `kcal` > 0, `protein_g` >= 0. 옛 `slot` 칸은 0030부터 쓰지 않는다 (`docs/api-v3.md` 5.6) |
 | `ingredients` | 재료 하나 | `name`은 고유. `category`는 3개 중 하나. `unit`은 g/개/모/봉/스쿱/쪽 중 하나이거나 비어 있다 |
 | `recipe_ingredients` | 레시피에 든 재료 한 줄 | (`recipe_id`, `ingredient_id`)가 키. `amount`는 비어 있거나 0보다 크다 |
 | `weekly_plans` | 한 주의 식단 | `week_start`는 고유하고 월요일이어야 한다. `status`는 draft/confirmed |
@@ -112,7 +112,7 @@ DB 제약이 지키지 못하는 것 (테이블 둘을 함께 봐야 하는 규�
 
 - 단위가 있는 재료를 레시피에 연결할 때는 분량이 있어야 하고, 단위가 없는 재료는 분량이 없어야 한다.
 - `plan_items.date`가 그 식단의 주(월~일) 안에 있어야 한다.
-- 칸의 끼니와 레시피의 끼니가 같아야 한다. 치팅은 점심·저녁에만 둔다.
+- 칸의 끼니에 그 레시피를 쓸 수 있어야 한다 (점심 칸에는 점심만·둘 다, 저녁 칸에는 저녁만·둘 다, `servesSlot`). 치팅은 점심·저녁에만 둔다.
 - 한 식단의 칸은 항상 21개다 (7일 × 3끼).
 
 `data/`가 지키는 방법 (B-13, B-14): 식단을 쓰는 길은 `data/week-store.ts`의 `replaceWeekItems`(21칸 통째로)와 `setMealRecipe`·`setMealOut`(이미 있는 칸 하나 고치기)뿐이다. 통째로 쓸 때는 날짜가 그 주 안인지와 21칸인지를 검사하고, 칸 하나를 고칠 때는 `domain/`의 후보 계산을 거친 레시피만 넣는다. 식단을 바꾸는 트랜잭션은 첫 줄에서 잠금(`lockPlanWrites`)을 잡아 한 번에 하나씩 돈다.

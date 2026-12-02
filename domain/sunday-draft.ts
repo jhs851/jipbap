@@ -11,7 +11,7 @@
  *   서버에 AI 키가 없음) 빼고 나니 생성이 거절되면 빼지 않은 풀로 만들고, 그 사실을 식단에 남겨 앱이 알린다 (B2-15 9·10번).
  */
 import { addDays, weekStartOf } from "./date.ts";
-import type { PoolRecipe, Slot } from "./recipe.ts";
+import type { PoolRecipe, RecipeMeal } from "./recipe.ts";
 
 /**
  * 일요일 초안이 싫어하는 재료를 빼지 못하고 만들어진 이유 (B2-15 9·10번). 식단에 남겨 앱이 알린다 (D2-08 4번).
@@ -35,7 +35,7 @@ export function sundayDraftWeekOf(today: string): string {
 export type DislikedJudgeRecipe = {
   id: number;
   name: string;
-  slot: Slot;
+  meal: RecipeMeal;
   ingredientNames: readonly string[];
 };
 

@@ -678,7 +678,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
         {
           userId: TEST_OWNER,
           name: "양배추 당근 볶음 + 밥",
-          slot: "dinner",
+          meal: "dinner",
           mainProtein: "pork",
           kcal: 650,
           proteinG: 50,
@@ -686,7 +686,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
         {
           userId: TEST_OWNER,
           name: "김치 양파 볶음밥 + 밥",
-          slot: "lunch",
+          meal: "lunch",
           mainProtein: "pork",
           kcal: 650,
           proteinG: 50,
@@ -700,14 +700,14 @@ async function runJudge(model: ModelKey): Promise<Check> {
       { recipeId: kim?.id ?? 0, ingredientId: onion, amount: 1 },
     ]);
     const rows = (await db.execute(
-      sql`select r.id, r.name, r.slot, coalesce(array_agg(i.name) filter (where i.name is not null), '{}') as names
+      sql`select r.id, r.name, r.meal, coalesce(array_agg(i.name) filter (where i.name is not null), '{}') as names
           from recipes r left join recipe_ingredients ri on ri.recipe_id = r.id left join ingredients i on i.id = ri.ingredient_id
           where r.is_active group by r.id order by r.id`,
     )) as unknown as {
       rows: {
         id: number;
         name: string;
-        slot: "lunch" | "dinner" | "snack";
+        meal: "lunch" | "dinner" | "lunch_dinner" | "snack";
         names: string[];
       }[];
     };
@@ -717,7 +717,7 @@ async function runJudge(model: ModelKey): Promise<Check> {
       recipes: rows.rows.map((row) => ({
         id: row.id,
         name: row.name,
-        slot: row.slot,
+        meal: row.meal,
         ingredientNames: row.names,
       })),
     });

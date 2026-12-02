@@ -72,7 +72,7 @@ async function fillWithUserData(test: TestDatabase) {
   await test.db.insert(recipes).values({
     userId: TEST_OWNER,
     name: "직접 추가한 레시피",
-    slot: "lunch",
+    meal: "lunch",
     mainProtein: "chicken",
     kcal: 600,
     proteinG: 50,
@@ -254,8 +254,8 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       Array.from({ length: 19 }, (_, index) => index + 1),
     );
     expect(
-      second.map((recipe) => [recipe.id, recipe.slot, recipe.name]),
-    ).toEqual(first.map((recipe) => [recipe.id, recipe.slot, recipe.name]));
+      second.map((recipe) => [recipe.id, recipe.meal, recipe.name]),
+    ).toEqual(first.map((recipe) => [recipe.id, recipe.meal, recipe.name]));
   });
 
   it("초기화한 뒤에도 표시가 남아 있어 다시 초기화할 수 있다", async () => {

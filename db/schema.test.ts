@@ -35,7 +35,7 @@ async function insertRecipe(name: string) {
     .values({
       userId: TEST_OWNER,
       name,
-      slot: "lunch",
+      meal: "lunch",
       mainProtein: "beef",
       kcal: 700,
       proteinG: 50,
@@ -125,6 +125,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "recipes.user_id",
     "ingredients.user_id",
     "weekly_plans.user_id",
+    // v3 B3-23 쓰일 끼니 (옛 slot 칸은 SPEC 7장의 칸이라 그대로 남고 비워 둘 수 있게 됐다)
+    "recipes.meal",
   ];
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {
@@ -286,12 +288,20 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
 });
 
 describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
-  it("recipes.slot은 lunch, dinner, snack을 받는다", async () => {
+  it("recipes.meal은 lunch, dinner, lunch_dinner, snack을 받는다", async () => {
+    await test.db.insert(recipes).values({
+      userId: TEST_OWNER,
+      name: "값-둘 다",
+      meal: "lunch_dinner",
+      mainProtein: "chicken",
+      kcal: 1,
+      proteinG: 0,
+    });
     await test.db.insert(recipes).values([
       {
         userId: TEST_OWNER,
         name: "값-점심",
-        slot: "lunch",
+        meal: "lunch",
         mainProtein: "beef",
         kcal: 1,
         proteinG: 0,
@@ -299,7 +309,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
       {
         userId: TEST_OWNER,
         name: "값-저녁",
-        slot: "dinner",
+        meal: "dinner",
         mainProtein: "pork",
         kcal: 1,
         proteinG: 0,
@@ -307,7 +317,7 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
       {
         userId: TEST_OWNER,
         name: "값-간식",
-        slot: "snack",
+        meal: "snack",
         mainProtein: null,
         kcal: 1,
         proteinG: 0,
@@ -315,13 +325,28 @@ describe("B-02 2번: 정해진 값 외에는 저장할 수 없다", () => {
     ]);
   });
 
-  it("recipes.slot에 다른 값(breakfast)은 거절된다", async () => {
+  it("recipes.meal에 다른 값(breakfast)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '아침', 'breakfast', 'beef', 500, 30)`,
+        sql`insert into recipes (user_id, name, meal, main_protein, kcal, protein_g) values (${TEST_OWNER}, '아침', 'breakfast', 'beef', 500, 30)`,
       ),
-      "recipes_slot_check",
+      "recipes_meal_check",
     );
+  });
+
+  it("recipes.meal은 비워 둘 수 없다 (v3 B3-23)", async () => {
+    const error: unknown = await test.db
+      .execute(
+        sql`insert into recipes (user_id, name, main_protein, kcal, protein_g) values (${TEST_OWNER}, '끼니 없음', 'beef', 500, 30)`,
+      )
+      .then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+    expect((error as Error | null)?.cause).toMatchObject({
+      code: "23502",
+      column: "meal",
+    });
   });
 
   it("plan_items.kind는 recipe, cheat, eat_out, skip을 받는다", async () => {
@@ -616,30 +641,30 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
       test.db.insert(recipes).values({
         userId: TEST_OWNER,
         name: "분류-간식",
-        slot: "snack",
+        meal: "snack",
         mainProtein: "beef",
         kcal: 200,
         proteinG: 25,
       }),
-      "recipes_main_protein_by_slot_check",
+      "recipes_main_protein_by_meal_check",
     );
     await expectRejectedBy(
       test.db.insert(recipes).values({
         userId: TEST_OWNER,
         name: "분류-저녁",
-        slot: "dinner",
+        meal: "dinner",
         mainProtein: null,
         kcal: 600,
         proteinG: 50,
       }),
-      "recipes_main_protein_by_slot_check",
+      "recipes_main_protein_by_meal_check",
     );
   });
 
   it("주 단백질에 5개 분류 밖의 값(lamb)은 거절된다", async () => {
     await expectRejectedBy(
       test.db.execute(
-        sql`insert into recipes (user_id, name, slot, main_protein, kcal, protein_g) values (${TEST_OWNER}, '양고기', 'lunch', 'lamb', 500, 30)`,
+        sql`insert into recipes (user_id, name, meal, main_protein, kcal, protein_g) values (${TEST_OWNER}, '양고기', 'lunch', 'lamb', 500, 30)`,
       ),
       "recipes_main_protein_check",
     );
@@ -650,7 +675,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
       test.db.insert(recipes).values({
         userId: TEST_OWNER,
         name: "숫자-칼로리",
-        slot: "lunch",
+        meal: "lunch",
         mainProtein: "beef",
         kcal: 0,
         proteinG: 10,
@@ -661,7 +686,7 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
       test.db.insert(recipes).values({
         userId: TEST_OWNER,
         name: "숫자-단백질",
-        slot: "lunch",
+        meal: "lunch",
         mainProtein: "beef",
         kcal: 100,
         proteinG: -1,

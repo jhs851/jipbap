@@ -111,7 +111,7 @@ describe("내보내기 → 바꾸기 → 복원", () => {
     await test.db.insert(recipes).values({
       userId: TEST_OWNER,
       name: "복원 뒤 사라질 레시피",
-      slot: "snack",
+      meal: "snack",
       kcal: 100,
       proteinG: 10,
     });
@@ -143,7 +143,7 @@ describe("내보내기 → 바꾸기 → 복원", () => {
       .values({
         userId: TEST_OWNER,
         name: "복원 뒤 새 레시피",
-        slot: "snack",
+        meal: "snack",
         kcal: 100,
         proteinG: 10,
       })

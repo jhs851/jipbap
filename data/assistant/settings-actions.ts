@@ -24,7 +24,7 @@ import {
   type SettingsAction,
   type SettingsActionRequest,
 } from "../../domain/assistant-settings-action.ts";
-import type { Slot } from "../../domain/recipe.ts";
+import { type Slot, slotsOfMeal } from "../../domain/recipe.ts";
 import { setIngredientCoupangQuery } from "../ingredient-query.ts";
 import {
   getRecipeEditView,
@@ -136,17 +136,22 @@ async function loadIngredientRows(tx: Database, userId: UserId) {
     .orderBy(asc(ingredients.id));
 }
 
+/** 이름으로 찾을 레시피. meals는 쓰일 끼니 칸들, slot은 옛 끼니 하나(같은 이름 쌍을 가리는 데 쓴다, B3-23). */
 async function loadRecipeRows(tx: Database, userId: UserId) {
-  return tx
+  const rows = await tx
     .select({
       id: recipes.id,
       name: recipes.name,
-      slot: recipes.slot,
+      meal: recipes.meal,
       isActive: recipes.isActive,
     })
     .from(recipes)
     .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
+  return rows.map((row) => {
+    const meals = slotsOfMeal(row.meal);
+    return { ...row, meals, slot: meals[0] };
+  });
 }
 
 /** 그 줄이 건드리는 값들 (항목 이름 → 값). 레시피·재료가 없으면 빈 값. */
@@ -231,13 +236,22 @@ function sameState(
   return Object.keys(after).every((key) => before[key] === after[key]);
 }
 
-function findOne<Item extends { name: string; slot?: Slot }>(
+function findOne<
+  Item extends { name: string; slot?: Slot; meals?: readonly Slot[] },
+>(
   items: readonly Item[],
   name: string,
   slot: Slot | null,
 ): { ok: true; item: Item } | { ok: false; outcome: Refused } {
+  // 끼니를 말했으면 그 끼니 칸에 쓰이는 레시피에서 찾는다 (점심·저녁 둘 다인 레시피는 점심에도 저녁에도, B3-23)
   const pool =
-    slot === null ? items : items.filter((item) => item.slot === slot);
+    slot === null
+      ? items
+      : items.filter((item) =>
+          item.meals === undefined
+            ? item.slot === slot
+            : item.meals.includes(slot),
+        );
   const matched = matchByName(pool, name);
   const first = matched[0];
   if (first === undefined) {

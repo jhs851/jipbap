@@ -167,7 +167,7 @@ describe("B2-28 3번: 시드 19개 레시피의 값과 추정 표시는 반영 �
   it("칼로리·단백질은 SPEC 4장, 탄수·지방은 PO2-01 추정치(추정 표시)다", async () => {
     const rows = await test.db
       .select({
-        slot: recipes.slot,
+        meal: recipes.meal,
         name: recipes.name,
         kcal: recipes.kcal,
         proteinG: recipes.proteinG,
@@ -184,7 +184,7 @@ describe("B2-28 3번: 시드 19개 레시피의 값과 추정 표시는 반영 �
           (entry) => entry.slot === recipe.slot && entry.name === recipe.name,
         );
         return {
-          slot: recipe.slot,
+          meal: recipe.meal,
           name: recipe.name,
           kcal: recipe.kcal,
           proteinG: recipe.proteinG,

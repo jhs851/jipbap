@@ -401,7 +401,8 @@ describe("B2-29 6·7·8번: 레시피와 재료", () => {
   it("8번: 슬롯을 바꾸라면 B2-07 3번의 slot_locked, 재료 영양 값을 바꾸라면 ingredient_nutrition_locked", async () => {
     expect(
       previewOf(
-        await recipe({ recipeName: "제육볶음 + 밥", newSlot: "dinner" }),
+        // 간식 ↔ 점심·저녁 (B3-23 뒤 제육볶음은 점심·저녁 둘 다라 저녁으로는 그대로다)
+        await recipe({ recipeName: "셰이크 2스쿱 + 바나나", newSlot: "lunch" }),
       ).outcome,
     ).toEqual({ ok: false, reason: "slot_locked" });
     expect(

@@ -2,7 +2,7 @@
  * 끼니 교체 후보 (규칙 8, B-12). 주간 식단과 칸 하나를 받아 그 칸에 넣을 수 있는 다른 레시피를 돌려준다.
  *
  * 후보가 지키는 것 (Q5):
- * - 같은 끼니 풀의 활성 레시피이고, 지금 들어 있는 레시피가 아니다.
+ * - 같은 끼니 풀의 활성 레시피이고, 지금 들어 있는 레시피가 아니다. 점심 칸은 점심만·둘 다, 저녁 칸은 저녁만·둘 다 (B3-24 5번).
  * - 규칙 2: 전날과 다음 날의 점심·저녁에 같은 이름이 없다. 주의 끝에서는 앞 주 일요일, 뒤 주 월요일과 비교한다.
  * - 규칙 3: 같은 날 다른 끼니(점심↔저녁)와 주 단백질이 겹치지 않는다.
  * - 규칙 5: 그 날이 지금 어떤 상태인지에 따라 다르다.
@@ -20,7 +20,7 @@
 import { addDays } from "./date.ts";
 import { distanceFromStandard, type NutritionTotals } from "./day-verdict.ts";
 import type { MealRef, PlanItem, WeekBoundary, WeekPlan } from "./plan.ts";
-import type { PoolRecipe, Slot } from "./recipe.ts";
+import { type PoolRecipe, type Slot, servesSlot } from "./recipe.ts";
 import { createRecipeLookup, type RecipeLookup } from "./recipe-lookup.ts";
 import type { NutritionStandard } from "./settings.ts";
 
@@ -167,7 +167,7 @@ function settleSnack(
     Math.abs(sumOf([lunch, snack, dinner]).kcal - standard.dailyKcal);
   let closest: PoolRecipe | null = null;
   for (const snack of recipes) {
-    if (!snack.isActive || snack.slot !== "snack") continue;
+    if (!snack.isActive || snack.meal !== "snack") continue;
     if (distanceOf([lunch, snack, dinner], standard) !== 0) continue;
     if (closest === null || offBy(snack) < offBy(closest)) closest = snack;
   }
@@ -276,7 +276,7 @@ export function findSwapCandidates(
   const pool = recipes.filter(
     (recipe) =>
       recipe.isActive &&
-      recipe.slot === target.slot &&
+      servesSlot(recipe.meal, target.slot) &&
       recipe.id !== current.recipe?.id,
   );
   const candidates =

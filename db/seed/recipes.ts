@@ -9,8 +9,9 @@
  *   김치, 다진마늘, 고추장, 올리브유는 분량을 정하지 않는다(null).
  * - 현미밥 130g은 즉석 현미밥 1개다. 두부 반 모는 0.5모다.
  * - 주 단백질 분류는 docs/tickets.md B-04 4번(Q2)을 따른다.
+ * - 쓰일 끼니(meal)는 v3 B3-23에서 더했다. SPEC 표의 끼니는 slot에 그대로 남아 있다.
  */
-import type { MainProtein, Slot } from "../../domain/recipe.ts";
+import type { MainProtein, RecipeMeal, Slot } from "../../domain/recipe.ts";
 
 export type SeedRecipeIngredient = {
   /** db/seed/ingredients.ts의 재료 이름. */
@@ -20,7 +21,14 @@ export type SeedRecipeIngredient = {
 };
 
 export type SeedRecipe = {
+  /** SPEC 4장 표에서 이 레시피가 있던 끼니 (점심 / 저녁 / 간식). 시드 파일끼리 레시피를 가리키는 열쇠로도 쓴다. */
   slot: Slot;
+  /**
+   * 쓰일 끼니 (v3 C-3, B3-23 5번). SPEC 4장의 끼니를 domain/recipe-meal-move.ts 규칙으로 옮긴 값이다:
+   * 같은 이름 3쌍은 그 끼니 그대로, 나머지 점심·저녁 9개는 둘 다, 간식은 간식 (점심만 3·저녁만 3·둘 다 9·간식 4).
+   * 이미 있는 사용자를 옮기는 마이그레이션과 같은 결과인지 db/recipe-meal-move.b3-23.test.ts가 본다.
+   */
+  meal: RecipeMeal;
   name: string;
   mainProtein: MainProtein | null;
   kcal: number;
@@ -42,6 +50,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   // 점심 (현미밥 130g 포함)
   {
     slot: "lunch",
+    meal: "lunch",
     name: "소고기 등심 + 밥",
     mainProtein: "beef",
     kcal: 720,
@@ -50,6 +59,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch_dinner",
     name: "소고기 안심 + 밥",
     mainProtein: "beef",
     kcal: 650,
@@ -58,6 +68,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch_dinner",
     name: "제육볶음 + 밥",
     mainProtein: "pork",
     kcal: 700,
@@ -73,6 +84,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch_dinner",
     name: "오징어볶음 + 밥",
     mainProtein: "seafood",
     kcal: 650,
@@ -89,6 +101,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch",
     name: "차돌박이 숙주볶음 + 밥",
     mainProtein: "beef",
     kcal: 750,
@@ -103,6 +116,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch_dinner",
     name: "두부 김치찌개 + 밥",
     mainProtein: "tofu",
     kcal: 650,
@@ -118,6 +132,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch",
     name: "돼지 목살 구이 + 밥",
     mainProtein: "pork",
     kcal: 720,
@@ -126,6 +141,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "lunch",
+    meal: "lunch_dinner",
     name: "새우 볶음 + 밥",
     mainProtein: "seafood",
     kcal: 620,
@@ -143,6 +159,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   // 저녁 (현미밥 130g 포함 값)
   {
     slot: "dinner",
+    meal: "lunch_dinner",
     name: "연어 구이 + 밥",
     mainProtein: "seafood",
     kcal: 675,
@@ -151,6 +168,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "lunch_dinner",
     name: "새우 + 두부 + 밥",
     mainProtein: "seafood",
     kcal: 625,
@@ -167,6 +185,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "lunch_dinner",
     name: "대구 구이 + 밥",
     mainProtein: "seafood",
     kcal: 625,
@@ -181,6 +200,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "dinner",
     name: "돼지 목살 구이 + 밥",
     mainProtein: "pork",
     kcal: 695,
@@ -195,6 +215,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "lunch_dinner",
     name: "닭가슴살 스테이크 + 밥",
     mainProtein: "chicken",
     kcal: 655,
@@ -209,6 +230,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "dinner",
     name: "차돌박이 숙주볶음 + 밥",
     mainProtein: "beef",
     kcal: 725,
@@ -223,6 +245,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "dinner",
+    meal: "dinner",
     name: "소고기 등심 + 밥",
     mainProtein: "beef",
     kcal: 755,
@@ -233,6 +256,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   // 간식
   {
     slot: "snack",
+    meal: "snack",
     name: "셰이크 2스쿱 + 바나나",
     mainProtein: null,
     kcal: 340,
@@ -244,6 +268,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "snack",
+    meal: "snack",
     name: "셰이크 2스쿱 + 사과",
     mainProtein: null,
     kcal: 330,
@@ -255,6 +280,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "snack",
+    meal: "snack",
     name: "셰이크 1스쿱 + 바나나",
     mainProtein: null,
     kcal: 220,
@@ -266,6 +292,7 @@ export const SEED_RECIPES: readonly SeedRecipe[] = [
   },
   {
     slot: "snack",
+    meal: "snack",
     name: "셰이크 1스쿱 + 삶은 계란",
     mainProtein: null,
     kcal: 190,

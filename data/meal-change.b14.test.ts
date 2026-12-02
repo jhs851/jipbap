@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, inArray, ne, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recipes } from "../db/schema.ts";
 import {
@@ -8,6 +8,7 @@ import {
 import type { TestDatabase } from "../db/testing/test-database.ts";
 import { TEST_OWNER } from "../db/testing/test-owner.ts";
 import type { MealRef } from "../domain/plan.ts";
+import { type Slot, servesSlot } from "../domain/recipe.ts";
 import type { Weekday } from "../domain/settings.ts";
 import { findSwapCandidates } from "../domain/swap-candidates.ts";
 import type { MealView, WeekPlanView } from "../domain/week-plan-view.ts";
@@ -93,7 +94,7 @@ async function view(weekStart = THIS_WEEK): Promise<WeekPlanView> {
 async function recipeId(slot: string, name: string): Promise<number> {
   const pool = await loadRecipePool(test.db, TEST_OWNER);
   const found = pool.find(
-    (recipe) => recipe.slot === slot && recipe.name === name,
+    (recipe) => servesSlot(recipe.meal, slot as Slot) && recipe.name === name,
   );
   if (found === undefined) throw new Error(`없는 레시피: ${slot} ${name}`);
   return found.id;
@@ -259,7 +260,7 @@ describe("B-14 2번: 후보 목록에 없는 레시피는 거절된다", () => {
 
     for (const id of [
       await recipeId("lunch", "소고기 안심 + 밥"), // 월요일 점심과 같다
-      await recipeId("dinner", "대구 구이 + 밥"), // 저녁 레시피
+      await recipeId("dinner", "차돌박이 숙주볶음 + 밥"), // 저녁만인 레시피 (B3-23 뒤 대구 구이는 둘 다)
       await recipeId("lunch", "두부 김치찌개 + 밥"), // 지금 메뉴
       99999,
     ]) {
@@ -372,7 +373,7 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
     const pool = await loadRecipePool(test.db, TEST_OWNER);
     const filled = pool.find((recipe) => recipe.id === result.recipe.id);
     const menu = menuOf(await view());
-    expect(filled?.slot).toBe("dinner");
+    expect(servesSlot(filled?.meal ?? "snack", "dinner")).toBe(true);
     expect(filled?.isActive).toBe(true);
     expect(menu[`${WED} dinner`]).toBe(result.recipe.name);
     // 규칙 2: 화요일과 목요일의 점심·저녁에 같은 이름이 없다.
@@ -402,7 +403,7 @@ describe("B-14 4번: 해제하면 규칙 2·3·5를 지키는 레시피가 자�
       .set({ isActive: false })
       .where(
         and(
-          eq(recipes.slot, "dinner"),
+          inArray(recipes.meal, ["dinner", "lunch_dinner"]),
           ne(recipes.name, "돼지 목살 구이 + 밥"),
         ),
       );
@@ -636,11 +637,13 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
 
     expect(await expectCandidatesMatchDomain(loaded)).toBe(20);
     // 화요일 점심(지금 두부 김치찌개)에서 빠지는 것: 안심(월 점심), 제육(수 점심), 돼지 목살 구이(월 저녁과 같은 이름),
-    // 새우 볶음(어떤 간식으로도 칼로리 부족).
+    // 새우 볶음(어떤 간식으로도 칼로리 부족). B3-23 뒤에는 저녁에 있던 둘 다 레시피 가운데 규칙을 지키는 둘(새우 + 두부, 대구 구이)도 후보다.
     expect(candidateNames(loaded, { date: TUE, slot: "lunch" })).toEqual([
       "소고기 등심 + 밥",
       "오징어볶음 + 밥",
       "차돌박이 숙주볶음 + 밥",
+      "새우 + 두부 + 밥",
+      "대구 구이 + 밥",
     ]);
     const tuesdayLunch = mealOf(loaded, { date: TUE, slot: "lunch" });
     if (tuesdayLunch.kind !== "recipe") throw new Error("레시피 칸");
@@ -751,7 +754,7 @@ describe("B-14 10·11번 (Q5 변경, N11): 기준을 맞추는 레시피가 없�
       .set({ isActive: false })
       .where(
         and(
-          eq(recipes.slot, "dinner"),
+          inArray(recipes.meal, ["dinner", "lunch_dinner"]),
           ne(recipes.name, "돼지 목살 구이 + 밥"),
         ),
       );

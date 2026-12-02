@@ -5,9 +5,10 @@
  * 규칙 검사를 하지 않는다. 적은 그대로 들어간다 (규칙을 어긴 식단도 만들 수 있어야 테스트할 수 있다).
  * 같은 주에 식단이 이미 있으면 지우고 새로 넣는다.
  */
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { weekDates } from "../../domain/date.ts";
 import { DAY_SLOTS, type PlanStatus } from "../../domain/plan.ts";
+import { type RecipeMeal, servesSlot } from "../../domain/recipe.ts";
 import { WEEKDAYS, type Weekday } from "../../domain/settings.ts";
 import type { Database } from "../database.ts";
 import { planItems, recipes, weeklyPlans } from "../schema.ts";
@@ -47,10 +48,7 @@ export async function insertWeekPlan(
   const ownedBy = (
     column: typeof recipes.userId | typeof weeklyPlans.userId,
   ) => (userId === null ? isNull(column) : eq(column, userId));
-  const pool = await db
-    .select({ id: recipes.id, slot: recipes.slot, name: recipes.name })
-    .from(recipes)
-    .where(ownedBy(recipes.userId));
+  const pool = await loadPool(db, userId);
 
   await db.transaction(async (tx) => {
     await tx
@@ -80,9 +78,10 @@ export async function insertWeekPlan(
           if (isNonRecipeKind(meal)) {
             return { ...base, kind: meal, recipeId: null };
           }
-          // 같은 이름이 점심과 저녁에 따로 있어서 끼니까지 맞춰 찾는다.
+          // 같은 이름이 점심만과 저녁만에 따로 있어서 그 칸에 쓸 수 있는 레시피에서 찾는다 (B3-23).
           const recipe = pool.find(
-            (candidate) => candidate.slot === slot && candidate.name === meal,
+            (candidate) =>
+              servesSlot(candidate.meal, slot) && candidate.name === meal,
           );
           if (recipe === undefined) {
             throw new Error(`DB에 없는 레시피다: ${slot} "${meal}"`);
@@ -92,6 +91,26 @@ export async function insertWeekPlan(
       ),
     );
   });
+}
+
+/**
+ * 그 주인의 레시피 (id, 이름, 쓰일 끼니). 끼니를 옮기기 전(v3 B3-23, 0028 전) 모양의 DB(마이그레이션 테스트)는
+ * 옛 slot 칸을 그대로 쓰일 끼니로 읽는다.
+ */
+async function loadPool(
+  db: Database,
+  userId: string | null,
+): Promise<{ id: number; name: string; meal: RecipeMeal }[]> {
+  const columns = (await db.execute(
+    sql`select column_name from information_schema.columns where table_name = 'recipes' and column_name = 'meal'`,
+  )) as unknown as { rows: unknown[] };
+  const mealColumn = sql.raw(columns.rows.length > 0 ? "meal" : "slot");
+  const owner =
+    userId === null ? sql`user_id is null` : sql`user_id = ${userId}`;
+  const result = (await db.execute(
+    sql`select id, name, ${mealColumn} as meal from recipes where ${owner} order by id`,
+  )) as unknown as { rows: { id: number; name: string; meal: RecipeMeal }[] };
+  return result.rows;
 }
 
 /** 레시피 표의 주인. 주인 없는 줄만 있으면 null이고, 주인이 둘 이상이면 넘긴 쪽이 userId를 적어야 한다. */

@@ -366,6 +366,17 @@ describe("B2-22 4·5·6·11·12번", () => {
   });
 
   it("11번: 같은 이름이 다른 슬롯에만 있어도(저녁 초안, 점심 제육볶음 + 밥) 안내한다. 띄어쓰기만 달라도 같다 (2026-11-30 실제 호출에서 놓친 경우)", async () => {
+    // B3-23 뒤 시드의 제육볶음은 점심·저녁 둘 다라, 이 경우를 만들려고 점심만으로 바꿔 둔다
+    await test.db
+      .update(recipes)
+      .set({ meal: "lunch" })
+      .where(eq(recipes.name, "제육볶음 + 밥"));
+    onTestFinished(async () => {
+      await test.db
+        .update(recipes)
+        .set({ meal: "lunch_dinner" })
+        .where(eq(recipes.name, "제육볶음 + 밥"));
+    });
     const { draft } = await draftOf({
       ...DAKGALBI,
       slot: "dinner",
@@ -740,5 +751,46 @@ describe("B-5 만드는 법: 글·링크에서만 채운다", () => {
   it("메뉴 이름만이면 AI가 순서를 내도 null이다 (지어낸 순서를 넣지 않는다)", async () => {
     const { draft } = await draftOf({ ...DAKGALBI, steps: "1. 지어낸 순서" });
     expect(draft.input.steps).toBeNull();
+  });
+});
+
+describe("B3-23 9번: AI 초안의 끼니", () => {
+  it("같은 이름 알림의 slot: 그 끼니에도 쓰이는 레시피(둘 다인 제육볶음)면 초안의 끼니다", async () => {
+    const { draft } = await draftOf({
+      ...DAKGALBI,
+      slot: "dinner",
+      name: "제육볶음 + 밥",
+      mainProtein: "pork",
+    });
+    expect(draft.notes.sameNameRecipe).toMatchObject({
+      name: "제육볶음 + 밥",
+      slot: "dinner",
+    });
+  });
+
+  it("점심·저녁 초안은 끼니가 둘 다(meals: 점심, 저녁)로 오고, 옛 앱 빌드용 slot은 AI가 고른 끼니 하나다. 간식은 간식이다", async () => {
+    const dinner = await draftOf(DAKGALBI);
+    expect(dinner.draft.input.meals).toEqual(["lunch", "dinner"]);
+    expect(dinner.draft.input.slot).toBe("dinner");
+    const lunch = await draftOf({ ...DAKGALBI, slot: "lunch" });
+    expect(lunch.draft.input.meals).toEqual(["lunch", "dinner"]);
+
+    const snack = await draftOf({
+      ...DAKGALBI,
+      slot: "snack",
+      name: "그릭요거트",
+      mainProtein: null,
+      ingredients: [
+        {
+          name: "그릭요거트",
+          amount: 150,
+          unit: "g",
+          category: "protein",
+          coupangQuery: "그릭요거트",
+          nutrition: { kcal: 97, proteinG: 9, carbG: 4, fatG: 5 },
+        },
+      ],
+    });
+    expect(snack.draft.input.meals).toEqual(["snack"]);
   });
 });

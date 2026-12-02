@@ -32,6 +32,7 @@ import {
   type ParsedRecipe,
   parseNutritionEstimateInput,
   parseRecipeInput,
+  resolveUpdateMeals,
   type SetRecipeActiveResult,
   type UpdateRecipeResult,
 } from "../domain/recipe-input.ts";
@@ -44,8 +45,9 @@ import {
   buildRecipeListView,
   type RecipeEditView,
   type RecipeFormIngredient,
-  type RecipeListItem,
   type RecipeListView,
+  type RecipeRow,
+  toRecipeListItem,
 } from "../domain/recipe-pool-view.ts";
 import { userLockKeyOf } from "./week-store.ts";
 
@@ -79,7 +81,7 @@ function readRecipeId(value: unknown): number | null {
 const recipeColumns = {
   id: recipes.id,
   name: recipes.name,
-  slot: recipes.slot,
+  meal: recipes.meal,
   mainProtein: recipes.mainProtein,
   kcal: recipes.kcal,
   proteinG: recipes.proteinG,
@@ -152,12 +154,15 @@ async function loadKnownIngredients(
     .where(eq(ingredients.userId, userId));
 }
 
-/** 레시피 목록. 슬롯 묶음 3개(점심, 저녁, 간식)이고 묶음 안은 만든 순서다. 비활성 레시피도 들어 있다. */
+/**
+ * 레시피 목록. 옛 묶음 3개(점심, 저녁, 간식, 묶음 안은 만든 순서)와 새 묶음 2개(점심·저녁, 간식, 이름 가나다순, B3-23)가 함께 온다.
+ * 비활성 레시피도 들어 있다.
+ */
 export async function getRecipeListView(
   userId: UserId,
   db: Database = getDb(),
 ): Promise<RecipeListView> {
-  const rows: RecipeListItem[] = await db
+  const rows: RecipeRow[] = await db
     .select(recipeColumns)
     .from(recipes)
     .where(eq(recipes.userId, userId))
@@ -193,6 +198,7 @@ export async function getRecipeEditView(
         .from(recipes)
         .where(and(eq(recipes.id, id), eq(recipes.userId, userId)));
       if (recipe === undefined) return null;
+      const detail = toRecipeListItem(recipe);
       const lines = await tx
         .select({
           ingredientId: recipeIngredients.ingredientId,
@@ -202,7 +208,7 @@ export async function getRecipeEditView(
         .where(eq(recipeIngredients.recipeId, id))
         .orderBy(asc(recipeIngredients.ingredientId));
       return {
-        recipe: { ...recipe, lines },
+        recipe: { ...detail, lines },
         ingredients: await loadFormIngredients(tx, userId),
       };
     },
@@ -315,7 +321,7 @@ export async function addRecipe(
         // 처음 결과와 같게: 저장된 레시피로 경고를 다시 낸다 (그사이 고치지 않았으면 처음과 같다)
         const [saved] = await tx
           .select({
-            slot: recipes.slot,
+            meal: recipes.meal,
             kcal: recipes.kcal,
             proteinG: recipes.proteinG,
           })
@@ -343,6 +349,7 @@ export async function addRecipe(
         carbFatErrors: parsed.carbFatErrors,
         lineNutritionErrors: parsed.lineNutritionErrors,
         stepsErrors: parsed.stepsErrors,
+        mealsErrors: parsed.mealsErrors,
       };
     }
 
@@ -352,7 +359,7 @@ export async function addRecipe(
       .values({
         userId,
         name: recipe.name,
-        slot: recipe.slot,
+        meal: recipe.meal,
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
@@ -382,7 +389,9 @@ export async function addRecipe(
 /**
  * 레시피를 수정한다. input은 addRecipe의 입력에 recipeId를 더한 것이다.
  *
- * - 슬롯은 바꿀 수 없다 (L2, 10번). slot을 생략하면 지금 슬롯이다. 다른 슬롯을 보내면 slot_locked로 거절한다.
+ * - 끼니 (v3 B3-23): 점심·저녁 사이(점심만 ↔ 저녁만 ↔ 둘 다)는 meals로 바꿀 수 있다. 간식 ↔ 점심·저녁은 slot_locked다 (L2).
+ *   끼니를 줄여도 이미 들어간 식단 칸은 그대로다 (식단은 레시피 id를 가리킨다). 다음 생성·교체부터 바뀐 끼니로 고른다.
+ *   meals를 생략하면 지금 끼니다. 옛 slot만 보낸 요청(옛 앱 빌드)은 domain/recipe-input.ts resolveUpdateMeals.
  * - 재료 연결은 보낸 줄 그대로 바뀐다 (보내지 않은 재료는 빠진다).
  * - 활성 여부는 이 함수가 바꾸지 않는다 (setRecipeActive).
  * - 저장된 식단은 레시피를 id로 가리키므로 고친 값이 그 식단의 하루 합계와 장보기에도 반영된다 (3번, S5).
@@ -416,7 +425,7 @@ export async function updateRecipe(
     const [stored] = await tx
       .select({
         id: recipes.id,
-        slot: recipes.slot,
+        meal: recipes.meal,
         carbG: recipes.carbG,
         fatG: recipes.fatG,
       })
@@ -424,16 +433,11 @@ export async function updateRecipe(
       .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
       .for("update");
     if (stored === undefined) return { ok: false, reason: "not_found" };
-    if (
-      raw.slot !== undefined &&
-      raw.slot !== null &&
-      raw.slot !== stored.slot
-    ) {
-      return { ok: false, reason: "slot_locked" };
-    }
+    const meals = resolveUpdateMeals(raw, stored.meal);
+    if (!meals.ok) return { ok: false, reason: "slot_locked" };
 
     const parsed = parseRecipeInput(
-      { ...raw, slot: stored.slot },
+      { ...raw, meals: meals.meals, slot: undefined },
       await loadKnownIngredients(tx, userId),
     );
     if (!parsed.ok) {
@@ -445,6 +449,7 @@ export async function updateRecipe(
         carbFatErrors: parsed.carbFatErrors,
         lineNutritionErrors: parsed.lineNutritionErrors,
         stepsErrors: parsed.stepsErrors,
+        mealsErrors: parsed.mealsErrors,
       };
     }
 
@@ -453,6 +458,7 @@ export async function updateRecipe(
       .update(recipes)
       .set({
         name: recipe.name,
+        meal: recipe.meal,
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
@@ -469,7 +475,7 @@ export async function updateRecipe(
     return {
       ok: true,
       recipeId,
-      warnings: targetRangeWarningsOf({ ...recipe, slot: stored.slot }),
+      warnings: targetRangeWarningsOf(recipe),
     };
   });
 }
