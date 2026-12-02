@@ -95,7 +95,12 @@ name: 캡처 묶음 가 레시피
     visible: "끼니를 바꿔도 .*"
     timeout: 20000
 - takeScreenshot: edit-reopen
-# 식단 월요일 점심 칸의 휴지통 알약
+# 식단 월요일 점심 칸의 휴지통 알약 (접힌 탭 막대는 화면을 아래로 끌어 펼친다)
+- swipe:
+    start: 50%, 35%
+    end: 50%, 70%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn: "식단"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
