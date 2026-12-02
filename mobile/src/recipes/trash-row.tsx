@@ -78,11 +78,11 @@ export function TrashRow({
   }
 
   return (
+    // 그림 28 + 12 오른쪽 한 열에 이름·끼니·자물쇠 줄·단추 줄 (design-v3 36.4: 2~4번 줄도 이름 시작점에서). 그림은 이름 첫 줄과 위를 맞춘다 (39.3)
     <View style={styles.row} testID={`trash-${recipe.id}`}>
-      <View accessible accessibilityLabel={forReader(reader)}>
-        <View style={styles.head}>
-          {/* 그림 28 + 12, 이름 첫 줄과 위를 맞춘다 (design-v3 39.3) */}
-          <RecipeIcon protein={recipe.mainProtein} size="list" />
+      <RecipeIcon protein={recipe.mainProtein} size="list" />
+      <View style={styles.body}>
+        <View accessible accessibilityLabel={forReader(reader)}>
           <View style={styles.nameLine}>
             <Text style={[styles.name, { color: colors.ink }]}>
               {recipe.name}
@@ -91,45 +91,45 @@ export function TrashRow({
             {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
             {!recipe.isActive && <OutlinePill label="비활성" />}
           </View>
+          <Text style={[styles.meta, { color: colors.inkMuted }]}>
+            {`${meals} · ${formatKstDay(recipe.hiddenAt)} 삭제`}
+          </Text>
+          {!recipe.canPurge && (
+            <View style={styles.inUse}>
+              <SfSymbol
+                name="lock.fill"
+                size={size.iconSmall}
+                color={colors.inkMuted}
+              />
+              <Text style={[styles.inUseText, { color: colors.inkMuted }]}>
+                {IN_USE}
+              </Text>
+            </View>
+          )}
         </View>
-        <Text style={[styles.meta, { color: colors.inkMuted }]}>
-          {`${meals} · ${formatKstDay(recipe.hiddenAt)} 삭제`}
-        </Text>
-        {!recipe.canPurge && (
-          <View style={styles.inUse}>
-            <SfSymbol
-              name="lock.fill"
-              size={size.iconSmall}
-              color={colors.inkMuted}
+        <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
+          {busy === "restore" ? (
+            busyButton("restore")
+          ) : (
+            <TextButton
+              label="되살리기"
+              accessibilityLabel={`${recipe.name} 되살리기`}
+              disabled={disabled || busy !== null}
+              onPress={onRestore}
             />
-            <Text style={[styles.inUseText, { color: colors.inkMuted }]}>
-              {IN_USE}
-            </Text>
-          </View>
-        )}
-      </View>
-      <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
-        {busy === "restore" ? (
-          busyButton("restore")
-        ) : (
-          <TextButton
-            label="되살리기"
-            accessibilityLabel={`${recipe.name} 되살리기`}
-            disabled={disabled || busy !== null}
-            onPress={onRestore}
-          />
-        )}
-        {busy === "purge" ? (
-          busyButton("purge")
-        ) : (
-          <TextButton
-            label="완전히 삭제"
-            tone="danger"
-            accessibilityLabel={`${recipe.name} 완전히 삭제`}
-            disabled={disabled || busy !== null || !recipe.canPurge}
-            onPress={onPurge}
-          />
-        )}
+          )}
+          {busy === "purge" ? (
+            busyButton("purge")
+          ) : (
+            <TextButton
+              label="완전히 삭제"
+              tone="danger"
+              accessibilityLabel={`${recipe.name} 완전히 삭제`}
+              disabled={disabled || busy !== null || !recipe.canPurge}
+              onPress={onPurge}
+            />
+          )}
+        </View>
       </View>
     </View>
   );
@@ -137,12 +137,14 @@ export function TrashRow({
 
 const styles = StyleSheet.create({
   row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
     paddingVertical: space.sm,
     paddingHorizontal: space.md,
   },
-  head: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  body: { flex: 1 },
   nameLine: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
