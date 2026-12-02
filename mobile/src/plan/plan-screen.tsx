@@ -206,6 +206,10 @@ export function PlanScreen() {
       notices.clearNotices();
       router.push({ pathname: "/swap", params: { date, slot } });
     },
+    onLeftover: (date: string, slot: Slot) => {
+      notices.clearNotices();
+      router.push({ pathname: "/leftover", params: { date, slot } });
+    },
     onMarkOut: outActions.markOut,
     onReleaseOut: outActions.releaseOut,
     onRate: ratingActions.rateMeal,

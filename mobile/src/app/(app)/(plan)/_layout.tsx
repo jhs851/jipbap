@@ -25,6 +25,17 @@ export default function PlanLayout() {
           headerShown: false,
         }}
       />
+      {/* 남은 끼니 고르기 시트 (design-v3 38.4): 교체 시트와 같은 모양 */}
+      <Stack.Screen
+        name="leftover"
+        options={{
+          presentation: "formSheet",
+          sheetAllowedDetents: [0.5, 1],
+          sheetInitialDetentIndex: 0,
+          sheetGrabberVisible: true,
+          headerShown: false,
+        }}
+      />
       {/* 레시피 보기와 그 수정 폼 (design-v3 42장): 식단 탭 안으로 밀어 들어온다 */}
       <Stack.Screen
         name="recipe/[id]"

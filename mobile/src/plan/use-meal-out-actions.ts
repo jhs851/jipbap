@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Slot } from "../../../domain/recipe.ts";
 import { haptic } from "../theme/tokens";
+import {
+  leftoverChangeNotice,
+  leftoverSourceBefore,
+} from "./leftover-change-notices";
 import { SLOT_LABELS } from "./plan-format";
 import {
   NO_RECIPE_FITS,
@@ -41,7 +45,11 @@ export function useMealOutActions(weekStart: string) {
 
   const mark = useMutation({
     mutationKey: PLAN_WRITE_KEY,
-    mutationFn: ({ date, slot, kind }: MealRef & { kind: OutKind }) =>
+    mutationFn: ({
+      date,
+      slot,
+      kind,
+    }: MealRef & { kind: OutKind; reopenedFrom: MealRef | null }) =>
       markMealOut(date, slot, kind),
     onMutate: () => notices.clearNotices(),
     onSuccess: async (outcome, meal) => {
@@ -50,7 +58,14 @@ export function useMealOutActions(weekStart: string) {
         return fail(meal, refusalMessage(outcome.body.reason));
       }
       await refreshAfterPlanWrite(queryClient, weekStart);
-      haptic.light();
+      // 두 끼 칸을 표시했으면 그 칸 안에 알린다 (design-v3 38.3). 외식·스킵 표시는 그 밖의 완료 알림이 없다
+      const notice = leftoverChangeNotice(
+        meal.reopenedFrom,
+        outcome.body.leftoverRefill,
+      );
+      if (notice !== null) notices.setMealNotice(meal.date, meal.slot, notice);
+      if (notice?.kind === "notice") haptic.warning();
+      else haptic.light();
     },
     onError: (_error, meal) => fail(meal, SAVE_FAILED),
   });
@@ -104,7 +119,17 @@ export function useMealOutActions(weekStart: string) {
 
   return {
     markOut: (date: string, slot: Slot, kind: OutKind) =>
-      whenNoPlanWrite(queryClient, () => mark.mutate({ date, slot, kind })),
+      whenNoPlanWrite(queryClient, () =>
+        mark.mutate({
+          date,
+          slot,
+          kind,
+          reopenedFrom: leftoverSourceBefore(queryClient, weekStart, {
+            date,
+            slot,
+          }),
+        }),
+      ),
     releaseOut: (date: string, slot: Slot, kind: OutKind) =>
       whenNoPlanWrite(queryClient, () => release.mutate({ date, slot, kind })),
     /** 저장 중인 칸 ("…" 자리에 처리 중 표시) */

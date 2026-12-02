@@ -1,0 +1,22 @@
+# 공통 단계: 탭 막대의 TAB을 누른다. 화면을 아래로 내려 탭 막대가 접혀 있으면(iOS 26: 지금 탭 단추 하나만 남음)
+# 먼저 상태 막대를 눌러 맨 위로 올려 펼친다. 그래도 접혀 있으면 접힌 탭 단추(왼쪽 아래)를 눌러 펼친다.
+# 화면을 끌어 펼치는 방법은 목록이 위로 다 올라가 있지 않으면 먹히지 않았다 (ga-recipes·ga-staples 캡처, f3-17-1).
+# 부르는 쪽: runFlow file + env TAB ("식단" / "장보기" / "레시피" / "설정")
+appId: com.jhs851.jipbap
+---
+- repeat:
+    while:
+      notVisible: ${TAB}
+    times: 3
+    commands:
+      - tapOn:
+          point: 50%, 1%
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: ${TAB}
+    commands:
+      - tapOn:
+          point: 14%, 93%
+      - waitForAnimationToEnd
+- tapOn: ${TAB}

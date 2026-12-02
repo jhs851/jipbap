@@ -40,6 +40,7 @@ type PlanDaySectionProps = {
   onSwap: (date: string, slot: Slot) => void;
   onMarkOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
   onReleaseOut: (date: string, slot: Slot, kind: "eat_out" | "skip") => void;
+  onLeftover: (date: string, slot: Slot) => void;
   onRate: (date: string, slot: Slot, rating: MealRating | null) => void;
   savingOf: (date: string, slot: Slot) => MealSaving | null;
 };
@@ -60,6 +61,7 @@ export function PlanDaySection({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onLeftover,
   onRate,
   savingOf,
 }: PlanDaySectionProps) {
@@ -141,6 +143,7 @@ export function PlanDaySection({
           onSwap={(slot) => onSwap(day.date, slot)}
           onMarkOut={(slot, kind) => onMarkOut(day.date, slot, kind)}
           onReleaseOut={(slot, kind) => onReleaseOut(day.date, slot, kind)}
+          onLeftover={(slot) => onLeftover(day.date, slot)}
           onRate={(slot, rating) => onRate(day.date, slot, rating)}
           savingOf={(slot) => savingOf(day.date, slot)}
         />

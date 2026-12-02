@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { weekStartOf } from "../../../domain/date.ts";
+import type { MealRef } from "../../../domain/plan.ts";
 import { SLOTS, type Slot } from "../../../domain/recipe.ts";
 import { font, haptic, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -11,6 +12,7 @@ import { FadePressable } from "../ui/fade-pressable";
 import { NoticeLine } from "../ui/notice-line";
 import { SecondaryButton } from "../ui/secondary-button";
 import { SfSymbol } from "../ui/sf-symbol";
+import { leftoverChangeNotice } from "./leftover-change-notices";
 import { formatDayShort, SLOT_LABELS } from "./plan-format";
 import {
   refusalMessage,
@@ -64,13 +66,15 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
     }: {
       slot: Slot;
       recipeId: number;
+      /** 바꾸는 칸이 남은 끼니 칸이면 그 처음 끼니 (design-v3 38.3) */
+      reopenedFrom: MealRef | null;
     }) => saveMealSwap(date, target, recipeId),
     onMutate: ({ recipeId }) => {
       setNotice(null);
       setSavingId(recipeId);
     },
     onSettled: () => setSavingId(null),
-    onSuccess: async (outcome, { slot: target }) => {
+    onSuccess: async (outcome, { slot: target, reopenedFrom }) => {
       if (outcome.kind !== "success") {
         setNotice({
           kind: "failure",
@@ -88,8 +92,17 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
       await refreshAfterPlanWrite(queryClient, weekStart);
       router.back();
       const change = outcome.body.snackChange;
+      const leftoverNotice = leftoverChangeNotice(
+        reopenedFrom,
+        outcome.body.leftoverRefill,
+      );
+      if (leftoverNotice !== null) {
+        notices.setMealNotice(date, target, leftoverNotice);
+      }
+      const refilled = leftoverNotice?.kind === "notice";
       if (change === null) {
-        haptic.light();
+        if (refilled) haptic.warning();
+        else haptic.light();
         return;
       }
       notices.setMealNotice(date, "snack", {
@@ -222,7 +235,14 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                     disabled={saving}
                     onPress={() =>
                       whenNoPlanWrite(queryClient, () =>
-                        swap.mutate({ slot, recipeId: candidate.recipe.id }),
+                        swap.mutate({
+                          slot,
+                          recipeId: candidate.recipe.id,
+                          reopenedFrom:
+                            meal.leftover?.role === "leftover"
+                              ? meal.leftover.of
+                              : null,
+                        }),
                       )
                     }
                   />

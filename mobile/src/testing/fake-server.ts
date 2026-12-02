@@ -79,6 +79,16 @@ export type FakeServer = {
   savedRecipeBodies: unknown[];
   /** GET /api/recipes의 끼니별 목표 범위 (B2-40). 기본은 SPEC 2장 값 */
   targetRanges: MealTargetRanges;
+  /**
+   * 남은 끼니 넣기 (PUT /api/meals/{date}/{slot}/leftover, v3 B3-26): 받은 본문을 남기고, 이 함수가 돌려준 결과를 답한다.
+   * 함수 안에서 server.weeks를 바꿔 저장된 모습을 만든다. 없으면 unknown_endpoint
+   */
+  placeLeftover:
+    | ((first: { date: string; slot: string }, body: unknown) => unknown)
+    | null;
+  leftoverBodies: unknown[];
+  /** 교체·외식/스킵 표시가 함께 돌려줄 남은 끼니 칸 다시 채움 (v3 B3-26 8번). null이면 항목 없음 */
+  leftoverRefill: Record<string, unknown> | null;
   /** 외식·스킵 해제 때 들어갈 메뉴와 결과 (없으면 no_recipe_fits) */
   releaseWith: {
     name: string;
@@ -174,6 +184,9 @@ export function createFakeServer(today: string): FakeServer {
     refuseWith: null,
     missedDayCount: 0,
     releaseWith: null,
+    placeLeftover: null,
+    leftoverBodies: [],
+    leftoverRefill: null,
     shopping: {},
     recipes: [],
     failTrash: false,

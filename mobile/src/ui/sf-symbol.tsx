@@ -32,7 +32,10 @@ export type SfSymbolName =
   | "eye"
   | "eye.slash"
   // v3 묶음 가 (design-v3 36장)
-  | "trash";
+  | "trash"
+  // 두 끼 칸의 넷째 줄 (design-v3 38.3)
+  | "arrow.turn.down.right"
+  | "arrow.turn.up.left";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -75,6 +78,9 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "eye.slash": "◎",
   // 삭제 칸·휴지통 칸: 곁의 글자("삭제", "휴지통")가 뜻을 맡는다
   trash: "",
+  // 두 끼 칸 넷째 줄: 곁의 글자("남은 한 끼…", "…에 만든 것")가 뜻을 맡는다
+  "arrow.turn.down.right": "",
+  "arrow.turn.up.left": "",
 };
 
 type SfSymbolProps = {

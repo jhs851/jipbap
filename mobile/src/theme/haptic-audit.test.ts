@@ -37,6 +37,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "외식·스킵 표시 light, 해제 light / 기준 벗어남·간식 바뀜 warning, 실패·거절 error",
   },
+  "plan/use-place-leftover.ts": {
+    kinds: ["error", "light", "warning"],
+    actions:
+      "남은 끼니 넣기·옮기기 light / 기준 벗어남·다른 칸이 바뀜 warning, 실패·거절 error (design-v3 38.5, 1.10)",
+  },
   "plan/use-meal-rating-actions.ts": {
     kinds: ["error", "light"],
     actions:

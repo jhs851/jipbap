@@ -108,6 +108,9 @@ export function writePlanApi(
     };
     return {
       ok: true,
+      ...(server.leftoverRefill === null
+        ? {}
+        : { leftoverRefill: server.leftoverRefill }),
       snackChange:
         candidate.snackTo === undefined
           ? null
@@ -121,6 +124,17 @@ export function writePlanApi(
               },
             },
     };
+  }
+  const leftover = /^\/api\/meals\/([\d-]+)\/(lunch|dinner)\/leftover$/.exec(
+    path,
+  );
+  if (method === "PUT" && leftover !== null && server.placeLeftover !== null) {
+    const parsed: unknown = JSON.parse(String(body));
+    server.leftoverBodies.push(parsed);
+    return server.placeLeftover(
+      { date: leftover[1] ?? "", slot: leftover[2] ?? "" },
+      parsed,
+    );
   }
   const rating = /^\/api\/meals\/([\d-]+)\/(lunch|dinner)\/rating$/.exec(path);
   if (rating !== null) {
@@ -145,7 +159,9 @@ export function writePlanApi(
     if (method === "PUT") {
       const { kind } = JSON.parse(String(body)) as { kind: "eat_out" | "skip" };
       setDay({ ...day, [slot]: kind });
-      return { ok: true };
+      return server.leftoverRefill === null
+        ? { ok: true }
+        : { ok: true, leftoverRefill: server.leftoverRefill };
     }
     const release = server.releaseWith;
     if (release === null) return { ok: false, reason: "no_recipe_fits" };

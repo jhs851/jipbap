@@ -16,6 +16,7 @@ type MealGroupProps = {
   onSwap: (slot: Slot) => void;
   onMarkOut: (slot: Slot, kind: "eat_out" | "skip") => void;
   onReleaseOut: (slot: Slot, kind: "eat_out" | "skip") => void;
+  onLeftover: (slot: Slot) => void;
   onRate: (slot: Slot, rating: MealRating | null) => void;
   savingOf: (slot: Slot) => MealSaving | null;
 };
@@ -32,6 +33,7 @@ export function MealGroup({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onLeftover,
   onRate,
   savingOf,
 }: MealGroupProps) {
@@ -55,6 +57,7 @@ export function MealGroup({
             onReleaseOut={() =>
               onReleaseOut(meal.slot, meal.kind === "skip" ? "skip" : "eat_out")
             }
+            onLeftover={() => onLeftover(meal.slot)}
             onRate={(rating) => onRate(meal.slot, rating)}
             saving={savingOf(meal.slot)}
           />

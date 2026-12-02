@@ -13,7 +13,15 @@ import { type ColorToken, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
 import { OutlinePill } from "../ui/outline-pill";
-import { MealMenu, type MealMenuSection } from "./meal-menu";
+import {
+  firstMealReader,
+  LEFTOVER_SLOT_SUFFIX,
+  leftoverCellReader,
+  MOVE_TITLE,
+  PLACE_TITLE,
+} from "./leftover-messages";
+import { MealLeftoverLine } from "./meal-leftover-line";
+import { MealMenu, type MealMenuItem, type MealMenuSection } from "./meal-menu";
 import { MealRatingMark } from "./meal-rating-mark";
 import {
   formatNutrition,
@@ -41,6 +49,8 @@ type MealRowProps = {
   onMarkOut: (kind: "eat_out" | "skip") => void;
   /** 외식·스킵 해제 (F2-06) */
   onReleaseOut: () => void;
+  /** 남은 끼니 고르기 시트를 연다 (처음 끼니 칸, design-v3 38.4) */
+  onLeftover: () => void;
   /** 먹은 뒤 평가 저장·바꾸기, null이면 지우기 (F2-18) */
   onRate: (rating: MealRating | null) => void;
   /** 이 칸의 저장이 진행 중이면 그 동작 ("…" 자리에 처리 중 표시, 2.6·2.7) */
@@ -127,6 +137,7 @@ export function MealRow({
   onSwap,
   onMarkOut,
   onReleaseOut,
+  onLeftover,
   onRate,
   saving,
 }: MealRowProps) {
@@ -135,12 +146,27 @@ export function MealRow({
   const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
   const slot = SLOT_LABELS[meal.slot];
   const { name, nameColor, detail } = linesOf(meal);
+  // 두 끼 레시피의 처음 끼니·남은 끼니 칸 (design-v3 38.3)
+  const leftover = meal.kind === "recipe" ? (meal.leftover ?? null) : null;
+  const slotLine =
+    leftover?.role === "leftover" ? `${slot} · ${LEFTOVER_SLOT_SUFFIX}` : slot;
   // 평가 표시는 레시피 칸에만 붙는다. 평가할 수 없게 된 칸(과거 주 등)도 있으면 그대로 보인다 (12.3)
   const rating = meal.kind === "recipe" ? meal.rating : null;
   // 휴지통에 있는 레시피 칸: 이름 뒤 "휴지통" 알약 (design-v3 36.5)
   const inTrash = meal.kind === "recipe" && meal.recipe.inTrash === true;
-  const readerParts = [slot, inTrash ? `${name}, 휴지통에 있음` : name, detail];
+  const readerParts = [
+    leftover?.role === "leftover" ? `${slot}, ${LEFTOVER_SLOT_SUFFIX}` : slot,
+    inTrash ? `${name}, 휴지통에 있음` : name,
+    detail,
+  ];
   if (rating !== null) readerParts.push(`평가 ${RATING_LABELS[rating]}`);
+  if (leftover !== null) {
+    readerParts.push(
+      leftover.role === "first"
+        ? firstMealReader(leftover.at)
+        : leftoverCellReader(leftover.of),
+    );
+  }
 
   function menuOf() {
     if (saving !== null) {
@@ -155,18 +181,14 @@ export function MealRow({
       return <View style={styles.buttonSlot} />;
     }
     // 레시피 보기 (design-v3 42장): 식단 탭 안으로 밀어 들어간다
+    const recipeId = meal.kind === "recipe" ? meal.recipe.id : null;
+    const viewItem: MealMenuItem = {
+      label: "레시피 보기",
+      icon: "book",
+      onPress: () => router.push(`/recipe/${recipeId}`),
+    };
     const viewSection: MealMenuSection | null =
-      meal.kind === "recipe"
-        ? {
-            items: [
-              {
-                label: "레시피 보기",
-                icon: "book",
-                onPress: () => router.push(`/recipe/${meal.recipe.id}`),
-              },
-            ],
-          }
-        : null;
+      recipeId !== null ? { items: [viewItem] } : null;
     if (readOnly && viewSection !== null) {
       return (
         <MealMenu
@@ -210,7 +232,19 @@ export function MealRow({
               ],
             },
           ];
-    if (viewSection !== null) sections.push(viewSection);
+    // 처음 끼니 칸: 구획 2에 남은 끼니 넣기·옮기기, 그다음 레시피 보기 (38.3 "…" 메뉴 표)
+    if (leftover?.role === "first") {
+      sections.push({
+        items: [
+          {
+            label: leftover.at === null ? PLACE_TITLE : MOVE_TITLE,
+            icon: "calendar.badge.plus",
+            onPress: onLeftover,
+          },
+          viewItem,
+        ],
+      });
+    } else if (viewSection !== null) sections.push(viewSection);
     const ratingSection = ratingSectionOf(meal, onRate);
     if (ratingSection !== null) sections.push(ratingSection);
     return (
@@ -229,7 +263,9 @@ export function MealRow({
       </View>
       <View style={styles.text}>
         <View accessible accessibilityLabel={forReader(readerParts.join(", "))}>
-          <Text style={[styles.slot, { color: colors.inkMuted }]}>{slot}</Text>
+          <Text style={[styles.slot, { color: colors.inkMuted }]}>
+            {slotLine}
+          </Text>
           <View style={styles.nameLine}>
             <Text style={[styles.name, { color: colors[nameColor] }]}>
               {name}
@@ -242,6 +278,7 @@ export function MealRow({
             </Text>
             {rating !== null && <MealRatingMark rating={rating} />}
           </View>
+          {leftover !== null && <MealLeftoverLine leftover={leftover} />}
         </View>
         {notice !== null && (
           <View style={styles.notice}>

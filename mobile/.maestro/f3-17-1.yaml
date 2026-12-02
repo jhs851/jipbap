@@ -1,0 +1,123 @@
+# F3-17 1·2·3·6·8번 (design-v3 38장): 수요일 점심 두부 김치찌개(두 끼)의 "남은 한 끼 있음" → "…" → 남은 끼니 넣기 시트
+# (같은 날 저녁은 같은 날, 목요일은 이틀 연속, 토요일 저녁 외식은 넣을 수 없음) → 목요일 저녁 → 이틀 연속 경고창 → 넣기
+# → 목요일 저녁이 남은 끼니 칸, 완료 알림(확정한 주라 장보기 문장). 남은 끼니 칸을 외식으로 표시하면 다시 넣을 수 있다는 알림,
+# 처음 끼니는 다시 "아직 넣지 않음". 일요일 저녁(마지막 칸) 두부 김치찌개는 넣을 칸이 없다.
+# 넣은 뒤 장보기 화면을 찍어 연어(목 저녁 원래 메뉴)가 빠졌는지 캡처로 본다 (6번).
+# 시작 상태: 서버 E2E_TODAY=2026-12-02, `node e2e/app-prepare/f3-17.ts`
+appId: com.jhs851.jipbap
+name: F3-17 남은 끼니 고르기
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+- scrollUntilVisible:
+    element: "점심 바꾸기"
+    direction: DOWN
+    centerElement: true
+- assertVisible: '점심, 두부 김치찌개 \+ 밥, .*남은 한 끼 있음, 아직 넣지 않음'
+- takeScreenshot: f3-17-1-first-meal
+- tapOn: "점심 바꾸기"
+- tapOn: "남은 끼니 넣기"
+- extendedWaitUntil:
+    visible: '두부 김치찌개 \+ 밥 · 수 12.2 점심에 만듦'
+    timeout: 20000
+- assertVisible: '수 12월 2일 저녁, 대구 구이 \+ 밥, 같은 날'
+- takeScreenshot: f3-17-1-sheet
+# 시트 손잡이를 위로 끌어 크게 펼친 뒤 아래로 내린다
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "토 12월 5일 저녁, 외식, 넣을 수 없음"
+    direction: DOWN
+    visibilityPercentage: 50
+- takeScreenshot: f3-17-1-sheet-blocked
+- scrollUntilVisible:
+    element: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
+    direction: UP
+    centerElement: true
+- tapOn: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
+- extendedWaitUntil:
+    visible: "이틀 연속으로 먹게 됩니다"
+    timeout: 10000
+- takeScreenshot: f3-17-1-alert
+- tapOn: "넣기"
+# 넣은 날(목요일)로 간다. 완료 알림은 저녁 칸 안이라 내려서 본다
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "남은 끼니를 넣었습니다.*그 재료도 장보기에서 빠졌습니다.*"
+    direction: DOWN
+    centerElement: true
+- assertVisible: '저녁, 남은 끼니, 두부 김치찌개 \+ 밥.*'
+- takeScreenshot: f3-17-1-placed
+# 6번: 장보기
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "장보기"
+- extendedWaitUntil:
+    visible: "살 것.*"
+    timeout: 20000
+- takeScreenshot: f3-17-1-shopping-1
+- swipe:
+    start: 50%, 75%
+    end: 50%, 25%
+    duration: 400
+- takeScreenshot: f3-17-1-shopping-2
+- swipe:
+    start: 50%, 75%
+    end: 50%, 25%
+    duration: 400
+- takeScreenshot: f3-17-1-shopping-3
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "식단"
+# 고른 날(목요일)은 그대로다
+- extendedWaitUntil:
+    visible: '저녁, 남은 끼니, 두부 김치찌개 \+ 밥.*'
+    timeout: 20000
+# 3번: 남은 끼니 칸을 외식으로 표시하면 보통 칸이 되고, 처음 끼니는 다시 아직 넣지 않음
+- scrollUntilVisible:
+    element: "저녁 바꾸기"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저녁 바꾸기"
+- tapOn: "외식으로 표시"
+- extendedWaitUntil:
+    visible: "수 12.2 점심 메뉴의 남은 한 끼는 다시 넣을 수 있습니다."
+    timeout: 20000
+- takeScreenshot: f3-17-1-reopened
+# 상태 막대를 눌러 맨 위로 (요일 줄이 내비게이션 막대 밑에 있으면 눌리지 않는다)
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
+- tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+- scrollUntilVisible:
+    element: '점심, 두부 김치찌개 \+ 밥, .*아직 넣지 않음'
+    direction: DOWN
+# 8번: 일요일 저녁(그 주 마지막 칸)
+# 상태 막대를 눌러 맨 위로 (요일 줄이 내비게이션 막대 밑에 있으면 눌리지 않는다)
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
+- tapOn: "일 6( \\S+)?, 12월 6일 일요일.*"
+- scrollUntilVisible:
+    element: "저녁 바꾸기"
+    direction: DOWN
+    centerElement: true
+- tapOn: "저녁 바꾸기"
+- tapOn: "남은 끼니 넣기"
+- extendedWaitUntil:
+    visible: "넣을 수 있는 칸이 없습니다"
+    timeout: 20000
+- takeScreenshot: f3-17-1-no-target
+- tapOn:
+    text: "닫기"
+    index: 1

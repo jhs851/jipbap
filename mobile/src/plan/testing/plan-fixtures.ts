@@ -16,16 +16,28 @@ import {
   ratingLockByDate,
 } from "../../../../domain/meal-rating.ts";
 import type { PlanStatus } from "../../../../domain/plan.ts";
-import type { Slot } from "../../../../domain/recipe.ts";
+import type { MainProtein, Slot } from "../../../../domain/recipe.ts";
 import type { WeekPeriod } from "../../../../domain/week-period.ts";
 import type {
   DayView,
+  LeftoverView,
   MealView,
   WeekPlanView,
 } from "../../../../domain/week-plan-view.ts";
 
 type MealSpec =
-  | { name: string; kcal: number; proteinG: number; rating?: MealRating }
+  | {
+      name: string;
+      kcal: number;
+      proteinG: number;
+      rating?: MealRating;
+      /** 두 끼 레시피 (v3 B3-25) */
+      twoMeals?: boolean;
+      /** 그림을 정할 값 (v3 B3-27) */
+      mainProtein?: MainProtein | null;
+      /** 처음 끼니·남은 끼니 칸 (v3 B3-26) */
+      leftover?: LeftoverView;
+    }
   | "cheat"
   | "eat_out"
   | "skip";
@@ -134,7 +146,7 @@ function mealOf(
       locked: past ? "past_week" : spec === "cheat" ? "cheat_cell" : null,
     };
   }
-  const { rating = null, ...recipe } = spec;
+  const { rating = null, leftover = null, ...recipe } = spec;
   return {
     date,
     slot,
@@ -142,6 +154,7 @@ function mealOf(
     ratingLock,
     kind: "recipe",
     recipe: { id: recipeIdOf(recipe.name), ...recipe },
+    leftover,
     locked: past ? "past_week" : null,
     swapCandidates: past ? [] : candidates,
     carbFat: NO_CARB_FAT,

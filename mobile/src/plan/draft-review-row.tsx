@@ -22,6 +22,7 @@ import {
   dayStatusColor,
   dayStatusKindOf,
 } from "./day-status";
+import { LEFTOVER_SLOT_SUFFIX } from "./leftover-messages";
 import { formatDayForReader, formatDayShort, SLOT_LABELS } from "./plan-format";
 
 /** 메뉴 이름. 외식·스킵·치팅은 고정 낱말을 inkMuted로 (2.4) */
@@ -30,6 +31,8 @@ function menuOf(meal: MealView | undefined): {
   color: ColorToken;
   /** 그림 (design-v3 39.3). 외식·스킵·치팅은 undefined(빈 16 + 4) */
   protein?: string | null;
+  /** 남은 끼니 칸이면 이름 뒤 ` · 남은 끼니` (design-v3 38.6) */
+  leftover?: boolean;
 } {
   if (meal === undefined) return { text: "", color: "inkMuted" };
   switch (meal.kind) {
@@ -38,6 +41,7 @@ function menuOf(meal: MealView | undefined): {
         text: meal.recipe.name,
         color: "ink",
         protein: meal.recipe.mainProtein,
+        leftover: meal.leftover?.role === "leftover",
       };
     case "eat_out":
       return { text: "외식", color: "inkMuted" };
@@ -69,8 +73,8 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
     formatDayShort(day.date),
     formatDayForReader(day.date),
     DAY_STATUS_READER[kind],
-    `${SLOT_LABELS.lunch} ${lunch.text}`,
-    `${SLOT_LABELS.dinner} ${dinner.text}`,
+    `${SLOT_LABELS.lunch} ${lunch.text}${lunch.leftover ? `, ${LEFTOVER_SLOT_SUFFIX}` : ""}`,
+    `${SLOT_LABELS.dinner} ${dinner.text}${dinner.leftover ? `, ${LEFTOVER_SLOT_SUFFIX}` : ""}`,
   ].join(", ");
 
   return (
@@ -120,6 +124,11 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
               </View>
               <Text style={[styles.menu, { color: colors[menu.color] }]}>
                 {menu.text}
+                {menu.leftover === true && (
+                  <Text style={[styles.leftover, { color: colors.inkMuted }]}>
+                    {` · ${LEFTOVER_SLOT_SUFFIX}`}
+                  </Text>
+                )}
               </Text>
             </View>
           </View>
@@ -154,4 +163,5 @@ const styles = StyleSheet.create({
   iconSlot: { justifyContent: "center" },
   menu: { ...font.subheadline, flex: 1 },
   slot: { ...font.footnote },
+  leftover: { ...font.footnote },
 });

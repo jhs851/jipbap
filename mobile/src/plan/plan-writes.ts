@@ -3,6 +3,7 @@
  * 거절 사유 목록은 API 문서의 목록 그대로다. 목록 밖의 사유와 500·네트워크 실패는 예상 못 한 오류다 (2.2).
  */
 
+import type { PlaceLeftoverResult } from "../../../domain/leftover.ts";
 import type {
   ClearMealRatingResult,
   MealRating,
@@ -176,5 +177,34 @@ export function clearMealRating(
   return requestApi(`/api/meals/${date}/${slot}/rating`, {
     method: "DELETE",
     rejectionReasons: RATING_REASONS,
+  });
+}
+
+/** 남은 끼니 넣기·옮기기의 거절 사유 (api-v3 7.2) */
+const PLACE_LEFTOVER_REASONS = [
+  "invalid_input",
+  "past_week",
+  "no_plan",
+  "not_two_meal",
+  "not_after_first_meal",
+  "not_lunch_dinner",
+  "not_recipe_cell",
+  "other_week",
+] as const satisfies readonly Refusal<PlaceLeftoverResult>["reason"][];
+
+export type PlaceLeftoverOutcome = ApiResult<
+  Success<PlaceLeftoverResult>,
+  Refusal<PlaceLeftoverResult>
+>;
+
+/** 남은 끼니 넣기·옮기기 (api-v3 7.2). 주소의 칸은 처음 끼니 칸이다 */
+export function placeLeftover(
+  first: { date: string; slot: Slot },
+  target: { date: string; slot: Slot },
+): Promise<PlaceLeftoverOutcome> {
+  return requestApi(`/api/meals/${first.date}/${first.slot}/leftover`, {
+    method: "PUT",
+    body: { targetDate: target.date, targetSlot: target.slot },
+    rejectionReasons: PLACE_LEFTOVER_REASONS,
   });
 }
