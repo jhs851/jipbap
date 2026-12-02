@@ -269,21 +269,21 @@ export type SetRecipeActiveResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `PUT /api/recipes/{recipeId}/hidden` 본문 `{ hidden: boolean }`: 숨기기(화면 "삭제")·되살리기 (v3 B3-21, api-v3 5장). */
+/** `PUT /api/recipes/{recipeId}/hidden` 본문 `{ hidden: boolean }`: 숨기기(화면 "삭제")·되살리기 (v3 B3-21, api-v3 6장). */
 export type SetRecipeHiddenResponse =
   | SetRecipeHiddenResult
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `GET /api/recipes/trash`의 성공 본문 (v3 B3-21, api-v3 5장): 휴지통. */
+/** `GET /api/recipes/trash`의 성공 본문 (v3 B3-21, api-v3 6장): 휴지통. */
 export type RecipeTrashSuccess = ViewSuccess<RecipeTrashView>;
 
 export type RecipeTrashResponse = RecipeTrashSuccess | UnexpectedFailure;
 
-/** `DELETE /api/recipes/{recipeId}`: 휴지통의 완전 삭제 (v3 B3-22, api-v3 5.2). not_found, not_in_trash, recipe_in_use. */
+/** `DELETE /api/recipes/{recipeId}`: 휴지통의 완전 삭제 (v3 B3-22, api-v3 6.2). not_found, not_in_trash, recipe_in_use. */
 export type PurgeRecipeResponse = PurgeRecipeResult | UnexpectedFailure;
 
-/** `GET /api/recipes/{recipeId}/hide-preview`: 숨기기 전후의 기준 조합 수 (v3 B3-22 4번, api-v3 5.2). 없는 레시피는 200 not_found. */
+/** `GET /api/recipes/{recipeId}/hide-preview`: 숨기기 전후의 기준 조합 수 (v3 B3-22 4번, api-v3 6.2). 없는 레시피는 200 not_found. */
 export type HidePreviewResponse =
   | ViewSuccess<HidePreview>
   | { ok: false; reason: "not_found" }
@@ -308,7 +308,7 @@ export type StapleSettingsSuccess = ViewSuccess<StapleSettingsView>;
 
 export type StapleSettingsResponse = StapleSettingsSuccess | UnexpectedFailure;
 
-/** `POST /api/staples` 본문 `{ name, category }`: 새 재료 만들기 (v3 B3-29, api-v3 5.4). invalid_input(errors)·name_taken. */
+/** `POST /api/staples` 본문 `{ name, category }`: 새 재료 만들기 (v3 B3-29, api-v3 6.4). invalid_input(errors)·name_taken. */
 export type CreateStapleIngredientResponse =
   | CreateStapleIngredientResult
   | WriteRequestRejection

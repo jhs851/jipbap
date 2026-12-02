@@ -10,7 +10,7 @@ import {
   routeParams,
 } from "../_shared/testing/route-request.ts";
 
-// B3-21 숨기기·되살리기와 휴지통의 앱용 API (docs/api-v3.md 5장). X는 setUpRouteTestDatabase의 계정(세션이 저절로 실림),
+// B3-21 숨기기·되살리기와 휴지통의 앱용 API (docs/api-v3.md 6장). X는 setUpRouteTestDatabase의 계정(세션이 저절로 실림),
 // Y는 둘째 승인된 계정이고 X의 레시피를 같은 이름으로 복사받았다. 9번: Y의 세션으로 X의 번호를 부르면 없는 번호와 같고 아무것도 바뀌지 않는다.
 
 vi.mock(

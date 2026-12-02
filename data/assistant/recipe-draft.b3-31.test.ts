@@ -16,7 +16,7 @@ import {
 import { createRecipeDraft } from "./recipe-draft.ts";
 
 // B3-31 AI 레시피 초안의 ml 옮기기 (v3 C-6, decisions 291행). AI는 가짜 응답으로 바꿔 끼운다.
-// 실제 Claude 호출 확인(2번)은 이 묶음에서 하지 않았다 (리더십 지시: 실제 AI 호출 금지). docs/api-v3.md 5.7.
+// 실제 Claude 호출 확인(2번)은 이 묶음에서 하지 않았다 (리더십 지시: 실제 AI 호출 금지). docs/api-v3.md 6.7.
 
 const SOURCE = "간장 2큰술, 맛술 1큰술, 물 1컵, 고춧가루 1큰술, 설탕 1작은술";
 

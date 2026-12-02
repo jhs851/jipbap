@@ -10,7 +10,7 @@ import {
   routeParams,
 } from "../_shared/testing/route-request.ts";
 
-// B3-22 완전 삭제와 기준 조합 수의 앱용 API (docs/api-v3.md 5.2). X는 setUpRouteTestDatabase의 계정, Y는 둘째 승인된 계정.
+// B3-22 완전 삭제와 기준 조합 수의 앱용 API (docs/api-v3.md 6.2). X는 setUpRouteTestDatabase의 계정, Y는 둘째 승인된 계정.
 
 vi.mock(
   "../../../db/client.ts",

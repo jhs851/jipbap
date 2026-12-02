@@ -6,7 +6,7 @@ import {
 } from "../../../data/testing/route-test-database.ts";
 import { jsonRequest, routeParams } from "../_shared/testing/route-request.ts";
 
-// B3-29 새 재료 만들기 주소 (docs/api-v3.md 5.4). X는 setUpRouteTestDatabase의 계정, Y는 둘째 승인된 계정.
+// B3-29 새 재료 만들기 주소 (docs/api-v3.md 6.4). X는 setUpRouteTestDatabase의 계정, Y는 둘째 승인된 계정.
 
 vi.mock(
   "../../../db/client.ts",

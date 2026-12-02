@@ -273,7 +273,7 @@ E2E용 로컬 DB(`pnpm e2e:db`, 이 PC 안 메모리 DB)는 B 뒤 운영처럼 *
 ```ts
 type RecipeTrashItem = {
   id: number; name: string;
-  meals: ("lunch" | "dinner" | "snack")[];   // 쓰일 끼니 (5.1과 같은 모양)
+  meals: ("lunch" | "dinner" | "snack")[];   // 쓰일 끼니 (5.1의 `meals`와 같은 모양)
   mainProtein: "beef" | "pork" | "chicken" | "seafood" | "tofu" | null;   // 간식은 null
   isActive: boolean;     // 숨기기 전의 활성 여부. 되살리면 이 값 그대로 목록에 돌아온다
   hiddenAt: string;      // 숨긴 시각 ISO 8601 (UTC). 앱이 한국 날짜로 바꿔 "12.2(수) 삭제"로 보인다
@@ -341,16 +341,16 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
 
 코드: `data/recipe-trash.ts`(`purgeRecipe`, `getHidePreview`), `domain/daily-combos.ts`(`countStandardDayCombos`, `previewHide`), `app/api/recipes/[recipeId]/route.ts`(DELETE), `app/api/recipes/[recipeId]/hide-preview/route.ts`. 테스트: `data/recipe-trash.b3-22.test.ts`, `domain/daily-combos.test.ts`, `app/api/recipes/purge.b3-22.test.ts`.
 
-### 5.3 ml 단위 (B3-30)
+### 6.3 ml 단위 (B3-30)
 
-재료 단위(`IngredientUnit`, `domain/ingredient.ts`의 `INGREDIENT_UNITS`)에 **`"ml"`**를 더했다 (순서: g, ml, 개, 모, 봉, 스쿱, 쪽). DB 검사 `ingredients_unit_check`도 같다 (마이그레이션 `ingredient_unit_ml`). 주소와 본문 모양은 그대로다.
+재료 단위(`IngredientUnit`, `domain/ingredient.ts`의 `INGREDIENT_UNITS`)에 **`"ml"`**를 더했다 (순서: g, ml, 개, 모, 봉, 스쿱, 쪽). DB 검사 `ingredients_unit_check`도 같다 (마이그레이션 `0032_ingredient_unit_ml`). 주소와 본문 모양은 그대로다.
 
 - **만들기**: 레시피 저장의 새 재료 줄(`kind: "new"`)에 `unit: "ml"`. 시드 재료의 단위는 바뀌지 않았다 (액체 시드 재료가 없다. 심바 계정의 간장·맛술은 B3-32에서 따로 옮긴다).
 - **영양**: ml 재료의 기준 분량은 **100 ml** (`nutrition.basis = { amount: 100, unit: "ml" }`). "재료로 계산"은 g처럼 100 ml당 값 × 분량 ÷ 100이다. 합계 자릿수 규칙은 그대로(다 더한 뒤 정수 반올림, api-v2 5.3): 간장 100 ml당 57 kcal·8.8 g × 30 ml = 17.1 kcal·2.64 g → 응답 17·3.
 - **장보기**: 보통 품목처럼 `kind: "quantity"`, `unit: "ml"`, `neededAmount`(ml 합계). 묶음이 없으면 살 양 = 필요량(참기름 15·30·45 ml → 90 ml). 상시 재고면 `stock_check`.
 - **쿠팡 채울 수량**: g와 같은 "필요량의 90%" 규칙 (291행). 1개의 양 500 ml이면 필요량 450 → 1, 500 → 1, 1,000 → 2, 1,100 → 2, 1,120 → 3, 50 → 1. 필요량 1,000·1개의 양 450이면 2(딱 90%). 상시 재고는 `null`.
 - **쿠팡 검색어**: ml 재료에는 무게·용량을 붙이지 않는다 (g만, `domain/coupang-weight.ts`).
-- **1개의 양**(5.5 쿠팡 상품 저장): ml 재료는 ml 값 그대로 (`500`). 범위·자릿수는 api-v2 5.5 그대로(0 초과 99,999.99 이하, 소수 둘째 자리).
+- **1개의 양**(api-v2 5.5 쿠팡 상품 저장): ml 재료는 ml 값 그대로 (`500`). 범위·자릿수는 api-v2 5.5 그대로(0 초과 99,999.99 이하, 소수 둘째 자리).
 - **분량 상한** (화면 명세(v3) 41장의 {상한}): 레시피 재료 줄 분량은 0.01 ~ **999,999.99**, 소수 둘째 자리까지 (api-v2 5.3 "입력 경계"와 같다. ml도 같다). 숟가락 도움 단추가 이 값을 넘기면 앱이 막는다.
 - **대화**: 읽기 도구(장보기·레시피·재료 영양)가 `unit: "ml"`과 숫자를 그대로 준다. 재료 영양 도구 설명에 "ml 재료는 100 ml"를 더했다.
 - 같은 입력·같은 난수 시드로 만든 식단과 장보기는 ml 재료가 없으면 전과 같다 (식단 생성은 단위를 보지 않고, 장보기는 g 규칙을 ml에만 넓혔다. 기존 장보기·채울 수량 테스트가 그대로 통과).
@@ -358,7 +358,7 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
 
 코드: `domain/ingredient.ts`(`isMeasuredUnit`), `domain/ingredient-nutrition.ts`, `domain/recipe-nutrition.ts`, `domain/coupang-product.ts`(`fillQuantityOf`). 테스트: `domain/ml-unit.b3-30.test.ts`, `data/ml-unit.b3-30.test.ts`.
 
-### 5.4 재료만 만들기와 분량 없는 새 재료 (B3-29)
+### 6.4 재료만 만들기와 분량 없는 새 재료 (B3-29)
 
 | 주소 | 본문 | 결과 (타입) |
 |---|---|---|
@@ -371,8 +371,8 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
   - **분량을 함께 보내면 거절**: 그 줄 `lineErrors: [{ field: "amount", code: "not_allowed" }]`, 아무것도 저장하지 않는다 (기존 분량 없는 재료 줄과 같은 규칙, 화면 명세(v3) 40.3 "옛 빌드·대화에서 오면").
   - **영양 값을 함께 보내면 무시**한다(저장하지 않음, 거절 아님). 분량 없는 재료는 영양 계산에 쓰이지 않는다 (10번). "재료로 계산"에서는 `noAmountIngredients`에 들어간다.
   - AI 레시피 초안은 지금처럼 새 재료의 단위가 없으면 단위 칸을 비워 준다(사람이 고른다). "분량 없음"으로 바로 채우지 않는다 (be 판단: 초안이 저절로 상시 재고를 늘리지 않게).
-- **기본 품목**: 시드의 분량 없는 재료 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)만이다. DB 칸 `ingredients.is_fixed_staple`(마이그레이션 `ingredient_fixed_staple` + 데이터 `seed_fixed_staple`: 이미 있는 사용자의 단위 없는 재료 = 그 5개를 표시. 그 전에는 사용자가 분량 없는 재료를 만들 길이 없었다). 새 사용자는 승인 때 시드가 같은 값으로 넣는다(테스트 `db/fixed-staple-migration.b3-29.test.ts`가 둘을 비교한다). DB 검사 `ingredients_fixed_staple_check`: 기본 품목은 단위가 없고 늘 상시 재고다. 옛 검사 `ingredients_unitless_is_staple_check`(단위 없으면 늘 상시 재고)는 지웠다.
-- **상시 재고 넣기·빼기** (`PUT /api/staples/{ingredientId}`, 바뀐 것): `not_removable`은 **기본 품목 5개만**이다. 사용자가 만든 분량 없는 재료는 뺄 수 있고 다시 넣을 수 있다. 빼고 넣기를 되풀이해도 재료는 하나이고 레시피 줄은 그대로다. 뺀 재료가 든 확정 식단의 장보기는 5.5의 새 줄이다.
+- **기본 품목**: 시드의 분량 없는 재료 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)만이다. DB 칸 `ingredients.is_fixed_staple`(마이그레이션 `0033_ingredient_fixed_staple` + 데이터 `0034_seed_fixed_staple`: 이미 있는 사용자의 단위 없는 재료 = 그 5개를 표시. 그 전에는 사용자가 분량 없는 재료를 만들 길이 없었다). 새 사용자는 승인 때 시드가 같은 값으로 넣는다(테스트 `db/fixed-staple-migration.b3-29.test.ts`가 둘을 비교한다). DB 검사 `ingredients_fixed_staple_check`: 기본 품목은 단위가 없고 늘 상시 재고다. 옛 검사 `ingredients_unitless_is_staple_check`(단위 없으면 늘 상시 재고)는 지웠다.
+- **상시 재고 넣기·빼기** (`PUT /api/staples/{ingredientId}`, 바뀐 것): `not_removable`은 **기본 품목 5개만**이다. 사용자가 만든 분량 없는 재료는 뺄 수 있고 다시 넣을 수 있다. 빼고 넣기를 되풀이해도 재료는 하나이고 레시피 줄은 그대로다. 뺀 재료가 든 확정 식단의 장보기는 6.5의 새 줄이다.
 - **`GET /api/staples`의 줄에 `noAmount: boolean`**이 더해졌다 (`staples[]`와 `options[]` 모두). 기본 품목은 지금처럼 맨 앞 `removable: false`, 사용자가 만든 분량 없는 재료는 `removable: true`(해제 확인 창에 `noAmount`를 쓴다, 40.2). 뺀 분량 없는 재료는 `options`에 `noAmount: true`로 온다(메뉴 부제 "분량 없음"). 타입은 `noAmount?`(선택), 서버는 늘 보낸다.
 - 레시피 저장에서 상시 재고가 아닌 분량 없는 재료(뺀 맛술)를 기존 재료 줄로 넣어도(분량 없이) 상시 재고로 되돌리지 않는다 (7번).
 - 대화의 상시 재고 넣기·빼기(B2-29)는 같은 함수라 같은 규칙이다: "맛술 빼 줘"는 적용되고 "김치 빼 줘"는 `not_removable`. 대화로 새 재료를 만드는 길은 없다 (9번).
@@ -393,7 +393,7 @@ PUT /api/staples/<김치 id>   { "isStaple": false }
 
 코드: `data/staples.ts`(`createStapleIngredient`), `domain/staple-settings.ts`(`parseNewStapleIngredient`), `domain/recipe-input.ts`(`NO_AMOUNT_UNIT`), `db/migrations/*_ingredient_fixed_staple.sql`·`*_seed_fixed_staple.sql`. 테스트: `data/staples.b3-29.test.ts`(1~11번), `db/fixed-staple-migration.b3-29.test.ts`, `app/api/staples/new-ingredient.b3-29.test.ts`.
 
-### 5.5 분량 없는 살 것 줄 (B3-34)
+### 6.5 분량 없는 살 것 줄 (B3-34)
 
 `GET /api/weeks/{weekStart}/shopping-list`의 품목(`ShoppingItemView`)에 **세 번째 종류 `kind: "no_amount"`**가 더해졌다. 주소와 본문 모양은 그대로다.
 
@@ -404,7 +404,7 @@ PUT /api/staples/<김치 id>   { "isStaple": false }
 | { kind: "stock_check"; unit: IngredientUnit | null }                                  // 재고 확인 (그대로)
 ```
 
-- **언제 나오나**: 상시 재고에서 뺀 분량 없는 재료(사용자가 만든 것, 5.4)가 그 주 **확정** 식단의 레시피 칸에 쓰일 때. 이름만 있고 `neededAmount`·`purchase`가 없으며 `unit`은 늘 `null`이다. 카테고리는 재료의 카테고리다.
+- **언제 나오나**: 상시 재고에서 뺀 분량 없는 재료(사용자가 만든 것, 6.4)가 그 주 **확정** 식단의 레시피 칸에 쓰일 때. 이름만 있고 `neededAmount`·`purchase`가 없으며 `unit`은 늘 `null`이다. 카테고리는 재료의 카테고리다.
 - 여러 레시피·여러 끼니에 있어도 **한 줄**이다. `usages`(합산 내역)는 보통 줄처럼 끼니마다 오고 `amount`는 `null`이다.
 - 쓰는 레시피가 없으면 줄이 없다. 외식·스킵으로 바뀐 칸의 레시피는 세지 않는다. 확정 뒤 교체로 들어오거나 빠지면 다음 읽기에 바로 반영된다. 남은 끼니 칸(B3-26)은 그 칸 원래 메뉴의 재료를 빼는 규칙을 be-B가 장보기 합산에 넣으면 이 줄에도 그대로 적용된다(같은 합산 함수).
 - 다시 상시 재고에 넣으면 어느 주든 `stock_check`로 돌아온다. 기본 품목 5개는 늘 `stock_check`이고 이 종류로 나오지 않는다. 분량 없는 재료가 모두 상시 재고인 사용자는 목록이 이 티켓 전과 같다.
@@ -425,7 +425,7 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
 
 코드: `domain/shopping-list.ts`(`toItem`), `domain/shopping-list-view.ts`(`coupangProductOf`), `data/assistant/read-tools.ts`. 테스트: `data/shopping-list.b3-34.test.ts`(1~8, 11번).
 
-### 5.6 레시피 그림을 정할 값 (B3-27)
+### 6.6 레시피 그림을 정할 값 (B3-27)
 
 그림은 앱이 정한다: 점심·저녁 레시피는 **주 단백질**(`beef`·`pork`·`chicken`·`seafood`·`tofu` → `docs/icon/recipe/`의 소·돼지·닭·물고기·두부), 간식 레시피는 **`mainProtein: null`**(간식 그림). DB 검사가 "간식이면 주 단백질 없음, 점심·저녁이면 있음"을 지키므로 `null`은 곧 간식이다. 모르는 값이 오면 앱은 빈 자리로 그린다(화면 명세(v3) 39.1).
 
@@ -435,7 +435,7 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
 | 위젯·7일 훑어보기 | 위 식단 주 읽기의 값을 쓴다 (api-v2 10.2) | 더함(위와 같음) |
 | 레시피 목록 `GET /api/recipes` | `recipes[].mainProtein`, `slot` | **이미 옴** (v1) |
 | 레시피 한 개 읽기 `GET /api/recipes/{recipeId}` | `view.recipe.mainProtein`, `slot` | **이미 옴** (v1) |
-| 휴지통 `GET /api/recipes/trash` | `recipes[].mainProtein`, `slot` | 5.1에서 처음부터 넣음 |
+| 휴지통 `GET /api/recipes/trash` | `recipes[].mainProtein`, `meals` | 6.1에서 처음부터 넣음 |
 
 - 레시피의 주 단백질을 고치면(돼지 → 닭) 다음 읽기부터 그 레시피가 든 모든 칸에 새 값이 온다. 칸은 레시피 id만 가리킨다 (2번).
 - 외식·스킵·치팅 칸은 `recipe: null`이라 그림 값이 없다 (3번).
@@ -443,7 +443,7 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
 
 테스트: `data/recipe-icon.b3-27.test.ts`. 앱 타입 검사(mobile tsc) 통과.
 
-### 5.7 AI 레시피 초안의 ml 옮기기 (B3-31)
+### 6.7 AI 레시피 초안의 ml 옮기기 (B3-31)
 
 주소와 응답 모양은 그대로다 (대화 입력의 레시피 초안, api-v2 10.13). 바뀐 것은 AI 지시문과 구조화 출력의 설명이다 (`data/ai/recipe-draft-model.ts`의 `RECIPE_DRAFT_SYSTEM`, `domain/recipe-draft.ts`).
 

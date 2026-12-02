@@ -1,5 +1,5 @@
 /**
- * `GET /api/recipes/{recipeId}/hide-preview`: 숨기기(화면 "삭제") 확인 창의 기준 조합 수 (v3 B3-22 4번, docs/api-v3.md 5.2).
+ * `GET /api/recipes/{recipeId}/hide-preview`: 숨기기(화면 "삭제") 확인 창의 기준 조합 수 (v3 B3-22 4번, docs/api-v3.md 6.2).
  *
  * `{ ok: true, view: { current, afterHide } }`. 지금 값과 그 레시피를 숨긴 뒤 값이고, 아무것도 바꾸지 않는다.
  * 없는(다른 사람의) 레시피·숫자가 아닌 id는 200 not_found다 ([recipeId]/route.ts의 GET과 같다).

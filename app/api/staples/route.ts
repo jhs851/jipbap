@@ -1,6 +1,6 @@
 /**
  * `GET /api/staples`: 설정 화면의 상시 재고 품목 카드 (B2-08, docs/api-v2.md 5.4).
- * `POST /api/staples` 본문 `{ name, category }`: 새 재료 만들기 (v3 B3-29, docs/api-v3.md 5.4).
+ * `POST /api/staples` 본문 `{ name, category }`: 새 재료 만들기 (v3 B3-29, docs/api-v3.md 6.4).
  *
  * GET은 웹 설정 화면과 같은 data/ 함수(getStapleSettingsView)의 결과를 `view`에 싣는다.
  * 상시 재고 품목(해제할 수 없는 기본 품목 5개가 먼저, removable: false)과 추가할 수 있는 재료 목록이 들어 있다.
