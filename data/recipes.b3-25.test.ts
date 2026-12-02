@@ -14,6 +14,7 @@ import type { UserId } from "../domain/account.ts";
 import { generateWeekPlan } from "../domain/generate-week-plan.ts";
 import { perMealValue } from "../domain/recipe.ts";
 import type { RecipeFormInput } from "../domain/recipe-input.ts";
+import { getRecipeTrashView, setRecipeHidden } from "./recipe-trash.ts";
 import {
   addRecipe,
   estimateRecipeFormNutrition,
@@ -392,5 +393,23 @@ describe("B3-25 6번: 다른 사용자의 레시피 두 끼 표시는 바꿀 수
     expect(
       (await getRecipeEditView(TEST_OWNER, id, test.db))?.recipe.twoMeals,
     ).toBe(false);
+  });
+});
+
+describe("B3-25 뒤: 휴지통의 줄에도 두 끼 표시가 온다 (휴지통 칸의 두 끼 알약, fe 요청)", () => {
+  it("두 끼로 켠 두부 김치찌개는 twoMeals true, 그대로인 레시피는 false로 휴지통에 나온다", async () => {
+    const stew = await makeStewTwoMeals();
+    const shake = await recipeIdOf("셰이크 2스쿱 + 바나나");
+    for (const recipeId of [stew, shake]) {
+      expect(
+        await setRecipeHidden(TEST_OWNER, { recipeId, hidden: true }, test.db),
+      ).toEqual({ ok: true, hidden: true });
+    }
+
+    const view = await getRecipeTrashView(TEST_OWNER, test.db);
+    expect(view.recipes.find((item) => item.id === stew)?.twoMeals).toBe(true);
+    expect(view.recipes.find((item) => item.id === shake)?.twoMeals).toBe(
+      false,
+    );
   });
 });

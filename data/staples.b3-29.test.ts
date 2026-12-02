@@ -395,6 +395,74 @@ describe("B3-29 4·6번: 사용자가 만든 분량 없는 재료는 상시 재�
   });
 });
 
+describe("B3-29 뒤: 레시피 폼 재료 목록의 isStaple (fe 요청: 뺀 분량 없는 재료를 상시 재고로 잘못 보이지 않게)", () => {
+  async function formItem(name: string, userId: UserId = TEST_OWNER) {
+    const list = await getRecipeFormIngredients(userId, test.db);
+    return list.find((item) => item.name === name);
+  }
+
+  it("기본 품목 5개는 noAmount·isStaple 모두 true, 상시 재고가 아닌 양파는 둘 다 false다", async () => {
+    for (const name of FIXED) {
+      expect(await formItem(name)).toMatchObject({
+        noAmount: true,
+        isStaple: true,
+      });
+    }
+    expect(await formItem("양파")).toMatchObject({
+      noAmount: false,
+      isStaple: false,
+    });
+  });
+
+  it("맛술을 상시 재고에서 빼면 noAmount true·isStaple false, 다시 넣으면 isStaple true다. 수정 폼의 재료 목록도 같다", async () => {
+    await create("맛술");
+    const id = await ingredientId("맛술");
+    expect(await formItem("맛술")).toMatchObject({
+      noAmount: true,
+      isStaple: true,
+    });
+
+    await setStapleIngredient(
+      TEST_OWNER,
+      { ingredientId: id, isStaple: false },
+      test.db,
+    );
+    expect(await formItem("맛술")).toMatchObject({
+      noAmount: true,
+      isStaple: false,
+    });
+    const [anyRecipe] = await test.db
+      .select({ id: recipes.id })
+      .from(recipes)
+      .where(eq(recipes.userId, TEST_OWNER))
+      .limit(1);
+    const edit = await getRecipeEditView(TEST_OWNER, anyRecipe?.id, test.db);
+    expect(
+      edit?.ingredients.find((item) => item.name === "맛술"),
+    ).toMatchObject({ noAmount: true, isStaple: false });
+
+    await setStapleIngredient(
+      TEST_OWNER,
+      { ingredientId: id, isStaple: true },
+      test.db,
+    );
+    expect(await formItem("맛술")).toMatchObject({ isStaple: true });
+  });
+
+  it("분량 있는 재료를 상시 재고에 넣으면 isStaple true, noAmount는 false 그대로다. 다른 사용자 Y의 같은 재료는 그대로다", async () => {
+    await setStapleIngredient(
+      TEST_OWNER,
+      { ingredientId: await ingredientId("양파"), isStaple: true },
+      test.db,
+    );
+    expect(await formItem("양파")).toMatchObject({
+      noAmount: false,
+      isStaple: true,
+    });
+    expect(await formItem("양파", Y)).toMatchObject({ isStaple: false });
+  });
+});
+
 describe("B3-29 5번 (경계): 기본 품목 5개는 지금처럼 뺄 수 없다", () => {
   it.each([
     ["테스트 계정(심바 계정을 흉내 낸 시드)", TEST_OWNER],

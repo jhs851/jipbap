@@ -276,6 +276,7 @@ type RecipeTrashItem = {
   meals: ("lunch" | "dinner" | "snack")[];   // 쓰일 끼니 (5.1의 `meals`와 같은 모양)
   mainProtein: "beef" | "pork" | "chicken" | "seafood" | "tofu" | null;   // 간식은 null
   isActive: boolean;     // 숨기기 전의 활성 여부. 되살리면 이 값 그대로 목록에 돌아온다
+  twoMeals?: boolean;    // 두 끼 레시피인가 (7.1, 목록의 twoMeals와 같은 값). 휴지통 칸의 두 끼 알약. 서버는 늘 보낸다
   hiddenAt: string;      // 숨긴 시각 ISO 8601 (UTC). 앱이 한국 날짜로 바꿔 "12.2(수) 삭제"로 보인다
 };
 ```
@@ -287,6 +288,7 @@ type RecipeTrashItem = {
 - **숨김과 활성은 따로다**: 숨기기·되살리기는 활성 여부·끼니를 바꾸지 않는다. 비활성 레시피를 숨겼다 되살리면 비활성 그대로다 (3번).
 - **두 번 눌러도 된다** (7번): 이미 숨긴 레시피를 또 숨기거나, 숨기지 않은 레시피를 되살리면 `{ ok: true, hidden }`이고 아무것도 바뀌지 않는다(숨긴 시각도 처음 그대로). 화면 명세 36.3 "이미 삭제됨 → 성공과 같이"가 이 경우다.
 - **같은 이름 (5번, be 결정: 둘 다 남는다)**: 휴지통에 같은 이름이 있어도 새 레시피를 만들 수 있고, 목록에 같은 이름이 있어도 되살릴 수 있다. 거절 코드는 없다. v1부터 같은 끼니에 같은 이름도 저장되므로(5.3 "입력 경계") 같은 규칙으로 둔다. 그래서 화면 명세 36.6의 두 같은 이름 문구는 **쓰지 않는다**.
+- **휴지통 줄의 `twoMeals`** (2026-12-02 fe 요청): 두 끼 레시피(7.1)면 `true`, 아니면 `false`. 타입은 앱의 기존 시험 자료가 깨지지 않게 `twoMeals?`(선택)이고 서버는 늘 보낸다. 옛 TestFlight 빌드는 이 칸을 읽지 않는다(휴지통 화면이 없는 빌드는 주소도 부르지 않는다). 테스트: `data/recipes.b3-25.test.ts`("휴지통의 줄에도 두 끼 표시").
 - 휴지통 순서: 숨긴 시각이 늦은 것부터, 같으면 id가 큰 것부터. 휴지통은 저절로 비우지 않는다.
 - 시드에서 복사된 레시피도 숨길 수 있다. X가 숨겨도 Y의 같은 이름 레시피는 그대로다 (4번).
 - 점심(또는 저녁)에 쓸 수 있는 레시피를 모두 숨기면 새로 짜기는 지금처럼 `lunch_recipes_too_few`·`dinner_recipes_too_few`다. 일요일 초안은 그 사람만 실패로 기록되고 다른 사람의 초안은 만들어진다 (8번).
@@ -375,6 +377,7 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
 - **상시 재고 넣기·빼기** (`PUT /api/staples/{ingredientId}`, 바뀐 것): `not_removable`은 **기본 품목 5개만**이다. 사용자가 만든 분량 없는 재료는 뺄 수 있고 다시 넣을 수 있다. 빼고 넣기를 되풀이해도 재료는 하나이고 레시피 줄은 그대로다. 뺀 재료가 든 확정 식단의 장보기는 6.5의 새 줄이다.
 - **`GET /api/staples`의 줄에 `noAmount: boolean`**이 더해졌다 (`staples[]`와 `options[]` 모두). 기본 품목은 지금처럼 맨 앞 `removable: false`, 사용자가 만든 분량 없는 재료는 `removable: true`(해제 확인 창에 `noAmount`를 쓴다, 40.2). 뺀 분량 없는 재료는 `options`에 `noAmount: true`로 온다(메뉴 부제 "분량 없음"). 타입은 `noAmount?`(선택), 서버는 늘 보낸다.
 - 레시피 저장에서 상시 재고가 아닌 분량 없는 재료(뺀 맛술)를 기존 재료 줄로 넣어도(분량 없이) 상시 재고로 되돌리지 않는다 (7번).
+- **레시피 폼 재료 목록의 `isStaple`** (2026-12-02 fe 요청): `GET /api/ingredients`의 줄과 `GET /api/recipes/{recipeId}`의 `view.ingredients[]`(둘 다 `RecipeFormIngredient`)에 **`isStaple: boolean`**(지금 그 사람의 상시 재고인가)이 더해졌다. 두 응답이 같은 함수(`loadFormIngredients`)라 늘 같은 값이다. `noAmount`는 "단위 없는 재료"라는 뜻만 남는다: 뺀 맛술은 `noAmount: true, isStaple: false`, 기본 품목 5개는 늘 둘 다 `true`, 상시 재고로 넣은 양파는 `noAmount: false, isStaple: true`. 앱은 기존 재료 줄에 `noAmount && isStaple`이면 "분량 없음 · 상시 재고", `noAmount`만이면 "분량 없음"을 보이면 된다. 넣은 곳을 `GET /api/staples`가 아니라 폼 재료 목록으로 고른 이유(be 판단): 폼은 이미 이 목록을 받으므로 요청을 하나 더 부르지 않아도 되고, 상시 재고 화면과 폼이 서로 다른 시점의 두 응답을 맞춰 볼 필요가 없다. 상시 재고를 바꾼 뒤 앱이 이 목록을 다시 읽게 하는 것(캐시 무효화)은 fe 몫이다. 타입은 앱의 기존 시험 자료가 깨지지 않게 `isStaple?`(선택)이고 서버는 늘 보낸다. **옛 TestFlight 빌드**는 `isStaple`을 읽지 않으므로 뺀 분량 없는 재료 줄을 지금처럼 "분량 없음 · 상시 재고"로 보인다(글자만 틀리고 저장 값은 같다: 분량 `null`, 상시 재고로 되돌리지 않음, 7번). 테스트: `data/staples.b3-29.test.ts`("레시피 폼 재료 목록의 isStaple"), 섞임: `app/api/mixing-recipes.b3-10.test.ts` 2번, `scripts/mixing-e2e/check.ts`(Y·X의 양파 `isStaple`).
 - 대화의 상시 재고 넣기·빼기(B2-29)는 같은 함수라 같은 규칙이다: "맛술 빼 줘"는 적용되고 "김치 빼 줘"는 `not_removable`. 대화로 새 재료를 만드는 길은 없다 (9번).
 - **옛 TestFlight 빌드**: 새 재료 만들기 주소와 "분량 없음" 단위를 모른다. 상시 재고 카드의 `noAmount`는 읽지 않는다. 사용자가 만든 분량 없는 재료에도 해제 단추가 보이고(옛 빌드는 `removable`로 단추를 가른다) 확인 창 없이 바로 빠진다. 기본 품목 해제의 거절 문구는 옛 문장("분량을 정하지 않는 품목은 해제할 수 없습니다")이다.
 

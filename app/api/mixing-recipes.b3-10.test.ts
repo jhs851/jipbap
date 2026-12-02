@@ -400,6 +400,13 @@ describe("B3-10 1·2번: 재료 쓰기는 그 사람의 것만", () => {
     expect(yStaples.staples.some((item) => item.name === "닭가슴살")).toBe(
       yBefore?.isStaple,
     );
+    // 레시피 폼 재료 목록의 상시 재고 여부(isStaple)도 그 사람의 것이다
+    const formIsStaple = async (userId: typeof y.userId) =>
+      (await getRecipeFormIngredients(userId, test.db)).find(
+        (item) => item.name === "닭가슴살",
+      )?.isStaple;
+    expect(await formIsStaple(test.userId)).toBe(true);
+    expect(await formIsStaple(y.userId)).toBe(yBefore?.isStaple);
   });
 });
 

@@ -109,6 +109,7 @@ async function loadFormIngredients(
       name: ingredients.name,
       category: ingredients.category,
       unit: ingredients.unit,
+      isStaple: ingredients.isStaple,
       coupangQuery: ingredients.coupangQuery,
       kcal: ingredients.nutritionKcal,
       proteinG: ingredients.nutritionProteinG,

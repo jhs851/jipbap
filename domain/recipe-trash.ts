@@ -30,6 +30,11 @@ export type RecipeTrashItem = {
   mainProtein: MainProtein | null;
   /** 숨기기 전의 활성 여부. 되살리면 이 값 그대로 목록에 돌아온다. */
   isActive: boolean;
+  /**
+   * 두 끼 레시피인가 (v3 B3-25, 목록의 RecipeListItem.twoMeals와 같은 값). 휴지통 칸의 두 끼 알약에 쓴다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다 (옛 빌드는 읽지 않는다).
+   */
+  twoMeals?: boolean;
   /** 숨긴 시각 (ISO 8601, UTC). 앱이 한국 날짜로 바꿔 `12.2(수) 삭제`로 보인다. */
   hiddenAt: string;
   /**

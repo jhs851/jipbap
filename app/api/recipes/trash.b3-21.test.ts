@@ -81,6 +81,7 @@ describe("PUT /api/recipes/{recipeId}/hidden, GET /api/recipes/trash", () => {
             meals: ["lunch", "dinner"],
             mainProtein: "seafood",
             isActive: true,
+            twoMeals: false,
             hiddenAt: expect.any(String),
             canPurge: true,
           },

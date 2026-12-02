@@ -995,6 +995,27 @@ export async function runMixingChecks(
       !yStaples.view.staples.some((s) => s.name === "양파"),
       yStaples.view.staples.map((s) => s.name),
     );
+    // 레시피 폼 재료 목록의 상시 재고 여부(isStaple)도 사람마다다
+    const onionIsStaple = async (who: User) =>
+      (
+        (await get(who, "/api/ingredients")).json as {
+          view: { name: string; isStaple?: boolean }[];
+        }
+      ).view.find((i) => i.name === "양파")?.isStaple;
+    const yOnionIsStaple = await onionIsStaple(Y);
+    check(
+      "1",
+      "Y의 레시피 폼 재료 목록에서 양파는 상시 재고가 아니다 (X만 넣음)",
+      yOnionIsStaple === false,
+      yOnionIsStaple,
+    );
+    const xOnionIsStaple = await onionIsStaple(X);
+    check(
+      "1-X",
+      "X의 레시피 폼 재료 목록에서 양파는 상시 재고다",
+      xOnionIsStaple === true,
+      xOnionIsStaple,
+    );
     const yRecipesNow = (await get(Y, "/api/recipes")).json as {
       view: {
         groups: {

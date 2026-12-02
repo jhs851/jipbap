@@ -92,6 +92,7 @@ export async function getRecipeTrashView(
       meal: recipes.meal,
       mainProtein: recipes.mainProtein,
       isActive: recipes.isActive,
+      twoMeals: recipes.twoMeals,
       hiddenAt: recipes.hiddenAt,
       used: usedBy,
     })

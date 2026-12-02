@@ -113,10 +113,17 @@ export type RecipeFormIngredient = {
   /** 분량의 단위. noAmount가 true면 null이다. */
   unit: IngredientUnit | null;
   /**
-   * 분량을 정하지 않는 상시 재고 품목인지. true면 분량 입력 칸 대신 `분량 없음 · 상시 재고`를 보인다.
-   * N5의 고정 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)만 true다. 양파를 상시 재고로 추가해도 false다.
+   * 분량을 정하지 않는(단위 없는) 재료인지. true면 분량 입력 칸이 없다.
+   * 기본 품목 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)와 사용자가 만든 분량 없는 재료(v3 B3-29)가 true다.
+   * 양파를 상시 재고로 추가해도 false다. 상시 재고인지는 이 값이 아니라 isStaple로 가른다.
    */
   noAmount: boolean;
+  /**
+   * 지금 상시 재고인가 (v3 B3-29 뒤, 그 사람의 `GET /api/staples` staples[]에 있는 재료면 true). 기본 품목 5개는 늘 true다.
+   * 사용자가 만든 분량 없는 재료를 상시 재고에서 빼면 noAmount: true, isStaple: false다. 앱은 그 줄을 `분량 없음`만으로 보인다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다 (옛 빌드는 읽지 않는다, docs/api-v3.md 6.4).
+   */
+  isStaple?: boolean;
   /** 지금 쿠팡 검색어 (`쿠팡 검색어: 돼지 목살 구이용`). */
   coupangQuery: string;
   /**
@@ -263,13 +270,14 @@ export function buildRecipeListView(
   };
 }
 
-/** DB의 재료를 폼의 선택 칸 순서(이름 가나다순)로 고른다. 단위가 없는 재료가 "분량을 정하지 않는 품목"이다. */
+/** DB의 재료를 폼의 선택 칸 순서(이름 가나다순)로 고른다. 단위가 없는 재료가 "분량을 정하지 않는 품목"이고, isStaple은 지금 상시 재고인지다. */
 export function buildRecipeFormIngredients(
   rows: readonly {
     id: number;
     name: string;
     category: IngredientCategory;
     unit: IngredientUnit | null;
+    isStaple: boolean;
     coupangQuery: string;
     nutrition: IngredientNutrition | null;
     nutritionSource: string | null;
@@ -284,6 +292,7 @@ export function buildRecipeFormIngredients(
         category: row.category,
         unit: row.unit,
         noAmount: row.unit === null,
+        isStaple: row.isStaple,
         coupangQuery: row.coupangQuery,
         nutrition:
           basis === null || row.nutrition === null
