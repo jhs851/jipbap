@@ -24,6 +24,10 @@ name: 캡처 묶음 가 장보기
     env:
       TARGET: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
 - takeScreenshot: shopping-no-amount
+- scrollUntilVisible:
+    element: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
 - takeScreenshot: shopping-no-amount-expanded
 - runFlow:
