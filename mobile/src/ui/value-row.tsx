@@ -1,6 +1,7 @@
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { OutlinePill } from "./outline-pill";
 
 type ValueRowProps = {
   label: string;
@@ -9,6 +10,8 @@ type ValueRowProps = {
   alwaysStacked?: boolean;
   /** 값 글자 색: 기본 inkMuted. 켜짐처럼 쓸 수 있는 상태를 알리는 값은 ink (v2 14.5) */
   valueTone?: "inkMuted" | "ink";
+  /** 값 앞의 알약 (레시피 보기의 탄수·지방 "추정", design-v3 42.2). VoiceOver 이름에도 붙는다 */
+  valuePill?: string;
   testID?: string;
 };
 
@@ -21,6 +24,7 @@ export function ValueRow({
   value,
   alwaysStacked = false,
   valueTone = "inkMuted",
+  valuePill,
   testID,
 }: ValueRowProps) {
   const colors = useColors();
@@ -29,20 +33,27 @@ export function ValueRow({
   return (
     <View
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={
+        valuePill === undefined
+          ? `${label}, ${value}`
+          : `${label}, ${valuePill}, ${value}`
+      }
       testID={testID}
       style={[styles.row, stacked && styles.stacked]}
     >
       <Text style={[styles.text, { color: colors.ink }]}>{label}</Text>
-      <Text
-        style={[
-          styles.text,
-          !stacked && styles.value,
-          { color: colors[valueTone] },
-        ]}
-      >
-        {value}
-      </Text>
+      <View style={[styles.valueLine, !stacked && styles.value]}>
+        {valuePill !== undefined && <OutlinePill label={valuePill} />}
+        <Text
+          style={[
+            styles.text,
+            !stacked && styles.value,
+            { color: colors[valueTone] },
+          ]}
+        >
+          {value}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -64,6 +75,7 @@ const styles = StyleSheet.create({
     gap: space.xxs,
   },
   text: { ...font.body },
+  valueLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
   // 긴 값(이메일 주소 등)은 칸 밖으로 넘지 않고 라벨 옆에서 줄을 바꾼다
   value: { flexShrink: 1, textAlign: "right" },
 });

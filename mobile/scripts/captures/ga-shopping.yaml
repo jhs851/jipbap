@@ -26,3 +26,28 @@ name: 캡처 묶음 가 장보기
     env:
       TARGET: "참기름 15 ml.*"
 - takeScreenshot: shopping-ml
+# F3-23 레시피 보기 (design-v3 42장): 식단 월요일 점심 제육볶음 "…" → 레시피 보기, 끝까지
+- tapOn:
+    point: 50%, 1%
+- tapOn: "식단"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
+- takeScreenshot: plan-icons
+- tapOn: "점심 바꾸기"
+- takeScreenshot: plan-menu
+- tapOn: "레시피 보기"
+- extendedWaitUntil:
+    visible: '제육볶음 \+ 밥'
+    timeout: 20000
+- takeScreenshot: view-top
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "만드는 법"
+- takeScreenshot: view-middle
+- scrollUntilVisible:
+    element: "만드는 법이 없습니다.|.*\\..*"
+    direction: DOWN
+- takeScreenshot: view-bottom

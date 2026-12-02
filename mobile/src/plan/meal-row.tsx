@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -28,7 +29,7 @@ const PADDING_RIGHT = space.sm;
 
 type MealRowProps = {
   meal: MealView;
-  /** 과거 주: "…" 단추가 없다 */
+  /** 과거 주: 레시피 칸의 "…" 메뉴는 레시피 보기 하나, 외식·스킵·치팅 칸은 "…"가 없다 (design-v3 42.1) */
   readOnly: boolean;
   /** 다른 저장이 진행 중: "…"를 누를 수 없다 (2.7) */
   busy: boolean;
@@ -149,8 +150,32 @@ export function MealRow({
         </View>
       );
     }
-    // 치팅 칸은 "…" 자리를 비워 둔다 (2.6)
-    if (meal.kind === "cheat") return <View style={styles.buttonSlot} />;
+    // 치팅 칸은 "…" 자리를 비워 둔다 (2.6). 과거 주의 외식·스킵 칸도 "…"가 없다 (42.1)
+    if (meal.kind === "cheat" || (readOnly && meal.kind !== "recipe")) {
+      return <View style={styles.buttonSlot} />;
+    }
+    // 레시피 보기 (design-v3 42장): 식단 탭 안으로 밀어 들어간다
+    const viewSection: MealMenuSection | null =
+      meal.kind === "recipe"
+        ? {
+            items: [
+              {
+                label: "레시피 보기",
+                icon: "book",
+                onPress: () => router.push(`/recipe/${meal.recipe.id}`),
+              },
+            ],
+          }
+        : null;
+    if (readOnly && viewSection !== null) {
+      return (
+        <MealMenu
+          label={`${slot} 레시피 보기`}
+          disabled={false}
+          sections={[viewSection]}
+        />
+      );
+    }
     const sections: MealMenuSection[] =
       meal.kind === "recipe"
         ? [
@@ -185,6 +210,7 @@ export function MealRow({
               ],
             },
           ];
+    if (viewSection !== null) sections.push(viewSection);
     const ratingSection = ratingSectionOf(meal, onRate);
     if (ratingSection !== null) sections.push(ratingSection);
     return (
@@ -223,7 +249,7 @@ export function MealRow({
           </View>
         )}
       </View>
-      {!readOnly && menuOf()}
+      {menuOf()}
     </View>
   );
 }

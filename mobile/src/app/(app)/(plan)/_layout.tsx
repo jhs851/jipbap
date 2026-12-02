@@ -25,6 +25,19 @@ export default function PlanLayout() {
           headerShown: false,
         }}
       />
+      {/* 레시피 보기와 그 수정 폼 (design-v3 42장): 식단 탭 안으로 밀어 들어온다 */}
+      <Stack.Screen
+        name="recipe/[id]"
+        options={{ title: "레시피", headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="recipe-edit/[id]"
+        options={{
+          title: "레시피 수정",
+          headerLargeTitleEnabled: false,
+          headerBackTitle: "레시피",
+        }}
+      />
       {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
       {/* AI 사용 동의 시트 (design-v3 33장) */}

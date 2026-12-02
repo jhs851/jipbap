@@ -51,6 +51,25 @@ await insertE2eWeekPlan({
   },
 });
 
+// 지난 주(11.23): 레시피 보기의 지난 주 "…" (F3-23 9번), 월요일 저녁은 외식
+await insertE2eWeekPlan({
+  weekStart: "2026-11-23",
+  status: "confirmed",
+  days: {
+    mon: ["제육볶음 + 밥", "셰이크 2스쿱 + 바나나", "eat_out"],
+    tue: [
+      "소고기 안심 + 밥",
+      "셰이크 2스쿱 + 바나나",
+      "차돌박이 숙주볶음 + 밥",
+    ],
+    wed: ["두부 김치찌개 + 밥", "셰이크 2스쿱 + 사과", "대구 구이 + 밥"],
+    thu: ["차돌박이 숙주볶음 + 밥", "셰이크 2스쿱 + 바나나", "대구 구이 + 밥"],
+    fri: ["소고기 등심 + 밥", "셰이크 2스쿱 + 사과", "닭가슴살 스테이크 + 밥"],
+    sat: ["돼지 목살 구이 + 밥", "셰이크 2스쿱 + 바나나", "대구 구이 + 밥"],
+    sun: ["cheat", "셰이크 1스쿱 + 바나나", "닭가슴살 스테이크 + 밥"],
+  },
+});
+
 const cookie = await adminCookie();
 const created = await call<{ ingredient: { id: number } }>(
   cookie,

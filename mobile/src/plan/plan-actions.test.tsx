@@ -390,7 +390,14 @@ describe("F2-05 끼니 교체", () => {
 
     // 오늘 점심이라 먹은 뒤 평가 구획이 이어진다 (F2-18)
     expect(showOptionsSheetMock).toHaveBeenCalledWith(
-      ["교체", "외식으로 표시", "스킵으로 표시", "또 먹을래", "별로"],
+      [
+        "교체",
+        "외식으로 표시",
+        "스킵으로 표시",
+        "레시피 보기",
+        "또 먹을래",
+        "별로",
+      ],
       expect.any(Function),
     );
   });
@@ -619,7 +626,14 @@ describe("F2-06 외식/스킵", () => {
     await fireEvent.press(screen.getByRole("button", { name: "저녁 바꾸기" }));
 
     expect(showOptionsSheetMock).toHaveBeenCalledWith(
-      ["교체", "외식으로 표시", "스킵으로 표시", "또 먹을래", "별로"],
+      [
+        "교체",
+        "외식으로 표시",
+        "스킵으로 표시",
+        "레시피 보기",
+        "또 먹을래",
+        "별로",
+      ],
       expect.any(Function),
     );
   });

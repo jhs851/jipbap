@@ -51,7 +51,7 @@ name: F3-14 레시피 삭제와 휴지통
 # 이번 주에 쓰인 레시피: 삭제하면 휴지통에만 둘 수 있다
 - tapOn: "레시피"
 - extendedWaitUntil:
-    visible: '새우 볶음 \+ 밥, .*|제육볶음 \+ 밥, .*'
+    visible: "활성 .* / 전체 .*"
     timeout: 20000
 - scrollUntilVisible:
     element: '제육볶음 \+ 밥, .*'
