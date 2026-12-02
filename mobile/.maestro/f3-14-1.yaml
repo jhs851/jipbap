@@ -83,9 +83,12 @@ name: F3-14 레시피 삭제와 휴지통
     text: '제육볶음 \+ 밥 완전히 삭제'
     enabled: false
 - takeScreenshot: f3-14-1-in-use
-# 식단: 월요일 점심 칸에 휴지통 알약
-- tapOn:
-    point: 50%, 1%
+# 식단: 월요일 점심 칸에 휴지통 알약. 앞에서 내린 목록 때문에 접힌 탭 막대를 화면을 아래로 끌어 펼친다
+- swipe:
+    start: 50%, 35%
+    end: 50%, 70%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn: "식단"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
