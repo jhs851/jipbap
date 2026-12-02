@@ -27,6 +27,7 @@ name: 캡처 묶음 가 레시피
 - tapOn:
     id: "recipe-name"
 - takeScreenshot: add-keyboard
+- hideKeyboard
 - tapOn: "레시피"
 - runFlow:
     when:

@@ -40,9 +40,10 @@ name: 캡처 묶음 가 상시 재고 새 재료
     visible: "Mirin 상시 재고 해제"
     timeout: 20000
 - takeScreenshot: settings-created
+# 만든 뒤 그 칸은 화면 위쪽(내비게이션 막대 밑)에 있다: 위로 끌어 가운데로
 - scrollUntilVisible:
     element: "Mirin 상시 재고 해제"
-    direction: DOWN
+    direction: UP
     centerElement: true
 - tapOn: "Mirin 상시 재고 해제"
 - extendedWaitUntil:
