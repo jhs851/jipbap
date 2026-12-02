@@ -129,6 +129,9 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "recipes.meal",
     // v3 B3-25 두 끼 레시피
     "recipes.two_meals",
+    // v3 B3-26 남은 끼니 칸
+    "plan_items.leftover_of_date",
+    "plan_items.leftover_of_slot",
     // v3 묶음 가: 레시피 숨기기·휴지통 (B3-21)
     "recipes.hidden_at",
     // v3 묶음 가: 기본 품목 표시 (B3-29)
