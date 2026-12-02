@@ -6,8 +6,8 @@
  * 서버에 AI 키가 없으면(E2E 서버 포함) failed다.
  */
 
-import { askClaudeDislikedCheckFor } from "../../../../data/ai/disliked-check.ts";
 import { hasAiKey } from "../../../../data/ai/claude.ts";
+import { askClaudeDislikedCheckFor } from "../../../../data/ai/disliked-check.ts";
 import { checkRecipeDislikes } from "../../../../data/disliked-check.ts";
 import { apiJson, rejectAtApiLayer } from "../../_shared/api-json.ts";
 import { readJsonObjectBody } from "../../_shared/json-body.ts";
@@ -21,7 +21,9 @@ export function POST(request: Request): Promise<Response> {
       await checkRecipeDislikes(
         userId,
         { recipeId: body.body.recipeId, ingredients: body.body.ingredients },
-        { askModel: hasAiKey() ? askClaudeDislikedCheckFor(userId) : undefined },
+        {
+          askModel: hasAiKey() ? askClaudeDislikedCheckFor(userId) : undefined,
+        },
       ),
     );
   });
