@@ -13,7 +13,13 @@ name: 캡처 묶음 가 레시피
     env:
       EMAIL: "e2e@example.com"
       PASSWORD: "e2e-dev-password-1234"
-- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "레시피"
 - extendedWaitUntil:
     visible: "활성 .* / 전체 .*"
     timeout: 20000
@@ -25,40 +31,57 @@ name: 캡처 묶음 가 레시피
     timeout: 20000
 - takeScreenshot: add-meals
 # 이름 칸은 끼니·두 끼 묶음 아래라 대화 막대 밑에 있다: 가운데로 올린 뒤 누른다
-- scrollUntilVisible:
-    element:
-      id: "recipe-name"
-    direction: DOWN
-    centerElement: true
+# (가장 큰 글자에서는 칸이 커서 가운데로 맞추기가 끝나지 않았다: 절반이 보일 때까지 내린 뒤 왼쪽 여백을 화면 40%만큼 밀어 대화 막대 위로 올린다)
+# scrollUntilVisible은 가장 큰 글자에서 보이는 칸도 끝까지 못 찾았다(50%여도). 보이지 않는 동안 왼쪽 여백을 민다
+- repeat:
+    while:
+      notVisible:
+        id: "recipe-name"
+    times: 15
+    commands:
+      - swipe:
+          start: 3%, 70%
+          end: 3%, 40%
+          duration: 400
+- swipe:
+    start: 3%, 70%
+    end: 3%, 30%
+    duration: 600
+- waitForAnimationToEnd
 - tapOn:
     id: "recipe-name"
 - takeScreenshot: add-keyboard
-# 키보드가 탭 막대를 가리므로 내비게이션 막대의 뒤로 단추(왼쪽 위)를 누른다
+# 키보드가 탭 막대를 가리므로 내비게이션 막대의 뒤로 단추(id BackButton)를 누른다. 화면 비율로 누르면 Pro Max에서,
+# 글자 "레시피"로 누르면 같은 글자의 묶음 머리말에 맞아 가장 큰 글자에서 빗나갔다
 - tapOn:
-    point: 12%, 6%
+    id: "BackButton"
 - runFlow:
     when:
       visible: "입력한 내용을 버릴까요?"
     commands:
       - tapOn: "버리기"
-# 수정 폼: 제육볶음 (이번 주에 쓰인 레시피)
+# 수정 폼: 제육볶음 (이번 주에 쓰인 레시피). 돌아온 목록은 내려간 채라 상태 막대를 눌러 맨 위로
+- waitForAnimationToEnd
+- tapOn:
+    point: 50%, 1%
 - extendedWaitUntil:
     visible: "활성 .* / 전체 .*"
     timeout: 20000
-- scrollUntilVisible:
-    element: '제육볶음 \+ 밥, .*'
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: '제육볶음 \+ 밥, .*'
+      DIR: "DOWN"
 - tapOn: '제육볶음 \+ 밥, .*'
 - extendedWaitUntil:
     visible: "끼니를 바꿔도 .*"
     timeout: 20000
 - takeScreenshot: edit-top
-- scrollUntilVisible:
-    element: '제육볶음 \+ 밥 삭제'
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: '제육볶음 \+ 밥 삭제'
+      DIR: "DOWN"
 - takeScreenshot: edit-delete
 - tapOn: '제육볶음 \+ 밥 삭제'
 - extendedWaitUntil:
@@ -70,9 +93,11 @@ name: 캡처 묶음 가 레시피
     env:
       TITLE: "레시피를 삭제할까요?"
       BUTTON: "삭제"
-- scrollUntilVisible:
-    element: "휴지통, 1개"
-    direction: DOWN
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "휴지통, 1개"
+      DIR: "DOWN"
 - takeScreenshot: list-bottom-trash
 - tapOn: "휴지통, 1개"
 - extendedWaitUntil:
@@ -80,21 +105,29 @@ name: 캡처 묶음 가 레시피
     timeout: 20000
 - takeScreenshot: trash
 # 폼을 닫았다 다시 연 상태: 다른 레시피 폼을 열고 닫은 뒤 다시 연다
-- tapOn: "레시피"
-- extendedWaitUntil:
-    visible: '.*\+ 밥, .*'
-    timeout: 20000
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "레시피"
+- waitForAnimationToEnd
 - tapOn:
     point: 50%, 1%
-- scrollUntilVisible:
-    element: '소고기 안심 \+ 밥, .*'
-    direction: DOWN
-    centerElement: true
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: '소고기 안심 \+ 밥, .*'
+      DIR: "DOWN"
 - tapOn: '소고기 안심 \+ 밥, .*'
 - extendedWaitUntil:
     visible: "끼니를 바꿔도 .*"
     timeout: 20000
-- tapOn: "레시피"
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "레시피"
 - extendedWaitUntil:
     visible: '소고기 안심 \+ 밥, .*'
     timeout: 20000
@@ -103,13 +136,11 @@ name: 캡처 묶음 가 레시피
     visible: "끼니를 바꿔도 .*"
     timeout: 20000
 - takeScreenshot: edit-reopen
-# 식단 월요일 점심 칸의 휴지통 알약 (접힌 탭 막대는 화면을 아래로 끌어 펼친다)
-- swipe:
-    start: 50%, 35%
-    end: 50%, 70%
-    duration: 400
-- waitForAnimationToEnd
-- tapOn: "식단"
+# 식단 월요일 점심 칸의 휴지통 알약
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "식단"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000

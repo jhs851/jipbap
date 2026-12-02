@@ -1,0 +1,57 @@
+# 공통 단계: TARGET이 보일 때까지 화면 왼쪽 가장자리(묶음 밖 여백)를 밀고, 보이면 화면 가운데 쪽으로 조금 더 민다(대화 막대·내비게이션 막대 밑을 피함).
+# scrollUntilVisible(가운데 맞추기·100%)은 가장 큰 글자(AX5)에서 화면에 다 보이는 칸도 끝까지 못 찾아 멈췄다 (2026-12-02 묶음 가 캡처).
+# 더 민 뒤 TARGET이 화면 밖으로 나갔으면(처음부터 가운데 있던 경우) 되돌린다.
+# 부르는 쪽: runFlow file + env TARGET, DIR ("DOWN" 아래로 내림 / "UP" 위로 올림)
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    when:
+      true: ${DIR === "UP"}
+    commands:
+      - repeat:
+          while:
+            notVisible: ${TARGET}
+          times: 40
+          commands:
+            - swipe:
+                start: 3%, 35%
+                end: 3%, 65%
+                duration: 400
+      - swipe:
+          start: 3%, 35%
+          end: 3%, 55%
+          duration: 400
+      - runFlow:
+          when:
+            notVisible: ${TARGET}
+          commands:
+            - swipe:
+                start: 3%, 55%
+                end: 3%, 35%
+                duration: 400
+- runFlow:
+    when:
+      true: ${DIR !== "UP"}
+    commands:
+      - repeat:
+          while:
+            notVisible: ${TARGET}
+          times: 40
+          commands:
+            - swipe:
+                start: 3%, 70%
+                end: 3%, 40%
+                duration: 400
+      - swipe:
+          start: 3%, 65%
+          end: 3%, 45%
+          duration: 400
+      - runFlow:
+          when:
+            notVisible: ${TARGET}
+          commands:
+            - swipe:
+                start: 3%, 45%
+                end: 3%, 65%
+                duration: 400
+- waitForAnimationToEnd

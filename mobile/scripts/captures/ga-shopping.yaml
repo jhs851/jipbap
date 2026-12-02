@@ -14,20 +14,25 @@ name: 캡처 묶음 가 장보기
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
-- tapOn: "장보기"
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "장보기"
 - extendedWaitUntil:
     visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
     timeout: 20000
 - takeScreenshot: shopping-top
+# 가장 큰 글자에서는 목록이 길어(22쪽) 한 번(15회)으로 닿지 않아 두 번 부른다
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
 - runFlow:
     file: ../../.maestro/scroll-down-gutter.yaml
     env:
       TARGET: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
 - takeScreenshot: shopping-no-amount
-- scrollUntilVisible:
-    element: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
-    direction: DOWN
-    centerElement: true
+# (바로 위 단계가 보일 때까지 내렸다. 가장 큰 글자에서는 scrollUntilVisible·가운데 맞추기가 보이는 줄도 끝까지 못 찾았다)
 - tapOn: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
 - takeScreenshot: shopping-no-amount-expanded
 - runFlow:
@@ -36,14 +41,22 @@ name: 캡처 묶음 가 장보기
       TARGET: "참기름 15 ml.*"
 - takeScreenshot: shopping-ml
 # F3-23 레시피 보기 (design-v3 42장): 식단 월요일 점심 제육볶음 "…" → 레시피 보기, 끝까지
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "식단"
 - tapOn:
     point: 50%, 1%
-- tapOn: "식단"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
 - tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
 - takeScreenshot: plan-icons
+# 가장 큰 글자에서는 점심 칸이 첫 화면 아래다
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "점심 바꾸기"
 - tapOn: "점심 바꾸기"
 - takeScreenshot: plan-menu
 - tapOn: "레시피 보기"
@@ -56,7 +69,9 @@ name: 캡처 묶음 가 장보기
     env:
       TARGET: "만드는 법"
 - takeScreenshot: view-middle
-- scrollUntilVisible:
-    element: "만드는 법이 없습니다.|.*\\..*"
-    direction: DOWN
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "만드는 법이 없습니다.|.*\\..*"
+      DIR: "DOWN"
 - takeScreenshot: view-bottom

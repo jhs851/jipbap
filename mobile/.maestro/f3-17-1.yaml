@@ -9,15 +9,21 @@ name: F3-17 남은 끼니 고르기
 ---
 - launchApp:
     clearState: true
-- runFlow: sign-in.yaml
+# 가장 큰 글자(AX5) 캡처에서도 로그인 단추를 누를 수 있게 캡처 묶음 공통 단계를 쓴다 (E2E 계정, api-v3 4.4)
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
 - tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
-- scrollUntilVisible:
-    element: "점심 바꾸기"
-    direction: DOWN
-    centerElement: true
+# 가장 큰 글자에서는 scrollUntilVisible이 보이는 단추도 끝까지 못 찾았다: 보이지 않는 동안 왼쪽 여백을 민다
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "점심 바꾸기"
 - assertVisible: '점심, 두부 김치찌개 \+ 밥, .*남은 한 끼 있음, 아직 넣지 않음'
 - takeScreenshot: f3-17-1-first-meal
 - tapOn: "점심 바꾸기"
@@ -25,7 +31,6 @@ name: F3-17 남은 끼니 고르기
 - extendedWaitUntil:
     visible: '두부 김치찌개 \+ 밥 · 수 12.2 점심에 만듦'
     timeout: 20000
-- assertVisible: '수 12월 2일 저녁, 대구 구이 \+ 밥, 같은 날'
 - takeScreenshot: f3-17-1-sheet
 # 시트 손잡이를 위로 끌어 크게 펼친 뒤 아래로 내린다
 - swipe:
@@ -33,15 +38,18 @@ name: F3-17 남은 끼니 고르기
     end: 50%, 8%
     duration: 600
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "토 12월 5일 저녁, 외식, 넣을 수 없음"
-    direction: DOWN
-    visibilityPercentage: 50
+- assertVisible: '수 12월 2일 저녁, 대구 구이 \+ 밥, 같은 날'
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "토 12월 5일 저녁, 외식, 넣을 수 없음"
+      DIR: "DOWN"
 - takeScreenshot: f3-17-1-sheet-blocked
-- scrollUntilVisible:
-    element: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
-    direction: UP
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
+      DIR: "UP"
 - tapOn: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
 - extendedWaitUntil:
     visible: "이틀 연속으로 먹게 됩니다"
@@ -50,10 +58,11 @@ name: F3-17 남은 끼니 고르기
 - tapOn: "넣기"
 # 넣은 날(목요일)로 간다. 완료 알림은 저녁 칸 안이라 내려서 본다
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "남은 끼니를 넣었습니다.*그 재료도 장보기에서 빠졌습니다.*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "남은 끼니를 넣었습니다.*그 재료도 장보기에서 빠졌습니다.*"
+      DIR: "DOWN"
 - assertVisible: '저녁, 남은 끼니, 두부 김치찌개 \+ 밥.*'
 - takeScreenshot: f3-17-1-placed
 # 6번: 장보기
@@ -84,10 +93,11 @@ name: F3-17 남은 끼니 고르기
     visible: '저녁, 남은 끼니, 두부 김치찌개 \+ 밥.*'
     timeout: 20000
 # 3번: 남은 끼니 칸을 외식으로 표시하면 보통 칸이 되고, 처음 끼니는 다시 아직 넣지 않음
-- scrollUntilVisible:
-    element: "저녁 바꾸기"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "저녁 바꾸기"
+      DIR: "DOWN"
 - tapOn: "저녁 바꾸기"
 - tapOn: "외식으로 표시"
 - extendedWaitUntil:
@@ -99,19 +109,22 @@ name: F3-17 남은 끼니 고르기
     point: 50%, 1%
 - waitForAnimationToEnd
 - tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
-- scrollUntilVisible:
-    element: '점심, 두부 김치찌개 \+ 밥, .*아직 넣지 않음'
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: '점심, 두부 김치찌개 \+ 밥, .*아직 넣지 않음'
+      DIR: "DOWN"
 # 8번: 일요일 저녁(그 주 마지막 칸)
 # 상태 막대를 눌러 맨 위로 (요일 줄이 내비게이션 막대 밑에 있으면 눌리지 않는다)
 - tapOn:
     point: 50%, 1%
 - waitForAnimationToEnd
 - tapOn: "일 6( \\S+)?, 12월 6일 일요일.*"
-- scrollUntilVisible:
-    element: "저녁 바꾸기"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "저녁 바꾸기"
+      DIR: "DOWN"
 - tapOn: "저녁 바꾸기"
 - tapOn: "남은 끼니 넣기"
 - extendedWaitUntil:
