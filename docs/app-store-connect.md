@@ -3,12 +3,12 @@
 ## 문서 관리 (App Store Connect에 옮기지 않는 부분)
 
 - 작성: po, 2026-12-02. 티켓: `docs/tickets-v3.md` PO3-02. 이 문서를 쓰는 사람: F3-11(심사 제출, fe)과 SB3-01 6·7번(심바).
-- 대상 빌드: main `7db2eb2` 기준 코드(계정 묶음 운영 배포 끝, QA3-01 섞임 버그 0건). 앱 이름은 **"집밥"**(`mobile/app.json`의 `name`, 285행), 출시 국가는 한국뿐(262행), 배포는 Unlisted(264행)다.
+- 대상 빌드: main `7db2eb2` 기준 코드(계정 묶음 운영 배포 끝, QA3-01 섞임 버그 0건). 홈 화면·앱 안 이름은 **"집밥"**(`mobile/app.json`의 `name`, 285행), App Store 이름은 **"집밥 - 한 주 식단과 장보기"**(301행, "집밥"은 이미 쓰여 저장 안 됨), 출시 국가는 한국뿐(262행), 배포는 Unlisted(264행)다.
 - 근거 (모두 2026-12-02에 열어 봄):
   - 우리가 모으는 것: `docs/privacy-policy.md` 게시 본문 1·2·4·7장(PO3-01), `docs/v3-auth-design.md` 1.2·1.4·1.6·2장·5장·6장·7장, `docs/api-v3.md` 3.2(`/api/me`, 관리자 주소, `ai_usage`), 코드 `mobile/package.json`·`mobile/app.json`·`mobile/eas.json`·`mobile/src/`.
   - App Store 규칙: Apple "App privacy details on the App Store"(용어 뜻, 수집의 뜻, 연결·추적의 뜻, 제3자 SDK 몫), "App Review information"(심사 메모 4000바이트), "Unlisted app distribution"(심사 메모에 Unlisted 의도를 적음).
   - Google 로그인 SDK: `@react-native-google-signin/google-signin` 17.0.0이 쓰는 GoogleSignIn iOS **10.1.0**의 privacy manifest(`PrivacyInfo.xcprivacy`, GitHub 태그 10.1.0), Google 문서 "Google Sign-In for iOS: App privacy".
-- **decisions.md 298행까지 반영** (2026-12-02). 297행(부제, 스크린샷 4장, 지원 URL `/privacy`, 처리방침 4장 끝 문장 고침·버전 그대로)과 298행(Google SDK manifest대로, Health 아님, 수동 출시, 카테고리, 저작권)으로 4장 질문 넷이 모두 닫혔다. 다음 갱신은 299행부터 대조한다.
+- **decisions.md 301행까지 반영** (2026-12-02). 297행(부제, 스크린샷 4장, 지원 URL `/privacy`, 처리방침 4장 끝 문장 고침·버전 그대로)과 298행(Google SDK manifest대로, Health 아님, 수동 출시, 카테고리, 저작권)으로 4장 질문 넷이 모두 닫혔다. 299·300행(심사용 계정은 팀이 가입, 심바가 승인·AI 켬 — 끝)은 2.3 확인 메모와 2.5 표에, 301행(App Store 이름 "집밥 - 한 주 식단과 장보기", 부제 "레시피로 짜고 장보기까지", 297행 부제를 바꿈)은 이 머리, 2.3·2.4 첫 단락, 3장 표에 넣었다. 다음 갱신은 302행부터 대조한다.
 - **표시 읽는 법**
   - `[Q1]`·`[Q2]`·`[Q3]`·`[Q4]`: 4장 질문에 달려 있던 줄이다. **모두 결정됐다** (4장). 적힌 값이 결정된 값이고, App Store Connect에 그대로 넣는다.
   - **미확인**: 조사했지만 확인하지 못한 것. 6장에 누가 확인할지 적었다.
@@ -133,11 +133,11 @@ App Store Connect > 앱 > 해당 버전 > **App Review Information**에 넣는�
 ### 2.3 심사 메모 (Notes) — 붙여 넣을 영어판
 
 - 영어로 낸다. 심사자가 읽는 언어이고, 메모 칸은 **4000바이트**까지라 한국어(글자당 3바이트)로는 담기 어렵다. 앱이 한국어뿐이라 단추 이름은 한국어 원문과 영어 뜻을 함께 적었다.
-- 아래 글은 약 3,300바이트로 어림했다(영문 약 2,900자 + 한국어 단추 이름 약 130자). 넣을 때 App Store Connect가 넘친다고 하면 "MAIN FLOW" 3번 줄부터 줄인다.
+- 아래 글은 약 3,450바이트로 어림했다(영문 약 3,000자 + 한국어 단추 이름·App Store 이름 약 150자). 넣을 때 App Store Connect가 넘친다고 하면 "MAIN FLOW" 3번 줄부터 줄인다.
 - 꺾쇠 안의 메모는 붙여 넣기 전에 지운다.
 
 ```
-Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only.
+Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only. On the App Store it is listed as "집밥 - 한 주 식단과 장보기"; on the Home Screen and inside the app it is called "집밥".
 
 UNLISTED DISTRIBUTION
 This app is intended for Unlisted App distribution. Anyone can apply in the app, but only people approved by the operator can use it. We will submit the Unlisted app distribution request right after submitting this version.
@@ -166,12 +166,13 @@ The privacy policy is linked on the first screen, in the application form, and i
 
 〈붙여 넣기 전에 확인〉
 - "the Apple tokens are also revoked" 문장은 **그대로 둔다 (조건 충족, 2026-12-02).** 조건은 "B3-20·F3-13이 운영에서 실제로 됨"이었다. 심바가 실기기에서 Apple로 만든 계정의 신청 취소 뒤 아이폰 "Apple로 로그인" 목록에서 앱이 사라지는 것을 확인했다(tickets-v3 B3-20 3번·F3-13 4번 상태). 계정 삭제·거절 경로는 같은 취소 함수를 쓰는 것을 코드로만 봤다(같은 곳).
-- "It is already approved and has the AI feature turned on"은 SB3-01 6번을 마친 뒤에 맞는 문장이다.
+- "It is already approved and has the AI feature turned on"은 SB3-01 6번을 마친 뒤에 맞는 문장이다. **맞음 (2026-12-02, 299·300행: 팀이 가입, 심바가 승인·AI 켬).**
+- 첫 단락 끝의 이름 문장("On the App Store it is listed as …")은 **지우지 않는다 (301행).** 첫 줄 "Jipbap (집밥)"은 앱 안 이름이고, App Store 이름 "집밥 - 한 주 식단과 장보기"와 글자가 다르다. 심사자는 제품 페이지 이름, 홈 화면 아이콘 아래 이름, 앱 안 제목을 나란히 보므로, 둘이 같은 앱이라는 것을 한 문장으로 먼저 알린다. 앱 안 이름이 App Store 이름의 앞부분이라 헷갈릴 여지는 작지만, 한국어를 못 읽는 심사자에게는 따옴표 안 글자가 같은지 대조할 단서가 이 문장뿐이다. App Store 이름이 또 바뀌면 이 문장과 2.4 첫 단락을 같이 고친다.
 - 단추 이름은 `7db2eb2`의 앱 문구(`mobile/src/auth/auth-messages.ts`, `mobile/src/ai/ai-messages.ts`, `mobile/src/auth/login-screen.tsx`, `mobile/src/auth/onboarding-screen.tsx`, `mobile/src/auth/pending-screen.tsx`, `mobile/src/plan/empty-week.tsx`, `mobile/src/navigation/app-tabs.tsx`, `mobile/src/settings/account-screen.tsx`, `mobile/src/settings/account-row.tsx`)를 옮겼다. 제출 빌드에서 문구가 바뀌면 이 글도 고친다.
 
 ### 2.4 심사 메모 한국어 대조본 (붙여 넣지 않음, 심바가 뜻을 확인하는 용)
 
-> 집밥은 한국 사람을 위한 초대제 주간 식단 앱입니다. 앱은 한국어로만 되어 있습니다.
+> 집밥은 한국 사람을 위한 초대제 주간 식단 앱입니다. 앱은 한국어로만 되어 있습니다. App Store에는 "집밥 - 한 주 식단과 장보기"로, 홈 화면과 앱 안에서는 "집밥"으로 보입니다.
 >
 > **Unlisted 배포**: 이 앱은 Unlisted 배포를 위한 앱입니다. 누구나 앱에서 신청할 수 있지만, 운영자가 승인한 사람만 씁니다. 이 버전을 제출한 직후 Unlisted 배포 요청을 내겠습니다.
 >
@@ -193,10 +194,10 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 
 | 항목 | 상태 | 이유 |
 |---|---|---|
-| 신청 수단 | 이메일 + 비밀번호 (심바가 관리하는 이메일) | 심사자는 Apple·Google 계정으로 남의 계정에 들어갈 수 없다. 로그인 정보 칸은 아이디·비밀번호다 |
-| 승인 | 승인됨 | 메모의 DEMO ACCOUNT |
-| AI | 켜짐 | 팀 기본값(v3-plan 8장) |
-| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다 |
+| 신청 수단 | 이메일 + 비밀번호. **팀(be)이 운영 공개 가입 주소로 가입·신청함 (299·300행).** 이메일은 심바가 받는 별칭(저장소에 적지 않음), 비밀번호는 저장소 밖 파일에만 | 심사자는 Apple·Google 계정으로 남의 계정에 들어갈 수 없다. 로그인 정보 칸은 아이디·비밀번호다 |
+| 승인 | 승인됨 (심바, 300행) | 메모의 DEMO ACCOUNT |
+| AI | 켜짐 (심바, 300행) | 팀 기본값(v3-plan 8장) |
+| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. 지금 동의 여부는 **미확인**(제출 전 F3-11이 그 계정으로 한 번 본다) |
 | 온보딩 | 마쳐도 되고 두어도 된다 | 메모가 두 경우를 모두 적는다 |
 | 식단 | 비어 있어도 된다 | 메모가 "새로 짜기"부터 적는다. D3-05 스크린샷은 이 계정이 아니라 개발 환경의 시험 계정으로 찍는다(D3-05 1번, design-v3 44.4.1). 그 시험 계정의 상태(승인됨, AI 켜짐, 관리자 아님)를 이 표와 같게 맞춘다 |
 | 이 계정의 실제 개인 정보 | 넣지 않는다 | 승인 화면에 보일 이름은 "App Review" 같은 이름으로 둔다(D3-05 1번의 "실제 사람의 개인 정보가 보이지 않는다"와 같은 취지) |
@@ -212,10 +213,10 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 | 버전 출시 방식 (Version Release) | F3-11, 심바 | `[Q4]` **A로 결정 (298행): 수동 출시(Manually release this version).** Unlisted 요청이 받아들여지기 전에 심사가 통과하면, 자동 출시는 앱을 일반 목록에 공개한다. 심바가 Unlisted 승인을 본 뒤 출시를 누른다 |
 | Unlisted 요청 양식 | SB3-01 7번 | Apple 안내: 요청은 "App Review에 제출한 뒤" 낸다(승인을 기다릴 필요는 없다). 심사 메모에 Unlisted 의도를 적어야 한다 → 2.3에 넣었다 |
 | 나이 등급 | F3-11 | 만 14세 이상 결정(262행)과 어긋나지 않게. 문항 답은 이 문서에서 정하지 않았다 |
-| 앱 설명·부제·스크린샷 | D3-05 | 앱 이름 "집밥". 부제 **"한 주 식단과 장보기를 한 번에"** (297행, design-v3 44.5.2 가). 스크린샷은 말로 시키기를 뺀 **4장**(297행), 중간(1206 × 2622)·큰(1320 × 2868) 화면 **두 벌**(298행). 설명·프로모션 문구·키워드는 design-v3 44.5 |
+| 앱 설명·부제·스크린샷 | D3-05 | App Store 이름 **"집밥 - 한 주 식단과 장보기"** (301행. 홈 화면·앱 안 이름은 "집밥" 그대로). 부제 **"레시피로 짜고 장보기까지"** (301행, 297행의 "한 주 식단과 장보기를 한 번에"를 바꿈). 스크린샷은 말로 시키기를 뺀 **4장**(297행), 중간(1206 × 2622)·큰(1320 × 2868) 화면 **두 벌**(298행). 설명·프로모션 문구·키워드는 design-v3 44.5 |
 | 카테고리 | F3-11 | 주 **음식 및 음료**, 보조 **라이프스타일** (298행, design-v3 44.7 Q5 가) |
 | 저작권 (Copyright) | F3-11 | **`2026 집밥`** (298행, design-v3 44.7 Q6 가). 개인 개발자 계정이라 판매자 이름(실명)은 제품 페이지에 따로 보인다(design-v3 44.9) |
-| App Store 이름이 저장되지 않을 때 | F3-11 → 리더십 | "집밥" 저장이 막히면 그때 멈추고 후보를 들고 묻는다 (298행, design-v3 44.7 Q7 가) |
+| App Store 이름이 저장되지 않을 때 | F3-11 → 리더십 | "집밥" 저장이 막혀 멈추고 물었고(298행 Q7 가대로), 301행으로 위 이름이 정해졌다. 이 이름도 막히면 다시 멈추고 묻는다 |
 | 수출 규정(암호화) | F3-11 | `mobile/app.json`에 `ITSAppUsesNonExemptEncryption: false`가 이미 있다 |
 | 지원 URL (Support URL) | F3-11 | **`https://jipbap.vercel.app/privacy`** (297행, design-v3 44.7 Q4 가). 처리방침 주소와 같다. Apple 조건 "연락처가 있는 페이지"는 처리방침 9장의 문의 이메일로 채운다. 처리방침 게시(F3-12)가 먼저다 |
 
@@ -272,7 +273,7 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 | 운영에서 문구 버전 `2026-12-01`에 동의한 계정이 심바 말고 있는지 (신청자 포함) | be | **닫음 (2026-12-02)**: 심바가 "동의자가 심바뿐"을 전제로 버전을 올리지 않기로 정했다(297행). po가 운영 DB로 확인한 값은 아니다. 신청자가 있었는지 궁금하면 be가 `wake-db`의 상태별 계정 수 로그로 볼 수 있다 |
 | 이미 승인된 사용자에게 바뀐 처리방침을 다시 동의받는 화면이 앱에 있는지 | fe | **닫음**: `[Q2]` b를 고르지 않아 이번에는 필요 없다. 다음에 버전을 올릴 때 다시 본다 |
 | 운영 안내 페이지(`/`)에 문의 길이 있어 지원 URL로 쓸 수 있는지 | fe | **닫음**: 지원 URL은 `/privacy`로 정해졌다(297행) |
-| 심사 메모의 실제 바이트 수 | F3-11 (fe) | po는 어림만 했다(약 3,300바이트). App Store Connect가 넘친다고 하면 2.3 안내대로 줄인다 |
+| 심사 메모의 실제 바이트 수 | F3-11 (fe) | po는 어림만 했다(약 3,450바이트, 301행 이름 문장 포함). App Store Connect가 넘친다고 하면 2.3 안내대로 줄인다 |
 
 ## 7. 출처 (모두 2026-12-02 확인)
 
