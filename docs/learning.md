@@ -476,6 +476,22 @@ v1 때(5, 11)와 달라진 것만 적는다.
 
 **적용한 곳.** `docs/design-direction-v2.md` I절, `docs/icon/*.svg`, 미리보기 `docs/stitch-export/icon-preview/`.
 
+#### 33. App Store 스크린샷: 크기는 문서에서 확인하고, 목록에 안 나오는 앱은 글자를 얹지 않는다 (D3-05, 2026-12-02)
+
+**무엇인가.** App Store 제품 페이지의 스크린샷은 화면 등급마다 정해진 픽셀 크기로 올린다. 같은 화면이면 가장 높은 필수 크기 한 벌만 내고 나머지는 Apple이 줄여 쓴다. 요즘 앱 대부분은 화면 위에 한 줄 제목(캡션)을 얹고 화면을 줄여 넣는다.
+
+**요즘 하는 방식과 이 프로젝트.**
+- 필수 크기는 기억이 아니라 App Store Connect Help의 "Screenshot specifications"를 그때 읽는다. 2026-12-02에는 요약이 "Dynamic Island 중간 화면(1206 × 2622 등) 한 벌"을 필수로 적는데, 같은 페이지의 다른 칸이 "큰 화면이 없으면 Face ID 큰 화면이 필수"라고 적어 말이 갈렸다. 갈리는 것을 그대로 리더십 질문으로 올렸다 (design-v3 44.1, Q1).
+- 2025년부터 "Apple이 스크린샷 글자를 검색에 쓴다"는 ASO 업계 주장이 돌지만 Apple 발표는 없고 업체끼리도 갈린다. 우리 앱은 Unlisted(검색·추천에 안 나옴, 링크로만)라 해당이 없다.
+- 그래서 글자·틀을 얹지 않고 시뮬레이터 화면을 그대로 올린다. 실제 앱과 늘 같고(지침 2.3), 앱이 바뀌면 다시 찍기만 하면 된다.
+- 찍는 일은 "장면, 기기 크기, 밝은·어두운 화면, 넣을 데이터, 스크롤 위치"를 표로 넘긴다. 시험 서버의 날짜를 고정하고 가짜 AI 대본을 쓰면 실제 사람 데이터 없이 같은 장면을 다시 만들 수 있다.
+
+**예전과 다른 점.** 예전에는 기기마다 크기별로 여러 벌을 만들었다. 지금은 한두 벌만 내고 줄여 쓰게 한다. 다만 접는 아이폰(iPhone Duo)은 2027년 4월부터 iOS 27.1 SDK 이상 앱에 따로 필수가 된다.
+
+**적용한 곳.** `docs/design-v3/14-app-store.md` (44장).
+
+**출처.** Apple "Screenshot specifications" https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications , "Unlisted app distribution" https://developer.apple.com/support/unlisted-app-distribution/ , App Review Guidelines 2.3 https://developer.apple.com/app-store/review/guidelines/ , Phiture "ASO trends in 2026" https://phiture.com/blog/aso-trends-in-2026/
+
 #### v2 상세 명세 출처
 
 - Expo, Native tabs (2026-11-10): `tintColor`, `NativeTabs.BottomAccessory`, 탭 다시 누르기(`disablePopToTop`, `disableScrollToTop`), iOS 18 이하에서만 듣는 바탕색. https://docs.expo.dev/router/advanced/native-tabs/
