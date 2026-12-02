@@ -12,10 +12,11 @@ import {
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
 import {
   ANSWER_UNVERIFIED,
-  LEFTOVER_REASON_TEXTS,
+  LEFTOVER_FALLBACK_TEXTS,
   LINK_BLOCKED,
   LINK_UNREADABLE,
   NOT_A_RECIPE,
+  NOT_TWO_MEAL,
   NOT_UNDERSTOOD,
   UNANSWERABLE,
 } from "./assistant-messages";
@@ -31,7 +32,58 @@ export type ReasonSubject = {
   candidates?: AssistantProposalNote["candidates"];
   fieldErrors?: AssistantProposalNote["fieldErrors"];
   currentValues?: AssistantProposalNote["currentValues"];
+  /** 거절된 할 일의 종류와 남은 끼니 넣기의 넣으려던 칸 (api-v3 7.4). 같은 사유 코드를 가르고 남은 끼니 문구의 앞자리에 쓴다 */
+  actionType?: AssistantProposalNote["actionType"];
+  targetDate?: string | null;
+  targetSlot?: Slot | null;
 };
+
+/** 남은 끼니 넣기의 거절 (v2 16.6 "남은 끼니 거절의 앞자리") */
+const LEFTOVER_TARGET_REASONS = new Set([
+  "other_week",
+  "not_after_first_meal",
+  "not_lunch_dinner",
+  "not_recipe_cell",
+]);
+
+/**
+ * 남은 끼니 넣기 거절 문구. 앞자리는 넣으려던 칸, 만든 끼니(처음 끼니)는 비교가 이유일 때 괄호 안에.
+ * 넣으려던 칸이 오지 않으면 `{처음 끼니} 남은 끼니: …`. 남은 끼니 사유가 아니면 null
+ */
+function leftoverReasonMessage(
+  reason: string,
+  subject: ReasonSubject,
+): string | null {
+  if (!LEFTOVER_TARGET_REASONS.has(reason)) return null;
+  // not_recipe_cell은 평가·교체 거절과 같은 코드라 할 일 종류로 가른다. 나머지 셋은 남은 끼니 넣기에서만 온다
+  const isLeftover =
+    subject.actionType === "place_leftover" ||
+    (reason !== "not_recipe_cell" && subject.actionType == null);
+  if (!isLeftover) return null;
+  const first =
+    subject.date !== null && subject.slot !== null
+      ? mealLabel(subject.date, subject.slot)
+      : null;
+  const target =
+    subject.targetDate != null && subject.targetSlot != null
+      ? mealLabel(subject.targetDate, subject.targetSlot)
+      : null;
+  if (target === null) {
+    const prefix = first === null ? null : `${first} 남은 끼니`;
+    return withColon(prefix, LEFTOVER_FALLBACK_TEXTS[reason] ?? "");
+  }
+  const made = first === null ? "만든 끼니" : `만든 끼니(${first})`;
+  switch (reason) {
+    case "other_week":
+      return `${target}: 남은 끼니는 ${made}와 같은 주에만 넣을 수 있습니다.`;
+    case "not_after_first_meal":
+      return `${target}: 남은 끼니는 ${made}보다 뒤의 칸에만 넣을 수 있습니다.`;
+    case "not_lunch_dinner":
+      return `${target}: 남은 끼니는 점심·저녁 칸에만 넣을 수 있습니다.`;
+    default:
+      return `${target}: 외식·스킵·치팅 칸이라 남은 끼니를 넣을 수 없습니다.`;
+  }
+}
 
 export function mealLabel(date: string, slot: Slot): string {
   return `${formatDayShort(date)} ${SLOT_LABELS[slot]}`;
@@ -84,6 +136,8 @@ export function reasonMessage(
 ): string {
   const settingsText = settingsReasonMessage(reason, subject);
   if (settingsText !== null) return settingsText;
+  const leftoverText = leftoverReasonMessage(reason, subject);
+  if (leftoverText !== null) return leftoverText;
   const prefix = subjectOf(subject, today);
   const quoted = subject.quote === null ? null : `"${subject.quote}"`;
   switch (reason) {
@@ -152,11 +206,9 @@ export function reasonMessage(
       return `${subject.quote ?? "그 레시피"}에 적어 둔 만드는 법이 없습니다. 레시피 화면에서 적어 둘 수 있습니다.`;
     case "not_a_recipe":
       return NOT_A_RECIPE;
-    case "other_week":
-    case "not_after_first_meal":
-    case "not_lunch_dinner":
     case "not_two_meal":
-      return withColon(prefix, LEFTOVER_REASON_TEXTS[reason] ?? "");
+      // 앞자리는 처음 끼니 칸 (이유가 만든 메뉴에 있다, v2 16.6)
+      return withColon(prefix, NOT_TWO_MEAL);
     default:
       if (LINK_UNREADABLE_REASONS.has(reason)) return LINK_UNREADABLE;
       if (LINK_BLOCKED_REASONS.has(reason)) return LINK_BLOCKED;

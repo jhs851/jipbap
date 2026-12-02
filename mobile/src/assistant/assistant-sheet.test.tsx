@@ -688,36 +688,79 @@ describe("묶음 가 대화 줄 (api-v3 7.4, design-v3 38.9·36장)", () => {
     expect(within(row).getByText(/휴지통으로 옮기기$/)).toBeOnTheScreen();
   });
 
+  const placeNote = (
+    reason: Parameters<typeof note>[0],
+    target: {
+      targetDate: string;
+      targetSlot: "lunch" | "dinner" | "snack";
+    } | null,
+  ) =>
+    note(reason, {
+      date: "2026-12-09",
+      slot: "lunch",
+      actionType: "place_leftover",
+      targetDate: target?.targetDate ?? null,
+      targetSlot: target?.targetSlot ?? null,
+    });
+
   it.each([
     [
-      "other_week",
-      "수 12.9 저녁: 남은 끼니는 만든 끼니와 같은 주에만 넣을 수 있습니다.",
+      placeNote("other_week", {
+        targetDate: "2026-12-14",
+        targetSlot: "lunch",
+      }),
+      "월 12.14 점심: 남은 끼니는 만든 끼니(수 12.9 점심)와 같은 주에만 넣을 수 있습니다.",
     ],
     [
-      "not_after_first_meal",
-      "수 12.9 저녁: 남은 끼니는 만든 끼니보다 뒤의 칸에만 넣을 수 있습니다.",
+      placeNote("not_after_first_meal", {
+        targetDate: "2026-12-08",
+        targetSlot: "dinner",
+      }),
+      "화 12.8 저녁: 남은 끼니는 만든 끼니(수 12.9 점심)보다 뒤의 칸에만 넣을 수 있습니다.",
     ],
     [
-      "not_lunch_dinner",
-      "수 12.9 저녁: 남은 끼니는 점심·저녁 칸에만 넣을 수 있습니다.",
+      placeNote("not_lunch_dinner", {
+        targetDate: "2026-12-10",
+        targetSlot: "snack",
+      }),
+      "목 12.10 간식: 남은 끼니는 점심·저녁 칸에만 넣을 수 있습니다.",
     ],
     [
-      "not_two_meal",
-      "수 12.9 저녁: 두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다. 두 끼 분량은 레시피 수정에서 켭니다.",
+      placeNote("not_recipe_cell", {
+        targetDate: "2026-12-12",
+        targetSlot: "dinner",
+      }),
+      "토 12.12 저녁: 외식·스킵·치팅 칸이라 남은 끼니를 넣을 수 없습니다.",
     ],
-  ] as const)(
-    "남은 끼니 거절 %s: v2 16.6 문구 (앞자리는 서버가 준 처음 끼니 칸)",
-    async (reason, text) => {
-      fake.proposal = proposalOf(
-        [],
-        [note(reason, { date: "2026-12-09", slot: "dinner" })],
-      );
-      await openOnWeek();
-      await sendText("남은 거 다음 주 월요일 점심에 먹을게");
+    [
+      placeNote("not_two_meal", null),
+      "수 12.9 점심: 두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다. 두 끼 분량은 레시피 수정에서 켭니다.",
+    ],
+    // 넣으려던 칸이 오지 않으면 처음 끼니 + "남은 끼니"
+    [
+      placeNote("other_week", null),
+      "수 12.9 점심 남은 끼니: 만든 끼니와 같은 주에만 넣을 수 있습니다.",
+    ],
+    [
+      placeNote("not_recipe_cell", null),
+      "수 12.9 점심 남은 끼니: 외식·스킵·치팅 칸에는 넣을 수 없습니다.",
+    ],
+    // 평가 거절의 not_recipe_cell은 지금 문구 그대로
+    [
+      note("not_recipe_cell", {
+        date: "2026-12-09",
+        slot: "dinner",
+        actionType: "rate_meal",
+      }),
+      "수 12.9 저녁: 외식·스킵한 끼니는 평가할 수 없습니다.",
+    ],
+  ] as const)("남은 끼니 거절 문구 (v2 16.6): %#", async (reasonNote, text) => {
+    fake.proposal = proposalOf([], [reasonNote]);
+    await openOnWeek();
+    await sendText("남은 거 다음 주 월요일 점심에 먹을게");
 
-      expect(await screen.findByText(text)).toBeOnTheScreen();
-    },
-  );
+    expect(await screen.findByText(text)).toBeOnTheScreen();
+  });
 });
 
 describe("16.3 기다리는 동안", () => {
