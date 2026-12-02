@@ -1,0 +1,285 @@
+# App Store Connect 입력 초안: 앱 개인정보와 심사 정보 (PO3-02)
+
+## 문서 관리 (App Store Connect에 옮기지 않는 부분)
+
+- 작성: po, 2026-12-02. 티켓: `docs/tickets-v3.md` PO3-02. 이 문서를 쓰는 사람: F3-11(심사 제출, fe)과 SB3-01 6·7번(심바).
+- 대상 빌드: main `7db2eb2` 기준 코드(계정 묶음 운영 배포 끝, QA3-01 섞임 버그 0건). 앱 이름은 **"집밥"**(`mobile/app.json`의 `name`, 285행), 출시 국가는 한국뿐(262행), 배포는 Unlisted(264행)다.
+- 근거 (모두 2026-12-02에 열어 봄):
+  - 우리가 모으는 것: `docs/privacy-policy.md` 게시 본문 1·2·4·7장(PO3-01), `docs/v3-auth-design.md` 1.2·1.4·1.6·2장·5장·6장·7장, `docs/api-v3.md` 3.2(`/api/me`, 관리자 주소, `ai_usage`), 코드 `mobile/package.json`·`mobile/app.json`·`mobile/eas.json`·`mobile/src/`.
+  - App Store 규칙: Apple "App privacy details on the App Store"(용어 뜻, 수집의 뜻, 연결·추적의 뜻, 제3자 SDK 몫), "App Review information"(심사 메모 4000바이트), "Unlisted app distribution"(심사 메모에 Unlisted 의도를 적음).
+  - Google 로그인 SDK: `@react-native-google-signin/google-signin` 17.0.0이 쓰는 GoogleSignIn iOS **10.1.0**의 privacy manifest(`PrivacyInfo.xcprivacy`, GitHub 태그 10.1.0), Google 문서 "Google Sign-In for iOS: App privacy".
+- **decisions.md 298행까지 반영** (2026-12-02). 297행(부제, 스크린샷 4장, 지원 URL `/privacy`, 처리방침 4장 끝 문장 고침·버전 그대로)과 298행(Google SDK manifest대로, Health 아님, 수동 출시, 카테고리, 저작권)으로 4장 질문 넷이 모두 닫혔다. 다음 갱신은 299행부터 대조한다.
+- **표시 읽는 법**
+  - `[Q1]`·`[Q2]`·`[Q3]`·`[Q4]`: 4장 질문에 달려 있던 줄이다. **모두 결정됐다** (4장). 적힌 값이 결정된 값이고, App Store Connect에 그대로 넣는다.
+  - **미확인**: 조사했지만 확인하지 못한 것. 6장에 누가 확인할지 적었다.
+- 이 표와 처리방침은 짝이다. 처리방침 본문 1장(받는 정보)이나 4장(위탁·국외 이전)을 고치면 이 문서 1장도 고친다. 처리방침 "문서 관리"에도 같은 메모를 남겼다.
+
+---
+
+## 1. 앱 개인정보 (App Privacy)
+
+App Store Connect > 앱 > **앱 개인정보(App Privacy)**에 넣는 값이다. 화면 이름은 영어 화면 기준으로 적고 괄호에 뜻을 붙였다.
+
+### 1.1 개인정보 처리방침 주소 (Privacy Policy URL)
+
+| 칸 | 값 |
+|---|---|
+| Privacy Policy URL | `https://jipbap.vercel.app/privacy` (F3-12 게시본. 앱의 `EXPO_PUBLIC_PRIVACY_URL`과 같은 주소, `mobile/eas.json`) |
+| User Privacy Choices URL (선택 칸) | 비워 둔다. 지우기·AI 동의 거두기는 앱 안 설정에서 되고, 그 밖의 요구는 처리방침 6·9장의 문의 이메일로 받는다 |
+
+### 1.2 첫 질문
+
+- "Do you or your third-party partners collect data from this app?" → **Yes, we collect data from this app**
+- Apple의 "수집"은 "기기 밖으로 보내, 요청을 바로 처리하는 데 필요한 시간보다 오래 우리나 제3자가 볼 수 있게 두는 것"이다. 이 앱은 계정·식단을 서버 DB에 두므로 "수집함"이다.
+
+### 1.3 신고할 데이터 종류와 답
+
+모든 줄의 공통 답: **사용자와 연결됨(Linked to the user) = 예**, **추적(Used for tracking) = 아니요**.
+- 연결: 계정에 붙여 저장한다. 서버 작동 기록처럼 계정 번호가 없는 것도 접속 IP 주소가 들어 있어, Apple 기준("관련 법의 개인정보는 연결된 것으로 본다")에 따라 "예"로 둔다.
+- 추적: 광고 SDK·광고 식별자가 없고, 다른 회사 데이터와 합쳐 광고에 쓰거나 데이터 브로커에 주지 않는다(처리방침 1장 끝, 7장). Google 로그인 SDK의 manifest도 추적 `false`다.
+
+**(가) 우리가 직접 모으는 것** — 모두 넣는다. User ID와 Other Data Types의 Analytics 용도는 (나)에서 더한다.
+
+| App Store Connect 종류 | 이 앱에서 실제로 모으는 것 | 처리방침 | 용도 (Purposes) |
+|---|---|---|---|
+| Contact Info > **Name** (이름) | 신청 때 받는 이름(심바가 알아볼 이름, 1~30자) | 1장 "가입을 신청할 때" | App Functionality |
+| Contact Info > **Email Address** (이메일) | 신청·로그인 이메일. Apple "이메일 가리기"면 Apple 중계 주소 | 1장 "가입을 신청할 때" | App Functionality |
+| Identifiers > **User ID** (사용자 ID) | 계정 번호, Apple·Google 계정 식별 번호(`sub`) | 1장 "가입을 신청할 때" | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
+| User Content > **Other User Content** (기타 사용자 콘텐츠) | 주간 식단과 끼니마다 고른 메뉴, 직접 추가·수정한 레시피와 재료, 끼니 평가, 장보기 체크, 기억해 둔 외식·건너뛰기 일정, 설정(하루 영양 기준, 싫어하는 재료 문장, 알림 시각), 재료별 쿠팡 검색어·저장한 쿠팡 상품 주소, AI에 보낸 문장(붙여 넣은 레시피 글·링크 포함) | 1장 "서비스를 쓸 때", "AI 기능을 쓸 때" | App Functionality, **Product Personalization** (평가가 다음 식단의 추천 빈도를 바꾼다, SPEC 257행 · 처리방침 1장 "평가에 따른 다음 식단 조정") |
+| Usage Data > **Product Interaction** (제품 상호작용) | AI 사용 기록: 호출 시각, 쓴 기능(대화·레시피 초안·일요일 판정), 토큰 수, 대략 금액(`ai_usage`). 승인 화면에 사람별 이번 달 호출 수·금액으로 보인다 | 1장 "AI 기능을 쓸 때" | App Functionality (사용자별 AI 켜기·끄기 관리와 비용 관리) |
+| Location > **Coarse Location** (대략적 위치) | 접속 IP 주소: 로그인 세션 표(`session.ip_address`), 로그인·가입 시도 한도 표(`rate_limit`), 서버 작동 기록. 우리는 IP로 위치를 계산하지 않지만, Apple 안내("IP를 저장하면 쓰임에 따라 대략적 위치·기기 ID·진단 등으로 신고")에 따라 가장 가까운 이 칸에 넣는다 | 1장 "로그인해 있는 동안", "로그인·가입을 시도할 때", "앱을 쓸 때" | App Functionality (로그인 유지, 무차별 대입·자동 가입 막기) |
+| Diagnostics > **Other Diagnostic Data** (기타 진단 데이터) | 서버 작동 기록: 요청 주소, 결과(상태 코드), 시각, 앱·기기 정보(User Agent), 접속 IP. 1시간 보관(Vercel). 식단 내용·비밀번호는 남기지 않는다 | 1장 "앱을 쓸 때 자동으로", 2장 | App Functionality (오류 찾기, 서비스 보호) |
+| Other Data > **Other Data Types** (기타 데이터 유형) | 만 14세 이상 확인 시각, 가입 동의(처리방침 버전·시각), 신청·승인 시각, AI 켜짐 여부, AI 사용 동의 기록(버전·시각·거둔 시각), 로그인 세션의 앱·기기 정보(User Agent), 로그인 수단 정보(비밀번호·임시 비밀번호는 되돌릴 수 없는 해시만, Apple 토큰 취소용 값), 쿠팡 PC 확장 연결 기록(만든 시각·마지막 사용·만료) | 1장 여러 줄, 8장 | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
+
+**(나) Google 로그인 SDK 몫** — `[Q1]` **A로 결정 (298행): 아래 줄을 더한다.**
+
+Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신고한다"고 한다. 앱에 든 GoogleSignIn iOS 10.1.0의 privacy manifest가 신고한 값은 이렇다(모두 연결됨·추적 아님. po가 2026-12-02 GitHub 원문으로 두 번째 확인). 처리방침 본문 4장 끝에도 같은 항목을 적었다(`[Q2]` a).
+
+| manifest의 종류 | manifest의 용도 | 우리 표에서 |
+|---|---|---|
+| Name | App Functionality | 이미 (가)에 있음 |
+| Email Address | App Functionality | 이미 (가)에 있음 |
+| User ID | App Functionality, Analytics | (가)의 User ID에 **Analytics**를 더함 |
+| Coarse Location | App Functionality | 이미 (가)에 있음 |
+| Other Data Types | App Functionality, Analytics | (가)의 Other Data Types에 **Analytics**를 더함 |
+| **Phone Number** | App Functionality | **새 줄**: Contact Info > Phone Number, App Functionality. 우리 서버는 전화번호를 받지 않는다(처리방침 1장 끝). Google 로그인 모듈이 Google 쪽으로 다루는 몫이다(처리방침 4장 끝) |
+| **Device ID** | Analytics | **새 줄**: Identifiers > Device ID, Analytics |
+| **Other Usage Data** | Analytics | **새 줄**: Usage Data > Other Usage Data, Analytics |
+
+- Google의 공개 안내 페이지("Google Sign-In for iOS: App privacy", 갱신일 표시 없음)는 이보다 좁게 "사용자 식별자(동의한 OAuth 허가 기록용)와 IP 주소(사기 방지를 위한 대략적 위치)"만 적는다. 둘은 이미 (가)에 있다. manifest와 안내 페이지가 다르고, SDK가 실제로 무엇을 보내는지는 우리가 확인할 길이 없다(**미확인**).
+
+### 1.4 신고하지 않는 종류와 이유
+
+| 종류 | 신고하지 않는 이유 |
+|---|---|
+| Health & Fitness > Health, Fitness | `[Q3]` **A로 결정 (298행): 넣지 않는다.** 하루 영양 기준·식단·평가는 사용자가 정한 식단 계획이고, 처리방침도 건강 정보(민감정보)가 아닌 쪽으로 가정했다(처리방침 문서 관리 (다)). 위 "Other User Content"로 신고한다. **묶음 나(몸 정보·건강 앱)를 시작하면 반드시 Health로 넣는다** |
+| Contact Info > Physical Address, Other User Contact Info | 받지 않는다 (처리방침 1장 끝). Phone Number도 우리는 받지 않지만 `[Q1]` A라 Google SDK 몫으로 1.3 (나)에서 신고한다 |
+| Financial Info, Purchases | 결제·인앱 구매가 없다. 쿠팡은 앱 밖(쿠팡 앱 또는 Safari)으로 열 뿐이다 (`mobile/src/shopping/shopping-list-board.tsx`의 `Linking.openURL`) |
+| Location > Precise Location | 위치 권한을 쓰지 않는다 (`mobile/app.json`에 위치 모듈·권한 없음) |
+| Sensitive Info | 1.4 첫 줄과 같은 가정 |
+| Contacts, Photos or Videos, Gameplay Content | 쓰지 않는다. 레시피 그림은 앱에 든 그림이다 |
+| Audio Data | 말로 시키기의 음성은 iOS 키보드 받아쓰기다(v2 Q34 A, 201행). 앱은 녹음하지 않고 글자만 받는다. 받아쓰기는 Apple의 기능이라 Apple 몫이다 |
+| Emails or Text Messages | 남에게 보내는 메시지 기능이 없다 |
+| Customer Support | 문의는 앱 밖 이메일로 받는다. 앱이 모으지 않는다 |
+| Browsing History, Search History | 앱이 방문·검색 기록을 남기지 않는다. 재료별 쿠팡 검색어는 사용자가 정해 두는 설정 값이라 "Other User Content"에 넣었다 |
+| Advertising Data | 광고가 없다 |
+| Crash Data, Performance Data | 크래시·성능 수집 SDK가 없다(`mobile/package.json`). App Store Connect가 주는 크래시 보고는 Apple이 모으는 것이라 신고 대상이 아니다(Apple: "Apple이 모으는 데이터는 신고할 책임이 없다") |
+| Environment Scanning, Hands, Head | 해당 없음 |
+| 기기 안에만 있는 것 | 위젯 값(앱 그룹 저장소), 예약한 로컬 알림(서버 푸시 꺼짐, `enableRemoteNotifications: false`), Keychain의 로그인 값은 기기 밖으로 나가지 않으므로 "수집"이 아니다 |
+
+### 1.5 처리방침과 같은 내용인지 대조 (PO3-02 1번)
+
+| 처리방침 1장의 줄 | 이 문서 1.3 |
+|---|---|
+| 가입을 신청할 때 | Name, Email Address, User ID, Other Data Types(만 14세 확인·동의·신청 시각, 로그인 수단 정보) |
+| 운영자가 승인할 때 | Other Data Types(승인 시각, AI 켜짐) |
+| 서비스를 쓸 때 | Other User Content |
+| AI 기능을 쓸 때 | Other User Content(문장), Product Interaction(사용 기록), Other Data Types(AI 동의 기록) |
+| 로그인해 있는 동안 자동으로 | Coarse Location(IP), Other Data Types(세션의 앱·기기 정보) |
+| 로그인·가입을 시도할 때 자동으로 | Coarse Location(IP) |
+| 앱을 쓸 때 자동으로 | Other Diagnostic Data, Coarse Location(IP) |
+| 운영자가 비밀번호를 재설정해 줄 때 | Other Data Types(임시 비밀번호 해시와 만료 시각) |
+| 쿠팡 PC 확장을 연결할 때 | Other Data Types(확장 연결 기록) |
+
+- 빠진 줄이 없다. 처리방침 1장에 없는데 표에만 있는 것은 `[Q1]` A의 Google SDK 몫(Phone Number, Device ID, Other Usage Data, Analytics 용도)뿐이다. 이 몫은 처리방침 **4장 끝 둘째 줄**("앱에는 Google로 로그인하기 위한 Google의 로그인 모듈이 들어 있습니다…")에 적었다(`[Q2]` a, 2026-12-02 고침). 그래서 표와 처리방침이 같은 사실을 말한다.
+
+### 1.6 App Store Connect 화면에서의 확인
+
+- 다 넣으면 App Store Connect가 제품 페이지 미리보기를 보인다. 그 미리보기가 아래와 같은지 F3-11에서 본다.
+  - **Data Used to Track You**: 없음
+  - **Data Linked to You**: Contact Info, Identifiers, User Content, Usage Data, Location, Diagnostics, Other Data
+  - **Data Not Linked to You**: 없음
+- 광고 식별자를 쓰지 않으므로 앱 추적 투명성(ATT) 권한 창은 필요 없다.
+
+---
+
+## 2. 심사 정보 (App Review Information)
+
+App Store Connect > 앱 > 해당 버전 > **App Review Information**에 넣는다.
+
+### 2.1 로그인 정보 (Sign-In Information)
+
+| 칸 | 값 |
+|---|---|
+| Sign-in required | 체크한다 |
+| User name, Password | **심바가 App Store Connect에 직접 넣음** (SB3-01 6번). 이 문서·저장소·심사 메모(Notes)에는 쓰지 않는다 |
+
+- Apple 안내: 데모 계정은 로그인 정보 칸에 넣고, 심사 동안 만료되면 안 된다. 우리 로그인 유지는 마지막 사용부터 90일이고 비밀번호는 만료가 없다. 심사 중에 심사용 계정의 비밀번호를 재설정하거나 계정을 지우지 않는다.
+
+### 2.2 연락처 (Contact Information)
+
+- 이름·전화번호·이메일은 **심바가 App Store Connect에 직접 넣음**. 개인 정보라 이 문서에 쓰지 않는다.
+
+### 2.3 심사 메모 (Notes) — 붙여 넣을 영어판
+
+- 영어로 낸다. 심사자가 읽는 언어이고, 메모 칸은 **4000바이트**까지라 한국어(글자당 3바이트)로는 담기 어렵다. 앱이 한국어뿐이라 단추 이름은 한국어 원문과 영어 뜻을 함께 적었다.
+- 아래 글은 약 3,300바이트로 어림했다(영문 약 2,900자 + 한국어 단추 이름 약 130자). 넣을 때 App Store Connect가 넘친다고 하면 "MAIN FLOW" 3번 줄부터 줄인다.
+- 꺾쇠 안의 메모는 붙여 넣기 전에 지운다.
+
+```
+Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only.
+
+UNLISTED DISTRIBUTION
+This app is intended for Unlisted App distribution. Anyone can apply in the app, but only people approved by the operator can use it. We will submit the Unlisted app distribution request right after submitting this version.
+
+DEMO ACCOUNT
+Please use the demo account in the Sign-In Information fields. It is already approved and has the AI feature turned on.
+- On the first screen, tap "이메일로 로그인" (Sign in with email).
+- If a screen titled "승인됐습니다" (Approved) appears, you can tap "건너뛰기" (Skip).
+- A new account you create yourself (email, Sign in with Apple, or Google) will only see the "승인을 기다리고 있습니다" (Waiting for approval) screen. This is expected: the operator approves each applicant.
+
+MAIN FLOW
+1. 식단 (Plan) tab: if the week is empty, tap "새로 짜기" (Generate) to create a weekly plan from 19 default recipes, then tap "확정" (Confirm) at the top right.
+2. 장보기 (Shopping) tab: the shopping list of the confirmed week. The Coupang button only opens the Coupang app, or the Coupang website in Safari, with a search link or a saved product link. The app does not add items to a cart, place orders, or take payments. There are no in-app purchases.
+3. 레시피 (Recipes) and 설정 (Settings) tabs: edit recipes and preferences.
+
+AI FEATURE (THIRD-PARTY AI)
+The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user taps "동의하고 쓰기" (Agree). With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). The operator turns AI on per user; it is off by default.
+
+ACCOUNT DELETION
+설정 (Settings) > 내 계정 (My account) > 계정 삭제 (Delete account). The user confirms with their password, or signs in again with Apple or Google, and the account and all its data are deleted immediately. For accounts that use Sign in with Apple, the Apple tokens are also revoked. An applicant who is still waiting for approval can delete their account with "신청 취소" (Cancel application) on the waiting screen.
+Please note: a deleted demo account cannot be restored. To try deletion, please create a new account and use "신청 취소", or delete the demo account as your last step.
+
+PRIVACY
+The privacy policy is linked on the first screen, in the application form, and in 설정 > 내 계정. The app shows no ads and does not track users.
+```
+
+〈붙여 넣기 전에 확인〉
+- "the Apple tokens are also revoked" 문장은 **그대로 둔다 (조건 충족, 2026-12-02).** 조건은 "B3-20·F3-13이 운영에서 실제로 됨"이었다. 심바가 실기기에서 Apple로 만든 계정의 신청 취소 뒤 아이폰 "Apple로 로그인" 목록에서 앱이 사라지는 것을 확인했다(tickets-v3 B3-20 3번·F3-13 4번 상태). 계정 삭제·거절 경로는 같은 취소 함수를 쓰는 것을 코드로만 봤다(같은 곳).
+- "It is already approved and has the AI feature turned on"은 SB3-01 6번을 마친 뒤에 맞는 문장이다.
+- 단추 이름은 `7db2eb2`의 앱 문구(`mobile/src/auth/auth-messages.ts`, `mobile/src/ai/ai-messages.ts`, `mobile/src/auth/login-screen.tsx`, `mobile/src/auth/onboarding-screen.tsx`, `mobile/src/auth/pending-screen.tsx`, `mobile/src/plan/empty-week.tsx`, `mobile/src/navigation/app-tabs.tsx`, `mobile/src/settings/account-screen.tsx`, `mobile/src/settings/account-row.tsx`)를 옮겼다. 제출 빌드에서 문구가 바뀌면 이 글도 고친다.
+
+### 2.4 심사 메모 한국어 대조본 (붙여 넣지 않음, 심바가 뜻을 확인하는 용)
+
+> 집밥은 한국 사람을 위한 초대제 주간 식단 앱입니다. 앱은 한국어로만 되어 있습니다.
+>
+> **Unlisted 배포**: 이 앱은 Unlisted 배포를 위한 앱입니다. 누구나 앱에서 신청할 수 있지만, 운영자가 승인한 사람만 씁니다. 이 버전을 제출한 직후 Unlisted 배포 요청을 내겠습니다.
+>
+> **데모 계정**: 로그인 정보 칸의 데모 계정을 써 주세요. 이미 승인됐고 AI 기능이 켜져 있습니다. 첫 화면에서 "이메일로 로그인"을 누릅니다. "승인됐습니다" 화면이 나오면 "건너뛰기"를 눌러도 됩니다. 직접 새로 만든 계정(이메일, Apple, Google)은 "승인을 기다리고 있습니다" 화면만 봅니다. 운영자가 신청자를 하나씩 승인하는 앱이라 의도한 동작입니다.
+>
+> **주요 흐름**: ① 식단 탭에서 주가 비어 있으면 "새로 짜기"로 기본 레시피 19개에서 일주일 식단을 만들고, 오른쪽 위 "확정"을 누릅니다. ② 장보기 탭은 확정한 주의 장보기 목록입니다. 쿠팡 단추는 검색 주소나 저장한 상품 주소로 쿠팡 앱(없으면 Safari의 쿠팡 사이트)을 열 뿐입니다. 장바구니 담기, 주문, 결제를 하지 않습니다. 인앱 구매가 없습니다. ③ 레시피·설정 탭에서 레시피와 설정을 고칩니다.
+>
+> **AI 기능(제3자 AI)**: 탭 바 위의 "말로 시키기" 막대는 Anthropic(미국)의 API를 쓰는 AI 도우미입니다. AI 기능을 처음 쓸 때 "AI 사용 동의" 시트가 무엇이, 어디로, 언제 가는지 보여 줍니다. "동의하고 쓰기"를 누르기 전에는 AI로 아무것도 보내지 않습니다. "동의하지 않음"을 골라도 다른 기능은 모두 됩니다. 동의는 설정 > AI > "동의 거두기"에서 거둡니다. AI는 운영자가 사용자마다 켜며, 기본은 꺼져 있습니다.
+>
+> **계정 삭제**: 설정 > 내 계정 > 계정 삭제. 비밀번호를 넣거나 Apple·Google로 다시 로그인해 확인하면 계정과 모든 데이터가 바로 지워집니다. Apple로 로그인한 계정은 Apple 토큰도 취소합니다. 승인을 기다리는 신청자는 대기 화면의 "신청 취소"로 계정을 지웁니다. 지운 데모 계정은 되살릴 수 없습니다. 삭제를 시험하려면 새 계정을 만들어 "신청 취소"를 쓰거나, 데모 계정 삭제를 맨 마지막에 해 주세요.
+>
+> **개인정보**: 처리방침은 첫 화면, 신청서, 설정 > 내 계정에 링크가 있습니다. 광고가 없고 사용자를 추적하지 않습니다.
+
+PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO ACCOUNT 3번째 줄), 심사용 계정은 승인·AI 켜짐(DEMO ACCOUNT 첫 줄), AI 동의 화면이 처음 한 번(AI FEATURE), 계정 삭제 위치(ACCOUNT DELETION), 쿠팡은 앱·사이트를 여는 것뿐(MAIN FLOW 2), Unlisted 신청(UNLISTED DISTRIBUTION). 쿠팡 자동 담기(PC 확장, 심바만, 265행 ④)는 iOS 앱에 없으므로 메모에 적지 않았다. 앱 안에서 심사자가 닿는 길이 없다.
+
+### 2.5 심사용 계정을 만들 때 (SB3-01 6번에 더하는 안내)
+
+심사 메모가 맞으려면 심사용 계정이 제출 때 이 상태여야 한다.
+
+| 항목 | 상태 | 이유 |
+|---|---|---|
+| 신청 수단 | 이메일 + 비밀번호 (심바가 관리하는 이메일) | 심사자는 Apple·Google 계정으로 남의 계정에 들어갈 수 없다. 로그인 정보 칸은 아이디·비밀번호다 |
+| 승인 | 승인됨 | 메모의 DEMO ACCOUNT |
+| AI | 켜짐 | 팀 기본값(v3-plan 8장) |
+| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다 |
+| 온보딩 | 마쳐도 되고 두어도 된다 | 메모가 두 경우를 모두 적는다 |
+| 식단 | 비어 있어도 된다 | 메모가 "새로 짜기"부터 적는다. D3-05 스크린샷은 이 계정이 아니라 개발 환경의 시험 계정으로 찍는다(D3-05 1번, design-v3 44.4.1). 그 시험 계정의 상태(승인됨, AI 켜짐, 관리자 아님)를 이 표와 같게 맞춘다 |
+| 이 계정의 실제 개인 정보 | 넣지 않는다 | 승인 화면에 보일 이름은 "App Review" 같은 이름으로 둔다(D3-05 1번의 "실제 사람의 개인 정보가 보이지 않는다"와 같은 취지) |
+
+---
+
+## 3. 제출 때 함께 맞출 것 (다른 티켓 몫, 참고)
+
+PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 둔다.
+
+| 항목 | 담당 | 메모 |
+|---|---|---|
+| 버전 출시 방식 (Version Release) | F3-11, 심바 | `[Q4]` **A로 결정 (298행): 수동 출시(Manually release this version).** Unlisted 요청이 받아들여지기 전에 심사가 통과하면, 자동 출시는 앱을 일반 목록에 공개한다. 심바가 Unlisted 승인을 본 뒤 출시를 누른다 |
+| Unlisted 요청 양식 | SB3-01 7번 | Apple 안내: 요청은 "App Review에 제출한 뒤" 낸다(승인을 기다릴 필요는 없다). 심사 메모에 Unlisted 의도를 적어야 한다 → 2.3에 넣었다 |
+| 나이 등급 | F3-11 | 만 14세 이상 결정(262행)과 어긋나지 않게. 문항 답은 이 문서에서 정하지 않았다 |
+| 앱 설명·부제·스크린샷 | D3-05 | 앱 이름 "집밥". 부제 **"한 주 식단과 장보기를 한 번에"** (297행, design-v3 44.5.2 가). 스크린샷은 말로 시키기를 뺀 **4장**(297행), 중간(1206 × 2622)·큰(1320 × 2868) 화면 **두 벌**(298행). 설명·프로모션 문구·키워드는 design-v3 44.5 |
+| 카테고리 | F3-11 | 주 **음식 및 음료**, 보조 **라이프스타일** (298행, design-v3 44.7 Q5 가) |
+| 저작권 (Copyright) | F3-11 | **`2026 집밥`** (298행, design-v3 44.7 Q6 가). 개인 개발자 계정이라 판매자 이름(실명)은 제품 페이지에 따로 보인다(design-v3 44.9) |
+| App Store 이름이 저장되지 않을 때 | F3-11 → 리더십 | "집밥" 저장이 막히면 그때 멈추고 후보를 들고 묻는다 (298행, design-v3 44.7 Q7 가) |
+| 수출 규정(암호화) | F3-11 | `mobile/app.json`에 `ITSAppUsesNonExemptEncryption: false`가 이미 있다 |
+| 지원 URL (Support URL) | F3-11 | **`https://jipbap.vercel.app/privacy`** (297행, design-v3 44.7 Q4 가). 처리방침 주소와 같다. Apple 조건 "연락처가 있는 페이지"는 처리방침 9장의 문의 이메일로 채운다. 처리방침 게시(F3-12)가 먼저다 |
+
+---
+
+## 4. 리더십 결정 — 모두 결정됨 (2026-12-02, decisions.md 297·298행)
+
+| # | 결정 | 반영한 곳 |
+|---|---|---|
+| Q1 | **A** (po 추천대로). Google 로그인 SDK 몫을 privacy manifest대로 넓게 신고한다 | 1.3 (가) User ID·Other Data Types의 Analytics, 1.3 (나), 1.4 |
+| Q2 | **a** (po 추천대로). 처리방침 4장 끝을 고쳐 Google 로그인 모듈이 모을 수 있는 정보를 설명한다. 문구 버전은 `2026-12-01` 그대로(심바 결정, 이번 한 번 예외) | `docs/privacy-policy.md` 본문 4장 끝 둘째 줄, 그 문서 "문서 관리"의 문구 버전 예외, 1.5 |
+| Q3 | **A** (po 추천대로). 식단·평가·하루 영양 기준은 Health가 아니라 Other User Content | 1.4 첫 줄 |
+| Q4 | **A** (po 추천대로). 수동 출시 | 3장 |
+
+같은 결정 묶음에서 3장 몫(D3-05·F3-11)도 정해졌다: 지원 URL `/privacy`, 부제, 스크린샷 4장 두 벌, 카테고리, 저작권, 이름이 막힐 때 멈추고 질문. 모두 3장 표에 넣었다.
+
+<details>
+<summary>물을 때의 선택지와 po 추천 (기록)</summary>
+
+| # | 질문 | 선택지 | po 추천과 이유 | 걸리는 곳 |
+|---|---|---|---|---|
+| Q1 | Google 로그인 SDK 몫을 앱 개인정보에 어디까지 넣나 | A) SDK의 privacy manifest대로 넣는다: Phone Number·Device ID·Other Usage Data 줄을 더하고, User ID·Other Data Types에 Analytics 용도를 더한다 / B) Google 공개 안내 페이지대로: 사용자 ID·IP(대략적 위치)만. 이미 (가)에 있어 표가 바뀌지 않는다 | **A**. manifest는 우리 빌드에 실제로 들어가는 Google의 공식 신고이고, Xcode가 만드는 개인정보 보고서에도 이 값이 나온다. Apple은 SDK 몫도 개발자 책임이라고 한다. 더 넓게 신고해서 생기는 손해는 제품 페이지에 줄이 늘어나는 것뿐이고(Unlisted라 보는 사람도 적다), 좁게 신고했다가 다르면 지침 위반이 된다. B는 표가 깔끔하지만 manifest와 다르게 남는다 | 1.3 (나) |
+| Q2 | Q1이 A일 때 처리방침 4장 끝 문장("서비스가 Apple·Google에 내 서비스 이용 정보를 보내지는 않습니다")을 어떻게 하나 | a) 문장을 고친다(예: "Google로 로그인을 고르면, 로그인하는 동안 Google의 로그인 모듈이 Google의 방침에 따라 계정 식별 번호, 접속 IP 주소, 기기·사용 정보를 Google에 보낼 수 있습니다. 서비스의 식단·레시피 등 이용 정보는 보내지 않습니다"). 문구 버전은 그대로 둔다 / b) a처럼 고치고 버전을 올린다(설계 7.1 세 단계: 서버가 두 버전 받기 → 새 버전을 담은 제출 빌드 → 옛 버전 빼기) / c) 고치지 않는다 | **a**. 지금 문장은 "서비스가" 보내지 않는다는 뜻이라 틀렸다고 단정할 수는 없지만, SDK가 기기·사용 정보를 Google로 보낸다면 읽는 사람이 오해할 수 있다. 버전 규칙("누가 이미 동의한 뒤 본문이 바뀌면 올린다")대로면 b인데, 운영에서 승인된 사람은 심바뿐이고(295행) 바뀌는 것이 우리 처리가 아니라 Google 몫의 설명이라 a를 추천한다. 다만 신청자·신청서 전 계정 중 이미 이 버전에 동의한 사람이 있는지는 **미확인**(be가 상태별 계정 수로 확인할 수 있다). b는 처리방침 10장 "바뀐 방침에 다시 동의를 받습니다"를 지키는 길이지만, 이미 승인된 사람에게 다시 동의를 받는 화면이 앱에 있는지 **미확인**이라 일이 더 커질 수 있다. c는 표와 처리방침이 어긋난 채 남는다 | `docs/privacy-policy.md` 4장, F3-12 게시본 |
+| Q3 | 식단·평가·하루 영양 기준을 Health로 신고하나 | A) 신고하지 않고 Other User Content로 둔다. 묶음 나(몸 정보)를 시작할 때 Health를 넣는다 / B) 지금 Health로도 신고한다 | **A**. 처리방침이 식단·평가를 건강 정보가 아닌 쪽으로 가정했고(문서 관리 (다), 심바 결정 272행), App Store 표만 Health로 두면 두 문서가 다른 말을 한다. Apple의 Health 정의는 "건강·의료 데이터"이고, 우리 값은 사용자가 정한 식단 계획과 영양 목표다. B는 더 안전해 보이지만 처리방침 (다) 가정을 뒤집는 것과 같아, 하려면 처리방침도 함께 고쳐야 한다 | 1.4 첫 줄 |
+| Q4 | 버전 출시 방식 | A) 수동 출시 / B) 자동 출시 | **A**. Unlisted 요청은 심사 제출 뒤에 내고 처리 시점을 우리가 정할 수 없다. 자동 출시면 심사가 먼저 통과했을 때 앱이 일반 목록에 나온다. 그러면 "지인용 앱" 거절 위험(정책 2-1)을 스스로 키운다. 수동이면 Unlisted 승인을 본 뒤 심바가 출시를 누른다 | 3장, F3-11, SB3-01 7번 |
+
+</details>
+
+---
+
+## 5. 처리방침 본문에서 확인한 것
+
+- 처음 초안(2026-12-02 오전)에서는 게시 본문을 고치지 않고 "문서 관리"에 "이 문서와 짝" 메모만 더했다.
+- **`[Q2]` a 결정 뒤 본문 4장 끝을 고쳤다 (2026-12-02):**
+  - 첫째 줄의 "서비스가 Apple·Google에 내 서비스 이용 정보를 보내지는 않습니다"를 "서비스는 식단·레시피 같은 내 서비스 이용 정보를 Apple·Google에 보내지 않습니다"로 좁혔다.
+  - 둘째 줄을 새로 더했다: Google 로그인 모듈이 이름, 이메일 주소, 전화번호, 계정 식별 번호, 기기 식별자, 대략적인 위치(접속 IP 주소), 사용 정보 같은 정보를 모을 수 있고, 로그인 기능과 분석에 쓰며 추적에는 쓰지 않는다고 Google이 밝힌 것. Google 로그인으로 서비스가 받는 것은 이름·이메일·계정 식별 번호뿐이라는 것.
+  - 문구 버전은 올리지 않았다(심바 결정 297행, 처리방침 "문서 관리"에 예외로 적음).
+- 운영 `/privacy` 페이지는 이 문서를 **빌드 때 읽어 그린다**(`app/privacy/page.tsx` → `data/privacy-policy.ts`가 `docs/privacy-policy.md`를 `readFileSync`, README 5-8). 따로 옮겨 적은 사본이 없어 페이지 코드는 고칠 것이 없다. 고친 문서가 main에 push되어 배포되면 페이지가 바뀐다. 새 줄은 `domain/simple-markdown.ts`가 다루는 `- ` 목록 문법만 쓴다(링크·들여쓴 목록 없음).
+- 처리방침과 이 표가 같은 사실을 가리키는지 코드로 다시 본 것:
+  - 광고·분석·크래시 SDK 없음: `mobile/package.json` 의존성 32개를 하나씩 봤다. 분석·광고·크래시 수집 패키지는 없다. 데이터를 Google로 보낼 수 있는 것은 `@react-native-google-signin/google-signin`(→ GoogleSignIn iOS 10.1.0)뿐이다.
+  - 서버 푸시 없음: `mobile/app.json`의 `expo-notifications`가 `enableRemoteNotifications: false`다. 푸시 토큰을 받는 코드(`getExpoPushTokenAsync`, `getDevicePushTokenAsync`)가 `mobile/src`에 없다.
+  - 녹음 없음: `mobile/src`에 마이크·음성 인식 코드가 없다.
+  - 클립보드: 문의 이메일·임시 비밀번호를 **복사**만 한다. 읽는 코드(`getStringAsync`)가 없다.
+
+---
+
+## 6. 미확인 (확인 맡김)
+
+| 항목 | 누가 | 어떻게 |
+|---|---|---|
+| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
+| GoogleSignIn SDK가 실제로 Google에 보내는 것 | 확인 길 없음 | manifest는 "모을 수 있다"는 신고다. 실행 중 동작은 보지 않았다 (`[Q1]`의 전제) |
+| Better Auth가 `account` 표에 Apple·Google의 ID 토큰 자체를 저장하는지 | be | 저장해도 안의 값은 이름·이메일·계정 번호라 1.3 종류는 바뀌지 않는다. 처리방침 1장 "로그인 수단 정보"의 범위 확인용 |
+| 운영에서 문구 버전 `2026-12-01`에 동의한 계정이 심바 말고 있는지 (신청자 포함) | be | **닫음 (2026-12-02)**: 심바가 "동의자가 심바뿐"을 전제로 버전을 올리지 않기로 정했다(297행). po가 운영 DB로 확인한 값은 아니다. 신청자가 있었는지 궁금하면 be가 `wake-db`의 상태별 계정 수 로그로 볼 수 있다 |
+| 이미 승인된 사용자에게 바뀐 처리방침을 다시 동의받는 화면이 앱에 있는지 | fe | **닫음**: `[Q2]` b를 고르지 않아 이번에는 필요 없다. 다음에 버전을 올릴 때 다시 본다 |
+| 운영 안내 페이지(`/`)에 문의 길이 있어 지원 URL로 쓸 수 있는지 | fe | **닫음**: 지원 URL은 `/privacy`로 정해졌다(297행) |
+| 심사 메모의 실제 바이트 수 | F3-11 (fe) | po는 어림만 했다(약 3,300바이트). App Store Connect가 넘친다고 하면 2.3 안내대로 줄인다 |
+
+## 7. 출처 (모두 2026-12-02 확인)
+
+- Apple, App privacy details on the App Store: https://developer.apple.com/app-store/app-privacy-details/ (수집·연결·추적의 뜻, 데이터 종류와 용도, 제3자 SDK, IP 주소, Apple이 모으는 데이터). 페이지에 개정일 표시 없음.
+- Apple, App Store Connect Help — App Review information: https://developer.apple.com/help/app-store-connect/reference/app-review-information (Notes 4000바이트, 데모 계정은 로그인 정보 칸, 만료되면 안 됨).
+- Apple, Unlisted app distribution: https://developer.apple.com/support/unlisted-app-distribution/ (요청 시점, 심사 메모에 Unlisted 의도를 적을 것). 개정일 표시 없음.
+- Apple, Third-party SDK requirements: https://developer.apple.com/support/third-party-SDK-requirements (Xcode가 SDK manifest를 보고서 하나로 묶음). 검색 요약으로 확인했고 본문은 열지 않았다.
+- GoogleSignIn-iOS 10.1.0 `PrivacyInfo.xcprivacy`: https://github.com/google/GoogleSignIn-iOS/blob/10.1.0/GoogleSignIn/Sources/Resources/PrivacyInfo.xcprivacy . 버전은 `node_modules/.pnpm/@react-native-google-signin+google-signin@17.0.0…/package.json`의 `GoogleSignInPodVersion: "10.1.0"`.
+- Google, Google Sign-In for iOS — App privacy: https://developers.google.com/identity/sign-in/ios/app-privacy . 갱신일 표시 없음.
+- 앞선 조사: `docs/v3-research-policy.md` 2장(5.1.1, 5.1.2(i), 2.1) · 2-1장(Unlisted), 2026-12-01.

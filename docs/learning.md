@@ -63,6 +63,18 @@
 
 **이 프로젝트에서 쓴 곳.** `docs/tickets.md` 머리말(구현 방법과 디자인 방식을 쓰지 않는다는 규칙. 기술 이름은 컨펌된 스택에 직접 걸린 조건에만 쓴다), 결정 전까지 붙여 두는 `[Nn 추천안]` 표시(결정되면 `(N1)` 같은 근거 표시로 바꾼다), 추적표, 그리고 "하지 않는 것"을 티켓으로 못 박은 조건들(B-16 8번 쿠팡 API 호출 없음, B-18 8번 레시피 삭제 없음).
 
+### 4. App Store 개인정보 표시는 "SDK의 privacy manifest"부터 읽는다 (PO3-02, 2026-12-02)
+
+**무엇인가.** App Store 제품 페이지의 "앱 개인정보"(흔히 영양 성분표, privacy nutrition label이라 부른다)는 앱이 모으는 데이터를 종류마다 "사용자와 연결되는가", "추적에 쓰는가", "무슨 용도인가"로 답한 표다. Apple은 이 표에 **우리 서버가 모으는 것뿐 아니라 앱에 넣은 다른 회사 SDK가 모으는 것까지** 넣으라고 한다. 2024년 5월부터 자주 쓰이는 SDK는 자기가 무엇을 모으는지 적은 파일(`PrivacyInfo.xcprivacy`, privacy manifest)을 함께 담아 배포해야 하고, Xcode는 빌드 묶음(archive)에서 이 파일들을 모아 "개인정보 보고서" 한 장으로 만들어 준다.
+
+**왜 요즘 이렇게 하나.** 예전에는 개발자가 기억과 문서로 표를 채웠고, 넣은 SDK가 몰래 모으는 것은 빠지기 쉬웠다. 지금은 SDK가 스스로 신고한 값이 빌드 안에 들어 있으니, 그것을 1차 자료로 삼고 우리 서버 몫을 더하는 순서가 정확하다. 프론트엔드 비유로는 "번들 분석기로 실제 번들에 무엇이 들었는지 보고 나서 용량 예산을 쓰는 것"과 같다.
+
+**예전 방식과의 차이.** 예전: 처리방침을 보고 표를 채운다. 지금: ① 빌드에 든 SDK의 manifest(또는 Xcode 보고서) → ② 우리 서버가 저장하는 것(DB 표, 서버 기록) → ③ 처리방침과 줄마다 대조. SDK 회사의 웹 안내와 manifest가 다를 수 있으니 둘 다 보고, 다르면 결정으로 올린다.
+
+**이 프로젝트에서 쓴 곳.** `docs/app-store-connect.md` 1장. Google 로그인 SDK(GoogleSignIn iOS 10.1.0)의 manifest가 Google 웹 안내보다 넓게 신고하고 있어(전화번호·기기 ID·사용 데이터, 분석 용도), 그 범위를 리더십 결정 Q1로 올렸다. 처리방침 1장의 줄마다 어느 App Store 종류로 가는지 대조표(1.5)를 두었다. 결정은 manifest대로 넓게였고(decisions 298행), 표에 넓게 신고한 만큼 처리방침 4장 끝에도 Google 로그인 모듈이 모을 수 있는 정보를 적어 두 문서가 같은 말을 하게 했다.
+
+**이 프로젝트에 맞춘 점.** Xcode 보고서는 빌드 묶음이 있어야 만들 수 있는데, 우리 빌드는 EAS(클라우드)가 만든다. 그래서 po는 GoogleSignIn manifest만 GitHub 원문으로 읽었고, 전체 보고서는 fe 확인으로 남겼다(그 문서 6장).
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
@@ -77,6 +89,10 @@
 - Cucumber, Gherkin Reference (Given/When/Then의 뜻, Rule 키워드는 Gherkin 6부터). 페이지 날짜는 확인하지 못했다. https://cucumber.io/docs/gherkin/reference/
 - GitHub Spec Kit 저장소와 방법론 문서 `spec-driven.md`. 2026-11-28에 읽었다. 최신 릴리스 버전과 날짜는 확인하지 못했다. https://github.com/github/spec-kit , https://github.com/github/spec-kit/blob/main/spec-driven.md
 - Kiro 문서, Specs와 Feature Specs (requirements / design / tasks 세 파일, EARS 표기). 페이지 갱신일 2026-11-15. https://kiro.dev/docs/specs/ , https://kiro.dev/docs/specs/feature-specs/
+- Apple, App privacy details on the App Store (2026-12-02 확인, 개정일 표시 없음). https://developer.apple.com/app-store/app-privacy-details/
+- Apple, Third-party SDK requirements (privacy manifest와 Xcode 보고서). 검색 요약으로 확인했고 본문은 열지 않았다. https://developer.apple.com/support/third-party-SDK-requirements
+- Apple WWDC23 "Get started with privacy manifests" (Xcode Organizer의 Generate Privacy Report). 검색 요약으로만 확인했고 영상은 보지 않았다. https://developer.apple.com/videos/play/wwdc2023/10060/
+- GoogleSignIn-iOS 10.1.0 PrivacyInfo.xcprivacy. https://github.com/google/GoogleSignIn-iOS/blob/10.1.0/GoogleSignIn/Sources/Resources/PrivacyInfo.xcprivacy
 - 더 읽을 것 (검색 요약만 보았고 본문은 읽지 않았다): 명세 주도 개발을 정리한 2026년 초 기술 보고서 https://arxiv.org/pdf/2602.00180 , 시나리오 형식과 규칙 형식을 언제 쓰는지 비교한 글 https://www.testmuai.com/blog/acceptance-criteria-examples/
 
 ## designer
