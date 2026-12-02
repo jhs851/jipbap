@@ -7,7 +7,7 @@ import "server-only";
  * v3 B3-09: 식단(weekly_plans)과 레시피(recipes)는 주인(user_id)으로 거른다. 칸(plan_items)은 식단을 거쳐 거른다.
  * planId를 받는 함수는 넘긴 쪽이 그 사용자의 loadSavedWeek로 얻은 값만 넘긴다.
  */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { planItems, recipes, weeklyPlans } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
@@ -100,6 +100,8 @@ export async function loadSavedWeek(
       slot: planItems.slot,
       kind: planItems.kind,
       recipeId: planItems.recipeId,
+      leftoverOfDate: planItems.leftoverOfDate,
+      leftoverOfSlot: planItems.leftoverOfSlot,
     })
     .from(planItems)
     .where(eq(planItems.planId, row.id));
@@ -112,7 +114,18 @@ export async function loadSavedWeek(
       if (item.recipeId === null) {
         throw new Error(`레시피 칸에 레시피가 없다: ${item.date} ${item.slot}`);
       }
-      return { ...ref, kind: "recipe", recipeId: item.recipeId };
+      // 남은 끼니 칸(B3-26)만 leftoverOf를 가진다. 보통 칸에는 항목을 두지 않는다
+      return item.leftoverOfDate === null || item.leftoverOfSlot === null
+        ? { ...ref, kind: "recipe", recipeId: item.recipeId }
+        : {
+            ...ref,
+            kind: "recipe",
+            recipeId: item.recipeId,
+            leftoverOf: {
+              date: item.leftoverOfDate,
+              slot: item.leftoverOfSlot,
+            },
+          };
     })
     .sort(
       (a, b) => a.date.localeCompare(b.date) || slotOrder(a) - slotOrder(b),
@@ -314,20 +327,54 @@ export async function replaceWeekItems(
       slot: item.slot,
       kind: item.kind,
       recipeId: item.recipeId,
+      ...leftoverColumnsOf(validLeftoverOf(plan, item)),
     })),
   );
 }
 
-/** 칸 하나를 그 레시피로 바꾼다. planId는 그 사용자의 식단이다. */
+/**
+ * 칸의 남은 끼니 표시가 그 식단에서 아직 맞는가 (B3-26). 처음 끼니 칸이 같은 레시피 칸으로 남아 있을 때만 남긴다.
+ * 새로 짜기(그대로 둘 날만 넘어온다)처럼 처음 끼니가 바뀐 식단을 통째로 저장할 때, 남은 끼니 칸은 보통 칸이 된다.
+ */
+function validLeftoverOf(plan: WeekPlan, item: PlanItem): MealRef | null {
+  if (item.kind !== "recipe" || !item.leftoverOf) return null;
+  const source = item.leftoverOf;
+  const first = plan.items.find(
+    (other) => other.date === source.date && other.slot === source.slot,
+  );
+  return first?.kind === "recipe" &&
+    first.recipeId === item.recipeId &&
+    !first.leftoverOf
+    ? source
+    : null;
+}
+
+function leftoverColumnsOf(source: MealRef | null) {
+  return {
+    leftoverOfDate: source?.date ?? null,
+    leftoverOfSlot:
+      source === null || source.slot === "snack" ? null : source.slot,
+  };
+}
+
+/**
+ * 칸 하나를 그 레시피로 바꾼다. planId는 그 사용자의 식단이다. 남은 끼니 표시는 지운다 (보통 칸이 된다, B3-26 7번).
+ * leftoverOf를 주면 그 칸을 그 처음 끼니의 남은 끼니 칸으로 만든다 (B3-26, data/leftover.ts만 준다).
+ */
 export async function setMealRecipe(
   tx: Database,
   userId: UserId,
   planId: number,
   target: MealRef,
   recipeId: number,
+  leftoverOf: MealRef | null = null,
 ): Promise<void> {
   await assertOwnRecipes(tx, userId, [recipeId]);
-  await updateMeal(tx, planId, target, { kind: "recipe", recipeId });
+  await updateMeal(tx, planId, target, {
+    kind: "recipe",
+    recipeId,
+    ...leftoverColumnsOf(leftoverOf),
+  });
 }
 
 /** 칸 하나를 외식 또는 스킵으로 바꾼다. */
@@ -337,14 +384,19 @@ export async function setMealOut(
   target: MealRef,
   kind: "eat_out" | "skip",
 ): Promise<void> {
-  await updateMeal(tx, planId, target, { kind, recipeId: null });
+  await updateMeal(tx, planId, target, {
+    kind,
+    recipeId: null,
+    ...leftoverColumnsOf(null),
+  });
 }
 
 async function updateMeal(
   tx: Database,
   planId: number,
   target: MealRef,
-  values: Pick<PlanItem, "kind" | "recipeId">,
+  values: Pick<PlanItem, "kind" | "recipeId"> &
+    ReturnType<typeof leftoverColumnsOf>,
 ): Promise<void> {
   const updated = await tx
     .update(planItems)
@@ -371,4 +423,97 @@ export async function setWeekStatus(
     .update(weeklyPlans)
     .set({ status })
     .where(eq(weeklyPlans.id, planId));
+}
+
+const sameLeftover = (a: PlanItem, b: PlanItem) => {
+  const left = a.kind === "recipe" ? (a.leftoverOf ?? null) : null;
+  const right = b.kind === "recipe" ? (b.leftoverOf ?? null) : null;
+  return left?.date === right?.date && left?.slot === right?.slot;
+};
+
+/**
+ * 메모리에서 바꾼 식단(after)과 저장된 식단(before)의 다른 칸만 저장한다 (B3-26: 남은 끼니 넣기·옮기기와 그때의 다시 채우기).
+ * 레시피 칸과 외식·스킵 칸만 바꾼다. 치팅 칸이 달라지면 넘긴 쪽의 실수라 던진다.
+ */
+export async function writeChangedItems(
+  tx: Database,
+  userId: UserId,
+  planId: number,
+  before: WeekPlan,
+  after: WeekPlan,
+): Promise<void> {
+  for (const item of after.items) {
+    const old = before.items.find(
+      (other) => other.date === item.date && other.slot === item.slot,
+    );
+    if (
+      old !== undefined &&
+      old.kind === item.kind &&
+      old.recipeId === item.recipeId &&
+      sameLeftover(old, item)
+    ) {
+      continue;
+    }
+    if (item.kind === "recipe") {
+      await setMealRecipe(
+        tx,
+        userId,
+        planId,
+        item,
+        item.recipeId,
+        item.leftoverOf ?? null,
+      );
+    } else if (item.kind === "eat_out" || item.kind === "skip") {
+      await setMealOut(tx, planId, item, item.kind);
+    } else {
+      throw new Error(`치팅 칸은 바꾸지 않는다: ${item.date} ${item.slot}`);
+    }
+  }
+}
+
+/**
+ * 그 레시피를 가리키는 그 사용자의 남은 끼니 칸을 모두 보통 칸으로 만든다 (B3-25 5번: 두 끼 표시를 끄면 남은 끼니 칸은 보통 칸이 되어
+ * 재료가 장보기에 더해진다, 팀 기본값). 바꾼 칸 수를 돌려준다.
+ */
+export async function clearLeftoversOfRecipe(
+  tx: Database,
+  userId: UserId,
+  recipeId: number,
+): Promise<number> {
+  const plans = tx
+    .select({ id: weeklyPlans.id })
+    .from(weeklyPlans)
+    .where(eq(weeklyPlans.userId, userId));
+  const updated = await tx
+    .update(planItems)
+    .set({ leftoverOfDate: null, leftoverOfSlot: null })
+    .where(
+      and(
+        eq(planItems.recipeId, recipeId),
+        isNotNull(planItems.leftoverOfDate),
+        inArray(planItems.planId, plans),
+      ),
+    )
+    .returning({ id: planItems.id });
+  return updated.length;
+}
+
+/** 그 레시피를 가리키는 그 사용자의 남은 끼니 칸 수 (B3-26, 레시피 한 개 읽기). */
+export async function countLeftoversOfRecipe(
+  tx: Database,
+  userId: UserId,
+  recipeId: number,
+): Promise<number> {
+  const rows = await tx
+    .select({ id: planItems.id })
+    .from(planItems)
+    .innerJoin(weeklyPlans, eq(weeklyPlans.id, planItems.planId))
+    .where(
+      and(
+        eq(weeklyPlans.userId, userId),
+        eq(planItems.recipeId, recipeId),
+        isNotNull(planItems.leftoverOfDate),
+      ),
+    );
+  return rows.length;
 }

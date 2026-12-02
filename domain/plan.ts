@@ -28,7 +28,15 @@ export type MealRef = {
 /** 칸 하나에 든 것. 레시피일 때만 recipeId가 있다 (DB의 plan_items와 같은 규칙). */
 export type PlanItem = MealRef &
   (
-    | { kind: "recipe"; recipeId: number }
+    | {
+        kind: "recipe";
+        recipeId: number;
+        /**
+         * 남은 끼니 칸이면 그 처음 끼니 (v3 B3-26, domain/leftover.ts). 같은 주의 칸이고 recipeId는 처음 끼니와 같다.
+         * 장보기에 재료를 더하지 않는다. 없으면(생략·null) 보통 칸이다.
+         */
+        leftoverOf?: MealRef | null;
+      }
     | { kind: Exclude<PlanItemKind, "recipe">; recipeId: null }
   );
 

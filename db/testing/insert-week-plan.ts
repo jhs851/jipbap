@@ -11,7 +11,7 @@ import { DAY_SLOTS, type PlanStatus } from "../../domain/plan.ts";
 import { type RecipeMeal, servesSlot } from "../../domain/recipe.ts";
 import { WEEKDAYS, type Weekday } from "../../domain/settings.ts";
 import type { Database } from "../database.ts";
-import { planItems, recipes, weeklyPlans } from "../schema.ts";
+import { recipes, weeklyPlans } from "../schema.ts";
 
 /** 칸 하나: 메뉴 이름, 또는 "cheat" / "eat_out" / "skip". */
 export type MealSpec = string;
@@ -70,26 +70,31 @@ export async function insertWeekPlan(
       .returning({ id: weeklyPlans.id });
     if (plan === undefined) throw new Error("식단을 넣지 못했다");
 
-    await tx.insert(planItems).values(
-      WEEKDAYS.flatMap((weekday, dayIndex) =>
-        DAY_SLOTS.map((slot, slotIndex) => {
-          const meal = spec.days[weekday][slotIndex];
-          const base = { planId: plan.id, date: dates[dayIndex], slot };
-          if (isNonRecipeKind(meal)) {
-            return { ...base, kind: meal, recipeId: null };
-          }
-          // 같은 이름이 점심만과 저녁만에 따로 있어서 그 칸에 쓸 수 있는 레시피에서 찾는다 (B3-23).
-          const recipe = pool.find(
-            (candidate) =>
-              servesSlot(candidate.meal, slot) && candidate.name === meal,
-          );
-          if (recipe === undefined) {
-            throw new Error(`DB에 없는 레시피다: ${slot} "${meal}"`);
-          }
-          return { ...base, kind: "recipe" as const, recipeId: recipe.id };
-        }),
-      ),
+    const rows = WEEKDAYS.flatMap((weekday, dayIndex) =>
+      DAY_SLOTS.map((slot, slotIndex) => {
+        const meal = spec.days[weekday][slotIndex];
+        const base = { planId: plan.id, date: dates[dayIndex], slot };
+        if (isNonRecipeKind(meal)) {
+          return { ...base, kind: meal, recipeId: null };
+        }
+        // 같은 이름이 점심만과 저녁만에 따로 있어서 그 칸에 쓸 수 있는 레시피에서 찾는다 (B3-23).
+        const recipe = pool.find(
+          (candidate) =>
+            servesSlot(candidate.meal, slot) && candidate.name === meal,
+        );
+        if (recipe === undefined) {
+          throw new Error(`DB에 없는 레시피다: ${slot} "${meal}"`);
+        }
+        return { ...base, kind: "recipe" as const, recipeId: recipe.id };
+      }),
     );
+    // 옛 모양 DB(마이그레이션 테스트)에도 넣을 수 있게 칸의 기본 다섯 칸만 SQL로 넣는다 (뒤에 더한 칸은 기본값·빈칸)
+    for (const row of rows) {
+      await tx.execute(
+        sql`insert into plan_items (plan_id, date, slot, kind, recipe_id)
+          values (${row.planId}, ${row.date}, ${row.slot}, ${row.kind}, ${row.recipeId})`,
+      );
+    }
   });
 }
 

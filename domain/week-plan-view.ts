@@ -11,6 +11,7 @@ import {
 } from "./carb-fat-totals.ts";
 import { weekDates, weekdayOf } from "./date.ts";
 import { type DayVerdict, judgeDay } from "./day-verdict.ts";
+import { findLeftoverCell, isFirstMeal, leftoverSourceOf } from "./leftover.ts";
 import {
   type MealRating,
   type RatingLock,
@@ -91,6 +92,10 @@ type MealRatingView = {
   ratingLock: RatingLock | null;
 };
 
+export type LeftoverView =
+  | { role: "first"; at: MealRef | null }
+  | { role: "leftover"; of: MealRef };
+
 export type MealView = MealRef & { locked: MealLock | null } & MealRatingView &
   (
     | {
@@ -100,6 +105,13 @@ export type MealView = MealRef & { locked: MealLock | null } & MealRatingView &
         swapCandidates: readonly SwapCandidateView[];
         /** 그 레시피의 탄수·지방 (v2 A4, B2-11). 값 없음은 null, 추정치면 estimated. 웹 화면은 읽지 않는다. */
         carbFat: RecipeCarbFat;
+        /**
+         * 두 끼 레시피의 남은 끼니 (v3 B3-26, 화면 명세(v3) 38.3). 보통 칸은 null.
+         * - first: 처음 끼니 칸. at은 남은 끼니 칸, 아직 넣지 않았으면 null ("남은 한 끼 있음 · 아직 넣지 않음").
+         * - leftover: 남은 끼니 칸. of는 처음 끼니 칸 ("{수 12.9 점심}에 만든 것"). 재료는 장보기에 더하지 않는다.
+         * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+         */
+        leftover?: LeftoverView | null;
       }
     | { kind: Exclude<PlanItemKind, "recipe">; recipe: null }
   );
@@ -243,11 +255,27 @@ function toMealView(
     recipe: toRecipeView(findRecipe(item.recipeId)),
     carbFat,
     locked,
+    leftover: leftoverViewOf(input.saved.plan, item, input.recipes),
     swapCandidates: candidates.map((candidate) => ({
       recipe: toRecipeView(findRecipe(candidate.recipeId)),
       snackChange: toSnackChangeView(candidate.snackChange, findRecipe),
       staysMissed: candidate.staysMissed,
     })),
+  };
+}
+
+function leftoverViewOf(
+  plan: WeekPlan,
+  item: PlanItem,
+  recipes: readonly PoolRecipe[],
+): LeftoverView | null {
+  const source = leftoverSourceOf(item);
+  if (source !== null) return { role: "leftover", of: source };
+  if (!isFirstMeal(plan, item, recipes)) return null;
+  const at = findLeftoverCell(plan, item);
+  return {
+    role: "first",
+    at: at === null ? null : { date: at.date, slot: at.slot },
   };
 }
 

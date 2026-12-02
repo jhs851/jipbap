@@ -22,6 +22,7 @@ import type {
 } from "./coupang-product.ts";
 import type { HidePreview } from "./daily-combos.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
+import type { LeftoverTargetsResult, PlaceLeftoverResult } from "./leftover.ts";
 import type {
   ClearMealRatingResult,
   SaveMealRatingResult,
@@ -186,6 +187,18 @@ export type SaveMealSwapResponse =
 /** `PUT /api/meals/{date}/{slot}/out` 외식·스킵 표시 (B2-05, 4.5). */
 export type SaveMealOutResponse =
   | SaveMealOutResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/meals/{date}/{slot}/leftover` 남은 끼니 넣을 칸 (v3 B3-26, api-v3 7.2). */
+export type LeftoverTargetsResponse =
+  | LeftoverTargetsResult
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/meals/{date}/{slot}/leftover` 남은 끼니 넣기·옮기기 (v3 B3-26, api-v3 7.2). */
+export type PlaceLeftoverResponse =
+  | PlaceLeftoverResult
   | WriteRequestRejection
   | UnexpectedFailure;
 

@@ -202,7 +202,7 @@ async function snapshot(client: PGlite) {
     out[table] = (
       await client.query<{ row: unknown }>(
         // 기본 품목 표시(B3-29, 0033·0034)는 뒤 마이그레이션이 더하는 재료 칸이다. 그 결과는 db/fixed-staple-migration.b3-29.test.ts가 본다
-        `select to_jsonb(t) - 'is_fixed_staple' as row from public."${table}" t order by 1`,
+        `select to_jsonb(t) - 'is_fixed_staple' - 'leftover_of_date' - 'leftover_of_slot' as row from public."${table}" t order by 1`,
       )
     ).rows.map(({ row }) => row);
   }

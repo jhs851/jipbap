@@ -19,6 +19,8 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "PUT meals/[date]/[slot]/out": "call",
   "DELETE meals/[date]/[slot]/out": "call",
   "PUT meals/[date]/[slot]/rating": "call",
+  "GET meals/[date]/[slot]/leftover": "call",
+  "PUT meals/[date]/[slot]/leftover": "call",
   "DELETE meals/[date]/[slot]/rating": "call",
   // 장보기
   "GET weeks/[weekStart]/shopping-list": "call",

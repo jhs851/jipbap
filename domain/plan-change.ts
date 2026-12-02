@@ -5,6 +5,7 @@
  */
 import type { DayVerdict } from "./day-verdict.ts";
 import type { GenerateRefusal } from "./generate-week-plan.ts";
+import type { Slot } from "./recipe.ts";
 import type { MealRecipeView, SnackChangeView } from "./week-plan-view.ts";
 
 /**
@@ -46,9 +47,28 @@ export type ConfirmWeekPlanResult =
   | Refused<"invalid_input" | "past_week" | "no_plan">;
 
 /** 끼니 교체. */
+/**
+ * 처음 끼니를 바꿔(교체·외식·스킵) 사라진 남은 끼니 칸을 다시 채운 결과 (v3 B3-26 8번, design-v3 38.3 처음 끼니 칸 알림).
+ * recipe가 null이면 규칙을 지키는 메뉴가 없어 원래 메뉴의 보통 칸으로 남겼다 (재료가 장보기에 더해진다).
+ */
+export type LeftoverRefillView = {
+  date: string;
+  slot: Slot;
+  recipe: MealRecipeView | null;
+  snackChange: SnackChangeView | null;
+};
+
 export type SaveMealSwapResult =
-  /** snackChange: 간식이 함께 바뀌었으면 무엇에서 무엇으로 바뀌었는지, 아니면 null (R7). */
-  | { ok: true; snackChange: SnackChangeView | null }
+  /**
+   * snackChange: 간식이 함께 바뀌었으면 무엇에서 무엇으로 바뀌었는지, 아니면 null (R7).
+   * leftoverRefill: 바꾼 칸이 두 끼 레시피의 처음 끼니였고 남은 끼니 칸이 있었으면 그 칸을 다시 채운 결과 (B3-26).
+   * 그때만 온다 (없으면 항목이 없다).
+   */
+  | {
+      ok: true;
+      snackChange: SnackChangeView | null;
+      leftoverRefill?: LeftoverRefillView;
+    }
   | Refused<
       | "invalid_input"
       | "past_week"
@@ -60,7 +80,8 @@ export type SaveMealSwapResult =
 
 /** 외식·스킵 표시. */
 export type SaveMealOutResult =
-  | { ok: true }
+  /** leftoverRefill: SaveMealSwapResult와 같다 (B3-26, 다시 채웠을 때만 온다). */
+  | { ok: true; leftoverRefill?: LeftoverRefillView }
   | Refused<"invalid_input" | "past_week" | "no_plan" | "cheat_cell">;
 
 /** 외식·스킵 해제. */

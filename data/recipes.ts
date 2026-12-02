@@ -51,7 +51,12 @@ import {
   type RecipeRow,
   toRecipeListItem,
 } from "../domain/recipe-pool-view.ts";
-import { userLockKeyOf } from "./week-store.ts";
+import {
+  clearLeftoversOfRecipe,
+  countLeftoversOfRecipe,
+  lockPlanWrites,
+  userLockKeyOf,
+} from "./week-store.ts";
 
 /**
  * 레시피 쓰기를 한 줄로 세우는 잠금의 첫 번호. 뜻이 있는 숫자가 아니라 이 용도로 정해 둔 값이다
@@ -219,7 +224,11 @@ export async function getRecipeEditView(
         .where(eq(recipeIngredients.recipeId, id))
         .orderBy(asc(recipeIngredients.ingredientId));
       return {
-        recipe: { ...detail, lines },
+        recipe: {
+          ...detail,
+          lines,
+          leftoverCellCount: await countLeftoversOfRecipe(tx, userId, id),
+        },
         ingredients: await loadFormIngredients(tx, userId),
       };
     },
@@ -494,6 +503,11 @@ export async function updateRecipe(
       })
       .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
     await saveLines(tx, userId, recipeId, recipe);
+    if (stored.twoMeals && recipe.twoMeals === false) {
+      // 두 끼 표시를 끄면 남은 끼니 칸은 보통 칸이 된다 (B3-25 5번, 팀 기본값)
+      await lockPlanWrites(tx, userId);
+      await clearLeftoversOfRecipe(tx, userId, recipeId);
+    }
     return {
       ok: true,
       recipeId,

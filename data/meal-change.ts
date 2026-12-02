@@ -14,8 +14,14 @@ import type { Database } from "../db/database.ts";
 import type { UserId } from "../domain/account.ts";
 import { isDateString, weekStartOf } from "../domain/date.ts";
 import { judgeWeekPlan } from "../domain/judge-week-plan.ts";
+import {
+  findLeftoverCell,
+  isFirstMeal,
+  refillLeftoverCell,
+} from "../domain/leftover.ts";
 import type { MealRef, WeekBoundary, WeekPlan } from "../domain/plan.ts";
 import type {
+  LeftoverRefillView,
   ReleaseMealOutResult,
   SaveMealOutResult,
   SaveMealSwapResult,
@@ -43,6 +49,7 @@ import {
   type SavedWeek,
   setMealOut,
   setMealRecipe,
+  writeChangedItems,
 } from "./week-store.ts";
 
 /** 테스트에서만 넘기는 값. */
@@ -51,7 +58,7 @@ export type MealChangeOverrides = {
   today?: string;
 };
 
-function readMealRef(input: unknown): MealRef | null {
+export function readMealRef(input: unknown): MealRef | null {
   if (typeof input !== "object" || input === null) return null;
   const { date, slot } = input as Record<string, unknown>;
   if (!isDateString(date)) return null;
@@ -59,7 +66,7 @@ function readMealRef(input: unknown): MealRef | null {
   return { date, slot: slot as Slot };
 }
 
-type Loaded = {
+export type Loaded = {
   saved: SavedWeek;
   recipes: PoolRecipe[];
   standard: NutritionStandard;
@@ -70,7 +77,7 @@ type Loaded = {
  * 칸 하나를 바꾸는 동작의 공통 순서: 과거 주인지 보고, 잠그고, 지금 식단을 읽는다.
  * change가 돌려준 값이 그대로 결과다. change가 예외를 던지면 트랜잭션 전체가 취소된다.
  */
-async function changeMeal<Result>(
+export async function changeMeal<Result>(
   userId: UserId,
   target: MealRef,
   db: Database,
@@ -162,6 +169,7 @@ export async function saveMealSwap(
     if (candidate === undefined)
       return { ok: false, reason: "not_a_candidate" };
 
+    const lost = lostLeftoverOf(saved.plan, target, recipes);
     await applyCandidate(tx, userId, saved.planId, target, candidate);
     return {
       ok: true,
@@ -169,8 +177,53 @@ export async function saveMealSwap(
         candidate.snackChange,
         createRecipeLookup(recipes),
       ),
+      ...(await refillLostLeftover(tx, userId, loaded, lost)),
     };
   });
+}
+
+/** target이 남은 끼니 칸이 있는 처음 끼니면 그 남은 끼니 칸 (바꾸면 사라진다, B3-26 8번). */
+function lostLeftoverOf(
+  plan: WeekPlan,
+  target: MealRef,
+  recipes: readonly PoolRecipe[],
+): MealRef | null {
+  if (!isFirstMeal(plan, target, recipes)) return null;
+  const cell = findLeftoverCell(plan, target);
+  return cell === null ? null : { date: cell.date, slot: cell.slot };
+}
+
+/**
+ * 처음 끼니를 바꾼 뒤 그 남은 끼니 칸을 규칙을 지키는 메뉴로 다시 채운다 (B3-26 8번). 같은 트랜잭션 안에서 바뀐 식단을 다시 읽는다.
+ * 결과에 펼쳐 넣을 값: 다시 채웠을 때만 leftoverRefill이 있다 (없으면 결과 모양이 B3-26 전과 같다).
+ */
+async function refillLostLeftover(
+  tx: Database,
+  userId: UserId,
+  loaded: Loaded,
+  lost: MealRef | null,
+): Promise<{ leftoverRefill?: LeftoverRefillView }> {
+  if (lost === null) return {};
+  const { saved, recipes, standard, boundary } = loaded;
+  const after = await loadSavedWeek(tx, userId, saved.plan.weekStart);
+  if (after === null) throw new Error("식단이 사라졌다");
+  const { plan, refill } = refillLeftoverCell(after.plan, lost, {
+    recipes,
+    standard,
+    boundary,
+  });
+  await writeChangedItems(tx, userId, saved.planId, after.plan, plan);
+  const findRecipe = createRecipeLookup(recipes);
+  return {
+    leftoverRefill: {
+      ...refill.cell,
+      recipe:
+        refill.recipeId === null
+          ? null
+          : toMealRecipeView(refill.recipeId, findRecipe),
+      snackChange: toSnackChangeView(refill.snackChange, findRecipe),
+    },
+  };
 }
 
 /**
@@ -189,12 +242,17 @@ export async function saveMealOut(
     return { ok: false, reason: "invalid_input" };
   }
 
-  return changeMeal(userId, target, db, overrides, async (tx, { saved }) => {
+  return changeMeal(userId, target, db, overrides, async (tx, loaded) => {
+    const { saved, recipes } = loaded;
     if (kindOf(saved.plan, target) === "cheat") {
       return { ok: false, reason: "cheat_cell" };
     }
+    const lost = lostLeftoverOf(saved.plan, target, recipes);
     await setMealOut(tx, saved.planId, target, kind);
-    return { ok: true };
+    return {
+      ok: true,
+      ...(await refillLostLeftover(tx, userId, loaded, lost)),
+    };
   });
 }
 

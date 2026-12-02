@@ -279,6 +279,10 @@ export const planItems = pgTable(
       onDelete: "restrict",
     }),
     kind: text("kind", { enum: PLAN_ITEM_KINDS }).notNull(),
+    // 남은 끼니 칸이면 그 처음 끼니 (v3 B3-26): 같은 식단의 날짜·끼니. 둘 다 있거나 둘 다 없다. 레시피 칸에만.
+    // 처음 끼니 칸이 바뀌면(교체·외식·새로 짜기) data/가 이 칸을 다시 채운다 (FK가 아니라 앱이 지킨다: 칸은 통째로 다시 쓰인다).
+    leftoverOfDate: date("leftover_of_date", { mode: "string" }),
+    leftoverOfSlot: text("leftover_of_slot", { enum: SLOTS }),
   },
   (table) => [
     // 한 식단의 같은 날 같은 끼니는 한 칸뿐이다.
@@ -289,6 +293,14 @@ export const planItems = pgTable(
     ),
     check("plan_items_slot_check", isOneOf(table.slot, SLOTS)),
     check("plan_items_kind_check", isOneOf(table.kind, PLAN_ITEM_KINDS)),
+    check(
+      "plan_items_leftover_of_check",
+      sql`(${table.leftoverOfDate} is null) = (${table.leftoverOfSlot} is null) and (${table.leftoverOfDate} is null or ${table.kind} = 'recipe')`,
+    ),
+    check(
+      "plan_items_leftover_of_slot_check",
+      isOneOf(table.leftoverOfSlot, ["lunch", "dinner"]),
+    ),
     // kind가 recipe면 recipe_id가 있어야 하고, cheat/eat_out/skip이면 비어 있어야 한다.
     check(
       "plan_items_recipe_by_kind_check",

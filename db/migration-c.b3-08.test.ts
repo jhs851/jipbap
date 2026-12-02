@@ -79,7 +79,7 @@ async function snapshot(client: PGlite) {
       await client.query<{ row: unknown }>(
         // 레시피의 끼니 칸은 뒤 마이그레이션(v3 B3-23, recipe_meal)이 slot → meal로 바꾼다. 그 결과는 db/recipe-meal-move.b3-23.test.ts가 본다
         // 숨긴 시각(v3 B3-21)·기본 품목 표시(B3-29)도 뒤 마이그레이션이 더하는 칸이다 (옮기기 전에는 없다)
-        `select to_jsonb(t) - 'user_id' - 'slot' - 'meal' - 'two_meals' - 'hidden_at' - 'is_fixed_staple'${drop} as row from public."${table}" t order by 1`,
+        `select to_jsonb(t) - 'user_id' - 'slot' - 'meal' - 'two_meals' - 'leftover_of_date' - 'leftover_of_slot' - 'hidden_at' - 'is_fixed_staple'${drop} as row from public."${table}" t order by 1`,
       )
     ).rows.map(({ row }) => row);
   }

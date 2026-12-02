@@ -110,7 +110,8 @@ function sumAmounts(
 
   const sums = new Map<number, { total: number; hasUnknownAmount: boolean }>();
   for (const item of plan.items) {
-    if (item.kind !== "recipe") continue;
+    // 남은 끼니 칸(B3-26)은 처음 끼니의 두 끼 몫 재료로 이미 샀다
+    if (item.kind !== "recipe" || item.leftoverOf) continue;
     for (const row of byRecipe.get(item.recipeId) ?? []) {
       const sum = sums.get(row.ingredientId) ?? {
         total: 0,

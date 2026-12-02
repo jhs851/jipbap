@@ -146,6 +146,11 @@ export type RecipeDetail = RecipeListItem & {
    * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
    */
   hiddenAt?: string | null;
+  /**
+   * 이 레시피의 남은 끼니가 들어 있는 식단 칸 수 (v3 B3-26, design-v3 38.1: 두 끼 분량을 끌 때 경고창). 모든 주를 센다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  leftoverCellCount?: number;
 };
 
 /** 수정 폼 화면이 한 번에 받는 값. */

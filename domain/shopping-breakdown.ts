@@ -54,7 +54,8 @@ export function shoppingBreakdown(
 
   const usages = new Map<number, ShoppingUsage[]>();
   for (const item of inMealOrder(plan.items)) {
-    if (item.kind !== "recipe") continue;
+    // 남은 끼니 칸(B3-26)은 재료를 더하지 않는다
+    if (item.kind !== "recipe" || item.leftoverOf) continue;
     const recipeName = names.get(item.recipeId);
     if (recipeName === undefined) {
       throw new Error(`레시피 목록에 없는 레시피다: id ${item.recipeId}`);

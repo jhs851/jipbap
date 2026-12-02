@@ -476,3 +476,67 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
 - 장보기: 두 끼 레시피가 든 칸(처음 끼니)마다 두 끼 몫 재료가 한 번 들어간다. 생성은 남은 끼니 칸을 만들지 않는다 (7.2에서 사용자가 고른다).
 - **옛 TestFlight 빌드**: `twoMeals`·`perMeal`을 읽지 않는다. 두 끼 레시피는 목록·수정 폼에 두 끼 몫(예: 1,400 kcal)으로 보이고, 식단 칸에는 한 끼 몫(700 kcal)으로 보인다. 옛 빌드가 수정 저장하면(`twoMeals`를 보내지 않음) 두 끼 표시는 그대로다. 멈추지 않는다.
 - DB: `recipes.two_meals` (boolean, 기본 false). 마이그레이션 `0035_recipe_two_meals`.
+
+### 7.2 남은 끼니 고르기·옮기기·되돌리기 (B3-26)
+
+주소의 칸은 **처음 끼니 칸**(두 끼 레시피가 든 칸)이다. 두 주소 모두 세션이 필요하고 결과는 200이다.
+
+```
+GET /api/meals/{date}/{slot}/leftover
+PUT /api/meals/{date}/{slot}/leftover   본문 { "targetDate": "2026-12-10", "targetSlot": "dinner" }
+```
+
+**GET 응답** (`LeftoverTargetsResult`, `domain/leftover.ts`)
+
+```json
+{ "ok": true,
+  "firstMeal": { "date": "2026-12-09", "slot": "lunch", "recipe": { "id": 6, "name": "두부 김치찌개 + 밥", "kcal": 700, "proteinG": 50, "mainProtein": "tofu", "inTrash": false, "twoMeals": true } },
+  "current": null,
+  "targets": [
+    { "date": "2026-12-09", "slot": "dinner", "ok": true, "warnings": ["same_day"], "isCurrent": false },
+    { "date": "2026-12-10", "slot": "lunch", "ok": true, "warnings": ["consecutive_days"], "isCurrent": false },
+    { "date": "2026-12-11", "slot": "dinner", "ok": false, "reason": "not_recipe_cell" },
+    { "date": "2026-12-13", "slot": "lunch", "ok": false, "reason": "not_recipe_cell" } ] }
+```
+
+- `targets`: 처음 끼니보다 뒤의 그 주 점심·저녁 칸 전부 (날짜순, 점심 → 저녁). 처음 끼니 자신·앞 칸·간식·다음 주 칸은 목록에 없다. 넣을 수 없는 칸(치팅·외식·스킵)은 `ok: false, reason: "not_recipe_cell"`으로 들어 있다 (design-v3 38.4 "넣을 수 없음").
+- `ok: true`인 칸이 하나도 없으면 "넣을 수 있는 칸이 없습니다"다. 처음 끼니가 일요일 저녁이면 `targets: []` (B3-26 14번).
+- `warnings` (막지 않는다): `consecutive_days`(다음 날 칸, "이틀 연속"), `same_day`(같은 날 칸), `replaces_two_meal`(다른 두 끼 레시피의 처음 끼니 칸, "다른 두 끼 메뉴"). 여럿이면 이 순서로 온다.
+- `isCurrent`: 지금 이 처음 끼니의 남은 끼니 칸 (옮기기 시트의 "지금 남은 끼니").
+
+**PUT 응답** (`PlaceLeftoverResult`)
+
+```json
+{ "ok": true, "warnings": ["consecutive_days"], "unchanged": false,
+  "replaced": { "id": 3, "name": "제육볶음 + 밥", "kcal": 700, "proteinG": 45, "mainProtein": "pork", "inTrash": false, "twoMeals": false },
+  "verdict": { "status": "met", "kcal": 1745, "proteinG": 145, "reasons": [] },
+  "refills": [] }
+```
+
+- `replaced`: 넣은 칸의 원래 메뉴 (빠진 메뉴, 장보기에서 그 재료가 빠진다). `verdict`: 넣은 날의 합계와 판정 (기준 벗어남이면 38.5 `warn` 알림).
+- `refills`: 다시 채운 칸. 옮기기면 옛 칸, 고른 칸이 다른 두 끼 레시피의 처음 끼니였으면 그 레시피의 남은 끼니 칸. 칸마다 `{ date, slot, recipe, snackChange }`이고 `recipe`가 null이면 규칙을 지키는 메뉴가 없어 원래 메뉴의 보통 칸으로 남겼다 (아주 드묾).
+- `unchanged: true`: 이미 그 칸이 남은 끼니 칸이었다. 아무것도 바뀌지 않았다.
+
+**거절 사유** (`{ ok: false, reason }`, 아무것도 바뀌지 않는다)
+
+| reason | 언제 |
+|---|---|
+| `invalid_input` | 본문의 `targetDate`·`targetSlot` 모양이 틀림 (주소가 틀리면 400 `invalid_input`) |
+| `past_week` | 처음 끼니가 과거 주 |
+| `no_plan` | 그 주 식단이 없음 |
+| `not_two_meal` | 주소의 칸이 두 끼 레시피의 처음 끼니가 아님 (보통 칸, 남은 끼니 칸, 치팅·외식·스킵, 두 끼 표시가 꺼짐) → 38.5 "이 메뉴는 이제 두 끼 메뉴가 아닙니다" |
+| `not_after_first_meal` | 처음 끼니 자신이거나 그보다 앞 칸 |
+| `not_lunch_dinner` | 간식 칸 |
+| `not_recipe_cell` | 치팅·외식·스킵 칸 |
+| `other_week` | 처음 끼니와 다른 주 (다음 주 식단이 있어도, Q-T3-3 A) |
+
+**식단·장보기에 보이는 것**
+
+- 식단 칸(`MealView`, 레시피 칸)에 `leftover`가 늘 온다: 보통 칸 `null`, 처음 끼니 `{ role: "first", at: { date, slot } | null }`, 남은 끼니 칸 `{ role: "leftover", of: { date, slot } }`. 남은 끼니 칸의 `recipe`는 처음 끼니와 같은 레시피(한 끼 몫 영양)다.
+- 남은 끼니 칸은 장보기에 재료를 더하지 않는다 (앱·확장·대화 장보기 모두 같은 합산 함수). 하루 합계·규칙 5 판정에는 한 끼 몫이 들어간다. 평가는 보통 칸처럼 한다 (B2-13 규칙).
+- 남은 끼니 칸을 교체·외식·스킵하면 그 칸은 보통 칸이 되고 처음 끼니는 다시 `at: null` (B3-26 7번).
+- 처음 끼니를 교체·외식·스킵하면 남은 끼니 칸이 규칙을 지키는 메뉴로 다시 채워진다(외식 해제와 같은 채우기). 결과의 `leftoverRefill`(`PUT …/recipe`, `PUT …/out`)이 그 칸과 넣은 메뉴다. 남은 끼니 칸이 없었으면 항목이 없다 (결과 모양이 전과 같다, B3-26 8번, 38.3 알림).
+- 그 주를 새로 짜면 남은 끼니 칸이 남지 않는다. 대화의 새로 짜기에서 그대로 두는 날(먹은 날)에 있던 남은 끼니 칸도 보통 칸이 된다.
+- 두 끼 표시를 끄면 그 레시피의 남은 끼니 칸이 모두(모든 주) 보통 칸이 되어 재료가 장보기에 더해진다. 레시피 한 개 읽기의 `recipe.leftoverCellCount`가 그 칸 수다 (38.1 경고창).
+- **옛 TestFlight 빌드**: `leftover`·`leftoverRefill`을 읽지 않는다. 남은 끼니 칸은 같은 메뉴의 보통 칸으로 보이고, 장보기는 서버가 계산해 맞다. 옛 빌드에는 넣는 길이 없다.
+- DB: `plan_items.leftover_of_date`·`leftover_of_slot` (같은 식단의 처음 끼니 칸, 둘 다 있거나 둘 다 없음, 레시피 칸에만). 마이그레이션 `0036_plan_item_leftover`.

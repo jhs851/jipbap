@@ -1027,6 +1027,12 @@ export async function runMixingChecks(
       ["PUT", "/api/meals/2026-12-10/lunch/recipe", { recipeId: swapTo }],
       ["PUT", "/api/meals/2026-12-10/lunch/out", { kind: "skip" }],
       ["DELETE", "/api/meals/2026-12-11/dinner/out"],
+      ["GET", "/api/meals/2026-12-10/lunch/leftover"],
+      [
+        "PUT",
+        "/api/meals/2026-12-10/lunch/leftover",
+        { targetDate: "2026-12-11", targetSlot: "dinner" },
+      ],
       ["PUT", "/api/meals/2026-12-08/lunch/rating", { rating: "meh" }],
       ["DELETE", "/api/meals/2026-12-08/lunch/rating"],
       ["GET", `/api/weeks/${W}/shopping-list`],
@@ -1227,6 +1233,20 @@ export async function runMixingChecks(
       "PUT",
       "/api/meals/2026-12-22/dinner/out",
       { kind: "skip" },
+      is200("no_plan"),
+    );
+    await attack(
+      "GET 남은 끼니 넣을 칸 (X만 있는 주의 칸, B3-26)",
+      "GET",
+      "/api/meals/2026-12-22/lunch/leftover",
+      undefined,
+      is200("no_plan"),
+    );
+    await attack(
+      "PUT 남은 끼니 넣기 (X만 있는 주의 칸, B3-26)",
+      "PUT",
+      "/api/meals/2026-12-22/lunch/leftover",
+      { targetDate: "2026-12-23", targetSlot: "dinner" },
       is200("no_plan"),
     );
     await attack(
