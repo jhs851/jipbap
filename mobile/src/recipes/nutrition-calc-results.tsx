@@ -9,13 +9,20 @@ import type { CalcLine } from "./use-nutrition-calc";
  */
 export function NutritionCalcResults({
   lines,
+  twoMeals = false,
 }: {
   lines: readonly CalcLine[];
+  /** 두 끼 레시피면 채운 결과 문구 뒤에 "한 끼 몫은 그 반입니다." (design-v3 38.1 5번) */
+  twoMeals?: boolean;
 }) {
-  return <View style={styles.lines}>{lines.map(lineElement)}</View>;
+  return (
+    <View style={styles.lines}>
+      {lines.map((line) => lineElement(line, twoMeals))}
+    </View>
+  );
 }
 
-function lineElement(line: CalcLine) {
+function lineElement(line: CalcLine, twoMeals: boolean) {
   switch (line.kind) {
     case "failed":
       return <NoticeLine key="failed" kind="failure" text={line.text} />;
@@ -24,7 +31,7 @@ function lineElement(line: CalcLine) {
         <NoticeLine
           key="filled"
           kind="done"
-          text="재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다."
+          text={`재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다.${twoMeals ? " 한 끼 몫은 그 반입니다." : ""}`}
           action={{ label: "되돌리기", onPress: line.onUndo }}
         />
       );

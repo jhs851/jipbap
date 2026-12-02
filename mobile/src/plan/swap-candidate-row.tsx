@@ -9,6 +9,7 @@ import type { SwapCandidateView } from "../../../domain/week-plan-view.ts";
 import { RecipeIcon } from "../recipes/recipe-icon";
 import { font, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { formatNutrition, forReader } from "./plan-format";
 
@@ -38,7 +39,10 @@ export function SwapCandidateRow({
   const judgement = staysMissed ? "! 넣어도 기준 벗어남" : "✓ 넣으면 기준 충족";
   const snackLine =
     snackChange === null ? null : `간식도 함께 바뀜 → ${snackChange.to.name}`;
-  const readerParts = [recipe.name, nutrition];
+  const readerParts = [
+    recipe.twoMeals === true ? `${recipe.name}, 두 끼` : recipe.name,
+    nutrition,
+  ];
   if (showJudgement) readerParts.push(judgement.slice(2));
   if (snackLine !== null) readerParts.push(snackLine);
 
@@ -60,7 +64,12 @@ export function SwapCandidateRow({
         <RecipeIcon protein={recipe.mainProtein} size="meal" />
       </View>
       <View style={styles.text}>
-        <Text style={[styles.name, { color: colors.ink }]}>{recipe.name}</Text>
+        <View style={styles.nameLine}>
+          <Text style={[styles.name, { color: colors.ink }]}>
+            {recipe.name}
+          </Text>
+          {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
+        </View>
         <Text style={[styles.detail, { color: colors.inkMuted }]}>
           {nutrition}
         </Text>
@@ -103,7 +112,13 @@ const styles = StyleSheet.create({
   },
   icon: { marginRight: space.xxs },
   text: { flex: 1 },
-  name: { ...font.headline },
+  nameLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.xs,
+  },
+  name: { ...font.headline, flexShrink: 1 },
   detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },
   judgement: { ...font.subheadline, fontWeight: fontWeight.semibold },
   snack: { flexDirection: "row", alignItems: "flex-start", gap: space.xxs },

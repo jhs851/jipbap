@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import {
+  Alert,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -26,12 +27,17 @@ import {
   RecipeNutritionGroup,
 } from "./recipe-nutrition-group";
 import { RecipeStepsGroup } from "./recipe-steps-group";
+import { RecipeTwoMealsGroup } from "./recipe-two-meals-group";
 import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 type RecipeFormProps = {
   mode: "add" | "edit";
   /** 수정 폼에서 불러온 레시피가 간식인가 (끼니를 바꿀 수 없다, design-v3 37.1) */
   savedSnack: boolean;
+  /** 수정 폼에서 불러온 두 끼 분량 (추가 폼은 null, design-v3 38.1) */
+  savedTwoMeals: boolean | null;
+  /** 이 레시피의 남은 끼니 칸 수 (두 끼를 끌 때 경고창, 38.1). 모르면 0 */
+  leftoverCellCount: number;
   draft: RecipeDraft;
   ingredients: readonly RecipeFormIngredient[];
   errors: RecipeFormErrors;
@@ -67,6 +73,8 @@ type RecipeFormProps = {
 export function RecipeForm({
   mode,
   savedSnack,
+  savedTwoMeals,
+  leftoverCellCount,
   draft,
   ingredients,
   errors,
@@ -110,6 +118,34 @@ export function RecipeForm({
           }}
         />
       </View>
+
+      {draft.meal !== "snack" && (
+        <RecipeTwoMealsGroup
+          value={draft.twoMeals}
+          saved={savedTwoMeals}
+          disabled={disabled}
+          onChange={(twoMeals) => {
+            const apply = () => {
+              set({ twoMeals });
+              // 한 끼 몫으로 목표 범위를 다시 검사한다 (38.1 4번)
+              rangeWarnings.checkAll();
+            };
+            // 남은 끼니 칸이 있는 레시피에서 끄면 묻는다 (38.1)
+            if (!twoMeals && savedTwoMeals === true && leftoverCellCount > 0) {
+              Alert.alert(
+                "두 끼 분량을 끌까요?",
+                `이 레시피의 남은 끼니가 식단 ${leftoverCellCount}칸에 들어 있습니다. 끄고 저장하면 그 칸은 보통 끼니가 되고 재료가 장보기에 더해집니다.`,
+                [
+                  { text: "취소", style: "cancel" },
+                  { text: "끄기", onPress: apply },
+                ],
+              );
+              return;
+            }
+            apply();
+          }}
+        />
+      )}
 
       <View onLayout={layout("recipe")}>
         <FormGroup header="레시피">
@@ -173,7 +209,7 @@ export function RecipeForm({
         accessibilityRole="header"
         style={[styles.sectionHeader, { color: colors.inkMuted }]}
       >
-        재료
+        {draft.twoMeals && draft.meal !== "snack" ? "재료 (두 끼 몫)" : "재료"}
       </Text>
       {draft.lines.map((line, index) => (
         <View key={line.key} onLayout={layout(line.key)}>

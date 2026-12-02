@@ -499,6 +499,16 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       <ReadableScroll testID="recipe-form-screen" scrollRef={scrollRef}>
         <RecipeForm
           mode={props.mode}
+          savedTwoMeals={
+            edit === undefined || edit === null
+              ? null
+              : (edit.recipe.twoMeals ?? false)
+          }
+          leftoverCellCount={
+            edit === undefined || edit === null
+              ? 0
+              : (edit.recipe.leftoverCellCount ?? 0)
+          }
           savedSnack={
             edit !== undefined &&
             edit !== null &&

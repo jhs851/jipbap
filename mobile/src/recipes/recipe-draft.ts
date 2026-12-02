@@ -87,6 +87,8 @@ export function mealsOfChoice(choice: MealChoice): Slot[] {
 
 export type RecipeDraft = {
   meal: MealChoice;
+  /** 두 끼 분량 (design-v3 38.1). 켜면 재료·분량·영양 칸은 두 끼 몫. 간식이면 보내지 않는다 */
+  twoMeals: boolean;
   name: string;
   mainProtein: MainProtein | "";
   kcal: string;
@@ -119,6 +121,7 @@ export function emptyDraft(): RecipeDraft {
   return {
     // 새 레시피의 처음 끼니는 점심·저녁 (design-v3 37.1, decisions 293행)
     meal: "lunch_dinner",
+    twoMeals: false,
     name: "",
     mainProtein: "",
     kcal: "",
@@ -134,6 +137,7 @@ export function emptyDraft(): RecipeDraft {
 export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
   return {
     meal: mealChoiceOf(recipe.meals ?? [recipe.slot]),
+    twoMeals: recipe.twoMeals ?? false,
     name: recipe.name,
     mainProtein: recipe.mainProtein ?? "",
     kcal: String(recipe.kcal),
@@ -165,6 +169,7 @@ export function draftFromAssistant(
     meal: mealChoiceOf(
       (input.meals as readonly Slot[] | null | undefined) ?? [input.slot],
     ),
+    twoMeals: false,
     name: input.name,
     mainProtein:
       input.slot === "snack"
@@ -280,6 +285,7 @@ export function toFormInput(
 ): RecipeFormInput {
   return {
     meals: mealsOfChoice(draft.meal),
+    twoMeals: draft.meal !== "snack" && draft.twoMeals,
     name: draft.name,
     mainProtein: draft.meal === "snack" ? null : draft.mainProtein || null,
     kcal: draft.kcal,

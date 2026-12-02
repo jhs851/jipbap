@@ -43,9 +43,13 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
   // 큰 글자면 그림을 칸 가운데가 아니라 첫 줄 위에 맞춘다 (design-v3 39.4)
   const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
   const line = formatRecipeLine(recipe, showMeals);
-  const macros = macroParts(recipe.carbG, recipe.proteinG, recipe.fatG);
+  // 두 끼 레시피는 한 끼 몫 (서버 perMeal, design-v3 38.2)
+  const shown = recipe.perMeal ?? recipe;
+  const macros = macroParts(shown.carbG, shown.proteinG, shown.fatG);
+  const twoMeals = recipe.twoMeals === true;
   const label = [
     recipe.name,
+    ...(twoMeals ? ["두 끼"] : []),
     ...(recipe.isActive ? [] : ["비활성"]),
     line,
     ...macros,
@@ -76,6 +80,7 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
           >
             {recipe.name}
           </Text>
+          {twoMeals && <OutlinePill label="두 끼" />}
           {!recipe.isActive && <OutlinePill label="비활성" />}
         </View>
         <Text style={[styles.line, { color: colors.inkMuted }]}>{line}</Text>

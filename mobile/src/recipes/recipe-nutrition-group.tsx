@@ -4,6 +4,7 @@ import { NumberInputRow } from "../ui/number-input-row";
 import { OutlinePill } from "../ui/outline-pill";
 import { NutritionCalcButton } from "./nutrition-calc-button";
 import { NutritionCalcResults } from "./nutrition-calc-results";
+import { PerMealRow } from "./per-meal-row";
 import type { RecipeDraft } from "./recipe-draft";
 import { AI_ESTIMATE_PILL, AI_NUTRITION_FOOTER } from "./recipe-draft-messages";
 import type { FieldMessages } from "./recipe-errors";
@@ -64,6 +65,8 @@ export function RecipeNutritionGroup({
   calc,
 }: RecipeNutritionGroupProps) {
   const { messages: rangeMessages } = rangeWarnings;
+  // 두 끼 분량이면 칸은 두 끼 몫이고 아래에 한 끼 몫 칸 (design-v3 38.1)
+  const twoMeals = draft.twoMeals && draft.meal !== "snack";
   const pill = estimated ? <OutlinePill label="추정" /> : undefined;
   const aiPill = <OutlinePill label={AI_ESTIMATE_PILL} />;
   const anyAi = Object.values(aiEstimated).some((value) => value);
@@ -73,7 +76,10 @@ export function RecipeNutritionGroup({
     ...(calc.enabled ? [] : [CALC_NEEDS_INGREDIENTS]),
   ].join("\n");
   return (
-    <FormGroup header="영양" footer={footer === "" ? undefined : footer}>
+    <FormGroup
+      header={twoMeals ? "영양 (두 끼 몫)" : "영양"}
+      footer={footer === "" ? undefined : footer}
+    >
       <NumberInputRow
         label="칼로리"
         accessibilityLabel={aiEstimated.kcal ? "칼로리, AI 추정" : "칼로리"}
@@ -142,13 +148,14 @@ export function RecipeNutritionGroup({
         invalid={errors.fatG !== undefined}
       />
       {errors.fatG !== undefined && <FormFieldError message={errors.fatG} />}
+      {twoMeals && <PerMealRow draft={draft} />}
       <NutritionCalcButton
         enabled={calc.enabled}
         calculating={calc.calculating}
         onPress={calc.onCalculate}
       />
       {calc.resultLines.length > 0 && (
-        <NutritionCalcResults lines={calc.resultLines} />
+        <NutritionCalcResults lines={calc.resultLines} twoMeals={twoMeals} />
       )}
     </FormGroup>
   );

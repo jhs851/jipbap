@@ -37,12 +37,15 @@ export function formatRecipeLine(
   recipe: RecipeListItem,
   withMeals: boolean,
 ): string {
+  // 두 끼 레시피는 한 끼 몫(서버 perMeal)에 "한 끼"를 붙인다 (design-v3 38.2)
+  const twoMeals = recipe.twoMeals === true;
+  const kcal = formatKcal((recipe.perMeal ?? recipe).kcal);
   const parts = [
     ...(withMeals ? [formatMeals(recipe.meals ?? [recipe.slot])] : []),
     ...(recipe.mainProtein === null
       ? []
       : [MAIN_PROTEIN_LABELS[recipe.mainProtein]]),
-    formatKcal(recipe.kcal),
+    twoMeals ? `한 끼 ${kcal}` : kcal,
   ];
   return parts.join(" · ");
 }
