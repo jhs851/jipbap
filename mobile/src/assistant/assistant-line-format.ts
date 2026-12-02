@@ -270,7 +270,7 @@ export function lineContent(
         (item) => item.date === target.date && item.slot === target.slot,
       );
       const menu = cell?.after?.recipe?.name ?? "";
-      // 결과(PlaceLeftoverResult)의 경고. 다른 두 끼 메뉴(replaces_two_meal)는 대화 명세에 문구가 없어 그리지 않는다
+      // 결과(PlaceLeftoverResult)의 경고. api warnings 순서대로 줄마다 하나 (38.9)
       const outcome = line.preview.outcome;
       const warnings: readonly unknown[] =
         outcome.ok && "warnings" in outcome && Array.isArray(outcome.warnings)

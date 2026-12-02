@@ -200,21 +200,21 @@ export function leftoverLineTitle(
 export const LEFTOVER_LINE_WARNINGS = {
   consecutive_days: "이틀 연속으로 먹게 됩니다.",
   same_day: "같은 날 두 번 먹게 됩니다.",
+  replaces_two_meal: "다른 두 끼 메뉴가 빠집니다.",
 } as const;
 /** 이름을 모르면(앱이 레시피 목록을 아직 읽지 않음) "레시피" (18.1과 같은 대체) */
 export function hideLineTitle(recipeName: string | null): string {
   return `${recipeName ?? "레시피"} 휴지통으로 옮기기`;
 }
 /**
- * 남은 끼니 줄이 되지 못한 사유 (api-v3 7.4). 명세(v2 16.6 표)에 아직 없는 문구다: 38.4의 문장을 빌린 것과
- * not_two_meal은 fe 초안이라 designer 확인이 필요하다 (보고에 적음).
+ * 남은 끼니 줄이 되지 못한 사유 (v2 16.6 표의 남은 끼니 줄). 앞자리 `{…}: `는 사유와 함께 온 끼니(서버는 처음 끼니 칸을 준다, api-v3 7.4).
+ * not_recipe_cell(외식·스킵·치팅 칸)은 평가·교체 거절과 같은 사유 코드라 어느 줄의 거절인지 앱이 가를 수 없어 여기 두지 않는다 (보고에 적음).
  */
 export const LEFTOVER_REASON_TEXTS: Record<string, string> = {
-  other_week:
-    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
+  other_week: "남은 끼니는 만든 끼니와 같은 주에만 넣을 수 있습니다.",
   not_after_first_meal:
-    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
-  not_lunch_dinner:
-    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
-  not_two_meal: "두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다.",
+    "남은 끼니는 만든 끼니보다 뒤의 칸에만 넣을 수 있습니다.",
+  not_lunch_dinner: "남은 끼니는 점심·저녁 칸에만 넣을 수 있습니다.",
+  not_two_meal:
+    "두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다. 두 끼 분량은 레시피 수정에서 켭니다.",
 };

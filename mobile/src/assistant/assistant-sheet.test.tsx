@@ -642,7 +642,7 @@ describe("묶음 가 대화 줄 (api-v3 7.4, design-v3 38.9·36장)", () => {
           ...placeLine.preview,
           outcome: {
             ok: true,
-            warnings: ["consecutive_days"],
+            warnings: ["consecutive_days", "replaces_two_meal"],
             unchanged: false,
             replaced: null,
             verdict: verdict("met"),
@@ -688,20 +688,36 @@ describe("묶음 가 대화 줄 (api-v3 7.4, design-v3 38.9·36장)", () => {
     expect(within(row).getByText(/휴지통으로 옮기기$/)).toBeOnTheScreen();
   });
 
-  it("다른 주 칸이라 줄이 되지 못하면 그 이유", async () => {
-    fake.proposal = proposalOf(
-      [],
-      [note("other_week", { date: "2026-12-14", slot: "lunch" })],
-    );
-    await openOnWeek();
-    await sendText("남은 거 다음 주 월요일 점심에 먹을게");
+  it.each([
+    [
+      "other_week",
+      "수 12.9 저녁: 남은 끼니는 만든 끼니와 같은 주에만 넣을 수 있습니다.",
+    ],
+    [
+      "not_after_first_meal",
+      "수 12.9 저녁: 남은 끼니는 만든 끼니보다 뒤의 칸에만 넣을 수 있습니다.",
+    ],
+    [
+      "not_lunch_dinner",
+      "수 12.9 저녁: 남은 끼니는 점심·저녁 칸에만 넣을 수 있습니다.",
+    ],
+    [
+      "not_two_meal",
+      "수 12.9 저녁: 두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다. 두 끼 분량은 레시피 수정에서 켭니다.",
+    ],
+  ] as const)(
+    "남은 끼니 거절 %s: v2 16.6 문구 (앞자리는 서버가 준 처음 끼니 칸)",
+    async (reason, text) => {
+      fake.proposal = proposalOf(
+        [],
+        [note(reason, { date: "2026-12-09", slot: "dinner" })],
+      );
+      await openOnWeek();
+      await sendText("남은 거 다음 주 월요일 점심에 먹을게");
 
-    expect(
-      await screen.findByText(
-        /남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다\.$/,
-      ),
-    ).toBeOnTheScreen();
-  });
+      expect(await screen.findByText(text)).toBeOnTheScreen();
+    },
+  );
 });
 
 describe("16.3 기다리는 동안", () => {
