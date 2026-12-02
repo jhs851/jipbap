@@ -16,18 +16,22 @@ const { __state: widgets } = jest.requireMock<{ __state: { layout: unknown } }>(
 );
 
 /** 위젯 확장이 주는 이름 (expo-widgets bundle/ui-globals: @expo/ui swift-ui 부품과 수식어) */
-const COMPONENTS = ["Text", "VStack", "HStack", "Spacer"];
+const COMPONENTS = ["Text", "VStack", "HStack", "Spacer", "Image"];
 const MODIFIERS = [
   "accessibilityElement",
+  "accessibilityHidden",
   "accessibilityLabel",
   "containerBackground",
   "containerRelativeFrame",
   "font",
   "foregroundStyle",
+  "frame",
   "lineLimit",
   "monospacedDigit",
   "multilineTextAlignment",
   "padding",
+  "renderingMode",
+  "resizable",
   "widgetURL",
 ];
 
@@ -67,6 +71,17 @@ function texts(node: unknown): string[] {
   return [];
 }
 
+/** 그려진 트리의 그림 이름 (Image의 assetName) */
+function images(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(images);
+  if (node && typeof node === "object" && "props" in node) {
+    const { type, props } = node as Element;
+    if (type === "Image") return [String(props.assetName)];
+    return images(props.children);
+  }
+  return [];
+}
+
 const TODAY = "2026-11-30";
 
 function propsAt(spec: Parameters<typeof makeWeekPlanView>[2], time = "19:00") {
@@ -82,16 +97,18 @@ function propsAt(spec: Parameters<typeof makeWeekPlanView>[2], time = "19:00") {
   return entry.props;
 }
 
+function render(props: TodayWidgetProps, widgetFamily: string, dark = false) {
+  return layoutFunction()(props, {
+    widgetFamily,
+    colorScheme: dark ? "dark" : "light",
+    widgetRenderingMode: widgetFamily.startsWith("accessory")
+      ? "vibrant"
+      : "fullColor",
+  });
+}
+
 function draw(props: TodayWidgetProps, widgetFamily: string, dark = false) {
-  return texts(
-    layoutFunction()(props, {
-      widgetFamily,
-      colorScheme: dark ? "dark" : "light",
-      widgetRenderingMode: widgetFamily.startsWith("accessory")
-        ? "vibrant"
-        : "fullColor",
-    }),
-  );
+  return texts(render(props, widgetFamily, dark));
 }
 
 describe("위젯 그림 (10.11)", () => {
@@ -152,5 +169,65 @@ describe("위젯 그림 (10.11)", () => {
     expect(draw(empty, "systemSmall")).toHaveLength(2);
     expect(draw(empty, "accessoryRectangular")).toHaveLength(2);
     expect(draw(empty, "accessoryInline")).toEqual(["오늘 식단 없음"]);
+  });
+});
+
+describe("F3-19·F3-17 5번 위젯의 레시피 그림과 남은 끼니 (design-v3 39.5, 38.6)", () => {
+  const plan = propsAt({
+    status: "confirmed",
+    days: {
+      0: {
+        lunch: {
+          name: "두부 김치찌개 + 밥",
+          kcal: 700,
+          proteinG: 50,
+          mainProtein: "tofu",
+          twoMeals: true,
+          leftover: { role: "first", at: { date: TODAY, slot: "dinner" } },
+        },
+        snack: {
+          name: "셰이크 2스쿱 + 바나나",
+          kcal: 340,
+          proteinG: 50,
+          mainProtein: null,
+        },
+        dinner: {
+          name: "두부 김치찌개 + 밥",
+          kcal: 700,
+          proteinG: 50,
+          mainProtein: "tofu",
+          twoMeals: true,
+          leftover: { role: "leftover", of: { date: TODAY, slot: "lunch" } },
+        },
+      },
+    },
+  });
+
+  it("홈 중간: 메뉴 이름 앞 그림(두부·셰이크), 남은 끼니 칸의 끼니 줄은 저녁 · 남은 끼니", () => {
+    const tree = render(plan, "systemMedium");
+    expect(images(tree)).toEqual([
+      "recipe-tofu",
+      "recipe-snack",
+      "recipe-tofu",
+    ]);
+    expect(texts(tree)).toContain("저녁 · 남은 끼니");
+    expect(plan.reader.medium).toContain("저녁 남은 끼니 두부 김치찌개 + 밥");
+  });
+
+  it("홈 작게·잠금은 그림도 남은 끼니 표시도 없다", () => {
+    for (const family of ["systemSmall", "accessoryRectangular"]) {
+      const tree = render(plan, family);
+      expect(images(tree)).toEqual([]);
+      expect(texts(tree)).not.toContain("저녁 · 남은 끼니");
+    }
+  });
+
+  it("외식 칸은 그림 없이 같은 폭의 빈 자리", () => {
+    const out = propsAt({
+      status: "confirmed",
+      days: { 0: { dinner: "eat_out" } },
+    });
+    expect(images(render(out, "systemMedium"))).toEqual([]);
+    expect(draw(out, "systemMedium")).toContain("외식");
   });
 });

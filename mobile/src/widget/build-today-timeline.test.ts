@@ -176,6 +176,8 @@ describe("오늘 식단 위젯의 타임라인", () => {
       label: "저녁",
       name: "외식",
       fixed: true,
+      mediumLabel: "저녁",
+      icon: "",
     });
     // 합계는 서버 값 (외식 칸 0)
     expect(content.kcal).toBe("990");

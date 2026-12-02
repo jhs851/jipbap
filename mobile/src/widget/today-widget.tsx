@@ -8,18 +8,22 @@
  *
  * 이 파일을 불러오면 위젯이 네이티브에 등록된다. 위젯 네이티브 부분이 없는 빌드에서는 불러오지 않는다 (push-today-timeline.ts).
  */
-import { HStack, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
+  accessibilityHidden,
   accessibilityLabel,
   containerBackground,
   containerRelativeFrame,
   font,
   foregroundStyle,
+  frame,
   lineLimit,
   monospacedDigit,
   multilineTextAlignment,
   padding,
+  renderingMode,
+  resizable,
   widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
@@ -141,14 +145,43 @@ const TodayMealsWidget = (
     foregroundStyle(fixed ? inkMuted : ink),
     lineLimit(1),
   ];
-  const mealBlock = (meal: { label: string; name: string; fixed: boolean }) => (
+  // 홈 중간 (10.11, design-v3 38.6·39.5): 끼니 이름 줄(남은 끼니면 `저녁 · 남은 끼니`), 메뉴 이름 앞 그림 16 + 4.
+  // 그림은 위젯 에셋 카탈로그의 한 색 템플릿이라 글자 inkMuted와 같은 색이고, 색 입힘 모드에서는 시스템이 칠한다.
+  // 외식·스킵·치팅은 같은 폭의 빈 자리. 그림 값이 없는 옛 값(icon 없음)은 그림 자리 없이 그린다
+  const mealBlock = (meal: {
+    label: string;
+    name: string;
+    fixed: boolean;
+    mediumLabel?: string;
+    icon?: string;
+  }) => (
     <VStack alignment="leading" spacing={0}>
       <Text
         modifiers={[font({ textStyle: "caption" }), foregroundStyle(inkMuted)]}
       >
-        {meal.label}
+        {meal.mediumLabel ?? meal.label}
       </Text>
-      <Text modifiers={nameStyle(meal.fixed)}>{meal.name}</Text>
+      {meal.icon === undefined ? (
+        <Text modifiers={nameStyle(meal.fixed)}>{meal.name}</Text>
+      ) : (
+        <HStack spacing={4} alignment="center">
+          {meal.icon === "" ? (
+            <Spacer modifiers={[frame({ width: 16, height: 16 })]} />
+          ) : (
+            <Image
+              assetName={meal.icon}
+              modifiers={[
+                resizable(),
+                renderingMode("template"),
+                frame({ width: 16, height: 16 }),
+                foregroundStyle(inkMuted),
+                accessibilityHidden(true),
+              ]}
+            />
+          )}
+          <Text modifiers={nameStyle(meal.fixed)}>{meal.name}</Text>
+        </HStack>
+      )}
     </VStack>
   );
 

@@ -16,6 +16,16 @@ export type WidgetMeal = {
   label: string;
   name: string;
   fixed: boolean;
+  /**
+   * 홈 중간의 끼니 이름 줄. 남은 끼니 칸이면 `저녁 · 남은 끼니` (design-v3 38.6), 아니면 label과 같다.
+   * 옛 앱이 넘긴 값에는 없다.
+   */
+  mediumLabel?: string;
+  /**
+   * 홈 중간 메뉴 이름 앞 그림 16 (design-v3 39.5): 위젯 에셋 카탈로그의 이름(`recipe-pork` 등, plugins/with-widget-recipe-icons.js).
+   * 외식·스킵·치팅이나 값을 모르면 빈 글자(같은 폭의 빈 자리. 공유 저장소가 null을 받지 못한다). 옛 앱이 넘긴 값에는 없다.
+   */
+  icon?: string;
 };
 
 /** 위젯 안의 글자 묶음 (10.11, 빈 상태는 10.4). 상태 표시는 없다 */

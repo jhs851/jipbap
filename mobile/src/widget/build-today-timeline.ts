@@ -16,6 +16,7 @@ import type {
   WeekPlanView,
 } from "../../../domain/week-plan-view.ts";
 import type { MealDoneTimes } from "../meal-times/meal-done-times";
+import { LEFTOVER_SLOT_SUFFIX } from "../plan/leftover-messages";
 import {
   formatDayForReader,
   formatDayShort,
@@ -56,6 +57,27 @@ function mealName(meal: MealView): { name: string; fixed: boolean } {
   return meal.kind === "recipe"
     ? { name: meal.recipe.name, fixed: false }
     : { name: FIXED_NAMES[meal.kind], fixed: true };
+}
+
+/** 그림 이름 (design-v3 39.5). 그림이 있는 값은 앱 그림(recipe-icon.tsx)과 같은 여섯 */
+const ICON_PROTEINS = new Set(["beef", "pork", "chicken", "seafood", "tofu"]);
+
+/** 그림이 없는 칸(외식·스킵·치팅, 모르는 값)은 빈 글자: 위젯에 넘기는 값에는 null을 쓰지 않는다 (공유 저장소가 받지 못함) */
+function iconOf(meal: MealView): string {
+  if (meal.kind !== "recipe") return "";
+  const protein = meal.recipe.mainProtein;
+  if (protein === null) return "recipe-snack";
+  return protein !== undefined && ICON_PROTEINS.has(protein)
+    ? `recipe-${protein}`
+    : "";
+}
+
+/** 홈 중간 끼니 이름 줄 (design-v3 38.6): 남은 끼니 칸이면 `저녁 · 남은 끼니` */
+function mediumLabelOf(meal: MealView): string {
+  const label = SLOT_LABELS[meal.slot];
+  return meal.kind === "recipe" && meal.leftover?.role === "leftover"
+    ? `${label} · ${LEFTOVER_SLOT_SUFFIX}`
+    : label;
 }
 
 /** 그 날 칸을 찾는다. 앱이 그 날의 주를 읽지 않았으면 undefined, 읽었는데 식단이 없으면 null */
@@ -112,10 +134,19 @@ function planProps(
   const meals: WidgetMeal[] = day.meals.map((meal) => ({
     label: SLOT_LABELS[meal.slot],
     ...mealName(meal),
+    mediumLabel: mediumLabelOf(meal),
+    icon: iconOf(meal),
   }));
   const readDate = formatDayForReader(day.date);
   const mealsReader = meals
     .map((meal) => `${meal.label} ${meal.name}`)
+    .join(", ");
+  // 홈 중간은 남은 끼니를 읽는다: "저녁 남은 끼니 두부 김치찌개 + 밥" (38.6)
+  const mediumMealsReader = meals
+    .map(
+      (meal) =>
+        `${(meal.mediumLabel ?? meal.label).replace(" · ", " ")} ${meal.name}`,
+    )
     .join(", ");
   const content: TodayWidgetContent = {
     kind: "plan",
@@ -131,7 +162,7 @@ function planProps(
     // VoiceOver 이름 (10.11): 상태 없이 날짜·합계·세 끼. 잘린 이름도 전체를 읽는다
     reader: {
       medium: forReader(
-        `${readDate}, ${kcal} kcal, ${protein}, ${mealsReader}`,
+        `${readDate}, ${kcal} kcal, ${protein}, ${mediumMealsReader}`,
       ),
       small: forReader(`${readDate}, ${kcal} kcal, ${mealsReader}`),
       rectangular: forReader(mealsReader),

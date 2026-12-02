@@ -36,6 +36,7 @@
           "enableRemoteNotifications": false
         }
       ],
+      "./plugins/with-widget-recipe-icons",
       [
         "expo-widgets",
         {
