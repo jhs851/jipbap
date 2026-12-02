@@ -1,0 +1,91 @@
+# designer 2차 확인(5bb6145) 뒤 캡처 (작은 화면, 밝은 화면): 넣기 성공(목 저녁, 확정 주라 장보기 문장 + 기준 벗어남 → 3문장),
+# 옮기기 성공(금 저녁, 옛 칸 문장을 잇는 한 줄), 둘 다 알림 아래 끝이 말로 시키기 막대 위에 오게 스크롤됐는지.
+# 대화 거절 줄: other_week(넣으려던 칸 월 12.7 점심), not_recipe_cell(토 12.5 저녁 외식).
+# 시작 상태: e2e/app-prepare/ga-review.ts, 서버 E2E_TODAY=2026-12-02, E2E_AI_SCRIPT=e2e/ai-scripts/ga-review.json
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 넣기 결과
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+# 넣기: 수 점심 → 목 저녁 (이틀 연속 경고창 → 넣기)
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "점심 바꾸기"
+- tapOn: "점심 바꾸기"
+- tapOn: "남은 끼니 넣기"
+- extendedWaitUntil:
+    visible: '두부 김치찌개 \+ 밥 · 수 12.2 점심에 만듦'
+    timeout: 20000
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- tapOn: '목 12월 3일 저녁, 연어 구이 \+ 밥, 이틀 연속'
+- extendedWaitUntil:
+    visible: "이틀 연속으로 먹게 됩니다"
+    timeout: 10000
+- tapOn: "넣기"
+- extendedWaitUntil:
+    visible: "남은 끼니를 넣었습니다.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: placed-dinner
+# 옮기기: 수요일로 돌아가 남은 끼니 옮기기 → 금 저녁
+- tapOn:
+    point: 50%, 1%
+- waitForAnimationToEnd
+- tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "점심 바꾸기"
+- tapOn: "점심 바꾸기"
+- tapOn: "남은 끼니 옮기기"
+- extendedWaitUntil:
+    visible: "남은 끼니 옮기기"
+    timeout: 20000
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- tapOn: '금 12월 4일 저녁, .*'
+- extendedWaitUntil:
+    visible: "남은 끼니를 옮길까요\\?"
+    timeout: 10000
+- tapOn: "옮기기"
+- extendedWaitUntil:
+    visible: "남은 끼니를 옮겼습니다.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: moved-dinner
+# 대화 거절 둘
+- tapOn: "말로 시키기"
+- runFlow: ../../.maestro/ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- inputText: "leftover next monday"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: ".*남은 끼니는 만든 끼니.*와 같은 주에만 넣을 수 있습니다."
+    timeout: 30000
+- takeScreenshot: chat-refusal-other-week
+- tapOn:
+    id: "assistant-input"
+- eraseText: 30
+- inputText: "leftover sat dinner"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: ".*외식·스킵·치팅 칸이라 남은 끼니를 넣을 수 없습니다."
+    timeout: 30000
+- takeScreenshot: chat-refusal-not-recipe-cell

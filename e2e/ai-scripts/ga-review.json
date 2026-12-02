@@ -31,6 +31,22 @@
           }
         ]
       ]
+    },
+    {
+      "text": "leftover sat dinner",
+      "turns": [
+        [
+          {
+            "name": "propose_place_leftover",
+            "input": {
+              "date": "2026-12-02",
+              "slot": "lunch",
+              "targetDate": "2026-12-05",
+              "targetSlot": "dinner"
+            }
+          }
+        ]
+      ]
     }
   ]
 }
