@@ -2,7 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { ingredientsChanged } from "../../../domain/disliked-check.ts";
+import type { RecipeFormInput } from "../../../domain/recipe-input.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { useAiState } from "../ai/use-ai-state";
 import { RECIPE_CHANGED_WHILE_EDITING } from "../assistant/assistant-messages";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
@@ -11,16 +14,19 @@ import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { deleteConfirmText } from "./delete-confirm-text";
+import { DISLIKED_TITLE, dislikedMessage } from "./disliked-warning-text";
 import { RecipeActiveGroup } from "./recipe-active-group";
 import {
   type RecipeDeleteBusy,
   RecipeDeleteGroup,
 } from "./recipe-delete-group";
 import {
+  chosenIngredient,
   draftFromRecipe,
   emptyDraft,
   emptyLine,
   markUnitMismatch,
+  NEW_INGREDIENT,
   type RecipeDraft,
   toFormInput,
 } from "./recipe-draft";
@@ -42,6 +48,7 @@ import { RecipeFormToolbar } from "./recipe-form-toolbar";
 import { RecipeNotFound } from "./recipe-not-found";
 import {
   addRecipe,
+  checkDislikedIngredients,
   INGREDIENTS_QUERY_KEY,
   newIdempotencyKey,
   recipeQueryKey,
@@ -94,6 +101,9 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const [activeFailure, setActiveFailure] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState<RecipeDeleteBusy | null>(null);
   const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
+  // 저장 전 싫어하는 재료 검사 중 (design-v3 43.2): 저장 중과 같은 범위를 막는다
+  const [checkingDisliked, setCheckingDisliked] = useState(false);
+  const aiState = useAiState();
   const [leaving, setLeaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
@@ -200,12 +210,17 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     draft.carbG === (loaded.carbG === null ? "" : String(loaded.carbG)) &&
     draft.fatG === (loaded.fatG === null ? "" : String(loaded.fatG));
   usePreventRemove(
-    (dirty || saving || activeBusy || deleteBusy !== null) &&
+    (dirty ||
+      saving ||
+      checkingDisliked ||
+      activeBusy ||
+      deleteBusy !== null) &&
       !leaving &&
       !discarding,
     ({ repeat }) => {
       // 저장·삭제 중에는 떠나지 않는다 (4.6, 36.1)
-      if (saving || activeBusy || deleteBusy !== null) return;
+      if (saving || checkingDisliked || activeBusy || deleteBusy !== null)
+        return;
       Alert.alert(
         "입력한 내용을 버릴까요?",
         "저장하지 않은 내용이 사라집니다.",
@@ -236,7 +251,44 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     queryClient.invalidateQueries({ queryKey: ["shopping-list"] });
   }
 
-  async function save() {
+  /**
+   * 저장 전 싫어하는 재료 검사를 할지 (design-v3 43.1): AI 켜짐·동의, 설정 문장이 있음, 새 레시피이거나 재료 종류가 바뀜.
+   * 서버도 같은 판단을 해 "검사 안 함"으로 답한다. 앱은 부르지 않아도 되는 때를 미리 거른다
+   */
+  function shouldCheckDisliked(lines: RecipeFormInput["ingredients"]) {
+    if (aiState !== "enabled") return false;
+    if ((settingsQuery.data?.dislikedIngredients ?? "").trim() === "") {
+      return false;
+    }
+    if (props.mode === "add" || edit === undefined || edit === null)
+      return true;
+    return ingredientsChanged(
+      edit.recipe.lines.map((line) => line.ingredientId),
+      lines.map((line) =>
+        line.kind === "new"
+          ? { kind: "new" as const }
+          : {
+              kind: "existing" as const,
+              ingredientId: Number(line.ingredientId),
+            },
+      ),
+    );
+  }
+
+  /** 걸린 재료 중 폼에서 가장 위의 재료 묶음 (고치기를 누르면 그리로 스크롤, 43.3) */
+  function firstLineOf(found: readonly string[]): string | null {
+    if (draft === null || ingredients === undefined) return null;
+    const line = draft.lines.find((candidate) => {
+      const name =
+        candidate.choice === NEW_INGREDIENT
+          ? candidate.newName.trim()
+          : chosenIngredient(candidate, ingredients)?.name;
+      return name !== undefined && found.includes(name);
+    });
+    return line?.key ?? null;
+  }
+
+  async function save(skipDislikedCheck = false) {
     if (
       draft === null ||
       ingredients === undefined ||
@@ -245,11 +297,37 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     )
       return;
     writing.current = true;
-    setSaving(true);
     setNotice(null);
     setActiveFailure(null);
     setDeleteFailure(null);
     const input = toFormInput(draft, ingredients);
+    if (!skipDislikedCheck && shouldCheckDisliked(input.ingredients)) {
+      setCheckingDisliked(true);
+      const found = await checkDislikedIngredients(input.ingredients, recipeId);
+      setCheckingDisliked(false);
+      if (found.length > 0) {
+        // 막지 않는다 (SPEC 3장): 고치기면 폼에 남고, 그래도 저장이면 다시 검사하지 않고 저장한다
+        Alert.alert(DISLIKED_TITLE, dislikedMessage(found), [
+          {
+            text: "고치기",
+            style: "cancel",
+            onPress: () => {
+              writing.current = false;
+              setScrollTarget(firstLineOf(found));
+            },
+          },
+          {
+            text: "그래도 저장",
+            onPress: () => {
+              writing.current = false;
+              void save(true);
+            },
+          },
+        ]);
+        return;
+      }
+    }
+    setSaving(true);
     const outcome =
       props.mode === "add"
         ? await addRecipe(input, addKey.current)
@@ -362,14 +440,16 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       <Stack.Screen
         options={{
           title,
-          gestureEnabled: !saving && !activeBusy && deleteBusy === null,
+          gestureEnabled:
+            !saving && !checkingDisliked && !activeBusy && deleteBusy === null,
         }}
       />
       {draft !== null && ingredients !== undefined && !notFound && (
         <RecipeFormToolbar
-          saving={saving}
+          saving={saving || checkingDisliked}
+          busyLabel={checkingDisliked ? "싫어하는 재료 확인하는 중" : "저장 중"}
           disabled={activeBusy || deleteBusy !== null || calc.calculating}
-          onSave={save}
+          onSave={() => void save()}
         />
       )}
     </>
@@ -479,14 +559,16 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
                 <RecipeActiveGroup
                   isActive={edit.recipe.isActive}
                   busy={activeBusy}
-                  disabled={saving || deleteBusy !== null}
+                  disabled={saving || checkingDisliked || deleteBusy !== null}
                   failure={activeFailure}
                   onToggle={toggleActive}
                 />
                 <RecipeDeleteGroup
                   recipeName={edit.recipe.name}
                   busy={deleteBusy}
-                  disabled={saving || activeBusy || calc.calculating}
+                  disabled={
+                    saving || checkingDisliked || activeBusy || calc.calculating
+                  }
                   failure={deleteFailure}
                   onDelete={startDelete}
                 />

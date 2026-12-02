@@ -5,6 +5,8 @@ import { useColors } from "../theme/use-colors";
 
 type RecipeFormToolbarProps = {
   saving: boolean;
+  /** 처리 중 표시의 VoiceOver 이름. 기본 "저장 중" (싫어하는 재료 검사 중이면 "싫어하는 재료 확인하는 중", design-v3 43.2) */
+  busyLabel?: string;
   disabled: boolean;
   onSave: () => void;
 };
@@ -14,6 +16,7 @@ type RecipeFormToolbarProps = {
  */
 export function RecipeFormToolbar({
   saving,
+  busyLabel = "저장 중",
   disabled,
   onSave,
 }: RecipeFormToolbarProps) {
@@ -23,7 +26,7 @@ export function RecipeFormToolbar({
       {saving ? (
         <Stack.Toolbar.View>
           <ActivityIndicator
-            accessibilityLabel="저장 중"
+            accessibilityLabel={busyLabel}
             color={colors.inkMuted}
           />
         </Stack.Toolbar.View>

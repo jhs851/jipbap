@@ -66,6 +66,10 @@ export function writeRecipeApi(
   if (method === "POST" && path === "/api/recipes/nutrition-estimate") {
     return estimate(server, body);
   }
+  if (method === "POST" && path === "/api/recipes/disliked-check") {
+    server.dislikedCheckBodies.push(JSON.parse(String(body)));
+    return { ok: true, ...server.dislikedCheck, skipped: null };
+  }
   const purge = /^\/api\/recipes\/(\d+)$/.exec(path);
   if (method === "DELETE" && purge !== null) {
     return purgeRecipe(server, Number(purge[1]));

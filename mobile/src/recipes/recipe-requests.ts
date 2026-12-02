@@ -6,6 +6,7 @@ import type {
   RecipeEditResponse,
   RecipeFormIngredientsSuccess,
 } from "../../../domain/api-responses.ts";
+import type { DislikedCheckResult } from "../../../domain/disliked-check.ts";
 import type {
   AddRecipeResult,
   RecipeFormInput,
@@ -19,6 +20,7 @@ import type {
   RecipeFormIngredient,
 } from "../../../domain/recipe-pool-view.ts";
 import { type ApiResult, requestApi } from "../api/request-api";
+import { timeout } from "../theme/tokens";
 
 type Success<T> = Extract<T, { ok: true }>;
 type Refusal<T> = Extract<T, { ok: false }>;
@@ -123,4 +125,27 @@ export function setRecipeActive(
     body: { isActive },
     rejectionReasons: ["invalid_input", "not_found", "in_trash"],
   });
+}
+
+/**
+ * 저장 전 싫어하는 재료 검사 (`POST /api/recipes/disliked-check`, design-v3 43장). 걸린 재료 이름(가나다순)을 돌려준다.
+ * 걸리지 않음·검사 안 함·검사 못 함·시간 초과(8초)·오류는 모두 빈 목록: 그대로 저장한다 (43.4, 문구 없음)
+ */
+export async function checkDislikedIngredients(
+  ingredients: readonly RecipeLineInput[],
+  recipeId: string | null,
+): Promise<readonly string[]> {
+  const result = await requestApi<Success<DislikedCheckResult>>(
+    "/api/recipes/disliked-check",
+    {
+      method: "POST",
+      body: {
+        ingredients,
+        ...(recipeId === null ? {} : { recipeId: Number(recipeId) }),
+      },
+      timeoutMs: timeout.dislikeCheck,
+    },
+  );
+  if (result.kind !== "success" || result.body.status !== "found") return [];
+  return result.body.ingredients;
 }

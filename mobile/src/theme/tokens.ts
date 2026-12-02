@@ -173,6 +173,8 @@ export const timeout = {
   assistant: 60000,
   /** 레시피 삭제 확인 창 앞에서 기준 조합 수를 기다리는 한도 (design-v3 36.1) */
   comboPreview: 5000,
+  /** 레시피 저장 전 싫어하는 재료 검사 (design-v3 43.2, api-v3 7장 be 값 8초) */
+  dislikeCheck: 8000,
 } as const;
 
 /** 투명도 (1.7, 1.11). */
