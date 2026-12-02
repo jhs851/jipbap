@@ -1,0 +1,2 @@
+ALTER TABLE "ingredients" DROP CONSTRAINT "ingredients_unit_check";--> statement-breakpoint
+ALTER TABLE "ingredients" ADD CONSTRAINT "ingredients_unit_check" CHECK ("ingredients"."unit" in ('g', 'ml', '개', '모', '봉', '스쿱', '쪽'));

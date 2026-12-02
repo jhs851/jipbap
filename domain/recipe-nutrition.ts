@@ -1,12 +1,13 @@
 /**
  * 재료로 계산 (B2-27, decisions.md 158행). 재료 줄의 기준 분량당 영양 × 분량을 더한다. DB·네트워크 없는 순수 함수다.
  *
- * - g 재료는 100 g당 값 × (분량 ÷ 100), 그 밖(개·모·봉·스쿱·쪽)은 1단위당 값 × 분량. 분량은 소수도 곱한다 (두부 0.5모).
+ * - g·ml 재료는 100 g(ml)당 값 × (분량 ÷ 100), 그 밖(개·모·봉·스쿱·쪽)은 1단위당 값 × 분량. 분량은 소수도 곱한다 (두부 0.5모).
  * - 분량이 없는 재료(단위가 없는 5개: 김치, 다진마늘, 고추장, 올리브유, 소금·후추)는 더하지 않고 noAmountIngredients에 넣는다.
  * - 영양 값이 없는 재료도 더하지 않고 noNutritionIngredients에 넣는다. 두 목록은 계산한 폼에서만 보인다 (Q59 A: 저장하지 않음).
  * - 합계는 다 더한 뒤 정수로 반올림한다. 레시피의 칼로리·단백질·탄수·지방 칸이 정수라서다.
  * - 레시피에 아무것도 저장하지 않는다. 사람이 결과를 보고 고쳐 저장한다.
  */
+import { isMeasuredUnit } from "./ingredient.ts";
 import type {
   NutritionEstimateLine,
   RecipeLineError,
@@ -39,7 +40,8 @@ export function estimateRecipeNutrition(
       noNutritionIngredients.push(line.name);
       continue;
     }
-    const factor = line.unit === "g" ? line.amount / 100 : line.amount;
+    // g·ml 재료는 100 단위 기준, 그 밖은 1단위 기준이다 (B3-30: 간장 100 ml당 57 kcal × 30 ml → 17.1 kcal)
+    const factor = isMeasuredUnit(line.unit) ? line.amount / 100 : line.amount;
     totals.kcal += line.nutrition.kcal * factor;
     totals.proteinG += line.nutrition.proteinG * factor;
     totals.carbG += line.nutrition.carbG * factor;

@@ -7,7 +7,7 @@
  * - 값은 새 재료를 만들 때만 함께 저장한다. 기존 재료의 값은 앱에서 바꾸지 않는다 (Q58 B). 바로잡기는 po·be의 데이터 반영(B2-28)이다.
  * - 식단 생성·판정·장보기에는 쓰지 않는다. "재료로 계산"(B2-27, domain/recipe-nutrition.ts)에만 쓴다.
  */
-import type { IngredientUnit } from "./ingredient.ts";
+import { type IngredientUnit, isMeasuredUnit } from "./ingredient.ts";
 
 /** 기준 분량당 영양. kcal과 g, 소수 둘째 자리까지. */
 export type IngredientNutrition = {
@@ -30,12 +30,12 @@ export const NUTRITION_LIMITS = {
 /** 출처 글의 최대 길이 (글자 수, 앞뒤 공백을 뗀 뒤). docs/v2-nutrition.md 9-4의 문장은 230자 안쪽이다. */
 export const NUTRITION_SOURCE_MAX_LENGTH = 500;
 
-/** 기준 분량 (화면이 "100 g당", "1개당"으로 쓴다). 단위가 없는 재료는 null이다. */
+/** 기준 분량 (화면이 "100 g당", "100 ml당", "1개당"으로 쓴다). 단위가 없는 재료는 null이다. */
 export type NutritionBasis = { amount: number; unit: IngredientUnit };
 
 export function nutritionBasisOf(
   unit: IngredientUnit | null,
 ): NutritionBasis | null {
   if (unit === null) return null;
-  return { amount: unit === "g" ? 100 : 1, unit };
+  return { amount: isMeasuredUnit(unit) ? 100 : 1, unit };
 }

@@ -17,6 +17,7 @@ import type { Database } from "../../db/database.ts";
 import type { UserId } from "../../domain/account.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { isWeekStart } from "../../domain/date.ts";
+import { isMeasuredUnit } from "../../domain/ingredient.ts";
 import { getMenuRatingHistory } from "../meal-rating.ts";
 import { getRecipeFormIngredients, getRecipeListView } from "../recipes.ts";
 import { getRememberedMeals } from "../remembered-meals.ts";
@@ -202,7 +203,7 @@ async function readIngredientNutrition(
       const factor =
         nutrition === null || input.amount === null || input.amount <= 0
           ? null
-          : nutrition.basis.unit === "g"
+          : isMeasuredUnit(nutrition.basis.unit)
             ? input.amount / 100
             : input.amount;
       return {
@@ -314,7 +315,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   }),
   defineReadTool({
     name: "read_ingredient_nutrition",
-    description: `재료의 영양 정보를 읽는다 (재료 표, B2-26). 이름에 맞는 재료마다 기준 분량(g 재료는 100 g, 그 밖은 1개·1모·1스쿱 같은 1단위)당 kcal·단백질(proteinG)·탄수(carbG)·지방(fatG)과 출처(source)가 온다. perBasis가 null이면 앱에 값이 없는 재료다("값 없음"이라 답한다, 0이 아니다). ingredients가 비면 앱에 없는 재료다. 기준 분량이 아닌 분량(목살 200 g)을 물으면 amount에 그 분량을 넣고, 서버가 곱한 forAmount의 값을 그대로 쓴다. 단위가 재료 단위와 다르면(두부를 g으로) 계산하지 말고 기준 분량당 값으로 답한다. ${READ_NOTE}`,
+    description: `재료의 영양 정보를 읽는다 (재료 표, B2-26). 이름에 맞는 재료마다 기준 분량(g 재료는 100 g, ml 재료는 100 ml, 그 밖은 1개·1모·1스쿱 같은 1단위)당 kcal·단백질(proteinG)·탄수(carbG)·지방(fatG)과 출처(source)가 온다. perBasis가 null이면 앱에 값이 없는 재료다("값 없음"이라 답한다, 0이 아니다). ingredients가 비면 앱에 없는 재료다. 기준 분량이 아닌 분량(목살 200 g)을 물으면 amount에 그 분량을 넣고, 서버가 곱한 forAmount의 값을 그대로 쓴다. 단위가 재료 단위와 다르면(두부를 g으로) 계산하지 말고 기준 분량당 값으로 답한다. ${READ_NOTE}`,
     input: IngredientNutritionInput,
     read: (input, context) => readIngredientNutrition(input, context),
   }),

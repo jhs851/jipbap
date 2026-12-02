@@ -340,3 +340,20 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
 ```
 
 코드: `data/recipe-trash.ts`(`purgeRecipe`, `getHidePreview`), `domain/daily-combos.ts`(`countStandardDayCombos`, `previewHide`), `app/api/recipes/[recipeId]/route.ts`(DELETE), `app/api/recipes/[recipeId]/hide-preview/route.ts`. 테스트: `data/recipe-trash.b3-22.test.ts`, `domain/daily-combos.test.ts`, `app/api/recipes/purge.b3-22.test.ts`.
+
+### 5.3 ml 단위 (B3-30)
+
+재료 단위(`IngredientUnit`, `domain/ingredient.ts`의 `INGREDIENT_UNITS`)에 **`"ml"`**를 더했다 (순서: g, ml, 개, 모, 봉, 스쿱, 쪽). DB 검사 `ingredients_unit_check`도 같다 (마이그레이션 `ingredient_unit_ml`). 주소와 본문 모양은 그대로다.
+
+- **만들기**: 레시피 저장의 새 재료 줄(`kind: "new"`)에 `unit: "ml"`. 시드 재료의 단위는 바뀌지 않았다 (액체 시드 재료가 없다. 심바 계정의 간장·맛술은 B3-32에서 따로 옮긴다).
+- **영양**: ml 재료의 기준 분량은 **100 ml** (`nutrition.basis = { amount: 100, unit: "ml" }`). "재료로 계산"은 g처럼 100 ml당 값 × 분량 ÷ 100이다. 합계 자릿수 규칙은 그대로(다 더한 뒤 정수 반올림, api-v2 5.3): 간장 100 ml당 57 kcal·8.8 g × 30 ml = 17.1 kcal·2.64 g → 응답 17·3.
+- **장보기**: 보통 품목처럼 `kind: "quantity"`, `unit: "ml"`, `neededAmount`(ml 합계). 묶음이 없으면 살 양 = 필요량(참기름 15·30·45 ml → 90 ml). 상시 재고면 `stock_check`.
+- **쿠팡 채울 수량**: g와 같은 "필요량의 90%" 규칙 (291행). 1개의 양 500 ml이면 필요량 450 → 1, 500 → 1, 1,000 → 2, 1,100 → 2, 1,120 → 3, 50 → 1. 필요량 1,000·1개의 양 450이면 2(딱 90%). 상시 재고는 `null`.
+- **쿠팡 검색어**: ml 재료에는 무게·용량을 붙이지 않는다 (g만, `domain/coupang-weight.ts`).
+- **1개의 양**(5.5 쿠팡 상품 저장): ml 재료는 ml 값 그대로 (`500`). 범위·자릿수는 api-v2 5.5 그대로(0 초과 99,999.99 이하, 소수 둘째 자리).
+- **분량 상한** (화면 명세(v3) 41장의 {상한}): 레시피 재료 줄 분량은 0.01 ~ **999,999.99**, 소수 둘째 자리까지 (api-v2 5.3 "입력 경계"와 같다. ml도 같다). 숟가락 도움 단추가 이 값을 넘기면 앱이 막는다.
+- **대화**: 읽기 도구(장보기·레시피·재료 영양)가 `unit: "ml"`과 숫자를 그대로 준다. 재료 영양 도구 설명에 "ml 재료는 100 ml"를 더했다.
+- 같은 입력·같은 난수 시드로 만든 식단과 장보기는 ml 재료가 없으면 전과 같다 (식단 생성은 단위를 보지 않고, 장보기는 g 규칙을 ml에만 넓혔다. 기존 장보기·채울 수량 테스트가 그대로 통과).
+- **옛 TestFlight 빌드**: 단위 고르기에 ml가 없어 ml 재료를 만들지 못한다. 다른 기기에서 만든 ml 재료는 장보기에 `90ml`(띄어쓰기 없이)로, 레시피 폼의 영양 기준에 `1ml`로 보인다(옛 빌드는 g만 100 단위로 적는다 — 값은 100 ml당이라 기준 글자만 틀림). 멈추지는 않는다. 지금 확장(재빌드 전)은 상품 저장 폼의 도움말이 "개수"로 나온다(값은 ml로 넣으면 된다). fe의 F3-21이 고친다.
+
+코드: `domain/ingredient.ts`(`isMeasuredUnit`), `domain/ingredient-nutrition.ts`, `domain/recipe-nutrition.ts`, `domain/coupang-product.ts`(`fillQuantityOf`). 테스트: `domain/ml-unit.b3-30.test.ts`, `data/ml-unit.b3-30.test.ts`.

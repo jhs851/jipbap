@@ -8,7 +8,7 @@
  *
  * 순수한 값과 함수만 둔다. DB도 Next.js도 import하지 않는다.
  */
-import type { IngredientUnit } from "./ingredient.ts";
+import { type IngredientUnit, isMeasuredUnit } from "./ingredient.ts";
 
 /** 받는 주소의 최대 길이 (글자 수). 쿠팡 상품 주소는 추적 값이 붙어도 수백 글자다. */
 export const COUPANG_PRODUCT_URL_MAX_LENGTH = 2048;
@@ -113,7 +113,8 @@ const SCALE = 1000;
 
 /**
  * 확장이 쿠팡 수량 칸에 넣을 수 (B2-34, Q60).
- * - g: 1개의 양 × 개수가 필요량의 90% 이상이 되는 가장 작은 개수. 예: 510 g·500 g → 1, 1,120 g·500 g → 3 (1,000 g < 1,008 g).
+ * - g·ml (v3 B3-30): 1개의 양 × 개수가 필요량의 90% 이상이 되는 가장 작은 개수. 예: 510 g·500 g → 1, 1,120 g·500 g → 3 (1,000 g < 1,008 g),
+ *   1,100 ml·500 ml → 2 (1,000 ml ≥ 990 ml).
  * - 그 밖의 단위(개·모·봉·스쿱·쪽): 올림. 예: 계란 21개·15구 → 2.
  * - 필요량이 1개의 양보다 훨씬 작아도 1이다. 0은 돌려주지 않는다.
  */
@@ -125,8 +126,9 @@ export function fillQuantityOf(
   const needed = Math.round(neededAmount * SCALE);
   const perPack = Math.round(unitAmount * SCALE);
   if (perPack <= 0) throw new Error(`상품 1개의 양이 0 이하다: ${unitAmount}`);
-  // g: 개수 × perPack × 10 ≥ needed × 9 인 가장 작은 개수. 그 밖: 개수 × perPack ≥ needed.
-  const [target, step] =
-    unit === "g" ? [needed * 9, perPack * 10] : [needed, perPack];
+  // g·ml: 개수 × perPack × 10 ≥ needed × 9 인 가장 작은 개수. 그 밖: 개수 × perPack ≥ needed.
+  const [target, step] = isMeasuredUnit(unit)
+    ? [needed * 9, perPack * 10]
+    : [needed, perPack];
   return Math.max(1, Math.ceil(target / step));
 }
