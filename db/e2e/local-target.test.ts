@@ -38,6 +38,7 @@ describe("TLS 없이 붙는 대상은 E2E용 로컬 DB 하나뿐이다", () => {
   it("E2E 서버 환경 변수 한 벌에 로그인 서명 키(32자 이상, 운영 값 아님)와 E2E 서버 주소가 함께 있다", () => {
     const env = readE2eServerEnv();
     expect(Object.keys(env).sort()).toEqual([
+      "ANTHROPIC_API_KEY",
       "BETTER_AUTH_SECRET",
       "BETTER_AUTH_URL",
       "DATABASE_URL",

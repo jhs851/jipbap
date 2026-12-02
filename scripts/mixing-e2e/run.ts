@@ -7,7 +7,8 @@
  *
  * - 테스트 잠금을 잡는다 (scripts/test-lock.ts). 포트 54329·3100을 쓰기 때문이다. 이미 잠금 안이면 그대로 돈다.
  * - 서버 환경 변수는 db/e2e/server-env.ts(readE2eServerEnv) + E2E_TODAY + E2E_AI_SCRIPT + 실행마다 새로 만든 CRON_SECRET뿐이다.
- *   .env.local은 읽지 않는다(env를 통째로 넘기지 않는다).
+ *   이 스크립트의 환경을 통째로 넘기지는 않지만, `next start`는 저장소 폴더의 .env.local을 스스로 읽는다. 넘긴 값이 이기므로
+ *   readE2eServerEnv가 ANTHROPIC_API_KEY를 빈 값으로 넘겨 실제 키를 막는다 (서버 쪽 막은 data/ai/claude.ts의 hasAiKey).
  * - 가짜 AI 대본(e2e/ai-scripts/qa3-01.json)은 임시 폴더에 복사해 쓴다. 검사가 실행 중에 줄을 더하기 때문이다.
  * - 이 스크립트가 든 저장소 폴더에서 돈다. Node 26, ./node_modules/.bin을 직접 부른다 (pnpm 스크립트를 거치지 않는다).
  * - 결과: 확인마다 "통과/실패 [번호] 이름" 한 줄, 마지막에 합계. 실패가 하나라도 있으면 종료 코드 1.

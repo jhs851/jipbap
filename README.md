@@ -136,6 +136,7 @@ git config core.hooksPath .githooks
 - 3100·54329번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
 - **테스트 잠금**: `pnpm --filter mobile e2e`(Maestro)와 `pnpm --filter extension e2e`는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
 - 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm --filter mobile e2e`·`pnpm --filter extension e2e`는 기다리지 않는다.
+- **실제 AI 키는 E2E 서버에 들어가지 않는다**: E2E 서버를 띄우는 곳(maestro.sh, 확장 Playwright, 두 계정 섞임 검사, 로그인 스모크)은 모두 `db/e2e/server-env.ts`의 `readE2eServerEnv`를 넘기고, 이 값은 `ANTHROPIC_API_KEY`를 빈 값으로 넣는다. `next start`가 `.env.local`을 읽어도 넘긴 값이 이긴다. 서버도 E2E 서버(`E2E_TODAY` 또는 E2E용 로컬 DB)에서는 키를 없는 것으로 다룬다(`data/ai/claude.ts`). 새 E2E 실행기를 만들 때도 `readE2eServerEnv`를 넘긴다.
 - **가짜 AI (앱 Maestro의 대화 흐름용)**: E2E 서버를 `E2E_AI_SCRIPT=<대본 JSON 경로>`로 띄우면 대화 입력(`POST /api/assistant/proposals`)이 실제 Claude 대신 대본으로 답한다 (`data/ai/e2e-ai-script.ts`). 할 일 목록·미리 보기·답 검사·레시피 초안 만들기는 실제 코드 그대로 돈다.
   - **E2E 서버에서만 켜진다**: Vercel이 아니고, `E2E_TODAY`가 있고, `DATABASE_URL`이 `127.0.0.1:54329`일 때만. 하나라도 어긋나면 켜지 않고 500으로 멈춘다(조용히 실제 AI로 가지 않는다). 대본은 요청마다 다시 읽는다.
   - 대본 모양 (예: `e2e/ai-scripts/sample.json`):
@@ -581,7 +582,7 @@ v2의 AI 잠금 코드(`AI_LOCK_CODE`)와 잠금 풀기 주소는 B3-13에서 �
 
 #### 9-3. 개발용 키를 이 PC에 넣기 (AI를 손으로 시험할 때만) — 완료(2026-11-29)
 
-`.env.local`에 `ANTHROPIC_API_KEY=<"집밥 개발용" 키>` 한 줄을 더한다. `.env.local`은 커밋되지 않는다. 테스트(`pnpm check`, 앱·확장 E2E)는 이 키를 쓰지 않는다 (AI 호출은 가짜로 바꿔 시험한다).
+`.env.local`에 `ANTHROPIC_API_KEY=<"집밥 개발용" 키>` 한 줄을 더한다. `.env.local`은 커밋되지 않는다. 테스트(`pnpm check`, 앱·확장 E2E)는 이 키를 쓰지 않는다 (AI 호출은 가짜로 바꿔 시험한다). `next start`는 `.env.local`을 스스로 읽기 때문에, E2E 서버는 `db/e2e/server-env.ts`가 `ANTHROPIC_API_KEY`를 빈 값으로 넘겨 막는다(넘긴 환경 변수가 `.env.local`보다 이긴다). 그래도 키가 들어가면 서버가 E2E 서버(`E2E_TODAY` 또는 E2E용 로컬 DB)임을 알아보고 키 없음으로 다룬다(`data/ai/claude.ts`의 `hasAiKey`). E2E 서버를 손으로 띄울 때도 `readE2eServerEnv` 값을 넘긴다.
 
 #### 9-4. 비용 보기와 키를 바꿀 때
 

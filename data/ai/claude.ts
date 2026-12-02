@@ -8,15 +8,30 @@ import "server-only";
  *   Sonnet 5.5의 effort 기본값은 high라 부르는 곳마다 effort를 직접 적는다(지금 그렇게 돼 있다).
  * - 키는 환경 변수 ANTHROPIC_API_KEY다 (Vercel Production Secret, 로컬은 .env.local). SDK가 직접 읽는다.
  *   키가 없으면 hasAiKey()가 false이고, AI를 쓰는 곳은 AI 없이 동작하거나 거절한다.
+ * - E2E 서버(오늘 고정 E2E_TODAY가 켜졌거나 DB가 E2E용 로컬 DB)에서는 키가 있어도 hasAiKey()가 false다. E2E가 실제 Claude를
+ *   부르지 않게 하는 두 번째 막이다 (첫 번째는 db/e2e/server-env.ts가 키를 빈 값으로 넘기는 것). AI 흐름은 가짜 AI(e2e-ai-script.ts)로 돈다.
  * - 클라이언트는 처음 쓸 때 한 번만 만든다 (import만으로는 아무것도 하지 않는다).
  * - 로그에는 사용 토큰 수만 남긴다. 보낸 문장과 받은 내용은 남기지 않는다 (docs/api-v2.md 10.5).
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { readConnectionTarget } from "../../db/connection-target.ts";
+import { isLocalE2eTarget } from "../../db/e2e/local-target.ts";
+import { isTodayFixed } from "../fixed-today.ts";
 
 /** 앱 AI가 쓰는 모델 (2026-12-01 심바 결정, api-v2 13.8). 대화 입력·레시피 초안·일요일 판정이 모두 이 모델이다. */
 export const AI_MODEL = "claude-sonnet-5-5";
 
-export function hasAiKey(env: NodeJS.ProcessEnv = process.env): boolean {
+type Env = Record<string, string | undefined>;
+
+/** E2E 서버인지: 오늘 고정이 켜졌거나 앱의 DB가 E2E용 로컬 DB다. 둘 중 하나만 맞아도 참이다 (실제 AI를 막는 쪽으로 넓게). */
+function isE2eServer(env: Env): boolean {
+  if (isTodayFixed(env)) return true;
+  const target = readConnectionTarget(env.DATABASE_URL);
+  return target.ok && isLocalE2eTarget(target, env);
+}
+
+export function hasAiKey(env: Env = process.env): boolean {
+  if (isE2eServer(env)) return false;
   const key = env.ANTHROPIC_API_KEY;
   return key !== undefined && key !== "";
 }

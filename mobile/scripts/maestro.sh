@@ -186,7 +186,8 @@ start_server() {
   elif [[ "$server" != "plain" ]]; then
     extra=(AI_LOCK_CODE=$LOCK_CODE E2E_AI_SCRIPT=e2e/ai-scripts/$server.json)
   fi
-  # SERVER_ENV: E2E DB 주소와 로그인 라이브러리(v3)의 E2E 전용 서명 키·서버 주소 (db/e2e/server-env.ts). 운영 값과 무관하다
+  # SERVER_ENV: E2E DB 주소와 로그인 라이브러리(v3)의 E2E 전용 서명 키·서버 주소, 빈 ANTHROPIC_API_KEY (db/e2e/server-env.ts).
+  # 운영 값과 무관하다. next start는 .env.local을 읽지만 여기서 넘긴 빈 키가 이겨 실제 Claude를 부르지 않는다
   env "${SERVER_ENV[@]}" E2E_TODAY=$today "${extra[@]}" \
     pnpm start --port 3100 >>"$OUT/server.log" 2>&1 &
   SERVER_PID=$!

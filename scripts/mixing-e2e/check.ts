@@ -629,6 +629,14 @@ export async function runMixingChecks(
       !aiUsageAll.some((r) => r.user_id === yId),
       aiUsageAll,
     );
+    // 실제 Claude 호출만 ai_usage를 남긴다 (가짜 AI는 남기지 않는다). X는 AI 켜짐·동의·싫어하는 재료가 있어
+    // 서버에 키가 들어가면 일요일 판정이 실제로 불린다. E2E 서버는 키를 받지 않으므로 한 줄도 없어야 한다.
+    check(
+      "4",
+      "실제 AI 호출 기록(ai_usage)이 한 줄도 없다 (E2E 서버는 실제 Claude를 부르지 않는다)",
+      aiUsageAll.length === 0,
+      aiUsageAll,
+    );
     const zPlan = await get(Z, `/api/weeks/${W}/plan`);
     check(
       "4",

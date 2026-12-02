@@ -809,7 +809,7 @@ DELETE /api/ingredients/<목살 id>/coupang-product
 | 무엇 | 어떻게 |
 |---|---|
 | DB | v1 그대로 `pnpm e2e:db` (PC 안의 PGlite, `127.0.0.1:54329`, 뜰 때마다 마이그레이션 + 시드). 새 DB를 만들지 않는다 |
-| 서버 | v1 그대로 `pnpm build && pnpm start` + `readE2eServerEnv()` + `E2E_TODAY`. 앱용 API도 같은 서버에 있다 |
+| 서버 | v1 그대로 `pnpm build && pnpm start` + `readE2eServerEnv()` + `E2E_TODAY`. 앱용 API도 같은 서버에 있다. `readE2eServerEnv()`는 `ANTHROPIC_API_KEY`를 빈 값으로 넣어 `.env.local`의 실제 키를 막고, 서버도 E2E 서버에서는 키를 없는 것으로 다룬다(`data/ai/claude.ts` `hasAiKey`). AI 흐름은 가짜 AI(`E2E_AI_SCRIPT`)로 돈다 |
 | 시작 상태 | v1 `db/e2e/prepare.ts`의 `resetE2eDatabase`·`insertE2eWeekPlan`·`updateE2eSettings`를 앱 테스트도 Node 쪽에서 직접 부른다 (API로 열지 않는다, 2.5) |
 | 테스트 도중 오늘 바꾸기 | v1은 브라우저 쿠키 `e2e-today`였다(B2-24에서 웹 화면과 함께 없앰). 앱은 쿠키를 다루기 번거로워서 **머리글 `X-E2E-Today: YYYY-MM-DD`를 같은 조건으로 받는다**: `E2E_TODAY`가 켜져 있을 때만, Vercel에서는 절대 읽지 않는다 (`data/fixed-today.ts`의 조건 그대로). **구현 (B2-01 4번)**: `data/today.ts`의 `getTodayForApi(request)`. 앱용 API는 모두 이 함수로 오늘을 구한다. 머리글 이름은 `FIXED_TODAY_HEADER`. 날짜 모양이 아니면 무시하고 `E2E_TODAY`를 쓴다. (B2-24) 이제 `getToday()`는 쿠키를 읽지 않고 `E2E_TODAY`만 본다 |
 | iOS 시뮬레이터 | 맥의 `127.0.0.1:<앱 서버 포트>`로 바로 닿는다 |
