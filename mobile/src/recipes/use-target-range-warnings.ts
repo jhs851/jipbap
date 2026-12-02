@@ -39,7 +39,7 @@ export function useTargetRangeWarnings(
   // 점심·저녁이면 두 범위를 따로 본다 (37.2). 간식은 간식 범위 하나
   const slots = draft === null ? [] : mealsOfChoice(draft.meal);
   // 두 끼 레시피는 한 끼 몫(반, 서버와 같은 규칙)으로 검사한다 (38.1 4번)
-  const valueOf = (field: TargetRangeField) => {
+  const fieldValue = (field: TargetRangeField) => {
     if (draft === null) return "";
     const text = draft[field].trim();
     if (!draft.twoMeals || draft.meal === "snack" || !/^\d+$/.test(text)) {
@@ -51,7 +51,7 @@ export function useTargetRangeWarnings(
     draft === null
       ? []
       : slots.filter((slot) =>
-          isOutsideTargetRange(ranges, slot, field, valueOf(field)),
+          isOutsideTargetRange(ranges, slot, field, fieldValue(field)),
         );
   const outside = (field: TargetRangeField) => outsideSlots(field).length > 0;
   const kcalOutside = outside("kcal");
