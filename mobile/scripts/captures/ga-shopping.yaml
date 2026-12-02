@@ -1,0 +1,28 @@
+# 캡처 묶음 (TEAM.md): 묶음 가 장보기 — F3-24 분량 없는 살 것 줄(맛술), F3-21 ml 표기(참기름 15 ml) (design-v3 40.4, 41.4).
+# 시작 상태: e2e/app-prepare/ga-shopping.ts (11.30 주 확정, 제육볶음에 맛술(상시 재고에서 뺌)·참기름 15 ml)
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 장보기
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
+    timeout: 20000
+- takeScreenshot: shopping-top
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
+- takeScreenshot: shopping-no-amount
+- tapOn: "맛술, 분량 없음, 상시 재고에서 뺀 재료.*"
+- takeScreenshot: shopping-no-amount-expanded
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "참기름 15 ml.*"
+- takeScreenshot: shopping-ml
