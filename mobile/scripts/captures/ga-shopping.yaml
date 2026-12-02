@@ -5,7 +5,12 @@ name: 캡처 묶음 가 장보기
 ---
 - launchApp:
     clearState: true
-- runFlow: ../../.maestro/sign-in.yaml
+# 가장 큰 글자에서도 로그인 단추를 누를 수 있게 캡처 묶음 공통 단계를 쓴다 (E2E 계정, api-v3 4.4)
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
 - extendedWaitUntil:
     visible: "이번 주, 확정됨.*"
     timeout: 20000
