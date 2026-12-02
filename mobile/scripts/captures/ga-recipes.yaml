@@ -33,8 +33,9 @@ name: 캡처 묶음 가 레시피
 - tapOn:
     id: "recipe-name"
 - takeScreenshot: add-keyboard
-- hideKeyboard
-- tapOn: "레시피"
+# 키보드가 탭 막대를 가리므로 내비게이션 막대의 뒤로 단추(왼쪽 위)를 누른다
+- tapOn:
+    point: 12%, 6%
 - runFlow:
     when:
       visible: "입력한 내용을 버릴까요?"

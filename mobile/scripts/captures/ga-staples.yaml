@@ -50,11 +50,7 @@ name: 캡처 묶음 가 상시 재고 새 재료
     visible: "Mirin을\\(를\\) 상시 재고에서 뺄까요\\?"
     timeout: 10000
 - takeScreenshot: settings-remove-confirm
-- runFlow:
-    file: f3-alert-button.yaml
-    env:
-      TITLE: "Mirin을\\(를\\) 상시 재고에서 뺄까요\\?"
-      BUTTON: "취소"
+- tapOn: "취소"
 # 레시피 폼: 새 재료 줄 분량 없음 (접힌 탭 막대는 화면을 아래로 끌어 펼친다)
 - swipe:
     start: 50%, 35%
