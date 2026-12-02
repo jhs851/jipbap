@@ -1,0 +1,34 @@
+# designer 검토 뒤 휴지통 캡처: 2~4번 줄과 단추 줄이 이름 시작점에서 (36.4). 가장 큰 글자에서는 위쪽(쌓인 단추)만.
+# 레시피 목록을 내리지 않게 주소로 바로 연다 (가장 큰 글자에서 목록을 내리는 단계가 멈췄다).
+# 시작 상태: e2e/app-prepare/ga-review.ts (오징어볶음 휴지통), 서버 E2E_TODAY=2026-12-02
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 휴지통
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- openLink: "jipbap://recipes/trash"
+- extendedWaitUntil:
+    visible: '오징어볶음 \+ 밥, .*'
+    timeout: 20000
+- takeScreenshot: trash
+# 가장 큰 글자에서는 안내가 길어 칸이 첫 화면 아래다: 왼쪽 여백을 밀어 칸과 쌓인 단추를 찍는다 (보이는지 묻는 단계는 쓰지 않는다)
+- swipe:
+    start: 3%, 75%
+    end: 3%, 25%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: trash-row
+- swipe:
+    start: 3%, 75%
+    end: 3%, 25%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: trash-buttons

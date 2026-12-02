@@ -1,0 +1,36 @@
+{
+  "proposals": [
+    {
+      "text": "leftover thu dinner",
+      "turns": [
+        [
+          {
+            "name": "propose_place_leftover",
+            "input": {
+              "date": "2026-12-02",
+              "slot": "lunch",
+              "targetDate": "2026-12-03",
+              "targetSlot": "dinner"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "leftover next monday",
+      "turns": [
+        [
+          {
+            "name": "propose_place_leftover",
+            "input": {
+              "date": "2026-12-02",
+              "slot": "lunch",
+              "targetDate": "2026-12-07",
+              "targetSlot": "lunch"
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

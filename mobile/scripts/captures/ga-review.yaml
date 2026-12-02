@@ -1,0 +1,89 @@
+# designer 검토(7c2bd30) 뒤 다시 찍는 캡처: 남은 끼니 시트(중간, 크게 올려 내림), 교체 시트(중간, 크게), 대화 시트의 남은 끼니 줄과 거절 줄.
+# 머리 고정·시트 바탕 surface·묶음 바탕(design-v3 33.2-1, 38.4, v2 2.8), 대화 문구(38.9, v2 16.6).
+# 시작 상태: e2e/app-prepare/ga-review.ts, 서버 E2E_TODAY=2026-12-02, E2E_AI_SCRIPT=e2e/ai-scripts/ga-review.json
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 검토 시트
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+# 남은 끼니 시트 (오늘 수요일 점심 두부 김치찌개)
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "점심 바꾸기"
+- tapOn: "점심 바꾸기"
+- tapOn: "남은 끼니 넣기"
+- extendedWaitUntil:
+    visible: '두부 김치찌개 \+ 밥 · 수 12.2 점심에 만듦'
+    timeout: 20000
+- takeScreenshot: leftover-medium
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: leftover-large
+- swipe:
+    start: 50%, 80%
+    end: 50%, 35%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: leftover-large-scrolled
+- assertVisible: "남은 끼니 넣기"
+- tapOn: "닫기"
+- waitForAnimationToEnd
+# 교체 시트
+- tapOn: "점심 바꾸기"
+- tapOn: "교체"
+- extendedWaitUntil:
+    visible: "점심 교체"
+    timeout: 20000
+- takeScreenshot: swap-medium
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: swap-large
+- tapOn: "닫기"
+- waitForAnimationToEnd
+# 대화: 남은 끼니 줄(이틀 연속 경고)
+- tapOn: "말로 시키기"
+- runFlow: ../../.maestro/ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- inputText: "leftover thu dinner"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: '두부 김치찌개 \+ 밥 남은 끼니를 목 12.3 저녁에 넣기'
+    timeout: 30000
+- takeScreenshot: chat-leftover-line
+# 줄 아래 경고(이틀 연속)가 보이게 시트를 크게
+- swipe:
+    start: 50%, 54%
+    end: 50%, 8%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: chat-leftover-line-large
+- tapOn: "취소"
+- waitForAnimationToEnd
+# 대화: 다른 주라 거절
+- tapOn: "말로 시키기"
+- runFlow: ../../.maestro/ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- eraseText: 30
+- inputText: "leftover next monday"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: ".*남은 끼니는 만든 끼니와 같은 주에만 넣을 수 있습니다."
+    timeout: 30000
+- takeScreenshot: chat-leftover-refusal
