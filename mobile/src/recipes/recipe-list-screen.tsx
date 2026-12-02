@@ -15,6 +15,8 @@ import { LIST_SLOT_ORDER } from "./recipe-format";
 import { RecipeListEmpty } from "./recipe-list-empty";
 import { RecipeListSkeleton } from "./recipe-list-skeleton";
 import { RecipeSlotGroup } from "./recipe-slot-group";
+import { useRecipeTrash } from "./recipe-trash-requests";
+import { TrashEntryGroup } from "./trash-entry-group";
 import { useRecipeList } from "./use-recipe-list";
 
 /**
@@ -24,6 +26,9 @@ import { useRecipeList } from "./use-recipe-list";
 export function RecipeListScreen() {
   const colors = useColors();
   const query = useRecipeList();
+  // 휴지통 칸의 개수 (design-v3 36.4). 읽지 못하면 칸을 두지 않는다 (목록은 그대로)
+  const trash = useRecipeTrash();
+  const trashCount = trash.data?.recipes.length ?? 0;
   const [pulling, setPulling] = useState(false);
   const view = query.data;
   // 말로 시키기로 레시피 줄을 적용한 뒤의 완료 알림 (18.2). 화면을 떠나면 지운다 (1.11)
@@ -39,7 +44,7 @@ export function RecipeListScreen() {
   async function refresh() {
     clearRecipeAppliedNotice();
     setPulling(true);
-    await query.refetch();
+    await Promise.all([query.refetch(), trash.refetch()]);
     setPulling(false);
   }
 
@@ -118,6 +123,12 @@ export function RecipeListScreen() {
               />
             );
           })
+        )}
+        {trashCount > 0 && (
+          <TrashEntryGroup
+            count={trashCount}
+            onOpen={() => router.push("/recipes/trash")}
+          />
         )}
       </ReadableScroll>
     </>

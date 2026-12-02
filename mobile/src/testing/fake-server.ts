@@ -65,6 +65,14 @@ export type FakeServer = {
   ingredients: RecipeFormIngredient[];
   /** true면 레시피 목록 읽기가 500 */
   failRecipes: boolean;
+  /** true면 휴지통 읽기가 500 (v3 B3-21) */
+  failTrash: boolean;
+  /** 삭제 전 기준 조합 수 (v3 B3-22 hide-preview). null이면 500 */
+  hidePreview: { current: number; afterHide: number } | null;
+  /** 식단 칸·평가가 가리키는 레시피 (완전 삭제할 수 없음, v3 B3-22) */
+  usedRecipeIds: number[];
+  /** 숨기기가 적는 시각 (ISO) */
+  hideAt: string;
   /** 레시피 저장(추가·수정)이 돌려줄 거절 본문 (없으면 저장된다) */
   recipeRefusal: Record<string, unknown> | null;
   /** 받은 레시피 저장 본문 */
@@ -158,6 +166,10 @@ export function createFakeServer(today: string): FakeServer {
     releaseWith: null,
     shopping: {},
     recipes: [],
+    failTrash: false,
+    hidePreview: { current: 141, afterHide: 120 },
+    usedRecipeIds: [],
+    hideAt: "2026-12-02T05:12:00.000Z",
     ingredients: [],
     failRecipes: false,
     recipeRefusal: null,

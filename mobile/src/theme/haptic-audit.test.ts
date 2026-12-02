@@ -50,7 +50,12 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
   "recipes/recipe-form-screen.tsx": {
     kinds: ["error", "success"],
     actions:
-      "레시피 저장 success, 비활성화·다시 활성화 success, 실패·거절 error",
+      "레시피 저장 success, 비활성화·다시 활성화 success, 삭제 success (design-v3 36.3), 실패·거절 error",
+  },
+  "recipes/use-trash-actions.ts": {
+    kinds: ["error", "light"],
+    actions:
+      "휴지통 되살리기·완전히 삭제 light, 실패·거절 error (design-v3 36.6)",
   },
   "recipes/use-nutrition-calc.ts": {
     kinds: ["error"],

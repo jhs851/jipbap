@@ -10,7 +10,12 @@ import { haptic, space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { deleteConfirmText } from "./delete-confirm-text";
 import { RecipeActiveGroup } from "./recipe-active-group";
+import {
+  type RecipeDeleteBusy,
+  RecipeDeleteGroup,
+} from "./recipe-delete-group";
 import {
   draftFromRecipe,
   emptyDraft,
@@ -45,6 +50,11 @@ import {
   useFormIngredients,
   useRecipeEdit,
 } from "./recipe-requests";
+import {
+  fetchHidePreview,
+  RECIPE_TRASH_QUERY_KEY,
+  setRecipeHidden,
+} from "./recipe-trash-requests";
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { useNutritionCalc } from "./use-nutrition-calc";
@@ -82,6 +92,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const [saving, setSaving] = useState(false);
   const [activeBusy, setActiveBusy] = useState(false);
   const [activeFailure, setActiveFailure] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState<RecipeDeleteBusy | null>(null);
+  const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
@@ -188,9 +200,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     draft.carbG === (loaded.carbG === null ? "" : String(loaded.carbG)) &&
     draft.fatG === (loaded.fatG === null ? "" : String(loaded.fatG));
   usePreventRemove(
-    (dirty || saving || activeBusy) && !leaving && !discarding,
+    (dirty || saving || activeBusy || deleteBusy !== null) &&
+      !leaving &&
+      !discarding,
     ({ repeat }) => {
-      if (saving || activeBusy) return; // 저장 중에는 떠나지 않는다 (4.6)
+      // 저장·삭제 중에는 떠나지 않는다 (4.6, 36.1)
+      if (saving || activeBusy || deleteBusy !== null) return;
       Alert.alert(
         "입력한 내용을 버릴까요?",
         "저장하지 않은 내용이 사라집니다.",
@@ -211,6 +226,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
 
   function refreshAfterSave() {
     queryClient.invalidateQueries({ queryKey: RECIPE_LIST_QUERY_KEY });
+    queryClient.invalidateQueries({ queryKey: RECIPE_TRASH_QUERY_KEY });
     queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY });
     if (recipeId !== null) {
       queryClient.invalidateQueries({ queryKey: recipeQueryKey(recipeId) });
@@ -232,6 +248,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     setSaving(true);
     setNotice(null);
     setActiveFailure(null);
+    setDeleteFailure(null);
     const input = toFormInput(draft, ingredients, props.mode === "add");
     const outcome =
       props.mode === "add"
@@ -270,6 +287,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     writing.current = true;
     setActiveBusy(true);
     setActiveFailure(null);
+    setDeleteFailure(null);
     const outcome = await setRecipeActive(recipeId, !edit.recipe.isActive);
     writing.current = false;
     setActiveBusy(false);
@@ -287,6 +305,53 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     );
   }
 
+  // 삭제 (design-v3 36.1~36.3): 조합 수를 물은 뒤(5초까지) 확인 창, 삭제하면 목록으로 돌아간다
+  async function startDelete() {
+    if (edit === undefined || edit === null || recipeId === null) return;
+    if (writing.current) return;
+    writing.current = true;
+    setDeleteBusy("checking");
+    setDeleteFailure(null);
+    setActiveFailure(null);
+    const preview = await fetchHidePreview(recipeId);
+    const text = deleteConfirmText(edit.recipe.name, preview, dirty);
+    // 확인 창이 떠 있는 동안 단추 칸은 처리 중이 아니다. 다른 입력은 writing이 막는다
+    setDeleteBusy(null);
+    Alert.alert(text.title, text.message, [
+      {
+        text: "취소",
+        style: "cancel",
+        onPress: () => {
+          writing.current = false;
+        },
+      },
+      {
+        text: text.confirm,
+        style: "destructive",
+        onPress: () => void confirmDelete(recipeId),
+      },
+    ]);
+  }
+
+  async function confirmDelete(id: string) {
+    setDeleteBusy("deleting");
+    const outcome = await setRecipeHidden(id, true);
+    writing.current = false;
+    setDeleteBusy(null);
+    if (outcome.kind === "success") {
+      refreshAfterSave();
+      haptic.success();
+      setLeaving(true);
+      return;
+    }
+    haptic.error();
+    if (outcome.kind === "rejected" && outcome.body.reason === "not_found") {
+      setNotice(NOT_FOUND);
+      return;
+    }
+    setDeleteFailure(outcome.kind === "unexpected" ? SAVE_FAILED : SLOT_LOCKED);
+  }
+
   const title = props.mode === "add" ? "레시피 추가" : "레시피 수정";
   const loadFailed =
     props.mode === "add" ? ingredientsQuery.isError : editQuery.isError;
@@ -295,12 +360,15 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const header = (
     <>
       <Stack.Screen
-        options={{ title, gestureEnabled: !saving && !activeBusy }}
+        options={{
+          title,
+          gestureEnabled: !saving && !activeBusy && deleteBusy === null,
+        }}
       />
       {draft !== null && ingredients !== undefined && !notFound && (
         <RecipeFormToolbar
           saving={saving}
-          disabled={activeBusy || calc.calculating}
+          disabled={activeBusy || deleteBusy !== null || calc.calculating}
           onSave={save}
         />
       )}
@@ -342,7 +410,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   }
 
   // 계산하는 동안에도 칸·재료·저장을 막는다 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
-  const busy = saving || activeBusy || calc.calculating;
+  const busy = saving || activeBusy || deleteBusy !== null || calc.calculating;
 
   return (
     <>
@@ -368,7 +436,11 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           aiEstimated={assistant.pillsOf(draft)}
           rangeWarnings={rangeWarnings}
           calc={{
-            enabled: calc.canCalculate === true && !saving && !activeBusy,
+            enabled:
+              calc.canCalculate === true &&
+              !saving &&
+              !activeBusy &&
+              deleteBusy === null,
             calculating: calc.calculating,
             onCalculate: calc.calculate,
             resultLines: calc.resultLines,
@@ -398,13 +470,22 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           }
           activeGroup={
             props.mode === "edit" && edit ? (
-              <RecipeActiveGroup
-                isActive={edit.recipe.isActive}
-                busy={activeBusy}
-                disabled={saving}
-                failure={activeFailure}
-                onToggle={toggleActive}
-              />
+              <>
+                <RecipeActiveGroup
+                  isActive={edit.recipe.isActive}
+                  busy={activeBusy}
+                  disabled={saving || deleteBusy !== null}
+                  failure={activeFailure}
+                  onToggle={toggleActive}
+                />
+                <RecipeDeleteGroup
+                  recipeName={edit.recipe.name}
+                  busy={deleteBusy}
+                  disabled={saving || activeBusy || calc.calculating}
+                  failure={deleteFailure}
+                  onDelete={startDelete}
+                />
+              </>
             ) : null
           }
         />

@@ -1,0 +1,99 @@
+# F3-14 1·4·5·6번 (design-v3 36장): 수정 폼 맨 아래 삭제 → 확인 창(조합 수) → 목록에서 빠지고 휴지통 칸. 휴지통에서 되살리기.
+# 이번 주에 들어간 제육볶음을 삭제하면 휴지통 칸에 자물쇠 줄(완전히 삭제 못 함)이 있고, 식단 월요일 점심 칸에 "휴지통" 알약.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-08.ts` (이번 주 확정, 월요일 점심 제육볶음)
+appId: com.jhs851.jipbap
+name: F3-14 레시피 삭제와 휴지통
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+# 쓰인 적 없는 레시피: 삭제 → 되살리기
+- scrollUntilVisible:
+    element: '새우 볶음 \+ 밥, .*'
+    direction: DOWN
+    centerElement: true
+- tapOn: '새우 볶음 \+ 밥, .*'
+- scrollUntilVisible:
+    element: '새우 볶음 \+ 밥 삭제'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: '새우 볶음 \+ 밥 삭제'
+- extendedWaitUntil:
+    visible: "레시피를 삭제할까요?"
+    timeout: 20000
+- assertVisible: '.*하루 조합(이 .*가지에서 .*가지로 줄어듭니다| 수는 그대로입니다)\..*'
+- takeScreenshot: f3-14-1-confirm
+- runFlow:
+    file: ../scripts/captures/f3-alert-button.yaml
+    env:
+      TITLE: "레시피를 삭제할까요?"
+      BUTTON: "삭제"
+- scrollUntilVisible:
+    element: "휴지통, 1개"
+    direction: DOWN
+    centerElement: true
+- assertNotVisible: '새우 볶음 \+ 밥, .*'
+- tapOn: "휴지통, 1개"
+- extendedWaitUntil:
+    visible: '새우 볶음 \+ 밥, 점심·저녁, 12월 \d+일 .*요일 삭제'
+    timeout: 20000
+- takeScreenshot: f3-14-1-trash
+- tapOn: '새우 볶음 \+ 밥 되살리기'
+- extendedWaitUntil:
+    visible: '새우 볶음 \+ 밥을 되살렸습니다.*'
+    timeout: 20000
+- assertVisible: "휴지통이 비어 있습니다"
+- takeScreenshot: f3-14-1-restored
+# 이번 주에 쓰인 레시피: 삭제하면 휴지통에만 둘 수 있다
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: '새우 볶음 \+ 밥, .*|제육볶음 \+ 밥, .*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: '제육볶음 \+ 밥, .*'
+    direction: UP
+    centerElement: true
+- tapOn: '제육볶음 \+ 밥, .*'
+- scrollUntilVisible:
+    element: '제육볶음 \+ 밥 삭제'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: '제육볶음 \+ 밥 삭제'
+- extendedWaitUntil:
+    visible: "레시피를 삭제할까요?"
+    timeout: 20000
+- runFlow:
+    file: ../scripts/captures/f3-alert-button.yaml
+    env:
+      TITLE: "레시피를 삭제할까요?"
+      BUTTON: "삭제"
+- scrollUntilVisible:
+    element: "휴지통, 1개"
+    direction: DOWN
+    centerElement: true
+- tapOn: "휴지통, 1개"
+- extendedWaitUntil:
+    visible: '제육볶음 \+ 밥, 점심·저녁, .*, 식단 기록에 있어 휴지통에만 둘 수 있습니다\.'
+    timeout: 20000
+- assertVisible:
+    text: '제육볶음 \+ 밥 완전히 삭제'
+    enabled: false
+- takeScreenshot: f3-14-1-in-use
+# 식단: 월요일 점심 칸에 휴지통 알약
+- tapOn:
+    point: 50%, 1%
+- tapOn: "식단"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
+- extendedWaitUntil:
+    visible: '점심, 제육볶음 \+ 밥, 휴지통에 있음.*'
+    timeout: 20000
+- takeScreenshot: f3-14-1-plan-pill

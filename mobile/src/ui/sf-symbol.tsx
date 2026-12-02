@@ -30,7 +30,9 @@ export type SfSymbolName =
   // v3 로그인 묶음 (design-v3 31.11)
   | "hourglass"
   | "eye"
-  | "eye.slash";
+  | "eye.slash"
+  // v3 묶음 가 (design-v3 36장)
+  | "trash";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -71,6 +73,8 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   hourglass: "",
   eye: "◉",
   "eye.slash": "◎",
+  // 삭제 칸·휴지통 칸: 곁의 글자("삭제", "휴지통")가 뜻을 맡는다
+  trash: "",
 };
 
 type SfSymbolProps = {

@@ -14,6 +14,8 @@ type TextButtonProps = {
   accessibilityLabel?: string;
   /** 누를 수 없음: 글자 inkDisabled (1.7) */
   disabled?: boolean;
+  /** 글자 색: 기본 accent. 되돌릴 수 없는 동작(휴지통의 완전히 삭제, design-v3 36.4)만 danger */
+  tone?: "accent" | "danger";
   /** 폭을 이 글자에 맞춘다. 처리 중 글자("해제 중…")로 바뀌어도 폭이 흔들리지 않게 (5.4) */
   widthOf?: string;
   /**
@@ -31,6 +33,7 @@ export function TextButton({
   semibold = true,
   accessibilityLabel,
   disabled = false,
+  tone = "accent",
   widthOf,
   verticalHitSlop,
 }: TextButtonProps) {
@@ -39,7 +42,7 @@ export function TextButton({
     font[textStyle],
     {
       fontWeight: semibold ? fontWeight.semibold : fontWeight.regular,
-      color: disabled ? colors.inkDisabled : colors.accent,
+      color: disabled ? colors.inkDisabled : colors[tone],
     },
   ];
   return (

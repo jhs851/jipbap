@@ -108,7 +108,7 @@ export function updateRecipe(
   return requestApi(`/api/recipes/${recipeId}`, {
     method: "PUT",
     body: input,
-    rejectionReasons: ["invalid_input", "not_found", "slot_locked"],
+    rejectionReasons: ["invalid_input", "not_found", "slot_locked", "in_trash"],
   });
 }
 
@@ -121,6 +121,6 @@ export function setRecipeActive(
   return requestApi(`/api/recipes/${recipeId}/active`, {
     method: "PUT",
     body: { isActive },
-    rejectionReasons: ["invalid_input", "not_found"],
+    rejectionReasons: ["invalid_input", "not_found", "in_trash"],
   });
 }

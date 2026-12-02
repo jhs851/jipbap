@@ -21,6 +21,18 @@ export const LIST_SLOT_ORDER: readonly Slot[] = ["lunch", "dinner", "snack"];
 export { SLOT_LABELS };
 
 /**
+ * 레시피의 끼니 글자 (design-v3 37.0): `점심·저녁` / `점심만` / `저녁만` / `간식`.
+ * 서버의 meals 모양(["lunch", "dinner"] 등)을 그대로 읽는다. 순서·겹침은 보지 않는다.
+ */
+export function formatMeals(meals: readonly Slot[]): string {
+  if (meals.includes("snack")) return "간식";
+  const lunch = meals.includes("lunch");
+  const dinner = meals.includes("dinner");
+  if (lunch && dinner) return "점심·저녁";
+  return lunch ? "점심만" : "저녁만";
+}
+
+/**
  * 목록 칸의 둘째 줄: `소 · 720 kcal`. 간식은 주 단백질 없이 `340 kcal` (4.1, 22.1).
  * 단백질은 셋째 줄 탄수와 지방 사이로 옮겼다.
  */

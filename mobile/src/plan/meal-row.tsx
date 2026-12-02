@@ -4,6 +4,7 @@ import type { MealView } from "../../../domain/week-plan-view.ts";
 import { type ColorToken, font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
+import { OutlinePill } from "../ui/outline-pill";
 import { MealMenu, type MealMenuSection } from "./meal-menu";
 import { MealRatingMark } from "./meal-rating-mark";
 import {
@@ -126,7 +127,9 @@ export function MealRow({
   const { name, nameColor, detail } = linesOf(meal);
   // 평가 표시는 레시피 칸에만 붙는다. 평가할 수 없게 된 칸(과거 주 등)도 있으면 그대로 보인다 (12.3)
   const rating = meal.kind === "recipe" ? meal.rating : null;
-  const readerParts = [slot, name, detail];
+  // 휴지통에 있는 레시피 칸: 이름 뒤 "휴지통" 알약 (design-v3 36.5)
+  const inTrash = meal.kind === "recipe" && meal.recipe.inTrash === true;
+  const readerParts = [slot, inTrash ? `${name}, 휴지통에 있음` : name, detail];
   if (rating !== null) readerParts.push(`평가 ${RATING_LABELS[rating]}`);
 
   function menuOf() {
@@ -185,9 +188,12 @@ export function MealRow({
       <View style={styles.text}>
         <View accessible accessibilityLabel={forReader(readerParts.join(", "))}>
           <Text style={[styles.slot, { color: colors.inkMuted }]}>{slot}</Text>
-          <Text style={[styles.name, { color: colors[nameColor] }]}>
-            {name}
-          </Text>
+          <View style={styles.nameLine}>
+            <Text style={[styles.name, { color: colors[nameColor] }]}>
+              {name}
+            </Text>
+            {inTrash && <OutlinePill label="휴지통" />}
+          </View>
           <View style={styles.detailLine}>
             <Text style={[styles.detail, { color: colors.inkMuted }]}>
               {detail}
@@ -218,7 +224,14 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1 },
   slot: { ...font.footnote },
-  name: { ...font.headline },
+  // 알약은 이름 뒤 8, 넘치면 다음 줄로 (36.5)
+  nameLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.xs,
+  },
+  name: { ...font.headline, flexShrink: 1 },
   // 평가 표시가 한 줄에 다 들어가지 않으면 평가 표시만 다음 줄로 (12.3)
   detailLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   detail: { ...font.subheadline, fontVariant: ["tabular-nums"] },

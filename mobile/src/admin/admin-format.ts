@@ -1,42 +1,18 @@
 /**
  * 사용자 관리의 시각 글자 (design-v3 32.3·32.4, v2 1.13). 서버가 주는 ISO 시각을 한국 시간으로 읽는다
- * (폰의 시간대와 상관없이: UTC에 9시간을 더해 UTC 값으로 꺼낸다. 한국은 서머타임이 없다).
+ * (날짜 글자는 time/kst-day.ts).
  */
-import type { Weekday } from "../../../domain/settings.ts";
-import { WEEKDAY_SHORT } from "../plan/plan-format";
-
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const WEEKDAYS: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-
-function kst(iso: string) {
-  const date = new Date(Date.parse(iso) + KST_OFFSET_MS);
-  return {
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-    weekday: WEEKDAY_SHORT[WEEKDAYS[date.getUTCDay()] ?? "sun"],
-    hour: String(date.getUTCHours()).padStart(2, "0"),
-    minute: String(date.getUTCMinutes()).padStart(2, "0"),
-  };
-}
-
-/** `12.1(월)`, 올해가 아니면 `2027.1.3(일)` */
-export function formatKstDay(iso: string, now: Date = new Date()): string {
-  const t = kst(iso);
-  const thisYear = kst(now.toISOString()).year;
-  const label = `${t.month}.${t.day}(${t.weekday})`;
-  return t.year === thisYear ? label : `${t.year}.${label}`;
-}
+import { formatKstDay, kstParts } from "../time/kst-day";
 
 /** `12.1(월) 14:32` */
 export function formatKstDateTime(iso: string, now: Date = new Date()): string {
-  const t = kst(iso);
+  const t = kstParts(iso);
   return `${formatKstDay(iso, now)} ${t.hour}:${t.minute}`;
 }
 
 /** VoiceOver용 `12월 1일 월요일 14시 32분` */
 export function formatKstForReader(iso: string): string {
-  const t = kst(iso);
+  const t = kstParts(iso);
   return `${t.month}월 ${t.day}일 ${t.weekday}요일 ${Number(t.hour)}시 ${Number(t.minute)}분`;
 }
 

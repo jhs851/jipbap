@@ -21,6 +21,10 @@ export default function RecipesLayout() {
         name="[id]"
         options={{ title: "레시피 수정", headerLargeTitleEnabled: false }}
       />
+      <Stack.Screen
+        name="trash"
+        options={{ title: "휴지통", headerLargeTitleEnabled: false }}
+      />
       {/* 말로 시키기 확인 시트 (docs/design-v2.md 16.2) */}
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
       {/* AI 사용 동의 시트 (design-v3 33장) */}

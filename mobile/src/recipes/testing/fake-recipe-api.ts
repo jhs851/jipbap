@@ -18,12 +18,25 @@ export function readRecipeApi(server: FakeServer, url: URL): Response | null {
     }
     return json(200, {
       ok: true,
-      // 끼니별 목표 범위는 서버가 준다 (api-v2 5.3 B2-40, SPEC 2장 고정값)
+      // 끼니별 목표 범위는 서버가 준다 (api-v2 5.3 B2-40, SPEC 2장 고정값). 휴지통의 레시피는 빠진다 (api-v3 6.1)
       view: {
-        ...buildRecipeListView(server.recipes),
+        ...buildRecipeListView(
+          server.recipes.filter((recipe) => (recipe.hiddenAt ?? null) === null),
+        ),
         targetRanges: server.targetRanges,
       },
     });
+  }
+  if (url.pathname === "/api/recipes/trash") {
+    if (server.failTrash) return json(500, { ok: false, reason: "unexpected" });
+    return json(200, { ok: true, view: { recipes: trashOf(server) } });
+  }
+  const preview = /^\/api\/recipes\/([^/]+)\/hide-preview$/.exec(url.pathname);
+  if (preview !== null) {
+    if (server.hidePreview === null) {
+      return json(500, { ok: false, reason: "unexpected" });
+    }
+    return json(200, { ok: true, view: server.hidePreview });
   }
   if (url.pathname === "/api/ingredients") {
     return json(200, { ok: true, view: server.ingredients });
@@ -53,10 +66,67 @@ export function writeRecipeApi(
   if (method === "POST" && path === "/api/recipes/nutrition-estimate") {
     return estimate(server, body);
   }
+  const purge = /^\/api\/recipes\/(\d+)$/.exec(path);
+  if (method === "DELETE" && purge !== null) {
+    return purgeRecipe(server, Number(purge[1]));
+  }
+  const hidden = /^\/api\/recipes\/(\d+)\/hidden$/.exec(path);
+  if (method === "PUT" && hidden !== null) {
+    return setHidden(server, Number(hidden[1]), body);
+  }
   if (path.startsWith("/api/recipes")) {
     return writeRecipe(server, method, path, body);
   }
   return undefined;
+}
+
+/** 휴지통 줄 (api-v3 6.1·6.2): 숨긴 시각이 늦은 것부터, 같으면 id가 큰 것부터 */
+function trashOf(server: FakeServer) {
+  return server.recipes
+    .filter((recipe) => (recipe.hiddenAt ?? null) !== null)
+    .sort(
+      (a, b) =>
+        String(b.hiddenAt).localeCompare(String(a.hiddenAt)) || b.id - a.id,
+    )
+    .map((recipe) => ({
+      id: recipe.id,
+      name: recipe.name,
+      meals: recipe.meals ?? [recipe.slot],
+      mainProtein: recipe.mainProtein,
+      isActive: recipe.isActive,
+      hiddenAt: String(recipe.hiddenAt),
+      canPurge: !server.usedRecipeIds.includes(recipe.id),
+    }));
+}
+
+/** 숨기기·되살리기 흉내 (api-v3 6.1): 이미 그 상태여도 성공, 숨긴 시각은 처음 그대로 */
+function setHidden(
+  server: FakeServer,
+  id: number,
+  body: BodyInit | null | undefined,
+): unknown {
+  const { hidden } = JSON.parse(String(body)) as { hidden: boolean };
+  const recipe = server.recipes.find((item) => item.id === id);
+  if (recipe === undefined) return { ok: false, reason: "not_found" };
+  const hiddenAt = hidden ? (recipe.hiddenAt ?? server.hideAt) : null;
+  server.recipes = server.recipes.map((item) =>
+    item === recipe ? { ...item, hiddenAt } : item,
+  );
+  return { ok: true, hidden };
+}
+
+/** 완전 삭제 흉내 (api-v3 6.2) */
+function purgeRecipe(server: FakeServer, id: number): unknown {
+  const recipe = server.recipes.find((item) => item.id === id);
+  if (recipe === undefined) return { ok: false, reason: "not_found" };
+  if ((recipe.hiddenAt ?? null) === null) {
+    return { ok: false, reason: "not_in_trash" };
+  }
+  if (server.usedRecipeIds.includes(id)) {
+    return { ok: false, reason: "recipe_in_use" };
+  }
+  server.recipes = server.recipes.filter((item) => item !== recipe);
+  return { ok: true };
 }
 
 /** 레시피 쓰기 흉내: 추가, 수정, 비활성화 (docs/api-v2.md 5.3). 검사는 recipeRefusal로 정한다 */

@@ -9,6 +9,7 @@ import type { Weekday } from "../../../domain/settings.ts";
 import { formatNumber, SLOT_LABELS, WEEKDAY_SHORT } from "../plan/plan-format";
 import { MAIN_PROTEIN_LABELS } from "../recipes/recipe-format";
 import { formatReminderTime } from "../settings/reminder-time";
+import { TOPIC, withParticle } from "../text/korean-particle";
 import { ALREADY_SET, VALUE_EMPTY, VALUE_NONE } from "./assistant-messages";
 
 type Value = CurrentValue["value"];
@@ -83,9 +84,7 @@ const ITEMS: Record<
 
 /** 받침이 있으면 "은", 없으면 "는" (18.1 예의 "은"은 "기준"에 맞춘 조사) */
 function topic(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  const hasFinal = code >= 0 && code <= 11171 && code % 28 !== 0;
-  return `${word}${hasFinal ? "은" : "는"}`;
+  return withParticle(word, TOPIC);
 }
 
 export function alreadySetMessage(

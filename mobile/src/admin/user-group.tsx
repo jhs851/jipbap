@@ -8,11 +8,12 @@ import {
 import type { ApprovedUser } from "../../../domain/api-responses.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { formatKstDay } from "../time/kst-day";
 import { FormGroup } from "../ui/form-group";
 import { type NoticeKind, NoticeLine } from "../ui/notice-line";
 import { TextButtonRow } from "../ui/text-button-row";
 import { ValueRow } from "../ui/value-row";
-import { formatAiUsage, formatKstDay } from "./admin-format";
+import { formatAiUsage } from "./admin-format";
 import {
   MAKE_TEMPORARY_PASSWORD,
   MAKING_TEMPORARY_PASSWORD,

@@ -171,6 +171,8 @@ export const timeout = {
   write: 20000,
   /** 말로 시키기 (16.3) */
   assistant: 60000,
+  /** 레시피 삭제 확인 창 앞에서 기준 조합 수를 기다리는 한도 (design-v3 36.1) */
+  comboPreview: 5000,
 } as const;
 
 /** 투명도 (1.7, 1.11). */

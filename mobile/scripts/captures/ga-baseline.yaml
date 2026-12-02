@@ -1,0 +1,53 @@
+# 캡처 묶음: 묶음 가(레시피·식단 다듬기) 화면을 바꾸기 전의 기준 (TEAM.md "이전 기준 캡처와 나란히 비교").
+# 식단 이번 주, 레시피 목록 위·아래, 수정 폼 위·아래, 설정 상시 재고 카드, 장보기. 단언 없이 찍는다.
+# 시작 상태: e2e/app-prepare/f2-08.ts (이번 주 확정, 장보기 목록 있음)
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 기준
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 30000
+- takeScreenshot: plan-this-week
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- takeScreenshot: recipes-top
+- scrollUntilVisible:
+    element: '셰이크 2스쿱 \+ 사과.*'
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: recipes-bottom
+- scrollUntilVisible:
+    element: '제육볶음 \+ 밥.*'
+    direction: UP
+    timeout: 60000
+- tapOn: '제육볶음 \+ 밥.*'
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 20000
+- takeScreenshot: form-top
+- scrollUntilVisible:
+    element: "비활성화"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: form-bottom
+# 아래로 내린 화면에서는 탭 막대가 접힌다. 상태 막대를 눌러 맨 위로 올린 뒤 탭을 누른다
+- tapOn:
+    point: 50%, 1%
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/scroll-down-gutter.yaml
+    env:
+      TARGET: "상시 재고 품목"
+- takeScreenshot: settings-staples
+- tapOn:
+    point: 50%, 1%
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: "이번 주, 11.30.*"
+    timeout: 20000
+- takeScreenshot: shopping-top
