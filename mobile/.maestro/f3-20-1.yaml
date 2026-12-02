@@ -48,8 +48,12 @@ name: F3-20 설정의 새 재료와 해제
 - runFlow:
     file: scroll-down-gutter.yaml
     env:
-      TARGET: "Mirin 재고 확인.*"
-- assertVisible: "Mirin 재고 확인.*"
+      TARGET: "Mirin 집에 있음"
+# 합산 내역이 없는 재고 확인 줄은 이름·알약이 따로 읽힌다 (알약 글자 "재고 확인"이 이름 줄에 있다)
+- assertVisible: "Mirin 집에 있음"
+- assertVisible:
+    text: "재고 확인"
+    rightOf: "Mirin"
 - takeScreenshot: f3-20-1-shopping
 # 해제: 확인 창 → 빼기
 - tapOn:
