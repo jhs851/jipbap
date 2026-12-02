@@ -307,3 +307,36 @@ PUT /api/recipes/<Y가 X의 번호>/hidden   { "hidden": true }
 ```
 
 코드: `data/recipe-trash.ts`(`setRecipeHidden`, `getRecipeTrashView`), `data/recipes.ts`(`in_trash`), `domain/recipe-trash.ts`, `app/api/recipes/[recipeId]/hidden/route.ts`, `app/api/recipes/trash/route.ts`. 테스트: `data/recipes.b3-21.test.ts`(1~9번), `app/api/recipes/trash.b3-21.test.ts`(주소와 Y 세션).
+
+### 6.2 휴지통 완전 삭제와 기준 조합 수 (B3-22)
+
+| 주소 | 본문 | 결과 (타입) |
+|---|---|---|
+| `DELETE /api/recipes/{recipeId}` | - | `{ ok: true }` 또는 200 `not_found`·`not_in_trash`·`recipe_in_use` (`PurgeRecipeResponse`) |
+| `GET /api/recipes/{recipeId}/hide-preview` | - | `{ ok: true, view: { current, afterHide } }` 또는 200 `not_found` (`HidePreviewResponse`) |
+
+- **휴지통 목록의 `canPurge: boolean`** (`GET /api/recipes/trash`의 줄마다): 어느 주(과거·이번·미래)의 식단 칸이나 평가가 이 레시피를 가리키면 `false`("쓰인 적 있는 레시피", 화면 명세(v3) 36.4 3번 줄). 기억해 둔 일정은 레시피를 가리키지 않아 세지 않는다.
+- **완전 삭제**: 휴지통에 있고(`hidden`) 쓰인 적 없는 레시피만 지운다. 레시피와 그 재료 줄이 지워지고, **재료 자체·그 재료의 쿠팡 상품 저장·상시 재고는 남는다** (1번). 되돌릴 수 없다.
+  - `not_in_trash`: 숨기지 않은 레시피 (휴지통을 거쳐야 한다, 3번).
+  - `recipe_in_use`: 쓰인 적 있는 레시피. 아무것도 지우지 않는다 (2번). 화면이 막아 보통 오지 않고, 다른 기기에서 그 사이 식단에 들어간 경우에 온다(36.6 표).
+  - `not_found`: 없는 번호, 이미 지운 레시피, 다른 사람의 번호, 숫자가 아닌 번호. 두 번 눌러 두 번째가 오면 이 코드다(36.6 "이미 되살렸거나 지워짐 — 거절 코드로 오면").
+  - 레시피 줄을 잠그고 확인하므로, 확인과 지우기 사이에 식단 칸이 그 레시피를 가리키게 되는 일은 없다.
+- **기준 조합 수** (`hide-preview`): 그 사람의 새로 고를 수 있는 레시피(활성이고 숨기지 않음)와 **지금 하루 기준**(설정)으로, 하루(점심·저녁·간식)를 규칙 3(점심·저녁 주 단백질이 다름)과 규칙 5(하루 기준 충족)에 맞게 짜는 (점심, 저녁, 간식) 조합의 수다. 식단 생성의 첫 단계(`buildDayOptions`)로 세므로 생성과 규칙이 같다. `current`는 지금 값, `afterHide`는 그 레시피를 숨긴 뒤 값이고 **아무것도 바꾸지 않는다**. 이미 숨긴 레시피면 두 값이 같다.
+  - 시드 19개·1,800 kcal·165 g의 값 (끼니 고르기 B3-23 뒤): 지금 **141**(규칙 3만 지키는 전체 416). 오징어볶음 숨기면 121, 돼지 목살 구이(점심만) 120, 닭가슴살 스테이크 104, 차돌박이 숙주볶음(저녁만) 131, 셰이크 2스쿱 + 바나나 70. **0이 되는 경우** (C-3 뒤 be가 찾음): 셰이크 2스쿱 둘을 숨긴 뒤(3) 저녁만인 소고기 등심 + 밥을 숨기면 0. 단백질 기준 200 g이면 2, 210 g이면 0이다.
+  - **시간 한도**: 점심·저녁 각 50개·간식 10개에서 계산 200 ms 안 (테스트 `domain/daily-combos.test.ts`. 실측은 수 ms). DB 읽기 두 번(레시피 풀, 설정)이 더해진다. 앱의 기다림 한도 5초(36.1)보다 훨씬 짧다.
+  - 앱은 이 숫자를 그대로 쓰고 계산하지 않는다 (36.2).
+- **계정 삭제**: 휴지통의 레시피도 그 사람의 다른 레시피처럼 지워진다 (8번, `data/account-deletion.b3-15.test.ts`의 표마다 세기에 숨긴 레시피가 들어 있다).
+- **옛 TestFlight 빌드**: 이 두 주소를 부르지 않는다. 휴지통 목록의 `canPurge` 칸이 더해진 것은 옛 빌드와 상관없다(휴지통 화면이 없다).
+
+```
+DELETE /api/recipes/<새우 볶음 id>          (숨기지 않음)
+→ 200 { "ok": false, "reason": "not_in_trash" }
+DELETE /api/recipes/<오징어볶음 id>         (숨김, 지난 주 칸에 있음)
+→ 200 { "ok": false, "reason": "recipe_in_use" }
+DELETE /api/recipes/<새우 볶음 id>          (숨김, 쓰인 적 없음)
+→ 200 { "ok": true }
+GET /api/recipes/<오징어볶음 id>/hide-preview
+→ 200 { "ok": true, "view": { "current": 141, "afterHide": 121 } }
+```
+
+코드: `data/recipe-trash.ts`(`purgeRecipe`, `getHidePreview`), `domain/daily-combos.ts`(`countStandardDayCombos`, `previewHide`), `app/api/recipes/[recipeId]/route.ts`(DELETE), `app/api/recipes/[recipeId]/hide-preview/route.ts`. 테스트: `data/recipe-trash.b3-22.test.ts`, `domain/daily-combos.test.ts`, `app/api/recipes/purge.b3-22.test.ts`.

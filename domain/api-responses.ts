@@ -20,6 +20,7 @@ import type {
   RemoveCoupangProductResult,
   SaveCoupangProductResult,
 } from "./coupang-product.ts";
+import type { HidePreview } from "./daily-combos.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type {
   ClearMealRatingResult,
@@ -44,7 +45,11 @@ import type {
   RecipeFormIngredient,
   RecipeListView,
 } from "./recipe-pool-view.ts";
-import type { RecipeTrashView, SetRecipeHiddenResult } from "./recipe-trash.ts";
+import type {
+  PurgeRecipeResult,
+  RecipeTrashView,
+  SetRecipeHiddenResult,
+} from "./recipe-trash.ts";
 import type {
   ForgetRememberedMealResult,
   RememberedMeal,
@@ -273,6 +278,15 @@ export type SetRecipeHiddenResponse =
 export type RecipeTrashSuccess = ViewSuccess<RecipeTrashView>;
 
 export type RecipeTrashResponse = RecipeTrashSuccess | UnexpectedFailure;
+
+/** `DELETE /api/recipes/{recipeId}`: 휴지통의 완전 삭제 (v3 B3-22, api-v3 5.2). not_found, not_in_trash, recipe_in_use. */
+export type PurgeRecipeResponse = PurgeRecipeResult | UnexpectedFailure;
+
+/** `GET /api/recipes/{recipeId}/hide-preview`: 숨기기 전후의 기준 조합 수 (v3 B3-22 4번, api-v3 5.2). 없는 레시피는 200 not_found. */
+export type HidePreviewResponse =
+  | ViewSuccess<HidePreview>
+  | { ok: false; reason: "not_found" }
+  | UnexpectedFailure;
 
 /**
  * `GET /api/settings`의 성공 본문 (B2-08, 5.4). view는 v1 네 항목에 싫어하는 재료 문장(B2-12)과 탄수·지방 기준(B2-10)을 더한 값이다

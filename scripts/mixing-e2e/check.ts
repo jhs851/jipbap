@@ -1056,6 +1056,8 @@ export async function runMixingChecks(
       ["PUT", `/api/recipes/${xNewRecipe}/active`, { isActive: false }],
       ["PUT", `/api/recipes/${xNewRecipe}/hidden`, { hidden: true }],
       ["GET", "/api/recipes/trash"],
+      ["DELETE", `/api/recipes/${xHidden.id}`],
+      ["GET", `/api/recipes/${xNewRecipe}/hide-preview`],
       ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
       ["GET", "/api/ingredients"],
       ["GET", "/api/staples"],
@@ -1343,6 +1345,20 @@ export async function runMixingChecks(
       "PUT",
       `/api/recipes/${xHidden.id}/hidden`,
       { hidden: false },
+      is200("not_found"),
+    );
+    await attack(
+      "DELETE 완전 삭제 (X가 숨긴 레시피)",
+      "DELETE",
+      `/api/recipes/${xHidden.id}`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "GET 기준 조합 수 (X 레시피)",
+      "GET",
+      `/api/recipes/${xNewRecipe}/hide-preview`,
+      undefined,
       is200("not_found"),
     );
     await attack(

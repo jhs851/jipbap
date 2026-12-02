@@ -1,5 +1,5 @@
 /**
- * 레시피 숨기기(화면 낱말 "삭제")와 휴지통 (v3 C-4, B3-21). 값과 타입만 둔다. DB도 Next.js도 import하지 않는다.
+ * 레시피 숨기기(화면 낱말 "삭제")와 휴지통 (v3 C-4, B3-21·B3-22). 값과 타입만 둔다. DB도 Next.js도 import하지 않는다.
  *
  * - 숨긴 레시피는 레시피 목록, 새로 짜기, 교체 후보, 외식·스킵 해제 채우기, 일요일 초안에서 빠진다.
  *   이미 식단에 들어간 칸과 평가는 그대로 남는다 (SPEC 3장 "레시피 수정·비활성화"와 같은 원칙).
@@ -32,9 +32,25 @@ export type RecipeTrashItem = {
   isActive: boolean;
   /** 숨긴 시각 (ISO 8601, UTC). 앱이 한국 날짜로 바꿔 `12.2(수) 삭제`로 보인다. */
   hiddenAt: string;
+  /**
+   * 완전 삭제할 수 있는가 (B3-22 2번). 어느 주(과거·이번·미래)의 식단 칸이나 평가가 이 레시피를 가리키면 false다
+   * ("쓰인 적 있는 레시피", 화면 명세(v3) 36.4의 3번 줄).
+   */
+  canPurge: boolean;
 };
 
 export type RecipeTrashView = {
   /** 숨긴 시각이 늦은 것부터. 같으면 id가 큰 것부터. 비어 있을 수 있다. */
   recipes: readonly RecipeTrashItem[];
 };
+
+/**
+ * 완전 삭제(purgeRecipe)의 결과 (B3-22).
+ * - ok: 레시피와 그 재료 줄이 지워졌다. 재료 자체, 재료의 쿠팡 상품 저장·상시 재고는 남는다 (1번).
+ * - not_found: 그런 레시피가 없다 (이미 지웠거나 다른 사람의 번호)
+ * - not_in_trash: 휴지통에 없는 레시피다. 숨긴 뒤에만 완전 삭제한다 (3번)
+ * - recipe_in_use: 쓰인 적 있는 레시피다 (식단 칸·평가가 가리킴). 아무것도 지우지 않는다 (2번)
+ */
+export type PurgeRecipeResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "not_in_trash" | "recipe_in_use" };

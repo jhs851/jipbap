@@ -193,6 +193,11 @@ async function approvedUserWithData(
   await test.db
     .insert(recipeIdempotencyKeys)
     .values({ userId, key: `key-${email}`, recipeId });
+  // 휴지통의 레시피(v3 B3-22 8번): 그 사람의 레시피를 모두 숨긴다 (식단 칸이 가리키는 것과 아무도 가리키지 않는 것 모두)
+  await test.db
+    .update(recipes)
+    .set({ hiddenAt: new Date() })
+    .where(eq(recipes.userId, userId));
   await test.db
     .insert(consentRecords)
     .values({ userId, kind: "ai", version: "2026-12-01" });
