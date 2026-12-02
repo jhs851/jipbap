@@ -11,6 +11,10 @@ import type { ShoppingUsage } from "../../../domain/shopping-breakdown.ts";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import { formatNumber, SLOT_LABELS, WEEKDAY_SHORT } from "../plan/plan-format";
 
+/** 분량 없는 살 것 줄 (design-v3 40.4): 집에 있음 칸 오른쪽 글자, 살 목록 둘째 줄의 앞 */
+export const NO_AMOUNT = "분량 없음";
+export const NO_AMOUNT_LINE = "분량 없음 · 상시 재고에서 뺀 재료";
+
 export const CATEGORY_LABELS: Record<IngredientCategory, string> = {
   protein: "단백질",
   carb: "탄수화물",

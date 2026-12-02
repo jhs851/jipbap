@@ -41,6 +41,9 @@ function formatDecimal(value: number): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
+/** 분량 없는 살 것 줄의 오른쪽 글자 (design-v3 40.5) */
+export const NO_AMOUNT = "분량 없음";
+
 /** 수량: g·ml만 띄운다 (`530 g`, `90 ml`, `4모`, `12개`, `20쪽`. ml은 리터로 바꾸지 않는다, design-v3 41.4) */
 export function formatAmount(amount: number, unit: IngredientUnit): string {
   const number = formatDecimal(amount);

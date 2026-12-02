@@ -11,7 +11,7 @@ import {
 } from "./item-second-line.ts";
 import { RemoveConfirm } from "./remove-confirm.tsx";
 import { SaveProductForm } from "./save-product-form.tsx";
-import { formatPurchase } from "./shopping-format.ts";
+import { formatPurchase, NO_AMOUNT } from "./shopping-format.ts";
 
 type Props = { item: ShoppingItemView };
 
@@ -45,13 +45,21 @@ export function ShoppingItemRow({ item }: Props) {
         <button
           type="button"
           className="item-button"
-          aria-label={rowLabelOf(item, amount, opened, cartMark)}
+          aria-label={rowLabelOf(
+            item,
+            item.kind === "no_amount" ? NO_AMOUNT : amount,
+            opened,
+            cartMark,
+          )}
           disabled={actions.busy}
           onClick={() => actions.openItem(item.ingredientId)}
         >
           <span className="item-first">
             <span className="item-name">{item.name}</span>
-            {amount === null ? (
+            {item.kind === "no_amount" ? (
+              // 분량 없는 살 것: 알약이 아닌 글자 (design-v3 40.5)
+              <span className="item-no-amount">{NO_AMOUNT}</span>
+            ) : amount === null ? (
               <span className="pill">재고 확인</span>
             ) : (
               <span className="item-amount">{amount}</span>

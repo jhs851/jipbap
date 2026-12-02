@@ -99,7 +99,8 @@ export function ShoppingScreen() {
       ? null
       : {
           buy: items.filter(
-            (item) => item.kind === "quantity" && !checks.haveAtHomeOf(item),
+            // 분량 없는 살 것도 살 것에 센다 (design-v3 40.4)
+            (item) => item.kind !== "stock_check" && !checks.haveAtHomeOf(item),
           ).length,
           stock: items.filter(
             (item) => item.kind === "stock_check" && !checks.haveAtHomeOf(item),

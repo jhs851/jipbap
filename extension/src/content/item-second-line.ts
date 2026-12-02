@@ -16,6 +16,10 @@ export function secondLineOf(item: ShoppingItemView): string {
   ) {
     return `저장한 상품 · 1개 ${formatAmount(product.unitAmount, item.unit)} · ${product.fillQuantity}개 채움`;
   }
+  // 분량 없는 살 것은 1개의 양을 적지 않는다 (design-v3 40.5): 수량 칸에 1을 채운다
+  if (item.kind === "no_amount" && product.fillQuantity !== null) {
+    return `저장한 상품 · ${product.fillQuantity}개 채움`;
+  }
   return "저장한 상품 · 수량은 직접";
 }
 

@@ -70,3 +70,39 @@ describe("design-v2 20.4: 둘째 줄과 줄 이름", () => {
     );
   });
 });
+
+describe("design-v3 40.5: 분량 없는 살 것 줄", () => {
+  const matsul = {
+    ingredientId: 40,
+    name: "맛술",
+    category: "veg_seasoning",
+    coupangUrl: "https://www.coupang.com/np/search?q=%EB%A7%9B%EC%88%A0",
+    coupangProduct: null,
+    usages: [],
+    haveAtHome: false,
+    kind: "no_amount",
+    unit: null,
+  } as ShoppingItemView;
+
+  it("상품을 저장하지 않으면 검색", () => {
+    expect(secondLineOf(matsul)).toBe("검색: 맛술");
+    expect(rowLabelOf(matsul, "분량 없음", false)).toBe(
+      "맛술 분량 없음, 검색 맛술, 쿠팡에서 열기",
+    );
+  });
+
+  it("상품을 저장하면 1개의 양 없이 1개 채움", () => {
+    const saved = {
+      ...matsul,
+      coupangProduct: {
+        url: "https://www.coupang.com/vp/products/9",
+        unitAmount: null,
+        fillQuantity: 1,
+      },
+    } as ShoppingItemView;
+    expect(secondLineOf(saved)).toBe("저장한 상품 · 1개 채움");
+    expect(rowLabelOf(saved, "분량 없음", true)).toBe(
+      "맛술 분량 없음, 저장한 상품, 1개 채움, 열어봄, 쿠팡에서 열기",
+    );
+  });
+});

@@ -409,6 +409,15 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* 분량 없는 살 것 (design-v3 40.5): 13px inkMuted 보통 굵기, 알약 아님 */
+.item-no-amount {
+  flex: none;
+  font-size: var(--jipbap-small-size);
+  line-height: var(--jipbap-small-line);
+  color: var(--jipbap-ink-muted);
+  white-space: nowrap;
+}
+
 .pill {
   flex: none;
   font-size: var(--jipbap-tiny-size);

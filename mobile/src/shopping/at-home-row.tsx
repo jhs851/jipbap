@@ -11,7 +11,7 @@ import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { CircleCheck } from "../ui/circle-check";
 import { NoticeLine } from "../ui/notice-line";
-import { formatPurchase } from "./shopping-format";
+import { formatPurchase, NO_AMOUNT } from "./shopping-format";
 import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
 
 type AtHomeRowProps = {
@@ -41,7 +41,9 @@ export function AtHomeRow({
   const amount =
     item.kind === "quantity"
       ? formatPurchase(item.purchase, item.unit)
-      : "재고 확인";
+      : item.kind === "no_amount"
+        ? NO_AMOUNT
+        : "재고 확인";
   return (
     <View style={styles.row} testID={`at-home-${item.ingredientId}`}>
       <View style={styles.line}>

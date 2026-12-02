@@ -1,6 +1,6 @@
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import { CheckMarkIcon } from "./icons/check-mark-icon.tsx";
-import { formatPurchase } from "./shopping-format.ts";
+import { formatPurchase, NO_AMOUNT } from "./shopping-format.ts";
 
 type Props = { item: ShoppingItemView };
 
@@ -9,7 +9,9 @@ export function AtHomeRow({ item }: Props) {
   const amount =
     item.kind === "quantity"
       ? formatPurchase(item.purchase, item.unit)
-      : "재고 확인";
+      : item.kind === "no_amount"
+        ? NO_AMOUNT
+        : "재고 확인";
   return (
     <li
       className="home-item"

@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
+import { forReader } from "../plan/plan-format";
 import { duration, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { CircleCheck } from "../ui/circle-check";
@@ -21,6 +22,7 @@ import { SavedProductExtras } from "./saved-product-extras";
 import {
   formatPurchase,
   formatUsage,
+  NO_AMOUNT_LINE,
   neededLineOf,
   savedProductFillOf,
   savedProductLineOf,
@@ -90,12 +92,16 @@ export function ShoppingItemRow({
     onToggleExpanded();
   }
 
-  const quantity =
-    amount === null ? (
-      <OutlinePill label="재고 확인" />
-    ) : (
-      <Text style={[styles.amount, { color: colors.ink }]}>{amount}</Text>
-    );
+  // 분량 없는 살 것: 오른쪽은 비우고(펼침 화살표만) 둘째 줄에 "분량 없음" 글자 (design-v3 40.4)
+  const noAmount = item.kind === "no_amount";
+  const quantity = noAmount ? null : amount === null ? (
+    <OutlinePill label="재고 확인" />
+  ) : (
+    <Text style={[styles.amount, { color: colors.ink }]}>{amount}</Text>
+  );
+  const reader = noAmount
+    ? forReader(`${item.name}, ${NO_AMOUNT_LINE}`)
+    : `${item.name} ${amount ?? "재고 확인"}`;
 
   const head = (
     <View style={[styles.head, stacked && styles.headStacked]}>
@@ -128,7 +134,7 @@ export function ShoppingItemRow({
         {expandable ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${item.name} ${amount ?? "재고 확인"}, 합산 내역`}
+            accessibilityLabel={`${reader}, 합산 내역`}
             accessibilityState={{ expanded }}
             onPress={toggle}
             style={[styles.headPress, headInset]}
@@ -136,9 +142,20 @@ export function ShoppingItemRow({
             {head}
           </Pressable>
         ) : (
-          <View style={[styles.headPress, headInset]}>{head}</View>
+          <View
+            style={[styles.headPress, headInset]}
+            accessible={noAmount}
+            accessibilityLabel={noAmount ? reader : undefined}
+          >
+            {head}
+          </View>
         )}
       </View>
+      {noAmount && (
+        <Text style={[styles.sub, styles.indent, { color: colors.inkMuted }]}>
+          {NO_AMOUNT_LINE}
+        </Text>
+      )}
       {needed !== null && (
         <Text style={[styles.sub, styles.indent, { color: colors.inkMuted }]}>
           {needed}

@@ -93,3 +93,47 @@ describe("F2-41 1번: 모두 담기의 대상과 빠지는 품목", () => {
     expect(excluded).toEqual({ home: 1, stock: 0, noProduct: 0, already: 0 });
   });
 });
+
+describe("design-v3 40.5: 분량 없는 살 것의 모두 담기", () => {
+  const noAmount = (
+    id: number,
+    name: string,
+    extra: Partial<ShoppingItemView> = {},
+  ) =>
+    ({
+      ...shoppingItem(id, name),
+      kind: "no_amount",
+      unit: null,
+      ...extra,
+    }) as ShoppingItemView;
+
+  it("상품을 저장했으면 1개로 대상, 저장하지 않았으면 상품 없음, 집에 있음이면 집에 있음으로 센다", () => {
+    const matsul = noAmount(40, "맛술", {
+      coupangProduct: {
+        url: "https://www.coupang.com/vp/products/40",
+        unitAmount: null,
+        fillQuantity: 1,
+      },
+    });
+    const sesame = noAmount(41, "참깨");
+    const vinegar = noAmount(42, "식초", {
+      haveAtHome: true,
+      coupangProduct: {
+        url: "https://www.coupang.com/vp/products/42",
+        unitAmount: null,
+        fillQuantity: 1,
+      },
+    });
+    const result = cartTargetsOf(listOf([matsul, sesame, vinegar]), []);
+    expect(result.targets).toEqual([
+      {
+        ingredientId: 40,
+        name: "맛술",
+        quantity: 1,
+        unit: "개",
+        productUrl: "https://www.coupang.com/vp/products/40",
+      },
+    ]);
+    expect(result.excluded).toMatchObject({ noProduct: 1, home: 1 });
+  });
+});
