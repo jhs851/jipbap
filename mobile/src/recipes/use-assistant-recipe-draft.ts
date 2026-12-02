@@ -39,7 +39,7 @@ export function useAssistantRecipeDraft(enabled: boolean) {
       !recalculated && draft[field] === original[field];
     return {
       mainProtein:
-        draft.slot !== "snack" && draft.mainProtein === original.mainProtein,
+        draft.meal !== "snack" && draft.mainProtein === original.mainProtein,
       nutrition: {
         kcal: same("kcal"),
         proteinG: same("proteinG"),

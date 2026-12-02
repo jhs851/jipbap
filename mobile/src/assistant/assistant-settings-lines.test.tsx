@@ -311,7 +311,7 @@ describe("F2-35 2번 레시피 비활성화 줄", () => {
       ),
     ]);
     await openUnlockedApp(WEEK, "2026-12-09", "/recipes");
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     await act(async () => router.push("/recipes/11"));
     await screen.findByRole("button", { name: "막대 저장" });
     await fireEvent.changeText(

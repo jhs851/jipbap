@@ -50,7 +50,7 @@ name: F2-26 1·2번 레시피 추가 초안
     visible: '.*\+ 밥, .*'
     timeout: 20000
 - scrollUntilVisible:
-    element: '닭갈비 \+ 밥, 닭, 450 kcal, .*'
+    element: '닭갈비 \+ 밥, (점심·저녁, )?닭, 450 kcal, .*'
     direction: DOWN
 - assertNotVisible: "AI 추정"
 - takeScreenshot: f2-26-2-saved

@@ -76,22 +76,25 @@ name: F2-18 1번 2번 3번 먹은 뒤 평가
 - assertVisible: "외식으로 표시"
 - assertNotVisible: "먹은 뒤 평가"
 - takeScreenshot: f2-18-3-future
+# 메뉴 밖 왼쪽을 눌러 닫는다 (내비게이션 제목 자리(50%, 6%)는 닫히지 않을 때가 있었다, qa-report-v3 "제출 전 전체 흐름" 3번)
 - tapOn:
-    point: 50%, 6%
+    point: 8%, 45%
 # 오늘(수) 간식에는 평가 항목이 없다 (Q37)
 - tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
 - tapOn: "간식 바꾸기"
 - assertVisible: "외식으로 표시"
 - assertNotVisible: "먹은 뒤 평가"
+# 메뉴 밖 왼쪽을 눌러 닫는다 (내비게이션 제목 자리(50%, 6%)는 닫히지 않을 때가 있었다, qa-report-v3 "제출 전 전체 흐름" 3번)
 - tapOn:
-    point: 50%, 6%
+    point: 8%, 45%
 # 외식 칸(월 점심)은 해제 항목만
 - tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
 - tapOn: "점심 바꾸기"
 - assertVisible: "외식 해제"
 - assertNotVisible: "먹은 뒤 평가"
+# 메뉴 밖 왼쪽을 눌러 닫는다 (내비게이션 제목 자리(50%, 6%)는 닫히지 않을 때가 있었다, qa-report-v3 "제출 전 전체 흐름" 3번)
 - tapOn:
-    point: 50%, 6%
+    point: 8%, 45%
 # 치팅 칸(일 점심)은 "…" 자체가 없다
 - tapOn: "일 6( \\S+)?, 12월 6일 일요일.*"
 - assertNotVisible: "점심 바꾸기"

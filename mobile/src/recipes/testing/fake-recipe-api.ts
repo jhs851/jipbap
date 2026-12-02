@@ -241,7 +241,14 @@ function writeRecipe(
   // 만드는 법: 보내지 않으면 그대로, 비우면 없음 (api-v2 5.3 B-5)
   const stepsOf = (current: string | null | undefined) =>
     input.steps === undefined ? (current ?? null) : stepsText || null;
+  // 끼니 (api-v3 5.2): meals를 보내면 그 끼니, 수정에서 생략하면 그대로
+  const meals = Array.isArray(input.meals)
+    ? (input.meals as RecipeDetail["meals"] & {})
+    : undefined;
   const fields = {
+    ...(meals === undefined
+      ? {}
+      : { meals, slot: meals[0] as RecipeDetail["slot"] }),
     name: String(input.name),
     mainProtein: (input.mainProtein ?? null) as RecipeDetail["mainProtein"],
     kcal: Number(input.kcal),
@@ -273,7 +280,7 @@ function writeRecipe(
     ...server.recipes,
     {
       id,
-      slot: input.slot as RecipeDetail["slot"],
+      slot: (input.slot ?? "lunch") as RecipeDetail["slot"],
       ...fields,
       carbG: gramsOf("carbG", null),
       fatG: gramsOf("fatG", null),

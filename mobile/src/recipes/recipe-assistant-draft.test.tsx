@@ -92,7 +92,9 @@ function chickenDraft(
 ): AssistantRecipeDraft {
   return {
     input: {
+      // 새 서버는 점심·저녁 초안의 끼니를 둘 다로 준다 (B3-23 9번). 옛 값 slot도 온다
       slot: "dinner",
+      meals: ["lunch", "dinner"],
       name: "닭갈비 + 밥",
       mainProtein: "chicken",
       kcal: 403,
@@ -417,8 +419,9 @@ describe("F2-26 2번 저장하면 목록에 고친 값, 저장하지 않으면 �
 
     await waitFor(() => expect(server.savedRecipeBodies).toHaveLength(1));
     const body = server.savedRecipeBodies[0] as Record<string, unknown>;
+    // F3-15 5번: AI 초안으로 채운 폼은 끼니가 점심·저녁 (design-v3 37.7)
     expect(body).toMatchObject({
-      slot: "dinner",
+      meals: ["lunch", "dinner"],
       name: "닭갈비 + 밥",
       mainProtein: "chicken",
       kcal: "450",
@@ -462,7 +465,7 @@ describe("F2-26 2번 저장하면 목록에 고친 값, 저장하지 않으면 �
 describe("19.2 레시피 탭에 저장하지 않은 폼이 있으면 초안을 열지 않는다", () => {
   it("고친 추가 폼이 있으면 시트가 열린 채 실패 문구, 입력한 글은 남는다", async () => {
     await openUnlockedApp(WEEK, "2026-12-09", "/recipes");
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     await act(async () => router.push("/recipes/new"));
     await fireEvent.changeText(
       await screen.findByLabelText("이름"),
@@ -492,7 +495,7 @@ describe("19.2 레시피 탭에 저장하지 않은 폼이 있으면 초안을 �
 
   it("고친 것 없는 수정 폼이 열려 있으면 목록으로 돌아간 뒤 초안 폼을 연다 (뒤로 가면 목록)", async () => {
     await openUnlockedApp(WEEK, "2026-12-09", "/recipes");
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     await act(async () => router.push("/recipes/11"));
     await screen.findByRole("button", { name: "막대 저장" });
     await openSheet();

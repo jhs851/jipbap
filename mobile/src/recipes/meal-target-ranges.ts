@@ -21,11 +21,11 @@ function parseWhole(value: string): number | null {
 /** 양 끝은 범위 안이다 (점심 620·780 kcal는 경고 없음, 619·781은 경고. B2-40 2번) */
 export function isOutsideTargetRange(
   ranges: MealTargetRanges | null,
-  slot: Slot | "",
+  slot: Slot,
   field: TargetRangeField,
   value: string,
 ): boolean {
-  if (ranges === null || slot === "") return false;
+  if (ranges === null) return false;
   const parsed = parseWhole(value);
   if (parsed === null) return false;
   const { min, max } = ranges[slot][field];

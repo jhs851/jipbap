@@ -78,11 +78,8 @@ export function useNutritionCalc(options: {
       sentLines: RecipeDraft["lines"];
     }) =>
       estimateNutrition(
-        toFormInput(
-          { ...sent.draft, lines: sent.sentLines },
-          ingredients ?? [],
-          false,
-        ).ingredients,
+        toFormInput({ ...sent.draft, lines: sent.sentLines }, ingredients ?? [])
+          .ingredients,
       ),
     onSuccess: (outcome, { draft: sentDraft, sentLines }) => {
       if (outcome.kind === "unexpected") {

@@ -87,7 +87,7 @@ export function RecipeNutritionGroup({
       />
       {errors.kcal !== undefined && <FormFieldError message={errors.kcal} />}
       {rangeMessages.kcal !== undefined && (
-        <TargetRangeWarning message={rangeMessages.kcal} />
+        <TargetRangeWarning messages={rangeMessages.kcal} />
       )}
       <NumberInputRow
         label="단백질"
@@ -104,7 +104,7 @@ export function RecipeNutritionGroup({
         <FormFieldError message={errors.proteinG} />
       )}
       {rangeMessages.proteinG !== undefined && (
-        <TargetRangeWarning message={rangeMessages.proteinG} />
+        <TargetRangeWarning messages={rangeMessages.proteinG} />
       )}
       <NumberInputRow
         label="탄수화물"

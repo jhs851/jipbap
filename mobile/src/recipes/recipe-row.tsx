@@ -21,6 +21,8 @@ const ROW = { minHeight: 82, paddingVertical: 10 } as const;
 
 type RecipeRowProps = {
   recipe: RecipeListItem;
+  /** 둘째 줄 앞에 끼니(`점심·저녁` 등)를 둔다. 간식 묶음은 두지 않는다 (design-v3 37.3) */
+  showMeals: boolean;
   onPress: () => void;
 };
 
@@ -29,9 +31,9 @@ type RecipeRowProps = {
  * 둘째 줄 주 단백질·칼로리, 셋째 줄 탄수·단백질·지방(+ 탄수·지방 추정 알약), 오른쪽 chevron.right.
  * 칸 전체가 누르는 영역이고 누르면 수정 폼으로 밀어 들어간다.
  */
-export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
+export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
   const colors = useColors();
-  const line = formatRecipeLine(recipe);
+  const line = formatRecipeLine(recipe, showMeals);
   const macros = macroParts(recipe.carbG, recipe.proteinG, recipe.fatG);
   const label = [
     recipe.name,

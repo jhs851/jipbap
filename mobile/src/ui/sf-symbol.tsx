@@ -80,6 +80,8 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
 type SfSymbolProps = {
   name: SfSymbolName;
   color: string;
+  /** 굵기. 기본은 시스템 값(보통). 고르기 목록의 체크 600 (design-v3 37.1) */
+  weight?: "semibold";
 } & (
   | {
       /** 고정 크기 (1.6 표의 고정 크기 토큰: `size.iconSmall` 13, `size.iconButton` 20, `size.iconState` 32 등) */
@@ -114,6 +116,7 @@ export function SfSymbol(props: SfSymbolProps) {
         name={name}
         size={size}
         tintColor={color}
+        weight={props.weight}
         accessible={false}
         importantForAccessibility="no"
       />

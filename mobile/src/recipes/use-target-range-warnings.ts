@@ -4,7 +4,7 @@ import {
   type TargetRangeField,
   targetRangeMessage,
 } from "./meal-target-ranges";
-import type { RecipeDraft } from "./recipe-draft";
+import { mealsOfChoice, type RecipeDraft } from "./recipe-draft";
 import { useRecipeList } from "./use-recipe-list";
 
 const FIELDS: readonly TargetRangeField[] = ["kcal", "proteinG"];
@@ -14,8 +14,8 @@ const NONE: Record<TargetRangeField, boolean> = {
 };
 
 export type TargetRangeWarnings = {
-  /** 칸마다 보일 경고 문구 (없으면 그 칸은 경고 없음) */
-  messages: Partial<Record<TargetRangeField, string>>;
+  /** 칸마다 보일 경고 문구. 점심·저녁 레시피는 끼니마다 한 줄씩, 점심 → 저녁 순 (없으면 그 칸은 경고 없음, design-v3 37.2) */
+  messages: Partial<Record<TargetRangeField, readonly string[]>>;
   /** 그 칸에서 나올 때 검사한다 */
   check: (field: TargetRangeField) => void;
   /** 두 칸을 함께 검사한다: 슬롯을 바꿀 때, 재료로 계산으로 채울 때, AI 초안으로 열 때 */
@@ -35,9 +35,15 @@ export function useTargetRangeWarnings(
   const [checked, setChecked] = useState(NONE);
   // 레시피 탭의 첫 화면(목록)이 읽는 값과 같은 캐시. 폼만 열려 있어도 읽는다
   const ranges = useRecipeList().data?.targetRanges ?? null;
-  const slot = draft?.slot ?? "";
-  const outside = (field: TargetRangeField) =>
-    draft !== null && isOutsideTargetRange(ranges, slot, field, draft[field]);
+  // 점심·저녁이면 두 범위를 따로 본다 (37.2). 간식은 간식 범위 하나
+  const slots = draft === null ? [] : mealsOfChoice(draft.meal);
+  const outsideSlots = (field: TargetRangeField) =>
+    draft === null
+      ? []
+      : slots.filter((slot) =>
+          isOutsideTargetRange(ranges, slot, field, draft[field]),
+        );
+  const outside = (field: TargetRangeField) => outsideSlots(field).length > 0;
   const kcalOutside = outside("kcal");
   const proteinOutside = outside("proteinG");
 
@@ -54,11 +60,14 @@ export function useTargetRangeWarnings(
     });
   }
 
-  const messages: Partial<Record<TargetRangeField, string>> = {};
-  if (slot !== "" && ranges !== null) {
+  const messages: Partial<Record<TargetRangeField, readonly string[]>> = {};
+  if (ranges !== null) {
     for (const field of FIELDS) {
-      if (checked[field] && outside(field)) {
-        messages[field] = targetRangeMessage(ranges, slot, field);
+      const hit = checked[field] ? outsideSlots(field) : [];
+      if (hit.length > 0) {
+        messages[field] = hit.map((slot) =>
+          targetRangeMessage(ranges, slot, field),
+        );
       }
     }
   }

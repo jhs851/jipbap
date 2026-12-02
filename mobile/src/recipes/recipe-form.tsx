@@ -6,17 +6,12 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  MAIN_PROTEINS,
-  type MainProtein,
-  type Slot,
-} from "../../../domain/recipe.ts";
+import { MAIN_PROTEINS, type MainProtein } from "../../../domain/recipe.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormFieldError } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
-import { SegmentedChoice } from "../ui/segmented-choice";
 import { SelectRow } from "../ui/select-row";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextInputRow } from "../ui/text-input-row";
@@ -24,11 +19,8 @@ import { IngredientLineGroup } from "./ingredient-line-group";
 import type { LineDraft, RecipeDraft } from "./recipe-draft";
 import { AI_ESTIMATE_PILL } from "./recipe-draft-messages";
 import type { RecipeFormErrors } from "./recipe-errors";
-import {
-  LIST_SLOT_ORDER,
-  MAIN_PROTEIN_LABELS,
-  SLOT_LABELS,
-} from "./recipe-format";
+import { MAIN_PROTEIN_LABELS } from "./recipe-format";
+import { RecipeMealGroup } from "./recipe-meal-group";
 import {
   type AiNutritionPills,
   RecipeNutritionGroup,
@@ -38,6 +30,8 @@ import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 type RecipeFormProps = {
   mode: "add" | "edit";
+  /** 수정 폼에서 불러온 레시피가 간식인가 (끼니를 바꿀 수 없다, design-v3 37.1) */
+  savedSnack: boolean;
   draft: RecipeDraft;
   ingredients: readonly RecipeFormIngredient[];
   errors: RecipeFormErrors;
@@ -67,11 +61,12 @@ type RecipeFormProps = {
 };
 
 /**
- * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4, 15.1, 22.2): 알림 줄 → 슬롯 → 레시피(이름·주 단백질) → 영양 →
+ * 레시피 추가·수정 폼의 내용 (docs/design-v2.md 4.4, 15.1, 22.2, design-v3 37.1): 알림 줄 → 끼니 → 레시피(이름·주 단백질) → 영양 →
  * 재료 묶음들 → 재료 추가 → 만드는 법 → (수정) 식단에 쓰기.
  */
 export function RecipeForm({
   mode,
+  savedSnack,
   draft,
   ingredients,
   errors,
@@ -101,38 +96,19 @@ export function RecipeForm({
   return (
     <View style={styles.form}>
       {notice}
-      <View onLayout={layout("slot")}>
-        {mode === "add" ? (
-          <FormGroup header="슬롯">
-            <SegmentedChoice
-              label="슬롯"
-              options={LIST_SLOT_ORDER.map((slot) => ({
-                label: SLOT_LABELS[slot],
-                value: slot,
-              }))}
-              value={draft.slot === "" ? null : draft.slot}
-              onChange={(slot) => {
-                set({ slot: slot as Slot });
-                rangeWarnings.checkAll();
-              }}
-              disabled={disabled}
-            />
-            {errors.fields.slot !== undefined && (
-              <FormFieldError message={errors.fields.slot} />
-            )}
-          </FormGroup>
-        ) : (
-          <FormGroup
-            header="슬롯"
-            footer="슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요."
-          >
-            <View style={styles.staticRow}>
-              <Text style={[styles.body, { color: colors.ink }]}>
-                {draft.slot === "" ? "" : SLOT_LABELS[draft.slot]}
-              </Text>
-            </View>
-          </FormGroup>
-        )}
+      <View onLayout={layout("meal")}>
+        <RecipeMealGroup
+          mode={mode}
+          value={draft.meal}
+          savedSnack={savedSnack}
+          error={errors.fields.meals}
+          disabled={disabled}
+          onChange={(meal) => {
+            set({ meal });
+            // 끼니를 바꾸면 목표 범위를 다시 검사한다 (37.2)
+            rangeWarnings.checkAll();
+          }}
+        />
       </View>
 
       <View onLayout={layout("recipe")}>
@@ -150,7 +126,7 @@ export function RecipeForm({
           {errors.fields.name !== undefined && (
             <FormFieldError message={errors.fields.name} />
           )}
-          {draft.slot === "snack" ? (
+          {draft.meal === "snack" ? (
             <Text style={[styles.note, { color: colors.inkMuted }]}>
               간식은 주 단백질을 정하지 않습니다.
             </Text>
@@ -264,11 +240,6 @@ export function RecipeForm({
 
 const styles = StyleSheet.create({
   form: { paddingTop: space.xs, paddingBottom: space.lg },
-  staticRow: {
-    minHeight: size.row,
-    justifyContent: "center",
-    paddingHorizontal: space.md,
-  },
   body: { ...font.body },
   note: {
     ...font.footnote,

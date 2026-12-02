@@ -1,21 +1,33 @@
 import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { RecipeSlotGroup as RecipeSlotGroupView } from "../../../domain/recipe-pool-view.ts";
+import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
 import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { SLOT_LABELS } from "./recipe-format";
 import { RecipeRow } from "./recipe-row";
 
 type RecipeSlotGroupProps = {
-  group: RecipeSlotGroupView;
+  /** 묶음 제목: `점심·저녁`, `간식` (design-v3 37.3) */
+  title: string;
+  group: {
+    activeCount: number;
+    totalCount: number;
+    recipes: readonly RecipeListItem[];
+  };
+  /** 칸 둘째 줄에 끼니 글자를 둘지 (점심·저녁 묶음만, 37.3) */
+  showMeals: boolean;
   onOpen: (recipeId: number) => void;
 };
 
 /**
- * 슬롯 묶음 (docs/design-v2.md 4.1, 4.2): 제목 줄(슬롯 이름 + `활성 7 / 전체 8`) 8 아래 묶음 목록.
- * 레시피가 없는 슬롯은 묶음 안에 "이 끼니의 레시피가 없습니다." 한 줄.
+ * 끼니 묶음 (docs/design-v2.md 4.1, 4.2, design-v3 37.3): 제목 줄(묶음 이름 + `활성 7 / 전체 8`) 8 아래 묶음 목록.
+ * 순서는 서버가 준 그대로(이름 가나다순). 레시피가 없는 묶음은 묶음 안에 "이 끼니의 레시피가 없습니다." 한 줄.
  */
-export function RecipeSlotGroup({ group, onOpen }: RecipeSlotGroupProps) {
+export function RecipeSlotGroup({
+  title,
+  group,
+  showMeals,
+  onOpen,
+}: RecipeSlotGroupProps) {
   const colors = useColors();
   return (
     <View style={styles.section}>
@@ -24,7 +36,7 @@ export function RecipeSlotGroup({ group, onOpen }: RecipeSlotGroupProps) {
           accessibilityRole="header"
           style={[styles.title, { color: colors.ink }]}
         >
-          {SLOT_LABELS[group.slot]}
+          {title}
         </Text>
         <Text style={[styles.count, { color: colors.inkMuted }]}>
           {`활성 ${group.activeCount} / 전체 ${group.totalCount}`}
@@ -43,7 +55,11 @@ export function RecipeSlotGroup({ group, onOpen }: RecipeSlotGroupProps) {
                   style={[styles.separator, { backgroundColor: colors.line }]}
                 />
               )}
-              <RecipeRow recipe={recipe} onPress={() => onOpen(recipe.id)} />
+              <RecipeRow
+                recipe={recipe}
+                showMeals={showMeals}
+                onPress={() => onOpen(recipe.id)}
+              />
             </Fragment>
           ))
         )}

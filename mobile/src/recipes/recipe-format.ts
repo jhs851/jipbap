@@ -15,9 +15,6 @@ export const MAIN_PROTEIN_LABELS: Record<MainProtein, string> = {
   tofu: "두부",
 };
 
-/** 목록의 슬롯 묶음 순서: 점심, 저녁, 간식 (4.1) */
-export const LIST_SLOT_ORDER: readonly Slot[] = ["lunch", "dinner", "snack"];
-
 export { SLOT_LABELS };
 
 /**
@@ -33,14 +30,21 @@ export function formatMeals(meals: readonly Slot[]): string {
 }
 
 /**
- * 목록 칸의 둘째 줄: `소 · 720 kcal`. 간식은 주 단백질 없이 `340 kcal` (4.1, 22.1).
- * 단백질은 셋째 줄 탄수와 지방 사이로 옮겼다.
+ * 목록 칸의 둘째 줄: `점심·저녁 · 소 · 720 kcal` (design-v3 37.3). 간식은 끼니·주 단백질 없이 `340 kcal` (4.1, 22.1).
+ * withMeals가 거짓이면 끼니 글자를 두지 않는다. 단백질은 셋째 줄 탄수와 지방 사이로 옮겼다.
  */
-export function formatRecipeLine(recipe: RecipeListItem): string {
-  const nutrition = formatKcal(recipe.kcal);
-  return recipe.mainProtein === null
-    ? nutrition
-    : `${MAIN_PROTEIN_LABELS[recipe.mainProtein]} · ${nutrition}`;
+export function formatRecipeLine(
+  recipe: RecipeListItem,
+  withMeals: boolean,
+): string {
+  const parts = [
+    ...(withMeals ? [formatMeals(recipe.meals ?? [recipe.slot])] : []),
+    ...(recipe.mainProtein === null
+      ? []
+      : [MAIN_PROTEIN_LABELS[recipe.mainProtein]]),
+    formatKcal(recipe.kcal),
+  ];
+  return parts.join(" · ");
 }
 
 /** 기준 분량: g 재료 `100 g`, 그 밖 `1개`·`1모` 등 (15.5) */

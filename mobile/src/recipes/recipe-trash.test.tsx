@@ -88,7 +88,7 @@ function answerAlert(label: string) {
 
 async function openEdit(id: number) {
   await renderRouter(APP_DIR, { initialUrl: "/recipes" });
-  await screen.findByText("활성 1 / 전체 2");
+  await screen.findByText("활성 2 / 전체 3");
   await act(async () => router.push(`/recipes/${id}`));
   await screen.findByRole("button", { name: "막대 저장" });
 }

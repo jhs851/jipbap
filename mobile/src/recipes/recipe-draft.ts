@@ -56,8 +56,35 @@ export const EMPTY_NUTRITION: NutritionDraft = {
   fatG: "",
 };
 
+/**
+ * 폼의 끼니 고르기 (design-v3 37.1): 점심·저녁(둘 다) / 점심만 / 저녁만 / 간식. 서버의 meals 모양과는 mealsOfChoice로 바꾼다.
+ */
+export type MealChoice = "lunch_dinner" | "lunch" | "dinner" | "snack";
+
+/** 화면 낱말 (37.0) */
+export const MEAL_CHOICE_LABELS: Record<MealChoice, string> = {
+  lunch_dinner: "점심·저녁",
+  lunch: "점심만",
+  dinner: "저녁만",
+  snack: "간식",
+};
+
+/** 서버 meals(["lunch", "dinner"] 등, 순서·겹침 무관) → 고르기 값 */
+export function mealChoiceOf(meals: readonly Slot[]): MealChoice {
+  if (meals.includes("snack")) return "snack";
+  const lunch = meals.includes("lunch");
+  const dinner = meals.includes("dinner");
+  if (lunch && dinner) return "lunch_dinner";
+  return lunch ? "lunch" : "dinner";
+}
+
+/** 고르기 값이 쓰이는 끼니 칸 (점심·저녁이면 점심, 저녁 순서). 서버에 보내는 meals와 같다 */
+export function mealsOfChoice(choice: MealChoice): Slot[] {
+  return choice === "lunch_dinner" ? ["lunch", "dinner"] : [choice];
+}
+
 export type RecipeDraft = {
-  slot: Slot | "";
+  meal: MealChoice;
   name: string;
   mainProtein: MainProtein | "";
   kcal: string;
@@ -88,7 +115,8 @@ export function emptyLine(key: string): LineDraft {
 /** 추가 폼: 아무것도 고르지 않았고 빈 재료 카드 1장으로 시작한다 (4.3) */
 export function emptyDraft(): RecipeDraft {
   return {
-    slot: "",
+    // 새 레시피의 처음 끼니는 점심·저녁 (design-v3 37.1, decisions 293행)
+    meal: "lunch_dinner",
     name: "",
     mainProtein: "",
     kcal: "",
@@ -103,7 +131,7 @@ export function emptyDraft(): RecipeDraft {
 /** 수정 폼: 저장된 값으로 채운다. 재료 줄은 be가 준 순서(재료 id순) 그대로다 (2026-11-29 결정) */
 export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
   return {
-    slot: recipe.slot,
+    meal: mealChoiceOf(recipe.meals ?? [recipe.slot]),
     name: recipe.name,
     mainProtein: recipe.mainProtein ?? "",
     kcal: String(recipe.kcal),
@@ -131,7 +159,10 @@ export function draftFromAssistant(
   input: AssistantRecipeDraft["input"],
 ): RecipeDraft {
   return {
-    slot: input.slot,
+    // 새 서버는 meals(점심·저녁 초안은 둘 다, B3-23 9번)를 준다. 옛 값 slot만 있으면 그 끼니만
+    meal: mealChoiceOf(
+      (input.meals as readonly Slot[] | null | undefined) ?? [input.slot],
+    ),
     name: input.name,
     mainProtein:
       input.slot === "snack"
@@ -235,18 +266,17 @@ function toLineInput(
 }
 
 /**
- * 폼의 값을 be의 입력으로 바꾼다. 수정에서는 슬롯을 보내지 않는다 (L2: 바꿀 수 없다).
+ * 폼의 값을 be의 입력으로 바꾼다. 끼니는 늘 meals로 보낸다 (수정에서도 점심·저녁 사이는 바꿀 수 있다, api-v3 5.2).
  * 간식이면 주 단백질을 보내지 않는다 (화면에 그 칸이 없다).
  */
 export function toFormInput(
   draft: RecipeDraft,
   ingredients: readonly RecipeFormIngredient[],
-  includeSlot: boolean,
 ): RecipeFormInput {
   return {
-    ...(includeSlot ? { slot: draft.slot || null } : {}),
+    meals: mealsOfChoice(draft.meal),
     name: draft.name,
-    mainProtein: draft.slot === "snack" ? null : draft.mainProtein || null,
+    mainProtein: draft.meal === "snack" ? null : draft.mainProtein || null,
     kcal: draft.kcal,
     proteinG: draft.proteinG,
     // 비우면 빈 글자로 보내 "값 없음"으로 저장한다 (api-v2 5.3. 생략하면 수정에서 지금 값이 남는다)

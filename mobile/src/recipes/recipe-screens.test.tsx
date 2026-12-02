@@ -97,12 +97,12 @@ function pickNext(label: string) {
 
 async function openList() {
   await renderRouter(APP_DIR, { initialUrl: "/recipes" });
-  await screen.findByRole("header", { name: "점심" });
+  await screen.findByRole("header", { name: "점심·저녁" });
 }
 
 async function openEdit(id: number) {
   await renderRouter(APP_DIR, { initialUrl: "/recipes" });
-  await screen.findByRole("header", { name: "점심" });
+  await screen.findByRole("header", { name: "점심·저녁" });
   await act(async () => router.push(`/recipes/${id}`));
   await screen.findByRole("button", { name: "막대 저장" });
 }
@@ -112,16 +112,16 @@ beforeEach(() => {
 });
 
 describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
-  it("1번: 슬롯 묶음 점심·저녁·간식, 활성/전체 수, 칸마다 이름·주 단백질·칼로리·단백질", async () => {
+  it("1번 (design-v3 37.3): 묶음 점심·저녁·간식 둘, 활성/전체 수, 칸마다 이름·끼니·주 단백질·칼로리·단백질", async () => {
     useServer();
     await openList();
 
-    expect(screen.getByText("활성 1 / 전체 2")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "저녁" })).toBeOnTheScreen();
+    expect(screen.getByText("활성 2 / 전체 3")).toBeOnTheScreen();
+    expect(screen.queryByRole("header", { name: "저녁" })).toBeNull();
     expect(screen.getByRole("header", { name: "간식" })).toBeOnTheScreen();
     expect(
       screen.getByRole("button", {
-        name: "소고기 안심 + 밥, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
+        name: "소고기 안심 + 밥, 점심만, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
       }),
     ).toBeOnTheScreen();
     expect(
@@ -136,7 +136,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await openList();
     expect(
       screen.getByRole("button", {
-        name: "제육볶음 + 밥, 비활성, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
+        name: "제육볶음 + 밥, 비활성, 점심만, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
       }),
     ).toBeOnTheScreen();
 
@@ -147,7 +147,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await fireEvent.press(screen.getByRole("button", { name: "비활성화" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 비활성, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
+      name: "소고기 안심 + 밥, 비활성, 점심만, 소, 650 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
     });
     expect(server.calls).toContain("PUT /api/recipes/11/active");
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
@@ -163,7 +163,7 @@ describe("F2-10 1번 (v1 F-08) 레시피 목록과 비활성화", () => {
     await fireEvent.press(screen.getByRole("button", { name: "다시 활성화" }));
 
     await screen.findByRole("button", {
-      name: "제육볶음 + 밥, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
+      name: "제육볶음 + 밥, 점심만, 돼지, 700 kcal, 탄수 값 없음, 단백질 45 g, 지방 값 없음",
     });
   });
 });
@@ -198,8 +198,8 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     await act(async () => router.push("/recipes/new"));
     await screen.findByRole("button", { name: "막대 저장" });
 
-    // 8번: 추가 폼은 슬롯을 고른다
-    await fireEvent.press(form().getByRole("button", { name: "저녁" }));
+    // 8번: 추가 폼은 끼니를 고른다 (design-v3 37.1)
+    await fireEvent.press(form().getByRole("button", { name: "저녁만" }));
     await fireEvent.changeText(screen.getByLabelText("이름"), "테스트 닭다리");
     pickNext("닭");
     await fireEvent.press(
@@ -220,10 +220,10 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "테스트 닭다리, 닭, 700 kcal, 탄수 값 없음, 단백질 60 g, 지방 값 없음",
+      name: "테스트 닭다리, 저녁만, 닭, 700 kcal, 탄수 값 없음, 단백질 60 g, 지방 값 없음",
     });
     expect(server.savedRecipeBodies[0]).toMatchObject({
-      slot: "dinner",
+      meals: ["dinner"],
       name: "테스트 닭다리",
       mainProtein: "chicken",
       kcal: "700",
@@ -235,23 +235,27 @@ describe("F2-11 1번 (v1 F-09) 추가와 수정", () => {
     );
   });
 
-  it("2·8번(수정): 슬롯은 글자로만 보이고 안내가 있다. 칼로리를 680으로 고쳐 저장하면 목록에 680", async () => {
+  it("2·8번(수정): 점심·저녁 레시피는 끼니 셋(간식 없음)과 안내. 칼로리를 680으로 고쳐 저장하면 목록에 680", async () => {
     useServer();
     await openEdit(11);
     expect(
       screen.getByText(
-        "슬롯은 바꿀 수 없습니다. 다른 끼니에 쓰려면 새 레시피로 추가해 주세요.",
+        "끼니를 바꿔도 이미 식단에 들어간 끼니는 그대로입니다. 다음 새로 짜기와 교체부터 바뀐 끼니로 고릅니다. 간식으로는 바꿀 수 없습니다.",
       ),
     ).toBeOnTheScreen();
-    expect(form().queryByRole("button", { name: "저녁" })).toBeNull();
+    expect(
+      form().getByRole("button", { name: "점심만", selected: true }),
+    ).toBeOnTheScreen();
+    expect(form().queryByRole("button", { name: "간식" })).toBeNull();
 
     await fireEvent.changeText(formField("칼로리"), "680");
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 680 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
+      name: "소고기 안심 + 밥, 점심만, 소, 680 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
     });
-    // 수정에서는 슬롯을 보내지 않는다 (L2)
+    // 끼니는 meals로 보낸다 (api-v3 5.2). 옛 slot은 보내지 않는다
+    expect(server.savedRecipeBodies[0]).toMatchObject({ meals: ["lunch"] });
     expect(server.savedRecipeBodies[0]).not.toHaveProperty("slot");
   });
 
@@ -392,7 +396,7 @@ describe("F2-11 공통 조건: 빠르게 두 번 누름", () => {
     await fireEvent.press(save);
     await fireEvent.press(save);
 
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     expect(
       server.calls.filter((call) => call === "PUT /api/recipes/11"),
     ).toHaveLength(1);
@@ -432,7 +436,7 @@ describe("F2-11 3번 / 4.6 떠나기", () => {
         expect.objectContaining({ text: "버리기", style: "destructive" }),
       ],
     );
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
   });
 
   it("고친 것이 없으면 경고창 없이 돌아간다", async () => {
@@ -443,13 +447,13 @@ describe("F2-11 3번 / 4.6 떠나기", () => {
     await act(async () => router.back());
 
     expect(alert).not.toHaveBeenCalled();
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
   });
 
   it("없는 레시피는 레시피를 찾을 수 없습니다", async () => {
     useServer();
     await renderRouter(APP_DIR, { initialUrl: "/recipes" });
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     await act(async () => router.push("/recipes/999"));
 
     await screen.findByText("레시피를 찾을 수 없습니다");
@@ -479,9 +483,9 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
       within(row).getByText(shownMacros("탄수 39 g · 단백질 53 g · 지방 33 g")),
     ).toBeOnTheScreen();
     expect(within(row).getByText("탄수·지방 추정")).toBeOnTheScreen();
-    expect(within(row).getByText("소 · 650 kcal")).toBeOnTheScreen();
+    expect(within(row).getByText("점심만 · 소 · 650 kcal")).toBeOnTheScreen();
     expect(row.props.accessibilityLabel).toBe(
-      "소고기 안심 + 밥, 소, 650 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
+      "소고기 안심 + 밥, 점심만, 소, 650 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
     );
 
     await act(async () => router.push("/recipes/11"));
@@ -508,7 +512,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.changeText(formField("칼로리"), "660");
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 660 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
+      name: "소고기 안심 + 밥, 점심만, 소, 660 kcal, 탄수 39 g, 단백질 53 g, 지방 33 g, 탄수와 지방은 추정값",
     });
 
     await act(async () => router.push("/recipes/11"));
@@ -518,7 +522,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 660 kcal, 탄수 45 g, 단백질 53 g, 지방 30 g",
+      name: "소고기 안심 + 밥, 점심만, 소, 660 kcal, 탄수 45 g, 단백질 53 g, 지방 30 g",
     });
     expect(server.savedRecipeBodies[1]).toMatchObject({
       carbG: "45",
@@ -534,7 +538,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 탄수 0 g, 단백질 58 g, 지방 20 g",
+      name: "돼지 목살 구이 + 밥, 저녁만, 돼지, 695 kcal, 탄수 0 g, 단백질 58 g, 지방 20 g",
     });
 
     await act(async () => router.push("/recipes/21"));
@@ -544,7 +548,7 @@ describe("F2-20 3·5·6·7번 레시피의 탄수·지방 (design-v2 13.3, 13.4)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
     await screen.findByRole("button", {
-      name: "돼지 목살 구이 + 밥, 돼지, 695 kcal, 탄수 값 없음, 단백질 58 g, 지방 20 g",
+      name: "돼지 목살 구이 + 밥, 저녁만, 돼지, 695 kcal, 탄수 값 없음, 단백질 58 g, 지방 20 g",
     });
   });
 
@@ -656,7 +660,7 @@ describe("F2-33 재료 영양 칸 (design-v2 15.5, 15.6)", () => {
     ).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     expect(server.savedRecipeBodies[0]).toMatchObject({
       ingredients: [
         {
@@ -692,7 +696,7 @@ describe("F2-33 재료 영양 칸 (design-v2 15.5, 15.6)", () => {
     await fireEvent.changeText(screen.getByLabelText("재료 1 분량"), "3");
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
 
-    await screen.findByRole("header", { name: "점심" });
+    await screen.findByRole("header", { name: "점심·저녁" });
     expect(server.savedRecipeBodies[0]).toMatchObject({
       ingredients: [{ kind: "new", name: "테스트 만두", nutrition: null }],
     });
@@ -835,7 +839,7 @@ describe("F2-34 재료로 계산 (design-v2 15.2~15.4)", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 500 kcal, 탄수 39 g, 단백질 33 g, 지방 21 g",
+      name: "소고기 안심 + 밥, 점심만, 소, 500 kcal, 탄수 39 g, 단백질 33 g, 지방 21 g",
     });
 
     // 다시 열면 빠짐 표시는 없다 (Q59 A)
@@ -974,7 +978,7 @@ describe("레시피 추가의 Idempotency-Key (api-v2 5.3, design-v2 1.17)", () 
     await openList();
     await act(async () => router.push("/recipes/new"));
     await screen.findByRole("button", { name: "막대 저장" });
-    await fireEvent.press(form().getByRole("button", { name: "점심" }));
+    await fireEvent.press(form().getByRole("button", { name: "점심만" }));
     await fireEvent.changeText(screen.getByLabelText("이름"), "키 확인");
     server.failWrites = true;
 
@@ -1023,7 +1027,7 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     // 경고가 있어도 저장된다 (경고창 없음)
     await fireEvent.press(screen.getByRole("button", { name: "막대 저장" }));
     await screen.findByRole("button", {
-      name: "소고기 안심 + 밥, 소, 800 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
+      name: "소고기 안심 + 밥, 점심만, 소, 800 kcal, 탄수 값 없음, 단백질 53 g, 지방 값 없음",
     });
     expect(server.savedRecipeBodies[0]).toMatchObject({ kcal: "800" });
   });
@@ -1065,18 +1069,27 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     },
   );
 
-  it("추가 폼: 슬롯을 고르기 전에는 판정하지 않고, 고르면 검사, 슬롯을 바꾸면 그 끼니의 범위로 다시 검사", async () => {
+  it("추가 폼 (design-v3 37.2): 처음 값 점심·저녁이면 두 범위를 따로 보고, 끼니를 바꾸면 그 끼니의 범위로 다시 검사", async () => {
     useServer();
     await openList();
     await act(async () => router.push("/recipes/new"));
     await screen.findByRole("button", { name: "막대 저장" });
+    expect(
+      form().getByRole("button", { name: "점심·저녁", selected: true }),
+    ).toBeOnTheScreen();
 
     await enter("칼로리", "900");
     await enter("단백질", "40");
-    expect(warnings()).toHaveLength(0);
-
-    await fireEvent.press(form().getByRole("button", { name: "점심" }));
     expect(form().getByText(LUNCH_KCAL)).toBeOnTheScreen();
+    expect(
+      form().getByText(
+        "저녁 목표 범위 625~755 kcal를 벗어납니다. 저장은 됩니다.",
+      ),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(form().getByRole("button", { name: "점심만" }));
+    expect(form().getByText(LUNCH_KCAL)).toBeOnTheScreen();
+    expect(form().queryByText(/저녁 목표/)).toBeNull();
     expect(
       form().getByText("점심 목표 단백질 45~65 g을 벗어납니다. 저장은 됩니다."),
     ).toBeOnTheScreen();

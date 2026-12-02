@@ -1,6 +1,11 @@
 import { router, Stack, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import type {
+  RecipeListView,
+  RecipeSection,
+  RecipeSectionKey,
+} from "../../../domain/recipe-pool-view.ts";
 import {
   clearRecipeAppliedNotice,
   useRecipeAppliedNotice,
@@ -11,13 +16,30 @@ import { useColors } from "../theme/use-colors";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
-import { LIST_SLOT_ORDER } from "./recipe-format";
 import { RecipeListEmpty } from "./recipe-list-empty";
 import { RecipeListSkeleton } from "./recipe-list-skeleton";
 import { RecipeSlotGroup } from "./recipe-slot-group";
 import { useRecipeTrash } from "./recipe-trash-requests";
 import { TrashEntryGroup } from "./trash-entry-group";
 import { useRecipeList } from "./use-recipe-list";
+
+const SECTION_TITLES: Record<RecipeSectionKey, string> = {
+  main: "점심·저녁",
+  snack: "간식",
+};
+
+/**
+ * 묶음 둘: 점심·저녁, 간식 (design-v3 37.3). 서버가 정렬한 sections를 그린다. 옛 groups를 그리면 점심·저녁 레시피가 두 번 보인다.
+ * 서버는 늘 sections를 보낸다 (타입만 선택 항목). 없으면 빈 묶음 둘
+ */
+function sectionsOf(view: RecipeListView): readonly RecipeSection[] {
+  return (
+    view.sections ?? [
+      { section: "main", activeCount: 0, totalCount: 0, recipes: [] },
+      { section: "snack", activeCount: 0, totalCount: 0, recipes: [] },
+    ]
+  );
+}
 
 /**
  * 레시피 목록 (docs/design-v2.md 4.1, 4.2, F2-10). 큰 제목, 오른쪽 위 `plus`(레시피 추가).
@@ -84,7 +106,10 @@ export function RecipeListScreen() {
     );
   }
 
-  const total = view.groups.reduce((sum, group) => sum + group.totalCount, 0);
+  const total = sectionsOf(view).reduce(
+    (sum, section) => sum + section.totalCount,
+    0,
+  );
 
   return (
     <>
@@ -111,18 +136,15 @@ export function RecipeListScreen() {
         {total === 0 ? (
           <RecipeListEmpty onAdd={addRecipe} />
         ) : (
-          LIST_SLOT_ORDER.map((slot) => {
-            const group = view.groups.find(
-              (candidate) => candidate.slot === slot,
-            );
-            return group === undefined ? null : (
-              <RecipeSlotGroup
-                key={slot}
-                group={group}
-                onOpen={(recipeId) => router.push(`/recipes/${recipeId}`)}
-              />
-            );
-          })
+          sectionsOf(view).map((section) => (
+            <RecipeSlotGroup
+              key={section.section}
+              title={SECTION_TITLES[section.section]}
+              group={section}
+              showMeals={section.section === "main"}
+              onOpen={(recipeId) => router.push(`/recipes/${recipeId}`)}
+            />
+          ))
         )}
         {trashCount > 0 && (
           <TrashEntryGroup

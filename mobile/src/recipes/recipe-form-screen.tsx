@@ -249,7 +249,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     setNotice(null);
     setActiveFailure(null);
     setDeleteFailure(null);
-    const input = toFormInput(draft, ingredients, props.mode === "add");
+    const input = toFormInput(draft, ingredients);
     const outcome =
       props.mode === "add"
         ? await addRecipe(input, addKey.current)
@@ -419,6 +419,11 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       <ReadableScroll testID="recipe-form-screen" scrollRef={scrollRef}>
         <RecipeForm
           mode={props.mode}
+          savedSnack={
+            edit !== undefined &&
+            edit !== null &&
+            (edit.recipe.meals ?? [edit.recipe.slot]).includes("snack")
+          }
           draft={draft}
           ingredients={ingredients}
           errors={errors}

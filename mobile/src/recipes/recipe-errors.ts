@@ -78,6 +78,12 @@ const CARB_FAT_MESSAGES: Record<CarbFatField, Messages> = {
   },
 };
 
+/** 끼니 묶음의 거절 문구 (design-v3 37.1). twoMeals는 두 끼 칸(38장, F3-16)이 붙인다 */
+const MEALS_MESSAGES: Messages = {
+  required: "끼니를 골라 주세요.",
+  snack_mixed: "간식은 점심·저녁과 함께 고를 수 없습니다.",
+};
+
 /** 만드는 법 칸의 거절 문구 (22.2). not_text는 앱이 늘 글자를 보내 생기지 않는다 (그 밖 문구) */
 const STEPS_MESSAGES: Messages = {
   too_long: `만드는 법은 ${formatNumber(RECIPE_STEPS_MAX_LENGTH)}자까지 넣을 수 있습니다.`,
@@ -132,7 +138,7 @@ export function recipeFieldErrorText(
 }
 
 export type FieldMessages = Partial<
-  Record<RecipeField | CarbFatField | "steps", string>
+  Record<RecipeField | CarbFatField | "steps" | "meals", string>
 >;
 export type LineMessages = Partial<
   Record<RecipeLineField | LineNutritionField, string>
@@ -156,6 +162,9 @@ export function toFormErrors(
   }
   for (const { field, code } of refusal.carbFatErrors) {
     fields[field] = CARB_FAT_MESSAGES[field][code] ?? UNKNOWN_CODE;
+  }
+  for (const { field, code } of refusal.mealsErrors ?? []) {
+    if (field === "meals") fields.meals = MEALS_MESSAGES[code] ?? UNKNOWN_CODE;
   }
   for (const { code } of refusal.stepsErrors ?? []) {
     fields.steps = STEPS_MESSAGES[code] ?? UNKNOWN_CODE;
@@ -186,14 +195,16 @@ export function invalidNotice(refusal: RecipeInputRefusal): string {
     refusal.errors.length +
     refusal.carbFatErrors.length +
     (refusal.stepsErrors?.length ?? 0) +
+    (refusal.mealsErrors?.length ?? 0) +
     refusal.lineErrors.length +
     refusal.lineNutritionErrors.length;
   return `입력을 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`;
 }
 
 /** 항목이 놓인 묶음 (폼이 묶음마다 위치를 알린다, 15.1의 순서) */
-const SECTION_OF: Record<RecipeField | CarbFatField, string> = {
-  slot: "slot",
+const SECTION_OF: Record<RecipeField | CarbFatField | "meals", string> = {
+  meals: "meal",
+  slot: "meal",
   name: "recipe",
   mainProtein: "recipe",
   kcal: "nutrition",
@@ -204,14 +215,15 @@ const SECTION_OF: Record<RecipeField | CarbFatField, string> = {
 };
 
 /**
- * 화면 위에서 아래 순서의 맨 위 오류가 있는 묶음 (스크롤 대상). 슬롯 → 레시피(이름·주 단백질) → 영양(칼로리·단백질·
+ * 화면 위에서 아래 순서의 맨 위 오류가 있는 묶음 (스크롤 대상). 끼니 → 레시피(이름·주 단백질) → 영양(칼로리·단백질·
  * 탄수화물·지방, 15.1) → 재료 0개 → 재료 줄(줄의 key) → 만드는 법(22.2, 재료 다음)
  */
 export function firstErrorKey(
   errors: RecipeFormErrors,
   lines: readonly LineDraft[],
 ): string | null {
-  const order: (RecipeField | CarbFatField)[] = [
+  const order: (RecipeField | CarbFatField | "meals")[] = [
+    "meals",
     "slot",
     "name",
     "mainProtein",
