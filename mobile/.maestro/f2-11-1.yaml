@@ -18,11 +18,26 @@ name: F2-11 1번 레시피 추가와 수정
     visible: "저장"
     timeout: 10000
 - tapOn: "저녁만"
+# 끼니 묶음(4칸)과 두 끼 분량 칸이 생겨 이름 칸이 대화 막대 밑으로 내려갔다: 가운데로 올린 뒤 누른다
+- scrollUntilVisible:
+    element:
+      id: "recipe-name"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "recipe-name"
 - inputText: "테스트 닭다리"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "주 단백질.*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "주 단백질.*"
 - tapOn: "닭"
+- scrollUntilVisible:
+    element: "칼로리"
+    direction: DOWN
+    centerElement: true
 - tapOn: "칼로리"
 - inputText: "700"
 - tapOn: "단백질"
