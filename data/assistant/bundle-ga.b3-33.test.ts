@@ -360,7 +360,119 @@ describe("B3-33 2·3번: 남은 끼니 고르기", () => {
       ok: true,
       proposal: {
         lines: [],
-        notes: [{ reason: "other_week", date: "2026-12-13", slot: "dinner" }],
+        notes: [
+          {
+            reason: "other_week",
+            actionType: "place_leftover",
+            date: "2026-12-13",
+            slot: "dinner",
+            targetDate: "2026-12-14",
+            targetSlot: "lunch",
+          },
+        ],
+      },
+    });
+  });
+
+  it("거절 사유에 할 일의 종류(actionType)가 붙어 같은 not_recipe_cell도 남은 끼니 넣기와 평가를 가르고, 넣으려던 칸은 남은 끼니 넣기에만 온다", async () => {
+    // 월요일 점심을 외식으로 바꿔 지난 끼니의 평가가 not_recipe_cell이 되게 한다
+    await test.db.delete(weeklyPlans);
+    await insertWeekPlan(test.db, {
+      userId: TEST_OWNER,
+      weekStart: WEEK,
+      days: { ...DAYS, mon: ["eat_out", SHAKE, "돼지 목살 구이 + 밥"] },
+    });
+    await test.db
+      .update(recipes)
+      .set({ twoMeals: true })
+      .where(and(eq(recipes.userId, TEST_OWNER), eq(recipes.name, STEW)));
+    const model = scriptedModel([
+      {
+        name: "propose_place_leftover",
+        input: {
+          date: WED,
+          slot: "lunch",
+          targetDate: "2026-12-13",
+          targetSlot: "lunch",
+        },
+      },
+      {
+        name: "propose_rate_meal",
+        input: { date: WEEK, slot: "lunch", rating: "again" },
+      },
+    ]);
+    const result = await createAssistantProposal(
+      {
+        text: "김치찌개 남은 거 일요일 점심에 먹고, 월요일 점심 좋았어",
+        viewedWeek: WEEK,
+        selectedDay: null,
+        features: FEATURES,
+      },
+      {
+        userId: TEST_OWNER,
+        today: TODAY,
+        db: test.db,
+        askModel: model.askModel,
+      },
+    );
+    if (!result.ok || !("proposal" in result)) throw new Error("제안이 아니다");
+    expect(result.proposal.lines).toEqual([]);
+    expect(result.proposal.notes).toEqual([
+      expect.objectContaining({
+        reason: "not_recipe_cell",
+        actionType: "place_leftover",
+        date: WED,
+        slot: "lunch",
+        targetDate: "2026-12-13",
+        targetSlot: "lunch",
+      }),
+      expect.objectContaining({
+        reason: "not_recipe_cell",
+        actionType: "rate_meal",
+        date: WEEK,
+        slot: "lunch",
+        targetDate: null,
+        targetSlot: null,
+      }),
+    ]);
+  });
+
+  it("할 일이 아닌 사유(AI가 알린 것)는 actionType·targetDate·targetSlot이 null이다", async () => {
+    const model = scriptedModel([
+      {
+        name: "report_unhandled",
+        input: {
+          reason: "out_of_scope",
+          quote: "완전히 지워",
+          screen: "recipes",
+        },
+      },
+    ]);
+    const result = await createAssistantProposal(
+      {
+        text: "오징어볶음 휴지통에서 완전히 지워 줘",
+        viewedWeek: WEEK,
+        selectedDay: null,
+        features: FEATURES,
+      },
+      {
+        userId: TEST_OWNER,
+        today: TODAY,
+        db: test.db,
+        askModel: model.askModel,
+      },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      proposal: {
+        notes: [
+          {
+            reason: "out_of_scope",
+            actionType: null,
+            targetDate: null,
+            targetSlot: null,
+          },
+        ],
       },
     });
   });

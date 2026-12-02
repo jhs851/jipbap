@@ -304,6 +304,9 @@ describe("B2-19 1·2번: 초안 주의 예외 두 줄과 나머지 새로 짜기
         candidates: null,
         fieldErrors: null,
         currentValues: null,
+        actionType: "regenerate_week",
+        targetDate: null,
+        targetSlot: null,
       },
     ]);
   });
@@ -365,6 +368,9 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
           candidates: null,
           fieldErrors: null,
           currentValues: null,
+          actionType: "swap_meal",
+          targetDate: null,
+          targetSlot: null,
         },
       ],
     });
@@ -395,6 +401,9 @@ describe("B2-19 3~6번: 교체·해제와 줄이 되지 못한 끼니", () => {
         candidates: null,
         fieldErrors: null,
         currentValues: null,
+        actionType: "swap_meal",
+        targetDate: null,
+        targetSlot: null,
       },
     ]);
   });
@@ -457,6 +466,9 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
           candidates: null,
           fieldErrors: null,
           currentValues: null,
+          actionType: null,
+          targetDate: null,
+          targetSlot: null,
         },
       ],
     });
@@ -491,6 +503,9 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         candidates: null,
         fieldErrors: null,
         currentValues: null,
+        actionType: null,
+        targetDate: null,
+        targetSlot: null,
       },
       {
         reason: "out_of_scope",
@@ -503,6 +518,9 @@ describe("B2-19 7번: 알아듣지 못함과 AI 호출 상한", () => {
         candidates: null,
         fieldErrors: null,
         currentValues: null,
+        actionType: null,
+        targetDate: null,
+        targetSlot: null,
       },
     ]);
   });

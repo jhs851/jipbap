@@ -639,6 +639,17 @@ export type AssistantProposalNote = {
    * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목으로 둔다 (없으면 null과 같다).
    */
   currentValues?: CurrentValue[] | null;
+  /**
+   * 거절된 할 일의 종류 (`AssistantActionRequest`의 `type`, 예: place_leftover·swap_meal·rate_meal. 이름으로 찾다가
+   * 거절되면 hide_recipe_by_name처럼 `_by_name` 값). 할 일이 아닌 사유
+   * (not_understood, out_of_scope, unanswerable_question, answer_unverified 등 AI가 알린 사유)는 null.
+   * 같은 사유 코드(not_recipe_cell 등)가 어느 할 일의 거절인지 가른다 (api-v3 7.4).
+   * 서버는 늘 보낸다. 옛 빌드·시험 자료가 깨지지 않게 타입은 선택 항목 (없으면 null과 같다).
+   */
+  actionType?: AssistantActionRequest["type"] | null;
+  /** 남은 끼니 넣기(place_leftover)가 거절됐을 때 넣으려던 칸. 그 밖에는 null. 선택 항목인 까닭은 actionType과 같다. */
+  targetDate?: string | null;
+  targetSlot?: Slot | null;
 };
 
 export type AssistantProposal = {

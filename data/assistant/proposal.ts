@@ -308,11 +308,22 @@ function note(
     candidates: null,
     fieldErrors: null,
     currentValues: null,
+    actionType: null,
+    targetDate: null,
+    targetSlot: null,
     ...fields,
   };
 }
 
 function noteFor(
+  request: AssistantActionRequest,
+  outcome: Extract<AssistantActionOutcome, { ok: false }>,
+): AssistantProposalNote {
+  // 어느 할 일의 거절인지 (같은 사유 코드를 가른다, api-v3 7.4)
+  return { ...refusalFields(request, outcome), actionType: request.type };
+}
+
+function refusalFields(
   request: AssistantActionRequest,
   outcome: Extract<AssistantActionOutcome, { ok: false }>,
 ): AssistantProposalNote {
@@ -344,8 +355,15 @@ function noteFor(
     case "release_meal_out":
     case "remember_meal_out":
     case "rate_meal":
-    case "place_leftover":
       return note(reason, { date: request.date, slot: request.slot });
+    case "place_leftover":
+      // date·slot은 처음 끼니 칸, target은 넣으려던 칸 (api-v3 7.4)
+      return note(reason, {
+        date: request.date,
+        slot: request.slot,
+        targetDate: request.targetDate,
+        targetSlot: request.targetSlot,
+      });
     case "update_recipe_by_name":
     case "set_recipe_active_by_name":
     case "hide_recipe_by_name":

@@ -108,6 +108,9 @@ const empty = {
   candidates: null,
   fieldErrors: null,
   currentValues: null,
+  actionType: null,
+  targetDate: null,
+  targetSlot: null,
 };
 
 async function itemIds(weekStart: string, today: string) {
@@ -163,7 +166,14 @@ describe('B2-20 1번: "이번 주 다시 짜 줘"', () => {
     expect(await propose(model)).toEqual({
       lines: [],
       answer: null,
-      notes: [{ ...empty, reason: "confirmed_week", weekStart: NEXT_WEEK }],
+      notes: [
+        {
+          ...empty,
+          reason: "confirmed_week",
+          actionType: "regenerate_week",
+          weekStart: NEXT_WEEK,
+        },
+      ],
     });
   });
 
@@ -303,6 +313,7 @@ describe('B2-20 3번: "계란이랑 두부 있어"', () => {
       {
         ...empty,
         reason: "not_on_shopping_list",
+        actionType: "set_shopping_check",
         weekStart: THIS_WEEK,
         ingredientId: shrimp?.id,
       },

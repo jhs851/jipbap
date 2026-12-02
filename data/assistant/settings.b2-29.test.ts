@@ -635,6 +635,9 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
         candidates: null,
         fieldErrors: [{ field: "dailyKcal", code: "out_of_range" }],
         currentValues: null,
+        actionType: "save_settings",
+        targetDate: null,
+        targetSlot: null,
       },
       {
         reason: "recipe_ambiguous",
@@ -650,6 +653,9 @@ describe("B2-29 9번과 B2-21 11번: 적용", () => {
         ],
         fieldErrors: null,
         currentValues: null,
+        actionType: "update_recipe_by_name",
+        targetDate: null,
+        targetSlot: null,
       },
     ]);
   });
