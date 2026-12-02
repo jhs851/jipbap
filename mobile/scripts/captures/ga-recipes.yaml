@@ -1,0 +1,103 @@
+# 캡처 묶음 (TEAM.md "화면 티켓의 완료 조건"): 묶음 가 레시피 화면 — F3-14 삭제·휴지통, F3-15 끼니 고르기·목록 (design-v3 36·37장).
+# 목록 위·아래(휴지통 칸), 추가 폼 끼니 묶음(키보드 연 상태), 수정 폼 끼니·삭제 묶음, 삭제 확인 창, 휴지통(자물쇠 줄),
+# 폼을 닫았다 다시 연 상태, 식단 칸 휴지통 알약. 단언은 최소로 두고 캡처만 남긴다.
+# 시작 상태: e2e/app-prepare/f2-08.ts (이번 주 확정, 월요일 점심 제육볶음)
+appId: com.jhs851.jipbap
+name: 캡처 묶음 가 레시피
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- takeScreenshot: list-top
+# 추가 폼: 끼니 묶음, 이름 칸에 키보드
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "끼니"
+    timeout: 20000
+- takeScreenshot: add-meals
+- tapOn:
+    id: "recipe-name"
+- takeScreenshot: add-keyboard
+- tapOn: "레시피"
+- runFlow:
+    when:
+      visible: "입력한 내용을 버릴까요?"
+    commands:
+      - tapOn: "버리기"
+# 수정 폼: 제육볶음 (이번 주에 쓰인 레시피)
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: '제육볶음 \+ 밥, .*'
+    direction: DOWN
+    centerElement: true
+- tapOn: '제육볶음 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "끼니를 바꿔도 .*"
+    timeout: 20000
+- takeScreenshot: edit-top
+- scrollUntilVisible:
+    element: '제육볶음 \+ 밥 삭제'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: edit-delete
+- tapOn: '제육볶음 \+ 밥 삭제'
+- extendedWaitUntil:
+    visible: "레시피를 삭제할까요?"
+    timeout: 20000
+- takeScreenshot: delete-confirm
+- runFlow:
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "레시피를 삭제할까요?"
+      BUTTON: "삭제"
+- scrollUntilVisible:
+    element: "휴지통, 1개"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: list-bottom-trash
+- tapOn: "휴지통, 1개"
+- extendedWaitUntil:
+    visible: '제육볶음 \+ 밥, .*'
+    timeout: 20000
+- takeScreenshot: trash
+# 폼을 닫았다 다시 연 상태: 다른 레시피 폼을 열고 닫은 뒤 다시 연다
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: '.*\+ 밥, .*'
+    timeout: 20000
+- tapOn:
+    point: 50%, 1%
+- scrollUntilVisible:
+    element: '소고기 안심 \+ 밥, .*'
+    direction: DOWN
+    centerElement: true
+- tapOn: '소고기 안심 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "끼니를 바꿔도 .*"
+    timeout: 20000
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: '소고기 안심 \+ 밥, .*'
+    timeout: 20000
+- tapOn: '소고기 안심 \+ 밥, .*'
+- extendedWaitUntil:
+    visible: "끼니를 바꿔도 .*"
+    timeout: 20000
+- takeScreenshot: edit-reopen
+# 식단 월요일 점심 칸의 휴지통 알약
+- tapOn: "식단"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- tapOn: "월 30( \\S+)?, 11월 30일 월요일.*"
+- extendedWaitUntil:
+    visible: '점심, 제육볶음 \+ 밥, 휴지통에 있음.*'
+    timeout: 20000
+- takeScreenshot: plan-trash-pill
