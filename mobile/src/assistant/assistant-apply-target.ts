@@ -30,6 +30,7 @@ export type ApplyTarget =
   | { tab: "settings"; notice: string };
 
 const PLAN_TYPES = new Set([
+  "place_leftover",
   "mark_meal_out",
   "swap_meal",
   "release_meal_out",
@@ -39,6 +40,7 @@ const PLAN_TYPES = new Set([
 ]);
 
 const DAY_TYPES = new Set([
+  "place_leftover",
   "mark_meal_out",
   "swap_meal",
   "release_meal_out",
@@ -56,6 +58,8 @@ function weekOf(line: AssistantProposalLine): string | null {
 
 function dateOf(line: AssistantProposalLine): string | null {
   const action = line.preview.action;
+  // 남은 끼니 넣기는 넣은 칸의 날로 간다 (결과가 보이는 곳, 식단 화면의 넣기와 같다)
+  if (action.type === "place_leftover") return action.targetDate;
   return "date" in action ? action.date : null;
 }
 
@@ -160,6 +164,10 @@ export function applyTargetOf(
   });
   if (recipeIds.length > 0) {
     return { tab: "recipes", notice: appliedNotice(applied), recipeIds };
+  }
+  // 휴지통으로 숨기기: 레시피 탭으로 (숨긴 레시피는 목록에 없어 표시할 칸이 없다)
+  if (lines.some((line) => line.preview.action.type === "set_recipe_hidden")) {
+    return { tab: "recipes", notice: appliedNotice(applied), recipeIds: [] };
   }
   return { tab: "settings", notice: appliedNotice(applied) };
 }

@@ -106,7 +106,13 @@ describe("F2-24 1번 보내면 확인 화면에 세 줄이 보이고 식단은 �
     await sendText(SENTENCE);
 
     expect(fake.proposalBodies).toEqual([
-      { text: SENTENCE, viewedWeek: WEEK, selectedDay: "2026-12-09" },
+      {
+        text: SENTENCE,
+        viewedWeek: WEEK,
+        selectedDay: "2026-12-09",
+        // 묶음 가 줄을 그릴 줄 안다 (api-v3 7.4)
+        features: ["bundle_ga_chat"],
+      },
     ]);
   });
 
@@ -601,6 +607,100 @@ describe("F2-24 7번 글 길이 4,000자 경계와 레시피 초안", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("assistant-sheet")).toBeNull(),
     );
+  });
+});
+
+describe("묶음 가 대화 줄 (api-v3 7.4, design-v3 38.9·36장)", () => {
+  it("남은 끼니 넣기 줄: 제목, 넣을 칸의 지금 메뉴, 이틀 연속 경고", async () => {
+    const tofu = "두부 김치찌개 + 밥";
+    const placeLine = line(
+      "line-1",
+      {
+        type: "place_leftover",
+        date: "2026-12-09",
+        slot: "lunch",
+        targetDate: "2026-12-10",
+        targetSlot: "dinner",
+      },
+      [
+        weekChange(WEEK, {
+          cells: [
+            {
+              before: cell("2026-12-10", "dinner", "recipe", "연어 구이 + 밥"),
+              after: cell("2026-12-10", "dinner", "recipe", tofu),
+              date: "2026-12-10",
+              slot: "dinner",
+            },
+          ],
+        }),
+      ],
+    );
+    fake.proposal = proposalOf([
+      {
+        ...placeLine,
+        preview: {
+          ...placeLine.preview,
+          outcome: {
+            ok: true,
+            warnings: ["consecutive_days"],
+            unchanged: false,
+            replaced: null,
+            verdict: verdict("met"),
+            refills: [],
+          },
+        },
+      },
+    ]);
+    await openOnWeek();
+    await sendText("김치찌개 남은 거 목요일 저녁에 먹을게");
+
+    const [row] = await screen.findAllByTestId("assistant-line");
+    expect(
+      within(row).getByText(
+        "두부 김치찌개 + 밥 남은 끼니를 목 12.10 저녁에 넣기",
+      ),
+    ).toBeOnTheScreen();
+    expect(within(row).getByText("지금: 연어 구이 + 밥")).toBeOnTheScreen();
+    expect(
+      within(row).getByText("이틀 연속으로 먹게 됩니다."),
+    ).toBeOnTheScreen();
+  });
+
+  it("휴지통으로 숨기기 줄: {이름} 휴지통으로 옮기기", async () => {
+    server.recipes = [
+      {
+        ...(server.recipes[0] ?? {}),
+        id: 41,
+        name: "오징어볶음 + 밥",
+      } as (typeof server.recipes)[number],
+    ];
+    fake.proposal = proposalOf([
+      line(
+        "line-1",
+        { type: "set_recipe_hidden", recipeId: 41, hidden: true },
+        [],
+      ),
+    ]);
+    await openOnWeek();
+    await sendText("오징어볶음 레시피 지워 줘");
+
+    const [row] = await screen.findAllByTestId("assistant-line");
+    expect(within(row).getByText(/휴지통으로 옮기기$/)).toBeOnTheScreen();
+  });
+
+  it("다른 주 칸이라 줄이 되지 못하면 그 이유", async () => {
+    fake.proposal = proposalOf(
+      [],
+      [note("other_week", { date: "2026-12-14", slot: "lunch" })],
+    );
+    await openOnWeek();
+    await sendText("남은 거 다음 주 월요일 점심에 먹을게");
+
+    expect(
+      await screen.findByText(
+        /남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다\.$/,
+      ),
+    ).toBeOnTheScreen();
   });
 });
 

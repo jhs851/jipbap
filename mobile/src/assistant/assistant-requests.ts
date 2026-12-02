@@ -3,10 +3,11 @@
  * 응답은 requestApi가 api-v2 2.2대로 나눈다. 403 ai_disabled·ai_consent_required(api-v3 2장), 400 invalid_input, 413은
  * 문구가 따로 있어 거절로 받는다 (16.12-1, v2 14.6).
  */
-import type {
-  ApplyLine,
-  ApplyRejection,
-  AssistantProposal,
+import {
+  type ApplyLine,
+  type ApplyRejection,
+  type AssistantProposal,
+  BUNDLE_GA_CHAT_FEATURE,
 } from "../../../domain/assistant-action.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
 import { requestApi } from "../api/request-api";
@@ -41,6 +42,8 @@ export function requestProposal(input: {
         text: input.text,
         viewedWeek: input.viewedWeek,
         selectedDay: input.selectedDay,
+        // 묶음 가 줄(휴지통으로 숨기기, 남은 끼니 넣기)을 그릴 줄 안다 (api-v3 7.4)
+        features: [BUNDLE_GA_CHAT_FEATURE],
       },
       rejectionReasons: [
         "too_many_steps",

@@ -12,6 +12,7 @@ import {
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
 import {
   ANSWER_UNVERIFIED,
+  LEFTOVER_REASON_TEXTS,
   LINK_BLOCKED,
   LINK_UNREADABLE,
   NOT_A_RECIPE,
@@ -151,6 +152,11 @@ export function reasonMessage(
       return `${subject.quote ?? "그 레시피"}에 적어 둔 만드는 법이 없습니다. 레시피 화면에서 적어 둘 수 있습니다.`;
     case "not_a_recipe":
       return NOT_A_RECIPE;
+    case "other_week":
+    case "not_after_first_meal":
+    case "not_lunch_dinner":
+    case "not_two_meal":
+      return withColon(prefix, LEFTOVER_REASON_TEXTS[reason] ?? "");
     default:
       if (LINK_UNREADABLE_REASONS.has(reason)) return LINK_UNREADABLE;
       if (LINK_BLOCKED_REASONS.has(reason)) return LINK_BLOCKED;

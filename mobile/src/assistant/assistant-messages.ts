@@ -1,6 +1,8 @@
 /**
  * 말로 시키기의 문구 (docs/design-v2.md 16장, 16.12-1, 18.3). 명세의 굵은 글자 그대로다.
  */
+import type { Slot } from "../../../domain/recipe.ts";
+import { formatMealRef } from "../plan/leftover-format";
 import { formatNumber } from "../plan/plan-format";
 
 export const SHEET_TITLE = "말로 시키기";
@@ -187,3 +189,32 @@ export function ingredientNotFound(quote: string | null): string {
     "재료를 찾지 못했습니다. 레시피 폼의 재료 목록에 있는 이름으로 다시 말해 주세요.";
   return quote === null ? text : `"${quote}" ${text}`;
 }
+
+/** 묶음 가 대화 줄 (design-v3 38.9, 36장 "대화로 삭제") */
+export function leftoverLineTitle(
+  menuName: string,
+  target: { date: string; slot: Slot },
+): string {
+  return `${menuName} 남은 끼니를 ${formatMealRef(target)}에 넣기`;
+}
+export const LEFTOVER_LINE_WARNINGS = {
+  consecutive_days: "이틀 연속으로 먹게 됩니다.",
+  same_day: "같은 날 두 번 먹게 됩니다.",
+} as const;
+/** 이름을 모르면(앱이 레시피 목록을 아직 읽지 않음) "레시피" (18.1과 같은 대체) */
+export function hideLineTitle(recipeName: string | null): string {
+  return `${recipeName ?? "레시피"} 휴지통으로 옮기기`;
+}
+/**
+ * 남은 끼니 줄이 되지 못한 사유 (api-v3 7.4). 명세(v2 16.6 표)에 아직 없는 문구다: 38.4의 문장을 빌린 것과
+ * not_two_meal은 fe 초안이라 designer 확인이 필요하다 (보고에 적음).
+ */
+export const LEFTOVER_REASON_TEXTS: Record<string, string> = {
+  other_week:
+    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
+  not_after_first_meal:
+    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
+  not_lunch_dinner:
+    "남은 끼니는 같은 주에서 만든 끼니 뒤의 점심·저녁 칸에만 넣을 수 있습니다.",
+  not_two_meal: "두 끼 메뉴가 아니라 넣을 남은 끼니가 없습니다.",
+};

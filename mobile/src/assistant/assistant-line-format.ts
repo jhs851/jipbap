@@ -23,7 +23,10 @@ import { formatAmount } from "../shopping/shopping-format";
 import {
   CHOOSE_OUT_KIND_TITLE,
   CONFIRM_DETAIL,
+  hideLineTitle,
   KEEPS_OUT_MEALS,
+  LEFTOVER_LINE_WARNINGS,
+  leftoverLineTitle,
   missedDaysWillAppear,
   OUT_KIND_LABELS,
   REGENERATE_AFTER_EXCEPTIONS_DETAIL,
@@ -260,6 +263,46 @@ export function lineContent(
         details: name === null ? [] : [name],
       };
     }
+    case "place_leftover": {
+      // 대화 확인 시트의 남은 끼니 줄 (design-v3 38.9): 제목 + 넣을 칸의 지금 메뉴·장보기·하루 줄, 경고는 v2 16장 줄 아래 경고
+      const target = { date: action.targetDate, slot: action.targetSlot };
+      const cell = cells.find(
+        (item) => item.date === target.date && item.slot === target.slot,
+      );
+      const menu = cell?.after?.recipe?.name ?? "";
+      // 결과(PlaceLeftoverResult)의 경고. 다른 두 끼 메뉴(replaces_two_meal)는 대화 명세에 문구가 없어 그리지 않는다
+      const outcome = line.preview.outcome;
+      const warnings: readonly unknown[] =
+        outcome.ok && "warnings" in outcome && Array.isArray(outcome.warnings)
+          ? outcome.warnings
+          : [];
+      return {
+        ...empty,
+        title: leftoverLineTitle(menu, target),
+        details: [
+          `지금: ${cellName(cell?.before ?? null)}`,
+          ...shoppingLine(change),
+          ...dayLine(days, target.date),
+        ],
+        warnings: warnings.flatMap((warning) =>
+          typeof warning === "string" && warning in LEFTOVER_LINE_WARNINGS
+            ? [
+                LEFTOVER_LINE_WARNINGS[
+                  warning as keyof typeof LEFTOVER_LINE_WARNINGS
+                ],
+              ]
+            : [],
+        ),
+      };
+    }
+    case "set_recipe_hidden":
+      // 대화로 삭제 (design-v3 36장 "대화로 삭제"): {이름} 휴지통으로 옮기기
+      return {
+        ...empty,
+        title: hideLineTitle(context.names.recipeName(action.recipeId)),
+      };
+    case "hide_recipe_by_name":
+      return { ...empty, title: hideLineTitle(action.recipeName) };
     default: {
       const settings = settingsLineContent(line, context.names);
       return {
