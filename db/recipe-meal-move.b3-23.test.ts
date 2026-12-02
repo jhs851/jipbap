@@ -201,14 +201,15 @@ async function snapshot(client: PGlite) {
   for (const table of UNCHANGED_TABLES) {
     out[table] = (
       await client.query<{ row: unknown }>(
-        `select to_jsonb(t) as row from public."${table}" t order by 1`,
+        // 기본 품목 표시(B3-29, 0033·0034)는 뒤 마이그레이션이 더하는 재료 칸이다. 그 결과는 db/fixed-staple-migration.b3-29.test.ts가 본다
+        `select to_jsonb(t) - 'is_fixed_staple' as row from public."${table}" t order by 1`,
       )
     ).rows.map(({ row }) => row);
   }
   // 레시피는 끼니 칸(slot → meal)만 바뀌고 나머지는 그대로다
   out.recipes = (
     await client.query<{ row: unknown }>(
-      `select to_jsonb(t) - 'slot' - 'meal' as row from public.recipes t order by id`,
+      `select to_jsonb(t) - 'slot' - 'meal' - 'hidden_at' as row from public.recipes t order by id`,
     )
   ).rows.map(({ row }) => row);
   return out;

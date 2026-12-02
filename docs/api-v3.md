@@ -357,3 +357,38 @@ GET /api/recipes/<오징어볶음 id>/hide-preview
 - **옛 TestFlight 빌드**: 단위 고르기에 ml가 없어 ml 재료를 만들지 못한다. 다른 기기에서 만든 ml 재료는 장보기에 `90ml`(띄어쓰기 없이)로, 레시피 폼의 영양 기준에 `1ml`로 보인다(옛 빌드는 g만 100 단위로 적는다 — 값은 100 ml당이라 기준 글자만 틀림). 멈추지는 않는다. 지금 확장(재빌드 전)은 상품 저장 폼의 도움말이 "개수"로 나온다(값은 ml로 넣으면 된다). fe의 F3-21이 고친다.
 
 코드: `domain/ingredient.ts`(`isMeasuredUnit`), `domain/ingredient-nutrition.ts`, `domain/recipe-nutrition.ts`, `domain/coupang-product.ts`(`fillQuantityOf`). 테스트: `domain/ml-unit.b3-30.test.ts`, `data/ml-unit.b3-30.test.ts`.
+
+### 5.4 재료만 만들기와 분량 없는 새 재료 (B3-29)
+
+| 주소 | 본문 | 결과 (타입) |
+|---|---|---|
+| `POST /api/staples` | `{ name: string, category: "protein" \| "carb" \| "veg_seasoning" }` | `{ ok: true, ingredient: { id, name, removable: true, noAmount: true } }` 또는 200 `invalid_input`(+ `errors: [{ field: "name" \| "category", code }]`)·`name_taken` (`CreateStapleIngredientResponse`) |
+
+- **설정의 새 재료**는 늘 **분량 없는(단위 없는) 재료**로 생기고 **상시 재고**에 들어간다. 쿠팡 검색어는 이름이다. 묶음·영양 값은 없다. 장보기에는 그 주 식단과 상관없이 `stock_check`("재고 확인")로 오고, `GET /api/ingredients`(레시피 폼 재료 목록)에 `unit: null, noAmount: true`로 나온다.
+- **이름 규칙**: 앞뒤 공백을 떼고 **그 사람 안에서** 비교한다(`" 간장 "` = `"간장"`). 같은 이름이 있으면 `name_taken`(상시 재고인지 아닌지는 앱이 받은 `GET /api/staples`의 두 목록으로 가른다, 화면 명세(v3) 40.1). 다른 사람의 같은 이름과는 상관없다. **이름 상한 40자**(이모지 하나가 1자, 레시피 이름과 같음): be가 정한 값이다 — 그 전에는 서버의 재료 이름 상한이 없었다. 같은 상한을 레시피 폼 새 재료 줄에도 걸었다(`lineErrors`의 `newName` `too_long`). 이미 있는 재료 이름은 그대로 둔다.
+- 항목 오류 코드: `name` — `required`(빠짐·빈 글자·공백뿐), `not_text`, `too_long`. `category` — `required`, `invalid_choice`.
+- **레시피 폼 새 재료 줄의 "분량 없음"**: `{ kind: "new", unit: "none", amount: null, … }`. 단위 없는 재료로 만들고 **상시 재고로** 넣는다(기본 품목은 아니다). 레시피 줄의 분량은 `null`이다.
+  - **분량을 함께 보내면 거절**: 그 줄 `lineErrors: [{ field: "amount", code: "not_allowed" }]`, 아무것도 저장하지 않는다 (기존 분량 없는 재료 줄과 같은 규칙, 화면 명세(v3) 40.3 "옛 빌드·대화에서 오면").
+  - **영양 값을 함께 보내면 무시**한다(저장하지 않음, 거절 아님). 분량 없는 재료는 영양 계산에 쓰이지 않는다 (10번). "재료로 계산"에서는 `noAmountIngredients`에 들어간다.
+  - AI 레시피 초안은 지금처럼 새 재료의 단위가 없으면 단위 칸을 비워 준다(사람이 고른다). "분량 없음"으로 바로 채우지 않는다 (be 판단: 초안이 저절로 상시 재고를 늘리지 않게).
+- **기본 품목**: 시드의 분량 없는 재료 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)만이다. DB 칸 `ingredients.is_fixed_staple`(마이그레이션 `ingredient_fixed_staple` + 데이터 `seed_fixed_staple`: 이미 있는 사용자의 단위 없는 재료 = 그 5개를 표시. 그 전에는 사용자가 분량 없는 재료를 만들 길이 없었다). 새 사용자는 승인 때 시드가 같은 값으로 넣는다(테스트 `db/fixed-staple-migration.b3-29.test.ts`가 둘을 비교한다). DB 검사 `ingredients_fixed_staple_check`: 기본 품목은 단위가 없고 늘 상시 재고다. 옛 검사 `ingredients_unitless_is_staple_check`(단위 없으면 늘 상시 재고)는 지웠다.
+- **상시 재고 넣기·빼기** (`PUT /api/staples/{ingredientId}`, 바뀐 것): `not_removable`은 **기본 품목 5개만**이다. 사용자가 만든 분량 없는 재료는 뺄 수 있고 다시 넣을 수 있다. 빼고 넣기를 되풀이해도 재료는 하나이고 레시피 줄은 그대로다. 뺀 재료가 든 확정 식단의 장보기는 5.5의 새 줄이다.
+- **`GET /api/staples`의 줄에 `noAmount: boolean`**이 더해졌다 (`staples[]`와 `options[]` 모두). 기본 품목은 지금처럼 맨 앞 `removable: false`, 사용자가 만든 분량 없는 재료는 `removable: true`(해제 확인 창에 `noAmount`를 쓴다, 40.2). 뺀 분량 없는 재료는 `options`에 `noAmount: true`로 온다(메뉴 부제 "분량 없음"). 타입은 `noAmount?`(선택), 서버는 늘 보낸다.
+- 레시피 저장에서 상시 재고가 아닌 분량 없는 재료(뺀 맛술)를 기존 재료 줄로 넣어도(분량 없이) 상시 재고로 되돌리지 않는다 (7번).
+- 대화의 상시 재고 넣기·빼기(B2-29)는 같은 함수라 같은 규칙이다: "맛술 빼 줘"는 적용되고 "김치 빼 줘"는 `not_removable`. 대화로 새 재료를 만드는 길은 없다 (9번).
+- **옛 TestFlight 빌드**: 새 재료 만들기 주소와 "분량 없음" 단위를 모른다. 상시 재고 카드의 `noAmount`는 읽지 않는다. 사용자가 만든 분량 없는 재료에도 해제 단추가 보이고(옛 빌드는 `removable`로 단추를 가른다) 확인 창 없이 바로 빠진다. 기본 품목 해제의 거절 문구는 옛 문장("분량을 정하지 않는 품목은 해제할 수 없습니다")이다.
+
+```
+POST /api/staples   { "name": " 간장 ", "category": "veg_seasoning" }
+→ 200 { "ok": true, "ingredient": { "id": <id>, "name": "간장", "removable": true, "noAmount": true } }
+POST /api/staples   { "name": "간장", "category": "veg_seasoning" }
+→ 200 { "ok": false, "reason": "name_taken" }
+POST /api/staples   { "name": "", "category": "sauce" }
+→ 200 { "ok": false, "reason": "invalid_input", "errors": [ { "field": "name", "code": "required" }, { "field": "category", "code": "invalid_choice" } ] }
+PUT /api/staples/<맛술 id>   { "isStaple": false }
+→ 200 { "ok": true, "isStaple": false }
+PUT /api/staples/<김치 id>   { "isStaple": false }
+→ 200 { "ok": false, "reason": "not_removable" }
+```
+
+코드: `data/staples.ts`(`createStapleIngredient`), `domain/staple-settings.ts`(`parseNewStapleIngredient`), `domain/recipe-input.ts`(`NO_AMOUNT_UNIT`), `db/migrations/*_ingredient_fixed_staple.sql`·`*_seed_fixed_staple.sql`. 테스트: `data/staples.b3-29.test.ts`(1~11번), `db/fixed-staple-migration.b3-29.test.ts`, `app/api/staples/new-ingredient.b3-29.test.ts`.

@@ -59,6 +59,7 @@ import type { SaveSettingsResult } from "./settings-input.ts";
 import type { SaveShoppingCheckResult } from "./shopping-check.ts";
 import type { ShoppingListView } from "./shopping-list-view.ts";
 import type {
+  CreateStapleIngredientResult,
   SetStapleIngredientResult,
   StapleSettingsView,
 } from "./staple-settings.ts";
@@ -307,7 +308,13 @@ export type StapleSettingsSuccess = ViewSuccess<StapleSettingsView>;
 
 export type StapleSettingsResponse = StapleSettingsSuccess | UnexpectedFailure;
 
-/** `PUT /api/staples/{ingredientId}` (B2-08, 5.4). 해제할 수 없는 품목은 not_removable이다. */
+/** `POST /api/staples` 본문 `{ name, category }`: 새 재료 만들기 (v3 B3-29, api-v3 5.4). invalid_input(errors)·name_taken. */
+export type CreateStapleIngredientResponse =
+  | CreateStapleIngredientResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/staples/{ingredientId}` (B2-08, 5.4). 해제할 수 없는 기본 품목은 not_removable이다. */
 export type SetStapleIngredientResponse =
   | SetStapleIngredientResult
   | WriteRequestRejection

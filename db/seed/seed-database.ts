@@ -182,34 +182,40 @@ async function insertSeed(
   const newIngredients = SEED_INGREDIENTS.filter(
     (ingredient) => !existingNames.has(ingredient.name),
   );
-  const addedIngredients =
-    newIngredients.length === 0
-      ? []
-      : await tx
-          .insert(ingredients)
-          .values(
-            newIngredients.map((ingredient) => {
-              // 재료 영양 값과 출처 (B2-28). 단위가 없는 5개는 없다
-              const nutrition = SEED_INGREDIENT_NUTRITION.find(
-                (entry) => entry.name === ingredient.name,
-              );
-              return {
-                ...ownerValue,
-                name: ingredient.name,
-                category: ingredient.category,
-                unit: ingredient.unit,
-                isStaple: ingredient.isStaple,
-                coupangQuery: ingredient.coupangQuery ?? ingredient.name,
-                packSize: ingredient.packSize ?? null,
-                nutritionKcal: nutrition?.nutrition.kcal ?? null,
-                nutritionProteinG: nutrition?.nutrition.proteinG ?? null,
-                nutritionCarbG: nutrition?.nutrition.carbG ?? null,
-                nutritionFatG: nutrition?.nutrition.fatG ?? null,
-                nutritionSource: nutrition?.source ?? null,
-              };
-            }),
-          )
-          .returning({ id: ingredients.id });
+  const ingredientValues = newIngredients.map((ingredient) => {
+    // 재료 영양 값과 출처 (B2-28). 단위가 없는 5개는 없다
+    const nutrition = SEED_INGREDIENT_NUTRITION.find(
+      (entry) => entry.name === ingredient.name,
+    );
+    return {
+      ...ownerValue,
+      name: ingredient.name,
+      category: ingredient.category,
+      unit: ingredient.unit,
+      isStaple: ingredient.isStaple,
+      // 기본 품목: 시드의 분량 없는 재료 5개 (v3 B3-29, 마이그레이션 seed_fixed_staple과 같은 값)
+      isFixedStaple: ingredient.unit === null,
+      coupangQuery: ingredient.coupangQuery ?? ingredient.name,
+      packSize: ingredient.packSize ?? null,
+      nutritionKcal: nutrition?.nutrition.kcal ?? null,
+      nutritionProteinG: nutrition?.nutrition.proteinG ?? null,
+      nutritionCarbG: nutrition?.nutrition.carbG ?? null,
+      nutritionFatG: nutrition?.nutrition.fatG ?? null,
+      nutritionSource: nutrition?.source ?? null,
+    };
+  });
+  if (shape === "current" && ingredientValues.length > 0) {
+    await tx.insert(ingredients).values(ingredientValues);
+  }
+  if (shape === "legacy_slot") {
+    // 옛 모양 DB(0028 전)에는 기본 품목 칸(is_fixed_staple, B3-29의 0033)도 없다. 그 칸을 빼고 SQL로 넣는다.
+    // 기본 품목 표시는 그 뒤 마이그레이션(0034_seed_fixed_staple)이 채운다.
+    for (const value of ingredientValues) {
+      await tx.execute(
+        sql`insert into ingredients (user_id, name, category, unit, is_staple, coupang_query, pack_size, nutrition_kcal, nutrition_protein_g, nutrition_carb_g, nutrition_fat_g, nutrition_source) values (${owner}, ${value.name}, ${value.category}, ${value.unit}, ${value.isStaple}, ${value.coupangQuery}, ${value.packSize === null ? null : sql`${`{${value.packSize.join(",")}}`}::integer[]`}, ${value.nutritionKcal}, ${value.nutritionProteinG}, ${value.nutritionCarbG}, ${value.nutritionFatG}, ${value.nutritionSource})`,
+      );
+    }
+  }
 
   const ingredientRows = await tx
     .select({ id: ingredients.id, name: ingredients.name })
@@ -304,7 +310,7 @@ async function insertSeed(
   }
 
   return {
-    ingredientsAdded: addedIngredients.length,
+    ingredientsAdded: ingredientValues.length,
     recipesAdded,
     settingsAdded: existingSettings === undefined,
   };

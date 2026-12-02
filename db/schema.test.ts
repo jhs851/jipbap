@@ -129,6 +129,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "recipes.meal",
     // v3 묶음 가: 레시피 숨기기·휴지통 (B3-21)
     "recipes.hidden_at",
+    // v3 묶음 가: 기본 품목 표시 (B3-29)
+    "ingredients.is_fixed_staple",
   ];
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {
@@ -697,26 +699,39 @@ describe("B-02: 그 밖에 DB가 지키는 것", () => {
     );
   });
 
-  it("단위가 없는 재료(분량을 정하지 않는 품목)는 상시 재고여야 한다 (N5)", async () => {
+  it("기본 품목은 단위가 없고 늘 상시 재고다 (N5). 사용자가 만든 분량 없는 재료는 상시 재고가 아닐 수 있다 (v3 B3-29)", async () => {
     await test.db.insert(ingredients).values({
       userId: TEST_OWNER,
-      name: "단위없음-상시재고",
+      name: "단위없음-일반",
       category: "veg_seasoning",
       unit: null,
-      isStaple: true,
-      coupangQuery: "단위없음-상시재고",
+      isStaple: false,
+      coupangQuery: "단위없음-일반",
     });
 
     await expectRejectedBy(
       test.db.insert(ingredients).values({
         userId: TEST_OWNER,
-        name: "단위없음-일반",
+        name: "기본품목-상시재고아님",
         category: "veg_seasoning",
         unit: null,
         isStaple: false,
-        coupangQuery: "단위없음-일반",
+        isFixedStaple: true,
+        coupangQuery: "기본품목-상시재고아님",
       }),
-      "ingredients_unitless_is_staple_check",
+      "ingredients_fixed_staple_check",
+    );
+    await expectRejectedBy(
+      test.db.insert(ingredients).values({
+        userId: TEST_OWNER,
+        name: "기본품목-단위있음",
+        category: "veg_seasoning",
+        unit: "g",
+        isStaple: true,
+        isFixedStaple: true,
+        coupangQuery: "기본품목-단위있음",
+      }),
+      "ingredients_fixed_staple_check",
     );
   });
 

@@ -232,6 +232,20 @@
       "when": 1796191080184,
       "tag": "0032_ingredient_unit_ml",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796191108487,
+      "tag": "0033_ingredient_fixed_staple",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796191109409,
+      "tag": "0034_seed_fixed_staple",
+      "breakpoints": true
     }
   ]
 }

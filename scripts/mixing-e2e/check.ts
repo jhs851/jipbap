@@ -853,6 +853,12 @@ export async function runMixingChecks(
       isStaple: true,
     });
     check("1-X", "X 상시 재고 양파 넣기 ok", okOf(xStaple), xStaple);
+    // 새 재료 만들기 (분량 없음, 상시 재고, B3-29)
+    const xNewStaple = await call(X, "POST", "/api/staples", {
+      name: "QA엑스분량없음",
+      category: "veg_seasoning",
+    });
+    check("1-X", "X 새 재료 만들기 ok", okOf(xNewStaple), xNewStaple);
 
     // 쿠팡 상품 저장 (확장 토큰)
     const xCode = await call(X, "POST", "/api/extension/pairing-code", {});
@@ -1061,6 +1067,7 @@ export async function runMixingChecks(
       ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
       ["GET", "/api/ingredients"],
       ["GET", "/api/staples"],
+      ["POST", "/api/staples", { name: "Z", category: "veg_seasoning" }],
       ["PUT", `/api/staples/${xOnion}`, { isStaple: false }],
       [
         "PUT",

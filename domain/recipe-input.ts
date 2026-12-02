@@ -5,15 +5,19 @@
  * - 폼에서 온 값은 글자일 수 있으므로 숫자 항목은 숫자와 "숫자 모양의 글자"를 둘 다 받는다 (설정 저장과 같다).
  * - 오류는 문구가 아니라 코드다 (R4). 화면은 코드로 docs/design.md 4.4의 문구를 고른다.
  * - 재료 줄의 오류에는 몇 번째 줄인지(0부터 센 배열 번호)가 함께 온다.
- * - 분량 없이 저장할 수 있는 재료는 단위가 없는 재료(N5의 고정 5개: 김치, 다진마늘, 고추장, 올리브유, 소금·후추)뿐이다.
- *   양파처럼 나중에 상시 재고가 된 재료도 단위가 있으므로 분량을 받는다 (2026-11-29 결정).
+ * - 분량 없이 저장할 수 있는 재료는 단위가 없는 재료(기본 품목 5개: 김치, 다진마늘, 고추장, 올리브유, 소금·후추와
+ *   사용자가 만든 분량 없는 재료, v3 B3-29)뿐이다. 양파처럼 나중에 상시 재고가 된 재료도 단위가 있으므로 분량을 받는다 (2026-11-29 결정).
+ * - 새 재료 줄의 단위 "분량 없음"(NO_AMOUNT_UNIT, v3 B3-29)은 단위 없는 재료를 만든다. 분량을 보내면 not_allowed로 거절하고,
+ *   영양 값은 받지 않고 버린다(분량 없는 재료는 영양 계산에 쓰이지 않는다). 새 재료 이름은 40자까지다(too_long).
  * - 싫어하는 재료는 막지 않는다 (S3).
  */
 import {
   INGREDIENT_CATEGORIES,
+  INGREDIENT_NAME_MAX_LENGTH,
   INGREDIENT_UNITS,
   type IngredientCategory,
   type IngredientUnit,
+  NO_AMOUNT_UNIT,
 } from "./ingredient.ts";
 import {
   type IngredientNutrition,
@@ -200,6 +204,7 @@ export type RecipeLineInput =
       kind: "new";
       name: string;
       category: string | null;
+      /** 단위. 분량 없는 재료를 만들려면 "none"(NO_AMOUNT_UNIT, v3 B3-29)이고 그때 amount는 비운다. */
       unit: string | null;
       /** 비우면 재료 이름이 검색어가 된다 (Q10). */
       coupangQuery: string | null;
@@ -239,9 +244,11 @@ export type ParsedRecipeLine =
       kind: "new";
       name: string;
       category: IngredientCategory;
-      unit: IngredientUnit;
+      /** null이면 분량 없는 재료다 (단위 "분량 없음", v3 B3-29). 상시 재고로 만든다. */
+      unit: IngredientUnit | null;
       coupangQuery: string;
-      amount: number;
+      /** 분량 없는 재료면 null. */
+      amount: number | null;
       /** 기준 분량당 영양. 값 없음이면 null. */
       nutrition: IngredientNutrition | null;
       /** 출처 글. 영양 값이 없거나 비웠으면 null. */
@@ -407,6 +414,28 @@ function readAmount(value: unknown): Parsed<number> {
   const scaled = number * 10 ** AMOUNT_DECIMALS;
   if (Math.abs(scaled - Math.round(scaled)) > 1e-9) return fail("too_precise");
   return { ok: true, value: number };
+}
+
+/**
+ * 새 재료 줄의 단위와 분량 (v3 B3-29). 단위 "분량 없음"이면 단위 null·분량 null이고, 분량을 보냈으면 not_allowed다.
+ * 그 밖의 단위는 분량이 필요하다. 오류는 { field, code }로 돌려준다 (줄 번호는 부르는 쪽이 붙인다).
+ */
+function readNewLineUnitAndAmount(item: Record<string, unknown>): {
+  unit: Parsed<IngredientUnit | null>;
+  amount: Parsed<number | null>;
+} {
+  if (item.unit === NO_AMOUNT_UNIT) {
+    return {
+      unit: { ok: true, value: null },
+      amount: isBlank(item.amount)
+        ? { ok: true, value: null }
+        : fail("not_allowed"),
+    };
+  }
+  return {
+    unit: readChoice(item.unit, INGREDIENT_UNITS),
+    amount: readAmount(item.amount),
+  };
 }
 
 /** 선택 칸의 재료 id. 양의 정수나 그런 글자("12")다. */
@@ -649,7 +678,9 @@ export function parseRecipeInput(
     if (item.kind === "new") {
       const newName = readRequiredText(item.name);
       if (!newName.ok) lineError("newName", newName.code);
-      else if (knownNames.has(newName.value)) {
+      else if ([...newName.value].length > INGREDIENT_NAME_MAX_LENGTH) {
+        lineError("newName", "too_long");
+      } else if (knownNames.has(newName.value)) {
         lineError("newName", "name_taken");
       } else if (usedNewNames.has(newName.value)) {
         lineError("newName", "duplicate");
@@ -658,16 +689,19 @@ export function parseRecipeInput(
 
       const category = readChoice(item.category, INGREDIENT_CATEGORIES);
       if (!category.ok) lineError("category", category.code);
-      const unit = readChoice(item.unit, INGREDIENT_UNITS);
+      const { unit, amount } = readNewLineUnitAndAmount(item);
       if (!unit.ok) lineError("unit", unit.code);
       const query = readCoupangQuery(
         item.coupangQuery,
         newName.ok ? newName.value : "",
       );
       if (!query.ok) lineError("coupangQuery", query.code);
-      const amount = readAmount(item.amount);
       if (!amount.ok) lineError("amount", amount.code);
-      const nutrition = readNewIngredientNutrition(item);
+      // 분량 없는 재료는 영양 값을 갖지 않는다 (B3-29 10번). 보낸 값은 버린다
+      const noAmount = unit.ok && unit.value === null;
+      const nutrition = noAmount
+        ? { ok: true as const, nutrition: null, source: null }
+        : readNewIngredientNutrition(item);
       if (!nutrition.ok) {
         for (const error of nutrition.errors) {
           lineNutritionErrors.push({ line, ...error });
@@ -830,11 +864,14 @@ export function parseNutritionEstimateInput(
     if (item.kind === "new") {
       const name = readRequiredText(item.name);
       if (!name.ok) lineError("newName", name.code);
-      const unit = readChoice(item.unit, INGREDIENT_UNITS);
+      const { unit, amount } = readNewLineUnitAndAmount(item);
       if (!unit.ok) lineError("unit", unit.code);
-      const amount = readAmount(item.amount);
       if (!amount.ok) lineError("amount", amount.code);
-      const nutrition = readNewIngredientNutrition(item);
+      // 분량 없는 새 재료는 계산에서 빠진다 (noAmountIngredients). 보낸 영양 값은 보지 않는다
+      const nutrition =
+        unit.ok && unit.value === null
+          ? { ok: true as const, nutrition: null, source: null }
+          : readNewIngredientNutrition(item);
       if (!nutrition.ok) {
         for (const error of nutrition.errors) {
           lineNutritionErrors.push({ line, ...error });

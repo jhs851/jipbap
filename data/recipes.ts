@@ -228,7 +228,8 @@ export async function getRecipeEditView(
 
 /**
  * 재료 줄을 저장한다: 새 재료를 만들고, 고친 쿠팡 검색어를 저장하고, 레시피의 재료 연결을 줄 그대로 바꾼다.
- * 새 재료는 상시 재고가 아니고 구매 묶음이 없다 (필요량 그대로 산다).
+ * 새 재료는 구매 묶음이 없다 (필요량 그대로 산다). 단위가 있는 새 재료는 상시 재고가 아니고, 분량 없는 새 재료(단위 "분량 없음",
+ * v3 B3-29)는 상시 재고로 만든다(기본 품목은 아니라 뺄 수 있다). 기존 재료 줄은 상시 재고 여부를 바꾸지 않는다 (B3-29 7번).
  */
 async function saveLines(
   tx: Database,
@@ -251,7 +252,7 @@ async function saveLines(
           name: line.name,
           category: line.category,
           unit: line.unit,
-          isStaple: false,
+          isStaple: line.unit === null,
           coupangQuery: line.coupangQuery,
           packSize: null,
           // 영양 값은 새 재료를 만들 때만 저장한다 (B2-26, Q58 B)

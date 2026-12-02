@@ -40,6 +40,7 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "POST recipes/nutrition-estimate": "call",
   "GET ingredients": "call",
   "GET staples": "call",
+  "POST staples": "call",
   "PUT staples/[ingredientId]": "call",
   "PUT ingredients/[ingredientId]/coupang-product": "call",
   "DELETE ingredients/[ingredientId]/coupang-product": "call",

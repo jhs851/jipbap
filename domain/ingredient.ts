@@ -33,3 +33,12 @@ export type IngredientUnit = (typeof INGREDIENT_UNITS)[number];
 export function isMeasuredUnit(unit: IngredientUnit): boolean {
   return unit === "g" || unit === "ml";
 }
+
+/**
+ * 재료 이름의 최대 글자 수 (앞뒤 공백을 뗀 뒤, 이모지 하나가 1자). v3 B3-29에서 정했다: 레시피 이름(40자)과 같다.
+ * 설정의 새 재료 만들기와 레시피 폼의 새 재료 줄이 함께 쓴다. 그 전에는 서버 상한이 없었다(이미 있는 재료 이름은 그대로 둔다).
+ */
+export const INGREDIENT_NAME_MAX_LENGTH = 40;
+
+/** 레시피 폼 새 재료 줄의 단위 "분량 없음" (v3 B3-29). 입력에만 쓰는 값이고, 저장하면 단위가 없는(null) 재료가 된다. */
+export const NO_AMOUNT_UNIT = "none";

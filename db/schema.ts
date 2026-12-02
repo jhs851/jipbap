@@ -128,6 +128,9 @@ export const ingredients = pgTable(
     // 단위가 null이면 "분량을 정하지 않는 품목"이다 (김치, 다진마늘, 고추장, 올리브유, 소금·후추).
     unit: text("unit", { enum: INGREDIENT_UNITS }),
     isStaple: boolean("is_staple").notNull().default(false),
+    // 기본 품목 (v3 B3-29, Q-T3-4 B): 시드의 분량 없는 재료 5개(김치, 다진마늘, 고추장, 올리브유, 소금·후추)만 true다.
+    // 늘 상시 재고이고 뺄 수 없다 (v1 N5). 사용자가 만든 분량 없는 재료는 false라 상시 재고에서 뺄 수 있다.
+    isFixedStaple: boolean("is_fixed_staple").notNull().default(false),
     coupangQuery: text("coupang_query").notNull(),
     // 살 수 있는 묶음 크기 목록 (단위 기준). 계란 {10,15}, 두부 {1}, 현미밥 {1}.
     // null이면 필요량 그대로 산다. 올림 계산은 B-16.
@@ -165,10 +168,11 @@ export const ingredients = pgTable(
       isOneOf(table.category, INGREDIENT_CATEGORIES),
     ),
     check("ingredients_unit_check", isOneOf(table.unit, INGREDIENT_UNITS)),
-    // 분량을 정하지 않는 품목은 장보기에서 수량을 낼 수 없으므로 상시 재고여야 한다 (N5).
+    // 기본 품목은 분량을 정하지 않고 늘 상시 재고다 (N5). 사용자가 만든 분량 없는 재료는 상시 재고에서 뺄 수 있다
+    // (v3 B3-29, Q-T3-4 B: 빼면 장보기에 분량 없는 살 것 줄로 나온다, B3-34).
     check(
-      "ingredients_unitless_is_staple_check",
-      sql`${table.unit} is not null or ${table.isStaple}`,
+      "ingredients_fixed_staple_check",
+      sql`not ${table.isFixedStaple} or (${table.unit} is null and ${table.isStaple})`,
     ),
     check(
       "ingredients_pack_size_check",

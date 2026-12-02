@@ -6,7 +6,7 @@
  * data/ 함수에는 첫 인자로 TEST_OWNER를 넘긴다.
  */
 
-import { inArray, isNotNull } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   ingredients,
   recipes,
@@ -45,11 +45,11 @@ export async function restoreSeededState(test: TestDatabase): Promise<void> {
   });
   // 휴지통의 레시피도 되살린다 (B3-21)
   await test.db.update(recipes).set({ isActive: true, hiddenAt: null });
-  // 단위가 없는 재료는 상시 재고여야 해서(ingredients_unitless_is_staple_check) 단위가 있는 재료만 먼저 내린다.
+  // 기본 품목(시드의 분량 없는 5개)은 늘 상시 재고여야 해서(ingredients_fixed_staple_check) 그 밖의 재료만 먼저 내린다.
   await test.db
     .update(ingredients)
     .set({ isStaple: false })
-    .where(isNotNull(ingredients.unit));
+    .where(eq(ingredients.isFixedStaple, false));
   await test.db
     .update(ingredients)
     .set({ isStaple: true })
