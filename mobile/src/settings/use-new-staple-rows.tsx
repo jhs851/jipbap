@@ -111,6 +111,7 @@ export function useNewStapleRows(
         <Text
           style={[
             styles.body,
+            styles.shrink,
             { color: locked ? colors.inkDisabled : colors.accent },
           ]}
         >
@@ -203,6 +204,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   body: { ...font.body },
+  // 큰 글자에서 칸 밖으로 밀리지 않고 줄을 바꾼다
+  shrink: { flexShrink: 1 },
   guide: {
     ...font.footnote,
     paddingHorizontal: space.md,

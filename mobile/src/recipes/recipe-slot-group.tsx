@@ -1,7 +1,7 @@
 import { Fragment } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { RecipeListItem } from "../../../domain/recipe-pool-view.ts";
-import { font, radius, size, space } from "../theme/tokens";
+import { font, fontScale, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { RecipeRow } from "./recipe-row";
 
@@ -29,9 +29,11 @@ export function RecipeSlotGroup({
   onOpen,
 }: RecipeSlotGroupProps) {
   const colors = useColors();
+  // 큰 글자(배율 1.5 이상)면 개수를 제목 아래 줄로 쌓는다 (v2 1.5. "점심·저녁"이 길어 AX5에서 개수가 화면 밖으로 밀렸다)
+  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   return (
     <View style={styles.section}>
-      <View style={styles.titleLine}>
+      <View style={[styles.titleLine, stacked && styles.titleStacked]}>
         <Text
           accessibilityRole="header"
           style={[styles.title, { color: colors.ink }]}
@@ -76,7 +78,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.md,
   },
-  title: { ...font.headline },
+  titleStacked: { flexDirection: "column", alignItems: "flex-start" },
+  title: { ...font.headline, flexShrink: 1 },
   count: { ...font.footnote, fontVariant: ["tabular-nums"] },
   group: {
     marginTop: space.xs,
