@@ -132,6 +132,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         name: ANSIM,
         kcal: 650,
         proteinG: 53,
+        mainProtein: "beef",
         inTrash: false,
       },
       {
@@ -139,6 +140,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         name: BANANA_2,
         kcal: 340,
         proteinG: 50,
+        mainProtein: null,
         inTrash: false,
       },
       {
@@ -146,6 +148,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         name: MOKSAL,
         kcal: 695,
         proteinG: 58,
+        mainProtein: "pork",
         inTrash: false,
       },
     ]);

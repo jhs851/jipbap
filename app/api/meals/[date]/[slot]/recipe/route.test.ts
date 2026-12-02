@@ -149,6 +149,7 @@ describe("B2-04 2번: 후보 하나로 교체한다", () => {
           name: EGG_1,
           kcal: 190,
           proteinG: 31,
+          mainProtein: null,
           inTrash: false,
         },
         to: {
@@ -156,6 +157,7 @@ describe("B2-04 2번: 후보 하나로 교체한다", () => {
           name: BANANA_2,
           kcal: 340,
           proteinG: 50,
+          mainProtein: null,
           inTrash: false,
         },
       },

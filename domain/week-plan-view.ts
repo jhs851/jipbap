@@ -26,7 +26,7 @@ import type {
   WeekBoundary,
   WeekPlan,
 } from "./plan.ts";
-import type { PoolRecipe } from "./recipe.ts";
+import type { MainProtein, PoolRecipe } from "./recipe.ts";
 import { createRecipeLookup, type RecipeLookup } from "./recipe-lookup.ts";
 import type { NutritionStandard, Weekday } from "./settings.ts";
 import type { DislikedNotExcludedReason } from "./sunday-draft.ts";
@@ -43,6 +43,12 @@ export type MealRecipeView = {
   name: string;
   kcal: number;
   proteinG: number;
+  /**
+   * 레시피 그림을 정할 값 (v3 B3-27, 화면 명세(v3) 39장): 점심·저녁 레시피는 주 단백질, 간식 레시피는 null(간식 그림).
+   * 레시피를 고치면 다음 읽기부터 그 레시피가 든 모든 칸에 새 값이 온다 (칸은 레시피 id만 가리킨다).
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  mainProtein?: MainProtein | null;
   /**
    * 휴지통에 있는 레시피인가 (v3 B3-21, 화면 명세(v3) 36.5의 "휴지통" 알약). 교체 후보·간식 변화에는 늘 false다.
    * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
@@ -163,6 +169,7 @@ function toRecipeView(recipe: PoolRecipe): MealRecipeView {
     name: recipe.name,
     kcal: recipe.kcal,
     proteinG: recipe.proteinG,
+    mainProtein: recipe.mainProtein,
     inTrash: recipe.inTrash === true,
   };
 }

@@ -424,3 +424,21 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
 ```
 
 코드: `domain/shopping-list.ts`(`toItem`), `domain/shopping-list-view.ts`(`coupangProductOf`), `data/assistant/read-tools.ts`. 테스트: `data/shopping-list.b3-34.test.ts`(1~8, 11번).
+
+### 5.6 레시피 그림을 정할 값 (B3-27)
+
+그림은 앱이 정한다: 점심·저녁 레시피는 **주 단백질**(`beef`·`pork`·`chicken`·`seafood`·`tofu` → `docs/icon/recipe/`의 소·돼지·닭·물고기·두부), 간식 레시피는 **`mainProtein: null`**(간식 그림). DB 검사가 "간식이면 주 단백질 없음, 점심·저녁이면 있음"을 지키므로 `null`은 곧 간식이다. 모르는 값이 오면 앱은 빈 자리로 그린다(화면 명세(v3) 39.1).
+
+| 응답 | 값 | 상태 |
+|---|---|---|
+| 식단 주 읽기 `GET /api/weeks/{weekStart}/plan`의 레시피 칸 `meals[].recipe` | `mainProtein` | **더함** (B3-27). 교체 후보 `swapCandidates[].recipe`, 간식 변화 `snackChange.from/to`, 교체 결과(`PUT /api/meals/…/recipe`의 `snackChange`)도 같은 모양(`MealRecipeView`)이라 함께 온다. 타입은 `mainProtein?`(선택), 서버는 늘 보낸다 |
+| 위젯·7일 훑어보기 | 위 식단 주 읽기의 값을 쓴다 (api-v2 10.2) | 더함(위와 같음) |
+| 레시피 목록 `GET /api/recipes` | `recipes[].mainProtein`, `slot` | **이미 옴** (v1) |
+| 레시피 한 개 읽기 `GET /api/recipes/{recipeId}` | `view.recipe.mainProtein`, `slot` | **이미 옴** (v1) |
+| 휴지통 `GET /api/recipes/trash` | `recipes[].mainProtein`, `slot` | 5.1에서 처음부터 넣음 |
+
+- 레시피의 주 단백질을 고치면(돼지 → 닭) 다음 읽기부터 그 레시피가 든 모든 칸에 새 값이 온다. 칸은 레시피 id만 가리킨다 (2번).
+- 외식·스킵·치팅 칸은 `recipe: null`이라 그림 값이 없다 (3번).
+- **옛 TestFlight 빌드**: 더해진 칸을 읽지 않는다. 바뀌는 것 없음.
+
+테스트: `data/recipe-icon.b3-27.test.ts`. 앱 타입 검사(mobile tsc) 통과.
