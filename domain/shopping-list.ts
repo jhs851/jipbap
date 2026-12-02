@@ -6,6 +6,8 @@
  * - 상시 재고 품목은 수량 없이 "재고 확인"으로 나오고, 식단에 쓰이지 않아도 항상 나온다.
  *   상시 재고인지는 넘겨받은 재료의 isStaple로 판단한다. 설정에서 양파를 상시 재고로 바꾸면 양파도 "재고 확인"이다.
  * - 일반 품목은 필요량이 0이면(식단에 쓰이지 않으면) 나오지 않는다.
+ * - 상시 재고에서 뺀 분량 없는 재료(사용자가 만든 것, v3 B3-29)는 그 주 식단에 쓰이면 "분량 없는 살 것" 줄(no_amount)로
+ *   이름만 나온다 (Q-T3-4 B, B3-34). 쓰이지 않으면 나오지 않는다. 여러 레시피·여러 끼니에 있어도 한 줄이다.
  * - 구매 단위로 올리기, 쿠팡 링크, 합산 내역, "집에 있음" 체크는 여기서 하지 않는다 (B-16, B-17).
  */
 import {
@@ -20,7 +22,10 @@ export type ShoppingIngredient = {
   id: number;
   name: string;
   category: IngredientCategory;
-  /** null이면 분량을 정하지 않는 품목이다. 이런 품목은 항상 상시 재고다 (DB 제약). */
+  /**
+   * null이면 분량을 정하지 않는 품목이다. 기본 품목 5개는 늘 상시 재고이고(DB 제약), 사용자가 만든 것은 상시 재고에서 뺄 수 있다
+   * (v3 B3-29). 뺀 것은 장보기에 분량 없는 살 것 줄(no_amount)로 나온다.
+   */
   unit: IngredientUnit | null;
   isStaple: boolean;
 };
@@ -56,15 +61,20 @@ type ShoppingItemBase = {
 /**
  * 장보기 품목 하나.
  * - quantity: 일반 품목. 필요량(neededAmount)은 식단의 분량 합계다. 구매 단위로 올리기 전 값이다.
+ * - no_amount: 분량 없는 살 것 (v3 B3-34). 상시 재고에서 뺀 분량 없는 재료가 그 주 식단에 쓰인다. 이름만 있고 분량·단위가 없다.
  * - stock_check: 상시 재고 품목. 수량 없이 "재고 확인"으로 보인다.
  */
 export type ShoppingItem = ShoppingItemBase &
   (
     | { kind: "quantity"; unit: IngredientUnit; neededAmount: number }
+    | { kind: "no_amount" }
     | { kind: "stock_check" }
   );
 
-/** 카테고리 하나의 품목. 일반 품목이 먼저, 그 뒤에 상시 재고 품목이 온다. 각각은 재료 순서다. */
+/**
+ * 카테고리 하나의 품목. 일반 품목이 먼저, 그 뒤에 분량 없는 살 것, 그 뒤에 상시 재고 품목이 온다. 각각은 재료 순서다.
+ * (사야 하는 품목이 먼저, 집에 있는지 볼 품목이 뒤다. 화면 명세(v3) 40.4)
+ */
 export type ShoppingCategoryGroup = {
   category: IngredientCategory;
   items: readonly ShoppingItem[];
@@ -125,12 +135,9 @@ function toItem(
   };
   if (ingredient.isStaple) return { ...base, kind: "stock_check" };
   if (sum === undefined) return null;
-  // 아래 두 경우는 DB 제약과 레시피 저장 검증이 막는다. 나오면 넘긴 쪽의 실수다.
-  if (ingredient.unit === null) {
-    throw new Error(
-      `단위가 없는 재료는 상시 재고여야 한다: "${ingredient.name}"`,
-    );
-  }
+  // 상시 재고에서 뺀 분량 없는 재료 (B3-34): 레시피 줄에 분량이 없으니 합칠 수가 없다. 이름만 한 줄이다
+  if (ingredient.unit === null) return { ...base, kind: "no_amount" };
+  // 아래 경우는 레시피 저장 검증이 막는다 (단위가 있는 재료는 분량이 있다). 나오면 넘긴 쪽의 실수다.
   if (sum.hasUnknownAmount) {
     throw new Error(
       `상시 재고가 아닌 재료에 분량이 없는 레시피가 있다: "${ingredient.name}"`,
@@ -179,6 +186,7 @@ export function buildShoppingList(
           category,
           items: [
             ...inCategory.filter((item) => item.kind === "quantity"),
+            ...inCategory.filter((item) => item.kind === "no_amount"),
             ...inCategory.filter((item) => item.kind === "stock_check"),
           ],
         };

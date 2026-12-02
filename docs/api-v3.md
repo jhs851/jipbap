@@ -392,3 +392,35 @@ PUT /api/staples/<김치 id>   { "isStaple": false }
 ```
 
 코드: `data/staples.ts`(`createStapleIngredient`), `domain/staple-settings.ts`(`parseNewStapleIngredient`), `domain/recipe-input.ts`(`NO_AMOUNT_UNIT`), `db/migrations/*_ingredient_fixed_staple.sql`·`*_seed_fixed_staple.sql`. 테스트: `data/staples.b3-29.test.ts`(1~11번), `db/fixed-staple-migration.b3-29.test.ts`, `app/api/staples/new-ingredient.b3-29.test.ts`.
+
+### 5.5 분량 없는 살 것 줄 (B3-34)
+
+`GET /api/weeks/{weekStart}/shopping-list`의 품목(`ShoppingItemView`)에 **세 번째 종류 `kind: "no_amount"`**가 더해졌다. 주소와 본문 모양은 그대로다.
+
+```ts
+// 품목 하나 (공통 칸: ingredientId, name, category, coupangUrl, coupangProduct, usages, haveAtHome)
+| { kind: "quantity"; unit: IngredientUnit; neededAmount: number; purchase: Purchase }   // 보통 줄 (그대로)
+| { kind: "no_amount"; unit: null }                                                     // 분량 없는 살 것 (새)
+| { kind: "stock_check"; unit: IngredientUnit | null }                                  // 재고 확인 (그대로)
+```
+
+- **언제 나오나**: 상시 재고에서 뺀 분량 없는 재료(사용자가 만든 것, 5.4)가 그 주 **확정** 식단의 레시피 칸에 쓰일 때. 이름만 있고 `neededAmount`·`purchase`가 없으며 `unit`은 늘 `null`이다. 카테고리는 재료의 카테고리다.
+- 여러 레시피·여러 끼니에 있어도 **한 줄**이다. `usages`(합산 내역)는 보통 줄처럼 끼니마다 오고 `amount`는 `null`이다.
+- 쓰는 레시피가 없으면 줄이 없다. 외식·스킵으로 바뀐 칸의 레시피는 세지 않는다. 확정 뒤 교체로 들어오거나 빠지면 다음 읽기에 바로 반영된다. 남은 끼니 칸(B3-26)은 그 칸 원래 메뉴의 재료를 빼는 규칙을 be-B가 장보기 합산에 넣으면 이 줄에도 그대로 적용된다(같은 합산 함수).
+- 다시 상시 재고에 넣으면 어느 주든 `stock_check`로 돌아온다. 기본 품목 5개는 늘 `stock_check`이고 이 종류로 나오지 않는다. 분량 없는 재료가 모두 상시 재고인 사용자는 목록이 이 티켓 전과 같다.
+- **순서**: 카테고리 묶음 안에서 `quantity` → `no_amount` → `stock_check` (사야 하는 것이 먼저, 화면 명세(v3) 40.4).
+- **쿠팡** (5번, be 확인: 팀 기본값 6-1 그대로 받음): 저장한 상품이 있으면 `coupangProduct: { url, unitAmount: null, fillQuantity: 1 }`이다(필요량을 셀 수 없어 한 개, 더 필요하면 사람이 쿠팡에서 고친다). 확장 "모두 담기" 대상이 될 수 있는 값이다. 저장한 상품이 없으면 `coupangProduct: null`이고 `coupangUrl`은 검색 주소(무게·용량을 붙이지 않음). 다른 선택지(채우지 않고 상품 화면만, "모두 담기"에서 뺌)를 고르지 않은 이유: 사용자가 일부러 상시 재고에서 뺐다는 것은 "살 것"이라는 뜻이라 담기에서 빼면 줄의 뜻과 어긋난다.
+- **집에 있음 체크** (6번): 보통 줄과 같다 (`PUT …/shopping-checks/{ingredientId}`).
+- **대화** (8번): 읽기 도구 `read_shopping_list`는 이 줄을 `{ name, category, kind: "no_amount", haveAtHome }`로 준다(숫자 없음). 도구 설명에 "이름만 말하고 숫자를 붙이지 않는다"를 더했다. 할 일 목록의 장보기 변화(확인 화면)는 지금처럼 분량 있는 줄만 비교한다(이 줄은 변화 목록에 나오지 않는다).
+- **옛 TestFlight 빌드** (9번): `kind`를 `quantity`인지로만 가르므로 이 줄을 **"재고 확인" 알약 줄**로 그린다(살 양 없음). 개수 줄의 "살 것"·"재고 확인" 어느 쪽에도 세지 않는다. 멈추지 않는다. **지금 확장(재빌드 전)**: `stock_check`가 아니라서 저장한 상품이 있으면 "모두 담기" 대상에 수량 1개로 들어가고(팀 기본값과 같은 결과), 없으면 "상품 없음"으로 센다. 줄 모양은 살 양 없이 보인다. 이 묶음에서 확장 코드 한 줄을 바꿨다: `extension/src/cart-targets.ts`의 `cartUnitOf`가 단위 `null`을 받는다(타입만, 결과는 전처럼 "개"). 화면은 fe의 F3-24가 고친다.
+
+```
+GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 제육볶음 확정)
+→ … { "ingredientId": <맛술 id>, "name": "맛술", "category": "veg_seasoning", "kind": "no_amount", "unit": null,
+      "coupangUrl": "https://www.coupang.com/np/search?q=%EB%A7%9B%EC%88%A0…", "coupangProduct": null,
+      "usages": [ { "date": "2026-12-09", "weekday": "wed", "slot": "lunch", "recipeName": "제육볶음 + 밥", "amount": null } ],
+      "haveAtHome": false } …
+(맛술에 쿠팡 상품 저장) → "coupangProduct": { "url": "https://www.coupang.com/vp/products/…", "unitAmount": null, "fillQuantity": 1 }
+```
+
+코드: `domain/shopping-list.ts`(`toItem`), `domain/shopping-list-view.ts`(`coupangProductOf`), `data/assistant/read-tools.ts`. 테스트: `data/shopping-list.b3-34.test.ts`(1~8, 11번).

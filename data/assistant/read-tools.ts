@@ -139,11 +139,11 @@ async function readShoppingList(
     period: view.period,
     list: view.list.categories.flatMap((group) =>
       group.items.map((item) =>
-        item.kind === "stock_check"
+        item.kind === "stock_check" || item.kind === "no_amount"
           ? {
               name: item.name,
               category: item.category,
-              kind: "stock_check" as const,
+              kind: item.kind,
               haveAtHome: item.haveAtHome,
             }
           : {
@@ -250,7 +250,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   }),
   defineReadTool({
     name: "read_shopping_list",
-    description: `한 주의 장보기 목록을 읽는다 (기존 장보기). 품목마다 필요량(neededAmount, unit), 살 양(buyAmount, packs), 집에 있음 체크가 온다. 상시 재고 품목은 kind stock_check(수량 없음). 확정된 식단이 없으면(식단이 없거나 초안뿐) list가 null이다. ${READ_NOTE}`,
+    description: `한 주의 장보기 목록을 읽는다 (기존 장보기). 품목마다 필요량(neededAmount, unit), 살 양(buyAmount, packs), 집에 있음 체크가 온다. 상시 재고 품목은 kind stock_check(수량 없음). kind no_amount는 상시 재고에서 뺀 분량 없는 재료라 사야 하지만 분량이 없다(이름만 말하고 숫자를 붙이지 않는다). 확정된 식단이 없으면(식단이 없거나 초안뿐) list가 null이다. ${READ_NOTE}`,
     input: WeekInput,
     read: (input, context) => readShoppingList(input.weekStart, context),
   }),

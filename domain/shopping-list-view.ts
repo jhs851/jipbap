@@ -62,6 +62,8 @@ type ShoppingItemViewBase = {
 /**
  * 장보기 품목 하나.
  * - quantity: 일반 품목. 필요량(neededAmount)과 구매량(purchase)이 둘 다 있다 (B-16 5번).
+ * - no_amount: 분량 없는 살 것 (v3 B3-34, Q-T3-4 B). 상시 재고에서 뺀 분량 없는 재료가 그 주 식단에 쓰인다.
+ *   분량·구매량이 없고 unit은 늘 null이다. 저장한 쿠팡 상품이 있으면 채울 수량은 1이다.
  * - stock_check: 상시 재고 품목. 수량 없이 "재고 확인"으로 보인다. unit은 합산 내역의 분량에 붙일 단위다
  *   (단백질 파우더는 "스쿱", 김치처럼 분량을 정하지 않는 품목은 null).
  */
@@ -73,12 +75,13 @@ export type ShoppingItemView = ShoppingItemViewBase &
         neededAmount: number;
         purchase: Purchase;
       }
+    | { kind: "no_amount"; unit: null }
     | { kind: "stock_check"; unit: IngredientUnit | null }
   );
 
 export type ShoppingCategoryView = {
   category: IngredientCategory;
-  /** 일반 품목이 먼저, 그 뒤에 상시 재고 품목. 각각은 재료 순서다. 체크한 품목도 제자리에 들어 있다. */
+  /** 일반 품목이 먼저, 그 뒤에 분량 없는 살 것, 그 뒤에 상시 재고 품목. 각각은 재료 순서다. 체크한 품목도 제자리에 들어 있다. */
   items: readonly ShoppingItemView[];
 };
 
@@ -130,10 +133,13 @@ function coupangProductOf(
 ): ShoppingCoupangProduct | null {
   if (product === null) return null;
   // 일반 품목은 단위가 있고, 단위가 있는 재료의 상품은 1개의 양이 있다 (data/coupang-products.ts가 지킨다).
+  // 분량 없는 살 것은 필요량을 셀 수 없어 한 개를 담는다 (B3-34 5번, 팀 기본값 6-1). 상시 재고는 채우지 않는다.
   const fillQuantity =
     item.kind === "quantity" && product.unitAmount !== null
       ? fillQuantityOf(item.unit, item.neededAmount, product.unitAmount)
-      : null;
+      : item.kind === "no_amount"
+        ? 1
+        : null;
   return { url: product.url, unitAmount: product.unitAmount, fillQuantity };
 }
 
@@ -155,6 +161,8 @@ function toItemView(
   if (item.kind === "stock_check") {
     return { ...base, kind: "stock_check", unit: ingredient.unit };
   }
+  if (item.kind === "no_amount")
+    return { ...base, kind: "no_amount", unit: null };
   return {
     ...base,
     kind: "quantity",

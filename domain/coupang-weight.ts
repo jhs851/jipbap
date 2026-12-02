@@ -3,7 +3,7 @@
  *
  * - 필요량을 공통 판매 단계 300g·500g·1kg 중 "필요량의 90% 이상인 가장 작은 단계"에 맞춘다. 1 kg을 넘으면 1kg이다 (Q54 나, Q55 A).
  *   예: 510 g → "500g", 380 g → "500g", 330 g → "300g", 1,050 g → "1kg", 1,400 g → "1kg".
- * - g 단위 일반 품목만 붙인다. 개·모·봉·쪽·스쿱 품목과 상시 재고("재고 확인")는 그대로다 (Q56 A).
+ * - g 단위 일반 품목만 붙인다. 개·모·봉·쪽·스쿱·ml 품목, 분량 없는 살 것(v3 B3-34), 상시 재고("재고 확인")는 그대로다 (Q56 A).
  * - 저장된 검색어에 이미 무게가 있으면(예: "닭가슴살 1kg") 붙이지 않는다. 무게가 두 번 붙지 않게 한다 (B2-25 5번).
  * - 앱용 API와 쿠팡 확장의 링크에만 쓴다. 웹 장보기 화면의 링크는 v1 그대로다 (Q57 A).
  */
@@ -45,7 +45,7 @@ export function coupangQueryWithWeight(input: {
   ingredientName: string;
   item:
     | { kind: "quantity"; unit: IngredientUnit; neededAmount: number }
-    | { kind: "stock_check" };
+    | { kind: "no_amount" | "stock_check" };
 }): string {
   const query = input.query.trim() === "" ? input.ingredientName : input.query;
   const { item } = input;

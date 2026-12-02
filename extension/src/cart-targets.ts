@@ -42,10 +42,12 @@ export type CartExcluded = {
 export type CartTargets = { targets: CartTarget[]; excluded: CartExcluded };
 
 export function cartUnitOf(
-  itemUnit: string,
+  itemUnit: string | null,
   unitAmount: number | null,
 ): CartUnit {
+  // 분량 없는 살 것(v3 B3-34)은 단위가 없다(null) → "개"
   return unitAmount === 1 &&
+    itemUnit !== null &&
     (CART_UNITS as readonly string[]).includes(itemUnit)
     ? (itemUnit as CartUnit)
     : "개";
