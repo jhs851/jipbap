@@ -1,7 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, type ScrollViewInstance } from "react-native";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  type ScrollViewInstance,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Slot } from "../../../domain/recipe.ts";
 import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
@@ -18,6 +23,7 @@ import { PlanHeaderToolbar } from "./plan-header-toolbar";
 import { PlanInitialSkeleton } from "./plan-initial-skeleton";
 import { REFRESH_FAILED } from "./plan-messages";
 import { usePlanNotices } from "./plan-notices-context";
+import { PlanRevealContext } from "./plan-reveal-context";
 import { scrollContentYBelowHeader } from "./plan-scroll";
 import { PlanWeekSection } from "./plan-week-section";
 import { useMealOutActions } from "./use-meal-out-actions";
@@ -50,6 +56,8 @@ export function PlanScreen() {
   const dayRowYRef = useRef(0);
   const contentHeightRef = useRef(0);
   const viewportHeightRef = useRef(0);
+  const scrollYRef = useRef(0);
+  const { height: windowHeight } = useWindowDimensions();
   // 화면 안의 아래 안전 영역 = 탭 바가 차지하는 높이 (iOS가 스크롤 내용 아래에 더하는 여백)
   const screenInsets = useSafeAreaInsets();
   const accessoryInset = useBottomAccessoryInset();
@@ -258,8 +266,22 @@ export function PlanScreen() {
     );
   }
 
+  // 칸 안 알림 줄의 아래 끝이 말로 시키기 막대 위(+ 아래 여백 16)에 오게 스크롤한다. 이미 보이면 그대로 (design-v3 38.5)
+  function revealNotice(view: HostInstance) {
+    view.measureInWindow((_x, y, _width, height) => {
+      const visibleBottom =
+        windowHeight - screenInsets.bottom - accessoryInset - space.md;
+      const overflow = y + height - visibleBottom;
+      if (overflow <= 0) return;
+      narrowScrollRef.current?.scrollTo({
+        y: scrollYRef.current + overflow,
+        animated: !reduceMotion,
+      });
+    });
+  }
+
   return (
-    <>
+    <PlanRevealContext value={revealNotice}>
       {toolbar}
       <NarrowPlanLayout
         scrollRef={narrowScrollRef}
@@ -281,7 +303,10 @@ export function PlanScreen() {
         onViewportHeight={(height) => {
           viewportHeightRef.current = height;
         }}
+        onScrollY={(y) => {
+          scrollYRef.current = y;
+        }}
       />
-    </>
+    </PlanRevealContext>
   );
 }

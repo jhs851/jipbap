@@ -1,6 +1,10 @@
 import { router } from "expo-router";
+import { useRef } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  findNodeHandle,
+  type HostInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -31,6 +35,7 @@ import {
 } from "./plan-format";
 import { CLEAR_RATING, RATING_SECTION_TITLE } from "./plan-messages";
 import type { Notice } from "./plan-notices-context";
+import { usePlanReveal } from "./plan-reveal-context";
 
 /** 칸 오른쪽 안쪽 여백 (2.6: 12) */
 const PADDING_RIGHT = space.sm;
@@ -142,6 +147,8 @@ export function MealRow({
   saving,
 }: MealRowProps) {
   const colors = useColors();
+  const reveal = usePlanReveal();
+  const noticeRef = useRef<HostInstance>(null);
   // 큰 글자면 그림을 칸 가운데가 아니라 글자 첫 줄 위에 맞춘다 (design-v3 39.4)
   const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
   const slot = SLOT_LABELS[meal.slot];
@@ -281,7 +288,20 @@ export function MealRow({
           {leftover !== null && <MealLeftoverLine leftover={leftover} />}
         </View>
         {notice !== null && (
-          <View style={styles.notice}>
+          <View
+            ref={noticeRef}
+            style={styles.notice}
+            onLayout={() => {
+              // 넣기·옮기기 결과 알림: 보이게 스크롤하고 VoiceOver 포커스를 옮긴다 (design-v3 38.5)
+              const view = noticeRef.current;
+              if (notice.reveal !== true || view === null) return;
+              reveal?.(view);
+              const handle = findNodeHandle(view);
+              if (typeof handle === "number") {
+                AccessibilityInfo.setAccessibilityFocus(handle);
+              }
+            }}
+          >
             <NoticeLine kind={notice.kind} text={notice.text} />
           </View>
         )}

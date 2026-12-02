@@ -7,6 +7,11 @@ export type Notice = {
   text: string;
   /** 레시피 부족 거절: 문구 아래 "레시피 화면으로 가기" (2.9) */
   toRecipes?: boolean;
+  /**
+   * 칸 안 알림이 보이도록 스크롤하고 VoiceOver 포커스를 옮긴다 (남은 끼니 넣기·옮기기 결과, design-v3 38.5).
+   * 알림 줄 아래 끝이 말로 시키기 막대 위에 오게 하고, 이미 보이면 그대로 둔다
+   */
+  reveal?: boolean;
 };
 
 export type PlanNoticesValue = {

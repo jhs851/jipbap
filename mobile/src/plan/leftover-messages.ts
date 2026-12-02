@@ -63,22 +63,6 @@ export function leftoverKeptNotice(
 ): string {
   return `남은 끼니로 넣었던 ${withParticle(formatMealRef(cell), TOPIC)} ${keptSentence(menuName, confirmed)}`;
 }
-/** 옮기기의 옛 칸을 채우지 못함 (38.5) */
-export function movedAwayKeptNotice(
-  menuName: string,
-  confirmed: boolean,
-): string {
-  return `남은 끼니를 옮겼고, ${keptSentence(menuName, confirmed)}`;
-}
-/** 다른 두 끼 메뉴의 남은 끼니 칸을 채우지 못함 (38.5) */
-export function otherTwoMealKeptNotice(
-  otherFirst: MealRef,
-  menuName: string,
-  confirmed: boolean,
-): string {
-  return `${formatMealRef(otherFirst)}의 두 끼 메뉴가 빠졌고, ${keptSentence(menuName, confirmed)}`;
-}
-
 /** 시트 (38.4) */
 export const PLACE_TITLE = "남은 끼니 넣기";
 export const MOVE_TITLE = "남은 끼니 옮기기";
@@ -169,14 +153,33 @@ export function placedNotice(replacedName: string, confirmed: boolean): string {
 }
 export const MOVED_NOTICE = "남은 끼니를 옮겼습니다.";
 export const MISSED_SUFFIX = "이 날은 하루 기준을 맞추지 못했습니다.";
-export function movedAwayNotice(menuName: string): string {
-  return `남은 끼니를 옮겨 새 메뉴를 넣었습니다: ${menuName}`;
-}
-export function otherTwoMealRefilledNotice(
-  otherFirst: MealRef,
-  menuName: string,
+/**
+ * 넣기·옮기기에서 다른 칸이 바뀐 것을 고른 칸 알림 뒤에 잇는 문장 (38.5 "다른 칸이 바뀐 것은 고른 칸에서 알린다").
+ * 옮기기의 옛 칸: `{목 12.10 저녁}에는 새 메뉴를 넣었습니다: {제육볶음 + 밥}`
+ * 다른 두 끼 메뉴의 남은 끼니 칸: `{차돌박이 숙주볶음 + 밥}의 남은 끼니였던 {토 12.12 점심}에는 새 메뉴를 넣었습니다: {…}`
+ * 맞는 새 메뉴가 없으면(recipe null) 그대로 두었다는 문장 (확정한 주면 장보기 문장을 붙인다).
+ */
+export function movedAwaySentence(
+  cell: MealRef,
+  newMenu: string | null,
+  keptMenu: string,
+  confirmed: boolean,
 ): string {
-  return `${formatMealRef(otherFirst)}의 두 끼 메뉴가 빠져 이 칸에 새 메뉴를 넣었습니다: ${menuName}`;
+  if (newMenu !== null) {
+    return `${formatMealRef(cell)}에는 새 메뉴를 넣었습니다: ${newMenu}`;
+  }
+  return `${withParticle(formatMealRef(cell), TOPIC)} ${keptSentence(keptMenu, confirmed)}`;
+}
+export function otherTwoMealSentence(
+  otherMenu: string,
+  cell: MealRef,
+  newMenu: string | null,
+  confirmed: boolean,
+): string {
+  const head = `${otherMenu}의 남은 끼니였던 ${formatMealRef(cell)}`;
+  if (newMenu !== null) return `${head}에는 새 메뉴를 넣었습니다: ${newMenu}`;
+  const kept = `${withParticle(head, TOPIC)} 맞는 새 메뉴가 없어 그대로 두었습니다.`;
+  return confirmed ? `${kept} ${NOW_REGULAR}` : kept;
 }
 
 /** 거절 (38.5 표) */

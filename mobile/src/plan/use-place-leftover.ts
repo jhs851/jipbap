@@ -8,10 +8,8 @@ import {
   leftoverRefusalMessage,
   MISSED_SUFFIX,
   MOVED_NOTICE,
-  movedAwayKeptNotice,
-  movedAwayNotice,
-  otherTwoMealKeptNotice,
-  otherTwoMealRefilledNotice,
+  movedAwaySentence,
+  otherTwoMealSentence,
   placedNotice,
 } from "./leftover-messages";
 import { refusalMessage, SAVE_FAILED } from "./plan-messages";
@@ -80,36 +78,43 @@ export function usePlaceLeftover({
       router.back();
       const { replaced, verdict, refills, unchanged } = outcome.body;
       if (unchanged) return;
+      // 날을 먼저 옮기고 알림을 놓는다 (38.5: 알림을 먼저 놓으면 날을 바꾸며 지워진다)
       pickDay(target.date);
       notices.clearNotices();
       const missed = verdict.status === "missed";
       const moved = current !== null;
-      const done = moved
-        ? MOVED_NOTICE
-        : placedNotice(replaced?.name ?? "", confirmed);
-      notices.setMealNotice(target.date, target.slot, {
-        kind: missed ? "notice" : "done",
-        text: missed ? `${done} ${MISSED_SUFFIX}` : done,
-      });
+      // 고른 칸 알림 한 줄: 고른 칸의 결과 → (기준 벗어남) → 다른 칸 문장 (38.5 "다른 칸이 바뀐 것은 고른 칸에서 알린다")
+      const sentences = [
+        moved ? MOVED_NOTICE : placedNotice(replaced?.name ?? "", confirmed),
+      ];
+      if (missed) sentences.push(MISSED_SUFFIX);
       let otherChanged = false;
+      let kept = false;
       for (const refill of refills) {
-        const moved = current !== null && sameRef(refill, current);
-        if (!moved) otherChanged = true;
-        // 맞는 새 메뉴가 없으면(recipe null) 그 칸은 원래 메뉴의 보통 칸으로 남는다 (38.5)
-        const text =
-          refill.recipe !== null
-            ? moved
-              ? movedAwayNotice(refill.recipe.name)
-              : otherTwoMealRefilledNotice(target, refill.recipe.name)
-            : moved
-              ? movedAwayKeptNotice(menuName, confirmed)
-              : otherTwoMealKeptNotice(target, replaced?.name ?? "", confirmed);
-        notices.setMealNotice(refill.date, refill.slot, {
-          kind: "notice",
-          text,
-        });
+        const newMenu = refill.recipe?.name ?? null;
+        if (newMenu === null) kept = true;
+        if (current !== null && sameRef(refill, current)) {
+          sentences.push(
+            movedAwaySentence(refill, newMenu, menuName, confirmed),
+          );
+        } else {
+          otherChanged = true;
+          sentences.push(
+            otherTwoMealSentence(
+              replaced?.name ?? "",
+              refill,
+              newMenu,
+              confirmed,
+            ),
+          );
+        }
       }
-      if (missed || otherChanged) haptic.warning();
+      notices.setMealNotice(target.date, target.slot, {
+        kind: missed || kept ? "notice" : "done",
+        text: sentences.join(" "),
+        reveal: true,
+      });
+      if (missed || kept || otherChanged) haptic.warning();
       else haptic.light();
     },
     onError: () => {

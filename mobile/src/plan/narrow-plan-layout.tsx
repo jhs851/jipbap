@@ -17,6 +17,8 @@ type NarrowPlanLayoutProps = {
   /** 스크롤 끝을 계산하려고 내용 높이와 보이는 높이를 알린다 (plan-scroll.ts) */
   onContentHeight: (height: number) => void;
   onViewportHeight: (height: number) => void;
+  /** 지금 스크롤 위치 (칸 안 알림을 보이게 스크롤할 때 쓴다, design-v3 38.5) */
+  onScrollY: (y: number) => void;
 };
 
 /**
@@ -31,6 +33,7 @@ export function NarrowPlanLayout({
   onRefresh,
   onContentHeight,
   onViewportHeight,
+  onScrollY,
 }: NarrowPlanLayoutProps) {
   const colors = useColors();
   const accessoryInset = useBottomAccessoryInset();
@@ -47,6 +50,8 @@ export function NarrowPlanLayout({
       scrollToOverflowEnabled
       onContentSizeChange={(_width, height) => onContentHeight(height)}
       onLayout={(event) => onViewportHeight(event.nativeEvent.layout.height)}
+      scrollEventThrottle={16}
+      onScroll={(event) => onScrollY(event.nativeEvent.contentOffset.y)}
       style={{ backgroundColor: colors.canvas }}
       contentContainerStyle={{
         paddingLeft: insets.left,

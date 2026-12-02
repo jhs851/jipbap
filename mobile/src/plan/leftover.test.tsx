@@ -442,7 +442,10 @@ describe("옮기기 (design-v3 38.4·38.5)", () => {
         expect.objectContaining({ text: "옮기기" }),
       ],
     );
-    await screen.findByText("남은 끼니를 옮겼습니다.");
+    // 옛 칸이 바뀐 것은 새 칸 알림 한 줄 뒤에 잇는다 (38.5)
+    await screen.findByText(
+      "남은 끼니를 옮겼습니다. 목 12.3 저녁에는 새 메뉴를 넣었습니다: 제육볶음 + 밥",
+    );
   });
 });
 
@@ -572,13 +575,70 @@ describe("옮기기의 옛 칸을 채우지 못했을 때 (38.5)", () => {
     await openApp();
     await pickMenu("점심", "남은 끼니 옮기기");
     const sheet = await screen.findByTestId("leftover-sheet");
-    // 같은 날(목요일 점심)로 옮겨 옛 칸(목요일 저녁)의 알림도 같은 화면에서 본다
     await fireEvent.press(
       within(sheet).getByRole("button", { name: /^목 12월 3일 점심/ }),
     );
-    await screen.findByText("남은 끼니를 옮겼습니다.");
     await screen.findByText(
-      "남은 끼니를 옮겼고, 맞는 새 메뉴가 없어 두부 김치찌개 + 밥을 그대로 두었습니다.",
+      "남은 끼니를 옮겼습니다. 목 12.3 저녁은 맞는 새 메뉴가 없어 두부 김치찌개 + 밥을 그대로 두었습니다.",
+    );
+  });
+});
+
+describe("다른 두 끼 메뉴의 처음 끼니에 넣으면 (38.5)", () => {
+  it("기준 벗어남과 그 메뉴의 남은 끼니 칸이 바뀐 것을 고른 칸 알림 한 줄에 순서대로 잇는다", async () => {
+    useServer();
+    const chadol = {
+      name: "차돌박이 숙주볶음 + 밥",
+      kcal: 700,
+      proteinG: 40,
+      twoMeals: true,
+    } as const;
+    server.weeks["2026-11-30"] = {
+      status: "confirmed",
+      days: {
+        2: { lunch: { ...TOFU, leftover: { role: "first", at: null } } },
+        4: {
+          lunch: {
+            ...chadol,
+            leftover: {
+              role: "first",
+              at: { date: "2026-12-05", slot: "lunch" },
+            },
+          },
+        },
+      },
+    };
+    server.placeLeftover = () => ({
+      ok: true,
+      warnings: ["replaces_two_meal"],
+      unchanged: false,
+      replaced: { id: recipeIdOf(chadol.name), ...chadol },
+      verdict: { status: "missed", kcal: 1300, proteinG: 120, reasons: [] },
+      refills: [
+        {
+          date: "2026-12-05",
+          slot: "lunch",
+          recipe: { id: recipeIdOf(PORK.name), ...PORK },
+          snackChange: null,
+        },
+      ],
+    });
+    jest
+      .spyOn(Alert, "alert")
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.[1]?.onPress?.();
+      });
+    await openApp();
+    await pickMenu("점심", "남은 끼니 넣기");
+    const sheet = await screen.findByTestId("leftover-sheet");
+    await fireEvent.press(
+      within(sheet).getByRole("button", { name: /^금 12월 4일 점심/ }),
+    );
+    await screen.findByText(
+      "남은 끼니를 넣었습니다. 차돌박이 숙주볶음 + 밥은 빠지고 그 재료도 장보기에서 빠졌습니다. 이 날은 하루 기준을 맞추지 못했습니다. 차돌박이 숙주볶음 + 밥의 남은 끼니였던 토 12.5 점심에는 새 메뉴를 넣었습니다: 제육볶음 + 밥",
+    );
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Warning,
     );
   });
 });
