@@ -8,6 +8,7 @@
  * - 레시피에 아무것도 저장하지 않는다. 사람이 결과를 보고 고쳐 저장한다.
  */
 import { isMeasuredUnit } from "./ingredient.ts";
+import { perMealValue } from "./recipe.ts";
 import type {
   NutritionEstimateLine,
   RecipeLineError,
@@ -23,6 +24,11 @@ export type RecipeNutritionEstimate = {
   noAmountIngredients: string[];
   /** 영양 값이 없어 더하지 않은 재료 이름 (줄 순서). */
   noNutritionIngredients: string[];
+  /**
+   * 두 끼 레시피일 때의 한 끼 몫 (v3 B3-25 2번): 위 네 합계의 반(perMealValue). 위 네 값은 두 끼 몫 그대로다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  perMeal?: { kcal: number; proteinG: number; carbG: number; fatG: number };
 };
 
 export function estimateRecipeNutrition(
@@ -47,13 +53,22 @@ export function estimateRecipeNutrition(
     totals.carbG += line.nutrition.carbG * factor;
     totals.fatG += line.nutrition.fatG * factor;
   }
-  return {
+  const sums = {
     kcal: roundTotal(totals.kcal),
     proteinG: roundTotal(totals.proteinG),
     carbG: roundTotal(totals.carbG),
     fatG: roundTotal(totals.fatG),
+  };
+  return {
+    ...sums,
     noAmountIngredients,
     noNutritionIngredients,
+    perMeal: {
+      kcal: perMealValue(sums.kcal, true),
+      proteinG: perMealValue(sums.proteinG, true),
+      carbG: perMealValue(sums.carbG, true),
+      fatG: perMealValue(sums.fatG, true),
+    },
   };
 }
 

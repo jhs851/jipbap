@@ -151,6 +151,7 @@ describe("B2-04 2번: 후보 하나로 교체한다", () => {
           proteinG: 31,
           mainProtein: null,
           inTrash: false,
+          twoMeals: false,
         },
         to: {
           id: await test.recipeId("snack", BANANA_2),
@@ -159,6 +160,7 @@ describe("B2-04 2번: 후보 하나로 교체한다", () => {
           proteinG: 50,
           mainProtein: null,
           inTrash: false,
+          twoMeals: false,
         },
       },
     });

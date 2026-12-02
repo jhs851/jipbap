@@ -209,7 +209,7 @@ async function snapshot(client: PGlite) {
   // 레시피는 끼니 칸(slot → meal)만 바뀌고 나머지는 그대로다
   out.recipes = (
     await client.query<{ row: unknown }>(
-      `select to_jsonb(t) - 'slot' - 'meal' - 'hidden_at' as row from public.recipes t order by id`,
+      `select to_jsonb(t) - 'slot' - 'meal' - 'hidden_at' - 'two_meals' as row from public.recipes t order by id`,
     )
   ).rows.map(({ row }) => row);
   return out;

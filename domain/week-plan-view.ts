@@ -53,7 +53,11 @@ export type MealRecipeView = {
    * 휴지통에 있는 레시피인가 (v3 B3-21, 화면 명세(v3) 36.5의 "휴지통" 알약). 교체 후보·간식 변화에는 늘 false다.
    * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
    */
-  inTrash?: boolean;
+  inTrash?: boolean /**
+   * 두 끼 레시피인가 (v3 B3-25, 화면 명세(v3) 38.2의 "두 끼" 알약). kcal·proteinG는 한 끼 몫이다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */;
+  twoMeals?: boolean;
 };
 
 /** 간식이 함께 바뀔 때 무엇에서 무엇으로 바뀌는지 (R7). */
@@ -171,6 +175,7 @@ function toRecipeView(recipe: PoolRecipe): MealRecipeView {
     proteinG: recipe.proteinG,
     mainProtein: recipe.mainProtein,
     inTrash: recipe.inTrash === true,
+    twoMeals: recipe.twoMeals === true,
   };
 }
 

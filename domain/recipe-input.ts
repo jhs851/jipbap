@@ -131,7 +131,11 @@ export type StepsFieldError = { field: "steps"; code: RecipeErrorCode };
  * meals를 보낸 요청에서만 나온다. 옛 slot을 보낸 요청(옛 앱 빌드)의 오류는 지금처럼 errors의 slot이다.
  * code: required(끼니가 비었음), invalid_choice(점심·저녁·간식이 아닌 값, 배열이 아님), snack_mixed(간식과 점심·저녁을 함께).
  */
-export type MealsFieldError = { field: "meals"; code: RecipeErrorCode };
+export type MealsFieldError = {
+  /** meals: 끼니 고르기. twoMeals: 두 끼 분량 (v3 B3-25, 간식에 켜면 not_allowed, 참/거짓이 아니면 invalid_choice). */
+  field: "meals" | "twoMeals";
+  code: RecipeErrorCode;
+};
 
 /**
  * 새 재료 줄의 영양 칸 오류 (v2 1-D, B2-26). v1 RecipeLineField와 따로 둔다 (carbFatErrors와 같은 이유: 웹 폼의 문구 표).
@@ -166,6 +170,11 @@ export type RecipeFormInput = {
    * 수정에서는 지금 끼니에 그 끼니 칸이 들어 있으면(둘 다인 레시피에 "lunch" 등) 지금 끼니 그대로이고, 아니면 slot_locked다.
    */
   slot?: string | null;
+  /**
+   * 두 끼 레시피 (v3 B3-25). 켜면 재료·분량·영양 값은 두 끼 몫으로 넣는다 (한 끼 몫은 서버가 반으로 낸다).
+   * 점심·저녁 레시피에만 켤 수 있다 (간식이면 mealsErrors의 twoMeals not_allowed). 생략하면 추가에서는 꺼짐, 수정에서는 지금 값 그대로.
+   */
+  twoMeals?: boolean | null;
   name: string;
   /** 간식이면 null이나 빈 글자. */
   mainProtein: string | null;
@@ -257,6 +266,8 @@ export type ParsedRecipeLine =
 
 export type ParsedRecipe = {
   meal: RecipeMeal;
+  /** 두 끼 레시피. undefined는 입력에 없었음(추가면 꺼짐, 수정이면 지금 값 그대로). */
+  twoMeals: boolean | undefined;
   name: string;
   mainProtein: MainProtein | null;
   kcal: number;
@@ -618,6 +629,15 @@ export function parseRecipeInput(
       mealsErrors.push({ field: "meals", code: meal.code });
     } else errors.push({ field: "slot", code: meal.code });
   }
+  // 두 끼 분량 (B3-25): 참/거짓만, 간식에는 켤 수 없다 (DB 제약 recipes_two_meals_not_snack_check와 같다)
+  let twoMeals: boolean | undefined;
+  if (raw.twoMeals !== undefined && raw.twoMeals !== null) {
+    if (typeof raw.twoMeals !== "boolean") {
+      mealsErrors.push({ field: "twoMeals", code: "invalid_choice" });
+    } else if (raw.twoMeals && meal.ok && meal.value === "snack") {
+      mealsErrors.push({ field: "twoMeals", code: "not_allowed" });
+    } else twoMeals = raw.twoMeals;
+  }
 
   const name = readRequiredText(raw.name);
   if (!name.ok) errors.push({ field: "name", code: name.code });
@@ -803,6 +823,7 @@ export function parseRecipeInput(
     ok: true,
     recipe: {
       meal: meal.value,
+      twoMeals,
       name: name.value,
       mainProtein,
       kcal: kcal.value,

@@ -91,6 +91,7 @@ const recipeColumns = {
   fatG: recipes.fatG,
   carbFatEstimated: recipes.carbFatEstimated,
   isActive: recipes.isActive,
+  twoMeals: recipes.twoMeals,
 };
 
 async function loadFormIngredients(
@@ -333,6 +334,7 @@ export async function addRecipe(
         const [saved] = await tx
           .select({
             meal: recipes.meal,
+            twoMeals: recipes.twoMeals,
             kcal: recipes.kcal,
             proteinG: recipes.proteinG,
           })
@@ -371,6 +373,7 @@ export async function addRecipe(
         userId,
         name: recipe.name,
         meal: recipe.meal,
+        twoMeals: recipe.twoMeals ?? false,
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
@@ -392,7 +395,10 @@ export async function addRecipe(
     return {
       ok: true,
       recipeId: created.id,
-      warnings: targetRangeWarningsOf(recipe),
+      warnings: targetRangeWarningsOf({
+        ...recipe,
+        twoMeals: recipe.twoMeals ?? false,
+      }),
     };
   });
 }
@@ -437,6 +443,7 @@ export async function updateRecipe(
       .select({
         id: recipes.id,
         meal: recipes.meal,
+        twoMeals: recipes.twoMeals,
         carbG: recipes.carbG,
         fatG: recipes.fatG,
         hiddenAt: recipes.hiddenAt,
@@ -473,6 +480,7 @@ export async function updateRecipe(
       .set({
         name: recipe.name,
         meal: recipe.meal,
+        ...(recipe.twoMeals === undefined ? {} : { twoMeals: recipe.twoMeals }),
         mainProtein: recipe.mainProtein,
         kcal: recipe.kcal,
         proteinG: recipe.proteinG,
@@ -489,7 +497,10 @@ export async function updateRecipe(
     return {
       ok: true,
       recipeId,
-      warnings: targetRangeWarningsOf(recipe),
+      warnings: targetRangeWarningsOf({
+        ...recipe,
+        twoMeals: recipe.twoMeals ?? stored.twoMeals,
+      }),
     };
   });
 }

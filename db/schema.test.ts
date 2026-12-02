@@ -127,6 +127,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "weekly_plans.user_id",
     // v3 B3-23 쓰일 끼니 (옛 slot 칸은 SPEC 7장의 칸이라 그대로 남고 비워 둘 수 있게 됐다)
     "recipes.meal",
+    // v3 B3-25 두 끼 레시피
+    "recipes.two_meals",
     // v3 묶음 가: 레시피 숨기기·휴지통 (B3-21)
     "recipes.hidden_at",
     // v3 묶음 가: 기본 품목 표시 (B3-29)

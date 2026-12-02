@@ -90,6 +90,9 @@ export const recipes = pgTable(
     // 숨긴(휴지통에 넣은) 시각 (v3 B3-21). null이면 숨기지 않았다. 숨긴 레시피는 목록·새로 고르기에서 빠지고 저장된 식단에는 남는다.
     // 활성 여부(is_active)와 따로 둔다: 되살리면 숨기기 전의 활성·비활성 그대로다 (B3-21 3번).
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    // 두 끼 레시피 (v3 B3-25): 한 번 만들어 두 끼 먹는다. 재료·분량·영양 값은 두 끼 몫으로 저장하고, 하루 합계·판정에는 반을 쓴다
+    // (domain/recipe.ts perMealValue). 점심·저녁 레시피에만 켤 수 있다 (recipes_two_meals_not_snack_check).
+    twoMeals: boolean("two_meals").notNull().default(false),
     // 만드는 법 (B-5, 조리 순서·메모). 없으면 null. 식단 생성·판정에는 쓰지 않는다. 대화의 "만드는 법" 질문이 읽는다.
     steps: text("steps"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -114,6 +117,10 @@ export const recipes = pgTable(
     check("recipes_protein_g_check", sql`${table.proteinG} >= 0`),
     check("recipes_carb_g_check", sql`${table.carbG} >= 0`),
     check("recipes_fat_g_check", sql`${table.fatG} >= 0`),
+    check(
+      "recipes_two_meals_not_snack_check",
+      sql`not (${table.meal} = 'snack' and ${table.twoMeals})`,
+    ),
   ],
 ).enableRLS();
 

@@ -118,6 +118,9 @@ describe("B2-07 1번: 시드 직후의 레시피 목록", () => {
       fatG: 33,
       carbFatEstimated: true,
       isActive: true,
+      // B3-25: 두 끼가 아니라 한 끼 몫이 위 값 그대로
+      twoMeals: false,
+      perMeal: { kcal: 650, proteinG: 53, carbG: 39, fatG: 33 },
     });
     const snack = view.groups[2].recipes[0];
     expect(snack.mainProtein).toBeNull();

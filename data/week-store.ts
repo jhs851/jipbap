@@ -21,7 +21,7 @@ import {
   type WeekBoundary,
   type WeekPlan,
 } from "../domain/plan.ts";
-import type { PoolRecipe } from "../domain/recipe.ts";
+import { type PoolRecipe, perMealValue } from "../domain/recipe.ts";
 import type { DislikedNotExcludedReason } from "../domain/sunday-draft.ts";
 
 /** 한 주의 칸 수 (7일 × 3끼). */
@@ -149,12 +149,16 @@ export async function loadRecipePool(
       proteinG: recipes.proteinG,
       isActive: recipes.isActive,
       hiddenAt: recipes.hiddenAt,
+      twoMeals: recipes.twoMeals,
     })
     .from(recipes)
     .where(eq(recipes.userId, userId))
     .orderBy(asc(recipes.id));
-  return rows.map(({ hiddenAt, isActive, ...recipe }) => ({
+  // 두 끼 레시피(B3-25)는 한 끼 몫(반)을 넘긴다: 생성·판정·교체 후보·하루 합계·기준 조합 수가 모두 한 끼 몫으로 본다
+  return rows.map(({ hiddenAt, isActive, kcal, proteinG, ...recipe }) => ({
     ...recipe,
+    kcal: perMealValue(kcal, recipe.twoMeals),
+    proteinG: perMealValue(proteinG, recipe.twoMeals),
     isActive: isActive && hiddenAt === null,
     inTrash: hiddenAt !== null,
   }));
@@ -174,12 +178,22 @@ export async function loadRecipeCarbFat(
       carbG: recipes.carbG,
       fatG: recipes.fatG,
       estimated: recipes.carbFatEstimated,
+      twoMeals: recipes.twoMeals,
     })
     .from(recipes)
     .where(eq(recipes.userId, userId));
+  // 두 끼 레시피(B3-25)는 한 끼 몫
   return new Map(
     rows.map(
-      ({ id, ...carbFat }) => [id, carbFat] satisfies [number, RecipeCarbFat],
+      ({ id, twoMeals, carbG, fatG, estimated }) =>
+        [
+          id,
+          {
+            carbG: perMealValue(carbG, twoMeals),
+            fatG: perMealValue(fatG, twoMeals),
+            estimated,
+          },
+        ] satisfies [number, RecipeCarbFat],
     ),
   );
 }

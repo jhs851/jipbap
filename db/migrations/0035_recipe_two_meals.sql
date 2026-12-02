@@ -1,0 +1,2 @@
+ALTER TABLE "recipes" ADD COLUMN "two_meals" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "recipes" ADD CONSTRAINT "recipes_two_meals_not_snack_check" CHECK (not ("recipes"."meal" = 'snack' and "recipes"."two_meals"));

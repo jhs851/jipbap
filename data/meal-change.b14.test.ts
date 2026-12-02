@@ -179,6 +179,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
           proteinG: 31,
           mainProtein: null,
           inTrash: false,
+          twoMeals: false,
         },
         to: {
           id: await recipeId("snack", BANANA_2),
@@ -187,6 +188,7 @@ describe("B-14 1번: 교체를 적용하면 저장되고 다시 불러와도 같
           proteinG: 50,
           mainProtein: null,
           inTrash: false,
+          twoMeals: false,
         },
       },
     });
@@ -659,6 +661,7 @@ describe("B-14 8번: 화면용으로 불러오면 칸마다 교체 후보가 함
         proteinG: 60,
         mainProtein: "beef",
         inTrash: false,
+        twoMeals: false,
       },
       snackChange: null,
       staysMissed: false,

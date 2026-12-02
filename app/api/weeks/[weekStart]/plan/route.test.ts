@@ -134,6 +134,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         proteinG: 53,
         mainProtein: "beef",
         inTrash: false,
+        twoMeals: false,
       },
       {
         id: expect.any(Number),
@@ -142,6 +143,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         proteinG: 50,
         mainProtein: null,
         inTrash: false,
+        twoMeals: false,
       },
       {
         id: expect.any(Number),
@@ -150,6 +152,7 @@ describe("B2-02 2번: 21칸의 kind, 레시피 칸의 값, 7일 상태, 주 상�
         proteinG: 58,
         mainProtein: "pork",
         inTrash: false,
+        twoMeals: false,
       },
     ]);
     // 레시피가 아닌 칸은 recipe가 null이다

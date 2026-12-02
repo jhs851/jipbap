@@ -52,6 +52,7 @@ describe("estimateRecipeNutrition", () => {
       fatG: 27,
       noAmountIngredients: ["김치"],
       noNutritionIngredients: [],
+      perMeal: { kcal: 288, proteinG: 22, carbG: 20, fatG: 14 },
     });
   });
 
@@ -65,6 +66,7 @@ describe("estimateRecipeNutrition", () => {
       fatG: 27,
       noAmountIngredients: ["김치"],
       noNutritionIngredients: ["테스트 닭다리"],
+      perMeal: { kcal: 288, proteinG: 22, carbG: 20, fatG: 14 },
     });
   });
 
@@ -93,6 +95,7 @@ describe("estimateRecipeNutrition", () => {
       fatG: 45,
       noAmountIngredients: ["김치"],
       noNutritionIngredients: [],
+      perMeal: { kcal: 423, proteinG: 35, carbG: 20, fatG: 23 },
     });
   });
 
@@ -117,6 +120,7 @@ describe("estimateRecipeNutrition", () => {
       fatG: 0,
       noAmountIngredients: [],
       noNutritionIngredients: [],
+      perMeal: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 },
     });
   });
 });

@@ -6,7 +6,12 @@
  * - 양 끝은 범위 안이다 (점심 620·780 kcal는 경고 없음, 619·781은 경고).
  * - 앱이 범위를 따로 들고 있지 않게 서버가 범위(GET /api/recipes의 view.targetRanges)와 판정(저장 결과의 warnings)을 준다.
  */
-import { type RecipeMeal, type Slot, slotsOfMeal } from "./recipe.ts";
+import {
+  perMealValue,
+  type RecipeMeal,
+  type Slot,
+  slotsOfMeal,
+} from "./recipe.ts";
 
 export type TargetRange = { min: number; max: number };
 export type TargetRangeField = "kcal" | "proteinG";
@@ -35,15 +40,17 @@ export type TargetRangeWarning = {
  * 칼로리·단백질 순서로 범위 밖인 항목을 돌려준다. 값이 없으면(null) 그 항목은 판정하지 않는다 (B2-40 3번).
  * 점심·저녁 둘 다인 레시피(B3-23)는 끼니마다 따로 본다 (B3-24 6번, design-v3 37.2): 한 항목 안에서 점심, 저녁 순서다.
  * 예: 칼로리 760이면 점심(620~780)은 안이라 경고가 없고 저녁(625~755)만 "높음"이다.
+ * 두 끼 레시피(B3-25)는 넣은 값(두 끼 몫)의 한 끼 몫으로 본다 (1,400 kcal → 700 kcal).
  */
 export function targetRangeWarningsOf(recipe: {
   meal: RecipeMeal;
   kcal: number | null;
   proteinG: number | null;
+  twoMeals?: boolean;
 }): TargetRangeWarning[] {
   const warnings: TargetRangeWarning[] = [];
   for (const field of ["kcal", "proteinG"] as const) {
-    const value = recipe[field];
+    const value = perMealValue(recipe[field], recipe.twoMeals ?? false);
     if (value === null) continue;
     for (const slot of slotsOfMeal(recipe.meal)) {
       const { min, max } = MEAL_TARGET_RANGES[slot][field];

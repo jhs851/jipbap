@@ -459,3 +459,20 @@ GET /api/weeks/2026-12-07/shopping-list     (맛술을 뺀 X, 수요일 점심 �
   5. "우유 200ml 바나나 셰이크" (간식, 우유 200 ml)
 
 테스트(가짜 AI): `data/assistant/recipe-draft.b3-31.test.ts`(지시문의 규칙, ml 새 재료 줄과 저장 뒤 100 ml 기준, 기존 g 간장의 분량 비우기, 만드는 법 원문).
+
+## 7. 묶음 가: 두 끼 레시피와 남은 끼니 (B3-25·B3-26, be-B)
+
+### 7.1 두 끼 레시피 (B3-25)
+
+- 레시피 저장 본문에 `twoMeals?: boolean`. 켜면 재료·분량·영양 값(kcal·proteinG·carbG·fatG)은 **두 끼 몫**으로 넣는다 (팀 기본값 3번). 생략하면 추가는 꺼짐, 수정은 지금 값 그대로.
+- 점심·저녁 레시피에만 켤 수 있다. 간식에 켜면 `mealsErrors: [{ field: "twoMeals", code: "not_allowed" }]`, 참/거짓이 아니면 `invalid_choice` (5.2의 `mealsErrors`에 `field`가 하나 늘었다). DB도 막는다(`recipes_two_meals_not_snack_check`).
+- **한 끼 몫 = 반, 정수, .5는 올림** (`domain/recipe.ts` `perMealValue`): 1,400 → 700, 1,401 → 701, 단백질 101 → 51. 값이 없으면(null) null.
+- 응답
+  - 레시피 한 줄(목록 `groups`·`sections`, 한 개 읽기 `recipe`)에 `twoMeals`와 `perMeal: { kcal, proteinG, carbG, fatG }`가 늘 온다. `kcal` 등은 폼에 넣은 값(두 끼 몫) 그대로이고, 목록·레시피 보기에 보일 값은 `perMeal`이다. 두 끼가 아니면 `perMeal`은 위 값과 같다.
+  - 식단 칸·교체 후보·간식 변화의 레시피 값(`MealRecipeView`)은 처음부터 **한 끼 몫**이고 `twoMeals`가 늘 온다 (38.2 "두 끼" 알약).
+  - 재료로 계산(`POST /api/recipes/nutrition-estimate`)의 `estimate`에 `perMeal`이 늘 온다 (네 합계의 반). 네 합계는 두 끼 몫 그대로다.
+  - 저장 경고(`warnings`)는 한 끼 몫으로 판정한다 (1,400 kcal → 700 kcal로 점심 범위 안이라 경고 없음).
+- 하루 합계·규칙 5 판정·생성·교체 후보·외식 해제 채우기·기준 조합 수(휴지통 확인 창)는 모두 한 끼 몫이다 (`loadRecipePool`이 반을 넘긴다). 수정하면 이미 들어간 칸에도 바로 반영된다 (SPEC 3장).
+- 장보기: 두 끼 레시피가 든 칸(처음 끼니)마다 두 끼 몫 재료가 한 번 들어간다. 생성은 남은 끼니 칸을 만들지 않는다 (7.2에서 사용자가 고른다).
+- **옛 TestFlight 빌드**: `twoMeals`·`perMeal`을 읽지 않는다. 두 끼 레시피는 목록·수정 폼에 두 끼 몫(예: 1,400 kcal)으로 보이고, 식단 칸에는 한 끼 몫(700 kcal)으로 보인다. 옛 빌드가 수정 저장하면(`twoMeals`를 보내지 않음) 두 끼 표시는 그대로다. 멈추지 않는다.
+- DB: `recipes.two_meals` (boolean, 기본 false). 마이그레이션 `0035_recipe_two_meals`.

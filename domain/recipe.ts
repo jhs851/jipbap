@@ -60,7 +60,24 @@ export type PoolRecipe = {
   isActive: boolean;
   /** 휴지통에 있는가 (v3 B3-21). 식단 칸의 "휴지통" 표시에 쓴다. 없으면 false로 본다. */
   inTrash?: boolean;
+  /**
+   * 두 끼 레시피인가 (v3 B3-25). 풀의 kcal·proteinG는 이미 한 끼 몫(perMealValue)이다. 없으면 false로 본다.
+   * 생성은 두 끼 레시피를 보통 레시피처럼 처음 끼니로만 넣는다 (남은 끼니 칸은 사용자가 고른다, B3-26).
+   */
+  twoMeals?: boolean;
 };
+
+/**
+ * 두 끼 레시피의 한 끼 몫 (v3 B3-25, 팀 기본값 3번). 레시피에 저장한 값(폼에 넣은 값)은 두 끼 몫이고, 하루 합계·판정·목록에는 반을 쓴다.
+ * 자릿수: 정수 g·kcal로, 반의 .5는 올린다 (1,401 kcal → 701, 단백질 51 g → 26). 값이 없으면(null) null. 두 끼가 아니면 그대로.
+ */
+export function perMealValue<T extends number | null>(
+  value: T,
+  twoMeals: boolean,
+): T {
+  if (value === null || !twoMeals) return value;
+  return Math.round(value / 2) as T;
+}
 
 /**
  * 가벼운 저녁 메뉴 (SPEC 3장 규칙 6과 "규칙 해석"). 일요일 저녁에 먼저 고른다.

@@ -1327,6 +1327,22 @@ export async function runMixingChecks(
       is200("not_found"),
     );
     await attack(
+      "PUT 레시피 두 끼 켜기 (X 레시피, twoMeals, B3-25)",
+      "PUT",
+      `/api/recipes/${xNewRecipe}`,
+      {
+        twoMeals: true,
+        name: "QA엑스레시피",
+        mainProtein: "chicken",
+        kcal: 1400,
+        proteinG: 120,
+        ingredients: [
+          { kind: "existing", ingredientId: xChicken, amount: 400 },
+        ],
+      },
+      is200("not_found"),
+    );
+    await attack(
       "PUT 비활성화 (X 레시피)",
       "PUT",
       `/api/recipes/${xNewRecipe}/active`,

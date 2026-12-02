@@ -12,6 +12,7 @@ import {
 import type { MealTargetRanges } from "./meal-target-range.ts";
 import {
   type MainProtein,
+  perMealValue,
   type RecipeMeal,
   SLOTS,
   type Slot,
@@ -46,6 +47,21 @@ export type RecipeListItem = {
    */
   carbFatEstimated: boolean;
   isActive: boolean;
+  /**
+   * 두 끼 레시피 (v3 B3-25). 켜져 있으면 위 kcal·proteinG·carbG·fatG는 폼에 넣은 두 끼 몫이고, 화면에 보일 한 끼 몫은 perMeal이다.
+   * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  twoMeals?: boolean;
+  /**
+   * 한 끼 몫 영양 (B3-25 2번): 두 끼 레시피면 반(domain/recipe.ts perMealValue, .5는 올림), 아니면 위 값 그대로.
+   * 목록·레시피 보기·식단 칸은 이 값을 보인다. 서버는 늘 보낸다. 타입만 선택 항목이다.
+   */
+  perMeal?: {
+    kcal: number;
+    proteinG: number;
+    carbG: number | null;
+    fatG: number | null;
+  };
 };
 
 /** 슬롯 묶음 하나. 묶음 제목 줄의 `활성 7 / 전체 8`이 activeCount, totalCount다. */
@@ -140,7 +156,7 @@ export type RecipeEditView = {
 };
 
 /** DB에서 읽은 레시피 한 줄. 끼니는 쓰일 끼니(meal) 하나로 온다. */
-export type RecipeRow = Omit<RecipeListItem, "meals" | "slot"> & {
+export type RecipeRow = Omit<RecipeListItem, "meals" | "slot" | "perMeal"> & {
   meal: RecipeMeal;
 };
 
@@ -148,10 +164,27 @@ export type RecipeRow = Omit<RecipeListItem, "meals" | "slot"> & {
 export function toRecipeListItem<Row extends RecipeRow>(
   row: Row,
   legacySlot?: Slot,
-): Omit<Row, "meal"> & { meals: Slot[]; slot: Slot } {
+): Omit<Row, "meal"> & {
+  meals: Slot[];
+  slot: Slot;
+  twoMeals: boolean;
+  perMeal: NonNullable<RecipeListItem["perMeal"]>;
+} {
   const { meal, ...rest } = row;
   const meals = slotsOfMeal(meal);
-  return { ...rest, meals, slot: legacySlot ?? meals[0] };
+  const twoMeals = row.twoMeals ?? false;
+  return {
+    ...rest,
+    meals,
+    slot: legacySlot ?? meals[0],
+    twoMeals,
+    perMeal: {
+      kcal: perMealValue(row.kcal, twoMeals),
+      proteinG: perMealValue(row.proteinG, twoMeals),
+      carbG: perMealValue(row.carbG, twoMeals),
+      fatG: perMealValue(row.fatG, twoMeals),
+    },
+  };
 }
 
 /** 이름이 같을 때의 순서: 점심만 → 저녁만 → 점심·저녁 (design-v3 37.3). 간식 묶음에는 간식뿐이다. */
@@ -184,7 +217,12 @@ export function buildRecipeListView(
   input: readonly (RecipeRow | RecipeListItem)[],
 ): RecipeListView {
   const rows: RecipeRow[] = input.map((row) => {
-    const { slot: _slot, meals: _meals, ...rest } = row as RecipeListItem;
+    const {
+      slot: _slot,
+      meals: _meals,
+      perMeal: _perMeal,
+      ...rest
+    } = row as RecipeListItem;
     return { ...(rest as Omit<RecipeRow, "meal">), meal: mealOfRow(row) };
   });
   const sorted = [...rows].sort(
