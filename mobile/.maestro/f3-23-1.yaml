@@ -56,10 +56,15 @@ name: F3-23 레시피 보기
 - tapOn:
     point: 8%, 45%
 # 지난 주: 레시피 칸 "…"는 레시피 보기 하나, 외식 칸에는 "…"가 없다
-- tapOn: "이전 주"
-- extendedWaitUntil:
-    visible: "지난주, 확정됨.*"
-    timeout: 20000
+- waitForAnimationToEnd
+# 메뉴를 닫은 바로 뒤의 누름이 먹히지 않을 때가 있어 한 번 더 누른다
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "이전 주"
+      - extendedWaitUntil:
+          visible: "지난주, 확정됨.*"
+          timeout: 10000
 - tapOn: "월 23( \\S+)?, 11월 23일 월요일.*"
 - assertNotVisible: "저녁 레시피 보기"
 - tapOn: "점심 레시피 보기"
