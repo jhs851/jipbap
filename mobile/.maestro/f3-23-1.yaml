@@ -45,6 +45,10 @@ name: F3-23 레시피 보기
     visible: "이번 주, 확정됨.*"
     timeout: 20000
 - tapOn: "수 2( \\S+)?, 12월 2일 수요일.*"
+- scrollUntilVisible:
+    element: "저녁 바꾸기"
+    direction: DOWN
+    centerElement: true
 - tapOn: "저녁 바꾸기"
 - assertVisible: "외식 해제"
 - assertNotVisible: "레시피 보기"
