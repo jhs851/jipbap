@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { ingredientsChanged } from "../../../domain/disliked-check.ts";
 import type { RecipeFormInput } from "../../../domain/recipe-input.ts";
-import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import type {
+  RecipeFormIngredient,
+  RecipeListView,
+} from "../../../domain/recipe-pool-view.ts";
 import { useAiState } from "../ai/use-ai-state";
 import { RECIPE_CHANGED_WHILE_EDITING } from "../assistant/assistant-messages";
 import { SAVE_FAILED } from "../plan/plan-messages";
@@ -65,7 +68,7 @@ import {
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { useNutritionCalc } from "./use-nutrition-calc";
-import { RECIPE_LIST_QUERY_KEY } from "./use-recipe-list";
+import { RECIPE_LIST_QUERY_KEY, withoutRecipe } from "./use-recipe-list";
 import { useTargetRangeWarnings } from "./use-target-range-warnings";
 
 const NOT_FOUND =
@@ -417,6 +420,10 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     writing.current = false;
     setDeleteBusy(null);
     if (outcome.kind === "success") {
+      // 돌아갈 목록에서 바로 뺀다. 다시 읽기만 믿으면 그 응답이 늦거나 실패할 때 지운 레시피가 남아 보인다
+      queryClient.setQueryData<RecipeListView>(RECIPE_LIST_QUERY_KEY, (view) =>
+        view === undefined ? view : withoutRecipe(view, Number(id)),
+      );
       refreshAfterSave();
       haptic.success();
       setLeaving(true);

@@ -7,6 +7,7 @@ import type {
 } from "../../../domain/recipe-trash.ts";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic } from "../theme/tokens";
+import { recipeQueryKey } from "./recipe-requests";
 import {
   purgeRecipe,
   RECIPE_TRASH_QUERY_KEY,
@@ -26,7 +27,7 @@ export type TrashNotice = { kind: "done" | "failure"; text: string };
 
 /**
  * 휴지통의 되살리기·완전히 삭제 (design-v3 36.6). 한 번에 하나만 처리하고, 결과는 화면 맨 위 알림 줄 하나로 보인다.
- * 성공하면 그 칸을 캐시에서 바로 빼고(칸이 사라짐) 목록·휴지통·식단을 다시 읽게 한다.
+ * 성공하면 그 칸을 캐시에서 바로 빼고(칸이 사라짐) 목록·휴지통·식단·그 레시피 보기를 다시 읽게 한다.
  */
 export function useTrashActions() {
   const queryClient = useQueryClient();
@@ -47,6 +48,8 @@ export function useTrashActions() {
     queryClient.invalidateQueries({ queryKey: RECIPE_LIST_QUERY_KEY });
     // 식단 칸의 휴지통 알약 (36.5)
     queryClient.invalidateQueries({ queryKey: ["week-plan"] });
+    // 레시피 보기 머리의 휴지통 알약 (42.2). 식단에서 열어 둔 보기가 되살린 뒤에도 휴지통으로 남아 보이지 않게
+    queryClient.invalidateQueries({ queryKey: recipeQueryKey(String(id)) });
   }
 
   function fail(text: string) {

@@ -1,4 +1,4 @@
-# F3-14 1·4·5·6번 (design-v3 36장): 수정 폼 맨 아래 삭제 → 확인 창(조합 수) → 목록에서 빠지고 휴지통 칸. 휴지통에서 되살리기.
+# F3-14 1·4·5·6번 (design-v3 36장): 수정 폼 맨 아래 삭제 → 확인 창(조합 수) → 목록에서 빠지고(바로 앞 칸 옆에 없음) 휴지통 칸. 휴지통에서 되살리기.
 # 이번 주에 들어간 제육볶음을 삭제하면 휴지통 칸에 자물쇠 줄(완전히 삭제 못 함)이 있고, 식단 월요일 점심 칸에 "휴지통" 알약.
 # 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-08.ts` (이번 주 확정, 월요일 점심 제육볶음)
 appId: com.jhs851.jipbap
@@ -33,9 +33,19 @@ name: F3-14 레시피 삭제와 휴지통
     env:
       TITLE: "레시피를 삭제할까요?"
       BUTTON: "삭제"
+# 돌아온 목록에 지운 레시피가 없다 (심바 실기기 빌드 5). 가나다순 바로 앞 칸을 가운데에 두면 있을 때 그 아래에 보인다
 - scrollUntilVisible:
-    element: "휴지통, 1개"
-    direction: DOWN
+    element: '새우 \+ 두부 \+ 밥, .*'
+    direction: UP
+    centerElement: true
+- assertNotVisible: '새우 볶음 \+ 밥, .*'
+- takeScreenshot: f3-14-1-list-after-delete
+# 위로 올린 뒤에는 scrollUntilVisible(100%)이 다 보이는 휴지통 칸도 못 찾고 멈춘다 (2026-12-03). 공통 단계로 내린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "휴지통, 1개"
+      DIR: "DOWN"
 - assertNotVisible: '새우 볶음 \+ 밥, .*'
 - tapOn: "휴지통, 1개"
 - extendedWaitUntil:

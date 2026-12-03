@@ -126,6 +126,26 @@ describe("F3-14 레시피 삭제와 휴지통", () => {
     expect(server.calls).toContain("PUT /api/recipes/11/hidden");
   });
 
+  it("1번: 삭제 뒤 목록 다시 읽기가 실패해도(느린 망·끊김) 돌아온 목록에 지운 레시피가 없고 개수도 줄어 있다 (심바 실기기 빌드 5)", async () => {
+    useServer();
+    answerAlert("삭제");
+    await openEdit(11);
+    // 목록은 이미 읽어 둔 상태. 삭제 뒤 다시 읽기만 실패한다
+    server.failRecipes = true;
+    await fireEvent.press(
+      screen.getByRole("button", { name: "소고기 안심 + 밥 삭제" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "휴지통, 1개" }),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText(/^새로 불러오지 못했습니다\./),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("소고기 안심 + 밥")).toBeNull();
+    expect(screen.getByText("활성 1 / 전체 2")).toBeOnTheScreen();
+    expect(server.calls).toContain("PUT /api/recipes/11/hidden");
+  });
+
   it("1번: 확인 창에서 취소하면 그대로다", async () => {
     useServer();
     const alert = answerAlert("취소");
