@@ -1,0 +1,39 @@
+# 캡처 묶음: 레시피 수정 폼의 두 끼 분량 줄 (design-v3 38.1, 심바 실기기 빌드 5 스위치 세로 정렬).
+# 나란한 줄은 스위치가 칸 가운데, 배율 1.5 이상은 라벨 아래 스위치 (v2 1.5). 꺼짐·켜짐(알림 줄) 두 장. 단언 없이 찍는다.
+# 시작 상태: e2e/app-prepare/f2-08.ts
+appId: com.jhs851.jipbap
+name: 캡처 두 끼 분량 줄
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 30000
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .* / 전체 .*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: '닭가슴살 스테이크 \+ 밥, .*'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: '닭가슴살 스테이크 \+ 밥, .*'
+- scrollUntilVisible:
+    element: "두 끼 분량"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: two-meals-off
+- tapOn: "두 끼 분량"
+- scrollUntilVisible:
+    element: "두 끼 분량"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: two-meals-on

@@ -1,5 +1,12 @@
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import { font, size, space } from "../theme/tokens";
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 import { NoticeLine } from "../ui/notice-line";
@@ -32,6 +39,8 @@ export function RecipeTwoMealsGroup({
   onChange,
 }: RecipeTwoMealsGroupProps) {
   const colors = useColors();
+  // 배율 1.5 이상이면 라벨 아래에 스위치 (v2 1.5 쌓기 규칙, 설정의 평가 요청 스위치와 같다)
+  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   const changed = saved !== null && saved !== value;
   return (
     <FormGroup footer={value ? FOOTER_ON : FOOTER_OFF}>
@@ -39,7 +48,7 @@ export function RecipeTwoMealsGroup({
         accessible={false}
         disabled={disabled}
         onPress={() => onChange(!value)}
-        style={styles.row}
+        style={[styles.row, stacked && styles.rowStacked]}
       >
         <Text style={[styles.label, { color: colors.ink }]}>두 끼 분량</Text>
         <Switch
@@ -48,6 +57,9 @@ export function RecipeTwoMealsGroup({
           disabled={disabled}
           onValueChange={onChange}
           trackColor={{ true: colors.accent }}
+          // RN의 iOS Switch는 기본 스타일의 alignSelf: "flex-start"로 줄의 가운데 정렬을 무시하고 위에 붙는다 (심바 실기기 빌드 5).
+          // 나란한 줄에서는 가운데로 되돌린다. 쌓인 줄은 라벨 아래 왼쪽이라 기본 그대로 (rating-reminder-rows와 같다)
+          style={stacked ? undefined : styles.switchCentered}
         />
       </Pressable>
       {changed ? (
@@ -67,6 +79,12 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
   },
+  rowStacked: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    paddingVertical: space.xs,
+  },
   label: { ...font.body, flex: 1 },
+  switchCentered: { alignSelf: "center" },
   notice: { paddingHorizontal: space.md, paddingVertical: space.xs },
 });
