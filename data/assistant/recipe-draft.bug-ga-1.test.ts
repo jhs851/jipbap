@@ -211,6 +211,10 @@ describe("BUG-GA-1: 지시문에 고정한 문장", () => {
     expect(RECIPE_DRAFT_SYSTEM).toContain(
       "단위만 바꾸고 숫자를 고치지 않는다(식초 2큰술 → 30 ml, 참기름 1작은술 → 5 ml)",
     );
+    expect(RECIPE_DRAFT_SYSTEM).toContain("메뉴 이름에 든 재료는 넣는다");
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "그 밖에 적히지 않은 재료(단백질 파우더 등)는 더하지 않는다",
+    );
     expect(RECIPE_DRAFT_SYSTEM).toContain(
       "이름은 원문이 말한 메뉴 이름을 그대로 쓴다",
     );

@@ -86,7 +86,7 @@ export const RecipeDraftModelOutput = z
           .strict(),
       )
       .describe(
-        "재료 줄. 원문에 재료가 적혀 있으면 적힌 재료를 모두, 그것만(현미밥은 서버가 넣는다). 메뉴 이름만이면 1인분 재료를 고른다",
+        "재료 줄. 원문에 재료가 적혀 있으면 적힌 재료를 모두, 그것만(메뉴 이름에 든 재료는 넣고, 단백질 파우더 등 그 밖은 더하지 않음. 현미밥은 서버가 넣는다). 메뉴 이름만이면 1인분 재료를 고른다",
       ),
     excludedIngredients: z
       .array(z.string())
