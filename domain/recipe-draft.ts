@@ -35,7 +35,11 @@ export const RecipeDraftModelOutput = z
     slot: z
       .enum(SLOTS)
       .describe("lunch·dinner는 식사, snack은 간식(셰이크·요거트 등)"),
-    name: z.string().describe("메뉴 이름. 점심·저녁이면 '… + 밥' 꼴"),
+    name: z
+      .string()
+      .describe(
+        "원문이 말한 메뉴 이름 그대로(더 구체적인 메뉴로 바꾸지 않음). 점심·저녁이면 '… + 밥' 꼴",
+      ),
     mainProtein: z
       .enum(MAIN_PROTEINS)
       .nullable()
@@ -46,40 +50,44 @@ export const RecipeDraftModelOutput = z
       .describe(
         "원문이 몇 인분인지. 메뉴 이름만 받았으면 1, 원문에 없으면 null",
       ),
-    ingredients: z.array(
-      z
-        .object({
-          name: z
-            .string()
-            .describe("재료 이름. 기존 재료 목록에 있으면 그 이름 그대로"),
-          amount: z
-            .number()
-            .nullable()
-            .describe(
-              "원문(인분 그대로)의 분량. 그 재료의 단위로. 분량을 정하지 않는 양념은 null",
-            ),
-          unit: z
-            .enum(INGREDIENT_UNITS)
-            .nullable()
-            .describe(
-              "분량의 단위. 새 재료의 액체는 ml(1큰술 15 ml, 1작은술 5 ml, 1컵 200 ml), 가루·장은 g. 양념처럼 분량이 없으면 null",
-            ),
-          category: z.enum(INGREDIENT_CATEGORIES),
-          coupangQuery: z.string().describe("쿠팡에서 찾을 검색어"),
-          nutrition: z
-            .object({
-              kcal: z.number(),
-              proteinG: z.number(),
-              carbG: z.number(),
-              fatG: z.number(),
-            })
-            .nullable()
-            .describe(
-              "기존 재료 목록에 없는 새 재료만: g 단위면 100 g당, ml면 100 ml당, 그 밖은 1단위당 추정 영양. 기존 재료면 null",
-            ),
-        })
-        .strict(),
-    ),
+    ingredients: z
+      .array(
+        z
+          .object({
+            name: z
+              .string()
+              .describe("재료 이름. 기존 재료 목록에 있으면 그 이름 그대로"),
+            amount: z
+              .number()
+              .nullable()
+              .describe(
+                "원문(인분 그대로)의 분량. 그 재료의 단위로. 원문에 분량이 적혀 있으면 단위만 바꾸고 숫자는 그대로(식초 2큰술 → 30 ml). 분량을 정하지 않는 양념은 null",
+              ),
+            unit: z
+              .enum(INGREDIENT_UNITS)
+              .nullable()
+              .describe(
+                "분량의 단위. 새 재료의 액체는 ml(1큰술 15 ml, 1작은술 5 ml, 1컵 200 ml), 가루·장은 g. 양념처럼 분량이 없으면 null",
+              ),
+            category: z.enum(INGREDIENT_CATEGORIES),
+            coupangQuery: z.string().describe("쿠팡에서 찾을 검색어"),
+            nutrition: z
+              .object({
+                kcal: z.number(),
+                proteinG: z.number(),
+                carbG: z.number(),
+                fatG: z.number(),
+              })
+              .nullable()
+              .describe(
+                "기존 재료 목록에 없는 새 재료만: g 단위면 100 g당, ml면 100 ml당, 그 밖은 1단위당 추정 영양. 기존 재료면 null",
+              ),
+          })
+          .strict(),
+      )
+      .describe(
+        "재료 줄. 원문에 재료가 적혀 있으면 적힌 재료를 모두, 그것만(현미밥은 서버가 넣는다). 메뉴 이름만이면 1인분 재료를 고른다",
+      ),
     excludedIngredients: z
       .array(z.string())
       .describe("싫어하는 재료라서 뺀 재료 이름 (없으면 빈 배열)"),

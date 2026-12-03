@@ -448,7 +448,7 @@ const RecipeInput = z
     source: z
       .enum(["menu", "pasted_text"])
       .describe(
-        "menu: 메뉴 이름으로 추가해 달라는 말, pasted_text: 문장 자체가 붙여 넣은 레시피 글",
+        "menu: 메뉴 이름만 말하고 추가해 달라는 말. pasted_text: 문장에 재료나 분량이 하나라도 적혀 있음(짧은 문장이어도, 붙여 넣은 레시피 글도)",
       ),
     menu: z
       .string()
@@ -471,6 +471,18 @@ function recipeTool(): Anthropic.Tool {
       .schema as Anthropic.Tool.InputSchema,
     strict: true,
   };
+}
+
+/** 숫자 + 분량 단위 (1/2큰술, 200ml, 1.5컵, 반 큰술 등). */
+const AMOUNT =
+  /(?:\d+(?:[./]\d+)?|반)\s*(?:큰술|작은술|숟가락|스푼|컵|ml|mL|ML|l|L|g|kg|개|모|쪽|줌|꼬집|스쿱|T|t)(?![A-Za-z])/;
+
+/**
+ * 문장에 재료 분량이 적혀 있는지 (BUG-GA-1). AI가 source menu를 골라도 분량이 있으면 문장 전체를 자료로 넘긴다:
+ * 메뉴 이름만 넘기면 초안 AI가 적힌 재료를 못 보고 재료를 새로 고른다(2026-12-03 실제 호출, 참기름·된장 빠짐).
+ */
+export function listsIngredientAmounts(text: string): boolean {
+  return AMOUNT.test(text);
 }
 
 const LINK = /https?:\/\/[^\s<>"']+/gi;
@@ -537,7 +549,9 @@ async function runToolLoop(
       if (parsed.success) {
         const menu = parsed.data.menu?.trim() ?? "";
         const source: RecipeDraftSource =
-          parsed.data.source === "pasted_text" || menu === ""
+          parsed.data.source === "pasted_text" ||
+          menu === "" ||
+          listsIngredientAmounts(input.text)
             ? { kind: "text", text: input.text }
             : { kind: "menu", text: menu };
         const skippedOthers =
