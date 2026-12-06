@@ -21,8 +21,8 @@ import type {
   SaveBodyProfileResult,
   SaveWeightRecordResult,
 } from "./body-profile-input.ts";
-import { daysBetween, isDateString } from "./date.ts";
 import type { DailyStandardWarning } from "./daily-standard.ts";
+import { daysBetween, isDateString } from "./date.ts";
 
 /**
  * 앱이 대화의 몸 정보 줄(몸 정보 저장, 몸무게 기록, 하루 기준 바꾸기)과 ② 필요 응답을 그릴 줄 안다는 표시 (요청 본문 features).

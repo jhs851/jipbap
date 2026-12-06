@@ -467,7 +467,9 @@ function toolsFor(features: readonly string[]): readonly AssistantTool[] {
 }
 
 /** 그 요청에서 AI가 부를 수 있는 도구 전부 (몸 정보 도구는 BODY_INFO_FEATURE를 알린 요청에만). */
-function callableToolsFor(features: readonly string[]): readonly AssistantTool[] {
+function callableToolsFor(
+  features: readonly string[],
+): readonly AssistantTool[] {
   return features.includes(BODY_INFO_FEATURE)
     ? [...toolsFor(features), ...BODY_TOOLS]
     : toolsFor(features);

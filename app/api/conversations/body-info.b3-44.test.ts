@@ -144,7 +144,9 @@ function saveProfile(spoken: Record<string, unknown>): Call {
 }
 
 /** n번째 AI 호출이 받은 마지막 도구 결과들 (앞 호출에서 부른 도구의 결과). */
-function toolResultsIn(index: number): { tool_use_id: string; content: string }[] {
+function toolResultsIn(
+  index: number,
+): { tool_use_id: string; content: string }[] {
   const request = sent[index];
   if (request === undefined) throw new Error(`AI 호출 ${index}이 없다`);
   const last = request.messages.at(-1);
@@ -446,11 +448,10 @@ describe("B3-44 1번: 처음 말 → 모자란 칸 되묻기 → 몸 정보 저�
     await insertWeightRows(test.db, test.userId, [
       { date: TODAY, weightKg: 75, source: "manual" },
     ]);
-    replies(
-      [saveProfile({ weightKg: 76.2, goalKind: "maintain" })],
-      [],
+    replies([saveProfile({ weightKg: 76.2, goalKind: "maintain" })], []);
+    const { lines } = proposalOf(
+      await first("지금 76.2킬로인데 유지로 바꿔 줘"),
     );
-    const { lines } = proposalOf(await first("지금 76.2킬로인데 유지로 바꿔 줘"));
     const [saveLine] = lines as [Line];
     expect(saveLine.preview.action.input).toMatchObject({
       birthYear: 1991,
@@ -657,7 +658,9 @@ describe("B3-44 3번: '기준 다시 계산해 줘' → B3-43과 같은 숫자. 
       [],
     );
     const started = await first("기준 다시 계산해 줘");
-    expect(started.body.clarification).toEqual({ question: "지금 몸무게는요?" });
+    expect(started.body.clarification).toEqual({
+      question: "지금 몸무게는요?",
+    });
     expect(JSON.parse(toolResultsIn(1)[0]?.content ?? "{}")).toEqual({
       ok: false,
       reason: "stale_weight",
@@ -796,12 +799,7 @@ describe("B3-44 4번 (325행): ① 있음·② 없음 → ② 필요, AI가 받�
   it("대화 중: ② 필요는 턴으로 세지 않고(conversation.turn 그대로), ② 뒤 같은 대화로 같은 말을 보내면 이어진다", async () => {
     await agreeStorage();
     await insertBodyInfo(test.db, test.userId);
-    replies(
-      [ask("무엇을 도와드릴까요?")],
-      [recalc],
-      [recalc],
-      [],
-    );
+    replies([ask("무엇을 도와드릴까요?")], [recalc], [recalc], []);
     const started = await first("몸 정보로 뭐 좀 해 줘");
     const { id } = started.body.conversation as { id: number };
     const refused = await say(id, "기준 다시 계산해 줘");
@@ -825,9 +823,9 @@ describe("B3-44 4번 (325행): ① 있음·② 없음 → ② 필요, AI가 받�
         routeParams({ conversationId: String(id) }),
       )
     ).json();
-    expect(view.turns.map((turn: { userText: string }) => turn.userText)).toEqual(
-      ["몸 정보로 뭐 좀 해 줘", "기준 다시 계산해 줘"],
-    );
+    expect(
+      view.turns.map((turn: { userText: string }) => turn.userText),
+    ).toEqual(["몸 정보로 뭐 좀 해 줘", "기준 다시 계산해 줘"]);
   });
 
   it("AI를 끄거나 AI 동의를 거두면 ② 줄이 남아 있어도 ② 필요다", async () => {
@@ -924,9 +922,11 @@ describe("B3-44 5번 (323·331행): 건강 앱 출처 값과 그 값으로 계�
       { date: TODAY, weightKg: 75, source: "manual" },
     ]);
     replies([recalc], [answer("하루 2,140 kcal로 바꿀게요")]);
-    const { lines, notes, answer: shown } = proposalOf(
-      await first("기준 다시 계산해 줘"),
-    );
+    const {
+      lines,
+      notes,
+      answer: shown,
+    } = proposalOf(await first("기준 다시 계산해 줘"));
     expect(lines[0]?.preview.action).toEqual({
       type: "apply_daily_standard",
       kcal: 2140,
@@ -1054,9 +1054,11 @@ describe("B3-44 7번: AI 답에 서버 값과 다른 숫자가 있으면 B2-30 �
       { date: TODAY, weightKg: 75, source: "manual" },
     ]);
     replies([recalc], [answer("하루 2,200 kcal로 바꿀게요")]);
-    const { lines, notes, answer: shown } = proposalOf(
-      await first("기준 다시 계산해 줘"),
-    );
+    const {
+      lines,
+      notes,
+      answer: shown,
+    } = proposalOf(await first("기준 다시 계산해 줘"));
     expect(lines[0]?.preview.action).toMatchObject({ kcal: 2140 });
     expect(shown).toBeNull();
     expect(notes.map((note) => note.reason)).toEqual(["answer_unverified"]);
@@ -1079,12 +1081,9 @@ describe("B3-44 8번: AI 꺼짐·AI 동의 전이면 지금처럼 403이고 AI�
       body: { ok: false, reason: "ai_consent_required" },
     });
     await test.enableAi();
-    const { authUsers } = await import("../../../db/schema.ts");
-    const { eq } = await import("drizzle-orm");
-    await test.db
-      .update(authUsers)
-      .set({ aiEnabled: false })
-      .where(eq(authUsers.id, test.userId));
+    await test.db.execute(
+      `update "user" set ai_enabled = false where id = '${test.userId}'`,
+    );
     const off = await first("오늘 72.4킬로");
     expect(off).toEqual({
       status: 403,
@@ -1109,7 +1108,9 @@ describe("B3-44 9번·api-v3 8.7: 몸 정보 도구는 body_info를 알린 요�
     await first("안녕", FEATURES);
     const names = sent.map((request) => request.tools.map((tool) => tool.name));
     const [none, conversation, body] = names as [string[], string[], string[]];
-    expect(none.some((name) => name.includes("body") || name.includes("weight"))).toBe(false);
+    expect(
+      none.some((name) => name.includes("body") || name.includes("weight")),
+    ).toBe(false);
     expect(conversation.at(-1)).toBe("ask_clarification");
     expect(body.slice(0, conversation.length)).toEqual(conversation);
     expect(body.slice(conversation.length)).toEqual([
@@ -1189,8 +1190,9 @@ describe("B3-44 가짜 AI 대본 (e2e/ai-scripts/b3-44.json, F3-31 Maestro용, �
   async function script(): Promise<ScriptEntry[]> {
     const { readFile } = await import("node:fs/promises");
     const path = new URL("../../../e2e/ai-scripts/b3-44.json", import.meta.url);
-    return (JSON.parse(await readFile(path, "utf8")) as { proposals: ScriptEntry[] })
-      .proposals;
+    return (
+      JSON.parse(await readFile(path, "utf8")) as { proposals: ScriptEntry[] }
+    ).proposals;
   }
 
   function play(entry: ScriptEntry) {

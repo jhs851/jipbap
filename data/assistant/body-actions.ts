@@ -108,9 +108,7 @@ async function weightRowOf(tx: Database, userId: UserId, date: string) {
       source: weightRecords.source,
     })
     .from(weightRecords)
-    .where(
-      and(eq(weightRecords.userId, userId), eq(weightRecords.date, date)),
-    );
+    .where(and(eq(weightRecords.userId, userId), eq(weightRecords.date, date)));
   return row;
 }
 
@@ -119,7 +117,10 @@ async function weightRowOf(tx: Database, userId: UserId, date: string) {
  * 말하지 않았으면 저장된 키와 그 출처 그대로. 지금 몸무게는 채우지 않는다.
  */
 export function mergeBodyProfile(
-  changes: Extract<BodyActionRequest, { type: "update_body_profile" }>["changes"],
+  changes: Extract<
+    BodyActionRequest,
+    { type: "update_body_profile" }
+  >["changes"],
   existing: ProfileRow | undefined,
   today: string,
 ): BodyProfileSaveBody {
@@ -218,7 +219,10 @@ export async function resolveBodyRequest(
             },
           };
         }
-        return { ok: false, outcome: { ok: false, reason: recommendation.reason } };
+        return {
+          ok: false,
+          outcome: { ok: false, reason: recommendation.reason },
+        };
       }
       const { view } = recommendation;
       if (view.staleWeight !== null) {

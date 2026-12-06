@@ -27,7 +27,9 @@
         [
           {
             "name": "ask_clarification",
-            "input": { "question": "평소 활동량과 근력 운동을 하시는지 알려 주세요." }
+            "input": {
+              "question": "평소 활동량과 근력 운동을 하시는지 알려 주세요."
+            }
           }
         ]
       ]
@@ -65,7 +67,11 @@
         [
           {
             "name": "propose_record_weight",
-            "input": { "date": "2026-12-07", "weightKg": 72.4, "skeletalMuscleKg": null }
+            "input": {
+              "date": "2026-12-07",
+              "weightKg": 72.4,
+              "skeletalMuscleKg": null
+            }
           }
         ],
         []

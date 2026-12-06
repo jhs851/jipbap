@@ -11,9 +11,9 @@ describe("B3-44 goalWeeksOf", () => {
   });
 
   it("개월은 365.25/12/7 주로 반올림 (1→4, 3→13, 6→26, 12→52)", () => {
-    expect([1, 3, 6, 12].map((months) => goalWeeksOf({ ...none, months }, TODAY))).toEqual([
-      4, 13, 26, 52,
-    ]);
+    expect(
+      [1, 3, 6, 12].map((months) => goalWeeksOf({ ...none, months }, TODAY)),
+    ).toEqual([4, 13, 26, 52]);
   });
 
   it("날짜까지는 오늘부터 날 수/7 반올림 (2027-03-31 → 114일 → 16주)", () => {
@@ -29,7 +29,11 @@ describe("B3-44 goalWeeksOf", () => {
   });
 
   it("여러 개면 주 → 개월 → 날짜 순으로 처음 것", () => {
-    expect(goalWeeksOf({ weeks: 10, months: 3, until: "2027-03-31" }, TODAY)).toBe(10);
-    expect(goalWeeksOf({ weeks: null, months: 3, until: "2027-03-31" }, TODAY)).toBe(13);
+    expect(
+      goalWeeksOf({ weeks: 10, months: 3, until: "2027-03-31" }, TODAY),
+    ).toBe(10);
+    expect(
+      goalWeeksOf({ weeks: null, months: 3, until: "2027-03-31" }, TODAY),
+    ).toBe(13);
   });
 });
