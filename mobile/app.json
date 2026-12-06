@@ -36,6 +36,14 @@
           "enableRemoteNotifications": false
         }
       ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "건강 앱의 몸무게·체지방률·키를 읽어 하루 칼로리와 단백질 목표를 정하는 데 씁니다.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
       "./plugins/with-widget-recipe-icons",
       [
         "expo-widgets",
