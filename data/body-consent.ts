@@ -25,13 +25,14 @@ import {
 } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
 import {
-  acceptedBodyConsentVersions,
   type BodyConsentKind,
+  type BodyConsentVersions,
   type BodyConsentView,
   bodyConsentStatusOf,
-  currentBodyConsentVersion,
+  bodyConsentVersionsOf,
   isAcceptedBodyConsentVersion,
 } from "../domain/body-consent.ts";
+import { isE2eAiAllowed } from "./ai/e2e-ai-script.ts";
 import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { userLockKeyOf } from "./week-store.ts";
 
@@ -49,6 +50,19 @@ export async function lockBodyWrites(
   await tx.execute(
     sql`select pg_advisory_xact_lock(${BODY_WRITE_LOCK}::int4, ${userLockKeyOf(userId)}::int4)`,
   );
+}
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * 그 종류의 받는 버전과 지금 버전. E2E 서버(가짜 AI 대본과 같은 막음: Vercel 아님 + 오늘 고정 + E2E용 로컬 DB)에서만
+ * 시험 버전(BODY_CONSENT_E2E_VERSION)을 더 받는다. 운영·개발 서버는 domain/body-consent-versions.ts의 목록 그대로다(B3-47 전에는 비어 있음).
+ */
+export function bodyConsentVersions(
+  kind: BodyConsentKind,
+  env: Env = process.env,
+): BodyConsentVersions {
+  return bodyConsentVersionsOf(kind, { e2e: isE2eAiAllowed(env) });
 }
 
 /** 그 종류의 거두지 않은 동의 줄의 버전들. */
@@ -79,7 +93,7 @@ export async function hasValidBodyConsent(
   kind: BodyConsentKind,
   db: Database = getDb(),
 ): Promise<boolean> {
-  const accepted = acceptedBodyConsentVersions(kind);
+  const { accepted } = bodyConsentVersions(kind);
   if (accepted.length === 0) return false;
   const [found] = await db
     .select({ id: consentRecords.id })
@@ -101,13 +115,16 @@ export async function getBodyConsentView(
   userId: UserId,
   db: Database = getDb(),
 ): Promise<BodyConsentView> {
-  const state = async (kind: BodyConsentKind) => ({
-    status: bodyConsentStatusOf(
-      kind,
-      await unwithdrawnVersions(db, userId, kind),
-    ),
-    version: currentBodyConsentVersion(kind),
-  });
+  const state = async (kind: BodyConsentKind) => {
+    const versions = bodyConsentVersions(kind);
+    return {
+      status: bodyConsentStatusOf(
+        versions,
+        await unwithdrawnVersions(db, userId, kind),
+      ),
+      version: versions.current,
+    };
+  };
   return { storage: await state("body_storage"), ai: await state("body_ai") };
 }
 
@@ -172,7 +189,9 @@ export async function agreeToBodyStorageConsent(
   db: Database = getDb(),
   now: Date = new Date(),
 ): Promise<AgreeToBodyStorageConsentResult> {
-  if (!isAcceptedBodyConsentVersion("body_storage", version)) {
+  if (
+    !isAcceptedBodyConsentVersion(bodyConsentVersions("body_storage"), version)
+  ) {
     return { ok: false, reason: "invalid_input" };
   }
   await db.transaction(async (tx) => {
@@ -252,7 +271,9 @@ export async function agreeToBodyAiConsent(
     if (!(await hasCurrentAiConsent(userId, tx))) {
       return { ok: false, reason: "ai_consent_required" };
     }
-    if (!isAcceptedBodyConsentVersion("body_ai", version)) {
+    if (
+      !isAcceptedBodyConsentVersion(bodyConsentVersions("body_ai"), version)
+    ) {
       return { ok: false, reason: "invalid_input" };
     }
     await recordAgreement(tx, userId, "body_ai", version, now);

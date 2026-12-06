@@ -43,6 +43,7 @@ const versions = vi.hoisted(() => ({
 vi.mock("../domain/body-consent-versions.ts", () => ({
   BODY_STORAGE_CONSENT_VERSIONS: versions.storage,
   BODY_AI_CONSENT_VERSIONS: versions.ai,
+  BODY_CONSENT_E2E_VERSION: "e2e-test",
   get BODY_STORAGE_CONSENT_VERSION() {
     return versions.currentStorage;
   },
@@ -54,6 +55,7 @@ vi.mock("../domain/body-consent-versions.ts", () => ({
 const {
   agreeToBodyAiConsent,
   agreeToBodyStorageConsent,
+  bodyConsentVersions,
   canSendBodyInfoToAi,
   getBodyConsentView,
   hasValidBodyConsent,
@@ -571,5 +573,65 @@ describe("B3-40 7번: 동의·거두기를 여러 번 하면 이력이 모두 �
           and(eq(consentRecords.userId, X), eq(consentRecords.kind, "ai")),
         ),
     ).toEqual([{ withdrawnAt: null }]);
+  });
+});
+
+describe("B3-40 후속 (가): 시험 버전은 E2E 서버에서만 받는다 (가짜 AI 대본과 같은 막음)", () => {
+  const E2E_SERVER = {
+    E2E_TODAY: "2026-12-07",
+    DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54329/postgres",
+  };
+
+  it("E2E 서버: 시험 버전을 받고, 지금 버전이 없으면(B3-47 전) 시험 버전을 알린다", () => {
+    setVersions("storage", [], null);
+    setVersions("ai", [], null);
+    for (const kind of ["body_storage", "body_ai"] as const) {
+      expect(bodyConsentVersions(kind, E2E_SERVER)).toEqual({
+        accepted: ["e2e-test"],
+        current: "e2e-test",
+      });
+    }
+  });
+
+  it("E2E 서버라도 실제 지금 버전이 있으면(B3-47 뒤) 그것을 알리고 시험 버전도 받는다", () => {
+    expect(bodyConsentVersions("body_storage", E2E_SERVER)).toEqual({
+      accepted: ["v1", "e2e-test"],
+      current: "v1",
+    });
+  });
+
+  it.each([
+    ["운영 (Vercel)", { ...E2E_SERVER, VERCEL: "1", VERCEL_ENV: "production" }],
+    [
+      "개발 서버 (.env.local의 Supabase 주소, 오늘 고정 없음)",
+      {
+        DATABASE_URL:
+          "postgresql://postgres.dev:pw@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres",
+      },
+    ],
+    [
+      "오늘 고정만 있고 DB가 Supabase",
+      {
+        E2E_TODAY: "2026-12-07",
+        DATABASE_URL:
+          "postgresql://postgres.dev:pw@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres",
+      },
+    ],
+    [
+      "E2E 로컬 DB지만 오늘 고정 없음",
+      { DATABASE_URL: E2E_SERVER.DATABASE_URL },
+    ],
+    ["환경 변수 없음", {}],
+  ])("%s → 시험 버전을 받지 않는다", (_name, env) => {
+    setVersions("storage", [], null);
+    for (const kind of ["body_storage", "body_ai"] as const) {
+      const versions = bodyConsentVersions(kind, env);
+      expect(versions.accepted).not.toContain("e2e-test");
+      expect(versions.current).not.toBe("e2e-test");
+    }
+    expect(bodyConsentVersions("body_storage", env)).toEqual({
+      accepted: [],
+      current: null,
+    });
   });
 });

@@ -301,6 +301,18 @@ export async function runMixingChecks(
       await client.end();
     }
   }
+  /** 그 사람의 동의 줄 (번호순). 시각은 글자로 비교한다. */
+  async function consentRowsOf(userId: string) {
+    return sql<{
+      kind: string;
+      version: string;
+      agreed_at: string;
+      withdrawn_at: string | null;
+    }>(
+      `select kind, version, agreed_at::text, withdrawn_at::text from consent_records where user_id = $1 order by id`,
+      [userId],
+    );
+  }
   async function userIdOf(email: string): Promise<string> {
     const rows = await sql<{ id: string }>(
       `select id from "user" where email = $1`,
@@ -584,6 +596,43 @@ export async function runMixingChecks(
       version: AI_CONSENT_VERSION,
     });
     check("준비", "X AI 동의 200", consent.status === 200, consent);
+    // 몸 정보 동의 둘 (B3-40 8번, 후속 (가)): E2E 서버에서만 받는 시험 버전으로 X가 ①·②에 동의해 둔다.
+    // /api/me가 알려 준 지금 버전을 그대로 보낸다(앱과 같다)
+    const xBodyConsent0 = (
+      meX.json as {
+        me: {
+          bodyConsent: {
+            storage: { version: string | null };
+            ai: { version: string | null };
+          };
+        };
+      }
+    ).me.bodyConsent;
+    const xStorage = await call(X, "POST", "/api/me/body-storage-consent", {
+      version: xBodyConsent0.storage.version,
+    });
+    const xBodyAi = await call(X, "POST", "/api/me/body-ai-consent", {
+      version: xBodyConsent0.ai.version,
+    });
+    const xBodyConsent1 = (await get(X, "/api/me")).json as {
+      me: { bodyConsent: unknown };
+    };
+    check(
+      "준비",
+      "X ①·② 동의 200 (E2E 시험 버전) → /api/me bodyConsent 둘 다 agreed",
+      xBodyConsent0.storage.version !== null &&
+        okOf(xStorage) &&
+        okOf(xBodyAi) &&
+        JSON.stringify(xBodyConsent1.me.bodyConsent) ===
+          JSON.stringify({
+            storage: {
+              status: "agreed",
+              version: xBodyConsent0.storage.version,
+            },
+            ai: { status: "agreed", version: xBodyConsent0.ai.version },
+          }),
+      [xBodyConsent0, xStorage, xBodyAi, xBodyConsent1],
+    );
     await signUp(Y, "QA와이");
     await signUp(Z, "QA지");
     await signIn(Y);
@@ -1348,6 +1397,11 @@ export async function runMixingChecks(
     // ── 7번: Y의 세션으로 X의 칸·레시피·재료 번호를 넣어 직접 부름 ──
     const xSnap7 = await snapshot(X, xRecipeList);
     const xRowsBefore7 = await countRowsOf(xId);
+    const xConsentsBefore7 = await consentRowsOf(xId);
+    const yMe7 = (await get(Y, "/api/me")).json as {
+      me: { bodyConsent: { storage: { version: string | null } } };
+    };
+    const testVersion = yMe7.me.bodyConsent.storage.version;
     const yAttack: { name: string; res: Res; expect: (r: Res) => boolean }[] =
       [];
     const attack = async (
@@ -1741,21 +1795,28 @@ export async function runMixingChecks(
         r.status === 200 &&
         JSON.stringify((r.json as { view?: unknown }).view) === "[]",
     );
-    // 몸 정보 동의 둘 (B3-40 8번): 주소에 사용자 번호가 없어 Y는 자기 동의만 바꾼다. 아래 "표별 줄 수"가 X의 동의·몸 정보를 본다.
-    // B3-47 전이라 받는 버전이 없어 ① 동의는 400 invalid_input, ② 동의는 ①이 없어 403 body_consent_required다
-    await attack(
-      "POST ① 몸 정보 저장 동의 (받는 버전 없음, B3-47 전)",
-      "POST",
-      "/api/me/body-storage-consent",
-      { version: "2026-12-07" },
-      (r) => r.status === 400 && reasonOf(r) === "invalid_input",
-    );
+    // 몸 정보 동의 둘 (B3-40 8번): X는 준비에서 ①·②에 동의했다(E2E 시험 버전). 주소에 사용자 번호가 없어 Y는 자기 동의만 바꾼다.
+    // 아래에서 X의 동의 줄(종류·버전·동의 시각·거둔 시각)·표별 줄 수·/api/me가 그대로인지 본다
     await attack(
       "POST ② 몸 정보 AI 전송 동의 (Y에게 ① 없음)",
       "POST",
       "/api/me/body-ai-consent",
-      { version: "2026-12-07" },
+      { version: testVersion },
       (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
+    );
+    await attack(
+      "POST ① 몸 정보 저장 동의 (Y 자기 것, E2E 시험 버전)",
+      "POST",
+      "/api/me/body-storage-consent",
+      { version: testVersion },
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "POST ② 몸 정보 AI 전송 동의 (Y는 AI 꺼짐)",
+      "POST",
+      "/api/me/body-ai-consent",
+      { version: testVersion },
+      (r) => r.status === 403 && reasonOf(r) === "ai_disabled",
     );
     await attack(
       "DELETE ② 거두기 (Y 자기 것만)",
@@ -1808,6 +1869,31 @@ export async function runMixingChecks(
       x7Diff,
     );
     const xRowsAfter7 = await countRowsOf(xId);
+    const xConsentsAfter7 = await consentRowsOf(xId);
+    check(
+      "7",
+      "Y의 동의 주소 뒤 X의 동의 줄(AI·①·②, 버전·동의 시각·거둔 시각)이 그대로이고 ①·②가 거두지 않은 채",
+      testVersion !== null &&
+        JSON.stringify(xConsentsBefore7) === JSON.stringify(xConsentsAfter7) &&
+        ["body_storage", "body_ai"].every((kind) =>
+          xConsentsAfter7.some(
+            (row) => row.kind === kind && row.withdrawn_at === null,
+          ),
+        ),
+      { xConsentsBefore7, xConsentsAfter7 },
+    );
+    const xMe7 = (await get(X, "/api/me")).json as {
+      me: {
+        bodyConsent: { storage: { status: string }; ai: { status: string } };
+      };
+    };
+    check(
+      "7",
+      "Y의 동의 주소 뒤 X의 /api/me bodyConsent는 둘 다 agreed",
+      xMe7.me.bodyConsent.storage.status === "agreed" &&
+        xMe7.me.bodyConsent.ai.status === "agreed",
+      xMe7.me.bodyConsent,
+    );
     check(
       "7",
       "Y의 직접 호출 뒤 X의 표별 줄 수가 그대로",

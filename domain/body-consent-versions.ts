@@ -18,3 +18,10 @@ export const BODY_AI_CONSENT_VERSIONS: readonly string[] = [];
 
 /** `GET /api/me`의 bodyConsent.ai.version: 지금 앱이 보여 줄 ② 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
 export const BODY_AI_CONSENT_VERSION: string | null = null;
+
+/**
+ * E2E 서버에서만 받는 ①·② 시험 버전 (심바 2026-12-07, B3-40 후속 (가)). 섞임 검사·Maestro가 B3-47 전에도 동의 흐름을 지나게 한다.
+ * 받는 곳은 data/body-consent.ts의 bodyConsentVersions뿐이고, 가짜 AI 대본과 같은 막음(Vercel 아님 + 오늘 고정 + E2E용 로컬 DB)일 때만이다.
+ * 운영·개발 서버에서는 받지 않는다. 날짜 모양이 아니라서 실제 문구 버전과 겹치지 않는다.
+ */
+export const BODY_CONSENT_E2E_VERSION = "e2e-test";

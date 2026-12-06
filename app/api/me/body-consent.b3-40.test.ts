@@ -29,6 +29,7 @@ const versions = vi.hoisted(() => ({
 vi.mock("../../../domain/body-consent-versions.ts", () => ({
   BODY_STORAGE_CONSENT_VERSIONS: versions.storage,
   BODY_AI_CONSENT_VERSIONS: versions.ai,
+  BODY_CONSENT_E2E_VERSION: "e2e-test",
   get BODY_STORAGE_CONSENT_VERSION() {
     return versions.current;
   },

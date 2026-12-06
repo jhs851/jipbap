@@ -10,10 +10,12 @@
  * **첫 버전은 B3-47(묶음 나 첫 배포)에서 D3-16 문구와 같은 날짜로 넣는다.** 그 전에는 받는 목록이 비어 있어
  * 동의 주소가 늘 invalid_input이다 — 운영에서 몸 정보 저장이 켜지지 않는다 (공통 사실 5, api-v3 8.2).
  * 버전 값은 domain/body-consent-versions.ts에 따로 둔다(테스트는 그 모듈을 vi.mock으로 바꿔 버전을 넣는다).
+ * E2E 서버(섞임 검사·Maestro)에서만 시험 버전 하나를 더 받는다 (심바 2026-12-07, B3-40 후속 (가)).
  */
 import {
   BODY_AI_CONSENT_VERSION,
   BODY_AI_CONSENT_VERSIONS,
+  BODY_CONSENT_E2E_VERSION,
   BODY_STORAGE_CONSENT_VERSION,
   BODY_STORAGE_CONSENT_VERSIONS,
 } from "./body-consent-versions.ts";
@@ -48,33 +50,41 @@ export type BodyConsentView = {
   ai: BodyConsentState;
 };
 
-/** 그 종류의 받는 버전 목록. */
-export function acceptedBodyConsentVersions(
-  kind: BodyConsentKind,
-): readonly string[] {
-  return kind === "body_storage"
-    ? BODY_STORAGE_CONSENT_VERSIONS
-    : BODY_AI_CONSENT_VERSIONS;
-}
+/** 한 종류의 버전: 받는 목록과 `/api/me`가 알려 줄 지금 문구 버전(없으면 null). */
+export type BodyConsentVersions = {
+  accepted: readonly string[];
+  current: string | null;
+};
 
-/** 그 종류의 지금 문구 버전. */
-export function currentBodyConsentVersion(
+/**
+ * 그 종류의 버전. e2e가 참이면(E2E 서버, data/body-consent.ts가 정함) 시험 버전 BODY_CONSENT_E2E_VERSION도 받고,
+ * 지금 문구 버전이 아직 없으면(B3-47 전) 시험 버전을 지금 버전으로 알린다. 운영·개발 서버(e2e 거짓)는 목록 그대로다.
+ */
+export function bodyConsentVersionsOf(
   kind: BodyConsentKind,
-): string | null {
-  return kind === "body_storage"
-    ? BODY_STORAGE_CONSENT_VERSION
-    : BODY_AI_CONSENT_VERSION;
+  options: { e2e: boolean },
+): BodyConsentVersions {
+  const accepted =
+    kind === "body_storage"
+      ? BODY_STORAGE_CONSENT_VERSIONS
+      : BODY_AI_CONSENT_VERSIONS;
+  const current =
+    kind === "body_storage"
+      ? BODY_STORAGE_CONSENT_VERSION
+      : BODY_AI_CONSENT_VERSION;
+  if (!options.e2e) return { accepted, current };
+  return {
+    accepted: [...accepted, BODY_CONSENT_E2E_VERSION],
+    current: current ?? BODY_CONSENT_E2E_VERSION,
+  };
 }
 
 /** 앱이 보낸 동의 버전을 받는가. */
 export function isAcceptedBodyConsentVersion(
-  kind: BodyConsentKind,
+  versions: BodyConsentVersions,
   version: unknown,
 ): version is string {
-  return (
-    typeof version === "string" &&
-    acceptedBodyConsentVersions(kind).includes(version)
-  );
+  return typeof version === "string" && versions.accepted.includes(version);
 }
 
 /**
@@ -82,12 +92,13 @@ export function isAcceptedBodyConsentVersion(
  * 거두지 않은 줄이 있지만 모두 목록 밖이면 outdated, 거두지 않은 줄이 없으면 none.
  */
 export function bodyConsentStatusOf(
-  kind: BodyConsentKind,
+  versions: BodyConsentVersions,
   unwithdrawnVersions: readonly string[],
 ): BodyConsentStatus {
   if (unwithdrawnVersions.length === 0) return "none";
-  const accepted = acceptedBodyConsentVersions(kind);
-  return unwithdrawnVersions.some((version) => accepted.includes(version))
+  return unwithdrawnVersions.some((version) =>
+    versions.accepted.includes(version),
+  )
     ? "agreed"
     : "outdated";
 }
