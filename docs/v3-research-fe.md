@@ -150,11 +150,11 @@ F3-25 진행 기록 (fe, 2026-12-07 00시). **EAS 빌드는 아직 한 번도 �
 6. **아직 미확인.** Apple의 공식 해석을 찾지 못했다. 포럼에서 Apple DTS 엔지니어가 민감한 로컬 데이터는 폴더를 iCloud 백업에서 빼라고(`isExcludedFromBackup`) 안내한 답이 있을 뿐이다(포럼 853306, 정책 아님). 5.1.3(ii)와 CloudKit 범위 질문에도 공식 답이 없다(포럼 844150). 안전한 길은 건강 앱 값을 기기 문서 폴더에 두지 않거나 백업에서 빼는 것이다(be·리더십 판단).
 7. **확인됨 (문서·포럼으로, 실기기는 아직).** 우리 앱의 건강 앱 권한 화면을 바로 여는 공식 주소는 없다. `x-apple-health://`는 건강 앱만 연다. 앱별 경로(`x-apple-health://sources/<앱>`)는 문서에 없고 앱 화면으로 가지 않는다는 보고뿐이다(포럼 61442·103147, 750135). 실기기에서 `x-apple-health://`가 열리는지는 시험 화면의 "건강 앱 열기" 단추로 본다. 화면 문구는 "아이폰 설정 > 건강 > 데이터 접근 및 기기"처럼 길을 적어야 한다(D3-20).
 
-**사용 목적 문구는 임시다.** `mobile/app.json` 플러그인 옵션의 `NSHealthShareUsageDescription` "건강 앱의 몸무게·체지방률·키를 읽어 하루 칼로리와 단백질 목표를 정하는 데 씁니다."는 D3-20 전 fe 임시 문구다. D3-20이 정해지면 바꾸고 다시 빌드한다(Info.plist라 빌드가 필요하다). 이 문구로 운영 빌드를 내지 않는다.
+**사용 목적 문구는 D3-20 확정 문구다 (2026-12-07 심바 승인).** `mobile/app.json` 플러그인 옵션의 `NSHealthShareUsageDescription`은 `docs/design-v3/21-health-app.md` 51.1 그대로다. 처음 커밋(8ad49a6)에 넣었던 fe 임시 문구는 빌드 전에 바꿨으므로 어느 빌드에도 들어가지 않았다. 문구를 다시 바꾸면 Info.plist라 빌드를 다시 해야 한다.
 
 **시험 코드 자리.** 시험 화면은 브랜치 `fe/f3-25-probe`에만 있다(main에 합치지 않음, 인수 조건 8). main에는 의존성·플러그인 설정만 들어갔다.
 
-**막힌 것 (2026-12-07).** 래퍼 `mobile/scripts/eas-build.sh development`가 표준 검사의 mobile jest에서 멈췄다. 실패한 테스트는 HealthKit 변경과 상관없이 실제 시계에 매인 것이다: `src/notifications/permission-prompt.test.tsx`(일요일 16시~자정에만 실패, 테스트 주석에 적혀 있음), `src/widget/today-widget-sync.test.tsx` 140행(서버 주를 2026-11-30 주로 고정하고 `new Date()`로 지금 칸을 본다 → 2026-12-07부터 늘 실패). 두 테스트가 고쳐질 때까지 모든 EAS 빌드가 래퍼에서 막힌다.
+**막혔던 것 (2026-12-07, 48d88dd에서 고침).** 래퍼 `mobile/scripts/eas-build.sh development`가 표준 검사의 mobile jest에서 멈췄다. 실패한 테스트는 HealthKit 변경과 상관없이 실제 시계에 매인 것이다: `src/notifications/permission-prompt.test.tsx`(일요일 16시~자정에만 실패, 테스트 주석에 적혀 있음), `src/widget/today-widget-sync.test.tsx` 140행(서버 주를 2026-11-30 주로 고정하고 `new Date()`로 지금 칸을 본다 → 2026-12-07부터 늘 실패). 두 테스트가 고쳐질 때까지 모든 EAS 빌드가 래퍼에서 막힌다.
 
 ## 7. 출처 (모두 2026-12-01 확인. 6장의 포럼은 2026-12-06 확인)
 

@@ -39,7 +39,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "건강 앱의 몸무게·체지방률·키를 읽어 하루 칼로리와 단백질 목표를 정하는 데 씁니다.",
+          "NSHealthShareUsageDescription": "건강 앱의 몸무게·체지방률·키를 읽어 집밥의 몸무게 기록과 몸 정보의 키 칸을 채웁니다. 몸무게와 키는 하루 칼로리·단백질 기준을 계산하는 데 씁니다. 건강 앱에는 아무것도 쓰지 않습니다.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
