@@ -125,6 +125,10 @@ beforeEach(() => {
   alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는다 (11.4)", () => {
   it("확정 완료 알림 줄이 나온 뒤 경고창이 뜨고, 알림 받기를 누르면 iOS 권한 창, 허용이면 예약", async () => {
     await confirmDraftWeek();
@@ -177,11 +181,10 @@ describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는�
 
 describe("F2-22 4번 (Q42 A) 다음 주를 확정하면 일요일 알림이 빠진다", () => {
   it("다음 주가 초안이면 '확정 전'이 예약돼 있다가, 확정하면 예약에서 빠진다", async () => {
-    // 일요일 알림은 폰 시계의 "지금"으로 고르므로 서버의 오늘을 폰 시계의 한국 날짜로 둔다
-    // (일요일 16시가 지난 시각에 돌리면 다다음 주가 대상이 되어 이 테스트는 맞지 않는다)
-    const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    // 일요일 알림은 폰 시계의 "지금"으로 고르므로 폰 시계를 고정하고 서버의 오늘을 그 한국 날짜로 둔다.
+    // 수요일 낮으로 둔다 (일요일 16시가 지난 시각이면 다다음 주가 대상이 되어 이 테스트는 맞지 않는다)
+    jest.useFakeTimers({ now: Date.parse("2026-12-02T01:00:00.000Z") });
+    const today = "2026-12-02";
     const thisWeek = weekStartOf(today);
     const nextWeek = addDays(thisWeek, 7);
     notifications.permission = "granted";

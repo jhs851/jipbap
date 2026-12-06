@@ -128,6 +128,8 @@ beforeEach(() => {
 
 describe("F2-15 앱이 위젯에 오늘 식단을 넘긴다", () => {
   it("앱을 열면 이번 주·다음 주를 읽어 오늘부터 타임라인을 넘긴다", async () => {
+    // 폰 시계를 서버의 오늘(2026-11-30 주) 안에 고정한다. 실제 시계로 두면 2026-12-07부터 "지금" 칸이 다음 주(식단 없음)가 된다
+    jest.useFakeTimers({ now: kstInstant("2026-11-30", "10:00") });
     useServer("2026-11-30");
     server.weeks["2026-11-30"] = { status: "confirmed" };
     await openApp();
@@ -136,7 +138,7 @@ describe("F2-15 앱이 위젯에 오늘 식단을 넘긴다", () => {
     expect(server.calls).toContain("GET /api/weeks/2026-12-07/plan");
     const now = new Date();
     const { content } = widgetAt(now);
-    // 지금 순간의 칸 (이 테스트의 서버 오늘과 실제 시각이 달라도, 첫 칸은 지금부터 보인다)
+    // 지금 순간의 칸 (첫 칸은 폰 시계의 지금부터 보인다)
     expect(content.kind).toBe("plan");
     // 다음 주는 식단이 없다고 읽었으므로 다음 주 월요일은 "식단 없음"
     expect(widgetAt(kstInstant("2026-12-07", "09:00")).content.kind).toBe(
