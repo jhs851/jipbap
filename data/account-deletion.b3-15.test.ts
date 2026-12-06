@@ -6,10 +6,13 @@ import {
   authSessions,
   authUsers,
   consentRecords,
+  conversations,
+  conversationTurns,
   deletedAccounts,
   ingredientCoupangProducts,
   ingredients,
   mealRatings,
+  personalDataErasures,
   planItems,
   recipeIdempotencyKeys,
   recipes,
@@ -80,6 +83,7 @@ beforeEach(async () => {
   await test.db.delete(recipes);
   await test.db.delete(authUsers);
   await test.db.delete(deletedAccounts);
+  await test.db.delete(personalDataErasures);
   fetched.length = 0;
   logs.length = 0;
   fetchStatus = 200;
@@ -209,6 +213,23 @@ async function approvedUserWithData(
     outputTokens: 1,
     approxUsd: 0.01,
   });
+  // 대화 기록과 지운 일 (B3-37 4번)
+  const [conversation] = await test.db
+    .insert(conversations)
+    .values({ userId, lastActivityAt: new Date(), turnCount: 1 })
+    .returning({ id: conversations.id });
+  await test.db.insert(conversationTurns).values({
+    conversationId: conversation?.id ?? 0,
+    turnNo: 1,
+    userText: "다음 주에 외식 하나 넣어 줘",
+    replyKind: "clarification",
+    replyText: "며칠이요?",
+    status: "done",
+    completedAt: new Date(),
+  });
+  await test.db
+    .insert(personalDataErasures)
+    .values({ userId, kind: "all_conversations" });
   return { userId, cookie: cookieOf(response) };
 }
 
@@ -231,6 +252,9 @@ async function countRows(userId: string): Promise<Record<string, number>> {
     remembered_meals: sql`select count(*)::int as n from remembered_meals where user_id = ${userId}`,
     ingredient_coupang_products: sql`select count(*)::int as n from ingredient_coupang_products c join ingredients i on i.id = c.ingredient_id where i.user_id = ${userId}`,
     recipe_idempotency_keys: sql`select count(*)::int as n from recipe_idempotency_keys where user_id = ${userId}`,
+    conversations: sql`select count(*)::int as n from conversations where user_id = ${userId}`,
+    conversation_turns: sql`select count(*)::int as n from conversation_turns t join conversations c on c.id = t.conversation_id where c.user_id = ${userId}`,
+    personal_data_erasures: sql`select count(*)::int as n from personal_data_erasures where user_id = ${userId}`,
   };
   const counts: Record<string, number> = {};
   for (const [name, query] of Object.entries(queries)) {

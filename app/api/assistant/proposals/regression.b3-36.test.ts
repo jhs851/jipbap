@@ -1090,10 +1090,81 @@ describe("B3-13·14 AI 꺼짐·동의 전: 거절하고 AI는 부르지 않는�
   });
 });
 
-// ── 10. 대화 기록 (B3-37 뒤에 켬) ──────────────────────────────────────
+// ── 10. 대화 기록 (B3-37에서 켬) ──────────────────────────────────────
 
 describe("B3-36 4번: 한 문장 일은 대화 기록에 남지 않는다", () => {
-  it.todo(
-    "B3-37 뒤에 켬: 위 길들(한 문장 일)을 모두 지난 뒤 conversations·conversation_turns 표에 그 사람의 줄이 0개다",
-  );
+  /** 그 사람의 대화·턴 줄 수 (대화 기록 표, B3-37). */
+  async function conversationRows(): Promise<{
+    conversations: number;
+    turns: number;
+  }> {
+    const user = lit(test.userId);
+    const [counted] = (await rows(`
+      select (select count(*)::int from conversations where user_id = ${user}) as conversations,
+             (select count(*)::int from conversation_turns t join conversations c on c.id = t.conversation_id
+               where c.user_id = ${user}) as turns`)) as {
+      conversations: number;
+      turns: number;
+    }[];
+    if (counted === undefined) throw new Error("줄 수를 읽지 못했다");
+    return counted;
+  }
+
+  it("B3-37에서 켬: 할 일 목록 → 적용, 답, 답 검사 사유, 레시피 초안, 알아듣지 못함, AI 실패를 지난 뒤 대화 기록 줄이 0개다", async () => {
+    await test.insertWeekPlan({ weekStart: NEXT_WEEK, days: DAYS });
+    script(
+      [
+        {
+          name: "propose_mark_meal_out",
+          input: { date: "2026-12-12", slot: "lunch", kind: "eat_out" },
+        },
+      ],
+      [],
+    );
+    const applied = await proposeAndApply("토요일 점심 외식");
+    expect(applied).toMatchObject({ applied: { status: 200 } });
+
+    script([{ name: "answer_question", input: { text: "네, 있어요." } }]);
+    expect((await propose("다음 주 식단 있어?")).status).toBe(200);
+
+    script([
+      {
+        name: "answer_question",
+        input: { text: "두부는 1모당 999 kcal이에요." },
+      },
+    ]);
+    expect((await propose("두부 칼로리 알려줘")).status).toBe(200);
+
+    script([
+      {
+        name: "propose_recipe_draft",
+        input: { source: "menu", menu: "닭갈비", otherRequests: false },
+      },
+    ]);
+    askRecipeModel.mockResolvedValue(DAKGALBI);
+    expect((await propose("닭갈비 추가해 줘")).body).toHaveProperty(
+      "recipeDraft",
+    );
+
+    script([]);
+    expect(
+      (
+        await propose("다음 주에 외식 하나 넣어 줘", {
+          features: [BUNDLE_GA_CHAT_FEATURE],
+        })
+      ).status,
+    ).toBe(200);
+
+    const { AssistantModelError } = await import(
+      "../../../../data/assistant/proposal.ts"
+    );
+    askModel.mockRejectedValue(new AssistantModelError("연결 실패"));
+    expect((await propose("수요일 저녁 외식")).body).toEqual({
+      ok: false,
+      reason: "ai_failed",
+    });
+
+    expect(askModel).toHaveBeenCalled();
+    expect(await conversationRows()).toEqual({ conversations: 0, turns: 0 });
+  });
 });

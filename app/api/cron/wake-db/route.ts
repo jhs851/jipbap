@@ -12,6 +12,10 @@ import {
   deleteStaleIncompleteAccounts,
   purgeDeletedAccountIds,
 } from "../../../../data/account-housekeeping.ts";
+import {
+  purgeExpiredConversations,
+  purgeExpiredPersonalDataErasures,
+} from "../../../../data/conversations.ts";
 import { deleteStaleRateLimits } from "../../../../data/rate-limit-housekeeping.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
 import { handleWakeRequest } from "./wake-request.ts";
@@ -27,6 +31,20 @@ export function GET(request: Request): Promise<Response> {
           console.info(`[시도 기록 정리] 24시간 지난 줄 ${deleted}개 지움`),
         (error: unknown) =>
           console.error("[시도 기록 정리] 실패했습니다", error),
+      );
+      // 대화 기록 정리 (B3-37, api-v3 8.3): 마지막으로 주고받은 때부터 90일 지난 대화, 90일 지난 "지운 일" 줄.
+      // 로그에는 개수만 남긴다(대화 내용·사용자 id 없음). 실패해도 깨우기는 성공이다
+      await purgeExpiredConversations().then(
+        (deleted) =>
+          console.info(`[대화 기록 정리] 90일 지난 대화 ${deleted}개 지움`),
+        (error: unknown) =>
+          console.error("[대화 기록 정리] 실패했습니다", error),
+      );
+      await purgeExpiredPersonalDataErasures().then(
+        (deleted) =>
+          console.info(`[지운 일 기록 정리] 90일 지난 줄 ${deleted}개 지움`),
+        (error: unknown) =>
+          console.error("[지운 일 기록 정리] 실패했습니다", error),
       );
       return woke;
     },

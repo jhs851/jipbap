@@ -214,6 +214,33 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     ],
     // 지운 계정 번호 (B3-15): 번호와 시각만, 이메일·이름 없음
     deleted_accounts: ["user_id", "deleted_at"],
+    // 대화 기록 (B3-37, api-v3 8.1)
+    conversations: [
+      "id",
+      "user_id",
+      "started_at",
+      "last_activity_at",
+      "turn_count",
+      "state",
+      "ended_at",
+    ],
+    conversation_turns: [
+      "id",
+      "conversation_id",
+      "turn_no",
+      "user_text",
+      "reply_kind",
+      "reply_text",
+      "reply_lines",
+      "applied_lines",
+      "applied_at",
+      "idempotency_key",
+      "status",
+      "created_at",
+      "completed_at",
+    ],
+    // 사용자가 지운 일 (B3-37): 지운 내용 없이 번호·종류·시각만
+    personal_data_erasures: ["user_id", "kind", "conversation_id", "erased_at"],
     // 확장 연결 코드·토큰 (B3-18): 해시만
     extension_tokens: [
       "id",

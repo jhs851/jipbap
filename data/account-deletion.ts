@@ -5,8 +5,9 @@
  * 순서:
  * 1. 그 사람의 Apple·Google 토큰을 취소한다(data/social-token-revocation.ts). 실패해도 던지지 않고 기록만 남긴다.
  * 2. 한 트랜잭션에서 지운 계정 번호를 남기고(deleted_accounts, 이메일·이름 없음) 그 사람의 식단·레시피·user 줄을 지운다.
- *    나머지(세션·로그인 수단·동의 기록·AI 사용 기록·재료·쿠팡 상품·기억·설정, 식단·레시피의 자식 표)는
- *    외래 키(on delete cascade)로 함께 지워진다. 중간에 실패하면 아무것도 지워지지 않는다(B3-15 4번).
+ *    나머지(세션·로그인 수단·동의 기록·AI 사용 기록·재료·쿠팡 상품·기억·설정·대화 기록, 식단·레시피·대화의 자식 표)는
+ *    외래 키(on delete cascade)로 함께 지워진다. 사용자가 지운 일(personal_data_erasures, 외래 키 없음)은 직접 지운다.
+ *    중간에 실패하면 아무것도 지워지지 않는다(B3-15 4번).
  *
  * 이 파일은 "server-only"를 import하지 않는다: data/auth-core.ts(E2E 초기화가 node로 부름)의 삭제 훅이 쓴다.
  */
@@ -16,6 +17,7 @@ import {
   authAccounts,
   authUsers,
   deletedAccounts,
+  personalDataErasures,
   recipes,
   weeklyPlans,
 } from "../db/schema.ts";
@@ -90,6 +92,11 @@ async function deleteAccountRows(
   await tx.delete(weeklyPlans).where(eq(weeklyPlans.userId, userId));
   await tx.delete(recipes).where(eq(recipes.userId, userId));
   await tx.delete(authUsers).where(eq(authUsers.id, userId));
+  // 사용자가 지운 일(personal_data_erasures)은 user를 가리키지 않아 함께 지워지지 않는다. 지운 계정은 위 번호로 복원 뒤 통째로 지우므로
+  // 따로 남길 필요가 없다 (docs/api-v3.md 8.1)
+  await tx
+    .delete(personalDataErasures)
+    .where(eq(personalDataErasures.userId, userId));
   return true;
 }
 

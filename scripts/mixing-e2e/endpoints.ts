@@ -56,6 +56,11 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   // 대화 입력
   "POST assistant/proposals": "call",
   "POST assistant/proposals/apply": "call",
+  // 대화 기록 (B3-37)
+  "GET conversations": "call",
+  "DELETE conversations": "call",
+  "GET conversations/[conversationId]": "call",
+  "DELETE conversations/[conversationId]": "call",
   // 계정
   "GET me": "call",
   "POST me/ai-consent": "call",

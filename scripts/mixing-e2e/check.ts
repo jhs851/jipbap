@@ -31,9 +31,16 @@ const X_MARKERS = [
   "QA엑스전용재료",
   "QA엑스재료",
   "QA엑스싫어함",
+  "QA엑스대화",
   "9100001",
 ];
-const Y_MARKERS = ["QA와이레시피", "QA와이재료", "QA와이싫어함", "9200002"];
+const Y_MARKERS = [
+  "QA와이레시피",
+  "QA와이재료",
+  "QA와이싫어함",
+  "QA와이대화",
+  "9200002",
+];
 
 type Json = unknown;
 type Res = { status: number; json: Json };
@@ -355,7 +362,38 @@ export async function runMixingChecks(
       extension_tokens: await q(
         `select count(*) n from extension_tokens where user_id = $1`,
       ),
+      conversations: await q(
+        `select count(*) n from conversations where user_id = $1`,
+      ),
+      conversation_turns: await q(
+        `select count(*) n from conversation_turns t join conversations c on c.id = t.conversation_id where c.user_id = $1`,
+      ),
+      personal_data_erasures: await q(
+        `select count(*) n from personal_data_erasures where user_id = $1`,
+      ),
     };
+  }
+
+  /**
+   * 대화 기록 한 줄(되묻기 1턴)을 DB에 직접 넣는다 (B3-37). 대화를 만드는 주소(되묻기, B3-38)가 아직 없어서다.
+   * B3-38 뒤에는 가짜 AI 대본의 되묻기로 만든다. 넣는 곳은 이 검사가 띄운 E2E 로컬 DB뿐이다.
+   */
+  async function insertConversation(
+    userId: string,
+    text: string,
+  ): Promise<number> {
+    const rows = await sql<{ id: number }>(
+      `with c as (
+         insert into conversations (user_id, last_activity_at, turn_count) values ($1, now(), 1) returning id
+       )
+       insert into conversation_turns (conversation_id, turn_no, user_text, reply_kind, reply_text, status, completed_at)
+       select id, 1, $2, 'clarification', '언제요?', 'done', now() from c
+       returning conversation_id as id`,
+      [userId, text],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) throw new Error("대화를 넣지 못했다");
+    return Number(id);
   }
 
   /** 그 사람이 앱에서 읽는 모든 GET (탭·위젯이 쓰는 주소). 위젯은 식단 GET의 값을 쓴다 (api-v2 10.2) */
@@ -376,6 +414,7 @@ export async function runMixingChecks(
     await add("/api/ingredients", "ingredient");
     await add("/api/staples", "ingredient");
     await add("/api/settings", null);
+    await add("/api/conversations", null);
     for (const id of ownRecipeIds) await add(`/api/recipes/${id}`, "recipe");
     return out;
   }
@@ -511,6 +550,11 @@ export async function runMixingChecks(
     const yId = await userIdOf(Y.email);
     const zId = await userIdOf(Z.email);
     const xId = await userIdOf(X.email);
+    // 대화 기록 (B3-37): X·Y에 되묻기 대화 하나씩 (Y 승인 뒤 줄은 아래 승인 다음에 넣는다)
+    const xConversation = await insertConversation(
+      xId,
+      "QA엑스대화 다음 주에 외식 하나 넣어 줘",
+    );
     const xSettingsBefore = await get(X, "/api/settings");
     const approve = await call(
       X,
@@ -524,6 +568,7 @@ export async function runMixingChecks(
       approve.status === 200 && okOf(approve),
       approve,
     );
+    await insertConversation(yId, "QA와이대화 75킬로인데 다음 주 가볍게");
 
     // d86e6e1: 승인된 새 사용자의 싫어하는 재료는 빈 칸, 심바 문장 없음
     const yView0 = (
@@ -1136,6 +1181,10 @@ export async function runMixingChecks(
       ["POST", "/api/assistant/proposals/apply", { lines: [] }],
       ["POST", "/api/me/ai-consent", { version: AI_CONSENT_VERSION }],
       ["DELETE", "/api/me/ai-consent"],
+      ["GET", "/api/conversations"],
+      ["DELETE", "/api/conversations"],
+      ["GET", `/api/conversations/${xConversation}`],
+      ["DELETE", `/api/conversations/${xConversation}`],
       ["POST", "/api/extension/pairing-code", {}],
       ["GET", "/api/admin/applicants"],
       ["GET", "/api/admin/users"],
@@ -1194,7 +1243,8 @@ export async function runMixingChecks(
         zRows.ingredients +
         zRows.settings +
         zRows.extension_tokens +
-        zRows.consent_records ===
+        zRows.consent_records +
+        zRows.conversations ===
         0,
       zRows,
     );
@@ -1556,6 +1606,37 @@ export async function runMixingChecks(
       `/api/admin/applicants/${zId}/reject`,
       {},
       notAdmin,
+    );
+    // 대화 기록 (B3-37 6번)
+    await attack(
+      "GET 대화 읽기 (X의 대화)",
+      "GET",
+      `/api/conversations/${xConversation}`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "DELETE 대화 지우기 (X의 대화, 아무것도 안 지움)",
+      "DELETE",
+      `/api/conversations/${xConversation}`,
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "DELETE 대화 모두 지우기 (Y 자기 것만)",
+      "DELETE",
+      "/api/conversations",
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "GET 대화 목록 (모두 지운 뒤 빈 목록)",
+      "GET",
+      "/api/conversations",
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify((r.json as { view?: unknown }).view) === "[]",
     );
     await attack(
       "GET 관리자 신청자 목록",

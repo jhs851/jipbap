@@ -1327,6 +1327,14 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - 이 프로젝트: 레시피 추가(`docs/api-v2.md` 5.3)에 이미 쓰고, 묶음 나 대화 턴(`docs/api-v3.md` 8.4)에 쓰기로 설계했다.
 - 더 읽을 것: IETF 초안 https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
 
+### 53. 지운 것이 백업 복원으로 되살아나지 않게: "지운 일" 기록(tombstone)과 `NULLS NOT DISTINCT` (B3-37)
+
+- 무엇인가: 사용자가 대화를 지우면 내용은 지우고, 별도 표(`personal_data_erasures`)에 "누가·무엇을·언제 지웠다"만 남긴다. 이런 표시를 흔히 tombstone(묘비)이라 부른다. 백업을 복원할 때 이 표는 비우지 않고 백업의 줄과 **합친** 뒤, 줄마다 지우기를 다시 한다. 백업 보관 기간(90일)이 지나면 표시도 지운다.
+- 왜 요즘 이렇게 하나: 개인정보 규정은 "지운 것은 지운 상태로 유지"를 요구하는데, 백업은 그 전 모습을 그대로 갖고 있다. 백업 파일을 고치는 대신 복원 쪽에서 다시 지우는 것이 단순하고, 계정 삭제(`deleted_accounts`, B3-15)와 같은 방법이라 코드가 한 모양이다.
+- 함정 둘: (1) 복원하면 자동 번호가 백업의 최댓값부터 다시 이어져, 지운 대화와 **같은 번호의 새 대화**가 생길 수 있다. 그래서 "지운 시각 전에 시작한 대화만" 다시 지운다. (2) 표를 합칠 때 자동 번호 칸이 있으면 서로 다른 줄의 번호가 겹친다. 그래서 자동 번호를 두지 않고 네 칸(사람·종류·대화 번호·시각)을 유일하게 했다. 대화 번호가 빈 줄("모두 지움")끼리도 겹침으로 보도록 PostgreSQL 15부터 있는 `UNIQUE NULLS NOT DISTINCT`를 썼다(기본은 빈 값끼리는 겹치지 않는다고 본다). Supabase 개발 DB는 17이라 쓸 수 있다.
+- 이 프로젝트: `db/schema.ts` `personalDataErasures`, `db/migrations/0039_conversations.sql`, `db/backup/backup-data.ts` `reEraseConversations`, `data/conversations.ts`, 테스트 `data/conversations.b3-37.test.ts` 9번.
+- 더 읽을 것: PostgreSQL 17 CREATE TABLE의 `UNIQUE [ NULLS [ NOT ] DISTINCT ]` ("null values are not considered equal, unless NULLS NOT DISTINCT is specified", 2026-12-06 확인) https://www.postgresql.org/docs/17/sql-createtable.html
+
 
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 

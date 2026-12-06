@@ -17,6 +17,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -25,6 +26,15 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 import { AI_USAGE_KINDS } from "../domain/ai-usage.ts";
+import type { ApplyLine } from "../domain/assistant-action.ts";
+import {
+  CONVERSATION_MAX_TURNS,
+  CONVERSATION_REPLY_KINDS,
+  CONVERSATION_STATES,
+  CONVERSATION_TURN_STATUSES,
+  type ConversationReplyLines,
+  PERSONAL_DATA_ERASURE_KINDS,
+} from "../domain/conversation.ts";
 import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import {
@@ -705,6 +715,145 @@ export const aiUsage = pgTable(
     index("ai_usage_user_id_called_at_idx").on(table.userId, table.calledAt),
     index("ai_usage_called_at_idx").on(table.calledAt),
     check("ai_usage_kind_check", isOneOf(table.kind, AI_USAGE_KINDS)),
+  ],
+).enableRLS();
+
+/**
+ * 대화 (v3 B-8, B3-37, docs/api-v3.md 8.1·8.3). 되묻기가 한 번이라도 나온 주고받기 하나. 한 문장 일은 줄이 없다.
+ * - last_activity_at: 마지막으로 주고받은 때(턴이 저장되거나 적용한 때). 90일 정리는 이 값으로 센다 (data/conversations.ts).
+ * - turn_count: done 턴 수 (0~10). state가 open이 아니면 끝난 대화이고 ended_at이 있다.
+ * - 계정 삭제는 외래 키(cascade)로 함께 지워진다. 턴은 대화를 거쳐 함께 지워진다.
+ */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: ownerColumn(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastActivityAt: timestamp("last_activity_at", {
+      withTimezone: true,
+    }).notNull(),
+    turnCount: integer("turn_count").notNull().default(0),
+    state: text("state", { enum: CONVERSATION_STATES })
+      .notNull()
+      .default("open"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("conversations_user_id_last_activity_idx").on(
+      table.userId,
+      table.lastActivityAt.desc(),
+    ),
+    index("conversations_last_activity_idx").on(table.lastActivityAt),
+    check(
+      "conversations_state_check",
+      isOneOf(table.state, CONVERSATION_STATES),
+    ),
+    check(
+      "conversations_turn_count_check",
+      sql`${table.turnCount} between 0 and ${sql.raw(String(CONVERSATION_MAX_TURNS))}`,
+    ),
+    check(
+      "conversations_ended_check",
+      sql`(${table.state} = 'open') = (${table.endedAt} is null)`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * 대화의 턴 (v3 B3-37, docs/api-v3.md 8.1·8.4). 주인 칸이 없다: 대화를 거쳐 그 대화의 주인 것이다 (식단의 plan_items와 같은 규칙).
+ * - done 줄만 턴이다. pending은 AI 응답을 기다리는 줄이다(같은 말을 다시 보냈을 때 AI를 두 번 부르지 않게, B3-38).
+ * - reply_lines: 그 턴에 보인 할 일 목록 줄과 사유. applied_lines: 확인 뒤 적용한 줄. 도구 원문·문맥은 남기지 않는다.
+ */
+export const conversationTurns = pgTable(
+  "conversation_turns",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    conversationId: integer("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    turnNo: integer("turn_no").notNull(),
+    userText: text("user_text").notNull(),
+    replyKind: text("reply_kind", { enum: CONVERSATION_REPLY_KINDS }),
+    replyText: text("reply_text"),
+    replyLines: jsonb("reply_lines").$type<ConversationReplyLines>(),
+    appliedLines: jsonb("applied_lines").$type<readonly ApplyLine[]>(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    idempotencyKey: text("idempotency_key"),
+    status: text("status", { enum: CONVERSATION_TURN_STATUSES }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("conversation_turns_turn_no_unique").on(
+      table.conversationId,
+      table.turnNo,
+    ),
+    unique("conversation_turns_idempotency_key_unique").on(
+      table.conversationId,
+      table.idempotencyKey,
+    ),
+    check(
+      "conversation_turns_turn_no_check",
+      sql`${table.turnNo} between 1 and ${sql.raw(String(CONVERSATION_MAX_TURNS))}`,
+    ),
+    check(
+      "conversation_turns_status_check",
+      isOneOf(table.status, CONVERSATION_TURN_STATUSES),
+    ),
+    check(
+      "conversation_turns_reply_kind_check",
+      isOneOf(table.replyKind, CONVERSATION_REPLY_KINDS),
+    ),
+    // done 줄은 응답 종류와 응답 시각이 있다. pending 줄은 응답이 없다
+    check(
+      "conversation_turns_done_check",
+      sql`(${table.status} = 'done') = (${table.replyKind} is not null and ${table.completedAt} is not null)`,
+    ),
+    check(
+      "conversation_turns_applied_check",
+      sql`(${table.appliedLines} is null) = (${table.appliedAt} is null)`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * 사용자가 지운 일 (v3 B3-37, docs/api-v3.md 8.1 "백업"). 대화 하나·대화 모두·몸 정보(① 거둠, B3-40)를 지운 기록.
+ * - user를 가리키지 않는다(deleted_accounts처럼). 백업을 복원하면 이 표의 줄마다 지우기를 다시 한다 (db/backup/backup-data.ts).
+ *   백업 뒤에 지운 것이 되살아나지 않게.
+ * - 백업 보관 기간(90일)이 지나면 줄을 지운다(매일 정리). 계정을 지우면 그 사람의 줄도 지운다(data/account-deletion.ts).
+ * - 지운 내용(대화 글 등)은 남기지 않는다. 사람 번호·종류·대화 번호·시각만.
+ */
+export const personalDataErasures = pgTable(
+  "personal_data_erasures",
+  {
+    userId: text("user_id").notNull(),
+    kind: text("kind", { enum: PERSONAL_DATA_ERASURE_KINDS }).notNull(),
+    conversationId: integer("conversation_id"),
+    erasedAt: timestamp("erased_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    // 자동 번호를 두지 않는다: 복원 때 지금 DB의 줄과 백업의 줄을 합치는데(MERGED_TABLES), 번호가 있으면 다른 줄끼리 번호가 겹친다.
+    // 같은 내용의 줄은 같은 일이므로 이 네 칸으로 겹침을 거른다 (빈 conversation_id끼리도 같다고 본다)
+    unique("personal_data_erasures_unique")
+      .on(table.userId, table.kind, table.conversationId, table.erasedAt)
+      .nullsNotDistinct(),
+    index("personal_data_erasures_user_id_idx").on(table.userId),
+    index("personal_data_erasures_erased_at_idx").on(table.erasedAt),
+    check(
+      "personal_data_erasures_kind_check",
+      isOneOf(table.kind, PERSONAL_DATA_ERASURE_KINDS),
+    ),
+    check(
+      "personal_data_erasures_conversation_check",
+      sql`(${table.kind} = 'conversation') = (${table.conversationId} is not null)`,
+    ),
   ],
 ).enableRLS();
 

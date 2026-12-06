@@ -17,6 +17,10 @@ import type {
 } from "./assistant-action.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
+  ConversationListView,
+  ConversationReadResult,
+} from "./conversation.ts";
+import type {
   RemoveCoupangProductResult,
   SaveCoupangProductResult,
 } from "./coupang-product.ts";
@@ -634,4 +638,23 @@ export type AppleAuthorizationResponse =
       reason: "unauthenticated" | "password_change_required";
     })
   | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/conversations` (v3 B3-37, api-v3 8.5): 대화 기록 목록, 마지막으로 주고받은 때가 늦은 것부터. AI가 꺼진 사람도 부른다. */
+export type ConversationListSuccess = ViewSuccess<ConversationListView>;
+
+export type ConversationListResponse =
+  | ConversationListSuccess
+  | UnexpectedFailure;
+
+/** `GET /api/conversations/{conversationId}` (v3 B3-37): 한 대화(읽기만). 없는·남의 번호는 200 not_found, 번호 모양이 틀리면 400 invalid_input. */
+export type ConversationResponse =
+  | ConversationReadResult
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/conversations`·`DELETE /api/conversations/{conversationId}` (v3 B3-37): 지울 것이 없어도(남의 번호 포함) ok. */
+export type DeleteConversationsResponse =
+  | { ok: true }
+  | InvalidPathRejection
   | UnexpectedFailure;

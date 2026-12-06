@@ -21,8 +21,10 @@ import {
   appState,
   authUsers,
   consentRecords,
+  conversations,
   extensionTokens,
   ingredients,
+  personalDataErasures,
   recipes,
   rememberedMeals,
   settings,
@@ -147,6 +149,9 @@ async function resetToSeed(
   await db.delete(consentRecords);
   // 확장 연결 코드·토큰도 없는 상태에서 시작한다 (B3-18)
   await db.delete(extensionTokens);
+  // 대화 기록과 지운 일도 없는 상태에서 시작한다 (B3-37)
+  await db.delete(conversations);
+  await db.delete(personalDataErasures);
   await db
     .update(authUsers)
     .set({
