@@ -751,6 +751,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **(가) 되묻기가 필요한 문장**("다음 주에 외식 하나 넣어 줘")을 보냄: 옛 앱은 `features`에 `"conversation"`을 싣지 않는다. 서버는 그 요청에 되묻기 도구를 주지 않으므로 AI는 지금처럼 `report_unhandled`(not_understood) 등으로 답하고, 응답은 **v2 그대로** `{ ok: true, proposal }`이다("날을 몰라 할 수 없어요" 사유). `clarification` 응답은 그 앱에 절대 오지 않는다 — 옛 앱 코드는 `recipeDraft`가 없으면 `proposal`이 있다고 보고 읽기 때문에(`mobile/src/assistant/use-assistant-session.ts`) 모르는 응답이 오면 멈출 수 있어서다. 대화 기록 줄도 생기지 않는다. 묶음 가 `bundle_ga_chat`과 같은 방법이다(7.4).
   - 다만 B3-47에서 AI 동의 버전을 올린 뒤에는 옛 앱이 `ai_consent_required`를 받고 업데이트 경고(design-v3 33.1)를 본다. 서버 오류는 아니다.
 - **(나) `/api/me`의 새 칸(`bodyConsent`)**: 옛 앱은 `/api/me` 본문을 그대로 받아 아는 칸만 읽는다(`mobile/src/auth/me-request.ts`, 모양 검사 없음). 모르는 칸은 무시되고 화면은 그대로다. 대화 기록·몸 정보 주소는 옛 앱이 부르지 않으므로 아무 일도 없다.
+- **새 도구도 기능을 알린 요청에만 준다**: 되묻기 도구는 `"conversation"`, 몸 정보 도구(B3-44)는 `"body_info"`를 `features`에 실은 요청에만 AI에게 준다. 기능을 알리지 않은 요청의 도구 목록은 지금과 같아야 하고, B3-36 회귀 테스트("AI에게 주는 도구")가 이것을 고정한다. 옛 앱이 그릴 줄 모르는 몸 정보 줄을 받지 않게 하고, 지시문·도구 앞부분 캐시도 그대로 둔다(새 도구는 목록 뒤에 붙인다).
 - 옛 앱이 모르는 거절 코드를 받는 일은 없다: 새 코드는 새 주소나 `features`/`conversationId`를 실은 요청에서만 나온다. 혹시 받아도 앱의 요청 함수는 목록 밖 `reason`을 "예상 못 한 오류"로 다룬다(`mobile/src/api/request-api.ts`).
 
 ### 8.8 AI로 보내지 않는 자리와 테스트 방법 (B3-35 8번)
@@ -774,3 +775,44 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | # | 질문 | 선택지 | be 추천 |
 |---|---|---|---|
 | Q-B35-1 | ① 몸 정보 저장 동의가 **없는** 사람이 대화에 몸 정보("75킬로인데")를 써서 그 대화가 되묻기로 이어지면, 그 말이 대화 기록(서버 90일)에 남는다. 몸 정보는 민감정보라 ① 없이 서버에 남겨도 되는지 | A) 남긴다. 새 AI 동의 문구·처리방침 1장 "대화 내용"에 "대화에 쓴 내용(몸 정보 포함)이 기록에 남는다"를 적고 법률 확인 거리(Q-V3-P8)에 더한다 / B) 대화 중 몸 정보 도구가 불렸는데 ①이 없으면 그 대화 기록 전체를 지운다(도구가 안 불린 자유 문장 "당뇨라서…"는 여전히 남음) / C) 대화 기록을 ①이 있는 사람만 남긴다 | **A**. 자유 문장의 건강 언급은 어떤 규칙으로도 다 거를 수 없어 B는 일부만 막고 규칙이 복잡해진다. C는 대화 기록(Q-V3-6 A)의 뜻을 바꾼다. v2부터 문장 자체는 AI 동의로 Anthropic에 가고 있으므로 같은 동의 문구에 "기록에 남음"을 더하는 것이 일관된다. 법적으로 충분한지는 **미확인**이라 확인 거리로 올린다 |
+
+## 9. v2·v3 대화 흐름 회귀 목록 (B3-36, be, 2026-12-06)
+
+묶음 나 되묻기(B3-38)·몸 정보 대화(B3-44) **전의 main 동작**을 고정한 목록이다. B3-38·B3-44를 끝낼 때 이 목록이 **하나도 바꾸지 않고** 통과해야 한다(B3-36 2번). 바꿔야 하면 이유를 보고하고 리더십이 받은 뒤에 고친다.
+
+### 9.1 서버 (가짜 AI, `app/api/assistant/proposals/regression.b3-36.test.ts`)
+
+- 실제 `route.ts` 두 개(`POST /api/assistant/proposals`, `…/apply`)를 부른다. 대화 AI·레시피 초안 AI는 가짜(`vi.mock`)이고 실제 Claude 호출은 없다. 새로 짜기 시드는 4242로 고정한다.
+- 길마다 **응답 모양 + 할 일 목록 + 적용 결과 + 적용 뒤 DB**(식단 칸·장보기 체크·평가·기억·설정·레시피·재료를 이름으로)를 스냅숏 `app/api/assistant/proposals/__snapshots__/regression.b3-36.test.ts.snap`과 비교한다. 레시피·재료 번호는 테스트마다 바뀌어 `"<id>"`, 적용 기준(basis)은 `"<basis>"`로 적는다(기준이 맞는지는 실제 적용이 성공하는 것으로 본다).
+- **스냅숏을 `-u`로 고치지 않는다.** CI(`CI=true`)에서는 스냅숏이 없거나 다르면 실패한다.
+
+| 길 (티켓) | 테스트 (describe › it) |
+|---|---|
+| 식단 칸 동작 (B2-19) | 회식(고르기)+외식 → 두 줄 + 나머지 새로 짜기, 스킵, 다른 걸로 교체, 말한 메뉴 교체(`not_a_candidate`), 치팅 칸(`cheat_cell`), 날을 정할 수 없음(`not_understood`), 도구 없이 끝남, 외식 해제 |
+| 새로 짜기·확정·장보기 체크·평가 (B2-20) | 초안 주 새로 짜기, 식단 없는 주 새로 짜기, 확정, 집에 있음 체크, 확정 식단 없음(`no_confirmed_plan`), 지난 끼니 평가, 미래 끼니(`future_meal`) |
+| 할 일 목록 적용 (B2-21) | 같은 목록 두 번 적용 → 두 번째 `rejected`(`changed_since_proposal`), DB는 첫 적용 그대로 |
+| 설정·레시피 수정·비활성화·상시 재고 (B2-29) | 칼로리 2000, 999(`invalid_input`), 치팅, 탄수, 싫어하는 재료, 평가 알림, 비활성화, 레시피 칼로리, 없는 레시피(`recipe_not_found`), 상시 재고 넣기, 뺄 수 없음(`not_removable`), 쿠팡 검색어 |
+| 묻는 말과 숫자 검사 (B2-30) | 읽은 값으로 답, 없는 숫자(`answer_unverified`), 식단 읽고 답, 만드는 법(있음·`no_recipe_steps`), 답할 수 없음(`unanswerable_question`) |
+| 기억해 둔 일정 (B2-31·32) | 식단 없는 다음 주 → 기억해 두기 두 줄, 기억한 끼니가 그 주를 짤 때 외식으로, 이번 주 식단 없음(`no_plan`) |
+| 레시피 초안·글·링크 (B2-22·33, B3-31) | 메뉴 → 초안(ml 재료), 붙여 넣은 글 → 글 그대로, 초안 AI 형식 틀림(`ai_failed`), 막힌 주소 링크(`blocked_address`, AI 안 부름) |
+| 묶음 가 대화 (B3-33) | 숨기기, 남은 끼니 다음 날(`consecutive_days` 경고), 치팅 칸(`not_recipe_cell`), 다른 주(`other_week`) |
+| AI에게 주는 도구 (옛 빌드·캐시) | 기능을 알리지 않은 요청과 `bundle_ga_chat` 요청의 도구 이름·순서 |
+| AI 꺼짐·동의 전·실패 (B3-13·14) | AI 꺼짐 → 두 주소 403 `ai_disabled`, 동의 거둠 → 403 `ai_consent_required`(둘 다 AI 안 부름, DB 그대로), AI 실패 `ai_failed`, 4번 넘김 `too_many_steps` |
+| 한 문장 일은 대화 기록에 없음 (B3-36 4번) | `it.todo` 자리. **B3-37에서 켠다**: 위 길들을 지난 뒤 `conversations`·`conversation_turns`에 그 사람의 줄이 0개 |
+
+- 기존 길별 테스트(`data/assistant/*.b2-*.test.ts`, `bundle-ga.b3-33.test.ts`, `app/api/assistant/**`)도 그대로 회귀 기준이다. 이 파일은 그 위에 "API 모양 전체"를 한 번에 묶은 것이다.
+
+### 9.2 앱 (Maestro·jest, F3-26이 모두 통과시킨다)
+
+대화 막대를 지나는 지금의 흐름 (`mobile/scripts/flows.tsv`, 가짜 AI 대본 `e2e/ai-scripts/`):
+
+| 흐름 | 티켓 | 대본 |
+|---|---|---|
+| `mobile/.maestro/f2-26-1-2.yaml` | F2-26 레시피 초안 | `f2-26.json` |
+| `mobile/.maestro/f2-35-1-4.yaml` | F2-35 설정·레시피 줄 | `f2-35.json` |
+| `mobile/.maestro/f2-36-1-2.yaml` | F2-36 답 | `f2-36.json` |
+| `mobile/.maestro/f2-37-1-4.yaml` | F2-37 기억해 둔 일정 | `f2-37.json` |
+| `mobile/.maestro/ai-consent.yaml` (위 넷이 부르는 공통 단계) | F3-08 AI 동의 시트 | — |
+| `mobile/scripts/captures/ga-review.yaml`, `ga-review-results.yaml` | 묶음 가 대화(남은 끼니 줄·거절 줄, B3-33·F3-17) | `ga-review.json` |
+
+- F2-24·F2-25(대화 입력·확인 화면·적용)는 따로 된 Maestro 흐름이 없고 jest로 묶여 있다: `mobile/src/assistant/assistant-sheet.test.tsx`, `assistant-apply.test.tsx`, `assistant-answer.test.tsx`, `assistant-settings-lines.test.tsx`, `assistant-bar.test.tsx`, `assistant-selection.test.ts`. F3-26은 이 jest도 바꾸지 않고 통과시킨다.

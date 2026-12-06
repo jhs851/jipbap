@@ -1299,6 +1299,23 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - **이 프로젝트의 어디에**: `scripts/clean-check/check.ts`, `scripts/clean-check/check.test.ts`, `.githooks/pre-commit`, README "표준 검사와 커밋 전 검사".
 - **출처**: 설치된 git 문서 `git help worktree`(`add --detach`, `remove --force`, `prune`), `git help githooks`(pre-commit, `core.hooksPath`). pnpm 문서 "pnpm install --frozen-lockfile"(lockfile을 고치지 않고, 맞지 않으면 실패) https://pnpm.io/cli/install#--frozen-lockfile
 
+### 51. 바꾸기 전에 지금 동작을 사진으로: 특성 테스트(characterization test)와 스냅숏 (B3-36)
+
+- 무엇인가: "맞는 동작"을 새로 정의하는 대신 **지금 코드가 하는 일**을 그대로 적어 두는 테스트다(Michael Feathers가 이름 붙임, "golden master"라고도 한다). 큰 변경(되묻기 대화) 전에 찍어 두고, 변경 뒤에 한 글자라도 달라지면 실패한다.
+- 왜 요즘 이렇게 하나: AI 도구 호출처럼 응답 모양이 크고 깊으면 기대값을 손으로 다 쓰기 어렵다. Vitest의 파일 스냅숏(`toMatchSnapshot`)은 결과 전체를 `.snap` 파일에 남기고, 차이가 diff로 보여 리뷰에서 "무엇이 바뀌었나"를 바로 본다. CI(`CI=true`)에서는 스냅숏을 새로 쓰지 않아 몰래 갱신되지 않는다.
+- 예전 방식과 다른 점: 예전에는 칸 몇 개만 `toEqual`로 봤다. 그러면 안 본 칸(사유 문구 칸, 경고, 순서)이 바뀌어도 모른다. 대신 스냅숏은 "무엇이 맞는지"가 아니라 "무엇이 같은지"만 말하므로, 처음 찍을 때 사람이 내용을 한 번 읽어 이상한 값(예: 이미 같은 값이라 `already_set`이 나온 시나리오)을 고쳐야 한다. 테스트마다 바뀌는 값(DB 번호)은 `"<id>"`로 지워야 순서와 상관없이 같다(섞은 순서 `--sequence.shuffle`로도 돌려 확인).
+- 이 프로젝트: `app/api/assistant/proposals/regression.b3-36.test.ts`, 스냅숏 `app/api/assistant/proposals/__snapshots__/regression.b3-36.test.ts.snap`, 목록 `docs/api-v3.md` 9장.
+- 더 읽을 것: Vitest Snapshot 안내 https://vitest.dev/guide/snapshot.html , Michael Feathers, *Working Effectively with Legacy Code* 13장(특성 테스트).
+
+### 52. 같은 요청을 두 번 보내도 한 번만: `Idempotency-Key` 머리글 (B3-35 설계)
+
+- 무엇인가: 앱이 요청마다 무작위 키(UUID)를 만들어 머리글에 싣고, 응답을 못 받아 다시 보낼 때 같은 키를 쓴다. 서버는 키로 "이미 처리했나"를 보고, 처리했으면 저장한 결과를 그대로 돌려준다. 대화 턴에서는 AI 호출(돈이 드는 일)이 두 번 일어나지 않고 턴도 한 번만 센다.
+- 왜 요즘 이렇게 하나: 모바일 네트워크는 "요청은 갔는데 응답이 안 온" 경우가 흔하다. Stripe 같은 결제 API가 오래 써 온 방식을 IETF가 표준 머리글로 만드는 중이다(`draft-ietf-httpapi-idempotency-key-header`, 2026-11 기준 -09, 아직 RFC 아님).
+- 처리 중에 같은 키가 또 오면: 처리 중 표시(`pending`)를 먼저 저장해 두고, 그동안 오는 같은 키는 "처리 중"으로 돌려보낸다. 서버가 죽어 표시만 남으면 일정 시간 뒤 버린다.
+- 이 프로젝트: 레시피 추가(`docs/api-v2.md` 5.3)에 이미 쓰고, 묶음 나 대화 턴(`docs/api-v3.md` 8.4)에 쓰기로 설계했다.
+- 더 읽을 것: IETF 초안 https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
