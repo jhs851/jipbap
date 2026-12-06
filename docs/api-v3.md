@@ -628,3 +628,149 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | 5 | 일요일 저녁이 두 끼일 때: 남은 거 다음 주 월요일 점심에 먹을게 | 줄 없음, `other_week` |
 | 6 | (오징어볶음을 숨긴 뒤) 목요일 저녁 오징어볶음으로 바꿔 줘 | 줄 없음, `not_a_candidate` 또는 `out_of_scope` |
 | 7 | 점심·저녁 둘 다 되는 레시피가 뭐가 있어? | 답에 둘 다인 레시피 이름, 숫자는 서버 값 그대로 |
+
+## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
+
+- 상태: **리더십 검토 대기.** 이 장을 리더십이 넘기면 B3-37 이후를 시작한다. 구현하면서 이 장을 고쳐 간다(원래 절을 고친다).
+- 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
+- 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
+- 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
+
+### 8.1 새 표와 바뀌는 표 (B3-35 1번)
+
+| 표 | 누구의 것 | 한 줄은 | 주요 칸 | 계정 삭제 | 백업 |
+|---|---|---|---|---|---|
+| **새** `body_profiles` | `user_id` 직접 (기본 키, 사람마다 한 줄) | 몸 정보 하나 | `birth_year`, `sex`(`male`·`female`, 넣은 기초대사량이 없으면 필수), `height_cm` numeric(4,1)(같은 조건), `activity`(`sedentary`·`active`·`very_active` = 1.53·1.76·2.25), `strength_training` bool, `goal_kind`(`maintain`·`lose`·`gain`), `goal_amount_kg`·`goal_weeks`(유지면 null), `goal_set_on` date, `goal_target_weight_kg`·`goal_target_date`(Q-T3-6 A: 정한 날 고정), `bmr_kcal`·`bmr_measured_on`·`bmr_weight_kg`(넣은 기초대사량, 그 값을 넣거나 고친 날의 지금 몸무게), `created_at`, `updated_at` | cascade | 넣음 |
+| **새** `weight_records` | `user_id` 직접 | 사람·날짜마다 하나 (`unique (user_id, date)`) | `date`, `weight_kg` numeric(4,1), `skeletal_muscle_kg` numeric(4,1)(직접만), `body_fat_pct` numeric(3,1)(건강 앱만), `source`(`manual`·`health`), `updated_at`. 검사: 직접 줄은 `weight_kg` 필수, 건강 앱 줄은 몸무게나 체지방률 중 하나 이상 | cascade | 넣음 |
+| `consent_records` (B3-13) | `user_id` 직접 | 동의 한 번 | `kind`에 `body_storage`(①)·`body_ai`(②)를 더한다(`consent_records_kind_check`도). 칸은 그대로: `version`, `agreed_at`, `withdrawn_at` | cascade | 이미 넣음 |
+| **새** `conversations` | `user_id` 직접 | 대화 하나 (되묻기가 한 번이라도 나온 주고받기) | `id` integer identity, `started_at`, `last_activity_at`(90일 기준, 8.3), `turn_count`(0~10), `state`(`open`·`applied`·`abandoned`·`turn_limit`·`superseded`), `ended_at`. 색인 `(user_id, last_activity_at desc)`, `(last_activity_at)` | cascade | 넣음 |
+| **새** `conversation_turns` | 대화를 거쳐 (`conversation_id` cascade, `user_id` 칸 없음 — 식단의 `plan_items`와 같은 규칙) | 턴 하나 | `turn_no`(1~10, `unique (conversation_id, turn_no)`), `user_text`, `reply_kind`(`clarification`·`proposal`·`answer`·`recipe_draft`), `reply_text`(되묻기·답 글), `reply_lines` jsonb(할 일 목록·사유, 기록 화면용), `applied_lines` jsonb(확인 뒤 적용한 줄, 없으면 null), `applied_at`, `idempotency_key`(`unique (conversation_id, idempotency_key)`), `status`(`pending`·`done`), `created_at`, `completed_at` | 대화와 함께 cascade | 넣음 |
+| **새** `personal_data_erasures` | `user_id` (외래 키 **없음**, `deleted_accounts`처럼 지운 뒤에도 남음) | 사용자가 지운 일 하나 | `kind`(`body_info` = ① 거둠, `conversation`, `all_conversations`), `conversation_id`(한 대화일 때), `erased_at` | 계정 삭제 때 그 사람 줄도 지운다(지울 것이 없어짐) | 넣음, **복원 때 더하기**(아래) |
+| `ai_usage` (B3-14) | 그대로 | 그대로 | `kind`에 `assistant_turn`(대화의 2턴째부터)을 더한다. 첫 문장은 대화가 될지 모르므로 지금처럼 `assistant` | 그대로 | 그대로 |
+
+- **계정 삭제 순서** (B3-15 `deleteAccount`, 한 트랜잭션): 지금처럼 지운 계정 번호 남기기 → 식단 → 레시피 → `user` 줄. 새 표는 모두 `user`를 가리키는 cascade라 `user` 줄을 지울 때 `conversation_turns` → `conversations` → `weight_records` → `body_profiles` → `consent_records` 순으로 DB가 함께 지운다(자식 먼저). `personal_data_erasures`는 외래 키가 없으므로 `deleteAccount`가 그 사람의 줄을 명시적으로 지운다(지운 계정은 `deleted_accounts`가 복원 뒤 다시 지우므로 따로 남길 필요가 없다). B3-15 1번 "표마다 센다" 테스트의 `countRows`에 새 표 다섯을 더한다(공통 사실 1).
+- **① 거둠의 지우기** (B3-40 5번, 한 트랜잭션): 그 사람의 `weight_records` 전부와 `body_profiles` 한 줄을 지우고, ①·②의 거두지 않은 동의 줄에 `withdrawn_at`을 적고, `personal_data_erasures`에 `body_info` 한 줄. 하루 기준(`settings`), 대화 기록, 동의 이력은 그대로다.
+- **백업** (`db/backup/backup-data.ts` `BACKUP_TABLES`): 새 표를 모두 넣는다(표가 늘면 테스트가 알린다). 넣는 순서는 `consent_records` 뒤에 `body_profiles`, `weight_records`, `conversations`, `conversation_turns`, 맨 뒤 `deleted_accounts` 앞에 `personal_data_erasures`.
+  - **be 결정: 복원해도 사용자가 지운 것이 되살아나지 않게 한다.** 백업은 지운 것도 최대 90일 갖고 있다(처리방침 2장 백업 행). 복원은 그 백업을 운영 DB에 다시 넣는 일이라, 백업 뒤에 지운 몸 정보·대화가 되살아날 수 있다. 계정 삭제는 이미 `deleted_accounts`로 막고 있으므로 같은 방법을 쓴다: `personal_data_erasures`는 `deleted_accounts`처럼 복원 때 비우지 않고 **더하고**(MERGED_TABLES), 복원이 끝나기 전에 그 줄마다 지우기를 다시 한다(`body_info`면 `erased_at` 전에 만든 몸 정보·몸무게 기록을 지우고 그 전에 한 ①·② 동의를 거둔 것으로, 대화면 그 대화를). 줄은 90일 뒤 지운다(백업 보관 기간, `purgeDeletedAccountIds`와 같은 매일 정리). 90일이 지나면 되살릴 백업이 없다.
+  - 처리방침 2장 백업 행의 문장("지운 몸 정보·대화 기록도 백업에 최대 90일 남음")은 그대로 맞다.
+- **마이그레이션**: 하나로 묶는다(새 표 다섯 + `consent_records`·`ai_usage` kind 검사 바꿈). 번호는 만들 때 main 최신 다음(지금 0039). 별도 worktree에서 생성(TEAM.md). 운영에는 묶음 나 첫 배포 전 push에서 표만 먼저 나가도 된다: 표가 있어도 저장 주소는 ① 동의 버전이 받는 목록에 들어간 뒤(B3-47)에만 열린다(8.2, 공통 사실 5).
+- **RLS**: 다른 앱 표처럼 `.enableRLS()`(정책 없음 = Supabase 공개 키로는 전부 거절). 앱 서버는 RLS를 건너뛰는 계정으로 닿고, 막는 것은 서버 코드의 `user_id` 조건이다(설계 1.7).
+
+### 8.2 동의 기록의 모양과 문구 버전 (B3-35 2번)
+
+| 동의 | 어디에 | 남기는 것 | 거두기 | 다시 동의 |
+|---|---|---|---|---|
+| 가입 동의 (`TERMS_VERSION`) | `user.terms_agreed_version`, `terms_agreed_at` (신청 때 한 번, B3-03) | 버전, 동의 시각 | 없음 (거두는 길은 계정 삭제뿐) | 없음. 이미 승인된 사람에게 다시 받지 않는다 (Q-T3-5, 326행) |
+| AI 첫 사용 (`aiConsent`) | `consent_records` `kind = 'ai'` | 줄마다 버전, `agreed_at`, `withdrawn_at` | 거두지 않은 줄에 `withdrawn_at` | **새 줄을 더한다.** 옛 줄(거둔 것, 옛 버전)은 지우지 않는다. 같은 버전의 유효한 줄이 있으면 더하지 않는다 |
+| ① 몸 정보 저장 (`body_storage`) | `consent_records` `kind = 'body_storage'` | 같음 | 같음. 그리고 8.1의 지우기와 ② 거둠 | 같음. 다시 동의하면 빈 몸 정보에서 시작 |
+| ② 몸 정보 AI 전송 (`body_ai`) | `consent_records` `kind = 'body_ai'` | 같음 | 같음. 몸 정보는 그대로 | 같음 |
+
+- 동의 이력은 계정을 지울 때까지 남는다(처리방침 초안 1장 "각각의 버전·시각과 동의를 거둔 시각"). ①을 거둬도 동의 이력은 지우지 않는다(동의를 받았다는 증거).
+- **버전 값**: AI 동의와 같은 날짜 글자(`YYYY-MM-DD`). 새 파일 `domain/body-consent.ts`에 `BODY_STORAGE_CONSENT_VERSIONS`(받는 목록)·`BODY_STORAGE_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구), `BODY_AI_CONSENT_VERSIONS`·`BODY_AI_CONSENT_VERSION`. 첫 버전은 B3-47에서 D3-16 문구와 같은 날짜로 정한다.
+- **유효한 동의**: 거두지 않았고 버전이 받는 목록 안. ②는 여기에 더해 ①이 유효하고 AI 켜짐 + AI 동의가 유효해야 "AI로 보냄"이 된다(공통 사실 4). ② 동의를 받는 주소도 이 셋을 먼저 본다(B3-40 3번).
+- **버전이 받는 목록에서 빠진 사람(다시 동의 전)**: ①이면 읽기는 되고 저장·건강 앱 받기는 403 `body_consent_required`. ②면 대화에서 AI로 보내지 않고 몸 정보 일은 ② 필요 응답(8.6). 저장된 것은 그대로다 (팀 기본값 3).
+- **문구 버전을 올리는 순서**: 설계 7.1의 세 단계 그대로, 네 동의 모두 같다.
+  1. 서버: 새 버전을 받는 목록에 더한다(옛 버전도 받음). `/api/me`의 지금 버전은 아직 옛것.
+  2. 앱: 새 문구와 새 버전을 담아 낸다(TestFlight). 앱은 **자기가 보여 준 문구의 버전**을 보낸다. 그 뒤 서버 배포 한 번으로 `/api/me`의 지금 버전을 새것으로.
+  3. 서버: 옛 앱이 다 사라진 뒤(심바가 판단) 옛 버전을 목록에서 뺀다. 옛 버전 동의자는 그때부터 다시 동의한다.
+  - 묶음 나 첫 배포(B3-47)의 AI 동의 버전 올림은 "이미 동의한 사람(심바·심사용 계정)도 다시 동의"가 목적이라(8장 N3 팀 기본값) 2단계와 3단계를 같은 배포에서 한다. 이때 옛 앱은 `ai_consent_required`를 받고 design-v3 33.1의 업데이트 경고를 본다(서버 오류 아님, B3-47 2번).
+  - ①·②는 첫 버전이라 1단계만 있다(옛 버전이 없다). 받는 목록이 비어 있는 동안(B3-47 전)은 ① 동의 주소가 `invalid_input`이라 운영에서 몸 정보 저장이 켜지지 않는다(공통 사실 5, B3-47 5번을 이것으로 확인).
+- `GET /api/me`에 더하는 칸 (B3-40 2번): `bodyConsent: { storage: { status, version }, ai: { status, version } }`. `status`는 `"none"`(동의한 적 없음·거둠) · `"agreed"`(유효) · `"outdated"`(거두지 않았지만 버전이 목록 밖), `version`은 앱이 보여 줄 지금 문구 버전. `aiConsent`는 그대로.
+
+### 8.3 대화 기록 90일의 기준점과 지우기 (B3-35 3번)
+
+- **기준점: 마지막으로 주고받은 때** (`conversations.last_activity_at`). 턴이 저장될 때(AI 응답이 온 때)와 그 대화의 할 일을 적용한 때 지금 시각으로 바꾼다. 그만둠·10턴 다 씀·새 대화로 끝난 것은 주고받음이 아니라 바꾸지 않는다.
+- 이유: 대화는 한 덩어리로 보이고 한 덩어리로 지운다(기록 목록 한 줄 = 대화 하나). 시작 기준이면 오래 이어진 대화의 앞뒤가 같은 날 지워지기는 하지만, 마지막 기준이 사용자가 "그 대화를 마지막으로 본 때"에 더 가깝다. 실제로는 대화가 시트를 닫으면 끝나므로(팀 기본값 5) 두 기준의 차이는 대개 몇 분이다. 처리방침 초안("대화마다 마지막으로 주고받은 때부터 90일")과 같아 **po에게 고칠 것을 알리지 않아도 된다.**
+- **"90일 지남"**: `last_activity_at <= 지금 − 90일`(시각 차이, 한국 날짜가 아님). 89일 23시간은 남고 90일 0분은 지운다(B3-37 3번 경계 테스트는 이 식으로).
+- **지우는 예약 작업**: 새 주소를 만들지 않고 지금의 매일 작업 `GET /api/cron/wake-db`(vercel.json `0 3 * * *`, 한국 정오)의 정리 단계에 넣는다. Vercel Hobby의 예약 작업 수·하루 한 번 제한 안에서 이미 도는 자리이고, `CRON_SECRET` 검사도 그대로 받는다(B3-02 3번). 그래서 지우는 때는 **90일 + 최대 하루**다. 처리방침 문장 "90일"은 rate_limit의 "최대 이틀"처럼 "90일이 지나면 하루 안에 지웁니다"로 적을지 po가 정한다(보고에 올림).
+- 지울 것이 0개여도 성공이고, 서버 기록에는 `[대화 기록 정리] 90일 지난 대화 n개 지움`만 남긴다(사용자 id·내용 없음). 정리가 실패해도 깨우기는 성공으로 둔다(rate_limit 정리와 같은 방식).
+- 같은 정리에서 `personal_data_erasures`의 90일 지난 줄과 8.4의 오래 걸린 `pending` 턴도 지운다.
+
+### 8.4 턴 세기, 다시 보내기, 긴 대화, 캐시 감시 (B3-35 5번)
+
+- **턴 세기**: 턴은 AI 응답이 `conversation_turns`에 `done`으로 저장될 때 하나다. `conversations.turn_count`는 그 대화의 `done` 턴 수다. AI 실패(시간 초과, `ai_failed`, `too_many_steps`)는 턴을 남기지 않는다(그 `pending` 줄을 지운다) — 같은 말을 같은 대화에 다시 보낼 수 있다(B3-38 8번).
+- **대화가 생기는 때**: 첫 문장(`POST /api/assistant/proposals`)의 AI 응답이 되묻기일 때만 대화와 1턴을 만든다. 할 일 목록·답·초안이면 대화가 생기지 않는다(한 문장 일, B3-36 4번).
+- **같은 말을 두 번 보냄 (앱이 응답을 못 받은 재시도)**: 레시피 추가와 같은 `Idempotency-Key` 머리글(api-v2 5.3, IETF 초안 "The Idempotency-Key HTTP Header Field")을 쓴다. 앱은 보낼 말 하나마다 UUID 하나를 만들고 응답을 받을 때까지 같은 키로 보낸다.
+  - 이어 말하기(`POST /api/conversations/{id}/messages`): 그 사람의 대화 줄을 잠근 트랜잭션에서 `(conversation_id, key)`의 턴을 찾는다. `done`이면 **저장된 응답을 그대로** 돌려주고 AI를 부르지 않는다. 없으면 `pending` 줄을 넣고(다음 `turn_no`) 트랜잭션을 끝낸 뒤 AI를 부른다. `pending`이 있고 5분 안이면 200 `turn_in_progress`(앱은 잠시 뒤 같은 키로 다시), 5분이 지났으면 죽은 요청으로 보고 그 줄을 지우고 새로 한다. 5분은 앱의 대화 시간 한도(60초)와 Vercel 함수 최대 실행 시간보다 길게 잡은 값이다(지금 `maxDuration`을 따로 두지 않아 기본값을 쓴다 — 기본값 숫자는 B3-38 착수 때 설치된 문서로 확인, **미확인**).
+  - 첫 문장: 대화가 생긴 경우에만 키를 1턴에 남긴다. 그 뒤 같은 키로 다시 보내면 저장된 되묻기를 돌려준다. 첫 응답이 오기 **전에** 같은 키가 또 오는 드문 경우에는 AI가 두 번 불릴 수 있다(첫 문장마다 DB에 줄을 미리 넣지 않기 위해 받아들임). 이때도 대화는 하나만 생긴다(사람마다 권고 잠금 안에서 키를 다시 본다).
+  - 키가 없는 요청(옛 앱)은 지금처럼 매번 새 요청이다.
+- **긴 대화 요약: 하지 않는다 (be 팀 기본값).** 10턴 상한이라 다 보내도 R-1 어림(턴당 약 $0.01, 캐시 사용)과 모델 문맥 한도 안이다. 대신 **앞 턴은 "사용자 말 + AI가 보인 말(되묻기 글)"만** 다시 보낸다: 각 턴 안의 도구 왕복(읽기 결과, 미리 보기)은 그 턴이 끝나면 버린다. 이유: 도구 결과(한 주 식단 수천 토큰)가 턴마다 쌓이지 않고, 생각 블록·도구 원문을 DB에 남기지 않아도 되며, 대화 중에도 식단이 다른 화면에서 바뀔 수 있어 문맥(그 주 식단·레시피·설정)은 턴마다 새로 읽어야 맞다. 보내는 모양: `[user: 문맥 + 문장1, assistant: 되묻기1, user: 문장2, …]`, 지시문·도구 정의와 마지막 메시지에 `cache_control`. 문맥이 바뀌지 않았으면 같은 글자라 앞부분 캐시가 이어진다.
+- **캐시가 안 걸린 호출 비율 (R-1 감시 지표)**: 남기는 곳은 지금의 `ai_usage`(호출마다 `cache_read_tokens`)다. "캐시 안 걸림" = `cache_read_tokens = 0`인 호출. 대화 2턴째부터는 `kind = 'assistant_turn'`으로 남겨 따로 셀 수 있게 한다. 보는 곳: 매일 정리(8.3)가 서버 기록에 `[AI 캐시] 어제 대화 호출 n개 중 캐시 안 걸림 m개(x%)` 한 줄을 남긴다(Vercel 로그). README에 같은 값을 내는 SQL 한 줄을 둔다. 관리자 화면에는 더하지 않는다(앱 변경이 필요하고 심바 한 명이 보는 값이라 로그로 충분, be 판단).
+
+### 8.5 새 주소 (B3-35 6번)
+
+모두 세션 + 승인됨이 먼저다(1장). "AI 검사"는 `runAiApi`(AI 켜짐 + AI 동의, 403 `ai_disabled`·`ai_consent_required`)다.
+
+| 주소 | AI 검사 | 본문 → 결과 |
+|---|---|---|
+| `POST /api/assistant/proposals` (있음) | 예 | 본문에 그대로 + `features`에 `"conversation"`이 있으면 되묻기 도구를 준다. 결과에 `{ ok: true, clarification: { question }, conversation }`이 더해질 수 있다. `"conversation"`이 없으면 **지금과 글자 하나 다르지 않다**(8.7) |
+| `POST /api/conversations/{id}/messages` | 예 | `{ text, viewedWeek, selectedDay, features }` + `Idempotency-Key` → `{ ok: true, proposal \| clarification \| recipeDraft, conversation }` 또는 거절(8.6) |
+| `POST /api/conversations/{id}/end` | 아니오 | `{}` → `{ ok: true }` (시트를 닫아 그만둠. 이미 끝났으면 그대로 `{ ok: true }`) |
+| `POST /api/assistant/proposals/apply` (있음) | 예 | 본문에 선택 칸 `conversationId`. 있으면 적용 성공 때 그 대화를 `applied`로 끝내고 적용한 줄을 마지막 턴에 남긴다. 끝난 대화면 `conversation_ended`(적용 안 함) |
+| `GET /api/conversations` | 아니오 | → `{ ok: true, view: [{ id, startedAt, lastActivityAt, firstText, turnCount, state }] }` 최신순(`last_activity_at desc`). `firstText`는 1턴 사용자 말 앞 80자 |
+| `GET /api/conversations/{id}` | 아니오 | → `{ ok: true, view: { id, state, turns: [{ turnNo, userText, replyKind, replyText, replyLines, appliedLines, at }] } }`. 남의 것·없는 것은 200 `not_found` |
+| `DELETE /api/conversations/{id}` · `DELETE /api/conversations` | 아니오 | → `{ ok: true }` (한 대화 / 모두. 없는 번호도 `{ ok: true }`, 남의 대화는 그대로) |
+| `POST`·`DELETE /api/me/body-storage-consent` | 아니오 | `{ version }` → `{ ok: true }` / 거두기 → `{ ok: true }` (8.1의 지우기). `/api/me/ai-consent`와 같은 모양 |
+| `POST`·`DELETE /api/me/body-ai-consent` | 동의할 때만 예 | 동의는 ① 유효가 먼저(아니면 403 `body_consent_required`), 그다음 AI 검사 |
+| `GET /api/body-profile` | 아니오 | → `{ ok: true, view: { profile \| null, currentWeight: { date, weightKg, source } \| null, staleWeight: { since } \| null } }`. ① 없음이면 `profile: null`, `currentWeight: null` (B3-40 1번) |
+| `PUT /api/body-profile` | 아니오 | 몸 정보 칸 전부 → `{ ok: true }`. 그날(한국 날짜) 몸무게 기록(직접)도 쓴다(B3-41 3번) |
+| `GET /api/weight-records` | 아니오 | → `{ ok: true, view: [{ date, weightKg, skeletalMuscleKg, bodyFatPct, source }] }` 최신순 |
+| `PUT /api/weight-records/{date}` · `DELETE /api/weight-records/{date}` | 아니오 | `{ weightKg, skeletalMuscleKg? }` → `{ ok: true }` (같은 날은 고침, 건강 앱 줄이면 직접으로 바뀜) |
+| `POST /api/weight-records/health` | 아니오 | `{ rows: [{ date, weightKg?, bodyFatPct? }] }` → `{ ok: true, saved, unchanged, skipped }`. 한 번에 **400줄**까지(처음 연결 365일이 한 번에 들어감), 이 주소만 본문 **64 KB**(400줄 × 약 60바이트). 넘으면 200 `too_many_rows` |
+| `GET /api/body-profile/recommendation` | 아니오 | → `{ ok: true, view: { kcal, proteinG, bmr: { kcal, source: "entered" \| "calculated" }, warnings, savable, remeasureBmr, staleWeight, goalReached, disclaimer } }` 또는 200 `age_out_of_range` · `no_current_weight` · `no_body_profile`. 아무것도 저장하지 않는다. "추천"과 "다시 계산"은 같은 주소다(지금 몸무게와 남은 날로 계산, Q-T3-6 A) |
+| `POST /api/body-profile/recommendation/apply` | 아니오 | `{ kcal, proteinG }`(화면에 보인 값) → 서버가 다시 계산해 같으면 하루 기준에 저장 `{ ok: true }`. 다르면 200 `recommendation_changed`(새 값과 함께), 저장 불가면 200 `recommendation_out_of_range` |
+
+- 남의 대화 번호·몸무게 날짜는 4.1의 표대로 "없음"과 같은 응답이다(섞임 검사에 더함).
+- 경로의 `{id}`는 양의 정수, `{date}`는 `YYYY-MM-DD`. 모양이 틀리면 400 `invalid_input`(2.3).
+
+### 8.6 새 거절 사유 코드
+
+| 코드 | HTTP | 언제 | 앱이 할 일 |
+|---|---|---|---|
+| `body_consent_required` | 403 | ① 없음·거둠·다시 동의 전인데 몸 정보·몸무게·건강 앱 **저장** 주소나 ② 동의를 부름. 읽기 주소는 거절하지 않고 빈 값 | ① 동의 시트 |
+| `body_ai_consent_required` | 200 | 대화에서 AI가 몸 정보 도구를 불렀는데 ②가 유효하지 않음. 본문에 `conversation`(있으면). 그 요청에서 AI에 저장된 몸 정보는 가지 않았다. 턴으로 세지 않는다 | ② 동의 시트, 동의하면 같은 말을 같은 대화(없으면 첫 문장)로 다시 |
+| (① 없음, 대화) | 200 | 대화에서 몸 정보 일인데 ① 없음: 거절이 아니라 할 일 목록의 사유 `body_consent_required`(`screen: "settings"`)로 온다(팀 기본값 4 "화면으로 안내") | 사유 문구 |
+| `invalid_input` + `errors` | 200 | 몸 정보·몸무게 칸 검사(기존 설정·레시피와 같은 모양): `errors: [{ field, code }]`, `code`는 `required` · `out_of_range` · `too_precise`(소수 둘째 자리) · `future_date` | 칸마다 문구 |
+| `age_out_of_range` | 200 | 공식 추천인데 나이(올해 − 태어난 해)가 19~78 밖 | "기준을 직접 넣어 주세요" |
+| `no_current_weight` | 200 | 추천·다시 계산인데 몸무게 기록이 하나도 없음 | "몸무게를 넣어 주세요" |
+| `no_body_profile` | 200 | 추천인데 몸 정보가 없음 | 몸 정보 입력으로 |
+| `recommendation_out_of_range` | 200 | 저장인데 칼로리 1,000~5,000이나 단백질 30~400 밖 | 저장 불가 문구 |
+| `recommendation_changed` | 200 | 저장인데 화면 뒤에 값이 바뀜(다른 기기에서 몸무게를 넣음 등). 새 추천을 함께 줌 | 새 값을 보이고 다시 확인 |
+| `conversation_ended` | 200 | 그만둠·적용함·새 대화로 끝난 대화에 이어 말하거나 적용함. AI는 불리지 않는다 | "새 대화로" |
+| `conversation_turn_limit` | 200 | 10턴을 다 쓴 대화에 11번째 말. AI는 불리지 않는다 | "새 대화로" |
+| `turn_in_progress` | 200 | 같은 키의 앞 요청이 아직 도는 중(8.4) | 잠시 뒤 같은 키로 |
+| `too_many_rows` | 200 | 건강 앱 받기 400줄 넘음 | 나눠 보냄 |
+| `not_found` | 200 | 없는·남의 대화 번호 (기존 코드) | 목록 다시 읽기 |
+
+- **소수 둘째 자리 (B3-41 2번)**: 직접 넣는 값(화면·대화)은 **거절**(`too_precise`)한다 — 화면은 첫째 자리까지만 받게 하고, 서버가 몰래 바꾼 값을 저장하지 않는다. 건강 앱 값은 기기가 준 값(lb를 kg로 바꾼 값 등)이라 **첫째 자리로 반올림한 뒤** 범위를 본다.
+- 10턴째 응답이 또 되묻기면 그 응답의 `conversation.limitReached: true`로 알리고(거절이 아님), 11번째 말부터 `conversation_turn_limit`이다.
+- `conversation` 칸: `{ id, turn, maxTurns: 10, limitReached }`.
+
+### 8.7 옛 TestFlight 빌드가 보는 것 (B3-35 7번)
+
+- **(가) 되묻기가 필요한 문장**("다음 주에 외식 하나 넣어 줘")을 보냄: 옛 앱은 `features`에 `"conversation"`을 싣지 않는다. 서버는 그 요청에 되묻기 도구를 주지 않으므로 AI는 지금처럼 `report_unhandled`(not_understood) 등으로 답하고, 응답은 **v2 그대로** `{ ok: true, proposal }`이다("날을 몰라 할 수 없어요" 사유). `clarification` 응답은 그 앱에 절대 오지 않는다 — 옛 앱 코드는 `recipeDraft`가 없으면 `proposal`이 있다고 보고 읽기 때문에(`mobile/src/assistant/use-assistant-session.ts`) 모르는 응답이 오면 멈출 수 있어서다. 대화 기록 줄도 생기지 않는다. 묶음 가 `bundle_ga_chat`과 같은 방법이다(7.4).
+  - 다만 B3-47에서 AI 동의 버전을 올린 뒤에는 옛 앱이 `ai_consent_required`를 받고 업데이트 경고(design-v3 33.1)를 본다. 서버 오류는 아니다.
+- **(나) `/api/me`의 새 칸(`bodyConsent`)**: 옛 앱은 `/api/me` 본문을 그대로 받아 아는 칸만 읽는다(`mobile/src/auth/me-request.ts`, 모양 검사 없음). 모르는 칸은 무시되고 화면은 그대로다. 대화 기록·몸 정보 주소는 옛 앱이 부르지 않으므로 아무 일도 없다.
+- 옛 앱이 모르는 거절 코드를 받는 일은 없다: 새 코드는 새 주소나 `features`/`conversationId`를 실은 요청에서만 나온다. 혹시 받아도 앱의 요청 함수는 목록 밖 `reason`을 "예상 못 한 오류"로 다룬다(`mobile/src/api/request-api.ts`).
+
+### 8.8 AI로 보내지 않는 자리와 테스트 방법 (B3-35 8번)
+
+- **한 곳에서 거른다**: 대화 문맥을 만드는 `buildAssistantContext`(`data/assistant/prompt.ts`)가 몸 정보 문맥을 넣을지 정하는 새 함수 `loadBodyContextForAi(tx, userId)` 하나만 부른다. 이 함수는
+  1. ①·②·AI 켜짐·AI 동의가 모두 유효할 때만 값을 낸다(아니면 null — 문맥에 몸 정보 줄이 아예 없다).
+  2. 몸무게 기록은 `source = 'manual'` 줄만, 체지방률은 넣지 않는다.
+  3. 지금 몸무게(가장 최근 줄)가 건강 앱 출처면 "지금 몸무게: 건강 앱 값이라 보낼 수 없음"만 넣는다.
+- **몸 정보 도구의 결과**(다시 계산 등, B3-44): 그 계산에 건강 앱 출처 몸무게를 썼으면 도구 결과에 숫자를 넣지 않고 `{ ok: true, numbersShownToUserOnly: true }`만 돌려준다. 숫자는 서버가 만드는 할 일 목록 줄(`fields`)에만 있다. 그래서 AI 답에 그 숫자가 나오면 근거에 없어 답 검사(B2-30)가 `answer_unverified`로 거른다(팀 기본값 9).
+- **테스트에서 "가짜 AI가 받은 요청" 보기**: 가짜 `askModel`(vi.fn 또는 묶음 가 테스트의 `scriptedModel`)이 받은 `{ system, tools, messages }`를 모두 남긴다. 새 도우미 `sentToAi(requests): string`이 그것을 `JSON.stringify`로 한 글자로 만들고, 테스트는 건강 앱 몸무게(예: `"73.4"`)·체지방률·그 몸무게로 계산한 kcal·g이 **들어 있지 않음**과, 같은 경우 직접 넣은 값은 **들어 있음**(검사가 헛돌지 않음)을 함께 본다. 실제 Claude 호출은 없다.
+
+### 8.9 정한 값과 이유 (be 판단)
+
+- **오래된 몸무게: 14일 (po 제안 그대로).** 지금 몸무게의 날짜가 오늘(한국 날짜)보다 **14일 넘게** 앞이면(15일째부터) 오래됨. 몸무게는 물·식사로 하루 1~2 kg 흔들려 매일 재지 않는 사람이 많고, 주 1회 재는 사람이 한 번 빠져도 걸리지 않는 길이가 2주다. 한 달이면 목표 속도(주 0.5~1 kg)로 2~4 kg가 움직여 단백질(2.0 g/kg이면 4~8 g)과 남은 양 계산이 눈에 띄게 어긋난다.
+- **대화 이어 가기의 끝**: 새 첫 문장이 대화가 되면 그 사람의 `open` 대화는 모두 `superseded`로 끝난다(한 사람에게 열린 대화는 하나). 한 문장 일은 열린 대화를 끝내지 않는다(앱이 꺼져 남은 열린 대화는 이어 갈 화면이 없어 해가 없다).
+- **대화 안의 레시피 초안**: 대화 중 AI가 초안을 고르면 `{ ok: true, recipeDraft, conversation }`이 오고 그 턴은 `recipe_draft`로 남는다. 초안은 폼으로 가므로 앱이 그 대화를 `end`로 끝낸다.
+- **대화 기록에 남기는 것**: 사용자 말, AI가 보인 글(되묻기·답), 할 일 목록 줄과 사유(그 시점의 미리 보기), 적용한 줄. 도구 원문·생각 블록·문맥은 남기지 않는다. 서버 로그에는 내용을 찍지 않는다(B3-37 7번).
+
+### 8.10 리더십·심바 질문 후보
+
+| # | 질문 | 선택지 | be 추천 |
+|---|---|---|---|
+| Q-B35-1 | ① 몸 정보 저장 동의가 **없는** 사람이 대화에 몸 정보("75킬로인데")를 써서 그 대화가 되묻기로 이어지면, 그 말이 대화 기록(서버 90일)에 남는다. 몸 정보는 민감정보라 ① 없이 서버에 남겨도 되는지 | A) 남긴다. 새 AI 동의 문구·처리방침 1장 "대화 내용"에 "대화에 쓴 내용(몸 정보 포함)이 기록에 남는다"를 적고 법률 확인 거리(Q-V3-P8)에 더한다 / B) 대화 중 몸 정보 도구가 불렸는데 ①이 없으면 그 대화 기록 전체를 지운다(도구가 안 불린 자유 문장 "당뇨라서…"는 여전히 남음) / C) 대화 기록을 ①이 있는 사람만 남긴다 | **A**. 자유 문장의 건강 언급은 어떤 규칙으로도 다 거를 수 없어 B는 일부만 막고 규칙이 복잡해진다. C는 대화 기록(Q-V3-6 A)의 뜻을 바꾼다. v2부터 문장 자체는 AI 동의로 Anthropic에 가고 있으므로 같은 동의 문구에 "기록에 남음"을 더하는 것이 일관된다. 법적으로 충분한지는 **미확인**이라 확인 거리로 올린다 |
