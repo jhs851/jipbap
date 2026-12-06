@@ -73,6 +73,12 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "DELETE me/body-storage-consent": "call",
   "POST me/body-ai-consent": "call",
   "DELETE me/body-ai-consent": "call",
+  // 몸 정보·몸무게 기록 (B3-41)
+  "GET body-profile": "call",
+  "PUT body-profile": "call",
+  "GET weight-records": "call",
+  "PUT weight-records/[date]": "call",
+  "DELETE weight-records/[date]": "call",
   "POST me/application": {
     skip: "번호를 받지 않고 부른 사람 자신의 신청서만 쓴다 (승인된 사람은 already_applied). qa-report-v3 3절",
   },

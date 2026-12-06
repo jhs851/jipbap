@@ -16,6 +16,11 @@ import type {
   CreateAssistantProposalResult,
 } from "./assistant-action.ts";
 import type { BodyConsentView } from "./body-consent.ts";
+import type { BodyProfileReadView, WeightRecordView } from "./body-profile.ts";
+import type {
+  SaveBodyProfileResult,
+  SaveWeightRecordResult,
+} from "./body-profile-input.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
   ClarificationStarted,
@@ -735,3 +740,40 @@ export type EndConversationResponse =
 export type ApplyConversationProposalResponse =
   | ApplyAssistantProposalResponse
   | ConversationApplyRejection;
+
+/** ① 없음·거둠·다시 동의 전에 몸 정보·몸무게 저장 주소를 부름 (403, v3 B3-40·41, api-v3 8.6). 앱은 ① 동의 시트를 연다. */
+export type BodyConsentRequiredRejection = ApiLayerRejection & {
+  reason: "body_consent_required";
+};
+
+/** `GET /api/body-profile` (v3 B3-41, api-v3 8.5): 몸 정보·지금 몸무게·오래된 몸무게. ① 없음·거둠이면 모두 null. */
+export type BodyProfileSuccess = ViewSuccess<BodyProfileReadView>;
+
+export type BodyProfileResponse = BodyProfileSuccess | UnexpectedFailure;
+
+/** `PUT /api/body-profile` (v3 B3-41): 성공 `{ ok: true }`, 칸 오류 200 invalid_input + errors(`{ field, code }`). */
+export type SaveBodyProfileResponse =
+  | Exclude<SaveBodyProfileResult, { reason: "body_consent_required" }>
+  | BodyConsentRequiredRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `GET /api/weight-records` (v3 B3-41): 몸무게 기록 최신순. ① 없음·거둠이면 빈 목록. */
+export type WeightRecordListSuccess = ViewSuccess<WeightRecordView[]>;
+
+export type WeightRecordListResponse =
+  | WeightRecordListSuccess
+  | UnexpectedFailure;
+
+/** `PUT /api/weight-records/{date}` (v3 B3-41): 날짜마다 한 줄(직접). 미래 날짜는 invalid_input의 date future_date. */
+export type SaveWeightRecordResponse =
+  | Exclude<SaveWeightRecordResult, { reason: "body_consent_required" }>
+  | BodyConsentRequiredRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/weight-records/{date}` (v3 B3-41): 없는 날짜도 ok. 날짜 모양이 틀리면 400 invalid_input. */
+export type DeleteWeightRecordResponse =
+  | { ok: true }
+  | InvalidPathRejection
+  | UnexpectedFailure;

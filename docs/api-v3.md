@@ -631,7 +631,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
 
-- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). 몸 정보·몸무게 저장·읽기 주소는 B3-41.
+- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). B3-41(몸 정보·몸무게 저장·읽기 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.5). B3-42(하루 기준 계산 함수)는 구현됨(2026-12-07, 8.12).
 - 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
 - 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
 - 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
@@ -657,7 +657,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   - **0039_conversations (B3-37)**: `conversations`·`conversation_turns`·`personal_data_erasures`. `personal_data_erasures.kind`에는 `body_info`까지 미리 넣었다(B3-40이 검사를 바꾸지 않게).
   - **0040_conversation_turns_assistant_turn (B3-38)**: `ai_usage_kind_check`에 `assistant_turn`을 더하고(검사를 지웠다가 다시 만듦), `conversation_turns.reply_recipe_draft` jsonb 칸을 더한다. 둘 다 기존 줄을 바꾸지 않는다.
   - **0041_body_profiles_weight_records (B3-40)**: `body_profiles`·`weight_records` 표(위 검사, RLS 켬)와 `consent_records_kind_check`에 `body_storage`·`body_ai`(검사를 지웠다가 다시 만듦). 기존 줄을 바꾸지 않는다. 값 목록은 `domain/body-profile.ts`, `domain/body-consent.ts`(`CONSENT_KINDS`).
-  - B3-41에서 칸 검사가 더 필요하면 0042~로 더한다.
+  - B3-41은 DB 검사를 더하지 않았다(칸 범위·소수는 저장 함수가 본다). 마이그레이션 없음.
   - 운영에는 묶음 나 첫 배포 전 push에서 표만 먼저 나가도 된다: 표가 있어도 몸 정보 저장 주소는 ① 동의 버전이 받는 목록에 들어간 뒤(B3-47)에만 열린다(8.2, 공통 사실 5). 대화 기록은 대화를 만드는 길(B3-38의 되묻기)이 생겨야 줄이 생긴다.
 - **RLS**: 다른 앱 표처럼 `.enableRLS()`(정책 없음 = Supabase 공개 키로는 전부 거절). 앱 서버는 RLS를 건너뛰는 계정으로 닿고, 막는 것은 서버 코드의 `user_id` 조건이다(설계 1.7).
 
@@ -733,6 +733,16 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `POST /api/body-profile/recommendation/apply` | 아니오 | `{ kcal, proteinG }`(화면에 보인 값) → 서버가 다시 계산해 같으면 하루 기준에 저장 `{ ok: true }`. 다르면 200 `recommendation_changed`(새 값과 함께), 저장 불가면 200 `recommendation_out_of_range` |
 
 - 남의 대화 번호·몸무게 날짜는 4.1의 표대로 "없음"과 같은 응답이다(섞임 검사에 더함).
+- **몸 정보·몸무게 기록 주소 다섯 (B3-41, 구현됨 2026-12-07, 마이그레이션 없음 — 0041 표 그대로)**: `app/api/body-profile/route.ts`(GET·PUT), `app/api/weight-records/route.ts`(GET), `app/api/weight-records/[date]/route.ts`(PUT·DELETE), 모두 `runApi`(AI 검사 없음). 서버 흐름 `data/body-profile.ts`, 칸 검사 `domain/body-profile-input.ts`(순수, 앱이 미리 검사에 써도 됨), 값 타입 `domain/body-profile.ts`(`BodyProfileView`, `WeightRecordView`, `BodyProfileReadView`), 응답 타입 `domain/api-responses.ts`(`BodyProfileResponse`, `SaveBodyProfileResponse`, `WeightRecordListResponse`, `SaveWeightRecordResponse`, `DeleteWeightRecordResponse`). 테스트 `data/body-profile.b3-41.test.ts`, `app/api/body-profile/body-profile.b3-41.test.ts`.
+  - 저장 순서: 트랜잭션 → `lockBodyWrites` → ① 유효(아니면 403 `body_consent_required`) → 칸 검사(200 `invalid_input` + `errors`) → 쓰기. ① 없음이면 칸이 틀려도 403이 먼저다. 거절이면 아무것도 쓰지 않는다.
+  - 읽기: 거두지 않은 ① 줄이 없으면(동의한 적 없음·거둠) 빈 값(`profile: null`, `currentWeight: null`, 목록 `[]`). 다시 동의 전(버전이 목록 밖)이면 저장된 것을 그대로 읽는다.
+  - `PUT /api/body-profile` 본문: `{ birthYear, sex?, heightCm?, heightSource?, weightKg, skeletalMuscleKg?, bmrKcal?, bmrMeasuredOn?, activity, strengthTraining, goalKind, goalAmountKg?, goalWeeks? }`. 숫자는 JSON 숫자만(글자 `"75.0"`은 `invalid`). `bmrKcal`·`bmrMeasuredOn`은 함께(하나만 오면 빠진 쪽 `required`). 넣은 기초대사량이 없으면 `sex`·`heightCm` 필수. 유지면 `goalAmountKg`·`goalWeeks`를 읽지 않는다. `heightSource`는 앱이 건강 앱에서 채운 키를 바꾸지 않았을 때만 `"health"`를 보내고, 없거나 `"manual"`이면 직접이다(331행). 키가 없으면 출처도 없다.
+  - 그날(한국 날짜) 몸무게 기록을 직접으로 쓴다: 그날 건강 앱 줄이 있으면 직접으로 바뀌고 체지방률은 지워진다. `skeletalMuscleKg`를 보내지 않으면 그날 줄의 골격근량은 그대로 둔다.
+  - **넣은 기초대사량**: 값이나 잰 날이 저장된 것과 다르면(처음 넣음 포함) `bmrWeightKg`에 이번 `weightKg`를 남긴다. 그대로면 그때의 몸무게를 둔다(계산 예 타의 기준이 다시 저장으로 움직이지 않게). 보내지 않으면 셋 다 지운다.
+  - **목표의 정한 날 (be 판단, 리더십 확인 거리)**: `goalKind`·`goalAmountKg`·`goalWeeks`가 저장된 것과 같고 그 목표가 아직 끝나지 않았으면 `goalSetOn`·`goalTargetWeightKg`·`goalTargetDate`를 그대로 둔다(키만 고쳐 저장해도 목표가 밀리지 않게, Q-T3-6 A). 값이 바뀌었거나, 같아도 저장된 목표가 끝났으면(목표 날짜가 오늘·지남, 목표 몸무게에 닿음 — `isGoalFinished`) 오늘·이번 몸무게로 새로 정한다(`goalTargetOf`). 그래서 "목표를 새로 정해 주세요" 뒤 같은 양·기간을 다시 넣어도 새 목표가 된다.
+  - `GET /api/body-profile` 예: `{ "ok": true, "view": { "profile": { "birthYear": 1991, "sex": "male", "heightCm": 175, "heightSource": "manual", "activity": "sedentary", "strengthTraining": true, "goalKind": "lose", "goalAmountKg": 5, "goalWeeks": 13, "goalSetOn": "2026-12-07", "goalTargetWeightKg": 70, "goalTargetDate": "2027-03-08", "bmrKcal": null, "bmrMeasuredOn": null, "bmrWeightKg": null }, "currentWeight": { "date": "2026-12-07", "weightKg": 75, "source": "manual" }, "staleWeight": null } }`. `currentWeight`는 몸무게가 있는 가장 최근 줄(체지방률만 있는 건강 앱 줄은 건너뜀), `staleWeight`는 그 날짜가 오늘보다 14일 넘게 앞일 때 `{ since: 그 날짜 }`(`isStaleWeight`). 몸무게 기록을 모두 지우면 `currentWeight: null`이고, 추천·다시 계산(B3-43)은 이것으로 `no_current_weight`를 낸다.
+  - `PUT /api/weight-records/{date}` `{ weightKg, skeletalMuscleKg? }`: 그날 줄 전체를 직접으로 쓴다(골격근량을 보내지 않으면 없음, 체지방률 지움). 미래 날짜는 `errors: [{ field: "date", code: "future_date" }]`. `DELETE`는 없는 날짜도 `{ ok: true }`이고 **①을 보지 않는다**(다시 동의 전이어도 자기 기록은 지울 수 있게). 날짜 모양이 틀리면 둘 다 400 `invalid_input`.
+  - 복원 때 다시 지우기의 기준을 지킨다: 몸 정보 `created_at`은 처음 넣을 때만, 고칠 때는 `updated_at`만 바꾼다. 몸무게 기록 `updated_at`은 쓸 때마다 지금 시각.
 - **되묻기 대화 주소 (B3-38, 구현됨)**: `app/api/conversations/[conversationId]/messages/route.ts`(`runAiApi`), `…/end/route.ts`(`runApi`), 기존 두 주소에 더함. 본문 읽기는 `app/api/_shared/assistant-input.ts`를 함께 쓴다. 서버 흐름은 `data/assistant/conversation-turn.ts`(`proposeFirstSentence`, `continueConversation`).
   - `Idempotency-Key`는 선택이다. 모양이 틀리면(8~200자, `[A-Za-z0-9._:-]` 밖) 400 `invalid_input`. 첫 문장 주소는 `features`에 `"conversation"`이 있을 때만 키를 쓴다(모양 검사는 늘 한다 — 옛 앱은 이 주소에 키를 보내지 않는다).
   - 적용의 `conversationId`: 없거나 `null`이면 지금 적용 그대로. 양의 정수가 아니면 400 `invalid_input`. 있으면 할 일 적용과 **같은 트랜잭션**에서 그 대화를 `applied`로 끝내고 적용한 줄을 마지막 턴에 남긴다 — 대화가 남의 것·없음이면 `not_found`, 끝났으면 `conversation_ended`이고 둘 다 아무것도 적용하지 않는다.
@@ -754,7 +764,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `body_consent_required` | 403 | ① 없음·거둠·다시 동의 전인데 몸 정보·몸무게·건강 앱 **저장** 주소나 ② 동의를 부름. 읽기 주소는 거절하지 않고 빈 값 | ① 동의 시트 |
 | `body_ai_consent_required` | 200 | 대화에서 AI가 몸 정보 도구를 불렀는데 ②가 유효하지 않음. 본문에 `conversation`(있으면). 그 요청에서 AI에 저장된 몸 정보는 가지 않았다. 턴으로 세지 않는다 | ② 동의 시트, 동의하면 같은 말을 같은 대화(없으면 첫 문장)로 다시 |
 | (① 없음, 대화) | 200 | 대화에서 몸 정보 일인데 ① 없음: 거절이 아니라 할 일 목록의 사유 `body_consent_required`(`screen: "settings"`)로 온다(팀 기본값 4 "화면으로 안내") | 사유 문구 |
-| `invalid_input` + `errors` | 200 | 몸 정보·몸무게 칸 검사(기존 설정·레시피와 같은 모양): `errors: [{ field, code }]`, `code`는 `required` · `out_of_range` · `too_precise`(소수 둘째 자리) · `future_date` | 칸마다 문구 |
+| `invalid_input` + `errors` | 200 | 몸 정보·몸무게 칸 검사(기존 설정·레시피와 같은 모양): `errors: [{ field, code }]`(칸마다 하나), `code`는 `required` · `invalid`(숫자가 아님·고를 수 없는 값·날짜가 아님, B3-41에서 더함) · `out_of_range` · `too_precise`(소수 둘째 자리, 정수 칸의 소수) · `future_date`. `field`는 본문 칸 이름(몸무게 기록의 날짜는 `date`). 코드 목록 `BODY_FIELD_ERROR_CODES`, 범위 `BODY_FIELD_LIMITS`·`birthYearRangeOf`(`domain/body-profile-input.ts`) | 칸마다 문구 |
 | `age_out_of_range` | 200 | 공식 추천인데 나이(올해 − 태어난 해)가 19~78 밖 | "기준을 직접 넣어 주세요" |
 | `no_current_weight` | 200 | 추천·다시 계산인데 몸무게 기록이 하나도 없음 | "몸무게를 넣어 주세요" |
 | `no_body_profile` | 200 | 추천인데 몸 정보가 없음 | 몸 정보 입력으로 |
@@ -842,6 +852,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `recommendDailyStandard(input)` | `{ today, birthYear, currentWeightKg, activity, strengthTraining, goal, bmr }`. `goal`은 `{ kind: "maintain" }` 또는 `{ kind: "lose" \| "gain", targetWeightKg, targetDate }`(정한 날 고정, Q-T3-6 A). `bmr`은 `{ kind: "entered", kcal, weightKg }`(넣은 값과 그날 몸무게) 또는 `{ kind: "formula", sex, heightCm }` | `{ ok: true, kcal, proteinG, bmr: { kcal, source: "entered" \| "calculated" }, warnings, savable, remeasureBmr, goalReached }` 또는 `{ ok: false, reason: "age_out_of_range", age }` |
 | `goalTargetOf(goal, currentWeightKg, setOn)` | `{ kind: "lose" \| "gain", amountKg, weeks }`, 그날 몸무게, 정한 날 | `{ targetWeightKg, targetDate }` (감량이면 몸무게 − 양, 날짜는 정한 날 + 주 × 7). 몸 정보 저장(B3-41)과 대화의 아직 저장하지 않은 계산(B3-44)이 쓴다 |
 | `ageOf(birthYear, today)` | | 올해 − 태어난 해 |
+| `isGoalFinished(goal, currentWeightKg, today)` | `goal`은 위와 같음 | 감량·증량 목표가 끝났는가(날짜 오늘·지남, 목표에 닿음). `goalReached`와 같은 판단. 몸 정보 저장(B3-41)이 목표를 새로 정할지 볼 때 쓴다 (B3-41에서 더함) |
 
 - `warnings`: `"weekly_loss_over_1kg"` · `"weekly_gain_over_1kg"` · `"below_bmr"`(이 순서). 반올림 **전** 값으로 판단하고 같으면 경고가 없다(주 1.0 kg, 하루 칼로리 = 기초대사량).
 - `savable`: 반올림한 `kcal`·`proteinG`(= 하루 기준에 저장될 값)가 설정 범위(`SETTINGS_LIMITS`, 1,000~5,000 kcal·30~400 g) 안. 하나라도 밖이면 false. 저장 불가여도 숫자는 온다(사: −190 kcal).

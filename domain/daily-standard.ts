@@ -153,19 +153,35 @@ function bmrEighthsOf(input: DailyStandardInput, age: number): number {
   );
 }
 
-/** 남은 목표: 남은 양(×10)과 남은 날. 유지이거나 닿았으면 null (Q-T3-6 A). */
+/** 남은 목표: 남은 양(×10)과 남은 날. 유지이거나 날짜가 오늘·지났거나 닿았으면 null (Q-T3-6 A). */
 function remainingGoalOf(
-  input: DailyStandardInput,
+  goal: DailyStandardGoal,
+  currentWeightKg: number,
+  today: string,
 ): { kind: "lose" | "gain"; amount10: number; days: number } | null {
-  const { goal } = input;
   if (goal.kind === "maintain") return null;
-  const days = daysBetween(input.today, goal.targetDate);
+  const days = daysBetween(today, goal.targetDate);
   const amount10 =
     goal.kind === "lose"
-      ? tenths(input.currentWeightKg) - tenths(goal.targetWeightKg)
-      : tenths(goal.targetWeightKg) - tenths(input.currentWeightKg);
+      ? tenths(currentWeightKg) - tenths(goal.targetWeightKg)
+      : tenths(goal.targetWeightKg) - tenths(currentWeightKg);
   if (days <= 0 || amount10 <= 0) return null;
   return { kind: goal.kind, amount10, days };
+}
+
+/**
+ * 감량·증량 목표가 끝났는가: 목표 날짜가 오늘이거나 지났거나, 지금 몸무게가 목표에 닿음(감량이면 이하, 증량이면 이상).
+ * 유지는 false. 추천의 goalReached와 같은 판단이다 (몸 정보 저장이 목표를 새로 정할지 볼 때도 쓴다, B3-41).
+ */
+export function isGoalFinished(
+  goal: DailyStandardGoal,
+  currentWeightKg: number,
+  today: string,
+): boolean {
+  return (
+    goal.kind !== "maintain" &&
+    remainingGoalOf(goal, currentWeightKg, today) === null
+  );
 }
 
 /** 단백질 g/kg × 100. losing은 실제로 감량을 계산하는지(목표에 닿아 유지로 계산하면 false). */
@@ -189,7 +205,11 @@ export function recommendDailyStandard(
   }
 
   const bmr8 = bmrEighthsOf(input, age);
-  const remaining = remainingGoalOf(input);
+  const remaining = remainingGoalOf(
+    input.goal,
+    input.currentWeightKg,
+    input.today,
+  );
   const days = remaining?.days ?? 1;
 
   // 하루 칼로리 × 800 × 남은 날 (정수). 하루 쓰는 칼로리 = bmr8 × 계수100 / 800.

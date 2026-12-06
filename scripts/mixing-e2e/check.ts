@@ -26,6 +26,17 @@ const W_NEXT = "2026-12-14"; // 기억해 둔 일정의 주 (식단 없음)
 const W_XONLY = "2026-12-21"; // X만 식단이 있는 주
 const TODAY = "2026-12-08"; // 화요일 (예약 작업 뒤의 요청 오늘)
 const SHARED_IDEMPOTENCY_KEY = "qa3-01-shared-key-0001";
+/** Y가 자기 몸 정보로 넣는 값 (X와 다른 해·몸무게) */
+const Y_BODY_PROFILE = {
+  birthYear: 1985,
+  sex: "female",
+  heightCm: 160,
+  weightKg: 60,
+  activity: "active",
+  strengthTraining: false,
+  goalKind: "maintain",
+};
+const X_WEIGHT_DATE = "2026-12-01"; // X만 몸무게 기록이 있는 날 (오늘 TODAY에도 몸 정보 저장으로 한 줄)
 
 const X_MARKERS = [
   "QA엑스레시피",
@@ -468,6 +479,8 @@ export async function runMixingChecks(
     await add("/api/staples", "ingredient");
     await add("/api/settings", null);
     await add("/api/conversations", null);
+    await add("/api/body-profile", null);
+    await add("/api/weight-records", null);
     for (const id of ownRecipeIds) await add(`/api/recipes/${id}`, "recipe");
     return out;
   }
@@ -632,6 +645,38 @@ export async function runMixingChecks(
             ai: { status: "agreed", version: xBodyConsent0.ai.version },
           }),
       [xBodyConsent0, xStorage, xBodyAi, xBodyConsent1],
+    );
+    // 몸 정보·몸무게 기록 (B3-41 7번): X에 몸 정보(계산 예 가)와 몸무게 기록 둘(오늘·12-01)을 넣어 둔다.
+    // 아래 7번에서 Y가 같은 날짜로 넣기·지우기를 해도 X의 줄 수·값이 그대로인지 본다
+    const xBodyProfile = await call(X, "PUT", "/api/body-profile", {
+      birthYear: 1991,
+      sex: "male",
+      heightCm: 175,
+      weightKg: 75,
+      activity: "sedentary",
+      strengthTraining: true,
+      goalKind: "lose",
+      goalAmountKg: 5,
+      goalWeeks: 13,
+    });
+    const xWeight = await call(
+      X,
+      "PUT",
+      `/api/weight-records/${X_WEIGHT_DATE}`,
+      {
+        weightKg: 76.2,
+        skeletalMuscleKg: 33.1,
+      },
+    );
+    const xBodyRows = await countRowsOf(await userIdOf(X.email));
+    check(
+      "준비",
+      "X 몸 정보·몸무게 기록 저장 200 → 몸 정보 1줄, 몸무게 기록 2줄",
+      okOf(xBodyProfile) &&
+        okOf(xWeight) &&
+        xBodyRows.body_profiles === 1 &&
+        xBodyRows.weight_records === 2,
+      [xBodyProfile, xWeight, xBodyRows],
     );
     await signUp(Y, "QA와이");
     await signUp(Z, "QA지");
@@ -1318,6 +1363,11 @@ export async function runMixingChecks(
       ["DELETE", "/api/me/body-storage-consent"],
       ["POST", "/api/me/body-ai-consent", { version: "2026-12-07" }],
       ["DELETE", "/api/me/body-ai-consent"],
+      ["GET", "/api/body-profile"],
+      ["PUT", "/api/body-profile", { birthYear: 1991 }],
+      ["GET", "/api/weight-records"],
+      ["PUT", `/api/weight-records/${X_WEIGHT_DATE}`, { weightKg: 70 }],
+      ["DELETE", `/api/weight-records/${X_WEIGHT_DATE}`],
       ["GET", "/api/conversations"],
       ["DELETE", "/api/conversations"],
       ["GET", `/api/conversations/${xConversation}`],
@@ -1804,6 +1854,51 @@ export async function runMixingChecks(
       { version: testVersion },
       (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
     );
+    // 몸 정보·몸무게 기록 (B3-41 7번): 주소에 사용자 번호가 없고 날짜만 있다. Y는 X와 같은 날짜로 부른다
+    await attack(
+      "PUT 몸 정보 (Y에게 ① 없음)",
+      "PUT",
+      "/api/body-profile",
+      Y_BODY_PROFILE,
+      (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
+    );
+    await attack(
+      "PUT 몸무게 기록 (X의 날짜, Y에게 ① 없음)",
+      "PUT",
+      `/api/weight-records/${X_WEIGHT_DATE}`,
+      { weightKg: 99.9 },
+      (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
+    );
+    await attack(
+      "GET 몸 정보 (Y에게 ① 없음, X의 것 없이 빈 값)",
+      "GET",
+      "/api/body-profile",
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify((r.json as { view?: unknown }).view) ===
+          JSON.stringify({
+            profile: null,
+            currentWeight: null,
+            staleWeight: null,
+          }),
+    );
+    await attack(
+      "GET 몸무게 기록 (Y에게 ① 없음, 빈 목록)",
+      "GET",
+      "/api/weight-records",
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify((r.json as { view?: unknown }).view) === "[]",
+    );
+    await attack(
+      "DELETE 몸무게 기록 (X의 날짜, ok지만 X의 줄은 그대로)",
+      "DELETE",
+      `/api/weight-records/${X_WEIGHT_DATE}`,
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
     await attack(
       "POST ① 몸 정보 저장 동의 (Y 자기 것, E2E 시험 버전)",
       "POST",
@@ -1817,6 +1912,45 @@ export async function runMixingChecks(
       "/api/me/body-ai-consent",
       { version: testVersion },
       (r) => r.status === 403 && reasonOf(r) === "ai_disabled",
+    );
+    await attack(
+      "PUT 몸 정보 (Y 자기 것, ① 동의 뒤)",
+      "PUT",
+      "/api/body-profile",
+      Y_BODY_PROFILE,
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "PUT 몸무게 기록 (X와 같은 날짜, Y 자기 줄)",
+      "PUT",
+      `/api/weight-records/${X_WEIGHT_DATE}`,
+      { weightKg: 99.9 },
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "DELETE 몸무게 기록 (X와 같은 오늘 날짜, Y 자기 줄만)",
+      "DELETE",
+      `/api/weight-records/${TODAY}`,
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "GET 몸무게 기록 (Y 자기 줄 하나만)",
+      "GET",
+      "/api/weight-records",
+      undefined,
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify((r.json as { view?: unknown }).view) ===
+          JSON.stringify([
+            {
+              date: X_WEIGHT_DATE,
+              weightKg: 99.9,
+              skeletalMuscleKg: null,
+              bodyFatPct: null,
+              source: "manual",
+            },
+          ]),
     );
     await attack(
       "DELETE ② 거두기 (Y 자기 것만)",

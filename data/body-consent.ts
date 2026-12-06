@@ -110,6 +110,18 @@ export async function hasValidBodyConsent(
   return found !== undefined;
 }
 
+/**
+ * 그 종류의 거두지 않은 동의 줄이 있는가 (버전은 보지 않는다). 몸 정보 읽기의 확인 지점이다: ① 없음·거둠이면 읽기가 빈 값이고,
+ * 다시 동의 전(버전이 목록 밖)이면 저장은 막혀도 읽기는 된다 (B3-40 1·6번, 묶음 나 팀 기본값 3).
+ */
+export async function hasUnwithdrawnBodyConsent(
+  userId: UserId,
+  kind: BodyConsentKind,
+  db: Database = getDb(),
+): Promise<boolean> {
+  return (await unwithdrawnVersions(db, userId, kind)).length > 0;
+}
+
 /** `GET /api/me`의 bodyConsent: ①·②의 상태와 앱이 보여 줄 지금 문구 버전 (B3-40 2번, api-v3 8.2). */
 export async function getBodyConsentView(
   userId: UserId,
