@@ -224,6 +224,11 @@ export function createFakeServer(today: string): FakeServer {
       role: "admin",
       aiEnabled: true,
       aiConsent: { required: false, version: "2026-12-01" },
+      // 몸 정보 동의 둘 (B3-40). 첫 문구 버전은 B3-47에서 정해진다(그 전에는 null)
+      bodyConsent: {
+        storage: { status: "none", version: null },
+        ai: { status: "none", version: null },
+      },
       autoCartEnabled: true,
       mustChangePassword: false,
     },

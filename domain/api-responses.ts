@@ -15,6 +15,7 @@ import type {
   ApplyAssistantActionsResult,
   CreateAssistantProposalResult,
 } from "./assistant-action.ts";
+import type { BodyConsentView } from "./body-consent.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
   ClarificationStarted,
@@ -93,6 +94,8 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
  * - pairing_code_invalid: 확장 연결 코드가 없음·끝남(10분)·이미 씀 (400, B3-18)
  * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 확장 연결 코드를 받으려 함 (403, B3-18)
+ * - body_consent_required: ① 몸 정보 저장 동의가 없음·거둠·다시 동의 전인데 몸 정보·몸무게·건강 앱 저장 주소나 ② 동의를 부름
+ *   (403, B3-40, docs/api-v3.md 8.6). 읽기 주소는 거절하지 않고 빈 값이다
 
  */
 export const API_LAYER_REJECTION_REASONS = [
@@ -111,6 +114,7 @@ export const API_LAYER_REJECTION_REASONS = [
   "no_password_login",
   "pairing_code_invalid",
   "auto_cart_disabled",
+  "body_consent_required",
 ] as const;
 
 export type ApiLayerRejectionReason =
@@ -411,6 +415,36 @@ export type AgreeToAiConsentResponse =
 /** `DELETE /api/me/ai-consent` (B3-13). */
 export type WithdrawAiConsentResponse = { ok: true } | UnexpectedFailure;
 
+/** ① 몸 정보 저장 동의가 없음·거둠·다시 동의 전 (403, B3-40, api-v3 8.6). 앱은 ① 동의 시트를 보인다. */
+export type BodyConsentRejection = ApiLayerRejection & {
+  reason: "body_consent_required";
+};
+
+/** `POST /api/me/body-storage-consent` ① 동의 (B3-40). 받는 버전이 아니면 400 invalid_input. */
+export type AgreeToBodyStorageConsentResponse =
+  | { ok: true }
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/me/body-storage-consent` ① 거두기 (B3-40). 몸 정보·몸무게 기록을 지우고 ②도 거둔다. */
+export type WithdrawBodyStorageConsentResponse =
+  | { ok: true }
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/me/body-ai-consent` ② 동의 (B3-40). ①이 유효하지 않으면 403 body_consent_required,
+ * AI 꺼짐·AI 동의 없음이면 403 ai_disabled·ai_consent_required, 받는 버전이 아니면 400 invalid_input.
+ */
+export type AgreeToBodyAiConsentResponse =
+  | { ok: true }
+  | BodyConsentRejection
+  | AiAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/me/body-ai-consent` ② 거두기 (B3-40). 몸 정보는 그대로다. */
+export type WithdrawBodyAiConsentResponse = { ok: true } | UnexpectedFailure;
+
 /** `POST /api/recipes/nutrition-estimate` 재료로 계산 (B2-27, 5.3). */
 export type EstimateRecipeNutritionResponse =
   | EstimateRecipeNutritionResult
@@ -448,7 +482,7 @@ export type LoginProvider = "email" | "apple" | "google";
 
 /**
  * `GET /api/me`의 내 상태 (v3 B3-03 5번, docs/api-v3.md 3.2). 세션만 있으면 상태와 상관없이 온다.
- * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12가 더했다.
+ * AI 동의(aiConsent)는 B3-13, 관리자의 대기 신청 수(pendingApplicants)는 B3-12, 몸 정보 동의 둘(bodyConsent)은 B3-40이 더했다.
  */
 export type MeView = {
   name: string;
@@ -462,6 +496,13 @@ export type MeView = {
    * version: 지금 서버가 보여 줄 문구 버전. 앱은 동의할 때 **자기가 보여 준 문구의 버전**을 보낸다(설계 7.1).
    */
   aiConsent: { required: boolean; version: string };
+  /**
+   * 몸 정보 동의 둘 (B3-40, docs/api-v3.md 8.2). storage = ① 몸 정보 저장, ai = ② 몸 정보 AI 전송.
+   * status: none(동의한 적 없음·거둠) · agreed(유효) · outdated(거두지 않았지만 문구가 바뀌어 다시 동의 전).
+   * version: 앱이 보여 줄 지금 문구 버전. 첫 버전을 넣기 전(B3-47 전)에는 null이고 그동안 동의 주소는 invalid_input이다.
+   * ② agreed여도 ①이 유효하고 AI 켜짐 + AI 동의가 있어야 AI로 보낸다(공통 사실 4). 옛 앱은 이 칸을 모르고 무시한다(8.7 나).
+   */
+  bodyConsent: BodyConsentView;
   autoCartEnabled: boolean;
   mustChangePassword: boolean;
   /** 승인 대기 신청 수. 관리자(심바)에게만 온다 (B3-12 7번, 265행 ③). 다른 계정은 칸이 없다. */

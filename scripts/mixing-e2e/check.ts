@@ -372,6 +372,12 @@ export async function runMixingChecks(
       personal_data_erasures: await q(
         `select count(*) n from personal_data_erasures where user_id = $1`,
       ),
+      body_profiles: await q(
+        `select count(*) n from body_profiles where user_id = $1`,
+      ),
+      weight_records: await q(
+        `select count(*) n from weight_records where user_id = $1`,
+      ),
     };
   }
 
@@ -1259,6 +1265,10 @@ export async function runMixingChecks(
       ["POST", "/api/assistant/proposals/apply", { lines: [] }],
       ["POST", "/api/me/ai-consent", { version: AI_CONSENT_VERSION }],
       ["DELETE", "/api/me/ai-consent"],
+      ["POST", "/api/me/body-storage-consent", { version: "2026-12-07" }],
+      ["DELETE", "/api/me/body-storage-consent"],
+      ["POST", "/api/me/body-ai-consent", { version: "2026-12-07" }],
+      ["DELETE", "/api/me/body-ai-consent"],
       ["GET", "/api/conversations"],
       ["DELETE", "/api/conversations"],
       ["GET", `/api/conversations/${xConversation}`],
@@ -1328,7 +1338,9 @@ export async function runMixingChecks(
         zRows.settings +
         zRows.extension_tokens +
         zRows.consent_records +
-        zRows.conversations ===
+        zRows.conversations +
+        zRows.body_profiles +
+        zRows.weight_records ===
         0,
       zRows,
     );
@@ -1728,6 +1740,36 @@ export async function runMixingChecks(
       (r) =>
         r.status === 200 &&
         JSON.stringify((r.json as { view?: unknown }).view) === "[]",
+    );
+    // 몸 정보 동의 둘 (B3-40 8번): 주소에 사용자 번호가 없어 Y는 자기 동의만 바꾼다. 아래 "표별 줄 수"가 X의 동의·몸 정보를 본다.
+    // B3-47 전이라 받는 버전이 없어 ① 동의는 400 invalid_input, ② 동의는 ①이 없어 403 body_consent_required다
+    await attack(
+      "POST ① 몸 정보 저장 동의 (받는 버전 없음, B3-47 전)",
+      "POST",
+      "/api/me/body-storage-consent",
+      { version: "2026-12-07" },
+      (r) => r.status === 400 && reasonOf(r) === "invalid_input",
+    );
+    await attack(
+      "POST ② 몸 정보 AI 전송 동의 (Y에게 ① 없음)",
+      "POST",
+      "/api/me/body-ai-consent",
+      { version: "2026-12-07" },
+      (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
+    );
+    await attack(
+      "DELETE ② 거두기 (Y 자기 것만)",
+      "DELETE",
+      "/api/me/body-ai-consent",
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
+      "DELETE ① 거두기 (Y 자기 것만, 몸 정보 지우기)",
+      "DELETE",
+      "/api/me/body-storage-consent",
+      undefined,
+      (r) => r.status === 200 && okOf(r),
     );
     await attack(
       "GET 관리자 신청자 목록",

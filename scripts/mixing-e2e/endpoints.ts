@@ -68,6 +68,11 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "GET me": "call",
   "POST me/ai-consent": "call",
   "DELETE me/ai-consent": "call",
+  // 몸 정보 동의 둘 (B3-40). B3-47 전에는 받는 버전이 없어 동의는 거절된다
+  "POST me/body-storage-consent": "call",
+  "DELETE me/body-storage-consent": "call",
+  "POST me/body-ai-consent": "call",
+  "DELETE me/body-ai-consent": "call",
   "POST me/application": {
     skip: "번호를 받지 않고 부른 사람 자신의 신청서만 쓴다 (승인된 사람은 already_applied). qa-report-v3 3절",
   },

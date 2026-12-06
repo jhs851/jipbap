@@ -243,6 +243,37 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     ],
     // 사용자가 지운 일 (B3-37): 지운 내용 없이 번호·종류·시각만
     personal_data_erasures: ["user_id", "kind", "conversation_id", "erased_at"],
+    // 몸 정보와 몸무게 기록 (B3-40, api-v3 8.1)
+    body_profiles: [
+      "user_id",
+      "birth_year",
+      "sex",
+      "height_cm",
+      // 키 출처: 건강 앱에서 채운 키를 그대로 저장했는지 (331행)
+      "height_source",
+      "activity",
+      "strength_training",
+      "goal_kind",
+      "goal_amount_kg",
+      "goal_weeks",
+      "goal_set_on",
+      "goal_target_weight_kg",
+      "goal_target_date",
+      "bmr_kcal",
+      "bmr_measured_on",
+      "bmr_weight_kg",
+      "created_at",
+      "updated_at",
+    ],
+    weight_records: [
+      "user_id",
+      "date",
+      "weight_kg",
+      "skeletal_muscle_kg",
+      "body_fat_pct",
+      "source",
+      "updated_at",
+    ],
     // 확장 연결 코드·토큰 (B3-18): 해시만
     extension_tokens: [
       "id",

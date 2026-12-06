@@ -20,6 +20,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import {
   appState,
   authUsers,
+  bodyProfiles,
   consentRecords,
   conversations,
   extensionTokens,
@@ -29,6 +30,7 @@ import {
   rememberedMeals,
   settings,
   weeklyPlans,
+  weightRecords,
 } from "../../db/schema.ts";
 import { seedUserDefaults } from "../../db/seed/seed-database.ts";
 import { SEED_DISLIKED_INGREDIENTS } from "../../db/seed/settings.ts";
@@ -152,6 +154,9 @@ async function resetToSeed(
   // 대화 기록과 지운 일도 없는 상태에서 시작한다 (B3-37)
   await db.delete(conversations);
   await db.delete(personalDataErasures);
+  // 몸 정보와 몸무게 기록도 없는 상태에서 시작한다 (B3-40). ①·② 동의는 위 consentRecords에서 함께 지워졌다
+  await db.delete(weightRecords);
+  await db.delete(bodyProfiles);
   await db
     .update(authUsers)
     .set({

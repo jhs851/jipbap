@@ -23,6 +23,7 @@ const TABLES = [
   "account",
   "ai_usage",
   "app_state",
+  "body_profiles",
   "consent_records",
   "conversation_turns",
   "conversations",
@@ -44,6 +45,7 @@ const TABLES = [
   "user",
   "verification",
   "weekly_plans",
+  "weight_records",
 ];
 
 beforeAll(async () => {

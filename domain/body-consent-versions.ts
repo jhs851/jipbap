@@ -1,0 +1,20 @@
+/**
+ * 몸 정보 동의 둘의 문구 버전 (v3 묶음 나 B3-40, docs/api-v3.md 8.2). 값만 둔다. 앱도 import한다.
+ * 상태 계산은 domain/body-consent.ts. 값을 따로 둔 것은 테스트가 이 모듈만 vi.mock으로 바꿔 버전을 넣게 하려는 것이다.
+ *
+ * 앱에 든 동의 문구와 서버의 버전은 짝이다. 올리는 순서는 AI 동의와 같다(domain/ai-consent.ts, 설계 7.1).
+ * **첫 버전은 B3-47(묶음 나 첫 배포)에서 D3-16 문구와 같은 날짜(YYYY-MM-DD)로 넣는다.** 그 전에는 받는 목록이 비어 있어
+ * 동의 주소가 늘 invalid_input이다 — 운영에서 몸 정보 저장이 켜지지 않는다 (공통 사실 5).
+ */
+
+/** ① 몸 정보 저장 동의의 받는(유효한) 문구 버전. */
+export const BODY_STORAGE_CONSENT_VERSIONS: readonly string[] = [];
+
+/** `GET /api/me`의 bodyConsent.storage.version: 지금 앱이 보여 줄 ① 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
+export const BODY_STORAGE_CONSENT_VERSION: string | null = null;
+
+/** ② 몸 정보 AI 전송 동의의 받는(유효한) 문구 버전. */
+export const BODY_AI_CONSENT_VERSIONS: readonly string[] = [];
+
+/** `GET /api/me`의 bodyConsent.ai.version: 지금 앱이 보여 줄 ② 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
+export const BODY_AI_CONSENT_VERSION: string | null = null;

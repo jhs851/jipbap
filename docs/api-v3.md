@@ -631,7 +631,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
 
-- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39).
+- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). 몸 정보·몸무게 저장·읽기 주소는 B3-41.
 - 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
 - 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
 - 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
@@ -640,8 +640,8 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 | 표 | 누구의 것 | 한 줄은 | 주요 칸 | 계정 삭제 | 백업 |
 |---|---|---|---|---|---|
-| **새** `body_profiles` | `user_id` 직접 (기본 키, 사람마다 한 줄) | 몸 정보 하나 | `birth_year`, `sex`(`male`·`female`, 넣은 기초대사량이 없으면 필수), `height_cm` numeric(4,1)(같은 조건), `activity`(`sedentary`·`active`·`very_active` = 1.53·1.76·2.25), `strength_training` bool, `goal_kind`(`maintain`·`lose`·`gain`), `goal_amount_kg`·`goal_weeks`(유지면 null), `goal_set_on` date, `goal_target_weight_kg`·`goal_target_date`(Q-T3-6 A: 정한 날 고정), `bmr_kcal`·`bmr_measured_on`·`bmr_weight_kg`(넣은 기초대사량, 그 값을 넣거나 고친 날의 지금 몸무게), `created_at`, `updated_at` | cascade | 넣음 |
-| **새** `weight_records` | `user_id` 직접 | 사람·날짜마다 하나 (`unique (user_id, date)`) | `date`, `weight_kg` numeric(4,1), `skeletal_muscle_kg` numeric(4,1)(직접만), `body_fat_pct` numeric(3,1)(건강 앱만), `source`(`manual`·`health`), `updated_at`. 검사: 직접 줄은 `weight_kg` 필수, 건강 앱 줄은 몸무게나 체지방률 중 하나 이상 | cascade | 넣음 |
+| **새** `body_profiles` | `user_id` 직접 (기본 키, 사람마다 한 줄) | 몸 정보 하나 | `birth_year`, `sex`(`male`·`female`, 넣은 기초대사량이 없으면 필수), `height_cm` numeric(4,1)(같은 조건), `activity`(`sedentary`·`active`·`very_active` = 1.53·1.76·2.25), `strength_training` bool, `goal_kind`(`maintain`·`lose`·`gain`), `goal_amount_kg`·`goal_weeks`(유지면 null), `goal_set_on` date, `goal_target_weight_kg`·`goal_target_date`(Q-T3-6 A: 정한 날 고정), `bmr_kcal`·`bmr_measured_on`·`bmr_weight_kg`(넣은 기초대사량, 그 값을 넣거나 고친 날의 지금 몸무게), `height_source`(`manual`·`health`, 키가 있으면 필수 — 331행), `created_at`(복원 때 다시 지우기의 기준이라 처음 만든 때만), `updated_at`. 검사(B3-40, 0041): 값 목록, 키↔출처 짝, 넣은 기초대사량 세 칸은 함께, 넣은 기초대사량이 없으면 성별·키 필수, 유지면 양·기간·목표 몸무게·목표 날짜가 모두 null이고 감량·증량이면 모두 있음. 칸 범위·소수 검사는 저장 함수(B3-41) | cascade | 넣음 |
+| **새** `weight_records` | `user_id` 직접 | 사람·날짜마다 하나 (기본 키 `(user_id, date)`, `weight_records_pk`) | `date`, `weight_kg` numeric(4,1), `skeletal_muscle_kg` numeric(4,1)(직접만), `body_fat_pct` numeric(3,1)(건강 앱만), `source`(`manual`·`health`), `updated_at`(복원 때 다시 지우기의 기준이라 **쓸 때마다** 지금 시각으로). 검사: 직접 줄은 `weight_kg` 필수, 건강 앱 줄은 몸무게나 체지방률 중 하나 이상 (골격근량 직접만·체지방률 건강 앱만은 저장 함수가 지킨다) | cascade | 넣음 |
 | `consent_records` (B3-13) | `user_id` 직접 | 동의 한 번 | `kind`에 `body_storage`(①)·`body_ai`(②)를 더한다(`consent_records_kind_check`도). 칸은 그대로: `version`, `agreed_at`, `withdrawn_at` | cascade | 이미 넣음 |
 | **새** `conversations` | `user_id` 직접 | 대화 하나 (되묻기가 한 번이라도 나온 주고받기) | `id` integer identity, `started_at`, `last_activity_at`(90일 기준, 8.3), `turn_count`(0~10), `state`(`open`·`applied`·`abandoned`·`turn_limit`·`superseded`), `ended_at`. 색인 `(user_id, last_activity_at desc)`, `(last_activity_at)` | cascade | 넣음 |
 | **새** `conversation_turns` | 대화를 거쳐 (`conversation_id` cascade, `user_id` 칸 없음 — 식단의 `plan_items`와 같은 규칙) | 턴 하나 | `turn_no`(1~10, `unique (conversation_id, turn_no)`), `user_text`, `reply_kind`(`clarification`·`proposal`·`answer`·`recipe_draft`), `reply_text`(되묻기·답 글), `reply_lines` jsonb(할 일 목록·사유, 기록 화면용), `applied_lines` jsonb(확인 뒤 적용한 줄, 없으면 null), `applied_at`, `idempotency_key`(`unique (conversation_id, idempotency_key)`), `status`(`pending`·`done`), `created_at`, `completed_at`, `reply_recipe_draft` jsonb(B3-38: 대화 안에서 고른 레시피 초안, 같은 키로 다시 보낼 때 그대로 돌려주기 위해. 초안 턴만 값이 있음) | 대화와 함께 cascade | 넣음 |
@@ -656,7 +656,8 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **마이그레이션**: 티켓마다 하나씩 낸다(처음 설계는 하나로 묶기였으나 B3-37에서 바꿈, be 판단: 티켓마다 커밋하는데 몸 정보 표의 칸·검사를 B3-40·41 전에 미리 굳히지 않기 위해서. 운영에 나가는 때는 어차피 묶음 끝 한 번이다).
   - **0039_conversations (B3-37)**: `conversations`·`conversation_turns`·`personal_data_erasures`. `personal_data_erasures.kind`에는 `body_info`까지 미리 넣었다(B3-40이 검사를 바꾸지 않게).
   - **0040_conversation_turns_assistant_turn (B3-38)**: `ai_usage_kind_check`에 `assistant_turn`을 더하고(검사를 지웠다가 다시 만듦), `conversation_turns.reply_recipe_draft` jsonb 칸을 더한다. 둘 다 기존 줄을 바꾸지 않는다.
-  - 남은 것: `body_profiles`·`weight_records`·`consent_records` kind(B3-40·41). 번호는 만들 때 main 최신 다음, 별도 worktree에서 생성(TEAM.md).
+  - **0041_body_profiles_weight_records (B3-40)**: `body_profiles`·`weight_records` 표(위 검사, RLS 켬)와 `consent_records_kind_check`에 `body_storage`·`body_ai`(검사를 지웠다가 다시 만듦). 기존 줄을 바꾸지 않는다. 값 목록은 `domain/body-profile.ts`, `domain/body-consent.ts`(`CONSENT_KINDS`).
+  - B3-41에서 칸 검사가 더 필요하면 0042~로 더한다.
   - 운영에는 묶음 나 첫 배포 전 push에서 표만 먼저 나가도 된다: 표가 있어도 몸 정보 저장 주소는 ① 동의 버전이 받는 목록에 들어간 뒤(B3-47)에만 열린다(8.2, 공통 사실 5). 대화 기록은 대화를 만드는 길(B3-38의 되묻기)이 생겨야 줄이 생긴다.
 - **RLS**: 다른 앱 표처럼 `.enableRLS()`(정책 없음 = Supabase 공개 키로는 전부 거절). 앱 서버는 RLS를 건너뛰는 계정으로 닿고, 막는 것은 서버 코드의 `user_id` 조건이다(설계 1.7).
 
@@ -670,7 +671,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | ② 몸 정보 AI 전송 (`body_ai`) | `consent_records` `kind = 'body_ai'` | 같음 | 같음. 몸 정보는 그대로 | 같음 |
 
 - 동의 이력은 계정을 지울 때까지 남는다(처리방침 초안 1장 "각각의 버전·시각과 동의를 거둔 시각"). ①을 거둬도 동의 이력은 지우지 않는다(동의를 받았다는 증거).
-- **버전 값**: AI 동의와 같은 날짜 글자(`YYYY-MM-DD`). 새 파일 `domain/body-consent.ts`에 `BODY_STORAGE_CONSENT_VERSIONS`(받는 목록)·`BODY_STORAGE_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구), `BODY_AI_CONSENT_VERSIONS`·`BODY_AI_CONSENT_VERSION`. 첫 버전은 B3-47에서 D3-16 문구와 같은 날짜로 정한다.
+- **버전 값**: AI 동의와 같은 날짜 글자(`YYYY-MM-DD`). `domain/body-consent-versions.ts`에 `BODY_STORAGE_CONSENT_VERSIONS`(받는 목록)·`BODY_STORAGE_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구), `BODY_AI_CONSENT_VERSIONS`·`BODY_AI_CONSENT_VERSION`(B3-40 구현: 값만 따로 둔 파일 — 테스트가 이 모듈만 바꿔 끼운다. 상태 계산은 `domain/body-consent.ts`). 첫 버전은 B3-47에서 D3-16 문구와 같은 날짜로 정한다. **그 전에는 받는 목록이 비어 있고 지금 버전은 `null`이다**(`/api/me`의 `version: null`, 동의 주소는 400 `invalid_input`).
 - **유효한 동의**: 거두지 않았고 버전이 받는 목록 안. ②는 여기에 더해 ①이 유효하고 AI 켜짐 + AI 동의가 유효해야 "AI로 보냄"이 된다(공통 사실 4). ② 동의를 받는 주소도 이 셋을 먼저 본다(B3-40 3번).
 - **버전이 받는 목록에서 빠진 사람(다시 동의 전)**: ①이면 읽기는 되고 저장·건강 앱 받기는 403 `body_consent_required`. ②면 대화에서 AI로 보내지 않고 몸 정보 일은 ② 필요 응답(8.6). 저장된 것은 그대로다 (팀 기본값 3).
 - **문구 버전을 올리는 순서**: 설계 7.1의 세 단계 그대로, 네 동의 모두 같다.
@@ -679,7 +680,10 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   3. 서버: 옛 앱이 다 사라진 뒤(심바가 판단) 옛 버전을 목록에서 뺀다. 옛 버전 동의자는 그때부터 다시 동의한다.
   - 묶음 나 첫 배포(B3-47)의 AI 동의 버전 올림은 "이미 동의한 사람(심바·심사용 계정)도 다시 동의"가 목적이라(8장 N3 팀 기본값) 2단계와 3단계를 같은 배포에서 한다. 이때 옛 앱은 `ai_consent_required`를 받고 design-v3 33.1의 업데이트 경고를 본다(서버 오류 아님, B3-47 2번).
   - ①·②는 첫 버전이라 1단계만 있다(옛 버전이 없다). 받는 목록이 비어 있는 동안(B3-47 전)은 ① 동의 주소가 `invalid_input`이라 운영에서 몸 정보 저장이 켜지지 않는다(공통 사실 5, B3-47 5번을 이것으로 확인).
-- `GET /api/me`에 더하는 칸 (B3-40 2번): `bodyConsent: { storage: { status, version }, ai: { status, version } }`. `status`는 `"none"`(동의한 적 없음·거둠) · `"agreed"`(유효) · `"outdated"`(거두지 않았지만 버전이 목록 밖), `version`은 앱이 보여 줄 지금 문구 버전. `aiConsent`는 그대로.
+- `GET /api/me`에 더하는 칸 (B3-40 2번): `bodyConsent: { storage: { status, version }, ai: { status, version } }`. `status`는 `"none"`(동의한 적 없음·거둠) · `"agreed"`(유효) · `"outdated"`(거두지 않았지만 버전이 목록 밖), `version`은 앱이 보여 줄 지금 문구 버전(B3-47 전에는 `null`). `aiConsent`는 그대로. 타입 `BodyConsentView`(`domain/body-consent.ts`), `MeView.bodyConsent`(`domain/api-responses.ts`).
+  - `ai.status`는 ② 줄만 본다. `agreed`여도 ①이 유효하고 AI 켜짐 + AI 동의가 있어야 실제로 AI로 보낸다(`canSendBodyInfoToAi`, 8.8). AI를 끄거나 AI 동의를 거둬도 ② 줄은 거두지 않는다(다시 켜면 그대로 쓴다). ①을 거두면 ②도 거둔다.
+  - 예 (B3-40 구현): ① 동의 전 `"bodyConsent": { "storage": { "status": "none", "version": "2026-12-xx" }, "ai": { "status": "none", "version": "2026-12-xx" } }` → `POST /api/me/body-storage-consent { "version": "2026-12-xx" }` → `{ "ok": true }` → `storage.status: "agreed"`. 문구 버전을 올려 옛 버전이 목록에서 빠지면 `"outdated"`.
+- 구현 (B3-40): `data/body-consent.ts`(동의·거두기·상태, 확인 지점 `hasValidBodyConsent(userId, kind, db)`, 잠금 `lockBodyWrites` = 권고 잠금 7004), `app/api/me/body-storage-consent/route.ts`, `app/api/me/body-ai-consent/route.ts`. ① 거두기는 한 트랜잭션에서 몸무게 기록 → 몸 정보 지우기 → ①·② 거두기 → 지운 것·거둔 것이 있으면 `personal_data_erasures`에 `body_info`. 동의도 몸 정보도 없으면 지운 일을 남기지 않는다. 복원 때 다시 지우기는 `db/backup/backup-data.ts` `reEraseBodyInfo`(몸 정보는 `created_at`, 몸무게 기록은 `updated_at`이 지운 시각 이전인 줄, ①·②는 지운 시각 이전에 한 거두지 않은 동의를 그 시각에 거둔 것으로). 테스트: `data/body-consent.b3-40.test.ts`, `app/api/me/body-consent.b3-40.test.ts`.
 
 ### 8.3 대화 기록 90일의 기준점과 지우기 (B3-35 3번)
 
@@ -717,7 +721,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `GET /api/conversations/{conversationId}` | 아니오 | → `{ ok: true, view: { id, state, startedAt, lastActivityAt, turns: [{ turnNo, userText, replyKind, replyText, replyLines, appliedLines, at }] } }`. 남의 것·없는 것은 200 `not_found` |
 | `DELETE /api/conversations/{conversationId}` · `DELETE /api/conversations` | 아니오 | → `{ ok: true }` (한 대화 / 모두. 없는 번호도 `{ ok: true }`, 남의 대화는 그대로) |
 | `POST`·`DELETE /api/me/body-storage-consent` | 아니오 | `{ version }` → `{ ok: true }` / 거두기 → `{ ok: true }` (8.1의 지우기). `/api/me/ai-consent`와 같은 모양 |
-| `POST`·`DELETE /api/me/body-ai-consent` | 동의할 때만 예 | 동의는 ① 유효가 먼저(아니면 403 `body_consent_required`), 그다음 AI 검사 |
+| `POST`·`DELETE /api/me/body-ai-consent` | 동의할 때만 예 | `{ version }` → `{ ok: true }`. 확인 순서: ① 유효(아니면 403 `body_consent_required`) → AI 켜짐(403 `ai_disabled`) → AI 동의(403 `ai_consent_required`) → 받는 버전(400 `invalid_input`). 입구는 `runApi`이고 AI 검사는 data 함수 안에서 한다(① 검사가 먼저여야 해서). 거두기는 AI가 꺼졌어도 된다 |
 | `GET /api/body-profile` | 아니오 | → `{ ok: true, view: { profile \| null, currentWeight: { date, weightKg, source } \| null, staleWeight: { since } \| null } }`. ① 없음이면 `profile: null`, `currentWeight: null` (B3-40 1번) |
 | `PUT /api/body-profile` | 아니오 | 몸 정보 칸 전부 → `{ ok: true }`. 그날(한국 날짜) 몸무게 기록(직접)도 쓴다(B3-41 3번) |
 | `GET /api/weight-records` | 아니오 | → `{ ok: true, view: [{ date, weightKg, skeletalMuscleKg, bodyFatPct, source }] }` 최신순 |
@@ -774,12 +778,13 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ### 8.8 AI로 보내지 않는 자리와 테스트 방법 (B3-35 8번)
 
-- **한 곳에서 거른다**: 대화 문맥을 만드는 `buildAssistantContext`(`data/assistant/prompt.ts`)가 몸 정보 문맥을 넣을지 정하는 새 함수 `loadBodyContextForAi(tx, userId)` 하나만 부른다. 이 함수는
+- **한 곳에서 거른다**: 대화 문맥을 만드는 `buildAssistantContext`(`data/assistant/prompt.ts`)가 몸 정보 문맥을 넣을지 정하는 새 함수 `loadBodyContextForAi(userId, db)`(`data/assistant/body-context.ts`, B3-40 구현) 하나만 부른다. 문맥 맨 끝에 `몸 정보 (사용자가 AI로 보내는 데 동의함):` 묶음으로 붙는다(태어난 해·성별·키·활동량·근력 운동·목표(정한 날·목표 날짜)·넣은 기초대사량과 잰 날, 직접 몸무게 기록 최신 10줄과 골격근량). 넣은 기초대사량의 그날 몸무게와 목표 몸무게는 건강 앱 값에서 왔을 수 있어 넣지 않는다. 줄 모양은 몸 정보 도구(B3-44)에서 다듬어도 되고, 아래 거르는 규칙은 그대로 둔다. 이 함수는
   1. ①·②·AI 켜짐·AI 동의가 모두 유효할 때만 값을 낸다(아니면 null — 문맥에 몸 정보 줄이 아예 없다).
   2. 몸무게 기록은 `source = 'manual'` 줄만, 체지방률은 넣지 않는다.
   3. 지금 몸무게(가장 최근 줄)가 건강 앱 출처면 "지금 몸무게: 건강 앱 값이라 보낼 수 없음"만 넣는다.
+  4. 키 출처가 건강 앱이면(331행) "키: 건강 앱 값이라 보낼 수 없음"만 넣는다. 테스트: `app/api/me/body-consent.b3-40.test.ts` 4번 묶음(② 거둠·① 거둠·② 버전 바뀜 뒤 몸 정보가 없음, 건강 앱 지금 몸무게·체지방률·키가 없음, 그때도 직접 값은 있음).
 - **몸 정보 도구의 결과**(다시 계산 등, B3-44): 그 계산에 건강 앱 출처 몸무게를 썼으면 도구 결과에 숫자를 넣지 않고 `{ ok: true, numbersShownToUserOnly: true }`만 돌려준다. 숫자는 서버가 만드는 할 일 목록 줄(`fields`)에만 있다. 그래서 AI 답에 그 숫자가 나오면 근거에 없어 답 검사(B2-30)가 `answer_unverified`로 거른다(팀 기본값 9).
-- **테스트에서 "가짜 AI가 받은 요청" 보기**: 가짜 `askModel`(vi.fn 또는 묶음 가 테스트의 `scriptedModel`)이 받은 `{ system, tools, messages }`를 모두 남긴다. 새 도우미 `sentToAi(requests): string`이 그것을 `JSON.stringify`로 한 글자로 만들고, 테스트는 건강 앱 몸무게(예: `"73.4"`)·체지방률·그 몸무게로 계산한 kcal·g이 **들어 있지 않음**과, 같은 경우 직접 넣은 값은 **들어 있음**(검사가 헛돌지 않음)을 함께 본다. 실제 Claude 호출은 없다.
+- **테스트에서 "가짜 AI가 받은 요청" 보기**: 가짜 `askModel`(vi.fn 또는 묶음 가 테스트의 `scriptedModel`)이 받은 `{ system, tools, messages }`를 모두 남긴다. 새 도우미 `sentToAi(requests): string`(`data/testing/sent-to-ai.ts`, B3-40)이 그것을 `JSON.stringify`로 한 글자로 만들고, 테스트는 건강 앱 몸무게(예: `"73.4"`)·체지방률·그 몸무게로 계산한 kcal·g이 **들어 있지 않음**과, 같은 경우 직접 넣은 값은 **들어 있음**(검사가 헛돌지 않음)을 함께 본다. 실제 Claude 호출은 없다.
 
 ### 8.9 정한 값과 이유 (be 판단)
 

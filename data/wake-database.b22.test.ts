@@ -110,6 +110,7 @@ describe("wakeDatabase", () => {
       "account",
       "ai_usage",
       "app_state",
+      "body_profiles",
       "consent_records",
       "conversation_turns",
       "conversations",
@@ -131,6 +132,7 @@ describe("wakeDatabase", () => {
       "user",
       "verification",
       "weekly_plans",
+      "weight_records",
     ]);
   });
 });

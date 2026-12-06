@@ -23,6 +23,7 @@ import type {
 } from "../domain/api-responses.ts";
 import { countPendingApplicants } from "./admin.ts";
 import { getAiConsentView } from "./ai-consent.ts";
+import { getBodyConsentView } from "./body-consent.ts";
 
 /** 라이브러리의 로그인 수단 이름 → 앱에 보이는 이름. */
 const PROVIDERS: Record<string, LoginProvider> = {
@@ -62,6 +63,7 @@ export async function getMe(
     role: isAdmin ? "admin" : "user",
     aiEnabled: user.aiEnabled,
     aiConsent: await getAiConsentView(userId, db),
+    bodyConsent: await getBodyConsentView(userId, db),
     autoCartEnabled: user.autoCartEnabled,
     mustChangePassword: user.mustChangePassword,
     // 대기 신청 수는 관리자에게만 (B3-12 7번)

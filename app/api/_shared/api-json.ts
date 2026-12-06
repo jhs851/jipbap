@@ -32,6 +32,7 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   no_password_login: 400,
   pairing_code_invalid: 400,
   auto_cart_disabled: 403,
+  body_consent_required: 403,
 };
 
 /** 본문 하나를 JSON 응답으로 만든다. 성공과 data/의 규칙 거절은 200이다. */

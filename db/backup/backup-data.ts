@@ -27,9 +27,10 @@ export const BACKUP_FORMAT = 1;
  * consent_records(AI 동의 기록, B3-13)도 넣는다: 누가 언제 어느 버전에 동의했는지가 복원 뒤에도 남게.
  * ai_usage(AI 호출 기록, B3-14)도 넣는다: 복원 뒤에도 이번 달 사용량·비용 경보가 이어지게.
  * extension_tokens(확장 연결, B3-18)도 넣는다: 세션처럼 복원 뒤에도 확장 로그인이 이어지게(해시만 있다).
+ * body_profiles·weight_records(몸 정보와 몸무게 기록, B3-40)도 넣는다 (docs/api-v3.md 8.1).
  * conversations·conversation_turns(대화 기록, B3-37)도 넣는다 (docs/api-v3.md 8.1).
  * personal_data_erasures(사용자가 지운 일, B3-37)는 deleted_accounts처럼 복원 때 비우지 않고 **더한다**(MERGED_TABLES).
- * 그리고 복원이 끝나기 전에 그 줄마다 지우기를 다시 한다. 백업 뒤에 사용자가 지운 대화가 되살아나지 않게 한다.
+ * 그리고 복원이 끝나기 전에 그 줄마다 지우기를 다시 한다. 백업 뒤에 사용자가 지운 대화·몸 정보가 되살아나지 않게 한다.
  * deleted_accounts(지운 계정 번호, B3-15)는 맨 뒤다. 복원 때 비우지 않고 백업의 줄을 **더한다**(MERGED_TABLES).
  * 그리고 복원이 끝나기 전에 이 표에 있는 번호의 계정을 다시 지운다. 백업 뒤에 지운 사람이 되살아나지 않게 한다.
  */
@@ -40,6 +41,8 @@ export const BACKUP_TABLES = [
   "verification",
   "rate_limit",
   "consent_records",
+  "body_profiles",
+  "weight_records",
   "conversations",
   "conversation_turns",
   "ai_usage",
@@ -227,6 +230,8 @@ export type RestoreResult = {
   reDeletedAccounts: number;
   /** 복원한 뒤 사용자가 지운 일(personal_data_erasures)로 다시 지운 대화 수 (B3-37 9번). */
   reErasedConversations: number;
+  /** 복원한 뒤 ① 거둠(body_info)으로 다시 지운 몸 정보·몸무게 기록 줄 수 (B3-40 5번). 다시 거둔 동의 줄은 세지 않는다. */
+  reErasedBodyRows: number;
 };
 
 /**
@@ -314,10 +319,15 @@ export async function restoreBackup(
         ),
       ).length;
     }
-    const reErasedConversations = names.includes("personal_data_erasures")
-      ? await reEraseConversations(tx)
-      : 0;
-    return { rowCounts, reDeletedAccounts, reErasedConversations };
+    const erasures = names.includes("personal_data_erasures");
+    const reErasedConversations = erasures ? await reEraseConversations(tx) : 0;
+    const reErasedBodyRows = erasures ? await reEraseBodyInfo(tx) : 0;
+    return {
+      rowCounts,
+      reDeletedAccounts,
+      reErasedConversations,
+      reErasedBodyRows,
+    };
   });
 }
 
@@ -326,7 +336,7 @@ export async function restoreBackup(
  * - conversation: 그 사람의 그 번호 대화. all_conversations: 그 사람의 대화 모두.
  * - 둘 다 지운 시각 전에 시작한 대화만 지운다. 복원 뒤 자동 번호가 다시 이어져 같은 번호의 새 대화가 생겨도,
  *   그 대화는 지운 뒤에 시작했으므로 지우지 않는다.
- * - body_info(① 거둠, B3-40)는 몸 정보 표를 만드는 B3-40이 여기에 더한다. 그 전에는 그런 줄이 생기지 않는다.
+ * - body_info(① 거둠)는 reEraseBodyInfo가 한다 (B3-40).
  */
 async function reEraseConversations(tx: Database): Promise<number> {
   const one = rowsOf<{ id: number }>(
@@ -345,4 +355,36 @@ async function reEraseConversations(tx: Database): Promise<number> {
     ),
   ).length;
   return one + all;
+}
+
+/**
+ * ① 몸 정보 저장 동의를 거둬 지운 몸 정보를 다시 지운다 (B3-40 5번, docs/api-v3.md 8.1). 복원 트랜잭션 안에서 부른다.
+ * body_info 줄마다 그 사람의
+ * - 몸 정보: 지운 시각 전에 만든 것(created_at)을 지운다. 다시 동의한 뒤 새로 만든 몸 정보는 그 뒤에 만들었으므로 남는다.
+ * - 몸무게 기록: 지운 시각 전에 마지막으로 바뀐 것(updated_at)을 지운다. 거둘 때 모두 지웠으므로 그 뒤에 바뀐 줄은 다시 동의한 뒤의 것이다.
+ * - ①·② 동의: 지운 시각 전에 한 동의 가운데 거두지 않은 것을 지운 시각에 거둔 것으로 적는다(이력은 남긴다).
+ * 다시 지운 몸 정보·몸무게 기록 줄 수를 돌려준다.
+ */
+async function reEraseBodyInfo(tx: Database): Promise<number> {
+  const profiles = rowsOf<{ user_id: string }>(
+    await tx.execute(
+      sql`delete from public.body_profiles b using public.personal_data_erasures e
+          where e.kind = 'body_info' and b.user_id = e.user_id and b.created_at <= e.erased_at
+          returning b.user_id`,
+    ),
+  ).length;
+  const weights = rowsOf<{ user_id: string }>(
+    await tx.execute(
+      sql`delete from public.weight_records w using public.personal_data_erasures e
+          where e.kind = 'body_info' and w.user_id = e.user_id and w.updated_at <= e.erased_at
+          returning w.user_id`,
+    ),
+  ).length;
+  await tx.execute(
+    sql`update public.consent_records c set withdrawn_at = e.erased_at
+        from public.personal_data_erasures e
+        where e.kind = 'body_info' and c.user_id = e.user_id
+          and c.kind in ('body_storage', 'body_ai') and c.withdrawn_at is null and c.agreed_at <= e.erased_at`,
+  );
+  return profiles + weights;
 }

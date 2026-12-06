@@ -345,6 +345,11 @@ describe("B3-03 5번: 내 상태", () => {
         role: "user",
         aiEnabled: false,
         aiConsent: { required: true, version: AI_CONSENT_VERSION },
+        // 몸 정보 동의 둘 (B3-40). 첫 문구 버전은 B3-47에서 넣는다(그 전에는 null)
+        bodyConsent: {
+          storage: { status: "none", version: null },
+          ai: { status: "none", version: null },
+        },
         autoCartEnabled: false,
         mustChangePassword: false,
       },

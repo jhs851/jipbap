@@ -27,6 +27,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { AI_USAGE_KINDS } from "../domain/ai-usage.ts";
 import type { ApplyLine } from "../domain/assistant-action.ts";
+import { CONSENT_KINDS } from "../domain/body-consent.ts";
+import {
+  BODY_ACTIVITIES,
+  BODY_GOAL_KINDS,
+  BODY_SEXES,
+  BODY_VALUE_SOURCES,
+} from "../domain/body-profile.ts";
 import {
   CONVERSATION_MAX_TURNS,
   CONVERSATION_REPLY_KINDS,
@@ -661,10 +668,13 @@ export const authRateLimits = pgTable("rate_limit", {
 }).enableRLS();
 
 /**
- * AI 첫 사용 동의 기록 (v3 B3-13·14, docs/v3-auth-design.md 2장·7.1). 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력).
- * - version: 앱이 보낸(앱이 보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts.
- * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts).
- * - 가입 동의는 user 칸에 둔다(설계 1.2 B3-03). 그래서 kind는 지금 'ai' 하나다.
+ * 동의 기록 (v3 B3-13·14 AI 첫 사용, B3-40 몸 정보 ①·②, docs/v3-auth-design.md 2장·7.1, docs/api-v3.md 8.2).
+ * 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력). 다시 동의하면 줄을 더하고 옛 줄은 지우지 않는다.
+ * - kind: ai(AI 첫 사용), body_storage(① 몸 정보 저장), body_ai(② 몸 정보 AI 전송). 값 목록은 domain/body-consent.ts.
+ * - version: 앱이 보낸(앱이 보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts, domain/body-consent-versions.ts.
+ * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts, data/body-consent.ts).
+ * - 가입 동의는 user 칸에 둔다(설계 1.2 B3-03).
+ * - ①을 거둬도 동의 이력은 지우지 않는다(동의를 받았다는 증거). 계정을 지우면 함께 지워진다.
  */
 export const consentRecords = pgTable(
   "consent_records",
@@ -673,7 +683,7 @@ export const consentRecords = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => authUsers.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["ai"] }).notNull(),
+    kind: text("kind", { enum: CONSENT_KINDS }).notNull(),
     version: text("version").notNull(),
     agreedAt: timestamp("agreed_at", { withTimezone: true })
       .notNull()
@@ -682,7 +692,138 @@ export const consentRecords = pgTable(
   },
   (table) => [
     index("consent_records_user_id_idx").on(table.userId, table.kind),
-    check("consent_records_kind_check", isOneOf(table.kind, ["ai"])),
+    check("consent_records_kind_check", isOneOf(table.kind, CONSENT_KINDS)),
+  ],
+).enableRLS();
+
+/**
+ * 몸 정보 (v3 묶음 나 B3-40, docs/api-v3.md 8.1, v3-plan 2.5 ⑥). 사람마다 한 줄이다.
+ * - ① 몸 정보 저장 동의가 있을 때만 저장한다. ①을 거두면 이 줄과 몸무게 기록을 지운다 (data/body-consent.ts).
+ * - 넣은 기초대사량(bmr_*)이 없으면 계산용 성별·키가 있어야 한다. 키의 출처(height_source)는 건강 앱에서 채운 키를 그대로 저장했는지다(331행).
+ * - 목표는 정한 날 목표 몸무게·목표 날짜로 고정한다(Q-T3-6 A). 유지면 양·기간·목표 몸무게·목표 날짜가 없다.
+ * - bmr_weight_kg: 기초대사량을 넣거나 고친 날의 지금 몸무게 (2.5 ⑤ 다시 재기 권함).
+ * - 칸마다의 범위·소수 검사는 저장 함수(B3-41)가 한다. 여기에는 값 목록과 칸끼리의 짝만 둔다.
+ * - 계정 삭제는 외래 키(cascade)로 함께 지워진다.
+ */
+export const bodyProfiles = pgTable(
+  "body_profiles",
+  {
+    userId: ownerColumn().primaryKey(),
+    birthYear: integer("birth_year").notNull(),
+    sex: text("sex", { enum: BODY_SEXES }),
+    heightCm: numeric("height_cm", { precision: 4, scale: 1, mode: "number" }),
+    heightSource: text("height_source", { enum: BODY_VALUE_SOURCES }),
+    activity: text("activity", { enum: BODY_ACTIVITIES }).notNull(),
+    strengthTraining: boolean("strength_training").notNull(),
+    goalKind: text("goal_kind", { enum: BODY_GOAL_KINDS }).notNull(),
+    goalAmountKg: numeric("goal_amount_kg", {
+      precision: 3,
+      scale: 1,
+      mode: "number",
+    }),
+    goalWeeks: integer("goal_weeks"),
+    goalSetOn: date("goal_set_on", { mode: "string" }).notNull(),
+    goalTargetWeightKg: numeric("goal_target_weight_kg", {
+      precision: 4,
+      scale: 1,
+      mode: "number",
+    }),
+    goalTargetDate: date("goal_target_date", { mode: "string" }),
+    bmrKcal: integer("bmr_kcal"),
+    bmrMeasuredOn: date("bmr_measured_on", { mode: "string" }),
+    bmrWeightKg: numeric("bmr_weight_kg", {
+      precision: 4,
+      scale: 1,
+      mode: "number",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check("body_profiles_sex_check", isOneOf(table.sex, BODY_SEXES)),
+    check(
+      "body_profiles_height_source_check",
+      isOneOf(table.heightSource, BODY_VALUE_SOURCES),
+    ),
+    check(
+      "body_profiles_activity_check",
+      isOneOf(table.activity, BODY_ACTIVITIES),
+    ),
+    check(
+      "body_profiles_goal_kind_check",
+      isOneOf(table.goalKind, BODY_GOAL_KINDS),
+    ),
+    // 키가 있으면 출처도 있다
+    check(
+      "body_profiles_height_source_pair_check",
+      sql`(${table.heightCm} is null) = (${table.heightSource} is null)`,
+    ),
+    // 넣은 기초대사량은 값·잰 날·그날 몸무게가 함께 있거나 함께 없다
+    check(
+      "body_profiles_bmr_check",
+      sql`(${table.bmrKcal} is null) = (${table.bmrMeasuredOn} is null) and (${table.bmrKcal} is null) = (${table.bmrWeightKg} is null)`,
+    ),
+    // 넣은 기초대사량이 없으면 계산용 성별·키가 있어야 한다 (2.5 ⑥)
+    check(
+      "body_profiles_bmr_or_formula_check",
+      sql`${table.bmrKcal} is not null or (${table.sex} is not null and ${table.heightCm} is not null)`,
+    ),
+    // 유지면 양·기간·목표 몸무게·목표 날짜가 없고, 감량·증량이면 모두 있다
+    check(
+      "body_profiles_goal_check",
+      sql`(${table.goalKind} = 'maintain') = (${table.goalAmountKg} is null)
+        and (${table.goalKind} = 'maintain') = (${table.goalWeeks} is null)
+        and (${table.goalKind} = 'maintain') = (${table.goalTargetWeightKg} is null)
+        and (${table.goalKind} = 'maintain') = (${table.goalTargetDate} is null)`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * 몸무게 기록 (v3 묶음 나 B3-40, docs/api-v3.md 8.1). 사람·날짜마다 한 줄이다.
+ * - source: 직접(화면·대화) 또는 건강 앱. 같은 날 직접 넣은 값이 있으면 그것이 이긴다(8장 N1 ③, B3-41·46).
+ * - 직접 줄은 몸무게가 꼭 있다. 건강 앱 줄은 몸무게나 체지방률 중 하나 이상. 골격근량은 직접만, 체지방률은 건강 앱만 넣는다(저장 함수).
+ * - ① 몸 정보 저장 동의를 거두면 그 사람의 줄을 모두 지운다. 계정 삭제는 외래 키(cascade)로 함께 지워진다.
+ */
+export const weightRecords = pgTable(
+  "weight_records",
+  {
+    userId: ownerColumn(),
+    date: date("date", { mode: "string" }).notNull(),
+    weightKg: numeric("weight_kg", { precision: 4, scale: 1, mode: "number" }),
+    skeletalMuscleKg: numeric("skeletal_muscle_kg", {
+      precision: 4,
+      scale: 1,
+      mode: "number",
+    }),
+    bodyFatPct: numeric("body_fat_pct", {
+      precision: 3,
+      scale: 1,
+      mode: "number",
+    }),
+    source: text("source", { enum: BODY_VALUE_SOURCES }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "weight_records_pk",
+      columns: [table.userId, table.date],
+    }),
+    check(
+      "weight_records_source_check",
+      isOneOf(table.source, BODY_VALUE_SOURCES),
+    ),
+    check(
+      "weight_records_values_check",
+      sql`(${table.source} = 'manual' and ${table.weightKg} is not null)
+        or (${table.source} = 'health' and (${table.weightKg} is not null or ${table.bodyFatPct} is not null))`,
+    ),
   ],
 ).enableRLS();
 

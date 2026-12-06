@@ -5,6 +5,7 @@ import {
   authAccounts,
   authSessions,
   authUsers,
+  bodyProfiles,
   consentRecords,
   conversations,
   conversationTurns,
@@ -19,6 +20,7 @@ import {
   rememberedMeals,
   shoppingChecks,
   weeklyPlans,
+  weightRecords,
 } from "../db/schema.ts";
 import { seedUserDefaults } from "../db/seed/seed-database.ts";
 import { insertWeekPlan } from "../db/testing/insert-week-plan.ts";
@@ -230,6 +232,28 @@ async function approvedUserWithData(
   await test.db
     .insert(personalDataErasures)
     .values({ userId, kind: "all_conversations" });
+  // 몸 정보와 몸무게 기록, ①·② 동의 (B3-40 7번, 공통 사실 1)
+  await test.db.insert(bodyProfiles).values({
+    userId,
+    birthYear: 1991,
+    sex: "male",
+    heightCm: 175,
+    heightSource: "manual",
+    activity: "sedentary",
+    strengthTraining: true,
+    goalKind: "maintain",
+    goalSetOn: "2026-12-07",
+  });
+  await test.db.insert(weightRecords).values({
+    userId,
+    date: "2026-12-07",
+    weightKg: 75,
+    source: "manual",
+  });
+  await test.db.insert(consentRecords).values([
+    { userId, kind: "body_storage", version: "2026-12-07" },
+    { userId, kind: "body_ai", version: "2026-12-07" },
+  ]);
   return { userId, cookie: cookieOf(response) };
 }
 
@@ -255,6 +279,8 @@ async function countRows(userId: string): Promise<Record<string, number>> {
     conversations: sql`select count(*)::int as n from conversations where user_id = ${userId}`,
     conversation_turns: sql`select count(*)::int as n from conversation_turns t join conversations c on c.id = t.conversation_id where c.user_id = ${userId}`,
     personal_data_erasures: sql`select count(*)::int as n from personal_data_erasures where user_id = ${userId}`,
+    body_profiles: sql`select count(*)::int as n from body_profiles where user_id = ${userId}`,
+    weight_records: sql`select count(*)::int as n from weight_records where user_id = ${userId}`,
   };
   const counts: Record<string, number> = {};
   for (const [name, query] of Object.entries(queries)) {

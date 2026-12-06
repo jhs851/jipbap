@@ -25,6 +25,7 @@ import { getSettingsView } from "../settings.ts";
 import { getShoppingListViewForApp } from "../shopping-list.ts";
 import { getStapleSettingsView } from "../staples.ts";
 import { getWeekPlanView } from "../week-plan.ts";
+import { loadBodyContextForAi } from "./body-context.ts";
 
 /** 바꾸지 않는다: 바꾸면 캐시가 다시 쓰인다. 바꿀 때는 테스트의 예시 문장도 함께 본다. */
 export const ASSISTANT_SYSTEM = [
@@ -235,5 +236,9 @@ export async function buildAssistantContext(
     `상시 재고: ${staples.staples.map((item) => item.name).join(", ")}`,
     `그 밖의 재료: ${staples.options.map((item) => item.name).join(", ")}`,
   );
+
+  // 몸 정보 (묶음 나, api-v3 8.8): ①·②·AI 켜짐·AI 동의가 모두일 때만, 건강 앱 출처 값은 빼고. 아니면 아무 줄도 없다
+  const body = await loadBodyContextForAi(userId, db);
+  if (body !== null) lines.push("", ...body);
   return lines.join("\n");
 }

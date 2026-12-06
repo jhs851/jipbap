@@ -268,6 +268,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "account",
       "ai_usage",
       "app_state",
+      "body_profiles",
       "consent_records",
       "conversation_turns",
       "conversations",
@@ -289,6 +290,7 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "user",
       "verification",
       "weekly_plans",
+      "weight_records",
     ]);
   });
 });
