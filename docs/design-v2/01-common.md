@@ -424,6 +424,9 @@ v1 `docs/design.md` 1.8과 같은 규칙이다. **모든 상태가 글자로 적
 | 식단 | 남은 끼니 넣기·옮기기 (design-v3 38.5) | 성공 | `light` |
 | 식단 | 남은 끼니 넣기·옮기기, 처음 끼니 교체·외식·스킵으로 남은 끼니 칸이 바뀜 (38.3, 38.5) | 성공, 그 날 기준 벗어남 또는 다른 칸이 함께 바뀜 (알림이 나옴) | `warning` |
 | 설정 | 새 재료 만들기 (design-v3 40.1) | 성공 | `light` |
+| 모든 탭 | v3 말로 시키기 대화의 보내기 (design-v3 45.5, 45.11) | 실패·거절, 다른 기기에서 대화가 끝남 | `error` (되묻기가 옴·남은 횟수 알림·새 대화로·그만두기는 진동 없음) |
+| 설정 | v3 대화 기록 지우기·모두 지우기 (design-v3 46.4) | 성공 | `success` |
+| 설정 | v3 대화 기록 지우기·모두 지우기 | 실패 | `error` |
 | 모든 화면 | 위 저장 동작 | 예상 못 한 오류로 실패 / 규칙에 따른 거절 / 입력 거절 | `error` |
 
 - 장보기 체크는 누르는 순간 `light`가 나고, 저장이 실패해 되돌아가면 그때 `error`가 한 번 더 난다 (두 일이 따로 일어나므로 원칙 2의 예외).
@@ -513,13 +516,14 @@ v1 `docs/design.md` 1.8과 같은 규칙이다. **모든 상태가 글자로 적
 - 닫는 방법: 닫기 단추, 아래로 쓸기. 시트가 떠 있는 동안 뒤의 식단 화면과 탭 바는 시스템 덮개 아래에 있어 누를 수 없다.
 - **저장하는 동안에는 닫히지 않는다.** 닫기 단추가 누를 수 없게 되고 아래로 쓸기도 막는다 (`gestureEnabled: false` 등). 결과를 보일 자리를 지키기 위해서다 (v1 1.10과 같은 이유).
 - 시트 위에 시트나 경고창을 겹치지 않는다.
+- v3 말로 시키기 시트가 대화 중(design-v3 45장)이면 닫기 단추·취소·아래로 쓸기에서 그만둘지 묻는다 (45.8, 시트를 닫으려는 동작에 대한 확인이라 겹침이 아니다. 쓸기를 가로채는 모양은 fe 캡처 뒤 확정).
 - 탭을 옮길 수 없으므로(탭 바가 덮개 아래) v1의 "다른 화면에 다녀와도 열린 채 남지 않는다"는 생기지 않는다. 앱이 다시 나타나면 시트는 열린 채 그대로다.
 
-**경고창** (새로 짜기 확인, 레시피 입력 버리기, 알림 권한 앞 안내(11.4), 꺼진 대화 막대(14.3), AI 동의 거두기(14.5), v3 로그인 묶음의 비밀번호를 잊었나요·신청 취소·본인 확인·비밀번호 확인(design-v3 31.4, 31.6, 31.10), v3 레시피 묶음의 삭제·완전히 삭제(36.2, 36.6), 두 끼 분량 끄기(38.1), 남은 끼니 넣기·옮기기 경고(38.5), 상시 재고에서 빼기(40.2), 싫어하는 재료(43.3)에만 쓴다)
+**경고창** (새로 짜기 확인, 레시피 입력 버리기, 알림 권한 앞 안내(11.4), 꺼진 대화 막대(14.3), AI 동의 거두기(14.5), v3 로그인 묶음의 비밀번호를 잊었나요·신청 취소·본인 확인·비밀번호 확인(design-v3 31.4, 31.6, 31.10), v3 레시피 묶음의 삭제·완전히 삭제(36.2, 36.6), 두 끼 분량 끄기(38.1), 남은 끼니 넣기·옮기기 경고(38.5), 상시 재고에서 빼기(40.2), 싫어하는 재료(43.3), v3 대화 그만두기(45.8), 대화 지우기·대화 기록 모두 지우기(46.4)에만 쓴다)
 
 - iOS 경고창(`Alert`). 제목, 본문, 버튼 2개. 그만두는 쪽은 `cancel` 모양(왼쪽), 진행하는 쪽은 오른쪽. 데이터를 버리는 진행("버리기")은 `destructive` 모양(빨간 글자, 시스템 색)이다.
 - 바깥을 눌러 닫히지 않는다 (iOS 기본).
-- 문구는 2.7, 4.6, 11.4, 14.3, 14.5, design-v3 31.4·31.6·31.10. 비밀번호 확인 경고창만 가려 보이는 입력 칸이 하나 있다(`Alert.prompt`).
+- 문구는 2.7, 4.6, 11.4, 14.3, 14.5, design-v3 31.4·31.6·31.10·45.8·46.4. 비밀번호 확인 경고창만 가려 보이는 입력 칸이 하나 있다(`Alert.prompt`).
 
 **메뉴** (식단의 "…" 두 곳, 목록에서 고르기 칸)
 
@@ -571,14 +575,14 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | `size.recipeIcon` (v3) | `list` 28 (레시피 목록·휴지통·레시피 보기 머리), `meal` 24 (식단 끼니 칸·교체 시트), `inline` 16 (초안 훑어보기·위젯 홈 중간) | design-v3 39.3 |
 | `space` | `xxxs` 2 (요일 칸 안에만), `xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 24, `xl` 32 | 1.6 |
 | `radius` | `control` 12, `group` 16 (`full`은 지름의 절반으로 계산) | 1.6 |
-| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32 | 1.6 |
+| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), v3 `bubbleInset` 48 (말풍선 반대쪽 빈 폭, 배율 1.5 이상이면 `space.md` 16, design-v3 45.3), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32 | 1.6 |
 | `borderWidth` | `control` 1, `ring` 1.5 (구분선은 `StyleSheet.hairlineWidth`로 토큰이 아니다) | 1.6 |
 | `skeleton` | `lineWidth` 160, `dayStatusWidth` 24 (높이는 그 자리 글자의 줄 높이, 덩어리 자리는 계산식) | 1.6 |
 | `opacity` | `pressed` 0.7, `skeletonMin` 0.5 | 1.7, 1.11 |
 | `duration` | `press` 100, `skeletonCycle` 1200, `fold` 200 (ms) | 1.7, 1.11, 2.4 |
 | `haptic` | `success`, `warning`, `error`, `light` (각각 1.10 표의 `expo-haptics` 호출) | 1.10 |
 | `mealTime` | `snackDone` 17:00, `lunchDoneDefault` 14:00, `dinnerDoneDefault` 21:00 (한국 시간. 점심·저녁은 설정 값의 처음 값이고 사용자가 바꾼다, Q39 B. 위젯의 다음 끼니와 평가 요청 알림이 함께 쓴다) | 10.2, 11.5 |
-| `timeout` | `read` 15000, `write` 20000 (ms. 말로 시키기는 60000, 16.3), v3 `comboPreview` 5000 (삭제 확인 창 앞 조합 수, design-v3 36.1), v3 `dislikeCheck` 8000 (싫어하는 재료 검사, be 값이 정해지면 그 값, design-v3 43.2) | 1.17 |
+| `timeout` | `read` 15000, `write` 20000 (ms. 말로 시키기는 60000, 16.3), v3 `comboPreview` 5000 (삭제 확인 창 앞 조합 수, design-v3 36.1), v3 `dislikeCheck` 8000 (싫어하는 재료 검사, be 값이 정해지면 그 값, design-v3 43.2), v3 `turnRetry` 2000 (대화 `turn_in_progress` 자동 다시 보내기 간격, design-v3 45.5) | 1.17 |
 | `layout` | `readableMax` 672 (넓은 배치 한 칸의 내용 폭 한도, 글자 배율을 곱한다), `wideAtWidth` 600 (가로 크기 등급을 읽을 수 없을 때만 쓰는 대비 값) | 1.16 |
 | `brand` (v3) | `google.light`·`google.dark` 각각 `fill`, `stroke`, `ink` (Google 로그인 단추에만). `size.appIcon` 112·`appIconCompact` 80·`appIconSmall` 64, `ratio.appIconCorner` 0.2237, `font.title1` 28/34/700도 v3에서 더함 | design-v3 31.11 |
 

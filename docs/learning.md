@@ -520,6 +520,20 @@ v1 때(5, 11)와 달라진 것만 적는다.
 
 **출처.** Apple "Authorizing access to health data" https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data (2026-12-06 확인), App Review Guidelines 5.1.3 https://developer.apple.com/app-store/review/guidelines/ , R-3 `docs/v3-research-fe.md` 3장.
 
+#### 35. AI가 되물을 때만 대화로: 채팅 화면을 따로 만들지 않기 (D3-14·D3-15, 2026-12-07)
+
+**무엇인지.** 말로 시키기는 대부분 한 문장으로 끝난다. 그래서 "대화" 화면을 따로 두지 않고, AI가 되물을 때만 같은 확인 시트가 말풍선 모양으로 바뀌게 했다. 사람이 "대화 시작" 단추를 누르는 일이 없고, 입력 막대도 하나다. 화면에 살아 있는 할 일 목록도 늘 하나(마지막 응답의 것)이고, 앞선 목록은 줄 제목만 남긴 "지난 할 일 칸"으로 접는다. 적용 단추가 여러 개 생기면 어느 목록이 적용되는지 헷갈리기 때문이다.
+
+**웹으로 치면.** 폼 제출 결과 페이지에 "추가 정보 입력" 단계가 끼어드는 것과 비슷하다. 별도 채팅 앱을 띄우지 않고 같은 흐름 안에서 단계를 늘린다. 응답의 종류(되묻기냐 목록이냐)로만 모양을 나누고, 글 내용으로 앱이 판단하지 않는다.
+
+**시트를 쓸어 닫을 때 묻기.** 주고받은 말이 쌓인 시트를 실수로 쓸어 닫으면 대화를 잃는다. iOS는 이를 위해 시트를 쓸어 내릴 때 바로 닫지 않고 앱에 "닫으려 한다"를 알려 확인을 띄우게 해 준다(UIKit `isModalInPresentation` + `presentationControllerDidAttemptToDismiss`). 이 앱이 쓰는 react-native-screens에도 같은 뜻의 설정이 있지만, 실제로 시스템 시트에서 듣는지는 기기로 봐야 해서 "fe 캡처 뒤 확정"으로 두고, 안 되면 대화 중에는 쓸어 닫기를 막는 쪽으로 정해 두었다.
+
+**대화 기록.** 서버에 새로 남기는 정보라, 무엇이 남는지(되물은 대화만)와 얼마나 남는지(마지막으로 주고받은 때부터 90일)를 기록 화면 맨 위에 적고, AI를 끈 사람도 보고 지울 수 있게 설정의 같은 자리에 늘 칸을 둔다. 지우기는 되돌릴 수 없으므로 서버 응답 뒤에만 "지웠다"를 보인다(먼저 지운 것처럼 보이지 않음).
+
+**적용한 곳.** `docs/design-v3/15-conversation.md` (45장), `docs/design-v3/16-conversation-history.md` (46장).
+
+**출처.** Apple "Disabling the pull-down gesture for a sheet" https://developer.apple.com/documentation/uikit/disabling-the-pull-down-gesture-for-a-sheet (2026-12-07 확인), Apple HIG Sheets https://developer.apple.com/design/human-interface-guidelines/sheets .
+
 #### v2 상세 명세 출처
 
 - Expo, Native tabs (2026-11-10): `tintColor`, `NativeTabs.BottomAccessory`, 탭 다시 누르기(`disablePopToTop`, `disableScrollToTop`), iOS 18 이하에서만 듣는 바탕색. https://docs.expo.dev/router/advanced/native-tabs/
