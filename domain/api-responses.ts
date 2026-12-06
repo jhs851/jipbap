@@ -21,6 +21,10 @@ import type {
   SaveBodyProfileResult,
   SaveWeightRecordResult,
 } from "./body-profile-input.ts";
+import type {
+  ApplyBodyRecommendationResult,
+  BodyRecommendationResult,
+} from "./body-recommendation.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
   ClarificationStarted,
@@ -776,4 +780,21 @@ export type SaveWeightRecordResponse =
 export type DeleteWeightRecordResponse =
   | { ok: true }
   | InvalidPathRejection
+  | UnexpectedFailure;
+
+/**
+ * `GET /api/body-profile/recommendation` (v3 B3-43, api-v3 8.13): 공식 추천·다시 계산. 아무것도 저장하지 않는다.
+ * 추천을 내지 못하면 200 no_body_profile · no_current_weight · age_out_of_range(+ age).
+ */
+export type BodyRecommendationResponse =
+  | BodyRecommendationResult
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/body-profile/recommendation/apply` (v3 B3-43, api-v3 8.13): 본문 `{ kcal, proteinG }`(JSON 정수, 아니면 400 invalid_input).
+ * 다시 계산한 값과 같으면 하루 기준에 저장. 다르면 200 recommendation_changed(+ view), 저장 불가면 200 recommendation_out_of_range.
+ */
+export type ApplyBodyRecommendationResponse =
+  | ApplyBodyRecommendationResult
+  | WriteRequestRejection
   | UnexpectedFailure;

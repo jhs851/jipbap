@@ -481,6 +481,7 @@ export async function runMixingChecks(
     await add("/api/conversations", null);
     await add("/api/body-profile", null);
     await add("/api/weight-records", null);
+    await add("/api/body-profile/recommendation", null);
     for (const id of ownRecipeIds) await add(`/api/recipes/${id}`, "recipe");
     return out;
   }
@@ -677,6 +678,19 @@ export async function runMixingChecks(
         xBodyRows.body_profiles === 1 &&
         xBodyRows.weight_records === 2,
       [xBodyProfile, xWeight, xBodyRows],
+    );
+    // 공식 추천 (B3-43): X의 추천은 계산 예 가 그대로 2,140 kcal·150 g. 아래 7번에서 Y의 추천·저장이 X의 하루 기준을 바꾸지 않는지 본다
+    const xRecommendation = await get(X, "/api/body-profile/recommendation");
+    const xRecommendationView = (
+      xRecommendation.json as { view?: { kcal?: number; proteinG?: number } }
+    ).view;
+    check(
+      "준비",
+      "X 공식 추천 200 → 2,140 kcal·150 g (계산 예 가)",
+      okOf(xRecommendation) &&
+        xRecommendationView?.kcal === 2140 &&
+        xRecommendationView?.proteinG === 150,
+      xRecommendation,
     );
     await signUp(Y, "QA와이");
     await signUp(Z, "QA지");
@@ -1368,6 +1382,12 @@ export async function runMixingChecks(
       ["GET", "/api/weight-records"],
       ["PUT", `/api/weight-records/${X_WEIGHT_DATE}`, { weightKg: 70 }],
       ["DELETE", `/api/weight-records/${X_WEIGHT_DATE}`],
+      ["GET", "/api/body-profile/recommendation"],
+      [
+        "POST",
+        "/api/body-profile/recommendation/apply",
+        { kcal: 2140, proteinG: 150 },
+      ],
       ["GET", "/api/conversations"],
       ["DELETE", "/api/conversations"],
       ["GET", `/api/conversations/${xConversation}`],
@@ -1892,6 +1912,21 @@ export async function runMixingChecks(
         r.status === 200 &&
         JSON.stringify((r.json as { view?: unknown }).view) === "[]",
     );
+    // 공식 추천·저장 (B3-43 10번): 주소에 사용자 번호가 없다. Y는 ① 없이 X의 숫자로 저장을 부른다
+    await attack(
+      "GET 공식 추천 (Y에게 ① 없음, X의 몸 정보로 계산하지 않음)",
+      "GET",
+      "/api/body-profile/recommendation",
+      undefined,
+      is200("no_body_profile"),
+    );
+    await attack(
+      "POST 공식 추천 저장 (X의 숫자 2,140·150, Y에게 ① 없음)",
+      "POST",
+      "/api/body-profile/recommendation/apply",
+      { kcal: 2140, proteinG: 150 },
+      is200("no_body_profile"),
+    );
     await attack(
       "DELETE 몸무게 기록 (X의 날짜, ok지만 X의 줄은 그대로)",
       "DELETE",
@@ -1920,6 +1955,53 @@ export async function runMixingChecks(
       Y_BODY_PROFILE,
       (r) => r.status === 200 && okOf(r),
     );
+    // Y 자기 몸 정보(1985년 여, 160 cm, 60.0 kg, 활동적, 유지)의 추천은 2,170 kcal·55 g. X의 숫자로 저장하면 바뀜 거절,
+    // 자기 숫자로 저장하면 Y의 하루 기준만 바뀐다(X의 설정은 아래 스냅숏 비교). 뒤 검사가 Y의 기본 설정을 쓰므로 곧바로 되돌린다
+    const isYRecommendation = (r: Res) => {
+      const view = (r.json as { view?: { kcal?: number; proteinG?: number } })
+        .view;
+      return view?.kcal === 2170 && view?.proteinG === 55;
+    };
+    await attack(
+      "GET 공식 추천 (Y 자기 몸 정보 → 2,170·55)",
+      "GET",
+      "/api/body-profile/recommendation",
+      undefined,
+      (r) => r.status === 200 && okOf(r) && isYRecommendation(r),
+    );
+    await attack(
+      "POST 공식 추천 저장 (X의 숫자 2,140·150 → 바뀜, Y의 새 추천 2,170·55)",
+      "POST",
+      "/api/body-profile/recommendation/apply",
+      { kcal: 2140, proteinG: 150 },
+      (r) => is200("recommendation_changed")(r) && isYRecommendation(r),
+    );
+    await attack(
+      "POST 공식 추천 저장 (Y 자기 숫자 2,170·55)",
+      "POST",
+      "/api/body-profile/recommendation/apply",
+      { kcal: 2170, proteinG: 55 },
+      (r) => r.status === 200 && okOf(r),
+    );
+    const ySettingsApplied = (await get(Y, "/api/settings")).json as {
+      view: Record<string, unknown>;
+    };
+    check(
+      "7",
+      "Y 공식 추천 저장 뒤 Y의 하루 기준만 2,170·55 (치팅 칸은 그대로)",
+      ySettingsApplied.view.dailyKcal === 2170 &&
+        ySettingsApplied.view.dailyProteinG === 55 &&
+        ySettingsApplied.view.cheatWeekday === yView0.cheatWeekday &&
+        ySettingsApplied.view.cheatSlot === yView0.cheatSlot,
+      ySettingsApplied.view,
+    );
+    const yRestore = await call(Y, "PUT", "/api/settings", {
+      dailyKcal: yView0.dailyKcal,
+      dailyProteinG: yView0.dailyProteinG,
+      cheatWeekday: yView0.cheatWeekday,
+      cheatSlot: yView0.cheatSlot,
+    });
+    check("7", "Y 하루 기준을 기본값으로 되돌림", okOf(yRestore), yRestore);
     await attack(
       "PUT 몸무게 기록 (X와 같은 날짜, Y 자기 줄)",
       "PUT",

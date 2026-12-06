@@ -79,6 +79,9 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "GET weight-records": "call",
   "PUT weight-records/[date]": "call",
   "DELETE weight-records/[date]": "call",
+  // 공식 추천·다시 계산 (B3-43)
+  "GET body-profile/recommendation": "call",
+  "POST body-profile/recommendation/apply": "call",
   "POST me/application": {
     skip: "번호를 받지 않고 부른 사람 자신의 신청서만 쓴다 (승인된 사람은 already_applied). qa-report-v3 3절",
   },
