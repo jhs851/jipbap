@@ -183,10 +183,21 @@ export type ConversationInfo = {
   limitReached: boolean;
 };
 
-/** AI 한 턴의 결과 (서버 안): v2의 할 일 목록·답·초안·실패에 되묻기가 더해진 것. */
+/**
+ * ② 몸 정보 AI 전송 동의가 필요함 (v3 B3-44 4번, api-v3 8.6). AI가 몸 정보 도구를 불렀는데 ②가 유효하지 않다.
+ * 그 요청에서 AI에 저장된 몸 정보는 가지 않았고, 아무것도 저장하지 않았고, 턴으로 세지 않는다.
+ * 앱은 ② 동의 시트를 열고, 동의하면 같은 말을 같은 대화(없으면 첫 문장)로 다시 보낸다. features에 "body_info"를 실은 요청에서만 온다.
+ */
+export type BodyAiConsentRequired = {
+  ok: false;
+  reason: "body_ai_consent_required";
+};
+
+/** AI 한 턴의 결과 (서버 안): v2의 할 일 목록·답·초안·실패에 되묻기와 ② 필요(B3-44)가 더해진 것. */
 export type AssistantTurnResult =
   | CreateAssistantProposalResult
-  | { ok: true; clarification: AssistantClarification };
+  | { ok: true; clarification: AssistantClarification }
+  | BodyAiConsentRequired;
 
 /** 되묻기 응답 (`POST /api/assistant/proposals`에서 features에 "conversation"이 있을 때만, 대화가 생김). */
 export type ClarificationStarted = {
@@ -195,10 +206,14 @@ export type ClarificationStarted = {
   conversation: ConversationInfo;
 };
 
-/** `POST /api/assistant/proposals`의 결과 (서버 안). 되묻기가 아니면 v2와 같다(대화가 생기지 않음). */
+/**
+ * `POST /api/assistant/proposals`의 결과 (서버 안). 되묻기가 아니면 v2와 같다(대화가 생기지 않음).
+ * ② 필요(B3-44)는 features에 "body_info"를 실은 요청에서만 온다(대화가 생기지 않는다).
+ */
 export type FirstSentenceResult =
   | CreateAssistantProposalResult
-  | ClarificationStarted;
+  | ClarificationStarted
+  | BodyAiConsentRequired;
 
 /** 대화에서 받은 AI 응답 하나 (이어 말하기 성공). 종류마다 v2와 같은 칸 하나와 conversation이 온다. */
 export type ConversationReplyPayload =
@@ -220,6 +235,8 @@ export type ConversationMessageRejection = {
 export type ConversationMessageResult =
   | ({ ok: true; conversation: ConversationInfo } & ConversationReplyPayload)
   | { ok: false; reason: "too_many_steps" | "ai_failed" }
+  /** ② 필요 (B3-44): 이 말은 턴으로 세지 않았다. conversation.turn은 지금까지의 턴 수다. */
+  | (BodyAiConsentRequired & { conversation: ConversationInfo })
   | ConversationMessageRejection;
 
 /** 대화의 할 일 적용 거절 (`…/apply`에 conversationId를 실었을 때). 아무것도 저장하지 않는다. */

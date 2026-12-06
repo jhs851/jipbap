@@ -143,7 +143,7 @@ git config core.hooksPath .githooks
     - `proposals`: `{ "text": 사용자 문장(앞뒤 공백을 뗀 글자 그대로), "turns": [[도구 호출…], …] }`. `turns[n]`은 n번째 AI 호출이 부르는 도구들 `{ "name", "input" }`(도구 이름·입력은 `docs/api-v2.md` 10.6·10.7·10.11·10.13). 빈 배열이거나 모자라면 도구 없이 끝낸다. `"fail": true`면 AI 실패(`ai_failed`).
     - `recipeDrafts`: `{ "match": 프롬프트에 들어 있을 글자(메뉴 이름 등), "output": 초안 모델의 답(`domain/recipe-draft.ts`의 `RecipeDraftModelOutput`) }`. `"fail": true`면 AI 실패, `"output": null`이면 형식이 틀린 답.
     - 대본에 없는 문장은 `ai_failed`이고 서버 로그에 `[E2E 가짜 AI] 대본에 없는 문장`이 남는다. 날짜는 서버의 오늘(`E2E_TODAY`)과 보는 주에 맞춰 적는다.
-    - 되묻기 대화(B3-38): 이어 말하기(`POST /api/conversations/{id}/messages`)도 같은 대본을 쓴다. `text`는 그 턴에 사용자가 보낸 말 하나다(앞 턴들은 보지 않는다). 되물으려면 도구 `ask_clarification` `{ "question": … }`을 부르게 적고, 요청에 `features: ["conversation"]`이 있어야 그 도구가 AI에게 간다. 예: `e2e/ai-scripts/b3-38.json`("다음 주에 외식 하나 넣어 줘" → 되묻기, "목요일 저녁" → 12-10 저녁 외식).
+    - 되묻기 대화(B3-38): 이어 말하기(`POST /api/conversations/{id}/messages`)도 같은 대본을 쓴다. `text`는 그 턴에 사용자가 보낸 말 하나다(앞 턴들은 보지 않는다). 되물으려면 도구 `ask_clarification` `{ "question": … }`을 부르게 적고, 요청에 `features: ["conversation"]`이 있어야 그 도구가 AI에게 간다. 예: `e2e/ai-scripts/b3-38.json`("다음 주에 외식 하나 넣어 줘" → 되묻기, "목요일 저녁" → 12-10 저녁 외식). 몸 정보 도구(B3-44)는 `features`에 `"body_info"`도 있어야 AI에게 간다. 예: `e2e/ai-scripts/b3-44.json`(오늘 2026-12-07, docs/api-v3.md 8.14).
 
 ### 두 계정 섞임 검사 (QA3-01 회귀)
 
@@ -156,7 +156,7 @@ node scripts/mixing-e2e/run.ts --no-build       # 이미 빌드한 .next를 쓴�
 mobile/scripts/maestro.sh qa3-01-1-5            # 같은 아이폰에서 X 로그아웃 → Y 로그인 (all에도 든다)
 ```
 
-- **서버 검사** (`scripts/mixing-e2e/`): 테스트 잠금을 잡고, E2E DB와 서버(3100, 오늘 2026-12-06, 가짜 AI 대본 `e2e/ai-scripts/qa3-01.json`)를 띄워 X(E2E 계정)·Y(승인)·Z(신청자)를 만든다. 앱 주소를 서로의 세션·확장 토큰·대화 입력으로 부르고, 앞뒤로 X의 데이터와 표별 줄 수가 같은지 본다 (확인 185개, B3-37 대화 기록·B3-38 되묻기 대화·B3-40~41 몸 정보·B3-43 공식 추천 포함 — 대화는 가짜 AI 대본으로 만든다). 실패가 하나라도 있으면 종료 코드 1. 운영·개발 DB와 실제 Claude에는 닿지 않는다.
+- **서버 검사** (`scripts/mixing-e2e/`): 테스트 잠금을 잡고, E2E DB와 서버(3100, 오늘 2026-12-06, 가짜 AI 대본 `e2e/ai-scripts/qa3-01.json`)를 띄워 X(E2E 계정)·Y(승인)·Z(신청자)를 만든다. 앱 주소를 서로의 세션·확장 토큰·대화 입력으로 부르고, 앞뒤로 X의 데이터와 표별 줄 수가 같은지 본다 (확인 190개, B3-37 대화 기록·B3-38 되묻기 대화·B3-40~41 몸 정보·B3-43 공식 추천·B3-44 대화로 몸 정보 포함 — 대화는 가짜 AI 대본으로 만든다). 실패가 하나라도 있으면 종료 코드 1. 운영·개발 DB와 실제 Claude에는 닿지 않는다.
 - **새 주소를 빠뜨리지 않는 장치**: `scripts/mixing-e2e/endpoints.ts`가 주소 표다. `app/api`에 route를 더하거나 빼면 표준 검사의 vitest(`endpoints.test.ts`)가 실패하고, 표의 경로가 `docs/api-v2.md`·`api-v3.md`에 없어도 실패한다. 표에 `"call"`로 넣은 주소를 검사가 부르지 않으면 위 명령이 실패한다. 새 주소는 표에 한 줄을 더하고 `check.ts`의 Y 공격·Z 거절·훑기 중 맞는 곳에서 부른다.
 - **앱 흐름** (`mobile/.maestro/qa3-01-1-5.yaml`, 시작 상태 `e2e/app-prepare/qa3-01.ts`): X로 네 탭을 본 뒤 로그아웃하고 Y로 로그인해 네 탭에 "QA엑스…"가 없는지 본다. 위젯 저장소와 예약 알림은 보지 않는다(QA3-01 때는 시뮬레이터 앱 그룹 저장소를 손으로 읽었다, `docs/qa-report-v3.md` 5번).
 

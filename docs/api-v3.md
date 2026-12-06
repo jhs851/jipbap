@@ -631,7 +631,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
 
-- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). B3-41(몸 정보·몸무게 저장·읽기 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.5). B3-42(하루 기준 계산 함수)는 구현됨(2026-12-07, 8.12). B3-43(공식 추천·다시 계산·저장 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.13).
+- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). B3-41(몸 정보·몸무게 저장·읽기 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.5). B3-42(하루 기준 계산 함수)는 구현됨(2026-12-07, 8.12). B3-43(공식 추천·다시 계산·저장 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.13). B3-44(대화 입구: 몸 정보 도구, 서버)는 구현됨(2026-12-07, 마이그레이션 없음, 가짜 AI만 — 실제 확인은 B3-45, 8.14).
 - 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
 - 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
 - 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
@@ -795,7 +795,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   2. 몸무게 기록은 `source = 'manual'` 줄만, 체지방률은 넣지 않는다.
   3. 지금 몸무게(가장 최근 줄)가 건강 앱 출처면 "지금 몸무게: 건강 앱 값이라 보낼 수 없음"만 넣는다.
   4. 키 출처가 건강 앱이면(331행) "키: 건강 앱 값이라 보낼 수 없음"만 넣는다. 테스트: `app/api/me/body-consent.b3-40.test.ts` 4번 묶음(② 거둠·① 거둠·② 버전 바뀜 뒤 몸 정보가 없음, 건강 앱 지금 몸무게·체지방률·키가 없음, 그때도 직접 값은 있음).
-- **몸 정보 도구의 결과**(다시 계산 등, B3-44): 그 계산에 건강 앱 출처 몸무게를 썼으면 도구 결과에 숫자를 넣지 않고 `{ ok: true, numbersShownToUserOnly: true }`만 돌려준다. 숫자는 서버가 만드는 할 일 목록 줄(`fields`)에만 있다. 그래서 AI 답에 그 숫자가 나오면 근거에 없어 답 검사(B2-30)가 `answer_unverified`로 거른다(팀 기본값 9).
+- **몸 정보 도구의 결과**(다시 계산 등, B3-44 구현): 그 계산에 건강 앱 출처 값(지금 몸무게, 또는 넣은 기초대사량 없이 건강 앱 키로 계산)을 썼으면 도구 결과에 숫자를 넣지 않고 `{ ok: true, action: { type: "apply_daily_standard", numbersShownToUserOnly: true } }`만 돌려준다. 다음 턴에 다시 보내는 "앞 턴에 보인 것"도 같은 모양이다(`aiViewOfBodyLine`). 숫자는 서버가 만드는 할 일 목록 줄(`fields`)에만 있다. 그래서 AI 답에 그 숫자가 나오면 근거에 없어 답 검사(B2-30)가 `answer_unverified`로 거른다(팀 기본값 9).
 - **테스트에서 "가짜 AI가 받은 요청" 보기**: 가짜 `askModel`(vi.fn 또는 묶음 가 테스트의 `scriptedModel`)이 받은 `{ system, tools, messages }`를 모두 남긴다. 새 도우미 `sentToAi(requests): string`(`data/testing/sent-to-ai.ts`, B3-40)이 그것을 `JSON.stringify`로 한 글자로 만들고, 테스트는 건강 앱 몸무게(예: `"73.4"`)·체지방률·그 몸무게로 계산한 kcal·g이 **들어 있지 않음**과, 같은 경우 직접 넣은 값은 **들어 있음**(검사가 헛돌지 않음)을 함께 본다. 실제 Claude 호출은 없다.
 
 ### 8.9 정한 값과 이유 (be 판단)
@@ -874,6 +874,35 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **옛 TestFlight 빌드**: 새 주소 둘만 더했고 기존 응답은 바뀌지 않았다. 옛 앱은 이 주소를 부르지 않는다.
 - 예 (계산 예 가, 2026-12-07): `GET /api/body-profile/recommendation` → `{ "ok": true, "view": { "kcal": 2140, "proteinG": 150, "bmr": { "kcal": 1673.75, "source": "calculated" }, "warnings": [], "savable": true, "remeasureBmr": false, "goalReached": false, "currentWeight": { "date": "2026-12-07", "weightKg": 75, "source": "manual" }, "staleWeight": null, "disclaimer": "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다." } }`. `POST /api/body-profile/recommendation/apply` `{ "kcal": 2140, "proteinG": 150 }` → `{ "ok": true }`. 계산 예 파(2027-01-04, 지금 몸무게 73.0) → `kcal: 2160, proteinG: 146`. 계산 예 카(2008년생) → `{ "ok": false, "reason": "age_out_of_range", "age": 18 }`.
 - 의학 조언 문구의 글자는 D3-17이 정하면 `BODY_RECOMMENDATION_DISCLAIMER` 하나만 고친다.
+
+### 8.14 대화 입구: 몸 정보 도구 (B3-44, be, 2026-12-07)
+
+- **켜지는 조건**: 첫 문장·이어 말하기 요청의 `features`에 `"body_info"`(`BODY_INFO_FEATURE`, `domain/assistant-body-action.ts`)가 있을 때만 AI에게 도구 셋을 준다. 목록 맨 뒤(되묻기 도구 뒤)에 붙인다(8.7). 없으면 도구 목록·응답이 지금과 같고, 그 요청에서 AI가 몸 정보 도구 이름을 불러도 `unknown_tool`이다. 앱은 대화 모드(`"conversation"`)와 함께 싣는다. 코드: `data/assistant/tools.ts`(`BODY_TOOLS`), `data/assistant/body-actions.ts`(풀기·미리 보기·실행), `data/assistant/proposal.ts`(도구 고리).
+- **도구 셋** (AI가 부르는 이름 → 서버가 푸는 요청 → 할 일 목록 줄):
+
+| 도구 | 입력 (말하지 않은 칸은 null) | 줄 `action` |
+|---|---|---|
+| `propose_save_body_profile` | `birthYear, sex, heightCm, weightKg, skeletalMuscleKg, bmrKcal, bmrMeasuredOn, activity, strengthTraining, goalKind, goalAmountKg` + 기간 `goalWeeks \| goalMonths \| goalUntil`(말한 단위 그대로) | `{ type: "save_body_profile", input: <PUT /api/body-profile 본문> }` |
+| `propose_record_weight` | `date, weightKg, skeletalMuscleKg` | `{ type: "record_weight", date, weightKg, skeletalMuscleKg }` |
+| `propose_recalculate_daily_standard` | 없음 | `{ type: "apply_daily_standard", kcal, proteinG }` |
+
+- **몸 정보 저장 줄의 본문**: 말한 칸이 이기고, 말하지 않은 칸은 저장된 몸 정보로 채운다. 키를 말하면 출처는 직접, 말하지 않으면 저장된 키와 그 출처(건강 앱 포함)를 그대로 둔다. **몸무게는 저장된 값으로 채우지 않는다** — 저장 주소가 몸무게를 필수로 받고 그날 기록을 쓰므로, 말하지 않으면 `required`로 돌아가 AI가 묻는다. 기간은 서버가 주로 바꾼다(`goalWeeksOf`): 주는 그대로, 개월은 `round(개월 × 365.25 / 12 / 7)`(1→4, 3→13, 6→26, 12→52), 날짜까지는 `round(오늘부터 날 수 / 7)`(2026-12-07 → 2027-03-31은 16). 그 뒤 칸 검사는 저장 주소와 같은 `parseBodyProfileInput`이라, 모자라거나 틀린 칸은 AI에게 `{ ok: false, reason: "invalid_input", errors: [{ field, code }] }`로 가고(AI가 그 칸을 되묻는다), 목록에는 사유 `invalid_input` + `fieldErrors`로 남는다.
+- **몸무게 기록 줄**: 저장 주소와 같은 검사(미래 날짜 `future_date`, 소수 둘째 자리 `too_precise`). 확인 뒤 출처는 직접이고 같은 날 건강 앱 줄을 덮는다(체지방률 지움). 골격근량을 말하지 않으면 그날 줄의 골격근량을 그대로 둔다(`PUT /api/weight-records/{date}`와 다른 점: 화면은 칸 전체를 보내고, 대화는 말한 것만 바꾼다).
+- **하루 기준 줄**: 공식 추천(8.13)과 같은 `getBodyRecommendation`을 그 목록의 앞 줄(몸 정보 저장·몸무게 기록)을 미리 적용한 상태에서 부른다. 그래서 한 응답 안에서 도구 순서가 어떻든 하루 기준은 목록 **맨 뒤**에 계산하고, AI에게는 부른 순서대로 결과를 돌려준다. 몸 정보 저장 줄이 있는데 하루 기준 줄이 없으면 서버가 하나 붙인다(1번 "몸 정보 저장 + 하루 기준" 두 줄). 적용은 `applyBodyRecommendation`으로 다시 계산해 줄의 값과 다르면 `recommendation_changed`(그 줄 거절, 하루 기준 그대로). 사유(줄 없음, 하루 기준 그대로):
+  - `no_body_profile`, `no_current_weight`, `age_out_of_range`(+ `currentValues: [{ field: "age", value }]`), `recommendation_out_of_range` — 8.6과 같은 뜻.
+  - `stale_weight`: 지금 몸무게가 14일 넘게 오래됨(8.9). 줄을 만들지 않고 AI에게 이 사유를 돌려줘 "지금 몸무게는요?"를 되묻게 한다. 답을 받으면 몸무게 기록 + 하루 기준 두 줄.
+  - `already_set`(+ `currentValues: dailyKcal·dailyProteinG`): 계산한 값이 지금 하루 기준과 같음.
+- **성공한 줄의 `outcome`**: 하루 기준은 `{ ok: true, standard: { bmrSource, warnings, goalReached, remeasureBmr, disclaimer, numbersShownToUserOnly } }`. `numbersShownToUserOnly`는 지금 몸무게가 건강 앱 출처이거나, 넣은 기초대사량 없이 건강 앱 키로 계산했을 때 참이다. 참이면 AI에게 숫자를 돌려주지 않고(8.8) 앱은 숫자를 목록에서만 보여 준다. 몸 정보 저장·몸무게 기록은 저장 함수의 결과(`SaveBodyProfileResult`·`SaveWeightRecordResult`)다.
+- **`fields`(바뀌는 칸)**: 몸 정보 저장은 몸 정보 칸 + 목표의 정한 날·목표 몸무게·목표 날짜 + 그날 `weightKg`·`skeletalMuscleKg`·`weightSource`, 몸무게 기록은 `weightKg`·`skeletalMuscleKg`·`bodyFatPct`·`source`, 하루 기준은 `dailyKcal`·`dailyProteinG`. 건강 앱 값의 "전" 값도 여기 있다(사용자에게만, AI에게는 가지 않음).
+- **동의 (325행)**:
+  - ① 없음·거둠·다시 동의 전: 몸 정보 도구마다 사유 `body_consent_required`(`screen: "settings"`, `actionType`)만 오고 아무것도 저장하지 않는다. AI에게도 `{ ok: false, reason: "body_consent_required" }`.
+  - ① 있음, ② 없음(또는 AI 꺼짐·AI 동의 없음으로 보낼 수 없음): AI가 몸 정보 도구를 부르는 순간 그 요청을 멈추고 200 `{ ok: false, reason: "body_ai_consent_required" }`(대화 중이면 `conversation`도, 그 턴은 세지 않음). 도구 결과도 AI에게 보내지 않는다. ②에 동의한 뒤 같은 말을 같은 대화(없으면 첫 문장)로 다시 보내면 이어진다.
+  - AI 꺼짐·AI 동의 없음은 주소 입구에서 지금처럼 403(AI 안 부름).
+- **다음 턴에 다시 보내는 앞 턴의 줄**: 몸 정보 저장은 `{ type }`만, 몸무게 기록은 줄 그대로(사용자가 말한 값), 하루 기준은 숫자 또는 `numbersShownToUserOnly`(`aiViewOfBodyLine`). 대화 기록 표의 `replyLines`에는 미리 보기 전체가 남는다(8.9, 8.1 — ①을 거둬도 대화 기록은 따로 지운다, decisions 329행).
+- 타입: `domain/assistant-body-action.ts`(`BodyAction`, `BodyActionRequest`, `BodyActionOutcome`, `BodyStandardPreview`, `goalWeeksOf`), `domain/conversation.ts`(`BodyAiConsentRequired`). `AssistantAction`·`AssistantActionOutcome`에 더했다. 적용 본문 검사(`data/assistant/apply.ts`)도 세 줄을 받는다.
+- 테스트: `app/api/conversations/body-info.b3-44.test.ts`(인수 조건 1~9, 두 사용자, 가짜 AI 대본), `domain/assistant-body-action.b3-44.test.ts`(기간 바꾸기). 섞임 검사에 Y의 ① 없음 → ①만 → ①·② 순서와 X 값이 응답에 없음(확인 190개).
+- 가짜 AI 대본(Maestro·F3-31용, 오늘 2026-12-07): `e2e/ai-scripts/b3-44.json` — "175에 75킬로, 91년생 남자인데 3개월에 5킬로 빼고 싶어"(되묻기) → "앉아서 일하고 근력 운동은 해"(두 줄 2,140·150), "오늘 72.4킬로", "기준 다시 계산해 줘".
+
 
 ## 9. v2·v3 대화 흐름 회귀 목록 (B3-36, be, 2026-12-06)
 

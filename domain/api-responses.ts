@@ -27,6 +27,7 @@ import type {
 } from "./body-recommendation.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
+  BodyAiConsentRequired,
   ClarificationStarted,
   ConversationApplyRejection,
   ConversationListView,
@@ -718,7 +719,9 @@ export type DeleteConversationsResponse =
  */
 export type AssistantConversationStartResponse =
   | AssistantProposalResponse
-  | ClarificationStarted;
+  | ClarificationStarted
+  /** features에 "body_info"를 실은 요청에서 AI가 몸 정보 도구를 불렀는데 ②가 없음 (v3 B3-44, api-v3 8.6). 200 */
+  | BodyAiConsentRequired;
 
 /**
  * `POST /api/conversations/{conversationId}/messages` 이어 말하기 (v3 B3-38, api-v3 8.5·8.6).

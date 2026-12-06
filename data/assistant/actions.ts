@@ -30,6 +30,10 @@ import {
   type WeekAction,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import {
+  type BodyAction,
+  isBodyAction,
+} from "../../domain/assistant-body-action.ts";
 import type { SettingsAction } from "../../domain/assistant-settings-action.ts";
 import { diffFields } from "../../domain/assistant-settings-action.ts";
 import { isDateString, isWeekStart, weekStartOf } from "../../domain/date.ts";
@@ -48,6 +52,12 @@ import {
   regenerateWeekPlan,
 } from "../week-plan.ts";
 import { loadSavedWeek, lockPlanWrites } from "../week-store.ts";
+import {
+  isBodyRequest,
+  loadBodyState,
+  resolveBodyRequest,
+  runBodyAction,
+} from "./body-actions.ts";
 import {
   isSettingsRequest,
   loadSettingsState,
@@ -112,6 +122,9 @@ export async function runAssistantAction(
   }
   if (isRecipeTrashAction(action)) {
     return runTrashAction(tx, options.userId, action);
+  }
+  if (isBodyAction(action)) {
+    return runBodyAction(tx, options.userId, action, options.today);
   }
   const at = { today: options.today };
   const { userId } = options;
@@ -280,6 +293,9 @@ async function resolveRequest(
   if (request.type === "hide_recipe_by_name") {
     return resolveHideRequest(tx, userId, request);
   }
+  if (isBodyRequest(request)) {
+    return resolveBodyRequest(tx, userId, request, today);
+  }
   if (request.type === "swap_meal") {
     if (request.recipeId !== null) {
       return { ok: true, action: { ...request, recipeId: request.recipeId } };
@@ -299,19 +315,25 @@ async function resolveRequest(
   return { ok: true, action: request };
 }
 
-/** 주가 없고 지금 값으로 비교하는 줄: 설정·레시피(B2-29)와 휴지통 숨기기(B3-33). */
+/** 주가 없고 지금 값으로 비교하는 줄: 설정·레시피(B2-29), 휴지통 숨기기(B3-33), 몸 정보(B3-44). */
 export function isStateAction(
   action: AssistantAction,
-): action is SettingsAction | RecipeTrashAction {
-  return isSettingsAction(action) || isRecipeTrashAction(action);
+): action is SettingsAction | RecipeTrashAction | BodyAction {
+  return (
+    isSettingsAction(action) ||
+    isRecipeTrashAction(action) ||
+    isBodyAction(action)
+  );
 }
 
-/** 그 줄이 건드리는 지금 값. */
+/** 그 줄이 건드리는 지금 값. today는 몸 정보 저장 줄이 그날 몸무게 기록을 볼 때 쓴다. */
 export async function loadStateOf(
   tx: Database,
   userId: UserId,
-  action: SettingsAction | RecipeTrashAction,
+  action: SettingsAction | RecipeTrashAction | BodyAction,
+  today: string,
 ) {
+  if (isBodyAction(action)) return loadBodyState(tx, userId, action, today);
   return isRecipeTrashAction(action)
     ? loadTrashState(tx, userId, action)
     : loadSettingsState(tx, userId, action);
@@ -387,7 +409,7 @@ export async function previewAssistantActions(
         }
         const { action } = resolved;
         const stateBefore = isStateAction(action)
-          ? await loadStateOf(tx, userId, action)
+          ? await loadStateOf(tx, userId, action, options.today)
           : null;
         const outcome = await runAssistantAction(tx, action, {
           userId,
@@ -411,7 +433,12 @@ export async function previewAssistantActions(
           )
           .filter((week) => week !== null);
         if (isStateAction(action)) {
-          const stateAfter = await loadStateOf(tx, userId, action);
+          const stateAfter = await loadStateOf(
+            tx,
+            userId,
+            action,
+            options.today,
+          );
           previews.push({
             action,
             outcome,

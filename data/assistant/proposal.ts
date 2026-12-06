@@ -18,6 +18,10 @@ import "server-only";
  * - 되묻기 (v3 B3-38, api-v3 8.4·8.7): 요청의 features에 "conversation"이 있을 때만 ask_clarification 도구를 도구 목록 **맨 뒤**에 붙인다
  *   (옛 앱 빌드의 요청과 지시문·도구 앞부분 캐시는 그대로). AI가 그것을 부르면 이번 턴은 되묻기로 끝나고 다른 도구는 버린다.
  *   이어 말하기는 앞 턴들(history)의 "사용자 말 + AI가 보인 것"만 다시 보낸다. 앞 턴의 도구 왕복은 다시 보내지 않는다.
+ * - 몸 정보 (v3 B3-44, api-v3 8.14): features에 "body_info"가 있을 때만 몸 정보 도구를 목록 **맨 뒤**(되묻기 도구 뒤)에 붙인다.
+ *   ① 없음은 사유(몸 정보 화면 안내), ② 없음은 그 턴 전체가 body_ai_consent_required다(그 요청에서 AI는 저장된 몸 정보를 받지 않았다).
+ *   하루 기준 줄은 목록 맨 뒤에서 앞 줄(몸 정보 저장·몸무게 기록)을 적용한 상태로 계산하고, 몸 정보 저장 줄이 있으면 서버가 붙인다.
+ *   AI에게 돌려주는 도구 결과는 aiViewOfBodyLine으로 거른다(건강 앱 출처 값으로 계산한 숫자는 보내지 않음, 팀 기본값 9).
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -38,6 +42,10 @@ import type {
   CreateAssistantProposalResult,
 } from "../../domain/assistant-action.ts";
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
+import {
+  BODY_INFO_FEATURE,
+  isBodyAction,
+} from "../../domain/assistant-body-action.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
 import {
   type AssistantTurnResult,
@@ -51,6 +59,12 @@ import {
 } from "../ai/recipe-draft-model.ts";
 import { loadSavedWeek } from "../week-store.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
+import {
+  aiViewOfBodyLine,
+  bodyToolGate,
+  isBodyRequest,
+  isDailyStandardRequest,
+} from "./body-actions.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
 import {
   claudeAssistantReadTools,
@@ -59,7 +73,11 @@ import {
 } from "./read-tools.ts";
 import { createRecipeDraft, type RecipeDraftSource } from "./recipe-draft.ts";
 import type { FetchPageOptions } from "./safe-fetch.ts";
-import { claudeAssistantTools, parseAssistantToolCall } from "./tools.ts";
+import {
+  claudeAssistantBodyTools,
+  claudeAssistantTools,
+  parseAssistantToolCall,
+} from "./tools.ts";
 
 /**
  * 입력의 최대 글자 수 (앞뒤 공백을 뗀 뒤, be 판단, docs/api-v2.md 10.8). 말로 시키는 문장과 붙여 넣는 레시피 글(B2-33)을
@@ -255,6 +273,9 @@ function clarificationQuestionOf(input: unknown): string | null {
   return question;
 }
 
+/** 하루 기준 다시 계산 도구 (B3-44, tools.ts BODY_TOOLS). 같은 응답의 다른 도구 뒤에 돌린다. */
+const STANDARD_TOOL_NAME = "propose_recalculate_daily_standard";
+
 /** 이 도구들만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다 (답을 낸 뒤 AI 호출을 아낀다). */
 const FINISHING_TOOLS = new Set([
   ANSWER_TOOL_NAME,
@@ -351,6 +372,15 @@ function targetKey(request: AssistantActionRequest): string {
       return `hide ${request.recipeName} ${request.slot}`;
     case "set_recipe_hidden":
       return `hide #${request.recipeId}`;
+    // 몸 정보 (B3-44): 몸 정보는 하나, 몸무게는 날짜마다 하나, 하루 기준은 하나
+    case "update_body_profile":
+    case "save_body_profile":
+      return "body_profile";
+    case "record_weight":
+      return `weight ${request.date}`;
+    case "recalculate_daily_standard":
+    case "apply_daily_standard":
+      return "daily_standard";
   }
 }
 
@@ -466,9 +496,27 @@ function phaseOf(request: AssistantActionRequest): number {
       return 2;
     case "set_shopping_check":
       return 3;
+    // 하루 기준은 몸 정보 저장·몸무게 기록을 적용한 상태로 계산한다 (B3-44)
+    case "recalculate_daily_standard":
+    case "apply_daily_standard":
+      return 4;
     default:
       return 0;
   }
+}
+
+/**
+ * 미리 볼 목록에서 계산해 둔 하루 기준 줄을 "다시 계산"으로 되돌린다 (B3-44). 앞 줄이 바뀌거나 줄 순서가 바뀌어도
+ * 그 자리의 상태로 다시 계산한다(옛 숫자로 recommendation_changed가 되지 않게).
+ */
+function recalculatedStandard(
+  requests: readonly AssistantActionRequest[],
+): AssistantActionRequest[] {
+  return requests.map((request) =>
+    request.type === "apply_daily_standard"
+      ? { type: "recalculate_daily_standard" }
+      : request,
+  );
 }
 
 /** AI에게 돌려줄 도구 결과. 줄의 세부는 필요 없다 (토큰을 아낀다). */
@@ -477,6 +525,22 @@ function toolResultText(preview: AssistantActionPreview): string {
     return JSON.stringify({ ok: false, reason: preview.outcome.reason });
   }
   return JSON.stringify({ ok: true, action: preview.action });
+}
+
+/**
+ * 몸 정보 줄의 도구 결과 (B3-44, api-v3 8.8). 성공이면 AI에게 보여도 되는 줄(aiViewOfBodyLine), 칸 오류면 칸 이름과 코드
+ * (모자란 칸을 되묻게). 건강 앱 출처 값으로 계산한 숫자는 넣지 않는다.
+ */
+function bodyToolResultText(preview: AssistantActionPreview): string {
+  const { outcome } = preview;
+  if (!outcome.ok) {
+    const errors =
+      "errors" in outcome && Array.isArray(outcome.errors)
+        ? { errors: outcome.errors }
+        : {};
+    return JSON.stringify({ ok: false, reason: outcome.reason, ...errors });
+  }
+  return JSON.stringify({ ok: true, action: aiViewOfBodyLine(preview) });
 }
 
 type Loop =
@@ -501,7 +565,9 @@ type Loop =
       skippedOthers: boolean;
     }
   /** AI가 되물었다 (B3-38). 이번 턴의 다른 할 일·알림·답은 버린다 (다음 턴에 AI가 다시 부른다). */
-  | { ok: "clarification"; question: string };
+  | { ok: "clarification"; question: string }
+  /** AI가 몸 정보 도구를 불렀는데 ②가 없다 (B3-44 4번). 이번 턴 전체를 거절하고 아무것도 돌려 보지 않는다. */
+  | { ok: "body_ai_consent_required" };
 
 type Deps = CreateAssistantProposalDeps & { db: Database };
 
@@ -604,6 +670,7 @@ async function runToolLoop(
     stepsTool(),
     // 새 도구는 목록 뒤에 붙인다: 기능을 알리지 않은 요청의 목록과 캐시 앞부분이 그대로 (api-v3 8.7)
     ...(features.includes(CONVERSATION_FEATURE) ? [clarificationTool()] : []),
+    ...(features.includes(BODY_INFO_FEATURE) ? claudeAssistantBodyTools() : []),
   ];
   const history = input.history ?? [];
   const messages = conversationMessages(context, history, input.text);
@@ -617,6 +684,8 @@ async function runToolLoop(
     input.text,
   ];
   let answer: string | null = null;
+  // 몸 정보 동의 확인은 몸 정보 도구가 처음 불릴 때 한 번 (B3-44)
+  let bodyGate: ReturnType<typeof bodyToolGate> | null = null;
 
   for (let call = 1; call <= MAX_ASSISTANT_CALLS; call += 1) {
     let reply: ModelReply;
@@ -682,8 +751,19 @@ async function runToolLoop(
       return { ok: false, reason: "too_many_steps" };
     }
 
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const use of reply.toolUses) {
+    // 도구 결과는 부른 순서대로 돌려준다. 하루 기준 도구만 같은 응답의 다른 도구 뒤에 돌린다(그 몸무게·몸 정보를 적용한 상태로 계산)
+    const slots: (Anthropic.ToolResultBlockParam | undefined)[] = [];
+    const order = reply.toolUses
+      .map((use, index) => ({ use, index }))
+      .sort(
+        (a, b) =>
+          Number(a.use.name === STANDARD_TOOL_NAME) -
+          Number(b.use.name === STANDARD_TOOL_NAME),
+      );
+    for (const { use, index } of order) {
+      const put = (block: Anthropic.ToolResultBlockParam) => {
+        slots[index] = block;
+      };
       if (use.name === STEPS_TOOL_NAME) {
         const parsed = StepsInput.safeParse(use.input);
         if (parsed.success) {
@@ -700,7 +780,7 @@ async function runToolLoop(
             reported.push(steps.note);
           }
         }
-        results.push({
+        put({
           type: "tool_result",
           tool_use_id: use.id,
           content: JSON.stringify({ ok: parsed.success }),
@@ -712,7 +792,7 @@ async function runToolLoop(
         const parsed = AnswerInput.safeParse(use.input);
         // 답을 두 번 내면 나중 답이 남는다
         if (parsed.success) answer = parsed.data.text;
-        results.push({
+        put({
           type: "tool_result",
           tool_use_id: use.id,
           content: JSON.stringify({ ok: parsed.success }),
@@ -728,7 +808,7 @@ async function runToolLoop(
         });
         const content = JSON.stringify(read.ok ? read.data : read);
         if (read.ok) sources.push(content);
-        results.push({
+        put({
           type: "tool_result",
           tool_use_id: use.id,
           content,
@@ -749,7 +829,7 @@ async function runToolLoop(
             }),
           );
         }
-        results.push({
+        put({
           type: "tool_result",
           tool_use_id: use.id,
           content: JSON.stringify({ ok: parsed.success }),
@@ -764,7 +844,7 @@ async function runToolLoop(
         input.features ?? [],
       );
       if (!parsed.ok) {
-        results.push({
+        put({
           type: "tool_result",
           tool_use_id: use.id,
           content: JSON.stringify({ ok: false, reason: parsed.reason }),
@@ -773,9 +853,35 @@ async function runToolLoop(
         continue;
       }
       const key = targetKey(parsed.request);
+      const body = isBodyRequest(parsed.request);
+      if (body) {
+        bodyGate ??= bodyToolGate(deps.userId, deps.db);
+        const gate = await bodyGate;
+        // ② 없음: 이 턴은 몸 정보를 AI에 보내지 않고 끝낸다 (그 요청의 문맥에는 이미 몸 정보가 없다, body-context.ts)
+        if (gate === "no_ai") return { ok: "body_ai_consent_required" };
+        if (gate === "no_storage") {
+          // ① 없음: 몸 정보 화면으로 안내하고 아무것도 돌려 보지 않는다 (팀 기본값 4)
+          refused.set(
+            key,
+            note("body_consent_required", {
+              screen: "settings",
+              actionType: parsed.request.type,
+            }),
+          );
+          put({
+            type: "tool_result",
+            tool_use_id: use.id,
+            content: JSON.stringify({
+              ok: false,
+              reason: "body_consent_required",
+            }),
+          });
+          continue;
+        }
+      }
       const others = accepted.filter((request) => targetKey(request) !== key);
       const previews = await previewAssistantActions(
-        [...others, parsed.request],
+        [...recalculatedStandard(others), parsed.request],
         { today: deps.today, userId: deps.userId },
         deps.db,
       );
@@ -787,13 +893,19 @@ async function runToolLoop(
       } else {
         refused.set(key, noteFor(preview.action, preview.outcome));
       }
-      results.push({
+      const content = body
+        ? bodyToolResultText(preview)
+        : toolResultText(preview);
+      // 몸 정보 줄의 결과는 AI에게 보여도 되는 값만 있어 답 검사의 근거가 된다 (계산한 하루 기준을 답에 써도 되게)
+      if (body) sources.push(content);
+      put({
         type: "tool_result",
         tool_use_id: use.id,
-        content: toolResultText(preview),
+        content,
       });
     }
     if (finishing) break;
+    const results = slots.filter((block) => block !== undefined);
     messages.push({ role: "assistant", content: reply.content });
     messages.push({ role: "user", content: results });
   }
@@ -880,13 +992,17 @@ export async function createAssistantProposal(
     {
       ...input,
       features: input.features?.filter(
-        (feature) => feature !== CONVERSATION_FEATURE,
+        (feature) =>
+          feature !== CONVERSATION_FEATURE && feature !== BODY_INFO_FEATURE,
       ),
     },
     options,
   );
   if ("clarification" in result) {
     throw new Error("되묻기 도구를 주지 않았는데 되묻기가 왔다");
+  }
+  if (!result.ok && result.reason === "body_ai_consent_required") {
+    throw new Error("몸 정보 도구를 주지 않았는데 ② 필요가 왔다");
   }
   return result;
 }
@@ -919,6 +1035,9 @@ export async function createAssistantTurn(
   const loop = await runToolLoop(input, deps);
   if (loop.ok === "clarification") {
     return { ok: true, clarification: { question: loop.question } };
+  }
+  if (loop.ok === "body_ai_consent_required") {
+    return { ok: false, reason: "body_ai_consent_required" };
   }
   if (loop.ok === "recipe") {
     // 초안 호출도 한 문장의 AI 호출 상한(4번)에 든다
@@ -955,7 +1074,14 @@ export async function createAssistantTurn(
       keepPastDays: true,
     });
   }
-  const ordered = requests
+  // 몸 정보 저장 줄에는 하루 기준 줄을 붙인다 (B3-44 1번). 하루 기준은 목록 맨 뒤에서 다시 계산한다
+  if (
+    requests.some((request) => request.type === "save_body_profile") &&
+    !requests.some(isDailyStandardRequest)
+  ) {
+    requests.push({ type: "recalculate_daily_standard" });
+  }
+  const ordered = recalculatedStandard(requests)
     .map((request, index) => ({ request, index }))
     .sort(
       (a, b) => phaseOf(a.request) - phaseOf(b.request) || a.index - b.index,
@@ -980,7 +1106,9 @@ export async function createAssistantTurn(
     lines.push({
       id: `line-${lines.length + 1}`,
       preview,
-      notices: noticesOf(preview.action, isRest),
+      notices: isBodyAction(preview.action)
+        ? []
+        : noticesOf(preview.action, isRest),
     });
   }
 

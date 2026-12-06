@@ -131,6 +131,45 @@ const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
       isActive: z.boolean(),
     })
     .strict(),
+  // 몸 정보 (B3-44). 값의 범위·소수·① 동의는 저장 함수(saveBodyProfile·saveWeightRecord)가 다시 검사하고,
+  // 하루 기준은 applyBodyRecommendation이 다시 계산해 같을 때만 저장한다.
+  z
+    .object({
+      type: z.literal("save_body_profile"),
+      input: z
+        .object({
+          birthYear: LooseNumber.nullable(),
+          sex: z.enum(["male", "female"]).nullable(),
+          heightCm: LooseNumber.nullable(),
+          heightSource: z.enum(["manual", "health"]).nullable(),
+          weightKg: LooseNumber.nullable(),
+          skeletalMuscleKg: LooseNumber.nullable(),
+          bmrKcal: LooseNumber.nullable(),
+          bmrMeasuredOn: z.string().nullable(),
+          activity: z.enum(["sedentary", "active", "very_active"]).nullable(),
+          strengthTraining: z.boolean().nullable(),
+          goalKind: z.enum(["maintain", "lose", "gain"]).nullable(),
+          goalAmountKg: LooseNumber.nullable(),
+          goalWeeks: LooseNumber.nullable(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("record_weight"),
+      date: DateText,
+      weightKg: LooseNumber,
+      skeletalMuscleKg: LooseNumber.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("apply_daily_standard"),
+      kcal: z.number().int(),
+      proteinG: z.number().int(),
+    })
+    .strict(),
   // 묶음 가 (B3-33): 휴지통 숨기기, 남은 끼니 넣기
   z
     .object({
@@ -290,7 +329,9 @@ export async function applyAssistantActions(
         const { action, basis } = line;
         const stateOf = async () => {
           if (isStateAction(action)) {
-            return JSON.stringify(await loadStateOf(tx, userId, action));
+            return JSON.stringify(
+              await loadStateOf(tx, userId, action, options.today),
+            );
           }
           if (!isWeekAction(action)) throw new Error("식단 줄이어야 한다");
           const weekStart = weekStartOfAction(action);

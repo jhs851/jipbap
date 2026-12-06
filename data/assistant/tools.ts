@@ -23,6 +23,7 @@ import {
   type AssistantActionRequest,
   BUNDLE_GA_CHAT_FEATURE,
 } from "../../domain/assistant-action.ts";
+import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 
@@ -373,29 +374,133 @@ export const BUNDLE_GA_TOOLS: readonly AssistantTool[] = [
   }),
 ];
 
-/** 그 요청에서 쓸 수 있는 도구. */
+const BODY_NOTE =
+  "몸 정보 일이다. 숫자(하루 칼로리·단백질)는 서버의 계산 함수만 낸다: 직접 계산하지 않고, 결과에 없는 숫자를 답에 쓰지 않는다. body_consent_required(몸 정보 저장 동의 없음)는 그대로 두면 앱이 몸 정보 화면을 안내한다.";
+
+/**
+ * 몸 정보 도구 (v3 B3-44, domain/assistant-body-action.ts). 앱이 요청 본문 features에 BODY_INFO_FEATURE를 실었을 때만 AI에게 준다.
+ * 도구 목록의 **맨 뒤**(되묻기 도구 뒤)에 붙인다 — proposal.ts가 붙인다. 항목이 많고 null이 많아 strict를 끈다(받은 입력은 Zod로 다시 본다).
+ * AI는 사용자가 말한 값만 넘기고, 저장된 몸 정보와 합치기·기간을 주로 바꾸기·하루 기준 계산은 서버가 한다 (공통 사실 3).
+ */
+export const BODY_TOOLS: readonly AssistantTool[] = [
+  defineTool({
+    name: "propose_save_body_profile",
+    strict: false,
+    description: `몸 정보(태어난 해, 계산용 성별, 키, 지금 몸무게, 활동량, 근력 운동, 목표)를 저장하는 줄을 만든다 (기존 saveBodyProfile). 몸 정보를 말하며 하루 기준을 정해 달라·몸 정보를 바꿔 달라고 하면 부른다. 서버가 저장된 몸 정보와 합치고, 하루 기준(칼로리·단백질) 바꾸기 줄을 뒤에 붙인다. 사용자가 이 대화에서 말한 값만 넣고 말하지 않은 칸은 null이다(짐작하지 않는다). 숫자는 말한 그대로 넣는다(91년생은 birthYear 1991, 175에 75킬로는 heightCm 175·weightKg 75). 지금 몸무게(weightKg)는 사용자가 말해야 한다. 목표 기간은 말한 단위 그대로: '12주'는 goalWeeks, '3개월'은 goalMonths, '내년 3월까지'처럼 날짜면 goalUntil(YYYY-MM-DD, 달까지면 그 달의 마지막 날). 주로 바꾸는 셈은 서버가 한다. 활동량 activity: sedentary(앉아서 지냄, 운동을 거의 안 하는 사무직), active(사무직보다 많이 움직이거나 앉아서 일하고 규칙적으로 운동), very_active(힘든 일이나 힘든 운동을 늘 함). 근력 운동을 하는지는 strengthTraining. 목표 goalKind: maintain 유지, lose 감량, gain 증량(양은 goalAmountKg). 모자란 칸이 있으면 invalid_input과 errors(field, code required)가 온다: 그 칸들을 ask_clarification 한 번으로 함께 묻고, 답을 받으면 앞 말의 값까지 모두 넣어 다시 부른다. out_of_range·too_precise는 고치지 말고 그대로 둔다(서버가 사용자에게 알린다). ${BODY_NOTE} ${COMMON_NOTE}`,
+    input: z
+      .object({
+        birthYear: z.number().nullable(),
+        sex: z.enum(["male", "female"]).nullable(),
+        heightCm: z.number().nullable(),
+        weightKg: z.number().nullable(),
+        skeletalMuscleKg: z.number().nullable(),
+        bmrKcal: z
+          .number()
+          .nullable()
+          .describe("사용자가 잰 기초대사량(인바디 등). 말하지 않으면 null"),
+        bmrMeasuredOn: z
+          .string()
+          .nullable()
+          .describe("기초대사량을 잰 날 YYYY-MM-DD"),
+        activity: z.enum(["sedentary", "active", "very_active"]).nullable(),
+        strengthTraining: z.boolean().nullable(),
+        goalKind: z.enum(["maintain", "lose", "gain"]).nullable(),
+        goalAmountKg: z.number().nullable(),
+        goalWeeks: z.number().nullable(),
+        goalMonths: z.number().nullable(),
+        goalUntil: z.string().nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "update_body_profile",
+      changes: {
+        birthYear: input.birthYear,
+        sex: input.sex,
+        heightCm: input.heightCm,
+        weightKg: input.weightKg,
+        skeletalMuscleKg: input.skeletalMuscleKg,
+        bmrKcal: input.bmrKcal,
+        bmrMeasuredOn: input.bmrMeasuredOn,
+        activity: input.activity,
+        strengthTraining: input.strengthTraining,
+        goalKind: input.goalKind,
+        goalAmountKg: input.goalAmountKg,
+        goalPeriod: {
+          weeks: input.goalWeeks,
+          months: input.goalMonths,
+          until: input.goalUntil,
+        },
+      },
+    }),
+  }),
+  defineTool({
+    name: "propose_record_weight",
+    strict: false,
+    description: `몸무게 기록 한 줄을 넣거나 고치는 줄을 만든다 (기존 saveWeightRecord, 날짜마다 한 줄). '오늘 72.4킬로'나 단위 없이 '72.4'처럼 몸무게를 말하면 kg로 넣는다. 날짜를 말하지 않으면 오늘이다. 골격근량을 말했으면 skeletalMuscleKg, 아니면 null. 미래 날짜는 future_date. 하루 기준을 다시 계산해 달라는 말이 함께 있거나, 다시 계산을 위해 지금 몸무게를 물어 답을 받은 것이면 propose_recalculate_daily_standard도 함께 부른다. ${BODY_NOTE} ${COMMON_NOTE}`,
+    input: z
+      .object({
+        date: DateText,
+        weightKg: z.number(),
+        skeletalMuscleKg: z.number().nullable(),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "record_weight",
+      date: input.date,
+      weightKg: input.weightKg,
+      skeletalMuscleKg: input.skeletalMuscleKg,
+    }),
+  }),
+  defineTool({
+    name: "propose_recalculate_daily_standard",
+    description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight면 지금 몸무게가 오래됐다: ask_clarification으로 지금 몸무게를 묻는다. no_body_profile·no_current_weight·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
+    input: z.object({}).strict(),
+    toAction: () => ({ type: "recalculate_daily_standard" }),
+  }),
+];
+
+/** 그 요청에서 쓸 수 있는 도구 (몸 정보 도구 빼고, Claude에 보내는 앞부분 목록). */
 function toolsFor(features: readonly string[]): readonly AssistantTool[] {
   return features.includes(BUNDLE_GA_CHAT_FEATURE)
     ? [...ASSISTANT_TOOLS, ...BUNDLE_GA_TOOLS]
     : ASSISTANT_TOOLS;
 }
 
+/** 그 요청에서 AI가 부를 수 있는 도구 전부 (몸 정보 도구는 BODY_INFO_FEATURE를 알린 요청에만). */
+function callableToolsFor(features: readonly string[]): readonly AssistantTool[] {
+  return features.includes(BODY_INFO_FEATURE)
+    ? [...toolsFor(features), ...BODY_TOOLS]
+    : toolsFor(features);
+}
+
+function toClaudeTool(tool: AssistantTool): Anthropic.Tool {
+  const { schema } = zodOutputFormat(tool.input);
+  if (schema.type !== "object") {
+    throw new Error(`도구 입력은 객체여야 한다: ${tool.name}`);
+  }
+  return {
+    name: tool.name,
+    description: tool.description,
+    input_schema: schema as Anthropic.Tool.InputSchema,
+    strict: tool.strict,
+  };
+}
+
+/** 몸 정보 도구의 Claude 정의 (B3-44). 도구 목록 맨 뒤에 붙인다(앞부분 캐시와 옛 빌드의 목록이 그대로). */
+export function claudeAssistantBodyTools(): Anthropic.Tool[] {
+  return BODY_TOOLS.map(toClaudeTool);
+}
+
+/** 몸 정보 도구 이름인가. */
+export function isBodyToolName(name: string): boolean {
+  return BODY_TOOLS.some((tool) => tool.name === name);
+}
+
 /** Claude Messages API에 보낼 도구 정의 (매주 동작 도구는 strict, 설정·레시피 도구는 strict 아님). 매번 같은 값이라 캐시 앞부분에 둘 수 있다. */
 export function claudeAssistantTools(
   features: readonly string[] = [],
 ): Anthropic.Tool[] {
-  return toolsFor(features).map((tool) => {
-    const { schema } = zodOutputFormat(tool.input);
-    if (schema.type !== "object") {
-      throw new Error(`도구 입력은 객체여야 한다: ${tool.name}`);
-    }
-    return {
-      name: tool.name,
-      description: tool.description,
-      input_schema: schema as Anthropic.Tool.InputSchema,
-      strict: tool.strict,
-    };
-  });
+  return toolsFor(features).map(toClaudeTool);
 }
 
 /**
@@ -433,7 +538,7 @@ export function parseAssistantToolCall(
 ):
   | { ok: true; request: AssistantActionRequest }
   | { ok: false; reason: "unknown_tool" | "invalid_input" } {
-  const tool = toolsFor(features).find((other) => other.name === name);
+  const tool = callableToolsFor(features).find((other) => other.name === name);
   if (tool === undefined) return { ok: false, reason: "unknown_tool" };
   const parsed = tool.input.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };

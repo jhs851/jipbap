@@ -1,5 +1,5 @@
 /**
- * app/ 아래 몸 정보 테스트(B3-40 동의, B3-41 저장, B3-43 추천)가 몸 정보·몸무게 기록을 준비하고 세려고 쓰는 함수.
+ * app/ 아래 몸 정보 테스트(B3-40 동의, B3-41 저장, B3-43 추천, B3-44 대화)가 몸 정보·몸무게 기록을 준비하고 세려고 쓰는 함수.
  * 표에 바로 넣는다: 저장 주소(B3-41)로 만들 수 없는 상태 — 건강 앱 출처 몸무게·체지방률·키(건강 앱 받기 B3-46 전)와 ① 없이 남은 줄 — 를 만들기 위해서다.
  * 직접 넣는 값은 저장 주소로 만들어도 된다. app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다.
  * 테스트 파일에서만 쓴다.
@@ -60,6 +60,44 @@ export async function insertBodyInfo(
           source: "manual",
         },
   ]);
+}
+
+/**
+ * 몸 정보 한 줄을 값 그대로 넣는다 (B3-44: 계산 예 가·카·사처럼 정한 값, 건강 앱 출처 키). 빠진 칸은 계산 예 가
+ * (1991년생 남, 175.0 cm 직접, 앉아서 지냄, 근력 운동 함, 감량 5 kg / 13주를 2026-12-07에 정함 → 70.0 kg, 2027-03-08)이다.
+ */
+export async function insertBodyProfileRow(
+  db: Db,
+  userId: string,
+  values: Partial<Omit<typeof bodyProfiles.$inferInsert, "userId">> = {},
+): Promise<void> {
+  await db.insert(bodyProfiles).values({
+    userId,
+    birthYear: 1991,
+    sex: "male",
+    heightCm: 175,
+    heightSource: "manual",
+    activity: "sedentary",
+    strengthTraining: true,
+    goalKind: "lose",
+    goalAmountKg: 5,
+    goalWeeks: 13,
+    goalSetOn: "2026-12-07",
+    goalTargetWeightKg: 70,
+    goalTargetDate: "2027-03-08",
+    ...values,
+  });
+}
+
+/** 몸무게 기록 줄들을 값 그대로 넣는다 (출처·날짜를 정해서, B3-44). */
+export async function insertWeightRows(
+  db: Db,
+  userId: string,
+  rows: readonly Omit<typeof weightRecords.$inferInsert, "userId">[],
+): Promise<void> {
+  await db
+    .insert(weightRecords)
+    .values(rows.map((row) => ({ ...row, userId })));
 }
 
 /** 그 사람의 몸 정보 줄 수와 몸무게 기록 줄 수. */

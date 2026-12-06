@@ -1,0 +1,83 @@
+{
+  "proposals": [
+    {
+      "text": "175에 75킬로, 91년생 남자인데 3개월에 5킬로 빼고 싶어",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": null,
+              "strengthTraining": null,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": null,
+              "goalMonths": 3,
+              "goalUntil": null
+            }
+          }
+        ],
+        [
+          {
+            "name": "ask_clarification",
+            "input": { "question": "평소 활동량과 근력 운동을 하시는지 알려 주세요." }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "앉아서 일하고 근력 운동은 해",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": "sedentary",
+              "strengthTraining": true,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": null,
+              "goalMonths": 3,
+              "goalUntil": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "오늘 72.4킬로",
+      "turns": [
+        [
+          {
+            "name": "propose_record_weight",
+            "input": { "date": "2026-12-07", "weightKg": 72.4, "skeletalMuscleKg": null }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "기준 다시 계산해 줘",
+      "turns": [
+        [{ "name": "propose_recalculate_daily_standard", "input": {} }],
+        []
+      ]
+    }
+  ],
+  "recipeDrafts": []
+}

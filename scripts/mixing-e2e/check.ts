@@ -15,6 +15,7 @@ import { E2E_ACCOUNT } from "../../db/e2e/account.ts";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
 import { TERMS_VERSION } from "../../domain/account.ts";
 import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
+import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
 import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import { ENDPOINTS, endpointKeyOf } from "./endpoints.ts";
 
@@ -565,6 +566,27 @@ export async function runMixingChecks(
     ).filter((l) => l.preview.basis !== null);
     if (lines.length === 0) return { proposal, apply: null };
     const apply = await call(who, "POST", "/api/assistant/proposals/apply", {
+      lines: lines.map((l) => ({
+        action: l.preview.action,
+        basis: l.preview.basis,
+      })),
+    });
+    return { proposal, apply };
+  }
+
+  /** 몸 정보 도구를 알리고(B3-44) 제안한 뒤 적용할 줄이 있으면 적용한다. */
+  async function proposeAndApplyBody(text: string) {
+    const proposal = await call(Y, "POST", "/api/assistant/proposals", {
+      text,
+      viewedWeek: W,
+      selectedDay: null,
+      features: [CONVERSATION_FEATURE, BODY_INFO_FEATURE],
+    });
+    const lines = (
+      (proposal.json as { proposal?: { lines: Line[] } }).proposal?.lines ?? []
+    ).filter((l) => l.preview.basis !== null);
+    if (lines.length === 0) return { proposal, apply: null };
+    const apply = await call(Y, "POST", "/api/assistant/proposals/apply", {
       lines: lines.map((l) => ({
         action: l.preview.action,
         basis: l.preview.basis,
@@ -2549,6 +2571,108 @@ export async function runMixingChecks(
         r,
       );
     }
+    // 대화로 몸 정보 (B3-44): Y가 ① 없이 → ①만 → ①·② 순서로 같은 말을 보낸다. 몸 정보 도구는 body_info를 알린 요청에만 간다.
+    // X에는 몸 정보(1991·175·75)와 몸무게(76.2·33.1)가 있다. Y의 응답에 그 값이 없고, Y의 적용은 Y의 줄만 만든다
+    const xRowsBeforeBody = await countRowsOf(xId);
+    const proposeBody = (text: string) =>
+      call(Y, "POST", "/api/assistant/proposals", {
+        text,
+        viewedWeek: W,
+        selectedDay: null,
+        features: [CONVERSATION_FEATURE, BODY_INFO_FEATURE],
+      });
+    const xBodyValues = ["76.2", "33.1", "1991", "2140"];
+    const hasXBody = (r: Res) =>
+      xBodyValues.some((value) => JSON.stringify(r.json).includes(value));
+    addScriptEntry("QA와이 몸무게 61.3", [
+      [
+        {
+          name: "propose_record_weight",
+          input: {
+            date: SERVER_TODAY,
+            weightKg: 61.3,
+            skeletalMuscleKg: null,
+          },
+        },
+      ],
+      [],
+    ]);
+    addScriptEntry("QA와이 기준 다시 계산", [
+      [{ name: "propose_recalculate_daily_standard", input: {} }],
+      [],
+    ]);
+    const yBodyNoStorage = await proposeBody("QA와이 몸무게 61.3");
+    const yBodyNoStorageProposal = (
+      yBodyNoStorage.json as {
+        proposal?: { lines: Line[]; notes: { reason: string }[] };
+      }
+    ).proposal;
+    check(
+      "7",
+      "Y ① 없이 대화로 몸무게 → 줄 없이 사유 body_consent_required, X의 몸 정보 값이 응답에 없다",
+      yBodyNoStorage.status === 200 &&
+        yBodyNoStorageProposal?.lines.length === 0 &&
+        yBodyNoStorageProposal.notes.some(
+          (n) => n.reason === "body_consent_required",
+        ) &&
+        !hasXBody(yBodyNoStorage),
+      yBodyNoStorage,
+    );
+    const yBodyStorage = await call(Y, "POST", "/api/me/body-storage-consent", {
+      version: testVersion,
+    });
+    const yBodyNoAi = await proposeBody("QA와이 몸무게 61.3");
+    check(
+      "7",
+      "Y ①만 → 대화로 몸무게는 200 body_ai_consent_required, X의 값이 응답에 없다",
+      okOf(yBodyStorage) &&
+        yBodyNoAi.status === 200 &&
+        reasonOf(yBodyNoAi) === "body_ai_consent_required" &&
+        !hasXBody(yBodyNoAi),
+      [yBodyStorage, yBodyNoAi],
+    );
+    const yBodyAiConsent = await call(Y, "POST", "/api/me/body-ai-consent", {
+      version: testVersion,
+    });
+    const yRecalc = await proposeBody("QA와이 기준 다시 계산");
+    check(
+      "7",
+      "Y ①·② 뒤 기준 다시 계산 → Y 몸 정보가 없어 사유 no_body_profile (X의 몸 정보로 계산하지 않음)",
+      okOf(yBodyAiConsent) &&
+        yRecalc.status === 200 &&
+        (
+          yRecalc.json as { proposal?: { notes: { reason: string }[] } }
+        ).proposal?.notes.some((n) => n.reason === "no_body_profile") ===
+          true &&
+        !hasXBody(yRecalc),
+      [yBodyAiConsent, yRecalc],
+    );
+    const yBodyWeight = await proposeAndApplyBody("QA와이 몸무게 61.3");
+    const yBodyRows = await countRowsOf(yId);
+    check(
+      "7",
+      "Y ①·② 뒤 대화로 몸무게 61.3 적용 ok → Y의 몸무게 기록 1줄, 응답에 X의 값 없음",
+      yBodyWeight.apply !== null &&
+        okOf(yBodyWeight.apply) &&
+        yBodyRows.weight_records === 1 &&
+        !hasXBody(yBodyWeight.proposal),
+      [yBodyWeight, yBodyRows],
+    );
+    const yBodyWithdraw = [
+      await call(Y, "DELETE", "/api/me/body-ai-consent"),
+      await call(Y, "DELETE", "/api/me/body-storage-consent"),
+    ];
+    const yBodyRowsAfter = await countRowsOf(yId);
+    const xRowsAfterBody = await countRowsOf(xId);
+    check(
+      "7",
+      "Y ①·② 거두기 → Y 몸 정보 줄 없음, X의 표별 줄 수 그대로",
+      yBodyWithdraw.every(okOf) &&
+        yBodyRowsAfter.weight_records === 0 &&
+        yBodyRowsAfter.body_profiles === 0 &&
+        JSON.stringify(xRowsBeforeBody) === JSON.stringify(xRowsAfterBody),
+      { yBodyWithdraw, yBodyRowsAfter, xRowsBeforeBody, xRowsAfterBody },
+    );
     const aiDiff = diffKeys(xSnapAi, await snapshot(X, xRecipeList));
     check("7", "Y AI 시도 뒤 X의 데이터가 그대로", aiDiff.length === 0, aiDiff);
     const aiOff = await call(X, "PUT", `/api/admin/users/${yId}/features`, {

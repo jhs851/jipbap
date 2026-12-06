@@ -9,6 +9,12 @@
  */
 
 import {
+  BODY_ACTION_TYPES,
+  type BodyAction,
+  type BodyActionOutcome,
+  type BodyActionRequest,
+} from "./assistant-body-action.ts";
+import {
   type CurrentValue,
   type FieldChange,
   type RecipeCandidate,
@@ -109,8 +115,15 @@ export type RecipeTrashAction = {
   hidden: true;
 };
 
-/** 할 일 한 줄: 식단을 건드리는 것(WeekAction), 설정·레시피를 건드리는 것(SettingsAction, B2-29), 휴지통 숨기기(B3-33). */
-export type AssistantAction = WeekAction | SettingsAction | RecipeTrashAction;
+/**
+ * 할 일 한 줄: 식단을 건드리는 것(WeekAction), 설정·레시피를 건드리는 것(SettingsAction, B2-29), 휴지통 숨기기(B3-33),
+ * 몸 정보(BodyAction, B3-44 — 앱이 BODY_INFO_FEATURE를 알린 요청에서만 나온다).
+ */
+export type AssistantAction =
+  | WeekAction
+  | SettingsAction
+  | RecipeTrashAction
+  | BodyAction;
 
 /**
  * 묶음 가의 대화 할 일(place_leftover, set_recipe_hidden)을 그릴 줄 아는 앱이 대화 요청 본문 features에 싣는 값 (B3-33).
@@ -146,7 +159,10 @@ export type AssistantActionRequest =
   | SettingsActionRequest
   | RecipeTrashAction
   /** 이름으로 숨기기 (B3-33). 숨기지 않은 레시피에서 찾는다. slot을 주면 그 끼니에 쓰이는 레시피에서만. */
-  | { type: "hide_recipe_by_name"; recipeName: string; slot: Slot | null };
+  | { type: "hide_recipe_by_name"; recipeName: string; slot: Slot | null }
+  /** 몸 정보 (B3-44, domain/assistant-body-action.ts): 정해진 할 일과 하려는 일. */
+  | BodyAction
+  | BodyActionRequest;
 
 /**
  * 할 일 단계에서 더해진 거절 (기존 함수의 거절 사유에 없는 것만).
@@ -173,6 +189,7 @@ export type AssistantActionOutcome =
   | PlaceLeftoverResult
   | SetRecipeHiddenResult
   | SettingsActionOutcome
+  | BodyActionOutcome
   | { ok: false; reason: AssistantActionRefusal };
 
 /** 하려는 일이 이미 정해진 할 일인가 ("다른 걸로" 교체가 아님). 적용(B2-21)은 정해진 할 일만 받는다. */
@@ -188,6 +205,7 @@ const RESOLVED_TYPES: readonly string[] = [
   "place_leftover",
   "set_recipe_hidden",
   ...SETTINGS_ACTION_TYPES,
+  ...BODY_ACTION_TYPES,
 ];
 
 export function isResolvedAction(

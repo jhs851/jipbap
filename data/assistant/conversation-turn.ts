@@ -15,6 +15,10 @@ import type { Database } from "../../db/database.ts";
 import type { UserId } from "../../domain/account.ts";
 import type { AssistantProposal } from "../../domain/assistant-action.ts";
 import {
+  BODY_INFO_FEATURE,
+  isBodyAction,
+} from "../../domain/assistant-body-action.ts";
+import {
   type AssistantTurnResult,
   CONVERSATION_FEATURE,
   type ConversationMessageResult,
@@ -32,6 +36,7 @@ import {
   type StoredConversationTurn,
   startConversation,
 } from "../conversations.ts";
+import { aiViewOfBodyLine } from "./body-actions.ts";
 import {
   type ConversationHistoryTurn,
   type CreateAssistantProposalDeps,
@@ -109,7 +114,11 @@ export function shownTextOf(reply: ConversationReply): string {
     case "proposal": {
       const parts = ["[할 일 목록을 보였다. 사용자는 아직 적용하지 않았다]"];
       for (const line of reply.lines?.lines ?? []) {
-        parts.push(`할 일: ${JSON.stringify(line.preview.action)}`);
+        // 몸 정보 줄은 AI에게 보여도 되는 값만 (건강 앱 출처 값으로 계산한 숫자 빼고, B3-44 5번)
+        const shown = isBodyAction(line.preview.action)
+          ? aiViewOfBodyLine(line.preview)
+          : line.preview.action;
+        parts.push(`할 일: ${JSON.stringify(shown)}`);
       }
       for (const note of reply.lines?.notes ?? []) {
         parts.push(
@@ -139,7 +148,11 @@ export async function proposeFirstSentence(
   input: CreateAssistantProposalInput,
   deps: TurnDeps,
 ): Promise<FirstSentenceResult> {
-  if (!(input.features ?? []).includes(CONVERSATION_FEATURE)) {
+  const features = input.features ?? [];
+  if (
+    !features.includes(CONVERSATION_FEATURE) &&
+    !features.includes(BODY_INFO_FEATURE)
+  ) {
     return createAssistantProposal(input, deps);
   }
   const db = deps.db ?? getDb();
@@ -207,8 +220,14 @@ export async function continueConversation(
     throw error;
   }
   if (!result.ok) {
-    // AI 실패는 턴으로 세지 않는다. 같은 말을 같은 대화에 다시 보낼 수 있다 (B3-38 8번)
+    // AI 실패와 ② 필요는 턴으로 세지 않는다. 같은 말을 같은 대화에 다시 보낼 수 있다 (B3-38 8번, B3-44 4번)
     await cancelConversationTurn(userId, conversationId, turnNo, db);
+    if (result.reason === "body_ai_consent_required") {
+      return {
+        ...result,
+        conversation: conversationInfo(conversationId, turnNo - 1),
+      };
+    }
     return result;
   }
   const reply = conversationReplyOf(result);
