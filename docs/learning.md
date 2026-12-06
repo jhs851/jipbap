@@ -508,6 +508,18 @@ v1 때(5, 11)와 달라진 것만 적는다.
 
 **출처.** Apple "Screenshot specifications" https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications , "Unlisted app distribution" https://developer.apple.com/support/unlisted-app-distribution/ , App Review Guidelines 2.3 https://developer.apple.com/app-store/review/guidelines/ , Phiture "ASO trends in 2026" https://phiture.com/blog/aso-trends-in-2026/
 
+#### 34. 건강 데이터 권한: "모른다"를 화면이 받아들이기 (D3-20, 2026-12-06)
+
+**무엇인지.** iOS 건강 앱(HealthKit)은 앱이 읽기 권한을 받았는지 거절당했는지 알려 주지 않는다. 거절당하면 그냥 빈 결과가 온다. 그리고 요즘 iOS는 권한 시트 다음 화면에서 사람이 "최근 기간만"과 "전체 기록" 중 하나를 고르게 하고, 앱이 확실히 알 수 있는 상태는 이 "기간 제한" 하나뿐이다.
+
+**왜 요즘 이렇게 하나.** 거절했다는 사실 자체가 건강 정보가 될 수 있어서다(예: 혈당 읽기를 거절 = 당뇨가 있을지도). 그래서 화면은 "거절했습니다"라고 단정하지 않고 "기록이 없거나 허용이 꺼져 있을 수 있습니다"처럼 두 경우를 한 문장으로 말하고, 다음 할 일(설정 열기, 직접 기록)을 같은 자리에 둔다. 권한 시트의 사용 목적 문구는 앱 안 문구와 달리 빌드에 들어가므로, 바뀔 수 있는 약속(예: "AI로 보내지 않음")은 앱 화면 쪽에 둔다.
+
+**예전과 다른 점.** 알림 권한처럼 허용·거절 상태를 읽어 "꺼짐"을 보이는 방식(v2 11.5)을 건강 앱에는 쓸 수 없다. 상태를 앱이 기억한 것(눌렀는가, 새 기록을 받은 때)으로 나누고, "마지막으로 새 기록을 가져온 때"를 보여 허용을 나중에 끈 사람도 날짜가 멈춘 것으로 알아채게 했다.
+
+**적용한 곳.** `docs/design-v3/21-health-app.md` (51장).
+
+**출처.** Apple "Authorizing access to health data" https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data (2026-12-06 확인), App Review Guidelines 5.1.3 https://developer.apple.com/app-store/review/guidelines/ , R-3 `docs/v3-research-fe.md` 3장.
+
 #### v2 상세 명세 출처
 
 - Expo, Native tabs (2026-11-10): `tintColor`, `NativeTabs.BottomAccessory`, 탭 다시 누르기(`disablePopToTop`, `disableScrollToTop`), iOS 18 이하에서만 듣는 바탕색. https://docs.expo.dev/router/advanced/native-tabs/
