@@ -35,7 +35,8 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | 개발용 (아이폰) | 2026-11-29 (F2-04·F2-05 앞) | expo-symbols(SF Symbols), @expo/ui(시스템 메뉴) | EAS 빌드 `db69c87a-d840-46ec-8fcb-9d3e1f5eaa06` |
 | 시뮬레이터 (Maestro) | 같은 날 | 같다 | EAS 빌드 `4a6ea612-76b7-468d-90a5-9e90e5ea40f6` |
 | 시뮬레이터 (Maestro) **새 기준** | 2026-11-30 (F2-17·F2-15) | 위에 더해 expo-notifications(로컬 알림), expo-widgets(위젯 확장 `ExpoWidgetsTarget`, 앱 그룹 `group.com.jhs851.jipbap`) | EAS 빌드 `e0db4cc4-3911-4c1a-8424-01e3f057881e` (커밋 c8af09a) |
-| 개발용 (아이폰) | **아직 다시 만들지 않음** | 알림·위젯이 들어간 개발용 빌드는 다음 EAS 빌드 때 만든다. 그 전의 개발용 빌드에서는 알림 묶음이 보이지 않고 위젯이 없다(앱은 그대로 동작) | - |
+| 개발용 (아이폰) **새 기준** | 2026-12-07 (F3-25, 심바 대화 모드) | v3 로그인 묶음 네이티브에 더해 `@kingstinct/react-native-healthkit` 16.2.0·`react-native-nitro-modules` 0.37.2(HealthKit 읽기, 사용 목적 문구는 design-v3 51.1) | EAS 빌드 `1eabcd91-e932-433f-b60a-7cc74e0d65ef` (커밋 a86bd75) |
+| 시뮬레이터 (Maestro) **새 기준** | 2026-12-07 (F3-25) | 같다 | EAS 빌드 `3d8450ba-a7c8-4052-993a-41a58a2f95a3` (커밋 0b60a12), `~/jipbap-sim-app/2026-12-07/app.app` |
 
 네이티브 모듈(새 `expo-*` 패키지, `app.json`의 plugins·infoPlist)을 바꾸면 두 빌드를 다시 만든다. JS만 바꾸면 그대로 쓴다.
 
@@ -53,7 +54,7 @@ mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 
 - 토큰: Expo 로봇 토큰을 키체인 항목 `jipbap-expo-robot`(계정 `jipbap`)에 둔다. 심바가 `security add-generic-password -s jipbap-expo-robot -a jipbap -w`로 넣는다(값은 프롬프트에). 래퍼는 EAS CLI 프로세스의 `EXPO_TOKEN`으로만 넘기고 찍지 않는다.
 - 빌드 전에 멈추는 경우: 앱 쪽 경로(`mobile/`, `domain/`, 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`)에 커밋 안 된 변경이 있음, HEAD가 표준 검사를 통과하지 못함(래퍼가 통과를 본 커밋은 다시 검사하지 않는다), `y`를 받지 못함.
 - 출력은 빌드 링크와 결과만이다. 전체 로그는 `$TMPDIR/jipbap-eas/<시각>-<프로필>.log`.
-- `--non-interactive`라 Apple 쪽 확인(App ID 기능 맞추기, 프로비저닝 프로파일 다시 만들기)이 필요하면 오류 줄만 보이고 멈춘다. 그때는 심바가 아래 손 명령(`npx eas-cli@27.11.0 build -p ios --profile <프로필>`)으로 한 번 돌린다.
+- `--non-interactive`라 Apple 쪽 확인(App ID 기능 맞추기, 프로비저닝 프로파일 다시 만들기)이 필요하면 오류 줄만 보이고 멈춘다. **앱 기능(entitlement)을 새로 켜면 EAS는 묻지 않고 옛 프로파일로 서명하다 실패한다**(F3-25 HealthKit, 빌드 `1f1463a7`). 개발용·운영 프로파일마다 심바가 대화 모드로 한 번 빌드해야 한다. 시뮬레이터 빌드는 서명이 없어 상관없다. 그때는 심바가 아래 손 명령(`npx eas-cli@27.11.0 build -p ios --profile <프로필>`)으로 한 번 돌린다.
 - `simulator`는 끝나면 `~/jipbap-sim-app/<오늘 날짜>/app.app`으로 내려받아 푼다. 같은 날짜에 이미 있으면 지우지 않고 멈춘다.
 
 ## 개발용 빌드를 아이폰에 설치하는 순서 (심바)
@@ -70,6 +71,7 @@ mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 
 5. `npx eas-cli@27.11.0 build -p ios --profile development` — 처음에는 Apple 계정 로그인과 인증서·프로비저닝 프로파일 생성을 묻는다. 묻는 대로 Apple 계정으로 로그인하고 "EAS가 만들기"를 고른다. 번들 ID를 물으면 리더십이 정한 값을 넣는다.
 6. 빌드가 끝나면(무료 요금제는 대기가 길 수 있다) 터미널의 QR 코드 또는 주소를 아이폰 카메라로 열어 설치한다.
 7. 맥에서 `pnpm --filter mobile start`를 띄우고 아이폰에서 앱을 열면 Metro에 붙는다 (같은 와이파이).
+   - 앱을 새로 설치한 뒤 개발 서버 목록이 비어 있으면: 아이폰 설정 > 개인정보 보호 및 보안 > 로컬 네트워크에서 집밥을 켜거나, 개발 서버 주소(`http://<맥의 이름>.local:8081`)를 직접 넣는다 (F3-25, 2026-12-07).
    - 개발용 빌드의 JS는 Metro가 `mobile/.env.local`(각자의 파일, git에 없음)을 읽는다. eas.json의 `env`는 들어가지 않는다. 처리방침 링크를 열려면 그 파일에 `EXPO_PUBLIC_PRIVACY_URL=https://jipbap.vercel.app/privacy`를 넣는다 (문의 이메일·Google iOS 클라이언트 ID도 같다).
 
 ## TestFlight에 올리는 순서와 90일 갱신 (F2-02, 심바)
@@ -163,7 +165,7 @@ LOOK_SIZE=accessibility-extra-extra-extra-large LOOK_APPEARANCE=dark \
 
 **로그인 (v3)**: 흐름마다 `launchApp` 바로 뒤에 `.maestro/sign-in.yaml`을 부른다. 로그인 첫 화면이면 E2E 계정(`e2e@example.com`, api-v3 4.4)으로 이메일 로그인하고, 이미 로그인돼 있으면 넘어간다. AI 흐름은 대화 막대를 누른 뒤 `.maestro/ai-consent.yaml`로 동의 시트가 나오면 동의한다. E2E DB가 전환 뒤 모드(v3/after-b merge 뒤)여야 한다.
 
-**시뮬레이터 앱**: EAS `simulator` 빌드의 `app.app`은 저장소 밖 **`~/jipbap-sim-app/<빌드 날짜>/app.app`**에 둔다 (리더십 결정 2026-12-01). 스크립트는 `JIPBAP_SIM_APP`을 주지 않으면 그 폴더의 가장 늦은 날짜를 쓴다. 지금은 `2026-12-01/app.app`(v3 로그인 묶음 네이티브가 든 시뮬레이터 빌드, `mobile/scripts/eas-build.sh simulator`로 받음). 네이티브 모듈이 바뀌어 새 EAS 빌드를 받으면 새 날짜 폴더에 둔다.
+**시뮬레이터 앱**: EAS `simulator` 빌드의 `app.app`은 저장소 밖 **`~/jipbap-sim-app/<빌드 날짜>/app.app`**에 둔다 (리더십 결정 2026-12-01). 스크립트는 `JIPBAP_SIM_APP`을 주지 않으면 그 폴더의 가장 늦은 날짜를 쓴다. 지금은 `2026-12-07/app.app`(HealthKit까지 든 시뮬레이터 빌드 `3d8450ba`, `mobile/scripts/eas-build.sh simulator`로 받음). 네이티브 모듈이 바뀌어 새 EAS 빌드를 받으면 새 날짜 폴더에 둔다.
 
 ```sh
 # 예: 특정 빌드로 돌리기
