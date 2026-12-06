@@ -143,6 +143,7 @@ git config core.hooksPath .githooks
     - `proposals`: `{ "text": 사용자 문장(앞뒤 공백을 뗀 글자 그대로), "turns": [[도구 호출…], …] }`. `turns[n]`은 n번째 AI 호출이 부르는 도구들 `{ "name", "input" }`(도구 이름·입력은 `docs/api-v2.md` 10.6·10.7·10.11·10.13). 빈 배열이거나 모자라면 도구 없이 끝낸다. `"fail": true`면 AI 실패(`ai_failed`).
     - `recipeDrafts`: `{ "match": 프롬프트에 들어 있을 글자(메뉴 이름 등), "output": 초안 모델의 답(`domain/recipe-draft.ts`의 `RecipeDraftModelOutput`) }`. `"fail": true`면 AI 실패, `"output": null`이면 형식이 틀린 답.
     - 대본에 없는 문장은 `ai_failed`이고 서버 로그에 `[E2E 가짜 AI] 대본에 없는 문장`이 남는다. 날짜는 서버의 오늘(`E2E_TODAY`)과 보는 주에 맞춰 적는다.
+    - 되묻기 대화(B3-38): 이어 말하기(`POST /api/conversations/{id}/messages`)도 같은 대본을 쓴다. `text`는 그 턴에 사용자가 보낸 말 하나다(앞 턴들은 보지 않는다). 되물으려면 도구 `ask_clarification` `{ "question": … }`을 부르게 적고, 요청에 `features: ["conversation"]`이 있어야 그 도구가 AI에게 간다. 예: `e2e/ai-scripts/b3-38.json`("다음 주에 외식 하나 넣어 줘" → 되묻기, "목요일 저녁" → 12-10 저녁 외식).
 
 ### 두 계정 섞임 검사 (QA3-01 회귀)
 
@@ -155,7 +156,7 @@ node scripts/mixing-e2e/run.ts --no-build       # 이미 빌드한 .next를 쓴�
 mobile/scripts/maestro.sh qa3-01-1-5            # 같은 아이폰에서 X 로그아웃 → Y 로그인 (all에도 든다)
 ```
 
-- **서버 검사** (`scripts/mixing-e2e/`): 테스트 잠금을 잡고, E2E DB와 서버(3100, 오늘 2026-12-06, 가짜 AI 대본 `e2e/ai-scripts/qa3-01.json`)를 띄워 X(E2E 계정)·Y(승인)·Z(신청자)를 만든다. 앱 주소를 서로의 세션·확장 토큰·대화 입력으로 부르고, 앞뒤로 X의 데이터와 표별 줄 수가 같은지 본다 (확인 150개, B3-37 대화 기록 포함). 실패가 하나라도 있으면 종료 코드 1. 운영·개발 DB와 실제 Claude에는 닿지 않는다.
+- **서버 검사** (`scripts/mixing-e2e/`): 테스트 잠금을 잡고, E2E DB와 서버(3100, 오늘 2026-12-06, 가짜 AI 대본 `e2e/ai-scripts/qa3-01.json`)를 띄워 X(E2E 계정)·Y(승인)·Z(신청자)를 만든다. 앱 주소를 서로의 세션·확장 토큰·대화 입력으로 부르고, 앞뒤로 X의 데이터와 표별 줄 수가 같은지 본다 (확인 159개, B3-37 대화 기록과 B3-38 되묻기 대화 포함 — 대화는 가짜 AI 대본으로 만든다). 실패가 하나라도 있으면 종료 코드 1. 운영·개발 DB와 실제 Claude에는 닿지 않는다.
 - **새 주소를 빠뜨리지 않는 장치**: `scripts/mixing-e2e/endpoints.ts`가 주소 표다. `app/api`에 route를 더하거나 빼면 표준 검사의 vitest(`endpoints.test.ts`)가 실패하고, 표의 경로가 `docs/api-v2.md`·`api-v3.md`에 없어도 실패한다. 표에 `"call"`로 넣은 주소를 검사가 부르지 않으면 위 명령이 실패한다. 새 주소는 표에 한 줄을 더하고 `check.ts`의 Y 공격·Z 거절·훑기 중 맞는 곳에서 부른다.
 - **앱 흐름** (`mobile/.maestro/qa3-01-1-5.yaml`, 시작 상태 `e2e/app-prepare/qa3-01.ts`): X로 네 탭을 본 뒤 로그아웃하고 Y로 로그인해 네 탭에 "QA엑스…"가 없는지 본다. 위젯 저장소와 예약 알림은 보지 않는다(QA3-01 때는 시뮬레이터 앱 그룹 저장소를 손으로 읽었다, `docs/qa-report-v3.md` 5번).
 
@@ -597,6 +598,15 @@ v2의 AI 잠금 코드(`AI_LOCK_CODE`)와 잠금 풀기 주소는 B3-13에서 �
 - 승인 화면의 사용자 목록에 사람마다 **이번 달**(한국 시각 매달 1일 00:00부터) 호출 수와 대략 금액이 보인다. 사용 한도는 없다.
 - 앱 안의 비용 경보는 두지 않는다. 전체 비용 알림은 Anthropic Console의 비용 알림으로 받는다 (2026-12-01 심바 결정).
 - 계정이 지워지면 그 사람의 기록도 함께 지워진다(승인 화면의 이번 달 사용량에서도 빠진다).
+- **대화 캐시가 걸리는지 (v3 B3-38, R-1 감시)**: 되묻기 대화의 2턴째부터 호출은 `kind = 'assistant_turn'`으로 남는다. 매일 정리(`/api/cron/wake-db`)의 로그에 `[AI 캐시] 어제 대화 호출 n개 중 캐시 안 걸림 m개(x%)` 한 줄이 남는다(같은 로그에 `[대화 턴 정리] 오래된 대기 턴 n개 지움`도). 같은 값을 Supabase SQL Editor에서 보려면:
+  ```sql
+  select count(*) as calls, count(*) filter (where cache_read_tokens = 0) as misses
+  from ai_usage
+  where kind = 'assistant_turn'
+    and called_at >= (date_trunc('day', now() at time zone 'Asia/Seoul') - interval '1 day') at time zone 'Asia/Seoul'
+    and called_at <  date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul';
+  ```
+  (어제 한국 날짜 하루. 비율이 계속 높으면 지시문·도구·문맥 앞부분이 요청마다 바뀌는지 be에게 알린다.)
 
 ## 편집기에서 알아 둘 것
 

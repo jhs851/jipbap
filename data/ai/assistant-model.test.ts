@@ -115,4 +115,44 @@ describe("askClaudeAssistant", () => {
     create.mockRejectedValueOnce(new TypeError("버그"));
     await expect(askClaudeAssistant(REQUEST)).rejects.toBeInstanceOf(TypeError);
   });
+
+  it("대화의 2턴째부터(usageKind assistant_turn, B3-38): 마지막 메시지 끝에 캐시 표시를 붙이고 사용량을 assistant_turn으로 남긴다. 받은 메시지는 고치지 않는다", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    create.mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [],
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0 },
+    });
+    const messages = [
+      { role: "user" as const, content: "문맥\n\n문장: 다음 주 외식" },
+      { role: "assistant" as const, content: "무슨 요일이요?" },
+      { role: "user" as const, content: "문장: 목요일" },
+    ];
+    const copy = structuredClone(messages);
+
+    await askClaudeAssistant({
+      ...REQUEST,
+      messages,
+      usageKind: "assistant_turn",
+    });
+
+    expect(create.mock.calls[0]?.[0].messages).toEqual([
+      messages[0],
+      messages[1],
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "문장: 목요일",
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+      },
+    ]);
+    expect(messages).toEqual(copy);
+    expect(recordAiUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "assistant_turn" }),
+    );
+  });
 });

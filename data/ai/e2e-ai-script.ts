@@ -36,6 +36,7 @@ const ToolCall = z
 /**
  * 대본.
  * - proposals: 사용자 문장(앞뒤 공백을 뗀 글자 그대로)마다 AI 응답들. turns[n]은 n번째 AI 호출이 부르는 도구들이다.
+ *   대화의 이어 말하기(B3-38)도 그 턴의 사용자 문장으로 찾는다(되묻기는 ask_clarification 도구 하나, e2e/ai-scripts/b3-38.json).
  *   빈 배열이거나 turns가 모자라면 도구 없이 끝낸다. fail: true면 AI 서비스 실패(ai_failed).
  * - recipeDrafts: 레시피 초안 호출. 프롬프트에 match 글자가 들어 있는 첫 항목을 쓴다. output은 초안 모델의 답 그대로
  *   (domain/recipe-draft.ts의 RecipeDraftModelOutput), null이면 형식이 틀린 답. fail: true면 AI 서비스 실패.
@@ -107,13 +108,27 @@ function loadScript(path: string): E2eAiScript {
   return parsed.data;
 }
 
-/** 대화 루프의 첫 사용자 메시지(문맥 + "문장: …")에서 사용자 문장을 꺼낸다 (data/assistant/proposal.ts의 모양). */
+/**
+ * 이번 사용자 문장이 든 메시지의 자리 (data/assistant/proposal.ts의 모양): 글자로 된 마지막 사용자 메시지다.
+ * 첫 문장은 "문맥\n\n문장: …", 대화의 이어 말하기(B3-38)는 앞 턴들 뒤의 "문장: …"이다. 도구 결과 메시지는 글자가 아니다.
+ */
+function sentenceIndexOf(messages: Anthropic.MessageParam[]): number {
+  return messages.findLastIndex(
+    (message) => message.role === "user" && typeof message.content === "string",
+  );
+}
+
+/** 이번 사용자 문장을 꺼낸다. */
 function userTextOf(messages: Anthropic.MessageParam[]): string | null {
-  const first = messages[0];
-  if (first === undefined || typeof first.content !== "string") return null;
+  const message = messages[sentenceIndexOf(messages)];
+  if (message === undefined || typeof message.content !== "string") return null;
   const marker = "\n\n문장: ";
-  const at = first.content.lastIndexOf(marker);
-  return at < 0 ? null : first.content.slice(at + marker.length).trim();
+  const at = message.content.lastIndexOf(marker);
+  if (at >= 0) return message.content.slice(at + marker.length).trim();
+  const prefix = "문장: ";
+  return message.content.startsWith(prefix)
+    ? message.content.slice(prefix.length).trim()
+    : null;
 }
 
 function replyOf(
@@ -159,9 +174,10 @@ export function e2eAiModels(env: Env = process.env): {
       );
       throw new AssistantModelError("E2E 대본");
     }
-    const turn = messages.filter(
-      (message) => message.role === "assistant",
-    ).length;
+    // 이번 문장 뒤의 AI 응답 수 (앞 턴의 되묻기는 세지 않는다)
+    const turn = messages
+      .slice(sentenceIndexOf(messages) + 1)
+      .filter((message) => message.role === "assistant").length;
     return replyOf(turn, entry.turns?.[turn] ?? []);
   };
 

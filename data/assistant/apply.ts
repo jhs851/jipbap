@@ -9,6 +9,8 @@ import "server-only";
  * - **한 줄이라도 거절되면 아무 줄도 저장하지 않는다** (함께 취소, 3번). 거절된 줄들과 사유를 모두 돌려준다.
  *   외식·스킵을 고르지 않은 줄(kind null)이 있으면 DB에 닿기 전에 거절한다 (8번).
  * - 예상 못 한 오류는 예외다. 트랜잭션이 통째로 되돌려진다.
+ * - 대화의 할 일이면(conversationId, B3-38) 같은 트랜잭션에서 맨 먼저 대화에 "적용함"을 남긴다(recordConversationApplied).
+ *   끝난 대화면 conversation_ended, 없는·남의 대화면 not_found이고 아무것도 저장하지 않는다. 줄이 거절되면 그 기록도 함께 취소된다.
  */
 import { z } from "zod";
 import { getDb } from "../../db/client.ts";
@@ -22,7 +24,9 @@ import {
   basisPartOf,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import type { ConversationApplyRejection } from "../../domain/conversation.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
+import { recordConversationApplied } from "../conversations.ts";
 import { lockPlanWrites } from "../week-store.ts";
 import {
   isStateAction,
@@ -222,6 +226,15 @@ export function readApplyLines(input: unknown): ApplyLine[] | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** 대화가 끝났거나 없어 되돌린다. 바깥으로 나가지 않는다. */
+class ConversationRollback extends Error {
+  readonly reason: ConversationApplyRejection["reason"];
+  constructor(reason: ConversationApplyRejection["reason"]) {
+    super("대화 적용을 되돌린다");
+    this.reason = reason;
+  }
+}
+
 /** 되돌리기 위해 던지는 값. 바깥으로 나가지 않는다. */
 class ApplyRollback extends Error {
   readonly rejected: ApplyRejection[];
@@ -244,9 +257,9 @@ function needsOutKind(action: AssistantAction): boolean {
  */
 export async function applyAssistantActions(
   lines: readonly ApplyLine[],
-  options: { today: string; userId: UserId },
+  options: { today: string; userId: UserId; conversationId?: number },
   db: Database = getDb(),
-): Promise<ApplyAssistantActionsResult> {
+): Promise<ApplyAssistantActionsResult | ConversationApplyRejection> {
   const { userId } = options;
   if (lines.length === 0 || lines.length > MAX_APPLY_LINES) {
     return { ok: false, reason: "invalid_input" };
@@ -263,6 +276,15 @@ export async function applyAssistantActions(
   try {
     await db.transaction(async (tx) => {
       await lockPlanWrites(tx, userId);
+      if (options.conversationId !== undefined) {
+        const recorded = await recordConversationApplied(
+          userId,
+          options.conversationId,
+          lines,
+          tx,
+        );
+        if (!recorded.ok) throw new ConversationRollback(recorded.reason);
+      }
       const rejected: ApplyRejection[] = [];
       for (const [index, line] of lines.entries()) {
         const { action, basis } = line;
@@ -300,6 +322,9 @@ export async function applyAssistantActions(
   } catch (error) {
     if (error instanceof ApplyRollback) {
       return { ok: false, reason: "rejected", rejected: error.rejected };
+    }
+    if (error instanceof ConversationRollback) {
+      return { ok: false, reason: error.reason };
     }
     throw error;
   }

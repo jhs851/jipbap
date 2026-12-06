@@ -9,7 +9,7 @@ import "server-only";
  * - 이번 달 = 한국 시각 1일 00:00부터 다음 달 1일 00:00 전까지 (kstMonthRange). 한도는 없다(R-5 3.3, 기록만).
  * - 사용자 id·이메일은 로그에 남기지 않는다.
  */
-import { and, count, gte, lt, type SQL, sum } from "drizzle-orm";
+import { and, count, eq, gte, lt, type SQL, sql, sum } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { aiUsage } from "../db/schema.ts";
@@ -19,6 +19,7 @@ import {
   type AiUsageKind,
   approxUsdOf,
   kstMonthRange,
+  kstYesterdayRange,
 } from "../domain/ai-usage.ts";
 
 /** now가 속한 한국 달의 호출만. */
@@ -78,4 +79,31 @@ export async function recordAiUsage(
   } catch (error) {
     console.error("[AI 사용량] 기록하지 못했습니다", error);
   }
+}
+
+/**
+ * 어제(한국 날짜) 대화 턴 호출(kind assistant_turn, 대화의 2턴째부터) 수와 그 가운데 캐시를 하나도 읽지 않은 호출 수 (R-1 감시, api-v3 8.4).
+ * 매일 정리가 서버 기록에 한 줄로 남긴다. 사람별로 나누지 않는다.
+ */
+export async function countConversationCacheMisses(
+  db: Database = getDb(),
+  now: Date = new Date(),
+): Promise<{ calls: number; misses: number }> {
+  const { start, end } = kstYesterdayRange(now);
+  const [row] = await db
+    .select({
+      calls: count(),
+      misses: sum(
+        sql`case when ${aiUsage.cacheReadTokens} = 0 then 1 else 0 end`,
+      ).mapWith(Number),
+    })
+    .from(aiUsage)
+    .where(
+      and(
+        eq(aiUsage.kind, "assistant_turn"),
+        gte(aiUsage.calledAt, start),
+        lt(aiUsage.calledAt, end),
+      ),
+    );
+  return { calls: row?.calls ?? 0, misses: row?.misses ?? 0 };
 }

@@ -9,8 +9,12 @@ import {
 } from "../../db/testing/insert-week-plan.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
 import { TEST_OWNER } from "../../db/testing/test-owner.ts";
+import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import type { Weekday } from "../../domain/settings.ts";
-import { createAssistantProposal } from "../assistant/proposal.ts";
+import {
+  createAssistantProposal,
+  createAssistantTurn,
+} from "../assistant/proposal.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -141,6 +145,57 @@ describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초�
       name: "닭갈비 + 밥",
       slot: "dinner",
     });
+  });
+
+  it("대화 대본 (B3-38, e2e/ai-scripts/b3-38.json): 첫 문장은 되묻기, 이어 말한 문장은 앞 턴 뒤의 그 문장으로 찾아 할 일 목록", async () => {
+    const env = {
+      ...E2E_ENV,
+      [E2E_AI_SCRIPT_ENV]: new URL(
+        "../../e2e/ai-scripts/b3-38.json",
+        import.meta.url,
+      ).pathname,
+    };
+    const models = e2eAiModels(env);
+    if (models === null) throw new Error("켜져야 한다");
+    const deps = {
+      userId: TEST_OWNER,
+      db: test.db,
+      today: "2026-12-06",
+      seed: () => 7,
+      ...models,
+    };
+    const base = {
+      viewedWeek: "2026-12-07",
+      selectedDay: null,
+      features: [CONVERSATION_FEATURE],
+    };
+    expect(
+      await createAssistantTurn(
+        { ...base, text: "다음 주에 외식 하나 넣어 줘" },
+        deps,
+      ),
+    ).toEqual({
+      ok: true,
+      clarification: { question: "다음 주 무슨 요일 어느 끼니에 외식할까요?" },
+    });
+    const second = await createAssistantTurn(
+      {
+        ...base,
+        text: "목요일 저녁",
+        history: [
+          {
+            userText: "다음 주에 외식 하나 넣어 줘",
+            shownText: "다음 주 무슨 요일 어느 끼니에 외식할까요?",
+          },
+        ],
+      },
+      deps,
+    );
+    if (!second.ok || !("proposal" in second))
+      throw new Error("목록이어야 한다");
+    expect(
+      second.proposal.lines.map((line) => line.preview.action.type),
+    ).toEqual(["mark_meal_out", "regenerate_week"]);
   });
 
   it("대본에 없는 문장과 fail 항목은 ai_failed다", async () => {

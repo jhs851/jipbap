@@ -1,0 +1,32 @@
+{
+  "proposals": [
+    {
+      "text": "다음 주에 외식 하나 넣어 줘",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": { "question": "다음 주 무슨 요일 어느 끼니에 외식할까요?" }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "목요일 저녁",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-10",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    }
+  ],
+  "recipeDrafts": []
+}

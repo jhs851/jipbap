@@ -232,6 +232,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "reply_kind",
       "reply_text",
       "reply_lines",
+      // 레시피 초안 턴의 초안 (B3-38, 같은 키로 다시 보냈을 때 그대로 돌려줌)
+      "reply_recipe_draft",
       "applied_lines",
       "applied_at",
       "idempotency_key",

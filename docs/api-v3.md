@@ -631,7 +631,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
 
-- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039).
+- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39).
 - 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
 - 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
 - 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
@@ -644,7 +644,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | **새** `weight_records` | `user_id` 직접 | 사람·날짜마다 하나 (`unique (user_id, date)`) | `date`, `weight_kg` numeric(4,1), `skeletal_muscle_kg` numeric(4,1)(직접만), `body_fat_pct` numeric(3,1)(건강 앱만), `source`(`manual`·`health`), `updated_at`. 검사: 직접 줄은 `weight_kg` 필수, 건강 앱 줄은 몸무게나 체지방률 중 하나 이상 | cascade | 넣음 |
 | `consent_records` (B3-13) | `user_id` 직접 | 동의 한 번 | `kind`에 `body_storage`(①)·`body_ai`(②)를 더한다(`consent_records_kind_check`도). 칸은 그대로: `version`, `agreed_at`, `withdrawn_at` | cascade | 이미 넣음 |
 | **새** `conversations` | `user_id` 직접 | 대화 하나 (되묻기가 한 번이라도 나온 주고받기) | `id` integer identity, `started_at`, `last_activity_at`(90일 기준, 8.3), `turn_count`(0~10), `state`(`open`·`applied`·`abandoned`·`turn_limit`·`superseded`), `ended_at`. 색인 `(user_id, last_activity_at desc)`, `(last_activity_at)` | cascade | 넣음 |
-| **새** `conversation_turns` | 대화를 거쳐 (`conversation_id` cascade, `user_id` 칸 없음 — 식단의 `plan_items`와 같은 규칙) | 턴 하나 | `turn_no`(1~10, `unique (conversation_id, turn_no)`), `user_text`, `reply_kind`(`clarification`·`proposal`·`answer`·`recipe_draft`), `reply_text`(되묻기·답 글), `reply_lines` jsonb(할 일 목록·사유, 기록 화면용), `applied_lines` jsonb(확인 뒤 적용한 줄, 없으면 null), `applied_at`, `idempotency_key`(`unique (conversation_id, idempotency_key)`), `status`(`pending`·`done`), `created_at`, `completed_at` | 대화와 함께 cascade | 넣음 |
+| **새** `conversation_turns` | 대화를 거쳐 (`conversation_id` cascade, `user_id` 칸 없음 — 식단의 `plan_items`와 같은 규칙) | 턴 하나 | `turn_no`(1~10, `unique (conversation_id, turn_no)`), `user_text`, `reply_kind`(`clarification`·`proposal`·`answer`·`recipe_draft`), `reply_text`(되묻기·답 글), `reply_lines` jsonb(할 일 목록·사유, 기록 화면용), `applied_lines` jsonb(확인 뒤 적용한 줄, 없으면 null), `applied_at`, `idempotency_key`(`unique (conversation_id, idempotency_key)`), `status`(`pending`·`done`), `created_at`, `completed_at`, `reply_recipe_draft` jsonb(B3-38: 대화 안에서 고른 레시피 초안, 같은 키로 다시 보낼 때 그대로 돌려주기 위해. 초안 턴만 값이 있음) | 대화와 함께 cascade | 넣음 |
 | **새** `personal_data_erasures` | `user_id` (외래 키 **없음**, `deleted_accounts`처럼 지운 뒤에도 남음) | 사용자가 지운 일 하나 | `kind`(`body_info` = ① 거둠, `conversation`, `all_conversations`), `conversation_id`(한 대화일 때), `erased_at`. 자동 번호 칸이 없고 네 칸이 `unique nulls not distinct`다(복원 때 지금 DB의 줄과 백업의 줄을 합치는데, 자동 번호가 있으면 다른 줄끼리 번호가 겹친다. 같은 네 칸이면 같은 일) | 계정 삭제 때 그 사람 줄도 지운다(지울 것이 없어짐) | 넣음, **복원 때 더하기**(아래) |
 | `ai_usage` (B3-14) | 그대로 | 그대로 | `kind`에 `assistant_turn`(대화의 2턴째부터)을 더한다. 첫 문장은 대화가 될지 모르므로 지금처럼 `assistant` | 그대로 | 그대로 |
 
@@ -655,7 +655,8 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   - 처리방침 2장 백업 행의 문장("지운 몸 정보·대화 기록도 백업에 최대 90일 남음")은 그대로 맞다.
 - **마이그레이션**: 티켓마다 하나씩 낸다(처음 설계는 하나로 묶기였으나 B3-37에서 바꿈, be 판단: 티켓마다 커밋하는데 몸 정보 표의 칸·검사를 B3-40·41 전에 미리 굳히지 않기 위해서. 운영에 나가는 때는 어차피 묶음 끝 한 번이다).
   - **0039_conversations (B3-37)**: `conversations`·`conversation_turns`·`personal_data_erasures`. `personal_data_erasures.kind`에는 `body_info`까지 미리 넣었다(B3-40이 검사를 바꾸지 않게).
-  - 남은 것: `body_profiles`·`weight_records`·`consent_records` kind(B3-40·41), `ai_usage` kind `assistant_turn`(B3-38). 번호는 만들 때 main 최신 다음, 별도 worktree에서 생성(TEAM.md).
+  - **0040_conversation_turns_assistant_turn (B3-38)**: `ai_usage_kind_check`에 `assistant_turn`을 더하고(검사를 지웠다가 다시 만듦), `conversation_turns.reply_recipe_draft` jsonb 칸을 더한다. 둘 다 기존 줄을 바꾸지 않는다.
+  - 남은 것: `body_profiles`·`weight_records`·`consent_records` kind(B3-40·41). 번호는 만들 때 main 최신 다음, 별도 worktree에서 생성(TEAM.md).
   - 운영에는 묶음 나 첫 배포 전 push에서 표만 먼저 나가도 된다: 표가 있어도 몸 정보 저장 주소는 ① 동의 버전이 받는 목록에 들어간 뒤(B3-47)에만 열린다(8.2, 공통 사실 5). 대화 기록은 대화를 만드는 길(B3-38의 되묻기)이 생겨야 줄이 생긴다.
 - **RLS**: 다른 앱 표처럼 `.enableRLS()`(정책 없음 = Supabase 공개 키로는 전부 거절). 앱 서버는 RLS를 건너뛰는 계정으로 닿고, 막는 것은 서버 코드의 `user_id` 조건이다(설계 1.7).
 
@@ -687,7 +688,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **"90일 지남"**: `last_activity_at <= 지금 − 90일`(시각 차이, 한국 날짜가 아님). 89일 23시간은 남고 90일 0분은 지운다(B3-37 3번 경계 테스트는 이 식으로).
 - **지우는 예약 작업**: 새 주소를 만들지 않고 지금의 매일 작업 `GET /api/cron/wake-db`(vercel.json `0 3 * * *`, 한국 정오)의 정리 단계에 넣는다. Vercel Hobby의 예약 작업 수·하루 한 번 제한 안에서 이미 도는 자리이고, `CRON_SECRET` 검사도 그대로 받는다(B3-02 3번). 그래서 지우는 때는 **90일 + 최대 하루**다. 처리방침 문장 "90일"은 rate_limit의 "최대 이틀"처럼 "90일이 지나면 하루 안에 지웁니다"로 적을지 po가 정한다(보고에 올림).
 - 지울 것이 0개여도 성공이고, 서버 기록에는 `[대화 기록 정리] 90일 지난 대화 n개 지움`만 남긴다(사용자 id·내용 없음). 정리가 실패해도 깨우기는 성공으로 둔다(rate_limit 정리와 같은 방식).
-- 같은 정리에서 `personal_data_erasures`의 90일 지난 줄(`[지운 일 기록 정리] 90일 지난 줄 n개 지움`)도 지운다(B3-37). 8.4의 오래 걸린 `pending` 턴 지우기는 그 줄을 만드는 B3-38이 더한다.
+- 같은 정리에서 `personal_data_erasures`의 90일 지난 줄(`[지운 일 기록 정리] 90일 지난 줄 n개 지움`)도 지운다(B3-37). 8.4의 오래 걸린 `pending` 턴(만든 지 6분 지난 줄)도 같은 정리에서 지운다(B3-38, `purgeStalePendingTurns`, 로그 `[대화 턴 정리] 오래된 대기 턴 n개 지움`). 이어 말하기가 그 대화의 오래된 `pending`을 만나면 그 자리에서도 지우므로, 매일 정리는 다시 오지 않은 요청의 줄을 치우는 일이다.
 - 구현 (B3-37): `data/conversations.ts`의 `purgeExpiredConversations`·`purgeExpiredPersonalDataErasures`, `app/api/cron/wake-db/route.ts`. 테스트: `data/conversations.b3-37.test.ts`(경계), `app/api/cron/wake-db/conversations.b3-37.test.ts`(비밀 값·로그).
 
 ### 8.4 턴 세기, 다시 보내기, 긴 대화, 캐시 감시 (B3-35 5번)
@@ -695,11 +696,12 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **턴 세기**: 턴은 AI 응답이 `conversation_turns`에 `done`으로 저장될 때 하나다. `conversations.turn_count`는 그 대화의 `done` 턴 수다. AI 실패(시간 초과, `ai_failed`, `too_many_steps`)는 턴을 남기지 않는다(그 `pending` 줄을 지운다) — 같은 말을 같은 대화에 다시 보낼 수 있다(B3-38 8번).
 - **대화가 생기는 때**: 첫 문장(`POST /api/assistant/proposals`)의 AI 응답이 되묻기일 때만 대화와 1턴을 만든다. 할 일 목록·답·초안이면 대화가 생기지 않는다(한 문장 일, B3-36 4번).
 - **같은 말을 두 번 보냄 (앱이 응답을 못 받은 재시도)**: 레시피 추가와 같은 `Idempotency-Key` 머리글(api-v2 5.3, IETF 초안 "The Idempotency-Key HTTP Header Field")을 쓴다. 앱은 보낼 말 하나마다 UUID 하나를 만들고 응답을 받을 때까지 같은 키로 보낸다.
-  - 이어 말하기(`POST /api/conversations/{conversationId}/messages`): 그 사람의 대화 줄을 잠근 트랜잭션에서 `(conversation_id, key)`의 턴을 찾는다. `done`이면 **저장된 응답을 그대로** 돌려주고 AI를 부르지 않는다. 없으면 `pending` 줄을 넣고(다음 `turn_no`) 트랜잭션을 끝낸 뒤 AI를 부른다. `pending`이 있고 5분 안이면 200 `turn_in_progress`(앱은 잠시 뒤 같은 키로 다시), 5분이 지났으면 죽은 요청으로 보고 그 줄을 지우고 새로 한다. 5분은 앱의 대화 시간 한도(60초)와 Vercel 함수 최대 실행 시간보다 길게 잡은 값이다(지금 `maxDuration`을 따로 두지 않아 기본값을 쓴다 — 기본값 숫자는 B3-38 착수 때 설치된 문서로 확인, **미확인**).
+  - 이어 말하기(`POST /api/conversations/{conversationId}/messages`): 그 사람의 대화 줄을 잠근 트랜잭션에서 `(conversation_id, key)`의 턴을 찾는다. `done`이면 **저장된 응답을 그대로** 돌려주고 AI를 부르지 않는다. 없으면 `pending` 줄을 넣고(다음 `turn_no`) 트랜잭션을 끝낸 뒤 AI를 부른다. 그 대화에 만든 지 **6분** 안의 `pending`이 있으면(키가 같든 다르든) 200 `turn_in_progress`(앱은 잠시 뒤 같은 키로 다시), 6분이 지났으면 죽은 요청으로 보고 그 줄을 지우고 새로 한다. AI 실패·예외면 그 요청이 `pending`을 바로 지운다(`cancelConversationTurn`).
+  - **6분인 이유 (B3-38에서 5분을 바꿈)**: 기준은 "앞 요청이 아직 살아 있을 수 있는 가장 긴 시간"보다 길어야 한다(짧으면 살아 있는 요청과 새 요청이 같은 턴을 두고 겹친다). 앱의 대화 시간 한도는 60초지만 서버 함수는 앱이 끊어도 계속 돈다. 이 프로젝트는 `maxDuration`을 두지 않아 Vercel 기본값을 쓰는데, 설치된 Next 문서(`node_modules/next/dist/docs/`)에는 Vercel 숫자가 없어 Vercel 공식 문서(Functions › Configuring maximum duration, 2026-08-24 고침)로 확인했다: fluid compute(새 프로젝트 기본 켜짐)에서 Hobby **기본·최대 300초(5분)**, Pro 기본 300초·최대 800초. 그래서 5분은 "최대 실행 시간보다 길다"가 아니라 **같다** — 6분으로 1분 여유를 둔다. 이 프로젝트에서 fluid compute가 실제로 켜져 있는지는 대시보드를 보지 않아 **미확인**이지만, 꺼져 있으면 Hobby 최대가 더 짧으므로(60초) 6분은 어느 쪽이든 넘는다. Pro로 바꾸고 `maxDuration`을 300초보다 크게 두면 이 값도 함께 올린다(`domain/conversation.ts` `CONVERSATION_PENDING_STALE_MS`).
   - 첫 문장: 대화가 생긴 경우에만 키를 1턴에 남긴다. 그 뒤 같은 키로 다시 보내면 저장된 되묻기를 돌려준다. 첫 응답이 오기 **전에** 같은 키가 또 오는 드문 경우에는 AI가 두 번 불릴 수 있다(첫 문장마다 DB에 줄을 미리 넣지 않기 위해 받아들임). 이때도 대화는 하나만 생긴다(사람마다 권고 잠금 안에서 키를 다시 본다).
   - 키가 없는 요청(옛 앱)은 지금처럼 매번 새 요청이다.
-- **긴 대화 요약: 하지 않는다 (be 팀 기본값).** 10턴 상한이라 다 보내도 R-1 어림(턴당 약 $0.01, 캐시 사용)과 모델 문맥 한도 안이다. 대신 **앞 턴은 "사용자 말 + AI가 보인 말(되묻기 글)"만** 다시 보낸다: 각 턴 안의 도구 왕복(읽기 결과, 미리 보기)은 그 턴이 끝나면 버린다. 이유: 도구 결과(한 주 식단 수천 토큰)가 턴마다 쌓이지 않고, 생각 블록·도구 원문을 DB에 남기지 않아도 되며, 대화 중에도 식단이 다른 화면에서 바뀔 수 있어 문맥(그 주 식단·레시피·설정)은 턴마다 새로 읽어야 맞다. 보내는 모양: `[user: 문맥 + 문장1, assistant: 되묻기1, user: 문장2, …]`, 지시문·도구 정의와 마지막 메시지에 `cache_control`. 문맥이 바뀌지 않았으면 같은 글자라 앞부분 캐시가 이어진다.
-- **캐시가 안 걸린 호출 비율 (R-1 감시 지표)**: 남기는 곳은 지금의 `ai_usage`(호출마다 `cache_read_tokens`)다. "캐시 안 걸림" = `cache_read_tokens = 0`인 호출. 대화 2턴째부터는 `kind = 'assistant_turn'`으로 남겨 따로 셀 수 있게 한다. 보는 곳: 매일 정리(8.3)가 서버 기록에 `[AI 캐시] 어제 대화 호출 n개 중 캐시 안 걸림 m개(x%)` 한 줄을 남긴다(Vercel 로그). README에 같은 값을 내는 SQL 한 줄을 둔다. 관리자 화면에는 더하지 않는다(앱 변경이 필요하고 심바 한 명이 보는 값이라 로그로 충분, be 판단).
+- **긴 대화 요약: 하지 않는다 (be 팀 기본값).** 10턴 상한이라 다 보내도 R-1 어림(턴당 약 $0.01, 캐시 사용)과 모델 문맥 한도 안이다. 대신 **앞 턴은 "사용자 말 + AI가 보인 말(되묻기 글)"만** 다시 보낸다: 각 턴 안의 도구 왕복(읽기 결과, 미리 보기)은 그 턴이 끝나면 버린다. 이유: 도구 결과(한 주 식단 수천 토큰)가 턴마다 쌓이지 않고, 생각 블록·도구 원문을 DB에 남기지 않아도 되며, 대화 중에도 식단이 다른 화면에서 바뀔 수 있어 문맥(그 주 식단·레시피·설정)은 턴마다 새로 읽어야 맞다. 보내는 모양: `[user: 문맥 + "\n\n문장: " + 문장1, assistant: 보인 것1, user: "문장: " + 문장2, …]`(`data/assistant/proposal.ts` `conversationMessages`), 지시문 끝과 마지막 메시지의 마지막 블록에 `cache_control`(breakpoint 2개, 한도 4개). "보인 것"은 되묻기·답이면 그 글, 할 일 목록이면 `[할 일 목록을 보였다. 사용자는 아직 적용하지 않았다]` + 줄마다 `할 일: {할 일 JSON}`·`할 수 없음: 사유 (인용)`·`답: …`, 레시피 초안이면 `[레시피 초안을 보였다: 이름]`이다(`data/assistant/conversation-turn.ts` `shownTextOf`, 미리 보기의 바뀐 칸·기준 값 같은 도구 결과는 넣지 않는다). 답 검사(B2-30)의 근거에는 앞 턴들의 사용자 말도 넣는다(사용자가 앞 턴에 쓴 숫자를 AI가 되말해도 거르지 않게). 문맥이 바뀌지 않았으면 같은 글자라 앞부분 캐시가 이어진다. 최소 캐시 길이(지금 모델 Sonnet 5.5는 512토큰)는 지시문+도구 정의만으로 넘는다.
+- **캐시가 안 걸린 호출 비율 (R-1 감시 지표)**: 남기는 곳은 지금의 `ai_usage`(호출마다 `cache_read_tokens`)다. "캐시 안 걸림" = `cache_read_tokens = 0`인 호출. 대화 2턴째부터는 `kind = 'assistant_turn'`으로 남겨 따로 셀 수 있게 한다(B3-38 구현: 한 턴 안의 도구 왕복 호출도 모두 `assistant_turn`). 보는 곳: 매일 정리(8.3)가 서버 기록에 `[AI 캐시] 어제 대화 호출 n개 중 캐시 안 걸림 m개(x%)` 한 줄을 남긴다(Vercel 로그). README에 같은 값을 내는 SQL 한 줄을 둔다. 관리자 화면에는 더하지 않는다(앱 변경이 필요하고 심바 한 명이 보는 값이라 로그로 충분, be 판단).
 
 ### 8.5 새 주소 (B3-35 6번)
 
@@ -725,6 +727,13 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `POST /api/body-profile/recommendation/apply` | 아니오 | `{ kcal, proteinG }`(화면에 보인 값) → 서버가 다시 계산해 같으면 하루 기준에 저장 `{ ok: true }`. 다르면 200 `recommendation_changed`(새 값과 함께), 저장 불가면 200 `recommendation_out_of_range` |
 
 - 남의 대화 번호·몸무게 날짜는 4.1의 표대로 "없음"과 같은 응답이다(섞임 검사에 더함).
+- **되묻기 대화 주소 (B3-38, 구현됨)**: `app/api/conversations/[conversationId]/messages/route.ts`(`runAiApi`), `…/end/route.ts`(`runApi`), 기존 두 주소에 더함. 본문 읽기는 `app/api/_shared/assistant-input.ts`를 함께 쓴다. 서버 흐름은 `data/assistant/conversation-turn.ts`(`proposeFirstSentence`, `continueConversation`).
+  - `Idempotency-Key`는 선택이다. 모양이 틀리면(8~200자, `[A-Za-z0-9._:-]` 밖) 400 `invalid_input`. 첫 문장 주소는 `features`에 `"conversation"`이 있을 때만 키를 쓴다(모양 검사는 늘 한다 — 옛 앱은 이 주소에 키를 보내지 않는다).
+  - 적용의 `conversationId`: 없거나 `null`이면 지금 적용 그대로. 양의 정수가 아니면 400 `invalid_input`. 있으면 할 일 적용과 **같은 트랜잭션**에서 그 대화를 `applied`로 끝내고 적용한 줄을 마지막 턴에 남긴다 — 대화가 남의 것·없음이면 `not_found`, 끝났으면 `conversation_ended`이고 둘 다 아무것도 적용하지 않는다.
+  - 10턴째 응답이 할 일 목록이면 대화는 열린 채 두고 그 목록의 적용은 된다(`limitReached: true`). 그 대화에 더 보내면 `conversation_turn_limit`. 10턴째가 되묻기·답·초안이면 대화를 `turn_limit`으로 끝낸다(적용할 것이 없으므로).
+  - 타입(`domain/api-responses.ts`): `AssistantConversationStartResponse`(첫 문장, 기존 응답 + 되묻기), `ConversationMessageResponse`, `EndConversationResponse`, `ApplyConversationProposalResponse`. 값 타입은 `domain/conversation.ts`(`AssistantClarification`, `ConversationInfo`, `ConversationMessageRejection`, `ConversationApplyRejection`, `CONVERSATION_FEATURE`). 기존 응답 타입은 바꾸지 않았다.
+  - 예: `POST /api/assistant/proposals` `{ text: "다음 주에 외식 하나 넣어 줘", viewedWeek, selectedDay, features: ["conversation"] }` + `Idempotency-Key: k1` → `{ "ok": true, "clarification": { "question": "며칠 어느 끼니인가요?" }, "conversation": { "id": 12, "turn": 1, "maxTurns": 10, "limitReached": false } }`. `POST /api/conversations/12/messages` `{ text: "목요일 저녁", … }` + `Idempotency-Key: k2` → `{ "ok": true, "proposal": { lines: [외식 줄], notes: [], answer: null }, "conversation": { "id": 12, "turn": 2, … } }`. `POST /api/assistant/proposals/apply` `{ lines, conversationId: 12 }` → 지금 적용 응답 그대로.
+  - 가짜 AI 대본(Maestro·F3-26용): `e2e/ai-scripts/b3-38.json`(위 두 문장).
 - **대화 기록 주소 넷 (B3-37, 구현됨)**: AI 검사 없이 `runApi`(세션 + 승인됨)다 — AI가 꺼진 사람·동의를 거둔 사람도 보고 지운다. 타입은 `domain/conversation.ts`(`ConversationListItem`, `ConversationView`, `ConversationTurnView`, `ConversationState`, `ConversationReplyKind`)와 `domain/api-responses.ts`(`ConversationListResponse`, `ConversationResponse`, `DeleteConversationsResponse`).
   - 목록 순서: `lastActivityAt`이 늦은 것부터, 같으면 번호가 큰 것부터. `firstText`는 1턴 사용자 말의 앞 80**글자**(코드 포인트, 이모지를 반으로 자르지 않음)이고 말줄임표는 붙이지 않는다(앱이 붙인다). `state`가 `applied`면 "적용함"(D3-15 1번).
   - 읽기의 `turns`는 응답이 온 턴만 1턴부터. `replyLines`는 `{ lines, notes }`(그 턴의 할 일 목록 줄과 사유, `AssistantProposal`에서 `answer`를 뺀 모양), `appliedLines`는 확인 뒤 적용한 줄(`ApplyLine[]`, 적용하지 않은 턴은 null). 시각은 모두 ISO 8601(UTC).
@@ -745,11 +754,11 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `no_body_profile` | 200 | 추천인데 몸 정보가 없음 | 몸 정보 입력으로 |
 | `recommendation_out_of_range` | 200 | 저장인데 칼로리 1,000~5,000이나 단백질 30~400 밖 | 저장 불가 문구 |
 | `recommendation_changed` | 200 | 저장인데 화면 뒤에 값이 바뀜(다른 기기에서 몸무게를 넣음 등). 새 추천을 함께 줌 | 새 값을 보이고 다시 확인 |
-| `conversation_ended` | 200 | 그만둠·적용함·새 대화로 끝난 대화에 이어 말하거나 적용함. AI는 불리지 않는다 | "새 대화로" |
+| `conversation_ended` | 200 | 그만둠·적용함·새 대화로·10턴 다 씀으로 끝난 대화에 이어 말하거나 적용함. AI는 불리지 않고 적용도 안 된다 | "새 대화로" |
 | `conversation_turn_limit` | 200 | 10턴을 다 쓴 대화에 11번째 말. AI는 불리지 않는다 | "새 대화로" |
 | `turn_in_progress` | 200 | 같은 키의 앞 요청이 아직 도는 중(8.4) | 잠시 뒤 같은 키로 |
 | `too_many_rows` | 200 | 건강 앱 받기 400줄 넘음 | 나눠 보냄 |
-| `not_found` | 200 | 없는·남의 대화 번호 (기존 코드) | 목록 다시 읽기 |
+| `not_found` | 200 | 없는·남의 대화 번호 (기존 코드). 이어 말하기·적용의 `conversationId`도 같다(적용 안 함) | 목록 다시 읽기 |
 
 - **소수 둘째 자리 (B3-41 2번)**: 직접 넣는 값(화면·대화)은 **거절**(`too_precise`)한다 — 화면은 첫째 자리까지만 받게 하고, 서버가 몰래 바꾼 값을 저장하지 않는다. 건강 앱 값은 기기가 준 값(lb를 kg로 바꾼 값 등)이라 **첫째 자리로 반올림한 뒤** 범위를 본다.
 - 10턴째 응답이 또 되묻기면 그 응답의 `conversation.limitReached: true`로 알리고(거절이 아님), 11번째 말부터 `conversation_turn_limit`이다.
@@ -809,6 +818,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | AI 꺼짐·동의 전·실패 (B3-13·14) | AI 꺼짐 → 두 주소 403 `ai_disabled`, 동의 거둠 → 403 `ai_consent_required`(둘 다 AI 안 부름, DB 그대로), AI 실패 `ai_failed`, 4번 넘김 `too_many_steps` |
 | 한 문장 일은 대화 기록에 없음 (B3-36 4번) | **B3-37에서 켬**: 할 일 목록 → 적용, 답, 답 검사 사유, 레시피 초안, 알아듣지 못함, AI 실패를 지난 뒤 `conversations`·`conversation_turns`에 그 사람의 줄이 0개(스냅숏을 쓰지 않는 보통 검사) |
 
+- **B3-38 뒤에도 스냅숏을 하나도 바꾸지 않고 통과했다**(되묻기 도구는 `"conversation"`을 알린 요청에만, 도구 목록 맨 뒤). 되묻기 대화 자체의 테스트는 `app/api/conversations/conversation-flow.b3-38.test.ts`(인수 조건마다, 가짜 AI가 받은 요청까지 본다).
 - 기존 길별 테스트(`data/assistant/*.b2-*.test.ts`, `bundle-ga.b3-33.test.ts`, `app/api/assistant/**`)도 그대로 회귀 기준이다. 이 파일은 그 위에 "API 모양 전체"를 한 번에 묶은 것이다.
 
 ### 9.2 앱 (Maestro·jest, F3-26이 모두 통과시킨다)

@@ -14,6 +14,8 @@ export const AI_USAGE_KINDS = [
   "sunday_judge",
   // 손으로 만든 레시피의 싫어하는 재료 검사 (v3 B3-28)
   "disliked_check",
+  // 대화의 2턴째부터 (v3 B3-38, api-v3 8.4). 첫 문장은 대화가 될지 모르므로 assistant
+  "assistant_turn",
 ] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];
 
@@ -65,4 +67,21 @@ export function kstMonthRange(now: Date): { start: Date; end: Date } {
       KST_OFFSET_MS,
   );
   return { start, end };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** now의 한국 날짜 전날: [어제 00:00, 오늘 00:00) (한국 시각, UTC 시각으로). 매일 정리의 "어제" (B3-38 캐시 감시). */
+export function kstYesterdayRange(now: Date): { start: Date; end: Date } {
+  const kst = new Date(now.getTime() + KST_OFFSET_MS);
+  const end = new Date(
+    Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) -
+      KST_OFFSET_MS,
+  );
+  return { start: new Date(end.getTime() - DAY_MS), end };
+}
+
+/** 캐시 안 걸린 비율 (정수 %, 호출이 없으면 0). */
+export function cacheMissPercent(calls: number, misses: number): number {
+  return calls === 0 ? 0 : Math.round((misses / calls) * 100);
 }

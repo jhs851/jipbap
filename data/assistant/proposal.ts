@@ -15,6 +15,9 @@ import "server-only";
  * - 같은 칸(주)을 두 번 시키면 나중 것만 남는다 (마지막 말이 이긴다).
  * - AI는 askModel로 바꿔 끼운다. 테스트는 가짜 응답을 쓰고 AI 서비스를 부르지 않는다.
  * - 문장과 결과는 로그에 남기지 않는다 (사용 토큰 수만, data/ai/claude.ts).
+ * - 되묻기 (v3 B3-38, api-v3 8.4·8.7): 요청의 features에 "conversation"이 있을 때만 ask_clarification 도구를 도구 목록 **맨 뒤**에 붙인다
+ *   (옛 앱 빌드의 요청과 지시문·도구 앞부분 캐시는 그대로). AI가 그것을 부르면 이번 턴은 되묻기로 끝나고 다른 도구는 버린다.
+ *   이어 말하기는 앞 턴들(history)의 "사용자 말 + AI가 보인 것"만 다시 보낸다. 앞 턴의 도구 왕복은 다시 보내지 않는다.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -24,6 +27,7 @@ import { getDb } from "../../db/client.ts";
 import type { Database } from "../../db/database.ts";
 import { recipes } from "../../db/schema.ts";
 import type { UserId } from "../../domain/account.ts";
+import type { AiUsageKind } from "../../domain/ai-usage.ts";
 import type {
   AssistantActionOutcome,
   AssistantActionPreview,
@@ -35,6 +39,10 @@ import type {
 } from "../../domain/assistant-action.ts";
 import { checkAssistantAnswer } from "../../domain/assistant-answer.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
+import {
+  type AssistantTurnResult,
+  CONVERSATION_FEATURE,
+} from "../../domain/conversation.ts";
 import { weekStartOf } from "../../domain/date.ts";
 import { slotsOfMeal } from "../../domain/recipe.ts";
 import {
@@ -78,6 +86,11 @@ export type AskAssistantModel = (request: {
   system: string;
   tools: Anthropic.Tool[];
   messages: Anthropic.MessageParam[];
+  /**
+   * 대화의 2턴째부터만 실는다 (B3-38, api-v3 8.4): 사용량을 assistant_turn으로 남기고, 마지막 메시지에 캐시 표시를 붙인다
+   * (앞 턴들이 다음 턴의 캐시 앞부분이 되게). 첫 문장(v2와 같은 요청)에는 이 칸이 없다.
+   */
+  usageKind?: Extract<AiUsageKind, "assistant_turn">;
 }) => Promise<ModelReply>;
 
 /** AI 서비스 쪽 실패(네트워크, 5xx, 키 없음 등). askModel이 이것을 던지면 ai_failed가 된다. */
@@ -89,10 +102,18 @@ export type CreateAssistantProposalInput = {
   selectedDay: string | null;
   /**
    * 앱이 그릴 줄 아는 기능 (v3 B3-33, 요청 본문 features). BUNDLE_GA_CHAT_FEATURE가 있으면 휴지통 숨기기·남은 끼니 넣기 도구를 준다.
-   * 없으면(옛 앱 빌드와 지금 앱) 전과 같다.
+   * 없으면(옛 앱 빌드와 지금 앱) 전과 같다. CONVERSATION_FEATURE가 있으면 되묻기 도구를 준다 (B3-38).
    */
   features?: readonly string[];
+  /** 대화의 앞 턴들 (이어 말하기, B3-38). 비었거나 없으면 첫 문장이다. */
+  history?: readonly ConversationHistoryTurn[];
 };
+
+/**
+ * 이어 말하기가 AI에게 다시 보내는 앞 턴 하나: 사용자 말과 AI가 보인 것(되묻기 글, 답, 할 일 목록 요약) (api-v3 8.4).
+ * 도구 왕복(읽기 결과·미리 보기)은 들지 않는다.
+ */
+export type ConversationHistoryTurn = { userText: string; shownText: string };
 
 export type CreateAssistantProposalDeps = {
   /** 레시피 초안의 AI 호출 (B2-22). 생략하면 Claude. 테스트는 가짜를 넣는다. */
@@ -191,6 +212,47 @@ function stepsTool(): Anthropic.Tool {
       .schema as Anthropic.Tool.InputSchema,
     strict: true,
   };
+}
+
+/**
+ * 되묻기 도구 (B3-38, Q-V3-14 C). 기능을 알린 요청(features에 "conversation")에만 도구 목록 맨 뒤에 붙인다.
+ * 부르면 이번 턴은 되묻기로 끝난다(같은 응답의 다른 도구는 버린다). 사용자가 답하면 앞 대화와 함께 다시 받는다.
+ */
+export const CLARIFICATION_TOOL_NAME = "ask_clarification";
+
+/** 되묻기 글의 최대 글자 수 (be 판단). 짧은 질문 하나면 충분하고, 넘으면 형식이 틀린 부름으로 본다. */
+export const CLARIFICATION_MAX_LENGTH = 300;
+
+const ClarificationInput = z
+  .object({
+    question: z
+      .string()
+      .describe(
+        "사용자에게 보일 짧은 한국어 질문 하나 (예: 다음 주 무슨 요일 어느 끼니에 외식할까요?)",
+      ),
+  })
+  .strict();
+
+function clarificationTool(): Anthropic.Tool {
+  return {
+    name: CLARIFICATION_TOOL_NAME,
+    description:
+      "할 일을 정하려면 꼭 더 알아야 하는 것(날짜·끼니·어느 레시피인지 등)이 문장에 없을 때만 사용자에게 짧게 되묻는다. 문맥으로 정할 수 있으면 묻지 말고 바로 할 일 도구를 부른다. 날을 정할 수 없을 때 report_unhandled(not_understood) 대신 이것을 쓴다. 이 도구는 다른 도구와 함께 부르지 않는다(같이 부르면 다른 도구는 버려진다). 사용자가 답하면 앞 대화와 함께 다시 받으니, 그때 할 일 도구를 처음부터 모두 부른다. 저장하지 않는다.",
+    input_schema: zodOutputFormat(ClarificationInput)
+      .schema as Anthropic.Tool.InputSchema,
+    strict: true,
+  };
+}
+
+/** 되묻기 부름에서 질문 글을 꺼낸다. 비었거나 너무 길면 null (형식이 틀린 부름). */
+function clarificationQuestionOf(input: unknown): string | null {
+  const parsed = ClarificationInput.safeParse(input);
+  if (!parsed.success) return null;
+  const question = parsed.data.question.trim();
+  if (question === "" || [...question].length > CLARIFICATION_MAX_LENGTH) {
+    return null;
+  }
+  return question;
 }
 
 /** 이 도구들만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다 (답을 낸 뒤 AI 호출을 아낀다). */
@@ -437,7 +499,9 @@ type Loop =
       source: RecipeDraftSource;
       calls: number;
       skippedOthers: boolean;
-    };
+    }
+  /** AI가 되물었다 (B3-38). 이번 턴의 다른 할 일·알림·답은 버린다 (다음 턴에 AI가 다시 부른다). */
+  | { ok: "clarification"; question: string };
 
 type Deps = CreateAssistantProposalDeps & { db: Database };
 
@@ -492,6 +556,31 @@ export function linksIn(text: string): string[] {
   return [...text.matchAll(LINK)].map((match) => match[0]);
 }
 
+/**
+ * AI에게 보내는 메시지 (api-v3 8.4): [user: 문맥 + 문장1, assistant: 보인 것1, user: 문장2, …, user: 이번 문장].
+ * 문맥(오늘·보고 있는 주·레시피)은 턴마다 새로 읽은 것을 맨 앞에 둔다. 첫 문장이면 v2와 글자 하나 다르지 않다.
+ */
+function conversationMessages(
+  context: string,
+  history: readonly ConversationHistoryTurn[],
+  text: string,
+): Anthropic.MessageParam[] {
+  const said = [...history.map((turn) => turn.userText), text];
+  const messages: Anthropic.MessageParam[] = [];
+  said.forEach((userText, index) => {
+    messages.push({
+      role: "user",
+      content:
+        index === 0 ? `${context}\n\n문장: ${userText}` : `문장: ${userText}`,
+    });
+    const shown = history[index]?.shownText;
+    if (shown !== undefined) {
+      messages.push({ role: "assistant", content: shown });
+    }
+  });
+  return messages;
+}
+
 async function runToolLoop(
   input: CreateAssistantProposalInput,
   deps: Deps,
@@ -505,21 +594,28 @@ async function runToolLoop(
     },
     deps.db,
   );
+  const features = input.features ?? [];
   const tools = [
-    ...claudeAssistantTools(input.features ?? []),
+    ...claudeAssistantTools(features),
     reportTool(),
     ...claudeAssistantReadTools(),
     answerTool(),
     recipeTool(),
     stepsTool(),
+    // 새 도구는 목록 뒤에 붙인다: 기능을 알리지 않은 요청의 목록과 캐시 앞부분이 그대로 (api-v3 8.7)
+    ...(features.includes(CONVERSATION_FEATURE) ? [clarificationTool()] : []),
   ];
-  const messages: Anthropic.MessageParam[] = [
-    { role: "user", content: `${context}\n\n문장: ${input.text}` },
-  ];
+  const history = input.history ?? [];
+  const messages = conversationMessages(context, history, input.text);
   let accepted: AssistantActionRequest[] = [];
   const refused = new Map<string, AssistantProposalNote>();
   const reported: AssistantProposalNote[] = [];
-  const sources = [context, input.text];
+  // 답 검사의 근거: 문맥과 사용자가 한 말들 (앞 턴의 사용자 말 포함, AI가 보인 글은 넣지 않는다)
+  const sources = [
+    context,
+    ...history.map((turn) => turn.userText),
+    input.text,
+  ];
   let answer: string | null = null;
 
   for (let call = 1; call <= MAX_ASSISTANT_CALLS; call += 1) {
@@ -530,6 +626,7 @@ async function runToolLoop(
         system: ASSISTANT_SYSTEM,
         tools,
         messages,
+        ...(history.length > 0 ? { usageKind: "assistant_turn" as const } : {}),
       });
     } catch (error) {
       if (error instanceof AssistantModelError) {
@@ -541,6 +638,15 @@ async function runToolLoop(
       return { ok: false, reason: "ai_failed" };
     }
     if (reply.stopReason !== "tool_use" || reply.toolUses.length === 0) break;
+    const clarification = features.includes(CONVERSATION_FEATURE)
+      ? reply.toolUses
+          .filter((use) => use.name === CLARIFICATION_TOOL_NAME)
+          .map((use) => clarificationQuestionOf(use.input))
+          .find((question) => question !== null)
+      : undefined;
+    if (clarification !== undefined && clarification !== null) {
+      return { ok: "clarification", question: clarification };
+    }
     const recipeUse = reply.toolUses.find(
       (use) => use.name === RECIPE_TOOL_NAME,
     );
@@ -762,11 +868,37 @@ async function recipeDraftResult(
   };
 }
 
-/** 문장 하나를 할 일 목록으로 만든다. DB에는 아무것도 남지 않는다. */
+/**
+ * 문장 하나를 할 일 목록으로 만든다 (v2 그대로). DB에는 아무것도 남지 않는다.
+ * 되묻기 도구는 주지 않는다(features의 "conversation"을 뗀다). 되묻기까지 받는 길은 createAssistantTurn이다.
+ */
 export async function createAssistantProposal(
   input: CreateAssistantProposalInput,
   options: CreateAssistantProposalDeps,
 ): Promise<CreateAssistantProposalResult> {
+  const result = await createAssistantTurn(
+    {
+      ...input,
+      features: input.features?.filter(
+        (feature) => feature !== CONVERSATION_FEATURE,
+      ),
+    },
+    options,
+  );
+  if ("clarification" in result) {
+    throw new Error("되묻기 도구를 주지 않았는데 되묻기가 왔다");
+  }
+  return result;
+}
+
+/**
+ * AI 한 턴 (B3-38): 문장(과 앞 턴들) → 할 일 목록·답·초안, 또는 되묻기. DB에는 아무것도 남지 않는다.
+ * 되묻기는 features에 "conversation"이 있을 때만 나온다. 대화 기록은 부르는 쪽(data/assistant/conversation-turn.ts)이 남긴다.
+ */
+export async function createAssistantTurn(
+  input: CreateAssistantProposalInput,
+  options: CreateAssistantProposalDeps,
+): Promise<AssistantTurnResult> {
   const deps: Deps = { ...options, db: options.db ?? getDb() };
   // 링크가 든 글은 AI 도구 루프 없이 바로 레시피 초안으로 (10.8, B2-33)
   const links = linksIn(input.text);
@@ -785,6 +917,9 @@ export async function createAssistantProposal(
     );
   }
   const loop = await runToolLoop(input, deps);
+  if (loop.ok === "clarification") {
+    return { ok: true, clarification: { question: loop.question } };
+  }
   if (loop.ok === "recipe") {
     // 초안 호출도 한 문장의 AI 호출 상한(4번)에 든다
     if (loop.calls >= MAX_ASSISTANT_CALLS) {

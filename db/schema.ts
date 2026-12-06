@@ -52,6 +52,7 @@ import {
   RATING_REMINDER_RANGES,
 } from "../domain/rating-reminder.ts";
 import { MAIN_PROTEINS, RECIPE_MEALS, SLOTS } from "../domain/recipe.ts";
+import type { RecipeDraft } from "../domain/recipe-draft.ts";
 import { RECIPE_STEPS_MAX_LENGTH } from "../domain/recipe-input.ts";
 import { CHEAT_SLOTS, WEEKDAYS } from "../domain/settings.ts";
 import { DISLIKED_NOT_EXCLUDED_REASONS } from "../domain/sunday-draft.ts";
@@ -766,6 +767,7 @@ export const conversations = pgTable(
  * 대화의 턴 (v3 B3-37, docs/api-v3.md 8.1·8.4). 주인 칸이 없다: 대화를 거쳐 그 대화의 주인 것이다 (식단의 plan_items와 같은 규칙).
  * - done 줄만 턴이다. pending은 AI 응답을 기다리는 줄이다(같은 말을 다시 보냈을 때 AI를 두 번 부르지 않게, B3-38).
  * - reply_lines: 그 턴에 보인 할 일 목록 줄과 사유. applied_lines: 확인 뒤 적용한 줄. 도구 원문·문맥은 남기지 않는다.
+ * - reply_recipe_draft: 레시피 초안 턴의 초안 (B3-38, 다시 보내기에 그대로 돌려줄 응답).
  */
 export const conversationTurns = pgTable(
   "conversation_turns",
@@ -779,6 +781,8 @@ export const conversationTurns = pgTable(
     replyKind: text("reply_kind", { enum: CONVERSATION_REPLY_KINDS }),
     replyText: text("reply_text"),
     replyLines: jsonb("reply_lines").$type<ConversationReplyLines>(),
+    // 레시피 초안 턴의 초안. 같은 키로 다시 보냈을 때 그대로 돌려주려고 둔다 (B3-38, api-v3 8.4). 기록 화면에는 내보내지 않는다
+    replyRecipeDraft: jsonb("reply_recipe_draft").$type<RecipeDraft>(),
     appliedLines: jsonb("applied_lines").$type<readonly ApplyLine[]>(),
     appliedAt: timestamp("applied_at", { withTimezone: true }),
     idempotencyKey: text("idempotency_key"),

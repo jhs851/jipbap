@@ -1336,6 +1336,23 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - 더 읽을 것: PostgreSQL 17 CREATE TABLE의 `UNIQUE [ NULLS [ NOT ] DISTINCT ]` ("null values are not considered equal, unless NULLS NOT DISTINCT is specified", 2026-12-06 확인) https://www.postgresql.org/docs/17/sql-createtable.html
 
 
+### 54. "처리 중" 표시로 재시도를 막을 때 만료 시간은 함수 최대 실행 시간보다 길게 (B3-38)
+
+- 무엇인가: 이어 말하기는 AI를 부르기 **전에** `conversation_turns`에 `pending` 줄(다음 턴 번호)을 넣고 트랜잭션을 끝낸다. AI가 답하면 그 줄을 `done`으로, 실패하면 지운다. 그 사이 같은 대화에 또 요청이 오면 `turn_in_progress`로 돌려보낸다. 한 대화에 AI 호출이 둘 겹쳐 같은 턴 번호를 다투지 않게 하고, 응답을 못 받은 앱의 재시도가 돈을 두 번 쓰지 않게 하는 장치다(52번 `Idempotency-Key`의 "처리 중" 단계).
+- 왜 AI 호출을 트랜잭션 밖에서 하나: AI는 수십 초가 걸린다. 그동안 DB 잠금을 잡고 있으면 같은 사람의 다른 쓰기(식단 적용 등)가 모두 줄을 서고, 연결 풀(Supabase 무료 판은 작다)도 잡아먹는다. 그래서 "자리 잡기(짧은 트랜잭션) → 오래 걸리는 일(밖) → 마무리(짧은 트랜잭션)"로 나눈다.
+- 함정: 서버가 마무리 전에 죽으면(함수 시간 초과, 배포 교체) `pending`만 남아 그 대화가 영원히 "처리 중"이 된다. 그래서 만든 지 일정 시간이 지난 `pending`은 죽은 것으로 보고 지운다. 이 시간은 **살아 있는 요청이 아직 돌 수 있는 가장 긴 시간보다 길어야** 한다 — 짧으면 아직 도는 요청의 줄을 지우고 새 요청이 같은 턴 번호를 가져가 겹친다. 앱이 60초에 끊어도 서버 함수는 계속 돌므로 기준은 앱 한도가 아니라 **서버 함수의 최대 실행 시간**이다.
+- 이 프로젝트에서 확인한 것: 설계(api-v3 8.4)는 5분이 "Vercel 최대 실행 시간보다 길다"고 적었지만, Vercel 문서(2026-08-24 고침)를 보니 fluid compute에서 Hobby 기본·최대가 **정확히 300초(5분)**였다. 같으면 경계에서 겹칠 수 있어 6분으로 바꿨다. 설치된 Next 문서에는 Vercel 숫자가 없다 — 배포 플랫폼의 한도는 그 플랫폼 문서에서 본다.
+- 이 프로젝트: `data/conversations.ts` `beginConversationTurn`·`completeConversationTurn`·`cancelConversationTurn`·`purgeStalePendingTurns`, `domain/conversation.ts` `CONVERSATION_PENDING_STALE_MS`, `data/assistant/conversation-turn.ts`, 테스트 `app/api/conversations/conversation-flow.b3-38.test.ts`.
+- 더 읽을 것: Vercel "Configuring Maximum Duration for Vercel Functions" https://vercel.com/docs/functions/configuring-functions/duration , Stripe "Idempotent requests" https://docs.stripe.com/api/idempotent_requests
+
+### 55. 여러 턴 AI 대화에서 앞 턴을 다시 보내는 법: "보인 것만" + 마지막 블록 캐시 (B3-38)
+
+- 무엇인가: Claude API는 상태가 없어서 대화의 2턴째에는 1턴의 사용자 말과 AI 답을 다시 보내야 한다. 이때 1턴 안에서 AI가 부른 도구(식단 읽기, 미리 보기)의 원문까지 다 보내지 않고, **사용자 말과 사용자에게 보인 것**(되묻기 글, 할 일 목록 요약)만 보낸다. 그리고 지시문 끝과 마지막 메시지의 마지막 블록에 `cache_control`을 붙여, 다음 턴에 그 앞부분을 캐시에서 읽게 한다.
+- 왜 요즘 이렇게 하나: 프롬프트 캐시는 "앞에서부터 글자가 똑같은 부분"만 재사용한다(도구 → 지시문 → 메시지 순). 앞 턴을 바이트 그대로 다시 보내면 캐시 읽기(입력 값의 약 1/10)로 비용이 준다. 도구 원문을 빼면 턴마다 수천 토큰이 쌓이지 않고, 생각 블록·도구 원문을 DB에 남기지 않아도 된다. 문맥(이번 주 식단)은 매 턴 새로 읽어 맨 앞 사용자 메시지에 두므로, 사이에 식단이 바뀌면 그때만 캐시가 끊긴다(맞는 값이 더 중요).
+- 한도: 한 요청에 `cache_control` 표시는 최대 4개(여기서는 2개), 캐시가 되는 최소 길이는 모델마다 다르다(Sonnet 5.5는 512토큰, 지시문+도구만으로 넘음). 캐시가 실제로 걸렸는지는 응답의 `cache_read_input_tokens`로 보고, 이 프로젝트는 그 값을 `ai_usage.cache_read_tokens`에 남겨 매일 "안 걸린 비율"을 로그로 낸다.
+- 이 프로젝트: `data/assistant/proposal.ts` `conversationMessages`, `data/assistant/conversation-turn.ts` `shownTextOf`, `data/ai/assistant-model.ts` `withLastMessageCached`, `data/ai-usage.ts` `countConversationCacheMisses`.
+- 더 읽을 것: Anthropic 문서 "Prompt caching" https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |

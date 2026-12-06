@@ -17,7 +17,10 @@ import type {
 } from "./assistant-action.ts";
 import type { SaveCarbFatStandardResult } from "./carb-fat-standard.ts";
 import type {
+  ClarificationStarted,
+  ConversationApplyRejection,
   ConversationListView,
+  ConversationMessageResult,
   ConversationReadResult,
 } from "./conversation.ts";
 import type {
@@ -658,3 +661,36 @@ export type DeleteConversationsResponse =
   | { ok: true }
   | InvalidPathRejection
   | UnexpectedFailure;
+
+/**
+ * `POST /api/assistant/proposals`에 features `"conversation"`을 실은 요청 (v3 B3-38, api-v3 8.5). AssistantProposalResponse에
+ * 되묻기(`{ ok: true, clarification, conversation }`, 대화가 생김)가 더해진다. 싣지 않은 요청은 AssistantProposalResponse 그대로다.
+ */
+export type AssistantConversationStartResponse =
+  | AssistantProposalResponse
+  | ClarificationStarted;
+
+/**
+ * `POST /api/conversations/{conversationId}/messages` 이어 말하기 (v3 B3-38, api-v3 8.5·8.6).
+ * 200 `{ ok: true, proposal | clarification | recipeDraft, conversation }`, 거절 200 not_found·conversation_ended·conversation_turn_limit·
+ * turn_in_progress, AI 실패 200 ai_failed·too_many_steps. AI 꺼짐·동의 없음은 403, 번호·본문·Idempotency-Key 모양이 틀리면 400 invalid_input.
+ */
+export type ConversationMessageResponse =
+  | ConversationMessageResult
+  | AiAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/** `POST /api/conversations/{conversationId}/end` 대화 그만두기 (v3 B3-38): 이미 끝났거나 없는·남의 번호여도 ok. */
+export type EndConversationResponse =
+  | { ok: true }
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/assistant/proposals/apply`에 conversationId를 실은 요청 (v3 B3-38). ApplyAssistantProposalResponse에
+ * 200 conversation_ended(끝난 대화)·not_found(없는·남의 대화)가 더해진다. 둘 다 아무것도 저장하지 않는다.
+ */
+export type ApplyConversationProposalResponse =
+  | ApplyAssistantProposalResponse
+  | ConversationApplyRejection;

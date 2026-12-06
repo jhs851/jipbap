@@ -61,6 +61,9 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "DELETE conversations": "call",
   "GET conversations/[conversationId]": "call",
   "DELETE conversations/[conversationId]": "call",
+  // 되묻기 대화 (B3-38)
+  "POST conversations/[conversationId]/messages": "call",
+  "POST conversations/[conversationId]/end": "call",
   // 계정
   "GET me": "call",
   "POST me/ai-consent": "call",

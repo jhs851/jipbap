@@ -12,12 +12,15 @@ import {
   deleteStaleIncompleteAccounts,
   purgeDeletedAccountIds,
 } from "../../../../data/account-housekeeping.ts";
+import { countConversationCacheMisses } from "../../../../data/ai-usage.ts";
 import {
   purgeExpiredConversations,
   purgeExpiredPersonalDataErasures,
+  purgeStalePendingTurns,
 } from "../../../../data/conversations.ts";
 import { deleteStaleRateLimits } from "../../../../data/rate-limit-housekeeping.ts";
 import { wakeDatabase } from "../../../../data/wake-database.ts";
+import { cacheMissPercent } from "../../../../domain/ai-usage.ts";
 import { handleWakeRequest } from "./wake-request.ts";
 
 export function GET(request: Request): Promise<Response> {
@@ -45,6 +48,20 @@ export function GET(request: Request): Promise<Response> {
           console.info(`[지운 일 기록 정리] 90일 지난 줄 ${deleted}개 지움`),
         (error: unknown) =>
           console.error("[지운 일 기록 정리] 실패했습니다", error),
+      );
+      // 응답을 못 받고 죽은 이어 말하기의 pending 턴 (B3-38, api-v3 8.4): 만든 지 6분 지난 줄
+      await purgeStalePendingTurns().then(
+        (deleted) =>
+          console.info(`[대화 턴 정리] 오래된 대기 턴 ${deleted}개 지움`),
+        (error: unknown) => console.error("[대화 턴 정리] 실패했습니다", error),
+      );
+      // 캐시 감시 (R-1, api-v3 8.4): 어제 대화 턴 호출 가운데 캐시를 하나도 읽지 않은 비율. 개수만 남긴다
+      await countConversationCacheMisses().then(
+        ({ calls, misses }) =>
+          console.info(
+            `[AI 캐시] 어제 대화 호출 ${calls}개 중 캐시 안 걸림 ${misses}개(${cacheMissPercent(calls, misses)}%)`,
+          ),
+        (error: unknown) => console.error("[AI 캐시] 세지 못했습니다", error),
       );
       return woke;
     },

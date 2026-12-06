@@ -15,6 +15,7 @@ import { E2E_ACCOUNT } from "../../db/e2e/account.ts";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
 import { TERMS_VERSION } from "../../domain/account.ts";
 import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
+import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import { ENDPOINTS, endpointKeyOf } from "./endpoints.ts";
 
 /** 서버를 띄울 때 줄 오늘 (예약 작업이 도는 일요일) */
@@ -375,25 +376,59 @@ export async function runMixingChecks(
   }
 
   /**
-   * 대화 기록 한 줄(되묻기 1턴)을 DB에 직접 넣는다 (B3-37). 대화를 만드는 주소(되묻기, B3-38)가 아직 없어서다.
-   * B3-38 뒤에는 가짜 AI 대본의 되묻기로 만든다. 넣는 곳은 이 검사가 띄운 E2E 로컬 DB뿐이다.
+   * 되묻기로 대화를 하나 만든다 (B3-38): 가짜 AI 대본에 그 문장의 되묻기를 넣고, 앱처럼 features "conversation"과
+   * Idempotency-Key를 실어 대화 입력을 부른다. 그 사람은 AI 켜짐·동의 상태여야 한다. 대화 번호를 돌려준다.
    */
-  async function insertConversation(
-    userId: string,
+  async function startConversationOf(
+    who: User,
     text: string,
+    question: string,
   ): Promise<number> {
-    const rows = await sql<{ id: number }>(
-      `with c as (
-         insert into conversations (user_id, last_activity_at, turn_count) values ($1, now(), 1) returning id
-       )
-       insert into conversation_turns (conversation_id, turn_no, user_text, reply_kind, reply_text, status, completed_at)
-       select id, 1, $2, 'clarification', '언제요?', 'done', now() from c
-       returning conversation_id as id`,
-      [userId, text],
+    addScriptEntry(text, [
+      [{ name: "ask_clarification", input: { question } }],
+    ]);
+    const res = await call(
+      who,
+      "POST",
+      "/api/assistant/proposals",
+      {
+        text,
+        viewedWeek: W,
+        selectedDay: null,
+        features: [CONVERSATION_FEATURE],
+      },
+      { "Idempotency-Key": `qa3-01-${who.label}-start-0001` },
     );
-    const id = rows[0]?.id;
-    if (id === undefined) throw new Error("대화를 넣지 못했다");
-    return Number(id);
+    const conversation = (
+      res.json as { conversation?: { id: number; turn: number } }
+    ).conversation;
+    check(
+      "준비",
+      `${who.label} 되묻기로 대화 시작 (1턴)`,
+      res.status === 200 &&
+        conversation?.turn === 1 &&
+        (res.json as { clarification?: { question: string } }).clarification
+          ?.question === question,
+      res,
+    );
+    if (conversation === undefined) throw new Error("대화를 만들지 못했다");
+    return conversation.id;
+  }
+
+  /** 대화에 이어 말한다 (B3-38). */
+  function sayTo(who: User, conversationId: number, text: string, key: string) {
+    return call(
+      who,
+      "POST",
+      `/api/conversations/${conversationId}/messages`,
+      {
+        text,
+        viewedWeek: W,
+        selectedDay: null,
+        features: [CONVERSATION_FEATURE],
+      },
+      { "Idempotency-Key": key },
+    );
   }
 
   /** 그 사람이 앱에서 읽는 모든 GET (탭·위젯이 쓰는 주소). 위젯은 식단 GET의 값을 쓴다 (api-v2 10.2) */
@@ -550,10 +585,33 @@ export async function runMixingChecks(
     const yId = await userIdOf(Y.email);
     const zId = await userIdOf(Z.email);
     const xId = await userIdOf(X.email);
-    // 대화 기록 (B3-37): X·Y에 되묻기 대화 하나씩 (Y 승인 뒤 줄은 아래 승인 다음에 넣는다)
-    const xConversation = await insertConversation(
-      xId,
+    // 대화 기록 (B3-37·B3-38): X·Y에 되묻기 대화 하나씩, 가짜 AI 대본으로 (Y는 아래 승인 다음에 AI를 잠시 켜고 만든다)
+    const xConversation = await startConversationOf(
+      X,
       "QA엑스대화 다음 주에 외식 하나 넣어 줘",
+      "QA엑스대화 무슨 요일이요?",
+    );
+    addScriptEntry("QA엑스대화 목요일", [
+      [
+        {
+          name: "ask_clarification",
+          input: { question: "QA엑스대화 점심이요, 저녁이요?" },
+        },
+      ],
+    ]);
+    const xSecond = await sayTo(
+      X,
+      xConversation,
+      "QA엑스대화 목요일",
+      "qa3-01-X-turn-0002",
+    );
+    check(
+      "준비",
+      "X 대화에 이어 말하기 → 2턴 되묻기",
+      xSecond.status === 200 &&
+        (xSecond.json as { conversation?: { turn: number } }).conversation
+          ?.turn === 2,
+      xSecond,
     );
     const xSettingsBefore = await get(X, "/api/settings");
     const approve = await call(
@@ -568,7 +626,27 @@ export async function runMixingChecks(
       approve.status === 200 && okOf(approve),
       approve,
     );
-    await insertConversation(yId, "QA와이대화 75킬로인데 다음 주 가볍게");
+    const yAiOn0 = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      aiEnabled: true,
+    });
+    const yConsent0 = await call(Y, "POST", "/api/me/ai-consent", {
+      version: AI_CONSENT_VERSION,
+    });
+    check(
+      "준비",
+      "Y 대화를 만들려고 AI 잠시 켜기·동의",
+      okOf(yAiOn0) && yConsent0.status === 200,
+      [yAiOn0, yConsent0],
+    );
+    await startConversationOf(
+      Y,
+      "QA와이대화 75킬로인데 다음 주 가볍게",
+      "QA와이대화 몇 끼를 가볍게 할까요?",
+    );
+    const yAiOff0 = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      aiEnabled: false,
+    });
+    check("준비", "Y AI 다시 끄기 (대화를 만든 뒤)", okOf(yAiOff0), yAiOff0);
 
     // d86e6e1: 승인된 새 사용자의 싫어하는 재료는 빈 칸, 심바 문장 없음
     const yView0 = (
@@ -1185,6 +1263,12 @@ export async function runMixingChecks(
       ["DELETE", "/api/conversations"],
       ["GET", `/api/conversations/${xConversation}`],
       ["DELETE", `/api/conversations/${xConversation}`],
+      [
+        "POST",
+        `/api/conversations/${xConversation}/messages`,
+        { text: "QA지대화", viewedWeek: W, selectedDay: null },
+      ],
+      ["POST", `/api/conversations/${xConversation}/end`, {}],
       ["POST", "/api/extension/pairing-code", {}],
       ["GET", "/api/admin/applicants"],
       ["GET", "/api/admin/users"],
@@ -1616,6 +1700,13 @@ export async function runMixingChecks(
       is200("not_found"),
     );
     await attack(
+      "POST 대화 그만두기 (X의 대화, ok지만 X의 대화는 열린 채)",
+      "POST",
+      `/api/conversations/${xConversation}/end`,
+      {},
+      (r) => r.status === 200 && okOf(r),
+    );
+    await attack(
       "DELETE 대화 지우기 (X의 대화, 아무것도 안 지움)",
       "DELETE",
       `/api/conversations/${xConversation}`,
@@ -1968,6 +2059,69 @@ export async function runMixingChecks(
     );
 
     const xSnapAi = await snapshot(X, xRecipeList);
+    // 되묻기 대화 (B3-38 10번): Y가 X의 대화 번호로 이어 말하기·적용 → not_found, X의 대화는 그대로
+    const xConversationBefore = await sql<{
+      state: string;
+      turn_count: number;
+    }>("select state, turn_count from conversations where id = $1", [
+      xConversation,
+    ]);
+    addScriptEntry("QA와이가 엑스 대화에", [
+      [
+        {
+          name: "propose_mark_meal_out",
+          input: { date: "2026-12-10", slot: "dinner", kind: "eat_out" },
+        },
+      ],
+      [],
+    ]);
+    const yToX = await sayTo(
+      Y,
+      xConversation,
+      "QA와이가 엑스 대화에",
+      "qa3-01-Y-attack-0001",
+    );
+    check(
+      "7",
+      "Y가 X의 대화 번호로 이어 말하기 → 200 not_found",
+      yToX.status === 200 && reasonOf(yToX) === "not_found",
+      yToX,
+    );
+    const yApplyToX = await call(Y, "POST", "/api/assistant/proposals/apply", {
+      lines: [
+        {
+          action: {
+            type: "mark_meal_out",
+            date: "2026-12-10",
+            slot: "dinner",
+            kind: "eat_out",
+          },
+          basis: { before: "x", after: "y" },
+        },
+      ],
+      conversationId: xConversation,
+    });
+    check(
+      "7",
+      "Y가 X의 대화 번호로 적용 → 200 not_found (아무것도 저장 안 함)",
+      yApplyToX.status === 200 && reasonOf(yApplyToX) === "not_found",
+      yApplyToX,
+    );
+    const xConversationAfter = await sql<{
+      state: string;
+      turn_count: number;
+    }>("select state, turn_count from conversations where id = $1", [
+      xConversation,
+    ]);
+    check(
+      "7",
+      "X의 대화는 열린 채 2턴 그대로 (Y의 그만두기·이어 말하기·적용 뒤)",
+      JSON.stringify(xConversationBefore) ===
+        JSON.stringify(xConversationAfter) &&
+        xConversationAfter[0]?.state === "open" &&
+        Number(xConversationAfter[0]?.turn_count) === 2,
+      { before: xConversationBefore, after: xConversationAfter },
+    );
     const yByName = await propose(Y, "엑스 것 건드리기", W);
     const yByNameHits = scan(yByName.json, foreignForY, null).filter(
       (h) => !h.startsWith("표시"),

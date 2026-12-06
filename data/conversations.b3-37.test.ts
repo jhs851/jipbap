@@ -206,7 +206,7 @@ describe("B3-37 1번: 되묻기가 나온 대화는 턴마다 사용자 말·AI 
     });
   });
 
-  it("도구 원문·문맥 칸이 없다: 턴 줄에는 말·응답·목록·적용 줄·시각·키·상태만 있다", async () => {
+  it("도구 원문·문맥 칸이 없다: 턴 줄에는 말·응답·목록·초안·적용 줄·시각·키·상태만 있다", async () => {
     const id = await conversationWith(X, 1);
     const [turn] = await test.db
       .select()
@@ -223,6 +223,8 @@ describe("B3-37 1번: 되묻기가 나온 대화는 턴마다 사용자 말·AI 
         "idempotencyKey",
         "replyKind",
         "replyLines",
+        // 레시피 초안 턴의 초안 (B3-38: 같은 키로 다시 보냈을 때 그대로 돌려준다)
+        "replyRecipeDraft",
         "replyText",
         "status",
         "turnNo",
