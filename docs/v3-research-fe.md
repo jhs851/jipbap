@@ -140,15 +140,23 @@ Apple 문서 원문 (2026-12-01):
 
 ## 6. 미확인 사실 (v3 첫 티켓에서 확인할 것)
 
-1. `@kingstinct/react-native-healthkit` 16.2.0과 Nitro 0.37이 Expo 58.1 / RN 0.88.1에서 빌드되는가 (예제 앱은 Expo 54).
-2. 시뮬레이터에서 HealthKit 읽기·쓰기와 권한 시트를 Maestro로 다룰 수 있는가.
-3. 설정 플러그인이 `UIRequiredDeviceCapabilities`에 `healthkit`을 넣는가, 위젯 확장에도 entitlement가 붙는가 (붙으면 안 된다).
-4. EAS의 기능 자동 맞추기가 HealthKit을 켤 때 Apple 로그인이나 프로비저닝 재생성을 묻는가.
-5. TestFlight 내부 테스트에서 HealthKit 앱에 개인정보 처리방침 주소를 요구하는가.
-6. 지침 5.1.3(ii)의 "iCloud에 저장하지 않는다"가 기기 백업에 들어가는 앱 문서 폴더까지 포함하는가.
-7. 건강 앱의 우리 앱 권한 화면을 바로 여는 주소가 있는가.
+F3-25 진행 기록 (fe, 2026-12-07 00시). **EAS 빌드는 아직 한 번도 돌지 않았다** — 래퍼의 표준 검사에서 날짜에 매인 앱 테스트 2개가 실패해 빌드 전에 멈췄다(아래 "막힌 것"). 빌드 수는 쓰지 않았다(이번 달 6번 그대로).
 
-## 7. 출처 (모두 2026-12-01 확인)
+1. **아직 미확인.** 라이브러리 `@kingstinct/react-native-healthkit` 16.2.0(+ `@react-native-healthkit/core` 16.2.0)과 `react-native-nitro-modules` 0.37.2를 넣었다(커밋 8ad49a6). pnpm 설치·`mobile` tsc·`expo config`·`expo prebuild --platform ios --no-install`(이 맥, 별도 worktree)까지는 된다. EAS 빌드(컴파일·pod install)는 아직 못 돌렸다.
+2. **아직 미확인** (시뮬레이터 빌드 전). 미리 알아 둔 것: `mobile/scripts/maestro.sh`는 JS 번들을 바꿔 끼운 뒤 `codesign --force --deep --sign -`로 다시 서명한다. 이 명령은 entitlement를 보존하지 않으므로, 건강 앱 흐름(F3-32·33)에서는 HealthKit entitlement가 빠져 권한 요청이 실패할 수 있다(**미확인**, 시뮬레이터 빌드에서 `--preserve-metadata=entitlements`와 비교해 확인할 것). 권한 시트용 Maestro 흐름 초안은 브랜치 `fe/f3-25-probe`의 `mobile/.maestro/f3-25-probe.yaml`.
+3. **확인됨 (prebuild 결과물로, 빌드 결과물은 아직).** 플러그인 옵션 `{ NSHealthUpdateUsageDescription: false, background: false }`로 prebuild한 결과: 앱 `app.entitlements`에 `com.apple.developer.healthkit = true`만 있고 `background-delivery`·`access`는 없다. 위젯 확장 `ExpoWidgetsTarget.entitlements`에는 앱 그룹만 있고 HealthKit이 없다. `Info.plist`의 `UIRequiredDeviceCapabilities`는 `[arm64]`뿐이고 `healthkit`이 없다(플러그인 소스 `@react-native-healthkit/core@16.2.0` `src/plugin/index.ts`도 이 항목을 건드리지 않는다). `NSHealthShareUsageDescription`만 있고 `NSHealthUpdateUsageDescription`은 없다. EAS 빌드의 `.ipa`로 다시 확인해야 "됨"이다.
+4. **아직 미확인** (EAS 빌드 전).
+5. **아직 미확인.** TestFlight에 올리지 않는 티켓이라 직접 확인할 수 없다. 웹 조사(2026-12-06)로도 내부 테스트에서 처리방침 주소를 요구하는지 답하는 Apple 문서를 찾지 못했다. 다만 HealthKit 권한 시트는 App Store Connect에 적은 처리방침 주소를 시트 안 링크로 보여 준다(Apple 개발자 포럼 118292). 다음 TestFlight 빌드 때 확인한다.
+6. **아직 미확인.** Apple의 공식 해석을 찾지 못했다. 포럼에서 Apple DTS 엔지니어가 민감한 로컬 데이터는 폴더를 iCloud 백업에서 빼라고(`isExcludedFromBackup`) 안내한 답이 있을 뿐이다(포럼 853306, 정책 아님). 5.1.3(ii)와 CloudKit 범위 질문에도 공식 답이 없다(포럼 844150). 안전한 길은 건강 앱 값을 기기 문서 폴더에 두지 않거나 백업에서 빼는 것이다(be·리더십 판단).
+7. **확인됨 (문서·포럼으로, 실기기는 아직).** 우리 앱의 건강 앱 권한 화면을 바로 여는 공식 주소는 없다. `x-apple-health://`는 건강 앱만 연다. 앱별 경로(`x-apple-health://sources/<앱>`)는 문서에 없고 앱 화면으로 가지 않는다는 보고뿐이다(포럼 61442·103147, 750135). 실기기에서 `x-apple-health://`가 열리는지는 시험 화면의 "건강 앱 열기" 단추로 본다. 화면 문구는 "아이폰 설정 > 건강 > 데이터 접근 및 기기"처럼 길을 적어야 한다(D3-20).
+
+**사용 목적 문구는 임시다.** `mobile/app.json` 플러그인 옵션의 `NSHealthShareUsageDescription` "건강 앱의 몸무게·체지방률·키를 읽어 하루 칼로리와 단백질 목표를 정하는 데 씁니다."는 D3-20 전 fe 임시 문구다. D3-20이 정해지면 바꾸고 다시 빌드한다(Info.plist라 빌드가 필요하다). 이 문구로 운영 빌드를 내지 않는다.
+
+**시험 코드 자리.** 시험 화면은 브랜치 `fe/f3-25-probe`에만 있다(main에 합치지 않음, 인수 조건 8). main에는 의존성·플러그인 설정만 들어갔다.
+
+**막힌 것 (2026-12-07).** 래퍼 `mobile/scripts/eas-build.sh development`가 표준 검사의 mobile jest에서 멈췄다. 실패한 테스트는 HealthKit 변경과 상관없이 실제 시계에 매인 것이다: `src/notifications/permission-prompt.test.tsx`(일요일 16시~자정에만 실패, 테스트 주석에 적혀 있음), `src/widget/today-widget-sync.test.tsx` 140행(서버 주를 2026-11-30 주로 고정하고 `new Date()`로 지금 칸을 본다 → 2026-12-07부터 늘 실패). 두 테스트가 고쳐질 때까지 모든 EAS 빌드가 래퍼에서 막힌다.
+
+## 7. 출처 (모두 2026-12-01 확인. 6장의 포럼은 2026-12-06 확인)
 
 - npm 레지스트리: `@kingstinct/react-native-healthkit`(16.2.0, 2026-10-12), `react-native-nitro-modules`(0.37.2, 2026-11-03), `react-native-health`(1.19.0, 2024-10-15), `@expo/healthkit`·`expo-healthkit` 없음
 - GitHub `kingstinct/react-native-healthkit`: README(16.2.0), `packages/core/src/plugin/index.ts`(entitlement), `apps/example/package.json`(Expo ~54.0.30), 저장소 정보(별 722, push 2026-11-18)
