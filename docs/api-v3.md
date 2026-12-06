@@ -832,6 +832,26 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **캐시 (8.4 감시 지표)**: 2턴째 호출 8번 모두 `cache_read_tokens > 0`이었다. 첫 호출은 지시문+도구 15,169토큰을 읽었고, 대화 앞 턴(약 3,400토큰)은 캐시 쓰기였다. 같은 턴의 두 번째 호출은 18,5xx토큰을 읽었다. 1턴 호출은 메시지에 캐시 표시를 두지 않으므로 2턴째 첫 호출에서 앞 턴을 새로 쓰는 것이 설계대로다(1턴에 표시를 두면 대화가 되지 않는 대부분의 한 문장 일에도 쓰기 값이 붙는다). 캐시가 안 걸린 호출은 35번 중 2번이다: 그 계정의 첫 호출(쓰기)과 레시피 초안 AI의 첫 호출.
 - **나5(옛 가12) v2 길 확인 (2026-12-07, 심바 허락: 1번, 호출 상한 2)**: 같은 계정·같은 상태(오늘 저녁 소고기 등심 + 밥, 12-07 주 확정)에서 `features` 없이 보냈다. 호출 2번(첫 호출은 도구 목록이 달라 앞부분 캐시 쓰기 14,782토큰), 약 $0.056. 결과는 줄 없이 사유 `out_of_scope`(quote "오늘 저녁 메뉴 내일로 미뤄 줘", `screen: null`)다. 끼니를 옮기는 할 일 도구는 v2에도 없어 v2는 할 수 없다고 끝났고, 되묻기 길에서는 AI가 "내일 칸 교체 + 오늘 칸 처리"로 나눠 오늘 칸을 무엇으로 할지 물었다. 이어 말하면 할 일 목록(교체·외식·스킵)으로 갈 수 있는 길이 생긴 것이라 개선으로 본다. 지시문은 고치지 않았다.
 
+### 8.12 하루 기준 계산 함수 (B3-42, be, 2026-12-07)
+
+- 파일: `domain/daily-standard.ts` (순수 함수, 앱도 import할 수 있다). 테스트: `domain/daily-standard.b3-42.test.ts` (계산 예 가~파, 경계).
+- 화면의 추천·다시 계산(B3-43 `GET /api/body-profile/recommendation`)과 대화의 몸 정보 도구(B3-44)가 이 함수 하나를 쓴다. AI·DB·시계를 부르지 않고, 오늘(한국 날짜)은 인자로 받는다.
+
+| 이름 | 입력 | 출력 |
+|---|---|---|
+| `recommendDailyStandard(input)` | `{ today, birthYear, currentWeightKg, activity, strengthTraining, goal, bmr }`. `goal`은 `{ kind: "maintain" }` 또는 `{ kind: "lose" \| "gain", targetWeightKg, targetDate }`(정한 날 고정, Q-T3-6 A). `bmr`은 `{ kind: "entered", kcal, weightKg }`(넣은 값과 그날 몸무게) 또는 `{ kind: "formula", sex, heightCm }` | `{ ok: true, kcal, proteinG, bmr: { kcal, source: "entered" \| "calculated" }, warnings, savable, remeasureBmr, goalReached }` 또는 `{ ok: false, reason: "age_out_of_range", age }` |
+| `goalTargetOf(goal, currentWeightKg, setOn)` | `{ kind: "lose" \| "gain", amountKg, weeks }`, 그날 몸무게, 정한 날 | `{ targetWeightKg, targetDate }` (감량이면 몸무게 − 양, 날짜는 정한 날 + 주 × 7). 몸 정보 저장(B3-41)과 대화의 아직 저장하지 않은 계산(B3-44)이 쓴다 |
+| `ageOf(birthYear, today)` | | 올해 − 태어난 해 |
+
+- `warnings`: `"weekly_loss_over_1kg"` · `"weekly_gain_over_1kg"` · `"below_bmr"`(이 순서). 반올림 **전** 값으로 판단하고 같으면 경고가 없다(주 1.0 kg, 하루 칼로리 = 기초대사량).
+- `savable`: 반올림한 `kcal`·`proteinG`(= 하루 기준에 저장될 값)가 설정 범위(`SETTINGS_LIMITS`, 1,000~5,000 kcal·30~400 g) 안. 하나라도 밖이면 false. 저장 불가여도 숫자는 온다(사: −190 kcal).
+- `bmr.kcal`은 반올림하지 않은 값이다(가 1,673.75). 화면이 보일 때 반올림한다(라의 "기초대사량(1,674)").
+- `goalReached`: 감량·증량 목표인데 목표 날짜가 오늘이거나 지났거나, 지금 몸무게가 목표에 닿음(감량이면 이하, 증량이면 이상). 이때 **유지로 계산**한다 — 칼로리 변화 없음, 경고 없음, 단백질도 유지 기준(근력 운동이면 1.6). B3-43이 "목표 새로 정하기" 표시로 쓴다.
+- `remeasureBmr`: 넣은 기초대사량이 있고 지금 몸무게가 넣은 날 몸무게와 5 kg **넘게** 다름(65.0은 아님, 65.1은 권함).
+- 반올림은 반 올림(0.5는 위로): 칼로리는 10 kcal 단위, 단백질은 1 g 단위. 경계가 부동소수 오차로 흔들리지 않게 안에서는 모두 정수로 계산한다(몸무게·키는 ×10, 기초대사량은 ×8, 계수는 ×100).
+- 입력 값의 범위·소수 검사는 하지 않는다(저장 함수 B3-41이 한다). 처음 추천은 `goalTargetOf`로 목표를 만든 뒤 넣으면 남은 양·남은 날이 정한 양·기간 × 7과 같다.
+- 예: `recommendDailyStandard({ today: "2026-12-07", birthYear: 1991, currentWeightKg: 75, activity: "sedentary", strengthTraining: true, goal: { kind: "lose", targetWeightKg: 70, targetDate: "2027-03-08" }, bmr: { kind: "formula", sex: "male", heightCm: 175 } })` → `{ ok: true, kcal: 2140, proteinG: 150, bmr: { kcal: 1673.75, source: "calculated" }, warnings: [], savable: true, remeasureBmr: false, goalReached: false }` (계산 예 가).
+
 ## 9. v2·v3 대화 흐름 회귀 목록 (B3-36, be, 2026-12-06)
 
 묶음 나 되묻기(B3-38)·몸 정보 대화(B3-44) **전의 main 동작**을 고정한 목록이다. B3-38·B3-44를 끝낼 때 이 목록이 **하나도 바꾸지 않고** 통과해야 한다(B3-36 2번). 바꿔야 하면 이유를 보고하고 리더십이 받은 뒤에 고친다.
