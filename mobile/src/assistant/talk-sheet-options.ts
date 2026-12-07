@@ -9,3 +9,6 @@ export const TALK_SHEET_OPTIONS = {
   sheetGrabberVisible: true,
   headerShown: false,
 };
+
+/** 대화 모양인 동안의 높이 단계: 크게 하나 (design-v3 45.2 "시트 높이"). 새 대화로 처음 엶 모양에 돌아오면 TALK_SHEET_OPTIONS의 두 단계 */
+export const TALK_CONVERSATION_DETENTS = [1];

@@ -80,6 +80,10 @@ import {
   replyHasLines,
 } from "./talk-conversation";
 import { TalkEndedPanel } from "./talk-ended-panel";
+import {
+  TALK_CONVERSATION_DETENTS,
+  TALK_SHEET_OPTIONS,
+} from "./talk-sheet-options";
 import { TalkTurns } from "./talk-turns";
 import {
   canSend,
@@ -108,6 +112,8 @@ function waitingText(phase: Extract<SessionPhase, { kind: "waiting" }>) {
 export function AssistantSheet() {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
+  /** 글자 배율 1.5 이상: ① 알림 줄은 스크롤 끝, 입력칸 1줄, 새 응답은 AI 응답의 시작으로 (45.4 "큰 글자") */
+  const largeText = fontScale >= fontScaleToken.stackAt;
   const queryClient = useQueryClient();
   const notices = usePlanNotices();
   const { viewed, goToWeek } = useViewedWeek();
@@ -128,6 +134,8 @@ export function AssistantSheet() {
   const scrollPlan = useRef({
     turnsTop: 0,
     turnYs: new Map<number, number>(),
+    /** 턴 안에서 AI 응답이 시작하는 자리 (큰 글자, 45.2) */
+    replyOffsets: new Map<number, number>(),
     viewport: 0,
     contentHeight: 0,
     pendingTurn: null as number | null,
@@ -212,9 +220,19 @@ export function AssistantSheet() {
     hasLines: lastReply !== null && replyHasLines(lastReply),
   });
 
+  // 한 문장 일: 결과가 오면 크게로 올린다 (v2 16.2). 시트를 고르는 단계를 바꾸는 길이 없어
+  // 높이 단계를 한 번 크게 하나로 두었다가 두 단계로 돌린다(돌려도 높이는 크게 그대로다, react-native-screens는 처음 높이만 고른다)
+  const [raising, setRaising] = useState(false);
+  useEffect(() => {
+    if (!raising) return;
+    const frame = requestAnimationFrame(() => setRaising(false));
+    return () => cancelAnimationFrame(frame);
+  }, [raising]);
+
   // 한 문장 일: 결과가 오면 키보드가 내려가고 VoiceOver 포커스가 결과 머리로 간다 (16.3, 16.10)
   useEffect(() => {
     if (phase.kind !== "result" || conversation !== null) return;
+    setRaising(true);
     Keyboard.dismiss();
     if (headerRef.current !== null) {
       AccessibilityInfo.sendAccessibilityEvent(headerRef.current, "focus");
@@ -276,6 +294,7 @@ export function AssistantSheet() {
     setReply("");
     setSent(false);
     scrollPlan.current.turnYs.clear();
+    scrollPlan.current.replyOffsets.clear();
     scrollPlan.current.pendingTurn = null;
     scrollPlan.current.placedTurn = null;
     // 첫 문장 입력칸은 다시 그려진 뒤에 커서를 놓는다
@@ -296,11 +315,13 @@ export function AssistantSheet() {
     if (y === undefined) return;
     plan.placedTurn = plan.pendingTurn;
     plan.pendingTurn = null;
+    // 큰 글자에서는 내 말이 아니라 AI 응답의 시작을 맨 위에 둔다 (45.2, 말 영역이 좁아 내 말만 보였다)
+    const reply = largeText ? (plan.replyOffsets.get(plan.placedTurn) ?? 0) : 0;
     // 내용이 짧아 거기까지 못 가면 끝에서 멈춘다 (v2 1.6)
     const max = Math.max(0, plan.contentHeight - plan.viewport);
     scrollRef.current?.scrollTo({
       // 내용 위 안쪽 여백(머리 아래 16) + 주고받은 말의 자리 + 그 턴의 자리
-      y: Math.min(space.md + plan.turnsTop + y, max),
+      y: Math.min(space.md + plan.turnsTop + y + reply, max),
       animated: true,
     });
   }
@@ -380,6 +401,19 @@ export function AssistantSheet() {
     );
   }
 
+  /** ① 알림의 종류 (큰 글자에서 스크롤 끝 알림 줄이 새로 생겼는지 가른다) */
+  function barNoticeKey(): string | null {
+    if (conversation === null) return null;
+    if (phase.kind === "waiting") return "waiting";
+    if (phase.kind === "failed") return `failed:${phase.text}`;
+    if (phase.kind === "draftBlocked") return "draftBlocked";
+    if (conversation.closed === null && countLine !== null) return "count";
+    return remainingTurnsNotice(conversation) === null ? null : "remaining";
+  }
+
+  const largeNotice = largeText ? barNotice() : null;
+  const largeNoticeKey = largeText ? barNoticeKey() : null;
+
   /** 아래 막대 ② 자리: 입력칸, 끝남 판, 10번째가 할 일 목록이면 알림 줄 (45.4, 45.5, 45.7) */
   function barMain() {
     if (conversation === null) return null;
@@ -409,7 +443,7 @@ export function AssistantSheet() {
         defaultValue=""
         placeholder={CONTINUE_PLACEHOLDER}
         accessibilityLabel={CONTINUE_PLACEHOLDER}
-        maxLines={fontScale >= fontScaleToken.stackAt ? 2 : 5}
+        maxLines={largeText ? 1 : 5}
         onChangeText={setReply}
         onSend={() => void session.send(reply)}
         sendable={canSend(reply) && viewed !== null}
@@ -445,7 +479,7 @@ export function AssistantSheet() {
   const footer =
     conversation !== null ? (
       <TalkBottomBar
-        notice={barNotice()}
+        notice={largeText ? null : barNotice()}
         applyPart={applyPart}
         keyboard={keyboard}
         onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
@@ -473,10 +507,16 @@ export function AssistantSheet() {
   return (
     <>
       {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12). 시트 바탕 surface (33.2-1) */}
+      {/* 대화 모양인 동안 높이 단계는 크게 하나: 되묻기가 오면 시트가 크게로 올라가고 중간으로 내릴 수 없다.
+          새 대화로 처음 엶 모양이 되면 두 단계로 돌아가고 높이는 그때의 크게 그대로다 (45.2 "시트 높이") */}
       <Stack.Screen
         options={{
           gestureEnabled: !applying,
           contentStyle: { backgroundColor: colors.surface },
+          sheetAllowedDetents:
+            conversation === null && !raising
+              ? TALK_SHEET_OPTIONS.sheetAllowedDetents
+              : TALK_CONVERSATION_DETENTS,
         }}
       />
       <SheetHeader
@@ -595,8 +635,26 @@ export function AssistantSheet() {
                   onTurnLayout={(index, y) => {
                     scrollPlan.current.turnYs.set(index, y);
                   }}
+                  onReplyOffset={(index, offset) => {
+                    scrollPlan.current.replyOffsets.set(index, offset);
+                  }}
                 />
               </View>
+              {/* 큰 글자: ① 알림 줄은 아래 막대가 아니라 스크롤 영역 맨 끝 (45.4 "큰 글자").
+                  새로 생기면 보이게 끝까지 스크롤한다. 새 응답과 함께 온 것이면 응답 시작으로 맞추는 쪽이 이긴다 (45.2) */}
+              {largeText && largeNotice !== null && (
+                <View
+                  key={largeNoticeKey}
+                  style={styles.endNotice}
+                  onLayout={() => {
+                    // 남은 횟수 알림은 새 응답과 함께만 생긴다: 응답 시작에 맞춘 자리를 그대로 둔다
+                    if (largeNoticeKey === "remaining") return;
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                  }}
+                >
+                  {largeNotice}
+                </View>
+              )}
             </>
           )}
         </View>
@@ -622,6 +680,8 @@ const styles = StyleSheet.create({
   count: { ...font.footnote, marginTop: space.xs },
   countText: { ...font.footnote },
   notice: { marginTop: space.xs },
+  // 큰 글자의 ① 알림 줄: 마지막 응답·결과 영역 아래 16 (45.4 "큰 글자")
+  endNotice: { marginTop: space.md },
   help: { ...font.footnote, marginTop: space.xs },
   result: { marginTop: space.lg },
 });

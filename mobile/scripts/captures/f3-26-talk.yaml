@@ -26,13 +26,19 @@ name: 캡처 F3-26 대화
     visible:
       id: "assistant-sheet"
     timeout: 10000
-# AX5에서는 중간 단계에서 입력칸이 화면 아래로 나가 누르면 시트 밖을 누른다. 먼저 크게 올린다
-- swipe:
-    from:
-      id: "assistant-sheet-header"
-    direction: UP
-    duration: 600
-- waitForAnimationToEnd
+# AX5에서는 중간 단계에서 입력칸이 화면 아래로 나가 누르면 시트 밖을 누른다. 그때만 먼저 크게 올린다
+# (보통 글자는 중간에서 시작해 대화가 시작되면 크게 한 단계가 되는지 본다, 45.2)
+- runFlow:
+    when:
+      notVisible:
+        id: "assistant-input"
+    commands:
+      - swipe:
+          from:
+            id: "assistant-sheet-header"
+          direction: UP
+          duration: 600
+      - waitForAnimationToEnd
 - tapOn:
     id: "assistant-input"
 - inputText: "add eat out next week"
@@ -61,14 +67,8 @@ name: 캡처 F3-26 대화
     visible: "이 대화에서는 더 말할 수 없습니다. 이 목록을 적용하거나 새 대화로 다시 말해 주세요."
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: talk-limit-with-lines-medium
-- swipe:
-    from:
-      id: "assistant-sheet-header"
-    direction: UP
-    duration: 600
-- waitForAnimationToEnd
-- takeScreenshot: talk-limit-with-lines-large
+# 대화 모양은 크게 한 단계라 따로 올리지 않는다 (45.2)
+- takeScreenshot: talk-limit-with-lines
 - repeat:
     while:
       notVisible: "내 말, add eat out next week"
@@ -79,3 +79,25 @@ name: 캡처 F3-26 대화
             id: "assistant-sheet"
           direction: DOWN
 - takeScreenshot: talk-ten-turns-top
+# 할 일 목록이 있는 채 키보드를 올리면 ③(취소·적용)이 숨는다 (45.4). 새 대화로 되묻기 → 할 일 목록
+- tapOn: "새 대화로"
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "목 12.10 저녁 → 외식"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertNotVisible: "적용 \\(\\d\\)"
+- takeScreenshot: talk-lines-keyboard
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: talk-lines

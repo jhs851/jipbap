@@ -18,6 +18,8 @@ type TalkTurnsProps = {
   lastAiRef: Ref<HostInstance>;
   /** 턴마다 내 말 말풍선의 위치 (새 응답이 오면 그 턴의 내 말이 보이는 영역 맨 위에 오게, 45.2) */
   onTurnLayout: (index: number, y: number) => void;
+  /** 턴마다 AI 응답이 시작하는 자리(턴 안, 내 말 말풍선 아래 8). 큰 글자에서는 새 응답 때 여기로 스크롤한다 (45.2) */
+  onReplyOffset: (index: number, offset: number) => void;
 };
 
 /**
@@ -31,6 +33,7 @@ export function TalkTurns({
   renderLastResult,
   lastAiRef,
   onTurnLayout,
+  onReplyOffset,
 }: TalkTurnsProps) {
   const colors = useColors();
   return (
@@ -54,7 +57,13 @@ export function TalkTurns({
             }
             style={styles.turn}
           >
-            <TalkBubble side="mine" text={turn.userText} />
+            <View
+              onLayout={(event) =>
+                onReplyOffset(index, event.nativeEvent.layout.height + space.xs)
+              }
+            >
+              <TalkBubble side="mine" text={turn.userText} />
+            </View>
             {reply.kind === "clarification" && (
               <TalkBubble
                 side="ai"
