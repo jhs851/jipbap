@@ -26,19 +26,14 @@ name: 캡처 F3-26 대화
     visible:
       id: "assistant-sheet"
     timeout: 10000
-# AX5에서는 중간 단계에서 입력칸이 화면 아래로 나가 누르면 시트 밖을 누른다. 그때만 먼저 크게 올린다
-# (보통 글자는 중간에서 시작해 대화가 시작되면 크게 한 단계가 되는지 본다, 45.2)
-- runFlow:
-    when:
-      notVisible:
-        id: "assistant-input"
-    commands:
-      - swipe:
-          from:
-            id: "assistant-sheet-header"
-          direction: UP
-          duration: 600
-      - waitForAnimationToEnd
+# AX5에서는 중간 단계에서 입력칸이 화면 아래로 나가 누르면 시트 밖을 누른다. 먼저 크게 올린다
+# (Maestro는 화면 밖 입력칸도 보인다고 봐서 글자 크기로 가를 수 없다. 중간에서 시작해 크게가 되는 모양은 이 단계를 빼고 한 번 확인했다, 45.16)
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
 - tapOn:
     id: "assistant-input"
 - inputText: "add eat out next week"
