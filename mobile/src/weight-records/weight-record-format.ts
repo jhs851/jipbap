@@ -111,25 +111,16 @@ export function currentWeightRowOf(
   };
 }
 
-/** 그날 기록의 짧은 모양 (`73.4 kg · 건강 앱`, 49.3 넣기 설명 줄) */
-export function recordSummaryText(record: WeightRecordView): string {
-  const weight =
-    record.weightKg === null
-      ? NO_WEIGHT_VALUE
-      : `${formatTenths(record.weightKg)} kg`;
-  return `${weight} · ${SOURCE_LABEL[record.source]}`;
-}
-
 /**
- * 넣기에서 고른 날에 이미 기록이 있을 때 묶음 아래 설명 줄 (49.3): **이 날 기록 {73.4 kg · 건강 앱}이 있습니다. …**
- * 건강 앱 줄이면 체지방률이 지워진다는 문장을 더한다. 그날 기록이 없으면 null
+ * 넣기에서 고른 날에 이미 기록이 있을 때 묶음 아래 설명 줄 (49.3): **이 날 건강 앱 기록({73.4 kg · 체지방률 18.2%})이 있습니다. …**
+ * 체지방률이 있으면 지워진다는 문장을 더한다. 그날 기록이 없으면 null
  */
 export function existingDayNoteOf(
   record: WeightRecordView | undefined,
 ): string | null {
   if (record === undefined) return null;
-  const sentence = existingDayText(recordSummaryText(record));
-  return record.source === "health"
+  const sentence = existingDayText(record.source, recordValueText(record));
+  return record.bodyFatPct !== null
     ? `${sentence} ${BODY_FAT_CLEARED}`
     : sentence;
 }

@@ -1,12 +1,18 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { type RefObject, useCallback, useRef } from "react";
+import {
+  type HostInstance,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
+import { useRevealNoticeOn } from "../ui/use-reveal-notice-on";
 import { WeightRecordGroup } from "../weight-records/weight-record-group";
 import {
   RECORDS_HEADER,
@@ -41,13 +47,42 @@ import { startRecalc } from "./start-recalc";
  * - 추천 저장 뒤 완료 알림 줄과 몸무게 넣기·고치기·지우기 뒤 완료 알림 줄은 이 화면을 떠나면 지운다.
  *   몸무게 쪽 알림 줄은 지금 몸무게 묶음 아래 (49.3은 "그 화면의 완료 알림 줄"까지만 정함: 값이 바뀌는 곳이자 넣기 단추가 있는 곳)
  */
-export function BodyProfileSections() {
+type BodyProfileSectionsProps = {
+  /** 몸 정보 화면의 스크롤 (완료 알림 줄과 함께 돌아올 때 알림이 보이게, 48.2) */
+  scrollRef: RefObject<ScrollViewInstance | null>;
+  /** 머리 막대 아래 끝 (창 기준 y) */
+  visibleTop: number;
+};
+
+export function BodyProfileSections({
+  scrollRef,
+  visibleTop,
+}: BodyProfileSectionsProps) {
   const read = useBodyProfile();
   const settings = useSettings();
   const today = useServerToday();
   const records = useWeightRecords();
   const notice = useBodyStandardNotice();
   const weightNotice = useWeightRecordNotice();
+  const standardNoticeRef = useRef<HostInstance>(null);
+  const weightHeaderRef = useRef<HostInstance>(null);
+  const weightNoticeRef = useRef<HostInstance>(null);
+  // 완료 알림 줄과 함께 돌아올 때 (48.2): 하루 기준 알림은 맨 위로, 몸무게 알림은 지금 몸무게 머리말을 위 끝으로.
+  // 그래도 알림이 막대에 가리면 알림 아래 끝을 막대 위 16에
+  useRevealNoticeOn({
+    notice,
+    scrollRef,
+    noticeRef: standardNoticeRef,
+    headingRef: null,
+    visibleTop,
+  });
+  useRevealNoticeOn({
+    notice: weightNotice,
+    scrollRef,
+    noticeRef: weightNoticeRef,
+    headingRef: weightHeaderRef,
+    visibleTop,
+  });
   const firstFocus = useRef(true);
   const queries = useRef({ read, settings, records });
   queries.current = { read, settings, records };
@@ -114,6 +149,7 @@ export function BodyProfileSections() {
         standard={standard}
         hasProfile={profile !== null}
         notice={notice}
+        noticeRef={standardNoticeRef}
         onRecalc={() => startRecalc(data, today)}
       />
       <BodyProfileGroup
@@ -129,9 +165,17 @@ export function BodyProfileSections() {
         today={today}
         onEdit={() => router.push(bodyInputHref("settings"))}
       />
-      <CurrentWeightGroup read={data} today={today} />
+      <CurrentWeightGroup
+        read={data}
+        today={today}
+        headerRef={weightHeaderRef}
+      />
       {weightNotice !== null && (
-        <View style={styles.weightNotice} testID="body-weight-notice">
+        <View
+          ref={weightNoticeRef}
+          style={styles.weightNotice}
+          testID="body-weight-notice"
+        >
           <NoticeLine kind="done" text={weightNotice} />
         </View>
       )}

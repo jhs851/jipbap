@@ -286,7 +286,7 @@ describe("F3-30 몸무게 기록과 다시 계산 (design-v3 49장)", () => {
     );
     expect(
       await screen.findByText(
-        "이 날 기록 72.4 kg · 직접이 있습니다. 저장하면 넣은 값으로 바뀝니다.",
+        "이 날 직접 넣은 기록(72.4 kg)이 있습니다. 저장하면 넣은 값으로 바뀝니다.",
       ),
     ).toBeOnTheScreen();
     await fireEvent.changeText(

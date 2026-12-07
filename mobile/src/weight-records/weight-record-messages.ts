@@ -49,9 +49,16 @@ export function bodyFatClearedText(percent: string): string {
   return `이 날의 체지방률 ${percent}%는 지워집니다.`;
 }
 
-/** 49.3 넣기에서 고른 날에 이미 기록이 있을 때 (`73.4 kg · 건강 앱`) */
-export function existingDayText(record: string): string {
-  return `이 날 기록 ${record}이 있습니다. 저장하면 넣은 값으로 바뀝니다.`;
+/**
+ * 49.3 넣기에서 고른 날에 이미 기록이 있을 때. 출처는 앞에 말로, 값은 괄호로 (49.12: `직접이`로 읽히던 문구를 고침).
+ * value는 49.2 줄의 가운데 값 (`73.4 kg · 체지방률 18.2%`)
+ */
+export function existingDayText(
+  source: "manual" | "health",
+  value: string,
+): string {
+  const owner = source === "manual" ? "직접 넣은 기록" : "건강 앱 기록";
+  return `이 날 ${owner}(${value})이 있습니다. 저장하면 넣은 값으로 바뀝니다.`;
 }
 
 /** 49.3 저장 성공 뒤 돌아간 화면의 완료 알림 줄 */

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
+  type HostInstance,
   Keyboard,
   type ScrollViewInstance,
   StyleSheet,
@@ -46,7 +47,7 @@ import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { TextButton } from "../ui/text-button";
-import { useScrollToTopOn } from "../ui/use-scroll-to-top-on";
+import { useRevealNoticeOn } from "../ui/use-reveal-notice-on";
 import { useAuth } from "./auth-context";
 import {
   ONBOARDING_BODY,
@@ -82,8 +83,16 @@ export function OnboardingScreen() {
   const kcalRef = useRef<TextInputInstance>(null);
   // 추천 기준 화면에서 돌아왔을 때 하루 기준 묶음 아래 완료 알림 줄 (48.4). 다음 입력에 지운다
   const standardNotice = useBodyStandardNotice();
-  // 알림 줄이 생기면 맨 위로 (48.2, 하루 영양 기준 묶음이 보이게). 막대가 없는 화면이라 맨 위는 −위 안전 영역
-  useScrollToTopOn(standardNotice, scrollRef, -insets.top);
+  const nutritionHeaderRef = useRef<HostInstance>(null);
+  const standardNoticeRef = useRef<HostInstance>(null);
+  // 알림 줄이 생기면 하루 영양 기준 머리말을 위 끝으로, 그래도 알림이 가리면 알림이 보이게 (48.2). 막대가 없는 화면이라 위 끝은 위 안전 영역
+  useRevealNoticeOn({
+    notice: standardNotice,
+    scrollRef,
+    noticeRef: standardNoticeRef,
+    headingRef: nutritionHeaderRef,
+    visibleTop: insets.top,
+  });
 
   // 추천 기준 화면에서 돌아옴 (48.1·48.4): 저장했으면 칼로리·단백질 칸이 새 값(입력 중이었어도 덮음),
   // **기준 직접 넣기**면 칼로리 칸에 커서
@@ -274,9 +283,10 @@ export function OnboardingScreen() {
               bodyEntranceShown ? ONBOARDING_ENTRANCE_NOTE : undefined
             }
             kcalRef={kcalRef}
+            headerRef={nutritionHeaderRef}
           />
           {standardNotice !== null && (
-            <View style={styles.standardNotice}>
+            <View ref={standardNoticeRef} style={styles.standardNotice}>
               <NoticeLine kind="done" text={standardNotice} />
             </View>
           )}

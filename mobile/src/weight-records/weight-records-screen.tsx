@@ -1,6 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import {
+  type HostInstance,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useWeightRecords } from "../body-profile/body-profile-requests";
 import { RecommendationBlank } from "../body-profile/recommendation-blank";
 import { REFRESH_FAILED } from "../plan/plan-messages";
@@ -9,6 +15,7 @@ import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useRevealNoticeOn } from "../ui/use-reveal-notice-on";
 import {
   formatMonthHeader,
   formatRecordDay,
@@ -40,6 +47,16 @@ import { WeightRecordsToolbar } from "./weight-records-toolbar";
 export function WeightRecordsScreen() {
   const records = useWeightRecords();
   const notice = useWeightRecordNotice();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const noticeRef = useRef<HostInstance>(null);
+  // 넣기·고치기·지우기에서 알림과 함께 돌아오면 맨 위로 (48.2, 알림 줄이 목록 맨 위). 내린 채 떠났으면 알림이 화면 밖이었다
+  useRevealNoticeOn({
+    notice,
+    scrollRef,
+    noticeRef,
+    headingRef: null,
+    visibleTop: useHeaderHeight(),
+  });
   const firstFocus = useRef(true);
   const query = useRef(records);
   query.current = records;
@@ -54,7 +71,11 @@ export function WeightRecordsScreen() {
 
   if (records.data === undefined) {
     return (
-      <ReadableScroll testID="weight-records-screen">
+      <ReadableScroll
+        testID="weight-records-screen"
+        scrollRef={scrollRef}
+        scrollToOverflowEnabled
+      >
         <WeightRecordsToolbar />
         {records.isError ? (
           <LoadError
@@ -70,7 +91,11 @@ export function WeightRecordsScreen() {
 
   const groups = groupByMonth(records.data);
   return (
-    <ReadableScroll testID="weight-records-screen">
+    <ReadableScroll
+      testID="weight-records-screen"
+      scrollRef={scrollRef}
+      scrollToOverflowEnabled
+    >
       <WeightRecordsToolbar />
       {records.isRefetchError && (
         <View style={styles.notice}>
@@ -78,7 +103,11 @@ export function WeightRecordsScreen() {
         </View>
       )}
       {notice !== null && (
-        <View style={styles.notice} testID="weight-records-notice">
+        <View
+          ref={noticeRef}
+          style={styles.notice}
+          testID="weight-records-notice"
+        >
           <NoticeLine kind="done" text={notice} />
         </View>
       )}

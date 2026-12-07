@@ -1,5 +1,5 @@
-import type { ReactNode, RefObject } from "react";
-import type { TextInputInstance } from "react-native";
+import type { ReactNode, Ref, RefObject } from "react";
+import type { HostInstance, TextInputInstance } from "react-native";
 import {
   type FieldErrorFocusRequest,
   FormFieldError,
@@ -27,6 +27,8 @@ type NutritionGroupProps = {
   footerNote?: string;
   /** 칼로리 칸 (추천 화면의 **기준 직접 넣기** 뒤 커서, design-v3 48.1) */
   kcalRef?: RefObject<TextInputInstance | null>;
+  /** 머리말 (온보딩: 완료 알림 줄과 함께 돌아올 때 위로 올린다, design-v3 48.2) */
+  headerRef?: Ref<HostInstance>;
 };
 
 /** 하루 영양 기준 (docs/design-v2.md 5.1의 2번): 칼로리 kcal, 단백질 g, 셋째 칸 몸 정보 입구(design-v3 48.1). 거절되면 그 칸 아래에 항목 문구 (5.3) */
@@ -39,13 +41,14 @@ export function NutritionGroup({
   entrance,
   footerNote,
   kcalRef,
+  headerRef,
 }: NutritionGroupProps) {
   const footer =
     footerNote === undefined
       ? STANDARD_FOOTER
       : `${STANDARD_FOOTER} ${footerNote}`;
   return (
-    <FormGroup header="하루 영양 기준" footer={footer}>
+    <FormGroup header="하루 영양 기준" footer={footer} headerRef={headerRef}>
       <NumberInputRow
         label="칼로리"
         value={draft.dailyKcal}

@@ -1,5 +1,5 @@
-import { Children, Fragment, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Children, Fragment, type ReactNode, type Ref } from "react";
+import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SkeletonBlock } from "./skeleton-block";
@@ -15,6 +15,8 @@ type FormGroupProps = {
   /** 불러오는 동안: 칸 대신 이 높이의 로딩 뼈대(radius.group). 머리말·꼬리말은 그대로 보인다 (1.11) */
   skeletonHeight?: number;
   testID?: string;
+  /** 머리말 글 (완료 알림 줄과 함께 돌아올 때 이 머리말을 막대 아래로 올린다, design-v3 48.2) */
+  headerRef?: Ref<HostInstance>;
 };
 
 /**
@@ -28,6 +30,7 @@ export function FormGroup({
   children,
   skeletonHeight,
   testID,
+  headerRef,
 }: FormGroupProps) {
   const colors = useColors();
   const rows = Children.toArray(children);
@@ -35,6 +38,7 @@ export function FormGroup({
     <View style={styles.section} testID={testID}>
       {header !== undefined && headerAccessory === undefined && (
         <Text
+          ref={headerRef}
           lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.caption, styles.header, { color: colors.inkMuted }]}

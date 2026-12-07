@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { View } from "react-native";
+import type { Ref } from "react";
+import { type HostInstance, View } from "react-native";
 import type { BodyProfileReadView } from "../../../domain/body-profile.ts";
 import { FormGroup } from "../ui/form-group";
 import { TextButtonRow } from "../ui/text-button-row";
@@ -21,6 +22,8 @@ import { FieldNote } from "./field-note";
 type CurrentWeightGroupProps = {
   read: BodyProfileReadView;
   today: string;
+  /** 머리말 (완료 알림 줄과 함께 돌아올 때 위로 올린다, 48.2) */
+  headerRef?: Ref<HostInstance>;
 };
 
 /**
@@ -28,7 +31,11 @@ type CurrentWeightGroupProps = {
  * 오래된 몸무게면 칸 안 아래에 권함 설명 줄(막지 않음), 기록이 없으면 **기록 없음**과 설명 줄. 마지막 칸은 늘 **오늘 몸무게 넣기**.
  * VoiceOver는 칸과 설명 줄을 이어 읽는다.
  */
-export function CurrentWeightGroup({ read, today }: CurrentWeightGroupProps) {
+export function CurrentWeightGroup({
+  read,
+  today,
+  headerRef,
+}: CurrentWeightGroupProps) {
   const current = currentWeightRowOf(read, today);
   const note =
     current === null
@@ -44,7 +51,7 @@ export function CurrentWeightGroup({ read, today }: CurrentWeightGroupProps) {
     .filter((part) => part !== null)
     .join(", ");
   return (
-    <FormGroup header={CURRENT_WEIGHT_HEADER}>
+    <FormGroup header={CURRENT_WEIGHT_HEADER} headerRef={headerRef}>
       <View accessible accessibilityLabel={reader}>
         {current === null ? (
           <ValueRow

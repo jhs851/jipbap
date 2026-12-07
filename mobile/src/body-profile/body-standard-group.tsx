@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import type { Ref } from "react";
+import { type HostInstance, StyleSheet, View } from "react-native";
 import { size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { NoticeLine } from "../ui/notice-line";
@@ -21,6 +22,8 @@ type BodyStandardGroupProps = {
   notice: string | null;
   /** **하루 기준 다시 계산** (49.4). 몸 정보가 없으면 칸이 없다 */
   onRecalc?: () => void;
+  /** 알림 줄 (완료 알림 줄과 함께 돌아올 때 보이게 스크롤한다, 48.2) */
+  noticeRef?: Ref<HostInstance>;
 };
 
 /**
@@ -32,6 +35,7 @@ export function BodyStandardGroup({
   hasProfile,
   notice,
   onRecalc,
+  noticeRef,
 }: BodyStandardGroupProps) {
   return (
     <>
@@ -60,7 +64,11 @@ export function BodyStandardGroup({
         )}
       </FormGroup>
       {notice !== null && (
-        <View style={styles.notice} testID="body-standard-notice">
+        <View
+          ref={noticeRef}
+          style={styles.notice}
+          testID="body-standard-notice"
+        >
           <NoticeLine kind="done" text={notice} />
         </View>
       )}

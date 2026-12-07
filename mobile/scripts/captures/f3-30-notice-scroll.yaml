@@ -1,0 +1,142 @@
+# F3-30 검토 고칠 것 (design-v3 49.12) 다시 찍기:
+# 1. 넣기 화면의 그날 기록 설명 줄 (49.3): 건강 앱 기록(체지방률 있음) 한 장, 직접 넣은 기록 한 장
+# 2. 완료 알림 줄과 함께 돌아올 때의 스크롤 (48.2): 돌아온 뒤 스크롤을 손대지 않고 찍는다
+#    - 몸 정보 화면 오늘 몸무게 넣기 저장 뒤 (지금 몸무게 머리말을 위로, 알림이 가리면 알림 아래 끝을 막대 위 16에)
+#    - 몸무게 기록 화면을 아래로 내린 채 넣기 저장 뒤 (맨 위로)
+#    - 하루 기준 저장 뒤 (맨 위로, 알림이 가리면 알림 아래 끝을 막대 위 16에)
+# 시작 상태: e2e/app-prepare/f3-30-notice-scroll.ts, 서버 E2E_TODAY=2027-01-04
+appId: com.jhs851.jipbap
+name: 캡처 F3-30 알림 스크롤
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+# 1. 그날 건강 앱 기록이 있는 날 넣기
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "오늘 몸무게 넣기"
+      DIR: "DOWN"
+- tapOn: "오늘 몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-existing-note"
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: "완료"
+- waitForAnimationToEnd
+- assertVisible: "이 날 건강 앱 기록\\(73.4 kg · 체지방률 18.2%\\)이 있습니다. 저장하면 넣은 값으로 바뀝니다. 이 날의 체지방률은 지워집니다."
+- takeScreenshot: add-existing-health
+- runFlow:
+    {
+      file: ../../.maestro/f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "72.4", UNIT: "kg" },
+    }
+- runFlow: ../../.maestro/f3-30-save.yaml
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "1.4\\(월\\) 몸무게 72.4 kg을 기록했습니다."
+- takeScreenshot: profile-weight-saved
+# 1. 그날 직접 넣은 기록이 있는 날 넣기 (돌아온 자리에서 지금 몸무게 묶음이 보인다. 머리 막대 밑으로 스크롤하지 않고 바로 누른다)
+- tapOn:
+    id: "body-add-today-weight"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-existing-note"
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: "완료"
+- waitForAnimationToEnd
+- assertVisible: "이 날 직접 넣은 기록\\(72.4 kg\\)이 있습니다. 저장하면 넣은 값으로 바뀝니다."
+- takeScreenshot: add-existing-manual
+- tapOn: "몸 정보"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+# 2. 몸무게 기록 화면을 아래로 내린 채 넣기 저장
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "모두 보기 \\(7\\)"
+      DIR: "DOWN"
+- tapOn: "모두 보기 \\(7\\)"
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "같은 날 직접 넣은 값이 있으면 건강 앱 값 대신 직접 값을 씁니다."
+      DIR: "DOWN"
+- takeScreenshot: records-scrolled
+- tapOn: "몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    {
+      file: ../../.maestro/f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "72.0", UNIT: "kg" },
+    }
+- runFlow: ../../.maestro/f3-30-save.yaml
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "1.4\\(월\\) 몸무게 72.0 kg을 기록했습니다."
+- takeScreenshot: records-saved
+- tapOn: "몸 정보"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+# 2. 하루 기준 저장 (오늘 몸무게가 있어 경고창 없이 추천 기준 화면)
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "하루 기준 다시 계산"
+      DIR: "UP"
+- tapOn: "하루 기준 다시 계산"
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "이 기준으로 저장"
+      DIR: "DOWN"
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "하루 기준을 바꿨습니다: .*"
+- takeScreenshot: profile-standard-saved
