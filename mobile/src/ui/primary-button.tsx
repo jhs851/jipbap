@@ -50,6 +50,7 @@ export function PrimaryButton({
       <View style={styles.row}>
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.label,
             { color: inactive ? colors.inkDisabled : colors.onAccent },

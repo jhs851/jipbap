@@ -81,7 +81,10 @@ export function PastLinesCard({
         testID="talk-past-lines"
         style={[styles.card, { backgroundColor: background ?? group }]}
       >
-        <Text style={[styles.label, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.inkMuted }]}
+        >
           {marks === null ? PAST_LINES_LABEL : APPLIED_LINES_LABEL}
         </Text>
         {rows.length > 0 && (
@@ -89,7 +92,10 @@ export function PastLinesCard({
             {rows.map((row, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 서버가 준 순서 그대로이고 바뀌지 않는다
               <View key={index} style={styles.lineBlock}>
-                <Text style={[styles.line, { color: colors.ink }]}>
+                <Text
+                  lineBreakStrategyIOS="hangul-word"
+                  style={[styles.line, { color: colors.ink }]}
+                >
                   {row.title}
                 </Text>
                 {row.applied === true && (
@@ -99,13 +105,19 @@ export function PastLinesCard({
                       textStyle="footnote"
                       color={colors.ok}
                     />
-                    <Text style={[styles.markText, { color: colors.ok }]}>
+                    <Text
+                      lineBreakStrategyIOS="hangul-word"
+                      style={[styles.markText, { color: colors.ok }]}
+                    >
                       {APPLIED}
                     </Text>
                   </View>
                 )}
                 {row.applied === false && (
-                  <Text style={[styles.markText, { color: colors.inkMuted }]}>
+                  <Text
+                    lineBreakStrategyIOS="hangul-word"
+                    style={[styles.markText, { color: colors.inkMuted }]}
+                  >
                     {LINE_NOT_APPLIED}
                   </Text>
                 )}
@@ -124,6 +136,7 @@ export function PastLinesCard({
                   color={colors.warn}
                 />
                 <Text
+                  lineBreakStrategyIOS="hangul-word"
                   style={[
                     styles.line,
                     styles.reasonText,

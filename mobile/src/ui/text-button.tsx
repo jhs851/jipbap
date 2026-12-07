@@ -60,14 +60,24 @@ export function TextButton({
       style={verticalHitSlop === undefined ? styles.button : styles.inline}
     >
       {widthOf === undefined ? (
-        <Text style={textStyles}>{label}</Text>
+        <Text lineBreakStrategyIOS="hangul-word" style={textStyles}>
+          {label}
+        </Text>
       ) : (
         <View>
-          <Text style={[textStyles, styles.reserved]} aria-hidden>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[textStyles, styles.reserved]}
+            aria-hidden
+          >
             {widthOf}
           </Text>
           <View style={styles.centered}>
-            <Text style={textStyles} numberOfLines={1}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={textStyles}
+              numberOfLines={1}
+            >
               {label}
             </Text>
           </View>

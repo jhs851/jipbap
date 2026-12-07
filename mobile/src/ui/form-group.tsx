@@ -35,6 +35,7 @@ export function FormGroup({
     <View style={styles.section} testID={testID}>
       {header !== undefined && headerAccessory === undefined && (
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.caption, styles.header, { color: colors.inkMuted }]}
         >
@@ -44,6 +45,7 @@ export function FormGroup({
       {header !== undefined && headerAccessory !== undefined && (
         <View style={[styles.headerRow, styles.header]}>
           <Text
+            lineBreakStrategyIOS="hangul-word"
             accessibilityRole="header"
             style={[styles.headerText, { color: colors.inkMuted }]}
           >
@@ -77,6 +79,7 @@ export function FormGroup({
       )}
       {footer !== undefined && (
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[styles.caption, styles.footer, { color: colors.inkMuted }]}
         >
           {footer}

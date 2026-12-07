@@ -69,6 +69,8 @@ export const fontScale = {
   dayRowMax: 1.3,
   /** 레시피 그림이 글자를 따라 커지는 한도 (design-v3 39.4) */
   recipeIconMax: 1.5,
+  /** 대화 막대 글자·sparkles가 커지는 한도: 가장 큰 일반 크기 xxxLarge (v2 1.5·16.1, 2026-12-07 심바 결정) */
+  talkBarMax: 1.35,
 } as const;
 
 /** 간격 (1.6). 4의 배수만 쓴다. 예외는 xxxs 2 하나(요일 칸 안의 줄 사이에만). */

@@ -88,7 +88,10 @@ export function ConversationScreen() {
           />
         ) : (
           <>
-            <Text style={[styles.head, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.head, { color: colors.inkMuted }]}
+            >
               {`${formatHistoryMoment(view.startedAt, now)} 시작 · ${STATE_SENTENCES[view.state]}`}
             </Text>
             <View style={styles.turns}>
@@ -100,7 +103,10 @@ export function ConversationScreen() {
                 />
               ))}
             </View>
-            <Text style={[styles.readOnly, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.readOnly, { color: colors.inkMuted }]}
+            >
               {ai === "disabled" ? READ_ONLY : READ_ONLY_WITH_TALK}
             </Text>
             <View style={[styles.group, { backgroundColor: colors.surface }]}>

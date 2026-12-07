@@ -45,6 +45,7 @@ export function SheetHeader({
       >
         {trailing !== undefined && <View style={styles.side} />}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[
             styles.title,

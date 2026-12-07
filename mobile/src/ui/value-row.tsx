@@ -41,10 +41,16 @@ export function ValueRow({
       testID={testID}
       style={[styles.row, stacked && styles.stacked]}
     >
-      <Text style={[styles.text, { color: colors.ink }]}>{label}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.ink }]}
+      >
+        {label}
+      </Text>
       <View style={[styles.valueLine, !stacked && styles.value]}>
         {valuePill !== undefined && <OutlinePill label={valuePill} />}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.text,
             !stacked && styles.value,

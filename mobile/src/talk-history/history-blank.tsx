@@ -14,12 +14,18 @@ export function HistoryBlank({ title, body, testID }: HistoryBlankProps) {
   return (
     <View style={styles.container} testID={testID}>
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         {title}
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>{body}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
+        {body}
+      </Text>
     </View>
   );
 }

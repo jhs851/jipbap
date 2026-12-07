@@ -14,6 +14,8 @@ name: 캡처 F3-27 대화 기록
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 20000
+# 대화 막대 (16.1: 글자·sparkles 배율 약 1.35까지)
+- takeScreenshot: talk-bar
 - tapOn: "다음 주"
 - extendedWaitUntil:
     visible: "다음 주, 초안.*"
@@ -137,6 +139,8 @@ name: 캡처 F3-27 대화 기록
     element: "동의 거두기"
     direction: DOWN
     timeout: 120000
+# 설정 AI 묶음 켜짐 (46.1: 대화 기록 칸의 화살표가 배율을 따라 커지고 오른쪽 가운데)
+- takeScreenshot: settings-ai-enabled
 - tapOn: "동의 거두기"
 - extendedWaitUntil:
     visible: "AI 사용 동의를 거둘까요?"

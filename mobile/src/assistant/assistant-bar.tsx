@@ -15,7 +15,7 @@ import {
 import { showAiAlert } from "../ai/show-ai-alert";
 import { useAiState } from "../ai/use-ai-state";
 import { reportBottomAccessoryTop } from "../navigation/bottom-accessory-inset";
-import { font, fontWeight, size, space } from "../theme/tokens";
+import { font, fontScale, fontWeight, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -39,6 +39,7 @@ type AssistantBarProps = {
  * - 보통: `sparkles` + **말로 시키기** + 탭마다의 예시(한 줄, 넘치면 끝을 자름). 켜짐이면 그 탭 위에 대화 시트,
  *   동의 전이면 동의 시트(design-v3 33장), 앱의 동의 문구가 옛것이면 "앱을 업데이트해 주세요" 경고창.
  * - 꺼짐: `sparkles`(inkMuted) + **말로 시키기 · 꺼짐**. 누르면 경고창 (14.3). 문장을 보낼 수 없다.
+ * - 글자와 sparkles는 배율 약 1.35까지만 커진다 (16.1, 막대 높이는 시스템이 정해 AX5에서 글자가 잘렸다)
  */
 export function AssistantBar({
   compact,
@@ -101,10 +102,12 @@ export function AssistantBar({
           <SfSymbol
             name="sparkles"
             textStyle="subheadline"
+            maxFontScale={fontScale.talkBarMax}
             color={colors.inkMuted}
           />
           <Text
             numberOfLines={1}
+            maxFontSizeMultiplier={fontScale.talkBarMax}
             style={[styles.text, { color: colors.inkMuted }]}
           >
             {DISABLED_BAR_LABEL}
@@ -115,10 +118,12 @@ export function AssistantBar({
           <SfSymbol
             name="sparkles"
             textStyle="subheadline"
+            maxFontScale={fontScale.talkBarMax}
             color={colors.accent}
           />
           <Text
             numberOfLines={1}
+            maxFontSizeMultiplier={fontScale.talkBarMax}
             style={[styles.text, styles.title, { color: colors.ink }]}
           >
             {SHEET_TITLE}
@@ -126,6 +131,7 @@ export function AssistantBar({
           {!compact && (
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={fontScale.talkBarMax}
               style={[styles.text, styles.example, { color: colors.inkMuted }]}
             >
               {EXAMPLES[tab]}

@@ -20,7 +20,7 @@ type HistoryRowProps = {
 
 /**
  * 대화 칸 (design-v3 46.2): 안쪽 위아래 12·좌우 16. 줄 1 처음 말(body ink, 줄 바꿈) → 4 → 줄 2 `{때} · {적용}`(footnote inkMuted),
- * 오른쪽 chevron.right 13. 칸 하나를 VoiceOver 한 요소로 읽는다.
+ * 오른쪽 chevron.right 13 × 글자 배율(46.2 고침, 배율을 따라 커진다). 칸 하나를 VoiceOver 한 요소로 읽는다.
  */
 export function HistoryRow({ item, now, disabled, onOpen }: HistoryRowProps) {
   const colors = useColors();
@@ -42,14 +42,22 @@ export function HistoryRow({ item, now, disabled, onOpen }: HistoryRowProps) {
       ]}
     >
       <View style={styles.texts}>
-        <Text style={[styles.first, { color: colors.ink }]}>{first}</Text>
-        <Text style={[styles.meta, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.first, { color: colors.ink }]}
+        >
+          {first}
+        </Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.meta, { color: colors.inkMuted }]}
+        >
           {`${when} · ${applied}`}
         </Text>
       </View>
       <SfSymbol
         name="chevron.right"
-        size={size.iconSmall}
+        textStyle="footnote"
         color={colors.inkMuted}
       />
     </Pressable>

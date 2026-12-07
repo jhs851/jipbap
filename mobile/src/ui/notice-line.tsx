@@ -59,7 +59,12 @@ export function NoticeLine({
         ) : (
           <SfSymbol name={icon} textStyle="footnote" color={colors[color]} />
         )}
-        <Text style={[styles.text, { color: colors[color] }]}>{text}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.text, { color: colors[color] }]}
+        >
+          {text}
+        </Text>
       </View>
       {action !== undefined && (
         <TextButton

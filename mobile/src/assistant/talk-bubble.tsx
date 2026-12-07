@@ -54,6 +54,7 @@ export function TalkBubble({ side, text, ref, aiBackground }: TalkBubbleProps) {
         ]}
       >
         <Text
+          lineBreakStrategyIOS="hangul-word"
           selectable
           style={[styles.text, { color: mine ? colors.onAccent : colors.ink }]}
         >

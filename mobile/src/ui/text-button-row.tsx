@@ -43,6 +43,7 @@ export function TextButtonRow({
       ]}
     >
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[
           styles.label,
           { color: inactive ? colors.inkDisabled : colors[tone] },

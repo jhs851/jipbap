@@ -55,6 +55,7 @@ export function SecondaryButton({
           />
         )}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.label,
             { color: disabled ? colors.inkDisabled : colors.accent },

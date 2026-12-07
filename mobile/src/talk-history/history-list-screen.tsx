@@ -57,7 +57,10 @@ export function HistoryListScreen() {
   }
 
   const guide = (
-    <Text style={[styles.guide, { color: colors.inkMuted }]}>
+    <Text
+      lineBreakStrategyIOS="hangul-word"
+      style={[styles.guide, { color: colors.inkMuted }]}
+    >
       {HISTORY_GUIDE}
     </Text>
   );
