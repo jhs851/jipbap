@@ -1397,7 +1397,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
 - 참고 (338행): "오늘 저녁 메뉴 내일로 미뤄 줘"는 v2에서 `out_of_scope`였으므로 (가)가 아니라 (나) "되묻기가 맞는 문장"이다. 이 문장의 되묻기는 2번의 회귀가 아니다(`docs/api-v3.md` 8.11, be 07e4fce).
 
 #### F3-26 대화 화면 (앱, fe-나2)
-- 상태: **구현 끝, 45.16 고칠 것 남음 (2026-12-07, fe 8a22778 + da0e040·ebe0261).** designer가 캡처를 보고 45장을 확정했고(9f45112), 고칠 것은 `docs/design-v3/15-conversation.md` 45.16 "fe (F3-26 고칠 것)"에 있다. B3-36 회귀 jest 단언 한 줄(features에 conversation)을 바꾼 것은 의도된 변화로 받았고(da0e040, `docs/api-v3.md` 9.2), captures/ga-review의 낡은 문구 단언은 f60dbc5부터 어긋나 있던 것을 고쳤다(ebe0261) (354행).
+- 상태: **끝 (2026-12-07, fe 8a22778 + da0e040·ebe0261, 45.16·45.17 고칠 것 72f78ef).** designer가 캡처를 보고 45장을 확정했고(9f45112), 큰 글자(AX5)는 a5386bd에서 확정했다. 기본 글자는 keyboardDidHide 보정 뒤 SE 밝은 화면에서 talk-clarification(키보드가 올라온 모양, 막대가 키보드 바로 위)과 talk-lines(할 일 목록, 키보드가 내려간 모양, 막대가 시트 아래)를 다시 찍어 45.17 "남은 것" 1번을 맞췄다. iPhone Duo는 미확인으로 남는다. B3-36 회귀 jest 단언 한 줄(features에 conversation)을 바꾼 것은 의도된 변화로 받았고(da0e040, `docs/api-v3.md` 9.2), captures/ga-review의 낡은 문구 단언은 f60dbc5부터 어긋나 있던 것을 고쳤다(ebe0261) (354행).
 - 담당: fe
 - 선행: D3-14, B3-38
 - 인수 조건
