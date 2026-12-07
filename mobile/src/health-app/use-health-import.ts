@@ -11,11 +11,16 @@ import type { NoticeKind } from "../ui/notice-line";
 import {
   importedNotice,
   limitedNotice,
-  NO_NEW_RECORD,
+  noNewRecordNotice,
   READ_FAILED,
   SEND_FAILED,
 } from "./health-app-messages";
-import { markHealthLinked, runHealthSync } from "./health-app-store";
+import {
+  markHealthLimitedNoticeShown,
+  markHealthLinked,
+  quietSyncAllowed,
+  runHealthSync,
+} from "./health-app-store";
 import { askReadPermission } from "./health-kit";
 import type { HealthSyncResult } from "./health-sync";
 import { refreshBodyRecords } from "./refresh-body-records";
@@ -46,14 +51,20 @@ export function useHealthImport() {
   function show(result: HealthSyncResult, start: Start | "settings") {
     if (result.kind === "done") {
       if (result.saved > 0) refreshBodyRecords(queryClient);
+      // 설정에서 돌아와 다시 읽었을 때는 새 줄이 올 때만 알린다 (51.4 아이폰 설정 열기)
+      if (start === "settings" && result.saved === 0) return;
       const next: HealthNotice[] = [];
       if (result.saved > 0) {
         next.push({
           kind: "done",
           text: importedNotice(result.saved, result.skipped),
         });
-      } else if (start === "again" || (start === "link" && result.rows > 0)) {
-        next.push({ kind: "done", text: NO_NEW_RECORD });
+      } else if (
+        result.limitedFrom === null &&
+        (start === "again" || (start === "link" && result.rows > 0))
+      ) {
+        // 새 줄 0에 일부 기간 줄이 나오면 그 줄 하나만 (51.13 fe 1)
+        next.push({ kind: "done", text: noNewRecordNotice(result.skipped) });
       }
       if (result.limitedFrom !== null) {
         const today = todayInKorea(new Date());
@@ -61,9 +72,8 @@ export function useHealthImport() {
           kind: "notice",
           text: limitedNotice(formatBodyDate(result.limitedFrom, today)),
         });
+        markHealthLimitedNoticeShown();
       }
-      // 설정에서 돌아와 다시 읽었을 때는 새 줄이 올 때만 알린다 (51.4 아이폰 설정 열기)
-      if (start === "settings" && result.saved === 0) return;
       setNotices(next);
       if (result.saved > 0) haptic.success();
       return;
@@ -135,18 +145,27 @@ export function useHealthImport() {
     const subscription = AppState.addEventListener("change", (state) => {
       const reappeared = state === "active" && previous !== "active";
       previous = state;
-      // 앱을 다시 열면 지난 실패 알림 줄은 지운다: 못 보낸 기록은 이때 다시 보내므로 "보내지 못했습니다"가 남으면 틀린 말이 된다
-      if (reappeared) {
+      if (!reappeared) return;
+      // 지난 실패 알림 줄 (51.4 "실패 알림 줄과 다시 나타남", 51.13 fe 3): 이때 저절로 읽기를 하면 그 결과가 날 때까지 두고,
+      // 성공하면 지우고 실패하면 남긴다 (오프라인이 이어지면 "가져온 기록 없음" 설명만 남지 않게). 저절로 읽지 않으면 바로 지운다
+      const dropFailures = () =>
         setNotices((current) =>
           current.filter((notice) => notice.kind !== "failure"),
         );
-      }
-      if (reappeared && settingsOpened.current) {
-        settingsOpened.current = false;
-        void runHealthSync({ showProgress: false }).then((result) =>
-          show(result, "settings"),
-        );
-      }
+      const quiet = quietSyncAllowed(
+        latest.current.consent?.storage.status === "agreed",
+      );
+      if (!quiet) dropFailures();
+      const fromSettings = settingsOpened.current;
+      settingsOpened.current = false;
+      if (!quiet && !fromSettings) return;
+      // 저절로 읽기(HealthForegroundSync)와 같은 때 부르므로 도는 읽기에 붙는다 (runHealthSync는 한 번에 하나)
+      void runHealthSync({ showProgress: false }).then((result) => {
+        if (result.kind === "done" || result.kind === "not_asked") {
+          dropFailures();
+        }
+        if (fromSettings) show(result, "settings");
+      });
     });
     return () => subscription.remove();
   }, []);

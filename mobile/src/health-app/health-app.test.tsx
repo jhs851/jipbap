@@ -88,6 +88,17 @@ async function reappear() {
   });
 }
 
+const LIMITED_TEXT =
+  "건강 앱이 허용한 최근 기간(11.7(토) 이후)의 기록만 가져왔습니다. 그보다 앞의 몸무게는 직접 기록할 수 있습니다.";
+const SEND_FAILED_TEXT =
+  "건강 앱 기록을 보내지 못했습니다. 다음에 앱을 열 때 다시 보냅니다.";
+const READ_FAILED_TEXT =
+  "건강 앱을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+
+function stored(): Record<string, unknown> {
+  return JSON.parse(files.get("health-app.json") ?? "{}");
+}
+
 const APP_DIR = "./src/app";
 const TODAY = "2026-12-08";
 
@@ -142,6 +153,7 @@ function installEndpoints() {
         };
         posted.push(rows);
         let saved = 0;
+        let unchanged = 0;
         let skipped = 0;
         for (const row of rows) {
           if (row.weightKg !== null && row.weightKg < 30) {
@@ -149,7 +161,10 @@ function installEndpoints() {
             continue;
           }
           const kept = records.find((record) => record.date === row.date);
-          if (kept?.weightKg === row.weightKg) continue;
+          if (kept?.weightKg === row.weightKg) {
+            unchanged += 1;
+            continue;
+          }
           saved += 1;
           records = [
             ...records.filter((record) => record.date !== row.date),
@@ -162,7 +177,7 @@ function installEndpoints() {
             },
           ];
         }
-        return json(200, { ok: true, saved, unchanged: 0, skipped });
+        return json(200, { ok: true, saved, unchanged, skipped });
       }
       if (path === "/api/body-profile" && method === "GET") {
         return json(200, { ok: true, view: readView() });
@@ -494,6 +509,117 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     expect(JSON.parse(files.get("health-app.json") ?? "{}")).toMatchObject({
       limitedNoticeShown: true,
     });
+  });
+
+  it("51.13 fe 1: 일부 기간 알림은 띄운 때만 적는다. 설정에서 돌아와 새 줄이 없으면 적지 않고, 다음 지금 가져오기에서 그 줄 하나만 보인다", async () => {
+    health.allow = false;
+    health.samples = {
+      [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
+    };
+    health.earliest = { [MASS]: at("2026-11-07T00:00:00") };
+    jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    await openBodyProfile();
+    await link();
+    await screen.findByTestId("health-group-empty");
+    // 처음 연결은 읽은 줄이 0이라 완료 문구가 없지만, 일부 기간 줄은 이때 보인다
+    expect(screen.getByText(LIMITED_TEXT)).toBeOnTheScreen();
+    expect(stored()).toMatchObject({ limitedNoticeShown: true });
+  });
+
+  it("51.13 fe 1: 설정에서 돌아와 새 줄이 없으면 일부 기간 알림을 적지 않는다", async () => {
+    health.allow = false;
+    jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    await openBodyProfile();
+    await link();
+    await screen.findByTestId("health-group-empty");
+    // 이 기기는 처음엔 일부 기간이 아니었다가, 설정에서 최근 기간만 허용으로 바꾸고 돌아옴 (새 줄 없음)
+    health.earliest = { [MASS]: at("2026-11-07T00:00:00") };
+    await fireEvent.press(
+      screen.getByRole("button", { name: "아이폰 설정 열기" }),
+    );
+    await reappear();
+    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
+    expect(stored()).toMatchObject({ limitedNoticeShown: false });
+
+    // 허용을 켜고 값이 들어와 가져옴이 된 뒤 지금 가져오기
+    health.allowed = true;
+    health.samples = {
+      [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
+    };
+    await reappear();
+    await screen.findByTestId("health-group-imported");
+    await fireEvent.press(screen.getByRole("button", { name: "지금 가져오기" }));
+    // 새 줄 0이면 "새 기록이 없습니다." 대신 일부 기간 줄 하나만
+    expect(await screen.findByText(LIMITED_TEXT)).toBeOnTheScreen();
+    expect(screen.queryByText("새 기록이 없습니다.")).toBeNull();
+    expect(stored()).toMatchObject({ limitedNoticeShown: true });
+  });
+
+  it("51.13 fe 2: 서버에 이미 있는 줄(unchanged)만 와도 처음이면 가져옴, 새 기록이 없습니다", async () => {
+    // 로그아웃 뒤 다시 로그인한 기기: 기록은 서버에 다 있다
+    records = [
+      {
+        date: "2026-12-07",
+        weightKg: 70,
+        skeletalMuscleKg: null,
+        bodyFatPct: null,
+        source: "health",
+      },
+    ];
+    health.samples = {
+      [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
+    };
+    await openBodyProfile();
+    await link();
+    expect(
+      await screen.findByTestId("health-group-imported"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("새 기록이 없습니다.")).toBeOnTheScreen();
+  });
+
+  it("51.13 fe 2: 새 줄 0이고 모두 범위 밖이면 새 기록이 없습니다 뒤에 건너뜀 문장", async () => {
+    health.samples = {
+      [MASS]: [{ quantity: 25, startDate: at("2026-12-07T07:00:00") }],
+    };
+    await openBodyProfile();
+    await link();
+    expect(
+      await screen.findByText(
+        "새 기록이 없습니다. 범위를 벗어난 1일치는 건너뛰었습니다.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("51.13 fe 3: 다시 나타날 때 실패 줄은 저절로 읽기가 실패하면 남고, 성공하면 지워진다", async () => {
+    health.samples = {
+      [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
+    };
+    postReply = "network";
+    await openBodyProfile();
+    await link();
+    expect(await screen.findByText(SEND_FAILED_TEXT)).toBeOnTheScreen();
+    // 여전히 오프라인
+    await reappear();
+    expect(screen.getByText(SEND_FAILED_TEXT)).toBeOnTheScreen();
+    // 다시 연결됨
+    postReply = "ok";
+    await reappear();
+    await screen.findByTestId("health-group-imported");
+    expect(screen.queryByText(SEND_FAILED_TEXT)).toBeNull();
+  });
+
+  it("51.13 fe 3: 저절로 읽지 않는 때(권한 단계에서 실패해 연결 전)는 다시 나타나면 실패 줄을 바로 지운다", async () => {
+    const kit = jest.requireMock<{ requestAuthorization: () => Promise<boolean> }>(
+      "@kingstinct/react-native-healthkit",
+    );
+    jest
+      .spyOn(kit, "requestAuthorization")
+      .mockRejectedValueOnce(new Error("권한 단계 실패"));
+    await openBodyProfile();
+    await link();
+    expect(await screen.findByText(READ_FAILED_TEXT)).toBeOnTheScreen();
+    await reappear();
+    expect(screen.queryByText(READ_FAILED_TEXT)).toBeNull();
   });
 
   it("6번: 연결 전이거나 백그라운드에서는 읽지 않는다", async () => {

@@ -10,6 +10,7 @@ import {
   readHealthAppState,
   writeHealthAppState,
 } from "./health-app-storage";
+import { healthAvailable } from "./health-kit";
 import { type HealthSyncResult, syncHealth } from "./health-sync";
 
 type Snapshot = { state: HealthAppState; importing: boolean };
@@ -55,10 +56,23 @@ export function markHealthLinked(): void {
   saveState({ ...current().state, linked: true });
 }
 
+/** 일부 기간 알림 줄을 띄웠다 (51.4 일부 기간, 51.13 fe 1: 띄운 때만 적는다) */
+export function markHealthLimitedNoticeShown(): void {
+  saveState({ ...current().state, limitedNoticeShown: true });
+}
+
 /** 기기 값을 모두 지운다: ① 거두기, 로그아웃, 계정 삭제 (51.5) */
 export function clearHealthApp(): void {
   generation += 1;
   saveState(EMPTY_HEALTH_APP_STATE);
+}
+
+/**
+ * 앱이 앞에 올 때 저절로 읽는가 (51.4 끝): 연결했고 ①이 유효하고 건강 앱이 있는 기기.
+ * 저절로 읽기(HealthForegroundSync)와, 다시 나타날 때 실패 줄을 둘지 정하는 쪽(51.13 fe 3)이 같은 조건을 쓴다
+ */
+export function quietSyncAllowed(storageAgreed: boolean): boolean {
+  return storageAgreed && current().state.linked && healthAvailable();
 }
 
 /**

@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { useBodyConsent } from "../body-profile/use-body-consent";
-import { healthAppState, runHealthSync } from "./health-app-store";
-import { healthAvailable } from "./health-kit";
+import { quietSyncAllowed, runHealthSync } from "./health-app-store";
 import { refreshBodyRecords } from "./refresh-body-records";
 
 /**
@@ -21,8 +20,7 @@ export function HealthForegroundSync() {
 
   useEffect(() => {
     function syncQuietly() {
-      if (!latest.current.agreed || !healthAppState().linked) return;
-      if (!healthAvailable()) return;
+      if (!quietSyncAllowed(latest.current.agreed)) return;
       void runHealthSync({ showProgress: false }).then((result) => {
         if (result.kind === "done" && result.saved > 0) {
           refreshBodyRecords(latest.current.queryClient);

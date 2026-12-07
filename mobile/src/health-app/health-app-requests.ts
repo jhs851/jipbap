@@ -6,7 +6,7 @@ import type { HealthRecordRow } from "../../../domain/health-records-input.ts";
 import { requestApi } from "../api/request-api";
 
 export type SendHealthOutcome =
-  | { kind: "sent"; saved: number; skipped: number }
+  | { kind: "sent"; saved: number; unchanged: number; skipped: number }
   | { kind: "consent_required" }
   | { kind: "failed" };
 
@@ -26,6 +26,7 @@ export async function sendHealthRows(
     return {
       kind: "sent",
       saved: result.body.saved,
+      unchanged: result.body.unchanged,
       skipped: result.body.skipped,
     };
   }

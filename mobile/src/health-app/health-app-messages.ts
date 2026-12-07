@@ -31,13 +31,19 @@ export const OPEN_PHONE_SETTINGS_HINT = "집밥의 아이폰 설정을 엽니다
 export const ADD_WEIGHT_MYSELF = "몸무게 직접 기록하기";
 
 /** 결과 알림 줄 (51.4 표) */
-export function importedNotice(saved: number, skipped: number): string {
-  const first = `건강 앱에서 ${saved}일치 기록을 가져왔습니다.`;
+function withSkipped(first: string, skipped: number): string {
   return skipped > 0
     ? `${first} 범위를 벗어난 ${skipped}일치는 건너뛰었습니다.`
     : first;
 }
+export function importedNotice(saved: number, skipped: number): string {
+  return withSkipped(`건강 앱에서 ${saved}일치 기록을 가져왔습니다.`, skipped);
+}
 export const NO_NEW_RECORD = "새 기록이 없습니다.";
+/** 새 줄 0: 모두 범위 밖이었으면 건너뜀 문장을 붙인다 (51.13 fe 2) */
+export function noNewRecordNotice(skipped: number): string {
+  return withSkipped(NO_NEW_RECORD, skipped);
+}
 export const READ_FAILED =
   "건강 앱을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 export const SEND_FAILED =

@@ -38,7 +38,10 @@ export type HealthSyncResult =
       rows: number;
       saved: number;
       skipped: number;
-      /** 일부 기간만 허용돼 처음 읽기가 잘렸으면 허용된 첫 날 (한국 날짜). 알림을 한 번 보일 때만 */
+      /**
+       * 일부 기간만 허용돼 읽기가 잘렸으면 허용된 첫 날 (한국 날짜). 알림을 아직 보이지 않았을 때만.
+       * 알림을 실제로 띄운 쪽이 `markHealthLimitedNoticeShown`으로 적는다 (51.13 fe 1)
+       */
       limitedFrom: string | null;
     };
 
@@ -83,6 +86,21 @@ async function limitedFromOf(
   return todayInKorea(allowed);
 }
 
+/**
+ * `healthLastNewAt` (51.3 표): 새 줄이 오면 그 시각. 아직 없을 때는 서버에 이미 있던 줄(`unchanged`)만 와도 적는다 —
+ * 로그아웃 뒤 다시 로그인하거나 앱을 다시 설치하고 연결하면 기록이 서버에 다 있어 새 줄이 0이다 (51.13 fe 2)
+ */
+function lastNewAtOf(
+  state: HealthAppState,
+  now: Date,
+  saved: number,
+  unchanged: number,
+): string | null {
+  if (saved > 0) return now.toISOString();
+  if (state.lastNewAt === null && unchanged > 0) return now.toISOString();
+  return state.lastNewAt;
+}
+
 export async function syncHealth(
   state: HealthAppState,
   now: Date,
@@ -106,18 +124,20 @@ export async function syncHealth(
       days,
     );
     anchors = { weight: weight.anchor, fat: fat.anchor };
-    if (weightFirst) limitedFrom = await limitedFromOf(state, from);
+    limitedFrom = await limitedFromOf(state, from);
   } catch {
     return { kind: "read_failed" };
   }
 
   let saved = 0;
+  let unchanged = 0;
   let skipped = 0;
   for (const chunk of chunksOf(rows)) {
     const sent = await sendHealthRows(chunk);
     if (sent.kind === "consent_required") return { kind: "consent_required" };
     if (sent.kind === "failed") return { kind: "send_failed" };
     saved += sent.saved;
+    unchanged += sent.unchanged;
     skipped += sent.skipped;
   }
 
@@ -125,9 +145,9 @@ export async function syncHealth(
     kind: "done",
     state: {
       linked: true,
-      lastNewAt: saved > 0 ? now.toISOString() : state.lastNewAt,
+      lastNewAt: lastNewAtOf(state, now, saved, unchanged),
       anchors,
-      limitedNoticeShown: state.limitedNoticeShown || limitedFrom !== null,
+      limitedNoticeShown: state.limitedNoticeShown,
     },
     rows: rows.length,
     saved,
