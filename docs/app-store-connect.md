@@ -13,6 +13,7 @@
   - `[Q1]`·`[Q2]`·`[Q3]`·`[Q4]`: 4장 질문에 달려 있던 줄이다. **모두 결정됐다** (4장). 적힌 값이 결정된 값이고, App Store Connect에 그대로 넣는다.
   - **미확인**: 조사했지만 확인하지 못한 것. 6장에 누가 확인할지 적었다.
 - 이 표와 처리방침은 짝이다. 처리방침 본문 1장(받는 정보)이나 4장(위탁·국외 이전)을 고치면 이 문서 1장도 고친다. 처리방침 "문서 관리"에도 같은 메모를 남겼다.
+- **묶음 나 (2026-12-07, PO3-03 준비)**: 몸 정보·건강 앱·대화 기록 때문에 바꿀 것은 **8장**에 미리 적었다. 1장은 처리방침 본문과 같은 때(묶음 나 첫 배포 push) 8장대로 고친다. 그 전까지 1장은 지금 게시된 처리방침과 짝이다.
 
 ---
 
@@ -284,3 +285,80 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 - GoogleSignIn-iOS 10.1.0 `PrivacyInfo.xcprivacy`: https://github.com/google/GoogleSignIn-iOS/blob/10.1.0/GoogleSignIn/Sources/Resources/PrivacyInfo.xcprivacy . 버전은 `node_modules/.pnpm/@react-native-google-signin+google-signin@17.0.0…/package.json`의 `GoogleSignInPodVersion: "10.1.0"`.
 - Google, Google Sign-In for iOS — App privacy: https://developers.google.com/identity/sign-in/ios/app-privacy . 갱신일 표시 없음.
 - 앞선 조사: `docs/v3-research-policy.md` 2장(5.1.1, 5.1.2(i), 2.1) · 2-1장(Unlisted), 2026-12-01.
+
+---
+
+## 8. 묶음 나에서 바꿀 것 (PO3-03 준비, po, 2026-12-07) — 배포 때 1장으로 옮김
+
+- 근거: `docs/privacy-policy.md` "묶음 나 초안"(2026-12-07 대조본, 본문 1장에 더할 줄 넷과 민감정보 묶음), `docs/api-v3.md` 8.1·8.2, design-v3 51.1(건강 앱에서 읽는 것), decisions 298행(식단·평가는 Health 아님 — 그대로).
+- Apple 문서 (2026-12-07 po가 열어 봄, 모두 개정일 표시 없음):
+  - App privacy details on the App Store(https://developer.apple.com/app-store/app-privacy-details/): **Health** = "Health and medical data, including but not limited to data from the Clinical Health Records API, HealthKit API, Movement Disorder API, or health-related human subject research or any other user provided health or medical data". **Fitness** = "Fitness and exercise data, including but not limited to the Motion and Fitness API". **Sensitive Info** = "Such as racial or ethnic data, sexual orientation, pregnancy or childbirth information, disability, religious or philosophical beliefs, trade union membership, political opinion, genetic information, or biometric data".
+  - App Store Connect Help, Manage app privacy(https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy): "If your app is currently available on the App Store, make sure your responses reflect the data collected only from that app version." / "If your product page isn't live yet, your responses will be published once your product page goes live." / 고친 뒤 **Publish**를 눌러야 제품 페이지에 나간다.
+  - App privacy details(https://developer.apple.com/support/app-privacy-on-the-app-store): "You may update your answers at any time, and you do not need to submit an app update in order to change your answers."
+  - App Review Guidelines 2.5.1: "Apps should use APIs and frameworks for their intended purposes and indicate that integration in their app description. For example, … HealthKit should be used for health and fitness purposes and integrate with the Health app." 5.1.3(i) 끝: "You must disclose the specific health data that you are collecting from the device."
+
+### 8.1 1.3 표에 더하거나 고칠 줄 (모두 연결됨 = 예, 추적 = 아니요)
+
+| App Store Connect 종류 | 더하거나 고칠 것 | 처리방침 (초안 → 본문) | 용도 |
+|---|---|---|---|
+| **새** Health & Fitness > **Health** | 키, 몸무게와 날짜별 몸무게 기록, 골격근량, 체지방률(건강 앱), 직접 넣은 기초대사량과 잰 날, 목표(유지·감량·증량, 양, 기간, 목표 몸무게·날짜), 태어난 해, 계산에 쓰는 성별, **건강 앱(HealthKit)에서 읽은 몸무게·체지방률·키**, 대화 기록의 할 일 목록에 든 몸 정보 값 | 1장 "몸 정보를 넣을 때", "아이폰 건강 앱 연동을 켤 때", "말로 시키기에서 AI가 되물어…" | App Functionality |
+| **새** Health & Fitness > **Fitness** | 활동량(3단계), 근력 운동 여부 | 1장 "몸 정보를 넣을 때" | App Functionality |
+| Other User Content (고침) | 끝에 더함: **AI 대화 기록**(내가 쓴 말, AI의 답, 할 일 목록과 적용한 줄, 대화를 시작한 때·마지막으로 주고받은 때, 끝난 방식) | 1장 "말로 시키기에서 AI가 되물어 대화가 이어질 때" | 그대로 (App Functionality, Product Personalization) |
+| Product Interaction (고침) | "쓴 기능" 목록에 **대화 이어 말하기**(`ai_usage` `assistant_turn`, api-v3 8.1)를 더함 | 1장 "AI 기능을 쓸 때" | 그대로 |
+| Other Data Types (고침) | 끝에 더함: **몸 정보 저장 동의·몸 정보 AI 전송 동의 기록**(버전·시각·거둔 시각), **직접 지운 일의 기록**(종류·대화 번호·시각, 90일) | 1장 "몸 정보를 넣을 때", "몸 정보나 대화 기록을 직접 지울 때 자동으로" | 그대로 |
+
+- **태어난 해·계산에 쓰는 성별을 Health에 둔 이유 (po 판단)**: Apple 종류에 나이·성별 칸이 없다. 이 둘은 기초대사량을 계산하는 몸 정보로만 받고(① 동의 안), 처리방침도 민감정보 묶음으로 다룬다. 그래서 몸 정보와 한 줄로 둔다. Other Data Types에 두어도 신고의 크기는 같다(그 종류는 이미 신고함).
+- **Fitness를 넣는 이유 (po 판단)**: Fitness 정의가 "Fitness and exercise data, including but not limited to …"라 API에서 온 값만이 아니다. 근력 운동 여부는 운동에 관한 값이고 활동량도 운동 정도를 고른다(48.3 생활 예). 넓게 신고하는 손해는 제품 페이지 줄 하나이고, 좁게 신고했다가 다르면 지침 위반이다(298행 Q1 A와 같은 판단). Apple 문서만으로 "꼭 Fitness다"를 확정하지는 못했다(**미확인**, 정의 문장 해석).
+- **대화 기록을 Emails or Text Messages로 두지 않는 이유**: Apple 안내는 그 종류를 "사용자끼리 주고받는 메시지"의 예로 든다. 대화 기록은 사람과 AI의 주고받음이라 Other User Content다(기존 AI 문장과 같은 자리).
+- 건강 앱 값은 AI로 가지 않지만 서버(위탁)에 저장하므로 "수집"이다(1.2의 수집 뜻). 기기 안에만 두는 값(`healthLinked` 등 51.3 표)은 1.4 끝 줄처럼 수집이 아니다.
+
+### 8.2 1.4 고칠 줄
+
+| 지금 줄 | 바꿀 것 |
+|---|---|
+| Health & Fitness > Health, Fitness — "넣지 않는다 … 묶음 나를 시작하면 반드시 Health로 넣는다" | 줄을 지우고 새 줄: **"식단·평가·하루 영양 기준 — Health가 아니라 Other User Content (298행 Q3 그대로). 몸 정보로 계산해 저장한 하루 기준도 사용자가 정한 설정 값이라 같다."** |
+| Sensitive Info — "1.4 첫 줄과 같은 가정" | 이유를 바꿈: **"Apple의 Sensitive Info 목록(인종, 성적 지향, 임신·출산, 장애, 종교·신념, 노조, 정치 견해, 유전, 생체 정보)에 드는 것을 받지 않는다. 몸 정보는 Health로 신고한다. 계산에 쓰는 성별(남·여)은 성적 지향이 아니다. 의학 조언 문구의 '임신·수유 중이면'은 안내일 뿐 받지 않는다."** 처리방침의 "민감정보"(한국 법)와 Apple의 Sensitive Info는 다른 말이라 섞지 않는다 |
+
+### 8.3 1.5·1.6 고칠 것
+
+- 1.5 표에 줄 넷: "몸 정보를 넣을 때" → Health, Fitness, Other Data Types(동의 기록) / "아이폰 건강 앱 연동을 켤 때" → Health / "말로 시키기에서 AI가 되물어 대화가 이어질 때" → Other User Content(대화 기록), Health(할 일 목록의 몸 정보 값), Product Interaction(대화 이어 말하기 사용 기록) / "몸 정보나 대화 기록을 직접 지울 때 자동으로" → Other Data Types.
+- 1.5 끝 문장 "빠진 줄이 없다 …"는 그대로 맞다(새 줄도 모두 대응).
+- 1.6 미리보기 **Data Linked to You**: Contact Info, **Health & Fitness**, Identifiers, User Content, Usage Data, Location, Diagnostics, Other Data. Data Used to Track You·Not Linked는 그대로 없음.
+- 1.1 User Privacy Choices URL은 그대로 비운다(①·② 거두기와 대화 기록 지우기도 앱 안 설정에서 된다).
+
+### 8.4 언제, 누가 App Store Connect에 넣나 (심바 손작업)
+
+- **때 — 결정 (심바, decisions 360행): F3-11(App Store 제출) 때 한 번에 바꾼다.** 묶음 나 push 때 App Store Connect 손작업은 없다.
+  - 근거: 이 앱의 제품 페이지는 아직 열리지 않았다(F3-11과 Unlisted는 v3 끝으로 미룸 — 리더십 인계 기록 기준, po가 App Store Connect를 직접 보지는 못함). Apple은 "페이지가 열리지 않았으면 페이지가 열릴 때 게시"한다. 제출 전에 다른 묶음이 끝나도 한 번만 넣으면 된다.
+  - 만약 그 전에 App Store에 올라간 버전이 생기면: 묶음 나 기능이 든 새 버전을 심사에 낼 때 넣고 Publish한다("이미 App Store에 있으면 그 버전이 모으는 것만"). 옛 버전은 몸 정보·대화 기록을 만들 수 없다(몸 정보 입구 없음, B3-47 뒤 옛 앱은 AI 동의 업데이트 경고, api-v3 8.2).
+  - 1장 표(이 문서)는 처리방침 본문과 같은 때(묶음 나 첫 배포 push) 8장대로 고친다. 문서와 App Store Connect 입력의 때가 다르다.
+- **순서 (심바, F3-11 때)**: App Store Connect > 앱 > **App Privacy** → Data Types 옆 **Edit** → **Health**, **Fitness** 체크(8.1) → Save → 새 종류마다 용도 **App Functionality**, Linked **예**, Tracking **아니요** → 기존 Other User Content·Product Interaction·Other Data Types는 종류가 그대로라 답을 바꿀 것이 없다(무엇을 넣었는지 문장 칸은 Apple 화면에 없다) → 미리보기가 8.3과 같은지 보고 **Publish**.
+- 앱 ID의 HealthKit 기능 켜기는 App Store Connect 일이 아니라 빌드 일이다(SB3-02 6번: 운영 프로파일 대화 모드 빌드).
+
+### 8.5 심사 메모(2.3·2.4)에 더할 것 (F3-11 때 붙여 넣음)
+
+- AI FEATURE 단락 끝에 한 문장 더함:
+
+```
+If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it.
+```
+
+- PRIVACY 단락 앞에 새 단락:
+
+```
+HEALTH DATA (READ-ONLY)
+Optional: 설정 (Settings) > 몸 정보 (Body info) suggests a daily calorie and protein target from height, weight and goals. A separate consent sheet appears before anything is saved. "건강 앱에서 가져오기" (Import from Health) on that screen reads weight, body fat and height from Apple Health. The app never writes to Health and never sends Health data to the AI. Sending saved body info to the AI needs a second, separate consent. The demo account has given neither consent.
+```
+
+- 2.4 한국어 대조본: "AI가 되물으면 그 대화는 설정 > AI > 대화 기록에 90일 남고, 거기서 지울 수 있습니다." / "**건강 데이터(읽기만)**: 선택 기능입니다. 설정 > 몸 정보에서 키·몸무게·목표로 하루 칼로리·단백질 기준을 추천합니다. 저장하기 전에 따로 동의 시트가 나옵니다. 그 화면의 '건강 앱에서 가져오기'는 건강 앱의 몸무게·체지방률·키를 읽습니다. 건강 앱에 쓰지 않고, 건강 앱 데이터를 AI로 보내지 않습니다. 저장된 몸 정보를 AI로 보내려면 두 번째 별도 동의가 필요합니다. 데모 계정은 두 동의 모두 하지 않았습니다."
+- **바이트**: 더하는 글이 약 750바이트다(어림). 지금 어림 약 3,450바이트와 합치면 4,000을 넘을 수 있다. 넘으면 2.3 안내대로 "MAIN FLOW" 3번 줄부터 줄이고, 그래도 넘으면 PRIVACY 단락을 "The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking."로 줄인다. 실제 바이트는 F3-11이 센다.
+- 단추 이름("몸 정보", "건강 앱에서 가져오기", "대화 기록")은 명세(48.1, 51.3, 46.1)에서 옮겼다. 제출 빌드의 앱 문구와 다르면 고친다(2.3 끝 메모와 같은 규칙).
+- 2.5 표에 줄 둘: **몸 정보 저장 동의(①)** — 하지 않은 채로 둔다 / **몸 정보 AI 전송 동의(②)** — 하지 않은 채로 둔다. 이유: 메모가 "두 동의 모두 하지 않았다"고 적고, 심사자가 동의 시트를 직접 본다. AI 사용 동의는 B3-47로 버전이 올라 이미 동의했어도 다시 나온다.
+
+### 8.6 다른 역할 몫 (po가 고치지 않음, 보고에 올림)
+
+| 무엇 | 누구 | 이유 |
+|---|---|---|
+| App Store 설명(design-v3 44.5.4)에 건강 앱 연동 문장 | designer (D3-05 문서) | 지침 2.5.1 "indicate that integration in their app description". 지금 설명에 건강 앱이 없다 |
+| 같은 설명의 "말로 시키기" 문단(보내는 것에 대화·몸 정보), "계정" 문단(지워지는 것에 몸 정보·대화 기록), 몸 정보 기준 추천 문단 | designer | 처리방침·47.7 계정 삭제 문구와 같은 사실로 |
+| 나이 등급 문항의 "Medical/Treatment Information" 답 | F3-11 | 몸 정보 기준 추천이 생겨 다시 본다. 의학 조언 문구(48.5)가 "진단·처방 아님"이라 답을 정하는 근거가 된다. po는 답을 정하지 않았다 |
