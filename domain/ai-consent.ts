@@ -10,7 +10,10 @@
  */
 
 /** 받는(유효한) 동의 문구 버전. 저장은 앱이 보낸 버전 그대로 한다. */
-export const AI_CONSENT_VERSIONS: readonly string[] = ["2026-12-01"];
+export const AI_CONSENT_VERSIONS: readonly string[] = [
+  "2026-12-01",
+  "2026-12-07",
+];
 
 /** `GET /api/me`의 aiConsent.version: 지금 앱이 보여 줄 문구의 버전. 늘 AI_CONSENT_VERSIONS 안에 있다. */
 export const AI_CONSENT_VERSION = "2026-12-01";
