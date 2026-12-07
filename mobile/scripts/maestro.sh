@@ -118,7 +118,8 @@ if [[ -z "${SKIP_BUILD:-}" ]]; then
   echo "서버 빌드 중… ($LOG)"
   pnpm build >>"$LOG" 2>&1 || { echo "서버 빌드 실패: $LOG" >&2; exit 1; }
 fi
-pnpm e2e:db >>"$OUT/e2e-db.log" 2>&1 &
+# 기록은 매번 새로 쓴다: 같은 OUT으로 다시 돌면 앞 실행의 "듣는 중" 줄을 보고 DB가 뜨기 전에 넘어갔다 (2026-12-08 F3-31)
+pnpm e2e:db >"$OUT/e2e-db.log" 2>&1 &
 DB_PID=$!
 for _ in {1..60}; do grep -q "듣는 중" "$OUT/e2e-db.log" && break; sleep 1; done
 # 서버 환경 변수(E2E DB 주소, 로그인 서명 키·서버 주소)는 확장 E2E와 같은 곳(db/e2e/server-env.ts)에서 받는다
