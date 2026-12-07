@@ -92,9 +92,15 @@ name: 캡처 F3-27 대화 기록
 - takeScreenshot: history-settings-entry
 - tapOn:
     id: "settings-conversations"
+# AX5에서는 머리 안내 글이 길어 첫 칸이 화면 아래에 있다. 내려서 찾는다
 - extendedWaitUntil:
-    visible: "add eat out next week, .*"
+    visible:
+      id: "history-screen"
     timeout: 10000
+- scrollUntilVisible:
+    element: "add eat out next week, .*"
+    direction: DOWN
+    visibilityPercentage: 30
 - waitForAnimationToEnd
 - takeScreenshot: history-list
 - scrollUntilVisible:
@@ -145,10 +151,21 @@ name: 캡처 F3-27 대화 기록
 - extendedWaitUntil:
     visible: "AI 사용 동의를 거둘까요?"
     timeout: 5000
-- tapOn: "거두기"
+# AX5에서는 경고창 단추가 위아래로 쌓여(거두기가 취소 위) 뒤 화면 글자와 겹친다. 제목 아래·취소 위로 고른다
+- waitForAnimationToEnd
+- tapOn:
+    text: "거두기"
+    below: "AI 사용 동의를 거둘까요\\?"
+    above: "취소"
+- waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "동의하고 켜기"
-    timeout: 10000
+    notVisible: "AI 사용 동의를 거둘까요\\?"
+    timeout: 5000
+# AX5에서는 거둔 뒤 생긴 "동의하고 켜기" 칸이 화면 아래에 있다
+- scrollUntilVisible:
+    element: "동의하고 켜기"
+    direction: DOWN
+    timeout: 60000
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
     visible: "말로 시키기를 쓰기 전에"
