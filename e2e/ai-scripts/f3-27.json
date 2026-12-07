@@ -1,0 +1,70 @@
+{
+  "proposals": [
+    {
+      "text": "add eat out next week",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "다음 주 무슨 요일 어느 끼니에 외식할까요?"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "thursday dinner and friday lunch",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-10",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
+          },
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-11",
+              "slot": "lunch",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "skip saturday dinner",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-12",
+              "slot": "dinner",
+              "kind": "skip"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "This is a very long first sentence written to check that the history list cuts it at eighty letters",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "어느 주의 어느 끼니인가요?"
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

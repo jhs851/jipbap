@@ -128,6 +128,23 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
     const sheet = within(await screen.findByTestId("ai-consent-sheet"));
     expect(sheet.getByText("말로 시키기를 쓰기 전에")).toBeOnTheScreen();
     expect(sheet.getByLabelText("받는 곳, Anthropic (미국)")).toBeOnTheScreen();
+    // 칸 넷 (F3-27 5번, 33.2 2026-12-07 문구)
+    expect(
+      sheet.getByText(
+        /^내가 쓴 문장.*그 대화의 앞부분\(내 말과 AI의 말\), 몸 정보 AI 전송에 따로 동의한 경우 저장된 몸 정보와 몸무게 기록\(건강 앱에서 가져온 값은 빼고\)$/,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      sheet.getByText(
+        "말로 시키기를 쓸 때(AI가 되물어 대화가 이어지면 주고받을 때마다), 그리고 일요일에 다음 주 초안에서 싫어하는 재료를 거를 때",
+      ),
+    ).toBeOnTheScreen();
+    expect(sheet.getByText("집밥에 남는 것")).toBeOnTheScreen();
+    expect(
+      sheet.getByText(
+        "AI가 되물어 이어진 대화는 내용(몸 이야기를 썼다면 그것도)이 몸 정보 저장 동의와 상관없이 설정 > AI > 대화 기록에 마지막으로 주고받은 때부터 90일 남습니다. 그 전에 직접 지울 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
 
     await fireEvent.press(sheet.getByRole("button", { name: "동의하지 않음" }));
     expect(screen.queryByTestId("ai-consent-sheet")).toBeNull();
@@ -148,7 +165,7 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
 
     expect(await screen.findByTestId("assistant-sheet")).toBeOnTheScreen();
     expect(screen.queryByTestId("ai-consent-sheet")).toBeNull();
-    expect(server.aiConsentVersions).toEqual(["2026-12-01"]);
+    expect(server.aiConsentVersions).toEqual(["2026-12-07"]);
     expect(jest.mocked(Haptics.notificationAsync)).toHaveBeenLastCalledWith(
       Haptics.NotificationFeedbackType.Success,
     );
@@ -169,7 +186,7 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
     await fireEvent.press(
       await screen.findByRole("button", { name: "동의하고 쓰기" }),
     );
-    expect(server.aiConsentVersions).toEqual(["2026-12-01"]);
+    expect(server.aiConsentVersions).toEqual(["2026-12-07"]);
   });
 
   it("오프라인이면 실패 알림 줄, 시트는 열린 채, 진동 error", async () => {

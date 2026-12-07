@@ -5,6 +5,7 @@
  * recipes/testing/fake-recipe-api.ts, settings/testing/fake-settings-api.ts.
  */
 
+import { isAcceptedAiConsentVersion } from "../../../domain/ai-consent.ts";
 import type { MeView } from "../../../domain/api-responses.ts";
 import { weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
@@ -258,13 +259,13 @@ export function installFakeServer(server: FakeServer): void {
       if (server.unauthenticated) {
         return json(401, { ok: false, reason: "unauthenticated" });
       }
-      // AI 첫 사용 동의 (api-v3 3.2, B3-13): 받는 버전은 2026-12-01 하나
+      // AI 첫 사용 동의 (api-v3 3.2, B3-13): 받는 버전은 서버와 같은 목록 (domain AI_CONSENT_VERSIONS)
       if (url.pathname === "/api/me/ai-consent" && method === "POST") {
         const { version } = JSON.parse(String(init?.body)) as {
           version: string;
         };
         server.aiConsentVersions.push(version);
-        if (version !== "2026-12-01") {
+        if (!isAcceptedAiConsentVersion(version)) {
           return json(400, { ok: false, reason: "invalid_input" });
         }
         server.me = {

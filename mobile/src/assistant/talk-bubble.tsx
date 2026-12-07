@@ -17,6 +17,8 @@ type TalkBubbleProps = {
   text: string;
   /** 되묻기가 오면 VoiceOver 포커스를 옮길 자리 (45.11) */
   ref?: Ref<HostInstance>;
+  /** AI 쪽 바탕. 없으면 시트 안 상자 바탕 (33.2-1). 바탕이 canvas인 화면(대화 기록 46.3)은 surface를 준다 (45.3 표) */
+  aiBackground?: string;
 };
 
 /**
@@ -24,7 +26,7 @@ type TalkBubbleProps = {
  * (글자 배율 1.5 이상이면 space.md 16). 글은 그대로, 줄 바꿈을 지키고 자르지 않는다. 길게 눌러 복사한다.
  * 둘은 자리와 VoiceOver 이름("내 말, …" / "AI, …")으로 구분된다 (색만으로 가르지 않는다).
  */
-export function TalkBubble({ side, text, ref }: TalkBubbleProps) {
+export function TalkBubble({ side, text, ref, aiBackground }: TalkBubbleProps) {
   const colors = useColors();
   const group = useSheetGroupColors().group;
   const inset =
@@ -48,7 +50,7 @@ export function TalkBubble({ side, text, ref }: TalkBubbleProps) {
         testID={mine ? "talk-bubble-mine" : "talk-bubble-ai"}
         style={[
           styles.bubble,
-          { backgroundColor: mine ? colors.accent : group },
+          { backgroundColor: mine ? colors.accent : (aiBackground ?? group) },
         ]}
       >
         <Text

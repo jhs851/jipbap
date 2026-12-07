@@ -5,7 +5,7 @@ import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { CONSENT_ROWS } from "./ai-messages";
 
 /**
- * 동의 시트의 묶음 (33.2 4): 칸 셋(보내는 것, 받는 곳, 언제). 칸마다 위 라벨(footnote inkMuted) → 4 → 내용(body ink), 안쪽 위아래 12.
+ * 동의 시트의 묶음 (33.2 4): 칸 넷(보내는 것, 받는 곳, 언제, 집밥에 남는 것). 칸마다 위 라벨(footnote inkMuted) → 4 → 내용(body ink), 안쪽 위아래 12.
  * 바탕은 시트 안 상자 규칙 (33.2-1): 시트 바탕(surface)과 구분되게 밝은 화면 canvas, 어두운 화면 surfaceMuted.
  */
 export function ConsentRows() {

@@ -1,6 +1,10 @@
 import { Stack } from "expo-router";
 import { CONSENT_SHEET_OPTIONS } from "../../../ai/consent-sheet-options";
 import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
+import {
+  CONVERSATION_TITLE,
+  HISTORY_TITLE,
+} from "../../../talk-history/history-messages";
 
 /** 설정 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1). */
 export default function SettingsLayout() {
@@ -25,6 +29,15 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="extension-pairing"
         options={{ title: "확장 연결", headerLargeTitleEnabled: false }}
+      />
+      {/* 대화 기록 (design-v3 46.2·46.3): 작은 제목, 뒤로 버튼 "설정" / "대화 기록" */}
+      <Stack.Screen
+        name="conversations/index"
+        options={{ title: HISTORY_TITLE, headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="conversations/[id]"
+        options={{ title: CONVERSATION_TITLE, headerLargeTitleEnabled: false }}
       />
       {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다), 그래서 손잡이도 없다 */}
       <Stack.Screen

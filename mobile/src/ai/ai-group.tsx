@@ -3,9 +3,11 @@ import { useCallback, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { useAuth } from "../auth/auth-context";
 import { OFFLINE } from "../auth/auth-messages";
+import { HISTORY_TITLE } from "../talk-history/history-messages";
 import { haptic, size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { type NoticeKind, NoticeLine } from "../ui/notice-line";
+import { PushRow } from "../ui/push-row";
 import { TextButtonRow } from "../ui/text-button-row";
 import { ValueRow } from "../ui/value-row";
 import { consentHref } from "./ai-consent-paths";
@@ -30,6 +32,7 @@ type Notice = { kind: NoticeKind; text: string };
 /**
  * 설정의 "AI" 묶음 (docs/design-v2/07-assistant.md 14.5, 옛 "AI 잠금" 묶음). 자리는 설정 맨 아래.
  * 위쪽 **저장** 단추와 상관없이 따로 동작한다. 설정 탭이 나타날 때 `/api/me`를 다시 읽는다 (14.2).
+ * - 칸 1 다음에 **대화 기록** (세 상태 모두, design-v3 46.1)
  * - 꺼짐: 값 **꺼짐**만
  * - 동의 전: 값 **동의 전** + **동의하고 켜기** → 동의 시트(33장, 동의해도 대화 시트는 열지 않음)
  * - 켜짐: 값 **켜짐** + **동의 거두기** → 경고창 → `DELETE /api/me/ai-consent`
@@ -102,6 +105,17 @@ export function AiGroup() {
         label={AI_ROW_LABEL}
         value={AI_VALUE[state]}
         valueTone={state === "enabled" ? "ink" : "inkMuted"}
+      />
+      {/* 대화 기록 (design-v3 46.1): 세 상태 모두. 꺼진 사람도 꺼지기 전 기록을 보고 지운다 */}
+      <PushRow
+        label={HISTORY_TITLE}
+        value=""
+        accessibilityLabel={HISTORY_TITLE}
+        onPress={() => {
+          setNotice(null);
+          router.push("/settings/conversations");
+        }}
+        testID="settings-conversations"
       />
       {state === "required" && (
         <TextButtonRow

@@ -1,0 +1,161 @@
+# F3-27 캡처 (design-v3 46장): 대화 기록 목록(긴 처음 말 80글자 + …)과 적용한 대화 화면, 그 아래 보기만 안내·지우기.
+# 글자 크기·화면 모드·기기를 바꿔 돌린다 (AX5용으로 보내기는 키보드 return, 시트는 먼저 크게 올린다 — captures/f3-26-talk와 같은 방법).
+# 시작 상태: e2e/app-prepare/f2-04.ts, 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-27.json
+appId: com.jhs851.jipbap
+name: 캡처 F3-27 대화 기록
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+# 긴 처음 말: 되묻기만 받고 그만둔다
+- tapOn:
+    id: "assistant-bar"
+- runFlow: ../../.maestro/ai-consent.yaml
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "This is a very long first sentence written to check that the history list cuts it at eighty letters"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 어느 주의 어느 끼니인가요?"
+    timeout: 30000
+- tapOn: "닫기"
+- extendedWaitUntil:
+    visible: "대화를 그만둘까요?"
+    timeout: 5000
+- tapOn: "그만두기"
+- extendedWaitUntil:
+    notVisible: "AI, 어느 주의 어느 끼니인가요?"
+    timeout: 5000
+# 되묻기 → 할 일 목록 → 적용
+- tapOn:
+    id: "assistant-bar"
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner and friday lunch"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "적용 \\(\\d\\)"
+    timeout: 30000
+- hideKeyboard
+- tapOn: "적용 \\(\\d\\)"
+- extendedWaitUntil:
+    visible: "적용했습니다. \\d줄이 바뀌었습니다."
+    timeout: 20000
+# 설정 > AI > 대화 기록
+- tapOn: "설정"
+# AX5에서는 설정이 길어 기본 20초 안에 닿지 못한다
+- scrollUntilVisible:
+    element:
+      id: "settings-conversations"
+    direction: DOWN
+    timeout: 120000
+- takeScreenshot: history-settings-entry
+- tapOn:
+    id: "settings-conversations"
+- extendedWaitUntil:
+    visible: "add eat out next week, .*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: history-list
+- scrollUntilVisible:
+    element:
+      id: "history-delete-all"
+    direction: DOWN
+- takeScreenshot: history-list-bottom
+- scrollUntilVisible:
+    element: "add eat out next week, .*"
+    direction: UP
+- tapOn: "add eat out next week, .*"
+- extendedWaitUntil:
+    visible: ".* 시작 · 할 일을 적용한 대화입니다."
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: history-conversation
+# 지난 할 일 칸은 VoiceOver 한 요소라 안 글자로 찾지 못하고, AX5에서는 화면보다 길어 칸 전체가 보이지도 않는다. 몇 번 내린다
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          from:
+            id: "conversation-screen"
+          direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: history-conversation-lines
+- scrollUntilVisible:
+    element:
+      id: "conversation-delete"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: history-conversation-bottom
+# F3-27 5번: AI 동의 시트 새 문구 (33.2, 칸 넷). E2E 계정은 이미 동의해 있어, 설정에서 거둔 뒤 "동의하고 켜기"로 연다
+# 뒤로 단추로 설정 첫 화면까지 (AX5에서는 탭 바 "설정"을 누르면 탭 바가 펼쳐지기만 한다)
+- tapOn: "대화 기록"
+- extendedWaitUntil:
+    visible:
+      id: "history-screen"
+    timeout: 5000
+- tapOn: "설정"
+- scrollUntilVisible:
+    element: "동의 거두기"
+    direction: DOWN
+    timeout: 120000
+- tapOn: "동의 거두기"
+- extendedWaitUntil:
+    visible: "AI 사용 동의를 거둘까요?"
+    timeout: 5000
+- tapOn: "거두기"
+- extendedWaitUntil:
+    visible: "동의하고 켜기"
+    timeout: 10000
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "말로 시키기를 쓰기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: consent-top
+- scrollUntilVisible:
+    element: "집밥에 남는 것.*"
+    direction: DOWN
+- takeScreenshot: consent-rows
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: consent-bottom

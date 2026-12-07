@@ -95,6 +95,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "AI 동의 거두기 success, 실패 error (v2 14.5)",
   },
+  "talk-history/use-history-delete.ts": {
+    kinds: ["error", "success"],
+    actions:
+      "대화 기록 한 대화 지우기·모두 지우기 success, 실패 error (design-v3 46.6)",
+  },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
     actions:

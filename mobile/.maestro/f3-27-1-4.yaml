@@ -1,0 +1,185 @@
+# F3-27 1·2·4번: 되묻기가 나온 대화를 적용하면 대화 기록 맨 위에 있고, 열면 말이 순서대로 보인다(읽기만). 한 문장 일은 목록에 없다.
+# 한 대화 지우기(취소 → 그대로, 확인 → 사라짐), 모두 지우기(취소 → 그대로, 확인 → 빈 기록). AI가 꺼진 사람도 보고 지운다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-27.json, `node e2e/app-prepare/f2-04.ts` (다음 주 초안).
+# 대본의 문장은 영어 ("add eat out next week" = 다음 주에 외식 하나 넣어 줘, "thursday dinner and friday lunch" = 목요일 저녁과 금요일 점심,
+# "skip saturday dinner" = 토요일 저녁 스킵(한 문장 일), 긴 문장 = 80글자 자르기 확인용으로 되묻기만 받고 그만둔다).
+appId: com.jhs851.jipbap
+name: F3-27 대화 기록
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+# 긴 처음 말: 되묻기만 받고 그만둔다 (기록에 "적용 안 함"으로 남는다)
+- tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- inputText: "This is a very long first sentence written to check that the history list cuts it at eighty letters"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "AI, 어느 주의 어느 끼니인가요?"
+    timeout: 30000
+- tapOn: "닫기"
+- extendedWaitUntil:
+    visible: "대화를 그만둘까요?"
+    timeout: 5000
+- tapOn: "그만두기"
+- extendedWaitUntil:
+    notVisible: "AI, 어느 주의 어느 끼니인가요?"
+    timeout: 5000
+# 한 문장 일: 기록에 남지 않는다
+- tapOn: "말로 시키기"
+- tapOn:
+    id: "assistant-input"
+- inputText: "skip saturday dinner"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "토 12.12 저녁 → 스킵"
+    timeout: 30000
+- tapOn: "적용 \\(\\d\\)"
+- extendedWaitUntil:
+    visible: "적용했습니다. \\d줄이 바뀌었습니다."
+    timeout: 20000
+# 되묻기 → 할 일 둘 → 금요일 점심은 체크를 풀어 빼고 적용
+- tapOn: "말로 시키기"
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner and friday lunch"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "금 12.11 점심 → 외식"
+    timeout: 30000
+# 금요일 점심을 빼면 앱이 "나머지를 새로 짭니다" 줄도 함께 뺀다(16.4). 둘째 줄은 아래 막대에 가려 있어 그대로 누르면 누름이 다른 곳에 간다. 시트를 크게 올리고 내용을 올려 보이게 한다
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          from:
+            id: "assistant-sheet"
+          direction: UP
+- waitForAnimationToEnd
+- tapOn: "금 12.11 점심 → 외식, 적용에 넣기"
+- takeScreenshot: f3-27-1-unchecked
+- assertVisible: "적용 \\(1\\)"
+- tapOn: "적용 \\(1\\)"
+- extendedWaitUntil:
+    visible: "적용했습니다. \\d줄이 바뀌었습니다."
+    timeout: 20000
+# 1번: 설정 > AI > 대화 기록
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "settings-conversations"
+    direction: DOWN
+- tapOn:
+    id: "settings-conversations"
+- extendedWaitUntil:
+    visible: "add eat out next week, 오늘 .*, 적용함"
+    timeout: 10000
+- assertVisible: "This is a very long first sentence written to check that the history list cuts i…, 오늘 .*, 적용 안 함"
+- assertNotVisible: "skip saturday dinner.*"
+- takeScreenshot: f3-27-1-list
+# 1번: 열면 말이 순서대로, 읽기만 (입력칸·체크 없음)
+- tapOn: "add eat out next week, 오늘 .*, 적용함"
+- extendedWaitUntil:
+    visible: "오늘 .* 시작 · 할 일을 적용한 대화입니다."
+    timeout: 10000
+- assertVisible: "내 말, add eat out next week"
+- assertVisible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+- assertVisible: "내 말, thursday dinner and friday lunch"
+- assertVisible: "AI, 할 일 목록, 적용함, 목 12.10 저녁 → 외식, 적용함, 금 12.11 점심 → 외식, 적용하지 않음, .*"
+- assertNotVisible:
+    id: "talk-input"
+- takeScreenshot: f3-27-1-conversation
+- scrollUntilVisible:
+    element:
+      id: "conversation-delete"
+    direction: DOWN
+- assertVisible: "기록은 보기만 할 수 있습니다. 이어서 하려면 말로 시키기에서 새로 말해 주세요."
+- takeScreenshot: f3-27-1-conversation-bottom
+# 2번: 한 대화 지우기 → 취소하면 그대로
+- tapOn:
+    id: "conversation-delete"
+- extendedWaitUntil:
+    visible: "이 대화를 지울까요?"
+    timeout: 5000
+- takeScreenshot: f3-27-2-delete-one-alert
+- tapOn: "취소"
+- assertVisible: "기록은 보기만 할 수 있습니다. 이어서 하려면 말로 시키기에서 새로 말해 주세요."
+# 확인하면 목록으로 돌아가 그 대화가 없고 완료 알림
+- tapOn:
+    id: "conversation-delete"
+- extendedWaitUntil:
+    visible: "이 대화를 지울까요?"
+    timeout: 5000
+- tapOn: "지우기"
+- extendedWaitUntil:
+    visible: "대화를 지웠습니다."
+    timeout: 10000
+- assertNotVisible: "add eat out next week, .*"
+- assertVisible: "This is a very long first sentence.*"
+- takeScreenshot: f3-27-2-deleted-one
+# 4번: AI가 꺼져도 칸이 있고 보고 지운다 (관리자 요청으로 끈다, f3-26-ai-off.js)
+- runScript:
+    file: f3-26-ai-off.js
+- assertTrue: ${output.aiOffStatus == 200}
+# 설정 탭을 다시 누르면 설정 첫 화면으로 (나타날 때 /api/me를 다시 읽어 꺼짐)
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "settings-conversations"
+    direction: DOWN
+- extendedWaitUntil:
+    visible: ".*꺼짐.*"
+    timeout: 10000
+- takeScreenshot: f3-27-4-settings-ai-off
+- tapOn:
+    id: "settings-conversations"
+- tapOn: "This is a very long first sentence.*"
+- extendedWaitUntil:
+    visible: "기록은 보기만 할 수 있습니다."
+    timeout: 10000
+- assertVisible: "오늘 .* 시작 · 그만둔 대화입니다."
+- takeScreenshot: f3-27-4-conversation-ai-off
+- tapOn: "대화 기록"
+# 2번: 모두 지우기 → 취소하면 그대로, 확인하면 빈 기록
+- tapOn:
+    id: "history-delete-all"
+- extendedWaitUntil:
+    visible: "대화 기록을 모두 지울까요?"
+    timeout: 5000
+- assertVisible: "대화 1개가 지워지고 되돌릴 수 없습니다. 대화로 적용한 식단·설정은 그대로입니다."
+- takeScreenshot: f3-27-2-delete-all-alert
+- tapOn: "취소"
+- assertVisible: "This is a very long first sentence.*"
+- tapOn:
+    id: "history-delete-all"
+- extendedWaitUntil:
+    visible: "대화 기록을 모두 지울까요?"
+    timeout: 5000
+- tapOn: "모두 지우기"
+- extendedWaitUntil:
+    visible: "대화 기록을 모두 지웠습니다."
+    timeout: 10000
+- assertVisible: "대화 기록이 없습니다"
+- takeScreenshot: f3-27-3-empty

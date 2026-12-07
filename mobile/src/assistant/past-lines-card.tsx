@@ -3,6 +3,12 @@ import type {
   AssistantProposalLine,
   AssistantProposalNote,
 } from "../../../domain/assistant-action.ts";
+import type { AppliedMark } from "../talk-history/applied-lines";
+import {
+  APPLIED,
+  APPLIED_LINES_LABEL,
+  LINE_NOT_APPLIED,
+} from "../talk-history/history-messages";
 import { font, fontScale, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -19,6 +25,13 @@ type PastLinesCardProps = {
   lines: readonly AssistantProposalLine[];
   notes: readonly AssistantProposalNote[];
   format: LineFormatContext;
+  /**
+   * 적용한 턴의 줄마다 표시 (대화 기록 46.3, talk-history/applied-lines). 있으면 라벨이 "할 일 목록 · 적용함"이고
+   * 줄 제목 아래 4에 "적용함"(ok 체크) / "적용하지 않음". 외식·스킵 줄의 제목은 고른 값으로
+   */
+  marks?: Record<string, AppliedMark> | null;
+  /** 칸 바탕. 없으면 시트 안 상자 바탕 (33.2-1). 화면 바탕이 canvas면 surface (45.3 표) */
+  background?: string;
 };
 
 /**
@@ -26,7 +39,13 @@ type PastLinesCardProps = {
  * AI 말풍선과 같은 자리·바탕·모서리·반대쪽 빈 폭, 안쪽 12. 라벨 → 4 → 줄마다 제목 한 줄(줄 사이 4) → 8 → 사유마다 한 줄.
  * VoiceOver는 칸 하나를 한 요소로 읽는다.
  */
-export function PastLinesCard({ lines, notes, format }: PastLinesCardProps) {
+export function PastLinesCard({
+  lines,
+  notes,
+  format,
+  marks = null,
+  background,
+}: PastLinesCardProps) {
   const colors = useColors();
   const group = useSheetGroupColors().group;
   const inset =
@@ -34,28 +53,63 @@ export function PastLinesCard({ lines, notes, format }: PastLinesCardProps) {
       ? space.md
       : size.bubbleInset;
   const kinds = initialChoices(lines);
-  const titles = lines.map(
-    (line) => lineContent(line, kinds[line.id]?.kind ?? null, format).title,
-  );
+  const rows = lines.map((line) => {
+    const mark = marks?.[line.id] ?? null;
+    const kind =
+      mark?.applied === true && mark.kind !== null
+        ? mark.kind
+        : (kinds[line.id]?.kind ?? null);
+    return {
+      title: lineContent(line, kind, format).title,
+      applied: mark === null ? null : mark.applied,
+    };
+  });
   const reasons = notes.map((note) => noteText(note, format.today));
+  const markWords =
+    marks === null
+      ? null
+      : rows.map((row) => (row.applied === true ? APPLIED : LINE_NOT_APPLIED));
   return (
     <View style={[styles.row, { paddingRight: inset }]}>
       <View
         accessible
-        accessibilityLabel={pastLinesAccessibilityLabel(titles, reasons)}
+        accessibilityLabel={pastLinesAccessibilityLabel(
+          rows.map((row) => row.title),
+          reasons,
+          markWords,
+        )}
         testID="talk-past-lines"
-        style={[styles.card, { backgroundColor: group }]}
+        style={[styles.card, { backgroundColor: background ?? group }]}
       >
         <Text style={[styles.label, { color: colors.inkMuted }]}>
-          {PAST_LINES_LABEL}
+          {marks === null ? PAST_LINES_LABEL : APPLIED_LINES_LABEL}
         </Text>
-        {titles.length > 0 && (
+        {rows.length > 0 && (
           <View style={styles.titles}>
-            {titles.map((title, index) => (
+            {rows.map((row, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 서버가 준 순서 그대로이고 바뀌지 않는다
-              <Text key={index} style={[styles.line, { color: colors.ink }]}>
-                {title}
-              </Text>
+              <View key={index} style={styles.lineBlock}>
+                <Text style={[styles.line, { color: colors.ink }]}>
+                  {row.title}
+                </Text>
+                {row.applied === true && (
+                  <View style={styles.mark}>
+                    <SfSymbol
+                      name="checkmark.circle.fill"
+                      textStyle="footnote"
+                      color={colors.ok}
+                    />
+                    <Text style={[styles.markText, { color: colors.ok }]}>
+                      {APPLIED}
+                    </Text>
+                  </View>
+                )}
+                {row.applied === false && (
+                  <Text style={[styles.markText, { color: colors.inkMuted }]}>
+                    {LINE_NOT_APPLIED}
+                  </Text>
+                )}
+              </View>
             ))}
           </View>
         )}
@@ -92,7 +146,10 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.group, padding: space.sm },
   label: { ...font.footnote },
   titles: { marginTop: space.xxs, gap: space.xxs },
+  lineBlock: { gap: space.xxs },
   line: { ...font.subheadline },
+  mark: { flexDirection: "row", alignItems: "center", gap: space.xxs },
+  markText: { ...font.footnote },
   reasons: { marginTop: space.xs, gap: space.xxs },
   reason: { flexDirection: "row", alignItems: "flex-start", gap: space.xxs },
   reasonText: { flex: 1 },

@@ -19,14 +19,20 @@ export function aiBubbleLabel(text: string): string {
 
 /** 지난 할 일 칸 (45.3) */
 export const PAST_LINES_LABEL = "할 일 목록 · 적용하지 않음";
-/** VoiceOver 이름에서는 가운뎃점을 쉼표로 (v2 1.13) */
+/**
+ * VoiceOver 이름에서는 가운뎃점을 쉼표로 (v2 1.13). 적용한 턴(대화 기록 46.3)이면 머리가 "적용함"이고
+ * 줄마다 제목 뒤에 "적용함" / "적용하지 않음"을 붙인다 (marks의 같은 순서)
+ */
 export function pastLinesAccessibilityLabel(
   titles: readonly string[],
   reasons: readonly string[],
+  marks: readonly ("적용함" | "적용하지 않음")[] | null = null,
 ): string {
   return [
-    "AI, 할 일 목록, 적용하지 않음",
-    ...titles,
+    marks === null ? "AI, 할 일 목록, 적용하지 않음" : "AI, 할 일 목록, 적용함",
+    ...titles.flatMap((title, index) =>
+      marks === null ? [title] : [title, marks[index] ?? ""],
+    ),
     ...(reasons.length === 0 ? [] : ["할 수 없는 것", ...reasons]),
   ]
     .join(", ")

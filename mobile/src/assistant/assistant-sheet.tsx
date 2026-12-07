@@ -19,19 +19,14 @@ import type {
   AssistantProposalLine,
 } from "../../../domain/assistant-action.ts";
 import { daysBetween, weekStartOf } from "../../../domain/date.ts";
-import type { Slot } from "../../../domain/recipe.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
-import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { requestPlanDay } from "../navigation/plan-day-request";
 import { formatWeekLabel, formatWeekRange } from "../plan/plan-format";
 import { usePlanNotices } from "../plan/plan-notices-context";
-import { weekPlanQueryKey } from "../plan/use-week-plan";
 import {
   hasOpenRecipeForm,
   hasUnsavedRecipeForm,
 } from "../recipes/recipe-form-registry";
-import { useFormIngredients } from "../recipes/recipe-requests";
-import { useRecipeList } from "../recipes/use-recipe-list";
 import {
   font,
   fontScale as fontScaleToken,
@@ -48,7 +43,6 @@ import { AssistantApplyControls } from "./assistant-apply-controls";
 import { applyTargetOf } from "./assistant-apply-target";
 import { readAssistantDraft, writeAssistantDraft } from "./assistant-draft";
 import { AssistantInput } from "./assistant-input";
-import type { LineFormatContext } from "./assistant-line-format";
 import {
   COUNT_FROM,
   countNotice,
@@ -66,7 +60,6 @@ import {
 } from "./assistant-messages";
 import { AssistantResult } from "./assistant-result";
 import { includedLines, unchosenCount } from "./assistant-selection";
-import type { EntityNames } from "./assistant-settings-format";
 import { TAB_PATHS, tabOfPath } from "./assistant-tab";
 import {
   CONTINUE_PLACEHOLDER,
@@ -95,6 +88,7 @@ import {
   useAssistantSession,
 } from "./use-assistant-session";
 import { useKeyboardOverlap } from "./use-keyboard-overlap";
+import { useLineFormat } from "./use-line-format";
 import { useStopTalkGuard } from "./use-stop-talk-guard";
 
 /** 기다리는 동안의 진행 알림 글 (16.3, 19.1) */
@@ -313,39 +307,15 @@ export function AssistantSheet() {
 
   const length = textLength(text);
   const today = viewed?.today ?? "";
-  // 설정·레시피 줄의 이름 (줄에는 id만 온다, 18.1): 그런 줄이 있을 때만 읽는다
-  const allLines = [
-    ...lines,
-    ...(conversation?.turns ?? []).flatMap((turn) =>
-      turn.reply.kind === "proposal" ? turn.reply.proposal.lines : [],
-    ),
-  ];
-  const recipeList = useRecipeList(
-    allLines.some((line) => line.preview.action.type === "set_recipe_active"),
-  ).data;
-  const ingredients = useFormIngredients(
-    allLines.some((line) =>
-      ["set_staple", "set_ingredient_query"].includes(line.preview.action.type),
-    ),
-  ).data;
-  const names: EntityNames = {
-    recipeName: (id) =>
-      recipeList?.groups
-        .flatMap((group) => group.recipes)
-        .find((recipe) => recipe.id === id)?.name ?? null,
-    ingredientName: (id) =>
-      ingredients?.find((item) => item.id === id)?.name ?? null,
-  };
-  const plans = (weekStart: string) =>
-    queryClient.getQueryData<WeekPlanView>(weekPlanQueryKey(weekStart));
-  const recipeNameOf = (date: string, slot: Slot) => {
-    const day = plans(weekStartOf(date))?.plan?.days.find(
-      (item) => item.date === date,
-    );
-    const meal = day?.meals.find((item) => item.slot === slot);
-    return meal?.kind === "recipe" ? meal.recipe.name : null;
-  };
-  const format: LineFormatContext = { today, recipeNameOf, names };
+  const format = useLineFormat(
+    [
+      ...lines,
+      ...(conversation?.turns ?? []).flatMap((turn) =>
+        turn.reply.kind === "proposal" ? turn.reply.proposal.lines : [],
+      ),
+    ],
+    today,
+  );
 
   function renderResult(shown: AssistantProposal) {
     return (
