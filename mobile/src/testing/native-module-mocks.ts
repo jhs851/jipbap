@@ -91,3 +91,78 @@ jest.mock("expo-widgets", () => {
     },
   };
 });
+
+// 건강 앱(HealthKit) 대역 (design-v3 51장). 기본은 건강 앱이 있는 아이폰, 아직 권한을 묻지 않음, 값 없음.
+// 값은 건강 앱에 들어온 순서로 쌓고, 읽은 자리(anchor)는 그 순서의 번호다
+type MockHealthSample = { quantity: number; startDate: Date };
+type MockHealthQuery = {
+  limit: number;
+  ascending?: boolean;
+  anchor?: string;
+  filter?: { date?: { startDate?: Date } };
+};
+
+jest.mock("@kingstinct/react-native-healthkit", () => {
+  const state = {
+    available: true,
+    /** 0 unknown, 1 shouldRequest, 2 unnecessary */
+    requestStatus: 1,
+    /** 권한 시트에서 허용하는가 (거절이면 읽기는 빈 결과, iOS와 같다) */
+    allow: true,
+    allowed: false,
+    sheetShown: 0,
+    failRead: false,
+    samples: {} as Record<string, MockHealthSample[]>,
+    earliest: {} as Record<string, Date>,
+  };
+  function visible(type: string): MockHealthSample[] {
+    return state.allowed ? (state.samples[type] ?? []) : [];
+  }
+  function after(
+    list: MockHealthSample[],
+    from: Date | undefined,
+  ): MockHealthSample[] {
+    return from === undefined
+      ? list
+      : list.filter((sample) => sample.startDate.getTime() >= from.getTime());
+  }
+  return {
+    __state: state,
+    AuthorizationRequestStatus: {
+      unknown: 0,
+      shouldRequest: 1,
+      unnecessary: 2,
+    },
+    isHealthDataAvailable: () => state.available,
+    getRequestStatusForAuthorization: async () => state.requestStatus,
+    requestAuthorization: async () => {
+      if (state.requestStatus !== 2) {
+        state.sheetShown += 1;
+        state.requestStatus = 2;
+        state.allowed = state.allow;
+      }
+      return true;
+    },
+    queryQuantitySamplesWithAnchor: async (
+      type: string,
+      options: MockHealthQuery,
+    ) => {
+      if (state.failRead) throw new Error("읽기 실패");
+      const all = visible(type);
+      const start = options.anchor === undefined ? 0 : Number(options.anchor);
+      return {
+        samples: after(all.slice(start), options.filter?.date?.startDate),
+        deletedSamples: [],
+        newAnchor: String(all.length),
+      };
+    },
+    queryQuantitySamples: async (type: string, options: MockHealthQuery) => {
+      if (state.failRead) throw new Error("읽기 실패");
+      const list = [...after(visible(type), options.filter?.date?.startDate)];
+      list.sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+      if (options.ascending === false) list.reverse();
+      return options.limit > 0 ? list.slice(0, options.limit) : list;
+    },
+    getEarliestAuthorizedSampleDates: async () => state.earliest,
+  };
+});

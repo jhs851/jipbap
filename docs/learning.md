@@ -2072,3 +2072,14 @@ F-02에서 더 읽은 것 (2026-11-29, 설치된 Next.js 16.4.6의 `node_modules
 - **예전과 다른 점**: MV2 배경 페이지 시절에는 변수와 `setTimeout`으로 흐름을 쥐었다. 보이는지 판단은 `offsetParent`·`getComputedStyle`을 손으로 엮었다.
 - **이 프로젝트**: "모두 담기" `extension/src/background/cart-run.ts`(흐름), `extension/src/content/cart-step.ts`(한 품목), `extension/src/content/add-to-cart.ts`(단추·확인), `extension/src/content/cart-runner.ts`(React 바깥 저장소), `extension/src/no-page-clicks.test.ts`. 값과 근거는 `docs/stack-v2.md` E.11.
 - 출처: MDN `Element.checkVisibility()` (2026-06-18 수정) https://developer.mozilla.org/en-US/docs/Web/API/Element/checkVisibility , Chrome service worker lifecycle https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle , React `useSyncExternalStore` https://react.dev/reference/react/useSyncExternalStore
+
+### H1. 건강 앱에서 "새로 들어온 값만" 읽기: 날짜가 아니라 anchor (F3-33, 2026-12-08)
+
+- **무엇인가**: HealthKit의 anchored object query. 읽을 때마다 "건강 앱 데이터베이스의 어디까지 읽었는지"를 뜻하는 불투명한 글자(anchor)를 함께 받고, 다음에는 그 뒤에 들어온 값만 받는다. 라이브러리 `@kingstinct/react-native-healthkit`의 `queryQuantitySamplesWithAnchor`.
+- **왜 요즘 이렇게 하나**: 체중계 앱은 잰 시각보다 늦게 값을 건강 앱에 옮긴다. "마지막으로 읽은 값의 날짜 뒤"로 읽으면 늦게 옮겨진 지난 날짜 값을 놓친다. anchor는 기록 날짜가 아니라 들어온 순서라 놓치지 않는다. Apple 문서도 동기화에는 anchored query를 권한다.
+- **예전 방식과 다른 점**: 예전에는 `startDate > 마지막 시각` 필터로 읽었다. anchor 방식은 그 대신 "새 값이 들어온 날"을 찾고, 그날을 다시 읽어 그날 마지막 값 하나를 고른다(늦게 들어온 아침 값이 저녁 값을 덮지 않게).
+- **이 프로젝트에서 주의한 것**
+  - 값이 하나도 없을 때(읽기 거절이면 iOS는 빈 결과를 준다)의 anchor는 저장하지 않는다. 저장하면 나중에 허용을 켜도 그 전 기록이 "새 값"이 아니라 영영 읽히지 않는다.
+  - 보내기가 끝난 뒤에만 anchor를 옮긴다. 그래서 "보내지 못한 값"을 기기에 따로 두지 않아도 다음 읽기에서 다시 읽힌다 — 건강 값을 iCloud 백업에 들어가는 폴더에 두지 않는다(앱 심사 지침 5.1.3(ii)).
+- **쓴 곳**: `mobile/src/health-app/health-sync.ts`, `health-kit.ts`, `health-app-storage.ts`
+- **더 읽을 것**: Apple "HKAnchoredObjectQuery", "Authorizing access to health data"

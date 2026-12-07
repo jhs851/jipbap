@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import type { BodyConsentKind } from "../../../domain/body-consent.ts";
 import { useAuth } from "../auth/auth-context";
 import { OFFLINE } from "../auth/auth-messages";
+import { clearHealthApp } from "../health-app/health-app-store";
 import { haptic } from "../theme/tokens";
 import {
   AI_WITHDRAW_ALERT,
@@ -24,8 +25,7 @@ export type WithdrawNotice = {
  * - 처리 중에는 몸 정보 화면의 다른 단추·뒤로 가기를 막는다 (`withdrawing`)
  * - ① 성공: 완료 알림 줄은 빈 상태 맨 위에. ② 성공·실패와 ① 실패: 그 묶음 안 아래
  * - 실패하면 화면 값은 그대로 (F3-28 5번), 진동 error
- * - ① 거두기 성공 때 건강 앱 기기 값 지우기(51.5)와 몸 정보·몸무게 기록 캐시 비우기는 F3-29·건강 앱 티켓이 채울 곳
- *   (지금 앱에는 건강 앱 모듈과 몸 정보 캐시가 없다)
+ * - ① 거두기 성공 때 건강 앱 기기 값을 지운다 (51.5: 다시 동의하고 가져오면 365일을 다시 읽는다)
  */
 export function useBodyConsentWithdraw() {
   const { refreshMe } = useAuth();
@@ -50,6 +50,7 @@ export function useBodyConsentWithdraw() {
     setWithdrawing(kind);
     const result = await withdrawBodyConsent(kind);
     if (result === "success") {
+      if (kind === "body_storage") clearHealthApp();
       await refreshMe();
       setWithdrawing(null);
       haptic.success();

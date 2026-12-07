@@ -30,6 +30,7 @@ import type {
   BodyFieldErrorCode,
   BodyProfileField,
 } from "../../../domain/body-profile-input.ts";
+import { readHealthHeight } from "../health-app/read-health-height";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { font, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -56,6 +57,7 @@ import {
   draftChanged,
   draftFromRead,
   precheck,
+  withHealthHeight,
 } from "./body-input-draft";
 import {
   fieldErrorText,
@@ -301,6 +303,21 @@ export function BodyInputForm({
     router.setParams({ focus: undefined });
   }
 
+  // 빈 키 칸을 건강 앱의 최근 키로 채운다 (51.6). 처음 불러온 값에도 넣어, 채운 것만으로 "버리기" 경고창이 뜨지 않게 한다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 화면을 열 때 한 번만 읽는다
+  useEffect(() => {
+    if (loaded.heightCm !== "") return;
+    let cancelled = false;
+    void readHealthHeight().then((height) => {
+      if (cancelled || height === null) return;
+      setLoaded((current) => withHealthHeight(current, height));
+      setDraft((current) => withHealthHeight(current, height));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const latestScroll = useRef(scrollToPendingFocus);
   latestScroll.current = scrollToPendingFocus;
   useEffect(() => {
@@ -368,6 +385,7 @@ export function BodyInputForm({
           errorOf={errorOf}
           invalid={invalid}
           disabled={saving}
+          today={today}
         />
       )}
       <BodyActivityGroup

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { HealthAppGroup } from "../health-app/health-app-group";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { size, space } from "../theme/tokens";
@@ -41,7 +42,7 @@ import { startRecalc } from "./start-recalc";
 
 /**
  * 몸 정보 화면의 1·2·3·5번 묶음 (docs/design-v3/18-body-profile.md 48.2, 19-weight-records.md 49.1):
- * 하루 기준(**하루 기준 다시 계산** 칸), 몸 정보, 지금 몸무게, 몸무게 기록 (4번 건강 앱 묶음은 F3-32).
+ * 하루 기준(**하루 기준 다시 계산** 칸), 몸 정보, 지금 몸무게, 건강 앱(51장, 기기 값으로 바로 그린다), 몸무게 기록.
  * - 처음 읽는 동안 머리말은 바로, 칸 자리 뼈대. 보일 것 없이 실패하면 v2 1.11 오류 화면
  * - 다시 나타나면 조용히 다시 읽고, 실패하면 맨 위 알림 줄 (v2 1.11)
  * - 추천 저장 뒤 완료 알림 줄과 몸무게 넣기·고치기·지우기 뒤 완료 알림 줄은 이 화면을 떠나면 지운다.
@@ -127,6 +128,7 @@ export function BodyProfileSections({
           header={CURRENT_WEIGHT_HEADER}
           skeletonHeight={size.row * 2}
         />
+        <HealthAppGroup />
         <FormGroup
           header={RECORDS_HEADER}
           footer={SAME_DAY_FOOTER}
@@ -179,6 +181,7 @@ export function BodyProfileSections({
           <NoticeLine kind="done" text={weightNotice} />
         </View>
       )}
+      <HealthAppGroup />
       <WeightRecordGroup records={records.data ?? []} today={today} />
     </>
   );

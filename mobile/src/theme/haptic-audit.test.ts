@@ -119,6 +119,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "말하기 안 ② 몸 정보 AI 전송 동의 success, 동의 실패·거절 error (design-v3 50.2, 47.4)",
   },
+  "health-app/use-health-import.ts": {
+    kinds: ["error", "success"],
+    actions:
+      "건강 앱에서 새 줄을 가져옴 success, 읽기·보내기 실패 error. 새 기록 없음·값 없음·저절로 읽기는 진동 없음 (design-v3 51.4)",
+  },
   "body-profile/use-body-consent-withdraw.ts": {
     kinds: ["error", "success"],
     actions: "①·② 동의 거두기 success, 실패 error (design-v3 47.4)",

@@ -35,6 +35,8 @@ export type BodyInputDraft = {
   heightEdited: boolean;
   /** 저장된 키 출처 (키를 고치지 않았으면 그대로 보낸다) */
   savedHeightSource: BodyValueSource | null;
+  /** 빈 키 칸을 건강 앱의 키로 채웠으면 그 키를 기록한 날 (design-v3 51.6). 고치지 않고 저장하면 건강 앱 값 */
+  healthHeightOn: string | null;
   activity: BodyActivity | null;
   strengthTraining: boolean | null;
   goalKind: BodyGoalKind | null;
@@ -77,6 +79,7 @@ export function draftFromRead(
     heightCm: tenthsText(profile?.heightCm ?? null),
     heightEdited: false,
     savedHeightSource: profile?.heightSource ?? null,
+    healthHeightOn: null,
     activity: profile?.activity ?? null,
     strengthTraining: profile?.strengthTraining ?? null,
     goalKind: profile?.goalKind ?? null,
@@ -109,6 +112,19 @@ function numberOf(value: string): number | string | undefined {
   return Number.isFinite(parsed) ? parsed : value;
 }
 
+/** 빈 키 칸을 건강 앱의 키로 채운다 (51.6). 칸에 값이 있거나 사용자가 고친 뒤면 그대로 (지운 칸을 다시 채우지 않는다) */
+export function withHealthHeight(
+  draft: BodyInputDraft,
+  height: { heightCm: number; date: string },
+): BodyInputDraft {
+  if (draft.heightCm !== "" || draft.heightEdited) return draft;
+  return {
+    ...draft,
+    heightCm: tenthsText(height.heightCm),
+    healthHeightOn: height.date,
+  };
+}
+
 /** 저장 본문 (`PUT /api/body-profile`, api-v3 8.5). 빈 칸은 빼서 서버가 required로 알린다 */
 export function bodyOf(draft: BodyInputDraft): BodyProfileBody {
   const body: BodyProfileBody = {
@@ -123,7 +139,8 @@ export function bodyOf(draft: BodyInputDraft): BodyProfileBody {
   };
   if (draft.heightCm !== "") {
     body.heightSource =
-      !draft.heightEdited && draft.savedHeightSource === "health"
+      !draft.heightEdited &&
+      (draft.savedHeightSource === "health" || draft.healthHeightOn !== null)
         ? "health"
         : "manual";
   }

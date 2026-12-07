@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 import { BODY_SEXES } from "../../../domain/body-profile.ts";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
+import {
+  HEIGHT_FILLED_READER,
+  heightFilledNote,
+} from "../health-app/health-app-messages";
 import { FormGroup } from "../ui/form-group";
 import { LabeledSegmentedRow } from "../ui/labeled-segmented-row";
 import { NumberInputRow } from "../ui/number-input-row";
 import { type BodyInputDraft, limitDecimal } from "./body-input-draft";
+import { formatBodyDate } from "./body-profile-format";
 import {
   HEIGHT_HEALTH_SAVED_NOTE,
   LABEL,
@@ -25,12 +30,14 @@ type BodySexHeightGroupProps = {
   errorOf: (field: BodyProfileField) => ReactNode;
   invalid: (field: BodyProfileField) => boolean;
   disabled: boolean;
+  /** 서버의 오늘 (건강 앱 키를 기록한 날의 표기, v2 1.13) */
+  today: string;
 };
 
 /**
  * 계산에 쓰는 성별과 키 (design-v3 48.3). 기초대사량이 비어 있을 때만 이 묶음이 있다 (부르는 쪽이 가린다).
  * 저장된 키 출처가 건강 앱이고 키를 고치지 않았으면 설명 줄 (331행). 숫자를 바꾸면 설명 줄이 사라지고 직접 값이 된다.
- * 건강 앱에서 키를 채우는 일(51.6)은 건강 앱 티켓이 이 묶음에 더한다.
+ * 빈 키 칸을 건강 앱에서 채웠으면(51.6) 그 설명 줄과 VoiceOver "건강 앱에서 채움". 고치면 둘 다 사라진다.
  */
 export function BodySexHeightGroup({
   draft,
@@ -38,11 +45,16 @@ export function BodySexHeightGroup({
   errorOf,
   invalid,
   disabled,
+  today,
 }: BodySexHeightGroupProps) {
-  const healthHeight =
-    !draft.heightEdited &&
-    draft.savedHeightSource === "health" &&
-    draft.heightCm !== "";
+  const untouched = !draft.heightEdited && draft.heightCm !== "";
+  const filledOn = untouched ? draft.healthHeightOn : null;
+  const healthNote =
+    filledOn !== null
+      ? heightFilledNote(formatBodyDate(filledOn, today))
+      : untouched && draft.savedHeightSource === "health"
+        ? HEIGHT_HEALTH_SAVED_NOTE
+        : null;
   return (
     <FormGroup header={SEX_HEIGHT_HEADER} footer={SEX_HEIGHT_FOOTER}>
       <LabeledSegmentedRow
@@ -64,6 +76,11 @@ export function BodySexHeightGroup({
       <>
         <NumberInputRow
           label={LABEL.height}
+          accessibilityLabel={
+            filledOn !== null
+              ? `${LABEL.height}, ${HEIGHT_FILLED_READER}`
+              : undefined
+          }
           value={draft.heightCm}
           onChangeText={(value) =>
             onChange({ heightCm: limitDecimal(value), heightEdited: true })
@@ -75,7 +92,9 @@ export function BodySexHeightGroup({
           editable={!disabled}
           testID="body-height"
         />
-        {healthHeight && <FieldNote text={HEIGHT_HEALTH_SAVED_NOTE} />}
+        {healthNote !== null && (
+          <FieldNote text={healthNote} testID="body-height-health-note" />
+        )}
       </>
       {errorOf("heightCm")}
     </FormGroup>

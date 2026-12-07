@@ -13,6 +13,8 @@ type TextButtonRowProps = {
   /** 처리 중: 이 글자로 바뀌고 누를 수 없다 ("지우는 중…", 31.10) */
   busyLabel?: string;
   busy?: boolean;
+  /** VoiceOver 힌트 (누르면 무엇이 되는지 이름만으로 모자랄 때, design-v3 51.3) */
+  accessibilityHint?: string;
 };
 
 /**
@@ -27,12 +29,14 @@ export function TextButtonRow({
   disabled = false,
   busyLabel,
   busy = false,
+  accessibilityHint,
 }: TextButtonRowProps) {
   const colors = useColors();
   const inactive = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}
