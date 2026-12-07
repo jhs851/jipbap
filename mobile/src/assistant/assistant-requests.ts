@@ -9,6 +9,7 @@ import {
   type AssistantProposal,
   BUNDLE_GA_CHAT_FEATURE,
 } from "../../../domain/assistant-action.ts";
+import { BODY_INFO_FEATURE } from "../../../domain/assistant-body-action.ts";
 import {
   type ClarificationStarted,
   CONVERSATION_FEATURE,
@@ -31,8 +32,20 @@ type ProposalRejection = {
     | "ai_disabled"
     | "ai_consent_required"
     | "invalid_input"
-    | "payload_too_large";
+    | "payload_too_large"
+    /** ② 몸 정보 AI 전송 동의가 필요함 (200, design-v3 50.2). 같은 말을 같은 키로 다시 보낸다 */
+    | "body_ai_consent_required";
 };
+
+/**
+ * 요청 본문 features (api-v3 7.4·8.7·8.14): 묶음 가 줄, 되묻기 대화, 그리고 몸 정보 입구를 보이는 사람이면 몸 정보 줄
+ * (`/api/me`의 bodyConsent.storage.version이 null이 아님, design-v3 50.0)
+ */
+export function talkFeatures(bodyInfo: boolean): string[] {
+  return bodyInfo
+    ? [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE, BODY_INFO_FEATURE]
+    : [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE];
+}
 
 export function requestProposal(input: {
   text: string;
@@ -41,6 +54,8 @@ export function requestProposal(input: {
   /** 같은 글을 다시 보내는 동안 같은 키 (api-v3 8.4, design-v3 45.5) */
   idempotencyKey: string;
   signal: AbortSignal;
+  /** 몸 정보 줄을 그릴 줄 안다고 알린다 (design-v3 50.0) */
+  bodyInfo: boolean;
 }) {
   return requestApi<ProposalSuccess, ProposalRejection>(
     "/api/assistant/proposals",
@@ -50,8 +65,7 @@ export function requestProposal(input: {
         text: input.text,
         viewedWeek: input.viewedWeek,
         selectedDay: input.selectedDay,
-        // 묶음 가 줄(휴지통으로 숨기기, 남은 끼니 넣기)을 그릴 줄 안다 (api-v3 7.4). 되묻기 대화를 그릴 줄 안다 (8.5·8.7)
-        features: [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE],
+        features: talkFeatures(input.bodyInfo),
       },
       idempotencyKey: input.idempotencyKey,
       rejectionReasons: [
@@ -61,6 +75,7 @@ export function requestProposal(input: {
         "ai_consent_required",
         "invalid_input",
         "payload_too_large",
+        "body_ai_consent_required",
       ],
       // 60초가 지나면 실패로 본다 (16.3)
       timeoutMs: timeout.assistant,

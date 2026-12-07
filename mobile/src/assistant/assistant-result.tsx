@@ -8,6 +8,7 @@ import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { AssistantAnswer } from "./assistant-answer";
+import { hasOutOfRangeGoal, isStandardLine } from "./assistant-body-format";
 import {
   type LineFormatContext,
   lineContent,
@@ -37,6 +38,8 @@ type AssistantResultProps = {
   onToggle: (lineId: string) => void;
   onChoose: (lineId: string, kind: OutKind) => void;
   onGoToScreen: (screen: NonNullable<AssistantProposalNote["screen"]>) => void;
+  /** 몸 정보 사유의 **몸 정보 화면 열기** (design-v3 50.4) */
+  onOpenBodyProfile: () => void;
   /** 결과가 오면 VoiceOver 포커스를 옮길 머리 (16.10) */
   headerRef: Ref<HostInstance>;
 };
@@ -66,6 +69,7 @@ export function AssistantResult({
   onToggle,
   onChoose,
   onGoToScreen,
+  onOpenBodyProfile,
   headerRef,
 }: AssistantResultProps) {
   const colors = useColors();
@@ -77,15 +81,22 @@ export function AssistantResult({
       ? [NOT_UNDERSTOOD_NOTE]
       : proposal.notes;
   const applying = applyState.kind === "applying";
+  const outOfRangeGoal = hasOutOfRangeGoal(proposal.notes);
   const rejectionOf = (
     lineId: string,
     subject: Parameters<typeof reasonMessage>[1],
   ) => {
     if (applyState.kind !== "rejected") return null;
     const reason = applyState.byLine[lineId];
+    // 적용 거절의 칸 오류는 목록 사유의 fieldErrors와 같은 문구 표(48.3·49.3)로 그린다 (design-v3 50.3)
+    const fieldErrors = applyState.errorsByLine[lineId];
     return reason === undefined
       ? null
-      : reasonMessage(reason, subject, format.today);
+      : reasonMessage(
+          reason,
+          fieldErrors === undefined ? subject : { ...subject, fieldErrors },
+          format.today,
+        );
   };
   const separator = (
     <View style={[styles.separator, { backgroundColor: colors.line }]} />
@@ -120,7 +131,12 @@ export function AssistantResult({
                 <Fragment key={line.id}>
                   {index > 0 && separator}
                   <AssistantLineRow
-                    content={lineContent(line, choice.kind, format)}
+                    content={lineContent(
+                      line,
+                      choice.kind,
+                      format,
+                      outOfRangeGoal,
+                    )}
                     choice={choice}
                     hasKindChoice={hasOutKindChoice(line)}
                     lockedOut={isLockedOut(lines, choices, line.id)}
@@ -131,6 +147,7 @@ export function AssistantResult({
                       weekStart:
                         "weekStart" in action ? action.weekStart : null,
                       quote: null,
+                      actionType: action.type,
                     })}
                     onToggle={() => onToggle(line.id)}
                     onChoose={(kind) => onChoose(line.id, kind)}
@@ -139,8 +156,10 @@ export function AssistantResult({
               );
             })}
           </View>
-          {/* 설정 줄이 하나라도 있으면 줄 묶음 꼬리말 (18.1, 5.1 안내 상자와 같은 뜻) */}
-          {lines.some(isSettingsLine) && (
+          {/* 설정 줄·하루 기준 줄이 하나라도 있으면 줄 묶음 꼬리말 (18.1, 5.1 안내 상자와 같은 뜻, design-v3 50.1) */}
+          {lines.some(
+            (line) => isSettingsLine(line) || isStandardLine(line),
+          ) && (
             <Text style={[styles.footer, { color: colors.inkMuted }]}>
               {SETTINGS_LINES_FOOTER}
             </Text>
@@ -172,6 +191,7 @@ export function AssistantResult({
                   note={note}
                   today={format.today}
                   onGoToScreen={onGoToScreen}
+                  onOpenBodyProfile={onOpenBodyProfile}
                 />
               </Fragment>
             ))}

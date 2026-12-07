@@ -1,0 +1,156 @@
+# F3-31 대화의 몸 정보 줄 (docs/tickets-v3.md F3-31, design-v3 50장·47.3-2·47.5). 캡처(50.11)도 이 흐름에서 찍는다.
+# 시작 상태: e2e/app-prepare/f3-31.ts (① 동의함, ② 없음, 몸 정보 없음, 기준 1,800·165), 서버 E2E_TODAY=2026-12-07,
+# 가짜 AI 대본 e2e/ai-scripts/f3-31.json (b3-44 대본과 같은 도구 호출, 문장은 영어: Maestro가 한글을 칠 수 없다)
+# 2번: 첫 몸 정보 일에서 시트가 ② 내용으로 → 동의하지 않음(할 수 없는 것에 거절 안내) → 다시 보내 동의 → 같은 말이 이어진다
+# 1번: 되묻기 → 두 줄(계산 예 가 2,140·150) → 적용하면 몸 정보 화면, 지금 기준 2,140·150
+# 4번(관찰 셋): 몸무게 한 줄, 겹치는 몸무게 줄 숨김(관찰 3), 무리한 목표(관찰 1), 이미 같은 기준(already_set)
+# 비행기 모드 적용 실패는 jest로만 본다(Maestro가 iOS에서 켜지 못함)
+appId: com.jhs851.jipbap
+name: F3-31 대화의 몸 정보 줄
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: f3-31-send.yaml
+    env:
+      TEXT: "175cm 75kg born 1991 male, lose 5kg in 3 months"
+# 2번: 같은 시트의 내용이 ② 동의로 바뀐다 (47.3-2)
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- assertVisible: "몸 정보 AI 전송 동의"
+- takeScreenshot: consent-swap
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    visible: "몸 정보를 AI로 보내지 않아 대화로는 할 수 없습니다.*"
+    timeout: 10000
+- assertVisible: "175cm 75kg born 1991 male, lose 5kg in 3 months"
+- takeScreenshot: declined-single
+# 같은 말을 다시 보내면 또 묻는다(팀 기본값 4). 이번에는 동의
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 이어 말하기"
+      DIR: "DOWN"
+- tapOn: "동의하고 이어 말하기"
+- extendedWaitUntil:
+    visible: "AI, 평소 활동량과 근력 운동을 하시는지 알려 주세요."
+    timeout: 30000
+- takeScreenshot: clarification
+- tapOn:
+    id: "talk-input"
+- inputText: "desk job and I do strength training"
+- pressKey: Enter
+# 1번: 두 줄
+- extendedWaitUntil:
+    visible: "몸 정보 저장"
+    timeout: 30000
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "하루 기준 바꾸기"
+- takeScreenshot: lines-top
+# 큰 글자에서는 하루 기준 줄이 길어 꼬리말과 한 화면에 들지 않는다: 줄을 먼저 보고, 꼬리말까지 내린다
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "칼로리 1,800 → 2,140 kcal"
+- assertVisible: "칼로리 1,800 → 2,140 kcal"
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다.*"
+- takeScreenshot: lines-bottom
+- tapOn: "적용 \\(2\\)"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 15000
+- waitForAnimationToEnd
+- assertVisible: "적용했습니다. 2줄이 바뀌었습니다."
+# 큰 글자에서는 완료 알림 줄을 보이려고 화면이 내려가 지금 기준 칸이 위로 나간다 (48.2)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "지금 기준, 2,140 kcal · 단백질 150 g"
+      DIR: "UP"
+- assertVisible: "지금 기준, 2,140 kcal · 단백질 150 g"
+- takeScreenshot: applied
+# 몸무게 한 줄
+- runFlow:
+    file: f3-31-send.yaml
+    env:
+      TEXT: "72.4kg today"
+# 큰 글자의 반쯤 열린 시트에서는 줄이 막대 밑에 있다: 답(적용 단추)을 기다린 뒤 줄까지 민다
+- extendedWaitUntil:
+    visible: "적용 \\(1\\)"
+    timeout: 30000
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "몸무게 기록: 오늘 72.4 kg"
+- assertVisible: "몸무게 기록: 오늘 72.4 kg"
+- takeScreenshot: record-line
+# 관찰 3: 저장 줄과 같은 오늘 몸무게 줄은 숨긴다
+- runFlow:
+    file: f3-31-send.yaml
+    env:
+      TEXT: "bmr 1650 measured today, 74kg"
+- extendedWaitUntil:
+    visible: "적용 \\([0-9]\\)"
+    timeout: 30000
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 저장"
+- assertNotVisible: "몸무게 기록: 오늘 74.0 kg"
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "일반적인 계산식에 따른.*"
+- takeScreenshot: observation-3
+# 관찰 1: 무리한 목표면 저장 줄은 처음에 빠져 있다
+- runFlow:
+    file: f3-31-send.yaml
+    env:
+      TEXT: "75kg and lose 5kg in 2 weeks"
+- extendedWaitUntil:
+    visible: "적용할 줄을 하나 이상 넣어 주세요."
+    timeout: 30000
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "이 목표로는 하루 기준을 낼 수 없습니다.*"
+# 반쯤 열린 시트에서는 경고 줄이 이미 "보임"으로 잡혀 bring-into-view가 밀지 않는다. 시트를 끝까지 올려 찍는다
+- swipe:
+    start: 3%, 70%
+    end: 3%, 25%
+    duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: observation-1
+# 이미 같은 기준 (하루 기준 already_set)
+- runFlow:
+    file: f3-31-send.yaml
+    env:
+      TEXT: "recalculate my standard"
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "하루 기준은 이미 2,140 kcal · 단백질 150 g입니다.*"
+- takeScreenshot: already-set

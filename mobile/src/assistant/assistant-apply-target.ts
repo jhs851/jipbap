@@ -1,6 +1,7 @@
 /**
  * 적용이 성공한 뒤 어디로 가고 무엇을 알리나 (docs/design-v2.md 16.8 표, 18.2).
  * 여러 종류면 표의 위쪽이 이긴다: 식단 칸 > 기억해 두기 > 집에 있음 > 레시피 > 설정.
+ * 몸 정보 줄만 적용하면 설정 탭의 몸 정보 화면, 하루 기준 묶음 아래 알림 (design-v3 50.3).
  */
 import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
 import { weekStartOf } from "../../../domain/date.ts";
@@ -11,6 +12,7 @@ import {
   releaseSnackChangedNotice,
   snackChangedNotice,
 } from "../plan/plan-messages";
+import { isBodyLine } from "./assistant-body-format";
 import { newlyMissedDays } from "./assistant-line-format";
 import { appliedNotice, REMEMBERED_NOTICE } from "./assistant-messages";
 
@@ -27,7 +29,9 @@ export type ApplyTarget =
     }
   | { tab: "shopping"; weekStart: string; notice: string }
   | { tab: "recipes"; notice: string; recipeIds: number[] }
-  | { tab: "settings"; notice: string };
+  | { tab: "settings"; notice: string }
+  /** 설정 탭의 몸 정보 화면 (design-v3 50.3) */
+  | { tab: "bodyProfile"; notice: string };
 
 const PLAN_TYPES = new Set([
   "place_leftover",
@@ -103,6 +107,9 @@ export function applyTargetOf(
   lines: readonly AssistantProposalLine[],
   applied: number,
 ): ApplyTarget {
+  if (lines.length > 0 && lines.every(isBodyLine)) {
+    return { tab: "bodyProfile", notice: appliedNotice(applied) };
+  }
   const planLines = lines.filter((line) =>
     PLAN_TYPES.has(line.preview.action.type),
   );

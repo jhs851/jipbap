@@ -5,8 +5,17 @@ import { useColors } from "../theme/use-colors";
 import { FadePressable } from "./fade-pressable";
 import { SfSymbol } from "./sf-symbol";
 
+type SheetCloseButtonProps = {
+  disabled: boolean;
+  /** 누르면. 없으면 시트를 닫는다 (말로 시키기 시트가 ② 동의 내용일 때는 동의하지 않음, design-v3 47.3-2) */
+  onPress?: () => void;
+};
+
 /** 시트 머리 오른쪽 닫기 단추 (v2 2.8 교체 시트, design-v3 38.4 남은 끼니 시트). 저장하는 동안에는 누를 수 없다 (v2 1.12) */
-export function SheetCloseButton({ disabled }: { disabled: boolean }) {
+export function SheetCloseButton({
+  disabled,
+  onPress = () => router.back(),
+}: SheetCloseButtonProps) {
   const colors = useColors();
   return (
     <FadePressable
@@ -14,7 +23,7 @@ export function SheetCloseButton({ disabled }: { disabled: boolean }) {
       accessibilityLabel="닫기"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={() => router.back()}
+      onPress={onPress}
       style={styles.close}
     >
       <SfSymbol

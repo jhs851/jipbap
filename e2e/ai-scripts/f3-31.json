@@ -1,0 +1,156 @@
+{
+  "proposals": [
+    {
+      "text": "175cm 75kg born 1991 male, lose 5kg in 3 months",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": null,
+              "strengthTraining": null,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": null,
+              "goalMonths": 3,
+              "goalUntil": null
+            }
+          }
+        ],
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "평소 활동량과 근력 운동을 하시는지 알려 주세요."
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "desk job and I do strength training",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": "sedentary",
+              "strengthTraining": true,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": null,
+              "goalMonths": 3,
+              "goalUntil": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "72.4kg today",
+      "turns": [
+        [
+          {
+            "name": "propose_record_weight",
+            "input": {
+              "date": "2026-12-07",
+              "weightKg": 72.4,
+              "skeletalMuscleKg": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "recalculate my standard",
+      "turns": [
+        [
+          {
+            "name": "propose_recalculate_daily_standard",
+            "input": {}
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "75kg and lose 5kg in 2 weeks",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": "sedentary",
+              "strengthTraining": true,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": 2,
+              "goalMonths": null,
+              "goalUntil": null
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "bmr 1650 measured today, 74kg",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 74,
+              "skeletalMuscleKg": null,
+              "bmrKcal": 1650,
+              "bmrMeasuredOn": "2026-12-07",
+              "activity": "sedentary",
+              "strengthTraining": true,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": null,
+              "goalMonths": 3,
+              "goalUntil": null
+            }
+          },
+          {
+            "name": "propose_record_weight",
+            "input": {
+              "date": "2026-12-07",
+              "weightKg": 74,
+              "skeletalMuscleKg": null
+            }
+          }
+        ],
+        []
+      ]
+    }
+  ],
+  "recipeDrafts": []
+}

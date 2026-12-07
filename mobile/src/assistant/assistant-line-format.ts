@@ -20,6 +20,7 @@ import {
   RATING_LABELS,
 } from "../plan/plan-format";
 import { formatAmount } from "../shopping/shopping-format";
+import { bodyLineContent } from "./assistant-body-format";
 import {
   CHOOSE_OUT_KIND_TITLE,
   CONFIRM_DETAIL,
@@ -51,6 +52,10 @@ export type LineContent = {
   warnings: string[];
   /** 싫어하는 재료 문장처럼 긴 값의 지금·바꾼 뒤 전문 (18.1). 다른 줄은 null */
   longText: { before: string; after: string } | null;
+  /** 알림 줄 바로 아래 4의 footnote (하루 기준 줄의 무리한 목표 상담 권함, design-v3 50.1). 다른 줄은 null */
+  warningNote: string | null;
+  /** 칸 맨 아래 footnote들 (하루 기준 줄의 숫자 안내·의학 조언 문구, 50.1). 줄을 빼도 보인다 */
+  footnotes: string[];
 };
 
 export type LineFormatContext = {
@@ -141,11 +146,13 @@ export function newlyMissedDays(change: readonly WeekChange[] | null): number {
 
 /**
  * 줄 하나의 글. kind는 화면에서 고른 외식·스킵 (고르기 줄과 문장에 있던 줄 모두 바꿀 수 있다, 16.5).
+ * outOfRangeGoal: 같은 목록의 사유에 recommendation_out_of_range가 있음 (몸 정보 저장 줄의 알림, design-v3 50.5 관찰 1)
  */
 export function lineContent(
   line: AssistantProposalLine,
   kind: OutKind | null,
   context: LineFormatContext,
+  outOfRangeGoal = false,
 ): LineContent {
   const { action, change } = line.preview;
   const cells = cellsOf(change);
@@ -156,6 +163,8 @@ export function lineContent(
     changedCells: [],
     warnings: [],
     longText: null,
+    warningNote: null,
+    footnotes: [],
   };
   switch (action.type) {
     case "mark_meal_out": {
@@ -303,6 +312,13 @@ export function lineContent(
       };
     case "hide_recipe_by_name":
       return { ...empty, title: hideLineTitle(action.recipeName) };
+    case "save_body_profile":
+    case "record_weight":
+    case "apply_daily_standard":
+      return {
+        ...empty,
+        ...bodyLineContent(line, action, context.today, outOfRangeGoal),
+      };
     default: {
       const settings = settingsLineContent(line, context.names);
       return {

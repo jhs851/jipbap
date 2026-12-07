@@ -8,10 +8,16 @@ import type {
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
 import { SHEET_AI_DISABLED, SHEET_CONSENT_REQUIRED } from "../ai/ai-messages";
 import { useAuth } from "../auth/auth-context";
+import { useBodyConsent } from "../body-profile/use-body-consent";
 import { PLAN_WRITE_KEY, whenNoPlanWrite } from "../plan/plan-refresh";
 import { haptic, timeout } from "../theme/tokens";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import { applyHapticOf } from "./assistant-apply-target";
+import { hasOutOfRangeGoal, hiddenBodyLineIds } from "./assistant-body-format";
+import {
+  BODY_AI_DECLINED,
+  BODY_CONSENT_REQUIRED,
+} from "./assistant-body-messages";
 import type { OutKind } from "./assistant-line-format";
 import {
   AI_FAILED,
@@ -47,13 +53,25 @@ export type SessionPhase =
   | { kind: "failed"; text: string }
   /** 레시피 초안을 열지 않음: 레시피 탭에 저장하지 않은 폼이 있다 (19.2). 결과 영역에 실패 알림 줄 */
   | { kind: "draftBlocked" }
-  | { kind: "result"; proposal: AssistantProposal };
+  | { kind: "result"; proposal: AssistantProposal }
+  /** ② 몸 정보 AI 전송 동의가 필요함 (design-v3 50.2, 47.3-2): 시트 내용이 ② 동의로 바뀐다. text는 다시 보낼 말 */
+  | { kind: "bodyAiConsent"; text: string }
+  /** ② 거절·① 없음 안내 (47.5): 대화면 아래 막대 ① 자리, 한 문장 일이면 할 수 없는 것 묶음. **몸 정보 화면 열기** */
+  | { kind: "bodyNotice"; text: string };
 
 export type ApplyState =
   | { kind: "idle" }
   | { kind: "applying" }
   /** 서버가 줄을 거절해 아무것도 저장하지 않음 (16.8). byLine: 화면의 줄 id → 사유 */
-  | { kind: "rejected"; byLine: Record<string, string>; changed: boolean }
+  | {
+      kind: "rejected";
+      byLine: Record<string, string>;
+      /** 몸 정보 저장·몸무게 기록 줄의 invalid_input에 온 칸 오류 (api-v3 8.14 "적용 거절의 칸 오류", design-v3 50.3). 없으면 칸 자체가 없다 */
+      errorsByLine: Record<string, { field: string; code: string }[]>;
+      changed: boolean;
+      /** 하루 기준 줄이 recommendation_changed (design-v3 50.3). changed가 함께 있으면 그 안내가 이긴다 */
+      standardChanged: boolean;
+    }
   | { kind: "failed" }
   /** 대화가 끝나 적용하지 않음 (design-v3 45.6 conversation_ended·not_found) */
   | { kind: "ended" };
@@ -102,6 +120,8 @@ export function useAssistantSession({
   const queryClient = useQueryClient();
   const { refreshMe } = useAuth();
   const { viewed } = useViewedWeek();
+  // 몸 정보 입구를 보이는 사람이면 몸 정보 줄을 그릴 줄 안다고 알린다 (design-v3 50.0)
+  const bodyInfo = (useBodyConsent()?.storage.version ?? null) !== null;
   const [phase, setPhase] = useState<SessionPhase>({ kind: "idle" });
   const [conversation, setConversation] = useState<TalkConversation | null>(
     null,
@@ -157,8 +177,21 @@ export function useAssistantSession({
     haptic.error();
   }
 
+  /** 몸 정보 저장 줄과 겹치는 몸무게 기록 줄은 그리지도 보내지도 세지도 않는다 (design-v3 50.5 관찰 3) */
+  function withoutHiddenLines(proposal: AssistantProposal): AssistantProposal {
+    const hidden = hiddenBodyLineIds(proposal.lines, viewed?.today ?? "");
+    return hidden.size === 0
+      ? proposal
+      : {
+          ...proposal,
+          lines: proposal.lines.filter((line) => !hidden.has(line.id)),
+        };
+  }
+
   function showProposal(proposal: AssistantProposal) {
-    setChoices(initialChoices(proposal.lines));
+    setChoices(
+      initialChoices(proposal.lines, hasOutOfRangeGoal(proposal.notes)),
+    );
     setPhase({ kind: "result", proposal });
     AccessibilityInfo.announceForAccessibility(
       `할 일 ${proposal.lines.length}줄, 할 수 없는 것 ${proposal.notes.length}개`,
@@ -209,6 +242,7 @@ export function useAssistantSession({
       selectedDay: viewed.day,
       idempotencyKey: key,
       signal: controller.signal,
+      bodyInfo,
     });
     if (id !== requestRef.current) return;
     doneWaiting();
@@ -240,11 +274,15 @@ export function useAssistantSession({
         );
         return;
       }
-      showProposal(body.proposal);
+      showProposal(withoutHiddenLines(body.proposal));
       return;
     }
     if (result.kind === "rejected") {
       switch (result.body.reason) {
+        case "body_ai_consent_required":
+          // 키는 버리지 않는다: 동의 뒤 같은 말을 같은 키로 다시 보낸다 (50.2). 턴으로 세지 않는다
+          setPhase({ kind: "bodyAiConsent", text });
+          return;
         case "ai_disabled":
         case "ai_consent_required":
           rejectByAiAccess(result.body.reason);
@@ -283,6 +321,7 @@ export function useAssistantSession({
           idempotencyKey: key,
           timeoutMs,
           signal: controller.signal,
+          bodyInfo,
         }),
       (result) =>
         result.kind === "rejected" && result.body.reason === "turn_in_progress",
@@ -316,7 +355,7 @@ export function useAssistantSession({
       const reply: TurnReply =
         "clarification" in body
           ? { kind: "clarification", text: body.clarification.question }
-          : { kind: "proposal", proposal: body.proposal };
+          : { kind: "proposal", proposal: withoutHiddenLines(body.proposal) };
       setConversation(withReply(current, text, reply, body.conversation));
       if (reply.kind === "clarification") {
         setPhase({ kind: "idle" });
@@ -342,6 +381,10 @@ export function useAssistantSession({
           });
           setPhase({ kind: "idle" });
           haptic.error();
+          return;
+        case "body_ai_consent_required":
+          // 같은 대화, 같은 키로 다시 보낸다 (50.2). 대화는 열린 채
+          setPhase({ kind: "bodyAiConsent", text });
           return;
         case "ai_disabled":
         case "ai_consent_required":
@@ -444,15 +487,23 @@ export function useAssistantSession({
           return;
         }
         const byLine: Record<string, string> = {};
+        const errorsByLine: Record<string, { field: string; code: string }[]> =
+          {};
         for (const rejection of body.rejected) {
           const lineId = request.lineIds[rejection.index];
-          if (lineId !== undefined) byLine[lineId] = rejection.reason;
+          if (lineId === undefined) continue;
+          byLine[lineId] = rejection.reason;
+          if (rejection.errors?.length) errorsByLine[lineId] = rejection.errors;
         }
         setApplyState({
           kind: "rejected",
           byLine,
+          errorsByLine,
           changed: body.rejected.some(
             (rejection) => rejection.reason === "changed_since_proposal",
+          ),
+          standardChanged: body.rejected.some(
+            (rejection) => rejection.reason === "recommendation_changed",
           ),
         });
         haptic.error();
@@ -478,6 +529,28 @@ export function useAssistantSession({
     send,
     stop,
     endTalk,
+    /** ② 동의 성공 (50.2): 원래 모양으로 돌아와 같은 말을 같은 자리·같은 키로 다시 보낸다 */
+    resendAfterBodyAiConsent: (text: string) => {
+      setPhase({ kind: "idle" });
+      void send(text);
+    },
+    /** ② 동의하지 않음·닫기 (47.5): 원래 모양으로 돌아와 ② 거절 안내 */
+    declineBodyAiConsent: () => {
+      keyRef.current = null;
+      setPhase({ kind: "bodyNotice", text: BODY_AI_DECLINED });
+    },
+    /** ② 동의 문구가 옛것 (업데이트 경고창, 47.1): 원래 모양으로만 돌아온다 */
+    leaveBodyAiConsent: () => {
+      keyRef.current = null;
+      setPhase({ kind: "idle" });
+    },
+    /** ② 동의 중 그사이 ①을 거둠 (47.3-2): 원래 모양으로 돌아와 ① 안내 */
+    bodyStorageConsentMissing: () => {
+      keyRef.current = null;
+      setPhase({ kind: "bodyNotice", text: BODY_CONSENT_REQUIRED });
+    },
+    /** ② 동의 중 AI가 꺼졌거나 AI 동의가 필요해짐 (47.3-2 → 45.5 표) */
+    rejectByAiAccess,
     toggle: (lineId: string) =>
       setChoices((current) => toggleLine(lines, current, lineId)),
     choose: (lineId: string, kind: OutKind) =>

@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { router, Stack, usePathname } from "expo-router";
+import { router, Stack, useNavigation, usePathname } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  Alert,
   type HostInstance,
   Keyboard,
   ScrollView,
@@ -20,6 +21,12 @@ import type {
 } from "../../../domain/assistant-action.ts";
 import { daysBetween, weekStartOf } from "../../../domain/date.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
+import {
+  BODY_PROFILE_PATH,
+  storageConsentHref,
+} from "../body-profile/body-consent-paths";
+import { setBodyStandardNotice } from "../body-profile/body-standard-notice";
+import { useBodyConsent } from "../body-profile/use-body-consent";
 import { requestPlanDay } from "../navigation/plan-day-request";
 import { formatWeekLabel, formatWeekRange } from "../plan/plan-format";
 import { usePlanNotices } from "../plan/plan-notices-context";
@@ -41,6 +48,18 @@ import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import { AssistantApplyBar } from "./assistant-apply-bar";
 import { AssistantApplyControls } from "./assistant-apply-controls";
 import { applyTargetOf } from "./assistant-apply-target";
+import {
+  isStandardLine,
+  standardOf,
+  standardWarningTexts,
+} from "./assistant-body-format";
+import {
+  OPEN_BODY_PROFILE,
+  WARNING_APPLY_ADVICE,
+  WARNING_APPLY_CANCEL,
+  WARNING_APPLY_OK,
+  WARNING_APPLY_TITLE,
+} from "./assistant-body-messages";
 import { readAssistantDraft, writeAssistantDraft } from "./assistant-draft";
 import { AssistantInput } from "./assistant-input";
 import {
@@ -61,6 +80,8 @@ import {
 import { AssistantResult } from "./assistant-result";
 import { includedLines, unchosenCount } from "./assistant-selection";
 import { TAB_PATHS, tabOfPath } from "./assistant-tab";
+import { BodyAiConsentContent } from "./body-ai-consent-content";
+import { BodyNoticeResult } from "./body-notice-result";
 import {
   CONTINUE_PLACEHOLDER,
   CONVERSATION_ENDED_ELSEWHERE,
@@ -118,6 +139,8 @@ export function AssistantSheet() {
   const notices = usePlanNotices();
   const { viewed, goToWeek } = useViewedWeek();
   const tab = tabOfPath(usePathname());
+  const navigation = useNavigation();
+  const bodyConsent = useBodyConsent();
   const [text, setText] = useState(readAssistantDraft);
   const [reply, setReply] = useState("");
   const [sent, setSent] = useState(false);
@@ -155,6 +178,24 @@ export function AssistantSheet() {
     if (target !== tab) router.navigate(TAB_PATHS[target]);
   }
 
+  /**
+   * 시트를 닫은 뒤 설정 탭의 몸 정보 화면으로 (design-v3 50.3 적용 뒤, 47.5 **몸 정보 화면 열기**).
+   * 시트 바로 밑이 이미 몸 정보 화면이면 닫기만 한다 (같은 화면을 또 쌓으면 밑의 화면이 떠나며 알림 줄을 지운다).
+   * 설정의 몸 정보 칸과 같게: ① none이면 ① 시트부터, agreed·outdated면 몸 정보 화면 (48.1, decisions 362행)
+   */
+  function closeToBodyProfile() {
+    const routes = navigation.getState()?.routes ?? [];
+    const under = routes.at(-2)?.name;
+    router.back();
+    if (tab === "settings" && under === "body-profile") return;
+    goToTab("settings");
+    router.push(
+      bodyConsent?.storage.status === "none"
+        ? storageConsentHref("entry")
+        : BODY_PROFILE_PATH,
+    );
+  }
+
   async function finishApply(lines: AssistantProposalLine[], applied: number) {
     const target = applyTargetOf(lines, applied);
     writeAssistantDraft("");
@@ -166,8 +207,14 @@ export function AssistantSheet() {
         recipeIds: target.recipeIds,
       });
     }
+    // 몸 정보 줄만: 몸 정보 화면 하루 기준 묶음 아래 완료 알림 줄 (design-v3 50.3)
+    if (target.tab === "bodyProfile") setBodyStandardNotice(target.notice);
     // 바뀐 식단·장보기·설정을 서버에서 다시 읽는다. 위젯·알림 예약도 다시 읽은 식단으로 바뀐다 (16.8, F2-25 3번)
     await queryClient.invalidateQueries();
+    if (target.tab === "bodyProfile") {
+      closeToBodyProfile();
+      return;
+    }
     router.back();
     if (target.tab === "plan") {
       notices.clearNotices();
@@ -313,6 +360,37 @@ export function AssistantSheet() {
     goToTab(screen);
   }
 
+  /** 몸 정보 사유·② 거절 안내의 **몸 정보 화면 열기** (47.5): 묻지 않고 닫고(대화는 시트가 사라질 때 끝낸다) 몸 정보 화면으로 */
+  function openBodyProfile() {
+    allowClose();
+    closeToBodyProfile();
+  }
+
+  /**
+   * 적용 (50.3): 경고가 있는 하루 기준 줄을 넣었으면 먼저 경고창 (시트를 그대로 둔 채 뜬다, v2 1.12의 예외).
+   * **적용**이면 보내고 **취소**면 아무 일도 없다
+   */
+  function applyWithWarning() {
+    const warned = includedLines(lines, session.choices)
+      .filter(isStandardLine)
+      .flatMap((line) => {
+        const standard = standardOf(line);
+        return standard === null ? [] : standardWarningTexts(standard);
+      });
+    if (warned.length === 0) {
+      session.apply();
+      return;
+    }
+    Alert.alert(
+      WARNING_APPLY_TITLE,
+      `${warned.join("\n")}\n\n${WARNING_APPLY_ADVICE}`,
+      [
+        { text: WARNING_APPLY_CANCEL, style: "cancel" },
+        { text: WARNING_APPLY_OK, isPreferred: true, onPress: session.apply },
+      ],
+    );
+  }
+
   function scrollToPendingTurn() {
     const plan = scrollPlan.current;
     if (plan.pendingTurn === null) return;
@@ -353,6 +431,7 @@ export function AssistantSheet() {
         onToggle={session.toggle}
         onChoose={session.choose}
         onGoToScreen={goToScreen}
+        onOpenBodyProfile={openBodyProfile}
         headerRef={headerRef}
       />
     );
@@ -363,7 +442,7 @@ export function AssistantSheet() {
     unchosenCount: unchosenCount(lines, session.choices),
     applyState,
     onCancel: () => router.back(),
-    onApply: session.apply,
+    onApply: applyWithWarning,
   };
 
   const basis =
@@ -399,6 +478,19 @@ export function AssistantSheet() {
     if (phase.kind === "draftBlocked") {
       return <NoticeLine kind="failure" text={RECIPE_DRAFT_BLOCKED} />;
     }
+    if (phase.kind === "bodyNotice") {
+      // ② 거절·① 없음 안내 (47.5): 알림 줄 오른쪽 끝 글자 버튼, 큰 글자면 스크롤 끝에서 문구 아래 줄
+      return (
+        <View testID="talk-body-notice">
+          <NoticeLine
+            kind="notice"
+            text={phase.text}
+            action={{ label: OPEN_BODY_PROFILE, onPress: openBodyProfile }}
+            actionBelow={largeText}
+          />
+        </View>
+      );
+    }
     if (conversation.closed === null && countLine !== null) return countLine;
     const remaining = remainingTurnsNotice(conversation);
     return remaining === null ? null : (
@@ -412,6 +504,7 @@ export function AssistantSheet() {
     if (phase.kind === "waiting") return "waiting";
     if (phase.kind === "failed") return `failed:${phase.text}`;
     if (phase.kind === "draftBlocked") return "draftBlocked";
+    if (phase.kind === "bodyNotice") return `body:${phase.text}`;
     if (conversation.closed === null && countLine !== null) return "count";
     return remainingTurnsNotice(conversation) === null ? null : "remaining";
   }
@@ -483,7 +576,8 @@ export function AssistantSheet() {
     }
     return (
       <AssistantInput
-        defaultValue=""
+        // ② 동의 내용에서 돌아오면 보낸 글이 그대로 있다 (47.3-2)
+        defaultValue={reply}
         placeholder={CONTINUE_PLACEHOLDER}
         accessibilityLabel={CONTINUE_PLACEHOLDER}
         maxLines={largeText ? 1 : 5}
@@ -540,6 +634,20 @@ export function AssistantSheet() {
         <AssistantApplyBar {...applyProps} onResend={send} />
       </SafeAreaView>
     ) : null;
+
+  // ② 몸 정보 AI 전송 동의가 필요함: 같은 시트의 내용이 ② 동의로 바뀐다 (47.3-2, 50.2). 아래 막대는 없다
+  if (phase.kind === "bodyAiConsent") {
+    const resendText = phase.text;
+    return (
+      <BodyAiConsentContent
+        onAgreed={() => session.resendAfterBodyAiConsent(resendText)}
+        onDeclined={session.declineBodyAiConsent}
+        onStorageConsentMissing={session.bodyStorageConsentMissing}
+        onAiRejected={session.rejectByAiAccess}
+        onClosed={session.leaveBodyAiConsent}
+      />
+    );
+  }
 
   // 시트의 배치는 react-native-screens의 formSheet 방식을 따른다: 시트 안 직접 자식은 [머리, 스크롤] 둘이고
   // (머리는 collapsable={false}로 납작해지지 않게, sheet-header.tsx), 스크롤의 크기는 시트가 "시트 높이 − 머리 높이"로 맞춘다.
@@ -657,6 +765,14 @@ export function AssistantSheet() {
               )}
               {proposal !== null && (
                 <View style={styles.result}>{renderResult(proposal)}</View>
+              )}
+              {phase.kind === "bodyNotice" && (
+                <View style={styles.result}>
+                  <BodyNoticeResult
+                    text={phase.text}
+                    onOpenBodyProfile={openBodyProfile}
+                  />
+                </View>
               )}
             </>
           ) : (

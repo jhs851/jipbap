@@ -1622,6 +1622,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
 - 참고 (350행): 개발 서버에서 몸 정보 동의를 시험하는 길은 환경 변수 `BODY_CONSENT_DEV_VERSION`이다. 개발 DB ref가 맞고, Vercel이 아니고, production이 아니고, E2E가 아닐 때만 받는다(be 1eeeeb4, `docs/api-v3.md` 8.2). (351행) 실제 AI 확인에는 개발 DB의 개발용 시험 계정(dev-tester@example.com, 로그인 정보는 저장소 밖 `~/jipbap-dev/`)을 계속 쓴다. 시험 계정 승인·AI 켜기는 be가 직접 하고, 자동 권한 검사가 막을 때만 심바에게 명령을 건넨다.
 
 #### F3-31 대화의 몸 정보 줄과 ② 시트 (앱, fe-나3)
+- 상태: **구현 끝, designer 캡처 검토 기다림 (2026-12-08, fe).** Maestro `f3-31`(가짜 AI 대본 `e2e/ai-scripts/f3-31.json`)이 1·2번과 관찰 셋(50.5: 무리한 목표면 저장 줄 처음에 풀림, 겹치는 몸무게 줄 숨김, 이미 같은 기준)을 화면에서 본다. 3번(① 없음 → 몸 정보 안내·단추 → ① 시트), 4번(계산 예 마 경고·의학 조언 문구, 경고가 있는 기준 줄 적용 전 확인 창), 5번(비행기 모드 적용 실패 — Maestro가 iOS에서 켜지 못해 fetch 실패로 대신, 시트 그대로 실패 문구·하루 기준 1,800 그대로), `no_current_weight` 단추는 jest(`assistant-body-lines.test.tsx`, `assistant-body-format.test.ts`)로만 본다. 캡처: `~/jipbap-captures/f3-31/`의 se·dark·ax5. 적용 거절 `invalid_input`의 칸 오류(be 4fdc2ef, api-v3 8.14 "적용 거절의 칸 오류")는 50.3대로 줄 이름과 48.3·49.3 칸 문구로 보인다(jest `assistant-body-lines.test.tsx`). 칸 오류가 없는 거절은 지금처럼 공통 거절 문구. Maestro는 AX5에서 시트 아래 고정 막대가 화면 약 58%부터 덮어 목록 밀기를 `talk-bring-into-view.yaml`(15~50%)로 바꿨다.
 - 담당: fe
 - 선행: D3-19, B3-44, F3-26, F3-28
 - 인수 조건

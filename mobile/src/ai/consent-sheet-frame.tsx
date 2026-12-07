@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -36,6 +36,8 @@ type ConsentSheetFrameProps = {
   failure: string | null;
   onAgree: () => void;
   onDisagree: () => void;
+  /** 머리 오른쪽 (말로 시키기 시트 안의 ② 내용은 닫기 단추, 47.3-2). 따로 띄운 동의 시트는 없다(33.2-1) */
+  headerTrailing?: ReactNode;
 };
 
 /**
@@ -57,6 +59,7 @@ export function ConsentSheetFrame({
   failure,
   onAgree,
   onDisagree,
+  headerTrailing,
 }: ConsentSheetFrameProps) {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
@@ -80,7 +83,11 @@ export function ConsentSheetFrame({
           contentStyle: { backgroundColor: colors.surface },
         }}
       />
-      <SheetHeader title={sheetTitle} scrolled={scrolled} />
+      <SheetHeader
+        title={sheetTitle}
+        scrolled={scrolled}
+        trailing={headerTrailing}
+      />
       <ScrollView
         testID={testID}
         style={styles.scroll}

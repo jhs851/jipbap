@@ -1,0 +1,26 @@
+# 공통 단계: 열린 말로 시키기 시트가 있으면 닫고(대화 중이면 그만두기), 새 시트에서 TEXT를 보낸다 (design-v3 50장 흐름)
+# 새 시트에도 지난 문장이 남아 있다. 입력칸 가운데를 누르면 커서가 글 중간에 놓여 eraseText가 앞쪽만 지우므로, 누르고 지우기를 세 번 한다
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    when:
+      visible: "닫기"
+    commands:
+      - tapOn: "닫기"
+      - runFlow:
+          when:
+            visible: "대화를 그만둘까요?"
+          commands:
+            - tapOn: "그만두기"
+      - waitForAnimationToEnd
+- tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: "assistant-input"
+      - eraseText: 80
+- inputText: ${TEXT}
+# AX5에서는 보내기 단추가 키보드 아래로 가려 키보드의 보내기(return)로 보낸다 (captures/f3-26-talk.yaml과 같음)
+- pressKey: Enter

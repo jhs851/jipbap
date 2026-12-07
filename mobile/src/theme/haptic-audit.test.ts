@@ -114,6 +114,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "① 몸 정보 저장 동의·② 몸 정보 AI 전송 동의 success, 동의 실패·② ai_consent_required error (design-v3 47.2·47.4, v2 1.10)",
   },
+  "assistant/body-ai-consent-content.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "말하기 안 ② 몸 정보 AI 전송 동의 success, 동의 실패·거절 error (design-v3 50.2, 47.4)",
+  },
   "body-profile/use-body-consent-withdraw.ts": {
     kinds: ["error", "success"],
     actions: "①·② 동의 거두기 success, 실패 error (design-v3 47.4)",

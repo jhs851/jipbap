@@ -3,6 +3,7 @@ import type {
   AssistantProposalLine,
   AssistantProposalNote,
 } from "../../../domain/assistant-action.ts";
+import { isBodyAction } from "../../../domain/assistant-body-action.ts";
 import type { AppliedMark } from "../talk-history/applied-lines";
 import {
   APPLIED,
@@ -13,6 +14,7 @@ import { font, fontScale, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
 import { useSheetGroupColors } from "../ui/sheet-group-colors";
+import { bodyPastTitle, hiddenBodyLineIds } from "./assistant-body-format";
 import { type LineFormatContext, lineContent } from "./assistant-line-format";
 import { noteText } from "./assistant-note-text";
 import { initialChoices } from "./assistant-selection";
@@ -53,17 +55,23 @@ export function PastLinesCard({
       ? space.md
       : size.bubbleInset;
   const kinds = initialChoices(lines);
-  const rows = lines.map((line) => {
-    const mark = marks?.[line.id] ?? null;
-    const kind =
-      mark?.applied === true && mark.kind !== null
-        ? mark.kind
-        : (kinds[line.id]?.kind ?? null);
-    return {
-      title: lineContent(line, kind, format).title,
-      applied: mark === null ? null : mark.applied,
-    };
-  });
+  // 몸 정보 저장 줄과 겹치는 몸무게 기록 줄은 빼고 (design-v3 50.5 관찰 3), 몸 정보 줄 제목은 한 줄 모양 (50.1 표)
+  const hidden = hiddenBodyLineIds(lines, format.today);
+  const rows = lines
+    .filter((line) => !hidden.has(line.id))
+    .map((line) => {
+      const mark = marks?.[line.id] ?? null;
+      const kind =
+        mark?.applied === true && mark.kind !== null
+          ? mark.kind
+          : (kinds[line.id]?.kind ?? null);
+      return {
+        title: isBodyAction(line.preview.action)
+          ? bodyPastTitle(line.preview.action, format.today)
+          : lineContent(line, kind, format).title,
+        applied: mark === null ? null : mark.applied,
+      };
+    });
   const reasons = notes.map((note) => noteText(note, format.today));
   const markWords =
     marks === null

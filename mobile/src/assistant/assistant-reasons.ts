@@ -10,6 +10,7 @@ import {
   SLOT_LABELS,
 } from "../plan/plan-format";
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
+import { bodyReasonMessage } from "./assistant-body-reasons";
 import {
   ANSWER_UNVERIFIED,
   LEFTOVER_FALLBACK_TEXTS,
@@ -134,6 +135,9 @@ export function reasonMessage(
   subject: ReasonSubject,
   today: string,
 ): string {
+  // 몸 정보 사유가 먼저 (already_set·invalid_input은 설정 줄과 같은 코드라 할 일 종류로 가른다, design-v3 50.4)
+  const bodyText = bodyReasonMessage(reason, subject, today);
+  if (bodyText !== null) return bodyText;
   const settingsText = settingsReasonMessage(reason, subject);
   if (settingsText !== null) return settingsText;
   const leftoverText = leftoverReasonMessage(reason, subject);

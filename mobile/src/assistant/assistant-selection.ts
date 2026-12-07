@@ -31,12 +31,24 @@ function outKindOf(line: AssistantProposalLine): OutKind | null {
     : null;
 }
 
-/** 처음에는 모두 넣음. 외식·스킵은 문장에 있던 값이 골라져 있고, 없으면(choose_out_kind) 아무것도 (16.5) */
+/**
+ * 처음에는 모두 넣음. 외식·스킵은 문장에 있던 값이 골라져 있고, 없으면(choose_out_kind) 아무것도 (16.5).
+ * 예외: 사유에 recommendation_out_of_range가 있으면 몸 정보 저장 줄은 빼 둔다 (design-v3 50.5 관찰 1)
+ */
 export function initialChoices(
   lines: readonly AssistantProposalLine[],
+  outOfRangeGoal = false,
 ): Choices {
   return Object.fromEntries(
-    lines.map((line) => [line.id, { included: true, kind: outKindOf(line) }]),
+    lines.map((line) => [
+      line.id,
+      {
+        included: !(
+          outOfRangeGoal && line.preview.action.type === "save_body_profile"
+        ),
+        kind: outKindOf(line),
+      },
+    ]),
   );
 }
 

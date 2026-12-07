@@ -122,6 +122,25 @@ export function AssistantLineRow({
             <NoticeLine kind="notice" text={warning} />
           </View>
         ))}
+        {/* 경고 바로 아래 4 (design-v3 50.1 무리한 목표 상담 권함) */}
+        {content.warningNote !== null && (
+          <Text style={[styles.footnote, { color: colors.inkMuted }]}>
+            {content.warningNote}
+          </Text>
+        )}
+        {/* 칸 맨 아래 8: 숫자 안내 → 4 → 의학 조언 문구 (50.1). 줄을 빼도 보인다 */}
+        {content.footnotes.map((footnote, index) => (
+          <Text
+            key={footnote}
+            style={[
+              styles.footnote,
+              index === 0 && styles.footnoteFirst,
+              { color: colors.inkMuted },
+            ]}
+          >
+            {footnote}
+          </Text>
+        ))}
         {lockedOut && (
           <View style={styles.notice}>
             <AssistantMutedNotice text={REGENERATE_LOCKED} />
@@ -156,4 +175,6 @@ const styles = StyleSheet.create({
   choice: { marginTop: space.xs - space.xxs, marginHorizontal: -space.md },
   chooseNotice: { marginTop: space.xxs, paddingHorizontal: space.md },
   notice: { marginTop: space.xs - space.xxs },
+  footnote: { ...font.footnote },
+  footnoteFirst: { marginTop: space.xs - space.xxs },
 });

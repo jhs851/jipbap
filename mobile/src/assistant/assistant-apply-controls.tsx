@@ -6,6 +6,7 @@ import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { SecondaryButton } from "../ui/secondary-button";
 import { ApplyGuideWarning } from "./apply-guide-warning";
+import { RECOMMENDATION_CHANGED_GUIDE } from "./assistant-body-messages";
 import {
   APPLYING,
   applyGuide,
@@ -57,7 +58,10 @@ export function AssistantApplyControls({
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   const applying = applyState.kind === "applying";
   const blocked = includedCount === 0 || unchosenCount > 0;
-  const resend = applyState.kind === "rejected" && applyState.changed;
+  // 하루 기준 계산이 바뀜도 다시 보내기 (design-v3 50.3, changed_since_proposal과 같은 동작)
+  const resend =
+    applyState.kind === "rejected" &&
+    (applyState.changed || applyState.standardChanged);
   const ended = applyState.kind === "ended";
 
   function guide() {
@@ -70,7 +74,13 @@ export function AssistantApplyControls({
     if (applyState.kind === "rejected") {
       const changedText =
         conversation === null ? REJECTED_CHANGED : APPLY_REJECTED_CHANGED;
-      return <ApplyGuideWarning text={resend ? changedText : REJECTED_OTHER} />;
+      // 목록을 만든 뒤 바뀜이 함께 있으면 그 안내가 이긴다 (50.3)
+      const text = applyState.changed
+        ? changedText
+        : applyState.standardChanged
+          ? RECOMMENDATION_CHANGED_GUIDE
+          : REJECTED_OTHER;
+      return <ApplyGuideWarning text={text} />;
     }
     if (includedCount > 0 && unchosenCount > 0) {
       return <ApplyGuideWarning text={unchosenGuide(unchosenCount)} icon />;

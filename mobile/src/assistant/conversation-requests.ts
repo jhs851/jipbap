@@ -1,16 +1,15 @@
 /**
  * 되묻기 대화의 API (v3 B3-38, docs/api-v3.md 8.4·8.5·8.6): 이어 말하기와 그만두기.
- * 응답은 requestApi가 api-v2 2.2대로 나눈다. 목록 밖의 거절(body_ai_consent_required 등, B3-44 뒤)은 예상 못 한 오류다.
+ * 응답은 requestApi가 api-v2 2.2대로 나눈다. 목록 밖의 거절은 예상 못 한 오류다.
  */
 import type { AssistantProposal } from "../../../domain/assistant-action.ts";
-import { BUNDLE_GA_CHAT_FEATURE } from "../../../domain/assistant-action.ts";
-import {
-  type AssistantClarification,
-  CONVERSATION_FEATURE,
-  type ConversationInfo,
+import type {
+  AssistantClarification,
+  ConversationInfo,
 } from "../../../domain/conversation.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
 import { requestApi } from "../api/request-api";
+import { talkFeatures } from "./assistant-requests";
 
 export type ConversationReplySuccess = {
   ok: true;
@@ -33,7 +32,9 @@ export type ConversationMessageRejected = {
     | "ai_disabled"
     | "ai_consent_required"
     | "invalid_input"
-    | "payload_too_large";
+    | "payload_too_large"
+    /** ② 몸 정보 AI 전송 동의가 필요함 (200, 턴으로 세지 않음, design-v3 50.2) */
+    | "body_ai_consent_required";
 };
 
 /** 이어 말하기. 같은 말을 다시 보내는 동안 같은 키를 쓴다 (api-v3 8.4) */
@@ -46,6 +47,8 @@ export function continueConversation(input: {
   /** 처음 보낸 때부터 남은 시간 (design-v3 45.5: 60초 안에서만 다시 보낸다) */
   timeoutMs: number;
   signal: AbortSignal;
+  /** 몸 정보 줄을 그릴 줄 안다고 알린다 (design-v3 50.0) */
+  bodyInfo: boolean;
 }) {
   return requestApi<ConversationReplySuccess, ConversationMessageRejected>(
     `/api/conversations/${input.conversationId}/messages`,
@@ -55,7 +58,7 @@ export function continueConversation(input: {
         text: input.text,
         viewedWeek: input.viewedWeek,
         selectedDay: input.selectedDay,
-        features: [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE],
+        features: talkFeatures(input.bodyInfo),
       },
       rejectionReasons: [
         "not_found",
@@ -68,6 +71,7 @@ export function continueConversation(input: {
         "ai_consent_required",
         "invalid_input",
         "payload_too_large",
+        "body_ai_consent_required",
       ],
       idempotencyKey: input.idempotencyKey,
       timeoutMs: input.timeoutMs,

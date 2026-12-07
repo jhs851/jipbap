@@ -1,0 +1,35 @@
+# 공통 단계 (말로 시키기 시트 안, 아래로 내림만): bring-into-view.yaml과 같지만 미는 자리를 화면 위쪽 절반(15~50%)에 둔다.
+# 가장 큰 글자(AX5)에서는 시트 아래 고정 막대(입력칸·적용·취소)가 화면 약 58%부터 덮어, 70%에서 시작한 밀기가 막대에 걸려 목록이 움직이지 않았다
+# (2026-12-08 F3-31 AX5). Maestro는 막대 밑에 깔린 칸도 "보임"으로 세므로, 보인 뒤 한 번 더 밀어 막대 위로 올린다.
+# 시트가 반쯤 열려 있으면(새 말을 보낸 뒤 등) 위쪽 절반이 시트 밖이라 먼저 손잡이를 끌어 시트를 끝까지 올린다 (이미 다 열렸으면 그대로)
+# 부르는 쪽: runFlow file + env TARGET
+appId: com.jhs851.jipbap
+---
+- swipe:
+    from:
+      text: "시트 손잡이"
+    direction: UP
+    duration: 400
+- waitForAnimationToEnd
+- repeat:
+    while:
+      notVisible: ${TARGET}
+    times: 40
+    commands:
+      - swipe:
+          start: 3%, 50%
+          end: 3%, 20%
+          duration: 400
+- swipe:
+    start: 3%, 50%
+    end: 3%, 30%
+    duration: 400
+- runFlow:
+    when:
+      notVisible: ${TARGET}
+    commands:
+      - swipe:
+          start: 3%, 30%
+          end: 3%, 50%
+          duration: 400
+- waitForAnimationToEnd
