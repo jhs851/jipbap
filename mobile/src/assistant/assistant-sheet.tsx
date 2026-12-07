@@ -619,7 +619,6 @@ export function AssistantSheet() {
         notice={largeText ? null : barNotice()}
         applyPart={applyPart}
         keyboard={keyboard}
-        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
       >
         {barMain()}
       </TalkBottomBar>
@@ -689,8 +688,14 @@ export function AssistantSheet() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          // 적용 막대·아래 막대에 가리지 않게 그 높이만큼 아래 여백
-          footer === null ? null : { paddingBottom: space.lg + footerHeight },
+          // 끝까지 내렸을 때 마지막 내용과 막대 위 구분선 사이 24 (45.2 5번, 50.13). 대화의 아래 막대는 스크롤이 막대 위에서 끝나 24만 둔다.
+          // 한 문장 일의 적용 막대는 크게로 올라간 시트가 스크롤을 막대 밑까지 늘리므로(2026-12-08 SE 계층 측정: 스크롤 82~667, 막대 위 끝 582)
+          // 막대 높이를 더한다. 중간 높이에서는 스크롤이 막대 위에서 끝나 그만큼 남는다(시트 높이 결정 대기, 보고)
+          conversation !== null
+            ? null
+            : footer === null
+              ? null
+              : { paddingBottom: space.lg + footerHeight },
         ]}
         keyboardShouldPersistTaps="handled"
         // 대화의 아래 막대가 키보드 위에 붙으므로(그 높이가 아래 여백) 스크롤이 키보드를 따로 비키지 않는다

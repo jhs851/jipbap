@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  type LayoutChangeEvent,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { layout, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -18,7 +13,6 @@ type TalkBottomBarProps = {
   applyPart: ReactNode;
   /** 키보드가 이 막대의 아래 끝을 가리는 높이 (use-keyboard-overlap). 0이 아니면 키보드 위에 붙는다 */
   keyboard: { visible: boolean; overlap: number };
-  onLayout: (event: LayoutChangeEvent) => void;
 };
 
 /**
@@ -31,7 +25,6 @@ export function TalkBottomBar({
   children,
   applyPart,
   keyboard,
-  onLayout,
 }: TalkBottomBarProps) {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
@@ -39,7 +32,6 @@ export function TalkBottomBar({
     // 아래 안전 영역은 이 막대 자리의 실제 값으로 둔다 (useSafeAreaInsets는 시트 밖의 값이다, assistant-sheet.tsx)
     <SafeAreaView
       edges={keyboard.visible ? [] : ["bottom"]}
-      onLayout={onLayout}
       testID="talk-bottom-bar"
       style={[
         styles.bar,

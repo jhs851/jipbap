@@ -149,6 +149,13 @@ name: 캡처 F3-31 다시 찍기
           duration: 300
 - waitForAnimationToEnd
 - takeScreenshot: 4-lines-bottom-end
+# 키보드가 올라온 대화의 끝 여백 (45.2 5번, 50.13): 입력칸을 눌러 키보드를 올린 채로
+- tapOn:
+    id: "talk-input"
+- waitForAnimationToEnd
+- takeScreenshot: 4-lines-keyboard-end
+- hideKeyboard
+- waitForAnimationToEnd
 - tapOn: "적용 \\(2\\)"
 - extendedWaitUntil:
     visible:
@@ -172,6 +179,15 @@ name: 캡처 F3-31 다시 찍기
     file: ../../.maestro/talk-bring-into-view.yaml
     env:
       TARGET: "일반적인 계산식에 따른.*"
+# 적용 막대가 있는 결과를 끝까지 내린다 (끝 여백 24, 45.2 5번)
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 3%, 50%
+          end: 3%, 20%
+          duration: 300
+- waitForAnimationToEnd
 - takeScreenshot: 2-warning-lines-disclaimer
 - tapOn: "적용 \\(2\\)"
 - extendedWaitUntil:
