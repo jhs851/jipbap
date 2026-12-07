@@ -96,8 +96,10 @@ name: 캡처 F3-26 대화
     visible: "목 12.10 저녁 → 외식"
     timeout: 30000
 - waitForAnimationToEnd
+# 할 일 목록이 오면 키보드는 내려가 있다 (커서는 되묻기에만 둔다). 입력칸을 눌러 올린다
+- takeScreenshot: talk-lines
+- tapOn:
+    id: "talk-input"
+- waitForAnimationToEnd
 - assertNotVisible: "적용 \\(\\d\\)"
 - takeScreenshot: talk-lines-keyboard
-- hideKeyboard
-- waitForAnimationToEnd
-- takeScreenshot: talk-lines
