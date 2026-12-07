@@ -23,6 +23,11 @@ import {
   type SettingsActionOutcome,
   type SettingsActionRequest,
 } from "./assistant-settings-action.ts";
+import type {
+  BodyFieldError,
+  BodyProfileField,
+  WeightRecordField,
+} from "./body-profile-input.ts";
 import { weekStartOf } from "./date.ts";
 import type { DayVerdict } from "./day-verdict.ts";
 import type { IngredientUnit } from "./ingredient.ts";
@@ -696,12 +701,18 @@ export type CreateAssistantProposalResult =
 /** 적용할 줄 하나: 미리 본 할 일(고르기 줄은 고른 값을 넣은 것)과 그 기준. */
 export type ApplyLine = { action: AssistantAction; basis: AssistantLineBasis };
 
-/** 거절된 줄. index는 받은 목록에서의 순서(0부터). */
+/**
+ * 거절된 줄. index는 받은 목록에서의 순서(0부터).
+ * errors: 몸 정보 줄(save_body_profile·record_weight)이 invalid_input으로 거절됐을 때만 온다. 저장 주소
+ * (`PUT /api/body-profile`·`PUT /api/weight-records/{date}`)의 errors와 같은 모양·코드다(api-v3 8.6·8.14, 화면 명세 50.3).
+ * 그 밖의 거절에는 없다.
+ */
 export type ApplyRejection = {
   index: number;
   reason:
     | "changed_since_proposal"
     | Extract<AssistantActionOutcome, { ok: false }>["reason"];
+  errors?: BodyFieldError<BodyProfileField | WeightRecordField>[];
 };
 
 /**

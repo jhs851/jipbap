@@ -1239,3 +1239,91 @@ describe("B3-44 가짜 AI 대본 (e2e/ai-scripts/b3-44.json, F3-31 Maestro용, �
     });
   });
 });
+
+// ── 적용 거절의 칸 오류 (F3-31에서 찾음) ─────────────────────────────────
+
+describe("적용 거절: 몸 정보 줄의 invalid_input에 저장 주소와 같은 칸별 errors가 온다 (화면 명세 50.3)", () => {
+  const SPOKEN = {
+    birthYear: 1991,
+    sex: "male",
+    heightCm: 175,
+    weightKg: 75,
+    goalKind: "maintain",
+    activity: "sedentary",
+    strengthTraining: true,
+  };
+
+  /** 미리 본 줄의 본문만 바꾼다(그사이 범위 밖이 된 줄). basis는 그대로라 changed_since_proposal 전에 저장 함수가 거절한다. */
+  function withAction(line: Line, changes: Record<string, unknown>): Line {
+    return {
+      preview: {
+        ...line.preview,
+        action: { ...line.preview.action, ...changes },
+      },
+    };
+  }
+
+  it("save_body_profile: 범위 밖·소수 둘째 자리 → rejected[].errors가 PUT /api/body-profile의 errors와 같고, 아무것도 저장하지 않는다", async () => {
+    await agreeBoth();
+    replies([saveProfile(SPOKEN)], []);
+    const { lines } = proposalOf(await first("1991년생 남자 175에 75킬로"));
+    const [saveLine] = lines.filter(
+      (line) => line.preview.action.type === "save_body_profile",
+    ) as [Line];
+    const input = {
+      ...(saveLine.preview.action.input as Record<string, unknown>),
+      heightCm: 300,
+      weightKg: 75.25,
+    };
+    const applied = await apply([withAction(saveLine, { input })]);
+    expect(applied.body).toEqual({
+      ok: false,
+      reason: "rejected",
+      rejected: [
+        {
+          index: 0,
+          reason: "invalid_input",
+          errors: [
+            { field: "weightKg", code: "too_precise" },
+            { field: "heightCm", code: "out_of_range" },
+          ],
+        },
+      ],
+    });
+    const put = await send(
+      profileRoute.PUT(jsonRequest("PUT", "/api/body-profile", input, headers)),
+    );
+    expect(put.body).toEqual({
+      ok: false,
+      reason: "invalid_input",
+      errors: (applied.body.rejected as { errors: unknown }[])[0]?.errors,
+    });
+    expect((await bodyProfile()).profile).toBeNull();
+    expect(await weights()).toEqual([]);
+  });
+
+  it("record_weight: 범위 밖 몸무게 → errors(weightKg out_of_range), 같은 목록의 다른 줄에는 errors가 없다", async () => {
+    await agreeBoth();
+    await insertBodyInfo(test.db, test.userId); // 오늘 직접 74.8
+    replies([recordWeight(72.4, "2026-12-06"), recordWeight(72.1)], []);
+    const { lines } = proposalOf(await first("어제 72.4, 오늘 72.1"));
+    const [yesterday, today] = lines as [Line, Line];
+    const applied = await apply([
+      withAction(yesterday, { weightKg: 500 }),
+      withAction(today, { weightKg: 72.0 }), // 미리 본 결과(after)와 달라 changed_since_proposal
+    ]);
+    expect(applied.body).toEqual({
+      ok: false,
+      reason: "rejected",
+      rejected: [
+        {
+          index: 0,
+          reason: "invalid_input",
+          errors: [{ field: "weightKg", code: "out_of_range" }],
+        },
+        { index: 1, reason: "changed_since_proposal" },
+      ],
+    });
+    expect((await weights())[0]).toMatchObject({ date: TODAY, weightKg: 74.8 });
+  });
+});

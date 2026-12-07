@@ -894,6 +894,8 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   - `stale_weight`: 지금 몸무게가 14일 넘게 오래됨(8.9). 줄을 만들지 않고 AI에게 이 사유를 돌려줘 "지금 몸무게는요?"를 되묻게 한다. 답을 받으면 몸무게 기록 + 하루 기준 두 줄.
   - `already_set`(+ `currentValues: dailyKcal·dailyProteinG`): 계산한 값이 지금 하루 기준과 같음.
 - **성공한 줄의 `outcome`**: 하루 기준은 `{ ok: true, standard: { bmrSource, warnings, goalReached, remeasureBmr, disclaimer, numbersShownToUserOnly } }`. `numbersShownToUserOnly`는 지금 몸무게가 건강 앱 출처이거나, 넣은 기초대사량 없이 건강 앱 키로 계산했을 때 참이다. 참이면 AI에게 숫자를 돌려주지 않고(8.8) 앱은 숫자를 목록에서만 보여 준다. 몸 정보 저장·몸무게 기록은 저장 함수의 결과(`SaveBodyProfileResult`·`SaveWeightRecordResult`)다.
+- **적용 거절의 칸 오류** (2026-12-08, F3-31에서 찾음): 적용(`POST /api/assistant/proposals/apply`) 때 몸 정보 저장·몸무게 기록 줄이 저장 함수의 칸 검사에 걸리면(그사이 범위 밖이 됨 등) 그 줄의 거절에 `errors`가 함께 온다. 모양·코드는 저장 주소(`PUT /api/body-profile`·`PUT /api/weight-records/{date}`, 8.6 표)의 `errors`와 같다. 칸 오류가 없는 거절(`changed_since_proposal`, `body_consent_required` 등)과 몸 정보가 아닌 줄의 거절에는 `errors` 칸이 없다(지금 모양 그대로). 타입은 `ApplyRejection.errors?`(`domain/assistant-action.ts`). 목록의 사유는 지금처럼 `fieldErrors`라 이름이 다르다(사유는 v2 10.7 모양, 적용 거절은 저장 주소 모양).
+  - 예: `→ 200 { "ok": false, "reason": "rejected", "rejected": [ { "index": 0, "reason": "invalid_input", "errors": [ { "field": "weightKg", "code": "too_precise" }, { "field": "heightCm", "code": "out_of_range" } ] }, { "index": 1, "reason": "changed_since_proposal" } ] }`
 - **`fields`(바뀌는 칸)**: 몸 정보 저장은 몸 정보 칸 + 목표의 정한 날·목표 몸무게·목표 날짜 + 그날 `weightKg`·`skeletalMuscleKg`·`weightSource`, 몸무게 기록은 `weightKg`·`skeletalMuscleKg`·`bodyFatPct`·`source`, 하루 기준은 `dailyKcal`·`dailyProteinG`. 건강 앱 값의 "전" 값도 여기 있다(사용자에게만, AI에게는 가지 않음).
 - **동의 (325행)**:
   - ① 없음·거둠·다시 동의 전: 몸 정보 도구마다 사유 `body_consent_required`(`screen: "settings"`, `actionType`)만 오고 아무것도 저장하지 않는다. AI에게도 `{ ok: false, reason: "body_consent_required" }`.
@@ -901,7 +903,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
   - AI 꺼짐·AI 동의 없음은 주소 입구에서 지금처럼 403(AI 안 부름).
 - **다음 턴에 다시 보내는 앞 턴의 줄**: 몸 정보 저장은 `{ type }`만, 몸무게 기록은 줄 그대로(사용자가 말한 값), 하루 기준은 숫자 또는 `numbersShownToUserOnly`(`aiViewOfBodyLine`). 대화 기록 표의 `replyLines`에는 미리 보기 전체가 남는다(8.9, 8.1 — ①을 거둬도 대화 기록은 따로 지운다, decisions 329행).
 - 타입: `domain/assistant-body-action.ts`(`BodyAction`, `BodyActionRequest`, `BodyActionOutcome`, `BodyStandardPreview`, `goalWeeksOf`), `domain/conversation.ts`(`BodyAiConsentRequired`). `AssistantAction`·`AssistantActionOutcome`에 더했다. 적용 본문 검사(`data/assistant/apply.ts`)도 세 줄을 받는다.
-- 테스트: `app/api/conversations/body-info.b3-44.test.ts`(인수 조건 1~9, 두 사용자, 가짜 AI 대본), `domain/assistant-body-action.b3-44.test.ts`(기간 바꾸기). 섞임 검사에 Y의 ① 없음 → ①만 → ①·② 순서와 X 값이 응답에 없음(확인 190개).
+- 테스트: `app/api/conversations/body-info.b3-44.test.ts`(인수 조건 1~9, 두 사용자, 가짜 AI 대본, 적용 거절의 칸 오류), `domain/assistant-body-action.b3-44.test.ts`(기간 바꾸기). 섞임 검사에 Y의 ① 없음 → ①만 → ①·② 순서와 X 값이 응답에 없음(확인 190개).
 - 가짜 AI 대본(Maestro·F3-31용, 오늘 2026-12-07): `e2e/ai-scripts/b3-44.json` — "175에 75킬로, 91년생 남자인데 3개월에 5킬로 빼고 싶어"(되묻기) → "앉아서 일하고 근력 운동은 해"(두 줄 2,140·150), "오늘 72.4킬로", "기준 다시 계산해 줘".
 
 

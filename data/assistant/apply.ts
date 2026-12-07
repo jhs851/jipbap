@@ -24,6 +24,7 @@ import {
   basisPartOf,
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
+import { isBodyAction } from "../../domain/assistant-body-action.ts";
 import type { ConversationApplyRejection } from "../../domain/conversation.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { recordConversationApplied } from "../conversations.ts";
@@ -34,6 +35,7 @@ import {
   loadStateOf,
   runAssistantAction,
 } from "./actions.ts";
+import { runBodyAction } from "./body-actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 한 번에 적용할 수 있는 줄 수. 한 문장의 목록은 몇 줄이다 (be 판단). */
@@ -291,6 +293,35 @@ function needsOutKind(action: AssistantAction): boolean {
 }
 
 /**
+ * 한 줄을 기존 쓰기 함수로 돌린다. 거절이면 그 줄의 거절, 아니면 null.
+ * 몸 정보 줄의 칸 오류(invalid_input)는 저장 주소와 같은 errors를 함께 싣는다(화면 명세 50.3 칸 문구, F3-31).
+ */
+async function runLine(
+  tx: Database,
+  index: number,
+  action: AssistantAction,
+  options: { userId: UserId; today: string },
+): Promise<ApplyRejection | null> {
+  if (isBodyAction(action)) {
+    const outcome = await runBodyAction(
+      tx,
+      options.userId,
+      action,
+      options.today,
+    );
+    if (outcome.ok) return null;
+    return "errors" in outcome
+      ? { index, reason: outcome.reason, errors: outcome.errors }
+      : { index, reason: outcome.reason };
+  }
+  const outcome = await runAssistantAction(tx, action, {
+    ...options,
+    mode: "apply",
+  });
+  return outcome.ok ? null : { index, reason: outcome.reason };
+}
+
+/**
  * 할 일 목록을 적용한다. lines는 readApplyLines로 읽은 것이다.
  * 전부 저장되거나 전부 저장되지 않는다.
  */
@@ -345,13 +376,12 @@ export async function applyAssistantActions(
           rejected.push({ index, reason: "changed_since_proposal" });
           continue;
         }
-        const outcome = await runAssistantAction(tx, action, {
+        const rejection = await runLine(tx, index, action, {
           userId,
           today: options.today,
-          mode: "apply",
         });
-        if (!outcome.ok) {
-          rejected.push({ index, reason: outcome.reason });
+        if (rejection !== null) {
+          rejected.push(rejection);
           continue;
         }
         if ((await stateOf()) !== basis.after) {
