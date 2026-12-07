@@ -43,7 +43,8 @@ name: 캡처 F3-26 대화
     visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
     timeout: 30000
 - waitForAnimationToEnd
-- takeScreenshot: talk-clarification-keyboard
+# 기본 글자에서는 키보드가 올라온 채, 글자 배율 1.5 이상이면 키보드 없이 (45.2 3번, decisions 364행)
+- takeScreenshot: talk-clarification
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "2" } }
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "3" } }
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "4" } }
@@ -52,18 +53,30 @@ name: 캡처 F3-26 대화
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "7" } }
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "8" } }
 - waitForAnimationToEnd
-- takeScreenshot: talk-two-left-keyboard
+- takeScreenshot: talk-two-left
 - runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "9" } }
 - tapOn:
     id: "talk-input"
 - inputText: "thursday dinner"
 - pressKey: Enter
+# 큰 글자에서는 (나)의 알림 줄이 스크롤 끝이라 화면 밖이다. ③(적용)이 나오기를 기다린다
 - extendedWaitUntil:
-    visible: "이 대화에서는 더 말할 수 없습니다. 이 목록을 적용하거나 새 대화로 다시 말해 주세요."
+    visible: "적용 \\(\\d\\)"
     timeout: 30000
 - waitForAnimationToEnd
 # 대화 모양은 크게 한 단계라 따로 올리지 않는다 (45.2)
 - takeScreenshot: talk-limit-with-lines
+# 맨 아래까지 (글자 배율 1.5 이상이면 (나)의 알림 줄과 새 대화로가 스크롤 끝에 있다, 45.7)
+- repeat:
+    times: 8
+    commands:
+      - swipe:
+          from:
+            id: "assistant-sheet"
+          direction: UP
+- waitForAnimationToEnd
+- assertVisible: "이 대화에서는 더 말할 수 없습니다. 이 목록을 적용하거나 새 대화로 다시 말해 주세요."
+- takeScreenshot: talk-limit-with-lines-bottom
 - repeat:
     while:
       notVisible: "내 말, add eat out next week"
@@ -75,6 +88,10 @@ name: 캡처 F3-26 대화
           direction: DOWN
 - takeScreenshot: talk-ten-turns-top
 # 할 일 목록이 있는 채 키보드를 올리면 ③(취소·적용)이 숨는다 (45.4). 새 대화로 되묻기 → 할 일 목록
+# (큰 글자에서는 새 대화로가 스크롤 끝 알림 줄 아래에 있다, 45.7 (나))
+- scrollUntilVisible:
+    element: "새 대화로"
+    direction: DOWN
 - tapOn: "새 대화로"
 - tapOn:
     id: "assistant-input"

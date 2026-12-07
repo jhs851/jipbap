@@ -76,6 +76,14 @@ export function useKeyboardOverlap(
         follow(event);
         setState({ visible: false, overlap: 0 });
       }),
+      // 첫 문장 입력칸이 대화 모양으로 바뀌며 사라질 때는 키보드가 내려가기 시작한 뒤에 막대가 생긴다: 내려가는 이벤트(Will)는
+      // 지나갔고 Keyboard.isVisible()은 아직 참이라 막대가 키보드 높이에 떠 있었다 (F3-26 큰 글자 되묻기, 2026-12-07 캡처).
+      // 다 내려간 이벤트로 한 번 더 맞춘다
+      Keyboard.addListener("keyboardDidHide", () => {
+        setState((current) =>
+          current.visible ? { visible: false, overlap: 0 } : current,
+        );
+      }),
     ];
     return () => {
       for (const subscription of subscriptions) subscription.remove();

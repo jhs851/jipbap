@@ -1,0 +1,67 @@
+# F3-26 캡처 (design-v3 45.7 (가)): 10번째 응답이 되묻기라 서버가 대화를 끝낸 끝남 판.
+# 글자 배율 1.5 이상이면 알림 줄은 스크롤 끝, 아래 막대에는 주 버튼 "새 대화로"만 (45.4 "큰 글자"). 글자 크기를 바꿔 돌린다.
+# 시작 상태: e2e/app-prepare/f2-04.ts, 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-26.json
+appId: com.jhs851.jipbap
+name: 캡처 F3-26 끝남 판
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+- tapOn:
+    id: "assistant-bar"
+- runFlow: ../../.maestro/ai-consent.yaml
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+# f3-26-talk.yaml과 같은 까닭으로 먼저 크게 올린다
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "2" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "3" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "4" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "5" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "6" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "7" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "8" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "9" } }
+- tapOn:
+    id: "talk-input"
+- inputText: "more 10"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "이 대화에서 10번을 모두 주고받았습니다. 이어서 하려면 새 대화로 다시 말해 주세요."
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: talk-ended
+- repeat:
+    times: 8
+    commands:
+      - swipe:
+          from:
+            id: "assistant-sheet"
+          direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: talk-ended-bottom

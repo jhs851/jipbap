@@ -71,6 +71,8 @@ export const fontScale = {
   recipeIconMax: 1.5,
   /** 대화 막대 글자·sparkles가 커지는 한도: 가장 큰 일반 크기 xxxLarge (v2 1.5·16.1, 2026-12-07 심바 결정) */
   talkBarMax: 1.35,
+  /** 앱이 그리는 시트 머리 제목이 커지는 한도 (design-v3 33.2-1, 45.17 AX5 다시 캡처 뒤) */
+  sheetTitleMax: 1.35,
 } as const;
 
 /** 간격 (1.6). 4의 배수만 쓴다. 예외는 xxxs 2 하나(요일 칸 안의 줄 사이에만). */

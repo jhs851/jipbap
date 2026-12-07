@@ -83,12 +83,13 @@ name: 캡처 F3-27 대화 기록
     timeout: 20000
 # 설정 > AI > 대화 기록
 - tapOn: "설정"
-# AX5에서는 설정이 길어 기본 20초 안에 닿지 못한다
-- scrollUntilVisible:
-    element:
-      id: "settings-conversations"
-    direction: DOWN
-    timeout: 120000
+# AX5에서는 쌓인 숫자 칸이 화면 폭을 다 써서 scrollUntilVisible(화면 가운데에서 쓸기)이 칸을 눌러 커서가 들어갔다
+# (앱이 저절로 칸에 커서를 두지는 않는다: 설정 첫 화면에 autoFocus 칸이 없다). 묶음 밖 왼쪽 여백을 민다
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "대화 기록"
+      DIR: "DOWN"
 - takeScreenshot: history-settings-entry
 - tapOn:
     id: "settings-conversations"
@@ -141,10 +142,11 @@ name: 캡처 F3-27 대화 기록
       id: "history-screen"
     timeout: 5000
 - tapOn: "설정"
-- scrollUntilVisible:
-    element: "동의 거두기"
-    direction: DOWN
-    timeout: 120000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의 거두기"
+      DIR: "DOWN"
 # 설정 AI 묶음 켜짐 (46.1: 대화 기록 칸의 화살표가 배율을 따라 커지고 오른쪽 가운데)
 - takeScreenshot: settings-ai-enabled
 - tapOn: "동의 거두기"
@@ -162,10 +164,11 @@ name: 캡처 F3-27 대화 기록
     notVisible: "AI 사용 동의를 거둘까요\\?"
     timeout: 5000
 # AX5에서는 거둔 뒤 생긴 "동의하고 켜기" 칸이 화면 아래에 있다
-- scrollUntilVisible:
-    element: "동의하고 켜기"
-    direction: DOWN
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하고 켜기"
+      DIR: "DOWN"
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
     visible: "말로 시키기를 쓰기 전에"

@@ -239,15 +239,20 @@ export function AssistantSheet() {
     }
   }, [phase, conversation]);
 
-  // 대화: 응답이 오면 입력칸이 비고, 되묻기면 커서가 남고(키보드 그대로) 할 일 목록·답·사유면 키보드가 내려간다.
+  // 대화: 응답이 오면 입력칸이 비고, 되묻기면 커서가 남고(키보드 그대로, 큰 글자는 내려감) 할 일 목록·답·사유면 키보드가 내려간다.
   // VoiceOver 포커스는 되묻기·답이면 그 AI 말풍선, 결과 영역이 있으면 그 머리 (45.5, 45.11)
   const turnCount = conversation?.turns.length ?? 0;
+  // 글자 배율은 응답이 온 그때의 값만 본다 (배율이 바뀐다고 입력칸을 다시 비우지 않게)
+  const largeTextRef = useRef(largeText);
+  largeTextRef.current = largeText;
   useEffect(() => {
     if (turnCount === 0 || lastReply === null) return;
     replyRef.current?.clear();
     setReply("");
     scrollPlan.current.pendingTurn = turnCount - 1;
-    if (lastReply.kind === "clarification") {
+    // 큰 글자(배율 1.5 이상)에서는 되묻기가 와도 키보드를 올리지 않는다 (올라와 있으면 내린다). 입력칸을 누르면 올라온다
+    // (45.2 3번, decisions 364행: 키보드가 있으면 말 영역이 좁아 되묻기가 다 보이지 않는다)
+    if (lastReply.kind === "clarification" && !largeTextRef.current) {
       focusReplyRef.current = true;
     } else {
       Keyboard.dismiss();
@@ -414,22 +419,60 @@ export function AssistantSheet() {
   const largeNotice = largeText ? barNotice() : null;
   const largeNoticeKey = largeText ? barNoticeKey() : null;
 
+  /** 끝난 대화의 알림 줄 글 (45.5 끝남 판, 45.7 (가)) */
+  function endedText(closedBy: "limit" | "elsewhere"): string {
+    return closedBy === "limit"
+      ? TURN_LIMIT_REACHED
+      : CONVERSATION_ENDED_ELSEWHERE;
+  }
+
+  /**
+   * 큰 글자에서 스크롤 끝에 두는 끝난 대화의 알림 줄 (45.4 "큰 글자", 45.7): (가)·45.5 끝남 판의 알림,
+   * (나)의 알림(글자 버튼 **새 대화로**는 문구 아래 줄). 막대에는 누르는 것만 남는다.
+   */
+  function endedNotice() {
+    if (!largeText || conversation === null) return null;
+    if (conversation.closed !== null) {
+      return (
+        <View testID="talk-ended-notice">
+          <NoticeLine kind="notice" text={endedText(conversation.closed)} />
+        </View>
+      );
+    }
+    if (conversation.limitReached) {
+      return (
+        <NoticeLine
+          kind="notice"
+          text={TURN_LIMIT_WITH_LINES}
+          action={{ label: NEW_CONVERSATION, onPress: newConversation }}
+          actionBelow
+        />
+      );
+    }
+    return null;
+  }
+
+  const largeEnded = endedNotice();
+  // 다른 기기에서 끝난 것(45.5)은 응답 없이 혼자 생긴다: 보이게 끝까지 스크롤. 10번째 응답과 함께 생긴 것은 응답 시작에 맞춘 자리 그대로 (45.4)
+  const largeEndedAlone =
+    conversation !== null &&
+    conversation.closed !== null &&
+    conversation.closed !== "limit";
+
   /** 아래 막대 ② 자리: 입력칸, 끝남 판, 10번째가 할 일 목록이면 알림 줄 (45.4, 45.5, 45.7) */
   function barMain() {
     if (conversation === null) return null;
     if (conversation.closed !== null) {
       return (
         <TalkEndedPanel
-          text={
-            conversation.closed === "limit"
-              ? TURN_LIMIT_REACHED
-              : CONVERSATION_ENDED_ELSEWHERE
-          }
+          text={largeText ? null : endedText(conversation.closed)}
           onNewConversation={newConversation}
         />
       );
     }
     if (conversation.limitReached) {
+      // 큰 글자: 알림 줄과 새 대화로는 스크롤 끝으로, 막대에는 ③만 (45.7 (나))
+      if (largeText) return null;
       return (
         <NoticeLine
           kind="notice"
@@ -653,6 +696,18 @@ export function AssistantSheet() {
                   }}
                 >
                   {largeNotice}
+                </View>
+              )}
+              {largeEnded !== null && (
+                <View
+                  style={styles.endNotice}
+                  onLayout={() => {
+                    if (largeEndedAlone) {
+                      scrollRef.current?.scrollToEnd({ animated: true });
+                    }
+                  }}
+                >
+                  {largeEnded}
                 </View>
               )}
             </>
