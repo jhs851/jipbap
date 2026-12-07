@@ -30,6 +30,8 @@ type BodyReasonSubject = {
   actionType?: AssistantProposalNote["actionType"];
   fieldErrors?: AssistantProposalNote["fieldErrors"];
   currentValues?: AssistantProposalNote["currentValues"];
+  /** 적용 거절이면 그 줄의 바뀐 뒤 목표 종류 (양 칸 required의 빼고/늘리고, 50.3). 목록 사유는 모름 */
+  goalKind?: "lose" | "gain" | "maintain" | null;
 };
 
 const BODY_ACTION_TYPES = new Set<string>([
@@ -76,7 +78,7 @@ function fieldErrorLines(subject: BodyReasonSubject, today: string): string {
         ? recordFieldErrorText(error.field as WeightRecordField, code)
         : fieldErrorText(error.field as BodyProfileField, code, {
             today,
-            goalKind: null,
+            goalKind: subject.goalKind ?? null,
           });
     })
     .join("\n");

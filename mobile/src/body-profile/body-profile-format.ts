@@ -282,7 +282,11 @@ export function fieldErrorText(
       invalid: "목표를 골라 주세요.",
     },
     goalAmountKg: {
-      required: `${amountVerb} 싶은 양을 넣어 주세요.`,
+      // 목표 종류를 모르면(대화 목록 사유처럼 줄이 없음) 동사 없이 (design-v3 50.4·50.3, 50.12 고칠 것 2)
+      required:
+        context.goalKind === null || context.goalKind === "maintain"
+          ? "목표의 양을 넣어 주세요."
+          : `${amountVerb} 싶은 양을 넣어 주세요.`,
       invalid: "양은 숫자로 넣어 주세요.",
       out_of_range: "양은 0.5~50.0 kg 사이로 넣어 주세요.",
       too_precise: "양은 소수 첫째 자리까지 넣어 주세요.",

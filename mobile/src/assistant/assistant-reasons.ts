@@ -35,6 +35,8 @@ export type ReasonSubject = {
   currentValues?: AssistantProposalNote["currentValues"];
   /** 거절된 할 일의 종류와 남은 끼니 넣기의 넣으려던 칸 (api-v3 7.4). 같은 사유 코드를 가르고 남은 끼니 문구의 앞자리에 쓴다 */
   actionType?: AssistantProposalNote["actionType"];
+  /** 적용 거절된 몸 정보 저장 줄의 바뀐 뒤 목표 종류 (양 칸 required의 빼고/늘리고, design-v3 50.3) */
+  goalKind?: "lose" | "gain" | "maintain" | null;
   targetDate?: string | null;
   targetSlot?: Slot | null;
 };

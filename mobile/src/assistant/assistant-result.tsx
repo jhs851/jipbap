@@ -148,6 +148,10 @@ export function AssistantResult({
                         "weekStart" in action ? action.weekStart : null,
                       quote: null,
                       actionType: action.type,
+                      goalKind:
+                        action.type === "save_body_profile"
+                          ? (action.input.goalKind ?? null)
+                          : null,
                     })}
                     onToggle={() => onToggle(line.id)}
                     onChoose={(kind) => onChoose(line.id, kind)}

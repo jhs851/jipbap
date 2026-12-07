@@ -344,6 +344,43 @@ describe("F3-31 1번 몸 정보 줄과 적용 (50.1, 50.3)", () => {
     );
   });
 
+  it("50.3: 적용 거절의 양 칸 required는 그 줄의 목표 종류로 빼고/늘리고, 목록 사유처럼 모르면 목표의 양", async () => {
+    fake.proposal = proposalOf([FIRST_SAVE_LINE, standardLine()]);
+    fake.applyResult = {
+      ok: false,
+      reason: "rejected",
+      rejected: [
+        {
+          index: 0,
+          reason: "invalid_input",
+          errors: [{ field: "goalAmountKg", code: "required" }],
+        },
+      ],
+    };
+    await openTalk();
+    await sendText(FIRST);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "적용 (2)" }),
+    );
+    expect(
+      await screen.findByText("몸 정보 저장: 빼고 싶은 양을 넣어 주세요."),
+    ).toBeOnTheScreen();
+
+    const { bodyReasonMessage } = jest.requireActual<
+      typeof import("./assistant-body-reasons")
+    >("./assistant-body-reasons");
+    expect(
+      bodyReasonMessage(
+        "invalid_input",
+        {
+          actionType: "save_body_profile",
+          fieldErrors: [{ field: "goalAmountKg", code: "required" }],
+        },
+        "2026-12-07",
+      ),
+    ).toBe("몸 정보 저장: 목표의 양을 넣어 주세요.");
+  });
+
   it("관찰 1: 무리한 목표면 저장 줄은 처음에 빠져 있고 칸 안 알림", async () => {
     fake.proposal = proposalOf(
       [FIRST_SAVE_LINE],

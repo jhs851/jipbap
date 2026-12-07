@@ -638,14 +638,21 @@ export function AssistantSheet() {
   // ② 몸 정보 AI 전송 동의가 필요함: 같은 시트의 내용이 ② 동의로 바뀐다 (47.3-2, 50.2). 아래 막대는 없다
   if (phase.kind === "bodyAiConsent") {
     const resendText = phase.text;
+    // 시트 높이는 크게 한 단계 (47.3-2 "시트 높이", 50.12): 한 문장 일의 중간이었으면 크게로 올라간다.
+    // 원래 모양으로 돌아와 두 단계로 돌려도 높이는 크게 그대로다 (한 문장 결과의 raising과 같다)
     return (
-      <BodyAiConsentContent
-        onAgreed={() => session.resendAfterBodyAiConsent(resendText)}
-        onDeclined={session.declineBodyAiConsent}
-        onStorageConsentMissing={session.bodyStorageConsentMissing}
-        onAiRejected={session.rejectByAiAccess}
-        onClosed={session.leaveBodyAiConsent}
-      />
+      <>
+        <Stack.Screen
+          options={{ sheetAllowedDetents: TALK_CONVERSATION_DETENTS }}
+        />
+        <BodyAiConsentContent
+          onAgreed={() => session.resendAfterBodyAiConsent(resendText)}
+          onDeclined={session.declineBodyAiConsent}
+          onStorageConsentMissing={session.bodyStorageConsentMissing}
+          onAiRejected={session.rejectByAiAccess}
+          onClosed={session.leaveBodyAiConsent}
+        />
+      </>
     );
   }
 
