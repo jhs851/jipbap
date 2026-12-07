@@ -38,6 +38,15 @@ name: F3-32 건강 앱 연결
     timeout: 15000
 - takeScreenshot: permission-sheet
 - tapOn: "Turn On All|모두 켜기"
+# 가장 큰 글자(AX5)에서는 시스템 시트의 설명 글이 커서 허용 단추가 화면 아래에 있다 (2026-12-08)
+- runFlow:
+    when:
+      notVisible: "Allow|허용"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Allow|허용"
+          direction: DOWN
 - tapOn: "Allow|허용"
 - extendedWaitUntil:
     visible: "건강 앱, 가져온 기록 없음"
@@ -58,9 +67,21 @@ name: F3-32 건강 앱 연결
 - takeScreenshot: phone-settings
 - launchApp:
     stopApp: false
+# 돌아온 자리 그대로다. 큰 글자에서는 값 없음 칸이 화면 위로 나가 있어 단추로 돌아온 것을 기다리고 칸은 올려서 본다
 - extendedWaitUntil:
-    visible: "건강 앱, 가져온 기록 없음"
+    visible: "아이폰 설정 열기"
     timeout: 15000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "건강 앱, 가져온 기록 없음"
+      DIR: "UP"
+- assertVisible: "건강 앱, 가져온 기록 없음"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸무게 직접 기록하기"
+      DIR: "DOWN"
 - assertVisible: "몸무게 직접 기록하기"
 # 몸무게 직접 기록하기 → 넣기 화면
 - tapOn: "몸무게 직접 기록하기"
@@ -85,17 +106,32 @@ name: F3-32 건강 앱 연결
     visible: "몸 정보 저장 동의를 거둘까요?"
     timeout: 5000
 - tapOn: "거두고 지우기"
+# 큰 글자에서는 완료 알림이 화면 위에 있다: 단추로 기다리고 알림은 올려서 본다
 - extendedWaitUntil:
-    visible: "몸 정보와 몸무게 기록을 지웠습니다."
+    visible: "몸 정보 넣기"
     timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보와 몸무게 기록을 지웠습니다."
+      DIR: "UP"
+- assertVisible: "몸 정보와 몸무게 기록을 지웠습니다."
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 넣기"
+      DIR: "DOWN"
 - tapOn: "몸 정보 넣기"
 - extendedWaitUntil:
     visible:
       id: "body-storage-consent-sheet"
     timeout: 10000
-- scrollUntilVisible:
-    element: "동의하고 계속"
-    direction: DOWN
+# scrollUntilVisible은 AX5에서 시트 끝의 단추를 못 찾는다 (bring-into-view.yaml 머리)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 계속"
+      DIR: "DOWN"
 - tapOn: "동의하고 계속"
 - extendedWaitUntil:
     visible:
@@ -108,7 +144,13 @@ name: F3-32 건강 앱 연결
       DIR: "DOWN"
 - tapOn: "건강 앱에서 가져오기"
 - extendedWaitUntil:
-    visible: "건강 앱, 가져온 기록 없음"
+    visible: "아이폰 설정 열기"
     timeout: 15000
 - assertNotVisible: "Turn On All|모두 켜기|Health Access|건강 접근"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "건강 앱, 가져온 기록 없음"
+      DIR: "UP"
+- assertVisible: "건강 앱, 가져온 기록 없음"
 - takeScreenshot: linked-again-no-sheet

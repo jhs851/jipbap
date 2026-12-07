@@ -1622,7 +1622,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
 - 참고 (350행): 개발 서버에서 몸 정보 동의를 시험하는 길은 환경 변수 `BODY_CONSENT_DEV_VERSION`이다. 개발 DB ref가 맞고, Vercel이 아니고, production이 아니고, E2E가 아닐 때만 받는다(be 1eeeeb4, `docs/api-v3.md` 8.2). (351행) 실제 AI 확인에는 개발 DB의 개발용 시험 계정(dev-tester@example.com, 로그인 정보는 저장소 밖 `~/jipbap-dev/`)을 계속 쓴다. 시험 계정 승인·AI 켜기는 be가 직접 하고, 자동 권한 검사가 막을 때만 심바에게 명령을 건넨다.
 
 #### F3-31 대화의 몸 정보 줄과 ② 시트 (앱, fe-나3)
-- 상태: **구현 끝, designer 캡처 검토 기다림 (2026-12-08, fe).** Maestro `f3-31`(가짜 AI 대본 `e2e/ai-scripts/f3-31.json`)이 1·2번과 관찰 셋(50.5: 무리한 목표면 저장 줄 처음에 풀림, 겹치는 몸무게 줄 숨김, 이미 같은 기준)을 화면에서 본다. 3번(① 없음 → 몸 정보 안내·단추 → ① 시트), 4번(계산 예 마 경고·의학 조언 문구, 경고가 있는 기준 줄 적용 전 확인 창), 5번(비행기 모드 적용 실패 — Maestro가 iOS에서 켜지 못해 fetch 실패로 대신, 시트 그대로 실패 문구·하루 기준 1,800 그대로), `no_current_weight` 단추는 jest(`assistant-body-lines.test.tsx`, `assistant-body-format.test.ts`)로만 본다. 캡처: `~/jipbap-captures/f3-31/`의 se·dark·ax5. 적용 거절 `invalid_input`의 칸 오류(be 4fdc2ef, api-v3 8.14 "적용 거절의 칸 오류")는 50.3대로 줄 이름과 48.3·49.3 칸 문구로 보인다(jest `assistant-body-lines.test.tsx`). 칸 오류가 없는 거절은 지금처럼 공통 거절 문구. Maestro는 AX5에서 시트 아래 고정 막대가 화면 약 58%부터 덮어 목록 밀기를 `talk-bring-into-view.yaml`(15~50%)로 바꿨다.
+- 상태: **구현 끝, designer 캡처 검토 기다림 (2026-12-08, fe).** Maestro `f3-31`(가짜 AI 대본 `e2e/ai-scripts/f3-31.json`)이 1·2번과 관찰 셋(50.5: 무리한 목표면 저장 줄 처음에 풀림, 겹치는 몸무게 줄 숨김, 이미 같은 기준)을 화면에서 본다. 3번(① 없음 → 몸 정보 안내·단추 → ① 시트), 4번(계산 예 마 경고·의학 조언 문구, 경고가 있는 기준 줄 적용 전 확인 창), 5번(비행기 모드 적용 실패 — Maestro가 iOS에서 켜지 못해 fetch 실패로 대신, 시트 그대로 실패 문구·하루 기준 1,800 그대로), `no_current_weight` 단추는 jest(`assistant-body-lines.test.tsx`, `assistant-body-format.test.ts`)로만 본다. 캡처: `~/jipbap-captures/f3-31/`의 se·dark·ax5. 적용 거절 `invalid_input`의 칸 오류(be 4fdc2ef, api-v3 8.14 "적용 거절의 칸 오류")는 50.3대로 줄 이름과 48.3·49.3 칸 문구로 보인다(jest `assistant-body-lines.test.tsx`). 칸 오류가 없는 거절은 지금처럼 공통 거절 문구. Maestro는 AX5에서 시트 아래 고정 막대가 화면 약 58%부터 덮어 목록 밀기를 `talk-bring-into-view.yaml`(15~50%)로 바꿨다. 다시 찍기(50.12, 2026-12-08 fe): `captures/f3-31-retake`(SE 밝은·AX5)·`captures/f3-31-no-body`(SE 밝은), `~/jipbap-captures/f3-31/retake-se`·`retake-ax5`. 4번(계산 예 마 경고 줄·경고창 → 1,190 적용)과 3번(① 없음 → ① 시트)을 화면에서 봤다. 남은 문제: ② 내용에서 한 문장 일로 돌아오면(거절) 시트가 중간으로 내려가고, 한 문장 결과가 와도 중간 그대로다(고칠 것 1이 반만 됨, `raising` 방식이 시트를 올리지 못함).
 - 담당: fe
 - 선행: D3-19, B3-44, F3-26, F3-28
 - 인수 조건
@@ -1663,7 +1663,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
   8. Given Y의 세션으로 X에 건강 앱 값 넣기, Then 거절이다. 계정 삭제·① 거두기 때 함께 지워진다.
 
 #### F3-32 건강 앱 연결·권한·상태 (앱, fe-나4)
-- 상태: **코드·jest·시뮬레이터 끝, 실기기 확인 기다림 (2026-12-08, fe).** 몸 정보 화면 4번 묶음(`mobile/src/health-app/`). 3·4·5번과 51.5(① 거두기 → 아직 연결 안 함 → 권한 시트 다시 안 뜸)는 Maestro `f3-32`(앱 다시 설치, 시뮬레이터 권한 시트를 누름, 시뮬레이터 건강 앱에 값이 없어 결과는 값 없음 모양)와 jest(`health-app.test.tsx`), 2번(건강 앱 없는 기기)은 jest로만 본다. 1번(권한 시트 문구)은 F3-25 실기기 확인 그대로이고 문구·플러그인 설정은 바꾸지 않았다. 남은 것: 실기기 확인(SB3-02 4번), Duo·AX5·어두운 화면 캡처.
+- 상태: **코드·jest·시뮬레이터 끝, 실기기 확인 기다림 (2026-12-08, fe).** 몸 정보 화면 4번 묶음(`mobile/src/health-app/`). 3·4·5번과 51.5(① 거두기 → 아직 연결 안 함 → 권한 시트 다시 안 뜸)는 Maestro `f3-32`(앱 다시 설치, 시뮬레이터 권한 시트를 누름, 시뮬레이터 건강 앱에 값이 없어 결과는 값 없음 모양)와 jest(`health-app.test.tsx`), 2번(건강 앱 없는 기기)은 jest로만 본다. 1번(권한 시트 문구)은 F3-25 실기기 확인 그대로이고 문구·플러그인 설정은 바꾸지 않았다. 남은 것: 실기기 확인(SB3-02 4번). 어두운 화면(SE)·AX5(Pro Max) 캡처는 `~/jipbap-captures/f3-32/dark`·`ax5` (2026-12-08 fe, AX5에서 권한 시트 허용 단추·화면 밖 알림을 밀어 찾게 흐름을 고침). 51.13 고칠 것 1~3은 fe 12c09c3(jest).
 - 담당: fe
 - 선행: F3-25(성공), D3-20, B3-46, F3-29
 - **심바 허락 필요**: EAS 빌드(개발용·시뮬레이터용)가 필요하면 시작 전에 허락을 받는다.
