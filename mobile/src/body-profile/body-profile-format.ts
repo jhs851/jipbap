@@ -53,9 +53,14 @@ export function formatStandard(kcal: number, proteinG: number): string {
   return `${formatKcal(kcal)} kcal · 단백질 ${proteinG} g`;
 }
 
-export type ProfileRow = { label: string; value: string };
+export type ProfileRow = {
+  label: string;
+  value: string;
+  /** 늘 라벨 아래로 쌓는 칸 (감량·증량 목표, 48.2) */
+  stacked?: boolean;
+};
 
-/** 감량·증량 목표의 첫 줄 (`감량 5.0 kg · 13주`)과 둘째 줄 (`2027.3.8(월)까지 70.0 kg · 12.7(월)에 정함`) */
+/** 감량·증량 목표의 줄 셋 (48.2): `감량 5.0 kg · 13주` / `2027.3.8(월)까지 70.0 kg` / `12.7(월)에 정함` */
 function goalValueOf(profile: BodyProfileView, today: string): string {
   const { goalKind, goalAmountKg, goalWeeks } = profile;
   if (
@@ -67,7 +72,7 @@ function goalValueOf(profile: BodyProfileView, today: string): string {
   ) {
     return GOAL_LABELS.maintain;
   }
-  return `${GOAL_LABELS[goalKind]} ${formatTenths(goalAmountKg)} kg · ${goalWeeks}주\n${formatBodyDate(profile.goalTargetDate, today)}까지 ${formatTenths(profile.goalTargetWeightKg)} kg · ${formatBodyDate(profile.goalSetOn, today)}에 정함`;
+  return `${GOAL_LABELS[goalKind]} ${formatTenths(goalAmountKg)} kg · ${goalWeeks}주\n${formatBodyDate(profile.goalTargetDate, today)}까지 ${formatTenths(profile.goalTargetWeightKg)} kg\n${formatBodyDate(profile.goalSetOn, today)}에 정함`;
 }
 
 /** 저장된 목표가 끝났는가 (48.2 2번: 목표 날짜가 오늘·지남, 목표 몸무게에 닿음) */
@@ -136,7 +141,11 @@ export function profileRowsOf(
         ? STRENGTH_LABELS.yes
         : STRENGTH_LABELS.no,
     },
-    { label: LABEL.goal, value: goalValueOf(profile, today) },
+    {
+      label: LABEL.goal,
+      value: goalValueOf(profile, today),
+      stacked: profile.goalKind !== "maintain",
+    },
   );
   return rows;
 }

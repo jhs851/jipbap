@@ -1,6 +1,7 @@
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { ChoiceList } from "./choice-list";
 import { SegmentedChoice } from "./segmented-choice";
 
 type LabeledSegmentedRowProps = {
@@ -18,7 +19,8 @@ type LabeledSegmentedRowProps = {
 
 /**
  * 라벨 오른쪽에 분할 단추를 둔 칸 (v2 5.1의 3번 치팅밀 끼니와 같은 모양, design-v3 48.3 성별·근력 운동).
- * 글자 배율 1.5 이상이면 분할 단추가 라벨 아래 줄 폭 전체로 온다 (48.6).
+ * 글자 배율 1.5 이상이면 분할 단추 대신 라벨 칸(누를 수 없음) 아래에 고르기 칸을 선택지 수만큼 쌓는다 (48.6:
+ * iOS 분할 단추의 글자는 배율을 따르지 않는다). 처음(안 고름)은 체크가 없다.
  */
 export function LabeledSegmentedRow({
   label,
@@ -31,15 +33,32 @@ export function LabeledSegmentedRow({
 }: LabeledSegmentedRowProps) {
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  if (stacked) {
+    return (
+      <View>
+        <View style={styles.labelRow}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.label, { color: colors.ink }]}
+          >
+            {label}
+          </Text>
+        </View>
+        <View style={[styles.separator, { backgroundColor: colors.line }]} />
+        <ChoiceList
+          options={options}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      </View>
+    );
+  }
   return (
-    <View style={stacked ? styles.stacked : styles.row}>
+    <View style={styles.row}>
       <Text
         lineBreakStrategyIOS="hangul-word"
-        style={[
-          styles.label,
-          stacked && styles.labelStacked,
-          { color: colors.ink },
-        ]}
+        style={[styles.label, { color: colors.ink }]}
         importantForAccessibility="no"
         accessibilityElementsHidden
       >
@@ -50,7 +69,7 @@ export function LabeledSegmentedRow({
         options={options}
         value={value}
         onChange={onChange}
-        width={stacked ? undefined : width}
+        width={width}
         disabled={disabled}
       />
     </View>
@@ -66,7 +85,12 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
   },
-  stacked: { paddingTop: space.xs, paddingBottom: space.xxs },
   label: { ...font.body, flexShrink: 1 },
-  labelStacked: { paddingHorizontal: space.md },
+  labelRow: {
+    minHeight: size.row,
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
 });

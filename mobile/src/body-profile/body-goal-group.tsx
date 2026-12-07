@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import { useWindowDimensions } from "react-native";
 import { BODY_GOAL_KINDS } from "../../../domain/body-profile.ts";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
+import { fontScale } from "../theme/tokens";
+import { ChoiceList } from "../ui/choice-list";
 import { FormGroup } from "../ui/form-group";
 import { NumberInputRow } from "../ui/number-input-row";
 import { SegmentedChoice } from "../ui/segmented-choice";
@@ -29,6 +32,7 @@ type BodyGoalGroupProps = {
 /**
  * 목표 (design-v3 48.3): 분할 단추 **유지 | 감량 | 증량** (폭 전체, 묶음 첫 칸). 감량·증량이면 양·기간 칸.
  * 유지를 고르면 양·기간 칸이 사라지고 입력하던 값은 버린다 (다시 감량을 고르면 비어 있다).
+ * 글자 배율 1.5 이상이면 분할 단추 대신 고르기 칸 셋이 묶음 첫 칸들이다 (48.6).
  */
 export function BodyGoalGroup({
   draft,
@@ -39,26 +43,40 @@ export function BodyGoalGroup({
   disabled,
 }: BodyGoalGroupProps) {
   const kind = draft.goalKind;
+  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const options = BODY_GOAL_KINDS.map((goal) => ({
+    label: GOAL_LABELS[goal],
+    value: goal,
+  }));
+
+  function choose(value: string) {
+    const next = BODY_GOAL_KINDS.find((goal) => goal === value);
+    if (next === undefined) return;
+    onChange(
+      next === "maintain"
+        ? { goalKind: next, goalAmountKg: "", goalWeeks: "" }
+        : { goalKind: next },
+    );
+  }
+
   return (
     <FormGroup header={LABEL.goal} footer={footer ?? undefined}>
-      <SegmentedChoice
-        label={LABEL.goal}
-        options={BODY_GOAL_KINDS.map((goal) => ({
-          label: GOAL_LABELS[goal],
-          value: goal,
-        }))}
-        value={kind}
-        disabled={disabled}
-        onChange={(value) => {
-          const next = BODY_GOAL_KINDS.find((goal) => goal === value);
-          if (next === undefined) return;
-          onChange(
-            next === "maintain"
-              ? { goalKind: next, goalAmountKg: "", goalWeeks: "" }
-              : { goalKind: next },
-          );
-        }}
-      />
+      {stacked ? (
+        <ChoiceList
+          options={options}
+          value={kind}
+          onChange={choose}
+          disabled={disabled}
+        />
+      ) : (
+        <SegmentedChoice
+          label={LABEL.goal}
+          options={options}
+          value={kind}
+          disabled={disabled}
+          onChange={choose}
+        />
+      )}
       {errorOf("goalKind")}
       {(kind === "lose" || kind === "gain") && (
         <NumberInputRow

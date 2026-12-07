@@ -30,11 +30,9 @@ export const WEIGHT_RECORDS_QUERY_KEY = ["weight-records"] as const;
 export const RECOMMENDATION_QUERY_KEY = ["body-recommendation"] as const;
 const SERVER_TODAY_QUERY_KEY = ["server-today"] as const;
 
-/** enabled: false면 새로 읽지 않고 마지막으로 읽은 값만 본다 (설정 칸의 라벨, 48.1) */
-export function useBodyProfile({ enabled = true }: { enabled?: boolean } = {}) {
+export function useBodyProfile() {
   return useQuery({
     queryKey: BODY_PROFILE_QUERY_KEY,
-    enabled,
     queryFn: async (): Promise<BodyProfileReadView> => {
       const result = await requestApi<BodyProfileSuccess>("/api/body-profile");
       if (result.kind !== "success") {

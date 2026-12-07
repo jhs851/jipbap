@@ -27,6 +27,8 @@ type AuthScrollProps = {
   topBand?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"];
   scrollRef?: Ref<ScrollViewInstance>;
+  /** 맨 위(y = −위 안전 영역)로 scrollTo할 화면만 켠다. 끄면 React Native가 y를 0에서 자른다 (ReadableScroll과 같은 까닭) */
+  scrollToOverflowEnabled?: boolean;
 };
 
 /**
@@ -41,6 +43,7 @@ export function AuthScroll({
   topBand = false,
   refreshControl,
   scrollRef,
+  scrollToOverflowEnabled = false,
 }: AuthScrollProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -53,6 +56,7 @@ export function AuthScroll({
   const scroll = (
     <ScrollView
       ref={scrollRef}
+      scrollToOverflowEnabled={scrollToOverflowEnabled}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets

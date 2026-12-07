@@ -311,12 +311,14 @@ describe("F3-28 몸 정보 동의 둘 (design-v3 47장, 48.1·48.2)", () => {
     expect(server.me.bodyConsent.storage.status).toBe("none");
   });
 
-  it("362행: 다시 동의 전(outdated)이면 설정 칸은 시트 없이 몸 정보 화면으로, 거두기를 누를 수 있다", async () => {
+  it("362행: 다시 동의 전(outdated)이면 설정 칸은 시트 없이 몸 정보 화면으로, 거두기를 누를 수 있다. 라벨은 ① 상태로 **몸 정보** (48.1)", async () => {
     setConsent(consentOf("outdated", "none"));
     await openSettings();
-    await fireEvent.press(
-      await screen.findByRole("button", { name: "몸 정보로 추천받기" }),
-    );
+    expect(
+      await screen.findByRole("button", { name: "몸 정보" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("몸 정보로 추천받기")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "몸 정보" }));
     await screen.findByTestId("body-profile-screen");
     expect(screen.queryByTestId("body-storage-consent-sheet")).toBeNull();
     expect(

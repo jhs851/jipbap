@@ -8,7 +8,6 @@ import {
 } from "./body-consent-paths";
 import { ENTRANCE_PROFILE } from "./body-profile-messages";
 import { bodyInputHref } from "./body-profile-paths";
-import { useBodyProfile } from "./body-profile-requests";
 import { useBodyConsent } from "./use-body-consent";
 
 type BodyEntranceRowProps = {
@@ -20,17 +19,16 @@ type BodyEntranceRowProps = {
  * - `/api/me`의 bodyConsent.storage.version이 null이면 칸이 없다 (47.1, B3-47 전의 운영·개발 서버)
  * - 설정: ① none이면 ① 시트, outdated·agreed면 시트 없이 몸 정보 화면 (decisions 362행: 다시 동의 전인 사람도 화면에서 거둘 수 있게)
  * - 온보딩: ① none·outdated면 ① 시트, agreed면 바로 입력 화면 (온보딩에는 거둘 자리가 없고 다시 동의 없이는 저장할 수 없다)
- * - 설정의 라벨: 마지막으로 읽은 `GET /api/body-profile`에 몸 정보가 있으면 **몸 정보**(ink), 없거나 읽은 적이 없으면
- *   **몸 정보로 추천받기**(accent). 이 칸이 몸 정보를 새로 읽지는 않는다 (틀려도 눌러 보면 바로잡힌다)
+ * - 설정의 라벨은 ① 상태만으로: none이면 **몸 정보로 추천받기**(accent), agreed·outdated면 **몸 정보**(ink).
+ *   설정 첫 화면은 몸 정보를 읽지 않아 몸 정보가 있는지로 가르면 앱을 새로 연 뒤 틀린다 (48.1, F3-29 캡처 뒤 고침).
+ *   온보딩은 늘 **몸 정보로 추천받기**
  */
 export function BodyEntranceRow({ place }: BodyEntranceRowProps) {
   const consent = useBodyConsent();
-  const lastRead = useBodyProfile({ enabled: false }).data;
   if (consent === null || consent.storage.version === null) return null;
   const status = consent.storage.status;
-  const hasProfile =
-    place === "settings" && status !== "none" && lastRead?.profile != null;
-  const label = hasProfile ? ENTRANCE_PROFILE : ENTRANCE_RECOMMEND;
+  const agreedOnce = place === "settings" && status !== "none";
+  const label = agreedOnce ? ENTRANCE_PROFILE : ENTRANCE_RECOMMEND;
 
   function open() {
     if (place === "onboarding") {
@@ -49,7 +47,7 @@ export function BodyEntranceRow({ place }: BodyEntranceRowProps) {
   return (
     <PushRow
       label={label}
-      labelTone={hasProfile ? "ink" : "accent"}
+      labelTone={agreedOnce ? "ink" : "accent"}
       value=""
       accessibilityLabel={label}
       onPress={open}

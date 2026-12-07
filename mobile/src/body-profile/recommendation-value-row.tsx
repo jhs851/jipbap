@@ -9,7 +9,7 @@ type RecommendationValueRowProps = {
 };
 
 /**
- * 추천 기준 화면 하루 기준 묶음의 한 칸 (design-v3 48.4 A-1): 라벨 왼쪽 `body` `ink`, 값 오른쪽 `body` `inkMuted`(새 값 semibold).
+ * 추천 기준 화면 하루 기준 묶음의 한 칸 (design-v3 48.4 A-1): 라벨 왼쪽 `body` `ink`, 값 오른쪽 `body` `inkMuted`(새 값 숫자만 `ink` semibold).
  * 배율과 상관없이 값이 라벨 옆 한 줄에 들어가지 않으면 라벨 아래 줄로 쌓는다 (`계산값(어림)`이 낱말 가운데서 끊기지 않게).
  * 배율 1.5 이상이면 처음부터 쌓는다 (v2 1.5). VoiceOver는 칸을 한 덩어리로 읽는다.
  */
@@ -50,7 +50,11 @@ export function RecommendationValueRow({ row }: RecommendationValueRowProps) {
           <Text
             // biome-ignore lint/suspicious/noArrayIndexKey: 순서가 바뀌지 않는 글자 조각
             key={index}
-            style={part.emphasis ? styles.emphasis : undefined}
+            style={
+              part.emphasis
+                ? [styles.emphasis, { color: colors.ink }]
+                : undefined
+            }
           >
             {part.text}
           </Text>

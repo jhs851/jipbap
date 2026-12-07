@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
+import { DatePickerRow } from "../ui/date-picker-row";
 import { FormGroup } from "../ui/form-group";
 import { NumberInputRow } from "../ui/number-input-row";
-import { BmrDateRow } from "./bmr-date-row";
 import { type BodyInputDraft, limitInteger } from "./body-input-draft";
 import { formatBodyDate } from "./body-profile-format";
-import { BMR_FOOTER, LABEL, PLACEHOLDER } from "./body-profile-messages";
+import {
+  BMR_DATE_LABEL,
+  BMR_FOOTER,
+  LABEL,
+  PLACEHOLDER,
+} from "./body-profile-messages";
 
 type BodyBmrGroupProps = {
   draft: BodyInputDraft;
@@ -42,11 +47,13 @@ export function BodyBmrGroup({
       />
       {errorOf("bmrKcal")}
       {draft.bmrKcal !== "" && (
-        <BmrDateRow
+        <DatePickerRow
+          label={BMR_DATE_LABEL}
           value={draft.bmrMeasuredOn}
           today={today}
           onChange={(bmrMeasuredOn) => onChange({ bmrMeasuredOn })}
           fallbackText={formatBodyDate(draft.bmrMeasuredOn, today)}
+          testID="body-bmr-date"
         />
       )}
       {draft.bmrKcal !== "" && errorOf("bmrMeasuredOn")}

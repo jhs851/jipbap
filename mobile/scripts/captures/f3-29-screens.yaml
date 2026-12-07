@@ -31,7 +31,8 @@ name: 캡처 F3-29 몸 정보 화면들
 - runFlow:
     file: ../../.maestro/bring-into-view.yaml
     env:
-      TARGET: "몸 정보로 추천받기"
+      # ① 동의함이면 입구 라벨은 **몸 정보** (48.1, ① 상태로 정함)
+      TARGET: "몸 정보"
       DIR: "UP"
 - takeScreenshot: settings-entrance
 - tapOn:
@@ -99,6 +100,13 @@ name: 캡처 F3-29 몸 정보 화면들
 - tapOn:
     point: "50%, 8%"
 - waitForAnimationToEnd
+# 근력 운동: 큰 글자(1.5 이상)에서는 고르기 칸 (48.6)
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "근력 운동"
+      DIR: "DOWN"
+- takeScreenshot: input-strength
 - repeat:
     times: 20
     commands:
@@ -142,6 +150,13 @@ name: 캡처 F3-29 몸 정보 화면들
       id: "body-bmr"
 - eraseText: 8
 - tapOn: "완료"
+# 성별: 큰 글자(1.5 이상)에서는 고르기 칸 (48.6). 기초대사량을 지운 뒤에야 성별·키 묶음이 보인다
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "성별"
+      DIR: "DOWN"
+- takeScreenshot: input-sex
 - runFlow:
     file: ../../.maestro/bring-into-view.yaml
     env:

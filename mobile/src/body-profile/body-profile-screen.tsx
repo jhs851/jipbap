@@ -1,15 +1,23 @@
 import { router, Stack, useFocusEffect, usePreventRemove } from "expo-router";
-import { useCallback, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useCallback, useRef, useState } from "react";
+import {
+  type ScrollViewInstance,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useAiState } from "../ai/use-ai-state";
-import { space } from "../theme/tokens";
+import { fontScale, space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useScrollToTopOn } from "../ui/use-scroll-to-top-on";
 import { BodyAiConsentGroup } from "./body-ai-consent-group";
 import { AGREE_AGAIN, STORAGE_OUTDATED_NOTICE } from "./body-consent-messages";
 import { type BodyAiNotice, takeBodyAiNotice } from "./body-consent-notice";
 import { AI_CONSENT_PATH, storageConsentHref } from "./body-consent-paths";
 import { BodyProfileSections } from "./body-profile-sections";
+import { useBodyStandardNotice } from "./body-standard-notice";
 import { StorageConsentBlank } from "./storage-consent-blank";
 import { StorageConsentGroup } from "./storage-consent-group";
 import { useBodyConsent } from "./use-body-consent";
@@ -28,6 +36,13 @@ export function BodyProfileScreen() {
   const { withdrawing, notice, setNotice, confirm } = useBodyConsentWithdraw();
   const [aiSheetNotice, setAiSheetNotice] = useState<BodyAiNotice | null>(null);
   const busy = withdrawing !== null;
+  // 배율 1.5 이상이면 0번 알림의 **다시 동의하기**를 문구 아래 줄에 (48.2, 오른쪽 버튼에 폭을 뺏겨 문구가 세로 줄이 됐다)
+  const actionBelow = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const headerHeight = useHeaderHeight();
+  const standardNotice = useBodyStandardNotice();
+  // 추천 화면에서 돌아와 하루 기준 묶음 아래 완료 알림 줄이 생기면 맨 위로 (48.2, 입력 화면으로 가기 전 위치가 남아 화면 밖이었다)
+  useScrollToTopOn(standardNotice, scrollRef, -headerHeight);
 
   // 거두는 동안 뒤로 가기를 막는다 (47.4). 뒤로 단추를 숨겼다 다시 보이면(headerBackVisible 토글) 시스템이
   // 단추 폭을 다시 재지 않아 큰 글자에서 빈 상태의 **‹ 설정** 알약이 넓어진 채 남았다 (F3-28 AX5 캡처)
@@ -64,7 +79,11 @@ export function BodyProfileScreen() {
       : aiSheetNotice;
 
   return (
-    <ReadableScroll testID="body-profile-screen">
+    <ReadableScroll
+      testID="body-profile-screen"
+      scrollRef={scrollRef}
+      scrollToOverflowEnabled
+    >
       <Stack.Screen options={{ gestureEnabled: !busy }} />
       {storage.status === "none" ? (
         <>
@@ -83,6 +102,7 @@ export function BodyProfileScreen() {
                 kind="notice"
                 text={STORAGE_OUTDATED_NOTICE}
                 action={{ label: AGREE_AGAIN, onPress: openStorageSheet }}
+                actionBelow={actionBelow}
               />
             </View>
           )}

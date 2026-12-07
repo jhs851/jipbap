@@ -6,7 +6,8 @@ import { SfSymbol } from "./sf-symbol";
 
 type ChoiceListProps<Value extends string> = {
   options: readonly { label: string; value: Value }[];
-  value: Value;
+  /** 아직 고르지 않았으면 null (체크 없음, design-v3 48.6) */
+  value: Value | null;
   onChange: (value: Value) => void;
   disabled?: boolean;
   testID?: string;

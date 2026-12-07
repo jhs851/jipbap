@@ -101,6 +101,7 @@ export const DISCARD = "버리기";
 export const PLACEHOLDER = {
   birthYear: "예: 1991",
   weight: "예: 75.0",
+  height: "예: 170.0",
   optional: "선택",
   bmr: "모르면 비워 두기",
 } as const;

@@ -17,9 +17,11 @@ name: F3-29 저장된 몸 정보
 - runFlow:
     file: bring-into-view.yaml
     env:
-      TARGET: "몸 정보로 추천받기"
+      # ① 동의함이면 입구 라벨은 **몸 정보** (48.1, ① 상태로 정함)
+      TARGET: "몸 정보"
       DIR: "DOWN"
-- tapOn: "몸 정보로 추천받기"
+- tapOn:
+    id: "body-entrance"
 - extendedWaitUntil:
     visible:
       id: "body-profile-screen"
@@ -59,6 +61,12 @@ name: F3-29 저장된 몸 정보
 - assertVisible: "기초대사량을 잰 뒤 몸무게가 5 kg 넘게 바뀌었습니다 \\(60.0 → 65.1 kg\\).*"
 - takeScreenshot: f3-29-5-recommendation-ta
 # 기초대사량 고치기 → 입력 화면(기초대사량 칸). 지우면 성별·키 묶음과 건강 앱 키 설명 줄 (9번)
+# 단추가 아래 말로 시키기 막대에 가릴 수 있어 먼저 보이는 자리로 올린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "기초대사량 고치기"
+      DIR: "DOWN"
 - tapOn: "기초대사량 고치기"
 - extendedWaitUntil:
     visible:
@@ -99,14 +107,16 @@ name: F3-29 저장된 몸 정보
     visible:
       id: "body-profile-screen"
     timeout: 10000
-# 몸 정보 화면은 떠날 때의 스크롤 자리(몸 정보 고치기 칸)로 돌아온다. 하루 기준 묶음 아래 알림 줄은 올려서 본다
-# (돌아올 때 알림 줄이 보이게 스크롤할지는 명세에 없다 — F3-29 보고의 designer 부탁)
+# 알림 줄이 생기면 화면이 맨 위로 스크롤돼 하루 기준 묶음과 알림 줄이 보인다 (48.2, 48.12 fe 8)
+- waitForAnimationToEnd
+- assertVisible: "몸 정보를 저장했습니다. 하루 기준은 바꾸지 않았습니다."
+- assertVisible: "지금 기준, 1,800 kcal · 단백질 165 g"
+- takeScreenshot: f3-29-8-notice-top
 - runFlow:
     file: bring-into-view.yaml
     env:
-      TARGET: "몸 정보를 저장했습니다. 하루 기준은 바꾸지 않았습니다."
-      DIR: "UP"
-- assertVisible: "지금 기준, 1,800 kcal · 단백질 165 g"
+      TARGET: "키, 176.0 cm"
+      DIR: "DOWN"
 - assertVisible: "키, 176.0 cm"
 - assertVisible: "기초대사량, 넣지 않음"
 - takeScreenshot: f3-29-9-body-profile-manual

@@ -23,6 +23,7 @@ type BodyProfileGroupProps = {
 /**
  * 몸 정보 화면 2번 몸 정보 (design-v3 48.2): 보기 전용 칸(라벨 + 값 `inkMuted`) → **몸 정보 고치기**.
  * 몸 정보가 없으면 **몸 정보 넣기** 칸 하나와 꼬리말. 목표가 끝났으면 목표 값 다음 줄에 문구(색으로 가르지 않음).
+ * 감량·증량 목표 칸은 배율과 상관없이 라벨 아래로 쌓고 값 줄 셋 (정한 날이 제 줄이라 날짜와 동사가 갈리지 않는다).
  */
 export function BodyProfileGroup({
   profile,
@@ -47,6 +48,7 @@ export function BodyProfileGroup({
         <ValueRow
           key={row.label}
           label={row.label}
+          alwaysStacked={row.stacked}
           value={
             row.label === LABEL.goal && goalFinished
               ? `${row.value}\n${GOAL_FINISHED_NOTE}`

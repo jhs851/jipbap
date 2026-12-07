@@ -21,6 +21,11 @@ type ReadableScrollProps = {
   refreshing?: boolean;
   /** 화면이 직접 스크롤할 때 (설정의 맨 위 오류 칸으로, 5.3) */
   scrollRef?: Ref<ScrollViewInstance>;
+  /**
+   * 머리 막대 밑 맨 위(y = −막대 높이)로 scrollTo할 화면만 켠다. React Native는 scrollTo의 y를
+   * contentInset(우리는 0)으로 자르는데 iOS가 더한 막대 여백은 모르므로, 끄면 y가 0에서 멈춰 맨 위 묶음이 막대 밑에 남는다.
+   */
+  scrollToOverflowEnabled?: boolean;
 };
 
 /**
@@ -34,6 +39,7 @@ export function ReadableScroll({
   onRefresh,
   refreshing = false,
   scrollRef,
+  scrollToOverflowEnabled = false,
 }: ReadableScrollProps) {
   const colors = useColors();
   const accessoryInset = useBottomAccessoryInset();
@@ -48,6 +54,7 @@ export function ReadableScroll({
   return (
     <ScrollView
       ref={scrollRef}
+      scrollToOverflowEnabled={scrollToOverflowEnabled}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)

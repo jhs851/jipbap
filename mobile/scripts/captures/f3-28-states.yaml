@@ -39,6 +39,15 @@ name: 캡처 F3-28 동의 묶음 상태
     visibilityPercentage: 30
     timeout: 60000
 - assertVisible: ".*다시 동의 필요.*"
+# ① outdated 묶음 칸 셋 (F3-29 검토 48.12 2번): AX5에서는 한 화면에 다 들지 않아 두 장
+- waitForAnimationToEnd
+- takeScreenshot: outdated-storage-1
+- swipe:
+    start: 3%, 70%
+    end: 3%, 30%
+    duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: outdated-storage-2
 - scrollUntilVisible:
     element:
       id: "body-ai-withdraw"

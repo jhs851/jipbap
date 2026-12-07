@@ -8,6 +8,7 @@ import { type BodyInputDraft, limitDecimal } from "./body-input-draft";
 import {
   HEIGHT_HEALTH_SAVED_NOTE,
   LABEL,
+  PLACEHOLDER,
   SEX_HEIGHT_FOOTER,
   SEX_HEIGHT_HEADER,
   SEX_LABEL,
@@ -67,6 +68,7 @@ export function BodySexHeightGroup({
           onChangeText={(value) =>
             onChange({ heightCm: limitDecimal(value), heightEdited: true })
           }
+          placeholder={PLACEHOLDER.height}
           unit="cm"
           decimal
           invalid={invalid("heightCm")}
