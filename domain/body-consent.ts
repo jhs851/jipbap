@@ -59,10 +59,12 @@ export type BodyConsentVersions = {
 /**
  * 그 종류의 버전. e2e가 참이면(E2E 서버, data/body-consent.ts가 정함) 시험 버전 BODY_CONSENT_E2E_VERSION도 받고,
  * 지금 문구 버전이 아직 없으면(B3-47 전) 시험 버전을 지금 버전으로 알린다. 운영·개발 서버(e2e 거짓)는 목록 그대로다.
+ * devVersion이 있으면(개발 서버의 실제 AI 확인, data/body-consent-dev-version.ts가 정함) 그 버전을 같은 방식으로 더한다.
+ * 둘은 겹치지 않는다: e2e가 참이면 devVersion은 보지 않는다.
  */
 export function bodyConsentVersionsOf(
   kind: BodyConsentKind,
-  options: { e2e: boolean },
+  options: { e2e: boolean; devVersion?: string | null },
 ): BodyConsentVersions {
   const accepted =
     kind === "body_storage"
@@ -72,10 +74,13 @@ export function bodyConsentVersionsOf(
     kind === "body_storage"
       ? BODY_STORAGE_CONSENT_VERSION
       : BODY_AI_CONSENT_VERSION;
-  if (!options.e2e) return { accepted, current };
+  const extra = options.e2e
+    ? BODY_CONSENT_E2E_VERSION
+    : (options.devVersion ?? null);
+  if (extra === null) return { accepted, current };
   return {
-    accepted: [...accepted, BODY_CONSENT_E2E_VERSION],
-    current: current ?? BODY_CONSENT_E2E_VERSION,
+    accepted: [...accepted, extra],
+    current: current ?? extra,
   };
 }
 

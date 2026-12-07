@@ -34,6 +34,7 @@ import {
 } from "../domain/body-consent.ts";
 import { isE2eAiAllowed } from "./ai/e2e-ai-script.ts";
 import { hasCurrentAiConsent } from "./ai-consent.ts";
+import { devBodyConsentVersion } from "./body-consent-dev-version.ts";
 import { userLockKeyOf } from "./week-store.ts";
 
 /**
@@ -57,12 +58,16 @@ type Env = Record<string, string | undefined>;
 /**
  * 그 종류의 받는 버전과 지금 버전. E2E 서버(가짜 AI 대본과 같은 막음: Vercel 아님 + 오늘 고정 + E2E용 로컬 DB)에서만
  * 시험 버전(BODY_CONSENT_E2E_VERSION)을 더 받는다. 운영·개발 서버는 domain/body-consent-versions.ts의 목록 그대로다(B3-47 전에는 비어 있음).
+ * 예외: 개발 서버에서 BODY_CONSENT_DEV_VERSION을 켠 때만 그 버전을 더 받는다(실제 AI 확인용, data/body-consent-dev-version.ts의 조건).
  */
 export function bodyConsentVersions(
   kind: BodyConsentKind,
   env: Env = process.env,
 ): BodyConsentVersions {
-  return bodyConsentVersionsOf(kind, { e2e: isE2eAiAllowed(env) });
+  return bodyConsentVersionsOf(kind, {
+    e2e: isE2eAiAllowed(env),
+    devVersion: devBodyConsentVersion(env),
+  });
 }
 
 /** 그 종류의 거두지 않은 동의 줄의 버전들. */
