@@ -1,5 +1,6 @@
 # 공통 단계: 열린 말로 시키기 시트가 있으면 닫고(대화 중이면 그만두기), 새 시트에서 TEXT를 보낸다 (design-v3 50장 흐름)
-# 새 시트에도 지난 문장이 남아 있다. 입력칸 가운데를 누르면 커서가 글 중간에 놓여 eraseText가 앞쪽만 지우므로, 누르고 지우기를 세 번 한다
+# 새 시트에도 지난 문장이 남아 있다. 입력칸 가운데를 누르면 커서가 글 중간에 놓여 eraseText가 앞쪽만 지우므로, 누르고 지우기를 여러 번 한다
+# (AX5에서 긴 글이 여러 줄로 감기면 세 번으로는 끝이 남았다, 2026-12-08 captures/f3-31-retake)
 appId: com.jhs851.jipbap
 ---
 - runFlow:
@@ -16,7 +17,7 @@ appId: com.jhs851.jipbap
 - tapOn: "말로 시키기"
 - runFlow: ai-consent.yaml
 - repeat:
-    times: 3
+    times: 6
     commands:
       - tapOn:
           id: "assistant-input"

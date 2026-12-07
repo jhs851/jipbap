@@ -1,0 +1,33 @@
+# F3-31 캡처: ① 없음 (tickets-v3 F3-31 3번, design-v3 50.12 다시 찍을 것 5, 47.5 첫 줄, 50.2 끝 줄). SE 밝은 화면.
+# 시작 상태: e2e/app-prepare/f3-31-no-body.ts (① 없음), 서버 E2E_TODAY=2026-12-07, E2E_AI_SCRIPT=e2e/ai-scripts/f3-31.json
+# 몸 정보 일을 시키면 할 수 없는 것에 ① 없음 사유와 몸 정보 화면 열기 → 누르면 시트가 닫히고 ① 시트부터 열린다
+appId: com.jhs851.jipbap
+name: 캡처 F3-31 ① 없음
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/f3-31-send.yaml
+    env:
+      TEXT: "75kg and lose 5kg in 4 weeks"
+- extendedWaitUntil:
+    visible: "몸 정보 저장 동의가 없어 대화로는 몸 정보를 다룰 수 없습니다.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 5-no-body-as-is
+- runFlow:
+    file: ../../.maestro/talk-bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 화면 열기"
+- takeScreenshot: 5-no-body-notice
+- tapOn: "몸 정보 화면 열기"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 5-no-body-sheet

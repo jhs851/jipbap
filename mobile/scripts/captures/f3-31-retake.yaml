@@ -1,0 +1,191 @@
+# F3-31 다시 찍기 (design-v3 50.12 "다시 찍을 것" 1~4). SE 밝은 화면과 Pro Max AX5로 돈다.
+# 시작 상태: e2e/app-prepare/f3-31.ts (① 동의함, ② 없음, 몸 정보 없음, 기준 1,800·165), 서버 E2E_TODAY=2026-12-07,
+# 가짜 AI 대본 e2e/ai-scripts/f3-31.json
+# 1. ② 바뀜: 한 문장 일 첫 문장 → 크게로 올라간 ② 내용 맨 위와 주 버튼까지 내린 장면 → 거절.
+#    대화 중(되묻기 뒤 둘째 턴) ② 필요 → 바뀐 모양 → 동의하지 않음 뒤 대화 모양의 ② 거절 알림 줄(SE 막대, AX5 스크롤 끝)
+# 3. 두 줄 결과가 처음 왔을 때 손대지 않은 스크롤 자리 (lines-top)
+# 4. 스크롤을 끝까지 내려 꼬리말 전체가 막대 위에 보이는 장면 (lines-bottom)
+# 2. 계산 예 마(가와 같고 감량 5 kg / 4주, 1,190): 경고 줄·상담 문구·의학 조언 문구, 적용을 누른 뒤 시트 위 경고창 → 적용
+appId: com.jhs851.jipbap
+name: 캡처 F3-31 다시 찍기
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+# 1-①②: 한 문장 일 첫 문장이 ② 필요
+- runFlow:
+    file: ../../.maestro/f3-31-send.yaml
+    env:
+      TEXT: "175cm 75kg born 1991 male, lose 5kg in 3 months"
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 1-consent-single-top
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하고 이어 말하기"
+      DIR: "DOWN"
+- takeScreenshot: 1-consent-single-button
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
+- tapOn: "동의하지 않음"
+# 원래 모양(한 문장 일)으로 돌아와도 시트는 크게 그대로여야 한다 (47.3-2, 50.12 fe 1).
+# 2026-12-08 AX5에서는 중간으로 내려가 안내가 시트 밖에 있어 글자로 기다리지 않고 그 모양을 찍는다 (보고에 올림)
+- extendedWaitUntil:
+    visible:
+      id: "assistant-input"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 1-declined-single
+# 1-③: 대화 중 ② 필요. 먼저 몸 정보가 아닌 말로 되묻기를 받아 대화를 연다
+- runFlow:
+    file: ../../.maestro/f3-31-send.yaml
+    env:
+      TEXT: "plan my dinner"
+- extendedWaitUntil:
+    visible: "AI, 어느 날 저녁을 정할까요?"
+    timeout: 30000
+- tapOn:
+    id: "talk-input"
+- inputText: "175cm 75kg born 1991 male, lose 5kg in 3 months"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 1-consent-talk
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-notice"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 1-declined-talk-as-is
+# AX5에서는 알림 줄이 스크롤 끝에 있다 (45.4). 끝까지 내린다 (SE는 이미 끝이라 그대로)
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 3%, 50%
+          end: 3%, 20%
+          duration: 300
+- waitForAnimationToEnd
+- takeScreenshot: 1-declined-talk-end
+# 같은 말을 다시 보내 이번에는 동의 → 되묻기 → 두 줄
+- tapOn:
+    id: "talk-input"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하고 이어 말하기"
+      DIR: "DOWN"
+- tapOn: "동의하고 이어 말하기"
+# 큰 글자에서는 대화가 길어 되묻기가 화면 아래에 온다: ② 내용이 닫힌 뒤 되묻기까지 민다
+- extendedWaitUntil:
+    notVisible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    file: ../../.maestro/talk-bring-into-view.yaml
+    env:
+      TARGET: "AI, 평소 활동량과 근력 운동을 하시는지 알려 주세요."
+- assertVisible: "AI, 평소 활동량과 근력 운동을 하시는지 알려 주세요."
+- tapOn:
+    id: "talk-input"
+- inputText: "desk job and I do strength training"
+- pressKey: Enter
+# 3: 결과가 처음 왔을 때의 자리 그대로
+- extendedWaitUntil:
+    visible: "적용 \\(2\\)"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 3-lines-top
+# 4: 꼬리말이 보일 때까지, 그 뒤 끝까지 더 내린다
+- repeat:
+    while:
+      notVisible: "설정을 바꿔도 이미 만든 식단의 메뉴는 그대로입니다.*"
+    times: 40
+    commands:
+      - swipe:
+          start: 3%, 50%
+          end: 3%, 20%
+          duration: 400
+# 꼬리말 전체가 막대 위에 오도록 조금 더 (보임은 막대 밑에 깔려도 잡힌다)
+- swipe:
+    start: 3%, 50%
+    end: 3%, 38%
+    duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: 4-lines-bottom
+# 스크롤 끝까지
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          start: 3%, 50%
+          end: 3%, 20%
+          duration: 300
+- waitForAnimationToEnd
+- takeScreenshot: 4-lines-bottom-end
+- tapOn: "적용 \\(2\\)"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 15000
+- assertVisible: "적용했습니다. 2줄이 바뀌었습니다."
+# 2: 계산 예 마
+- runFlow:
+    file: ../../.maestro/f3-31-send.yaml
+    env:
+      TEXT: "75kg and lose 5kg in 4 weeks"
+- extendedWaitUntil:
+    visible: "적용 \\(2\\)"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/talk-bring-into-view.yaml
+    env:
+      TARGET: "한 주에 1 kg 넘게 빼는 목표입니다."
+- takeScreenshot: 2-warning-lines
+- runFlow:
+    file: ../../.maestro/talk-bring-into-view.yaml
+    env:
+      TARGET: "일반적인 계산식에 따른.*"
+- takeScreenshot: 2-warning-lines-disclaimer
+- tapOn: "적용 \\(2\\)"
+- extendedWaitUntil:
+    visible: "경고가 있는 기준을 적용할까요?"
+    timeout: 10000
+- takeScreenshot: 2-warning-alert
+- tapOn: "적용"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 15000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "지금 기준, 1,190 kcal · 단백질 150 g"
+      DIR: "UP"
+- assertVisible: "지금 기준, 1,190 kcal · 단백질 150 g"

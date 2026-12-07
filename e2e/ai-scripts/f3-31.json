@@ -150,6 +150,46 @@
         ],
         []
       ]
+    },
+    {
+      "text": "plan my dinner",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "어느 날 저녁을 정할까요?"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "75kg and lose 5kg in 4 weeks",
+      "turns": [
+        [
+          {
+            "name": "propose_save_body_profile",
+            "input": {
+              "birthYear": 1991,
+              "sex": "male",
+              "heightCm": 175,
+              "weightKg": 75,
+              "skeletalMuscleKg": null,
+              "bmrKcal": null,
+              "bmrMeasuredOn": null,
+              "activity": "sedentary",
+              "strengthTraining": true,
+              "goalKind": "lose",
+              "goalAmountKg": 5,
+              "goalWeeks": 4,
+              "goalMonths": null,
+              "goalUntil": null
+            }
+          }
+        ],
+        []
+      ]
     }
   ],
   "recipeDrafts": []
