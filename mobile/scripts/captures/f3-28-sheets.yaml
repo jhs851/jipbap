@@ -34,6 +34,9 @@ name: 캡처 F3-28 동의 시트 셋
 - scrollUntilVisible:
     element: "두는 기간.*"
     direction: DOWN
+    # AX5에서는 칸이 화면보다 길어 100% 보이는 때가 없다
+    visibilityPercentage: 30
+    timeout: 60000
 - takeScreenshot: storage-rows
 - scrollUntilVisible:
     element: "동의하지 않음"
@@ -62,6 +65,9 @@ name: 캡처 F3-28 동의 시트 셋
 - scrollUntilVisible:
     element: "언제.*"
     direction: DOWN
+    # AX5에서는 칸이 화면보다 길어 100% 보이는 때가 없다
+    visibilityPercentage: 30
+    timeout: 60000
 - takeScreenshot: ai-rows
 - scrollUntilVisible:
     element: "동의하지 않음"
@@ -77,10 +83,11 @@ name: 캡처 F3-28 동의 시트 셋
 - waitForAnimationToEnd
 - takeScreenshot: body-groups-ai-agreed
 # ① 없음 빈 상태
+# ② 묶음까지 내려와 있으므로 ① 묶음은 위쪽이다 (AX5)
 - scrollUntilVisible:
     element:
       id: "body-storage-withdraw"
-    direction: DOWN
+    direction: UP
     timeout: 60000
 - tapOn:
     id: "body-storage-withdraw"
@@ -99,10 +106,7 @@ name: 캡처 F3-28 동의 시트 셋
 - takeScreenshot: storage-blank
 # AI 사용 동의 시트 (E2E 계정은 이미 동의해 있어 설정에서 거둔 뒤 "동의하고 켜기"로 연다)
 - tapOn: "설정"
-- extendedWaitUntil:
-    visible:
-      id: "settings-ai"
-    timeout: 10000
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: "동의 거두기"
     direction: DOWN
@@ -116,12 +120,9 @@ name: 캡처 F3-28 동의 시트 셋
     env:
       TITLE: "AI 사용 동의를 거둘까요\\?"
       BUTTON: "거두기"
-- extendedWaitUntil:
-    visible: "동의하고 켜기"
-    timeout: 10000
+# AX5에서는 거둔 뒤 생긴 "동의하고 켜기" 칸이 화면 아래에 있다
 - scrollUntilVisible:
-    element:
-      id: "settings-conversations"
+    element: "동의하고 켜기"
     direction: DOWN
     timeout: 60000
 - takeScreenshot: settings-ai-required
@@ -134,6 +135,9 @@ name: 캡처 F3-28 동의 시트 셋
 - scrollUntilVisible:
     element: "집밥에 남는 것.*"
     direction: DOWN
+    # AX5에서는 칸이 화면보다 길어 100% 보이는 때가 없다
+    visibilityPercentage: 30
+    timeout: 60000
 - takeScreenshot: ai-consent-rows
 - scrollUntilVisible:
     element: "동의하지 않음"
