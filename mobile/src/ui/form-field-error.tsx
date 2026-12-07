@@ -60,7 +60,12 @@ export function FormFieldError({
         textStyle="footnote"
         color={colors.danger}
       />
-      <Text style={[styles.text, { color: colors.danger }]}>{message}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.danger }]}
+      >
+        {message}
+      </Text>
     </View>
   );
 }

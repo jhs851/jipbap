@@ -1,16 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   Keyboard,
   type ScrollViewInstance,
   StyleSheet,
   Text,
+  type TextInputInstance,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SettingsView } from "../../../domain/settings.ts";
+import { takeStandardApplied } from "../body-profile/applied-standard";
 import { ONBOARDING_ENTRANCE_NOTE } from "../body-profile/body-consent-messages";
 import { BodyEntranceRow } from "../body-profile/body-entrance-row";
+import {
+  clearBodyStandardNotice,
+  useBodyStandardNotice,
+} from "../body-profile/body-standard-notice";
+import { takeKcalFocus } from "../body-profile/kcal-focus-request";
 import { useBodyConsent } from "../body-profile/use-body-consent";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { DislikedGroup } from "../settings/disliked-group";
@@ -31,6 +39,7 @@ import {
 } from "../settings/settings-requests";
 import { font, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { afterKeyboardHidden } from "../ui/after-keyboard-hidden";
 import type { FieldErrorFocusRequest } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
@@ -69,12 +78,47 @@ export function OnboardingScreen() {
   // 몸 정보 입구가 보일 때만 꼬리말 끝 문장을 더한다 (48.1)
   const bodyEntranceShown = useBodyConsent()?.storage.version != null;
 
+  const kcalRef = useRef<TextInputInstance>(null);
+  // 추천 기준 화면에서 돌아왔을 때 하루 기준 묶음 아래 완료 알림 줄 (48.4). 다음 입력에 지운다
+  const standardNotice = useBodyStandardNotice();
+
+  // 추천 기준 화면에서 돌아옴 (48.1·48.4): 저장했으면 칼로리·단백질 칸이 새 값(입력 중이었어도 덮음),
+  // **기준 직접 넣기**면 칼로리 칸에 커서
+  useFocusEffect(
+    useCallback(() => {
+      if (takeStandardApplied()) {
+        const saved =
+          queryClient.getQueryData<SettingsView>(SETTINGS_QUERY_KEY);
+        if (saved !== undefined) {
+          setDraft((old) =>
+            old === null
+              ? old
+              : {
+                  ...old,
+                  dailyKcal: String(saved.dailyKcal),
+                  dailyProteinG: String(saved.dailyProteinG),
+                },
+          );
+        }
+      }
+      const frame = takeKcalFocus()
+        ? requestAnimationFrame(() => kcalRef.current?.focus())
+        : null;
+      return () => {
+        if (frame !== null) cancelAnimationFrame(frame);
+        // 다른 화면으로 가면 완료 알림 줄은 지운다 (v2 1.11)
+        clearBodyStandardNotice();
+      };
+    }, [queryClient]),
+  );
+
   const loaded = settings.data;
   const baseline = loaded === undefined ? null : draftFromSettings(loaded);
   const current = draft ?? baseline;
 
   function change(patch: Partial<SettingsDraft>) {
     if (current === null) return;
+    clearBodyStandardNotice();
     setDraft({ ...current, ...patch });
     setErrors((old) => {
       const next = { ...old };
@@ -221,7 +265,13 @@ export function OnboardingScreen() {
             footerNote={
               bodyEntranceShown ? ONBOARDING_ENTRANCE_NOTE : undefined
             }
+            kcalRef={kcalRef}
           />
+          {standardNotice !== null && (
+            <View style={styles.standardNotice}>
+              <NoticeLine kind="done" text={standardNotice} />
+            </View>
+          )}
           <DislikedGroup
             draft={current}
             errors={errors}
@@ -260,6 +310,7 @@ const styles = StyleSheet.create({
   title: { ...font.title2 },
   body: { ...font.body },
   save: { gap: space.xs, marginTop: space.lg, paddingHorizontal: space.md },
+  standardNotice: { marginTop: space.xs, paddingHorizontal: space.md },
   skip: {
     alignItems: "center",
     gap: space.xxs,
@@ -269,24 +320,3 @@ const styles = StyleSheet.create({
   },
   note: { ...font.footnote, textAlign: "center" },
 });
-
-/** 키보드가 떠 있으면 다 내려간 뒤에, 아니면 바로 부른다. 내려간 소식이 오지 않아도 잠시 뒤에는 부른다 */
-function afterKeyboardHidden(run: () => void) {
-  if (!Keyboard.isVisible()) {
-    run();
-    return;
-  }
-  let done = false;
-  const once = () => {
-    if (done) return;
-    done = true;
-    subscription.remove();
-    clearTimeout(timer);
-    run();
-  };
-  const subscription = Keyboard.addListener("keyboardDidHide", once);
-  const timer = setTimeout(once, KEYBOARD_HIDE_WAIT_MS);
-}
-
-/** 키보드가 내려가는 움직임(약 0.25초)보다 넉넉히 */
-const KEYBOARD_HIDE_WAIT_MS = 600;

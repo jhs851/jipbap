@@ -1,5 +1,11 @@
 import * as Haptics from "expo-haptics";
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { router } from "expo-router";
+import {
+  act,
+  fireEvent,
+  renderRouter,
+  screen,
+} from "expo-router/testing-library";
 import { Alert } from "react-native";
 import type {
   BodyConsentStatus,
@@ -165,7 +171,7 @@ describe("F3-28 몸 정보 동의 둘 (design-v3 47장, 48.1·48.2)", () => {
     expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   });
 
-  it("1번: 동의하면 /api/me의 version을 보내고 몸 정보 화면으로, 진동 success. ①은 동의함, ②는 동의 안 함", async () => {
+  it("1번: 동의하면 /api/me의 version을 보내고 몸 정보 화면과 입력 화면으로, 진동 success. ①은 동의함, ②는 동의 안 함", async () => {
     setConsent(consentOf("none", "none"));
     await openSettings();
     await fireEvent.press(
@@ -174,6 +180,9 @@ describe("F3-28 몸 정보 동의 둘 (design-v3 47장, 48.1·48.2)", () => {
     await fireEvent.press(
       await screen.findByRole("button", { name: "동의하고 계속" }),
     );
+    // 입력 화면이 보이고, 뒤로 가면 몸 정보 화면 (47.2 표 둘째 줄)
+    await screen.findByTestId("body-input-screen");
+    await act(() => router.back());
     await screen.findByTestId("body-profile-screen");
     expect(agreed).toEqual([
       { path: "/api/me/body-storage-consent", version: E2E_VERSION },
@@ -300,6 +309,20 @@ describe("F3-28 몸 정보 동의 둘 (design-v3 47장, 48.1·48.2)", () => {
     ).toBeOnTheScreen();
     expect(screen.getByTestId("body-storage-consent-sheet")).toBeOnTheScreen();
     expect(server.me.bodyConsent.storage.status).toBe("none");
+  });
+
+  it("362행: 다시 동의 전(outdated)이면 설정 칸은 시트 없이 몸 정보 화면으로, 거두기를 누를 수 있다", async () => {
+    setConsent(consentOf("outdated", "none"));
+    await openSettings();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "몸 정보로 추천받기" }),
+    );
+    await screen.findByTestId("body-profile-screen");
+    expect(screen.queryByTestId("body-storage-consent-sheet")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "동의 거두기" }),
+    ).toBeOnTheScreen();
+    expect(agreed).toEqual([]);
   });
 
   it("다시 동의 전(outdated): 맨 위 알림과 다시 동의하기, 시트 제목만 바뀜", async () => {

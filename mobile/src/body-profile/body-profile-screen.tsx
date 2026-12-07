@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect } from "expo-router";
+import { router, Stack, useFocusEffect, usePreventRemove } from "expo-router";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAiState } from "../ai/use-ai-state";
@@ -9,6 +9,7 @@ import { BodyAiConsentGroup } from "./body-ai-consent-group";
 import { AGREE_AGAIN, STORAGE_OUTDATED_NOTICE } from "./body-consent-messages";
 import { type BodyAiNotice, takeBodyAiNotice } from "./body-consent-notice";
 import { AI_CONSENT_PATH, storageConsentHref } from "./body-consent-paths";
+import { BodyProfileSections } from "./body-profile-sections";
 import { StorageConsentBlank } from "./storage-consent-blank";
 import { StorageConsentGroup } from "./storage-consent-group";
 import { useBodyConsent } from "./use-body-consent";
@@ -16,8 +17,7 @@ import { useBodyConsentWithdraw } from "./use-body-consent-withdraw";
 
 /**
  * 몸 정보 화면 (docs/design-v3/18-body-profile.md 48.2). 설정에서 밀어 들어간다. 작은 제목 **몸 정보**, 뒤로 **‹ 설정**.
- * F3-28은 뼈대만 둔다: 맨 위 다시 동의 알림(0번), 동의 묶음 둘과 거두기(6번, 47.4), ① 없음 빈 상태.
- * 1~5번 묶음(하루 기준, 몸 정보, 지금 몸무게, 건강 앱, 몸무게 기록)과 로딩·읽기 실패·몸 정보 없음 상태는 F3-29가 채운다.
+ * 맨 위 다시 동의 알림(0번), 1~3번 묶음(BodyProfileSections), 동의 묶음 둘과 거두기(6번, 47.4), ① 없음 빈 상태.
  */
 export function BodyProfileScreen() {
   const consent = useBodyConsent();
@@ -28,6 +28,10 @@ export function BodyProfileScreen() {
   const { withdrawing, notice, setNotice, confirm } = useBodyConsentWithdraw();
   const [aiSheetNotice, setAiSheetNotice] = useState<BodyAiNotice | null>(null);
   const busy = withdrawing !== null;
+
+  // 거두는 동안 뒤로 가기를 막는다 (47.4). 뒤로 단추를 숨겼다 다시 보이면(headerBackVisible 토글) 시스템이
+  // 단추 폭을 다시 재지 않아 큰 글자에서 빈 상태의 **‹ 설정** 알약이 넓어진 채 남았다 (F3-28 AX5 캡처)
+  usePreventRemove(busy, () => {});
 
   // ② 시트가 닫힌 뒤 그 결과를 ② 묶음 알림 줄로 (47.4)
   useFocusEffect(
@@ -61,10 +65,7 @@ export function BodyProfileScreen() {
 
   return (
     <ReadableScroll testID="body-profile-screen">
-      {/* 거두는 동안 뒤로 가기를 막는다 (47.4) */}
-      <Stack.Screen
-        options={{ headerBackVisible: !busy, gestureEnabled: !busy }}
-      />
+      <Stack.Screen options={{ gestureEnabled: !busy }} />
       {storage.status === "none" ? (
         <>
           {notice?.kind === "body_storage" && notice.tone === "done" && (
@@ -85,7 +86,8 @@ export function BodyProfileScreen() {
               />
             </View>
           )}
-          {/* F3-29가 채울 곳: 1 하루 기준, 2 몸 정보, 3 지금 몸무게, 4 건강 앱, 5 몸무게 기록 (48.2, 49.1, 51장) */}
+          {/* 1 하루 기준, 2 몸 정보, 3 지금 몸무게 (48.2). 4 건강 앱(51장)·5 몸무게 기록(49.1)은 F3-30·F3-31이 더한다 */}
+          <BodyProfileSections />
           <StorageConsentGroup
             status={storage.status}
             withdrawing={withdrawing === "body_storage"}

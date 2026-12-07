@@ -389,8 +389,14 @@ describe("F3-04 3·5번 승인 대기 화면", () => {
 });
 
 describe("F3-09 온보딩 (34.3)", () => {
-  /** bodyConsentVersion: `/api/me`의 몸 정보 동의 버전 (F3-28, 없으면 B3-47 전처럼 null) */
-  async function approvedFromPending(bodyConsentVersion: string | null = null) {
+  /**
+   * bodyConsentVersion: `/api/me`의 몸 정보 동의 버전 (F3-28, 없으면 B3-47 전처럼 null)
+   * storageStatus: ① 상태 (decisions 362행 확인용)
+   */
+  async function approvedFromPending(
+    bodyConsentVersion: string | null = null,
+    storageStatus: "none" | "outdated" = "none",
+  ) {
     startServer();
     knownStatus.value = "pending";
     server.me = {
@@ -399,7 +405,7 @@ describe("F3-09 온보딩 (34.3)", () => {
       status: "pending",
       role: "user",
       bodyConsent: {
-        storage: { status: "none", version: bodyConsentVersion },
+        storage: { status: storageStatus, version: bodyConsentVersion },
         ai: { status: "none", version: bodyConsentVersion },
       },
     };
@@ -485,5 +491,19 @@ describe("F3-09 온보딩 (34.3)", () => {
     expect(await screen.findByTestId("onboarding-screen")).toBeOnTheScreen();
     expect(screen.queryByTestId("body-storage-consent-sheet")).toBeNull();
     expect(screen.getByRole("button", { name: "건너뛰기" })).toBeOnTheScreen();
+  });
+
+  it("362행: 온보딩 입구는 ① 다시 동의 전(outdated)이어도 ① 시트부터", async () => {
+    await approvedFromPending("e2e-test", "outdated");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "몸 정보로 추천받기" }),
+    );
+    expect(
+      await screen.findByTestId("body-storage-consent-sheet"),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText("바뀐 내용에 다시 동의해 주세요"),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId("body-input-screen")).toBeNull();
   });
 });

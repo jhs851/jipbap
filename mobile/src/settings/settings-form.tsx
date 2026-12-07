@@ -1,13 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  type TextInputInstance,
+  View,
+} from "react-native";
 import type { SettingsView } from "../../../domain/settings.ts";
 import {
   clearSettingsAppliedNotice,
   settingsAppliedNotice,
   useSettingsAppliedNotice,
 } from "../assistant/settings-applied-notice";
+import { takeStandardApplied } from "../body-profile/applied-standard";
 import { BodyEntranceRow } from "../body-profile/body-entrance-row";
+import { takeKcalFocus } from "../body-profile/kcal-focus-request";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic, space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
@@ -147,6 +155,16 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
     token: number;
   } | null>(null);
   const sectionY = useRef(new Map<string, number>());
+  const kcalRef = useRef<TextInputInstance>(null);
+
+  // 추천 화면의 **기준 직접 넣기**로 돌아왔으면 칼로리 칸에 커서 (design-v3 48.1 이동 표 끝 줄). 칸은 화면 맨 위 묶음이라 보인다
+  useFocusEffect(
+    useCallback(() => {
+      if (!takeKcalFocus()) return;
+      const frame = requestAnimationFrame(() => kcalRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }, []),
+  );
   const dirty = !sameDraft(draft, baseline);
   const appliedNotice = useSettingsAppliedNotice();
 
@@ -155,9 +173,18 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
   if (settings !== loadedFrom) {
     setLoadedFrom(settings);
     const loaded = draftFromSettings(settings);
+    // 추천 기준을 저장했으면(design-v3 48.4) 입력 중이어도 칼로리·단백질 두 칸만 새 값으로 덮는다 (48.7의 5.1 고침)
+    const standardApplied = takeStandardApplied();
     if (!dirty) {
       setBaseline(loaded);
       setDraft(loaded);
+    } else if (standardApplied) {
+      const standard = {
+        dailyKcal: loaded.dailyKcal,
+        dailyProteinG: loaded.dailyProteinG,
+      };
+      setBaseline((current) => ({ ...current, ...standard }));
+      setDraft((current) => ({ ...current, ...standard }));
     } else if (settingsAppliedNotice() !== null) {
       const previous = draftFromSettings(loadedFrom);
       const changed = Object.fromEntries(
@@ -277,6 +304,7 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
           focus={focus}
           onChange={change}
           entrance={<BodyEntranceRow place="settings" />}
+          kcalRef={kcalRef}
         />
       </View>
       <View onLayout={layout("carbFat")}>

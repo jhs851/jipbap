@@ -2,6 +2,10 @@ import { Stack } from "expo-router";
 import { CONSENT_SHEET_OPTIONS } from "../../ai/consent-sheet-options";
 import { useAuth } from "../../auth/auth-context";
 import { authPhaseOf } from "../../auth/auth-phase";
+import {
+  ADD_PROFILE,
+  RECOMMENDATION_TITLE,
+} from "../../body-profile/body-profile-messages";
 
 /**
  * 로그인 묶음 (docs/design-v3/01-account-entry.md 31.2). 탭 바를 그리지 않는다.
@@ -62,6 +66,17 @@ export default function AuthLayout() {
         <Stack.Screen
           name="new-password"
           options={{ title: "새 비밀번호", headerBackVisible: false }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={phase === "onboarding"}>
+        {/* 몸 정보 입력·추천 기준이 온보딩 위로 밀어 들어온다 (design-v3 48.1, 뒤로 단추 "‹ 뒤로") */}
+        <Stack.Screen
+          name="onboarding-body-input"
+          options={{ title: ADD_PROFILE, headerBackTitle: "뒤로" }}
+        />
+        <Stack.Screen
+          name="onboarding-body-recommendation"
+          options={{ title: RECOMMENDATION_TITLE }}
         />
       </Stack.Protected>
     </Stack>

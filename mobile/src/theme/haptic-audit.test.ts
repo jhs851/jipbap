@@ -118,6 +118,16 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "①·② 동의 거두기 success, 실패 error (design-v3 47.4)",
   },
+  "body-profile/body-input-form.tsx": {
+    kinds: ["error"],
+    actions:
+      "몸 정보 저장 거절(칸 문구)·실패 error, 저장 성공은 진동 없음 (design-v3 48.3)",
+  },
+  "body-profile/body-recommendation-screen.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "추천 기준 저장 success, 추천이 바뀜·저장 불가·거절·실패 error, 저장하지 않음은 진동 없음 (design-v3 48.4, v2 1.10)",
+  },
   "assistant/use-assistant-session.ts": {
     kinds: ["error", "success", "warning"],
     actions:

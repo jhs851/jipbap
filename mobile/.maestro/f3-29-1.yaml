@@ -1,0 +1,132 @@
+# F3-29 1번 (design-v3 48.1, 34.3): 막 승인된 사람(AI 꺼짐)의 온보딩에서 몸 정보로 추천받기 → ① 동의 → 계산 예 가 →
+# 2,140 kcal · 150 g이 의학 조언 문구와 함께 보이고, 저장하면 온보딩의 칸이 2,140·150. 저장하고 시작 뒤 다시 열면 온보딩이 없다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-07, `node e2e/app-prepare/f3-29.ts` (새 사용자 new-user@example.com 승인 대기, 흐름이 중간에 승인)
+appId: com.jhs851.jipbap
+name: F3-29 온보딩에서 몸 정보로 추천받기
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "new-user@example.com"
+      PASSWORD: "capture-pass-1"
+# 온보딩은 승인 대기 → 승인을 본 아이폰에만 나온다 (34.3, 앞선 예 scripts/captures/f3-new-user.yaml)
+- extendedWaitUntil:
+    visible: "승인을 기다리고 있습니다"
+    timeout: 10000
+- runScript:
+    file: ../scripts/captures/f3-approve.js
+    env:
+      EMAIL: "new-user@example.com"
+- assertTrue: ${output.approveStatus == 200}
+- scrollUntilVisible:
+    element: "다시 확인"
+    direction: DOWN
+    speed: 100
+    timeout: 60000
+- tapOn: "다시 확인"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-screen"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "몸 정보로 추천받기"
+    direction: DOWN
+- tapOn: "몸 정보로 추천받기"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하고 계속"
+    direction: DOWN
+- tapOn: "동의하고 계속"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- assertVisible: "몸 정보 넣기"
+- assertNotVisible: "식단"
+- takeScreenshot: f3-29-1-input-onboarding
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-birth-year", VALUE: "1991", UNIT: "년" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-weight", VALUE: "75.0", UNIT: "kg" },
+    }
+- scrollUntilVisible:
+    element: "남"
+    direction: DOWN
+- tapOn: "남"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-height", VALUE: "175.0", UNIT: "cm" },
+    }
+- scrollUntilVisible:
+    element: "앉아서 지냄.*"
+    direction: DOWN
+- tapOn: "앉아서 지냄.*"
+- scrollUntilVisible:
+    element: "안 함"
+    direction: DOWN
+- tapOn:
+    text: "함"
+    leftOf: "안 함"
+- scrollUntilVisible:
+    element: "감량"
+    direction: DOWN
+- tapOn: "감량"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-amount", VALUE: "5.0", UNIT: "kg" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-weeks", VALUE: "13", UNIT: "주" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "칼로리, .*2,140킬로칼로리"
+- assertVisible: "단백질, .*150그램.*"
+- assertVisible: "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다.*"
+- takeScreenshot: f3-29-1-recommendation-onboarding
+- scrollUntilVisible:
+    element: "이 기준으로 저장"
+    direction: DOWN
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-screen"
+    timeout: 10000
+- assertVisible:
+    id: "settings-kcal"
+    text: "2140"
+- assertVisible:
+    id: "settings-protein"
+    text: "150"
+- assertVisible: "하루 기준을 바꿨습니다: 2,140 kcal · 단백질 150 g"
+- takeScreenshot: f3-29-1-onboarding-applied
+- scrollUntilVisible:
+    element: "저장하고 시작"
+    direction: DOWN
+- tapOn: "저장하고 시작"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- assertNotVisible:
+    id: "onboarding-screen"
+- tapOn: "설정"
+- assertVisible:
+    id: "settings-kcal"
+    text: "2140"

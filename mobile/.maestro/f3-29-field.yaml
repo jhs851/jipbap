@@ -1,0 +1,22 @@
+# F3-29 공통 단계: 몸 정보 입력 화면의 숫자 칸 ID를 찾아 VALUE로 바꾸고 키보드 위 완료 막대로 닫는다.
+# 부르는 쪽: runFlow file + env ID, VALUE, UNIT (칸의 단위 글자)
+appId: com.jhs851.jipbap
+---
+# 가운데로 맞출 수 없는 자리(스크롤 끝 가까운 목표 칸)에서는 맞추기가 시간 초과로 실패한다(run8). 그때는 스크롤 끝이라
+# 칸이 대화 막대 위에 있으므로(아래 여백, 1.6) 실패를 넘긴다
+- scrollUntilVisible:
+    element:
+      id: ${ID}
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+    optional: true
+# 값 칸(오른쪽 정렬)을 바로 누르면 커서가 값 앞에 놓여 지우기가 먹지 않는다(run5·run6, f2-11-1과 같은 일).
+# 같은 줄의 단위를 눌러 칸 끝에서 시작한다 (rightOf는 가장 가까운 것부터)
+- tapOn:
+    text: ${UNIT}
+    rightOf:
+      id: ${ID}
+- eraseText: 12
+- inputText: ${VALUE}
+- tapOn: "완료"

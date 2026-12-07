@@ -18,6 +18,7 @@ import {
 import { leaveBodyAiNotice } from "./body-consent-notice";
 import { BODY_PROFILE_PATH, storageConsentHref } from "./body-consent-paths";
 import { agreeToBodyConsent } from "./body-consent-requests";
+import { bodyInputHref } from "./body-profile-paths";
 import { useBodyConsent } from "./use-body-consent";
 
 type BodyConsentSheetProps = {
@@ -31,8 +32,7 @@ type BodyConsentSheetProps = {
  * - 보내는 버전은 `/api/me`의 version (47.1). version이 null이면 입구가 숨어 이 시트가 열리지 않는다
  * - 다시 동의 전(outdated)이면 제목만 "바뀐 내용에 다시 동의해 주세요"
  * - 동의하지 않음·쓸어 닫음: 아무것도 보내지 않고 닫는다. 진동 없음
- * - ① 성공: 설정 칸에서 왔으면(`from=entry`) 몸 정보 화면으로, 몸 정보 화면·온보딩에서 왔으면 닫기만.
- *   동의 뒤 입력 화면(48.3)으로 가는 것과 몸 정보 화면에서 누른 동작을 잇는 것은 F3-29가 채운다
+ * - ① 성공: 설정 칸에서 왔으면(`from=entry`) 몸 정보 화면 + 입력 화면으로, 온보딩이면 입력 화면으로, 몸 정보 화면·입력 화면에서 왔으면 닫기만.
  * - ② 성공·거절: 닫고 몸 정보 화면 ② 묶음의 알림 줄로 알린다 (47.4)
  */
 export function BodyConsentSheet({
@@ -68,11 +68,15 @@ export function BodyConsentSheet({
       router.back();
       if (kind === "body_ai") {
         leaveBodyAiNotice({ kind: "done", text: AI_AGREED });
-      } else if (!onboarding && from === "entry") {
-        // 설정 칸에서: 몸 정보 화면으로 (F3-29가 입력 화면을 함께 쌓는다, 47.2 표 둘째 줄)
+      } else if (onboarding && from !== "screen") {
+        // 온보딩: 입력 화면이 온보딩 위로 밀어 들어온다 (47.2 표 첫 줄)
+        router.push(bodyInputHref("onboarding"));
+      } else if (from === "entry") {
+        // 설정 칸에서: 몸 정보 화면과 입력 화면이 함께 (입력 화면이 보이고, 뒤로 가면 몸 정보 화면. 47.2 표 둘째 줄)
         router.push(BODY_PROFILE_PATH);
+        router.push(bodyInputHref("settings"));
       }
-      // 온보딩: 동의하면 입력 화면이 온보딩 위로 밀어 들어온다 — F3-29가 채울 곳 (47.2 표 첫 줄)
+      // 몸 정보 화면·입력 화면에서 연 시트(from=screen)는 닫기만. 누른 동작은 그 화면이 이어서 한다 (47.2 셋째·넷째 줄)
       return;
     }
     setBusy(false);

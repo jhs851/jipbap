@@ -3,6 +3,10 @@ import { CONSENT_SHEET_OPTIONS } from "../../../ai/consent-sheet-options";
 import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
 import { BODY_PROFILE_TITLE } from "../../../body-profile/body-consent-messages";
 import {
+  ADD_PROFILE,
+  RECOMMENDATION_TITLE,
+} from "../../../body-profile/body-profile-messages";
+import {
   CONVERSATION_TITLE,
   HISTORY_TITLE,
 } from "../../../talk-history/history-messages";
@@ -45,6 +49,18 @@ export default function SettingsLayout() {
         name="body-profile"
         options={{
           title: BODY_PROFILE_TITLE,
+          headerLargeTitleEnabled: false,
+        }}
+      />
+      {/* 몸 정보 입력·추천 기준 (design-v3 48.3·48.4): 작은 제목. 입력 화면 제목은 화면이 정한다(넣기/고치기) */}
+      <Stack.Screen
+        name="body-input"
+        options={{ title: ADD_PROFILE, headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="body-recommendation"
+        options={{
+          title: RECOMMENDATION_TITLE,
           headerLargeTitleEnabled: false,
         }}
       />

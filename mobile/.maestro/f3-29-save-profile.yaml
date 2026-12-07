@@ -1,0 +1,12 @@
+# F3-29 공통 단계: 몸 정보 입력 화면에서 "저장하고 추천 보기"를 누르고 추천 기준 화면을 기다린다.
+appId: com.jhs851.jipbap
+---
+- scrollUntilVisible:
+    element: "저장하고 추천 보기"
+    direction: DOWN
+- tapOn: "저장하고 추천 보기"
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- waitForAnimationToEnd

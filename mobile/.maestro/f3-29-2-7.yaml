@@ -1,0 +1,289 @@
+# F3-29 2~7·10번 (design-v3 48.1~48.4): 설정의 하루 기준 가까이에서 몸 정보 입력 → 공식 추천.
+# - 계산 예 가: 2,140 kcal · 150 g, 저장하면 설정·몸 정보 화면의 지금 기준이 바뀐다 (2번)
+# - 범위 밖 키 250.1: 칸 문구, 넘어가지 않고 입력이 남는다 (6번)
+# - 계산 예 마: 경고 둘과 한 번 더 확인, 취소하면 그대로, 저장하면 1,190 (3번)
+# - 계산 예 사·아: 저장 불가 안내, 저장 단추 없음. 계산 예 카(2008년생): 직접 넣는 길 → 설정 칼로리 칸 (4번)
+# - 오늘 직접 기록이 있으면 몸무게 칸에 채우고, 없으면 비우고 마지막 기록 (10번)
+# - 하루 기준을 바꿔도 이번 주 식단의 칸은 그대로 (7번)
+# 시작 상태: 서버 E2E_TODAY=2026-12-07, `node e2e/app-prepare/f3-29.ts`
+appId: com.jhs851.jipbap
+name: F3-29 몸 정보 입력과 공식 추천
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: ".*제육볶음 \\+ 밥.*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보로 추천받기"
+      DIR: "DOWN"
+- tapOn: "몸 정보로 추천받기"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하고 계속"
+    direction: DOWN
+- tapOn: "동의하고 계속"
+# ① 동의 → 몸 정보 화면 + 입력 화면 (47.2). 12.5 기록이 있어 몸무게 칸은 비고 마지막 기록이 보인다 (10번)
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- assertVisible: "몸 정보 넣기"
+- assertVisible: "마지막 기록: 73.6 kg · 12.5\\(토\\) · 직접"
+- assertVisible:
+    id: "body-weight"
+    text: ""
+- takeScreenshot: f3-29-2-input-new
+# 계산 예 가, 키만 범위 밖 (6번)
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-birth-year", VALUE: "1991", UNIT: "년" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-weight", VALUE: "75.0", UNIT: "kg" },
+    }
+- scrollUntilVisible:
+    element: "남"
+    direction: DOWN
+- tapOn: "남"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-height", VALUE: "250.1", UNIT: "cm" },
+    }
+- scrollUntilVisible:
+    element: "앉아서 지냄.*"
+    direction: DOWN
+- tapOn: "앉아서 지냄.*"
+- scrollUntilVisible:
+    element: "안 함"
+    direction: DOWN
+- tapOn:
+    text: "함"
+    leftOf: "안 함"
+- scrollUntilVisible:
+    element: "감량"
+    direction: DOWN
+- tapOn: "감량"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-amount", VALUE: "5.0", UNIT: "kg" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-weeks", VALUE: "13", UNIT: "주" },
+    }
+- assertVisible: "2027.3.8\\(월\\)까지 70.0 kg \\(한 주에 약 0.38 kg\\)"
+- scrollUntilVisible:
+    element: "저장하고 추천 보기"
+    direction: DOWN
+- tapOn: "저장하고 추천 보기"
+- extendedWaitUntil:
+    visible: "키는 100.0~250.0 cm 사이로 넣어 주세요."
+    timeout: 5000
+- assertVisible:
+    id: "body-height"
+    text: "250.1"
+- assertNotVisible:
+    id: "body-recommendation-screen"
+- waitForAnimationToEnd
+- takeScreenshot: f3-29-6-height-out-of-range
+# 거절하면 첫 잘못된 칸으로 올라간다. 저장 단추 위 알림 줄은 내려서 본다
+- scrollUntilVisible:
+    element: "입력을 확인해 주세요."
+    direction: DOWN
+- takeScreenshot: f3-29-6-check-input
+# 위로 되돌아가기: scrollUntilVisible(UP)은 이 화면에서 스크롤을 움직이지 못해 멈췄다(run5). 키 칸 아래 오류 문구를 찾아 올린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "키는 100.0~250.0 cm 사이로 넣어 주세요."
+      DIR: "UP"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-height", VALUE: "175.0", UNIT: "cm" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "칼로리, 지금 1,800킬로칼로리에서 추천 2,140킬로칼로리"
+- assertVisible: "단백질, 지금 165그램에서 추천 150그램"
+- assertVisible: "계산에 쓴 기초대사량, 1,674 kcal · 계산값\\(어림\\)"
+- assertVisible: "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다.*"
+- takeScreenshot: f3-29-2-recommendation-ga
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible: "하루 기준을 바꿨습니다: 2,140 kcal · 단백질 150 g"
+    timeout: 10000
+- assertVisible:
+    id: "body-profile-screen"
+- assertVisible: "지금 기준, 2,140 kcal · 단백질 150 g"
+- waitForAnimationToEnd
+- takeScreenshot: f3-29-2-body-profile-applied
+# 10번: 오늘 직접 기록이 생겼으니 고칠 때 몸무게 칸이 채워져 있다
+# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn: "몸 정보 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- assertVisible:
+    id: "body-weight"
+    text: "75.0"
+# 계산 예 마: 5 kg / 4주 (3번)
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-weeks", VALUE: "4", UNIT: "주" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "한 주에 1 kg 넘게 빼는 목표입니다."
+- assertVisible: "하루 칼로리가 기초대사량\\(1,674 kcal\\)보다 낮습니다."
+- takeScreenshot: f3-29-3-recommendation-ma
+- scrollUntilVisible:
+    element: "이 기준으로 저장"
+    direction: DOWN
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible: "경고가 있는 기준을 저장할까요?"
+    timeout: 5000
+- takeScreenshot: f3-29-3-warning-alert
+- tapOn: "취소"
+- assertVisible:
+    id: "body-recommendation-screen"
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible: "경고가 있는 기준을 저장할까요?"
+    timeout: 5000
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "하루 기준을 바꿨습니다: 1,190 kcal · 단백질 150 g"
+    timeout: 10000
+# 계산 예 사: 5 kg / 2주 → 저장 불가 (4번)
+# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn: "몸 정보 고치기"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-goal-weeks", VALUE: "2", UNIT: "주" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "칼로리, 지금 1,190킬로칼로리에서 추천 -190킬로칼로리, 저장할 수 없는 값"
+- assertVisible: "이 추천은 저장할 수 없습니다.*"
+- assertNotVisible: "이 기준으로 저장"
+- takeScreenshot: f3-29-4-recommendation-sa
+# 저장 불가의 "몸 정보 고치기" → 스택에 남은 입력 화면 (48.4)
+# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn: "몸 정보 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+# 계산 예 아: 2006년생, 190 cm, 120.0 kg, 매우 활동적, 근력 운동 함, 유지 → 5,160 저장 불가 (4번)
+# 스택에 남은 입력 화면은 저장 단추 자리(맨 아래)에 있다. 맨 위 칸으로 올린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "태어난 해"
+      DIR: "UP"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-birth-year", VALUE: "2006", UNIT: "년" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-weight", VALUE: "120.0", UNIT: "kg" },
+    }
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-height", VALUE: "190.0", UNIT: "cm" },
+    }
+- scrollUntilVisible:
+    element: "매우 활동적.*"
+    direction: DOWN
+- tapOn: "매우 활동적.*"
+- scrollUntilVisible:
+    element: "유지"
+    direction: DOWN
+- tapOn: "유지"
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "칼로리, 지금 1,190킬로칼로리에서 추천 5,160킬로칼로리, 저장할 수 없는 값"
+- assertVisible: "이 추천은 저장할 수 없습니다.*"
+- takeScreenshot: f3-29-4-recommendation-a
+# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn: "몸 정보 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+# 계산 예 카: 2008년생 → 기준을 직접 넣는 길 (4번)
+# 스택에 남은 입력 화면은 저장 단추 자리(맨 아래)에 있다. 맨 위 칸으로 올린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "태어난 해"
+      DIR: "UP"
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-birth-year", VALUE: "2008", UNIT: "년" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "나이 때문에 추천하지 않습니다"
+- assertVisible: "이 계산식은 19~78세 성인을 바탕으로 만든 것이라 18세에는 추천을 내지 않습니다. 하루 기준을 직접 넣어 주세요."
+- takeScreenshot: f3-29-4-recommendation-ka
+- tapOn: "기준 직접 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "settings-kcal"
+    timeout: 10000
+- waitForAnimationToEnd
+# 칼로리 칸에 커서 (키보드 위 완료 막대)
+- assertVisible: "완료"
+- assertVisible:
+    id: "settings-kcal"
+    text: "1190"
+- takeScreenshot: f3-29-4-settings-direct
+- tapOn: "완료"
+# 7번: 이번 주 식단의 칸은 그대로. 설정을 내려 와서 탭 막대가 접혀 있을 수 있다
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "식단"
+- extendedWaitUntil:
+    visible: ".*제육볶음 \\+ 밥.*"
+    timeout: 10000
+- takeScreenshot: f3-29-7-plan-kept

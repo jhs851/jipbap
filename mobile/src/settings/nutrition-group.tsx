@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import type { TextInputInstance } from "react-native";
 import {
   type FieldErrorFocusRequest,
   FormFieldError,
@@ -24,6 +25,8 @@ type NutritionGroupProps = {
   entrance?: ReactNode;
   /** 꼬리말 끝에 더하는 문장 (온보딩, 48.1) */
   footerNote?: string;
+  /** 칼로리 칸 (추천 화면의 **기준 직접 넣기** 뒤 커서, design-v3 48.1) */
+  kcalRef?: RefObject<TextInputInstance | null>;
 };
 
 /** 하루 영양 기준 (docs/design-v2.md 5.1의 2번): 칼로리 kcal, 단백질 g, 셋째 칸 몸 정보 입구(design-v3 48.1). 거절되면 그 칸 아래에 항목 문구 (5.3) */
@@ -35,6 +38,7 @@ export function NutritionGroup({
   onErrorFocusRequest,
   entrance,
   footerNote,
+  kcalRef,
 }: NutritionGroupProps) {
   const footer =
     footerNote === undefined
@@ -49,6 +53,7 @@ export function NutritionGroup({
         unit="kcal"
         invalid={errors.dailyKcal !== undefined}
         testID="settings-kcal"
+        inputRef={kcalRef}
       />
       {errors.dailyKcal !== undefined && (
         <FormFieldError

@@ -1,0 +1,112 @@
+# F3-29 5·9·10번 (design-v3 48.2~48.4): 저장된 몸 정보(계산 예 차, 키는 건강 앱 출처)가 있는 사람.
+# - 차: 기초대사량을 넣었으니 성별·키를 묻지 않고 2,220이 "넣은 값". 타: 65.1 kg이면 다시 재기 권함 (5번)
+# - 오늘 기록이 없으면 몸무게 칸은 비고 마지막 기록 (10번)
+# - 건강 앱 키는 몸 정보 화면에 "· 건강 앱", 숫자를 고치면 사라진다 (9번)
+# - 저장하지 않음: 몸 정보 화면으로, 하루 기준은 그대로 (48.4)
+# 시작 상태: 서버 E2E_TODAY=2026-12-07, `node e2e/app-prepare/f3-29-saved.ts`
+appId: com.jhs851.jipbap
+name: F3-29 저장된 몸 정보
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보로 추천받기"
+      DIR: "DOWN"
+- tapOn: "몸 정보로 추천받기"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "키, 175.0 cm · 건강 앱"
+    timeout: 10000
+- assertVisible: "기초대사량, 1,450 kcal · 12.1\\(화\\) 잰 값"
+- scrollUntilVisible:
+    element: "60.0 kg, 12.1\\(화\\) · 직접"
+    direction: DOWN
+- takeScreenshot: f3-29-9-body-profile-health
+# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn: "몸 정보 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- assertVisible: "몸 정보 고치기"
+- assertVisible: "마지막 기록: 60.0 kg · 12.1\\(화\\) · 직접"
+- assertNotVisible: "계산에 쓰는 성별과 키"
+- takeScreenshot: f3-29-5-input-bmr
+# 타: 지금 몸무게 65.1 (넣은 날 60.0에서 5 kg 넘게)
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-weight", VALUE: "65.1", UNIT: "kg" },
+    }
+- runFlow: f3-29-save-profile.yaml
+- assertVisible: "계산에 쓴 기초대사량, 1,450 kcal · 넣은 값 \\(12.1\\(화\\) 잰 값\\)"
+- assertVisible: "칼로리, 지금 1,800킬로칼로리에서 추천 2,220킬로칼로리"
+- assertVisible: "기초대사량을 잰 뒤 몸무게가 5 kg 넘게 바뀌었습니다 \\(60.0 → 65.1 kg\\).*"
+- takeScreenshot: f3-29-5-recommendation-ta
+# 기초대사량 고치기 → 입력 화면(기초대사량 칸). 지우면 성별·키 묶음과 건강 앱 키 설명 줄 (9번)
+- tapOn: "기초대사량 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+# 기초대사량 고치기는 입력 화면을 열고 그 칸으로 내린다. 다 내려간 뒤 누른다
+- waitForAnimationToEnd
+- tapOn:
+    text: "kcal"
+    rightOf:
+      id: "body-bmr"
+- eraseText: 8
+- tapOn: "완료"
+# 기초대사량이 비면 잰 날 칸이 사라진다
+- assertNotVisible: "잰 날"
+# 기초대사량을 지우면 바로 아래에 성별·키 묶음이 나온다. 한 번에 크게 밀면 지나치므로 조금씩
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "건강 앱에서 가져온 키입니다.*"
+      DIR: "DOWN"
+- takeScreenshot: f3-29-9-input-health-height
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "body-height", VALUE: "176.0", UNIT: "cm" },
+    }
+- assertNotVisible: "건강 앱에서 가져온 키입니다.*"
+- runFlow: f3-29-save-profile.yaml
+# 스크롤 중간에는 떠 있는 대화 막대가 단추를 덮을 수 있다(run6: 막대가 눌려 대화 시트가 열림). 가운데 쪽으로 올려 누른다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "저장하지 않음"
+      DIR: "DOWN"
+- tapOn: "저장하지 않음"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+# 몸 정보 화면은 떠날 때의 스크롤 자리(몸 정보 고치기 칸)로 돌아온다. 하루 기준 묶음 아래 알림 줄은 올려서 본다
+# (돌아올 때 알림 줄이 보이게 스크롤할지는 명세에 없다 — F3-29 보고의 designer 부탁)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보를 저장했습니다. 하루 기준은 바꾸지 않았습니다."
+      DIR: "UP"
+- assertVisible: "지금 기준, 1,800 kcal · 단백질 165 g"
+- assertVisible: "키, 176.0 cm"
+- assertVisible: "기초대사량, 넣지 않음"
+- takeScreenshot: f3-29-9-body-profile-manual

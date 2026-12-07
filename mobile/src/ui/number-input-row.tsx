@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, type RefObject, useId, useRef } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -31,6 +31,8 @@ type NumberInputRowProps = {
   editable?: boolean;
   invalid?: boolean;
   testID?: string;
+  /** 부르는 쪽이 칸에 커서를 둘 때 (추천 화면의 **기준 직접 넣기** 뒤 칼로리 칸, design-v3 48.1) */
+  inputRef?: RefObject<TextInputInstance | null>;
 };
 
 /**
@@ -51,9 +53,11 @@ export function NumberInputRow({
   editable = true,
   invalid = false,
   testID,
+  inputRef,
 }: NumberInputRowProps) {
   const colors = useColors();
-  const input = useRef<TextInputInstance>(null);
+  const ownInput = useRef<TextInputInstance>(null);
+  const input = inputRef ?? ownInput;
   // 칸마다 다른 완료 막대 id (InputAccessoryView는 nativeID로 처음 찾은 칸 하나에만 붙는다)
   const doneBarId = `number-done-${useId()}`;
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;

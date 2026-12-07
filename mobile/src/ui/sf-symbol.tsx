@@ -37,7 +37,9 @@ export type SfSymbolName =
   | "arrow.turn.down.right"
   | "arrow.turn.up.left"
   // 몸 정보 저장 동의 시트·몸 정보 없음 (design-v3 47.2·48.2, v2 1.8)
-  | "heart.text.square";
+  | "heart.text.square"
+  // 추천을 낼 수 없을 때 (design-v3 48.4 B)
+  | "info.circle";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -85,6 +87,8 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "arrow.turn.up.left": "",
   // ① 시트·몸 정보 없음 머리 그림 (VoiceOver에서 숨김, 곁의 제목이 뜻을 맡는다)
   "heart.text.square": "",
+  // 추천을 낼 수 없을 때의 머리 그림 (VoiceOver에서 숨김)
+  "info.circle": "",
 };
 
 type SfSymbolProps = {
