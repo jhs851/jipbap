@@ -41,6 +41,7 @@ import type {
 import type { HidePreview } from "./daily-combos.ts";
 import type { DislikedCheckResult } from "./disliked-check.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
+import type { SaveHealthRecordsResult } from "./health-records-input.ts";
 import type { LeftoverTargetsResult, PlaceLeftoverResult } from "./leftover.ts";
 import type {
   ClearMealRatingResult,
@@ -775,6 +776,16 @@ export type WeightRecordListResponse =
 /** `PUT /api/weight-records/{date}` (v3 B3-41): 날짜마다 한 줄(직접). 미래 날짜는 invalid_input의 date future_date. */
 export type SaveWeightRecordResponse =
   | Exclude<SaveWeightRecordResult, { reason: "body_consent_required" }>
+  | BodyConsentRequiredRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/weight-records/health` (v3 B3-46, api-v3 8.5·8.15): 건강 앱 몸무게·체지방률 받기.
+ * 성공 `{ ok: true, saved, unchanged, skipped }`, 400줄 넘음 200 too_many_rows, ① 없음 403, 본문 64 KB 넘음 413, `rows`가 배열이 아님 400.
+ */
+export type SaveHealthRecordsResponse =
+  | Exclude<SaveHealthRecordsResult, { reason: "body_consent_required" }>
   | BodyConsentRequiredRejection
   | WriteRequestRejection
   | UnexpectedFailure;

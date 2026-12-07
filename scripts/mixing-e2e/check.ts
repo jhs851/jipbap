@@ -38,6 +38,7 @@ const Y_BODY_PROFILE = {
   goalKind: "maintain",
 };
 const X_WEIGHT_DATE = "2026-12-01"; // X만 몸무게 기록이 있는 날 (오늘 TODAY에도 몸 정보 저장으로 한 줄)
+const X_HEALTH_DATE = "2026-11-30"; // X만 건강 앱 기록이 있는 날 (B3-46)
 
 const X_MARKERS = [
   "QA엑스레시피",
@@ -691,15 +692,25 @@ export async function runMixingChecks(
         skeletalMuscleKg: 33.1,
       },
     );
+    // 건강 앱 값 (B3-46): 11-30은 새 줄, 12-01은 직접 줄이 이겨 그대로, 25.0 kg은 범위 밖이라 건너뜀
+    const xHealth = await call(X, "POST", "/api/weight-records/health", {
+      rows: [
+        { date: X_HEALTH_DATE, weightKg: 77.74, bodyFatPct: 22.2 },
+        { date: X_WEIGHT_DATE, weightKg: 80 },
+        { date: "2026-11-29", weightKg: 25 },
+      ],
+    });
     const xBodyRows = await countRowsOf(await userIdOf(X.email));
     check(
       "준비",
-      "X 몸 정보·몸무게 기록 저장 200 → 몸 정보 1줄, 몸무게 기록 2줄",
+      "X 몸 정보·몸무게 기록·건강 앱 저장 200 → 몸 정보 1줄, 몸무게 기록 3줄 (건강 앱 saved 1·unchanged 1·skipped 1)",
       okOf(xBodyProfile) &&
         okOf(xWeight) &&
+        JSON.stringify(xHealth.json) ===
+          JSON.stringify({ ok: true, saved: 1, unchanged: 1, skipped: 1 }) &&
         xBodyRows.body_profiles === 1 &&
-        xBodyRows.weight_records === 2,
-      [xBodyProfile, xWeight, xBodyRows],
+        xBodyRows.weight_records === 3,
+      [xBodyProfile, xWeight, xHealth, xBodyRows],
     );
     // 공식 추천 (B3-43): X의 추천은 계산 예 가 그대로 2,140 kcal·150 g. 아래 7번에서 Y의 추천·저장이 X의 하루 기준을 바꾸지 않는지 본다
     const xRecommendation = await get(X, "/api/body-profile/recommendation");
@@ -1404,6 +1415,7 @@ export async function runMixingChecks(
       ["GET", "/api/weight-records"],
       ["PUT", `/api/weight-records/${X_WEIGHT_DATE}`, { weightKg: 70 }],
       ["DELETE", `/api/weight-records/${X_WEIGHT_DATE}`],
+      ["POST", "/api/weight-records/health", { rows: [] }],
       ["GET", "/api/body-profile/recommendation"],
       [
         "POST",
@@ -1912,6 +1924,13 @@ export async function runMixingChecks(
       (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
     );
     await attack(
+      "POST 건강 앱 값 (X의 날짜, Y에게 ① 없음)",
+      "POST",
+      "/api/weight-records/health",
+      { rows: [{ date: X_HEALTH_DATE, weightKg: 99.8 }] },
+      (r) => r.status === 403 && reasonOf(r) === "body_consent_required",
+    );
+    await attack(
       "GET 몸 정보 (Y에게 ① 없음, X의 것 없이 빈 값)",
       "GET",
       "/api/body-profile",
@@ -2024,6 +2043,17 @@ export async function runMixingChecks(
       cheatSlot: yView0.cheatSlot,
     });
     check("7", "Y 하루 기준을 기본값으로 되돌림", okOf(yRestore), yRestore);
+    // 건강 앱 값 (B3-46 8번): X의 날짜로 보내도 Y 자기 줄만 생긴다. 바로 아래 PUT이 이 줄을 직접으로 바꾼다(아래 GET이 한 줄로 확인)
+    await attack(
+      "POST 건강 앱 값 (X와 같은 날짜, Y 자기 줄)",
+      "POST",
+      "/api/weight-records/health",
+      { rows: [{ date: X_WEIGHT_DATE, weightKg: 99.8, bodyFatPct: 30 }] },
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify(r.json) ===
+          JSON.stringify({ ok: true, saved: 1, unchanged: 0, skipped: 0 }),
+    );
     await attack(
       "PUT 몸무게 기록 (X와 같은 날짜, Y 자기 줄)",
       "PUT",

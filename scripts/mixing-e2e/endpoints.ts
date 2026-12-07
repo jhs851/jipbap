@@ -79,6 +79,8 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "GET weight-records": "call",
   "PUT weight-records/[date]": "call",
   "DELETE weight-records/[date]": "call",
+  // 건강 앱 값 받기 (B3-46)
+  "POST weight-records/health": "call",
   // 공식 추천·다시 계산 (B3-43)
   "GET body-profile/recommendation": "call",
   "POST body-profile/recommendation/apply": "call",

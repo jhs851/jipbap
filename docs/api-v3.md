@@ -631,7 +631,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 8. 묶음 나: 데이터·API 설계 (B3-35, be, 2026-12-06)
 
-- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). B3-41(몸 정보·몸무게 저장·읽기 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.5). B3-42(하루 기준 계산 함수)는 구현됨(2026-12-07, 8.12). B3-43(공식 추천·다시 계산·저장 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.13). B3-44(대화 입구: 몸 정보 도구, 서버)는 구현됨(2026-12-07, 마이그레이션 없음, 가짜 AI만 — 실제 확인은 B3-45, 8.14).
+- 상태: **리더십이 넘김 (decisions 330행).** 구현하면서 이 장을 고쳐 간다(원래 절을 고친다). B3-37(대화 기록 표·목록·읽기·지우기·90일 정리·복원 때 다시 지우기)은 구현됨(2026-12-06, 마이그레이션 0039). B3-38(되묻기와 이어지는 대화, 서버)은 구현됨(2026-12-06, 마이그레이션 0040, 가짜 AI만 — 실제 확인은 B3-39). B3-40(몸 정보 동의 둘: 기록·거두기, 몸 정보·몸무게 기록 표, 대화 문맥의 몸 정보 거르기)은 구현됨(2026-12-07, 마이그레이션 0041). B3-41(몸 정보·몸무게 저장·읽기 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.5). B3-42(하루 기준 계산 함수)는 구현됨(2026-12-07, 8.12). B3-43(공식 추천·다시 계산·저장 주소)은 구현됨(2026-12-07, 마이그레이션 없음, 8.13). B3-44(대화 입구: 몸 정보 도구, 서버)는 구현됨(2026-12-07, 마이그레이션 없음, 가짜 AI만 — 실제 확인은 B3-45, 8.14). B3-46(건강 앱 값 받기, 서버)은 구현됨(2026-12-07, 마이그레이션 없음 — 0041 표 그대로, 8.15).
 - 근거: `docs/tickets-v3.md` 묶음 나(공통 사실·용어·팀 기본값·계산 예), `docs/decisions.md` 317~328행, `docs/v3-plan.md` 2.5·3-1·8장, `docs/privacy-policy.md` "묶음 나 초안", 설계 `docs/v3-auth-design.md` 2장·7.1.
 - 공통 규칙은 그대로다: 세션 검사(1장), 규칙에 따른 거절은 200 `{ ok: false, reason }`, API 층의 거절은 4xx(api-v2 2.2·2.3), 다른 사람의 번호는 "없음"과 같은 응답(4.1), 본문 16 KB(8.5의 건강 앱 주소만 예외).
 - 프론트엔드 개발자를 위한 풀이: 이 장의 "표"는 DB 테이블, "외래 키 cascade"는 부모 줄을 지우면 자식 줄이 DB에서 저절로 함께 지워지는 설정, "트랜잭션"은 여러 쓰기를 다 하거나 하나도 안 하는 묶음, "권고 잠금"은 같은 사람의 쓰기 두 개가 동시에 돌지 않게 줄 세우는 DB 기능이다.
@@ -728,7 +728,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `PUT /api/body-profile` | 아니오 | 몸 정보 칸 전부 → `{ ok: true }`. 그날(한국 날짜) 몸무게 기록(직접)도 쓴다(B3-41 3번) |
 | `GET /api/weight-records` | 아니오 | → `{ ok: true, view: [{ date, weightKg, skeletalMuscleKg, bodyFatPct, source }] }` 최신순 |
 | `PUT /api/weight-records/{date}` · `DELETE /api/weight-records/{date}` | 아니오 | `{ weightKg, skeletalMuscleKg? }` → `{ ok: true }` (같은 날은 고침, 건강 앱 줄이면 직접으로 바뀜) |
-| `POST /api/weight-records/health` | 아니오 | `{ rows: [{ date, weightKg?, bodyFatPct? }] }` → `{ ok: true, saved, unchanged, skipped }`. 한 번에 **400줄**까지(처음 연결 365일이 한 번에 들어감), 이 주소만 본문 **64 KB**(400줄 × 약 60바이트). 넘으면 200 `too_many_rows` |
+| `POST /api/weight-records/health` | 아니오 | `{ rows: [{ date, weightKg?, bodyFatPct? }] }` → `{ ok: true, saved, unchanged, skipped }`. 한 번에 **400줄**까지(처음 연결 365일이 한 번에 들어감), 이 주소만 본문 **64 KB**(400줄 × 약 60바이트, 넘으면 413 `payload_too_large`). 400줄을 넘으면 200 `too_many_rows`(아무것도 저장 안 함). `rows`가 배열이 아니면 400 `invalid_input`. 줄 규칙은 8.15 |
 | `GET /api/body-profile/recommendation` | 아니오 | → `{ ok: true, view: { kcal, proteinG, bmr: { kcal, source: "entered" \| "calculated" }, warnings, savable, remeasureBmr, goalReached, currentWeight, staleWeight, disclaimer } }` 또는 200 `no_body_profile` · `no_current_weight` · `age_out_of_range`(+ `age`). 아무것도 저장하지 않는다. "추천"과 "다시 계산"은 같은 주소다(지금 몸무게와 남은 날로 계산, Q-T3-6 A). 8.13 |
 | `POST /api/body-profile/recommendation/apply` | 아니오 | `{ kcal, proteinG }`(화면에 보인 값, JSON 정수. 아니면 400 `invalid_input`) → 서버가 다시 계산해 같으면 하루 기준에 저장 `{ ok: true }`. 다르면 200 `recommendation_changed`(+ 새 `view`), 저장 불가면 200 `recommendation_out_of_range`, 추천을 못 내면 GET과 같은 사유. 8.13 |
 
@@ -773,7 +773,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `conversation_ended` | 200 | 그만둠·적용함·새 대화로·10턴 다 씀으로 끝난 대화에 이어 말하거나 적용함. AI는 불리지 않고 적용도 안 된다 | "새 대화로" |
 | `conversation_turn_limit` | 200 | 10턴을 다 쓴 대화에 11번째 말. AI는 불리지 않는다 | "새 대화로" |
 | `turn_in_progress` | 200 | 같은 키의 앞 요청이 아직 도는 중(8.4) | 잠시 뒤 같은 키로 |
-| `too_many_rows` | 200 | 건강 앱 받기 400줄 넘음 | 나눠 보냄 |
+| `too_many_rows` | 200 | 건강 앱 받기 400줄 넘음. 아무것도 저장하지 않는다. ① 없음(403)이 먼저다 | 나눠 보냄 |
 | `not_found` | 200 | 없는·남의 대화 번호 (기존 코드). 이어 말하기·적용의 `conversationId`도 같다(적용 안 함) | 목록 다시 읽기 |
 
 - **소수 둘째 자리 (B3-41 2번)**: 직접 넣는 값(화면·대화)은 **거절**(`too_precise`)한다 — 화면은 첫째 자리까지만 받게 하고, 서버가 몰래 바꾼 값을 저장하지 않는다. 건강 앱 값은 기기가 준 값(lb를 kg로 바꾼 값 등)이라 **첫째 자리로 반올림한 뒤** 범위를 본다.
@@ -903,6 +903,28 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - 테스트: `app/api/conversations/body-info.b3-44.test.ts`(인수 조건 1~9, 두 사용자, 가짜 AI 대본), `domain/assistant-body-action.b3-44.test.ts`(기간 바꾸기). 섞임 검사에 Y의 ① 없음 → ①만 → ①·② 순서와 X 값이 응답에 없음(확인 190개).
 - 가짜 AI 대본(Maestro·F3-31용, 오늘 2026-12-07): `e2e/ai-scripts/b3-44.json` — "175에 75킬로, 91년생 남자인데 3개월에 5킬로 빼고 싶어"(되묻기) → "앉아서 일하고 근력 운동은 해"(두 줄 2,140·150), "오늘 72.4킬로", "기준 다시 계산해 줘".
 
+
+### 8.15 건강 앱 값 받기 (B3-46, be, 2026-12-07)
+
+- **주소**: `POST /api/weight-records/health` (`runApi`, AI 검사 없음 — AI가 꺼진 사람도 쓴다, 319행). 코드: `app/api/weight-records/health/route.ts`, 서버 흐름 `data/health-records.ts`(`saveHealthRecords`), 줄 검사 `domain/health-records-input.ts`(`parseHealthRows`, 순수 함수라 앱이 보내기 전에 나누는 데 써도 됨). 응답 타입 `SaveHealthRecordsResponse`(`domain/api-responses.ts`), 값 타입 `SaveHealthRecordsResult`·`HealthRecordRow`, 상수 `HEALTH_ROWS_MAX`(400)·`HEALTH_BODY_MAX_BYTES`(64 KB)·`HEALTH_VALUE_LIMITS`.
+- **확인 순서**: 본문(JSON 객체, 64 KB 이하 — 아니면 415·413·400) → `rows`가 배열(아니면 400 `invalid_input`) → 트랜잭션 → `lockBodyWrites` → ① 유효(아니면 403 `body_consent_required`, 400줄이 넘어도 이것이 먼저) → 400줄 이하(아니면 200 `too_many_rows`, 아무것도 저장 안 함) → 줄마다 검사·저장.
+- **줄 검사** (틀린 줄만 건너뛰고 `skipped`로 센다. 나머지는 저장, B3-46 3번):
+  - `date`: `YYYY-MM-DD`, 오늘(한국 날짜) 또는 그 전. 아래 끝은 두지 않는다(처음 연결은 365일이지만 앱이 정한다).
+  - `weightKg`·`bodyFatPct`: 없거나 `null`이면 그 칸은 안 옴. 둘 다 안 오면 건너뜀. JSON 숫자만(글자 `"73.4"`는 건너뜀).
+  - **소수는 첫째 자리로 반올림한 뒤 범위를 본다**(74.84 → 74.8, 85.84 → 85.8, 74.85 → 74.9). 몸무게 30.0~300.0(직접 넣는 값과 같음), **체지방률 1.0~80.0 %(be 결정)** — 사람의 체지방률은 이 안에 들고, 아래 끝 1.0은 앱이 HealthKit 비율(0.182)을 %(18.2)로 바꾸지 않고 보낸 값을 걸러 낸다. 한 칸이라도 범위 밖이면 그 줄 전체를 건너뛴다(같은 줄의 다른 칸도 저장 안 함).
+  - 같은 묶음에 같은 날짜가 또 오면 뒤의 줄을 건너뛴다(앱은 날짜마다 그날 마지막 값 하나를 보낸다, 팀 기본값 8).
+  - 키(`heightCm`)는 받지 않는다. 줄에 와도 읽지 않는다(팀 기본값 8: 키는 몸 정보 입력 화면을 채우는 데만 쓰고, 저장은 사용자가 `PUT /api/body-profile`의 `heightSource: "health"`로, 331행).
+- **저장** (날짜마다 한 줄, 기본 키 `(user_id, date)`, 출처 `health`):
+  - 그날 **직접 줄이 있으면 바꾸지 않는다**(`unchanged`, 8장 N1 ③). 건강 앱 줄을 직접으로 바꾸는 것은 직접 넣기(`PUT /api/weight-records/{date}`, `PUT /api/body-profile`, 대화의 몸무게 기록)뿐이고 그때 체지방률은 지워진다(8.5).
+  - 그날 **건강 앱 줄이 있으면 온 칸만 바꾼다** — 몸무게만 오면 체지방률은 그대로 둔다. 앱은 마지막으로 읽은 뒤의 값만 읽으므로(팀 기본값 8) 같은 날의 몸무게와 체지방률이 다른 때에 따로 올 수 있어서다. 바꿀 것이 없으면 쓰지 않는다(`unchanged`, `updated_at`도 그대로).
+  - `saved`는 새로 생기거나 값이 바뀐 줄 수다(design-v3 51.4가 "{n}일치 가져옴"에 쓴다). 쓴 줄의 `updated_at`은 지금 시각(복원 때 다시 지우기 `reEraseBodyInfo`의 기준, 8.1). 골격근량은 쓰지 않는다(직접만).
+  - 한 번의 select와 한 번의 insert … on conflict do update로 쓴다(400줄도 왕복 둘). 직접 줄은 `setWhere source = 'health'`로 DB에서도 덮지 않는다.
+- **체지방률은 계산에 쓰지 않는다**(B3-42는 몸무게만 읽음). 체지방률만 있는 건강 앱 줄은 "지금 몸무게"가 되지 않는다(8.5 `currentWeight`).
+- **AI로 보내지 않음** (B3-46 7번, 공통 사실 4·팀 기본값 9): 이 주소가 남기는 줄은 모두 `source = 'health'`이고, 대화 문맥(`loadBodyContextForAi`)은 `manual` 줄만 넣으며 지금 몸무게가 건강 앱이면 "보낼 수 없음"만, 몸 정보 도구의 다시 계산은 `numbersShownToUserOnly`만 AI에 준다(8.8·8.14). 테스트는 이 주소로 넣은 값으로 본다(`app/api/weight-records/health/health.b3-46.test.ts` 7번 묶음).
+- **지우기**: ① 거두기·계정 삭제 때 다른 몸무게 기록과 함께 지워진다(8.1, 새 표 없음). 사용자가 한 날을 지우는 것은 `DELETE /api/weight-records/{date}` 그대로다. 지운 날의 건강 앱 값을 다시 보내면 다시 생긴다(서버는 "지운 날"을 기억하지 않는다 — F3-33 참고).
+- **예**: `POST /api/weight-records/health` `{ "rows": [{ "date": "2026-12-05", "weightKg": 73.4, "bodyFatPct": 21.7 }, { "date": "2026-12-06", "weightKg": 25 }, { "date": "2026-12-07", "weightKg": 73.64 }] }` → `{ "ok": true, "saved": 2, "unchanged": 0, "skipped": 1 }`. 같은 본문을 다시 → `{ "ok": true, "saved": 0, "unchanged": 2, "skipped": 1 }`.
+- **옛 TestFlight 빌드**: 부르지 않는 새 주소라 영향 없다(8.7).
+- 테스트: `domain/health-records-input.b3-46.test.ts`(줄 검사·반올림·경계), `data/health-records.b3-46.test.ts`(인수 조건 1~6·8, 복원 때 다시 지우기), `app/api/weight-records/health/health.b3-46.test.ts`(응답·본문 크기·두 사용자·7번). 섞임 검사(`scripts/mixing-e2e`)에 X의 건강 앱 줄 준비, Y의 ① 없음 403·같은 날짜로 보내도 Y 줄만, Z 403을 더했다.
 
 ## 9. v2·v3 대화 흐름 회귀 목록 (B3-36, be, 2026-12-06)
 
