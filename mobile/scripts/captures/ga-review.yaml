@@ -84,6 +84,6 @@ name: 캡처 묶음 가 검토 시트
 - inputText: "leftover next monday"
 - tapOn: "보내기"
 - extendedWaitUntil:
-    visible: ".*남은 끼니는 만든 끼니와 같은 주에만 넣을 수 있습니다."
+    visible: ".*남은 끼니는 만든 끼니.*와 같은 주에만 넣을 수 있습니다."
     timeout: 30000
 - takeScreenshot: chat-leftover-refusal
