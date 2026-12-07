@@ -10,6 +10,8 @@ type ValueRowProps = {
   alwaysStacked?: boolean;
   /** 값 글자 색: 기본 inkMuted. 켜짐처럼 쓸 수 있는 상태를 알리는 값은 ink (v2 14.5) */
   valueTone?: "inkMuted" | "ink";
+  /** 라벨 글자 색: 기본 ink. 값이 없음을 알리는 라벨(**기록 없음**, design-v3 49.1)은 inkMuted */
+  labelTone?: "ink" | "inkMuted";
   /** 값 앞의 알약 (레시피 보기의 탄수·지방 "추정", design-v3 42.2). VoiceOver 이름에도 붙는다 */
   valuePill?: string;
   testID?: string;
@@ -24,6 +26,7 @@ export function ValueRow({
   value,
   alwaysStacked = false,
   valueTone = "inkMuted",
+  labelTone = "ink",
   valuePill,
   testID,
 }: ValueRowProps) {
@@ -34,16 +37,18 @@ export function ValueRow({
     <View
       accessible
       accessibilityLabel={
-        valuePill === undefined
-          ? `${label}, ${value}`
-          : `${label}, ${valuePill}, ${value}`
+        valuePill !== undefined
+          ? `${label}, ${valuePill}, ${value}`
+          : value === ""
+            ? label
+            : `${label}, ${value}`
       }
       testID={testID}
       style={[styles.row, stacked && styles.stacked]}
     >
       <Text
         lineBreakStrategyIOS="hangul-word"
-        style={[styles.text, { color: colors.ink }]}
+        style={[styles.text, { color: colors[labelTone] }]}
       >
         {label}
       </Text>

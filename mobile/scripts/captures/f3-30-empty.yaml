@@ -1,0 +1,89 @@
+# F3-30 캡처 (design-v3 49.11): 몸무게 기록이 없는 사람.
+# - 몸 정보 화면 지금 몸무게 "기록 없음"과 몸무게 기록 묶음의 "기록 없음"
+# - 다시 계산 → 추천 기준 화면의 몸무게 없음 → 몸무게 넣기 화면 (via=recommendation)
+# - 넣기 화면의 날짜 고르기
+# - 몸무게 기록 빈 화면 (49.2 "마지막 줄을 지운 뒤". 기록이 6줄 미만이면 화면 입구가 없어 주소로 연다)
+# 시작 상태: e2e/app-prepare/f3-30-empty.ts, 서버 E2E_TODAY=2027-01-04
+appId: com.jhs851.jipbap
+name: 캡처 F3-30 빈 기록
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "지금 몸무게, 기록 없음, 몸무게를 넣으면 하루 기준을 계산할 수 있습니다."
+      DIR: "DOWN"
+- takeScreenshot: profile-weight-none
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "같은 날 직접 넣은 값이 있으면 건강 앱 값 대신 직접 값을 씁니다."
+      DIR: "DOWN"
+- takeScreenshot: profile-records-none
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "하루 기준 다시 계산"
+      DIR: "UP"
+- tapOn: "하루 기준 다시 계산"
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: recommendation-no-weight
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸무게 넣기"
+      DIR: "DOWN"
+- tapOn: "몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: add-from-recommendation
+# 넣기 화면의 키보드를 내린 뒤 연다 (키보드가 뜬 채 밀어 들어가면 목록 화면 내용이 막대 밑으로 밀린 채 찍힌다)
+- tapOn: "완료"
+- waitForAnimationToEnd
+# 날짜 고르기 (49.3 "fe 캡처 뒤 확정": 시스템 작은 날짜 고르기, 오늘 뒤는 고를 수 없음)
+# 고르개의 날짜 글자를 누른다 (큰 글자에서는 고르개가 라벨 아래 왼쪽이라 칸 안 자리로 누르지 않는다)
+- tapOn: "2027\\. ?1\\. ?4\\."
+- waitForAnimationToEnd
+- takeScreenshot: add-date-picker
+- tapOn:
+    point: "50%, 8%"
+- waitForAnimationToEnd
+- openLink: "jipbap://settings/weight-records"
+# 시뮬레이터가 처음 여는 주소면 시스템이 "'집밥'에서 열겠습니까?"를 묻는다
+- tapOn:
+    text: "열기"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-blank"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: records-blank

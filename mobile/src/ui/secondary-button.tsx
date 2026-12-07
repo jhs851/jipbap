@@ -16,6 +16,8 @@ type SecondaryButtonProps = {
   icon?: SfSymbolName;
   /** 다른 단추에 높이를 맞출 때의 최소 높이 (로그인 첫 화면의 로그인 단추 셋, design-v3 31.3). 50보다 작으면 50 */
   minHeight?: number;
+  /** 글자 색: 기본 accent, 되돌릴 수 없는 동작은 danger (design-v3 49.3 **이 기록 지우기**) */
+  tone?: "accent" | "danger";
 };
 
 /** 보조 버튼: 폭 전체, 높이 50, 바탕 surfaceMuted, 글자 accent headline (docs/design-v2.md 1.7). */
@@ -27,9 +29,11 @@ export function SecondaryButton({
   disabled = false,
   icon,
   minHeight,
+  tone = "accent",
 }: SecondaryButtonProps) {
   const colors = useColors();
   const inactive = busy || disabled;
+  const labelColor = disabled ? colors.inkDisabled : colors[tone];
   return (
     <FadePressable
       accessibilityRole="button"
@@ -48,18 +52,11 @@ export function SecondaryButton({
       <View style={styles.row}>
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
         {!busy && icon !== undefined && (
-          <SfSymbol
-            name={icon}
-            size={size.iconSmall}
-            color={disabled ? colors.inkDisabled : colors.accent}
-          />
+          <SfSymbol name={icon} size={size.iconSmall} color={labelColor} />
         )}
         <Text
           lineBreakStrategyIOS="hangul-word"
-          style={[
-            styles.label,
-            { color: disabled ? colors.inkDisabled : colors.accent },
-          ]}
+          style={[styles.label, { color: labelColor }]}
         >
           {busy ? busyLabel : label}
         </Text>

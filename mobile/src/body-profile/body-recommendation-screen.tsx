@@ -16,6 +16,7 @@ import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { SkeletonBlock } from "../ui/skeleton-block";
+import { addWeightHref } from "../weight-records/weight-record-paths";
 import { markStandardApplied } from "./applied-standard";
 import { formatKcal } from "./body-profile-format";
 import {
@@ -210,8 +211,15 @@ export function BodyRecommendationScreen({
           <RecommendationBlank
             title={BLANK_WEIGHT_TITLE}
             body={BLANK_WEIGHT_BODY}
-            // 몸무게 넣기 화면(49.3)은 F3-30이 만든다. 그때까지는 몸무게 칸이 있는 입력 화면으로
-            primary={{ label: ADD_WEIGHT, onPress: () => editProfile() }}
+            // 설정 쪽은 몸무게 넣기 화면(49.3, 다시 계산 길): 저장하면 이 화면으로 돌아와 다시 읽는다.
+            // 온보딩은 입력 화면이 늘 오늘 몸무게를 저장해 보통 오지 않는다. 오면 몸무게 칸이 있는 입력 화면으로
+            primary={{
+              label: ADD_WEIGHT,
+              onPress: () =>
+                place === "settings"
+                  ? router.push(addWeightHref("recommendation"))
+                  : editProfile(),
+            }}
           />
         ) : (
           <RecommendationBlank

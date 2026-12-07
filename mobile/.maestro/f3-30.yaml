@@ -1,0 +1,264 @@
+# F3-30 몸무게 기록과 다시 계산 (docs/tickets-v3.md F3-30 1~4번, design-v3 49장). 캡처(49.11)도 이 흐름에서 찍는다.
+# 시작 상태: e2e/app-prepare/f3-30.ts (계산 예 가, 기록 6줄, 지금 몸무게 12.7 75.0 → 오늘 2027-01-04 기준 오래됨)
+# 1번: 기록 화면에서 오늘 72.4 넣기 → 맨 위 줄, 같은 날 72.0 다시 넣기 → 줄 하나 그대로 72.0
+# 2번: 고치기 화면에서 지우기 → 목록이 바뀜 (마지막 기록 지우기·빈 화면은 captures/f3-30-empty)
+# 3·4번: 오래된 몸무게 경고창 → 몸무게 넣기 73.0 → 추천 기준(계산 예 파 2,160 · 146) → 저장
+# 그 뒤 지금 몸무게를 목표(70.0) 아래로 고쳐 다시 계산하면 goalReached
+# 미래 날짜는 시스템 날짜 고르기의 maximumDate로 막는다(jest weight-records.test.tsx). 비행기 모드 실패도 jest로만 본다
+appId: com.jhs851.jipbap
+name: F3-30 몸무게 기록과 다시 계산
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+# 지금 몸무게: 오래됨 (설명 줄을 칸과 이어 읽는다, 49.1 3번)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "지금 몸무게, 75.0킬로그램, 12월 7일 월요일, 직접, 2026.12.7\\(월\\) 뒤로 몸무게 기록이 없습니다.*"
+      DIR: "DOWN"
+- takeScreenshot: profile-weight-stale
+# 기록 5줄 + 모두 보기 (6)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "모두 보기 \\(6\\)"
+      DIR: "DOWN"
+# 5줄인지는 jest(weight-records.test.tsx)가 본다. 큰 글자에서는 맨 위 줄이 화면 밖이라 여기서는 6번째 줄이 없는 것만 본다
+- assertNotVisible: "11월 24일 화요일, .*"
+- takeScreenshot: profile-records
+- tapOn: "모두 보기 \\(6\\)"
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "2026년 12월"
+- takeScreenshot: records-top
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "같은 날 직접 넣은 값이 있으면 건강 앱 값 대신 직접 값을 씁니다."
+      DIR: "DOWN"
+- takeScreenshot: records-end
+# 건강 앱 줄 고치기: 설명 줄 (체지방률이 지워짐)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "12월 5일 토요일, 75.4킬로그램, 체지방률 22.1퍼센트, 건강 앱"
+      DIR: "UP"
+- tapOn: "12월 5일 토요일, 75.4킬로그램, 체지방률 22.1퍼센트, 건강 앱"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-health-note"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: edit-health
+- tapOn: "몸무게 기록"
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+# 1번: 오늘 72.4 넣기
+- tapOn: "몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: add-keyboard
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "72.4", UNIT: "kg" },
+    }
+- runFlow: f3-30-save.yaml
+# 목록 화면은 떠날 때의 스크롤 자리로 돌아온다 (큰 글자에서는 알림 줄이 화면 위 밖일 수 있다)
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "1.4\\(월\\) 몸무게 72.4 kg을 기록했습니다."
+      DIR: "UP"
+- assertVisible: "1월 4일 월요일, 72.4킬로그램, 직접"
+- assertVisible: "2027년 1월"
+- takeScreenshot: records-added
+# 같은 날 다시 넣기: 그날 기록 설명 줄
+- tapOn: "몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-existing-note"
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: "완료"
+- takeScreenshot: add-existing-day
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "72.0", UNIT: "kg" },
+    }
+- runFlow: f3-30-save.yaml
+# 목록 화면은 떠날 때의 스크롤 자리로 돌아온다 (큰 글자에서는 알림 줄이 화면 위 밖일 수 있다)
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "1.4\\(월\\) 몸무게 72.0 kg을 기록했습니다."
+      DIR: "UP"
+- assertVisible: "1월 4일 월요일, 72.0킬로그램, 직접"
+- assertNotVisible: "1월 4일 월요일, 72.4킬로그램, 직접"
+# 2번: 고치기 → 지우기
+- tapOn: "1월 4일 월요일, 72.0킬로그램, 직접"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: edit-manual
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "이 기록 지우기"
+      DIR: "DOWN"
+- tapOn: "이 기록 지우기"
+- extendedWaitUntil:
+    visible: "이 몸무게 기록을 지울까요?"
+    timeout: 5000
+- takeScreenshot: delete-alert
+- tapOn: "지우기"
+# 목록 화면은 떠날 때의 스크롤 자리로 돌아온다 (큰 글자에서는 알림 줄이 화면 위 밖일 수 있다)
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸무게 기록을 지웠습니다."
+      DIR: "UP"
+- assertNotVisible: "1월 4일 월요일, .*"
+- assertNotVisible: "2027년 1월"
+- takeScreenshot: records-deleted
+# 3번: 오래된 몸무게 경고창
+- tapOn: "몸 정보"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "하루 기준 다시 계산"
+      DIR: "UP"
+- tapOn: "하루 기준 다시 계산"
+- extendedWaitUntil:
+    visible: "지금 몸무게를 먼저 넣을까요?"
+    timeout: 5000
+- assertVisible: "마지막 몸무게는 2026.12.7\\(월\\)의 75.0 kg입니다.*"
+- takeScreenshot: stale-alert
+- tapOn: "몸무게 넣기"
+# 4번: 73.0을 넣으면 추천 기준 화면(계산 예 파)
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "73.0", UNIT: "kg" },
+    }
+- runFlow: f3-30-save.yaml
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- waitForAnimationToEnd
+- assertVisible: "칼로리, 지금 2,140킬로칼로리에서 추천 2,160킬로칼로리"
+- assertVisible: "단백질, 지금 150그램에서 추천 146그램"
+- takeScreenshot: recommendation-pa
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "이 기준으로 저장"
+      DIR: "DOWN"
+- tapOn: "이 기준으로 저장"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- assertVisible: "지금 기준, 2,160 kcal · 단백질 146 g"
+# 알림 줄은 하루 기준 묶음 꼬리말 아래(48.2). 큰 글자에서는 화면 아래 밖이다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "하루 기준을 바꿨습니다: 2,160 kcal · 단백질 146 g"
+      DIR: "DOWN"
+- waitForAnimationToEnd
+- takeScreenshot: profile-applied
+# 지금 몸무게: 보통 (오늘 · 직접, 설명 줄 없음)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "지금 몸무게, 73.0킬로그램, 오늘, 직접"
+      DIR: "DOWN"
+- takeScreenshot: profile-weight-today
+# goalReached: 오늘 기록을 목표(70.0) 아래로 고치고 다시 계산 (오래되지 않아 경고창 없이 바로)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "1월 4일 월요일, 73.0킬로그램, 직접"
+      DIR: "DOWN"
+- tapOn: "1월 4일 월요일, 73.0킬로그램, 직접"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    {
+      file: f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "69.8", UNIT: "kg" },
+    }
+- runFlow: f3-30-save.yaml
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "하루 기준 다시 계산"
+      DIR: "UP"
+- tapOn: "하루 기준 다시 계산"
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- waitForAnimationToEnd
+# 큰 글자에서는 목표 칸이 화면 아래 밖이다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: ".*유지로 계산함 \\(목표가 끝남\\).*"
+      DIR: "DOWN"
+- takeScreenshot: recommendation-goal-reached

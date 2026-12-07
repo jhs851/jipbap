@@ -31,7 +31,7 @@ name: F3-29 저장된 몸 정보
     timeout: 10000
 - assertVisible: "기초대사량, 1,450 kcal · 12.1\\(화\\) 잰 값"
 - scrollUntilVisible:
-    element: "60.0 kg, 12.1\\(화\\) · 직접"
+    element: "지금 몸무게, 60.0킬로그램, 12월 1일 화요일, 직접"
     direction: DOWN
 - takeScreenshot: f3-29-9-body-profile-health
 # 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)

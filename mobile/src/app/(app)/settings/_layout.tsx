@@ -10,6 +10,10 @@ import {
   CONVERSATION_TITLE,
   HISTORY_TITLE,
 } from "../../../talk-history/history-messages";
+import {
+  ADD_TITLE,
+  RECORDS_TITLE,
+} from "../../../weight-records/weight-record-messages";
 
 /** 설정 탭의 화면 쌓임. 탭마다 따로 가진다 (docs/design-v2.md 1.1). */
 export default function SettingsLayout() {
@@ -63,6 +67,15 @@ export default function SettingsLayout() {
           title: RECOMMENDATION_TITLE,
           headerLargeTitleEnabled: false,
         }}
+      />
+      {/* 몸무게 기록·넣기·고치기 (design-v3 49.2·49.3): 작은 제목. 넣기·고치기 제목은 화면이 정한다 */}
+      <Stack.Screen
+        name="weight-records"
+        options={{ title: RECORDS_TITLE, headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="weight-entry"
+        options={{ title: ADD_TITLE, headerLargeTitleEnabled: false }}
       />
       {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다), 그래서 손잡이도 없다 */}
       <Stack.Screen

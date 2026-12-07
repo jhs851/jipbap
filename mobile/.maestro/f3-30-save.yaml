@@ -1,0 +1,9 @@
+# 공통 단계: 몸무게 넣기·고치기 화면의 저장 (design-v3 49.3). 저장 뒤 어디로 가는지는 부르는 쪽이 기다린다
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "저장"
+      DIR: "DOWN"
+- tapOn: "저장"

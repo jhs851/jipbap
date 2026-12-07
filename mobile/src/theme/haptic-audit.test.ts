@@ -128,6 +128,15 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "추천 기준 저장 success, 추천이 바뀜·저장 불가·거절·실패 error, 저장하지 않음은 진동 없음 (design-v3 48.4, v2 1.10)",
   },
+  "weight-records/weight-entry-form.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "몸무게 저장 success, 저장 거절(칸 문구)·실패·① 없이 돌아옴 error (design-v3 49.3·49.6, v2 1.10)",
+  },
+  "weight-records/use-delete-weight-record.ts": {
+    kinds: ["error", "success"],
+    actions: "몸무게 기록 지우기 success, 실패 error (design-v3 49.3·49.6)",
+  },
   "assistant/use-assistant-session.ts": {
     kinds: ["error", "success", "warning"],
     actions:

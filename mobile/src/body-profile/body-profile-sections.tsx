@@ -7,6 +7,15 @@ import { size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
+import { WeightRecordGroup } from "../weight-records/weight-record-group";
+import {
+  RECORDS_HEADER,
+  SAME_DAY_FOOTER,
+} from "../weight-records/weight-record-messages";
+import {
+  clearWeightRecordNotice,
+  useWeightRecordNotice,
+} from "../weight-records/weight-record-notice";
 import { savedGoalFinished } from "./body-profile-format";
 import { BodyProfileGroup } from "./body-profile-group";
 import { CURRENT_WEIGHT_HEADER, PROFILE_HEADER } from "./body-profile-messages";
@@ -22,23 +31,26 @@ import {
   useBodyStandardNotice,
 } from "./body-standard-notice";
 import { CurrentWeightGroup } from "./current-weight-group";
+import { startRecalc } from "./start-recalc";
 
 /**
- * 몸 정보 화면의 1~3번 묶음 (docs/design-v3/18-body-profile.md 48.2): 하루 기준, 몸 정보, 지금 몸무게.
+ * 몸 정보 화면의 1·2·3·5번 묶음 (docs/design-v3/18-body-profile.md 48.2, 19-weight-records.md 49.1):
+ * 하루 기준(**하루 기준 다시 계산** 칸), 몸 정보, 지금 몸무게, 몸무게 기록 (4번 건강 앱 묶음은 F3-32).
  * - 처음 읽는 동안 머리말은 바로, 칸 자리 뼈대. 보일 것 없이 실패하면 v2 1.11 오류 화면
  * - 다시 나타나면 조용히 다시 읽고, 실패하면 맨 위 알림 줄 (v2 1.11)
- * - 몸무게 기록은 입력 화면(오늘 직접 기록의 골격근량)을 위해 미리 읽어 둔다. 기록 묶음(49.1)은 F3-30이 더한다
- * - 추천 저장 뒤 완료 알림 줄은 이 화면을 떠나면 지운다
+ * - 추천 저장 뒤 완료 알림 줄과 몸무게 넣기·고치기·지우기 뒤 완료 알림 줄은 이 화면을 떠나면 지운다.
+ *   몸무게 쪽 알림 줄은 지금 몸무게 묶음 아래 (49.3은 "그 화면의 완료 알림 줄"까지만 정함: 값이 바뀌는 곳이자 넣기 단추가 있는 곳)
  */
 export function BodyProfileSections() {
   const read = useBodyProfile();
   const settings = useSettings();
   const today = useServerToday();
-  useWeightRecords();
+  const records = useWeightRecords();
   const notice = useBodyStandardNotice();
+  const weightNotice = useWeightRecordNotice();
   const firstFocus = useRef(true);
-  const queries = useRef({ read, settings });
-  queries.current = { read, settings };
+  const queries = useRef({ read, settings, records });
+  queries.current = { read, settings, records };
 
   useFocusEffect(
     useCallback(() => {
@@ -46,8 +58,12 @@ export function BodyProfileSections() {
       else {
         void queries.current.read.refetch();
         void queries.current.settings.refetch();
+        void queries.current.records.refetch();
       }
-      return () => clearBodyStandardNotice();
+      return () => {
+        clearBodyStandardNotice();
+        clearWeightRecordNotice();
+      };
     }, []),
   );
 
@@ -76,6 +92,11 @@ export function BodyProfileSections() {
           header={CURRENT_WEIGHT_HEADER}
           skeletonHeight={size.row * 2}
         />
+        <FormGroup
+          header={RECORDS_HEADER}
+          footer={SAME_DAY_FOOTER}
+          skeletonHeight={size.row * 5}
+        />
       </View>
     );
   }
@@ -93,6 +114,7 @@ export function BodyProfileSections() {
         standard={standard}
         hasProfile={profile !== null}
         notice={notice}
+        onRecalc={() => startRecalc(data, today)}
       />
       <BodyProfileGroup
         profile={profile}
@@ -108,10 +130,18 @@ export function BodyProfileSections() {
         onEdit={() => router.push(bodyInputHref("settings"))}
       />
       <CurrentWeightGroup read={data} today={today} />
+      {weightNotice !== null && (
+        <View style={styles.weightNotice} testID="body-weight-notice">
+          <NoticeLine kind="done" text={weightNotice} />
+        </View>
+      )}
+      <WeightRecordGroup records={records.data ?? []} today={today} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
   refreshFailed: { paddingHorizontal: space.md, paddingTop: space.xs },
+  // 묶음 → 8 → 알림 줄 (하루 기준 묶음 아래 알림 줄과 같은 자리, 48.2)
+  weightNotice: { marginTop: space.xs, paddingHorizontal: space.md },
 });
