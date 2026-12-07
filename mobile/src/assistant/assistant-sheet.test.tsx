@@ -110,8 +110,8 @@ describe("F2-24 1번 보내면 확인 화면에 세 줄이 보이고 식단은 �
         text: SENTENCE,
         viewedWeek: WEEK,
         selectedDay: "2026-12-09",
-        // 묶음 가 줄을 그릴 줄 안다 (api-v3 7.4)
-        features: ["bundle_ga_chat"],
+        // 묶음 가 줄을 그릴 줄 안다 (api-v3 7.4). 되묻기 대화를 그릴 줄 안다 (v3 F3-26, api-v3 8.5·8.7)
+        features: ["bundle_ga_chat", "conversation"],
       },
     ]);
   });

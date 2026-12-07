@@ -1,0 +1,155 @@
+{
+  "proposals": [
+    {
+      "text": "add eat out next week",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "다음 주 무슨 요일 어느 끼니에 외식할까요?"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "thursday dinner",
+      "turns": [
+        [
+          {
+            "name": "propose_mark_meal_out",
+            "input": {
+              "date": "2026-12-10",
+              "slot": "dinner",
+              "kind": "eat_out"
+            }
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "text": "fail now",
+      "fail": true
+    },
+    {
+      "text": "more 2",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (2)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 3",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (3)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 4",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (4)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 5",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (5)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 6",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (6)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 7",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (7)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 8",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (8)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 9",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (9)"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "text": "more 10",
+      "turns": [
+        [
+          {
+            "name": "ask_clarification",
+            "input": {
+              "question": "정해지면 요일과 끼니를 알려 주세요. (10)"
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "recipeDrafts": []
+}

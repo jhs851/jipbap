@@ -6,6 +6,7 @@ import type {
 } from "../../../domain/assistant-action.ts";
 import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { AssistantAnswer } from "./assistant-answer";
 import {
   type LineFormatContext,
@@ -68,6 +69,8 @@ export function AssistantResult({
   headerRef,
 }: AssistantResultProps) {
   const colors = useColors();
+  // 시트 안 묶음 바탕: 밝은 화면 canvas, 어두운 화면 surfaceMuted (design-v3 33.2-1, 45.1)
+  const group = useSheetGroupColors().group;
   const { lines, answer } = proposal;
   const notes =
     lines.length === 0 && proposal.notes.length === 0 && answer === null
@@ -106,7 +109,7 @@ export function AssistantResult({
           >
             {RESULT_HEADER}
           </Text>
-          <View style={[styles.group, { backgroundColor: colors.surface }]}>
+          <View style={[styles.group, { backgroundColor: group }]}>
             {lines.map((line, index) => {
               const choice = choices[line.id] ?? {
                 included: false,
@@ -153,7 +156,7 @@ export function AssistantResult({
           >
             {NOTES_HEADER}
           </Text>
-          <View style={[styles.group, { backgroundColor: colors.surface }]}>
+          <View style={[styles.group, { backgroundColor: group }]}>
             {notes.map((note, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 사유는 서버가 준 순서 그대로이고 바뀌지 않는다
               <Fragment key={index}>

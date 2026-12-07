@@ -30,7 +30,24 @@ export type AssistantFake = {
     | null;
   /** 새로 짜기 줄을 적용하면 바뀔 칸 (날짜 → 끼니 → 메뉴 이름) */
   regenerated: Record<string, { lunch?: string; dinner?: string }>;
-  applyBodies: { lines: ApplyLine[] }[];
+  applyBodies: { lines: ApplyLine[]; conversationId?: number }[];
+  /** 대화의 적용이 돌려줄 거절 (v3 B3-38, conversationId를 실었을 때). null이면 위 applyResult대로 */
+  conversationApplyRejection: "conversation_ended" | "not_found" | null;
+  /** 이어 말하기의 답 (v3 B3-38, api-v3 8.5). 받은 말·키로 정한다 */
+  message: (body: MessageBody, key: string | undefined) => unknown;
+  /** 받은 이어 말하기 (대화 번호, 본문, Idempotency-Key) */
+  messages: { conversationId: number; body: MessageBody; key?: string }[];
+  /** 받은 첫 문장의 Idempotency-Key */
+  proposalKeys: (string | undefined)[];
+  /** 그만두기를 받은 대화 번호 */
+  ended: number[];
+};
+
+export type MessageBody = {
+  text: string;
+  viewedWeek: string;
+  selectedDay: string | null;
+  features: string[];
 };
 
 export type ProposalBody = {
@@ -48,7 +65,18 @@ export function createAssistantFake(): AssistantFake {
     applyResult: null,
     regenerated: {},
     applyBodies: [],
+    conversationApplyRejection: null,
+    message: () => ({ ok: false, reason: "ai_failed" }),
+    messages: [],
+    proposalKeys: [],
+    ended: [],
   };
+}
+
+function keyOf(init?: RequestInit): string | undefined {
+  return (init?.headers as Record<string, string> | undefined)?.[
+    "Idempotency-Key"
+  ];
 }
 
 function json(status: number, body: unknown): Response {
@@ -67,16 +95,26 @@ export function installAssistantFake(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const path = url.pathname;
-      if (!path.startsWith("/api/assistant")) {
+      if (
+        !path.startsWith("/api/assistant") &&
+        !path.startsWith("/api/conversations")
+      ) {
         return previous(input, init);
       }
       server.calls.push(`${init?.method ?? "GET"} ${path}`);
+      // 그만두기는 AI 검사가 없다 (api-v3 8.5)
+      const end = path.match(/^\/api\/conversations\/(\d+)\/end$/);
+      if (end !== null) {
+        fake.ended.push(Number(end[1]));
+        return json(200, { ok: true });
+      }
       if (fake.access !== "enabled") {
         return json(403, { ok: false, reason: fake.access });
       }
       if (path === "/api/assistant/proposals") {
         const body = JSON.parse(String(init?.body)) as ProposalBody;
         fake.proposalBodies.push(body);
+        fake.proposalKeys.push(keyOf(init));
         if (fake.holdProposal !== null) await fake.holdProposal;
         const answer =
           typeof fake.proposal === "function"
@@ -91,9 +129,29 @@ export function installAssistantFake(
             : 200;
         return json(status, answer);
       }
+      const message = path.match(/^\/api\/conversations\/(\d+)\/messages$/);
+      if (message !== null) {
+        const body = JSON.parse(String(init?.body)) as MessageBody;
+        const key = keyOf(init);
+        fake.messages.push({ conversationId: Number(message[1]), body, key });
+        if (fake.holdProposal !== null) await fake.holdProposal;
+        return json(200, fake.message(body, key));
+      }
       if (path === "/api/assistant/proposals/apply") {
-        const body = JSON.parse(String(init?.body)) as { lines: ApplyLine[] };
+        const body = JSON.parse(String(init?.body)) as {
+          lines: ApplyLine[];
+          conversationId?: number;
+        };
         fake.applyBodies.push(body);
+        if (
+          body.conversationId !== undefined &&
+          fake.conversationApplyRejection !== null
+        ) {
+          return json(200, {
+            ok: false,
+            reason: fake.conversationApplyRejection,
+          });
+        }
         const result = fake.applyResult;
         if (result !== null && "status" in result) {
           return json(500, { ok: false, reason: "unexpected" });

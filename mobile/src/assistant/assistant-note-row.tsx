@@ -4,12 +4,8 @@ import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextButton } from "../ui/text-button";
-import {
-  OUT_OF_SCOPE,
-  OUT_OF_SCOPE_NO_SCREEN,
-  SCREEN_HINTS,
-} from "./assistant-messages";
-import { reasonMessage } from "./assistant-reasons";
+import { SCREEN_HINTS } from "./assistant-messages";
+import { noteText } from "./assistant-note-text";
 
 type AssistantNoteRowProps = {
   note: AssistantProposalNote;
@@ -30,15 +26,7 @@ export function AssistantNoteRow({
 }: AssistantNoteRowProps) {
   const colors = useColors();
   const hint = note.screen === null ? null : SCREEN_HINTS[note.screen];
-  const text =
-    note.reason === "out_of_scope"
-      ? [
-          note.quote === null
-            ? OUT_OF_SCOPE
-            : `"${note.quote}": ${OUT_OF_SCOPE}`,
-          hint === null ? OUT_OF_SCOPE_NO_SCREEN : hint.sentence,
-        ].join(" ")
-      : reasonMessage(note.reason, note, today);
+  const text = noteText(note, today);
   return (
     <View style={styles.row} testID="assistant-note">
       <SfSymbol

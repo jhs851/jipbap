@@ -9,13 +9,19 @@ import {
   type AssistantProposal,
   BUNDLE_GA_CHAT_FEATURE,
 } from "../../../domain/assistant-action.ts";
+import {
+  type ClarificationStarted,
+  CONVERSATION_FEATURE,
+} from "../../../domain/conversation.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
 import { requestApi } from "../api/request-api";
 import { timeout } from "../theme/tokens";
 
 type ProposalSuccess =
   | { ok: true; proposal: AssistantProposal }
-  | { ok: true; recipeDraft: RecipeDraft };
+  | { ok: true; recipeDraft: RecipeDraft }
+  /** 되묻기: 대화가 생겼다 (v3 api-v3 8.5, design-v3 45.2) */
+  | ClarificationStarted;
 
 type ProposalRejection = {
   ok: false;
@@ -32,6 +38,8 @@ export function requestProposal(input: {
   text: string;
   viewedWeek: string;
   selectedDay: string | null;
+  /** 같은 글을 다시 보내는 동안 같은 키 (api-v3 8.4, design-v3 45.5) */
+  idempotencyKey: string;
   signal: AbortSignal;
 }) {
   return requestApi<ProposalSuccess, ProposalRejection>(
@@ -42,9 +50,10 @@ export function requestProposal(input: {
         text: input.text,
         viewedWeek: input.viewedWeek,
         selectedDay: input.selectedDay,
-        // 묶음 가 줄(휴지통으로 숨기기, 남은 끼니 넣기)을 그릴 줄 안다 (api-v3 7.4)
-        features: [BUNDLE_GA_CHAT_FEATURE],
+        // 묶음 가 줄(휴지통으로 숨기기, 남은 끼니 넣기)을 그릴 줄 안다 (api-v3 7.4). 되묻기 대화를 그릴 줄 안다 (8.5·8.7)
+        features: [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE],
       },
+      idempotencyKey: input.idempotencyKey,
       rejectionReasons: [
         "too_many_steps",
         "ai_failed",
@@ -60,18 +69,35 @@ export function requestProposal(input: {
   );
 }
 
-type ApplyRejected =
+export type ApplyRejected =
   | { ok: false; reason: "rejected"; rejected: ApplyRejection[] }
-  | { ok: false; reason: "ai_disabled" | "ai_consent_required" };
+  | { ok: false; reason: "ai_disabled" | "ai_consent_required" }
+  /** 대화의 적용 (conversationId를 실었을 때만, api-v3 8.5): 끝난 대화·없는 대화. 아무것도 저장하지 않았다 */
+  | { ok: false; reason: "conversation_ended" | "not_found" };
 
-/** 적용은 AI를 부르지 않는 쓰기라 20초 한도다 (1.17). */
-export function applyProposal(lines: ApplyLine[]) {
+/**
+ * 적용은 AI를 부르지 않는 쓰기라 20초 한도다 (1.17).
+ * 대화의 할 일 목록이면 conversationId를 싣는다 (design-v3 45.6). 한 문장 일은 v2와 같은 본문이다.
+ */
+export function applyProposal(
+  lines: ApplyLine[],
+  conversationId: number | null = null,
+) {
   return requestApi<{ ok: true; applied: number }, ApplyRejected>(
     "/api/assistant/proposals/apply",
     {
       method: "POST",
-      body: { lines },
-      rejectionReasons: ["rejected", "ai_disabled", "ai_consent_required"],
+      body: conversationId === null ? { lines } : { lines, conversationId },
+      rejectionReasons:
+        conversationId === null
+          ? ["rejected", "ai_disabled", "ai_consent_required"]
+          : [
+              "rejected",
+              "ai_disabled",
+              "ai_consent_required",
+              "conversation_ended",
+              "not_found",
+            ],
       timeoutMs: timeout.write,
     },
   );

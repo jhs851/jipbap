@@ -9,6 +9,8 @@ type SheetHeaderProps = {
   scrolled: boolean;
   /** 제목 줄 오른쪽 단추 (교체·남은 끼니 시트의 닫기, v2 2.8·design-v3 38.4). 있으면 제목 좌우에 같은 폭의 자리를 둔다 */
   trailing?: ReactNode;
+  /** 화면 테스트가 시트를 끄는 자리 (Maestro swipe from) */
+  testID?: string;
 };
 
 /**
@@ -19,11 +21,17 @@ type SheetHeaderProps = {
  * 둘을 View로 감싸면 react-native-screens의 시트 스크롤 보정이 스크롤을 시트 맨 위로 늘려
  * 내용이 머리와 겹쳤다 (2026-12-02 F3 캡처, assistant-sheet.tsx의 주석과 같은 원인).
  */
-export function SheetHeader({ title, scrolled, trailing }: SheetHeaderProps) {
+export function SheetHeader({
+  title,
+  scrolled,
+  trailing,
+  testID,
+}: SheetHeaderProps) {
   const colors = useColors();
   return (
     <View
       collapsable={false}
+      testID={testID}
       style={[
         styles.header,
         {

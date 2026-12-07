@@ -1,0 +1,109 @@
+# F3-26 2·4·5번: 다음 주 초안에서 "다음 주에 외식 하나 넣어 줘" → 되묻기 말풍선 → "목요일 저녁" → 할 일 목록 → 적용하면 식단이 바뀐다.
+# 적용 전에는 바뀐 것이 없다. 대화 중 닫기(닫기 단추·아래로 쓸기)는 그만둘지 묻고, 계속하기면 대화 그대로, 그만두기면 다음에 새 대화.
+# 앱을 내렸다 올려도 시트와 대화가 그대로다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-26.json, `node e2e/app-prepare/f2-04.ts` (다음 주 초안, 목 저녁 닭가슴살 스테이크).
+# 대본의 문장은 영어 ("add eat out next week" = 다음 주에 외식 하나 넣어 줘, "thursday dinner" = 목요일 저녁).
+appId: com.jhs851.jipbap
+name: F3-26 되묻기 대화
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+- tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- tapOn: "보내기"
+# 2번: 되묻기가 오면 말풍선으로 이어진다. 위쪽 입력칸 대신 아래 막대의 입력칸 (키보드가 올라와 있다)
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- assertVisible: "내 말, add eat out next week"
+- assertVisible: "AI가 되물은 대화는 설정의 AI > 대화 기록에 90일 동안 남습니다."
+- assertNotVisible:
+    id: "assistant-input"
+- assertVisible:
+    id: "talk-input"
+- takeScreenshot: f3-26-2-clarification-keyboard
+# 5번: 앱을 내렸다 올려도 시트와 대화가 그대로
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 10000
+- assertVisible:
+    id: "talk-input"
+- takeScreenshot: f3-26-5-back-from-background
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "목 12.10 저녁 → 외식"
+    timeout: 30000
+- assertVisible: "내 말, thursday dinner"
+- assertVisible: "적용 \\(\\d\\)"
+- takeScreenshot: f3-26-2-proposal
+# 4번: 닫기를 누르면 묻는다 → 계속하기면 대화 그대로
+- tapOn: "닫기"
+- extendedWaitUntil:
+    visible: "대화를 그만둘까요?"
+    timeout: 5000
+- assertVisible: ".*보이는 할 일은 적용되지 않습니다."
+- takeScreenshot: f3-26-4-stop-alert
+- tapOn: "계속하기"
+- assertVisible: "목 12.10 저녁 → 외식"
+# 4번: 아래로 쓸어 닫으려 해도 묻는다 (45.8 react-native-screens preventNativeDismiss)
+# 스크롤이 아닌 시트 머리를 잡아 아래로 끈다 (아래 막대는 가운데가 적용 단추라 누름이 된다)
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: DOWN
+    duration: 600
+- extendedWaitUntil:
+    visible: "대화를 그만둘까요?"
+    timeout: 5000
+- takeScreenshot: f3-26-4-swipe-alert
+- tapOn: "계속하기"
+- assertVisible: "목 12.10 저녁 → 외식"
+# 2번: 적용 전에는 식단이 그대로 (뒤의 식단 화면은 시트가 가린다. 적용 뒤 바뀐 줄 수로 확인)
+- tapOn: "적용 \\(\\d\\)"
+- extendedWaitUntil:
+    visible: "적용했습니다. \\d줄이 바뀌었습니다."
+    timeout: 20000
+- assertVisible: "다음 주, 초안.*"
+- takeScreenshot: f3-26-2-applied
+# 4번: 새 대화를 시작해 그만두기 → 다음에 막대를 누르면 새 대화
+- tapOn: "말로 시키기"
+- assertVisible:
+    id: "assistant-input"
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- tapOn: "닫기"
+- extendedWaitUntil:
+    visible: "대화를 그만둘까요?"
+    timeout: 5000
+- assertNotVisible: ".*보이는 할 일은 적용되지 않습니다."
+- tapOn: "그만두기"
+- extendedWaitUntil:
+    notVisible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 5000
+- tapOn: "말로 시키기"
+- assertVisible:
+    id: "assistant-input"
+- assertNotVisible: "내 말, add eat out next week"
+- takeScreenshot: f3-26-4-new-after-stop

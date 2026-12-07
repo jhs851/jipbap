@@ -1,0 +1,11 @@
+# F3-26 공통 단계: 대화 중 아래 막대에 "more N"을 보내고 그 턴이 쌓일 때까지 기다린다 (내 말 말풍선은 응답이 와야 생긴다).
+appId: com.jhs851.jipbap
+---
+- tapOn:
+    id: "talk-input"
+- inputText: "more ${N}"
+# 키보드의 보내기(return). 아래 막대의 보내기 단추와 같은 일을 한다 (AX5 캡처에서도 같은 단계를 쓴다)
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 정해지면 요일과 끼니를 알려 주세요. \\(${N}\\)"
+    timeout: 30000

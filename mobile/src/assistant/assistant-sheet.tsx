@@ -6,6 +6,7 @@ import {
   type HostInstance,
   Keyboard,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   type TextInputInstance,
@@ -13,7 +14,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
+import type {
+  AssistantProposal,
+  AssistantProposalLine,
+} from "../../../domain/assistant-action.ts";
 import { daysBetween, weekStartOf } from "../../../domain/date.ts";
 import type { Slot } from "../../../domain/recipe.ts";
 import type { RecipeDraft } from "../../../domain/recipe-draft.ts";
@@ -28,14 +32,23 @@ import {
 } from "../recipes/recipe-form-registry";
 import { useFormIngredients } from "../recipes/recipe-requests";
 import { useRecipeList } from "../recipes/use-recipe-list";
-import { font, layout, space } from "../theme/tokens";
+import {
+  font,
+  fontScale as fontScaleToken,
+  layout,
+  space,
+} from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
+import { SheetCloseButton } from "../ui/sheet-close-button";
+import { SheetHeader } from "../ui/sheet-header";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import { AssistantApplyBar } from "./assistant-apply-bar";
+import { AssistantApplyControls } from "./assistant-apply-controls";
 import { applyTargetOf } from "./assistant-apply-target";
 import { readAssistantDraft, writeAssistantDraft } from "./assistant-draft";
 import { AssistantInput } from "./assistant-input";
+import type { LineFormatContext } from "./assistant-line-format";
 import {
   COUNT_FROM,
   countNotice,
@@ -45,6 +58,7 @@ import {
   READING_LINK,
   READING_LINK_SLOW,
   RECIPE_DRAFT_BLOCKED,
+  SHEET_TITLE,
   STOP_WAITING,
   tooLongNotice,
   WAITING,
@@ -53,22 +67,49 @@ import {
 import { AssistantResult } from "./assistant-result";
 import { includedLines, unchosenCount } from "./assistant-selection";
 import type { EntityNames } from "./assistant-settings-format";
-import { AssistantSheetHeader } from "./assistant-sheet-header";
 import { TAB_PATHS, tabOfPath } from "./assistant-tab";
+import {
+  CONTINUE_PLACEHOLDER,
+  CONVERSATION_ENDED_ELSEWHERE,
+  HISTORY_NOTICE,
+  NEW_CONVERSATION,
+  TURN_LIMIT_REACHED,
+  TURN_LIMIT_WITH_LINES,
+} from "./conversation-messages";
 import { setRecipeAppliedNotice } from "./recipe-applied-notice";
 import { requestRecipeDraft } from "./recipe-draft-request";
 import { setSettingsAppliedNotice } from "./settings-applied-notice";
 import { setShoppingAppliedNotice } from "./shopping-applied-notice";
+import { TalkBottomBar } from "./talk-bottom-bar";
+import {
+  canContinue,
+  remainingTurnsNotice,
+  replyHasLines,
+} from "./talk-conversation";
+import { TalkEndedPanel } from "./talk-ended-panel";
+import { TalkTurns } from "./talk-turns";
 import {
   canSend,
+  type SessionPhase,
   textLength,
   useAssistantSession,
 } from "./use-assistant-session";
+import { useKeyboardOverlap } from "./use-keyboard-overlap";
+import { useStopTalkGuard } from "./use-stop-talk-guard";
+
+/** 기다리는 동안의 진행 알림 글 (16.3, 19.1) */
+function waitingText(phase: Extract<SessionPhase, { kind: "waiting" }>) {
+  if (phase.link) return phase.slow ? READING_LINK_SLOW : READING_LINK;
+  return phase.slow ? WAITING_SLOW : WAITING;
+}
 
 /**
  * 말로 시키기 확인 시트 (docs/design-v2.md 16.2~16.9, F2-24·F2-25). 대화 막대를 누른 탭의 화면 쌓임 위에 뜬다.
- * 위에서 아래로: 기준 줄(보던 주) → 입력칸 → (처음엔) 받아쓰기 도움말 → 결과 영역, 시트 아래에 적용 막대.
- * 닫으면(닫기, 아래로 쓸기, 취소) 아무것도 바뀌지 않는다. 적용하는 동안에는 닫히지 않는다.
+ * 머리는 스크롤 밖 고정, 시트 바탕 surface (design-v3 33.2-1, 45.1).
+ * - 한 문장 일: 기준 줄(보던 주) → 입력칸 → (처음엔) 받아쓰기 도움말 → 결과 영역, 시트 아래에 적용 막대.
+ * - 되묻기가 오면 대화 모양 (design-v3 45장): 기준 줄 → 기록 안내 줄 → 주고받은 말, 시트 아래에 아래 막대(입력칸·적용 부분).
+ * 한 문장 일은 닫으면(닫기, 아래로 쓸기, 취소) 아무것도 바뀌지 않는다. 대화 중이면 그만둘지 묻는다 (45.8).
+ * 적용하는 동안에는 닫히지 않는다.
  */
 export function AssistantSheet() {
   const colors = useColors();
@@ -78,10 +119,27 @@ export function AssistantSheet() {
   const { viewed, goToWeek } = useViewedWeek();
   const tab = tabOfPath(usePathname());
   const [text, setText] = useState(readAssistantDraft);
+  const [reply, setReply] = useState("");
   const [sent, setSent] = useState(false);
   const [footerHeight, setFooterHeight] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
+  const replyRef = useRef<TextInputInstance>(null);
   const headerRef = useRef<HostInstance>(null);
+  const lastAiRef = useRef<HostInstance>(null);
+  /** 되묻기가 와서 아래 막대 입력칸에 커서를 둘 차례 (잠김이 풀리면) */
+  const focusReplyRef = useRef(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  /** 새 응답이 오면 그 턴의 내 말 말풍선을 보이는 영역 맨 위에 둔다 (45.2): 턴마다의 위치와 스크롤 크기 */
+  const scrollPlan = useRef({
+    turnsTop: 0,
+    turnYs: new Map<number, number>(),
+    viewport: 0,
+    contentHeight: 0,
+    pendingTurn: null as number | null,
+    /** 마지막으로 맞춘 턴. 키보드로 보이는 높이가 바뀌면 다시 맞춘다(사용자가 끌면 잊는다) */
+    placedTurn: null as number | null,
+  });
 
   function moveToWeek(weekStart: string, day: string | null) {
     if (day !== null) {
@@ -132,11 +190,13 @@ export function AssistantSheet() {
   /**
    * 레시피 초안: 시트를 닫고 레시피 탭의 목록 위에 초안으로 채운 추가 폼을 밀어 넣는다 (19.2). 뒤로 가면 목록이다.
    * 레시피 탭에 저장하지 않은 폼이 있으면 열지 않는다 (시트는 열린 채, 입력한 글은 남는다).
+   * 대화 중이었으면 묻지 않고 닫는다 (design-v3 45.8 "묻지 않는 때").
    */
   function openRecipeDraft(draft: RecipeDraft): boolean {
     if (hasUnsavedRecipeForm()) return false;
     writeAssistantDraft("");
     requestRecipeDraft(draft);
+    allowClose();
     router.back();
     // 고친 것 없는 폼이 열려 있으면 목록으로 돌아간 뒤 연다
     if (hasOpenRecipeForm()) router.navigate("/recipes");
@@ -148,33 +208,123 @@ export function AssistantSheet() {
     onRecipeDraft: openRecipeDraft,
     onApplied: finishApply,
   });
-  const { phase, applyState, applying } = session;
+  const { phase, applyState, applying, conversation, proposal } = session;
   const waiting = phase.kind === "waiting";
+  const keyboard = useKeyboardOverlap(conversation !== null);
+  const lines = proposal?.lines ?? [];
+  const lastReply = conversation?.turns.at(-1)?.reply ?? null;
+  const allowClose = useStopTalkGuard({
+    active: conversation !== null && canContinue(conversation) && !applying,
+    hasLines: lastReply !== null && replyHasLines(lastReply),
+  });
 
-  // 결과가 오면 키보드가 내려가고 VoiceOver 포커스가 결과 머리로 간다 (16.3, 16.10)
+  // 한 문장 일: 결과가 오면 키보드가 내려가고 VoiceOver 포커스가 결과 머리로 간다 (16.3, 16.10)
   useEffect(() => {
-    if (phase.kind !== "result") return;
+    if (phase.kind !== "result" || conversation !== null) return;
     Keyboard.dismiss();
     if (headerRef.current !== null) {
       AccessibilityInfo.sendAccessibilityEvent(headerRef.current, "focus");
     }
-  }, [phase]);
+  }, [phase, conversation]);
+
+  // 대화: 응답이 오면 입력칸이 비고, 되묻기면 커서가 남고(키보드 그대로) 할 일 목록·답·사유면 키보드가 내려간다.
+  // VoiceOver 포커스는 되묻기·답이면 그 AI 말풍선, 결과 영역이 있으면 그 머리 (45.5, 45.11)
+  const turnCount = conversation?.turns.length ?? 0;
+  useEffect(() => {
+    if (turnCount === 0 || lastReply === null) return;
+    replyRef.current?.clear();
+    setReply("");
+    scrollPlan.current.pendingTurn = turnCount - 1;
+    if (lastReply.kind === "clarification") {
+      focusReplyRef.current = true;
+    } else {
+      Keyboard.dismiss();
+    }
+    const target = headerRef.current ?? lastAiRef.current;
+    if (target !== null) {
+      AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+    }
+  }, [turnCount, lastReply]);
+
+  // 기다리는 동안 입력칸은 잠겨(editable false) 포커스를 잃는다. 되묻기가 오고 잠김이 풀린 뒤에 커서를 둔다
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 잠김이 먼저 풀리고 턴이 나중에 올 수도 있어 턴 수가 바뀔 때도 본다
+  useEffect(() => {
+    if (waiting || !focusReplyRef.current) return;
+    focusReplyRef.current = false;
+    const frame = requestAnimationFrame(() => replyRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [waiting, turnCount]);
+
+  // 대화가 시작되면 보낸 첫 문장은 말풍선이 되고, 남겨 두던 입력칸 글은 비운다 (45.2 1번)
+  const started = conversation !== null;
+  useEffect(() => {
+    if (!started) return;
+    writeAssistantDraft("");
+    setText("");
+  }, [started]);
+
+  // 끝남 판이 되면 쓰던 글은 사라진다 (45.5)
+  const closed = conversation?.closed ?? null;
+  useEffect(() => {
+    if (closed !== null) setReply("");
+  }, [closed]);
 
   function send() {
     setSent(true);
-    session.send(text);
+    void session.send(text);
+  }
+
+  /** 새 대화로 (45.7): 시트는 닫히지 않고 처음 엶 모양(기준 줄, 빈 입력칸에 커서, 받아쓰기 도움말)으로 */
+  function newConversation() {
+    session.endTalk();
+    writeAssistantDraft("");
+    setText("");
+    setReply("");
+    setSent(false);
+    scrollPlan.current.turnYs.clear();
+    scrollPlan.current.pendingTurn = null;
+    scrollPlan.current.placedTurn = null;
+    // 첫 문장 입력칸은 다시 그려진 뒤에 커서를 놓는다
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  /** 할 수 없는 것의 화면 안내 단추 (v2 16.12): 묻지 않고 닫고, 대화가 열려 있었으면 끝낸다 (45.8 "묻지 않는 때") */
+  function goToScreen(screen: keyof typeof TAB_PATHS) {
+    allowClose();
+    router.back();
+    goToTab(screen);
+  }
+
+  function scrollToPendingTurn() {
+    const plan = scrollPlan.current;
+    if (plan.pendingTurn === null) return;
+    const y = plan.turnYs.get(plan.pendingTurn);
+    if (y === undefined) return;
+    plan.placedTurn = plan.pendingTurn;
+    plan.pendingTurn = null;
+    // 내용이 짧아 거기까지 못 가면 끝에서 멈춘다 (v2 1.6)
+    const max = Math.max(0, plan.contentHeight - plan.viewport);
+    scrollRef.current?.scrollTo({
+      // 내용 위 안쪽 여백(머리 아래 16) + 주고받은 말의 자리 + 그 턴의 자리
+      y: Math.min(space.md + plan.turnsTop + y, max),
+      animated: true,
+    });
   }
 
   const length = textLength(text);
-  const proposal = phase.kind === "result" ? phase.proposal : null;
-  const lines = proposal?.lines ?? [];
   const today = viewed?.today ?? "";
   // 설정·레시피 줄의 이름 (줄에는 id만 온다, 18.1): 그런 줄이 있을 때만 읽는다
+  const allLines = [
+    ...lines,
+    ...(conversation?.turns ?? []).flatMap((turn) =>
+      turn.reply.kind === "proposal" ? turn.reply.proposal.lines : [],
+    ),
+  ];
   const recipeList = useRecipeList(
-    lines.some((line) => line.preview.action.type === "set_recipe_active"),
+    allLines.some((line) => line.preview.action.type === "set_recipe_active"),
   ).data;
   const ingredients = useFormIngredients(
-    lines.some((line) =>
+    allLines.some((line) =>
       ["set_staple", "set_ingredient_query"].includes(line.preview.action.type),
     ),
   ).data;
@@ -195,9 +345,144 @@ export function AssistantSheet() {
     const meal = day?.meals.find((item) => item.slot === slot);
     return meal?.kind === "recipe" ? meal.recipe.name : null;
   };
+  const format: LineFormatContext = { today, recipeNameOf, names };
 
-  const applyBar =
-    lines.length > 0 ? (
+  function renderResult(shown: AssistantProposal) {
+    return (
+      <AssistantResult
+        proposal={shown}
+        choices={session.choices}
+        applyState={applyState}
+        format={format}
+        onToggle={session.toggle}
+        onChoose={session.choose}
+        onGoToScreen={goToScreen}
+        headerRef={headerRef}
+      />
+    );
+  }
+
+  const applyProps = {
+    includedCount: includedLines(lines, session.choices).length,
+    unchosenCount: unchosenCount(lines, session.choices),
+    applyState,
+    onCancel: () => router.back(),
+    onApply: session.apply,
+  };
+
+  const basis =
+    viewed === null ? null : (
+      <Text style={[styles.basis, { color: colors.inkMuted }]}>
+        {`${formatWeekLabel(
+          daysBetween(weekStartOf(viewed.today), viewed.weekStart) / 7,
+        )} · ${formatWeekRange(viewed.weekStart, viewed.today)} 기준`}
+      </Text>
+    );
+
+  const replyLength = textLength(reply);
+  const countLine =
+    replyLength > MAX_TEXT_LENGTH ? (
+      <Text style={[styles.countText, { color: colors.warn }]}>
+        {tooLongNotice(replyLength)}
+      </Text>
+    ) : replyLength > COUNT_FROM ? (
+      <Text style={[styles.countText, { color: colors.inkMuted }]}>
+        {countNotice(replyLength)}
+      </Text>
+    ) : null;
+
+  /** 아래 막대 ① 자리: 한 번에 하나, 진행 > 실패 > 글자 수 > 남은 횟수 (45.4) */
+  function barNotice() {
+    if (conversation === null) return null;
+    if (phase.kind === "waiting") {
+      return <NoticeLine kind="progress" text={waitingText(phase)} />;
+    }
+    if (phase.kind === "failed") {
+      return <NoticeLine kind="failure" text={phase.text} />;
+    }
+    if (phase.kind === "draftBlocked") {
+      return <NoticeLine kind="failure" text={RECIPE_DRAFT_BLOCKED} />;
+    }
+    if (conversation.closed === null && countLine !== null) return countLine;
+    const remaining = remainingTurnsNotice(conversation);
+    return remaining === null ? null : (
+      <NoticeLine kind="notice" text={remaining} />
+    );
+  }
+
+  /** 아래 막대 ② 자리: 입력칸, 끝남 판, 10번째가 할 일 목록이면 알림 줄 (45.4, 45.5, 45.7) */
+  function barMain() {
+    if (conversation === null) return null;
+    if (conversation.closed !== null) {
+      return (
+        <TalkEndedPanel
+          text={
+            conversation.closed === "limit"
+              ? TURN_LIMIT_REACHED
+              : CONVERSATION_ENDED_ELSEWHERE
+          }
+          onNewConversation={newConversation}
+        />
+      );
+    }
+    if (conversation.limitReached) {
+      return (
+        <NoticeLine
+          kind="notice"
+          text={TURN_LIMIT_WITH_LINES}
+          action={{ label: NEW_CONVERSATION, onPress: newConversation }}
+        />
+      );
+    }
+    return (
+      <AssistantInput
+        defaultValue=""
+        placeholder={CONTINUE_PLACEHOLDER}
+        accessibilityLabel={CONTINUE_PLACEHOLDER}
+        maxLines={fontScale >= fontScaleToken.stackAt ? 2 : 5}
+        onChangeText={setReply}
+        onSend={() => void session.send(reply)}
+        sendable={canSend(reply) && viewed !== null}
+        waiting={waiting}
+        locked={applying}
+        inputRef={replyRef}
+        testID="talk-input"
+        keepKeyboardOnSend
+      />
+    );
+  }
+
+  const lastTurn = conversation?.turns.at(-1);
+  const applyPart =
+    conversation !== null &&
+    conversation.closed === null &&
+    lines.length > 0 &&
+    !keyboard.visible &&
+    !waiting ? (
+      <AssistantApplyControls
+        {...applyProps}
+        onResend={() => {
+          if (lastTurn !== undefined)
+            void session.send(lastTurn.userText, true);
+        }}
+        conversation={{
+          canResend: canContinue(conversation),
+          onNewConversation: newConversation,
+        }}
+      />
+    ) : null;
+
+  const footer =
+    conversation !== null ? (
+      <TalkBottomBar
+        notice={barNotice()}
+        applyPart={applyPart}
+        keyboard={keyboard}
+        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+      >
+        {barMain()}
+      </TalkBottomBar>
+    ) : lines.length > 0 ? (
       // 아래 안전 영역은 이 막대 자리의 실제 값으로 둔다. useSafeAreaInsets는 시트 밖(탭 화면)의 값이라
       // 탭 바·대화 막대 높이만큼 막대가 떠 있었다 (심바 Duo, 16.7)
       <SafeAreaView
@@ -205,146 +490,167 @@ export function AssistantSheet() {
         style={{ backgroundColor: colors.surface }}
         onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
       >
-        <AssistantApplyBar
-          includedCount={includedLines(lines, session.choices).length}
-          unchosenCount={unchosenCount(lines, session.choices)}
-          applyState={applyState}
-          onCancel={() => router.back()}
-          onApply={session.apply}
-          onResend={send}
-        />
+        <AssistantApplyBar {...applyProps} onResend={send} />
       </SafeAreaView>
     ) : null;
 
-  // 시트의 배치는 react-native-screens의 formSheet 방식을 따른다: 시트 안 직접 자식은 [위쪽 막대, 스크롤] 둘이고
-  // (막대는 collapsable={false}로 납작해지지 않게), 스크롤의 크기는 시트가 "시트 높이 − 막대 높이"로 맞춘다.
-  // 적용 막대는 그 뒤에 오는 셋째 자식으로 Yoga가 시트 아래에 놓고, 스크롤은 그 높이만큼 아래 여백을 둔다.
+  // 시트의 배치는 react-native-screens의 formSheet 방식을 따른다: 시트 안 직접 자식은 [머리, 스크롤] 둘이고
+  // (머리는 collapsable={false}로 납작해지지 않게, sheet-header.tsx), 스크롤의 크기는 시트가 "시트 높이 − 머리 높이"로 맞춘다.
+  // 적용 막대·아래 막대는 그 뒤에 오는 셋째 자식으로 Yoga가 시트 아래에 놓고, 스크롤은 그 높이만큼 아래 여백을 둔다.
   // (react-native-screens의 unstable_sheetFooter는 iOS에서 자리를 잡지 않아 쓰지 않는다.)
   // 감싸는 View를 두면 시트 스크롤 보정이 스크롤을 시트 맨 위로 늘려 손잡이·제목과 겹치거나(납작해질 때),
   // 스크롤이 0 높이가 되어 결과가 잘렸다(납작하지 않을 때) (16.2, 심바 Duo)
   return (
     <>
-      {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12) */}
+      {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12). 시트 바탕 surface (33.2-1) */}
       <Stack.Screen
         options={{
           gestureEnabled: !applying,
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
-      <View style={styles.padded} collapsable={false}>
-        <AssistantSheetHeader
-          onClose={() => router.back()}
-          closeDisabled={applying}
-        />
-      </View>
+      <SheetHeader
+        title={SHEET_TITLE}
+        scrolled={scrolled}
+        trailing={<SheetCloseButton disabled={applying} />}
+        testID="assistant-sheet-header"
+      />
       <ScrollView
+        ref={scrollRef}
         testID="assistant-sheet"
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          // 적용 막대에 가리지 않게 그 높이만큼 아래 여백
-          applyBar === null ? null : { paddingBottom: space.lg + footerHeight },
+          // 적용 막대·아래 막대에 가리지 않게 그 높이만큼 아래 여백
+          footer === null ? null : { paddingBottom: space.lg + footerHeight },
         ]}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        // 대화의 아래 막대가 키보드 위에 붙으므로(그 높이가 아래 여백) 스크롤이 키보드를 따로 비키지 않는다
+        automaticallyAdjustKeyboardInsets={conversation === null}
+        // 스크롤 영역을 아래로 끌면 키보드가 내려간다 (45.2, iOS 메시지와 같은 동작)
+        keyboardDismissMode={conversation === null ? "none" : "on-drag"}
+        scrollEventThrottle={16}
+        onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
+        onScrollBeginDrag={() => {
+          scrollPlan.current.placedTurn = null;
+        }}
+        onLayout={(event) => {
+          const plan = scrollPlan.current;
+          plan.viewport = event.nativeEvent.layout.height;
+          // 기다리는 동안 내려간 키보드가 되묻기로 다시 올라와 보이는 높이가 줄면, 끝에서 멈췄던 자리를 다시 맞춘다
+          if (plan.placedTurn !== null && plan.pendingTurn === null) {
+            plan.pendingTurn = plan.placedTurn;
+            scrollToPendingTurn();
+          }
+        }}
+        onContentSizeChange={(_width, height) => {
+          scrollPlan.current.contentHeight = height;
+          scrollToPendingTurn();
+        }}
       >
         <View
           style={[styles.column, { maxWidth: layout.readableMax * fontScale }]}
         >
-          {viewed !== null && (
-            <Text style={[styles.basis, { color: colors.inkMuted }]}>
-              {`${formatWeekLabel(
-                daysBetween(weekStartOf(viewed.today), viewed.weekStart) / 7,
-              )} · ${formatWeekRange(viewed.weekStart, viewed.today)} 기준`}
-            </Text>
-          )}
-          <View style={styles.input}>
-            <AssistantInput
-              defaultValue={text}
-              placeholder={EXAMPLES[tab]}
-              onChangeText={(next) => {
-                setText(next);
-                writeAssistantDraft(next);
-              }}
-              onSend={send}
-              sendable={canSend(text) && viewed !== null}
-              waiting={waiting}
-              locked={applying}
-              inputRef={inputRef}
-            />
-          </View>
-          {length > MAX_TEXT_LENGTH ? (
-            <Text style={[styles.count, { color: colors.warn }]}>
-              {tooLongNotice(length)}
-            </Text>
-          ) : length > COUNT_FROM ? (
-            <Text style={[styles.count, { color: colors.inkMuted }]}>
-              {countNotice(length)}
-            </Text>
-          ) : null}
-          {waiting && (
-            <View style={styles.notice}>
-              <NoticeLine
-                kind="progress"
-                text={
-                  phase.link
-                    ? phase.slow
-                      ? READING_LINK_SLOW
-                      : READING_LINK
-                    : phase.slow
-                      ? WAITING_SLOW
-                      : WAITING
-                }
-                action={{ label: STOP_WAITING, onPress: session.stop }}
-              />
-            </View>
-          )}
-          {phase.kind === "failed" && (
-            <View style={styles.notice}>
-              <NoticeLine kind="failure" text={phase.text} />
-            </View>
-          )}
-          {!sent && (
-            <Text style={[styles.help, { color: colors.inkMuted }]}>
-              {DICTATION_HELP}
-            </Text>
-          )}
-          {phase.kind === "draftBlocked" && (
-            <View style={styles.result}>
-              <NoticeLine kind="failure" text={RECIPE_DRAFT_BLOCKED} />
-            </View>
-          )}
-          {proposal !== null && (
-            <View style={styles.result}>
-              <AssistantResult
-                proposal={proposal}
-                choices={session.choices}
-                applyState={applyState}
-                format={{ today, recipeNameOf, names }}
-                onToggle={session.toggle}
-                onChoose={session.choose}
-                onGoToScreen={(screen) => {
-                  router.back();
-                  goToTab(screen);
+          {basis}
+          {conversation === null ? (
+            <>
+              <View style={styles.input}>
+                <AssistantInput
+                  defaultValue={text}
+                  placeholder={EXAMPLES[tab]}
+                  onChangeText={(next) => {
+                    setText(next);
+                    writeAssistantDraft(next);
+                  }}
+                  onSend={send}
+                  sendable={canSend(text) && viewed !== null}
+                  waiting={waiting}
+                  locked={applying}
+                  inputRef={inputRef}
+                />
+              </View>
+              {length > MAX_TEXT_LENGTH ? (
+                <Text style={[styles.count, { color: colors.warn }]}>
+                  {tooLongNotice(length)}
+                </Text>
+              ) : length > COUNT_FROM ? (
+                <Text style={[styles.count, { color: colors.inkMuted }]}>
+                  {countNotice(length)}
+                </Text>
+              ) : null}
+              {phase.kind === "waiting" && (
+                <View style={styles.notice}>
+                  <NoticeLine
+                    kind="progress"
+                    text={waitingText(phase)}
+                    action={{ label: STOP_WAITING, onPress: session.stop }}
+                  />
+                </View>
+              )}
+              {phase.kind === "failed" && (
+                <View style={styles.notice}>
+                  <NoticeLine kind="failure" text={phase.text} />
+                </View>
+              )}
+              {!sent && (
+                <Text style={[styles.help, { color: colors.inkMuted }]}>
+                  {DICTATION_HELP}
+                </Text>
+              )}
+              {phase.kind === "draftBlocked" && (
+                <View style={styles.result}>
+                  <NoticeLine kind="failure" text={RECIPE_DRAFT_BLOCKED} />
+                </View>
+              )}
+              {proposal !== null && (
+                <View style={styles.result}>{renderResult(proposal)}</View>
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={[styles.history, { color: colors.inkMuted }]}>
+                {HISTORY_NOTICE}
+              </Text>
+              <View
+                style={styles.turns}
+                onLayout={(event) => {
+                  scrollPlan.current.turnsTop = event.nativeEvent.layout.y;
                 }}
-                headerRef={headerRef}
-              />
-            </View>
+              >
+                <TalkTurns
+                  turns={conversation.turns}
+                  format={format}
+                  renderLastResult={renderResult}
+                  lastAiRef={lastAiRef}
+                  onTurnLayout={(index, y) => {
+                    scrollPlan.current.turnYs.set(index, y);
+                  }}
+                />
+              </View>
+            </>
           )}
         </View>
       </ScrollView>
-      {applyBar}
+      {footer}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  padded: { paddingHorizontal: space.md },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: space.md, paddingBottom: space.lg },
+  // 내용 첫 줄은 머리 아래 16 (33.2-1)
+  content: {
+    paddingHorizontal: space.md,
+    paddingTop: space.md,
+    paddingBottom: space.lg,
+  },
   column: { width: "100%", alignSelf: "center" },
   basis: { ...font.footnote, textAlign: "center" },
+  history: { ...font.footnote, textAlign: "center", marginTop: space.xxs },
+  turns: { marginTop: space.md },
   input: { marginTop: space.xs },
   count: { ...font.footnote, marginTop: space.xs },
+  countText: { ...font.footnote },
   notice: { marginTop: space.xs },
   help: { ...font.footnote, marginTop: space.xs },
   result: { marginTop: space.lg },

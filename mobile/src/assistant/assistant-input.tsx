@@ -15,6 +15,9 @@ import { SfSymbol } from "../ui/sf-symbol";
 /** 입력칸은 1줄부터 5줄까지 늘고 그 뒤는 칸 안에서 스크롤한다 (16.2) */
 const MAX_LINES = 5;
 
+/** 첫 문장 입력칸의 VoiceOver 이름 */
+const FIRST_INPUT_LABEL = "말로 시키기 입력";
+
 type AssistantInputProps = {
   defaultValue: string;
   placeholder: string;
@@ -27,6 +30,13 @@ type AssistantInputProps = {
   /** 적용하는 중: 입력칸을 누를 수 없다 (16.8) */
   locked: boolean;
   inputRef: Ref<TextInputInstance>;
+  /** VoiceOver 이름. 대화의 아래 막대 입력칸은 "이어서 말하기" (design-v3 45.11) */
+  accessibilityLabel?: string;
+  /** 최대 줄 수. 대화의 아래 막대는 글자 배율 1.5 이상이면 2 (design-v3 45.4) */
+  maxLines?: number;
+  testID?: string;
+  /** 줄 바꿈 키(보내기) 뒤에 키보드를 내릴지. 대화는 되묻기에 바로 답하도록 남긴다 (design-v3 45.5) */
+  keepKeyboardOnSend?: boolean;
 };
 
 /**
@@ -43,6 +53,10 @@ export function AssistantInput({
   waiting,
   locked,
   inputRef,
+  accessibilityLabel = FIRST_INPUT_LABEL,
+  maxLines = MAX_LINES,
+  testID = "assistant-input",
+  keepKeyboardOnSend = false,
 }: AssistantInputProps) {
   const colors = useColors();
   const scale = useWindowDimensions().fontScale;
@@ -52,7 +66,7 @@ export function AssistantInput({
     <View style={[styles.box, { backgroundColor: colors.surfaceMuted }]}>
       <TextInput
         ref={inputRef}
-        accessibilityLabel="말로 시키기 입력"
+        accessibilityLabel={accessibilityLabel}
         placeholder={placeholder}
         placeholderTextColor={colors.inkMuted}
         defaultValue={defaultValue}
@@ -60,16 +74,16 @@ export function AssistantInput({
         editable={editable}
         multiline
         returnKeyType="send"
-        submitBehavior="blurAndSubmit"
+        submitBehavior={keepKeyboardOnSend ? "submit" : "blurAndSubmit"}
         onSubmitEditing={() => {
           if (canPress) onSend();
         }}
-        testID="assistant-input"
+        testID={testID}
         style={[
           styles.input,
           {
             color: waiting ? colors.inkMuted : colors.ink,
-            maxHeight: font.body.lineHeight * scale * MAX_LINES,
+            maxHeight: font.body.lineHeight * scale * maxLines,
           },
         ]}
       />

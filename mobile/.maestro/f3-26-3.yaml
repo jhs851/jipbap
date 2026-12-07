@@ -1,0 +1,64 @@
+# F3-26 3번: 10번을 주고받으면 끝남 문구와 "새 대화로", 입력칸이 없다. "새 대화로"는 빈 시트에서 새로 시작한다.
+# 8·9번째 응답 뒤에는 남은 횟수 알림. 시작 상태는 f3-26-2-5.yaml과 같다.
+# 대본: "add eat out next week"(1번째) 뒤 "more 2"~"more 10"(2~10번째)은 모두 되묻기 → 10번째가 되묻기라 서버가 대화를 끝낸다 (45.7 (가)).
+appId: com.jhs851.jipbap
+name: F3-26 10번
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+- tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- runFlow: { file: f3-26-turn.yaml, env: { N: "2" } }
+- runFlow: { file: f3-26-turn.yaml, env: { N: "3" } }
+- runFlow: { file: f3-26-turn.yaml, env: { N: "4" } }
+- runFlow: { file: f3-26-turn.yaml, env: { N: "5" } }
+- runFlow: { file: f3-26-turn.yaml, env: { N: "6" } }
+- runFlow: { file: f3-26-turn.yaml, env: { N: "7" } }
+- assertNotVisible: "이 대화에서 2번 더 말할 수 있습니다."
+- runFlow: { file: f3-26-turn.yaml, env: { N: "8" } }
+- assertVisible: "이 대화에서 2번 더 말할 수 있습니다."
+- takeScreenshot: f3-26-3-two-left
+- runFlow: { file: f3-26-turn.yaml, env: { N: "9" } }
+- assertVisible: "다음 말이 이 대화의 마지막입니다. 하려는 일을 한 번에 말해 주세요."
+- tapOn:
+    id: "talk-input"
+- inputText: "more 10"
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible: "이 대화에서 10번을 모두 주고받았습니다. 이어서 하려면 새 대화로 다시 말해 주세요."
+    timeout: 30000
+- assertNotVisible:
+    id: "talk-input"
+- takeScreenshot: f3-26-3-ended
+# 쌓인 10턴 (위로 훑어 첫 말까지)
+# 시트 안 내용만 쓸어 올린다 (화면 가운데를 쓸면 시트 밖이라 시트가 닫힌다. 끝난 대화는 묻지 않고 닫힌다)
+- repeat:
+    while:
+      notVisible: "내 말, add eat out next week"
+    times: 15
+    commands:
+      - swipe:
+          from:
+            id: "assistant-sheet"
+          direction: DOWN
+- takeScreenshot: f3-26-3-ten-turns-top
+- tapOn: "새 대화로"
+- assertVisible:
+    id: "assistant-input"
+- assertNotVisible: "내 말, add eat out next week"
+- takeScreenshot: f3-26-3-new-conversation

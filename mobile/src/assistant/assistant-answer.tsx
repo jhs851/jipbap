@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { useSheetGroupColors } from "../ui/sheet-group-colors";
 import { ANSWER_BEFORE_APPLY, ANSWER_HEADER } from "./assistant-messages";
 
 type AssistantAnswerProps = {
@@ -22,6 +23,8 @@ export function AssistantAnswer({
   headerRef,
 }: AssistantAnswerProps) {
   const colors = useColors();
+  // 시트 안 묶음 바탕: 밝은 화면 canvas, 어두운 화면 surfaceMuted (design-v3 33.2-1, 45.1)
+  const group = useSheetGroupColors().group;
   return (
     <View testID="assistant-answer">
       <Text
@@ -31,7 +34,7 @@ export function AssistantAnswer({
       >
         {ANSWER_HEADER}
       </Text>
-      <View style={[styles.box, { backgroundColor: colors.surface }]}>
+      <View style={[styles.box, { backgroundColor: group }]}>
         <Text selectable style={[styles.answer, { color: colors.ink }]}>
           {answer}
         </Text>

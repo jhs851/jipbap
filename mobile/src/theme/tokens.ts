@@ -98,6 +98,8 @@ export const ratio = {
 export const size = {
   /** 대화 입력칸의 보내기 아이콘 (16.2) */
   iconSend: 28,
+  /** 말풍선 반대쪽 빈 폭 (v3 design-v3 45.3). 글자 배율 1.5 이상이면 space.md 16 */
+  bubbleInset: 48,
   hit: 44,
   buttonLarge: 50,
   row: 44,
@@ -179,6 +181,8 @@ export const timeout = {
   comboPreview: 5000,
   /** 레시피 저장 전 싫어하는 재료 검사 (design-v3 43.2, api-v3 7장 be 값 8초) */
   dislikeCheck: 8000,
+  /** 대화 turn_in_progress 자동 다시 보내기 간격 (v3 design-v3 45.5) */
+  turnRetry: 2000,
 } as const;
 
 /** 투명도 (1.7, 1.11). */
