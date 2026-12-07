@@ -174,11 +174,15 @@ name: 캡처 F3-27 대화 기록
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: consent-top
+# 큰 글자(AX5)에서는 이 칸이 화면보다 길어 100% 보이는 때가 없고, 시트가 9쪽이라 기본 20초 안에 닿지 못한다
 - scrollUntilVisible:
     element: "집밥에 남는 것.*"
     direction: DOWN
+    visibilityPercentage: 30
+    timeout: 90000
 - takeScreenshot: consent-rows
 - scrollUntilVisible:
     element: "동의하지 않음"
     direction: DOWN
+    timeout: 90000
 - takeScreenshot: consent-bottom
