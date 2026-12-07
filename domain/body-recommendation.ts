@@ -14,10 +14,10 @@ import type {
 
 /**
  * 의학 조언 문구 (공통 용어, v3-plan 2.3). 추천·다시 계산 결과에 늘 싣는다. 대화의 기준 줄(B3-44)도 이 값을 쓴다.
- * 뜻은 티켓이 정했고 글자는 designer(D3-17)가 바꿀 수 있다 — 바꾸면 이 값 하나만 고친다.
+ * 뜻은 티켓이 정했고 글자는 designer(D3-17)가 정했다 (design-v3 48.5 확정, F3-28에서 바꿈) — 바꾸면 이 값 하나만 고친다.
  */
 export const BODY_RECOMMENDATION_DISCLAIMER =
-  "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다.";
+  "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다. 질환이 있거나 임신·수유 중이면 먼저 의사와 상담해 주세요.";
 
 /** 추천에 쓴 지금 몸무게 (`GET /api/body-profile`의 currentWeight와 같은 모양). */
 export type RecommendationWeight = NonNullable<

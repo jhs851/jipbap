@@ -9,6 +9,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SettingsView } from "../../../domain/settings.ts";
+import { ONBOARDING_ENTRANCE_NOTE } from "../body-profile/body-consent-messages";
+import { BodyEntranceRow } from "../body-profile/body-entrance-row";
+import { useBodyConsent } from "../body-profile/use-body-consent";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { DislikedGroup } from "../settings/disliked-group";
 import { NutritionGroup } from "../settings/nutrition-group";
@@ -63,6 +66,8 @@ export function OnboardingScreen() {
   const [saving, setSaving] = useState(false);
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance>(null);
+  // 몸 정보 입구가 보일 때만 꼬리말 끝 문장을 더한다 (48.1)
+  const bodyEntranceShown = useBodyConsent()?.storage.version != null;
 
   const loaded = settings.data;
   const baseline = loaded === undefined ? null : draftFromSettings(loaded);
@@ -212,6 +217,10 @@ export function OnboardingScreen() {
             focus={focus}
             onChange={change}
             onErrorFocusRequest={revealError}
+            entrance={<BodyEntranceRow place="onboarding" />}
+            footerNote={
+              bodyEntranceShown ? ONBOARDING_ENTRANCE_NOTE : undefined
+            }
           />
           <DislikedGroup
             draft={current}

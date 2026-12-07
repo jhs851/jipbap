@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   type FieldErrorFocusRequest,
   FormFieldError,
@@ -19,18 +20,28 @@ type NutritionGroupProps = {
   onChange: (patch: Partial<SettingsDraft>) => void;
   /** 맨 위 오류 줄의 포커스를 부르는 쪽이 옮길 때 (온보딩, design-v3 34.3). 없으면 오류 줄이 바로 포커스를 받는다 */
   onErrorFocusRequest?: (request: FieldErrorFocusRequest) => void;
+  /** 셋째 칸: 몸 정보 입구 (design-v3 48.1). 숨길 때는 입구가 스스로 아무것도 그리지 않는다 */
+  entrance?: ReactNode;
+  /** 꼬리말 끝에 더하는 문장 (온보딩, 48.1) */
+  footerNote?: string;
 };
 
-/** 하루 영양 기준 (docs/design-v2.md 5.1의 2번): 칼로리 kcal, 단백질 g. 거절되면 그 칸 아래에 항목 문구 (5.3) */
+/** 하루 영양 기준 (docs/design-v2.md 5.1의 2번): 칼로리 kcal, 단백질 g, 셋째 칸 몸 정보 입구(design-v3 48.1). 거절되면 그 칸 아래에 항목 문구 (5.3) */
 export function NutritionGroup({
   draft,
   errors,
   focus,
   onChange,
   onErrorFocusRequest,
+  entrance,
+  footerNote,
 }: NutritionGroupProps) {
+  const footer =
+    footerNote === undefined
+      ? STANDARD_FOOTER
+      : `${STANDARD_FOOTER} ${footerNote}`;
   return (
-    <FormGroup header="하루 영양 기준" footer={STANDARD_FOOTER}>
+    <FormGroup header="하루 영양 기준" footer={footer}>
       <NumberInputRow
         label="칼로리"
         value={draft.dailyKcal}
@@ -63,6 +74,7 @@ export function NutritionGroup({
           onFocusRequest={onErrorFocusRequest}
         />
       )}
+      {entrance}
     </FormGroup>
   );
 }

@@ -102,8 +102,21 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
   },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
+    actions: "AI 동의 success, 동의 실패 error (design-v3 33.3)",
+  },
+  "ai/consent-sheet-frame.tsx": {
+    kinds: ["error"],
     actions:
-      "AI 동의 success, 동의 실패·처리방침 열기 실패 error (design-v3 33.3)",
+      "동의 시트 셋(AI·①·②)의 처리방침 열기 실패 error (design-v3 33.3, 47.1)",
+  },
+  "body-profile/body-consent-sheet.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "① 몸 정보 저장 동의·② 몸 정보 AI 전송 동의 success, 동의 실패·② ai_consent_required error (design-v3 47.2·47.4, v2 1.10)",
+  },
+  "body-profile/use-body-consent-withdraw.ts": {
+    kinds: ["error", "success"],
+    actions: "①·② 동의 거두기 success, 실패 error (design-v3 47.4)",
   },
   "assistant/use-assistant-session.ts": {
     kinds: ["error", "success", "warning"],

@@ -35,7 +35,9 @@ export type SfSymbolName =
   | "trash"
   // 두 끼 칸의 넷째 줄 (design-v3 38.3)
   | "arrow.turn.down.right"
-  | "arrow.turn.up.left";
+  | "arrow.turn.up.left"
+  // 몸 정보 저장 동의 시트·몸 정보 없음 (design-v3 47.2·48.2, v2 1.8)
+  | "heart.text.square";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -81,6 +83,8 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   // 두 끼 칸 넷째 줄: 곁의 글자("남은 한 끼…", "…에 만든 것")가 뜻을 맡는다
   "arrow.turn.down.right": "",
   "arrow.turn.up.left": "",
+  // ① 시트·몸 정보 없음 머리 그림 (VoiceOver에서 숨김, 곁의 제목이 뜻을 맡는다)
+  "heart.text.square": "",
 };
 
 type SfSymbolProps = {

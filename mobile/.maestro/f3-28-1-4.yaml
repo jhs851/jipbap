@@ -1,0 +1,147 @@
+# F3-28 1~4번: 설정의 몸 정보 입구 → ① 시트(동의하지 않음 → 설정 그대로, 동의 → 몸 정보 화면),
+# 몸 정보 화면의 ② 동의·거두기(①은 그대로), ① 거두기(취소 → 그대로, 확인 → 빈 상태, ②도 꺼짐).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts`. E2E 서버라 ①·② version은 "e2e-test" (api-v3 8.2).
+# E2E 계정은 AI 켜짐 + AI 동의함, 몸 정보 동의 둘은 없음.
+appId: com.jhs851.jipbap
+name: F3-28 몸 정보 동의 둘
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "body-entrance"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "몸 정보로 추천받기"
+- takeScreenshot: f3-28-1-settings-entrance
+# 1번: ① 없음이면 ① 시트. 동의하지 않으면 설정 그대로
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: f3-28-1-storage-sheet
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    notVisible: "몸 정보를 넣기 전에"
+    timeout: 5000
+- assertVisible:
+    id: "body-entrance"
+# 1번: 동의하면 몸 정보 화면 (입력 화면은 F3-29)
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하고 계속"
+    direction: DOWN
+- tapOn: "동의하고 계속"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- assertVisible: "저장, 동의함"
+- assertVisible: "AI로 보내기, 동의 안 함"
+- takeScreenshot: f3-28-1-body-profile
+# 2번: 몸 정보 화면에서 ② 시트 (①과 다른 머리·아이콘·칸)
+- tapOn:
+    id: "body-ai-agree"
+- extendedWaitUntil:
+    visible: "대화에서 몸 정보를 쓰기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: f3-28-2-ai-sheet
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: f3-28-2-ai-sheet-bottom
+- tapOn:
+    text: "동의하고 켜기"
+    childOf:
+      id: "body-ai-consent-sheet"
+- extendedWaitUntil:
+    visible: "동의했습니다."
+    timeout: 10000
+- assertVisible: "AI로 보내기, 동의함"
+- takeScreenshot: f3-28-2-ai-agreed
+# 3번: ② 거두기 → 확인하면 ②만 동의 안 함, ①은 그대로
+- tapOn:
+    id: "body-ai-withdraw"
+- extendedWaitUntil:
+    visible: "몸 정보 AI 전송 동의를 거둘까요?"
+    timeout: 5000
+- takeScreenshot: f3-28-3-ai-withdraw-alert
+- tapOn: "거두기"
+- extendedWaitUntil:
+    visible: "동의를 거뒀습니다."
+    timeout: 10000
+- assertVisible: "AI로 보내기, 동의 안 함"
+- assertVisible: "저장, 동의함"
+- takeScreenshot: f3-28-3-ai-withdrawn
+# 4번: ① 거두기 → 취소하면 그대로
+- tapOn:
+    id: "body-storage-withdraw"
+- extendedWaitUntil:
+    visible: "몸 정보 저장 동의를 거둘까요?"
+    timeout: 5000
+- takeScreenshot: f3-28-4-storage-withdraw-alert
+- tapOn: "취소"
+- assertVisible: "저장, 동의함"
+# ②를 다시 켜 두고 ①을 거두면 ②도 꺼지는지 본다
+- tapOn:
+    id: "body-ai-agree"
+- extendedWaitUntil:
+    visible: "대화에서 몸 정보를 쓰기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- tapOn:
+    text: "동의하고 켜기"
+    childOf:
+      id: "body-ai-consent-sheet"
+- extendedWaitUntil:
+    visible: "AI로 보내기, 동의함"
+    timeout: 10000
+# 4번: 확인하면 빈 상태(① 시트부터), ② 묶음도 없음
+- tapOn:
+    id: "body-storage-withdraw"
+- extendedWaitUntil:
+    visible: "몸 정보 저장 동의를 거둘까요?"
+    timeout: 5000
+- tapOn: "거두고 지우기"
+- extendedWaitUntil:
+    visible: "몸 정보와 몸무게 기록을 지웠습니다."
+    timeout: 10000
+- assertVisible: "몸 정보가 없습니다"
+- assertNotVisible: "AI로 보내기.*"
+- takeScreenshot: f3-28-4-storage-withdrawn
+# 빈 상태의 몸 정보 넣기 → ① 시트, 동의하지 않으면 빈 상태 그대로
+- tapOn: "몸 정보 넣기"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    visible: "몸 정보가 없습니다"
+    timeout: 5000
+# 설정으로 돌아가면 입구는 몸 정보로 추천받기
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "body-entrance"
+    direction: DOWN
+- assertVisible: "몸 정보로 추천받기"

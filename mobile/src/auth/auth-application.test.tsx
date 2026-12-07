@@ -389,7 +389,8 @@ describe("F3-04 3·5번 승인 대기 화면", () => {
 });
 
 describe("F3-09 온보딩 (34.3)", () => {
-  async function approvedFromPending() {
+  /** bodyConsentVersion: `/api/me`의 몸 정보 동의 버전 (F3-28, 없으면 B3-47 전처럼 null) */
+  async function approvedFromPending(bodyConsentVersion: string | null = null) {
     startServer();
     knownStatus.value = "pending";
     server.me = {
@@ -397,6 +398,10 @@ describe("F3-09 온보딩 (34.3)", () => {
       name: "홍길동",
       status: "pending",
       role: "user",
+      bodyConsent: {
+        storage: { status: "none", version: bodyConsentVersion },
+        ai: { status: "none", version: bodyConsentVersion },
+      },
     };
     await renderRouter(APP_DIR);
     await screen.findByTestId("pending-screen");
@@ -450,5 +455,35 @@ describe("F3-09 온보딩 (34.3)", () => {
     server.me = { ...server.me, status: "approved" };
     await fireEvent.press(screen.getByRole("button", { name: "다시 확인" }));
     expect(await screen.findByTestId("plan-screen")).toBeOnTheScreen();
+  });
+
+  it("F3-28 6번: 몸 정보 동의 버전이 null이면 몸 정보 입구가 없고 꼬리말도 그대로", async () => {
+    await approvedFromPending();
+    expect(screen.queryByTestId("body-entrance")).toBeNull();
+    expect(
+      screen.queryByText(/키·몸무게·목표를 넣으면 계산해 추천합니다/),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "건너뛰기" })).toBeOnTheScreen();
+  });
+
+  it("F3-28 1번: 버전이 있으면 셋째 칸 '몸 정보로 추천받기'와 꼬리말 문장. ① 없음이면 ① 시트, 동의하지 않으면 온보딩 그대로", async () => {
+    await approvedFromPending("e2e-test");
+    expect(
+      await screen.findByText(
+        "하루 합계가 칼로리 기준의 90~110%, 단백질 기준의 90% 이상이면 기준 충족입니다. 키·몸무게·목표를 넣으면 계산해 추천합니다.",
+      ),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "몸 정보로 추천받기" }),
+    );
+    expect(
+      await screen.findByTestId("body-storage-consent-sheet"),
+    ).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "동의하지 않음" }),
+    );
+    expect(await screen.findByTestId("onboarding-screen")).toBeOnTheScreen();
+    expect(screen.queryByTestId("body-storage-consent-sheet")).toBeNull();
+    expect(screen.getByRole("button", { name: "건너뛰기" })).toBeOnTheScreen();
   });
 });

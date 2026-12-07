@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { CONSENT_SHEET_OPTIONS } from "../../../ai/consent-sheet-options";
 import { TALK_SHEET_OPTIONS } from "../../../assistant/talk-sheet-options";
+import { BODY_PROFILE_TITLE } from "../../../body-profile/body-consent-messages";
 import {
   CONVERSATION_TITLE,
   HISTORY_TITLE,
@@ -39,6 +40,14 @@ export default function SettingsLayout() {
         name="conversations/[id]"
         options={{ title: CONVERSATION_TITLE, headerLargeTitleEnabled: false }}
       />
+      {/* 몸 정보 (design-v3 48.2): 작은 제목, 뒤로 버튼 "설정" */}
+      <Stack.Screen
+        name="body-profile"
+        options={{
+          title: BODY_PROFILE_TITLE,
+          headerLargeTitleEnabled: false,
+        }}
+      />
       {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다), 그래서 손잡이도 없다 */}
       <Stack.Screen
         name="temporary-password"
@@ -54,6 +63,12 @@ export default function SettingsLayout() {
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
       {/* AI 사용 동의 시트 (design-v3 33장) */}
       <Stack.Screen name="ai-consent" options={CONSENT_SHEET_OPTIONS} />
+      {/* 몸 정보 동의 시트 둘 (design-v3 47.1: 33장 시트와 같은 모양) */}
+      <Stack.Screen
+        name="body-storage-consent"
+        options={CONSENT_SHEET_OPTIONS}
+      />
+      <Stack.Screen name="body-ai-consent" options={CONSENT_SHEET_OPTIONS} />
     </Stack>
   );
 }

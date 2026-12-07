@@ -1,0 +1,141 @@
+# F3-28 캡처 (design-v3 47장, F3-28 7번): 세 시트(AI 사용 동의·① 몸 정보 저장·② 몸 정보 AI 전송)를 나란히,
+# 설정의 몸 정보 입구, 몸 정보 화면 동의 묶음(① 동의함 + ② 동의 안 함 / 동의함), ① 없음 빈 상태.
+# 글자 크기·화면 모드를 바꿔 돌린다. AX5에서는 탭 바 "설정"이 탭 바를 펼치기만 해서 뒤로 단추를 쓴다.
+# 시작 상태: e2e/app-prepare/f2-04.ts, 서버 E2E_TODAY=2026-12-06 (①·② version "e2e-test")
+appId: com.jhs851.jipbap
+name: 캡처 F3-28 동의 시트 셋
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "설정"
+- scrollUntilVisible:
+    element:
+      id: "body-entrance"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: entrance
+# ① 시트
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible: "몸 정보를 넣기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: storage-top
+- scrollUntilVisible:
+    element: "두는 기간.*"
+    direction: DOWN
+- takeScreenshot: storage-rows
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: storage-bottom
+- tapOn: "동의하고 계속"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: body-groups
+# ② 시트
+- scrollUntilVisible:
+    element:
+      id: "body-ai-agree"
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: "body-ai-agree"
+- extendedWaitUntil:
+    visible: "대화에서 몸 정보를 쓰기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: ai-top
+- scrollUntilVisible:
+    element: "언제.*"
+    direction: DOWN
+- takeScreenshot: ai-rows
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: ai-bottom
+- tapOn:
+    text: "동의하고 켜기"
+    childOf:
+      id: "body-ai-consent-sheet"
+- extendedWaitUntil:
+    visible: "동의했습니다."
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: body-groups-ai-agreed
+# ① 없음 빈 상태
+- scrollUntilVisible:
+    element:
+      id: "body-storage-withdraw"
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: "body-storage-withdraw"
+- extendedWaitUntil:
+    visible: "몸 정보 저장 동의를 거둘까요?"
+    timeout: 5000
+- takeScreenshot: storage-withdraw-alert
+- runFlow:
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "몸 정보 저장 동의를 거둘까요\\?"
+      BUTTON: "거두고 지우기"
+- extendedWaitUntil:
+    visible: "몸 정보가 없습니다"
+    timeout: 10000
+- takeScreenshot: storage-blank
+# AI 사용 동의 시트 (E2E 계정은 이미 동의해 있어 설정에서 거둔 뒤 "동의하고 켜기"로 연다)
+- tapOn: "설정"
+- extendedWaitUntil:
+    visible:
+      id: "settings-ai"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의 거두기"
+    direction: DOWN
+    timeout: 120000
+- tapOn: "동의 거두기"
+- extendedWaitUntil:
+    visible: "AI 사용 동의를 거둘까요?"
+    timeout: 5000
+- runFlow:
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "AI 사용 동의를 거둘까요\\?"
+      BUTTON: "거두기"
+- extendedWaitUntil:
+    visible: "동의하고 켜기"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "settings-conversations"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: settings-ai-required
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "말로 시키기를 쓰기 전에"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: ai-consent-top
+- scrollUntilVisible:
+    element: "집밥에 남는 것.*"
+    direction: DOWN
+- takeScreenshot: ai-consent-rows
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: ai-consent-bottom

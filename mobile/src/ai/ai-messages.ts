@@ -39,7 +39,7 @@ export const AI_FOOTER = {
   disabled: `AI 기능은 ${OPERATOR}가 켜 준 사람만 쓸 수 있습니다. 쓰고 싶으면 ${OPERATOR}에게 요청해 주세요.`,
   required: `${OPERATOR}가 AI를 켜 두었습니다. 처음 쓰기 전에 내 문장과 식단이 어디로 가는지 확인하고 동의해 주세요.`,
   enabled:
-    "내 문장과 AI가 읽는 식단·평가·장보기 목록·기억해 둔 일정·레시피·설정이 미국의 AI 회사 Anthropic으로 갑니다. 동의를 거두면 다시 동의할 때까지 AI를 쓰지 않습니다.",
+    "내 문장과 이어 가는 대화, AI가 읽는 식단·평가·장보기 목록·기억해 둔 일정·레시피·설정(몸 정보 AI 전송에 동의했다면 몸 정보도)이 미국의 AI 회사 Anthropic으로 갑니다. 동의를 거두면 다시 동의할 때까지 AI를 쓰지 않습니다.",
 } as const;
 export const AGREE_AND_ENABLE = "동의하고 켜기";
 export const WITHDRAW = "동의 거두기";

@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { CONSENT_SHEET_OPTIONS } from "../../ai/consent-sheet-options";
 import { useAuth } from "../../auth/auth-context";
 import { authPhaseOf } from "../../auth/auth-phase";
 
@@ -51,6 +52,11 @@ export default function AuthLayout() {
       </Stack.Protected>
       <Stack.Protected guard={phase === "onboarding"}>
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        {/* ① 몸 정보 저장 동의 시트 (design-v3 47.2, 33장 시트와 같은 모양) */}
+        <Stack.Screen
+          name="body-storage-consent"
+          options={CONSENT_SHEET_OPTIONS}
+        />
       </Stack.Protected>
       <Stack.Protected guard={phase === "new-password"}>
         <Stack.Screen

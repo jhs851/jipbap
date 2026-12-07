@@ -151,7 +151,7 @@ export const CONTACT_FOOTER =
 
 /** 계정 삭제 (design-v3 34.2) */
 export const ACCOUNT_DELETE_BODY =
-  "식단, 레시피, 재료와 저장한 쿠팡 상품, 평가, 기억해 둔 일정, 설정이 모두 바로 지워지고 되돌릴 수 없습니다. 계정을 지운 뒤에도, 지우기 전에 만든 암호화 백업에 각각 만든 날부터 최대 90일 남을 수 있습니다. 백업은 장애 때 서비스를 되살리는 데만 씁니다.";
+  "식단, 레시피, 재료와 저장한 쿠팡 상품, 평가, 기억해 둔 일정, 설정, 몸 정보와 몸무게 기록, AI 대화 기록이 모두 바로 지워지고 되돌릴 수 없습니다. 계정을 지운 뒤에도, 지우기 전에 만든 암호화 백업에 각각 만든 날부터 최대 90일 남을 수 있습니다. 백업은 장애 때 서비스를 되살리는 데만 씁니다.";
 export const ACCOUNT_DELETE = {
   user: {
     title: "계정을 지울까요?",
@@ -167,7 +167,7 @@ export const ACCOUNT_DELETE = {
   },
 } as const;
 export const ACCOUNT_DELETE_FOOTER =
-  "계정과 식단·레시피·평가·설정이 모두 지워집니다.";
+  "계정과 식단·레시피·평가·설정·몸 정보·대화 기록이 모두 지워집니다.";
 export const ACCOUNT_DELETED = "계정과 모든 데이터를 지웠습니다.";
 
 /** 온보딩 (design-v3 34.3) */

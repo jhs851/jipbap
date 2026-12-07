@@ -7,6 +7,7 @@ import {
   settingsAppliedNotice,
   useSettingsAppliedNotice,
 } from "../assistant/settings-applied-notice";
+import { BodyEntranceRow } from "../body-profile/body-entrance-row";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { haptic, space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
@@ -275,6 +276,7 @@ export function SettingsForm({ settings, onScrollTo }: SettingsFormProps) {
           errors={errors}
           focus={focus}
           onChange={change}
+          entrance={<BodyEntranceRow place="settings" />}
         />
       </View>
       <View onLayout={layout("carbFat")}>
