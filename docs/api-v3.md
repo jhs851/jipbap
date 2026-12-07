@@ -945,3 +945,4 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | `mobile/scripts/captures/ga-review.yaml`, `ga-review-results.yaml` | 묶음 가 대화(남은 끼니 줄·거절 줄, B3-33·F3-17) | `ga-review.json` |
 
 - F2-24·F2-25(대화 입력·확인 화면·적용)는 따로 된 Maestro 흐름이 없고 jest로 묶여 있다: `mobile/src/assistant/assistant-sheet.test.tsx`, `assistant-apply.test.tsx`, `assistant-answer.test.tsx`, `assistant-settings-lines.test.tsx`, `assistant-bar.test.tsx`, `assistant-selection.test.ts`. F3-26은 이 jest도 바꾸지 않고 통과시킨다.
+- F3-26(8a22778)은 `assistant-sheet.test.tsx`의 첫 문장 `features` 단언 한 줄만 `["bundle_ga_chat", "conversation"]`으로 바꿨다(의도된 변화: design-v3 45.1·45.16의 되묻기 기능 알림, 리더십 승인). 그 밖의 단언은 그대로다.
