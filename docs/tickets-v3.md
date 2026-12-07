@@ -1547,6 +1547,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
 - 참고 (342행): 6번의 "유지로 계산"에서 단백질도 유지 기준이다(근력 운동이면 1.6 g/kg). (352행) ①이 다시 동의 전(문구 버전이 바뀜)이어도 저장된 몸 정보로 추천을 계산하고 저장도 된다 — 저장하는 것이 몸 정보가 아니라 설정의 하루 기준이라서다(`docs/api-v3.md` 8.13 "읽기 규칙").
 
 #### F3-29 몸 정보 입력과 공식 추천 (앱 온보딩·설정, fe-나3)
+- 상태: **구현 끝, designer 캡처 검토 기다림 (2026-12-07, fe e559a83).** Maestro f3-29-1·f3-29-2-7·f3-29-saved·captures/f3-28-states가 SE 밝은 화면에서 통과했고, captures/f3-29-screens는 SE 밝은 화면·Pro Max·SE 어두운 화면·Pro Max AX5에서, captures/f3-28-sheets·f3-28-states는 Pro Max AX5에서도 통과했다. 캡처는 `~/jipbap-captures/f3-29`(cap-se·cap-promax·cap-dark·cap-ax5c·cap-ax5e, 검토 끝까지 남김)에 있다. 1~7·9·10번은 화면(Maestro)과 jest로 확인했다. 6번의 비행기 모드 저장 실패는 Maestro가 iOS에서 켜지 못해 jest(서버에 닿지 못함)로만 확인했다. 362행(설정 칸은 ① `none`일 때만 시트, 온보딩은 `outdated`도 시트)은 jest 둘로 확인했다. 48.0 "fe 캡처 뒤 확정" 자리는 designer가 캡처로 정한다.
 - 담당: fe
 - 선행: D3-17, B3-43, F3-28
 - 인수 조건

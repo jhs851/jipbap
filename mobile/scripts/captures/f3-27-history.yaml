@@ -153,13 +153,12 @@ name: 캡처 F3-27 대화 기록
 - extendedWaitUntil:
     visible: "AI 사용 동의를 거둘까요?"
     timeout: 5000
-# AX5에서는 경고창 단추가 위아래로 쌓여(거두기가 취소 위) 뒤 화면 글자와 겹친다. 제목 아래·취소 위로 고른다
-- waitForAnimationToEnd
-- tapOn:
-    text: "거두기"
-    below: "AI 사용 동의를 거둘까요\\?"
-    above: "취소"
-- waitForAnimationToEnd
+# AX5에서 경고창 단추가 기기에 따라 쌓이거나(SE, 거두기가 취소 위) 나란히(Pro Max) 놓인다. 둘 다 고르는 공통 단계로
+- runFlow:
+    file: f3-alert-button.yaml
+    env:
+      TITLE: "AI 사용 동의를 거둘까요\\?"
+      BUTTON: "거두기"
 - extendedWaitUntil:
     notVisible: "AI 사용 동의를 거둘까요\\?"
     timeout: 5000

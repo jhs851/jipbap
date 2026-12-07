@@ -27,12 +27,12 @@ name: 캡처 F3-29 몸 정보 화면들
           duration: 300
 - waitForAnimationToEnd
 - takeScreenshot: settings-end
-- scrollUntilVisible:
-    element:
-      id: "body-entrance"
-    direction: UP
-    centerElement: true
-    timeout: 60000
+# 위로 되돌아가기는 scrollUntilVisible(UP·가운데 맞추기)이 큰 글자에서 멈춰(cap-ax5) 왼쪽 여백 밀기로
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보로 추천받기"
+      DIR: "UP"
 - takeScreenshot: settings-entrance
 - tapOn:
     id: "body-entrance"
@@ -40,9 +40,10 @@ name: 캡처 F3-29 몸 정보 화면들
     visible:
       id: "body-profile-screen"
     timeout: 10000
+# 큰 글자에서는 몸 정보 묶음이 첫 화면 밖이라 지금 기준 칸을 기다린다
 - extendedWaitUntil:
     visible:
-      id: "body-profile-rows"
+      id: "body-current-standard"
     timeout: 10000
 - takeScreenshot: profile-top
 - repeat:
@@ -54,12 +55,11 @@ name: 캡처 F3-29 몸 정보 화면들
           duration: 300
 - waitForAnimationToEnd
 - takeScreenshot: profile-end
-- scrollUntilVisible:
-    element:
-      id: "body-profile-edit"
-    direction: UP
-    centerElement: true
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "UP"
 - tapOn:
     id: "body-profile-edit"
 - extendedWaitUntil:
@@ -68,6 +68,14 @@ name: 캡처 F3-29 몸 정보 화면들
     timeout: 10000
 - takeScreenshot: input-top
 # 소수 키패드와 키보드 위 완료 막대 (48.3)
+# 큰 글자에서는 몸무게 칸이 떠 있는 막대 밑에 있어 먼저 가운데로 올린다(아래 탭바를 누르지 않게)
+- scrollUntilVisible:
+    element:
+      id: "body-weight"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+    optional: true
 - tapOn:
     text: "kg"
     rightOf:
@@ -77,12 +85,11 @@ name: 캡처 F3-29 몸 정보 화면들
 - inputText: "65.1"
 - tapOn: "완료"
 # 잰 날: 시스템 날짜 고르기 (48.3)
-- scrollUntilVisible:
-    element:
-      id: "body-bmr-date"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "잰 날"
+      DIR: "DOWN"
 - takeScreenshot: input-bmr-date-row
 - tapOn:
     id: "body-bmr-date"
@@ -118,10 +125,11 @@ name: 캡처 F3-29 몸 정보 화면들
 - waitForAnimationToEnd
 - takeScreenshot: recommendation-end
 # 기초대사량 고치기 → 지우면 성별·키 묶음 (건강 앱 키 설명 줄)
-- scrollUntilVisible:
-    element: "기초대사량 고치기"
-    direction: UP
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "기초대사량 고치기"
+      DIR: "UP"
 - tapOn: "기초대사량 고치기"
 - extendedWaitUntil:
     visible:
@@ -134,15 +142,22 @@ name: 캡처 F3-29 몸 정보 화면들
       id: "body-bmr"
 - eraseText: 8
 - tapOn: "완료"
-- scrollUntilVisible:
-    element:
-      id: "body-height"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱에서 가져온 키입니다.*"
+      DIR: "DOWN"
 - takeScreenshot: input-sex-height-health
+# 큰 글자에서는 키 칸이 머리 막대 밑에 걸린다. 한 번 내려 보이게 한 뒤 단위(cm)를 누른다
+- swipe:
+    start: 3%, 40%
+    end: 3%, 60%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn:
-    id: "body-height"
+    text: "cm"
+    rightOf:
+      id: "body-height"
 - waitForAnimationToEnd
 - takeScreenshot: input-keyboard-height
 - tapOn: "완료"

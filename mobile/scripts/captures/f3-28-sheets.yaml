@@ -43,10 +43,26 @@ name: 캡처 F3-28 동의 시트 셋
     direction: DOWN
 - takeScreenshot: storage-bottom
 - tapOn: "동의하고 계속"
+# 동의하면 몸 정보 화면과 입력 화면이 함께 들어온다 (47.2 둘째 줄, F3-29). 뒤로 가면 몸 정보 화면
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: input-after-consent
+- tapOn:
+    id: "BackButton"
 - extendedWaitUntil:
     visible:
       id: "body-profile-screen"
     timeout: 10000
+# 동의 묶음은 몸 정보 화면 맨 아래 (47.4)
+- scrollUntilVisible:
+    element:
+      id: "body-storage-group"
+    direction: DOWN
+    visibilityPercentage: 30
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: body-groups
 # ② 시트
@@ -107,10 +123,12 @@ name: 캡처 F3-28 동의 시트 셋
 # AI 사용 동의 시트 (E2E 계정은 이미 동의해 있어 설정에서 거둔 뒤 "동의하고 켜기"로 연다)
 - tapOn: "설정"
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "동의 거두기"
-    direction: DOWN
-    timeout: 120000
+# 스크롤 중간에는 대화 막대가 칸을 덮을 수 있어(cap-ax5b: 막대가 눌림) 가운데 쪽으로 올려 누른다 (captures/f3-27-history와 같은 방법)
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의 거두기"
+      DIR: "DOWN"
 - tapOn: "동의 거두기"
 - extendedWaitUntil:
     visible: "AI 사용 동의를 거둘까요?"

@@ -35,13 +35,15 @@ name: 캡처 F3-28 동의 묶음 상태
     element:
       id: "body-storage-group"
     direction: DOWN
+    # AX5에서는 묶음이 화면보다 길어 100% 보이는 때가 없다
+    visibilityPercentage: 30
     timeout: 60000
+- assertVisible: ".*다시 동의 필요.*"
 - scrollUntilVisible:
     element:
       id: "body-ai-withdraw"
     direction: DOWN
     timeout: 60000
-- assertVisible: ".*다시 동의 필요.*"
 - assertVisible: ".*동의함 · 지금은 보내지 않음.*"
 - waitForAnimationToEnd
 - takeScreenshot: outdated-groups
