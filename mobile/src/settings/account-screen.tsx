@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { Stack, usePreventRemove } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../auth/auth-context";
@@ -47,6 +47,10 @@ export function AccountScreen() {
   });
   const busy = deletion.deleting;
 
+  // 지우는 동안 뒤로 가기를 막는다 (34.2 3번). 뒤로 단추를 숨겼다 다시 보이면(headerBackVisible 토글) 큰 글자에서
+  // 단추 폭이 넓어진 채 남는다 (F3-28 AX5 캡처, 몸 정보 화면과 같은 일)
+  usePreventRemove(busy, () => {});
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: 나타날 때 한 번
   useEffect(() => {
     void refreshMe();
@@ -77,10 +81,7 @@ export function AccountScreen() {
 
   return (
     <ReadableScroll testID="account-screen">
-      {/* 지우는 동안 뒤로 가기를 막는다 (34.2 3번) */}
-      <Stack.Screen
-        options={{ headerBackVisible: !busy, gestureEnabled: !busy }}
-      />
+      <Stack.Screen options={{ gestureEnabled: !busy }} />
       {me !== null && (
         <FormGroup header="계정">
           <ValueRow label="이름" value={me.name} />
