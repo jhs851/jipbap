@@ -1,0 +1,44 @@
+# F3-32 캡처 오프라인 2 (서버를 내린 뒤). 머리 설명은 f3-32-offline.yaml
+appId: com.jhs851.jipbap
+name: 캡처 F3-32 오프라인 2
+---
+- tapOn: "건강 앱에서 가져오기"
+- extendedWaitUntil:
+    visible: "Turn On All|모두 켜기|Health Access|건강 접근"
+    timeout: 15000
+- tapOn: "Turn On All|모두 켜기"
+- runFlow:
+    when:
+      notVisible: "Allow|허용"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Allow|허용"
+          direction: DOWN
+- tapOn: "Allow|허용"
+- extendedWaitUntil:
+    visible: "건강 앱 기록을 보내지 못했습니다.*"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱 기록을 보내지 못했습니다.*"
+      DIR: "DOWN"
+- takeScreenshot: offline-send-failed
+# 앱을 뒤로 보냈다가 앞으로 (여전히 오프라인): 저절로 읽기도 실패하므로 실패 줄이 남는다
+- pressKey: HOME
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱 기록을 보내지 못했습니다.*"
+      DIR: "DOWN"
+- assertVisible: "건강 앱 기록을 보내지 못했습니다.*"
+- takeScreenshot: offline-reappeared

@@ -1,0 +1,106 @@
+# F3-32·F3-33 캡처: 값이 든 건강 앱 (design-v3 51.13 다시 찍을 것 2·3). 흐름표 줄은 f3-32와 같다(시작 상태 f3-32, 다시 설치).
+# 먼저 할 일: 시뮬레이터 건강 앱에 값을 넣어 둔다 (건강 앱 → 검색 → 신체 측정 → 체중·체지방률·신장 → 데이터 추가.
+# 2026-12-08: 체중 12.5 72.9·12.8 72.4, 체지방률 12.8 18.5, 신장 12.8 172). 값이 남아 있으면 f3-32 흐름(값 없음)이 깨지므로 찍은 뒤 건강 앱에서 지운다
+# 가져오는 중은 읽기가 짧으면 안 찍힌다(시험용 지연은 넣지 않는다, 51.13 3)
+appId: com.jhs851.jipbap
+name: 캡처 F3-32 값이 든 건강 앱
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱의 몸무게·체지방률·키를 읽어 옵니다.*"
+      DIR: "DOWN"
+- tapOn: "건강 앱에서 가져오기"
+- extendedWaitUntil:
+    visible: "Turn On All|모두 켜기|Health Access|건강 접근"
+    timeout: 15000
+- tapOn: "Turn On All|모두 켜기"
+- runFlow:
+    when:
+      notVisible: "Allow|허용"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Allow|허용"
+          direction: DOWN
+- tapOn: "Allow|허용"
+- runFlow:
+    when:
+      visible: "건강 앱에서 가져오는 중"
+    commands:
+      - takeScreenshot: importing
+- extendedWaitUntil:
+    visible:
+      id: "health-imported-at"
+    timeout: 20000
+# 가져옴 칸 + 지금 가져오기 + 꼬리말 + 완료 알림 줄
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱에서 .*일치 기록을 가져왔습니다.*"
+      DIR: "DOWN"
+- takeScreenshot: imported-notice
+# 큰 글자에서는 가져옴 칸이 위로 나간다: 올려서 한 장 더
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱, .* 가져옴"
+      DIR: "UP"
+- takeScreenshot: imported-top
+# 몸무게 기록 목록의 건강 앱 출처
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: ".*72.4킬로그램.*"
+      DIR: "DOWN"
+- takeScreenshot: records-health-source
+# 지금 가져오기 → 새 기록이 없습니다.
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "지금 가져오기"
+      DIR: "UP"
+- tapOn: "지금 가져오기"
+# 큰 글자에서는 알림 줄이 화면 아래에 생긴다: 내려서 찾는다
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "새 기록이 없습니다.*"
+      DIR: "DOWN"
+- assertVisible: "새 기록이 없습니다.*"
+- takeScreenshot: no-new
+# 몸 정보 넣기: 빈 키 칸이 건강 앱 키로 채워지고 설명 줄 (51.6)
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 넣기"
+      DIR: "UP"
+- tapOn: "몸 정보 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱의 키입니다.*"
+      DIR: "DOWN"
+- takeScreenshot: height-filled

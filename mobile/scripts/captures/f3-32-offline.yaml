@@ -1,0 +1,33 @@
+# F3-32·F3-33 캡처: 오프라인 실패 줄 (design-v3 51.13 다시 찍을 것 4, 51.4 "실패 알림 줄과 다시 나타남"). SE 밝은 화면.
+# 시뮬레이터에는 비행기 모드가 없어 서버를 내려 오프라인을 흉내 낸다. 두 번에 나눠 돈다:
+#   1. 이 흐름(maestro.sh captures/f3-32-offline): 로그인 → 몸 정보 → 건강 앱에서 가져오기가 보이는 자리에서 멈춘다.
+#      maestro.sh가 끝나며 서버·DB를 끄고, 앱은 그 화면에 그대로 있다
+#   2. 서버 없이 f3-32-offline-b.yaml을 maestro로 바로 돈다 (scripts/test-lock.ts maestro --device … test f3-32-offline-b.yaml)
+# 먼저 할 일: 시뮬레이터 건강 앱에 값 (captures/f3-32-data.yaml 머리). 값이 없으면 보낼 줄이 없어 실패 줄이 나오지 않는다
+appId: com.jhs851.jipbap
+name: 캡처 F3-32 오프라인 1
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱의 몸무게·체지방률·키를 읽어 옵니다.*"
+      DIR: "DOWN"
+- assertVisible: "건강 앱에서 가져오기"
