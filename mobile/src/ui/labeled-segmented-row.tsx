@@ -15,6 +15,11 @@ type LabeledSegmentedRowProps = {
   /** 라벨 오른쪽 분할 단추의 폭 */
   width: number;
   disabled?: boolean;
+  /**
+   * 배율 1.5 이상에서 고르기 칸 위에 라벨 칸을 둘까 (기본 둠). 묶음 머리말이 라벨과 같은 글이면 빼서
+   * 첫 칸부터 선택지를 둔다 (48.6 근력 운동, 목표 묶음과 같은 모양)
+   */
+  stackedLabel?: boolean;
 };
 
 /**
@@ -30,9 +35,20 @@ export function LabeledSegmentedRow({
   onChange,
   width,
   disabled = false,
+  stackedLabel = true,
 }: LabeledSegmentedRowProps) {
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  if (stacked && !stackedLabel) {
+    return (
+      <ChoiceList
+        options={options}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    );
+  }
   if (stacked) {
     return (
       <View>

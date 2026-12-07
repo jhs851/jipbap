@@ -17,7 +17,7 @@ type BodyStrengthGroupProps = {
   disabled: boolean;
 };
 
-/** 근력 운동 (design-v3 48.3): 분할 단추 **함 | 안 함**, 처음에는 안 고름 */
+/** 근력 운동 (design-v3 48.3): 분할 단추 **함 | 안 함**, 처음에는 안 고름. 배율 1.5 이상이면 고르기 칸 둘 (48.6) */
 export function BodyStrengthGroup({
   value,
   onChange,
@@ -35,6 +35,8 @@ export function BodyStrengthGroup({
         value={value === null ? null : value ? "yes" : "no"}
         width={STRENGTH_CHOICE_WIDTH}
         disabled={disabled}
+        // 배율 1.5 이상에서는 머리말 **근력 운동**과 겹치는 라벨 칸 없이 첫 칸부터 **함**·**안 함** (48.6)
+        stackedLabel={false}
         onChange={(next) => onChange(next === "yes")}
       />
       {error}
