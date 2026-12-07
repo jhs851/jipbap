@@ -147,7 +147,7 @@ export function useHealthImport() {
       previous = state;
       if (!reappeared) return;
       // 지난 실패 알림 줄 (51.4 "실패 알림 줄과 다시 나타남", 51.13 fe 3): 이때 저절로 읽기를 하면 그 결과가 날 때까지 두고,
-      // 성공하면 지우고 실패하면 남긴다 (오프라인이 이어지면 "가져온 기록 없음" 설명만 남지 않게). 저절로 읽지 않으면 바로 지운다
+      // 성공하면 지우고 실패하면 남긴다 (오프라인이 이어지면 "가져온 기록 없음" 설명만 남지 않게). ① 필요(403)로 끝나도 지운다. 저절로 읽지 않으면 바로 지운다
       const dropFailures = () =>
         setNotices((current) =>
           current.filter((notice) => notice.kind !== "failure"),
@@ -161,7 +161,12 @@ export function useHealthImport() {
       if (!quiet && !fromSettings) return;
       // 저절로 읽기(HealthForegroundSync)와 같은 때 부르므로 도는 읽기에 붙는다 (runHealthSync는 한 번에 하나)
       void runHealthSync({ showProgress: false }).then((result) => {
-        if (result.kind === "done" || result.kind === "not_asked") {
+        // ①이 유효하지 않아 끝남(403)도 지운다: 보내기 실패 문장이 틀린 말이 되고, 다음 단추가 ① 시트를 연다 (51.4)
+        if (
+          result.kind === "done" ||
+          result.kind === "not_asked" ||
+          result.kind === "consent_required"
+        ) {
           dropFailures();
         }
         if (fromSettings) show(result, "settings");

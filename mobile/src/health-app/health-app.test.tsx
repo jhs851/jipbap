@@ -608,6 +608,22 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     expect(screen.queryByText(SEND_FAILED_TEXT)).toBeNull();
   });
 
+  it("51.4: 다시 나타날 때 저절로 읽기가 ① 필요(403)로 끝나면 실패 줄을 지운다", async () => {
+    health.samples = {
+      [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
+    };
+    postReply = "network";
+    await openBodyProfile();
+    await link();
+    expect(await screen.findByText(SEND_FAILED_TEXT)).toBeOnTheScreen();
+    // 다시 연결됐는데 서버에서는 ①이 거둬졌다
+    postReply = "consent";
+    await reappear();
+    await waitFor(() =>
+      expect(screen.queryByText(SEND_FAILED_TEXT)).toBeNull(),
+    );
+  });
+
   it("51.13 fe 3: 저절로 읽지 않는 때(권한 단계에서 실패해 연결 전)는 다시 나타나면 실패 줄을 바로 지운다", async () => {
     const kit = jest.requireMock<{ requestAuthorization: () => Promise<boolean> }>(
       "@kingstinct/react-native-healthkit",
