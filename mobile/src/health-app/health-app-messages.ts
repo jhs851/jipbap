@@ -8,7 +8,7 @@ const AI_SENTENCE =
 
 export const HEALTH_FOOTER = {
   notLinked: `건강 앱의 몸무게·체지방률·키를 읽어 옵니다. ${AI_SENTENCE}`,
-  imported: `앱을 열 때마다 건강 앱의 새 몸무게·체지방률을 가져옵니다. 가져오기를 멈추려면 아이폰 설정이나 건강 앱에서 집밥의 읽기 허용을 끕니다. ${AI_SENTENCE}`,
+  imported: `앱을 열 때마다 건강 앱의 새 몸무게·체지방률을 가져옵니다. 가져오기를 멈추려면 아이폰 설정 > 건강 > 데이터 접근 및 기기 > 집밥에서 읽기 허용을 끕니다. ${AI_SENTENCE}`,
   empty: AI_SENTENCE,
 } as const;
 
@@ -25,9 +25,11 @@ export function importedAt(moment: string): string {
 }
 export const NO_IMPORTED_RECORD = "가져온 기록 없음";
 export const EMPTY_NOTE =
-  "건강 앱에서 가져온 몸무게가 없습니다. 건강 앱에 기록이 없거나, 읽기 허용이 꺼져 있을 수 있습니다.";
+  "건강 앱에서 가져온 몸무게가 없습니다. 건강 앱에 기록이 없거나, 읽기 허용이 꺼져 있거나, 허용한 기간에 기록이 없을 수 있습니다. 허용과 기간은 아이폰 설정 > 건강 > 데이터 접근 및 기기 > 집밥에서 바꿉니다.";
 export const OPEN_PHONE_SETTINGS = "아이폰 설정 열기";
-export const OPEN_PHONE_SETTINGS_HINT = "집밥의 아이폰 설정을 엽니다";
+/** 이 단추가 여는 집밥 설정 화면에는 건강 항목이 없다 (51.16) */
+export const OPEN_PHONE_SETTINGS_HINT =
+  "아이폰 설정을 엽니다. 읽기 허용은 그 안의 건강 항목에서 바꿉니다";
 export const ADD_WEIGHT_MYSELF = "몸무게 직접 기록하기";
 
 /** 결과 알림 줄 (51.4 표) */

@@ -34,7 +34,7 @@ type Start = "link" | "again";
  * 건강 앱 묶음의 단추 동작 (design-v3 51.4).
  * - ①이 유효하지 않으면 ① 시트를 먼저 띄우고, 동의하면 이어서 한다 (F3-32 5번). 거절·닫음은 아무 일도 없다
  * - 서버가 403 body_consent_required면 ① 시트, 동의하면 다시 보낸다 (못 보낸 값은 다시 읽힌다)
- * - **아이폰 설정 열기** 뒤 돌아오면 조용히 다시 읽고, 새 줄이 오면 완료 알림 줄
+ * - **아이폰 설정 열기** 뒤 돌아오면 조용히 다시 읽고, 새 줄이 오면 완료 알림 줄. 새 줄이 없어도 일부 기간이면 그 줄 하나 (51.16)
  * - 알림 줄은 이 화면을 떠나면 지운다 (51.7, v2 1.11)
  */
 export function useHealthImport() {
@@ -51,8 +51,14 @@ export function useHealthImport() {
   function show(result: HealthSyncResult, start: Start | "settings") {
     if (result.kind === "done") {
       if (result.saved > 0) refreshBodyRecords(queryClient);
-      // 설정에서 돌아와 다시 읽었을 때는 새 줄이 올 때만 알린다 (51.4 아이폰 설정 열기)
-      if (start === "settings" && result.saved === 0) return;
+      // 설정에서 돌아와 다시 읽었을 때는 새 줄이 오거나 일부 기간 줄이 있을 때만 알린다 (51.4 아이폰 설정 열기, 51.16)
+      if (
+        start === "settings" &&
+        result.saved === 0 &&
+        result.limitedFrom === null
+      ) {
+        return;
+      }
       const next: HealthNotice[] = [];
       if (result.saved > 0) {
         next.push({

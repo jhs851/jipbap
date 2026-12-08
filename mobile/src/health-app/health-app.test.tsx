@@ -328,13 +328,13 @@ describe("F3-32 건강 앱 연결·권한·상태 (design-v3 51.2~51.5)", () => 
     expect(screen.getByText("가져온 기록 없음")).toBeOnTheScreen();
     expect(
       screen.getByText(
-        "건강 앱에서 가져온 몸무게가 없습니다. 건강 앱에 기록이 없거나, 읽기 허용이 꺼져 있을 수 있습니다.",
+        "건강 앱에서 가져온 몸무게가 없습니다. 건강 앱에 기록이 없거나, 읽기 허용이 꺼져 있거나, 허용한 기간에 기록이 없을 수 있습니다. 허용과 기간은 아이폰 설정 > 건강 > 데이터 접근 및 기기 > 집밥에서 바꿉니다.",
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId("health-notice")).toBeNull();
     const settings = screen.getByRole("button", { name: "아이폰 설정 열기" });
     expect(settings.props.accessibilityHint).toBe(
-      "집밥의 아이폰 설정을 엽니다",
+      "아이폰 설정을 엽니다. 읽기 허용은 그 안의 건강 항목에서 바꿉니다",
     );
     await fireEvent.press(settings);
     expect(openSettings).toHaveBeenCalledTimes(1);
@@ -511,7 +511,7 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     });
   });
 
-  it("51.13 fe 1: 일부 기간 알림은 띄운 때만 적는다. 설정에서 돌아와 새 줄이 없으면 적지 않고, 다음 지금 가져오기에서 그 줄 하나만 보인다", async () => {
+  it("51.14: 처음 연결에서 읽은 줄이 0이어도 일부 기간 줄은 보이고 적는다", async () => {
     health.allow = false;
     health.samples = {
       [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
@@ -526,22 +526,23 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     expect(stored()).toMatchObject({ limitedNoticeShown: true });
   });
 
-  it("51.13 fe 1: 설정에서 돌아와 새 줄이 없으면 일부 기간 알림을 적지 않는다", async () => {
+  it("51.16: 설정에서 돌아와 새 줄이 없어도 일부 기간이면 그 줄 하나만 보이고 적는다", async () => {
     health.allow = false;
     jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
     await openBodyProfile();
     await link();
     await screen.findByTestId("health-group-empty");
-    // 이 기기는 처음엔 일부 기간이 아니었다가, 설정에서 최근 기간만 허용으로 바꾸고 돌아옴 (새 줄 없음)
+    // 이 기기는 처음엔 일부 기간이 아니었다가, 설정에서 최근 기간만 허용으로 바꾸고 돌아옴 (그 기간에 기록 없음, 새 줄 없음)
     health.earliest = { [MASS]: at("2026-11-07T00:00:00") };
     await fireEvent.press(
       screen.getByRole("button", { name: "아이폰 설정 열기" }),
     );
     await reappear();
-    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
-    expect(stored()).toMatchObject({ limitedNoticeShown: false });
+    expect(await screen.findByText(LIMITED_TEXT)).toBeOnTheScreen();
+    expect(screen.queryByText("새 기록이 없습니다.")).toBeNull();
+    expect(stored()).toMatchObject({ limitedNoticeShown: true });
 
-    // 허용을 켜고 값이 들어와 가져옴이 된 뒤 지금 가져오기
+    // 허용을 켜고 값이 들어와 가져옴이 된 뒤 지금 가져오기: 이미 보인 줄이라 다시 나오지 않는다
     health.allowed = true;
     health.samples = {
       [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
@@ -551,10 +552,23 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     await fireEvent.press(
       screen.getByRole("button", { name: "지금 가져오기" }),
     );
-    // 새 줄 0이면 "새 기록이 없습니다." 대신 일부 기간 줄 하나만
-    expect(await screen.findByText(LIMITED_TEXT)).toBeOnTheScreen();
-    expect(screen.queryByText("새 기록이 없습니다.")).toBeNull();
-    expect(stored()).toMatchObject({ limitedNoticeShown: true });
+    expect(await screen.findByText("새 기록이 없습니다.")).toBeOnTheScreen();
+    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
+  });
+
+  it("51.16: 설정에서 돌아와 새 줄 0이고 날짜를 모르면(earliest 없음) 알림 줄이 없고 적지 않는다", async () => {
+    health.allow = false;
+    jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    await openBodyProfile();
+    await link();
+    await screen.findByTestId("health-group-empty");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "아이폰 설정 열기" }),
+    );
+    await reappear();
+    expect(screen.getByTestId("health-group-empty")).toBeOnTheScreen();
+    expect(screen.queryByTestId("health-notice")).toBeNull();
+    expect(stored()).toMatchObject({ limitedNoticeShown: false });
   });
 
   it("51.13 fe 2: 서버에 이미 있는 줄(unchanged)만 와도 처음이면 가져옴, 새 기록이 없습니다", async () => {
