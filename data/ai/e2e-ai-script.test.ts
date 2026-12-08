@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
 import {
@@ -12,6 +13,7 @@ import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import type { Weekday } from "../../domain/settings.ts";
 import {
+  AssistantModelError,
   createAssistantProposal,
   createAssistantTurn,
 } from "../assistant/proposal.ts";
@@ -24,6 +26,7 @@ import {
   e2eAiModels,
   isE2eAiAllowed,
 } from "./e2e-ai-script.ts";
+import { MAX_STRICT_TOOLS } from "./tool-limits.ts";
 
 // E2E 서버의 가짜 AI (앱 Maestro 흐름용). 실제 AI 호출 없음.
 
@@ -219,5 +222,40 @@ describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초�
     expect(await ask("말", env)).toMatchObject({ ok: true });
     writeFileSync(path, JSON.stringify({ proposals: [{ texts: "말" }] }));
     await expect(ask("말", env)).rejects.toThrow(/대본 형식이 틀렸습니다/);
+  });
+});
+
+describe("API 한도 (BUG-NA-1): 가짜 AI도 실제 API처럼 strict 도구 한도를 넘으면 실패한다", () => {
+  function strictTools(count: number): Anthropic.Tool[] {
+    return Array.from({ length: count }, (_, index) => ({
+      name: `tool_${index}`,
+      description: "",
+      input_schema: { type: "object" as const, properties: {} },
+      strict: true,
+    }));
+  }
+
+  function askWith(tools: Anthropic.Tool[]) {
+    const models = e2eAiModels(E2E_ENV);
+    if (models === null) throw new Error("켜져야 한다");
+    return models.askModel({
+      userId: TEST_OWNER,
+      system: "",
+      tools,
+      messages: [
+        { role: "user", content: "문장: 수요일 저녁 회식, 토요일 점심 외식" },
+      ],
+    });
+  }
+
+  it("strict 도구 20개면 대본대로 답한다", async () => {
+    const reply = await askWith(strictTools(MAX_STRICT_TOOLS));
+    expect(reply.stopReason).toBe("tool_use");
+  });
+
+  it("strict 도구 21개면 AssistantModelError (실제 API의 400 → ai_failed)", async () => {
+    await expect(
+      askWith(strictTools(MAX_STRICT_TOOLS + 1)),
+    ).rejects.toBeInstanceOf(AssistantModelError);
   });
 });

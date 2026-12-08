@@ -379,7 +379,8 @@ const BODY_NOTE =
 
 /**
  * 몸 정보 도구 (v3 B3-44, domain/assistant-body-action.ts). 앱이 요청 본문 features에 BODY_INFO_FEATURE를 실었을 때만 AI에게 준다.
- * 도구 목록의 **맨 뒤**(되묻기 도구 뒤)에 붙인다 — proposal.ts가 붙인다. 항목이 많고 null이 많아 strict를 끈다(받은 입력은 Zod로 다시 본다).
+ * 도구 목록의 **맨 뒤**(되묻기 도구 뒤)에 붙인다 — proposal.ts가 붙인다. 셋 다 strict를 끈다: 저장·기록은 항목이 많고 null이 많아서,
+ * 다시 계산은 입력이 없고 strict 도구 20개 한도에 걸려서(BUG-NA-1). 받은 입력은 Zod로 다시 본다.
  * AI는 사용자가 말한 값만 넘기고, 저장된 몸 정보와 합치기·기간을 주로 바꾸기·하루 기준 계산은 서버가 한다 (공통 사실 3).
  */
 export const BODY_TOOLS: readonly AssistantTool[] = [
@@ -453,6 +454,9 @@ export const BODY_TOOLS: readonly AssistantTool[] = [
   }),
   defineTool({
     name: "propose_recalculate_daily_standard",
+    // 입력이 없어 strict가 지킬 것이 없다. strict 도구는 요청 하나에 20개까지라 끈다 (BUG-NA-1, data/ai/tool-limits.ts).
+    // 숫자는 이 도구의 입력이 아니라 서버의 계산(applyBodyRecommendation)이 낸다 (공통 사실 3).
+    strict: false,
     description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight면 지금 몸무게가 오래됐다: ask_clarification으로 지금 몸무게를 묻는다. no_body_profile·no_current_weight·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
     input: z.object({}).strict(),
     toAction: () => ({ type: "recalculate_daily_standard" }),

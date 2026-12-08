@@ -24,6 +24,7 @@ import {
 } from "../assistant/proposal.ts";
 import { isTodayFixed } from "../fixed-today.ts";
 import type { AskRecipeDraftModel } from "./recipe-draft-model.ts";
+import { strictToolLimitError } from "./tool-limits.ts";
 
 export const E2E_AI_SCRIPT_ENV = "E2E_AI_SCRIPT";
 
@@ -163,7 +164,13 @@ export function e2eAiModels(env: Env = process.env): {
     );
   }
 
-  const askModel: AskAssistantModel = async ({ messages }) => {
+  const askModel: AskAssistantModel = async ({ messages, tools }) => {
+    // 실제 API의 strict 한도를 가짜 AI도 본다: 넘으면 실제처럼 ai_failed (BUG-NA-1)
+    const limitError = strictToolLimitError(tools);
+    if (limitError !== null) {
+      console.warn(`[E2E 가짜 AI] API 한도를 넘는 도구 목록: ${limitError}`);
+      throw new AssistantModelError("E2E 도구 한도");
+    }
     const text = userTextOf(messages);
     const entry = loadScript(path).proposals.find(
       (proposal) => proposal.text.trim() === text,

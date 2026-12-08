@@ -1,5 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import type Anthropic from "@anthropic-ai/sdk";
 import {
   afterAll,
   beforeAll,
@@ -11,8 +12,17 @@ import {
 } from "vitest";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
 import { TEST_OWNER } from "../../db/testing/test-owner.ts";
+import { BUNDLE_GA_CHAT_FEATURE } from "../../domain/assistant-action.ts";
+import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
+import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import type { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import type { AskRecipeDraftModel } from "../ai/recipe-draft-model.ts";
+import {
+  MAX_STRICT_TOOLS,
+  MAX_STRICT_UNION_PARAMS,
+  strictToolCounts,
+  strictToolLimitError,
+} from "../ai/tool-limits.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
@@ -20,6 +30,7 @@ import {
 import {
   type AskAssistantModel,
   createAssistantProposal,
+  createAssistantTurn,
   linksIn,
   MAX_ASSISTANT_CALLS,
   type ModelReply,
@@ -360,23 +371,65 @@ describe("링크가 든 글 (B2-33, 10.8)", () => {
   });
 });
 
-describe("API 제약: strict 도구의 null·union 항목은 요청 하나에 16개까지 (2026-11-30 실제 호출의 400)", () => {
-  it("대화 입력이 보내는 도구 전체에서 strict 도구의 union 항목 수가 16 이하다", async () => {
+describe("API 제약: strict 도구 한도 (data/ai/tool-limits.ts)", () => {
+  // 앱이 알릴 수 있는 기능의 모든 조합. 새 앱은 셋을 모두 보낸다 (BUG-NA-1).
+  // createAssistantProposal은 되묻기·몸 정보를 떼므로 대화 주소가 쓰는 createAssistantTurn으로 본다
+  const FEATURES = [
+    BUNDLE_GA_CHAT_FEATURE,
+    CONVERSATION_FEATURE,
+    BODY_INFO_FEATURE,
+  ] as const;
+  const combinations = Array.from({ length: 2 ** FEATURES.length }, (_, mask) =>
+    FEATURES.filter((_, bit) => (mask & (1 << bit)) !== 0),
+  );
+
+  it.each(
+    combinations.map((features) => [features.join(",") || "(없음)", features]),
+  )(
+    "기능 %s: strict 도구 20개 이하, null·union 항목 16개 이하 (2026-11-30·2026-12-08 실제 호출의 400)",
+    async (_label, features) => {
+      const model = assistant([]);
+      await createAssistantTurn(
+        {
+          text: "안녕",
+          viewedWeek: "2026-11-30",
+          selectedDay: null,
+          features,
+        },
+        {
+          userId: TEST_OWNER,
+          db: test.db,
+          today: "2026-12-02",
+          askModel: model.askModel,
+          askRecipeModel: recipeModel().askRecipeModel,
+        },
+      );
+      const request = model.requests[0] as { tools: Anthropic.Tool[] };
+      const counts = strictToolCounts(request.tools);
+      expect(counts.strictTools).toBeLessThanOrEqual(MAX_STRICT_TOOLS);
+      expect(counts.unionParams).toBeLessThanOrEqual(MAX_STRICT_UNION_PARAMS);
+      expect(strictToolLimitError(request.tools)).toBeNull();
+    },
+  );
+
+  it("모든 기능을 켠 목록(새 앱)의 strict 도구 수는 20개 (BUG-NA-1 전 21개)", async () => {
     const model = assistant([]);
-    await send("안녕", model, recipeModel());
-    const request = model.requests[0] as {
-      tools: {
-        strict?: boolean;
-        input_schema: { properties?: Record<string, unknown> };
-      }[];
-    };
-    const unions = request.tools
-      .filter((tool) => tool.strict === true)
-      .flatMap((tool) => Object.values(tool.input_schema.properties ?? {}))
-      .filter((property) => {
-        const value = property as { anyOf?: unknown; type?: unknown };
-        return Array.isArray(value.anyOf) || Array.isArray(value.type);
-      });
-    expect(unions.length).toBeLessThanOrEqual(16);
+    await createAssistantTurn(
+      {
+        text: "안녕",
+        viewedWeek: "2026-11-30",
+        selectedDay: null,
+        features: [...FEATURES],
+      },
+      {
+        userId: TEST_OWNER,
+        db: test.db,
+        today: "2026-12-02",
+        askModel: model.askModel,
+        askRecipeModel: recipeModel().askRecipeModel,
+      },
+    );
+    const request = model.requests[0] as { tools: Anthropic.Tool[] };
+    expect(strictToolCounts(request.tools).strictTools).toBe(20);
   });
 });
