@@ -47,6 +47,7 @@ export function TextInputRow({
   return (
     <View style={[styles.row, lineBreaks && styles.rowTop]}>
       <TextInput
+        lineBreakStrategyIOS="hangul-word"
         accessibilityLabel={accessibilityLabel}
         placeholder={placeholder}
         placeholderTextColor={colors.inkMuted}

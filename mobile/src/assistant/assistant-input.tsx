@@ -65,6 +65,7 @@ export function AssistantInput({
   return (
     <View style={[styles.box, { backgroundColor: colors.surfaceMuted }]}>
       <TextInput
+        lineBreakStrategyIOS="hangul-word"
         ref={inputRef}
         accessibilityLabel={accessibilityLabel}
         placeholder={placeholder}
