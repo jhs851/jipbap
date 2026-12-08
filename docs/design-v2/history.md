@@ -692,3 +692,13 @@ Duo 확인은 **실기기(심바의 iPhone Duo)로 한다.** Apple의 Duo 시뮬
 1. 여러 줄 입력 칸 둘(`mobile/src/ui/text-input-row.tsx`의 multiline, `mobile/src/assistant/assistant-input.tsx`)에 `lineBreakStrategyIOS="hangul-word"`. 다시 찍을 것: SE `묶음 가 레시피`의 `form-bottom`(만드는 법 안내 글자), `묶음 가 기준`의 `settings-staples`(넣은 값). 안내 글자(placeholder)에도 값이 먹는지는 **미확인**이다 — 캡처에서 안내 글자만 여전히 끊기면 그 사실을 보고하고, 안내 글자는 받아들일지 리더십에 올린다(designer 추천: 받아들임, 입력하면 사라지는 글이라서).
 
 - 이 절이 끝나면(위 1과 대기 둘) 1.5의 "적용" 문장을 "끝"으로 고친다.
+
+**2차 검토 (2026-12-08, D3-21, fe 63d7f33·03a2656)**
+
+| 자리 | 본 것 | 판단 |
+|---|---|---|
+| 여러 줄 입력 칸 (위 1) | SE `~/jipbap-captures/f3-34-fix/se/2026-12-08_102735/캡처 묶음 가 기준/`: `form-bottom` 만드는 법 안내 글자 `…2. 팬에` / `앞뒤로 4분씩 굽는다.`, `settings-staples` 넣은 값 `…볶음용으로 써` / `왔으므로 예외)` | **확정** (1번 끝). 안내 글자(placeholder)에도 값이 먹는다 — 리더십에 올릴 것 없음 |
+| 말로 시키기 결과 영역 | SE `se-final` `talk-lines`: `앞선 날은` / `그대로입니다.`. `7 → 6` / `개`는 숫자와 한글 경계라 예외. AX5 `ax5-5` `talk-lines`도 낱말 단위 | **확정** (design-v3 45.17 네 번째 캡처) |
+| F3-27 AX5 설정 장면 | AX5 `ax5-final` `settings-ai-enabled`: 꼬리말 낱말 단위, `식단·` / `평가·장보기`는 가운뎃점 예외. 동의 시트 `consent-top`: `Anthropic의 AI` / `로`는 영문과 붙은 조사 예외 | **확정** (design-v3 46.8) |
+
+- 위 1과 대기 둘이 끝나 1.5 문장을 "적용 끝"으로 고쳤다. 남은 것은 위젯(미확인) 하나다.
