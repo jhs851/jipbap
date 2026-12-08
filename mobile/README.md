@@ -27,6 +27,7 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 
 - `EXPO_PUBLIC_`이 붙은 값은 앱 안에 그대로 들어가 누구나 볼 수 있다. 비밀 값은 넣지 않는다.
 - 개발용 빌드의 서버 주소: `mobile/.env.example`을 `mobile/.env.local`로 복사하고 `EXPO_PUBLIC_API_BASE_URL=http://<맥의 이름>.local:3000`을 넣는다(맥의 이름은 시스템 설정 > 일반 > 공유 > 로컬 호스트 이름). 루트에서 `pnpm dev`를 띄운다. 아이폰과 맥이 같은 와이파이여야 한다.
+- v3 로그인 뒤로 개발 서버를 아이폰에 붙일 때도 루트 `.env.local`에 `BETTER_AUTH_SECRET`·`BETTER_AUTH_URL`(= 위 `EXPO_PUBLIC_API_BASE_URL`과 같은 주소)·`APPLE_CLIENT_ID`가 있어야 한다(루트 `.env.example`). 없으면 `/api/me`가 500이고 앱은 "화면을 불러오지 못했습니다"를 낸다.
 
 ## 지금 쓰는 빌드
 
