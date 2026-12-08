@@ -616,7 +616,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | 수량 칸 찾기·채우기 | **수량 칸을 읽고 값 하나를 바꾼다**(쿠팡 요소를 바꾸는 유일한 동작) | 칸의 구조나 이름, 화면 프레임워크, 화면이 그려지는 시점, 옵션을 고를 때 다시 그리기 | `not_found`·`mismatch`면 아무것도 바꾸지 않았다고 목록에 안내가 뜬다(Q-EXT3). 위험: 칸에 보이는 숫자와 쿠팡 내부 상태가 어긋나 1개로 담길 수 있다. 마지막 안전장치는 담기 전에 심바가 화면을 보는 것이다 |
 | 묶음 옵션 (F2-41 "모두 담기"에서만, decisions.md "묶음 옵션"·"규칙 보강" 행) | 이름이 "{k}{단위}"인 `div.option-table-list__option` 하나의 라디오 칸에 사람과 같은 차례의 누르기 이벤트를 보낸다. 누른 뒤 `--selected`를 다시 읽는다. 코드는 `extension/src/content/bundle-option.ts` 한 파일 | 옵션 표의 클래스 이름(`option-table-list__…`)이나 이름 글자 | 못 찾으면 옵션 없이 지금처럼(수량 n), 골라지지 않으면 담지 않고 멈춘다. 고치는 곳은 그 한 파일 |
 | "장바구니 담기" (F2-41 "모두 담기"에서만, 구현 뒤 바뀜) | 글자가 정확히 "장바구니 담기"인 `button`이 **하나**일 때만 `click()` 한 번. 누르기 직전에 수량 칸을 다시 읽어 맞을 때만. 누른 뒤 담긴 표시("장바구니에 담겼"·"담기 완료" 문구, "장바구니 가기" 단추)가 보이는지 읽는다(E.11). 코드는 `extension/src/content/add-to-cart.ts` 한 파일 | 단추 글자, 단추가 둘 이상 생김(떠 있는 막대 등), 담은 뒤 확인 문구·말풍선 | 단추를 못 찾거나 둘 이상이면 누르지 않고 "장바구니 담기 단추를 찾지 못해 담지 않았습니다", 문구가 시간 안에 안 보이면 "담겼는지 확인하지 못했습니다"로 멈춘다. 고치는 곳은 그 한 파일 |
-| "바로 구매"·결제·중량 탭·그 밖의 옵션·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·× | 누르지 않는다(Q4). 그런 코드가 없다(`src/no-page-clicks.test.ts`가 "누르는 코드는 add-to-cart.ts·bundle-option.ts의 하나씩뿐, 부르는 곳은 모두 담기 한 곳"을 지킨다). 결제 화면에는 목록을 붙이지 않는다 | - | - |
+| **"쿠팡앱으로 보기" 덮개의 X** (Safari "모두 담기"에서만, 383행 ⑦, **설계만 — 구현은 F3-39·F3-40**) | `#fullBanner`가 보일 때만, 그 안의 `button.close-banner-icon-button`이 **정확히 하나**이면 `click()` 한 번. 상품 화면 하나에 한 번까지. 조건은 E.14.8 (자). 코드는 `extension/src/content/close-app-banner.ts` 한 파일(새로 만듦) | 덮개의 id·클래스(`#fullBanner`, `close-banner-icon-button`). 단추에 글자·`aria-label`이 없어 클래스밖에 기댈 곳이 없다 | 못 찾으면 누르지 않고 그대로 채우기·담기를 이어 간다(덮개는 확장의 DOM 동작을 막지 않는다, E.14.8 (라)). 고치는 곳은 그 한 파일 |
+| "바로 구매"·결제·중량 탭·그 밖의 옵션·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·×(덮개 X 말고)·덮개의 "쿠팡앱으로 보기"(`a.go-app`)·"앱 열기"·"앱 설치하기" | 누르지 않는다(Q4). 그런 코드가 없다(`src/no-page-clicks.test.ts`가 "누르는 코드는 add-to-cart.ts·bundle-option.ts의 하나씩뿐, 부르는 곳은 모두 담기 한 곳"을 지킨다). 결제 화면에는 목록을 붙이지 않는다 | - | - |
 | **감지** (끼워 넣기로 커짐) | 확장은 쿠팡에 직접 요청을 보내지 않는다. 하지만 우리 요소가 쿠팡 DOM에 있으므로 **쿠팡 스크립트가 "이 사용자 페이지에 모르는 요소가 붙었다"는 것을 알 수 있다**(닫힌 그림자 DOM은 안을 못 보게 할 뿐, 요소가 있다는 사실은 숨기지 못한다). 수량 칸 값이 사람이 친 것이 아니라는 것도 알아챌 수 있다(키 입력 없이 값만 바뀜) | 쿠팡이 확장을 알아채고 막거나 제재하는지는 **미확인** | 약관 위험(v2-plan 6.2)은 감수하기로 했다(Q3). 끼워 넣기로 "회사가 허락하지 않은 정보(컴퓨터 프로그램 포함)를 사이버몰에 … 게시"(서비스 이용 정책 발췌, v2-plan 6.1)와 글자로 더 가까워졌다. Q-EXT2 결정에 적힌 그대로다 |
 | 쿠팡 로그인 | 관여하지 않는다 | - | - |
 | 쿠팡 보안 정책(CSP) | 콘텐츠 스크립트가 그림자 DOM에 넣은 `<style>`과 `adoptedStyleSheets`는 `style-src 'self'`(인라인 스타일 금지)인 가짜 페이지에서도 먹었다. 같은 페이지의 인라인 `style` 속성은 막혔다(E.8 확인 실험, Chromium 159). **(F2-28에서 더함, 2026-11-30)** WXT가 넣는 `<style>`(`css` 옵션)도 `default-src 'self'` 가짜 페이지에서 적용됐다. 함정은 CSP가 아니라 WXT의 초기화 `:host { all: initial !important }`였다: `:host`에 다시 준 글꼴이 !important에 져서, 글꼴·글자색은 그림자 DOM 안 맨 바깥 요소에 준다 (`extension/src/content/panel.css`). 쿠팡의 실제 CSP는 **미확인** | 쿠팡이 CSP를 바꾼다 | 실험 기준으로는 엄한 CSP에서도 우리 스타일이 들어간다. 진짜 쿠팡에서 F2-28 첫 확인 때 다시 본다 |
@@ -629,7 +630,7 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | 쿠팡 검색 열기 (상품을 저장하지 않은 품목, F2-29) | 서버가 준 검색 주소로 탭을 옮긴다 |
 | 저장한 상품 화면 열기 (F2-39) | 서버가 준 상품 주소로 탭을 옮긴다 |
 | 수량 칸 채우기 (F2-39) | 품목을 누른 뒤 열린 상품 화면에서만, 한 번, 수량 칸 **하나**에 서버가 준 수를 넣는다. 상시 재고 품목은 하지 않는다 |
-| "모두 담기" (F2-41, 구현 뒤 추가) | 심바가 확인을 누른 품목만, 지금 탭 하나에서 차례로: 상품 화면 열기 → (있으면) 수량에 맞는 "n개" 묶음 옵션 누르기 → 수량 칸 채우기 → 다시 읽기 → "장바구니 담기" 한 번 누르기 → 담긴 표시 읽기. 상시 재고·저장하지 않은 품목·집에 있음·오늘 이미 담은 품목은 하지 않는다 (E.11) |
+| "모두 담기" (F2-41, 구현 뒤 추가) | 심바가 확인을 누른 품목만, 지금 탭 하나에서 차례로: 상품 화면 열기 → (Safari, 덮개가 보이면) "쿠팡앱으로 보기" 덮개 X 한 번 누르기(383행 ⑦, E.14.8 (자)) → (있으면) 수량에 맞는 "n개" 묶음 옵션 누르기 → 수량 칸 채우기 → 다시 읽기 → "장바구니 담기" 한 번 누르기 → 담긴 표시 읽기. 상시 재고·저장하지 않은 품목·집에 있음·오늘 이미 담은 품목은 하지 않는다 (E.11) |
 | 지금 보는 상품 저장 (F2-38, Q-EXT4) | 탭 주소만 읽는다. 1개에 든 양은 심바가 넣는다 |
 
 | 하지 않는 일 | 지키는 방법 |
@@ -777,6 +778,7 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
   - 고르면 쿠팡이 같은 상품의 다른 옵션 주소로 화면을 새로 읽는 경우: 누르기 직전 서비스 워커에 알리고(`beginBundleSelect`, 단계 `bundling`), 같은 탭에 같은 상품 번호(`/vp/products/{번호}`)의 화면이 20초 안에 뜨면 "탭을 떠남"이 아니라 그 화면에서 고른 표시 읽기부터 이어서 한다.
   - 보이는 모양: 확인 상자는 필요한 수량만 품목 단위로 `{두부} · {4}모`, 진행 상자·결과 목록은 실제 담은 모양 `{두부} · 2모 묶음 2개` / 묶음 없이 `{두부} · 4모`.
   - 중량 탭(1kg/200g)은 이름이 "{k}{단위}"로 끝나지 않아 건드리지 않는다(저장한 상품 주소의 중량 그대로). 가격은 읽지 않는다.
+- **"쿠팡앱으로 보기" 덮개 닫기 (decisions.md 383행 ⑦, Safari, 설계만 — 구현 F3-39·F3-40)**: ② 맨 앞(수량 칸이 그려지기를 기다린 직후, 크기 탭·묶음 옵션보다 먼저)과 ③ 다시 읽기 직전, 두 때에 덮개를 본다. 덮개가 보이고 X가 하나면 `pressAppBannerClose`가 `click()` 한 번. **그 상품 화면에서 한 번까지**(두 번째 때에 다시 떠 있어도 누르지 않는다). 닫히지 않거나 X를 못 찾아도 실패로 보지 않고 이어 간다. 덮개 안의 다른 것(`a.go-app` 등)은 누르지 않는다. 자세한 조건과 이유는 E.14.8 (자)
 - 옵션을 골라야 담기는 상품(위 묶음 말고 색·맛 등): 그 HTML을 받지 못해(**미확인**) 미리 알아채지 않는다. 옵션은 고르지 않고 "장바구니 담기"만 누른다. 쿠팡이 담지 않으면 ⑤의 문구가 나오지 않아 "확인하지 못함"으로 멈춘다(그 품목은 "확인 필요"로 남아 그날 다시 담지 않는다).
 - 쿠팡이 같은 화면에 "장바구니 담기" 단추를 둘 이상 두면(떠 있는 막대 등) 누르지 않고 멈춘다. 심바 PC에서 그렇게 나오면 고르는 규칙을 다시 정한다.
 
@@ -934,11 +936,11 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 | 아이폰 Safari가 여는 쿠팡 주소 | **`www.coupang.com`** (심바 실기기 2026-12-09 (4), `m.coupang.com` 아님). 그래서 PC 확장의 `matches`(`www.coupang.com`·`cart.coupang.com`)를 그대로 쓸 수 있고 모바일 주소를 더하지 않는다. 다만 **같은 주소가 좁은 화면에서 다른 부품을 보인다**: 2026-12-01에 받은 PC 수량 칸 HTML(`extension/e2e/fixtures/coupang-product-page.html`)의 바깥 칸에 `max-[600px]:twc-hidden`이 붙어 있다 → 폭 600px 아래(아이폰)에서는 **PC 수량 칸이 숨는다**. 화면 찾기 선택자는 폭에 따라 갈라야 할 수 있다 | 손작업 ①(SB3-03 3번 ①)의 (다) "창" HTML |
 | 목록 끼워 넣기 | **될 것** — 콘텐츠 스크립트·그림자 DOM은 Safari에서 된다(E.6). 좁은 화면 배치는 D3-23 | 미확인(실기기) |
 | 수량 칸 채우기 | **화면에 바로 있다(시트 아님)** — 2026-12-09 심바 아이폰 HTML(E.14.8). 같은 문서에 칸이 **두 벌**(PC용은 600px 아래에서 숨음, 모바일용은 601px 위에서 숨음). 지금 `findQuantityInput`은 문서 순서로 **숨은 PC 칸**을 고른다 → Safari 갈래는 **보이는 칸**을 고르게 바꾼다. 숨은 칸에 넣어도 쿠팡이 받는지는 **미확인** | E.14.8 (가) |
-| "장바구니 담기" 단추 | **하나다.** 글자 "장바구니 담기" `button`이 문서에 하나, 좁은 화면에서는 아래 고정 막대(`position: fixed`) 안. 지금 `findCartButton` 그대로 쓴다. **담는 순간 Safari "'쿠팡'에서 열겠습니까?" 창이 뜬다**(심바 실기기 (다), 담기는 됨) → E.14.8 (다) | E.14.8 (가)(다) |
+| "장바구니 담기" 단추 | **하나다.** 글자 "장바구니 담기" `button`이 문서에 하나, 좁은 화면에서는 아래 고정 막대(`position: fixed`) 안. 지금 `findCartButton` 그대로 쓴다. **담는 순간 Safari "'쿠팡'에서 열겠습니까?" 창이 뜬다**(심바 실기기 (다), 담기는 됨). 창에서 **"취소"를 누르면 Safari 화면이 그대로 남는다**(심바 실기기 2026-12-09 밤) → E.14.8 (다) | E.14.8 (가)(다) |
 | 묶음 옵션 (231행) | **PC와 같다.** `option-table-list__option(--selected)` > `__option-radio`·`__option-name`("1개"…"6개"). `bundle-option.ts` 그대로 | E.14.8 (가) |
 | 크기 탭 (C-22) | **구조 받음.** `div.tab-selector__tab(--selected)` > `div.tab-selector__tab-title`("1kg"·"200g"). 누르면 **같은 주소에서** 옵션 목록·상품 번호 글이 다시 그려진다 | E.14.8 (나) |
 | 담긴 표시 | 문구 묶음(i18n)은 PC와 같다("상품이 장바구니에 담겼습니다." 등). 실제 모바일 말풍선은 **못 받음**(1~2초 뒤 닫힘) | 미확인(실기기) |
-| 앱으로 보내기 | 상품 화면에 "앱 열기" 띠(`.app-atf-redirect-nudge`)와 전체 화면 덮개(`#fullBanner`)가 있다. 기능상 수량·담기를 막지 않는다(판단) | E.14.8 (라) |
+| 앱으로 보내기 | 상품 화면에 "앱 열기" 띠(`.app-atf-redirect-nudge`)와 전체 화면 덮개(`#fullBanner`)가 있다. **상품 화면(계란)에서도 덮개가 떴다**(심바 실기기 2026-12-09 밤, 심바가 X를 누름). 기능상 수량·담기를 막지 않는다(판단). 확장은 덮개가 보이면 X를 한 번 누른다(383행 ⑦) | E.14.8 (라)(자) |
 | 확장 API | 지금 확장이 쓰는 것 중 `storage.session`(Safari 16.4+), `storage.local.onChanged`, `tabs.update/onRemoved`, `action.*`, `runtime.sendMessage`는 Safari에 있다. **`storage.local.setAccessLevel`은 Safari 27.2부터, 메모 "session만"** → A안이면 토큰을 `storage.local`에 두지 않으니 문제 없음 | MDN browser-compat-data (2026-12-09) |
 
 - **"새 탭이 열림"이 확장의 탭 다루기에 주는 영향** (심바 실기기 2026-12-09 (2)를 바탕으로 한 fe 판단, 실기기 확인 전):
@@ -978,7 +980,7 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 **fe 추천: 지금 deprecate를 정하지 않는다** (2026-12-09 HTML을 본 뒤에도 같음). 모바일 HTML로 화면 구조 걱정(시트·단추 둘·옵션 클래스)은 풀렸다. 남은 것은 Safari에만 있는 것 — 담을 때 뜨는 "'쿠팡'에서 열겠습니까?" 창이 "모두 담기"를 끊는지, 숨은/보이는 수량 칸 — 이고 확장 뼈대 실기기(SB3-03 3번)로만 알 수 있다. 로컬 시뮬레이터 빌드가 CocoaPods 설치에서 다시 멈춰(E.14.7) 그 확인도 아직이다. PC는 실제로 되는 유일한 길이다. 그동안 PC C-21·C-22는 379행대로 멈춘 채 둔다. 결정은 심바.
 
-#### E.14.7 뼈대 진행 기록 (F3-38 2번, fe-라2 2026-12-09) — **로컬 시뮬레이터 빌드 전에 멈춤**
+#### E.14.7 뼈대 진행 기록 (F3-38 2번, fe-라2 2026-12-09) — **로컬 `pod install`에서 다시 멈춤 (CocoaPods 스펙 CDN 내려받기 실패)**
 
 - 브랜치 `v3/f3-38-safari`(worktree `../jipbap-f3-38`, 커밋 3d3d2d7, main에 합치지 않음): `mobile/targets/safari/`(`expo-target.config.js` type `safari`·번들 `com.jhs851.jipbap.safari`·앱 그룹 `group.com.jhs851.jipbap`, `SafariWebExtensionHandler.swift` 키체인 다리, `Info.plist`는 플러그인이 만듦, `assets/` 뼈대 웹 부분), `app.json` 플러그인 한 줄, `@bacons/apple-targets` 5.0.0(정확한 판).
 - **된 것**: `expo prebuild --platform ios --clean` 통과. Xcode 프로젝트에 앱·`ExpoWidgetsTarget`·`JipbapSafari` 세 타깃이 생기고, 두 확장 모두 "Embed Foundation Extensions"에 들고, 둘 다 앱 그룹 entitlement를 가진다. `expo config`의 `extra.eas.build.experimental.ios.appExtensions`에 위젯과 Safari 두 항목이 들어간다(EAS가 서명할 대상). 경고 하나: "Expo config is missing required ios.appleTeamId property"(시뮬레이터에는 상관없음, EAS 서명에 영향은 미확인).
@@ -993,6 +995,30 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 - **확인할 순서(재개하면)**: 가짜 토큰은 worktree에만 있는 임시 코드(`mobile/src/app/_layout.tsx`, 커밋 안 함)가 `expo-secure-store`로 앱 그룹 키체인에 `fake-f338-skeleton-token`을 넣는다(B3-49 전). ① 시뮬레이터에 앱 설치(앱은 아직 열지 않음) → 설정에서 확장 켬 → 가짜 페이지에서 "확장이 떴습니다 … 앱 로그인 없음" ② 앱을 한 번 열어 토큰을 둠 → 페이지 새로 고침 → "앱 로그인을 넘겨받음". 뼈대 웹 부분의 `matches`에 든 `http://127.0.0.1/*`는 확인용이라 F3-39에서 WXT 빌드로 바꿀 때 개발 모드에만 둔다.
 
 - **CocoaPods 올리기 (2026-12-09, 심바 허락 뒤) — 다시 멈춤**: Homebrew `cocoapods` 1.17.0에 **이 Mac(Intel x86_64, macOS 15.8.3)용 바이너리(bottle)가 없다**. `ruby` 4.0.10도 마찬가지다(`brew info --json=v2`의 bottle 파일 목록이 둘 다 비어 있음). 그래서 `brew install cocoapods`가 rust(빌드 의존성)·ruby·cocoapods를 **소스에서 빌드**하기 시작했다(cmake 4.5.1 빌드 중에 멈춤). 지시대로 계속 빌드하지 않고 멈췄다. `pod`는 여전히 1.12.1이고 `pod install`·시뮬레이터 빌드·확장 확인은 **하지 않았다**. 멈추기 전에 바뀐 것은 보고에 적었다(`/usr/local/Cellar`에 새 판 몇 개, 빈 `cmake/4.5.1` 폴더).
+- **brew 잔여물 치움 (2026-12-09 밤, 383행 ②)**: 지우기 전에 확인 — `/usr/local/Cellar/cmake/4.5.1`은 안에 아무것도 없었고, `/usr/local/opt/cmake`·`/usr/local/bin/cmake`·`/usr/local/var/homebrew/linked/cmake`와 `/usr/local` 아래 `Cellar/cmake`를 가리키는 링크가 없었고, brew·cmake 프로세스가 없었다. 지운 것: 빈 `4.5.1` 폴더, 그것을 지우자 비게 된 부모 `/usr/local/Cellar/cmake`(같은 시각 02:28에 brew가 만든 것), `/private/tmp/s-UJpwTZqA`(cmake 빌드 임시 폴더, 145MB). 그 밖에 brew가 깔거나 올린 것은 그대로 뒀다.
+- **CocoaPods 설치 (2026-12-09 밤, 383행 ②) — 다음 사람이 그대로 따라 할 수 있게**:
+  - 쓰는 Ruby: brew Ruby **4.0.4** (`/usr/local/opt/ruby/bin/ruby`, RubyGems 4.0.11). 시스템 Ruby(`/usr/bin/ruby` 2.6.10)와 기존 `pod`(`/usr/local/bin/pod` 1.12.1)는 그대로다. PATH·셸 설정 파일은 바꾸지 않았다.
+  - 설치 명령: `/usr/local/opt/ruby/bin/gem install cocoapods -v 1.17.0 --user-install --no-document`
+  - 설치 위치: **`~/.local/share/gem/ruby/4.0.0/`**(brew Ruby의 사용자 gem 폴더. 이번에 처음 생김). 새로 깔린 gem: `cocoapods` 1.17.0, `cocoapods-core` 1.17.0, `xcodeproj` 1.28.1, `nanaimo` 0.4.0, `ruby-macho` 4.1.0. 나머지 의존 gem은 brew Ruby의 공용 폴더(`/usr/local/lib/ruby/gems/4.0.0`)에 이미 있던 것을 읽기만 한다.
+  - 부르는 명령(전체 경로, UTF-8 환경을 그 명령에만 줌): `cd mobile/ios && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ~/.local/share/gem/ruby/4.0.0/bin/pod install`. 판 확인: `~/.local/share/gem/ruby/4.0.0/bin/pod --version` → `1.17.0`. `LANG`을 안 주면 "CocoaPods requires your terminal to be using UTF-8 encoding" 경고가 뜬다.
+  - 지우려면: `/usr/local/opt/ruby/bin/gem uninstall --user-install cocoapods cocoapods-core xcodeproj nanaimo ruby-macho` 또는 `~/.local/share/gem` 폴더를 지운다.
+  - 덧붙여 본 것: brew Ruby의 공용 폴더에는 2026-05-19에 깔린 `cocoapods` 1.15.2가 이미 있었다(`visionos`를 아는 판). 건드리지 않았다.
+- **`pod install` 결과 — 다시 멈춤 (2026-12-09 밤)**: `visionos` 문제는 지나갔고 React Native·Hermes 받기까지 됐다. 그다음 스펙 해석에서 멈췄다.
+  1. 첫 번째(`pod install`): 로컬 스펙 목록이 오래돼 `GoogleSignIn (= 10.1.0)`을 못 찾음.
+     ```
+     [!] CocoaPods could not find compatible versions for pod "GoogleSignIn":
+       In Podfile:
+         RNGoogleSignin (from `../../node_modules/.pnpm/@react-native-google-signin+google-signin@17.0.0_…/node_modules/@react-native-google-signin/google-signin`) was resolved to 17.0.0, which depends on
+           GoogleSignIn (= 10.1.0)
+     None of your spec sources contain a spec satisfying the dependency: `GoogleSignIn (= 10.1.0)`.
+     ```
+  2. 안내대로 `pod install --repo-update`(스펙 저장소는 `trunk` CDN `https://cdn.cocoapods.org/` 하나): 두 번 돌려 두 번 같은 실패.
+     ```
+     [!] CDN: trunk Repo update failed - 10 error(s):
+     CDN: trunk URL couldn't be downloaded: https://cdn.jsdelivr.net/cocoa/Specs/d/4/0/GoogleSignIn/10.1.0/GoogleSignIn.podspec.json Response: Error in the HTTP2 framing layer
+     (같은 오류가 GoogleSignIn 10.0.0·7.1.0·7.1.0-fac-*·8.0.0·9.0.0·9.1.0·9.2.0에도)
+     ```
+  3. 같은 주소를 `curl`로 하나씩 받으면 HTTP/2·HTTP/1.1 모두 200이었다. 그래서 주소나 스펙이 없는 것이 아니라 **CocoaPods(typhoeus/libcurl)가 여러 파일을 HTTP/2로 한꺼번에 받을 때 jsDelivr와 생기는 전송 오류**로 본다(**미확인**). 지시대로 다른 길로 가지 않고 멈췄다. 그래서 `xcodebuild`, 시뮬레이터 Safari 확장, 키체인 다리 확인은 **하지 않았다**. `mobile/ios/Pods`에는 이번에 받은 React Native·Hermes 묶음이 남아 있다(git 밖, 다음 `pod install`이 다시 씀).
 
 #### E.14.8 모바일 쿠팡 HTML (F3-38, 심바 실기기·Mac Chrome 2026-12-09, fe-라2 분석)
 
@@ -1032,7 +1058,7 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 - 무엇이 띄웠는지: 그 코드는 바깥 JS 파일에 있어 HTML로는 못 찾았다. 담기와 함께 떴고, 화면 상태 JSON에 `addToCartUrl: "coupang://addCart?…"`가 있고, "앱 열기 실패" 알림(`.redirect-app-fail-toast`)이 준비되어 있는 것으로 보아 **쿠팡 JS가 담은 뒤 앱 주소로 보내려 한 것**으로 추정한다(**미확인**).
 - "모두 담기"에 주는 영향 (판단, 실기기 확인 전):
   1. 담기 자체는 막지 않는다 — 심바 실기기에서 창이 뜨는 동시에 이미 담겼다.
-  2. 사용자가 **"열기"를 누르면 쿠팡 앱으로 넘어가** Safari가 뒤로 가고, "모두 담기"는 그 자리에서 멈춘다(뒤 탭이 멈추는지는 E.14.3의 미확인과 같음).
+  2. 사용자가 **"열기"를 누르면 쿠팡 앱으로 넘어가** Safari가 뒤로 가고, "모두 담기"는 그 자리에서 멈춘다(뒤 탭이 멈추는지는 E.14.3의 미확인과 같음). **"취소"를 누르면 Safari 화면이 그대로 남는다**(심바 실기기 2026-12-09 밤, 확장 없이 손으로 담았을 때). 그래서 아래 "취소를 눌러 주세요" 안내가 실제로 통하는 길이다. 창이 떠 있는 동안 확장이 다음 품목으로 옮겨 가는지는 3번 그대로 **미확인**.
   3. 창이 떠 있는 동안 확장의 다음 이동(`tabs.update`)이 되는지, 창이 그대로 남아 품목마다 쌓이는지는 **미확인**.
   4. 말풍선이 1~2초 만에 닫힌 것이 이 창 때문인지 **미확인**. ⑤ 확인은 한 번 보이면 되므로 짧아도 된다.
 - 피할 길:
@@ -1042,19 +1068,19 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 **(라) 전체 화면 "쿠팡앱으로 보기" 덮개** (web-open.html, 2026-12-09 심바 Mac Chrome)
 - 구조: `#wa-banners > div#fullBanner[data-id="687"][data-page-name="GW"][data-link-url="fullBanner"][data-is-login="true"]`(`style="z-index:9999"`, class `show`) > `div.heavy_dark_bg_layer.innerContent.show`(어두운 막) > `div.pannel` > `a.go-app-banner.go-app[data-app-store-url]`(안에 `img` 하나) + `button.close-banner-icon-button[type=button]`(X 닫기). **"앱스토어 후기 … 쿠팡앱으로 보기 >" 글은 그림 안 글자**라 DOM에 글이 없다. X 단추도 글자·`aria-label`이 없어, 찾는다면 클래스(`close-banner-icon-button`)밖에 없다.
-- 상품 화면에서도 뜨나: **뜰 수 있다.** egg-open(아이폰 Safari 상품 화면)에 같은 `#fullBanner`가 `data-page-name="SDP"`(상품 화면)로 들어 있었고, 받을 때는 `style="z-index: 9999; display: none;"`, class 빈 값으로 숨어 있었다. 띄어 쓴 `style`은 화면에서 JS가 바꾼 표시다 → 떴다가 닫혔거나(심바가 X를 눌렀는지 모름) 쿠팡이 숨겼다. g-open·g-tab에는 `#fullBanner`가 아예 없다. 언제 뜨는지(세션마다 한 번, 닫으면 한동안 안 뜸 등)는 **미확인**.
+- 상품 화면에서도 뜨나: **뜬다 (심바 실기기 2026-12-09 밤).** 계란 상품 화면(egg-open을 받은 그 화면)에서 덮개가 떴고 심바가 X를 눌렀다 — 아래 `display: none`은 그 X로 닫힌 뒤의 모습이다. HTML로 본 근거: egg-open(아이폰 Safari 상품 화면)에 같은 `#fullBanner`가 `data-page-name="SDP"`(상품 화면)로 들어 있었고, 받을 때는 `style="z-index: 9999; display: none;"`, class 빈 값으로 숨어 있었다. 띄어 쓴 `style`은 화면에서 JS가 바꾼 표시다 → 뜬 뒤 X로 닫혔다(위 심바 확인). g-open·g-tab에는 `#fullBanner`가 아예 없다. 언제 뜨는지(세션마다 한 번, 닫으면 한동안 안 뜸 등)는 **미확인**.
 - 수량 채우기·담기를 가리나: **화면은 가리지만 확장의 동작은 막지 않는다(판단).** 확장은 좌표를 누르지 않고 DOM에서 칸에 값을 넣고 단추의 `click()`(묶음 라디오는 이벤트 차례)을 직접 부른다. 덮개가 위에 있어도 이 길은 막히지 않는다. 담긴 표시 확인(`checkVisibility`)도 위에 덮인 것을 따지지 않는다. 우리 목록(`--jipbap-z-index: 2147483000`)은 덮개(9999) 위에 그려진다 — 심바 스크린샷에서 "장보기 0"이 보인 것과 맞다. 가짜 페이지로 확인할 수 있다(아래).
-- 확장이 피할 길: **X를 누를 필요가 없다**고 본다. 사람 눈에는 진행 중 쿠팡 화면이 가려지지만 진행은 우리 목록에서 보인다. 실기기에서 덮개 때문에 담기가 안 되는 일이 나오면 그때 371행에 X 닫기를 더할지 묻는다(보고의 "아침에 심바에게 물을 것").
+- 확장이 피할 길: fe는 "X를 누를 필요가 없다"고 추천했으나, **심바가 X 닫기를 확장이 누르는 것에 더했다(decisions.md 383행 ⑦, 371행 확장)**. 조건은 (자).
 - (다)의 창과 같은 유도인가: **목적은 같고(앱으로 보내기) 층이 다르다.** 덮개는 쿠팡 DOM 안의 그림이라 확장이 볼 수 있고 X가 있다. 담을 때의 창은 Safari 시스템 창이라 DOM 밖이다. 덮개의 `a.go-app`을 누르면 같은 앱 주소 이동이 일어날 것으로 추정한다(**미확인**). 확장은 둘 다 누르지 않는다.
 
 **(마) 의심: PC 수량 한도 판단이 뒤바뀐 글자를 믿는다 (PC 지금 동작, 고치지 않음)**
 - 받은 세 파일 모두 값 1에서 **글자 "수량더하기" 단추가 `disabled`이고 그 안 아이콘은 `icon-minus icon-minus--disabled`**, 글자 "수량빼기" 단추는 누를 수 있고 아이콘은 `icon-plus`다. 선택 가능한 수량은 30·50개라 한도에 걸린 상태가 아니다. 즉 **값 1에서 막힌 것은 빼기 단추이고, 쿠팡의 숨은 글자가 아이콘과 반대로 붙어 있다.** PC 가짜 페이지가 따른 2026-12-01 HTML에도 같은 뒤바뀜(`수량빼기` + `icon-plus`, `수량더하기` + `icon-minus`)이 있다.
 - 그런데 `extension/src/content/fill-quantity.ts`의 `isQuantityCapped`는 "수량더하기가 disabled이고 지금 값 < 넣을 수"면 한도로 본다(2026-12-01 리더십 결정, "4개 묶음을 고르자 값 1에서 수량더하기 disabled"). 위 관찰대로면 **처음 값이 1인 상품에 2개 이상을 넣으려 할 때마다 한도로 판단**해 `cart-step.ts`가 채우기 전에 `quantity_mismatch`로 멈춘다. 재현: 받은 g-open·egg-open HTML에서 `isQuantityCapped(document, 2)` → 단추 `disabled` + 값 1 < 2 → true(코드 읽기로 판단, 실행은 안 함).
-- 12-01의 "4개 묶음을 고르면 값 1에서 막힘"도 같은 착시였을 수 있다. 실제 PC에서 "모두 담기"로 2개 이상 품목이 멈췄는지 기록은 찾지 못했다. **확인과 고침은 PC 확장 담당 fe의 몫으로 리더십에 넘긴다**(이 티켓에서 고치지 않음). 고친다면 글자 대신 아이콘 클래스나 단추 순서로 더하기를 가려야 하고, 둘 다 쿠팡이 바꿀 수 있는 것이라 한도 판단 자체를 빼는 것도 후보다.
+- 12-01의 "4개 묶음을 고르면 값 1에서 막힘"도 같은 착시였을 수 있다. **심바 확인 (2026-12-09 밤): PC "모두 담기"에서 묶음 상품이 "수량을 맞추지 못함"으로 멈춘 적은 없다** — 그런 품목(묶음을 고른 뒤 n/k ≥ 2)을 쓴 적이 없어서일 수 있다. **고침은 383행 ③(넣기 전 한도 검사를 뺀다, 재현 e2e를 같은 커밋에)대로 PC 확장 담당이 한다**(이 티켓에서 고치지 않음). 고친다면 글자 대신 아이콘 클래스나 단추 순서로 더하기를 가려야 하고, 둘 다 쿠팡이 바꿀 수 있는 것이라 한도 판단 자체를 빼는 것도 후보다.
 
 **(바) Mac Chrome 반응형 모드로 모바일 쿠팡을 재현할 수 있나**
 - **화면 구조(DOM)는 된다.** 같은 문서에 폭 CSS로 부품을 가르므로, 폭을 600px 아래로 두면 수량 칸 ②·아래 고정 담기 막대·옵션 표·탭·덮개가 아이폰과 같은 구조로 나온다. web-open.html에 덮개가 뜬 것도 그 예다.
-- 다만 상품 화면의 서버 분기(`isMobile`·`osType`, "앱 열기" 띠)는 **사용자 에이전트**로 정해진다. 폭만 좁히는 "Responsive"는 PC 사용자 에이전트를 보내므로, **기기 목록에서 iPhone을 골라** 사용자 에이전트까지 바꿔야 아이폰과 같은 HTML이 온다. web-open.html은 첫 화면이라 그 표시가 없어 이번 파일로는 어느 모드였는지 판정하지 못했다. 받을 때 콘솔에서 `navigator.userAgent`에 "iPhone"이 있는지 보면 된다.
+- 다만 상품 화면의 서버 분기(`isMobile`·`osType`, "앱 열기" 띠)는 **사용자 에이전트**로 정해진다. 폭만 좁히는 "Responsive"는 PC 사용자 에이전트를 보내므로, **기기 목록에서 iPhone을 골라** 사용자 에이전트까지 바꿔야 아이폰과 같은 HTML이 온다. web-open.html은 첫 화면이라 그 표시가 없어 이번 파일로는 어느 모드였는지 판정하지 못했다. 심바 기억(2026-12-09 밤): Chrome 기기 모드를 모바일 환경으로 두고 **크기는 직접 바꾼 것 같다**, 기기 목록에서 iPhone을 골랐는지는 기억하지 못함 → 받을 때 사용자 에이전트가 iPhone이었는지는 **미확인**. 받을 때 콘솔에서 `navigator.userAgent`에 "iPhone"이 있는지 보면 된다.
 - **안 되는 것**: Safari의 "'쿠팡'에서 열겠습니까?" 창과 쿠팡 앱으로 넘어가기(Chrome은 앱 주소를 다르게 다룬다), Safari 확장 자체(배경 형식·탭·키체인 다리), 아이폰 WebKit의 차이, 뒤 탭 멈춤. 이것들은 실기기만.
 - 결론: **앞으로 쿠팡 화면 구조·선택자·가짜 페이지 비교는 Mac Chrome 기기 모드(iPhone)로 받는 길을 추천한다**(케이블·아이폰 신뢰·웹 속성이 필요 없다). 실기기 손작업은 Safari만의 동작(위 "안 되는 것") 확인에만 남긴다. 덤으로 `matches`가 같아 **PC 확장을 그 화면에서 그대로 돌려** 보이는 칸 고르기 등을 볼 수 있다. 다만 실제 쿠팡에서 "모두 담기"를 누르면 실제로 담긴다(심바 허락 사항).
 
@@ -1066,9 +1092,31 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 2. 단추 글자와 아이콘의 뒤바뀜을 받은 그대로 둔다(`수량빼기` + `icon-plus`, `수량더하기` + `icon-minus`, 값 1에서 `수량더하기` disabled).
 3. 담기 막대: `.prod-buy-footer`를 좁은 폭에서 아래 고정(`position: fixed; bottom: 0`), "장바구니 담기"는 하나.
 4. 크기 탭: `.tab-selector…` 구조. 누르면 **주소를 바꾸지 않고** 옵션 목록과 "쿠팡상품번호" 글을 다시 그린다(200g: 1·2·3·4·6개, 1kg: 1·3개처럼 탭마다 다른 목록).
-5. 덮개: `#fullBanner`(z-index 9999, 어두운 막, `a.go-app`, `button.close-banner-icon-button`)를 상품 번호에 따라 켠다. 확장이 덮개를 누르지 않고도 채우기·담기를 마치는지 본다.
+5. 덮개: `#fullBanner`(z-index 9999, 어두운 막, `a.go-app`, `button.close-banner-icon-button`, 글자·`aria` 없음)를 상품 번호에 따라 켠다. X는 누르면 `display: none`으로 닫히게 한다. 갈래: ① 덮개 없는 상품 → X를 누르지 않음, ② 뜬 상태로 시작 → X 한 번 누르고 채우기·담기를 마침, ③ 채우는 동안 늦게 뜸 → ③ 다시 읽기 직전에 한 번 누름, ④ 닫아도 다시 뜸 → 두 번째는 누르지 않고 그대로 담기를 마침, ⑤ X를 눌러도 닫히지 않는 덮개 → 실패 없이 담기를 마침, ⑥ `a.go-app`이 눌리면 가짜 페이지가 표시를 남겨 "눌리지 않았음"을 확인. (383행 ⑦, (자))
 6. "'쿠팡'에서 열겠습니까?" 창은 Safari 시스템 창이라 가짜로 만들 수 없다. 가짜 페이지는 담은 뒤 앱 주소로 가려는 동작을 흉내 내지 않는다(실기기 SB3-03 3번).
 
+
+**(자) "쿠팡앱으로 보기" 덮개 X 닫기 설계 (decisions.md 383행 ⑦, fe-라2 2026-12-09, 구현은 F3-39·F3-40)**
+
+- 무엇을 누르나: `#fullBanner button.close-banner-icon-button` **하나만**. 글자·`aria-label`이 없어 클래스로만 찾는다. `#fullBanner` 아래로 범위를 묶어, 다른 곳에 같은 클래스가 생겨도 누르지 않는다. 덮개 안의 `a.go-app`("쿠팡앱으로 보기" 그림), 상품 화면의 "앱 열기"(`.app-atf-redirect-nudge`), "앱 설치하기"(`.redirect-app-fail-toast`)는 누르지 않는다(누르면 앱 주소 이동이 일어날 수 있다).
+- 언제만 누르나 (모두 만족할 때):
+  1. **Safari 확장의 "모두 담기" 한 품목 안에서만**(`cart-step.ts`가 부름). 품목 하나를 눌러 열 때·상품 저장·목록만 띄울 때는 누르지 않는다(지금 "누르는 것은 모두 담기 안에서만" 원칙 그대로). PC 확장은 부르지 않는다(PC 화면에는 덮개가 없다, E.14.8 (가)).
+  2. **덮개가 보일 때만**: `#fullBanner`가 있고 `checkVisibility()`가 참이고 크기가 0이 아님. `class`의 `show`나 `style`은 보조로도 쓰지 않는다(쿠팡이 바꿀 수 있는 표시라 `checkVisibility` 하나로 판단).
+  3. 그 안의 `button.close-banner-icon-button`이 **정확히 하나**이고, 보이고, `disabled`가 아님. 둘 이상이거나 없으면 누르지 않는다.
+- 몇 번까지: **상품 화면 하나(한 품목)에 한 번까지.** 보는 때는 두 번 — ② 맨 앞(수량 칸을 기다린 직후, 크기 탭·묶음 옵션보다 먼저)과 ③ 다시 읽기 직전(채우는 동안 늦게 뜬 덮개). 앞에서 이미 눌렀으면 뒤에서는 다시 떠 있어도 누르지 않는다. 품목마다 새로 센다(품목마다 화면을 새로 연다). 한 번으로 묶는 이유: X가 덮개를 닫지 못하면(쿠팡이 막음, 다른 덮개로 바뀜) 거듭 누르는 것은 사람과 다른 모양만 남긴다.
+- 어떻게 누르나: 진짜 `button`이라 **`click()` 한 번**(장바구니 담기와 같은 방식). 묶음 라디오처럼 이벤트 차례를 보내지 않는다. `click()`으로 닫히지 않는다는 실기기 결과가 나올 때만 바꾸고, 그때 no-page-clicks 테스트도 함께 고친다.
+- 누른 뒤: 0.1초마다 최대 1초 동안 덮개가 안 보이게 됐는지 읽고 넘어간다. **닫히지 않아도, X를 못 찾아도 실패로 보지 않는다** — 덮개는 확장의 DOM 동작(값 넣기·`click()`)을 막지 않는다((라)). 결과 목록·진행 상자에 따로 보이지 않는다(문구가 필요하면 D3-23 designer).
+- 멈추기와의 관계: X를 누르기 전에 서비스 워커에 묻지 않는다(쿠팡에 아무것도 담기지 않는 동작이라). 멈추기는 지금처럼 ④에서 걸린다.
+- 코드 자리: `extension/src/content/close-app-banner.ts`(새 파일, 함수 `findAppBannerClose`·`pressAppBannerClose`, 선택자 상수 `APP_BANNER_CLOSE_SELECTOR = "#fullBanner button.close-banner-icon-button"`). Safari 갈래의 파일 나누기는 E.14.4를 따르되 이 파일은 PC와 같이 둬도 PC에서는 부르는 곳이 없다.
+- **`extension/src/no-page-clicks.test.ts` 바꾸는 법** (F3-39·F3-40에서 구현과 같은 커밋):
+  1. 맨 위 설명의 "두 가지뿐"을 "세 가지뿐"으로, 목록에 "앱으로 보내기 덮개 X: `src/content/close-app-banner.ts`의 `pressAppBannerClose`. `#fullBanner` 안 X 단추 하나"를 더하고, "누르는 코드는 없다" 줄의 `×`를 "그 밖의 ×"로, `a.go-app`·"앱 열기"·"앱 설치하기"를 더한다. (F3-37의 크기 탭 누르기가 먼저 들어오면 그 수에 하나 더한다.)
+  2. `CLOSE_APP_BANNER = "src/content/close-app-banner.ts"`를 두고 `PRESSERS`에 `[CLOSE_APP_BANNER, "pressAppBannerClose"]`를 더한다 → 기존 "부르는 곳은 cart-step.ts 하나다" 검사가 그대로 이 함수에도 걸린다.
+  3. `FORBIDDEN` 검사에서 빼 주는 파일 목록에 `CLOSE_APP_BANNER`를 더한다(지금 `ADD_TO_CART`·`BUNDLE_OPTION` 두 개를 직접 비교하는 줄을 목록 비교로 바꾼다).
+  4. 새 검사 "close-app-banner.ts의 누르기는 `pressAppBannerClose` 안의 `click()` 한 번뿐이고 다른 누르기 흉내는 없다": `.click(` 한 번, 그것이 `pressAppBannerClose` 본문 안, `FORBIDDEN.slice(1)` 없음(`add-to-cart.ts` 검사와 같은 모양).
+  5. 새 검사 "덮개 X 선택자는 `#fullBanner` 아래의 `button.close-banner-icon-button`이다": 상수 값이 정확히 `"#fullBanner button.close-banner-icon-button"`이고, 파일에 `go-app`·`app-atf-redirect-nudge`·`redirect-app-fail-toast`가 없다.
+  6. 새 검사 "cart-step.ts는 `pressAppBannerClose`를 한 품목에 한 번까지만 부른다": 부르는 줄이 한 품목 함수 안에 있고, 눌렀는지 기억하는 값(예: `bannerClosed`)을 보고 부른다 — 글자 모양 검사로는 횟수를 다 지키지 못하므로 횟수는 `close-app-banner.test.ts`(가짜 DOM)와 e2e (아) 5번 ④ 갈래로 지킨다.
+- 371행·E.4와의 관계: 371행이 정한 "누르는 것은 담기·묶음 라디오·크기 탭"에 덮개 X가 더해져 넷이 된다(383행 ⑦). E.4 표와 "하는 일" 표, E.11에 반영했다. 가짜 페이지 바꾸기는 (아) 5번.
+- **미확인**: X의 `click()`으로 덮개가 닫히는지(쿠팡 JS가 `isTrusted`를 보는지), 닫은 뒤 다시 뜨는 때, 덮개를 닫는 것이 쿠팡에 기록되는지. 실기기 SB3-03 3번에서 본다.
 
 #### E.14.6 미확인과 출처
 
