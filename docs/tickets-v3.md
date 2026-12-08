@@ -2148,7 +2148,7 @@ v3-plan 2.5의 식(Mifflin-St Jeor, FAO 1.53/1.76/2.25, 7,700 kcal/kg, 0.91/1.6/
 #### B3-50 쿠팡 위험 안내 동의 기록 (서버)
 - 담당: be
 - 선행: B3-48, B3-49. **PO3-04와 같은 push** (공통 사실 8)
-- 상태: **구현 끝 (2026-12-09, be, 커밋 03ea947, api-v3 10.4).** 383행 ④⑥대로 `consent_records` kind `auto_cart`(마이그레이션 0043, 개발 DB 적용됨), `POST /api/extension/auto-cart-consent`, 동의 읽기 실구현. 테스트는 버전 목록을 주입해 1~6번을 본다. **남은 일 (대기): 첫 문구 버전 `2026-12-09`를 be가 `domain/auto-cart-consent-versions.ts`의 받는 목록에 넣는다** — designer가 383행 ⑤ 문구를 design-v3 52.2에 확정함(1f51f67, 52.9). 넣기 전까지 받는 목록이 비어 운영·개발 서버에서 Safari 자동 담기는 켜지지 않는다(`consentVersion` 없음, E2E 서버만 시험 버전). push는 PO3-04와 함께(383행 ①, 공통 사실 8).
+- 상태: **구현 끝 (2026-12-09, be, 커밋 03ea947, api-v3 10.4).** 383행 ④⑥대로 `consent_records` kind `auto_cart`(마이그레이션 0043, 개발 DB 적용됨), `POST /api/extension/auto-cart-consent`, 동의 읽기 실구현. 테스트는 버전 목록을 주입해 1~6번을 본다. 첫 문구 버전 `2026-12-09`(383행 ⑤, design-v3 52.2 확정 1f51f67)를 `domain/auto-cart-consent-versions.ts`의 받는 목록과 지금 버전에 넣었다. push는 PO3-04와 함께(383행 ①, 공통 사실 8).
 - 인수 조건
   1. Given 자동 담기가 켜진 사람, When 동의, Then 기록(언제, 문구 버전)이 남는다. 꺼진 사람의 동의 요청은 거절된다.
   2. Given 켜짐 + 동의 없음, Then Safari 장보기 응답에 자동 담기 값이 없고 "동의 필요" 상태가 있다. 동의 뒤 다음 읽기부터 값이 온다.
