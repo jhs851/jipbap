@@ -8,9 +8,7 @@
  */
 
 /** ① 몸 정보 저장 동의의 받는(유효한) 문구 버전. */
-export const BODY_STORAGE_CONSENT_VERSIONS: readonly string[] = [
-  "2026-12-07",
-];
+export const BODY_STORAGE_CONSENT_VERSIONS: readonly string[] = ["2026-12-07"];
 
 /** `GET /api/me`의 bodyConsent.storage.version: 지금 앱이 보여 줄 ① 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
 export const BODY_STORAGE_CONSENT_VERSION: string | null = "2026-12-07";
