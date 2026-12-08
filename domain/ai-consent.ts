@@ -10,13 +10,14 @@
  */
 
 /** 받는(유효한) 동의 문구 버전. 저장은 앱이 보낸 버전 그대로 한다. */
-export const AI_CONSENT_VERSIONS: readonly string[] = [
-  "2026-12-01",
-  "2026-12-07",
-];
+export const AI_CONSENT_VERSIONS: readonly string[] = ["2026-12-07"];
 
-/** `GET /api/me`의 aiConsent.version: 지금 앱이 보여 줄 문구의 버전. 늘 AI_CONSENT_VERSIONS 안에 있다. */
-export const AI_CONSENT_VERSION = "2026-12-01";
+/**
+ * `GET /api/me`의 aiConsent.version: 지금 앱이 보여 줄 문구의 버전. 늘 AI_CONSENT_VERSIONS 안에 있다.
+ * B3-47(묶음 나 첫 배포): 2단계와 3단계를 한 배포에서 했다 — 2026-12-01을 받는 목록에서 빼서 이미 동의한 사람도
+ * 다음 AI 사용 전에 다시 동의한다(api-v3 8.2). 옛 앱(문구 2026-12-01)은 "앱을 업데이트해 주세요"를 본다(design-v3 33.1).
+ */
+export const AI_CONSENT_VERSION = "2026-12-07";
 
 /** 앱이 보낸 동의 버전을 받는가. */
 export function isAcceptedAiConsentVersion(

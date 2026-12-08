@@ -226,7 +226,7 @@ describe("F3-04 2번 이메일 신청", () => {
       password: "password1",
       name: "홍길동",
       age14: true,
-      termsVersion: "2026-12-01",
+      termsVersion: "2026-12-07",
     });
   });
 
@@ -306,7 +306,7 @@ describe("F3-04 신청서 전 계정 (Apple·Google로 들어옴)", () => {
     expect(server.applicationBodies[0]).toEqual({
       name: "길동",
       age14: true,
-      termsVersion: "2026-12-01",
+      termsVersion: "2026-12-07",
     });
   });
 });

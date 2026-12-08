@@ -5,6 +5,10 @@ import { nextClientIp } from "../../../data/testing/client-ip.ts";
 import { createSeededDatabase } from "../../../data/testing/seeded-database.ts";
 import { TERMS_VERSION } from "../../../domain/account.ts";
 import { AI_CONSENT_VERSION } from "../../../domain/ai-consent.ts";
+import {
+  BODY_AI_CONSENT_VERSION,
+  BODY_STORAGE_CONSENT_VERSION,
+} from "../../../domain/body-consent-versions.ts";
 
 // B3-03 가입 신청 상태와 승인 전 막기 (docs/v3-auth-design.md 1.7·3장, docs/api-v3.md 3.2).
 // 3번(대기·신청서 전 세션은 사용자 데이터 주소에서 403)은 app/api/session-required.b3-02.test.ts가 모든 주소에 대해 본다.
@@ -347,8 +351,8 @@ describe("B3-03 5번: 내 상태", () => {
         aiConsent: { required: true, version: AI_CONSENT_VERSION },
         // 몸 정보 동의 둘 (B3-40). 첫 문구 버전은 B3-47에서 넣는다(그 전에는 null)
         bodyConsent: {
-          storage: { status: "none", version: null },
-          ai: { status: "none", version: null },
+          storage: { status: "none", version: BODY_STORAGE_CONSENT_VERSION },
+          ai: { status: "none", version: BODY_AI_CONSENT_VERSION },
         },
         autoCartEnabled: false,
         mustChangePassword: false,

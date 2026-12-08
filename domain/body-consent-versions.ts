@@ -3,21 +3,23 @@
  * 상태 계산은 domain/body-consent.ts. 값을 따로 둔 것은 테스트가 이 모듈만 vi.mock으로 바꿔 버전을 넣게 하려는 것이다.
  *
  * 앱에 든 동의 문구와 서버의 버전은 짝이다. 올리는 순서는 AI 동의와 같다(domain/ai-consent.ts, 설계 7.1).
- * **첫 버전은 B3-47(묶음 나 첫 배포)에서 D3-16 문구와 같은 날짜(YYYY-MM-DD)로 넣는다.** 그 전에는 받는 목록이 비어 있어
- * 동의 주소가 늘 invalid_input이다 — 운영에서 몸 정보 저장이 켜지지 않는다 (공통 사실 5).
+ * 첫 버전은 B3-47(묶음 나 첫 배포)에서 D3-16 문구(design-v3 47.0)와 같은 날짜 2026-12-07로 넣었다 (359행).
+ * 이 값이 운영에 나가는 push가 운영에서 몸 정보 저장을 켠다 (공통 사실 5).
  */
 
 /** ① 몸 정보 저장 동의의 받는(유효한) 문구 버전. */
-export const BODY_STORAGE_CONSENT_VERSIONS: readonly string[] = [];
+export const BODY_STORAGE_CONSENT_VERSIONS: readonly string[] = [
+  "2026-12-07",
+];
 
 /** `GET /api/me`의 bodyConsent.storage.version: 지금 앱이 보여 줄 ① 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
-export const BODY_STORAGE_CONSENT_VERSION: string | null = null;
+export const BODY_STORAGE_CONSENT_VERSION: string | null = "2026-12-07";
 
 /** ② 몸 정보 AI 전송 동의의 받는(유효한) 문구 버전. */
-export const BODY_AI_CONSENT_VERSIONS: readonly string[] = [];
+export const BODY_AI_CONSENT_VERSIONS: readonly string[] = ["2026-12-07"];
 
 /** `GET /api/me`의 bodyConsent.ai.version: 지금 앱이 보여 줄 ② 문구 버전. 늘 받는 목록 안이고, 목록이 비어 있으면 null. */
-export const BODY_AI_CONSENT_VERSION: string | null = null;
+export const BODY_AI_CONSENT_VERSION: string | null = "2026-12-07";
 
 /**
  * E2E 서버에서만 받는 ①·② 시험 버전 (심바 2026-12-07, B3-40 후속 (가)). 섞임 검사·Maestro가 B3-47 전에도 동의 흐름을 지나게 한다.

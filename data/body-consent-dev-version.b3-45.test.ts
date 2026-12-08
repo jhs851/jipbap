@@ -75,8 +75,9 @@ describe("하나라도 어긋나면 받지 않는다 (운영에 새지 않음)",
     ],
     ["버전 변수 없음", { ...DEV_SERVER, BODY_CONSENT_DEV_VERSION: "" }],
     [
-      "버전이 날짜 모양 (실제 문구 버전과 겹침)",
-      { ...DEV_SERVER, BODY_CONSENT_DEV_VERSION: "2026-12-07" },
+      // B3-47 뒤 실제 문구 버전(2026-12-07)은 원래 받는 목록에 있으므로, 목록에 없는 날짜로 "날짜 모양은 받지 않음"을 본다
+      "버전이 날짜 모양 (실제 문구 버전과 겹칠 수 있음)",
+      { ...DEV_SERVER, BODY_CONSENT_DEV_VERSION: "2099-01-01" },
     ],
     [
       "버전이 e2e-test",
