@@ -296,36 +296,30 @@ const bundleProducts = {
   // 품목 단위 묶음: 두부처럼 "모", 그리고 1·2개만 있는 상품 (n이 짝수면 2 × n/2)
   9018: { names: ["1모", "2모"], mode: "option-click" },
   9019: { names: ["1개", "2개"], mode: "option-click" },
-  // 2개 이상 묶음을 고르면 수량이 1까지만 된다 (2026-12-01 받은 HTML: "4개"가 골라진 채 값 1, "수량더하기" disabled).
-  // 이때 칸에 1보다 큰 값을 넣으면 0.1초 뒤 1로 되돌린다 (쿠팡이 한도를 이렇게 다루는지는 미확인. 확장이 되돌림을 읽고 멈추는지 본다)
-  9025: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: "revert" },
-  // 같지만 칸 값은 되돌리지 않는다: 2개 이상 묶음을 고르면 값이 1이 되고 "수량더하기"만 disabled, 2를 넣으면 2로 남는다
-  // (그대로 담기를 누르면 가짜 장바구니에 쌓인다. 확장이 "수량더하기" 상태로 한도를 보고 멈추는지 본다)
-  9026: { names: COUNT_NAMES, mode: "option-click", bundleMaxOne: "keep" },
+  // 2개 이상 묶음을 고르면 칸에 넣은 1보다 큰 값을 0.1초 뒤 1로 되돌린다 (쿠팡이 이러는지는 미확인.
+  // 쿠팡이 값을 받지 않으면 확장이 다시 읽기에서 멈추는지 본다)
+  9025: { names: COUNT_NAMES, mode: "option-click", onSelect: "revert" },
+  // 실제 쿠팡 단추 그대로 (아래 syncLabeledPlus): 처음 값 1, 옵션을 고르면 값이 1로 돌아간다. 넣은 값은 그대로 받는다
+  9027: { names: COUNT_NAMES, mode: "option-click", onSelect: "reset" },
 };
 
-const plusButton = Array.from(document.querySelectorAll("button")).find(
+// 쿠팡 수량 단추 (2026-12-09 받은 HTML 세 개, docs/stack-v2.md E.14.8 (마)): 숨은 글자가 아이콘과 반대라
+// 글자 "수량더하기" 단추가 실제로는 빼기(icon-minus)이고, 값이 1 이하면 disabled다 (한도가 아니다). 9027이 이대로 군다
+const labeledPlus = Array.from(document.querySelectorAll("button")).find(
   (button) => button.textContent.trim() === "수량더하기",
 );
-/** 수량 칸의 한도 (null: 없음). revertsOverMax: 한도보다 큰 값을 넣으면 되돌리나 */
-let quantityMax = null;
-let revertsOverMax = true;
+function syncLabeledPlus() {
+  labeledPlus.disabled = Number(input.value) <= 1;
+}
+/** 9025: 1보다 큰 값을 넣으면 되돌리나 (2개 이상 묶음을 고른 뒤) */
+let revertsOverOne = false;
 input.addEventListener("input", () => {
-  if (
-    revertsOverMax &&
-    quantityMax !== null &&
-    Number(input.value) > quantityMax
-  ) {
+  if (revertsOverOne && Number(input.value) > 1) {
     setTimeout(() => {
-      input.value = String(quantityMax);
+      input.value = "1";
     }, 100);
   }
 });
-function limitQuantity(max) {
-  quantityMax = max;
-  plusButton.disabled = max !== null;
-  if (max !== null && Number(input.value) > max) input.value = String(max);
-}
 const bundleProduct = bundleProducts[productId];
 if (bundleProduct !== undefined) {
   const opt = new URLSearchParams(location.search).get("opt");
@@ -335,14 +329,24 @@ if (bundleProduct !== undefined) {
       bundleProduct.names,
       opt ?? bundleProduct.names[0],
       bundleProduct.mode,
-      bundleProduct.bundleMaxOne === undefined
-        ? undefined
-        : (name) => {
-            revertsOverMax = bundleProduct.bundleMaxOne === "revert";
-            limitQuantity(name === "1개" ? null : 1);
-          },
+      bundleProduct.onSelect === "revert"
+        ? (name) => {
+            revertsOverOne = name !== "1개";
+            if (revertsOverOne) input.value = "1";
+          }
+        : bundleProduct.onSelect === "reset"
+          ? () => {
+              input.value = "1";
+              syncLabeledPlus();
+            }
+          : undefined,
     );
   };
+  if (bundleProduct.onSelect === "reset") {
+    input.value = "1";
+    syncLabeledPlus();
+    input.addEventListener("input", syncLabeledPlus);
+  }
   if (bundleProduct.lateMs === undefined) build();
   else setTimeout(build, bundleProduct.lateMs);
 }

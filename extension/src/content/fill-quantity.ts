@@ -4,8 +4,9 @@
  *
  * 쿠팡 PC 상품 화면의 수량 칸 (2026-11-30 심바 PC에서 받은 HTML, 2026-12-01 다시 받아 같은 구조 확인):
  *   div(inline-flex) 안에 `input[type=text][maxlength="6"]`(처음 값 "1") + 옆 div 안에 button 둘("수량빼기", "수량더하기", 글자 뒤 아이콘 i).
- *   "수량더하기"는 disabled일 수 있다 (2026-12-01: "4개" 묶음이 골라진 채 값 1). disabled여도 칸을 찾는 데는 그대로 쓰고,
- *   넣으려는 수보다 지금 값이 작은데 disabled면 한도로 본다 (isQuantityCapped, 리더십 결정 2026-12-01).
+ *   쿠팡의 숨은 단추 글자는 아이콘과 반대다: 글자 "수량더하기" 단추가 실제로는 빼기(icon-minus)라 값이 1이면 disabled다
+ *   (2026-12-09 받은 HTML 세 개, docs/stack-v2.md E.14.8 (마)). 그래서 단추 상태로 수량 한도를 판단하지 않는다
+ *   (넣기 전 한도 검사 isQuantityCapped는 2026-12-09 decisions 383행 ③으로 뺐다). 단추는 칸을 찾는 데만 쓴다.
  *   숫자를 직접 칠 수 있는 칸이라 Q-EXT3의 "단추로만 바뀌는 구조"가 아니다. 버튼은 누르지 않는다.
  * 클래스 이름은 `twc-` 유틸 클래스뿐이라 바뀌기 쉬워 쓰지 않는다. 대신 구조와 글자로 찾는다:
  *   글자가 "수량더하기"인 button에서 위로 몇 단계 올라가며, 그 안의 `input[type=text][maxlength="6"]`을 찾는다.
@@ -15,7 +16,7 @@
  */
 import type { FillResult } from "../messages.ts";
 
-/** 수량 칸 옆 버튼의 글자 (이 버튼은 찾는 데만 쓰고 누르지 않는다) */
+/** 수량 칸 옆 버튼의 글자 (이 버튼은 찾는 데만 쓰고 누르지 않는다. 실제로는 빼기 단추다, 위 설명) */
 const PLUS_BUTTON_TEXT = "수량더하기";
 const QUANTITY_INPUT = 'input[type="text"][maxlength="6"]';
 /** 버튼에서 몇 단계까지 올라가며 칸을 찾나 (버튼 → 버튼 묶음 div → 칸과 버튼을 함께 감싼 div) */
@@ -32,22 +33,6 @@ export function findQuantityInput(root: ParentNode): HTMLInputElement | null {
     }
   }
   return null;
-}
-
-/**
- * 수량 한도에 막혔나: "수량더하기" 단추가 disabled인데 지금 칸 값이 넣으려는 수보다 작으면 true
- * (2026-12-01 심바 PC: "4개" 묶음을 고르자 값 1에서 "수량더하기"가 disabled. 칸에 2를 넣어도 쿠팡이 받는지 모른다).
- * 단추 상태는 읽기만 한다 (누르지 않는다). 단추나 칸을 찾지 못하면 false (막혔다고 단정하지 않는다)
- */
-export function isQuantityCapped(root: ParentNode, wanted: number): boolean {
-  const input = findQuantityInput(root);
-  if (input === null) return false;
-  const plus = Array.from(root.querySelectorAll("button")).find(
-    (button) => button.textContent?.trim() === PLUS_BUTTON_TEXT,
-  );
-  if (plus === undefined || !plus.disabled) return false;
-  const current = Number(input.value);
-  return Number.isFinite(current) && current < wanted;
 }
 
 type FillOptions = {
