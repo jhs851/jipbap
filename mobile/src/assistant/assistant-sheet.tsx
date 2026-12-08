@@ -164,8 +164,9 @@ export function AssistantSheet() {
     pendingTurn: null as number | null,
     /** 마지막으로 맞춘 턴. 키보드로 보이는 높이가 바뀌면 다시 맞춘다(사용자가 끌면 잊는다) */
     placedTurn: null as number | null,
-    /** 막대 높이가 바뀌어(키보드, ① 알림 줄) 아래 여백이 바뀔 차례. 바뀐 크기가 오면 맞춘 턴을 다시 맞춘다 */
-    footerMoved: false,
+    /** 마지막으로 맞출 때 내용이 짧아 끝에서 멈췄다. 내용이 더 그려지거나(새 턴의 나머지, 큰 글자의 알림 줄) 막대가 커져
+     * 아래 여백이 늘면 맞춘 턴을 다시 맞춘다 (AX5 talk-two-left: 새 턴이 다 그려지기 전 크기로 잘려 그 턴이 막대 밑에 남았다) */
+    clamped: false,
   });
 
   function moveToWeek(weekStart: string, day: string | null) {
@@ -294,11 +295,14 @@ export function AssistantSheet() {
   // 글자 배율은 응답이 온 그때의 값만 본다 (배율이 바뀐다고 입력칸을 다시 비우지 않게)
   const largeTextRef = useRef(largeText);
   largeTextRef.current = largeText;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 응답이 올 때(턴 수·마지막 응답)만 돈다. scrollToPendingTurn은 ref만 읽는다
   useEffect(() => {
     if (turnCount === 0 || lastReply === null) return;
     replyRef.current?.clear();
     setReply("");
     scrollPlan.current.pendingTurn = turnCount - 1;
+    // 새 턴의 배치 소식이 이 효과보다 먼저 왔으면 여기서 맞춘다 (아니면 배치 소식이 올 때)
+    scrollToPendingTurn();
     // 큰 글자(배율 1.5 이상)에서는 되묻기가 와도 키보드를 올리지 않는다 (올라와 있으면 내린다). 입력칸을 누르면 올라온다
     // (45.2 3번, decisions 364행: 키보드가 있으면 말 영역이 좁아 되묻기가 다 보이지 않는다)
     if (lastReply.kind === "clarification" && !largeTextRef.current) {
@@ -398,26 +402,26 @@ export function AssistantSheet() {
     if (plan.pendingTurn === null) return;
     const y = plan.turnYs.get(plan.pendingTurn);
     if (y === undefined) return;
+    // 큰 글자에서는 내 말이 아니라 AI 응답의 시작을 맨 위에 둔다 (45.2, 말 영역이 좁아 내 말만 보였다).
+    // 응답 자리가 아직 안 왔으면 기다린다 (배치 소식의 순서는 정해져 있지 않다)
+    const reply = largeText ? plan.replyOffsets.get(plan.pendingTurn) : 0;
+    if (reply === undefined) return;
     plan.placedTurn = plan.pendingTurn;
     plan.pendingTurn = null;
-    // 큰 글자에서는 내 말이 아니라 AI 응답의 시작을 맨 위에 둔다 (45.2, 말 영역이 좁아 내 말만 보였다)
-    const reply = largeText ? (plan.replyOffsets.get(plan.placedTurn) ?? 0) : 0;
-    // 내용이 짧아 거기까지 못 가면 끝에서 멈춘다 (v2 1.6)
-    const max = Math.max(0, plan.contentHeight - plan.viewport);
-    scrollRef.current?.scrollTo({
-      // 내용 위 안쪽 여백(머리 아래 16) + 주고받은 말의 자리 + 그 턴의 자리
-      y: Math.min(space.md + plan.turnsTop + y + reply, max),
-      animated: true,
-    });
+    // 내용 위 안쪽 여백(머리 아래 16) + 주고받은 말의 자리 + 그 턴의 자리
+    const target = space.md + plan.turnsTop + y + reply;
+    // 내용이 짧아 거기까지 못 가면 끝에서 멈춘다 (v2 1.6). 끝은 네이티브 스크롤이 자기 크기로 자른다.
+    // 여기 값은 끝에서 멈췄는지(내용이 더 그려지면 다시 맞출지)만 가린다
+    plan.clamped = target > Math.max(0, plan.contentHeight - plan.viewport);
+    scrollRef.current?.scrollTo({ y: target, animated: true });
   }
 
-  /**
-   * 보이는 높이가 바뀌면 끝에서 멈췄던 자리를 다시 맞춘다: 기다리는 동안 내려간 키보드가 되묻기로 다시 올라오거나,
-   * 새 응답과 함께 막대에 ① 알림 줄이 생겨 막대(= 아래 여백)가 커질 때. 막대는 스크롤 위에 겹쳐 있어 스크롤 높이는 그대로다
-   */
+  /** 맞춘 턴을 다시 맞춘다 (사용자가 끌었으면 placedTurn이 없어 하지 않는다) */
   function replacePlacedTurn() {
     const plan = scrollPlan.current;
     if (plan.placedTurn === null || plan.pendingTurn !== null) return;
+    // 새 턴이 그려졌는데 그 턴을 맞출 차례(pendingTurn)가 아직 안 정해졌으면 옛 턴으로 돌아가지 않는다
+    if (plan.placedTurn !== turnCount - 1) return;
     plan.pendingTurn = plan.placedTurn;
     scrollToPendingTurn();
   }
@@ -735,10 +739,7 @@ export function AssistantSheet() {
         onContentSizeChange={(_width, height) => {
           const plan = scrollPlan.current;
           plan.contentHeight = height;
-          if (plan.footerMoved) {
-            plan.footerMoved = false;
-            replacePlacedTurn();
-          }
+          if (plan.clamped) replacePlacedTurn();
           scrollToPendingTurn();
         }}
       >
@@ -838,9 +839,11 @@ export function AssistantSheet() {
                   lastAiRef={lastAiRef}
                   onTurnLayout={(index, y) => {
                     scrollPlan.current.turnYs.set(index, y);
+                    scrollToPendingTurn();
                   }}
                   onReplyOffset={(index, offset) => {
                     scrollPlan.current.replyOffsets.set(index, offset);
+                    scrollToPendingTurn();
                   }}
                 />
               </View>
@@ -878,12 +881,7 @@ export function AssistantSheet() {
       {footer !== null && (
         <View
           style={styles.footer}
-          onLayout={(event) => {
-            const height = event.nativeEvent.layout.height;
-            if (height === footerHeight) return;
-            scrollPlan.current.footerMoved = true;
-            setFooterHeight(height);
-          }}
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
         >
           {footer}
         </View>

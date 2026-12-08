@@ -89,9 +89,11 @@ name: 캡처 F3-26 대화
 - takeScreenshot: talk-ten-turns-top
 # 할 일 목록이 있는 채 키보드를 올리면 ③(취소·적용)이 숨는다 (45.4). 새 대화로 되묻기 → 할 일 목록
 # (큰 글자에서는 새 대화로가 스크롤 끝 알림 줄 아래에 있다, 45.7 (나))
+# 큰 글자에서는 10턴을 맨 위에서 끝까지 내려야 해 기본 20초로는 8번째 턴에서 멈췄다 (2026-12-08 Pro Max AX5 두 번)
 - scrollUntilVisible:
     element: "새 대화로"
     direction: DOWN
+    timeout: 90000
 - tapOn: "새 대화로"
 - tapOn:
     id: "assistant-input"

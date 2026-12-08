@@ -142,11 +142,14 @@ name: 캡처 F3-27 대화 기록
       id: "history-screen"
     timeout: 5000
 - tapOn: "설정"
-- runFlow:
-    file: ../../.maestro/bring-into-view.yaml
-    env:
-      TARGET: "동의 거두기"
-      DIR: "DOWN"
+# 대화 기록에서 돌아온 자리는 동의 거두기가 떠 있는 막대 뒤 가까이라, 밀어 넣기(bring-into-view)의 더 밀기가 AX5에서
+# 묶음을 화면 위로 넘겼다 (2026-12-08 Pro Max AX5 두 번). 가운데로 맞춘다
+- scrollUntilVisible:
+    element: "동의 거두기"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd
 # 설정 AI 묶음 켜짐 (46.1: 대화 기록 칸의 화살표가 배율을 따라 커지고 오른쪽 가운데)
 - takeScreenshot: settings-ai-enabled
 - tapOn: "동의 거두기"

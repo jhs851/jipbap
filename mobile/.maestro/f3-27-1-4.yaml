@@ -87,10 +87,13 @@ name: F3-27 대화 기록
     timeout: 20000
 # 1번: 설정 > AI > 대화 기록
 - tapOn: "설정"
+# 가운데로: 설정 끝 가까이라 떠 있는 말로 시키기 막대 뒤에서 "보임"으로 잡혀 누름이 막대에 가거나, 시간 초과가 났다 (2026-12-08 SE 두 번)
 - scrollUntilVisible:
     element:
       id: "settings-conversations"
     direction: DOWN
+    centerElement: true
+    timeout: 40000
 - tapOn:
     id: "settings-conversations"
 - extendedWaitUntil:
@@ -145,10 +148,13 @@ name: F3-27 대화 기록
 - assertTrue: ${output.aiOffStatus == 200}
 # 설정 탭을 다시 누르면 설정 첫 화면으로 (나타날 때 /api/me를 다시 읽어 꺼짐)
 - tapOn: "설정"
+# 가운데로: 설정 끝 가까이라 떠 있는 말로 시키기 막대 뒤에서 "보임"으로 잡혀 누름이 막대에 가거나, 시간 초과가 났다 (2026-12-08 SE 두 번)
 - scrollUntilVisible:
     element:
       id: "settings-conversations"
     direction: DOWN
+    centerElement: true
+    timeout: 40000
 - extendedWaitUntil:
     visible: ".*꺼짐.*"
     timeout: 10000
