@@ -8,6 +8,7 @@ import {
 import { useHeaderHeight } from "expo-router/react-navigation";
 import {
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useRef,
@@ -15,6 +16,7 @@ import {
 } from "react";
 import {
   Alert,
+  type HostInstance,
   Keyboard,
   type LayoutChangeEvent,
   type ScrollViewInstance,
@@ -32,16 +34,13 @@ import type {
 } from "../../../domain/body-profile-input.ts";
 import { readHealthHeight } from "../health-app/read-health-height";
 import { SAVE_FAILED } from "../plan/plan-messages";
-import { font, haptic, size, space } from "../theme/tokens";
+import { font, haptic, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { afterKeyboardHidden } from "../ui/after-keyboard-hidden";
-import {
-  type FieldErrorFocusRequest,
-  FormFieldError,
-} from "../ui/form-field-error";
+import { FormFieldError } from "../ui/form-field-error";
 import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useRevealFieldError } from "../ui/use-reveal-field-error";
 import { BodyActivityGroup } from "./body-activity-group";
 import { BodyBasicGroup } from "./body-basic-group";
 import { BodyBmrGroup } from "./body-bmr-group";
@@ -137,6 +136,13 @@ export function BodyInputForm({
   const [saving, setSaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const fieldViews = useRef(new Map<BodyProfileField, HostInstance>());
+  // 맨 위 오류 줄이 그려지면: 키보드가 다 내려간 뒤 그 칸 이름 줄이 머리 막대 바로 아래에 오게 스크롤하고 포커스를 그 줄로
+  const revealError = useRevealFieldError({
+    scrollRef,
+    visibleTop: headerHeight,
+    fieldViews,
+  });
   // ① 시트를 연 까닭과 그때의 동의 값. 시트가 동의를 저장하면 /api/me를 다시 읽어 값이 새것으로 바뀐다
   const consentReturn = useRef<{
     reason: ConsentReturn;
@@ -267,23 +273,15 @@ export function BodyInputForm({
     }
   }
 
-  /** 맨 위 오류 줄이 그려지면: 키보드가 다 내려간 뒤 그 칸이 머리 막대 바로 아래에 오게 스크롤하고 포커스를 그 줄로 */
-  function revealError({ view, focus: moveFocus }: FieldErrorFocusRequest) {
-    afterKeyboardHidden(() => {
-      const scroll = scrollRef.current;
-      const content = scroll?.getInnerViewRef() ?? null;
-      if (scroll === null || content === null) {
-        moveFocus();
-        return;
-      }
-      view.measureLayout(content, (_x, y) => {
-        scroll.scrollTo({
-          y: Math.max(-headerHeight, y - size.row - space.md - headerHeight),
-          animated: true,
-        });
-        moveFocus();
-      });
-    });
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  function fieldRef(field: BodyProfileField): Ref<HostInstance> {
+    return (view) => {
+      if (view === null) return;
+      fieldViews.current.set(field, view);
+      return () => {
+        fieldViews.current.delete(field);
+      };
+    };
   }
 
   /**
@@ -343,7 +341,7 @@ export function BodyInputForm({
           goalKind: draft.goalKind,
         })}
         focusToken={focus?.field === field ? focus.token : undefined}
-        onFocusRequest={revealError}
+        onFocusRequest={(request) => revealError(field, request)}
       />
     );
   }
@@ -353,7 +351,11 @@ export function BodyInputForm({
   }
 
   return (
-    <ReadableScroll testID="body-input-screen" scrollRef={scrollRef}>
+    <ReadableScroll
+      testID="body-input-screen"
+      scrollRef={scrollRef}
+      scrollToOverflowEnabled
+    >
       <Text
         lineBreakStrategyIOS="hangul-word"
         style={[styles.guide, { color: colors.inkMuted }]}
@@ -364,6 +366,7 @@ export function BodyInputForm({
         draft={draft}
         onChange={change}
         errorOf={errorOf}
+        fieldRef={fieldRef}
         invalid={invalid}
         weightSecondNote={weightSecondNoteOf(read, today)}
         disabled={saving}
@@ -374,6 +377,7 @@ export function BodyInputForm({
           today={today}
           onChange={change}
           errorOf={errorOf}
+          fieldRef={fieldRef}
           invalid={invalid}
           disabled={saving}
         />
@@ -383,6 +387,7 @@ export function BodyInputForm({
           draft={draft}
           onChange={change}
           errorOf={errorOf}
+          fieldRef={fieldRef}
           invalid={invalid}
           disabled={saving}
           today={today}
@@ -392,12 +397,14 @@ export function BodyInputForm({
         value={draft.activity}
         onChange={(activity) => change({ activity })}
         error={errorOf("activity")}
+        fieldRef={fieldRef("activity")}
         disabled={saving}
       />
       <BodyStrengthGroup
         value={draft.strengthTraining}
         onChange={(strengthTraining) => change({ strengthTraining })}
         error={errorOf("strengthTraining")}
+        fieldRef={fieldRef("strengthTraining")}
         disabled={saving}
       />
       <View onLayout={sectionLayout("goal")}>
@@ -413,6 +420,7 @@ export function BodyInputForm({
           })}
           onChange={change}
           errorOf={errorOf}
+          fieldRef={fieldRef}
           invalid={invalid}
           disabled={saving}
         />

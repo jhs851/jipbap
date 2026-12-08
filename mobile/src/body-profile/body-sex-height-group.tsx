@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
+import { type HostInstance, View } from "react-native";
 import { BODY_SEXES } from "../../../domain/body-profile.ts";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
 import {
@@ -29,6 +30,8 @@ type BodySexHeightGroupProps = {
   onChange: (patch: Partial<BodyInputDraft>) => void;
   errorOf: (field: BodyProfileField) => ReactNode;
   invalid: (field: BodyProfileField) => boolean;
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: (field: BodyProfileField) => Ref<HostInstance>;
   disabled: boolean;
   /** 서버의 오늘 (건강 앱 키를 기록한 날의 표기, v2 1.13) */
   today: string;
@@ -44,6 +47,7 @@ export function BodySexHeightGroup({
   onChange,
   errorOf,
   invalid,
+  fieldRef,
   disabled,
   today,
 }: BodySexHeightGroupProps) {
@@ -57,23 +61,25 @@ export function BodySexHeightGroup({
         : null;
   return (
     <FormGroup header={SEX_HEIGHT_HEADER} footer={SEX_HEIGHT_FOOTER}>
-      <LabeledSegmentedRow
-        label={SEX_LABEL}
-        accessibilityLabel={LABEL.sex}
-        options={BODY_SEXES.map((sex) => ({
-          label: SEX_LABELS[sex],
-          value: sex,
-        }))}
-        value={draft.sex}
-        width={SEX_CHOICE_WIDTH}
-        disabled={disabled}
-        onChange={(value) => {
-          const sex = BODY_SEXES.find((candidate) => candidate === value);
-          if (sex !== undefined) onChange({ sex });
-        }}
-      />
+      <View ref={fieldRef("sex")} collapsable={false}>
+        <LabeledSegmentedRow
+          label={SEX_LABEL}
+          accessibilityLabel={LABEL.sex}
+          options={BODY_SEXES.map((sex) => ({
+            label: SEX_LABELS[sex],
+            value: sex,
+          }))}
+          value={draft.sex}
+          width={SEX_CHOICE_WIDTH}
+          disabled={disabled}
+          onChange={(value) => {
+            const sex = BODY_SEXES.find((candidate) => candidate === value);
+            if (sex !== undefined) onChange({ sex });
+          }}
+        />
+      </View>
       {errorOf("sex")}
-      <>
+      <View ref={fieldRef("heightCm")} collapsable={false}>
         <NumberInputRow
           label={LABEL.height}
           accessibilityLabel={
@@ -95,7 +101,7 @@ export function BodySexHeightGroup({
         {healthNote !== null && (
           <FieldNote text={healthNote} testID="body-height-health-note" />
         )}
-      </>
+      </View>
       {errorOf("heightCm")}
     </FormGroup>
   );

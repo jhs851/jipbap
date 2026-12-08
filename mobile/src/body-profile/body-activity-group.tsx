@@ -1,5 +1,11 @@
-import { Fragment, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Fragment, type ReactNode, type Ref } from "react";
+import {
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { BodyActivity } from "../../../domain/body-profile.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -12,6 +18,8 @@ type BodyActivityGroupProps = {
   onChange: (activity: BodyActivity) => void;
   /** 묶음 아래 오류 줄 (없으면 null) */
   error: ReactNode;
+  /** 칸 이름 줄(머리말 **활동량**)을 잴 뷰 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: Ref<HostInstance>;
   disabled: boolean;
 };
 
@@ -24,11 +32,12 @@ export function BodyActivityGroup({
   value,
   onChange,
   error,
+  fieldRef,
   disabled,
 }: BodyActivityGroupProps) {
   const colors = useColors();
   return (
-    <FormGroup header={LABEL.activity}>
+    <FormGroup header={LABEL.activity} headerRef={fieldRef}>
       <View testID="body-activity">
         {ACTIVITY_OPTIONS.map((option, index) => {
           const selected = option.value === value;

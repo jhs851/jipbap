@@ -3,6 +3,7 @@ import { router, useFocusEffect, usePreventRemove } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import {
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useRef,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import {
   Alert,
+  type HostInstance,
   Keyboard,
   type ScrollViewInstance,
   StyleSheet,
@@ -44,17 +46,14 @@ import {
 } from "../body-profile/body-profile-requests";
 import { useBodyConsent } from "../body-profile/use-body-consent";
 import { SAVE_FAILED } from "../plan/plan-messages";
-import { font, haptic, size, space } from "../theme/tokens";
+import { font, haptic, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { afterKeyboardHidden } from "../ui/after-keyboard-hidden";
-import {
-  type FieldErrorFocusRequest,
-  FormFieldError,
-} from "../ui/form-field-error";
+import { FormFieldError } from "../ui/form-field-error";
 import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { SecondaryButton } from "../ui/secondary-button";
+import { useRevealFieldError } from "../ui/use-reveal-field-error";
 import { useDeleteWeightRecord } from "./use-delete-weight-record";
 import {
   bodyOf,
@@ -130,6 +129,14 @@ export function WeightEntryForm({
   const [discarding, setDiscarding] = useState(false);
   const [leave, setLeave] = useState<Leave | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const fieldViews = useRef(new Map<WeightRecordField, HostInstance>());
+  // 맨 위 오류 줄이 그려지면: 키보드가 다 내려간 뒤 그 칸 이름 줄이 머리 막대 바로 아래에 오게 스크롤하고 포커스를 그 줄로
+  // (48.3 "스크롤 자리"와 같다, 49.3)
+  const revealError = useRevealFieldError({
+    scrollRef,
+    visibleTop: headerHeight,
+    fieldViews,
+  });
   const weightRef = useRef<TextInputInstance>(null);
   const consentReturn = useRef<{
     reason: ConsentReturn;
@@ -294,23 +301,15 @@ export function WeightEntryForm({
     }
   }
 
-  /** 맨 위 오류 줄이 그려지면: 키보드가 다 내려간 뒤 그 칸이 머리 막대 바로 아래에 오게 스크롤하고 포커스를 그 줄로 */
-  function revealError({ view, focus: moveFocus }: FieldErrorFocusRequest) {
-    afterKeyboardHidden(() => {
-      const scroll = scrollRef.current;
-      const content = scroll?.getInnerViewRef() ?? null;
-      if (scroll === null || content === null) {
-        moveFocus();
-        return;
-      }
-      view.measureLayout(content, (_x, y) => {
-        scroll.scrollTo({
-          y: Math.max(-headerHeight, y - size.row - space.md - headerHeight),
-          animated: true,
-        });
-        moveFocus();
-      });
-    });
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤) */
+  function fieldRef(field: WeightRecordField): Ref<HostInstance> {
+    return (view) => {
+      if (view === null) return;
+      fieldViews.current.set(field, view);
+      return () => {
+        fieldViews.current.delete(field);
+      };
+    };
   }
 
   function errorOf(field: WeightRecordField): ReactNode {
@@ -320,7 +319,7 @@ export function WeightEntryForm({
       <FormFieldError
         message={recordFieldErrorText(field, code)}
         focusToken={focus?.field === field ? focus.token : undefined}
-        onFocusRequest={revealError}
+        onFocusRequest={(request) => revealError(field, request)}
       />
     );
   }
@@ -353,6 +352,7 @@ export function WeightEntryForm({
         errorOf={errorOf}
         invalid={(field) => errors[field] !== undefined}
         weightRef={weightRef}
+        fieldRef={fieldRef}
         disabled={busy}
       />
       {existingNote !== null && (

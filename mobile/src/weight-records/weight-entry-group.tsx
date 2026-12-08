@@ -1,5 +1,5 @@
-import type { ReactNode, RefObject } from "react";
-import type { TextInputInstance } from "react-native";
+import type { ReactNode, Ref, RefObject } from "react";
+import { type HostInstance, type TextInputInstance, View } from "react-native";
 import type { WeightRecordField } from "../../../domain/body-profile-input.ts";
 import { limitDecimal } from "../body-profile/body-input-draft";
 import { formatBodyDate } from "../body-profile/body-profile-format";
@@ -26,6 +26,8 @@ type WeightEntryGroupProps = {
   errorOf: (field: WeightRecordField) => ReactNode;
   invalid: (field: WeightRecordField) => boolean;
   weightRef: RefObject<TextInputInstance | null>;
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: (field: WeightRecordField) => Ref<HostInstance>;
   disabled: boolean;
 };
 
@@ -41,53 +43,60 @@ export function WeightEntryGroup({
   errorOf,
   invalid,
   weightRef,
+  fieldRef,
   disabled,
 }: WeightEntryGroupProps) {
   return (
     <FormGroup footer={BASIC_FOOTER}>
-      {editing ? (
-        <ValueRow
-          label={DATE_LABEL}
-          value={formatBodyDate(draft.date, today)}
-          testID="weight-entry-date"
-        />
-      ) : (
-        <DatePickerRow
-          label={DATE_LABEL}
-          value={draft.date}
-          today={today}
-          onChange={(date) => onChange({ date })}
-          fallbackText={formatBodyDate(draft.date, today)}
-          testID="weight-entry-date"
-        />
-      )}
+      <View ref={fieldRef("date")} collapsable={false}>
+        {editing ? (
+          <ValueRow
+            label={DATE_LABEL}
+            value={formatBodyDate(draft.date, today)}
+            testID="weight-entry-date"
+          />
+        ) : (
+          <DatePickerRow
+            label={DATE_LABEL}
+            value={draft.date}
+            today={today}
+            onChange={(date) => onChange({ date })}
+            fallbackText={formatBodyDate(draft.date, today)}
+            testID="weight-entry-date"
+          />
+        )}
+      </View>
       {errorOf("date")}
-      <NumberInputRow
-        label={WEIGHT_LABEL}
-        value={draft.weightKg}
-        onChangeText={(value) => onChange({ weightKg: limitDecimal(value) })}
-        unit="kg"
-        decimal
-        placeholder={WEIGHT_PLACEHOLDER}
-        invalid={invalid("weightKg")}
-        editable={!disabled}
-        inputRef={weightRef}
-        testID="weight-entry-weight"
-      />
+      <View ref={fieldRef("weightKg")} collapsable={false}>
+        <NumberInputRow
+          label={WEIGHT_LABEL}
+          value={draft.weightKg}
+          onChangeText={(value) => onChange({ weightKg: limitDecimal(value) })}
+          unit="kg"
+          decimal
+          placeholder={WEIGHT_PLACEHOLDER}
+          invalid={invalid("weightKg")}
+          editable={!disabled}
+          inputRef={weightRef}
+          testID="weight-entry-weight"
+        />
+      </View>
       {errorOf("weightKg")}
-      <NumberInputRow
-        label={SKELETAL_LABEL}
-        value={draft.skeletalMuscleKg}
-        onChangeText={(value) =>
-          onChange({ skeletalMuscleKg: limitDecimal(value) })
-        }
-        unit="kg"
-        decimal
-        placeholder={PLACEHOLDER.optional}
-        invalid={invalid("skeletalMuscleKg")}
-        editable={!disabled}
-        testID="weight-entry-skeletal"
-      />
+      <View ref={fieldRef("skeletalMuscleKg")} collapsable={false}>
+        <NumberInputRow
+          label={SKELETAL_LABEL}
+          value={draft.skeletalMuscleKg}
+          onChangeText={(value) =>
+            onChange({ skeletalMuscleKg: limitDecimal(value) })
+          }
+          unit="kg"
+          decimal
+          placeholder={PLACEHOLDER.optional}
+          invalid={invalid("skeletalMuscleKg")}
+          editable={!disabled}
+          testID="weight-entry-skeletal"
+        />
+      </View>
       {errorOf("skeletalMuscleKg")}
     </FormGroup>
   );

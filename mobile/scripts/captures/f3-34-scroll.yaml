@@ -77,6 +77,27 @@ name: 캡처 F3-34 칸으로 가는 스크롤
       id: "body-birth-year"
 - inputText: "1996"
 - tapOn: "완료"
+# 설명 줄이 둘 있는 칸: 몸무게를 범위(30~300) 밖으로. 칸 이름 줄 **몸무게**가 머리 막대 바로 아래 (48.3 "스크롤 자리", 48.13)
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "body-weight"
+      VALUE: "2"
+      UNIT: "kg"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "저장하고 추천 보기"
+      DIR: "DOWN"
+- tapOn: "저장하고 추천 보기"
+- waitForAnimationToEnd
+- takeScreenshot: middle-weight-error
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "body-weight"
+      VALUE: "65.1"
+      UNIT: "kg"
 - runFlow:
     file: ../../.maestro/f3-29-field.yaml
     env:

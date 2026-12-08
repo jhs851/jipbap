@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useWindowDimensions } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { type HostInstance, useWindowDimensions, View } from "react-native";
 import { BODY_GOAL_KINDS } from "../../../domain/body-profile.ts";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
 import { fontScale } from "../theme/tokens";
@@ -26,6 +26,8 @@ type BodyGoalGroupProps = {
   onChange: (patch: Partial<BodyInputDraft>) => void;
   errorOf: (field: BodyProfileField) => ReactNode;
   invalid: (field: BodyProfileField) => boolean;
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: (field: BodyProfileField) => Ref<HostInstance>;
   disabled: boolean;
 };
 
@@ -40,6 +42,7 @@ export function BodyGoalGroup({
   onChange,
   errorOf,
   invalid,
+  fieldRef,
   disabled,
 }: BodyGoalGroupProps) {
   const kind = draft.goalKind;
@@ -60,7 +63,12 @@ export function BodyGoalGroup({
   }
 
   return (
-    <FormGroup header={LABEL.goal} footer={footer ?? undefined}>
+    // 목표 고르기는 머리말 **목표**가 칸 이름이다 (오류 칸 스크롤이 머리말을 막대 아래에 둔다)
+    <FormGroup
+      header={LABEL.goal}
+      footer={footer ?? undefined}
+      headerRef={fieldRef("goalKind")}
+    >
       {stacked ? (
         <ChoiceList
           options={options}
@@ -79,30 +87,36 @@ export function BodyGoalGroup({
       )}
       {errorOf("goalKind")}
       {(kind === "lose" || kind === "gain") && (
-        <NumberInputRow
-          label={GOAL_AMOUNT_LABEL[kind]}
-          value={draft.goalAmountKg}
-          onChangeText={(value) =>
-            onChange({ goalAmountKg: limitDecimal(value) })
-          }
-          unit="kg"
-          decimal
-          invalid={invalid("goalAmountKg")}
-          editable={!disabled}
-          testID="body-goal-amount"
-        />
+        <View ref={fieldRef("goalAmountKg")} collapsable={false}>
+          <NumberInputRow
+            label={GOAL_AMOUNT_LABEL[kind]}
+            value={draft.goalAmountKg}
+            onChangeText={(value) =>
+              onChange({ goalAmountKg: limitDecimal(value) })
+            }
+            unit="kg"
+            decimal
+            invalid={invalid("goalAmountKg")}
+            editable={!disabled}
+            testID="body-goal-amount"
+          />
+        </View>
       )}
       {(kind === "lose" || kind === "gain") && errorOf("goalAmountKg")}
       {(kind === "lose" || kind === "gain") && (
-        <NumberInputRow
-          label={GOAL_WEEKS_LABEL}
-          value={draft.goalWeeks}
-          onChangeText={(value) => onChange({ goalWeeks: limitInteger(value) })}
-          unit="주"
-          invalid={invalid("goalWeeks")}
-          editable={!disabled}
-          testID="body-goal-weeks"
-        />
+        <View ref={fieldRef("goalWeeks")} collapsable={false}>
+          <NumberInputRow
+            label={GOAL_WEEKS_LABEL}
+            value={draft.goalWeeks}
+            onChangeText={(value) =>
+              onChange({ goalWeeks: limitInteger(value) })
+            }
+            unit="주"
+            invalid={invalid("goalWeeks")}
+            editable={!disabled}
+            testID="body-goal-weeks"
+          />
+        </View>
       )}
       {(kind === "lose" || kind === "gain") && errorOf("goalWeeks")}
     </FormGroup>

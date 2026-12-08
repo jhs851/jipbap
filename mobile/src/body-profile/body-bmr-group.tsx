@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
+import { type HostInstance, View } from "react-native";
 import type { BodyProfileField } from "../../../domain/body-profile-input.ts";
 import { DatePickerRow } from "../ui/date-picker-row";
 import { FormGroup } from "../ui/form-group";
@@ -18,6 +19,8 @@ type BodyBmrGroupProps = {
   onChange: (patch: Partial<BodyInputDraft>) => void;
   errorOf: (field: BodyProfileField) => ReactNode;
   invalid: (field: BodyProfileField) => boolean;
+  /** 칸의 위 끝(칸 이름 줄)을 잴 뷰를 붙인다 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: (field: BodyProfileField) => Ref<HostInstance>;
   disabled: boolean;
 };
 
@@ -31,30 +34,35 @@ export function BodyBmrGroup({
   onChange,
   errorOf,
   invalid,
+  fieldRef,
   disabled,
 }: BodyBmrGroupProps) {
   return (
     <FormGroup header={LABEL.bmr} footer={BMR_FOOTER}>
-      <NumberInputRow
-        label={LABEL.bmr}
-        value={draft.bmrKcal}
-        onChangeText={(value) => onChange({ bmrKcal: limitInteger(value) })}
-        unit="kcal"
-        placeholder={PLACEHOLDER.bmr}
-        invalid={invalid("bmrKcal")}
-        editable={!disabled}
-        testID="body-bmr"
-      />
+      <View ref={fieldRef("bmrKcal")} collapsable={false}>
+        <NumberInputRow
+          label={LABEL.bmr}
+          value={draft.bmrKcal}
+          onChangeText={(value) => onChange({ bmrKcal: limitInteger(value) })}
+          unit="kcal"
+          placeholder={PLACEHOLDER.bmr}
+          invalid={invalid("bmrKcal")}
+          editable={!disabled}
+          testID="body-bmr"
+        />
+      </View>
       {errorOf("bmrKcal")}
       {draft.bmrKcal !== "" && (
-        <DatePickerRow
-          label={BMR_DATE_LABEL}
-          value={draft.bmrMeasuredOn}
-          today={today}
-          onChange={(bmrMeasuredOn) => onChange({ bmrMeasuredOn })}
-          fallbackText={formatBodyDate(draft.bmrMeasuredOn, today)}
-          testID="body-bmr-date"
-        />
+        <View ref={fieldRef("bmrMeasuredOn")} collapsable={false}>
+          <DatePickerRow
+            label={BMR_DATE_LABEL}
+            value={draft.bmrMeasuredOn}
+            today={today}
+            onChange={(bmrMeasuredOn) => onChange({ bmrMeasuredOn })}
+            fallbackText={formatBodyDate(draft.bmrMeasuredOn, today)}
+            testID="body-bmr-date"
+          />
+        </View>
       )}
       {draft.bmrKcal !== "" && errorOf("bmrMeasuredOn")}
     </FormGroup>

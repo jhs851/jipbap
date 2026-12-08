@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
+import type { HostInstance } from "react-native";
 import { FormGroup } from "../ui/form-group";
 import { LabeledSegmentedRow } from "../ui/labeled-segmented-row";
 import {
@@ -14,6 +15,8 @@ type BodyStrengthGroupProps = {
   value: boolean | null;
   onChange: (strengthTraining: boolean) => void;
   error: ReactNode;
+  /** 칸 이름 줄(머리말 **근력 운동**)을 잴 뷰 (오류 칸으로 가는 스크롤, 48.3 "스크롤 자리") */
+  fieldRef: Ref<HostInstance>;
   disabled: boolean;
 };
 
@@ -22,10 +25,15 @@ export function BodyStrengthGroup({
   value,
   onChange,
   error,
+  fieldRef,
   disabled,
 }: BodyStrengthGroupProps) {
   return (
-    <FormGroup header={LABEL.strength} footer={STRENGTH_FOOTER}>
+    <FormGroup
+      header={LABEL.strength}
+      footer={STRENGTH_FOOTER}
+      headerRef={fieldRef}
+    >
       <LabeledSegmentedRow
         label={LABEL.strength}
         options={[
