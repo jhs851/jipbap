@@ -164,6 +164,8 @@ export function AssistantSheet() {
     pendingTurn: null as number | null,
     /** 마지막으로 맞춘 턴. 키보드로 보이는 높이가 바뀌면 다시 맞춘다(사용자가 끌면 잊는다) */
     placedTurn: null as number | null,
+    /** 막대 높이가 바뀌어(키보드, ① 알림 줄) 아래 여백이 바뀔 차례. 바뀐 크기가 오면 맞춘 턴을 다시 맞춘다 */
+    footerMoved: false,
   });
 
   function moveToWeek(weekStart: string, day: string | null) {
@@ -409,6 +411,17 @@ export function AssistantSheet() {
     });
   }
 
+  /**
+   * 보이는 높이가 바뀌면 끝에서 멈췄던 자리를 다시 맞춘다: 기다리는 동안 내려간 키보드가 되묻기로 다시 올라오거나,
+   * 새 응답과 함께 막대에 ① 알림 줄이 생겨 막대(= 아래 여백)가 커질 때. 막대는 스크롤 위에 겹쳐 있어 스크롤 높이는 그대로다
+   */
+  function replacePlacedTurn() {
+    const plan = scrollPlan.current;
+    if (plan.placedTurn === null || plan.pendingTurn !== null) return;
+    plan.pendingTurn = plan.placedTurn;
+    scrollToPendingTurn();
+  }
+
   const length = textLength(text);
   const today = viewed?.today ?? "";
   const format = useLineFormat(
@@ -637,7 +650,6 @@ export function AssistantSheet() {
       <SafeAreaView
         edges={["bottom"]}
         style={{ backgroundColor: colors.surface }}
-        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
       >
         <AssistantApplyBar {...applyProps} onResend={send} />
       </SafeAreaView>
@@ -666,7 +678,11 @@ export function AssistantSheet() {
 
   // 시트의 배치는 react-native-screens의 formSheet 방식을 따른다: 시트 안 직접 자식은 [머리, 스크롤] 둘이고
   // (머리는 collapsable={false}로 납작해지지 않게, sheet-header.tsx), 스크롤의 크기는 시트가 "시트 높이 − 머리 높이"로 맞춘다.
-  // 적용 막대·아래 막대는 그 뒤에 오는 셋째 자식으로 Yoga가 시트 아래에 놓고, 스크롤은 그 높이만큼 아래 여백을 둔다.
+  // 적용 막대·아래 막대는 그 뒤에 오는 셋째 자식으로 시트 아래 끝에 겹쳐 놓고(styles.footer), 스크롤은 그 높이만큼 아래 여백을 둔다.
+  // 겹쳐 놓는 이유: react-native-screens는 시트 크기가 바뀔 때 그때 있던 스크롤만 "시트 높이 − 머리 높이"로 늘린다
+  // (RNSScreen applyFrameCorrectionForDescendantScrollView). 막대를 흐름 배치로 두면 스크롤 끝이 상황마다 달랐다:
+  // 되묻기로 크게가 되면 막대 밑까지(F3-26), ② 동의 내용을 거쳐 스크롤이 새로 생기면 막대 위까지(F3-31, 50.13).
+  // 막대를 겹쳐 두면 Yoga의 스크롤도 시트 아래 끝까지라 늘리든 안 늘리든 같고, 여백 "막대 높이 + 24"가 늘 맞다.
   // (react-native-screens의 unstable_sheetFooter는 iOS에서 자리를 잡지 않아 쓰지 않는다.)
   // 감싸는 View를 두면 시트 스크롤 보정이 스크롤을 시트 맨 위로 늘려 손잡이·제목과 겹치거나(납작해질 때),
   // 스크롤이 0 높이가 되어 결과가 잘렸다(납작하지 않을 때) (16.2, 심바 Duo)
@@ -697,14 +713,9 @@ export function AssistantSheet() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          // 끝까지 내렸을 때 마지막 내용과 막대 위 구분선 사이 24 (45.2 5번, 50.13). 대화의 아래 막대는 스크롤이 막대 위에서 끝나 24만 둔다.
-          // 한 문장 일의 적용 막대는 크게로 올라간 시트가 스크롤을 막대 밑까지 늘리므로(2026-12-08 SE 계층 측정: 스크롤 82~667, 막대 위 끝 582)
-          // 막대 높이를 더한다. 중간 높이에서는 스크롤이 막대 위에서 끝나 그만큼 남는다(시트 높이 결정 대기, 보고)
-          conversation !== null
-            ? null
-            : footer === null
-              ? null
-              : { paddingBottom: space.lg + footerHeight },
+          // 끝까지 내렸을 때 마지막 내용과 막대 위 구분선 사이 24 (45.2 5번, 50.14). 스크롤은 막대 밑(시트 아래 끝)까지라
+          // 막대 높이를 더한다. 대화의 아래 막대는 키보드가 올라오면 키보드 높이까지 막대 높이에 든다
+          footer === null ? null : { paddingBottom: space.lg + footerHeight },
         ]}
         keyboardShouldPersistTaps="handled"
         // 대화의 아래 막대가 키보드 위에 붙으므로(그 높이가 아래 여백) 스크롤이 키보드를 따로 비키지 않는다
@@ -719,14 +730,15 @@ export function AssistantSheet() {
         onLayout={(event) => {
           const plan = scrollPlan.current;
           plan.viewport = event.nativeEvent.layout.height;
-          // 기다리는 동안 내려간 키보드가 되묻기로 다시 올라와 보이는 높이가 줄면, 끝에서 멈췄던 자리를 다시 맞춘다
-          if (plan.placedTurn !== null && plan.pendingTurn === null) {
-            plan.pendingTurn = plan.placedTurn;
-            scrollToPendingTurn();
-          }
+          replacePlacedTurn();
         }}
         onContentSizeChange={(_width, height) => {
-          scrollPlan.current.contentHeight = height;
+          const plan = scrollPlan.current;
+          plan.contentHeight = height;
+          if (plan.footerMoved) {
+            plan.footerMoved = false;
+            replacePlacedTurn();
+          }
           scrollToPendingTurn();
         }}
       >
@@ -863,13 +875,27 @@ export function AssistantSheet() {
           )}
         </View>
       </ScrollView>
-      {footer}
+      {footer !== null && (
+        <View
+          style={styles.footer}
+          onLayout={(event) => {
+            const height = event.nativeEvent.layout.height;
+            if (height === footerHeight) return;
+            scrollPlan.current.footerMoved = true;
+            setFooterHeight(height);
+          }}
+        >
+          {footer}
+        </View>
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
+  // 적용 막대·아래 막대: 스크롤 위에 겹쳐 시트 아래 끝 (위 return의 설명)
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0 },
   // 내용 첫 줄은 머리 아래 16 (33.2-1)
   content: {
     paddingHorizontal: space.md,
