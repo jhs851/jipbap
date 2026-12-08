@@ -652,6 +652,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 
 ### E.6 나중에 Safari 확장(F2-31)으로 옮길 때 (F2-27 3번)
 
+- **(2026-12-09 갱신)** 묶음 라 조사 결과와 제안은 E.14(F3-38)에 있다. 아래 표 가운데 "새로 만드는 부분"의 Safari 패키징·유니버설 링크·나눠 쓰는 범위는 E.14.1·E.14.3·E.14.4가 대신한다.
+
 끼워 넣기로 정해지면서 Safari로 다시 쓰는 부분이 오히려 늘었다. Safari에는 사이드 패널이 없지만 콘텐츠 스크립트와 그림자 DOM은 된다.
 
 | 다시 쓰는 부분 | 새로 만드는 부분 |
@@ -868,3 +870,109 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 - (가)에서도 **바뀌지 않는 것**: 확장은 `fillQuantity`를 다시 계산하지 않는다(계산값은 서버 값 그대로, C-21로 바꾼 값은 사람이 넣은 값). 담을 개수·T·고른 조합은 서버·저장소 어디에도 남기지 않는다(공통 사실 2, F3-36 2번).
 - **버린 대안**: (다) 확장 `src/` 안에 fe가 함수를 둔다 — Safari도 같은 확장 코드라 한 벌이긴 하지만, B3-51 인수 조건(무작위 1,000개, 1초)이 be 몫이고 `domain/`의 다른 단위 계산(`fillQuantityOf`의 정수 셈)과 같은 곳에 두는 편이 규칙을 맞추기 쉽다. (라) 확인 상자 전에 서버가 크기별 조합을 미리 줌 — 탭 크기를 상품 화면을 열기 전에는 모르므로 불가능하다(저장한 상품은 하나뿐, F-6).
 - **be(B3-48)와 맞출 것**: (가)면 B3-48에 새 주소가 없다(B3-48 "선행" 줄). 함수 이름·자리는 B3-51에서 be가 정하고 fe가 가져다 쓴다. 입력은 (탭 크기 목록[품목 단위 정수], T[품목 단위 정수]) → 크기별 개수 또는 "없음"(⑪ 지금 동작), 탭 이름 읽기(g·kg / ml·L / "{정수}{단위}"·"{정수}구")도 같은 파일에 둘지는 be와 정한다 — 이름 읽기는 E.13.1의 실제 탭 이름을 본 뒤 확정한다(F3-35 3번).
+
+### E.14 Safari 확장: 넣는 방법·로그인 넘겨받기·모바일 쿠팡 (F3-38, fe-라2 제안 2026-12-09, **컨펌 대기**)
+
+묶음 라 F3-38(v2 F2-31)의 조사와 제안이다. decisions 379행에 따라 이 결과로 심바가 (1) PC 확장 deprecate 여부, (2) 확장 토큰 방식(api-v3 10.2), (3) PC 연결 범위(10.9 질문 2)를 정한다. **컨펌 전에는 확장 타깃·앱 코드를 만들지 않고 EAS 빌드도 하지 않는다.** 조사일 2026-12-09. 실제 쿠팡에는 접속하지 않았다.
+
+#### E.14.0 처음 볼 때 알아 둘 것 (아이폰 Safari 확장은 세 조각이다)
+
+1. **집밥 앱**(이미 있음). 아이폰에서 Safari 확장은 혼자 설치되지 않고 앱 안에 들어 있다. 앱을 지우면 확장도 지워진다.
+2. **확장의 웹 부분**: PC 확장과 같은 JavaScript(배경 스크립트·콘텐츠 스크립트·팝업). 우리 `extension/` 코드를 WXT로 Safari용으로 빌드한 것이다.
+3. **확장의 네이티브 부분**(Swift 파일 하나, `SafariWebExtensionHandler`): 웹 부분이 `browser.runtime.sendNativeMessage`로 말을 걸면 답하는 작은 iOS 코드다. **앱과 웹 부분 사이의 다리**이고, 앱과 같은 "앱 그룹"·키체인을 읽을 수 있다.
+
+Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a Safari web extension", 날짜 없음, 2026-12-09 읽음):
+- 웹 부분 → 네이티브 부분 메시지는 **배경 스크립트와 확장 화면(팝업)만** 보낼 수 있다. "Content scripts that are injected into web content cannot send messages to the native app extension." (쿠팡 페이지 안 코드는 다리를 못 쓴다)
+- **앱 → 웹 부분으로는 아이폰에서 메시지를 보낼 수 없다.** "You can't send messages from a containing iOS app to your web extension's JavaScript scripts." 그래서 앱은 값을 공유 저장소에 **두기만** 하고, 확장이 필요할 때 가져간다.
+- 앱과 네이티브 부분이 값을 나누는 길은 **앱 그룹**이다. "You can store data in a shared space that both the macOS or iOS app and the native app extension can access and update, by enabling app groups."
+- `nativeMessaging` 권한을 manifest에 적는다. 아이폰 Safari의 `sendNativeMessage`는 iOS 15부터(MDN browser-compat-data).
+
+#### E.14.1 앱에 확장 타깃을 넣는 방법 (F3-38 1번)
+
+| | **가. `@bacons/apple-targets` 5.0.0 (2026-07-17) 설정 플러그인 (fe 추천)** | 나. 직접 쓴 설정 플러그인 | 다. `ios/` 폴더를 저장소에 두고 Xcode로 관리 (prebuild 안 씀) |
+|---|---|---|---|
+| 하는 법 | `mobile/targets/safari/`에 `expo-target.config.js`(type `safari`), `SafariWebExtensionHandler.swift`, `assets/`(WXT Safari 빌드 결과물을 복사)를 둔다. `expo prebuild` 때 플러그인이 Xcode 확장 타깃(`com.apple.Safari.web-extension`)을 만들고, EAS가 서명하도록 `extra.eas.build.experimental.ios.appExtensions`에 등록한다(위젯과 같은 자리) | 가가 하는 일(Xcode 타깃 추가·Info.plist·빌드 단계·EAS 등록)을 우리 플러그인으로 | Xcode 프로젝트를 직접 고친다 |
+| 상태 | 서드파티(Expo 공식 아님). README: "I haven't tested all of these and they may not work." 위젯 하나만 끝까지 시험했다고 적혀 있다. 요구: Expo SDK 53+, Xcode 16+. **SDK 58(2026-10-15 출시)과 맞는지는 출시일보다 앞선 판이라 미확인** | 우리가 유지 | 지금 저장소는 `ios/`를 두지 않는다(CNG). expo-widgets·HealthKit 등 다른 플러그인 설정을 손으로 따라가야 한다 |
+| 위젯과 같이 쓰나 | 앱 그룹은 `app.json`의 `ios.entitlements["com.apple.security.application-groups"]`를 따라 쓰거나 타깃 설정에서 정한다. expo-widgets가 이미 `group.com.jhs851.jipbap`를 앱에 넣는다. **두 플러그인이 같은 Xcode 프로젝트를 고칠 때 부딪치지 않는지는 미확인**(prebuild 한 번으로 확인 가능, EAS 빌드 불필요) | 같은 문제를 우리가 다룸 | — |
+| 버린 이유 | — | 가가 실패할 때의 길로 남긴다(스스로 넘어가지 않고 보고, F3-38 8번) | CNG를 버리는 큰 변화. 이후 모든 네이티브 변경이 손작업이 된다 |
+
+- **experimental 도구를 쓴다**(v2-plan 6.4 그대로). 실패하면 그 자리에서 멈추고 보고한다.
+- **웹 부분 빌드**: `wxt build -b safari --mv3`. 2026-12-09 지금 코드 그대로 돌려 봤다 — 오류 없이 `extension/.output/safari-mv3/` (manifest v3, `background.service_worker`)가 나왔다(커밋 안 함, 빌드 결과물). WXT는 Safari를 기본으로 MV2로 빌드하므로(`resolve-config.mjs`: `browser === "safari" ? 2 : 3`) `--mv3`를 적는다. 다만 아이폰 Safari에서 **배경을 서비스 워커로 두면 30~45초 뒤 죽은 채로 남는 보고**(Apple Developer Forums 758346, iOS 17.4~17.6)와 디버거에 안 보이는 보고가 있다. Apple 문서는 MV3면 "nonpersistent 배경 페이지 또는 서비스 워커"를 허용한다. 제안: **Safari 빌드만 배경을 nonpersistent 페이지(`background.scripts` + `persistent: false`)로** 두고, 실기기에서 서비스 워커와 비교한다(미확인).
+- **App Store 빌드에 든다 (374행)**: 확장 타깃은 앱 빌드에 늘 들어간다. 개발용·운영 프로필 모두 같은 확장 코드다. 자동 담기를 켜고 끄는 것은 서버 권한(공통 사실 4)이라 빌드를 나누지 않는다.
+- **EAS 빌드와 서명 (F3-38 6번, 336행 교훈)**: 확장 타깃은 새 번들 ID(`com.jhs851.jipbap.safari` 안)라 **새 App ID·새 프로비저닝 프로파일**이 필요하다. 비대화 래퍼(로봇 토큰)는 Apple에 로그인하지 않아 새 프로파일을 만들지 못하고 실패한다(F3-25와 같은 경우). 그래서 **개발용·운영 프로필마다 심바가 대화 모드로 한 번씩 빌드해야 한다** → SB3-03 4번에 "개발용 한 번" 더함을 제안(운영은 TestFlight에 올릴 때). 위젯 때 미확인으로 남은 "처음 한 번 Apple 계정 로그인"이 이 경우다.
+- **로컬 확인 (EAS 수 안 씀)**: 이 Mac에 Xcode 26.2와 `safari-web-extension-packager`·`converter`가 있다. 컨펌 뒤 첫 단계로 별도 worktree에서 `expo prebuild` + 시뮬레이터용 `xcodebuild`(서명 없음)로 플러그인이 SDK 58·expo-widgets와 같이 되는지 먼저 본다. 실기기용은 EAS가 필요하다.
+
+#### E.14.2 로그인: 연결 코드 없이 앱 로그인을 넘겨받을 수 있나 (심바 제안, 379행)
+
+**결론: 된다(문서 근거). 실기기 확인은 미확인.** 넘겨받는 것은 앱의 로그인 세션 자체가 아니라, **앱이 Safari 확장 몫의 확장 토큰을 대신 받아 공유 키체인에 두는 것**이다.
+
+| | **A. 앱이 Safari 토큰을 받아 공유 키체인에 둠, 확장은 네이티브 다리로 꺼냄 (fe 추천)** | B. 연결 코드 (PC와 같음, api-v3 10.2) | C. 앱의 세션 쿠키를 그대로 확장과 나눔 |
+|---|---|---|---|
+| 사용자가 하는 일 | 앱에 로그인돼 있으면 **아무것도 안 함**. Safari에서 확장을 켜면 바로 목록이 보인다 | 앱 설정 → 확장 연결 → 8자리 코드 → Safari 확장 화면에 입력(10분 안) | 아무것도 안 함 |
+| 흐름 | ① 앱이 로그인돼 있고 승인됨이면, 앱이 지금 있는 주소 두 개를 이어 부른다: `POST /api/extension/pairing-code {client:"safari"}`(세션) → `POST /api/extension/token {code, client:"safari"}` → 토큰. **새 서버 주소 없음**(api-v3 10.2 (가) 그대로). ② 앱이 토큰을 키체인에 둔다: `expo-secure-store`의 `accessGroup`을 앱 그룹 `group.com.jhs851.jipbap`로, 접근 등급 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. ③ Safari 확장의 배경 스크립트가 서버를 부르기 전에 `sendNativeMessage({type:"getToken"})` → Swift 처리기가 같은 키체인 항목을 읽어 돌려줌. ④ 서버가 401이면 확장은 "앱을 열어 주세요"(연결 끝남 모양) | 지금 PC와 같다. 토큰은 Safari 확장 저장소(`browser.storage`)에 | 앱의 Better Auth 세션 쿠키 키체인 항목을 공유 그룹으로 옮김 |
+| 새로 만드는 것 | 앱: 토큰 받기·두기·지우기(`mobile/src/` 한 곳), Swift 처리기 약 40줄. 확장: 토큰을 저장소 대신 다리에서 꺼내기(배경 스크립트 한 곳). 서버: 없음(아래 "로그아웃"만 정함) | Safari용 연결 화면·코드 입력(D3-23·F3-39) | — |
+| 앱 로그아웃 | 앱이 `DELETE /api/extension/token`(그 토큰)으로 서버에서 끊고 키체인 항목을 지운다(`clear-local-account-data.ts` 한 곳). **확장도 바로 끊긴다** | 끊기지 않는다(api-v3 10.9 질문 3, 지금 PC와 같음) | 끊긴다 |
+| 계정 삭제 | 서버가 cascade로 토큰을 지우고(B3-18 5번), 앱이 키체인 항목을 지운다 | 서버가 지움 | 같음 |
+| 임시 비밀번호 발급(심바) | 서버가 토큰을 지움 → 확장 401 → "앱을 열어 주세요". 앱이 다시 로그인하면 새 토큰을 받아 둔다 | 앱에서 새 코드 → 다시 입력 | — |
+| 90일 기간 | 앱이 앞에 나올 때 토큰이 없거나 401이면 새로 받는다. 확장을 쓸 때 토큰은 늘 서버에서 "쓸 때마다 밀림"(B3-18) | 90일 안 쓰면 다시 코드 | — |
+| 자동 담기 끄기 | Safari 토큰은 남음(10.2 (가) 그대로), 꺼진 모양 | 같음 | 같음 |
+| 보안 | 토큰은 **키체인**(잠금 풀린 동안만, 이 기기만, 백업·iCloud에 안 감)에 있고, 꺼내는 길은 배경 스크립트 → 다리뿐. 쿠팡 페이지 안 콘텐츠 스크립트는 다리를 부를 수 없다(Apple 문서). 확장 저장소에 남기지 않는다(F3-38 5번) | 토큰이 Safari 확장 저장소(`storage.local`, 디스크)에 남는다. PC는 `setAccessLevel`로 콘텐츠 스크립트를 막았지만(E.12), **Safari의 `storage.local.setAccessLevel`은 27.2에서야 들어가고 메모가 "session 저장소만 지원"이라 모호하다**(MDN compat). 막는 힘이 PC보다 약할 수 있다(미확인) | 세션 쿠키는 계정 전체 권한(AI·설정·계정 삭제). 확장 쪽에서 새면 피해가 가장 크다. 세션 갱신 때 앱과 확장이 서로 덮어쓸 수 있다. **버린다** |
+| 위험 | 같은 앱 그룹에 든 **위젯 확장도 그 키체인 항목을 읽을 수 있다**(우리 코드라 실제 위험은 작음. 따로 두려면 새 그룹 `group.com.jhs851.jipbap.safari`를 앱·Safari 확장에만, 프로파일이 하나 더 바뀜). 다리 코드는 iOS 네이티브(Swift) | 사용자 손이 한 번 더. 코드가 10분이라 폰 하나로 앱↔Safari를 오가야 함 | — |
+
+- 근거: Apple "Sharing access to keychain items among a collection of apps"(날짜 없음, 2026-12-09 읽음) — "You can use app group names as keychain access group names, without adding them to the Keychain access groups entitlement." 그래서 **새 기능(키체인 공유 entitlement)을 켜지 않고** 위젯 때 이미 있는 앱 그룹을 쓴다. 다만 Safari 확장 App ID에 앱 그룹을 다는 일은 새 프로파일에 들어간다(E.14.1). `expo-secure-store` 58.0.3은 `accessGroup` 옵션이 있고, 키체인 항목을 `kSecAttrService`(기본 `"app"`)·`kSecAttrAccount`(키 이름)로 찾는다(`SecureStoreModule.swift` 187~202행) — Swift 처리기가 같은 값으로 찾으면 된다.
+- 지금 앱 세션 값(`jipbap_cookie`, `mobile/src/auth/session-storage.ts`)은 **그대로 앱 기본 그룹**에 두고 공유하지 않는다. 공유 그룹에 새로 두는 것은 Safari 토큰 하나다.
+- 앱을 지우면 확장도 지워진다. 키체인 항목은 iOS 동작상 남을 수 있으므로(F.14), 다시 설치한 앱이 첫 로그인 전에 그 항목을 지운다.
+- **A에서 바뀌는 결정**: api-v3 10.9 질문 3("앱 로그아웃 때 Safari 토큰") → A면 "끊는다"가 자연스럽다(앱 로그인을 따르는 확장). 승인됨이 아닌 사람(신청자 등)은 앱이 토큰을 받지 않으므로 연결되지 않는다(F3-39 6번). 앱 설정의 "Safari 확장 연결"(D3-24 3번·F3-42 3번)은 코드 상자 대신 "앱에 로그인하면 Safari 확장도 연결됩니다" 안내로 바뀐다(designer·po 몫, 리더십 보고).
+- **PC는 A를 쓸 수 없다**: PC Chrome은 아이폰 키체인에 닿지 않으므로 PC를 남기면 연결 코드(B)도 남는다.
+
+#### E.14.3 폰에서 자동 담기가 되나 (F3-38 2·4번) — 공개 자료로 본 것, 나머지는 미확인
+
+| 항목 | 결과 | 근거·남은 일 |
+|---|---|---|
+| 쿠팡 링크가 쿠팡 앱으로 넘어가나 | **앱 밖(메모·메시지·집밥 앱)에서 누르면 넘어간다** — v1 B-16 실기기 확인(tickets-v2 1646행). **Safari 주소창에 친 주소, 같은 쿠팡 화면 안에서의 이동은 Safari에 남을 가능성이 높다**: Apple 개발자 포럼·Branch 문서가 "주소창에 붙여 넣은 유니버설 링크는 앱을 열지 않는다", "사용자 누름이 아닌 이동은 웹으로 연다"고 적는다(Apple 공식 문서 문장은 찾지 못함). 확장은 이미 쿠팡 화면 위에서 `tabs.update`로 같은 쿠팡 주소로 옮기므로 Safari에 남을 것으로 본다 | **미확인** — SB3-03 3번 ②·③ |
+| 넘어가지 않게 여는 법 | 사용자가 Safari 주소창에 `m.coupang.com`을 직접 치고 들어가면 된다(위와 같은 근거). 한 번 "Safari에서 열기"를 고르면 그 앱의 유니버설 링크가 꺼진 채 남는다는 보고가 있다(포럼 782680 등) | **미확인** |
+| 아이폰 Safari가 여는 쿠팡 주소 | PC 확장의 `matches`는 `www.coupang.com`·`cart.coupang.com`뿐이다. 아이폰은 `m.coupang.com`(모바일 화면)으로 갈 것으로 보지만 주소 모양(`/vm/products/…` 등)은 **미확인**. Safari 빌드만 `matches`·`host_permissions`에 모바일 주소를 더한다(지침 4.4.2 "should not claim access to more websites than strictly necessary") | SB3-03 3번 ①의 HTML 받기 |
+| 목록 끼워 넣기 | **될 것** — 콘텐츠 스크립트·그림자 DOM은 Safari에서 된다(E.6). 좁은 화면 배치는 D3-23 | 미확인(실기기) |
+| 수량 칸 채우기 | **미확인.** 모바일 쿠팡 상품 화면의 수량 칸이 화면에 바로 있는지, "구매하기/장바구니 담기"를 눌러야 뜨는 아래 시트 안에 있는지 공개 자료로 알 수 없다(검색으로 모바일 화면 구조 자료를 찾지 못함). 시트 안이면 시트를 여는 단추를 눌러야 해서 **공통 사실 1의 "누르는 것" 목록 밖**이다 → 그때는 리더십 결정 | SB3-03 3번 ① |
+| "장바구니 담기" 단추 | **미확인.** 시트형이면 "장바구니 담기" 글자 단추가 화면 아래 막대와 시트 안에 **둘** 있을 수 있다. 지금 규칙(E.4: 둘 이상이면 누르지 않고 멈춤)이면 늘 멈춘다 | 같음 |
+| 묶음 옵션 (231행) | **미확인.** PC의 `option-table-list__…` 클래스가 모바일에 있는지 모른다 | 같음 |
+| 크기 탭 (C-22) | **미확인.** PC 탭 HTML도 아직 없다(F-5, SB3-03 1번 멈춤, 379행) | 같음 |
+| 담긴 표시 | **미확인.** 말풍선 문구가 PC와 같은지 모른다 | 같음 |
+| 확장 API | 지금 확장이 쓰는 것 중 `storage.session`(Safari 16.4+), `storage.local.onChanged`, `tabs.update/onRemoved`, `action.*`, `runtime.sendMessage`는 Safari에 있다. **`storage.local.setAccessLevel`은 Safari 27.2부터, 메모 "session만"** → A안이면 토큰을 `storage.local`에 두지 않으니 문제 없음 | MDN browser-compat-data (2026-12-09) |
+
+- 모바일 HTML은 **PC가 아니라 Mac Safari의 웹 속성(Web Inspector)으로 아이폰 화면을 연결해** 받는다(케이블). 이 받기는 Safari 확장 빌드 없이도 할 수 있어, 확장을 만들기 전에 "모바일에서 자동 담기가 되나"의 대부분을 먼저 알 수 있다. 순서 초안은 보고의 SB3-03 초안(실제 쿠팡 접속이라 심바 허락).
+- 안 되는 항목은 F3-38 4번대로 **그 부분만 상품 화면 열기로** 두고 리더십에 보고한다.
+
+#### E.14.4 PC 확장 코드와 나눠 쓰는 범위 (E.6을 이 절로 갱신)
+
+| 같은 코드 (`extension/`) | Safari만 따로 |
+|---|---|
+| 목록·확인 상자·결과 목록 화면, 서버 메시지, "모두 담기" 흐름(`cart-run.ts`), C-21·C-22 `domain/` 함수(E.13.2 (가)), 담기 안전장치 | 쿠팡 화면 찾기(모바일 DOM 선택자: 수량 칸·담기 단추·옵션·담긴 표시) — `src/content/` 안에 화면별 파일로 나눔. `matches`·권한(모바일 주소). 토큰을 꺼내는 곳(A: 다리 / PC: `storage.local`). 배경 형식(nonpersistent 페이지). 빌드 `-b safari --mv3` → `mobile/targets/safari/assets/`로 복사 |
+
+- 그래서 확장은 **한 코드에 브라우저별 갈래 두 곳**(화면 찾기, 토큰)이다. `no-page-reading`·`no-page-clicks` 검사는 Safari 갈래에도 돈다(F3-40 6번).
+
+#### E.14.5 PC를 deprecate할 때의 판단 자료 (379행)
+
+| | PC Chrome 확장 | Safari 확장 |
+|---|---|---|
+| 지금 상태 | **실제 쿠팡에서 확인됨**(2026-11-30: 수량 채우기·"모두 담기"·묶음 옵션·말풍선) | 아무것도 실기기 확인 안 됨. 모바일 쿠팡 DOM 미확인(E.14.3) |
+| 쓸 수 있는 사람 | 심바만(파일 배포) | 승인된 누구나(App Store) |
+| 로그인 | 연결 코드 | A안이면 앱 로그인 그대로 |
+| 쿠팡 화면 HTML 받기·고치기 | PC 개발자 도구로 쉬움 | Mac + 케이블 + 웹 속성. 고치면 **앱 빌드·TestFlight**가 있어야 실기기에 닿음(월 15번 중) |
+| 쿠팡이 화면을 바꿨을 때 | `git pull` + 다시 로드, 몇 분 | 새 앱 빌드 → (사용자 배포면) **App Store 심사**. 심사 동안 깨진 채 |
+| 넓은 화면·여러 품목 보기 | 좋음 | 좁음 |
+| App Review 위험 | 없음(스토어 밖) | 자동 담기 코드가 App Store 빌드에 든다 → 2.5.19("hidden, dormant, or undocumented features … termination of your developer account") 위험(374행, 심바가 알고 고름) |
+
+**Safari만 남기면 바뀌는 것**
+1. 자동 담기가 **App Store 빌드 안에만** 남는다. 심사에서 문제가 되거나 개발자 계정이 멈추면 **심바 자신의 자동 담기도 같이 사라지고 돌아갈 길이 없다**(지금은 PC가 스토어 밖 예비 길).
+2. 쿠팡이 화면을 바꾸면 고치는 데 빌드·심사가 든다. PC는 그날 고친다.
+3. PC의 C-21·C-22(F3-36·F3-37)·PC 탭 HTML 받기(SB3-03 1번)를 만들지 않아도 된다 — 두 번 만들지 않는다.
+4. 연결 코드(B)·PC 토큰 종류·PC 연결 조건(281행)·10.9 질문 2가 필요 없어진다. 서버·앱 설정이 단순해진다.
+5. **모바일 쿠팡에서 담기가 안 되는 항목이 나오면**(E.14.3 미확인 다수) 그 기능은 아무 데서도 못 쓴다.
+
+**fe 추천: 지금 deprecate를 정하지 않는다.** Safari로 모바일 쿠팡 자동 담기가 되는지(E.14.3의 미확인 다섯)가 정해지지 않았고, PC는 실제로 되는 유일한 길이다. 먼저 모바일 HTML 받기(빌드 없이) → 그다음 확장 뼈대 실기기(SB3-03 3번)로 "됨/안 됨"을 채운 뒤 심바가 정한다. 그동안 PC C-21·C-22는 379행대로 멈춘 채 둔다. 결정은 심바.
+
+#### E.14.6 미확인과 출처
+
+- **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 쿠팡 유니버설 링크가 Safari 안 이동에서 앱으로 넘어가는지, 모바일 쿠팡 주소·DOM 전부, 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
+- 출처 (2026-12-09 읽음): Apple "Messaging between the app and JavaScript in a Safari web extension"(날짜 없음), Apple "Sharing access to keychain items among a collection of apps"(날짜 없음), Apple App Review Guidelines 2.3.1·2.5.19·4.4·4.4.2(페이지에 갱신일 없음), Apple "Optimizing your web extension for Safari"(MV3 배경), Apple Developer Forums 758346(서비스 워커)·782680(유니버설 링크), MDN browser-compat-data `webextensions/api/storage.json`·`runtime.json`(main), npm `@bacons/apple-targets` 5.0.0(2026-07-17)과 그 README·`build/target.js`(type `safari` = `com.apple.Safari.web-extension`, 처리기 `SafariWebExtensionHandler`), Expo SDK 58 변경 기록(2026-10-15 출시), 설치된 `expo-secure-store` 58.0.3·`wxt` 0.21.5 코드.
