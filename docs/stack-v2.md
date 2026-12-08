@@ -977,6 +977,20 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 **fe 추천: 지금 deprecate를 정하지 않는다.** Safari로 모바일 쿠팡 자동 담기가 되는지(E.14.3의 미확인 다섯)가 정해지지 않았고, PC는 실제로 되는 유일한 길이다. 먼저 모바일 HTML 받기(빌드 없이) → 그다음 확장 뼈대 실기기(SB3-03 3번)로 "됨/안 됨"을 채운 뒤 심바가 정한다. 그동안 PC C-21·C-22는 379행대로 멈춘 채 둔다. 결정은 심바.
 
+#### E.14.7 뼈대 진행 기록 (F3-38 2번, fe-라2 2026-12-09) — **로컬 시뮬레이터 빌드 전에 멈춤**
+
+- 브랜치 `v3/f3-38-safari`(worktree `../jipbap-f3-38`, 커밋 3d3d2d7, main에 합치지 않음): `mobile/targets/safari/`(`expo-target.config.js` type `safari`·번들 `com.jhs851.jipbap.safari`·앱 그룹 `group.com.jhs851.jipbap`, `SafariWebExtensionHandler.swift` 키체인 다리, `Info.plist`는 플러그인이 만듦, `assets/` 뼈대 웹 부분), `app.json` 플러그인 한 줄, `@bacons/apple-targets` 5.0.0(정확한 판).
+- **된 것**: `expo prebuild --platform ios --clean` 통과. Xcode 프로젝트에 앱·`ExpoWidgetsTarget`·`JipbapSafari` 세 타깃이 생기고, 두 확장 모두 "Embed Foundation Extensions"에 들고, 둘 다 앱 그룹 entitlement를 가진다. `expo config`의 `extra.eas.build.experimental.ios.appExtensions`에 위젯과 Safari 두 항목이 들어간다(EAS가 서명할 대상). 경고 하나: "Expo config is missing required ios.appleTeamId property"(시뮬레이터에는 상관없음, EAS 서명에 영향은 미확인).
+- **멈춘 곳**: `pod install`이 이 Mac의 CocoaPods 1.12.1(시스템 Ruby 2.6)에서 `react-native-safe-area-context.podspec`의 `s.visionos`를 몰라 실패했다(아래 원문). apple-targets·expo-widgets 문제가 아니라 **로컬 CocoaPods가 SDK 58에 비해 오래된 것**이다. 지시대로 다른 길(CocoaPods 올리기, EAS 시뮬레이터 빌드)로 가지 않고 멈췄다. 그래서 시뮬레이터 Safari에서 확장이 뜨는지, 다리가 키체인을 읽는지는 **미확인**.
+  ```
+  [!] Invalid `Podfile` file:
+  [!] Invalid `react-native-safe-area-context.podspec` file: undefined method `visionos' for #<Pod::Specification name="react-native-safe-area-context">.
+   >    s.visionos.deployment_target = "1.0"
+   #  from .../mobile/ios/Podfile:48
+   >    config = use_native_modules!(config_command)
+  ```
+- **확인할 순서(재개하면)**: 가짜 토큰은 worktree에만 있는 임시 코드(`mobile/src/app/_layout.tsx`, 커밋 안 함)가 `expo-secure-store`로 앱 그룹 키체인에 `fake-f338-skeleton-token`을 넣는다(B3-49 전). ① 시뮬레이터에 앱 설치(앱은 아직 열지 않음) → 설정에서 확장 켬 → 가짜 페이지에서 "확장이 떴습니다 … 앱 로그인 없음" ② 앱을 한 번 열어 토큰을 둠 → 페이지 새로 고침 → "앱 로그인을 넘겨받음". 뼈대 웹 부분의 `matches`에 든 `http://127.0.0.1/*`는 확인용이라 F3-39에서 WXT 빌드로 바꿀 때 개발 모드에만 둔다.
+
 #### E.14.6 미확인과 출처
 
 - **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
