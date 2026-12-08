@@ -1,0 +1,54 @@
+# F3-26 펼치기 캡처 (design-v3 45.2 "맞추는 때", 45.17 네 번째 캡처의 fe 확인거리): 끝에서 멈춘 짧은 대화에서
+# 결과 영역의 바뀌는 칸 보기를 눌러도 스크롤하지 않는다 — 누른 글자 버튼은 제자리, 펼친 줄이 아래로 늘어난다.
+# 기본 글자 Pro Max에서 돈다(말 영역이 커 SE보다 끝에서 멈추기 쉽다). 펼치기 전 expand-before, 뒤 expand-after.
+# 시작 상태: e2e/app-prepare/f2-04.ts, 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-26.json
+appId: com.jhs851.jipbap
+name: 캡처 F3-26 펼치기
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+- tapOn:
+    id: "assistant-bar"
+- runFlow: ../../.maestro/ai-consent.yaml
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "add eat out next week"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "목 12.10 저녁 → 외식"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: expand-before
+- tapOn: "바뀌는 칸 \\d+개 보기"
+- waitForAnimationToEnd
+- takeScreenshot: expand-after

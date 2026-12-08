@@ -162,7 +162,7 @@ export function AssistantSheet() {
     viewport: 0,
     contentHeight: 0,
     pendingTurn: null as number | null,
-    /** 마지막으로 맞춘 턴. 키보드로 보이는 높이가 바뀌면 다시 맞춘다(사용자가 끌면 잊는다) */
+    /** 마지막으로 맞춘 턴. 키보드로 보이는 높이가 바뀌면 다시 맞춘다(사용자가 끌거나 대화 안을 누르면 잊는다) */
     placedTurn: null as number | null,
     /** 마지막으로 맞출 때 내용이 짧아 끝에서 멈췄다. 내용이 더 그려지거나(새 턴의 나머지, 큰 글자의 알림 줄) 막대가 커져
      * 아래 여백이 늘면 맞춘 턴을 다시 맞춘다 (AX5 talk-two-left: 새 턴이 다 그려지기 전 크기로 잘려 그 턴이 막대 밑에 남았다) */
@@ -416,7 +416,7 @@ export function AssistantSheet() {
     scrollRef.current?.scrollTo({ y: target, animated: true });
   }
 
-  /** 맞춘 턴을 다시 맞춘다 (사용자가 끌었으면 placedTurn이 없어 하지 않는다) */
+  /** 맞춘 턴을 다시 맞춘다 (사용자가 끌거나 대화 안을 눌렀으면 placedTurn이 없어 하지 않는다) */
   function replacePlacedTurn() {
     const plan = scrollPlan.current;
     if (plan.placedTurn === null || plan.pendingTurn !== null) return;
@@ -729,6 +729,11 @@ export function AssistantSheet() {
         scrollEventThrottle={16}
         onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
         onScrollBeginDrag={() => {
+          scrollPlan.current.placedTurn = null;
+        }}
+        // 사람이 대화 안을 누르면(바뀌는 칸 보기·접기, 줄 체크, 외식·스킵) 맞춘 턴을 잊는다. 그 뒤 내용 크기가 바뀌어도
+        // 스크롤 자리를 그대로 둔다 (45.2 "맞추는 때": 누른 버튼은 제자리, 펼친 줄이 아래로 늘어난다)
+        onTouchStart={() => {
           scrollPlan.current.placedTurn = null;
         }}
         onLayout={(event) => {
