@@ -1233,3 +1233,45 @@ function planSizes(input: SizePlanInput): SizeCount[] | null;
 4. **담을 개수 0**(이번에 뺌): 부르지 않는다(B3-51 7번은 부르는 쪽 테스트). 넘겨도 `null`이다.
 5. **분량 없는 살 것**: `unitAmount`가 없어 T를 셀 수 없으므로 부르지 않는다(⑨).
 6. 탭 줄이 없는 상품(계산 예 파)은 부르지 않고 표시도 없다. 담는 중 실패(계산 예 하)는 확장 몫이다(⑭).
+
+## 11. 묶음 라: 예약 작업 확인 (B3-52 / B-22, be, 2026-12-09)
+
+**결론: 옮기지 않는다. B-22는 "옮길 이유 없음"으로 닫는다 (v3-plan 8장 라 ⑲, decisions 89행).** `vercel.json`의 `crons` 두 개(`/api/cron/wake-db` `0 3 * * *`, `/api/cron/sunday-draft` `0 6 * * 0`)와 코드는 그대로다. 운영 설정·배포는 바꾸지 않았다.
+
+### 11.1 Vercel 문서의 지금 상태 (2026-12-09에 직접 읽음)
+
+| 문서 | 갱신일 | 읽은 것 |
+|---|---|---|
+| Cron Jobs https://vercel.com/docs/cron-jobs (→ `/docs/schedules/cron-jobs`로 옮겨짐) | 2026-09-16 | 맨 위 표시 그대로: "Cron Jobs are a legacy feature and will be migrated to Schedules in the future." 바로 아래 "Cron Jobs are available on all plans". **끝나는 날짜는 없다.** |
+| Usage & Pricing for Cron Jobs https://vercel.com/docs/cron-jobs/usage-and-pricing | 2026-07-15 | 같은 legacy 표시. Hobby: 프로젝트당 100개, 하루 1회, 지정한 시의 0~59분 사이. 모든 요금제에 포함. 11-29 조사 때와 같다 |
+| Schedules https://vercel.com/docs/schedules | 2026-10-26 | **"Vercel Schedules are available in Beta on all plans"**. "Schedules replace Cron Jobs". Cron과 다른 점: 시간대 지정, 비공개 함수·큐 대상, 실행 중 생성, 일정마다 켜기·끄기·지금 실행(재배포 없이), 일정마다 실행 기록, Preview·사용자 정의 환경 |
+| Migrating from Cron Jobs to Schedules https://vercel.com/docs/schedules/migrate-from-cron-jobs | 2026-10-09 | `crons`를 `schedules`로 바꾸는 설정 변경만으로 옮긴다. 라우트 코드는 그대로 둔다(아래 11.3). 이 문서에도 끝나는 날짜는 없다 |
+| Schedules Limits https://vercel.com/docs/schedules/limits | 페이지 표기 2018-10-20 (문서 생성기 값으로 보임, 실제 갱신일 미확인) | "Schedules are in beta, and these limits may change before general availability." Hobby: 지터 15분 고정, 가장 잦게 15분마다, 청구 기간마다 실행 5,000회·동적 일정 500개, 넘으면 다음 기간까지 예약 실행을 건너뜀 |
+| Schedules Concepts https://vercel.com/docs/schedules/concepts | 페이지 표기 2018-10-20 (위와 같음) | 정상일 때 한 번 보내지만 "can't rule out a duplicate delivery" — 두 번 돌아도 안전하게 만들라고 한다. path 대상은 실패해도 다시 하지 않는다(Cron과 같음). 배포가 바뀌는 사이의 실행은 이전 배포로 갈 수 있다 |
+
+### 11.2 옮길 이유가 있나
+
+| 따져 본 것 | 판단 |
+|---|---|
+| Cron Jobs가 끝나나 | 아니다. legacy 표시는 11-29와 같고, 끝나는 날짜·자동 이전 날짜가 어느 문서에도 없다. 모든 요금제에서 쓸 수 있다고 그대로 적혀 있다 |
+| Schedules가 안정됐나 | 아니다. 아직 **Beta**이고 Hobby 한도가 GA 전에 바뀔 수 있다고 적혀 있다. 지금 운영 중인 두 작업(DB 정지 방지, 일요일 초안)을 베타로 옮기면 얻는 것보다 바뀌는 것이 많다 |
+| 지금 Cron에서 실제로 아픈 것 | 없다. 두 작업 모두 하루·주 1회라 Hobby 하루 1회 한도 안이다. 시각 폭(최대 59분)은 v2에서 앱 로컬 알림으로 이미 흡수했다(learning be 46). 한 번 아팠던 것은 v1 B-22 4번 확인 때 Hobby 로그 보관 1시간이라 실행을 바로 확인하지 못한 일(decisions 216행)인데, 확인은 끝났다 |
+| 옮기면 좋아지는 것 | 일정마다 실행 기록(위 로그 문제를 없앰), 대시보드의 "Run Schedule"로 바로 시험, 시간대 `Asia/Seoul`로 적기, Hobby 시각 폭 59분 → 15분. 모두 있으면 좋은 것이고 지금 막힌 일을 푸는 것은 아니다 |
+| 옮길 때의 위험 | 중복 실행 가능성이 문서에 있다. 일요일 초안은 "다음 주 식단이 이미 있으면 아무것도 하지 않는다"(v2 Q29)라 괜찮고, wake-db의 정리 단계도 지울 것만 지워 두 번 돌아도 결과가 같다. 그래서 위험은 작지만, Hobby 실행 한도를 넘으면 예약 실행을 **건너뛴다**는 새 실패 방식이 생긴다(지금 사용량 월 35회 남짓이라 현실적이진 않음) |
+
+→ 옮길 이유가 없다. **다시 볼 때**: (가) Vercel이 Cron Jobs의 끝나는 날짜나 자동 이전 날짜를 알릴 때, (나) Schedules가 GA가 될 때, (다) 실행 기록이 필요해질 때(예약 작업 실패를 놓친 일이 생김). 그때 아래 11.3대로 한다.
+
+### 11.3 옮기게 되면 (지금 하지 않음, 기록만)
+
+- `vercel.json`: `crons`를 지우고 같은 변경에서 `schedules`를 넣는다. 둘 다 두면 매번 두 번 돈다(이전 안내 문서).
+  ```json
+  "schedules": {
+    "wake-db": { "schedule": "0 3 * * *", "path": "/api/cron/wake-db", "requestMethod": "GET" },
+    "sunday-draft": { "schedule": "0 6 * * 0", "path": "/api/cron/sunday-draft", "requestMethod": "GET" }
+  }
+  ```
+  `timezone`은 넣지 않는다(UTC 그대로라야 시각이 같다). `requestMethod: "GET"`을 빼면 POST로 와서 지금 라우트가 405를 낸다.
+- 라우트 코드·`CRON_SECRET`: 바꾸지 않는다. path 대상은 Cron과 같이 `Authorization: Bearer <CRON_SECRET>`, `user-agent: vercel-cron/1.0`을 보낸다.
+- 순서 (두 번 돌거나 한 번도 안 도는 때가 없게, B3-52 2번): 두 작업 다 그날 실행 시각(UTC 03시대, 일요일이면 06시대)을 **피해서** 운영 배포 한 번에 바꾼다. Vercel은 그 배포가 운영이 되는 순간 Cron을 멈추고 Schedules를 만든다. 배포 뒤 대시보드 Schedules 목록에 두 개가 있는지 보고, wake-db만 "Run Schedule"로 한 번 돌려 로그 `[DB 깨우기] 성공`을 본다(sunday-draft는 이미 있으면 아무것도 안 하지만 일요일 전에는 다음 주 초안을 만들어 버리므로 손으로 돌리지 않는다). 다음 날 실행 기록에서 성공을 본다.
+- 운영 배포는 `git.deploymentEnabled.main: false`라 운영 자동화의 배포 훅으로 나간다(ops-automation-design 5.1). 설정 변경과 배포 모두 심바 허락.
+- 비공개 함수 대상(공개 주소 없앰)으로 바꾸는 것은 `@vercel/schedules`와 `schedule/v1beta` 트리거가 필요해 Beta 범위가 넓어진다. 같이 하지 않는다.

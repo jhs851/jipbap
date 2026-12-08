@@ -268,7 +268,7 @@ V3-1이 다른 많은 후보의 바탕이다. 사용자가 둘 이상이 되면 
 |---|---|---|---|---|---|
 | B-20 | 데이터 백업: Supabase 무료에는 자동 백업이 없다. 식단과 직접 추가한 레시피를 주기적으로 내보내는 기능 또는 절차 | 2026-11-28, be | **닫힘 (290행)**: v2에서 손으로 하는 명령이 됐고(235행, tickets-v2 B2-39·SB-02), 지금은 GitHub Actions 자동화(암호화 백업 → 마이그레이션 → 배포)로 바뀌는 중이다 (258·259행, `docs/ops-automation-design.md`, be 몫) | — | — |
 | B-21 | 모든 응답의 `Referrer-Policy` 헤더, 폰트·아이콘 자체 호스팅 (`docs/decisions.md` T8 보강 행) | 2026-11-28, fe | **닫힘 (290행)**: 웹 화면을 걷어내 대부분 필요 없다 (257행) | — | — |
-| B-22 | DB 깨우기 예약 작업을 Vercel Cron Jobs(legacy 표시)에서 Schedules로 옮기기 (`docs/decisions.md` 2026-11-29 B-22 행) | 2026-11-29, be | 열림 (일요일 초안 예약 작업도 Cron Jobs). 운영 자동화(258·259행)와 함께 볼 수 있다 | 작음 | 묶음 라 (운영 일) |
+| B-22 | DB 깨우기 예약 작업을 Vercel Cron Jobs(legacy 표시)에서 Schedules로 옮기기 (`docs/decisions.md` 2026-11-29 B-22 행) | 2026-11-29, be | **닫힘 (2026-12-09, be B3-52)**: 옮길 이유 없음. Vercel 문서(2026-12-09 확인)에 legacy 표시는 그대로지만 끝나는 날짜가 없고 "Cron Jobs are available on all plans", Schedules는 아직 Beta(Hobby 한도가 GA 전에 바뀔 수 있음). 출처·비교·옮길 때의 순서는 `docs/api-v3.md` 11장. 다시 볼 때: Cron 종료일 공지, Schedules GA, 실행 기록이 필요해질 때 | 작음 | 묶음 라 (운영 일) |
 | B-23 | v1 qa 사소 버그 BUG-01~07 (`docs/qa-report.md`) | 2026-11-29, 심바 결정 | **닫힘 (290행)**: 웹 화면을 걷어내 사라졌다 (257행) | — | — |
 
 ---

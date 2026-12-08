@@ -1367,6 +1367,18 @@ CHECK ((kind = 'recipe') = (recipe_id is not null))
 - 이 프로젝트: `data/assistant/proposal.ts` `conversationMessages`, `data/assistant/conversation-turn.ts` `shownTextOf`, `data/ai/assistant-model.ts` `withLastMessageCached`, `data/ai-usage.ts` `countConversationCacheMisses`.
 - 더 읽을 것: Anthropic 문서 "Prompt caching" https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
+### 56. "legacy" 표시는 "곧 끝남"이 아니다: 플랫폼 기능을 옮길지 판단하는 법 (B3-52)
+
+**무엇인가.** Vercel은 2026년에 Cron Jobs를 "legacy, 앞으로 Schedules로 옮겨진다"고 표시했다. Schedules는 Cron Jobs를 대신하는 새 예약 실행 기능으로, 시간대 지정, 공개 주소 없는 함수 대상, 큐 대상, 실행 중 일정 만들기, 일정마다 실행 기록·켜기·끄기·지금 실행을 더한다. 옮기는 일 자체는 `vercel.json`의 `crons`를 `schedules`로 바꾸는 설정 변경이고 라우트 코드는 그대로다(`requestMethod: "GET"`을 꼭 넣는다. 기본은 POST).
+
+**왜 이렇게 판단하나.** legacy 표시는 "새 것을 쓰라"는 권유이지 종료 공지가 아니다. 옮길지는 세 가지로 본다. ① 끝나는 날짜가 문서에 있나(없음). ② 새 기능이 안정 단계인가(Schedules는 Beta, Hobby 한도가 GA 전에 바뀔 수 있다고 적힘). ③ 지금 아픈 곳을 새 기능이 푸나(없음 — 하루·주 1회 작업이라 Hobby 한도 안). 셋 다 아니면 운영 중인 작업을 베타로 옮기지 않고 "다시 볼 조건"만 적는다. 예전에는 서버 crontab이라 이런 판단이 필요 없었지만, 플랫폼이 예약 실행을 대신해 주는 지금은 그 플랫폼의 기능 수명 주기를 따라가야 한다.
+
+**알아 둘 것.** Schedules 문서는 "보통 한 번 보내지만 중복 전달을 배제할 수 없다"고 적는다(at-least-once에 가까움). 예약 작업은 두 번 돌아도 결과가 같게(멱등) 만들어 두면 어느 쪽으로 옮기든 안전하다. 이 프로젝트의 일요일 초안은 "이미 있으면 아무것도 안 함", DB 깨우기의 정리 단계는 "지울 것만 지움"이라 이미 그렇다.
+
+**쓴 곳.** `docs/api-v3.md` 11장, `docs/v3-plan.md` 4.4 B-22 행.
+
+**더 읽을 것 (2026-12-09에 읽음).** Vercel "Cron Jobs" (2026-09-16) https://vercel.com/docs/cron-jobs , "Schedules" (2026-10-26) https://vercel.com/docs/schedules , "Migrating from Cron Jobs to Schedules" (2026-10-09) https://vercel.com/docs/schedules/migrate-from-cron-jobs , "Schedules Concepts" https://vercel.com/docs/schedules/concepts , "Schedules Limits" https://vercel.com/docs/schedules/limits (뒤 두 쪽은 페이지 갱신일 표기가 2018-10-20으로 나와 실제 날짜 미확인)
+
 ### 적용하지 않은 것 (바꾸고 싶으면 고를 수 있다)
 
 | 방식 | 무엇인가 | 적용하지 않은 이유 |
