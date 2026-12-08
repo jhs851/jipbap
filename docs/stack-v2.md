@@ -593,7 +593,7 @@ fe 추천(사이드 패널)과 달랐다. 쿠팡 화면이 바뀌면 깨질 수 
 | 서비스 워커가 잠들 때 | 다시 깨어나도 필요한 값(마지막 응답, 채울 일, 목록 상태)은 변수가 아니라 `chrome.storage.session`에 둔다. 콘텐츠 스크립트가 직접 읽지는 않는다(기본 접근 수준 그대로, 메시지로만 받는다) | MV3 서비스 워커는 30초쯤 쉬면 잠든다 | `storage.session`을 콘텐츠 스크립트에 열기(`setAccessLevel`. 쿠팡 페이지와 가까운 쪽에 값을 더 내주게 된다) |
 | 저장소 안의 위치 | `extension/`을 pnpm workspace 패키지로 추가한다. 루트 `tsconfig.json`·`biome.json`·`vitest.config.ts` 검사 범위에서 `extension`을 뺀다(`mobile`과 같다) | Q-APP1 가와 같은 이유다 | 별도 저장소(타입 복사), `mobile/` 안에 넣기(Expo 번들러·Jest와 섞인다) |
 | 서버 데이터 | 서비스 워커에 작은 함수들, 콘텐츠 스크립트에 작은 훅 하나. 목록이 붙을 때와 탭이 다시 보일 때(`visibilitychange`) 다시 읽는다. TanStack Query는 쓰지 않는다 | 요청이 읽기 2개와 쓰기 2개(상품 저장·지우기)뿐이다 | TanStack Query |
-| 타입 | `domain/api-responses.ts`의 응답 타입을 `import type`으로 가져온다. 메시지 타입은 `extension/src/messages.ts` 한 파일. **(F2-28에서 바꿈, 2026-11-30)** 날짜 계산(`addDays`·`weekdayOf`·`weekStartOf`)은 앱처럼 `domain/date.ts`를 그대로 가져다 쓴다 (docs/api-v2.md 2.5 "날짜 계산은 앱이 그대로 가져다 써도 된다". 처음에는 타입만 가져오려 했지만 같은 날짜 계산을 두 벌 두게 되어 바꿨다). **(F2-38에서 더함)** 상품 주소를 서버가 저장하는 모양으로 맞추는 함수(`normalizeCoupangProductUrl`, "지금 보는 상품이 저장한 상품인가" 비교)와 1개의 양 상한(`UNIT_AMOUNT_MAX`)도 `domain/coupang-product.ts`에서 가져온다 (서버와 같은 규칙을 두 벌 두지 않으려고). 식단·합산·채울 수량 같은 계산은 여전히 가져오지 않는다 | 확장은 계산하지 않는다 | 응답을 Zod로 다시 검사, 날짜 계산을 확장에 따로 두기 |
+| 타입 | `domain/api-responses.ts`의 응답 타입을 `import type`으로 가져온다. 메시지 타입은 `extension/src/messages.ts` 한 파일. **(F2-28에서 바꿈, 2026-11-30)** 날짜 계산(`addDays`·`weekdayOf`·`weekStartOf`)은 앱처럼 `domain/date.ts`를 그대로 가져다 쓴다 (docs/api-v2.md 2.5 "날짜 계산은 앱이 그대로 가져다 써도 된다". 처음에는 타입만 가져오려 했지만 같은 날짜 계산을 두 벌 두게 되어 바꿨다). **(F2-38에서 더함)** 상품 주소를 서버가 저장하는 모양으로 맞추는 함수(`normalizeCoupangProductUrl`, "지금 보는 상품이 저장한 상품인가" 비교)와 1개의 양 상한(`UNIT_AMOUNT_MAX`)도 `domain/coupang-product.ts`에서 가져온다 (서버와 같은 규칙을 두 벌 두지 않으려고). 식단·합산·채울 수량 같은 계산은 여전히 가져오지 않는다 | 서버가 준 값은 확장에서 다시 계산하지 않는다. 쿠팡 화면을 연 뒤에야 알 수 있는 값으로 하는 계산만 `domain/` 함수로 가져다 쓴다 (2026-12-09 고침, decisions 378행) | 응답을 Zod로 다시 검사, 날짜 계산을 확장에 따로 두기 |
 | 권한 | `storage`. `host_permissions`는 `https://www.coupang.com/*`(콘텐츠 스크립트, `sender.tab.url` 읽기), `https://jipbap.vercel.app/*`(서비스 워커의 API 호출). 개발 빌드에만 `http://localhost:3000/*`, 테스트 빌드는 E2E 서버 포트. `sidePanel`·`scripting`·`tabs`는 쓰지 않는다(탭 옮기기는 권한이 필요 없고, 쿠팡 탭의 주소는 host 권한으로 읽힌다. Chrome tabs 문서). `web_accessible_resources`는 두지 않는다(글꼴·그림 파일을 쿠팡 페이지에 내주지 않는다. 아이콘은 SVG를 코드 안에 둔다) | 필요한 것만 둔다. `web_accessible_resources`가 없으면 쿠팡 페이지가 `chrome-extension://` 주소를 시험해 확장이 있는지 알아내는 길도 하나 준다 | `<all_urls>`, `activeTab` |
 | 서버 주소 | 빌드할 때 환경 변수로 넣는다. 비밀 값은 넣지 않는다 | 앱의 `EXPO_PUBLIC_API_BASE_URL`과 같은 규칙이다 | 하드코딩 |
 | 요청 머리글 | `X-Jipbap-Client: chrome-extension/<manifest version>` | api-v2 2.4 | - |
@@ -831,7 +831,7 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 - 지우는 때: 서버가 401 `unauthenticated`를 주면(기간 지남, 앱 로그아웃, 비밀번호 재설정, 자동 담기 꺼짐) 토큰을 지우고 "로그인 안 됨"으로 돌아간다 (F3-10 3·4번). 확장 로그아웃(`DELETE /api/extension/token`)을 둘지는 design-v3 35장.
 - 출처: Chrome for Developers "chrome.storage" (2026-12-01 읽음, 문서에 날짜 없음): local은 기본으로 콘텐츠 스크립트에 열려 있고 `setAccessLevel()`로 바꿀 수 있다. session은 브라우저를 다시 켜면 지워지고 민감한 값에 권한다. sync는 로그인한 Chrome끼리 복사된다.
 
-### E.13 C-22 크기 탭: 탭 HTML 받는 순서와 계산 위치 (F3-35, fe-라1 제안 2026-12-09, **컨펌 대기**)
+### E.13 C-22 크기 탭: 탭 HTML 받는 순서와 계산 위치 (F3-35, fe-라1 제안 2026-12-09, **컨펌됨(378행)**)
 
 묶음 라 C-21(개수 바꾸기)·C-22(크기 탭 읽고 누르기)의 구현 전 설계다(`docs/tickets-v3.md` F3-35). 실제 탭 구조는 HTML을 받은 뒤 E.11에 적는다(F3-35 2번). 이 절은 (1) 그 HTML을 받는 순서와 미리 따라가 본 기록, (2) 계산 위치 제안이다. **(2)는 심바 컨펌 전이라 F3-36·F3-37·B3-51 구현을 시작하지 않는다.**
 
@@ -871,7 +871,7 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 - **버린 대안**: (다) 확장 `src/` 안에 fe가 함수를 둔다 — Safari도 같은 확장 코드라 한 벌이긴 하지만, B3-51 인수 조건(무작위 1,000개, 1초)이 be 몫이고 `domain/`의 다른 단위 계산(`fillQuantityOf`의 정수 셈)과 같은 곳에 두는 편이 규칙을 맞추기 쉽다. (라) 확인 상자 전에 서버가 크기별 조합을 미리 줌 — 탭 크기를 상품 화면을 열기 전에는 모르므로 불가능하다(저장한 상품은 하나뿐, F-6).
 - **be(B3-48)와 맞출 것**: (가)면 B3-48에 새 주소가 없다(B3-48 "선행" 줄). 함수 이름·자리는 B3-51에서 be가 정하고 fe가 가져다 쓴다. 입력은 (탭 크기 목록[품목 단위 정수], T[품목 단위 정수]) → 크기별 개수 또는 "없음"(⑪ 지금 동작), 탭 이름 읽기(g·kg / ml·L / "{정수}{단위}"·"{정수}구")도 같은 파일에 둘지는 be와 정한다 — 이름 읽기는 E.13.1의 실제 탭 이름을 본 뒤 확정한다(F3-35 3번).
 
-### E.14 Safari 확장: 넣는 방법·로그인 넘겨받기·모바일 쿠팡 (F3-38, fe-라2 제안 2026-12-09, **컨펌 대기**)
+### E.14 Safari 확장: 넣는 방법·로그인 넘겨받기·모바일 쿠팡 (F3-38, fe-라2 제안 2026-12-09, **컨펌됨(380행)**)
 
 묶음 라 F3-38(v2 F2-31)의 조사와 제안이다. decisions 379행에 따라 이 결과로 심바가 (1) PC 확장 deprecate 여부, (2) 확장 토큰 방식(api-v3 10.2), (3) PC 연결 범위(10.9 질문 2)를 정한다. **컨펌 전에는 확장 타깃·앱 코드를 만들지 않고 EAS 빌드도 하지 않는다.** 조사일 2026-12-09. 실제 쿠팡에는 접속하지 않았다.
 
@@ -929,9 +929,9 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 | 항목 | 결과 | 근거·남은 일 |
 |---|---|---|
-| 쿠팡 링크가 쿠팡 앱으로 넘어가나 | **앱 밖(메모·메시지·집밥 앱)에서 누르면 넘어간다** — v1 B-16 실기기 확인(tickets-v2 1646행). **Safari 주소창에 친 주소, 같은 쿠팡 화면 안에서의 이동은 Safari에 남을 가능성이 높다**: Apple 개발자 포럼·Branch 문서가 "주소창에 붙여 넣은 유니버설 링크는 앱을 열지 않는다", "사용자 누름이 아닌 이동은 웹으로 연다"고 적는다(Apple 공식 문서 문장은 찾지 못함). 확장은 이미 쿠팡 화면 위에서 `tabs.update`로 같은 쿠팡 주소로 옮기므로 Safari에 남을 것으로 본다 | **미확인** — SB3-03 3번 ②·③ |
-| 넘어가지 않게 여는 법 | 사용자가 Safari 주소창에 `m.coupang.com`을 직접 치고 들어가면 된다(위와 같은 근거). 한 번 "Safari에서 열기"를 고르면 그 앱의 유니버설 링크가 꺼진 채 남는다는 보고가 있다(포럼 782680 등) | **미확인** |
-| 아이폰 Safari가 여는 쿠팡 주소 | PC 확장의 `matches`는 `www.coupang.com`·`cart.coupang.com`뿐이다. 아이폰은 `m.coupang.com`(모바일 화면)으로 갈 것으로 보지만 주소 모양(`/vm/products/…` 등)은 **미확인**. Safari 빌드만 `matches`·`host_permissions`에 모바일 주소를 더한다(지침 4.4.2 "should not claim access to more websites than strictly necessary") | SB3-03 3번 ①의 HTML 받기 |
+| 쿠팡 링크가 쿠팡 앱으로 넘어가나 | **심바 실기기 2026-12-09** (상품 `https://www.coupang.com/vp/products/7311127161`): (1) Safari 주소창에 직접 친 주소 → **Safari에 남음**. (2) 그 화면 안의 추천 상품을 누름 → 쿠팡 앱으로 넘어가지 않고 **Safari 새 탭이 열림**. (3) 메모 앱의 링크를 누름 → **쿠팡 앱이 열림**. 확장이 `tabs.update`로 옮기는 이동이 Safari에 남는지는 아직 **미확인**이다(사용자 누름이 아니라 (1)에 가까울 것으로 봄, 뼈대 실기기 확인 SB3-03 3번) | 아래 "새 탭이 주는 영향" |
+| 넘어가지 않게 여는 법 | **Safari 주소창에 직접 치면 된다**(심바 실기기 2026-12-09 (1)). 집밥 앱·메모·메시지에서 링크를 누르면 쿠팡 앱으로 간다((3)) — 그래서 Safari 쪽 장보기는 **Safari에서 시작**해야 한다(앱의 "상품 열기"는 쿠팡 앱으로 간다). 안내 문구는 D3-23 | 확인됨 |
+| 아이폰 Safari가 여는 쿠팡 주소 | **`www.coupang.com`** (심바 실기기 2026-12-09 (4), `m.coupang.com` 아님). 그래서 PC 확장의 `matches`(`www.coupang.com`·`cart.coupang.com`)를 그대로 쓸 수 있고 모바일 주소를 더하지 않는다. 다만 **같은 주소가 좁은 화면에서 다른 부품을 보인다**: 2026-12-01에 받은 PC 수량 칸 HTML(`extension/e2e/fixtures/coupang-product-page.html`)의 바깥 칸에 `max-[600px]:twc-hidden`이 붙어 있다 → 폭 600px 아래(아이폰)에서는 **PC 수량 칸이 숨는다**. 화면 찾기 선택자는 폭에 따라 갈라야 할 수 있다 | 손작업 ①(SB3-03 3번 ①)의 (다) "창" HTML |
 | 목록 끼워 넣기 | **될 것** — 콘텐츠 스크립트·그림자 DOM은 Safari에서 된다(E.6). 좁은 화면 배치는 D3-23 | 미확인(실기기) |
 | 수량 칸 채우기 | **미확인.** 모바일 쿠팡 상품 화면의 수량 칸이 화면에 바로 있는지, "구매하기/장바구니 담기"를 눌러야 뜨는 아래 시트 안에 있는지 공개 자료로 알 수 없다(검색으로 모바일 화면 구조 자료를 찾지 못함). 시트 안이면 시트를 여는 단추를 눌러야 해서 **공통 사실 1의 "누르는 것" 목록 밖**이다 → 그때는 리더십 결정 | SB3-03 3번 ① |
 | "장바구니 담기" 단추 | **미확인.** 시트형이면 "장바구니 담기" 글자 단추가 화면 아래 막대와 시트 안에 **둘** 있을 수 있다. 지금 규칙(E.4: 둘 이상이면 누르지 않고 멈춤)이면 늘 멈춘다 | 같음 |
@@ -940,6 +940,11 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 | 담긴 표시 | **미확인.** 말풍선 문구가 PC와 같은지 모른다 | 같음 |
 | 확장 API | 지금 확장이 쓰는 것 중 `storage.session`(Safari 16.4+), `storage.local.onChanged`, `tabs.update/onRemoved`, `action.*`, `runtime.sendMessage`는 Safari에 있다. **`storage.local.setAccessLevel`은 Safari 27.2부터, 메모 "session만"** → A안이면 토큰을 `storage.local`에 두지 않으니 문제 없음 | MDN browser-compat-data (2026-12-09) |
 
+- **"새 탭이 열림"이 확장의 탭 다루기에 주는 영향** (심바 실기기 2026-12-09 (2)를 바탕으로 한 fe 판단, 실기기 확인 전):
+  1. **상품 열기**: 확장은 지금도 새 탭을 만들지 않고 **보던 탭을 `tabs.update`로 옮긴다**(E.3). 쿠팡 화면 안 링크가 아니므로 (2)의 새 탭 동작을 타지 않을 것으로 본다(미확인). 바꾸지 않는다.
+  2. **사용자가 쿠팡 화면 안 상품을 누르면 탭이 쌓인다.** 새 탭에도 콘텐츠 스크립트가 붙고, 펼침·보던 주는 `storage.session`(확장 전체 공유)이라 목록은 따라온다. 확장이 탭을 닫거나 합치지는 않는다(쿠팡 화면을 건드리지 않는 원칙).
+  3. **"모두 담기"는 한 탭(시작한 탭 id, `cart-run.ts`)에서 품목을 차례로 연다.** 진행 중에 사용자가 쿠팡 화면 안을 누르면 새 탭이 앞으로 오고, 담던 탭은 뒤로 간다. 아이폰 Safari가 뒤 탭의 스크립트를 멈추면 담기가 그 자리에서 멈춘다(미확인). PC처럼 "탭이 닫히면 멈춤"(`cartTabRemoved`)만으로는 부족하다. 제안: Safari 갈래는 **담던 탭이 앞 탭이 아니게 되면 멈추고 결과 목록에 "중단됨"**을 보인다(`tabs.onActivated`). 진행 화면에 "담는 동안 쿠팡 화면을 누르지 마세요"류 안내를 둘지는 D3-23(designer). 실기기에서 뒤 탭이 실제로 멈추는지는 SB3-03 3번.
+- **손작업 ① 미리 따라가 본 기록 (fe-라2, 2026-12-09)**: 가짜 상품 페이지(PC HTML 구조로 만든 e2e 가짜 페이지)를 이 Mac의 로컬 서버(127.0.0.1)에 두고 시뮬레이터 iPhone 17 Pro(iOS 26.3, 한국어) Safari에서 열어 뜨는 것을 봤다. 저장·확인 명령(`pbpaste` 대신 같은 HTML을 파일로 써서 `wc -c`·`grep -c "장바구니"`)은 실제 폴더 `~/jipbap-coupang-html/`에서 돌렸다(3,833바이트, UTF-8, "장바구니" 2개. 시험 파일은 지움). **화면에서 누르지 못한 것**: 이 에이전트에는 Mac 화면 클릭 권한이 없어 Mac Safari 메뉴·웹 인스펙터를 직접 열지 못했고, `pbpaste`는 이 에이전트 쪽에서 클립보드가 비어 보여 돌리지 못했다. 그래서 메뉴 글자는 **이 Mac의 Safari 27.2 한국어 문자열 파일**(`Safari.framework` `Localizable.strings`: Develop=개발자용, `WebInspectorUI` `localizedStrings.js`: Console=콘솔, Elements=요소, Copy=복사하기, HTML=HTML)과 **iOS 26.3 시뮬레이터 런타임의 설정 문자열 파일**(`MobileSafariSettings.bundle` `Developer.strings`: 고급·웹 인스펙터, `Preferences.app` Apps=앱)에서 확인했다. 메뉴가 몇 단으로 이어지는지, 아이폰 신뢰 창 글자, 심바 아이폰 iOS 버전의 글자는 **미확인**.
 - 모바일 HTML은 **PC가 아니라 Mac Safari의 웹 속성(Web Inspector)으로 아이폰 화면을 연결해** 받는다(케이블). 이 받기는 Safari 확장 빌드 없이도 할 수 있어, 확장을 만들기 전에 "모바일에서 자동 담기가 되나"의 대부분을 먼저 알 수 있다. 순서 초안은 보고의 SB3-03 초안(실제 쿠팡 접속이라 심바 허락).
 - 안 되는 항목은 F3-38 4번대로 **그 부분만 상품 화면 열기로** 두고 리더십에 보고한다.
 
@@ -947,7 +952,7 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 | 같은 코드 (`extension/`) | Safari만 따로 |
 |---|---|
-| 목록·확인 상자·결과 목록 화면, 서버 메시지, "모두 담기" 흐름(`cart-run.ts`), C-21·C-22 `domain/` 함수(E.13.2 (가)), 담기 안전장치 | 쿠팡 화면 찾기(모바일 DOM 선택자: 수량 칸·담기 단추·옵션·담긴 표시) — `src/content/` 안에 화면별 파일로 나눔. `matches`·권한(모바일 주소). 토큰을 꺼내는 곳(A: 다리 / PC: `storage.local`). 배경 형식(nonpersistent 페이지). 빌드 `-b safari --mv3` → `mobile/targets/safari/assets/`로 복사 |
+| 목록·확인 상자·결과 목록 화면, 서버 메시지, "모두 담기" 흐름(`cart-run.ts`), C-21·C-22 `domain/` 함수(E.13.2 (가)), 담기 안전장치 | 쿠팡 화면 찾기(모바일 DOM 선택자: 수량 칸·담기 단추·옵션·담긴 표시) — `src/content/` 안에 화면별 파일로 나눔. (`matches`는 PC와 같은 `www.coupang.com` — 심바 실기기 2026-12-09. 좁은 화면 부품은 화면 찾기에서 가름). 토큰을 꺼내는 곳(A: 다리 / PC: `storage.local`). 배경 형식(nonpersistent 페이지). 빌드 `-b safari --mv3` → `mobile/targets/safari/assets/`로 복사 |
 
 - 그래서 확장은 **한 코드에 브라우저별 갈래 두 곳**(화면 찾기, 토큰)이다. `no-page-reading`·`no-page-clicks` 검사는 Safari 갈래에도 돈다(F3-40 6번).
 
@@ -974,5 +979,5 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 #### E.14.6 미확인과 출처
 
-- **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 쿠팡 유니버설 링크가 Safari 안 이동에서 앱으로 넘어가는지, 모바일 쿠팡 주소·DOM 전부, 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
+- **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
 - 출처 (2026-12-09 읽음): Apple "Messaging between the app and JavaScript in a Safari web extension"(날짜 없음), Apple "Sharing access to keychain items among a collection of apps"(날짜 없음), Apple App Review Guidelines 2.3.1·2.5.19·4.4·4.4.2(페이지에 갱신일 없음), Apple "Optimizing your web extension for Safari"(MV3 배경), Apple Developer Forums 758346(서비스 워커)·782680(유니버설 링크), MDN browser-compat-data `webextensions/api/storage.json`·`runtime.json`(main), npm `@bacons/apple-targets` 5.0.0(2026-07-17)과 그 README·`build/target.js`(type `safari` = `com.apple.Safari.web-extension`, 처리기 `SafariWebExtensionHandler`), Expo SDK 58 변경 기록(2026-10-15 출시), 설치된 `expo-secure-store` 58.0.3·`wxt` 0.21.5 코드.
