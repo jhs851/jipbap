@@ -18,6 +18,7 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { color } from "../theme/tokens";
 import { writeAssistantDraft } from "./assistant-draft";
 import {
   type AssistantFake,
@@ -463,6 +464,40 @@ describe("F3-31 2번 ②가 필요할 때 (50.2, 47.3-2)", () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
       Haptics.NotificationFeedbackType.Success,
     );
+  });
+
+  it("한 문장: 동의 뒤 기다리는 중에 처음 그려진 입력칸은 결과가 오면 새로 그려져 고칠 수 있고 글자가 ink다 (design-v3 50.15 fe 고칠 것 1)", async () => {
+    let calls = 0;
+    fake.proposal = () => {
+      calls += 1;
+      return calls === 1
+        ? { ok: false, reason: "body_ai_consent_required" }
+        : proposalOf([RECORD_LINE]);
+    };
+    await openTalk();
+    await sendText(WEIGHT_TEXT);
+    let release = () => {};
+    fake.holdProposal = new Promise((resolve) => {
+      release = resolve;
+    });
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "동의하고 이어 말하기" }),
+    );
+
+    // iOS 입력칸은 색 스타일이 바뀌어도 이미 있는 글자를 다시 칠하지 않아, 기다림이 풀릴 때 새 입력칸이어야 한다
+    const waitingInput = await screen.findByLabelText("말로 시키기 입력");
+    expect(waitingInput).toHaveProp("editable", false);
+    expect(waitingInput).toHaveStyle({ color: color.light.inkMuted });
+    release();
+
+    expect(
+      await screen.findByText("몸무게 기록: 오늘 72.4 kg"),
+    ).toBeOnTheScreen();
+    const input = screen.getByLabelText("말로 시키기 입력");
+    expect(input).not.toBe(waitingInput);
+    expect(input).toHaveProp("editable", true);
+    expect(input).toHaveProp("defaultValue", WEIGHT_TEXT);
+    expect(input).toHaveStyle({ color: color.light.ink });
   });
 
   it("한 문장: 동의하지 않으면 원래 모양, 보낸 글은 그대로, 할 수 없는 것에 거절 안내와 몸 정보 화면 열기", async () => {

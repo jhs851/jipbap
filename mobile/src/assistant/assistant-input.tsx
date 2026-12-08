@@ -65,6 +65,10 @@ export function AssistantInput({
   return (
     <View style={[styles.box, { backgroundColor: colors.surfaceMuted }]}>
       <TextInput
+        // 기다림이 바뀔 때 새로 그린다. iOS 입력칸은 글자 색 스타일이 바뀌어도 이미 있는 글자의 색을 다시 칠하지 않는다
+        // (react-native 0.88 RCTUITextView: 새로 칠 글자 속성만 바꾸고, 한글 키보드에서는 글이 같으면 글자 속성을 다시 넣지 않음).
+        // ② 동의 뒤처럼 기다리는 중에 처음 그려진 입력칸은 결과가 와도 글자가 inkMuted로 남았다 (design-v3 50.15 fe 고칠 것 1)
+        key={waiting ? "waiting" : "editable"}
         lineBreakStrategyIOS="hangul-word"
         ref={inputRef}
         accessibilityLabel={accessibilityLabel}
