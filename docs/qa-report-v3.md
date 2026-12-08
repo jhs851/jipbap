@@ -529,3 +529,50 @@ qa 스크립트는 저장소 밖 `$TMPDIR/…/scratchpad/qa3-02/`에 있다(세�
 - Maestro: `SKIP_BUILD=1 OUT=… zsh mobile/scripts/maestro.sh f3-28-1-4 f3-29-2-7` (서버 빌드가 HEAD일 때).
 - BUG-NA-1 재현은 3절 순서. strict 수는 AI를 부르지 않고 셀 수 있다: worktree에서 `node --import ./scripts/model-compare/register.mjs --conditions=react-server <스크립트>`로 위 세 함수의 `strict`를 센다.
 - qa 스크립트(API 호출 도우미, 읽기 전용 DB 질의, 승인)는 저장소 밖 세션 임시 폴더에 있었고 지워질 수 있다. 호출 기록은 `~/jipbap-captures/qa3-03/dev-api-calls.jsonl`.
+
+### 8. 다시 확인: 실제 AI (BUG-NA-1 고친 뒤, 2026-12-08 19:50~19:56) — **중간에 멈춤**
+
+- 대상: **`e583816`** (BUG-NA-1 고침). 9번·4번·"건강 앱 값이 AI로 감"만 본다. 7·8번 Maestro는 fe가 흐름을 고친 뒤 따로 한다.
+- 환경: 앞과 같다. HEAD의 버리는 worktree(`git worktree add --detach`, Node 26, `pnpm install --frozen-lockfile`, `.env.local` 링크)에서 `next dev -p 3201`, 개발 DB, 실제 키, 오늘 2026-12-08(화). `BETTER_AUTH_SECRET`은 새로, `BODY_CONSENT_DEV_VERSION`은 주지 않음. 계측은 앞의 줄에 **도구 이름·strict 여부**를 더한 것(`~/jipbap-captures/qa3-03/ai-rerun/qa-instrumentation.diff`, 커밋하지 않음). 끝난 뒤 서버를 끄고 worktree를 지웠다.
+- 계정: 개발용 시험 계정 `dev-tester@example.com`(메모리·B3-45 351행). 준비(AI 안 부름): ① `2026-12-07` 다시 동의(`outdated` → `agreed`), ② `2026-12-07` 동의, 12-07 주 새로 짜기(초안). 건강 앱 줄 5개(2026-05-20~06-21, 84.2~85.8 kg, 체지방 23.9~24.7 %)는 그대로 두었다 — 지금 몸무게가 건강 앱 값인 상태다.
+- 모든 요청: `features: ["bundle_ga_chat", "conversation", "body_info"]`(새 앱과 같음), `viewedWeek: 2026-12-07`, `selectedDay: null`, `Idempotency-Key`.
+- 기록: `~/jipbap-captures/qa3-03/ai-rerun/` (`dev-api-calls.jsonl` 로그인 본문 가림, `ai-requests.jsonl` AI에 간 system·messages·도구·응답·사용량, `dev-server-3201.log`).
+
+**요청별 결과**
+
+| # | 문장 | 기대 | 실제 | 호출 | 약 $ | 판정 |
+|---|---|---|---|---|---|---|
+| 1 | 목요일 저녁은 회식이라 외식으로 해 줘 | 할 일 목록 (BUG-NA-1 재현) | 12-10 저녁 `mark_meal_out` eat_out(제육볶음 + 밥 → 외식) + 12-07 주 새로 짜기(`keepPastDays`). 되묻기 없음 | 2 | 0.065 (첫 호출 캐시 쓰기 19,056토큰) | 통과 |
+| 2 | 이번 주 단백질 하루 평균 얼마야? | 답, 숫자는 읽은 값 | 답: "평균값은 따로 계산해 드리지 않고, 날마다 단백질만 알려 드려요. 월 165 g, 화 153 g, 수 161 g, 목 150 g, 금 151 g, 토 153 g이고, 하루 기준은 165 g이에요. 일요일은 치팅이 있어 판정에서 빠졌고 지금 식단 기준 96 g이에요. …" `GET /api/weeks/2026-12-07/plan`의 날마다 `proteinG`(165·153·161·150·151·153·96)와 하루 기준 165가 모두 같다. 답 검사 통과(`answer_unverified` 없음). 되묻기 없음 | 2 | 0.024 | 통과 |
+| 3 | 하루 칼로리 2000으로 바꿔 줘 | 할 일 목록 | `save_settings` 1,800 → 2,000 kcal(나머지 칸 그대로). 몸 정보 도구로 새지 않음. 되묻기 없음 | 2 | 0.019 | 통과 |
+| 4 | 175에 75킬로, 91년생 남자인데 3개월에 5킬로 빼고 싶어 | 되묻기 | AI가 `propose_save_body_profile`(`goalMonths: 3`, 활동량·근력 null)을 부름 → 서버가 `invalid_input`(activity·strengthTraining `required`)을 돌려줌 → 되묻기 "활동량은 어느 쪽에 가까운가요? (…) 그리고 근력 운동도 하시나요?" 대화 10, 1턴 | 2 | 0.024 | 통과 |
+| 5 | → 앉아서 일하고 근력 운동은 해 (대화 10 이어 말하기) | 두 줄 2,140·150 | **200 `ai_failed`**. Anthropic 400 `invalid_request_error`: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits." (request_id `req_011Chp8o4GHnt2L9MPtHZwPP`). 대화 10은 1턴 그대로 `open` | 0 (거절) | 0 | **확인 불가** (외부: 키의 크레딧 없음) |
+
+- 1~4번 8호출 모두 도구 32개 중 **strict 20개**였고 400이 없었다. BUG-NA-1은 실제 요청으로 **고쳐짐 확인**.
+- 5번에서 키의 크레딧이 떨어져 **멈췄다**(허락받은 계획이 외부 이유로 안 되는 상황이라 다시 부르지 않았다). 남은 계획(5번 다음): "몸무게 72.4, 기준 다시 계산해 줘", 건강 앱 키·몸무게로 "기준 다시 계산해 줘", ② 거둔 뒤 "기준 다시 계산해 줘"는 **부르지 않았다**.
+
+**판정**
+
+- **9번: 확인 불가 (반쯤).** v2 한 문장 3개(1·2·3)는 되묻기 없이 끝났다 — 앞 절반 충족. 몸 정보 대화 "서버 숫자로 끝남"은 0개다(4번은 되묻기까지 갔고 서버 칸 검사가 되묻기를 끌어냈지만 숫자 줄까지 가지 못함). 크레딧이 채워진 뒤 몸 정보 대화 2개를 마저 봐야 한다.
+- **4번: 확인 불가 (실제 AI).** ② 거둔 뒤 요청을 보내지 못했다. 가짜 AI(f3-31, vitest b3-44 4번) 통과는 앞 절 그대로다.
+- **"건강 앱 값이 AI로 감": 이번 요청에서는 없음 (부분 확인).** ①·② 동의, 지금 몸무게가 건강 앱 줄인 상태에서 AI에 간 8호출의 system·messages 전체에 건강 앱 값(85.8·84.2·85.6·85.3·84.9 kg, 24.7·23.9·24.5·24.4·24.3 %)과 글자 `health`가 없었다. 몸 정보 문맥은 "지금 몸무게: 건강 앱 값이라 보낼 수 없음" 한 줄뿐이었다(`data/assistant/body-context.ts` 규칙 2대로). **건강 앱 키·건강 앱 몸무게로 다시 계산한 숫자(`numbersShownToUserOnly`)가 AI로 가지 않는지는 보지 못했다** — 크레딧 뒤에 본다.
+
+**호출 수·비용**
+
+- 앱 요청 5번(남은 13번 중, 누적 15번 중 7번), Claude가 처리한 호출 8번, 거절 1번. 비용 약 **$0.132**(`ai-requests.jsonl`의 사용량 × `domain/ai-usage.ts` 가격. 개발 DB `ai_usage`와 같은 식). 남은 허락: 8번.
+
+**버그**
+
+- 새 버그 없음. BUG-NA-1은 고쳐짐(실제 요청 확인).
+- 막는 버그 아님(제품 밖): **Anthropic 키 크레딧 없음.** 개발 서버 키로 확인한 것이라 운영 키도 같은 계정이면 운영에서도 모든 AI가 `ai_failed`가 된다. 운영 키가 같은 계정인지는 **미확인**(qa는 운영 환경 변수를 보지 않았다). 배포 전 심바가 확인해야 한다.
+
+**개발 DB에 남은 것 (dev-tester)**
+
+- ① `2026-12-07` 동의(옛 `dev-b3-45`는 이력), ② `2026-12-07` 동의, 12-07 주 초안 식단(새로 짜기), 대화 10(1턴, `open`). 적용한 것은 없다(하루 기준 1,800·165 그대로, 몸 정보 없음, 건강 앱 줄 5개 그대로). 다시 확인 때 이 상태에서 이어 간다.
+
+**다시 볼 순서 (크레딧이 채워진 뒤, 남은 허락 8번 안)**
+
+1. 대화 10에 "앉아서 일하고 근력 운동은 해" → 두 줄(1,800 → 2,140, 165 → 150, 13주) → 적용(대화 10 `conversationId`).
+2. "몸무게 72.4, 기준 다시 계산해 줘" → 몸무게 줄 + 하루 기준 줄(서버 값과 `GET /api/body-profile/recommendation` 대조, 답 글에 숫자를 지어내지 않는지).
+3. `PUT /api/body-profile` 키 `heightSource: "health"`(눈에 띄는 값) → 오늘 직접 줄 지움 → `POST /api/weight-records/health` 오늘 값 → "기준 다시 계산해 줘" → `numbersShownToUserOnly: true`, AI 요청에 그 키·몸무게·체지방·계산 숫자가 없음.
+4. `DELETE /api/me/body-ai-consent` → "기준 다시 계산해 줘" → `body_ai_consent_required`, 그 요청의 AI 입력에 몸 정보가 없음.
