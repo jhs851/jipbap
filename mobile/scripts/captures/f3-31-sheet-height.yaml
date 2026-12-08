@@ -1,0 +1,151 @@
+# 말로 시키기 시트 높이 다시 찍기 (design-v3 50.13 다시 찍을 것 2, decisions 365행). SE 밝은 화면만.
+# 장면마다 손대지 않은 첫 장면을 먼저 찍는다(시트를 끄는 단계는 그 장면을 찍은 뒤에만).
+# 1 single-open, 4 single-ai-failed, 2 single-result, 8 single-reopen, 7 talk-new. ② 장면(5·6)은 captures/f3-31-sheet-height-body,
+# 3 single-reason-only는 captures/f3-31-no-body의 5-no-body-as-is
+# 시작 상태: e2e/app-prepare/f2-04.ts, 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-26.json ("fail now"는 대본의 실패)
+appId: com.jhs851.jipbap
+name: 캡처 시트 높이
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 20000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+# 1. 처음 엶(입력칸에 커서를 두지 않아 키보드 없음) = 중간 → 손잡이(머리)를 끌어 크게
+- tapOn:
+    id: "assistant-bar"
+- runFlow: ../../.maestro/ai-consent.yaml
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: single-open
+- swipe:
+    from:
+      id: "assistant-sheet-header"
+    direction: UP
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: single-open-dragged
+# 4. 첫 문장이 AI 실패 → 결과가 아니라 두 단계 그대로 (새 시트에서)
+- tapOn: "닫기"
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-bar"
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- tapOn:
+    id: "assistant-input"
+- inputText: "fail now"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "알아듣지 못했습니다. 잠시 뒤 다시 보내 주세요..*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: single-ai-failed
+# 키보드 내리기: 스크롤 안 빈 글자(기준 줄)를 누른다(keyboardShouldPersistTaps handled). Maestro hideKeyboard는 SE에서 멈췄다
+- tapOn: "다음 주 · 12.7.* 기준"
+- waitForAnimationToEnd
+- takeScreenshot: single-ai-failed-keyboard-down
+# 2. 한 문장 결과(할 일 목록)가 처음 온 높이 → 조금 끌어내렸다 놓으면 크게로 돌아옴 (새 시트에서)
+- tapOn: "닫기"
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-bar"
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- repeat:
+    while:
+      notVisible:
+        id: "assistant-input"
+        text: "말로 시키기 입력 예: .*"
+    times: 6
+    commands:
+      - tapOn:
+          id: "assistant-input"
+      - eraseText: 80
+- inputText: "thursday dinner"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "목 12.10 저녁 → 외식"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: single-result
+- swipe:
+    start: 50%, 12%
+    end: 50%, 30%
+    duration: 800
+- waitForAnimationToEnd
+- takeScreenshot: single-result-dragged
+# 8. 결과를 본 뒤 닫고 다시 엶 → 새 시트는 두 단계, 중간
+- tapOn: "닫기"
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-bar"
+- extendedWaitUntil:
+    visible:
+      id: "assistant-sheet"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: single-reopen
+# 7. 대화 모양에서 새 대화로 → 처음 엶 모양이지만 크게 하나 그대로 (키보드 올라옴, 내려도 크게)
+- repeat:
+    while:
+      notVisible:
+        id: "assistant-input"
+        text: "말로 시키기 입력 예: .*"
+    times: 6
+    commands:
+      - tapOn:
+          id: "assistant-input"
+      - eraseText: 80
+- inputText: "add eat out next week"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "AI, 다음 주 무슨 요일 어느 끼니에 외식할까요?"
+    timeout: 30000
+# 새 대화로는 10턴째(할 일 목록과 남은 횟수 없음 알림)에 나온다 (45.7, captures/f3-26-talk과 같은 길)
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "2" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "3" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "4" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "5" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "6" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "7" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "8" } }
+- runFlow: { file: ../../.maestro/f3-26-turn.yaml, env: { N: "9" } }
+- tapOn:
+    id: "talk-input"
+- inputText: "thursday dinner"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "적용 \\(\\d\\)"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "새 대화로"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "새 대화로"
+- extendedWaitUntil:
+    visible:
+      id: "assistant-input"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: talk-new
+# 키보드 내리기: 스크롤 안 빈 글자(기준 줄)를 누른다(keyboardShouldPersistTaps handled). Maestro hideKeyboard는 SE에서 멈췄다
+- tapOn: "다음 주 · 12.7.* 기준"
+- waitForAnimationToEnd
+- takeScreenshot: talk-new-keyboard-down

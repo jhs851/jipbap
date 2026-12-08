@@ -10,5 +10,5 @@ export const TALK_SHEET_OPTIONS = {
   headerShown: false,
 };
 
-/** 대화 모양인 동안의 높이 단계: 크게 하나 (design-v3 45.2 "시트 높이"). 새 대화로 처음 엶 모양에 돌아오면 TALK_SHEET_OPTIONS의 두 단계 */
+/** 결과·② 내용·대화 모양이 된 뒤의 높이 단계: 크게 하나 (design-v3 45.2 "시트 높이", decisions 365행). 새 대화로·② 뒤에도 시트를 닫을 때까지 그대로 */
 export const TALK_CONVERSATION_DETENTS = [1];

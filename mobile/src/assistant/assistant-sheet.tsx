@@ -270,19 +270,26 @@ export function AssistantSheet() {
     hasLines: lastReply !== null && replyHasLines(lastReply),
   });
 
-  // 한 문장 일: 결과가 오면 크게로 올린다 (v2 16.2). 시트를 고르는 단계를 바꾸는 길이 없어
-  // 높이 단계를 한 번 크게 하나로 두었다가 두 단계로 돌린다(돌려도 높이는 크게 그대로다, react-native-screens는 처음 높이만 고른다)
-  const [raising, setRaising] = useState(false);
-  useEffect(() => {
-    if (!raising) return;
-    const frame = requestAnimationFrame(() => setRaising(false));
-    return () => cancelAnimationFrame(frame);
-  }, [raising]);
+  // 시트 높이 (v2 16.2, 45.2, 47.3-2, decisions 365행): 결과 전에만 중간·크게 두 단계. 한 문장 결과(할 일 목록·할 수 없는 것만·
+  // 답·알아듣지 못함), ② 내용, 대화 모양이 되면 크게 하나가 되고, 시트를 닫을 때까지(이 화면이 새로 그려질 때까지) 되돌리지 않는다.
+  // AI 실패 줄과 AI 꺼짐·동의 필요 문구(failed)는 결과가 아니라 켜지 않는다.
+  // 되돌리지 않는 이유: react-native-screens 4.30.1은 단계 배열을 두 단계로 돌리면 고른 단계가 순번으로 남아 중간으로 내려간다
+  const [largeOnly, setLargeOnly] = useState(false);
+  if (
+    !largeOnly &&
+    (phase.kind === "result" ||
+      phase.kind === "bodyAiConsent" ||
+      conversation !== null)
+  ) {
+    setLargeOnly(true);
+  }
+  const sheetDetents = largeOnly
+    ? TALK_CONVERSATION_DETENTS
+    : TALK_SHEET_OPTIONS.sheetAllowedDetents;
 
   // 한 문장 일: 결과가 오면 키보드가 내려가고 VoiceOver 포커스가 결과 머리로 간다 (16.3, 16.10)
   useEffect(() => {
     if (phase.kind !== "result" || conversation !== null) return;
-    setRaising(true);
     Keyboard.dismiss();
     if (headerRef.current !== null) {
       AccessibilityInfo.sendAccessibilityEvent(headerRef.current, "focus");
@@ -663,12 +670,10 @@ export function AssistantSheet() {
   if (phase.kind === "bodyAiConsent") {
     const resendText = phase.text;
     // 시트 높이는 크게 한 단계 (47.3-2 "시트 높이", 50.12): 한 문장 일의 중간이었으면 크게로 올라간다.
-    // 원래 모양으로 돌아와 두 단계로 돌려도 높이는 크게 그대로다 (한 문장 결과의 raising과 같다)
+    // 원래 모양으로 돌아와도 크게 하나 그대로다 (largeOnly는 시트를 닫을 때까지 꺼지지 않는다, decisions 365행)
     return (
       <>
-        <Stack.Screen
-          options={{ sheetAllowedDetents: TALK_CONVERSATION_DETENTS }}
-        />
+        <Stack.Screen options={{ sheetAllowedDetents: sheetDetents }} />
         <BodyAiConsentContent
           onAgreed={() => session.resendAfterBodyAiConsent(resendText)}
           onDeclined={session.declineBodyAiConsent}
@@ -693,16 +698,13 @@ export function AssistantSheet() {
   return (
     <>
       {/* 적용하는 동안에는 아래로 쓸어 닫지 못한다 (16.8, 1.12). 시트 바탕 surface (33.2-1) */}
-      {/* 대화 모양인 동안 높이 단계는 크게 하나: 되묻기가 오면 시트가 크게로 올라가고 중간으로 내릴 수 없다.
-          새 대화로 처음 엶 모양이 되면 두 단계로 돌아가고 높이는 그때의 크게 그대로다 (45.2 "시트 높이") */}
+      {/* 결과·② 내용·대화 모양이 된 뒤 높이 단계는 크게 하나: 시트가 크게로 올라가고 중간으로 내릴 수 없다.
+          새 대화로·② 뒤 한 문장 일 모양으로 돌아와도 시트를 닫을 때까지 크게 하나 그대로다 (45.2 "시트 높이", decisions 365행) */}
       <Stack.Screen
         options={{
           gestureEnabled: !applying,
           contentStyle: { backgroundColor: colors.surface },
-          sheetAllowedDetents:
-            conversation === null && !raising
-              ? TALK_SHEET_OPTIONS.sheetAllowedDetents
-              : TALK_CONVERSATION_DETENTS,
+          sheetAllowedDetents: sheetDetents,
         }}
       />
       <SheetHeader

@@ -1,0 +1,49 @@
+# 말로 시키기 시트 높이 다시 찍기의 ② 장면 (design-v3 50.13 다시 찍을 것 2의 5·6, decisions 365행). SE 밝은 화면만.
+# 5 1-declined-single: 한 문장 일 첫 문장이 ② → 동의하지 않음 뒤 한 문장 일 모양 = 크게
+# 6 1-agreed-single: 같은 말을 다시 보내 ② → 동의하고 이어 말하기 뒤 결과 = 크게
+# 시작 상태: e2e/app-prepare/f3-31.ts (① 동의함, ② 없음), 서버 E2E_TODAY=2026-12-07, E2E_AI_SCRIPT=e2e/ai-scripts/f3-31.json
+appId: com.jhs851.jipbap
+name: 캡처 시트 높이 ②
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/f3-31-send.yaml
+    env:
+      TEXT: "72.4kg today"
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    visible: "몸 정보를 AI로 보내지 않아 대화로는 할 수 없습니다.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 1-declined-single
+- tapOn: "보내기"
+- extendedWaitUntil:
+    visible:
+      id: "talk-body-ai-consent"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "동의하고 이어 말하기"
+      DIR: "DOWN"
+- tapOn: "동의하고 이어 말하기"
+- extendedWaitUntil:
+    visible: "적용 \\(1\\)"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 1-agreed-single
