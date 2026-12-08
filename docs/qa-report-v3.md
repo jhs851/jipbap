@@ -401,3 +401,131 @@ qa 스크립트는 저장소 밖 `$TMPDIR/…/scratchpad/qa3-02/`에 있다(세�
 - 세 초안 모두 `steps: null`이라 "만드는 법 원문 그대로"는 이번에도 볼 수 없었다(문장에 만드는 법이 없음).
 - 결과 JSON: `$TMPDIR/…/scratchpad/qa3-02/ai2/out/`, 스크립트 `ai2/drive2.ts`. 개발 서버는 끄고 worktree는 지웠다. 계정 W는 개발 DB에 남겼다.
 
+
+## QA3-03 묶음 나 전체 확인 (첫 배포 전, 1~10번)
+
+- 작성: qa, 2026-12-08(화) 17:40~18:50. 11번(TestFlight 실기기)은 배포 뒤 몫이라 하지 않았다.
+- 대상: 커밋 **`8d83ef5`** (main, push 전. B3-47 `2a250de`·PO3-03 `ff3f6af` 들어감). 코드는 고치지 않았다.
+- 환경
+  - **개발 쪽**: HEAD의 깨끗한 worktree(`git worktree add --detach`, 그 안에서 루트만 `pnpm install --frozen-lockfile`, `.env.local`은 메인 것을 링크)에서 `next dev -p 3201`. 개발 DB, 실제 키, 오늘 = 실제 날짜 2026-12-08(화). `BETTER_AUTH_SECRET`은 실행마다 새로, `BETTER_AUTH_URL=http://localhost:3201`을 명령 줄로만 줬다. **`BODY_CONSENT_DEV_VERSION`은 주지 않았다**: B3-47 뒤에는 실제 버전 `2026-12-07`이 있어 필요 없고, 6번 "첫 배포 상태"와 같게 하려는 것이다.
+  - **qa 계측**: 그 worktree의 `data/ai/assistant-model.ts`에만 AI 요청·응답을 파일로 남기는 줄과 오류 글을 찍는 줄을 더했다(B3-35 8번 방법, 커밋하지 않음). 끝난 뒤 서버를 끄고 worktree를 지웠다. 더한 줄은 `~/jipbap-captures/qa3-03/qa-instrumentation.diff`.
+  - **E2E 쪽**: 메인 폴더에서 `mobile/scripts/maestro.sh`. 메인 폴더 `.next`가 16:40 빌드(B3-47 전)라 **첫 실행은 서버 빌드를 했고**, 다시 돌리기만 `SKIP_BUILD=1`로 했다. 메인 폴더는 처음부터 끝까지 `git status` 깨끗했다.
+  - **기기**: iPhone SE (3rd generation) iOS 26.3 시뮬레이터, 밝은 화면·기본 글자. 앱은 `~/jipbap-sim-app/2026-12-07/app.app`에 HEAD JS 번들을 끼운 것.
+- 계정 (개발 DB, qa가 이메일 가입 → 저장소 밖 스크립트로 `approveApplicant`·`setUserFeatures`)
+  - X `qa3-03-x-c1aecb@example.com`: 승인·AI 켜짐·AI 동의·①·② (`2026-12-07`). **끝에 계정 삭제함.**
+  - Y `qa3-03-y-c1aecb@example.com`: 승인·AI 꺼짐·①만. 남겨 둠.
+  - Z `qa3-03-z-c1aecb@example.com`: 승인만, 동의 없음. 옛 문구 버전 `2026-12-01`로 신청(받아짐). 남겨 둠.
+  - 개발용 시험 계정 `dev-tester@example.com`: 6번만. 아래 "시험 계정 상태"를 본다.
+- 캡처·기록: `~/jipbap-captures/qa3-03/` (`maestro-1/` 전체 실행, `maestro-2/` 다시 돌리기, `mixing.out`, `privacy-3201.txt`, `dev-api-calls.jsonl`(로그인 본문은 가림), `dev-server-3201.log`).
+
+### 0. 요약
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 | 통과 (화면·위젯은 미확인) | 개발 DB에서 X·Y·Z 서로 안 보임. 섞임 E2E 192개 통과(대화·대화 기록 포함, 가짜 AI) |
+| 2 | 통과 (화면 일부 미확인) | Y: 몸 정보·공식 추천(자)·몸무게·다시 계산·건강 앱 받기 됨, 대화 403 `ai_disabled`, `ai_usage` 0줄 |
+| 3 | 통과 (가짜 AI) | Maestro f3-26 셋·f3-27, vitest 대화 테스트. **실제 AI 길은 BUG-NA-1로 막힘** |
+| 4 | 통과 (가짜 AI) | f3-31(② 시트 다시), vitest `body-info.b3-44` 4번. 실제 AI로는 못 봄(BUG-NA-1) |
+| 5 | 통과 | ① 거둠 → 몸 정보·몸무게 0, 하루 기준 그대로. 계정 삭제 뒤 새 표 X 줄 모두 0 |
+| 6 | 통과 | 처리방침 새 본문·시행일 2026-12-07, 이미 동의한 계정은 `ai_consent_required` → 다시 동의, 처리방침 다시 동의 요구 없음. 단 다시 동의한 뒤 AI 사용은 BUG-NA-1로 실패 |
+| 7 | **미확인 (일부)** | 가·파는 화면·대화(가짜 AI) 모두 표와 같음. 마·사·카는 서버 값은 같지만 그 화면을 지나는 f3-29-2-7이 실패해 화면은 못 봄 |
+| 8 | **실패** | 17개 중 15개 통과. f3-28-1-4·f3-29-2-7이 두 번 다 실패(흐름 쪽 문제로 보임, BUG-NA-2·3) |
+| 9 | **실패** | **BUG-NA-1**: 새 앱이 보내는 기능 셋으로는 모든 요청이 Anthropic 400 → `ai_failed` |
+| 10 | 통과 | 이 절 |
+
+- 통과 7 (1·2·3·4·5·6·10), 실패 2 (8·9), 미확인 1 (7)
+- **막는 버그 1건 (BUG-NA-1)**. 섞임 버그 0건. "건강 앱 값이 AI로 감"은 찾지 못했다. 다만 이번에는 실제 AI 요청이 하나도 성공하지 않아 실제 요청으로는 보지 못했다(가짜 AI 테스트는 통과).
+- 실제 AI: 요청 2번(허락 15번 중). 2번 모두 Anthropic이 400으로 거절해 모델이 돌지 않았다. 개발 DB `ai_usage` 최근 3시간 0줄. 비용 **$0으로 봄**(거절된 요청은 사용량 기록이 없음).
+- 판단: **이대로 push하면 안 된다.** BUG-NA-1을 고친 뒤 9번(실제 AI)과 8번 흐름 둘을 다시 봐야 한다.
+
+### 1. 돌린 것
+
+| 무엇 | 결과 |
+|---|---|
+| Maestro 1차 (`maestro-1`, 서버 빌드 포함): B3-36 목록 f2-26-1-2, f2-35-1-4, f2-36-1-2, f2-37-1-4, captures/ga-review, captures/ga-review-results + 묶음 나 f3-26-2-5, f3-26-3, f3-26-6-7, f3-27-1-4, f3-28-1-4, f3-29-1, f3-29-2-7, f3-29-saved, f3-30, f3-31, f3-32 | 통과 14, 실패 3 (f3-28-1-4, f3-29-2-7, f3-29-saved) |
+| Maestro 2차 (`maestro-2`, 실패 셋만 혼자) | f3-29-saved 통과, **f3-28-1-4·f3-29-2-7 다시 실패** (같은 단계) |
+| 섞임 E2E `node scripts/mixing-e2e/run.ts --no-build` (테스트 잠금 안) | **확인 192개 모두 통과**, 주소 표의 "call" 주소 71개 모두 부름 |
+| vitest (깨끗한 worktree): `app/api/me/body-consent.b3-40`, `app/api/conversations/*`(b3-37·b3-38·b3-44), `regression.b3-36`, `health.b3-46`, `account-deletion.b3-15`, `data/body-consent.b3-40` | 8파일 189개 통과 |
+| 표준 검사 | 돌리지 않음(리더십이 통과로 넘김) |
+
+### 2. 인수 조건별 확인한 것
+
+1. **섞임** — 개발 서버에서 X가 몸 정보(계산 예 가)·공식 추천 저장(2,140·150)·몸무게 직접 2줄·건강 앱 2줄(74.6 kg 22.0 %, 74.9 kg)을, Y가 몸 정보(자)·추천 저장·다시 계산(1,960·54)·몸무게 직접·건강 앱 3줄을 했다. 그 뒤 Y·Z로 14개 주소(내 상태, 몸 정보, 추천, 몸무게 기록, 설정, 대화 목록, 대화 읽기 둘, 오늘, 보여 줄 주, 식단 주(위젯이 읽는 응답), 장보기, 기억 둘)를 읽어 X의 값(74.2·74.6·74.9·75 kg, 2140, 1991, 이름, 목표 날짜)이 하나도 없음을, 반대로 X로 Y의 값이 없음을 봤다. 남의 대화(개발 DB의 B3-39 계정 대화 5번)를 Y가 지우기·Z가 그만두기·X가 이어 말하기 → 각각 `ok`·`ok`·`not_found`이고 DB의 그 대화는 그대로 열려 있다(없는 번호와 같은 응답, 4.1). Y가 X의 날짜(12-06) 몸무게를 지워도 X 줄은 그대로다. **X의 대화·대화 기록은 개발 서버에서 만들지 못했다**(BUG-NA-1). 그 부분은 섞임 E2E(가짜 AI)가 X·Y 대화를 만들어 Y로 읽기·그만두기·지우기·모두 지우기를 시험해 통과했다. 화면·위젯은 시뮬레이터로 보지 않았다.
+2. **Y (AI 꺼짐·①만)** — 몸 정보 입력 → 추천 1,970·55(계산 예 자, 기초대사량 1,289) → 저장 → 설정 1,970·55. 몸무게 직접(12-05 60.4 kg·골격근 22.1), 건강 앱 받기 `saved 2, unchanged 1`(그날 직접 줄은 그대로), 오늘 59.0으로 고친 뒤 다시 계산 1,960·54 → 저장. ② 동의는 403 `ai_disabled`. 대화 입력 403 `ai_disabled`. 개발 DB `ai_usage`의 Y 줄 0(승인 화면의 이번 달 사용량이 읽는 표, `data/admin.ts` `getMonthlyAiUsageByUser`). 대화 막대의 꺼짐 안내 화면과 승인 화면 자체, 건강 앱 연결 화면(Y로)은 보지 않았다.
+3. **X 대화** — 가짜 AI: f3-26-2-5(되묻기 → 적용), f3-26-3(10턴), f3-26-6-7(그만둠·실패), f3-27-1-4(대화 기록 보기·지우기) 통과. vitest `conversations.b3-37`·`conversation-flow.b3-38` 통과. "한 문장 일은 기록에 없음"은 vitest(B3-36 4번 표 마지막 줄)로 봤다. 실제 AI로는 첫 요청부터 실패했다(BUG-NA-1).
+4. **② 거둠 → 다시 계산** — f3-31(② 시트 바꿔 끼우기 `consent-swap`) 통과, vitest `body-info.b3-44`의 4번(가짜 AI가 받은 내용에 저장된 몸 정보·몸무게 없음, `sentToAi`) 통과. 실제 AI로 하려던 확인은 하지 않았다: 새 앱 기능 셋이면 ② 검사에 닿기 전에 Anthropic 400이 나므로(BUG-NA-1) 요청을 아꼈다.
+5. **① 거둠·계정 삭제** — X가 ①을 거두자 `/api/me` ①·② `none`, 몸 정보 `null`, 몸무게 `[]`, 설정 2,140·150 그대로, 동의 줄 ①·② 거둠(이력 남음), `personal_data_erasures`에 `body_info` 한 줄. X 계정 삭제(`POST /api/auth/delete-user`) 전후로 X의 `body_profiles`·`weight_records`·`consent_records`·`conversations`·`conversation_turns`·`personal_data_erasures`·`user`·`ai_usage` 줄을 셌다 → 삭제 뒤 모두 0(읽기 전용 질의). "대화 기록은 남는다"는 X에게 대화가 없어 개발에서는 못 봤고, vitest `body-consent.b3-40`과 섞임 E2E로 봤다.
+6. **첫 배포 상태** — `/privacy`(개발 서버)는 200, 몸 정보 44곳·건강 앱 17곳·대화 기록 11곳이 나오는 새 본문이고 끝이 "시행일: 2026년 12월 7일 (버전 2026-12-07)"이다(본문 `~/jipbap-captures/qa3-03/privacy-3201.txt`). dev-tester(AI 동의 `2026-12-01`)는 `/api/me`가 `aiConsent: { required: true, version: "2026-12-07" }`이고, 대화 입력은 AI를 부르지 않고 403 `ai_consent_required`였다. `POST /api/me/ai-consent { version: "2026-12-07" }` 뒤 `required: false`. `/api/me`에는 처리방침 다시 동의나 변경 알림을 뜻하는 칸이 없고, 앱에서 `TERMS_VERSION`을 쓰는 곳은 신청 화면(`mobile/src/auth/submit-application.ts`)뿐이다. 새 신청은 `2026-12-07`(X·Y)과 `2026-12-01`(Z) 둘 다 받아졌다(B3-47 1번).
+7. **계산 예** — 서버(X, 오늘 12-08): 가 2,140·150, 마 1,190·150 + `weekly_loss_over_1kg`·`below_bmr`·저장 가능, 사 −190·저장 불가, 카 2007년생·1948년생 추천 나옴, 2008년생(18)·1947년생(79) `age_out_of_range`. 화면: f3-29-1(가 2,140), f3-30(파 2,140 → 2,160, 150 → 146, 캡처 `recommendation-pa.png`), f3-31 대화(가짜 AI, 가 1,800 → 2,140·165 → 150, `lines-top.png`) 통과. 마·사·카 화면을 지나는 f3-29-2-7이 두 번 다 앞 단계에서 멈춰 **마·사·카 화면은 이번에 못 봤다**.
+8. **Maestro** — 1절. B3-36 목록 6개는 모두 통과. 묶음 나 11개 중 9개 통과, 2개 실패(BUG-NA-2·3).
+9. **실제 AI** — BUG-NA-1. v2 한 문장 3개 이상·몸 정보 대화 2개 이상 중 하나도 끝나지 않았다.
+10. 이 절.
+
+### 3. 버그
+
+**BUG-NA-1 새 앱이 보내는 기능 셋이면 말로 시키기 요청이 모두 실패한다 (막음, be)**
+- 재현 순서
+  1. `8d83ef5`를 개발 서버(`next dev`, 실제 키)로 띄운다.
+  2. AI 켜짐·AI 동의한 계정으로 `POST /api/assistant/proposals` `{ "text": "목요일 저녁은 회식이라 외식으로 해 줘", "viewedWeek": "2026-12-07", "selectedDay": null, "features": ["bundle_ga_chat", "conversation", "body_info"] }`.
+- 기대: 할 일 목록(12-10 저녁 외식 + 새로 짜기)이 온다.
+- 실제: 200 `{ "ok": false, "reason": "ai_failed" }`(두 번 같음). 서버 로그에 `[AI] 대화 입력: AI 서비스 오류 400`, 오류 글은 `invalid_request_error: "Too many strict tools (21). The maximum number of strict tools supported is 20. Try reducing the number of tools marked as strict."`(request_id `req_011ChoyVqTLexSvFrBbc29JE`).
+- 원인: `data/assistant/proposal.ts` 664~674행이 만드는 도구 목록의 strict 도구 수다. qa가 AI를 부르지 않고 센 값(`claudeAssistantTools`·`claudeAssistantReadTools`·`claudeAssistantBodyTools` + 그 파일의 strict 도구 5개):
+
+  | `features` | 도구 | strict |
+  |---|---|---|
+  | 없음 (옛 앱) | 26 | 18 |
+  | `bundle_ga_chat` | 28 | 19 |
+  | `bundle_ga_chat`, `conversation` | 29 | 20 |
+  | `conversation`, `body_info` (B3-45 실제 확인 때) | 30 | 20 |
+  | **`bundle_ga_chat`, `conversation`, `body_info` (새 앱)** | 32 | **21** |
+
+  새 앱은 `/api/me`의 `bodyConsent.storage.version`이 `null`이 아니면 세 기능을 모두 보낸다(`mobile/src/assistant/assistant-requests.ts` `talkFeatures`). 이 값은 사람마다가 아니라 서버 상수라, B3-47 뒤에는 **모든 사람의 모든 대화 요청**이 21개가 된다. 몸 정보 도구 셋 중 `propose_recalculate_daily_standard`(입력 없음, `data/assistant/tools.ts` 457행 근처)만 strict가 켜져 있어 21번째가 된다.
+- 왜 지금까지 안 보였나: B3-47 전에는 버전이 `null`이라 앱이 `body_info`를 보내지 않았다. B3-39는 `["conversation"]`, B3-45는 `["conversation", "body_info"]`(20개)로 실제 확인을 했다. 가짜 AI는 API 한도를 보지 않는다. strict 도구 수를 세는 테스트가 없다.
+- 영향: 첫 배포 뒤 새 TestFlight 앱에서 v2 한 문장 일, 되묻기, 몸 정보 대화가 모두 "AI 실패"로 끝난다. 옛 앱(19개)은 이 오류를 받지 않지만 AI 동의 버전이 올라 업데이트 경고를 본다. 그래서 배포하면 **누구도 말로 시키기를 쓸 수 없다**. 일요일 식단 확정·장보기 자체는 막지 않지만, 이번 배포의 주 기능과 v2 대화가 모두 깨지는 회귀라 막는 버그로 올린다.
+- 담당: be. 고치는 방법은 be가 정한다. 예를 들면 입력 없는 다시 계산 도구의 strict를 끄면 20개다. 다만 그러면 한도에 딱 닿으므로, 다음 도구 하나로 다시 깨지지 않게 "기능을 모두 켠 목록의 strict 수 ≤ 20"을 단위 테스트로 고정하기를 권한다. 고친 뒤에는 9번(실제 AI)을 새 허락으로 다시 봐야 한다. 4번의 실제 AI 확인과 "건강 앱 값이 AI로 감" 실제 요청 확인도 그때 함께 본다.
+
+**BUG-NA-2 Maestro f3-28-1-4가 F3-29 뒤의 화면 이동과 맞지 않는다 (사소, fe)**
+- 재현: `maestro.sh f3-28-1-4` (1차·2차 모두).
+- 기대: 흐름이 통과한다.
+- 실제: 설정 **몸 정보로 추천받기** → ① 시트 **동의하고 계속** 뒤 `id: body-profile-screen`을 기다리다 실패한다. 화면에는 **몸 정보 넣기** 입력 화면(`body-input-screen`)이 열려 있다.
+- 판단: 앱은 설계대로다. F3-29(`e559a83`)부터 설정 입구에서 동의하면 몸 정보 화면 위에 입력 화면을 밀어 넣는다(`mobile/src/body-profile/body-consent-sheet.tsx` 74~77행, design-v3 47.2 표 둘째 줄). 흐름 파일은 F3-28(`c06559c`) 뒤로 바뀌지 않았다. `all`에 드는 흐름이라 고쳐야 한다. 이번 실행에서 F3-28 2~4번(몸 정보 화면의 ② 동의·거두기, ① 거두기)은 이 흐름으로 확인하지 못했다(f3-31의 ② 시트, f3-32의 ① 거두기가 일부를 덮는다).
+
+**BUG-NA-3 Maestro f3-29-2-7이 "남"을 누를 때 말로 시키기 막대를 누른다 (사소, fe)**
+- 재현: `maestro.sh f3-29-2-7` (1차·2차 모두 같은 단계).
+- 기대: 흐름이 통과하고 계산 예 마·사·카 화면을 지난다.
+- 실제: 입력 화면에서 `scrollUntilVisible "남"`(가운데 맞추기 끔) → `tapOn "남"` 뒤 말로 시키기 시트가 열린다(`maestro-2/…/F3-29 몸 정보 입력과 공식 추천/screenshots/step-054-runFlow.png`). 다음 단계(키 칸)에서 실패한다. "남" 단추가 화면 아래 떠 있는 대화 막대 밑에 있을 때 100% 보임으로 판정돼 막대를 누른 것으로 보인다. 다른 흐름은 이것을 `bring-into-view.yaml`로 피한다. 원인이 F3-34(`03a2656`, 막대를 스크롤 위에 겹침) 뒤의 배치 변화인지는 **미확인**이다.
+- 같은 종류: f3-29-saved는 1차에서 **몸 정보 고치기**를 누른 뒤 입력 화면이 안 열려 실패했고, 혼자 다시 돌리자 통과했다(흔들림).
+- 사용자 영향: 사용자는 조금 더 스크롤하면 된다. 다만 7번의 마·사·카 화면 확인이 이 흐름에 기대고 있다.
+
+**관찰**
+- OBS-NA-1: 남의 대화나 없는 대화 번호로 그만두기(`POST /api/conversations/{id}/end`)는 `{ ok: true }`이고 아무것도 바꾸지 않는다. 없는 번호와 같은 응답이라 4.1 규칙과 맞다. 버그 아님.
+- 화면 판단(decisions 363행): 본 캡처(`recommendation-pa.png`, `lines-top.png`)에서 "진단·" / "처방이"처럼 가운뎃점 뒤에서 바뀐 줄만 있었고, 한글 낱말 가운데에서 끊긴 곳은 없었다. 겹침·회색 칸은 없었다.
+
+### 4. 확인 불가 (미확인)
+
+- **9번 전부와 4번의 실제 AI 길**: BUG-NA-1 때문에 성공한 실제 요청이 없다. 그래서 "건강 앱 값이 AI로 가지 않음"도 이번에는 실제 요청으로 보지 못했다. 가짜 AI 테스트(vitest b3-40·b3-44·b3-46)는 통과했고, 어제 B3-45(20개 기능 셋)의 실제 요청 52번에서도 없었다.
+- **7번 마·사·카 화면**: 서버 값만 맞음을 봤다.
+- **1·2번 화면**: Y·Z의 탭·위젯, Y의 대화 막대 꺼짐 안내, 승인 화면의 사용량 칸, Y로 건강 앱 연결 화면은 시뮬레이터로 보지 않았다. API·DB로 대신했다.
+- **5번 "대화 기록은 남는다"(개발 DB)**: X에게 대화가 없어 테스트로만 봤다.
+- **F3-28 2~4번 Maestro**: BUG-NA-2.
+- 기기는 SE·밝은 화면·기본 글자만이다(시뮬레이터 시간 줄이기 규칙).
+
+### 5. 실제 AI 호출
+
+| # | 계정 | 문장 | `features` | 결과 | Claude 사용량 |
+|---|---|---|---|---|---|
+| 1 | X | 목요일 저녁은 회식이라 외식으로 해 줘 | 세 기능 | `ai_failed` (Anthropic 400) | 없음 |
+| 2 | X | 같은 문장 (오류 글을 보려고 한 번 다시) | 세 기능 | `ai_failed` (같은 400, 오류 글 확인) | 없음 |
+
+- 합계: 요청 2번(허락 15번 안), Claude가 처리한 호출 0번, 개발 DB `ai_usage` 0줄, 비용 **$0으로 봄**. 2번째는 원인을 알려고 한 재시도이고, 원인을 안 뒤에는 더 부르지 않았다(다른 기능 셋으로 바꿔 확인하는 것은 허락받은 계획 밖이라 하지 않았다).
+
+### 6. 개발 DB에 남은 것
+
+- **dev-tester**: 6번에서 AI 동의 `2026-12-07` 줄이 더해졌다(옛 `2026-12-01` 줄은 그대로). ①은 `dev-b3-45` 그대로(변수를 끈 서버에서는 `outdated`), 건강 앱 기록 5줄·하루 기준 1,800·165·대화 없음은 그대로다. 그 계정의 대화 입력은 BUG-NA-1 때문에 아직 실패한다.
+- X는 삭제했다. Y·Z는 남겼다(Y: ①·몸 정보·몸무게 4줄·하루 기준 1,960·54, Z: 동의 없음). 필요 없으면 be가 지운다.
+
+### 7. 다시 보는 법
+
+- Maestro: `SKIP_BUILD=1 OUT=… zsh mobile/scripts/maestro.sh f3-28-1-4 f3-29-2-7` (서버 빌드가 HEAD일 때).
+- BUG-NA-1 재현은 3절 순서. strict 수는 AI를 부르지 않고 셀 수 있다: worktree에서 `node --import ./scripts/model-compare/register.mjs --conditions=react-server <스크립트>`로 위 세 함수의 `strict`를 센다.
+- qa 스크립트(API 호출 도우미, 읽기 전용 DB 질의, 승인)는 저장소 밖 세션 임시 폴더에 있었고 지워질 수 있다. 호출 기록은 `~/jipbap-captures/qa3-03/dev-api-calls.jsonl`.
