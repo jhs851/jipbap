@@ -56,6 +56,7 @@ mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 
 - 토큰: Expo 로봇 토큰을 키체인 항목 `jipbap-expo-robot`(계정 `jipbap`)에 둔다. 심바가 `security add-generic-password -s jipbap-expo-robot -a jipbap -w`로 넣는다(값은 프롬프트에). 래퍼는 EAS CLI 프로세스의 `EXPO_TOKEN`으로만 넘기고 찍지 않는다.
 - 빌드 전에 멈추는 경우: 앱 쪽 경로(`mobile/`, `domain/`, 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`)에 커밋 안 된 변경이 있음, HEAD가 표준 검사를 통과하지 못함(래퍼가 통과를 본 커밋은 다시 검사하지 않는다), `y`를 받지 못함.
 - 출력은 빌드 링크와 결과만이다. 전체 로그는 `$TMPDIR/jipbap-eas/<시각>-<프로필>.log`.
+- 결과 판정: `eas build --json`의 출력에서 빌드 id만 쓰고, 상태는 끝난 뒤 `eas build:view <id> --json`으로 다시 읽어 `FINISHED`인지 본다(다시 읽은 값은 `<시각>-<프로필>.view.json`). `--auto-submit`이면 eas-cli가 `--json`을 큐에 넣는 시점에 써서 `IN_QUEUE`로 남기 때문이다(빌드 7 `147b430f`, 성공했는데 "멈춤"으로 나옴). 세 프로필 모두 같은 길로 판정한다.
 - `--non-interactive`라 Apple 쪽 확인(App ID 기능 맞추기, 프로비저닝 프로파일 다시 만들기)이 필요하면 오류 줄만 보이고 멈춘다. **앱 기능(entitlement)을 새로 켜면 EAS는 묻지 않고 옛 프로파일로 서명하다 실패한다**(F3-25 HealthKit, 빌드 `1f1463a7`). 개발용·운영 프로파일마다 심바가 대화 모드로 한 번 빌드해야 한다. 시뮬레이터 빌드는 서명이 없어 상관없다. 그때는 심바가 아래 손 명령(`npx eas-cli@27.11.0 build -p ios --profile <프로필>`)으로 한 번 돌린다.
 - `simulator`는 끝나면 `~/jipbap-sim-app/<오늘 날짜>/app.app`으로 내려받아 푼다. 같은 날짜에 이미 있으면 지우지 않고 멈춘다.
 

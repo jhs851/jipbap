@@ -13,6 +13,7 @@
 #         없으면 표준 검사(scripts/clean-check/check.ts --ref <sha>)를 돌리고 통과해야 다음으로 간다
 #      ③ 이번 달 iOS 빌드 수(프로필별, 무료 월 15번)를 보여 주고 표준 입력에서 `y`를 받는다
 #   3. `eas build --non-interactive --wait --json`. production은 --auto-submit(TestFlight 올리기)까지
+#      결과는 --json 출력의 빌드 id로 `eas build:view <id> --json`을 다시 읽어 판정한다 (--json의 status는 큐 시점 값일 수 있다)
 #      출력은 빌드 링크와 결과만. EAS의 전체 로그는 $TMPDIR/jipbap-eas/<시각>-<프로필>.log (토큰은 들어가지 않는다)
 #      비대화 모드에서 Apple 쪽 일(App ID 기능 맞추기, 프로파일 다시 만들기 등)이 막히면 오류 줄만 보이고 멈춘다.
 #      그때는 심바가 README의 손 명령으로 한 번 돌린다
@@ -119,17 +120,33 @@ echo "빌드 중 (끝날 때까지 기다림, 전체 로그 $LOG)"
 eas build --platform ios --profile "$PROFILE" --non-interactive --wait --json "${extra[@]}" >"$OUT" 2>"$LOG"
 code=$?
 
-# 링크와 결과만 (JSON이 없으면 오류 줄만)
-summary=$(node -e '
-  const fs = require("fs");
-  let builds = [];
-  try { builds = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {}
-  for (const b of builds) {
-    const link = `https://expo.dev/accounts/${b.project?.ownerAccount?.name ?? "jhs851"}/projects/${b.project?.slug ?? "jipbap"}/builds/${b.id}`;
-    console.log(`결과 ${b.status} · ${b.buildProfile} · ${link}`);
-    if (b.error?.message) console.log(`EAS 오류 ${b.error.errorCode ?? ""}: ${b.error.message}`);
-    if (b.artifacts?.applicationArchiveUrl) console.log(`ARCHIVE ${b.artifacts.applicationArchiveUrl}`);
-  }' "$OUT")
+# 판정은 끝난 뒤 다시 읽은 상태로 한다. eas-cli는 --json을 큐에 넣는 시점에 써 버리는 경우가 있어
+# (--auto-submit일 때 IN_QUEUE로 남는다. 빌드 7 147b430f에서 겪음) $OUT의 status는 믿지 않고 id만 쓴다.
+# 프로필과 상관없이 같은 길로 판정한다
+VIEW=$WORK/$STAMP-$PROFILE.view.json
+judge_builds() {
+  local out=$1 view=$2 id
+  local -a ids
+  ids=(${(f)"$(node -e '
+    try { const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      for (const b of Array.isArray(j) ? j : [j]) if (b?.id) console.log(b.id); } catch {}' "$out")"})
+  : >"$view"
+  for id in $ids; do
+    eas build:view "$id" --json >>"$view" 2>>"$LOG" || echo "{\"id\":\"$id\",\"status\":\"VIEW_FAILED\"}" >>"$view"
+    echo >>"$view"
+  done
+  node -e '
+    const fs = require("fs");
+    const builds = fs.readFileSync(process.argv[1], "utf8").split(/\n(?=\{)/).map((t) => t.trim()).filter(Boolean)
+      .map((t) => { try { return JSON.parse(t); } catch { return null; } }).filter(Boolean);
+    for (const b of builds) {
+      const link = `https://expo.dev/accounts/${b.project?.ownerAccount?.name ?? "jhs851"}/projects/${b.project?.slug ?? "jipbap"}/builds/${b.id}`;
+      console.log(`결과 ${b.status} · ${b.buildProfile ?? "?"} · ${link}`);
+      if (b.error?.message) console.log(`EAS 오류 ${b.error.errorCode ?? ""}: ${b.error.message}`);
+      if (b.artifacts?.applicationArchiveUrl) console.log(`ARCHIVE ${b.artifacts.applicationArchiveUrl}`);
+    }' "$view"
+}
+summary=$(judge_builds "$OUT" "$VIEW")
 print -r -- "$summary" | grep -v '^ARCHIVE '
 if [[ $code -ne 0 || -z "$summary" ]] || ! print -r -- "$summary" | grep -q "결과 FINISHED"; then
   echo "EAS 오류 줄:" >&2

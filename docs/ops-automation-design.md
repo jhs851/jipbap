@@ -212,7 +212,7 @@ GitHub 쪽 장치로 이 길을 완전히 막기는 어렵다.
 | 로봇 역할 | Developer로 시작한다. Expo 서버에 보관된 iOS 배포 자격 증명과 App Store Connect API 키로 제출까지 되는지 첫 실행에서 확인하고, 안 되면 심바가 Release Manager로 올린다 (**미확인**) |
 | 명령 | `npx eas-cli@27.11.0 build -p ios --profile production --auto-submit --non-interactive` (`mobile/` 안, Node 26.13.1). 버전은 `mobile/README.md`와 같게 고정 |
 | 빌드 전 확인 | ① 빌드할 커밋이 표준 검사를 통과했는지 (`node scripts/clean-check/check.ts --ref <sha>`의 결과, 또는 CI에서 그 커밋의 check 작업이 success인지) ② 작업 트리가 그 커밋과 같은지 (EAS는 작업 트리를 올린다. 커밋 안 된 변경이 있으면 멈춤) ③ 이번 달 남은 iOS 빌드 수를 보여 주고 `y`를 받기 (`eas build:list`로 이번 달 빌드를 센다. 무료 월 15번) |
-| 출력 | 빌드 링크와 결과만. 토큰, Apple 계정 정보는 찍지 않는다 |
+| 출력 | 빌드 링크와 결과만. 토큰, Apple 계정 정보는 찍지 않는다. 결과는 `--json` 출력의 빌드 id로 `eas build:view <id> --json`을 다시 읽어 판정한다 (`--auto-submit`이면 `--json`이 큐 시점 값 `IN_QUEUE`로 남는다. 빌드 7 `147b430f`에서 겪음, 2026-12-09 고침) |
 | 하지 않는 것 | 개발용·시뮬레이터 빌드는 이 래퍼에 넣지 않는다 (횟수를 따로 센다). TestFlight 그룹 설정·테스터 변경은 하지 않는다 |
 | 심바가 할 일 | Expo 대시보드에서 로봇 만들기, 역할 정하기, 토큰 만들어 키체인에 넣기 (`security add-generic-password -s jipbap-expo-robot -a jipbap -w`, 값은 프롬프트에), Claude Code 허용 규칙에 래퍼 실행 더하기 |
 | 유출 때 | Expo 대시보드에서 그 토큰을 지운다. 심바의 비밀번호는 바꿀 필요가 없다 |
