@@ -61,7 +61,10 @@ export function markHealthLimitedNoticeShown(): void {
   saveState({ ...current().state, limitedNoticeShown: true });
 }
 
-/** 기기 값을 모두 지운다: ① 거두기, 로그아웃, 계정 삭제 (51.5) */
+/**
+ * 기기 값을 모두 지운다: ① 거두기, 로그아웃, 계정 삭제 (51.5).
+ * 연결·시각·읽은 자리·일부 기간 알림 표시와 함께 `healthAllowedFrom`(51.17)도 비운다 — 모두 `EMPTY_HEALTH_APP_STATE`
+ */
 export function clearHealthApp(): void {
   generation += 1;
   saveState(EMPTY_HEALTH_APP_STATE);

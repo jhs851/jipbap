@@ -7,6 +7,7 @@
  *   체중계 앱이 늦게 옮긴 지난 날짜 값도 놓치지 않는다. 값이 아니라 건강 앱 데이터베이스의 읽은 자리다
  * - 51.3의 "보내지 못한 줄"은 값으로 두지 않는다: 보내기가 끝나야 anchor를 옮기므로, 못 보낸 값은 다음 읽기에서 다시 읽힌다 (F3-33 7번)
  * - 다른 아이폰으로 백업이 돌아와도, 그 아이폰에서 권한을 묻기 전에는 읽지 않는다 (health-sync가 먼저 확인하고 지운다)
+ * - 51.3의 `healthAllowedFrom`은 건강 앱의 값이 아니라 **권한의 날짜**다(허용된 가장 이른 날짜). 기간을 넓혔는지 알아차리는 데만 쓴다 (51.17)
  */
 import { File, Paths } from "expo-file-system";
 
@@ -19,6 +20,11 @@ export type HealthAppState = {
   anchors: { weight: string | null; fat: string | null };
   /** 일부 기간 알림을 한 번 보였음 (`healthLimitedNoticeShown`) */
   limitedNoticeShown: boolean;
+  /**
+   * 지난 읽기 때 건강 앱이 알려 준 몸무게의 허용된 가장 이른 날짜, 한국 날짜 (`healthAllowedFrom`, 51.17).
+   * 일부 기간이 아니거나(전체 기간·읽기 거절) iOS 27 미만이면 null
+   */
+  allowedFrom: string | null;
 };
 
 export const EMPTY_HEALTH_APP_STATE: HealthAppState = {
@@ -26,6 +32,7 @@ export const EMPTY_HEALTH_APP_STATE: HealthAppState = {
   lastNewAt: null,
   anchors: { weight: null, fat: null },
   limitedNoticeShown: false,
+  allowedFrom: null,
 };
 
 const FILE_NAME = "health-app.json";
@@ -55,6 +62,8 @@ function stateOf(value: unknown): HealthAppState {
       fat: textOrNull(anchors.fat),
     },
     limitedNoticeShown: record.limitedNoticeShown === true,
+    // 이 값을 두기 전에 연결한 기기는 없음 → null (첫 읽기에서 적기만 한다, 51.17 1번)
+    allowedFrom: textOrNull(record.allowedFrom),
   };
 }
 

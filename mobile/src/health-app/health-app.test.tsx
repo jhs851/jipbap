@@ -89,7 +89,7 @@ async function reappear() {
 }
 
 const LIMITED_TEXT =
-  "건강 앱이 허용한 최근 기간(11.7(토) 이후)의 기록만 가져왔습니다. 그보다 앞의 몸무게는 직접 기록할 수 있습니다.";
+  "건강 앱이 허용한 최근 기간(11.7(토) 이후)의 기록만 가져왔습니다. 아이폰 설정 > 건강 > 데이터 접근 및 기기 > 집밥에서 기간을 넓히면 최근 1년의 기록을 가져옵니다.";
 const SEND_FAILED_TEXT =
   "건강 앱 기록을 보내지 못했습니다. 다음에 앱을 열 때 다시 보냅니다.";
 const READ_FAILED_TEXT =
@@ -408,9 +408,11 @@ describe("F3-32 건강 앱 연결·권한·상태 (design-v3 51.2~51.5)", () => 
     health.samples = {
       [MASS]: [{ quantity: 70, startDate: at("2026-12-07T07:00:00") }],
     };
+    health.earliest = { [MASS]: at("2026-11-07T00:00:00") };
     await openBodyProfile();
     await link();
     await screen.findByTestId("health-group-imported");
+    expect(stored()).toMatchObject({ allowedFrom: "2026-11-07" });
     const { Alert } =
       jest.requireActual<typeof import("react-native")>("react-native");
     jest.spyOn(Alert, "alert").mockImplementation((_t, _b, buttons) => {
@@ -442,7 +444,25 @@ describe("F3-32 건강 앱 연결·권한·상태 (design-v3 51.2~51.5)", () => 
       linked: false,
       lastNewAt: null,
       anchors: { weight: null, fat: null },
+      limitedNoticeShown: false,
+      allowedFrom: null,
     });
+  });
+
+  it("51.17: 저장 파일에 allowedFrom이 없는 옛 값은 null로 읽는다", () => {
+    const { readHealthAppState } = jest.requireActual<
+      typeof import("./health-app-storage")
+    >("./health-app-storage");
+    files.set(
+      "health-app.json",
+      JSON.stringify({
+        linked: true,
+        lastNewAt: null,
+        anchors: { weight: "1", fat: null },
+        limitedNoticeShown: false,
+      }),
+    );
+    expect(readHealthAppState().allowedFrom).toBeNull();
   });
 });
 
@@ -501,11 +521,7 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     health.earliest = { [MASS]: at("2026-11-07T00:00:00") };
     await openBodyProfile();
     await link();
-    expect(
-      await screen.findByText(
-        "건강 앱이 허용한 최근 기간(11.7(토) 이후)의 기록만 가져왔습니다. 그보다 앞의 몸무게는 직접 기록할 수 있습니다.",
-      ),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText(LIMITED_TEXT)).toBeOnTheScreen();
     expect(JSON.parse(files.get("health-app.json") ?? "{}")).toMatchObject({
       limitedNoticeShown: true,
     });
@@ -714,6 +730,200 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
 
     await fireEvent.changeText(screen.getByTestId("body-height"), "176.0");
     expect(screen.queryByTestId("body-height-health-note")).toBeNull();
+  });
+});
+
+describe("51.17 기간을 넓히면 다시 읽기 (Q-D320-2 B)", () => {
+  /** 옛 값(10.1)을 먼저 둔다: 건강 앱에 먼저 들어와 읽은 자리 앞에 있는 값 (51.9 미확인 4) */
+  const OLD = { quantity: 72, startDate: at("2026-10-01T07:00:00") };
+  const RECENT = { quantity: 70, startDate: at("2026-12-07T07:00:00") };
+  const NARROW = at("2026-11-07T00:00:00");
+
+  /** 최근 30일만 허용으로 연결: 12.7만 읽혀 자리가 생기고 allowedFrom 11.7 */
+  async function linkNarrow(samples = [OLD, RECENT]) {
+    health.samples = { [MASS]: samples };
+    health.earliest = { [MASS]: NARROW };
+    await openBodyProfile();
+    await link();
+    await screen.findByText(LIMITED_TEXT);
+    expect(posted).toEqual([
+      [{ date: "2026-12-07", weightKg: 70, bodyFatPct: null }],
+    ]);
+    expect(stored()).toMatchObject({
+      allowedFrom: "2026-11-07",
+      anchors: { weight: "1" },
+    });
+  }
+
+  const BOTH_DAYS = [
+    { date: "2026-10-01", weightKg: 72, bodyFatPct: null },
+    { date: "2026-12-07", weightKg: 70, bodyFatPct: null },
+  ];
+
+  it("날짜가 앞당겨지면 읽은 자리를 버리고 365일을 다시 읽는다", async () => {
+    await linkNarrow();
+    health.earliest = { [MASS]: at("2026-09-01T00:00:00") };
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    // 자리 없이 365일 전부: 서버에 이미 있는 12.7은 unchanged, 앞 기간의 10.1만 saved
+    expect(posted[1]).toEqual(BOTH_DAYS);
+    expect(
+      await screen.findByText("건강 앱에서 1일치 기록을 가져왔습니다."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
+    expect(records.map((record) => record.date).sort()).toEqual([
+      "2026-10-01",
+      "2026-12-07",
+    ]);
+    expect(stored()).toMatchObject({ allowedFrom: "2026-09-01" });
+  });
+
+  it("날짜가 없어지면(전체 기간) 넓힘으로 보고 다시 읽는다. 그다음 읽기는 다시 자리대로", async () => {
+    await linkNarrow();
+    health.earliest = {};
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual(BOTH_DAYS);
+    await waitFor(() => expect(stored()).toMatchObject({ allowedFrom: null }));
+
+    // 지난 값이 null이라 이번에는 넓힘이 아니다: 새로 들어온 12.8만
+    health.samples[MASS]?.push({
+      quantity: 69,
+      startDate: at("2026-12-08T07:00:00"),
+    });
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(3));
+    expect(posted[2]).toEqual([
+      { date: "2026-12-08", weightKg: 69, bodyFatPct: null },
+    ]);
+  });
+
+  it("날짜가 같거나 뒤면, 지난 값이 없으면 자리대로 읽는다", async () => {
+    await linkNarrow();
+    // 같음
+    await reappear();
+    // 뒤 (좁힘)
+    health.earliest = { [MASS]: at("2026-11-20T00:00:00") };
+    await reappear();
+    await waitFor(() =>
+      expect(stored()).toMatchObject({ allowedFrom: "2026-11-20" }),
+    );
+    expect(posted).toHaveLength(1);
+    // 연결 때의 두 줄(완료·일부 기간)이 그대로
+    expect(screen.getAllByTestId("health-notice")).toHaveLength(2);
+    expect(screen.getByText(LIMITED_TEXT)).toBeOnTheScreen();
+  });
+
+  it("지난 값이 없다가 날짜가 생기면 allowedFrom만 적고 자리대로 읽는다", async () => {
+    health.samples = { [MASS]: [OLD, RECENT] };
+    await openBodyProfile();
+    await link();
+    await screen.findByText("건강 앱에서 2일치 기록을 가져왔습니다.");
+    expect(stored()).toMatchObject({ allowedFrom: null });
+    health.earliest = { [MASS]: NARROW };
+    await reappear();
+    await waitFor(() =>
+      expect(stored()).toMatchObject({ allowedFrom: "2026-11-07" }),
+    );
+    expect(posted).toHaveLength(1);
+  });
+
+  it("날짜를 읽다 오류면 넓힘으로 보지 않고 지난 값을 지우지 않는다", async () => {
+    const kit = jest.requireMock<{
+      getEarliestAuthorizedSampleDates: () => Promise<Record<string, Date>>;
+    }>("@kingstinct/react-native-healthkit");
+    jest
+      .spyOn(kit, "getEarliestAuthorizedSampleDates")
+      .mockRejectedValue(new Error("날짜 읽기 실패"));
+    // 좁은 기간으로 연결해 자리가 있고, 일부 기간 줄은 아직 보이지 않은 기기
+    health.requestStatus = 2;
+    health.allowed = true;
+    health.samples = { [MASS]: [OLD, RECENT] };
+    health.earliest = { [MASS]: NARROW };
+    files.set(
+      "health-app.json",
+      JSON.stringify({
+        linked: true,
+        lastNewAt: "2026-12-07T01:00:00.000Z",
+        anchors: { weight: "1", fat: null },
+        limitedNoticeShown: false,
+        allowedFrom: "2026-11-07",
+      }),
+    );
+    await openBodyProfile();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "지금 가져오기" }),
+    );
+    expect(await screen.findByText("새 기록이 없습니다.")).toBeOnTheScreen();
+    expect(posted).toEqual([]);
+    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
+    expect(stored()).toMatchObject({
+      allowedFrom: "2026-11-07",
+      anchors: { weight: "1" },
+      limitedNoticeShown: false,
+    });
+  });
+
+  it("넓힌 뒤 보내기 실패면 자리도 날짜도 그대로라 다음 저절로 읽기가 다시 365일을 읽는다", async () => {
+    await linkNarrow();
+    health.earliest = {};
+    postReply = "network";
+    await reappear();
+    expect(stored()).toMatchObject({
+      allowedFrom: "2026-11-07",
+      anchors: { weight: "1" },
+    });
+    postReply = "ok";
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual(BOTH_DAYS);
+    await waitFor(() => expect(stored()).toMatchObject({ allowedFrom: null }));
+  });
+
+  it("화면이 보이는 중 저절로 읽기가 넓힘을 알아차리면 일부 기간 줄을 지우고 완료 줄", async () => {
+    await linkNarrow([
+      OLD,
+      { quantity: 71, startDate: at("2026-10-02T07:00:00") },
+      RECENT,
+    ]);
+    health.earliest = {};
+    await reappear();
+    expect(
+      await screen.findByText("건강 앱에서 2일치 기록을 가져왔습니다."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(LIMITED_TEXT)).toBeNull();
+    expect(screen.getAllByTestId("health-notice")).toHaveLength(1);
+    expect(stored()).toMatchObject({ limitedNoticeShown: true });
+  });
+
+  it("넓힘을 알아차려도 앞 기간에 새 날이 없으면(saved 0) 줄을 모두 지우고 아무 줄도 없다", async () => {
+    await linkNarrow([RECENT]);
+    health.earliest = {};
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.queryByTestId("health-notice")).toBeNull(),
+    );
+    expect(stored()).toMatchObject({ limitedNoticeShown: true });
+  });
+
+  it("넓힘이 아닌 저절로 읽기는 그대로 조용하다", async () => {
+    await linkNarrow();
+    health.samples[MASS]?.push(
+      { quantity: 69, startDate: at("2026-12-08T07:00:00") },
+      { quantity: 68, startDate: at("2026-12-09T07:00:00") },
+    );
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    // 연결 때의 두 줄(완료 1일치·일부 기간)이 그대로, 이번 2일치 완료 줄은 없음
+    expect(screen.getByText(LIMITED_TEXT)).toBeOnTheScreen();
+    expect(
+      screen.getByText("건강 앱에서 1일치 기록을 가져왔습니다."),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText("건강 앱에서 2일치 기록을 가져왔습니다."),
+    ).toBeNull();
+    expect(screen.getAllByTestId("health-notice")).toHaveLength(2);
   });
 });
 

@@ -115,8 +115,15 @@ jest.mock("@kingstinct/react-native-healthkit", () => {
     samples: {} as Record<string, MockHealthSample[]>,
     earliest: {} as Record<string, Date>,
   };
+  // 일부 기간만 허용이면 허용된 가장 이른 날짜 앞의 값은 보이지 않는다 (iOS 27, design-v3 51.4).
+  // 목록 순서가 건강 앱에 들어온 순서라, 앞에 둔 옛 값은 넓힌 뒤에도 읽은 자리(anchor) 앞에 있다 (51.9 미확인 4)
   function visible(type: string): MockHealthSample[] {
-    return state.allowed ? (state.samples[type] ?? []) : [];
+    if (!state.allowed) return [];
+    const list = state.samples[type] ?? [];
+    const from = state.earliest[type];
+    return from === undefined
+      ? list
+      : list.filter((sample) => sample.startDate.getTime() >= from.getTime());
   }
   function after(
     list: MockHealthSample[],

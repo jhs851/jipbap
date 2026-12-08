@@ -1,5 +1,6 @@
 /**
  * 건강 앱 읽기 → 보내기 한 번 (design-v3 51.4, F3-33 1·4·7번).
+ * 0. 기간을 넓혔으면 읽은 자리를 버린다: 허용된 가장 이른 날짜가 앞당겨지거나 없어졌으면 두 자리를 버리고 365일을 다시 읽는다 (51.17)
  * 1. 이 기기에서 권한 시트를 지났는지 본다. 안 지났으면 읽지 않고(읽으면 앱이 멈춘다, R-3 3장) 기기 값을 지운다
  * 2. 몸무게·체지방률의 새 값을 읽는다 (읽은 자리가 없으면 최근 365일 전부)
  * 3. 새 값이 들어온 날은 그날 값을 다시 읽어 그날 마지막 값 하나를 고른다 (늦게 들어온 아침 값이 저녁 값을 덮지 않게)
@@ -43,6 +44,8 @@ export type HealthSyncResult =
        * 알림을 실제로 띄운 쪽이 `markHealthLimitedNoticeShown`으로 적는다 (51.13 fe 1)
        */
       limitedFrom: string | null;
+      /** 기간을 넓힌 것을 알아차려 읽은 자리를 버리고 365일을 다시 읽었다 (51.17) */
+      widened: boolean;
     };
 
 /** 한국 날짜 `date`의 0시 */
@@ -76,12 +79,32 @@ async function readWholeDays(
   return readSamplesSince(type, startOfKoreaDay(earliest));
 }
 
-async function limitedFromOf(
+/** 이번 읽기의 허용된 가장 이른 날짜. 받다가 오류면 "모름" (51.17 3번: null과 다르다) */
+type AllowedRead = { known: true; date: Date | null } | { known: false };
+
+async function readAllowed(): Promise<AllowedRead> {
+  try {
+    return { known: true, date: await earliestAllowedDate() };
+  } catch {
+    return { known: false };
+  }
+}
+
+/**
+ * 기간을 넓혔는가 (51.17 1번 표). 한국 날짜로 비교한다(같은 날 안의 시각 차이는 넓힘이 아니다).
+ * 지난 값이 없으면 아무것도 하지 않고, 지난 값이 날짜였는데 이번에 없으면(전체 기간) 넓힘이다
+ */
+function widenedOf(previous: string | null, now: string | null): boolean {
+  if (previous === null) return false;
+  return now === null || now < previous;
+}
+
+function limitedFromOf(
   state: HealthAppState,
+  allowed: Date | null,
   from: Date,
-): Promise<string | null> {
+): string | null {
   if (state.limitedNoticeShown) return null;
-  const allowed = await earliestAllowedDate().catch(() => null);
   if (allowed === null || allowed.getTime() <= from.getTime()) return null;
   return todayInKorea(allowed);
 }
@@ -108,15 +131,26 @@ export async function syncHealth(
   let rows: ReturnType<typeof rowsOf>;
   let anchors: HealthAppState["anchors"];
   let limitedFrom: string | null = null;
+  let allowedFrom: string | null;
+  let widened: boolean;
   try {
     if ((await requestStatus()) !== "asked") {
       return { kind: "not_asked", state: EMPTY_HEALTH_APP_STATE };
     }
     const from = startOfKoreaDay(addDays(todayInKorea(now), -FIRST_READ_DAYS));
-    const weightFirst = state.anchors.weight === null;
-    const fatFirst = state.anchors.fat === null;
-    const weight = await readType(BODY_MASS, state.anchors.weight, from);
-    const fat = await readType(BODY_FAT, state.anchors.fat, from);
+    // 날짜는 읽기 한 번에 한 번만 받는다. 모르면 넓힘으로 보지 않고 지난 값을 그대로 둔다 (51.17 1·2번)
+    const allowed = await readAllowed();
+    allowedFrom = allowed.known
+      ? allowed.date === null
+        ? null
+        : todayInKorea(allowed.date)
+      : state.allowedFrom;
+    widened = allowed.known && widenedOf(state.allowedFrom, allowedFrom);
+    const kept = widened ? { weight: null, fat: null } : state.anchors;
+    const weightFirst = kept.weight === null;
+    const fatFirst = kept.fat === null;
+    const weight = await readType(BODY_MASS, kept.weight, from);
+    const fat = await readType(BODY_FAT, kept.fat, from);
     const days = new Set([...daysOf(weight.samples), ...daysOf(fat.samples)]);
     rows = rowsOf(
       await readWholeDays(BODY_MASS, weight.samples, weightFirst),
@@ -124,7 +158,9 @@ export async function syncHealth(
       days,
     );
     anchors = { weight: weight.anchor, fat: fat.anchor };
-    limitedFrom = await limitedFromOf(state, from);
+    limitedFrom = allowed.known
+      ? limitedFromOf(state, allowed.date, from)
+      : null;
   } catch {
     return { kind: "read_failed" };
   }
@@ -148,10 +184,13 @@ export async function syncHealth(
       lastNewAt: lastNewAtOf(state, now, saved, unchanged),
       anchors,
       limitedNoticeShown: state.limitedNoticeShown,
+      // 읽은 자리와 같은 때 적는다: 읽기·보내기 실패면 둘 다 옮기지 않아 다음 읽기가 다시 넓힘을 알아차린다 (51.17 1번)
+      allowedFrom,
     },
     rows: rows.length,
     saved,
     skipped,
     limitedFrom,
+    widened,
   };
 }

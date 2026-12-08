@@ -132,8 +132,9 @@ export async function readLatestHeight(): Promise<HealthSample | null> {
 }
 
 /**
- * 일부 기간만 허용했을 때 허용된 가장 이른 날짜 (51.4). iOS 27부터 있는 값이라 그 전에는 늘 null
- * (라이브러리가 빈 값을 돌려준다. Xcode 27보다 옛 SDK로 만든 빌드도 null, 51.9 미확인 3).
+ * 일부 기간만 허용했을 때 허용된 가장 이른 날짜 (51.4·51.17). 항목이 없으면 null: 전체 기간·읽기 거절(앱은 둘을 구분할 수 없다),
+ * iOS 27 미만(라이브러리가 빈 값을 돌려준다), Xcode 27보다 옛 SDK로 만든 빌드.
+ * **오류는 던진다** — 부른 쪽이 "모름"으로 다룬다. null로 바꾸면 넓힘으로 잘못 알아차린다 (51.17 3번)
  */
 export async function earliestAllowedDate(): Promise<Date | null> {
   const kit = healthKit();

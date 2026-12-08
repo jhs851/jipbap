@@ -35,6 +35,8 @@ type Start = "link" | "again";
  * - ①이 유효하지 않으면 ① 시트를 먼저 띄우고, 동의하면 이어서 한다 (F3-32 5번). 거절·닫음은 아무 일도 없다
  * - 서버가 403 body_consent_required면 ① 시트, 동의하면 다시 보낸다 (못 보낸 값은 다시 읽힌다)
  * - **아이폰 설정 열기** 뒤 돌아오면 조용히 다시 읽고, 새 줄이 오면 완료 알림 줄. 새 줄이 없어도 일부 기간이면 그 줄 하나 (51.16)
+ * - 이 화면이 보이는 중 저절로 읽기가 기간을 넓힌 것(`healthAllowedFrom`이 앞당겨지거나 없어짐)을 알아차리면,
+ *   떠 있던 알림 줄을 지우고 설정 뒤 다시 읽기와 같게 알린다 (51.17 4번). 화면 밖에서는 아무 문구도 없다
  * - 알림 줄은 이 화면을 떠나면 지운다 (51.7, v2 1.11)
  */
 export function useHealthImport() {
@@ -47,6 +49,8 @@ export function useHealthImport() {
     openedWith: typeof consent;
   } | null>(null);
   const settingsOpened = useRef(false);
+  // 저절로 읽기가 넓힘을 알아차렸을 때 이 화면이 보이는 중인가 (51.17 4번: 화면 밖이면 문구·진동 없음)
+  const focused = useRef(false);
 
   function show(result: HealthSyncResult, start: Start | "settings") {
     if (result.kind === "done") {
@@ -131,6 +135,7 @@ export function useHealthImport() {
 
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       // ① 시트를 닫고 돌아옴: 새로 동의했을 때만 이어서 한다
       const pending = consentReturn.current;
       consentReturn.current = null;
@@ -140,7 +145,10 @@ export function useHealthImport() {
           void latest.current.run(pending.start);
         }
       }
-      return () => setNotices([]);
+      return () => {
+        focused.current = false;
+        setNotices([]);
+      };
     }, []),
   );
 
@@ -175,7 +183,15 @@ export function useHealthImport() {
         ) {
           dropFailures();
         }
-        if (fromSettings) show(result, "settings");
+        if (fromSettings) {
+          show(result, "settings");
+          return;
+        }
+        // 넓힘을 알아차린 저절로 읽기: 앞서 띄운 일부 기간 줄이 틀린 말이 되므로 지우고 결과를 알린다 (51.17 4번)
+        if (result.kind === "done" && result.widened && focused.current) {
+          setNotices([]);
+          show(result, "settings");
+        }
       });
     });
     return () => subscription.remove();
