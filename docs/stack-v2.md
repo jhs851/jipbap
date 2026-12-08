@@ -1019,6 +1019,10 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
      (같은 오류가 GoogleSignIn 10.0.0·7.1.0·7.1.0-fac-*·8.0.0·9.0.0·9.1.0·9.2.0에도)
      ```
   3. 같은 주소를 `curl`로 하나씩 받으면 HTTP/2·HTTP/1.1 모두 200이었다. 그래서 주소나 스펙이 없는 것이 아니라 **CocoaPods(typhoeus/libcurl)가 여러 파일을 HTTP/2로 한꺼번에 받을 때 jsDelivr와 생기는 전송 오류**로 본다(**미확인**). 지시대로 다른 길로 가지 않고 멈췄다. 그래서 `xcodebuild`, 시뮬레이터 Safari 확장, 키체인 다리 확인은 **하지 않았다**. `mobile/ios/Pods`에는 이번에 받은 React Native·Hermes 묶음이 남아 있다(git 밖, 다음 `pod install`이 다시 씀).
+- **EAS 시뮬레이터 빌드 시도 (2026-12-09, decisions 384행) — 래퍼의 표준 검사에서 멈춤, EAS 빌드는 시작하지 않음(이번 달 iOS 11/15 그대로)**:
+  - 올릴 것: 브랜치 `v3/f3-38-safari`에 임시 커밋 689a657(가짜 토큰 코드, `_layout.tsx`, biome 서식만 맞춤)을 더했다. 이 브랜치 전용이고 main에 넣지 않는다. `mobile/ios`(254MB, Pods 포함)는 `mobile/.gitignore`의 `/ios`로 빠지고 git에 든 파일도 없다. `.easignore`는 없어 EAS가 `.gitignore`를 따른다.
+  - 멈춘 곳: `printf 'y\n' | mobile/scripts/eas-build.sh simulator` → 표준 검사 `mobile jest` 실패(24개 파일). 원인은 임시 코드다 — jest의 `expo-secure-store` 대역에 `setItemAsync`가 없어 루트 레이아웃을 읽는 시험이 모두 `TypeError: store.setItemAsync is not a function`(`src/app/_layout.tsx:21`)으로 깨진다. 다른 검사는 모두 통과. 래퍼는 설계대로 빌드 전에 멈췄다. 지시대로 다시 돌리지 않았다. 그래서 래퍼의 빌드·판정·내려받기 갈래(58bc976)는 여전히 실제로 끝까지 돌려 보지 못했다.
+  - 다시 하려면: 임시 코드를 시험 환경에서 건너뛰게 고친다(예: `if (process.env.NODE_ENV !== "test")`로 감쌈) → 표준 검사 → 같은 래퍼 한 번. 리더십·심바 허락 뒤.
 
 #### E.14.8 모바일 쿠팡 HTML (F3-38, 심바 실기기·Mac Chrome 2026-12-09, fe-라2 분석)
 
