@@ -1,3 +1,5 @@
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import {
   act,
   fireEvent,
@@ -21,6 +23,11 @@ import { resetHealthAppStoreForTest } from "./health-app-store";
 
 jest.mock("../ui/native-availability", () => ({
   nativeAvailability: { symbols: false, expoUi: false },
+}));
+
+jest.mock("expo-haptics", () => ({
+  ...jest.requireActual<typeof import("expo-haptics")>("expo-haptics"),
+  notificationAsync: jest.fn(async () => {}),
 }));
 
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -905,6 +912,27 @@ describe("51.17 기간을 넓히면 다시 읽기 (Q-D320-2 B)", () => {
       expect(screen.queryByTestId("health-notice")).toBeNull(),
     );
     expect(stored()).toMatchObject({ limitedNoticeShown: true });
+  });
+
+  it("화면 밖에서 저절로 읽기가 넓힘을 알아차리면 알림 줄·진동 없이 기록만 반영한다 (51.17 4번, 51.18)", async () => {
+    await linkNarrow();
+    // 몸 정보 화면을 떠난다: 화면은 쌓인 채 남아 AppState를 계속 듣지만 포커스가 없다
+    await act(async () => router.navigate("/recipes"));
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    health.earliest = {};
+    await reappear();
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual(BOTH_DAYS);
+    await waitFor(() => expect(stored()).toMatchObject({ allowedFrom: null }));
+    expect(records.map((record) => record.date).sort()).toEqual([
+      "2026-10-01",
+      "2026-12-07",
+    ]);
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    // 돌아와도 넓힘의 완료 줄이 없다 (떠날 때 지운 줄도 그대로 없음)
+    await act(async () => router.navigate("/settings/body-profile"));
+    await screen.findByTestId("body-profile-screen");
+    expect(screen.queryByTestId("health-notice")).toBeNull();
   });
 
   it("넓힘이 아닌 저절로 읽기는 그대로 조용하다", async () => {
