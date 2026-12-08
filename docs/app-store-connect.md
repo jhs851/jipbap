@@ -14,6 +14,7 @@
   - **미확인**: 조사했지만 확인하지 못한 것. 6장에 누가 확인할지 적었다.
 - 이 표와 처리방침은 짝이다. 처리방침 본문 1장(받는 정보)이나 4장(위탁·국외 이전)을 고치면 이 문서 1장도 고친다. 처리방침 "문서 관리"에도 같은 메모를 남겼다.
 - **묶음 나 (2026-12-07, PO3-03 준비)**: 몸 정보·건강 앱·대화 기록 때문에 바꿀 것은 **8장**에 미리 적었다. 1장은 처리방침 본문과 같은 때(묶음 나 첫 배포 push) 8장대로 고친다. 그 전까지 1장은 지금 게시된 처리방침과 짝이다.
+  - **옮김 (2026-12-08, po, PO3-03)**: 8.1~8.4를 1장(1.3·1.4·1.5·1.6, 새 1.7)에 옮겼다. 이제 1장은 처리방침 시행일 2026-12-07 본문과 짝이다. **App Store Connect 입력은 하지 않았다** — F3-11 때 1.7 순서대로(decisions 360행). 심사 메모(2.3·2.4)·2.5 표는 아직 8.5대로 고치지 않았다(F3-11 때). decisions 367행까지 대조했다(366행 → 1.3 Health 줄·1.4 끝 줄, 365·367행은 해당 없음).
 
 ---
 
@@ -46,11 +47,20 @@ App Store Connect > 앱 > **앱 개인정보(App Privacy)**에 넣는 값이다.
 | Contact Info > **Name** (이름) | 신청 때 받는 이름(심바가 알아볼 이름, 1~30자) | 1장 "가입을 신청할 때" | App Functionality |
 | Contact Info > **Email Address** (이메일) | 신청·로그인 이메일. Apple "이메일 가리기"면 Apple 중계 주소 | 1장 "가입을 신청할 때" | App Functionality |
 | Identifiers > **User ID** (사용자 ID) | 계정 번호, Apple·Google 계정 식별 번호(`sub`) | 1장 "가입을 신청할 때" | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
-| User Content > **Other User Content** (기타 사용자 콘텐츠) | 주간 식단과 끼니마다 고른 메뉴, 직접 추가·수정한 레시피와 재료, 끼니 평가, 장보기 체크, 기억해 둔 외식·건너뛰기 일정, 설정(하루 영양 기준, 싫어하는 재료 문장, 알림 시각), 재료별 쿠팡 검색어·저장한 쿠팡 상품 주소, AI에 보낸 문장(붙여 넣은 레시피 글·링크 포함) | 1장 "서비스를 쓸 때", "AI 기능을 쓸 때" | App Functionality, **Product Personalization** (평가가 다음 식단의 추천 빈도를 바꾼다, SPEC 257행 · 처리방침 1장 "평가에 따른 다음 식단 조정") |
-| Usage Data > **Product Interaction** (제품 상호작용) | AI 사용 기록: 호출 시각, 쓴 기능(대화·레시피 초안·일요일 판정), 토큰 수, 대략 금액(`ai_usage`). 승인 화면에 사람별 이번 달 호출 수·금액으로 보인다 | 1장 "AI 기능을 쓸 때" | App Functionality (사용자별 AI 켜기·끄기 관리와 비용 관리) |
+| User Content > **Other User Content** (기타 사용자 콘텐츠) | 주간 식단과 끼니마다 고른 메뉴, 직접 추가·수정한 레시피와 재료, 끼니 평가, 장보기 체크, 기억해 둔 외식·건너뛰기 일정, 설정(하루 영양 기준, 싫어하는 재료 문장, 알림 시각), 재료별 쿠팡 검색어·저장한 쿠팡 상품 주소, AI에 보낸 문장(붙여 넣은 레시피 글·링크 포함), **AI 대화 기록**(내가 쓴 말, AI의 답, 할 일 목록과 적용한 줄, 대화를 시작한 때·마지막으로 주고받은 때, 끝난 방식) | 1장 "서비스를 쓸 때", "AI 기능을 쓸 때", "말로 시키기에서 AI가 되물어 대화가 이어질 때" | App Functionality, **Product Personalization** (평가가 다음 식단의 추천 빈도를 바꾼다, SPEC 257행 · 처리방침 1장 "평가에 따른 다음 식단 조정") |
+| Usage Data > **Product Interaction** (제품 상호작용) | AI 사용 기록: 호출 시각, 쓴 기능(대화·대화 이어 말하기·레시피 초안·일요일 판정), 토큰 수, 대략 금액(`ai_usage`). 승인 화면에 사람별 이번 달 호출 수·금액으로 보인다 | 1장 "AI 기능을 쓸 때" | App Functionality (사용자별 AI 켜기·끄기 관리와 비용 관리) |
 | Location > **Coarse Location** (대략적 위치) | 접속 IP 주소: 로그인 세션 표(`session.ip_address`), 로그인·가입 시도 한도 표(`rate_limit`), 서버 작동 기록. 우리는 IP로 위치를 계산하지 않지만, Apple 안내("IP를 저장하면 쓰임에 따라 대략적 위치·기기 ID·진단 등으로 신고")에 따라 가장 가까운 이 칸에 넣는다 | 1장 "로그인해 있는 동안", "로그인·가입을 시도할 때", "앱을 쓸 때" | App Functionality (로그인 유지, 무차별 대입·자동 가입 막기) |
 | Diagnostics > **Other Diagnostic Data** (기타 진단 데이터) | 서버 작동 기록: 요청 주소, 결과(상태 코드), 시각, 앱·기기 정보(User Agent), 접속 IP. 1시간 보관(Vercel). 식단 내용·비밀번호는 남기지 않는다 | 1장 "앱을 쓸 때 자동으로", 2장 | App Functionality (오류 찾기, 서비스 보호) |
-| Other Data > **Other Data Types** (기타 데이터 유형) | 만 14세 이상 확인 시각, 가입 동의(처리방침 버전·시각), 신청·승인 시각, AI 켜짐 여부, AI 사용 동의 기록(버전·시각·거둔 시각), 로그인 세션의 앱·기기 정보(User Agent), 로그인 수단 정보(비밀번호·임시 비밀번호는 되돌릴 수 없는 해시만, Apple 토큰 취소용 값), 쿠팡 PC 확장 연결 기록(만든 시각·마지막 사용·만료) | 1장 여러 줄, 8장 | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
+| Other Data > **Other Data Types** (기타 데이터 유형) | 만 14세 이상 확인 시각, 가입 동의(처리방침 버전·시각), 신청·승인 시각, AI 켜짐 여부, AI 사용 동의 기록(버전·시각·거둔 시각), 로그인 세션의 앱·기기 정보(User Agent), 로그인 수단 정보(비밀번호·임시 비밀번호는 되돌릴 수 없는 해시만, Apple 토큰 취소용 값), 쿠팡 PC 확장 연결 기록(만든 시각·마지막 사용·만료), **몸 정보 저장 동의·몸 정보 AI 전송 동의 기록**(버전·시각·거둔 시각), **직접 지운 일의 기록**(종류·대화 번호·시각, 90일) | 1장 여러 줄, 8장 | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
+| Health & Fitness > **Health** (건강) — 묶음 나 | 키, 몸무게와 날짜별 몸무게 기록, 골격근량, 체지방률(건강 앱), 직접 넣은 기초대사량과 잰 날, 목표(유지·감량·증량, 양, 기간, 목표 몸무게·날짜), 태어난 해, 계산에 쓰는 성별, **건강 앱(HealthKit)에서 읽은 몸무게·체지방률·키**(처음 연결할 때와 허용 기간을 넓혔을 때 최근 365일, 그 밖에는 새 기록), 대화 기록의 할 일 목록에 든 몸 정보 값 | 1장 "몸 정보를 넣을 때", "아이폰 건강 앱 연동을 켤 때", "말로 시키기에서 AI가 되물어…" | App Functionality |
+| Health & Fitness > **Fitness** (피트니스) — 묶음 나 | 활동량(3단계), 근력 운동 여부 | 1장 "몸 정보를 넣을 때" | App Functionality |
+
+묶음 나 줄(Health·Fitness와 Other User Content·Product Interaction·Other Data Types에 더한 굵은 글) 메모 (2026-12-07 po 판단, 2026-12-08 8장에서 옮김):
+- **태어난 해·계산에 쓰는 성별을 Health에 둔 이유**: Apple 종류에 나이·성별 칸이 없다. 이 둘은 기초대사량을 계산하는 몸 정보로만 받고(① 동의 안), 처리방침도 민감정보 묶음으로 다룬다. Other Data Types에 두어도 신고의 크기는 같다(그 종류는 이미 신고함).
+- **Fitness를 넣는 이유**: Fitness 정의가 "Fitness and exercise data, including but not limited to …"라 API에서 온 값만이 아니다. 근력 운동 여부는 운동에 관한 값이고 활동량도 운동 정도를 고른다(48.3 생활 예). 넓게 신고하는 손해는 제품 페이지 줄 하나이고, 좁게 신고했다가 다르면 지침 위반이다(298행 Q1 A와 같은 판단). Apple 문서만으로 "꼭 Fitness다"를 확정하지는 못했다(**미확인**, 정의 문장 해석).
+- **대화 기록을 Emails or Text Messages로 두지 않는 이유**: Apple 안내는 그 종류를 "사용자끼리 주고받는 메시지"의 예로 든다. 대화 기록은 사람과 AI의 주고받음이라 Other User Content다(기존 AI 문장과 같은 자리).
+- 건강 앱 값은 AI로 가지 않지만 서버(위탁)에 저장하므로 "수집"이다(1.2의 수집 뜻). 기기 안에만 두는 건강 앱 상태 값은 1.4 끝 줄처럼 수집이 아니다.
+- 허용 기간을 넓히면 365일을 다시 읽는 것(design-v3 51.17, decisions 366행)은 읽는 항목·저장하는 곳이 같아 종류와 답이 바뀌지 않는다.
 
 **(나) Google 로그인 SDK 몫** — `[Q1]` **A로 결정 (298행): 아래 줄을 더한다.**
 
@@ -73,11 +83,11 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 
 | 종류 | 신고하지 않는 이유 |
 |---|---|
-| Health & Fitness > Health, Fitness | `[Q3]` **A로 결정 (298행): 넣지 않는다.** 하루 영양 기준·식단·평가는 사용자가 정한 식단 계획이고, 처리방침도 건강 정보(민감정보)가 아닌 쪽으로 가정했다(처리방침 문서 관리 (다)). 위 "Other User Content"로 신고한다. **묶음 나(몸 정보·건강 앱)를 시작하면 반드시 Health로 넣는다** |
+| 식단·평가·하루 영양 기준 (Health로 두지 않는 것) | **Health가 아니라 Other User Content** (`[Q3]` A, 298행 그대로). 사용자가 정한 식단 계획이고, 처리방침도 건강 정보(민감정보)가 아닌 쪽으로 가정했다(처리방침 문서 관리 (다)). 몸 정보로 계산해 저장한 하루 기준도 사용자가 정한 설정 값이라 같다. 몸 정보·건강 앱 값은 1.3의 Health·Fitness로 신고한다(묶음 나) |
 | Contact Info > Physical Address, Other User Contact Info | 받지 않는다 (처리방침 1장 끝). Phone Number도 우리는 받지 않지만 `[Q1]` A라 Google SDK 몫으로 1.3 (나)에서 신고한다 |
 | Financial Info, Purchases | 결제·인앱 구매가 없다. 쿠팡은 앱 밖(쿠팡 앱 또는 Safari)으로 열 뿐이다 (`mobile/src/shopping/shopping-list-board.tsx`의 `Linking.openURL`) |
 | Location > Precise Location | 위치 권한을 쓰지 않는다 (`mobile/app.json`에 위치 모듈·권한 없음) |
-| Sensitive Info | 1.4 첫 줄과 같은 가정 |
+| Sensitive Info | Apple의 Sensitive Info 목록(인종, 성적 지향, 임신·출산, 장애, 종교·신념, 노조, 정치 견해, 유전, 생체 정보)에 드는 것을 받지 않는다. 몸 정보는 Health로 신고한다. 계산에 쓰는 성별(남·여)은 성적 지향이 아니다. 의학 조언 문구의 "임신·수유 중이면"은 안내일 뿐 받지 않는다. 처리방침의 "민감정보"(한국 법)와 Apple의 Sensitive Info는 다른 말이라 섞지 않는다 |
 | Contacts, Photos or Videos, Gameplay Content | 쓰지 않는다. 레시피 그림은 앱에 든 그림이다 |
 | Audio Data | 말로 시키기의 음성은 iOS 키보드 받아쓰기다(v2 Q34 A, 201행). 앱은 녹음하지 않고 글자만 받는다. 받아쓰기는 Apple의 기능이라 Apple 몫이다 |
 | Emails or Text Messages | 남에게 보내는 메시지 기능이 없다 |
@@ -86,7 +96,7 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | Advertising Data | 광고가 없다 |
 | Crash Data, Performance Data | 크래시·성능 수집 SDK가 없다(`mobile/package.json`). App Store Connect가 주는 크래시 보고는 Apple이 모으는 것이라 신고 대상이 아니다(Apple: "Apple이 모으는 데이터는 신고할 책임이 없다") |
 | Environment Scanning, Hands, Head | 해당 없음 |
-| 기기 안에만 있는 것 | 위젯 값(앱 그룹 저장소), 예약한 로컬 알림(서버 푸시 꺼짐, `enableRemoteNotifications: false`), Keychain의 로그인 값은 기기 밖으로 나가지 않으므로 "수집"이 아니다 |
+| 기기 안에만 있는 것 | 위젯 값(앱 그룹 저장소), 예약한 로컬 알림(서버 푸시 꺼짐, `enableRemoteNotifications: false`), Keychain의 로그인 값, 건강 앱 연결 상태(`healthLinked`, `healthLastNewAt`, 읽은 자리 `healthReadUntil` — HealthKit anchor, `healthLimitedNoticeShown`, `healthAllowedFrom` — 허용 시작일, design-v3 51.3)는 기기 밖으로 나가지 않으므로 "수집"이 아니다. 건강 앱 상태 값은 건강 앱의 값(몸무게·체지방률·키)이 아니고, 그 값은 기기에 두지 않는다(51.3) |
 
 ### 1.5 처리방침과 같은 내용인지 대조 (PO3-02 1번)
 
@@ -101,6 +111,10 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | 앱을 쓸 때 자동으로 | Other Diagnostic Data, Coarse Location(IP) |
 | 운영자가 비밀번호를 재설정해 줄 때 | Other Data Types(임시 비밀번호 해시와 만료 시각) |
 | 쿠팡 PC 확장을 연결할 때 | Other Data Types(확장 연결 기록) |
+| 몸 정보를 넣을 때 | Health, Fitness, Other Data Types(몸 정보 동의 기록) |
+| 아이폰 건강 앱 연동을 켤 때 | Health |
+| 말로 시키기에서 AI가 되물어 대화가 이어질 때 | Other User Content(대화 기록), Health(할 일 목록의 몸 정보 값), Product Interaction(대화 이어 말하기 사용 기록) |
+| 몸 정보나 대화 기록을 직접 지울 때 자동으로 | Other Data Types(지운 일의 기록) |
 
 - 빠진 줄이 없다. 처리방침 1장에 없는데 표에만 있는 것은 `[Q1]` A의 Google SDK 몫(Phone Number, Device ID, Other Usage Data, Analytics 용도)뿐이다. 이 몫은 처리방침 **4장 끝 둘째 줄**("앱에는 Google로 로그인하기 위한 Google의 로그인 모듈이 들어 있습니다…")에 적었다(`[Q2]` a, 2026-12-02 고침). 그래서 표와 처리방침이 같은 사실을 말한다.
 
@@ -108,9 +122,23 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 
 - 다 넣으면 App Store Connect가 제품 페이지 미리보기를 보인다. 그 미리보기가 아래와 같은지 F3-11에서 본다.
   - **Data Used to Track You**: 없음
-  - **Data Linked to You**: Contact Info, Identifiers, User Content, Usage Data, Location, Diagnostics, Other Data
+  - **Data Linked to You**: Contact Info, **Health & Fitness**, Identifiers, User Content, Usage Data, Location, Diagnostics, Other Data
   - **Data Not Linked to You**: 없음
 - 광고 식별자를 쓰지 않으므로 앱 추적 투명성(ATT) 권한 창은 필요 없다.
+- 1.1 User Privacy Choices URL은 묶음 나에서도 비운다(①·② 거두기와 대화 기록 지우기도 앱 안 설정에서 된다).
+
+### 1.7 언제, 누가 App Store Connect에 넣나 (묶음 나, 심바 손작업)
+
+- **때 — 결정 (심바, decisions 360행): F3-11(App Store 제출) 때 한 번에 바꾼다.** 묶음 나 push 때 App Store Connect 손작업은 없다. 이 문서 1장은 처리방침 본문과 같은 때(묶음 나 첫 배포 push) 고쳤다 — 문서와 App Store Connect 입력의 때가 다르다.
+  - 근거: 이 앱의 제품 페이지는 아직 열리지 않았다(F3-11과 Unlisted는 v3 끝으로 미룸 — 리더십 인계 기록 기준, po가 App Store Connect를 직접 보지는 못함). Apple은 "페이지가 열리지 않았으면 페이지가 열릴 때 게시"한다. 제출 전에 다른 묶음이 끝나도 한 번만 넣으면 된다.
+  - 만약 그 전에 App Store에 올라간 버전이 생기면: 묶음 나 기능이 든 새 버전을 심사에 낼 때 넣고 Publish한다("이미 App Store에 있으면 그 버전이 모으는 것만"). 옛 버전은 몸 정보·대화 기록을 만들 수 없다(몸 정보 입구 없음, B3-47 뒤 옛 앱은 AI 동의 업데이트 경고, api-v3 8.2).
+- **순서 (심바, F3-11 때)**: App Store Connect > 앱 > **App Privacy** → Data Types 옆 **Edit** → **Health**, **Fitness** 체크(1.3) → Save → 새 종류마다 용도 **App Functionality**, Linked **예**, Tracking **아니요** → 기존 Other User Content·Product Interaction·Other Data Types는 종류가 그대로라 답을 바꿀 것이 없다(무엇을 넣었는지 문장 칸은 Apple 화면에 없다) → 미리보기가 1.6과 같은지 보고 **Publish**.
+- 앱 ID의 HealthKit 기능 켜기는 App Store Connect 일이 아니라 빌드 일이다(tickets-v3 SB3-02 6번: 운영 프로파일 대화 모드 빌드).
+- Apple 문서 (2026-12-07 po가 열어 봄, 모두 개정일 표시 없음):
+  - App privacy details on the App Store(https://developer.apple.com/app-store/app-privacy-details/): **Health** = "Health and medical data, including but not limited to data from the Clinical Health Records API, HealthKit API, Movement Disorder API, or health-related human subject research or any other user provided health or medical data". **Fitness** = "Fitness and exercise data, including but not limited to the Motion and Fitness API". **Sensitive Info** = "Such as racial or ethnic data, sexual orientation, pregnancy or childbirth information, disability, religious or philosophical beliefs, trade union membership, political opinion, genetic information, or biometric data".
+  - App Store Connect Help, Manage app privacy(https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy): "If your app is currently available on the App Store, make sure your responses reflect the data collected only from that app version." / "If your product page isn't live yet, your responses will be published once your product page goes live." / 고친 뒤 **Publish**를 눌러야 제품 페이지에 나간다.
+  - App privacy details(https://developer.apple.com/support/app-privacy-on-the-app-store): "You may update your answers at any time, and you do not need to submit an app update in order to change your answers."
+  - App Review Guidelines 2.5.1: "Apps should use APIs and frameworks for their intended purposes and indicate that integration in their app description. For example, … HealthKit should be used for health and fitness purposes and integrate with the Health app." 5.1.3(i) 끝: "You must disclose the specific health data that you are collecting from the device."
 
 ---
 
@@ -288,8 +316,10 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 
 ---
 
-## 8. 묶음 나에서 바꿀 것 (PO3-03 준비, po, 2026-12-07) — 배포 때 1장으로 옮김
+## 8. 묶음 나에서 바꿀 것 (PO3-03 준비, po, 2026-12-07) — 8.1~8.4는 1장으로 옮김 (2026-12-08)
 
+- **옮김 (2026-12-08, po, PO3-03)**: 8.1 → 1.3 (가) 표의 Health·Fitness 줄과 굵은 글, 표 아래 묶음 나 메모. 8.2 → 1.4 첫 줄·Sensitive Info 줄. 8.3 → 1.5 줄 넷, 1.6 미리보기와 User Privacy Choices URL 줄. 8.4 → 1.7. Apple 문서 인용도 1.7로 옮겼다. 옮길 때 더한 것: 1.3 Health 줄에 건강 앱 읽는 범위(허용 기간을 넓히면 365일 다시 읽기, design-v3 51.17, decisions 366행), 1.4 "기기 안에만 있는 것"에 건강 앱 상태 값(`healthAllowedFrom` 포함). 아래 8.1~8.4 원문은 기록으로 둔다.
+- **8.5·8.6은 그대로 둔다**: 심사 메모(2.3·2.4)·2.5 표는 F3-11 때 8.5대로 붙여 넣는다. PO3-03에서는 1장만 고쳤다(리더십 지시 2026-12-08).
 - 근거: `docs/privacy-policy.md` "묶음 나 초안"(2026-12-07 대조본, 본문 1장에 더할 줄 넷과 민감정보 묶음), `docs/api-v3.md` 8.1·8.2, design-v3 51.1(건강 앱에서 읽는 것), decisions 298행(식단·평가는 Health 아님 — 그대로).
 - Apple 문서 (2026-12-07 po가 열어 봄, 모두 개정일 표시 없음):
   - App privacy details on the App Store(https://developer.apple.com/app-store/app-privacy-details/): **Health** = "Health and medical data, including but not limited to data from the Clinical Health Records API, HealthKit API, Movement Disorder API, or health-related human subject research or any other user provided health or medical data". **Fitness** = "Fitness and exercise data, including but not limited to the Motion and Fitness API". **Sensitive Info** = "Such as racial or ethnic data, sexual orientation, pregnancy or childbirth information, disability, religious or philosophical beliefs, trade union membership, political opinion, genetic information, or biometric data".
