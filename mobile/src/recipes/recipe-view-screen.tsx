@@ -102,7 +102,10 @@ export function RecipeViewScreen({ recipeId }: { recipeId: string }) {
               textStyle="footnote"
               color={colors.inkMuted}
             />
-            <Text style={[styles.guideText, { color: colors.ink }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.guideText, { color: colors.ink }]}
+            >
               {IN_TRASH_GUIDE}
             </Text>
           </View>

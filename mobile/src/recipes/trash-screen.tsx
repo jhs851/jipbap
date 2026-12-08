@@ -38,7 +38,10 @@ export function TrashScreen() {
   }
 
   const guide = (
-    <Text style={[styles.guide, { color: colors.inkMuted }]}>
+    <Text
+      lineBreakStrategyIOS="hangul-word"
+      style={[styles.guide, { color: colors.inkMuted }]}
+    >
       {TRASH_GUIDE}
     </Text>
   );

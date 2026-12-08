@@ -249,12 +249,16 @@ export function OnboardingScreen() {
     >
       <View style={styles.head}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.title, { color: colors.ink }]}
         >
           {ONBOARDING_TITLE}
         </Text>
-        <Text style={[styles.body, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.body, { color: colors.inkMuted }]}
+        >
           {ONBOARDING_BODY}
         </Text>
       </View>
@@ -315,7 +319,10 @@ export function OnboardingScreen() {
           disabled={saving}
           onPress={finishOnboarding}
         />
-        <Text style={[styles.note, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.note, { color: colors.inkMuted }]}
+        >
           {ONBOARDING_SKIP_NOTE}
         </Text>
       </View>

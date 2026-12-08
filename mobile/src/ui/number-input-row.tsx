@@ -68,6 +68,7 @@ export function NumberInputRow({
       style={[styles.row, stacked && styles.rowStacked]}
     >
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[
           styles.label,
           stacked && styles.labelStacked,
@@ -99,7 +100,12 @@ export function NumberInputRow({
         ]}
       />
       {unit !== null && (
-        <Text style={[styles.unit, { color: colors.inkMuted }]}>{unit}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.unit, { color: colors.inkMuted }]}
+        >
+          {unit}
+        </Text>
       )}
       <KeyboardDoneAccessory nativeID={doneBarId} />
       {invalid && (

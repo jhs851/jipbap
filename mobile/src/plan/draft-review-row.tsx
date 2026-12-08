@@ -96,10 +96,16 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
           stacked ? null : { width: size.overviewDateColumn * scale }
         }
       >
-        <Text style={[styles.date, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.date, { color: colors.ink }]}
+        >
           {formatDayShort(day.date)}
         </Text>
-        <Text style={[styles.status, { color: colors[dayStatusColor(kind)] }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.status, { color: colors[dayStatusColor(kind)] }]}
+        >
           {DAY_STATUS_SHORT[kind]}
         </Text>
       </View>
@@ -109,7 +115,10 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
           { slot: SLOT_LABELS.dinner, menu: dinner },
         ].map(({ slot, menu }) => (
           <View key={slot} style={styles.menuLine}>
-            <Text style={[styles.slot, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.slot, { color: colors.inkMuted }]}
+            >
               {slot}
             </Text>
             <View style={styles.menuWithIcon}>
@@ -122,7 +131,10 @@ export function DraftReviewRow({ day, onPress }: DraftReviewRowProps) {
               >
                 <RecipeIcon protein={menu.protein} size="inline" />
               </View>
-              <Text style={[styles.menu, { color: colors[menu.color] }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.menu, { color: colors[menu.color] }]}
+              >
                 {menu.text}
                 {menu.leftover === true && (
                   <Text style={[styles.leftover, { color: colors.inkMuted }]}>

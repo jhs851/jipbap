@@ -37,9 +37,15 @@ export function PerMealRow({ draft }: { draft: RecipeDraft }) {
         .join(", ")
         .replaceAll(" · ", ", ")}
     >
-      <Text style={[styles.label, { color: colors.ink }]}>한 끼 몫</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.label, { color: colors.ink }]}
+      >
+        한 끼 몫
+      </Text>
       <View style={stacked ? null : styles.values}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.value,
             !stacked && styles.right,
@@ -50,6 +56,7 @@ export function PerMealRow({ draft }: { draft: RecipeDraft }) {
         </Text>
         {sub !== null && (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.sub,
               !stacked && styles.right,

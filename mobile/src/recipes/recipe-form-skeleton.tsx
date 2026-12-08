@@ -21,6 +21,7 @@ export function RecipeFormSkeleton() {
       <FormGroup header="레시피" skeletonHeight={size.row * 2} />
       <FormGroup header="영양" skeletonHeight={size.row * 5} />
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.sectionHeader, { color: colors.inkMuted }]}
       >

@@ -28,6 +28,7 @@ export function AssistantAnswer({
   return (
     <View testID="assistant-answer">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         ref={headerRef}
         accessibilityRole="header"
         style={[styles.header, { color: colors.ink }]}
@@ -35,12 +36,19 @@ export function AssistantAnswer({
         {ANSWER_HEADER}
       </Text>
       <View style={[styles.box, { backgroundColor: group }]}>
-        <Text selectable style={[styles.answer, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          selectable
+          style={[styles.answer, { color: colors.ink }]}
+        >
           {answer}
         </Text>
       </View>
       {withLines && (
-        <Text style={[styles.basis, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.basis, { color: colors.inkMuted }]}
+        >
           {ANSWER_BEFORE_APPLY}
         </Text>
       )}

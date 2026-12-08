@@ -548,7 +548,9 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
     };
     await reappear();
     await screen.findByTestId("health-group-imported");
-    await fireEvent.press(screen.getByRole("button", { name: "지금 가져오기" }));
+    await fireEvent.press(
+      screen.getByRole("button", { name: "지금 가져오기" }),
+    );
     // 새 줄 0이면 "새 기록이 없습니다." 대신 일부 기간 줄 하나만
     expect(await screen.findByText(LIMITED_TEXT)).toBeOnTheScreen();
     expect(screen.queryByText("새 기록이 없습니다.")).toBeNull();
@@ -625,9 +627,9 @@ describe("F3-33 건강 앱 읽기와 기록 반영 (design-v3 51.4·51.6)", () =
   });
 
   it("51.13 fe 3: 저절로 읽지 않는 때(권한 단계에서 실패해 연결 전)는 다시 나타나면 실패 줄을 바로 지운다", async () => {
-    const kit = jest.requireMock<{ requestAuthorization: () => Promise<boolean> }>(
-      "@kingstinct/react-native-healthkit",
-    );
+    const kit = jest.requireMock<{
+      requestAuthorization: () => Promise<boolean>;
+    }>("@kingstinct/react-native-healthkit");
     jest
       .spyOn(kit, "requestAuthorization")
       .mockRejectedValueOnce(new Error("권한 단계 실패"));

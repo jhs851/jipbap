@@ -60,7 +60,10 @@ export function ExtensionPairingScreen() {
     return (
       <ReadableScroll testID="extension-pairing-screen">
         <View style={styles.content}>
-          <Text style={[styles.intro, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.intro, { color: colors.ink }]}
+          >
             {PAIRING_AUTO_CART_DISABLED}
           </Text>
         </View>
@@ -73,7 +76,10 @@ export function ExtensionPairingScreen() {
   return (
     <ReadableScroll testID="extension-pairing-screen">
       <View style={styles.content}>
-        <Text style={[styles.intro, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.intro, { color: colors.inkMuted }]}
+        >
           {PAIRING_INTRO}
         </Text>
         <View style={styles.box}>
@@ -114,7 +120,10 @@ export function ExtensionPairingScreen() {
             />
           )}
         </View>
-        <Text style={[styles.footnote, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.footnote, { color: colors.inkMuted }]}
+        >
           {PAIRING_FOOTNOTE}
         </Text>
       </View>

@@ -30,6 +30,7 @@ export function RecipeViewHead({ recipe }: { recipe: RecipeDetail }) {
       </View>
       <View style={styles.text}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.name, { color: colors.ink }]}
         >
@@ -44,6 +45,7 @@ export function RecipeViewHead({ recipe }: { recipe: RecipeDetail }) {
             <OutlinePill key={pill} label={pill} />
           ))}
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.line,
               pills.length > 0 && styles.afterPills,

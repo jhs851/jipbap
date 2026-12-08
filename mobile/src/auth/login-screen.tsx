@@ -65,6 +65,7 @@ export function LoginScreen() {
 
   const description = (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       style={[
         styles.body,
         !stacked && styles.centered,
@@ -82,6 +83,7 @@ export function LoginScreen() {
         <View style={styles.head}>
           <AppIconMark size={iconSize} />
           <Text
+            lineBreakStrategyIOS="hangul-word"
             accessibilityRole="header"
             style={[styles.title, styles.centered, { color: colors.ink }]}
           >
@@ -135,6 +137,7 @@ export function LoginScreen() {
           <View style={[styles.footer, stacked && styles.footerStacked]}>
             {stacked && description}
             <Text
+              lineBreakStrategyIOS="hangul-word"
               style={[
                 styles.footnote,
                 stacked && styles.footnoteStacked,

@@ -35,18 +35,25 @@ export function RecipeSlotGroup({
     <View style={styles.section}>
       <View style={[styles.titleLine, stacked && styles.titleStacked]}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.title, { color: colors.ink }]}
         >
           {title}
         </Text>
-        <Text style={[styles.count, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.count, { color: colors.inkMuted }]}
+        >
           {`활성 ${group.activeCount} / 전체 ${group.totalCount}`}
         </Text>
       </View>
       <View style={[styles.group, { backgroundColor: colors.surface }]}>
         {group.recipes.length === 0 ? (
-          <Text style={[styles.empty, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.empty, { color: colors.inkMuted }]}
+          >
             이 끼니의 레시피가 없습니다.
           </Text>
         ) : (

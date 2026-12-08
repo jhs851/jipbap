@@ -49,7 +49,10 @@ export function PairingCodeBox({ state }: Props) {
       testID="pairing-code-box"
       style={[styles.box, { backgroundColor: colors.surface }]}
     >
-      <Text style={[styles.caption, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.caption, { color: colors.inkMuted }]}
+      >
         {PAIRING_CODE_LABEL}
       </Text>
       {state.kind === "loading" && (
@@ -69,10 +72,15 @@ export function PairingCodeBox({ state }: Props) {
       {state.kind === "code" && (
         <>
           {/* 길게 눌러 선택할 수 있다 */}
-          <Text selectable style={[styles.code, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            selectable
+            style={[styles.code, { color: colors.ink }]}
+          >
             {groupedCode(state.code)}
           </Text>
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.time,
               { color: isSoon(state.seconds) ? colors.warn : colors.inkMuted },
@@ -84,16 +92,25 @@ export function PairingCodeBox({ state }: Props) {
       )}
       {state.kind === "expired" && (
         <>
-          <Text style={[styles.expired, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.expired, { color: colors.inkMuted }]}
+          >
             {PAIRING_EXPIRED_TITLE}
           </Text>
-          <Text style={[styles.time, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.time, { color: colors.inkMuted }]}
+          >
             {PAIRING_EXPIRED_BODY}
           </Text>
         </>
       )}
       {state.kind === "none" && (
-        <Text style={[styles.time, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.time, { color: colors.inkMuted }]}
+        >
           {PAIRING_NO_CODE}
         </Text>
       )}

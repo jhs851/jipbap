@@ -9,12 +9,16 @@ export function RecipeListEmpty({ onAdd }: { onAdd: () => void }) {
   return (
     <View style={styles.container} testID="recipe-list-empty">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         레시피가 없습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         레시피를 추가해야 식단을 짤 수 있습니다.
       </Text>
       <View style={styles.button}>

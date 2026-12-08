@@ -39,16 +39,25 @@ export function ShoppingHeader({ view, counts }: ShoppingHeaderProps) {
             color={colors.inkMuted}
           />
         )}
-        <Text style={[styles.week, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.week, { color: colors.inkMuted }]}
+        >
           {weekLine}
         </Text>
       </View>
       {counts !== null && (
         <>
-          <Text style={[styles.counts, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.counts, { color: colors.ink }]}
+          >
             {`살 것 ${counts.buy} · 재고 확인 ${counts.stock} · 집에 있음 ${counts.home}`}
           </Text>
-          <Text style={[styles.help, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.help, { color: colors.inkMuted }]}
+          >
             {past
               ? "지난 주의 목록은 보기 전용입니다. 집에 있음 체크를 바꿀 수 없습니다."
               : "집에 있는 품목은 체크하면 살 목록에서 빠집니다."}

@@ -51,6 +51,7 @@ export function ChoiceList<Value extends string>({
               ]}
             >
               <Text
+                lineBreakStrategyIOS="hangul-word"
                 style={[
                   styles.label,
                   { color: disabled ? colors.inkDisabled : colors.ink },

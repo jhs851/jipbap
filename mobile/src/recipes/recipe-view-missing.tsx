@@ -8,12 +8,16 @@ export function RecipeViewMissing() {
   return (
     <View style={styles.container} testID="recipe-view-missing">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         레시피를 찾을 수 없습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         이미 지워진 레시피입니다.
       </Text>
     </View>

@@ -23,6 +23,7 @@ export function TrashEntryGroup({ count, onOpen }: TrashEntryGroupProps) {
   const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
   const countText = (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       style={[styles.body, { color: colors.inkMuted }]}
     >{`${count}개`}</Text>
   );
@@ -40,7 +41,10 @@ export function TrashEntryGroup({ count, onOpen }: TrashEntryGroupProps) {
       >
         <SfSymbol name="trash" textStyle="body" color={colors.inkMuted} />
         <View style={stacked ? styles.labelStacked : styles.labelLine}>
-          <Text style={[styles.body, styles.label, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.body, styles.label, { color: colors.ink }]}
+          >
             휴지통
           </Text>
           {stacked && countText}

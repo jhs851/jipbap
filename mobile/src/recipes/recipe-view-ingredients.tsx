@@ -28,7 +28,10 @@ export function RecipeViewIngredients({
   if (recipe.lines.length === 0) {
     return (
       <FormGroup header={header}>
-        <Text style={[styles.empty, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.empty, { color: colors.inkMuted }]}
+        >
           재료가 없습니다.
         </Text>
       </FormGroup>

@@ -16,7 +16,12 @@ export function AssistantMutedNotice({ text }: { text: string }) {
         textStyle="footnote"
         color={colors.inkMuted}
       />
-      <Text style={[styles.text, { color: colors.inkMuted }]}>{text}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.inkMuted }]}
+      >
+        {text}
+      </Text>
     </View>
   );
 }

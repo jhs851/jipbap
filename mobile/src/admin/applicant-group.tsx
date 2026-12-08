@@ -35,7 +35,10 @@ export function ApplicantGroup({
       >
         {applicants.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={[styles.emptyText, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.emptyText, { color: colors.inkMuted }]}
+            >
               {NO_APPLICANTS}
             </Text>
           </View>

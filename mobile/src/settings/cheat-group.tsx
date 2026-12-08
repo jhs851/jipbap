@@ -68,6 +68,7 @@ export function CheatGroup({
       )}
       <View style={[styles.slotRow, stacked && styles.slotRowStacked]}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[styles.label, { color: colors.ink }]}
           importantForAccessibility="no"
           accessibilityElementsHidden

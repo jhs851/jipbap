@@ -13,12 +13,16 @@ export function NoConfirmedPlan({ past }: { past: boolean }) {
   return (
     <View style={styles.container} testID="no-confirmed-plan">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         이 주에는 확정한 식단이 없습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         {past
           ? "지난 주라 식단을 새로 짜거나 확정할 수 없습니다."
           : "식단을 짜고 확정하면 장보기 목록이 만들어집니다."}

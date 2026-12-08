@@ -121,7 +121,10 @@ function installBodyEndpoints() {
   ) as typeof fetch;
 }
 
-function setStorage(status: "none" | "agreed", version: string | null) {
+function setStorage(
+  status: "none" | "agreed" | "outdated",
+  version: string | null,
+) {
   server.me = {
     ...server.me,
     bodyConsent: {
@@ -573,6 +576,24 @@ describe("F3-31 3번 사유 (50.4, 47.5)", () => {
       screen.getByRole("button", { name: "몸 정보 화면 열기" }),
     );
     expect(await screen.findByTestId("body-profile-screen")).toBeOnTheScreen();
+  });
+
+  it("F3-34 (마) 362행: ① 다시 동의 전(outdated)이면 ① 시트 없이 몸 정보 화면, 맨 위 알림이 다시 동의를 권한다 (48.2 0번)", async () => {
+    setStorage("outdated", "e2e-test");
+    fake.proposal = proposalOf([], [note("no_current_weight")]);
+    await openTalk();
+    await sendText("기준 다시 계산해 줘");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "몸 정보 화면 열기" }),
+    );
+    expect(await screen.findByTestId("body-profile-screen")).toBeOnTheScreen();
+    expect(screen.queryByTestId("body-storage-consent-sheet")).toBeNull();
+    expect(
+      screen.getByText(
+        "몸 정보 저장 동의 문구가 바뀌었습니다. 다시 동의해야 새로 저장할 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId("body-storage-agree-again")).toBeOnTheScreen();
   });
 
   it("나이 밖은 설정 화면으로 가기", async () => {

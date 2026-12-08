@@ -109,6 +109,7 @@ export function useNewStapleRows(
           color={locked ? colors.inkDisabled : colors.accent}
         />
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.body,
             styles.shrink,
@@ -159,6 +160,7 @@ export function useNewStapleRows(
       />
     ),
     <Text
+      lineBreakStrategyIOS="hangul-word"
       key="new-staple-guide"
       style={[styles.guide, { color: colors.inkMuted }]}
     >

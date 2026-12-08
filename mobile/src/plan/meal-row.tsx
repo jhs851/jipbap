@@ -270,17 +270,26 @@ export function MealRow({
       </View>
       <View style={styles.text}>
         <View accessible accessibilityLabel={forReader(readerParts.join(", "))}>
-          <Text style={[styles.slot, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.slot, { color: colors.inkMuted }]}
+          >
             {slotLine}
           </Text>
           <View style={styles.nameLine}>
-            <Text style={[styles.name, { color: colors[nameColor] }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.name, { color: colors[nameColor] }]}
+            >
               {name}
             </Text>
             {inTrash && <OutlinePill label="휴지통" />}
           </View>
           <View style={styles.detailLine}>
-            <Text style={[styles.detail, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.detail, { color: colors.inkMuted }]}
+            >
               {detail}
             </Text>
             {rating !== null && <MealRatingMark rating={rating} />}

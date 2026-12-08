@@ -70,6 +70,7 @@ export function WeekStatusLine({
           />
         )}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.text,
             centered && styles.textCentered,

@@ -57,8 +57,16 @@ export function RememberedMealRow({
           accessible
           accessibilityLabel={`${formatDayForReader(meal.date)} ${SLOT_LABELS[meal.slot]}, ${KIND_LABELS[meal.kind]}`}
         >
-          <Text style={[styles.body, { color: colors.ink }]}>{label}</Text>
-          <Text style={[styles.body, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.body, { color: colors.ink }]}
+          >
+            {label}
+          </Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.body, { color: colors.inkMuted }]}
+          >
             {KIND_LABELS[meal.kind]}
           </Text>
         </View>

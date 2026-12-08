@@ -163,7 +163,10 @@ export function RecipeForm({
             <FormFieldError message={errors.fields.name} />
           )}
           {draft.meal === "snack" ? (
-            <Text style={[styles.note, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.note, { color: colors.inkMuted }]}
+            >
               간식은 주 단백질을 정하지 않습니다.
             </Text>
           ) : (
@@ -206,6 +209,7 @@ export function RecipeForm({
       </View>
 
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.sectionHeader, { color: colors.inkMuted }]}
       >
@@ -249,7 +253,10 @@ export function RecipeForm({
             ]}
           >
             <SfSymbol name="plus" textStyle="body" color={colors.accent} />
-            <Text style={[styles.body, { color: colors.accent }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.body, { color: colors.accent }]}
+            >
               재료 추가
             </Text>
           </Pressable>

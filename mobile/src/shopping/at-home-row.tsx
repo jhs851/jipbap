@@ -56,10 +56,16 @@ export function AtHomeRow({
             onPress={onUncheck}
           />
         </View>
-        <Text style={[styles.name, textInset, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.name, textInset, { color: colors.inkMuted }]}
+        >
           {item.name}
         </Text>
-        <Text style={[styles.amount, textInset, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.amount, textInset, { color: colors.inkMuted }]}
+        >
           {amount}
         </Text>
       </View>

@@ -23,7 +23,12 @@ export function SavedProductExtras({
   const colors = useColors();
   return (
     <View style={styles.extras}>
-      <Text style={[styles.line, { color: colors.inkMuted }]}>{line}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.line, { color: colors.inkMuted }]}
+      >
+        {line}
+      </Text>
       <View style={styles.search}>
         <TextButton
           label="검색으로 찾기"

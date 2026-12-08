@@ -39,6 +39,7 @@ export function NutritionCalcButton({
         <SfSymbol name="sum" textStyle="body" color={tint} />
       )}
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[styles.text, { color: calculating ? colors.inkMuted : tint }]}
       >
         {calculating ? "계산하는 중…" : "재료로 계산"}

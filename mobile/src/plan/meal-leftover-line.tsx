@@ -26,7 +26,10 @@ export function MealLeftoverLine({ leftover }: MealLeftoverLineProps) {
           color={colors.inkMuted}
         />
       </View>
-      <Text style={[styles.text, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.inkMuted }]}
+      >
         {first ? firstMealLine(leftover.at) : leftoverCellLine(leftover.of)}
       </Text>
     </View>

@@ -44,7 +44,10 @@ export function ChangedCells({ cells }: ChangedCellsProps) {
         testID="assistant-changed-cells-toggle"
         style={styles.toggle}
       >
-        <Text style={[styles.toggleText, { color: colors.accent }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.toggleText, { color: colors.accent }]}
+        >
           {label}
         </Text>
         <SfSymbol
@@ -56,7 +59,11 @@ export function ChangedCells({ cells }: ChangedCellsProps) {
       {expanded && (
         <View style={styles.list} testID="assistant-changed-cells">
           {cells.map((cell) => (
-            <Text key={cell} style={[styles.cell, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              key={cell}
+              style={[styles.cell, { color: colors.inkMuted }]}
+            >
               {cell}
             </Text>
           ))}

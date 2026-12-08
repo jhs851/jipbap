@@ -114,6 +114,7 @@ export function AssistantResult({
       {lines.length > 0 && (
         <View>
           <Text
+            lineBreakStrategyIOS="hangul-word"
             ref={answer === null ? headerRef : undefined}
             accessibilityRole="header"
             style={[styles.header, { color: colors.ink }]}
@@ -164,7 +165,10 @@ export function AssistantResult({
           {lines.some(
             (line) => isSettingsLine(line) || isStandardLine(line),
           ) && (
-            <Text style={[styles.footer, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.footer, { color: colors.inkMuted }]}
+            >
               {SETTINGS_LINES_FOOTER}
             </Text>
           )}
@@ -173,6 +177,7 @@ export function AssistantResult({
       {notes.length > 0 && (
         <View>
           <Text
+            lineBreakStrategyIOS="hangul-word"
             ref={lines.length === 0 && answer === null ? headerRef : undefined}
             accessibilityRole="header"
             style={[styles.header, { color: colors.ink }]}

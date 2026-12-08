@@ -69,6 +69,7 @@ export function ApplicantRow({
             />
           )}
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.buttonText,
               {
@@ -95,11 +96,22 @@ export function ApplicantRow({
         accessibilityLabel={`${applicant.name}, ${method.replace(" · ", ", ")}, ${formatKstForReader(applicant.appliedAt)} 신청`}
         style={styles.text}
       >
-        <Text style={[styles.name, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.name, { color: colors.ink }]}
+        >
           {applicant.name}
         </Text>
-        <Text style={[styles.meta, { color: colors.inkMuted }]}>{method}</Text>
-        <Text style={[styles.meta, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.meta, { color: colors.inkMuted }]}
+        >
+          {method}
+        </Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.meta, { color: colors.inkMuted }]}
+        >
           {`${formatKstDateTime(applicant.appliedAt)} 신청`}
         </Text>
       </View>

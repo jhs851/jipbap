@@ -23,12 +23,16 @@ export function LoadError({ onRetry, retrying }: LoadErrorProps) {
         color={colors.danger}
       />
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         화면을 불러오지 못했습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         잠시 뒤 다시 시도해 주세요. 여러 번 해도 같으면 인터넷 연결을 확인하고,
         그래도 안 되면 Supabase 대시보드에서 프로젝트가 멈춰 있지 않은지 확인해
         주세요.

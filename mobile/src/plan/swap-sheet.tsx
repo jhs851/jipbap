@@ -174,7 +174,10 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
         scrollEventThrottle={16}
         onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
       >
-        <Text style={[styles.current, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.current, { color: colors.inkMuted }]}
+        >
           {`${formatDayShort(date)} · 지금 메뉴: ${meal.recipe.name}`}
         </Text>
         {notice !== null && (
@@ -185,12 +188,16 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
         {candidates.length === 0 ? (
           <View style={styles.empty} testID="swap-empty">
             <Text
+              lineBreakStrategyIOS="hangul-word"
               accessibilityRole="header"
               style={[styles.emptyTitle, { color: colors.ink }]}
             >
               {SWAP_EMPTY_TITLE}
             </Text>
-            <Text style={[styles.emptyBody, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.emptyBody, { color: colors.inkMuted }]}
+            >
               {missed ? SWAP_EMPTY_BODY_MISSED : SWAP_EMPTY_BODY}
             </Text>
             <View style={styles.emptyButton}>
@@ -208,7 +215,10 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                   textStyle="footnote"
                   color={colors.inkMuted}
                 />
-                <Text style={[styles.guideText, { color: colors.inkMuted }]}>
+                <Text
+                  lineBreakStrategyIOS="hangul-word"
+                  style={[styles.guideText, { color: colors.inkMuted }]}
+                >
                   {SWAP_ALL_STAY_MISSED}
                 </Text>
               </View>
@@ -247,7 +257,10 @@ export function SwapSheet({ date, slot }: SwapSheetProps) {
                 </Fragment>
               ))}
             </View>
-            <Text style={[styles.help, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.help, { color: colors.inkMuted }]}
+            >
               {missed ? SWAP_HELP_MISSED : SWAP_HELP}
             </Text>
           </>

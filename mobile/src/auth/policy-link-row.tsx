@@ -25,7 +25,10 @@ export function PolicyLinkRow({ onPress, disabled }: PolicyLinkRowProps) {
         pressed && { backgroundColor: colors.surfaceMuted },
       ]}
     >
-      <Text style={[styles.label, { color: colors.accent }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.label, { color: colors.accent }]}
+      >
         처리방침 보기
       </Text>
       <SfSymbol

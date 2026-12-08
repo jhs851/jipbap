@@ -54,7 +54,10 @@ export function ratingReminderRows({
         key={`${slot}-switch`}
         style={[styles.row, stacked && styles.rowStacked]}
       >
-        <Text style={[styles.label, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
           {name} 평가 요청
         </Text>
         <Switch

@@ -24,7 +24,12 @@ export function AssistantNoteLine({ text, action }: AssistantNoteLineProps) {
         color={colors.warn}
       />
       <View style={styles.body}>
-        <Text style={[styles.text, { color: colors.ink }]}>{text}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.text, { color: colors.ink }]}
+        >
+          {text}
+        </Text>
         {action !== null && (
           <View style={styles.button}>
             <TextButton

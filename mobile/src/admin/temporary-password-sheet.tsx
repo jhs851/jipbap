@@ -67,7 +67,10 @@ export function TemporaryPasswordSheet() {
       >
         {issued !== null && (
           <>
-            <Text style={[styles.body, { color: colors.ink }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.body, { color: colors.ink }]}
+            >
               {temporaryPasswordBody(issued.name, issued.until)}
             </Text>
             <View
@@ -79,6 +82,7 @@ export function TemporaryPasswordSheet() {
               ]}
             >
               <Text
+                lineBreakStrategyIOS="hangul-word"
                 selectable
                 accessibilityLabel={[...issued.password].join(" ")}
                 style={[styles.password, { color: colors.ink }]}
@@ -95,7 +99,10 @@ export function TemporaryPasswordSheet() {
                 />
               </View>
             )}
-            <Text style={[styles.note, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.note, { color: colors.inkMuted }]}
+            >
               {TEMPORARY_PASSWORD_NOTE}
             </Text>
           </>

@@ -43,6 +43,7 @@ export function SpoonHelpRow({
   return (
     <View style={[styles.row, stacked && styles.rowStacked]}>
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[styles.help, { color: colors.inkMuted }]}
         accessibilityLabel="1큰술은 15 ml, 1작은술은 5 ml"
       >

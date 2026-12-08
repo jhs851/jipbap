@@ -35,6 +35,7 @@ export function MealRatingMark({ rating }: MealRatingMarkProps) {
       onLayout={(event) => setWrapped(event.nativeEvent.layout.x === 0)}
     >
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[
           styles.separator,
           { color: colors.inkMuted },
@@ -56,7 +57,10 @@ export function MealRatingMark({ rating }: MealRatingMarkProps) {
           textStyle="subheadline"
           color={colors.ink}
         />
-        <Text style={[styles.label, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
           {RATING_LABELS[rating]}
         </Text>
       </View>

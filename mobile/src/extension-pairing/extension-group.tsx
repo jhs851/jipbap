@@ -32,7 +32,10 @@ export function ExtensionGroup() {
           pressed && { backgroundColor: colors.surfaceMuted },
         ]}
       >
-        <Text style={[styles.label, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
           {EXTENSION_ROW}
         </Text>
         <SfSymbol

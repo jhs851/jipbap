@@ -10,6 +10,7 @@ export function RecipeNotFound() {
   return (
     <View style={styles.container} testID="recipe-not-found">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >

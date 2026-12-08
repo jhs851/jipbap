@@ -93,7 +93,10 @@ export function NewPasswordScreen() {
             <NoticeLine kind="failure" text={failure} />
           </View>
         )}
-        <Text style={[styles.intro, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.intro, { color: colors.inkMuted }]}
+        >
           {NEW_PASSWORD_INTRO}
         </Text>
         <FormGroup footer="바꾸면 다른 기기의 로그인은 끝납니다.">

@@ -8,12 +8,16 @@ export function NothingToBuy() {
   return (
     <View style={styles.container} testID="nothing-to-buy">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         살 것이 없습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         모든 품목을 집에 있음으로 표시했습니다.
       </Text>
     </View>

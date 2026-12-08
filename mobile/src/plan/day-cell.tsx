@@ -96,6 +96,7 @@ export function DayCell({
       ]}
     >
       <Text
+        lineBreakStrategyIOS="hangul-word"
         maxFontSizeMultiplier={fontScale.dayRowMax}
         style={[styles.weekday, { color: muted }]}
       >
@@ -112,6 +113,7 @@ export function DayCell({
         ]}
       >
         <Text
+          lineBreakStrategyIOS="hangul-word"
           maxFontSizeMultiplier={fontScale.dayRowMax}
           style={[styles.date, { color: ink }]}
         >
@@ -125,6 +127,7 @@ export function DayCell({
         />
       ) : (
         <Text
+          lineBreakStrategyIOS="hangul-word"
           maxFontSizeMultiplier={fontScale.dayRowMax}
           style={[styles.status, { color: statusColor }]}
         >

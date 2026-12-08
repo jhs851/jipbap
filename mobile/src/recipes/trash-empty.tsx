@@ -8,12 +8,16 @@ export function TrashEmpty() {
   return (
     <View style={styles.container} testID="trash-empty">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         휴지통이 비어 있습니다
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         삭제한 레시피가 여기에 모입니다.
       </Text>
     </View>

@@ -64,11 +64,15 @@ export function AssistantLineRow({
         />
       </View>
       <View style={styles.body}>
-        <Text style={[styles.title, { color: titleColor }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.title, { color: titleColor }]}
+        >
           {content.title}
         </Text>
         {content.details.map((detail) => (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             key={detail}
             style={[styles.detail, { color: colors.inkMuted }]}
           >
@@ -78,13 +82,20 @@ export function AssistantLineRow({
         {/* 긴 값 (18.1 싫어하는 재료): 지금(footnote inkMuted) 아래 지금 문장, 8 아래 바꾼 뒤 아래 새 문장. 자르지 않는다 */}
         {content.longText !== null && (
           <View>
-            <Text style={[styles.longLabel, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.longLabel, { color: colors.inkMuted }]}
+            >
               {LONG_TEXT_BEFORE}
             </Text>
-            <Text style={[styles.detail, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.detail, { color: colors.inkMuted }]}
+            >
               {content.longText.before}
             </Text>
             <Text
+              lineBreakStrategyIOS="hangul-word"
               style={[
                 styles.longLabel,
                 styles.longAfter,
@@ -93,7 +104,10 @@ export function AssistantLineRow({
             >
               {LONG_TEXT_AFTER}
             </Text>
-            <Text style={[styles.detail, { color: titleColor }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.detail, { color: titleColor }]}
+            >
               {content.longText.after}
             </Text>
           </View>
@@ -124,13 +138,17 @@ export function AssistantLineRow({
         ))}
         {/* 경고 바로 아래 4 (design-v3 50.1 무리한 목표 상담 권함) */}
         {content.warningNote !== null && (
-          <Text style={[styles.footnote, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.footnote, { color: colors.inkMuted }]}
+          >
             {content.warningNote}
           </Text>
         )}
         {/* 칸 맨 아래 8: 숫자 안내 → 4 → 의학 조언 문구 (50.1). 줄을 빼도 보인다 */}
         {content.footnotes.map((footnote, index) => (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             key={footnote}
             style={[
               styles.footnote,

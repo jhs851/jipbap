@@ -144,6 +144,7 @@ export function SfSymbol(props: SfSymbolProps) {
   if (glyph === "") return null;
   return (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       accessible={false}
       importantForAccessibility="no"
       allowFontScaling={false}

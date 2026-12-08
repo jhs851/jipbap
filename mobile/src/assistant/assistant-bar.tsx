@@ -106,6 +106,7 @@ export function AssistantBar({
             color={colors.inkMuted}
           />
           <Text
+            lineBreakStrategyIOS="hangul-word"
             numberOfLines={1}
             maxFontSizeMultiplier={fontScale.talkBarMax}
             style={[styles.text, { color: colors.inkMuted }]}
@@ -122,6 +123,7 @@ export function AssistantBar({
             color={colors.accent}
           />
           <Text
+            lineBreakStrategyIOS="hangul-word"
             numberOfLines={1}
             maxFontSizeMultiplier={fontScale.talkBarMax}
             style={[styles.text, styles.title, { color: colors.ink }]}
@@ -130,6 +132,7 @@ export function AssistantBar({
           </Text>
           {!compact && (
             <Text
+              lineBreakStrategyIOS="hangul-word"
               numberOfLines={1}
               maxFontSizeMultiplier={fontScale.talkBarMax}
               style={[styles.text, styles.example, { color: colors.inkMuted }]}

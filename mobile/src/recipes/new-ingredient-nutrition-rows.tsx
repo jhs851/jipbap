@@ -69,8 +69,16 @@ export function newIngredientNutritionRows({
       accessible
       accessibilityLabel={`${prefix} 영양 기준, ${basis ?? "단위를 고르면 정해집니다"}`}
     >
-      <Text style={[styles.label, { color: colors.ink }]}>영양 기준</Text>
-      <Text style={[styles.value, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.label, { color: colors.ink }]}
+      >
+        영양 기준
+      </Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.value, { color: colors.inkMuted }]}
+      >
         {basis ?? "단위를 고르면 정해집니다"}
       </Text>
     </View>,
@@ -99,7 +107,11 @@ export function newIngredientNutritionRows({
       invalid={errors.nutritionSource !== undefined}
     />,
     errorOf("nutritionSource"),
-    <Text key="nutritionHelp" style={[styles.help, { color: colors.inkMuted }]}>
+    <Text
+      lineBreakStrategyIOS="hangul-word"
+      key="nutritionHelp"
+      style={[styles.help, { color: colors.inkMuted }]}
+    >
       네 칸은 모두 넣거나 모두 비워 주세요. 저장한 뒤에는 이 재료의 영양 값을
       고칠 수 없습니다.
     </Text>,

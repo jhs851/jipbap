@@ -447,7 +447,10 @@ export function AssistantSheet() {
 
   const basis =
     viewed === null ? null : (
-      <Text style={[styles.basis, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.basis, { color: colors.inkMuted }]}
+      >
         {`${formatWeekLabel(
           daysBetween(weekStartOf(viewed.today), viewed.weekStart) / 7,
         )} · ${formatWeekRange(viewed.weekStart, viewed.today)} 기준`}
@@ -457,11 +460,17 @@ export function AssistantSheet() {
   const replyLength = textLength(reply);
   const countLine =
     replyLength > MAX_TEXT_LENGTH ? (
-      <Text style={[styles.countText, { color: colors.warn }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.countText, { color: colors.warn }]}
+      >
         {tooLongNotice(replyLength)}
       </Text>
     ) : replyLength > COUNT_FROM ? (
-      <Text style={[styles.countText, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.countText, { color: colors.inkMuted }]}
+      >
         {countNotice(replyLength)}
       </Text>
     ) : null;
@@ -743,11 +752,17 @@ export function AssistantSheet() {
                 />
               </View>
               {length > MAX_TEXT_LENGTH ? (
-                <Text style={[styles.count, { color: colors.warn }]}>
+                <Text
+                  lineBreakStrategyIOS="hangul-word"
+                  style={[styles.count, { color: colors.warn }]}
+                >
                   {tooLongNotice(length)}
                 </Text>
               ) : length > COUNT_FROM ? (
-                <Text style={[styles.count, { color: colors.inkMuted }]}>
+                <Text
+                  lineBreakStrategyIOS="hangul-word"
+                  style={[styles.count, { color: colors.inkMuted }]}
+                >
                   {countNotice(length)}
                 </Text>
               ) : null}
@@ -766,7 +781,10 @@ export function AssistantSheet() {
                 </View>
               )}
               {!sent && (
-                <Text style={[styles.help, { color: colors.inkMuted }]}>
+                <Text
+                  lineBreakStrategyIOS="hangul-word"
+                  style={[styles.help, { color: colors.inkMuted }]}
+                >
                   {DICTATION_HELP}
                 </Text>
               )}
@@ -789,7 +807,10 @@ export function AssistantSheet() {
             </>
           ) : (
             <>
-              <Text style={[styles.history, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.history, { color: colors.inkMuted }]}
+              >
                 {HISTORY_NOTICE}
               </Text>
               <View

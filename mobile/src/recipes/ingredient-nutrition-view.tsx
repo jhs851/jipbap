@@ -31,12 +31,23 @@ export function IngredientNutritionView({
         accessibilityLabel={`${prefix} 영양, 값 없음, 재료로 계산에서 빠집니다`}
       >
         <View style={styles.firstLine}>
-          <Text style={[styles.label, { color: colors.ink }]}>영양</Text>
-          <Text style={[styles.label, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.label, { color: colors.ink }]}
+          >
+            영양
+          </Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.label, { color: colors.inkMuted }]}
+          >
             값 없음
           </Text>
         </View>
-        <Text style={[styles.source, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.source, { color: colors.inkMuted }]}
+        >
           재료로 계산에서 빠집니다.
         </Text>
       </View>
@@ -61,11 +72,29 @@ export function IngredientNutritionView({
 
   return (
     <View style={styles.row} accessible accessibilityLabel={forReader(label)}>
-      <Text style={[styles.label, { color: colors.ink }]}>영양 ({basis})</Text>
-      <Text style={[styles.value, { color: colors.inkMuted }]}>{energy}</Text>
-      <Text style={[styles.value, { color: colors.inkMuted }]}>{carbFat}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.label, { color: colors.ink }]}
+      >
+        영양 ({basis})
+      </Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.value, { color: colors.inkMuted }]}
+      >
+        {energy}
+      </Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.value, { color: colors.inkMuted }]}
+      >
+        {carbFat}
+      </Text>
       {source !== null && (
-        <Text style={[styles.source, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.source, { color: colors.inkMuted }]}
+        >
           {source}
         </Text>
       )}

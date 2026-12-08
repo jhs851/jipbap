@@ -52,8 +52,16 @@ export function DatePickerRow({
         accessibilityLabel={`${label}, ${fallbackText}`}
         testID={testID}
       >
-        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-        <Text style={[styles.label, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
+          {label}
+        </Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.inkMuted }]}
+        >
           {fallbackText}
         </Text>
       </View>

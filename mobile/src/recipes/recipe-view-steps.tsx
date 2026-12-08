@@ -21,17 +21,27 @@ export function RecipeViewSteps({ steps, inTrash }: RecipeViewStepsProps) {
       <View style={styles.box}>
         {text === "" ? (
           <>
-            <Text style={[styles.body, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.body, { color: colors.inkMuted }]}
+            >
               만드는 법이 없습니다.
             </Text>
             {!inTrash && (
-              <Text style={[styles.hint, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.hint, { color: colors.inkMuted }]}
+              >
                 수정에서 넣을 수 있습니다.
               </Text>
             )}
           </>
         ) : (
-          <Text selectable style={[styles.body, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            selectable
+            style={[styles.body, { color: colors.ink }]}
+          >
             {steps}
           </Text>
         )}

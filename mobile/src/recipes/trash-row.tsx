@@ -70,7 +70,10 @@ export function TrashRow({
         accessibilityState={{ busy: true }}
       >
         <ActivityIndicator size="small" color={colors.inkMuted} />
-        <Text style={[styles.button, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.button, { color: colors.inkMuted }]}
+        >
           {BUSY_LABEL[kind]}
         </Text>
       </View>
@@ -84,14 +87,20 @@ export function TrashRow({
       <View style={styles.body}>
         <View accessible accessibilityLabel={forReader(reader)}>
           <View style={styles.nameLine}>
-            <Text style={[styles.name, { color: colors.ink }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.name, { color: colors.ink }]}
+            >
               {recipe.name}
             </Text>
             {/* 두 끼 레시피면 이름 뒤 두 끼 알약 (design-v3 36.4, 38.2) */}
             {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
             {!recipe.isActive && <OutlinePill label="비활성" />}
           </View>
-          <Text style={[styles.meta, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.meta, { color: colors.inkMuted }]}
+          >
             {`${meals} · ${formatKstDay(recipe.hiddenAt)} 삭제`}
           </Text>
           {!recipe.canPurge && (
@@ -101,7 +110,10 @@ export function TrashRow({
                 size={size.iconSmall}
                 color={colors.inkMuted}
               />
-              <Text style={[styles.inUseText, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.inUseText, { color: colors.inkMuted }]}
+              >
                 {IN_USE}
               </Text>
             </View>

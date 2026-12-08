@@ -44,7 +44,12 @@ export function ConfirmCheckRow({
         disabled={disabled}
         onPress={onToggle}
       />
-      <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.label, { color: colors.ink }]}
+      >
+        {label}
+      </Text>
       {invalid && (
         <SfSymbol
           name="exclamationmark.circle.fill"

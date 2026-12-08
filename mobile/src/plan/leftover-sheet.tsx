@@ -167,7 +167,10 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
         scrollEventThrottle={16}
         onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
       >
-        <Text style={[styles.firstLine, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.firstLine, { color: colors.inkMuted }]}
+        >
           {sheetFirstLine(menuName, first)}
         </Text>
         {notice !== null && (
@@ -178,12 +181,16 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
         {emptyReason !== null ? (
           <View style={styles.empty} testID="leftover-empty">
             <Text
+              lineBreakStrategyIOS="hangul-word"
               accessibilityRole="header"
               style={[styles.emptyTitle, { color: colors.ink }]}
             >
               {NO_TARGET_TITLE}
             </Text>
-            <Text style={[styles.emptyBody, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.emptyBody, { color: colors.inkMuted }]}
+            >
               {emptyReason === "last_meal"
                 ? NO_TARGET_LAST_MEAL
                 : NO_TARGET_ALL_OUT}
@@ -194,12 +201,16 @@ export function LeftoverSheet({ date, slot }: LeftoverSheetProps) {
           </View>
         ) : (
           <>
-            <Text style={[styles.help, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.help, { color: colors.inkMuted }]}
+            >
               {SHEET_HELP}
             </Text>
             {days.map((day) => (
               <View key={day.date} style={styles.day}>
                 <Text
+                  lineBreakStrategyIOS="hangul-word"
                   accessibilityRole="header"
                   style={[styles.dayHeading, { color: colors.inkMuted }]}
                 >

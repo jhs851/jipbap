@@ -59,7 +59,7 @@ name: 캡처 묶음 가 넣기 결과
     end: 50%, 8%
     duration: 600
 - waitForAnimationToEnd
-- tapOn: '금 12월 4일 저녁, .*'
+- tapOn: "금 12월 4일 저녁, .*"
 - extendedWaitUntil:
     visible: "남은 끼니를 옮길까요\\?"
     timeout: 10000

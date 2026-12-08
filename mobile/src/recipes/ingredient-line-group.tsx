@@ -103,8 +103,16 @@ export function IngredientLineGroup({
   const amountRow =
     chosen?.noAmount === true || newNoAmount ? (
       <View key="amount" style={styles.staticRow}>
-        <Text style={[styles.label, { color: colors.ink }]}>분량</Text>
-        <Text style={[styles.staticValue, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
+          분량
+        </Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.staticValue, { color: colors.inkMuted }]}
+        >
           {/* 상시 재고에서 뺀 사용자가 만든 분량 없는 재료는 "분량 없음"만 (api-v3 6.4 isStaple, design-v3 40.3) */}
           {chosen?.isStaple === false && !newNoAmount
             ? "분량 없음"
@@ -175,7 +183,10 @@ export function IngredientLineGroup({
         textStyle="body"
         color={colors.danger}
       />
-      <Text style={[styles.actionText, { color: colors.danger }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.actionText, { color: colors.danger }]}
+      >
         재료 빼기
       </Text>
     </Pressable>
@@ -233,11 +244,16 @@ export function IngredientLineGroup({
           onSelect={(picked) => onChange({ unit: picked as LineDraft["unit"] })}
         />,
         errorRow("unit", errors.unit),
-        <Text key="unitHelp" style={[styles.help, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          key="unitHelp"
+          style={[styles.help, { color: colors.inkMuted }]}
+        >
           {UNIT_HELP}
         </Text>,
         newNoAmount ? (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             key="noAmountHelp"
             style={[styles.help, { color: colors.inkMuted }]}
           >
@@ -301,6 +317,7 @@ export function IngredientLineGroup({
                   autoFocus
                 />,
                 <Text
+                  lineBreakStrategyIOS="hangul-word"
                   key="queryHelp"
                   style={[styles.help, { color: colors.inkMuted }]}
                 >
@@ -310,10 +327,14 @@ export function IngredientLineGroup({
               ]
             : [
                 <View key="coupangQuery" style={styles.staticRow}>
-                  <Text style={[styles.label, { color: colors.ink }]}>
+                  <Text
+                    lineBreakStrategyIOS="hangul-word"
+                    style={[styles.label, { color: colors.ink }]}
+                  >
                     쿠팡 검색어
                   </Text>
                   <Text
+                    lineBreakStrategyIOS="hangul-word"
                     style={[styles.staticValue, { color: colors.inkMuted }]}
                   >
                     {chosen.coupangQuery}

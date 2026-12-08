@@ -99,6 +99,7 @@ export function CredentialInputRow({
         />
         {drawnPlaceholder && (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"

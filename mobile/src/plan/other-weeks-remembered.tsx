@@ -38,7 +38,10 @@ export function OtherWeeksRemembered({
 
   return (
     <View style={styles.line} testID="other-weeks-remembered">
-      <Text style={[styles.text, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.inkMuted }]}
+      >
         {`${OTHER_WEEKS_REMEMBERED} `}
       </Text>
       {weeks.map((week, index) => {
@@ -46,7 +49,10 @@ export function OtherWeeksRemembered({
         return (
           <Fragment key={week.weekStart}>
             {index > 0 && (
-              <Text style={[styles.text, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.text, { color: colors.inkMuted }]}
+              >
                 {", "}
               </Text>
             )}

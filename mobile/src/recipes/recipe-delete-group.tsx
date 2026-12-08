@@ -67,7 +67,10 @@ export function RecipeDeleteGroup({
         ) : (
           <ActivityIndicator size="small" color={colors.inkMuted} />
         )}
-        <Text style={[styles.text, { color: tint }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.text, { color: tint }]}
+        >
           {busy === null ? "삭제" : BUSY_LABEL[busy]}
         </Text>
       </Pressable>

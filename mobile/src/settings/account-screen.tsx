@@ -105,8 +105,16 @@ export function AccountScreen() {
               pressed && { backgroundColor: colors.surfaceMuted },
             ]}
           >
-            <Text style={[styles.label, { color: colors.ink }]}>문의</Text>
-            <Text style={[styles.value, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.label, { color: colors.ink }]}
+            >
+              문의
+            </Text>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.value, { color: colors.inkMuted }]}
+            >
               {address}
             </Text>
           </Pressable>

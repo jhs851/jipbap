@@ -58,7 +58,10 @@ export function RecipeStepsGroup({
         testID="recipe-steps"
       />
       {length > COUNT_FROM && (
-        <Text style={[styles.count, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.count, { color: colors.inkMuted }]}
+        >
           {`${formatNumber(length)} / ${formatNumber(RECIPE_STEPS_MAX_LENGTH)}자`}
         </Text>
       )}

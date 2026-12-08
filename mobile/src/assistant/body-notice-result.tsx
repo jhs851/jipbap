@@ -24,6 +24,7 @@ export function BodyNoticeResult({
   return (
     <View>
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.header, { color: colors.ink }]}
       >

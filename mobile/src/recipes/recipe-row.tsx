@@ -73,6 +73,7 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
       <View style={styles.text}>
         <View style={styles.nameLine}>
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.name,
               { color: recipe.isActive ? colors.ink : colors.inkMuted },
@@ -83,7 +84,12 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
           {twoMeals && <OutlinePill label="두 끼" />}
           {!recipe.isActive && <OutlinePill label="비활성" />}
         </View>
-        <Text style={[styles.line, { color: colors.inkMuted }]}>{line}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.line, { color: colors.inkMuted }]}
+        >
+          {line}
+        </Text>
         <View style={styles.carbFatLine}>
           <Text
             lineBreakStrategyIOS="hangul-word"

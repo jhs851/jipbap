@@ -68,15 +68,26 @@ export function UserGroup({
           style={styles.nameRow}
         >
           <View style={styles.nameText}>
-            <Text style={[styles.name, { color: colors.ink }]}>{name}</Text>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.name, { color: colors.ink }]}
+            >
+              {name}
+            </Text>
             {!self && user.approvedAt !== null && (
-              <Text style={[styles.meta, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.meta, { color: colors.inkMuted }]}
+              >
                 {`${formatKstDay(user.approvedAt)} 승인`}
               </Text>
             )}
           </View>
           {self && (
-            <Text style={[styles.value, { color: colors.inkMuted }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.value, { color: colors.inkMuted }]}
+            >
               관리자
             </Text>
           )}
@@ -85,7 +96,12 @@ export function UserGroup({
           <ValueRow label="AI" value="켜짐" />
         ) : (
           <View style={styles.switchRow}>
-            <Text style={[styles.label, { color: colors.ink }]}>AI</Text>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.label, { color: colors.ink }]}
+            >
+              AI
+            </Text>
             {pendingAi !== null && (
               <ActivityIndicator size="small" color={colors.inkMuted} />
             )}

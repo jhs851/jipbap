@@ -61,7 +61,12 @@ export function DraftReview({
           pressed && { backgroundColor: colors.surfaceMuted },
         ]}
       >
-        <Text style={[styles.title, { color: colors.ink }]}>초안 훑어보기</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.title, { color: colors.ink }]}
+        >
+          초안 훑어보기
+        </Text>
         <SfSymbol
           name={expanded ? "chevron.up" : "chevron.down"}
           size={size.iconSmall}

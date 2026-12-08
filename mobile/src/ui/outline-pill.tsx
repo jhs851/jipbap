@@ -10,7 +10,12 @@ export function OutlinePill({ label }: { label: string }) {
   const colors = useColors();
   return (
     <View style={[styles.pill, { borderColor: colors.lineStrong }]}>
-      <Text style={[styles.text, { color: colors.ink }]}>{label}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.ink }]}
+      >
+        {label}
+      </Text>
     </View>
   );
 }

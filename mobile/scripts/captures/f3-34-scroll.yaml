@@ -1,0 +1,176 @@
+# F3-34 (다) 칸으로 가는 스크롤 (docs/tickets-v3.md F3-34 3번, design-v3 48.2·49.3): 오류 칸·정해 들어온 칸이 머리 막대에 가리지 않는지.
+# React Native의 scrollTo는 y를 contentInset(0)에서 잘라 머리 막대 밑 맨 위(−막대 높이)로 가지 못한다(F3-29 8번과 같은 원인).
+# - 몸 정보 입력: 몸무게를 채운 뒤 맨 위 칸(태어난 해) 비우고 저장 → top-error, 가운데 칸(기초대사량 범위 밖) → middle-error,
+#   저장 뒤 추천 화면 **기초대사량 고치기**로 들어옴 → focus-bmr
+# - 몸무게 넣기: 몸무게 범위 밖 → weight-top-error, 골격근량 범위 밖 → weight-bottom-error
+# 시작 상태: e2e/app-prepare/f3-29-saved.ts, 서버 E2E_TODAY=2026-12-07. 기본 글자와 AX5에서 돌린다
+appId: com.jhs851.jipbap
+name: 캡처 F3-34 칸으로 가는 스크롤
+---
+- launchApp:
+    clearState: true
+- runFlow: ../../.maestro/sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보 고치기"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-profile-edit"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: input-top
+# 오늘 몸무게 기록이 없어 몸무게 칸이 비어 있다(필수). 채워 두어 오류가 고른 칸 하나만 나게 한다.
+# 기초대사량 잰 날의 몸무게(60.0)와 달라야 추천 화면에 **기초대사량 고치기**가 나온다(f3-29-screens와 같은 65.1)
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "body-weight"
+      VALUE: "65.1"
+      UNIT: "kg"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "태어난 해"
+      DIR: "UP"
+# 맨 위 칸: 태어난 해를 비우고 저장
+- tapOn:
+    text: "년"
+    rightOf:
+      id: "body-birth-year"
+- eraseText: 8
+- tapOn: "완료"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "저장하고 추천 보기"
+      DIR: "DOWN"
+- tapOn: "저장하고 추천 보기"
+- extendedWaitUntil:
+    visible:
+      id: "body-birth-year"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: top-error
+# 가운데 칸: 태어난 해를 되돌리고 기초대사량을 범위(500~4000) 밖으로
+- tapOn:
+    text: "년"
+    rightOf:
+      id: "body-birth-year"
+- inputText: "1996"
+- tapOn: "완료"
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "body-bmr"
+      VALUE: "9000"
+      UNIT: "kcal"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "저장하고 추천 보기"
+      DIR: "DOWN"
+- tapOn: "저장하고 추천 보기"
+- waitForAnimationToEnd
+- takeScreenshot: middle-error
+# 다른 화면에서 칸을 정해 들어옴: 저장 → 추천 화면 → 기초대사량 고치기
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "body-bmr"
+      VALUE: "1450"
+      UNIT: "kcal"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "저장하고 추천 보기"
+      DIR: "DOWN"
+- tapOn: "저장하고 추천 보기"
+- extendedWaitUntil:
+    visible:
+      id: "body-recommendation-screen"
+    timeout: 15000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "기초대사량 고치기"
+      DIR: "DOWN"
+- tapOn: "기초대사량 고치기"
+- extendedWaitUntil:
+    visible:
+      id: "body-input-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: focus-bmr
+# 몸무게 넣기: 앱을 다시 열어 몸 정보 화면의 **오늘 몸무게 넣기**로
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "오늘 몸무게 넣기"
+      DIR: "DOWN"
+- tapOn: "오늘 몸무게 넣기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: weight-top
+# 몸무게가 비어 있으면 저장 단추가 꺼져 있다. 범위 밖(2 kg)으로 넣어 맨 위 오류 칸을 만든다
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "weight-entry-weight"
+      VALUE: "2"
+      UNIT: "kg"
+- runFlow: ../../.maestro/f3-30-save.yaml
+- waitForAnimationToEnd
+- takeScreenshot: weight-top-error
+# 맨 아래 칸: 몸무게를 고치고 골격근량을 범위(5~100) 밖으로. 단위 글자는 두 칸이 같은 kg이라 빈 칸을 바로 누른다
+- runFlow:
+    file: ../../.maestro/f3-29-field.yaml
+    env:
+      ID: "weight-entry-weight"
+      VALUE: "60.0"
+      UNIT: "kg"
+- tapOn:
+    id: "weight-entry-skeletal"
+- inputText: "2"
+- tapOn: "완료"
+- runFlow: ../../.maestro/f3-30-save.yaml
+- waitForAnimationToEnd
+- takeScreenshot: weight-bottom-error

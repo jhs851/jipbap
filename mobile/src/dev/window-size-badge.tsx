@@ -56,7 +56,11 @@ export function WindowSizeBadge() {
       ]}
     >
       {lines.map((line) => (
-        <Text key={line} style={[styles.line, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          key={line}
+          style={[styles.line, { color: colors.ink }]}
+        >
           {line}
         </Text>
       ))}

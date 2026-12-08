@@ -24,7 +24,12 @@ export function ApplyGuideWarning({
           color={colors.warn}
         />
       )}
-      <Text style={[styles.text, { color: colors.warn }]}>{text}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.warn }]}
+      >
+        {text}
+      </Text>
     </View>
   );
 }

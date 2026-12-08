@@ -94,12 +94,16 @@ export function PendingScreen() {
           />
         </View>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
           style={[styles.title, { color: colors.ink }]}
         >
           {PENDING_TITLE}
         </Text>
-        <Text style={[styles.body, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.body, { color: colors.inkMuted }]}
+        >
           {PENDING_BODY}
         </Text>
       </View>

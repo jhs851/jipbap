@@ -81,7 +81,10 @@ export function SegmentedChoice({
               },
             ]}
           >
-            <Text style={[styles.segmentText, { color: colors.ink }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.segmentText, { color: colors.ink }]}
+            >
               {option.label}
             </Text>
           </FadePressable>

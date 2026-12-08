@@ -240,12 +240,22 @@ export function SelectRow({
     >
       {hasLabel && (
         <View style={styles.labelRow}>
-          <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.label, { color: colors.ink }]}
+          >
+            {label}
+          </Text>
           {labelPill !== undefined && <OutlinePill label={labelPill} />}
         </View>
       )}
       <View style={[styles.value, (stacked || !hasLabel) && styles.valueStart]}>
-        <Text style={[styles.valueText, { color: valueColor }]}>{shown}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.valueText, { color: valueColor }]}
+        >
+          {shown}
+        </Text>
         {invalid ? (
           <SfSymbol
             name="exclamationmark.circle.fill"

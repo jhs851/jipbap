@@ -86,7 +86,10 @@ export function AssistantApplyControls({
       return <ApplyGuideWarning text={unchosenGuide(unchosenCount)} icon />;
     }
     return (
-      <Text style={[styles.guide, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.guide, { color: colors.inkMuted }]}
+      >
         {includedCount === 0 ? NOTHING_INCLUDED : applyGuide(includedCount)}
       </Text>
     );

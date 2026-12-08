@@ -18,6 +18,7 @@ export function ShoppingGroup({ title, titleColor, rows }: ShoppingGroupProps) {
   return (
     <View style={styles.section}>
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors[titleColor] }]}
       >

@@ -39,6 +39,7 @@ export function SmallButton({
       style={[styles.button, { backgroundColor: colors.surfaceMuted }]}
     >
       <Text
+        lineBreakStrategyIOS="hangul-word"
         style={[
           styles.text,
           { color: disabled ? colors.inkDisabled : colors.accent },

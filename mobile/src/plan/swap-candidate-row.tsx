@@ -68,16 +68,23 @@ export function SwapCandidateRow({
       </View>
       <View style={styles.text}>
         <View style={styles.nameLine}>
-          <Text style={[styles.name, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.name, { color: colors.ink }]}
+          >
             {recipe.name}
           </Text>
           {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
         </View>
-        <Text style={[styles.detail, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.detail, { color: colors.inkMuted }]}
+        >
           {nutrition}
         </Text>
         {showJudgement && (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             style={[
               styles.judgement,
               { color: staysMissed ? colors.warn : colors.ok },
@@ -93,7 +100,10 @@ export function SwapCandidateRow({
               textStyle="footnote"
               color={colors.warn}
             />
-            <Text style={[styles.snackText, { color: colors.warn }]}>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[styles.snackText, { color: colors.warn }]}
+            >
               {snackLine}
             </Text>
           </View>

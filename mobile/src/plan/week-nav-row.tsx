@@ -55,6 +55,7 @@ export function WeekNavRow({
   );
   const range = (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       accessibilityRole="header"
       style={[styles.range, { color: colors.ink }]}
     >

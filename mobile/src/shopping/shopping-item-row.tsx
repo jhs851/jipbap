@@ -97,7 +97,12 @@ export function ShoppingItemRow({
   const quantity = noAmount ? null : amount === null ? (
     <OutlinePill label="재고 확인" />
   ) : (
-    <Text style={[styles.amount, { color: colors.ink }]}>{amount}</Text>
+    <Text
+      lineBreakStrategyIOS="hangul-word"
+      style={[styles.amount, { color: colors.ink }]}
+    >
+      {amount}
+    </Text>
   );
   const reader = noAmount
     ? forReader(`${item.name}, ${NO_AMOUNT_LINE}`)
@@ -105,7 +110,12 @@ export function ShoppingItemRow({
 
   const head = (
     <View style={[styles.head, stacked && styles.headStacked]}>
-      <Text style={[styles.name, { color: colors.ink }]}>{item.name}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.name, { color: colors.ink }]}
+      >
+        {item.name}
+      </Text>
       <View style={[styles.headEnd, { minHeight: lineHeight }]}>
         {quantity}
         {expandable && (
@@ -152,18 +162,25 @@ export function ShoppingItemRow({
         )}
       </View>
       {noAmount && (
-        <Text style={[styles.sub, styles.indent, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.sub, styles.indent, { color: colors.inkMuted }]}
+        >
           {NO_AMOUNT_LINE}
         </Text>
       )}
       {needed !== null && (
-        <Text style={[styles.sub, styles.indent, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.sub, styles.indent, { color: colors.inkMuted }]}
+        >
           {needed}
         </Text>
       )}
       {expanded &&
         item.usages.map((usage) => (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             key={`${usage.date}-${usage.slot}`}
             style={[styles.sub, styles.indent, { color: colors.inkMuted }]}
           >

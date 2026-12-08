@@ -81,15 +81,31 @@ export function DaySummary({
       testID="day-summary"
     >
       <View style={[styles.line, stacked && styles.stacked]}>
-        <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
-        <Text style={[styles.totals, { color: colors.ink }]}>{totals}</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.title, { color: colors.ink }]}
+        >
+          {title}
+        </Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.totals, { color: colors.ink }]}
+        >
+          {totals}
+        </Text>
       </View>
       <View style={[styles.line, stacked && styles.stacked]}>
-        <Text style={[styles.status, { color: colors[dayStatusColor(kind)] }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.status, { color: colors[dayStatusColor(kind)] }]}
+        >
           {DAY_STATUS_FULL[kind]}
         </Text>
         {standardText !== null && (
-          <Text style={[styles.standard, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.standard, { color: colors.inkMuted }]}
+          >
             {standardText}
           </Text>
         )}
@@ -107,7 +123,10 @@ export function DaySummary({
           )}
         </View>
         {reference !== null && (
-          <Text style={[styles.standard, { color: colors.inkMuted }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.standard, { color: colors.inkMuted }]}
+          >
             {reference}
           </Text>
         )}

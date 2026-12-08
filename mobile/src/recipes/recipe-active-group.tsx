@@ -51,6 +51,7 @@ export function RecipeActiveGroup({
       >
         {busy && <ActivityIndicator size="small" color={colors.inkMuted} />}
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.text,
             { color: disabled ? colors.inkDisabled : colors.accent },

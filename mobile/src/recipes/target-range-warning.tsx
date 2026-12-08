@@ -36,7 +36,12 @@ export function TargetRangeWarning({
             textStyle="footnote"
             color={colors.warn}
           />
-          <Text style={[styles.text, { color: colors.warn }]}>{message}</Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.text, { color: colors.warn }]}
+          >
+            {message}
+          </Text>
         </View>
       ))}
     </View>

@@ -73,7 +73,10 @@ export function GoogleSignInButton({
             marginTop: Math.max(0, (firstLine - logo) / 2),
           }}
         />
-        <Text style={[styles.label, { color: colors.ink }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
           Google로 계속하기
         </Text>
       </View>

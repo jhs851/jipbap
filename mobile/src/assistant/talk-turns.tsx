@@ -79,7 +79,10 @@ export function TalkTurns({
                   ref={last ? lastAiRef : undefined}
                 />
                 {last && proposal !== null && proposal.lines.length > 0 && (
-                  <Text style={[styles.basis, { color: colors.inkMuted }]}>
+                  <Text
+                    lineBreakStrategyIOS="hangul-word"
+                    style={[styles.basis, { color: colors.inkMuted }]}
+                  >
                     {ANSWER_BEFORE_APPLY}
                   </Text>
                 )}

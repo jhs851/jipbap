@@ -63,7 +63,10 @@ export function LeftoverTargetRow({
     if (saving) return <ActivityIndicator accessibilityLabel="저장 중" />;
     if (!cell.ok) {
       return (
-        <Text style={[styles.trailing, { color: colors.inkMuted }]}>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.trailing, { color: colors.inkMuted }]}
+        >
           {TARGET_BLOCKED}
         </Text>
       );
@@ -76,7 +79,10 @@ export function LeftoverTargetRow({
             textStyle="footnote"
             color={colors.accent}
           />
-          <Text style={[styles.trailing, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.trailing, { color: colors.ink }]}
+          >
             {TARGET_CURRENT}
           </Text>
         </View>
@@ -87,6 +93,7 @@ export function LeftoverTargetRow({
       <View style={styles.warnings}>
         {cell.warnings.map((warning) => (
           <Text
+            lineBreakStrategyIOS="hangul-word"
             key={warning}
             style={[styles.trailing, styles.warning, { color: colors.warn }]}
           >
@@ -112,6 +119,7 @@ export function LeftoverTargetRow({
     >
       <View style={styles.text}>
         <Text
+          lineBreakStrategyIOS="hangul-word"
           style={[
             styles.slot,
             { color: cell.ok ? colors.ink : colors.inkMuted },
@@ -121,7 +129,12 @@ export function LeftoverTargetRow({
         </Text>
         <View style={styles.menuLine}>
           {/* 메뉴 이름은 어느 칸이든 inkMuted (38.4 표) */}
-          <Text style={[styles.menu, { color: colors.inkMuted }]}>{menu}</Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.menu, { color: colors.inkMuted }]}
+          >
+            {menu}
+          </Text>
           {twoMealMenu && <OutlinePill label="두 끼" />}
         </View>
       </View>

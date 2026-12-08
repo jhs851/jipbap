@@ -48,7 +48,10 @@ export function RecipeMealGroup({
     return (
       <FormGroup header="끼니" footer={SNACK_FOOTER}>
         <View style={styles.staticRow}>
-          <Text style={[styles.body, { color: colors.ink }]}>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.body, { color: colors.ink }]}
+          >
             {MEAL_CHOICE_LABELS.snack}
           </Text>
         </View>

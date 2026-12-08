@@ -50,7 +50,12 @@ export function RecipeTwoMealsGroup({
         onPress={() => onChange(!value)}
         style={[styles.row, stacked && styles.rowStacked]}
       >
-        <Text style={[styles.label, { color: colors.ink }]}>두 끼 분량</Text>
+        <Text
+          lineBreakStrategyIOS="hangul-word"
+          style={[styles.label, { color: colors.ink }]}
+        >
+          두 끼 분량
+        </Text>
         <Switch
           accessibilityLabel="두 끼 분량"
           value={value}

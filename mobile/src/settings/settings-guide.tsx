@@ -21,7 +21,12 @@ export function SettingsGuide() {
         textStyle="footnote"
         color={colors.inkMuted}
       />
-      <Text style={[styles.text, { color: colors.inkMuted }]}>{GUIDE}</Text>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.text, { color: colors.inkMuted }]}
+      >
+        {GUIDE}
+      </Text>
     </View>
   );
 }

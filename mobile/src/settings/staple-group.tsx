@@ -128,7 +128,12 @@ export function StapleGroup({ view }: StapleGroupProps) {
             item.removable ? undefined : `${item.name}, 해제 불가`
           }
         >
-          <Text style={[styles.name, { color: colors.ink }]}>{item.name}</Text>
+          <Text
+            lineBreakStrategyIOS="hangul-word"
+            style={[styles.name, { color: colors.ink }]}
+          >
+            {item.name}
+          </Text>
           {item.removable ? (
             <TextButton
               label={busy === item.id ? "해제 중…" : "해제"}
@@ -150,7 +155,10 @@ export function StapleGroup({ view }: StapleGroupProps) {
                 size={size.iconSmall}
                 color={colors.inkMuted}
               />
-              <Text style={[styles.lockedText, { color: colors.inkMuted }]}>
+              <Text
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.lockedText, { color: colors.inkMuted }]}
+              >
                 해제 불가
               </Text>
             </View>

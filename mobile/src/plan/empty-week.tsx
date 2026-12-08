@@ -34,12 +34,16 @@ export function EmptyWeek({
   return (
     <View style={styles.container} testID="empty-week">
       <Text
+        lineBreakStrategyIOS="hangul-word"
         accessibilityRole="header"
         style={[styles.title, { color: colors.ink }]}
       >
         {past ? "이 주에는 식단이 없습니다" : "이 주는 아직 식단이 없습니다"}
       </Text>
-      <Text style={[styles.body, { color: colors.inkMuted }]}>
+      <Text
+        lineBreakStrategyIOS="hangul-word"
+        style={[styles.body, { color: colors.inkMuted }]}
+      >
         {past
           ? "지난 주는 보기 전용이라 새로 짤 수 없습니다."
           : "새로 짜기를 누르면 일주일 식단이 만들어집니다."}
