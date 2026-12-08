@@ -279,6 +279,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "id",
       "user_id",
       "kind",
+      "client",
       "token_hash",
       "created_at",
       "expires_at",

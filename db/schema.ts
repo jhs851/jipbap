@@ -44,6 +44,7 @@ import {
 } from "../domain/conversation.ts";
 import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
+import { EXTENSION_CLIENTS } from "../domain/extension-client.ts";
 import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
@@ -1006,10 +1007,13 @@ export const personalDataErasures = pgTable(
 export const EXTENSION_TOKEN_KINDS = ["pairing", "token"] as const;
 
 /**
- * 쿠팡 PC 확장의 연결 코드와 토큰 (v3 B3-18, docs/v3-auth-design.md 1.6). 원문은 저장하지 않고 SHA-256(hex)만 둔다.
- * - pairing: 앱(자동 담기가 켜진 승인된 사용자)이 받은 8자리 코드. 10분 뒤 끝나고, 토큰으로 바꾸면 줄을 지운다(한 번만).
+ * 쿠팡 확장의 연결 코드와 토큰 (v3 B3-18, docs/v3-auth-design.md 1.6). 원문은 저장하지 않고 SHA-256(hex)만 둔다.
+ * - pairing: 앱(승인된 사용자)이 받은 8자리 코드. 10분 뒤 끝나고, 토큰으로 바꾸면 줄을 지운다(한 번만).
  * - token: 확장이 `Authorization: Bearer`로 싣는 무작위 32바이트. 쓸 때마다 끝나는 시각을 지금 + 90일로 민다(90일 미사용이면 끝).
- * 계정 삭제는 외래 키(cascade)로, 임시 비밀번호 발급·확장 로그아웃은 줄을 지워 끝낸다.
+ * - client (묶음 라 B3-49, docs/api-v3.md 10.2): 어느 확장 것인가. pc = PC Chrome 확장(연결 코드를 사용자가 넣음, 자동 담기가 켜진 사람만),
+ *   safari = 아이폰 Safari 확장(앱이 로그인 세션으로 받음, 승인된 누구나). 코드 줄의 client가 토큰 줄로 이어진다.
+ *   default가 없다(0042가 기존 줄을 pc로 채운 뒤 지움): 코드가 늘 정해 넣는다.
+ * 계정 삭제는 외래 키(cascade)로, 임시 비밀번호 발급·확장 로그아웃은 줄을 지워 끝낸다. 자동 담기를 끄면 pc 줄만 지운다(data/admin.ts).
  */
 export const extensionTokens = pgTable(
   "extension_tokens",
@@ -1019,6 +1023,7 @@ export const extensionTokens = pgTable(
       .notNull()
       .references(() => authUsers.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: EXTENSION_TOKEN_KINDS }).notNull(),
+    client: text("client", { enum: EXTENSION_CLIENTS }).notNull(),
     tokenHash: text("token_hash").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -1031,6 +1036,10 @@ export const extensionTokens = pgTable(
     check(
       "extension_tokens_kind_check",
       isOneOf(table.kind, EXTENSION_TOKEN_KINDS),
+    ),
+    check(
+      "extension_tokens_client_check",
+      isOneOf(table.client, EXTENSION_CLIENTS),
     ),
   ],
 ).enableRLS();

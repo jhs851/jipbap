@@ -51,7 +51,7 @@
 | `not_admin` | 403 | 관리자 주소를 심바가 아닌 계정이 부름 | (앱은 이 주소를 심바에게만 보임) |
 | `ai_disabled` | 403 | AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 | AI 꺼짐 안내 |
 | `ai_consent_required` | 403 | AI가 켜졌지만 지금 문구 버전의 첫 사용 동의가 없음 | 동의 화면 |
-| `auto_cart_disabled` | 403 | 자동 담기용 확장 요청인데 그 사용자의 자동 담기가 꺼짐 | 확장이 "모두 담기"를 숨김 |
+| `auto_cart_disabled` | 403 | 자동 담기가 꺼진 사람의 PC 확장 연결 코드 요청(`client` 없음·`"pc"`). Safari 코드는 꺼져도 받는다(B3-49). B3-50의 위험 안내 동의 주소도 이 코드다(10.3) | 앱: PC 확장 연결을 막는 안내. 확장: 꺼진 모양(목록·상품 저장·상품 열기만) |
 | `reauthentication_required` | 403 | 계정 삭제인데 본인 확인이 없음(비밀번호 계정은 비밀번호, 소셜 계정은 10분 안 다시 로그인). 라이브러리 주소라 본문은 `{ code: "REAUTHENTICATION_REQUIRED" }` | 비밀번호 입력 또는 다시 로그인 |
 | `no_password_login` | 400 | Apple·Google로만 가입한 계정에 임시 비밀번호를 만들려 함 | (단추를 숨김) |
 | `pairing_code_invalid` | 400 | 확장 연결 코드가 없음·만료(10분)·이미 씀 | "앱에서 새 코드를 받으세요" |
@@ -90,11 +90,11 @@
 | `POST /api/admin/applicants/{userId}/approve` | 관리자 | `{}` → `{ ok: true }`. 기본 레시피 19·재료 23·설정 복사(코드의 기본값. 싫어하는 재료 문장은 빈 칸, 다른 계정의 줄은 읽지 않음)와 상태 변경(승인됨·AI 꺼짐·자동 담기 꺼짐)이 한 트랜잭션(사용자 줄 `for update`). 이미 승인됐으면 아무것도 안 하고 `{ ok: true }`. 없는 id·신청서 전은 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/applicants/{userId}/reject` | 관리자 | `{}` → `{ ok: true }`. 신청자(대기)만. 계정과 신청 정보를 바로 지움(같은 수단으로 재신청 가능). 승인된 사람·신청서 전·없는 id는 `not_found`. 계정 삭제와 같은 함수라 소셜 토큰 취소·지운 번호 기록을 한다 (B3-15) |
 | `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, isSelf, aiThisMonth: { calls, approxUsd } }] }`. `isSelf`는 부른 관리자 자신의 줄만 true (fe 요청) 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
-| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. `autoCartEnabled: false`면 그 사람의 확장 연결 코드·토큰도 지운다(B3-18, 결정 ④). 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
+| `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. `autoCartEnabled: false`면 그 사람의 **PC** 확장 연결 코드·토큰을 지운다(B3-18, 결정 ④). Safari 줄은 남는다(B3-49 3번, 10.2). 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션·확장 토큰이 모두 끝나고 `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |
-| `POST /api/extension/pairing-code` | 승인됨 + `autoCartEnabled` (묶음 라 전까지 심바만, 265행 ④) | `{}` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 새로 받으면 앞 코드는 끝남). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. 타입 `PairingCodeResponse` (B3-18, 구현됨) |
-| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·자동 담기 꺼짐), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, 구현됨) |
-| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
+| `POST /api/extension/pairing-code` | 승인됨. `pc`는 + `autoCartEnabled`(281행) | `{ client?: "pc" \| "safari" }` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 같은 `client`의 앞 코드는 끝남). `client`가 없으면 `pc`(옛 앱 `{}`), 그 밖의 값은 400 `invalid_input`. `pc`인데 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. `safari`는 앱이 받아 곧바로 토큰으로 바꾼다(10.2). 타입 `PairingCodeResponse` (B3-18, B3-49 구현됨) |
+| `POST /api/extension/token` | 없음 (코드가 증명) | `{ code, client?: "pc" \| "safari" }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). `client`가 없으면 `pc`(옛 PC 확장), 그 밖의 값은 400 `invalid_input`. 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·`pc`인데 자동 담기 꺼짐·코드의 `client`와 다름), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, B3-49 구현됨) |
+| `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃, 그 토큰 한 줄). Safari 토큰은 **앱 로그아웃 때 앱이** 자기가 둔 토큰으로 부른다(10.2). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
 
 - 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
 - 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
@@ -1034,25 +1034,28 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 10. 묶음 라: 서버 설계 (B3-48, be, 2026-12-09)
 
-- 상태: **설계. 리더십 검토 전.** 10.2의 토큰 방식은 심바 컨펌이 필요해(10.9 질문 1) **컨펌 전에는 B3-49 이후를 구현하지 않는다.** 이 장은 컨펌을 받으면 그 안만 남기고 고친다(원래 절을 고친다).
-- 근거: `docs/tickets-v3.md` "묶음 라"(공통 사실 1~10, 공통 용어, 팀 기본값 1~10, B3-48~50), `docs/decisions.md` 369~377행, `docs/v3-plan.md` 7.7·8장 "묶음 라" ⑳㉑㉒, 옛 결정 281행(PC 확장 연결 조건), 이 문서 3.2(확장 주소)·8.2(동의 문구 버전).
+- 상태: **리더십 검토 끝. B3-49 Safari 부분 구현됨 (2026-12-09, be).** 380행 Q1 A로 Safari 확장은 앱 로그인을 넘겨받고(연결 코드 없음, 앱 로그아웃 때 끊김), 381행(Q-V3-40 A)으로 B3-49의 Safari 부분(1번, 3번 Safari 부분, 4·5·6번)을 토큰 방식 결정 전에 만들었다. **PC 부분은 보류(379행)**: 끌 때 PC 토큰을 끝낼지(10.2 (가)/(나), 10.9 질문 1)와 PC 연결 범위(10.9 질문 2)는 PC deprecate와 함께 정하고, 그때까지 PC 코드는 지금 동작(끄면 PC 토큰을 지움) 그대로다. 정해지면 이 장의 원래 절을 고친다.
+- 근거: `docs/tickets-v3.md` "묶음 라"(공통 사실 1~10, 공통 용어, 팀 기본값 1~10, B3-48~50), `docs/decisions.md` 369~381행, `docs/v3-plan.md` 7.7·8장 "묶음 라" ⑳㉑㉒, 옛 결정 281행(PC 확장 연결 조건), `docs/stack-v2.md` E.14.2(Safari 로그인 넘겨받기, fe), 이 문서 3.2(확장 주소)·8.2(동의 문구 버전).
 - 지금 코드(2026-12-09 be가 읽음): 확장 토큰은 `extension_tokens` 표(`db/schema.ts`), 만들기·바꾸기·찾기는 `data/extension-tokens.ts`, 입구 검사는 `data/access.ts` `resolveExtensionAccess`, 자동 담기를 끌 때 그 사람의 토큰을 모두 지우는 곳은 `data/admin.ts`(`autoCartEnabled: false` 분기). 한 사람이 토큰을 여러 개 가질 수 있다(`exchangePairingCode`는 옛 토큰을 지우지 않는다). 그래서 **PC와 Safari가 동시에 연결되는 것은 지금 구조로도 된다.** 없는 것은 "이 토큰이 어느 확장 것인가"라는 칸뿐이다.
 - 프론트엔드 개발자를 위한 풀이: "토큰"은 확장이 서버에 "나는 이 사람이다"를 증명하는 긴 무작위 글자다(서버는 원문 대신 해시만 둔다). "연결 코드"는 앱이 잠깐 보여 주는 8자리 숫자로, 확장이 이것을 서버에 내면 토큰을 받는다. "마이그레이션"은 DB 표 모양을 바꾸는 SQL 파일이다.
 
 ### 10.1 바뀌는 것 한눈에
 
-| 무엇 | 지금 | 묶음 라 (10.2 (가) 기준) |
+| 무엇 | 묶음 라 전 | 묶음 라 (B3-49 Safari 부분 구현됨, PC 부분은 379행 보류) |
 |---|---|---|
-| 토큰 종류 | 하나 (PC) | **PC·Safari 두 종류.** 토큰 줄에 `client` 칸(`pc`·`safari`) |
-| 연결 조건 | 승인됨 + 자동 담기 켜짐 | PC: 그대로(281행). **Safari: 승인된 누구나** |
-| 자동 담기를 끄면 | 그 사람의 토큰·코드 모두 지움 | **PC 것만 지움. Safari는 남음** |
+| 토큰 종류 | 하나 (PC) | **PC·Safari 두 종류.** 토큰 줄에 `client` 칸(`pc`·`safari`, 마이그레이션 0042) |
+| 연결 조건 | 승인됨 + 자동 담기 켜짐 | PC: 그대로(281행), 사용자가 연결 코드를 넣음. **Safari: 승인된 누구나, 앱 로그인으로**(앱이 세션으로 Safari 토큰을 받음, 사용자는 코드를 넣지 않음, 380행 Q1 A) |
+| 자동 담기를 끄면 | 그 사람의 토큰·코드 모두 지움 | **PC 것만 지움(지금 동작, 379행 보류). Safari는 남음** |
+| 앱 로그아웃 | 확장 토큰은 그대로 | **Safari: 앱이 그 아이폰의 Safari 토큰을 끝냄**(380행). 다른 아이폰의 Safari 토큰·PC 토큰은 그대로 |
 | 장보기 응답 (확장 토큰으로 부름) | 늘 `fillQuantity` | Safari: 자동 담기 켜짐 + 위험 안내 동의가 있을 때만 `fillQuantity`, 그 밖에는 `null`. 응답에 `autoCart` 상태 칸을 더함 |
-| 쿠팡 위험 안내 동의 | 없음 | `consent_records`에 `kind = 'auto_cart'` 줄. 새 주소 `POST /api/extension/auto-cart-consent` |
+| 쿠팡 위험 안내 동의 | 없음 | `consent_records`에 `kind = 'auto_cart'` 줄. 새 주소 `POST /api/extension/auto-cart-consent` (B3-50, 아직 없음) |
 | 앱(세션 쿠키)의 장보기 | `fillQuantity` 있음 ("n개 담으면 됩니다") | **그대로.** 앱 장보기는 바뀌지 않는다(공통 사실 2) |
 
 ### 10.2 확장 토큰: PC와 Safari를 어떻게 다루나 (B3-48 1·2번, 심바 질문 "공유할 수 없나, 한 곳만 남겨야 하나")
 
 먼저 사실: **연결을 한 곳만 남길 필요는 없다.** 지금도 한 사람이 토큰을 여러 개 가질 수 있어 PC와 아이폰이 함께 연결된다. 아래 세 안은 모두 둘 다 연결된 상태를 허용하고, "자동 담기를 끌 때 무엇이 끊기나"와 "토큰을 기기마다 따로 두나"가 다르다.
+
+**정해진 것과 남은 것 (380·381행)**: Safari 쪽은 세 안 모두 같다(끄면 Safari 토큰은 남고 꺼진 모양). 380행 Q1 A의 흐름(앱이 아이폰마다 Safari 토큰을 따로 받아 둠)은 기기별 토큰인 (가)·(나)에서만 된다. 그래서 `client` 칸, Safari 연결, 끌 때 Safari를 남기기는 B3-49에서 만들었고, (가)와 (나)가 갈리는 **끌 때 PC 토큰**만 보류다(379행). 지금 코드는 (가)와 같은 동작(끄면 PC 토큰을 지움)인데, 이것은 묶음 라 전 동작을 그대로 둔 것이지 (가)로 정한 것이 아니다.
 
 | | (가) 기기별 토큰 + 끄면 PC 토큰만 지움 **(be 추천)** | (나) 기기별 토큰 + 끄면 아무 토큰도 지우지 않음, 서버가 요청마다 권한을 보고 자동 담기 값만 뺌 | (다) 사용자당 토큰 하나를 PC·Safari가 공유 |
 |---|---|---|---|
@@ -1068,29 +1071,50 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - (나)를 고르면 좋은 점: 규칙이 "토큰은 연결, 권한은 요청마다"로 하나가 되고 다시 켤 때 다시 연결이 없다. 대신 PC 확장 꺼짐 화면 일이 생긴다. 심바가 "PC도 끊기지 않았으면" 하면 (나).
 - (다)는 추천하지 않는다(리더십 의견과 같음): 기기 구분이 없으면 동의를 Safari에만 묻는 규칙과 기기 하나만 끊기가 불가능하고, 같은 토큰을 두 기기에 주려면 원문을 저장해야 한다.
 
-#### (가)의 세부
+#### 세부 (Safari 부분은 B3-49에서 구현됨. PC 부분은 묶음 라 전 동작 그대로, 379행 보류)
 
 - **표**: `extension_tokens`에 칸 `client text not null`, 값 `pc`·`safari`, 검사 `extension_tokens_client_check`. 연결 코드 줄(`kind = 'pairing'`)과 토큰 줄(`kind = 'token'`) 둘 다 이 칸을 가진다. 값 목록은 `domain/`에 `EXTENSION_CLIENTS = ["pc", "safari"]`(확장 둘과 앱이 같이 쓴다).
 - **마이그레이션 0042** (번호는 만들 때 main의 최신을 다시 본다, TEAM.md): 칸을 `default 'pc'`로 더해 기존 줄(모두 PC 확장 것)을 채운 뒤 **같은 파일에서 default를 지운다**(코드가 늘 `client`를 정해 넣게. 잊으면 DB가 거절). `drizzle-kit generate`는 별도 worktree에서 돌리고, default 두 줄은 손으로 고친다. 기존 줄을 지우지 않으므로 지금 연결된 PC 확장은 그대로 이어진다.
-- **연결 코드 받기** `POST /api/extension/pairing-code` (세션, 승인됨): 본문에 `client?: "pc" | "safari"`를 더한다. **없으면 `pc`**(옛 앱 빌드 7은 `{}`를 보낸다 → 지금과 같음). `pc`는 지금처럼 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. `safari`는 승인됐으면 된다. 그 밖의 값은 400 `invalid_input`. "새로 받으면 앞 코드는 끝남"은 **같은 `client`의 코드만** 끝낸다(PC 코드를 보는 중에 Safari 코드를 받아도 PC 코드가 살아 있게).
+- **Safari 연결 흐름 (380행 Q1 A, `docs/stack-v2.md` E.14.2와 같음. 새 주소 없음)**: 승인된 사람이 앱에 로그인돼 있으면 **앱이** 아래 두 주소를 이어 불러 Safari 토큰을 받고, 앱 그룹 공유 키체인에 둔다. Safari 확장은 그 값을 네이티브 다리로 꺼내 `Authorization: Bearer`로 싣는다. 사용자는 코드를 보지도 넣지도 않는다.
+  1. `POST /api/extension/pairing-code` `{ client: "safari" }` (앱 세션) → `{ code }`
+  2. `POST /api/extension/token` `{ code, client: "safari" }` → `{ token, expiresAt }`
+  - 2번은 IP 요청 한도(10분에 10번, B3-16)를 PC 확장과 함께 센다. 앱은 실패를 바로 되풀이하지 말고 429면 `Retry-After`를 지킨다(fe 몫).
+  - 승인 전(신청자·신청서 전)의 세션은 1번에서 403(`pending_approval`·`application_incomplete`)이고 줄이 생기지 않는다.
+- **연결 코드 받기** `POST /api/extension/pairing-code` (세션, 승인됨): 본문에 `client?: "pc" | "safari"`. **없으면 `pc`**(옛 앱 빌드 7은 `{}`를 보낸다 → 지금과 같음). `pc`는 지금처럼 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. `safari`는 승인됐으면 된다. 그 밖의 값은 400 `invalid_input`. "새로 받으면 앞 코드는 끝남"은 **같은 `client`의 코드만** 끝낸다(PC 코드를 보는 중에 앱이 Safari 코드를 받아도 PC 코드가 살아 있게).
 - **토큰 받기** `POST /api/extension/token` (세션 없음): 본문에 `client?: "pc" | "safari"`를 더한다. **없으면 `pc`**(옛 PC 확장). 코드의 `client`와 확장이 보낸 `client`가 다르면 400 `pairing_code_invalid`(앱에서 "PC 연결" 코드를 받아 Safari에 넣은 경우. 이렇게 막지 않으면 Safari 안에 PC 토큰이 생겨 동의 없이 자동 담기 값을 받는다). 받는 순간 다시 본다: `pc`는 승인됨 + 자동 담기 켜짐, `safari`는 승인됨. 아니면 `pairing_code_invalid`(지금과 같이 이유를 말하지 않음). 만든 토큰 줄의 `client`는 코드의 것.
-- **자동 담기 끄기** `PUT /api/admin/users/{userId}/features` `{ autoCartEnabled: false }`: 한 트랜잭션에서 그 사람의 `client = 'pc'` 줄(코드·토큰)만 지운다. Safari 줄은 남는다. 켜기는 아무것도 지우지 않는다.
-- **모두 끝나는 때**(둘 다, B3-18 5번 그대로): 확장 로그아웃(그 토큰 한 줄), 임시 비밀번호 발급·계정 삭제(그 사람의 모든 줄 — `data/admin.ts`는 `userId`로 지우고 계정 삭제는 cascade), 90일 미사용. 앱 로그아웃으로는 끝나지 않는다(10.9 질문 3).
+- **자동 담기 끄기** `PUT /api/admin/users/{userId}/features` `{ autoCartEnabled: false }`: 한 트랜잭션에서 그 사람의 `client = 'pc'` 줄(코드·토큰)만 지운다. Safari 줄은 남는다. 켜기는 아무것도 지우지 않는다. PC 줄을 지우는 것은 묶음 라 전 동작 그대로다 — (나)로 정해지면 이 한 줄을 뺀다(379행).
+- **끝나는 때**:
+  - **앱 로그아웃 (Safari만, 380행 Q1 A)**: 앱이 로그아웃 전에 자기가 둔 Safari 토큰으로 `DELETE /api/extension/token`을 부르고 키체인 항목을 지운다(E.14.2, fe 몫 `clear-local-account-data.ts`). 서버는 **그 토큰 한 줄만** 지운다 — 같은 사람의 다른 아이폰 Safari 토큰·PC 토큰은 그대로다(B3-49 5번, 세션의 "그 기기만"과 같은 원칙). 서버가 앱 세션 끝남을 보고 Safari 토큰을 따로 지우지는 않는다: 어느 아이폰의 토큰인지 서버는 모른다. 그 순간 네트워크가 없어 `DELETE`가 실패해도 키체인 항목은 지워져 확장이 쓸 값이 없고, 서버 줄은 90일 미사용으로 끝난다.
+  - **확장 로그아웃** `DELETE /api/extension/token`: 그 토큰 한 줄(PC·Safari 같음).
+  - **임시 비밀번호 발급·계정 삭제**: 그 사람의 PC·Safari 모든 줄(B3-18 5번 그대로 — `data/admin.ts`는 `userId`로 지우고 계정 삭제는 cascade). Safari 확장은 다음 요청이 401 → "앱을 열어 주세요". 앱이 다시 로그인하면 새 Safari 토큰을 받는다(E.14.2).
+  - **90일 미사용**: 둘 다.
 - **Safari 확장이 꺼짐을 알게 되는 때** (B3-48 2번): **장보기를 읽을 때마다**. 서버는 요청마다 사용자 표의 `auto_cart_enabled`와 동의를 읽어 그 응답을 만든다(캐시 없음). 확장이 목록을 다시 읽는 때(목록 열기, 다시 불러오기, "모두 담기"를 누르기 직전)는 fe가 정한다. be 제안: **"모두 담기" 확인 상자를 열기 직전에 한 번 다시 읽는다** — 꺼진 뒤 오래된 목록으로 담기를 시작하지 않게.
 
 ### 10.3 꺼진 사람·동의 없는 사람에게 주지 않는 값과 응답 모양 (B3-48 3번)
 
-**확장 토큰으로 부른 장보기** `GET /api/weeks/{weekStart}/shopping-list`에 칸 하나를 더한다. 세션 쿠키(앱)로 부르면 이 칸이 없고 응답은 지금과 똑같다.
+**확장 토큰으로 부른 장보기** `GET /api/weeks/{weekStart}/shopping-list`에 칸 하나를 더한다. 세션 쿠키(앱)로 부르면 이 칸이 없고 응답은 지금과 똑같다. (B3-49 구현됨)
 
 ```ts
-// domain/api-responses.ts (B3-49에서 더함, 바꾼 뒤 mobile tsc)
+// domain/auto-cart-consent.ts (domain/api-responses.ts가 import type, mobile tsc 통과)
 export type ExtensionAutoCartView = {
-  /** on: 자동 담기 값이 응답에 있음. off: 권한 꺼짐. consent_required: 켜졌지만 지금 문구의 위험 안내 동의가 없음 */
+  /** on: 자동 담기 값이 응답에 있음. off: 권한 꺼짐. consent_required: 켜졌지만 지금 문구의 위험 안내 동의가 없음 (Safari만) */
   state: "on" | "off" | "consent_required";
   /** 확장이 보여 줄 위험 안내 문구 버전. 문구가 아직 없으면(10.4 1단계 전) null. PC 토큰은 늘 null */
   consentVersion: string | null;
 };
+// domain/api-responses.ts
 export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: ExtensionAutoCartView };
+```
+
+- 코드: 입구 `data/access.ts` `resolveExtensionAccess`가 부른 쪽(`caller`: `"app"`·`"pc"`·`"safari"`)을 돌려주고 `runExtensionApi`가 `work(userId, caller)`로 넘긴다. 장보기 주소가 `caller !== "app"`이면 `data/auto-cart.ts` `readExtensionAutoCart`(요청마다 `user.auto_cart_enabled`를 읽음, 캐시 없음)로 상태를 구하고, 순수 함수 `autoCartViewOf`·`withAutoCartValues`(`domain/auto-cart-consent.ts`)로 응답을 만든다.
+- 예 (Safari 토큰, 자동 담기 켜짐, 동의 없음 — B3-50 전에는 켜진 사람도 늘 이 모양):
+
+```json
+{ "ok": true,
+  "view": { "weekStart": "2026-12-07", "list": { "categories": [ { "category": "protein", "items": [
+    { "ingredientId": 12, "name": "소고기 등심", "kind": "quantity", "unit": "g", "neededAmount": 1200,
+      "coupangProduct": { "url": "https://www.coupang.com/vp/products/1?itemId=2", "unitAmount": 200, "fillQuantity": null }, "…": "…" } ] } ] }, "…": "…" },
+  "autoCart": { "state": "consent_required", "consentVersion": null } }
 ```
 
 | 부른 쪽 | 자동 담기 | 동의 | `autoCart` | 품목의 `coupangProduct.fillQuantity` |
@@ -1112,7 +1136,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 | 장보기 (Safari 토큰) | 거절하지 않고 값만 뺌 + `state: "off"` | 거절하지 않고 값만 뺌 + `state: "consent_required"` |
 
 - **새 거절 코드 `auto_cart_consent_required`는 만들지 않는다.** 동의 없음은 장보기 응답의 `state`로 알리고, 동의 없이는 거절할 자동 담기 전용 주소가 없기 때문이다. F3-35 4번이 (나)(서버가 크기를 고름)로 정해져 자동 담기 전용 주소가 생기면 그때 403 `auto_cart_consent_required`를 더한다(10.8).
-- `auto_cart_disabled`의 "앱이 할 일" 칸(2장 표)은 "확장이 꺼진 모양을 보인다"로 고친다(B3-49).
+- `auto_cart_disabled`의 2장 표 줄은 B3-49에서 고쳤다(PC 코드 요청에만, 확장은 꺼진 모양).
 
 ### 10.4 쿠팡 위험 안내 동의 기록 (B3-48 4번)
 
@@ -1120,7 +1144,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 - **유효한 동의**: 거두지 않았고 버전이 받는 목록(`AUTO_CART_CONSENT_VERSIONS`) 안. 자동 담기를 끄고 다시 켜도 줄은 그대로라 다시 묻지 않는다(팀 기본값 6, B3-50 4번).
 - **주소** `POST /api/extension/auto-cart-consent` `{ version }` → `{ ok: true }`. 확장 토큰(`Authorization: Bearer`)으로 부른다(세션 쿠키도 받는 `runExtensionApi` 입구 — 앱에서 부를 일은 없지만 막을 까닭도 없다). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`, 받는 목록 밖의 버전이면 400 `invalid_input`, 같은 버전의 유효한 줄이 있으면 줄을 더하지 않고 `{ ok: true }`. 동의는 서버에 남아 다른 아이폰에서도 다시 묻지 않는다(F3-41 2번).
 - **거두기 주소는 만들지 않는다.** 티켓·팀 기본값에 거두기가 없고, 이 동의는 개인정보 처리 동의가 아니라 "위험을 알았다"는 확인이다. 쓰고 싶지 않으면 "모두 담기"를 누르지 않으면 된다. 필요해지면 AI 동의의 `DELETE`와 같은 모양으로 더한다.
-- **문구 버전 값**: `domain/auto-cart-consent.ts`에 `AUTO_CART_CONSENT_VERSIONS`(받는 목록)·`AUTO_CART_CONSENT_VERSION`(응답의 `consentVersion`). 날짜 글자(`YYYY-MM-DD`), D3-24 2번 문구가 정해진 날. **처음에는 받는 목록이 비어 있고 지금 버전은 `null`이다** → 켜진 사람도 `consent_required` + `consentVersion: null`이고 동의 주소는 `invalid_input`이라, 운영에서 Safari 자동 담기가 켜지지 않는다. 첫 버전은 **PO3-04(처리방침)와 같은 push**에 넣는다(공통 사실 8 — 8.2의 B3-47과 같은 장치). E2E 서버의 시험 버전은 8.2 `"e2e-test"`와 같은 막음으로 둔다(B3-50).
+- **문구 버전 값**: `domain/auto-cart-consent.ts`에 `AUTO_CART_CONSENT_VERSIONS`(받는 목록)·`AUTO_CART_CONSENT_VERSION`(응답의 `consentVersion`). B3-49가 빈 목록·`null`로 파일을 만들었고, 동의 읽기(`data/auto-cart.ts`의 `hasCurrentAutoCartConsent`)는 지금 늘 `false`다(표를 읽지 않음 — 목록이 비어 유효한 동의가 있을 수 없다). B3-50이 `consent_records` kind `auto_cart`(마이그레이션)·동의 주소와 함께 표를 읽게 바꾼다. 날짜 글자(`YYYY-MM-DD`), D3-24 2번 문구가 정해진 날. **처음에는 받는 목록이 비어 있고 지금 버전은 `null`이다** → 켜진 사람도 `consent_required` + `consentVersion: null`이고 동의 주소는 `invalid_input`이라, 운영에서 Safari 자동 담기가 켜지지 않는다. 첫 버전은 **PO3-04(처리방침)와 같은 push**에 넣는다(공통 사실 8 — 8.2의 B3-47과 같은 장치). E2E 서버의 시험 버전은 8.2 `"e2e-test"`와 같은 막음으로 둔다(B3-50).
 - **문구 버전을 올리는 순서**: 8.2의 세 단계 그대로다(B3-35 2번과 같은 단계). 문구는 Safari 확장 안(아이폰 앱 묶음)에 있으므로 "앱을 낸다"가 2단계다.
   1. 서버: 새 버전을 받는 목록에 더한다(옛 버전도 받음). `consentVersion`은 아직 옛것.
   2. 앱(Safari 확장): 새 문구와 새 버전을 담아 낸다(TestFlight·App Store). 확장은 **자기가 보여 준 문구의 버전**을 보낸다. 그 뒤 서버 배포로 `consentVersion`을 새것으로.
@@ -1135,7 +1159,8 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 | 누구 | 무엇을 보내나 | 새 서버에서 |
 |---|---|---|
 | 옛 앱 (TestFlight 빌드 7, Safari 확장 없음) | 설정의 확장 연결은 자동 담기가 켜진 사람에게만 보임(F3-10). `POST /api/extension/pairing-code` `{}` | `client` 없음 = `pc` → 지금과 같음. 꺼진 사람은 지금처럼 단추가 없다. 장보기는 쿠키라 `autoCart` 칸이 없고 응답이 똑같다. `/api/me`·관리자 주소는 바뀌지 않는다. 심바가 옛 앱의 승인 화면에서 스위치를 끄면 새 규칙(PC만 끊김)대로 된다 |
-| 옛 PC 확장 | `POST /api/extension/token` `{ code }` | `client` 없음 = `pc` → 지금과 같음. 앱(새 앱)에서 "Safari 연결" 코드를 받아 옛 PC 확장에 넣으면 `pairing_code_invalid`(지금 문구 "앱에서 새 코드를 받으세요") |
+| 옛 PC 확장 | `POST /api/extension/token` `{ code }` | `client` 없음 = `pc` → 지금과 같음. 새 앱은 Safari 코드를 화면에 보이지 않고 로그인 세션으로 곧바로 Safari 토큰으로 바꾼다(10.2 "Safari 연결 흐름"). 그래도 Safari 코드가 옛 PC 확장에 들어가면 `pairing_code_invalid`(지금 문구 "앱에서 새 코드를 받으세요")이고 그 코드는 끝난다 |
+| 새 앱 (Safari 확장 든 빌드) | 로그인돼 있고 승인됨이면 `pairing-code` `{ client: "safari" }` → `token` `{ code, client: "safari" }` | Safari 토큰. 자동 담기 켜짐과 관계없다. 앱 로그아웃 때 그 토큰으로 `DELETE /api/extension/token` |
 | 옛 PC 확장 | 장보기 (PC 토큰) | `autoCart` 칸이 더 오지만 모르는 칸이라 무시한다. `fillQuantity`는 그대로 |
 | 지금 연결된 PC 확장 | — | 마이그레이션이 기존 줄을 `pc`로 채워 연결이 끊기지 않는다 |
 
@@ -1153,6 +1178,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 - 계정 삭제 "표마다 센다": 10.4.
 - 끄기: PC·Safari 둘 다 연결된 사람을 끄면 PC 토큰 요청은 401, Safari 토큰 요청은 200 + `state: "off"` + `fillQuantity` 모두 `null`(B3-49 3번).
 - 코드·확장의 `client` 엇갈림, `client` 없음 = `pc`, 잘못된 `client` 값 400.
+- **B3-49에서 만든 것**: `app/api/extension/extension.b3-49.test.ts`(Safari 연결·엇갈림·코드는 같은 client만 끝남·장보기 `autoCart`와 `fillQuantity`·끄기·앱 로그아웃은 그 토큰만·임시 비밀번호·계정 삭제·두 사용자), `domain/auto-cart-consent.b3-49.test.ts`(10.3 표, `client` 읽기), `db/extension-tokens-client.b3-49.test.ts`(0042가 기존 줄을 `pc`로 채우고 default를 지움), `app/api/session-required.b3-02.test.ts`(Safari 토큰도 확장 주소 밖에서 401), 섞임 검사 `scripts/mixing-e2e/check.ts`(X·Y Safari 토큰: 1-X 연결, 7번 Y 꺼진 채 연결, 9번 자기 목록에서 채울 수량만 null·`autoCart` 각자, 8번 삭제 뒤 401). 동의 주소의 섞임 검사는 B3-50.
 
 ### 10.8 C-22 계산 위치에 대한 서버 쪽 관점 (F3-35 4·5번 참고용, 결정은 F3-35)
 
@@ -1165,9 +1191,9 @@ F3-35가 fe·be 함께 정하고 심바 컨펌을 받는 자리다. 이 절은 *
 
 ### 10.9 리더십·심바 질문 (설계에서 결과를 바꾸는 것만)
 
-1. **토큰 방식 (심바 질문)**: 10.2의 (가)·(나)·(다). be 추천 (가). 컨펌 전 구현하지 않는다.
-2. **PC 확장 연결을 서버가 심바만으로 막을지**: 지금 PC 연결 조건은 "승인됨 + 자동 담기 켜짐"(281행)이고 "PC는 심바만"은 배포(파일을 심바만 가짐)로 지켜진다. 묶음 라에서 다른 사람도 자동 담기가 켜지므로, 그 사람이 PC 확장 파일을 얻으면 위험 안내 동의 없이 PC 자동 담기를 쓸 수 있다(팀 기본값 5는 PC에 동의를 묻지 않음). 선택지: (ㄱ) 그대로 둔다 — 파일 배포가 막음, 티켓 그대로 **(be 추천, 파일을 받을 길이 없고 바꾸면 281행이 바뀜)** (ㄴ) PC 연결을 관리자(`role = admin`)만으로 좁힌다 (ㄷ) 심바가 아닌 사람의 PC 연결에도 동의를 요구한다.
-3. **앱 로그아웃 때 Safari 토큰**: B3-49 5번은 "계정 삭제·로그아웃·비밀번호 재설정 때 Safari 토큰도 끝난다(B3-18 5번과 같음)"인데, B3-18 5번은 "계정 삭제·확장 로그아웃·비밀번호 재설정(심바의 임시 비밀번호 발급)"이고 코드도 그렇다(`data/admin.ts`, `data/extension-tokens.ts` 머리 주석). **앱 로그아웃으로는 지금 PC 토큰도 끝나지 않는다.** be 추천: "로그아웃"을 **확장 로그아웃**으로 읽고 PC와 같게 둔다 — Safari 확장은 앱과 따로 연결하는 것이라 확장에서 로그아웃한다. 앱 로그아웃 때도 Safari 토큰을 끝내려면 Safari 확장이 앱 로그인과 묶이는 새 규칙이 된다. po가 B3-49 5번 문장을 맞추면 되고, 앱 로그아웃 때도 끊기를 원하면 리더십이 묻는다.
+1. **토큰 방식 (심바 질문)**: 10.2의 (가)·(나)·(다). be 추천 (가). **보류(379행)** — PC deprecate와 함께 정한다. Safari 부분은 세 안이 같아 먼저 만들었다(381행). 380행 Q1 A의 흐름은 기기별 토큰인 (가)·(나)에서만 되므로 남은 선택은 "끌 때 PC 토큰을 끝내나"다.
+2. **PC 확장 연결을 서버가 심바만으로 막을지** (**보류, 379행**): 지금 PC 연결 조건은 "승인됨 + 자동 담기 켜짐"(281행)이고 "PC는 심바만"은 배포(파일을 심바만 가짐)로 지켜진다. 묶음 라에서 다른 사람도 자동 담기가 켜지므로, 그 사람이 PC 확장 파일을 얻으면 위험 안내 동의 없이 PC 자동 담기를 쓸 수 있다(팀 기본값 5는 PC에 동의를 묻지 않음). 선택지: (ㄱ) 그대로 둔다 — 파일 배포가 막음, 티켓 그대로 **(be 추천, 파일을 받을 길이 없고 바꾸면 281행이 바뀜)** (ㄴ) PC 연결을 관리자(`role = admin`)만으로 좁힌다 (ㄷ) 심바가 아닌 사람의 PC 연결에도 동의를 요구한다.
+3. **앱 로그아웃 때 Safari 토큰** — **답: 끊는다 (2026-12-09, 380행 Q1 A).** Safari 확장은 앱 로그인을 넘겨받으므로 앱 로그아웃 때 그 아이폰의 Safari 토큰이 끝난다(앱이 자기 토큰으로 `DELETE /api/extension/token`, 10.2 "끝나는 때"). 같은 사람의 다른 아이폰 Safari 토큰·PC 토큰은 그대로이고, PC는 B3-18 5번 그대로 확장 로그아웃 때만 끝난다. B3-18 5번에 없던 "앱 로그아웃 때 끊김"은 Safari 토큰에만 더해진 규칙이다(B3-49 5번). (질문 당시 적은 것: 앱 로그아웃으로는 PC 토큰도 끝나지 않고, be는 "확장 로그아웃"으로 읽자고 추천했다.)
 
 ### 10.10 크기 고르기 함수 (B3-51, be, 2026-12-09)
 

@@ -113,8 +113,20 @@ type ShoppingItem = {
   ingredientId: number;
   name: string;
   haveAtHome: boolean;
-  coupangProduct: { url: string } | null;
+  coupangProduct: { url: string; fillQuantity: number | null } | null;
 };
+
+/** Safari 토큰이 자동 담기를 못 쓸 때 보는 모양: 앱 목록에서 채울 수량만 null (B3-49, api-v3 10.3). */
+function withoutFillQuantity(items: ShoppingItem[]): ShoppingItem[] {
+  return items.map((item) =>
+    item.coupangProduct === null
+      ? item
+      : {
+          ...item,
+          coupangProduct: { ...item.coupangProduct, fillQuantity: null },
+        },
+  );
+}
 type PlanMeal = {
   date: string;
   slot: string;
@@ -1147,6 +1159,25 @@ export async function runMixingChecks(
       xTokenRes.status === 200 && okOf(xTokenRes),
       { xCode, xTokenRes },
     );
+    // Safari 확장 연결 (B3-49): 앱이 세션으로 Safari 코드를 받아 곧바로 토큰으로 바꾼다 (사용자가 코드를 넣지 않음)
+    const xSafariCode = await call(X, "POST", "/api/extension/pairing-code", {
+      client: "safari",
+    });
+    const xSafariRes = await call(
+      null,
+      "POST",
+      "/api/extension/token",
+      { code: (xSafariCode.json as { code: string }).code, client: "safari" },
+      {},
+      null,
+    );
+    const xSafari = `Bearer ${(xSafariRes.json as { token: string }).token}`;
+    check(
+      "1-X",
+      "X Safari 확장 연결 (앱 세션 → safari 코드 → 토큰) ok",
+      xSafariRes.status === 200 && okOf(xSafariRes),
+      { xSafariCode, xSafariRes },
+    );
     const xCoupang = await call(
       null,
       "PUT",
@@ -2115,12 +2146,72 @@ export async function runMixingChecks(
       {},
       (r) => r.status === 403 && reasonOf(r) === "auto_cart_disabled",
     );
+    // Safari는 자동 담기가 꺼진 승인된 사람도 연결된다 (B3-49 1번)
+    await attack(
+      "POST Safari 확장 연결 코드 (자동 담기 꺼짐이어도 받음)",
+      "POST",
+      "/api/extension/pairing-code",
+      { client: "safari" },
+      (r) => r.status === 200 && okOf(r),
+    );
     await attack(
       "DELETE 확장 토큰을 세션으로",
       "DELETE",
       "/api/extension/token",
       undefined,
       (r) => r.status === 401,
+    );
+    // Y의 Safari 코드(위 7번 공격 목록에서 받은 것)를 토큰으로 바꾼다 — Y 자동 담기 꺼짐
+    const ySafariCode = yAttack.find((a) =>
+      a.name.startsWith("POST Safari 확장 연결 코드"),
+    )?.res.json as { code?: string } | undefined;
+    const ySafariRes = await call(
+      null,
+      "POST",
+      "/api/extension/token",
+      { code: ySafariCode?.code, client: "safari" },
+      {},
+      null,
+    );
+    const ySafari = `Bearer ${(ySafariRes.json as { token: string }).token}`;
+    check(
+      "9",
+      "Y Safari 확장 연결 ok (자동 담기 꺼짐이어도)",
+      ySafariRes.status === 200 && okOf(ySafariRes),
+      ySafariRes,
+    );
+    const ySafariX = await call(
+      null,
+      "GET",
+      `/api/weeks/${W_XONLY}/shopping-list`,
+      undefined,
+      { authorization: ySafari },
+    );
+    const ySafariXBody = ySafariX.json as {
+      view: { list: null };
+      autoCart?: { state: string };
+    };
+    check(
+      "9",
+      "Y Safari 토큰으로 X만 확정한 주 장보기 → list null, autoCart는 Y 것(off)",
+      ySafariX.status === 200 &&
+        ySafariXBody.view.list === null &&
+        ySafariXBody.autoCart?.state === "off" &&
+        scan(ySafariX.json, foreignForY, null).length === 0,
+      ySafariX,
+    );
+    const ySafariPut = await call(
+      null,
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
+      { authorization: ySafari },
+    );
+    check(
+      "9",
+      "Y Safari 토큰으로 X 재료 쿠팡 상품 저장 → unknown_ingredient",
+      reasonOf(ySafariPut) === "unknown_ingredient",
+      ySafariPut,
     );
     for (const a of yAttack) {
       const hits = scan(a.res.json, foreignForY, null);
@@ -2839,12 +2930,59 @@ export async function runMixingChecks(
         scan(xExtW, foreignForX, null).length === 0,
       scan(xExtW, foreignForX, null),
     );
+    // Safari 토큰 (B3-49): 자기 목록에서 채울 수량만 빠지고, autoCart는 각자의 상태
+    const autoCartOf = async (auth: string) =>
+      (
+        (
+          await call(null, "GET", `/api/weeks/${W}/shopping-list`, undefined, {
+            authorization: auth,
+          })
+        ).json as { autoCart?: { state: string } }
+      ).autoCart?.state;
+    const ySafariW = (await shoppingItems(Y, W, ySafari)) ?? [];
+    check(
+      "9",
+      "Y Safari 장보기(12-07)는 Y 목록에서 채울 수량만 null이고 X의 것이 없다",
+      JSON.stringify(ySafariW) ===
+        JSON.stringify(withoutFillQuantity(yItemsNow)) &&
+        scan(ySafariW, foreignForY, null).length === 0,
+      scan(ySafariW, foreignForY, null),
+    );
+    const xSafariW = (await shoppingItems(X, W, xSafari)) ?? [];
+    check(
+      "9",
+      "X Safari 장보기(12-07)는 X 목록에서 채울 수량만 null이고 Y의 것이 없다",
+      JSON.stringify(xSafariW) ===
+        JSON.stringify(withoutFillQuantity(xItemsNow)) &&
+        scan(xSafariW, foreignForX, null).length === 0,
+      scan(xSafariW, foreignForX, null),
+    );
+    const states = {
+      xPc: await autoCartOf(xToken),
+      xSafari: await autoCartOf(xSafari),
+      yPc: await autoCartOf(yToken),
+      ySafari: await autoCartOf(ySafari),
+    };
+    check(
+      "9",
+      "autoCart: PC 토큰은 on, Safari 토큰은 동의 없음(consent_required) — X·Y 각자 (Y는 9번에서 켬)",
+      states.xPc === "on" &&
+        states.yPc === "on" &&
+        states.xSafari === "consent_required" &&
+        states.ySafari === "consent_required",
+      states,
+    );
 
-    return { xId, yId, yToken };
+    return { xId, yId, yToken, ySafari };
   }
 
   // ── 8번: Y 계정 삭제 전후 X 줄 수 ──
-  async function deletion(state: { xId: string; yId: string; yToken: string }) {
+  async function deletion(state: {
+    xId: string;
+    yId: string;
+    yToken: string;
+    ySafari: string;
+  }) {
     const xBefore = await countRowsOf(state.xId);
     const del = await call(
       Y,
@@ -2877,6 +3015,19 @@ export async function runMixingChecks(
       { authorization: state.yToken },
     );
     check("8", "삭제 뒤 Y의 확장 토큰은 401", ext.status === 401, ext);
+    const safariExt = await call(
+      null,
+      "GET",
+      `/api/weeks/${W}/shopping-list`,
+      undefined,
+      { authorization: state.ySafari },
+    );
+    check(
+      "8",
+      "삭제 뒤 Y의 Safari 확장 토큰은 401",
+      safariExt.status === 401,
+      safariExt,
+    );
   }
 
   try {

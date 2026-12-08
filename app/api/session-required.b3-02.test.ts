@@ -403,21 +403,25 @@ describe("B3-19 2번: 임시 비밀번호 세션은 내 상태 말고 모든 주
 });
 
 describe("B3-18: 확장 토큰은 확장 주소에서만 받고, 토큰 주소는 세션 없이 연다", () => {
-  it("살아 있는 확장 토큰을 실어도 확장 주소 밖은 모두 401이고 사용자 데이터에 닿지 않는다", async () => {
-    const token = "a".repeat(43);
-    await test.plain.execute(
-      `insert into extension_tokens (user_id, kind, token_hash, expires_at)
-       select id, 'token', encode(sha256('${token}'::bytea), 'hex'), now() + interval '1 day'
-       from "user" where email = 'valid@example.com'`,
-    );
-    for (const [label, method, route] of protectedCases()) {
-      if (EXTENSION_ROUTES.has(route.dir)) continue;
-      test.queries.length = 0;
-      const response = await call(route, method, {
-        authorization: `Bearer ${token}`,
-      });
-      expect(response.status, label).toBe(401);
-      expect(test.queries.flatMap(tablesIn), label).toEqual([]);
+  it("살아 있는 확장 토큰(PC·Safari, B3-49)을 실어도 확장 주소 밖은 모두 401이고 사용자 데이터에 닿지 않는다", async () => {
+    const tokens = { pc: "a".repeat(43), safari: "b".repeat(43) };
+    for (const [client, token] of Object.entries(tokens)) {
+      await test.plain.execute(
+        `insert into extension_tokens (user_id, kind, client, token_hash, expires_at)
+         select id, 'token', '${client}', encode(sha256('${token}'::bytea), 'hex'), now() + interval '1 day'
+         from "user" where email = 'valid@example.com'`,
+      );
+    }
+    for (const token of Object.values(tokens)) {
+      for (const [label, method, route] of protectedCases()) {
+        if (EXTENSION_ROUTES.has(route.dir)) continue;
+        test.queries.length = 0;
+        const response = await call(route, method, {
+          authorization: `Bearer ${token}`,
+        });
+        expect(response.status, label).toBe(401);
+        expect(test.queries.flatMap(tablesIn), label).toEqual([]);
+      }
     }
     for (const dir of EXTENSION_ROUTES) {
       const route = routes.find((candidate) => candidate.dir === dir);

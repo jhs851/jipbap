@@ -15,6 +15,7 @@ import type {
   ApplyAssistantActionsResult,
   CreateAssistantProposalResult,
 } from "./assistant-action.ts";
+import type { ExtensionAutoCartView } from "./auto-cart-consent.ts";
 import type { BodyConsentView } from "./body-consent.ts";
 import type { BodyProfileReadView, WeightRecordView } from "./body-profile.ts";
 import type {
@@ -241,8 +242,12 @@ export type ReleaseMealOutResponse =
  * `GET /api/weeks/{weekStart}/shopping-list`의 성공 본문 (B2-06, 5.1).
  * view는 data/shopping-list.ts의 getShoppingListViewForApp 결과 그대로다 (g 단위 품목의 쿠팡 검색어에 무게가 붙는다, B2-25).
  * 확정된 식단이 없으면 view.list가 null이다.
+ * autoCart (묶음 라 B3-49, api-v3 10.3): 확장 토큰으로 부를 때만 있다. state가 on이 아니면 품목의 coupangProduct.fillQuantity가 모두 null이다.
+ * 앱(세션 쿠키)으로 부르면 없다.
  */
-export type ShoppingListSuccess = ViewSuccess<ShoppingListView>;
+export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & {
+  autoCart?: ExtensionAutoCartView;
+};
 
 export type ShoppingListResponse =
   | ShoppingListSuccess
@@ -653,7 +658,10 @@ export type IssueTemporaryPasswordResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `POST /api/extension/pairing-code` (B3-18): 8자리 연결 코드와 끝나는 시각(ISO 8601, 10분 뒤). */
+/**
+ * `POST /api/extension/pairing-code` (B3-18): 8자리 연결 코드와 끝나는 시각(ISO 8601, 10분 뒤).
+ * 본문 `{ client?: ExtensionClient }` (B3-49, 없으면 "pc"). auto_cart_disabled는 pc일 때만이다. safari는 승인된 누구나 받는다.
+ */
 export type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
 
 export type PairingCodeResponse =
@@ -669,7 +677,10 @@ export type PairingCodeResponse =
   | WriteRequestRejection
   | UnexpectedFailure;
 
-/** `POST /api/extension/token` (B3-18): 확장 토큰과 끝나는 시각(ISO 8601, 90일 뒤. 쓸 때마다 밀린다). */
+/**
+ * `POST /api/extension/token` (B3-18): 확장 토큰과 끝나는 시각(ISO 8601, 90일 뒤. 쓸 때마다 밀린다).
+ * 본문 `{ code, client?: ExtensionClient }` (B3-49, 없으면 "pc"). 코드를 받은 client와 다르면 pairing_code_invalid.
+ */
 export type ExtensionTokenSuccess = {
   ok: true;
   token: string;

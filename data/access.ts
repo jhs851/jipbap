@@ -24,6 +24,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { authUsers } from "../db/schema.ts";
 import type { AccountStatus, UserId } from "../domain/account.ts";
+import type { ExtensionClient } from "../domain/extension-client.ts";
 import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getAuth } from "./auth.ts";
 import { findExtensionTokenOwner } from "./extension-tokens.ts";
@@ -55,6 +56,14 @@ export type AdminAccessResult =
 
 export type ApiAccessResult =
   | { ok: true; userId: UserId }
+  | { ok: false; reason: AccessRejectionReason };
+
+/**
+ * 확장도 쓰는 주소의 입구 결과. caller는 부른 쪽: 앱(세션 쿠키)이면 "app", 확장 토큰이면 그 토큰의 확장(pc·safari).
+ * 장보기는 caller로 자동 담기 값을 뺄지 정한다(묶음 라 B3-49, docs/api-v3.md 10.3).
+ */
+export type ExtensionAccessResult =
+  | { ok: true; userId: UserId; caller: "app" | ExtensionClient }
   | { ok: false; reason: AccessRejectionReason };
 
 export type SessionUserResult =
@@ -111,11 +120,15 @@ export function bearerTokenOf(headers: Headers): string | null {
  */
 export async function resolveExtensionAccess(
   headers: Headers,
-): Promise<ApiAccessResult> {
+): Promise<ExtensionAccessResult> {
   const token = bearerTokenOf(headers);
-  if (token === null) return resolveApiAccess(headers);
-  const userId = await findExtensionTokenOwner(token);
-  if (userId === null) return { ok: false, reason: "unauthenticated" };
+  if (token === null) {
+    const access = await resolveApiAccess(headers);
+    return access.ok ? { ...access, caller: "app" } : access;
+  }
+  const owner = await findExtensionTokenOwner(token);
+  if (owner === null) return { ok: false, reason: "unauthenticated" };
+  const { userId, client } = owner;
   const [user] = await getDb()
     .select({
       status: authUsers.status,
@@ -133,7 +146,7 @@ export async function resolveExtensionAccess(
   if (user.status === "pending") {
     return { ok: false, reason: "pending_approval" };
   }
-  return { ok: true, userId };
+  return { ok: true, userId, caller: client };
 }
 
 /** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사(비밀번호 바꾸기 포함) 뒤에 역할을 본다 (설계 1.7의 5번). */

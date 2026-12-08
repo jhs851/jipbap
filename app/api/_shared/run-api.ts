@@ -23,6 +23,7 @@ import {
   type SessionUser,
 } from "../../../data/access.ts";
 import type { UserId } from "../../../domain/account.ts";
+import type { ExtensionClient } from "../../../domain/extension-client.ts";
 import { rejectAtApiLayer, unexpectedFailure } from "./api-json.ts";
 
 /** 로그에 남길 X-Jipbap-Client 값의 최대 길이. 밖에서 온 값이라 잘라서 남긴다. */
@@ -50,16 +51,17 @@ export function runApi(
 
 /**
  * 쿠팡 확장도 쓰는 앱용 API (장보기 목록, 재료별 쿠팡 상품, B3-18). 세션 쿠키 또는 확장 토큰(`Authorization: Bearer`)을 받는다.
+ * work는 부른 쪽(caller: 앱이면 "app", 확장 토큰이면 "pc"·"safari", B3-49)도 받는다.
  * 그 밖의 주소는 runApi(세션 쿠키만)다.
  */
 export function runExtensionApi(
   request: Request,
-  work: (userId: UserId) => Promise<Response>,
+  work: (userId: UserId, caller: "app" | ExtensionClient) => Promise<Response>,
 ): Promise<Response> {
   return runPublicApi(request, async () => {
     const result = await resolveExtensionAccess(request.headers);
     if (!result.ok) return rejectAtApiLayer(result.reason);
-    return work(result.userId);
+    return work(result.userId, result.caller);
   });
 }
 

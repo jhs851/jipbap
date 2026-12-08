@@ -11,11 +11,15 @@
  * - 오늘은 getTodayForApi로 구해 넘긴다 (과거 주 여부, 7.2).
  *
  * 쿠팡 확장도 부른다: 세션 쿠키 대신 확장 토큰(`Authorization: Bearer`)도 받는다 (v3 B3-18, runExtensionApi).
+ * 확장 토큰으로 부르면 `autoCart`(자동 담기 상태)가 붙고, 그 상태가 on이 아니면 품목의 채울 수량(fillQuantity)을 모두 null로 준다
+ * (묶음 라 B3-49, docs/api-v3.md 10.3). 앱(세션 쿠키)으로 부르면 `autoCart`가 없고 응답은 그대로다.
  */
 
+import { readExtensionAutoCart } from "../../../../../data/auto-cart.ts";
 import { getShoppingListViewForApp } from "../../../../../data/shopping-list.ts";
 import { getTodayForApi } from "../../../../../data/today.ts";
 import type { ShoppingListSuccess } from "../../../../../domain/api-responses.ts";
+import { withAutoCartValues } from "../../../../../domain/auto-cart-consent.ts";
 import { isWeekStart } from "../../../../../domain/date.ts";
 import { apiJson, rejectAtApiLayer } from "../../../_shared/api-json.ts";
 import { runExtensionApi } from "../../../_shared/run-api.ts";
@@ -24,14 +28,23 @@ export function GET(
   request: Request,
   ctx: RouteContext<"/api/weeks/[weekStart]/shopping-list">,
 ): Promise<Response> {
-  return runExtensionApi(request, async (userId) => {
+  return runExtensionApi(request, async (userId, caller) => {
     const { weekStart } = await ctx.params;
     if (!isWeekStart(weekStart)) return rejectAtApiLayer("invalid_input");
     const today = await getTodayForApi(request);
     const view = await getShoppingListViewForApp(userId, weekStart, undefined, {
       today,
     });
-    const body: ShoppingListSuccess = { ok: true, view };
+    if (caller === "app") {
+      const body: ShoppingListSuccess = { ok: true, view };
+      return apiJson(body);
+    }
+    const autoCart = await readExtensionAutoCart(userId, caller);
+    const body: ShoppingListSuccess = {
+      ok: true,
+      view: withAutoCartValues(view, autoCart),
+      autoCart,
+    };
     return apiJson(body);
   });
 }
