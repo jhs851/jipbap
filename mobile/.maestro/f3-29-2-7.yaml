@@ -51,28 +51,38 @@ name: F3-29 몸 정보 입력과 공식 추천
       file: f3-29-field.yaml,
       env: { ID: "body-weight", VALUE: "75.0", UNIT: "kg" },
     }
-- scrollUntilVisible:
-    element: "남"
-    direction: DOWN
+# 고르기 단추(성별·활동량·근력 운동·목표)는 떠 있는 말로 시키기·탭 막대 밑(SE "남" y 603~635, "함" y 587~)에 있어도
+# scrollUntilVisible이 보임으로 잡아, 그대로 누르면 막대가 눌려 대화 시트가 열린다(QA3-03 BUG-NA-3). 가운데 쪽으로 올려 누른다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "남"
+      DIR: "DOWN"
 - tapOn: "남"
 - runFlow:
     {
       file: f3-29-field.yaml,
       env: { ID: "body-height", VALUE: "250.1", UNIT: "cm" },
     }
-- scrollUntilVisible:
-    element: "앉아서 지냄.*"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "앉아서 지냄.*"
+      DIR: "DOWN"
 - tapOn: "앉아서 지냄.*"
-- scrollUntilVisible:
-    element: "안 함"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "안 함"
+      DIR: "DOWN"
 - tapOn:
     text: "함"
     leftOf: "안 함"
-- scrollUntilVisible:
-    element: "감량"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "감량"
+      DIR: "DOWN"
 - tapOn: "감량"
 - runFlow:
     {
@@ -226,13 +236,17 @@ name: F3-29 몸 정보 입력과 공식 추천
       file: f3-29-field.yaml,
       env: { ID: "body-height", VALUE: "190.0", UNIT: "cm" },
     }
-- scrollUntilVisible:
-    element: "매우 활동적.*"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "매우 활동적.*"
+      DIR: "DOWN"
 - tapOn: "매우 활동적.*"
-- scrollUntilVisible:
-    element: "유지"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "유지"
+      DIR: "DOWN"
 - tapOn: "유지"
 - runFlow: f3-29-save-profile.yaml
 - assertVisible: "칼로리, 지금 1,190킬로칼로리에서 추천 5,160킬로칼로리, 저장할 수 없는 값"

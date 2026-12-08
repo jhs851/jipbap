@@ -34,12 +34,13 @@ name: F3-29 저장된 몸 정보
     element: "지금 몸무게, 60.0킬로그램, 12월 1일 화요일, 직접"
     direction: DOWN
 - takeScreenshot: f3-29-9-body-profile-health
-# 대화 막대 밑에 걸리지 않게 가운데 쪽으로 (100% 보임이어도 막대가 덮을 수 있다)
+# "몸 정보 고치기"는 "지금 몸무게" 위에 있다. 위 스크롤이 많이 밀리면 머리 막대 밑(QA3-03 1차: y -25~18)에 일부만 걸려
+# 보임으로 잡히고, DOWN으로 더 밀면 화면 밖이 되어 상태 막대를 누른다(맨 위로 스크롤, 입력 화면이 안 열림). 아래로 끌어 가운데 쪽으로
 - runFlow:
     file: bring-into-view.yaml
     env:
       TARGET: "몸 정보 고치기"
-      DIR: "DOWN"
+      DIR: "UP"
 - tapOn: "몸 정보 고치기"
 - extendedWaitUntil:
     visible:

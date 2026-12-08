@@ -1,9 +1,13 @@
 # F3-29 공통 단계: 몸 정보 입력 화면에서 "저장하고 추천 보기"를 누르고 추천 기준 화면을 기다린다.
 appId: com.jhs851.jipbap
 ---
-- scrollUntilVisible:
-    element: "저장하고 추천 보기"
-    direction: DOWN
+# 단추가 떠 있는 말로 시키기·탭 막대 밑(SE y 581~)에 있어도 scrollUntilVisible은 보임으로 잡는다. 그대로 누르면
+# 막대가 눌려 대화 시트가 열린다(QA3-03 BUG-NA-3 재확인 run2). 가운데 쪽으로 올려 누른다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "저장하고 추천 보기"
+      DIR: "DOWN"
 - tapOn: "저장하고 추천 보기"
 - extendedWaitUntil:
     visible:
