@@ -4,20 +4,49 @@
  * 확장 토큰으로 장보기를 부르면 응답에 `autoCart`가 붙고, 자동 담기를 쓸 수 없는 사람에게는 품목의 채울 수량(`fillQuantity`)을
  * 주지 않는다. 앱(세션 쿠키)의 장보기는 바뀌지 않는다(묶음 라 공통 사실 2).
  *
+ * 문구 버전 값은 domain/auto-cart-consent-versions.ts. 이 파일의 함수는 버전을 인자로 받는다(테스트가 목록을 넣어 본다).
  * 문구 버전을 바꾸는 순서는 AI 동의(domain/ai-consent.ts)와 같은 세 단계다(10.4).
  */
+import {
+  AUTO_CART_CONSENT_E2E_VERSION,
+  AUTO_CART_CONSENT_VERSION,
+  AUTO_CART_CONSENT_VERSIONS,
+} from "./auto-cart-consent-versions.ts";
 import type { ExtensionClient } from "./extension-client.ts";
 import type { ShoppingListView } from "./shopping-list-view.ts";
 
-/**
- * 받는(유효한) 쿠팡 위험 안내 문구 버전. **비어 있다**: 문구(D3-24 2번)가 정해지지 않았다.
- * 비어 있는 동안 유효한 동의는 있을 수 없어, 자동 담기가 켜진 사람의 Safari 확장도 늘 `consent_required`다
- * (운영에서 Safari 자동 담기가 켜지지 않는다). 첫 버전은 PO3-04(처리방침)와 같은 push에 넣는다(묶음 라 공통 사실 8, B3-50).
- */
-export const AUTO_CART_CONSENT_VERSIONS: readonly string[] = [];
+/** 쿠팡 위험 안내 문구의 받는 버전과 확장이 보여 줄 지금 버전(없으면 null). */
+export type AutoCartConsentVersions = {
+  accepted: readonly string[];
+  current: string | null;
+};
 
-/** 확장이 보여 줄 문구의 버전. 늘 AUTO_CART_CONSENT_VERSIONS 안에 있다. 문구가 없으면 null. */
-export const AUTO_CART_CONSENT_VERSION: string | null = null;
+/**
+ * 받는 버전과 지금 버전. e2e가 참이면(E2E 서버, data/auto-cart.ts가 정함) 시험 버전 AUTO_CART_CONSENT_E2E_VERSION도 받고,
+ * 지금 버전이 아직 없으면 시험 버전을 지금 버전으로 알린다. 운영·개발 서버(e2e 거짓)는 목록 그대로다.
+ */
+export function autoCartConsentVersionsOf(options: {
+  e2e: boolean;
+}): AutoCartConsentVersions {
+  if (!options.e2e) {
+    return {
+      accepted: AUTO_CART_CONSENT_VERSIONS,
+      current: AUTO_CART_CONSENT_VERSION,
+    };
+  }
+  return {
+    accepted: [...AUTO_CART_CONSENT_VERSIONS, AUTO_CART_CONSENT_E2E_VERSION],
+    current: AUTO_CART_CONSENT_VERSION ?? AUTO_CART_CONSENT_E2E_VERSION,
+  };
+}
+
+/** 확장이 보낸 동의 버전을 받는가 (받는 목록 안의 글자). */
+export function isAcceptedAutoCartConsentVersion(
+  versions: AutoCartConsentVersions,
+  version: unknown,
+): version is string {
+  return typeof version === "string" && versions.accepted.includes(version);
+}
 
 /**
  * 확장 토큰으로 부른 장보기 응답의 자동 담기 상태 (10.3).
@@ -33,16 +62,19 @@ export type ExtensionAutoCartView = {
 /**
  * 그 확장 토큰에 줄 자동 담기 상태.
  * - 자동 담기가 꺼졌으면 off (PC·Safari 같음. PC 토큰은 지금 끌 때 지워지므로 실제로는 Safari만 이 길을 지난다).
- * - Safari는 지금 버전의 위험 안내 동의가 없으면 consent_required.
+ * - Safari는 받는 버전의 위험 안내 동의가 없으면 consent_required.
  * - 그 밖에는 on.
  */
 export function autoCartViewOf(input: {
   client: ExtensionClient;
   autoCartEnabled: boolean;
+  /** 지금 받는 버전의 동의가 있는가 (거두지 않았고 버전이 받는 목록 안) */
   hasCurrentConsent: boolean;
+  /** 확장이 보여 줄 지금 문구 버전 (AutoCartConsentVersions.current) */
+  currentVersion: string | null;
 }): ExtensionAutoCartView {
   const consentVersion =
-    input.client === "safari" ? AUTO_CART_CONSENT_VERSION : null;
+    input.client === "safari" ? input.currentVersion : null;
   if (!input.autoCartEnabled) return { state: "off", consentVersion };
   if (input.client === "safari" && !input.hasCurrentConsent) {
     return { state: "consent_required", consentVersion };

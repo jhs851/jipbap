@@ -10,6 +10,7 @@ import {
   setUpRouteTestDatabase,
   type WeekDays,
 } from "../../../data/testing/route-test-database.ts";
+import { AUTO_CART_CONSENT_VERSION } from "../../../domain/auto-cart-consent-versions.ts";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
 import {
   apiRequest,
@@ -301,14 +302,14 @@ describe("B3-49 4번·10.3: 장보기 응답의 autoCart와 fillQuantity", () =>
     ).toEqual(item.coupangProduct);
   });
 
-  it("Safari 토큰 + 자동 담기 켜짐 + 동의 없음(문구 버전이 아직 없음): consent_required, fillQuantity 모두 null, 주소·1개의 양은 그대로", async () => {
+  it("Safari 토큰 + 자동 담기 켜짐 + 동의 없음: consent_required, fillQuantity 모두 null, 주소·1개의 양은 그대로", async () => {
     const item = await confirmedWeekWithSavedProduct();
     const response = await shoppingList(await linkSafari());
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.autoCart).toEqual({
       state: "consent_required",
-      consentVersion: null,
+      consentVersion: AUTO_CART_CONSENT_VERSION,
     });
     const items = itemsOf(body);
     expect(items.length).toBeGreaterThan(0);
@@ -330,7 +331,10 @@ describe("B3-49 4번·10.3: 장보기 응답의 autoCart와 fillQuantity", () =>
       (await setFeatures(test.userId, { autoCartEnabled: false })).status,
     ).toBe(200);
     const body = await (await shoppingList(token)).json();
-    expect(body.autoCart).toEqual({ state: "off", consentVersion: null });
+    expect(body.autoCart).toEqual({
+      state: "off",
+      consentVersion: AUTO_CART_CONSENT_VERSION,
+    });
     expect(
       itemsOf(body).find((i) => i.ingredientId === item.ingredientId)
         ?.coupangProduct,

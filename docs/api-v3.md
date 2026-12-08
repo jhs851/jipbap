@@ -95,6 +95,7 @@
 | `POST /api/extension/pairing-code` | 승인됨. `pc`는 + `autoCartEnabled`(281행) | `{ client?: "pc" \| "safari" }` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 같은 `client`의 앞 코드는 끝남). `client`가 없으면 `pc`(옛 앱 `{}`), 그 밖의 값은 400 `invalid_input`. `pc`인데 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. `safari`는 앱이 받아 곧바로 토큰으로 바꾼다(10.2). 타입 `PairingCodeResponse` (B3-18, B3-49 구현됨) |
 | `POST /api/extension/token` | 없음 (코드가 증명) | `{ code, client?: "pc" \| "safari" }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). `client`가 없으면 `pc`(옛 PC 확장), 그 밖의 값은 400 `invalid_input`. 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·`pc`인데 자동 담기 꺼짐·코드의 `client`와 다름), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, B3-49 구현됨) |
 | `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃, 그 토큰 한 줄). Safari 토큰은 **앱 로그아웃 때 앱이** 자기가 둔 토큰으로 부른다(10.2). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
+| `POST /api/extension/auto-cart-consent` | 확장 토큰(세션 쿠키도 받음), 승인됨 + `autoCartEnabled` | `{ version }` → `{ ok: true }` (쿠팡 위험 안내 동의, `consent_records` kind `auto_cart`. 같은 버전 다시 보내도 줄 하나). 꺼졌으면 403 `auto_cart_disabled`, 받는 버전이 아니면 400 `invalid_input`(첫 버전 전에는 늘). 동의 뒤 장보기를 다시 읽으면 `autoCart.state: "on"`. 타입 `AgreeToAutoCartConsentResponse` (B3-50 구현됨, 10.4) |
 
 - 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
 - 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
@@ -1034,7 +1035,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ## 10. 묶음 라: 서버 설계 (B3-48, be, 2026-12-09)
 
-- 상태: **리더십 검토 끝. B3-49 Safari 부분 구현됨 (2026-12-09, be).** 380행 Q1 A로 Safari 확장은 앱 로그인을 넘겨받고(연결 코드 없음, 앱 로그아웃 때 끊김), 381행(Q-V3-40 A)으로 B3-49의 Safari 부분(1번, 3번 Safari 부분, 4·5·6번)을 토큰 방식 결정 전에 만들었다. **PC 부분은 보류(379행)**: 끌 때 PC 토큰을 끝낼지(10.2 (가)/(나), 10.9 질문 1)와 PC 연결 범위(10.9 질문 2)는 PC deprecate와 함께 정하고, 그때까지 PC 코드는 지금 동작(끄면 PC 토큰을 지움) 그대로다. 정해지면 이 장의 원래 절을 고친다.
+- 상태: **리더십 검토 끝. B3-49 Safari 부분 구현됨, B3-50 서버 구현됨(받는 문구 버전 목록만 비어 있음) (2026-12-09, be).** B3-50은 383행 ④⑥대로 10.4를 만들었다. 첫 문구 버전은 designer가 design-v3 52.2에 383행 ⑤ 문구를 확정한 뒤 그 날짜로 넣는다(10.4 "문구 버전 값"). 마이그레이션 0042·0043은 개발 DB에 적용됨, 운영은 PO3-04·B3-50과 같은 push 때(383행 ①). 380행 Q1 A로 Safari 확장은 앱 로그인을 넘겨받고(연결 코드 없음, 앱 로그아웃 때 끊김), 381행(Q-V3-40 A)으로 B3-49의 Safari 부분(1번, 3번 Safari 부분, 4·5·6번)을 토큰 방식 결정 전에 만들었다. **PC 부분은 보류(379행)**: 끌 때 PC 토큰을 끝낼지(10.2 (가)/(나), 10.9 질문 1)와 PC 연결 범위(10.9 질문 2)는 PC deprecate와 함께 정하고, 그때까지 PC 코드는 지금 동작(끄면 PC 토큰을 지움) 그대로다. 정해지면 이 장의 원래 절을 고친다.
 - 근거: `docs/tickets-v3.md` "묶음 라"(공통 사실 1~10, 공통 용어, 팀 기본값 1~10, B3-48~50), `docs/decisions.md` 369~381행, `docs/v3-plan.md` 7.7·8장 "묶음 라" ⑳㉑㉒, 옛 결정 281행(PC 확장 연결 조건), `docs/stack-v2.md` E.14.2(Safari 로그인 넘겨받기, fe), 이 문서 3.2(확장 주소)·8.2(동의 문구 버전).
 - 지금 코드(2026-12-09 be가 읽음): 확장 토큰은 `extension_tokens` 표(`db/schema.ts`), 만들기·바꾸기·찾기는 `data/extension-tokens.ts`, 입구 검사는 `data/access.ts` `resolveExtensionAccess`, 자동 담기를 끌 때 그 사람의 토큰을 모두 지우는 곳은 `data/admin.ts`(`autoCartEnabled: false` 분기). 한 사람이 토큰을 여러 개 가질 수 있다(`exchangePairingCode`는 옛 토큰을 지우지 않는다). 그래서 **PC와 Safari가 동시에 연결되는 것은 지금 구조로도 된다.** 없는 것은 "이 토큰이 어느 확장 것인가"라는 칸뿐이다.
 - 프론트엔드 개발자를 위한 풀이: "토큰"은 확장이 서버에 "나는 이 사람이다"를 증명하는 긴 무작위 글자다(서버는 원문 대신 해시만 둔다). "연결 코드"는 앱이 잠깐 보여 주는 8자리 숫자로, 확장이 이것을 서버에 내면 토큰을 받는다. "마이그레이션"은 DB 표 모양을 바꾸는 SQL 파일이다.
@@ -1048,7 +1049,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | 자동 담기를 끄면 | 그 사람의 토큰·코드 모두 지움 | **PC 것만 지움(지금 동작, 379행 보류). Safari는 남음** |
 | 앱 로그아웃 | 확장 토큰은 그대로 | **Safari: 앱이 그 아이폰의 Safari 토큰을 끝냄**(380행). 다른 아이폰의 Safari 토큰·PC 토큰은 그대로 |
 | 장보기 응답 (확장 토큰으로 부름) | 늘 `fillQuantity` | Safari: 자동 담기 켜짐 + 위험 안내 동의가 있을 때만 `fillQuantity`, 그 밖에는 `null`. 응답에 `autoCart` 상태 칸을 더함 |
-| 쿠팡 위험 안내 동의 | 없음 | `consent_records`에 `kind = 'auto_cart'` 줄. 새 주소 `POST /api/extension/auto-cart-consent` (B3-50, 아직 없음) |
+| 쿠팡 위험 안내 동의 | 없음 | `consent_records`에 `kind = 'auto_cart'` 줄(마이그레이션 0043). 새 주소 `POST /api/extension/auto-cart-consent` (B3-50 구현됨, 받는 버전 목록은 아직 비어 있음) |
 | 앱(세션 쿠키)의 장보기 | `fillQuantity` 있음 ("n개 담으면 됩니다") | **그대로.** 앱 장보기는 바뀌지 않는다(공통 사실 2) |
 
 ### 10.2 확장 토큰: PC와 Safari를 어떻게 다루나 (B3-48 1·2번, 심바 질문 "공유할 수 없나, 한 곳만 남겨야 하나")
@@ -1099,15 +1100,15 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 export type ExtensionAutoCartView = {
   /** on: 자동 담기 값이 응답에 있음. off: 권한 꺼짐. consent_required: 켜졌지만 지금 문구의 위험 안내 동의가 없음 (Safari만) */
   state: "on" | "off" | "consent_required";
-  /** 확장이 보여 줄 위험 안내 문구 버전. 문구가 아직 없으면(10.4 1단계 전) null. PC 토큰은 늘 null */
+  /** 확장이 보여 줄 위험 안내 문구 버전. 받는 목록이 비어 있으면(첫 버전 전) null. PC 토큰은 늘 null */
   consentVersion: string | null;
 };
 // domain/api-responses.ts
 export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: ExtensionAutoCartView };
 ```
 
-- 코드: 입구 `data/access.ts` `resolveExtensionAccess`가 부른 쪽(`caller`: `"app"`·`"pc"`·`"safari"`)을 돌려주고 `runExtensionApi`가 `work(userId, caller)`로 넘긴다. 장보기 주소가 `caller !== "app"`이면 `data/auto-cart.ts` `readExtensionAutoCart`(요청마다 `user.auto_cart_enabled`를 읽음, 캐시 없음)로 상태를 구하고, 순수 함수 `autoCartViewOf`·`withAutoCartValues`(`domain/auto-cart-consent.ts`)로 응답을 만든다.
-- 예 (Safari 토큰, 자동 담기 켜짐, 동의 없음 — B3-50 전에는 켜진 사람도 늘 이 모양):
+- 코드: 입구 `data/access.ts` `resolveExtensionAccess`가 부른 쪽(`caller`: `"app"`·`"pc"`·`"safari"`)을 돌려주고 `runExtensionApi`가 `work(userId, caller)`로 넘긴다. 장보기 주소가 `caller !== "app"`이면 `data/auto-cart.ts` `readExtensionAutoCart`(요청마다 `user.auto_cart_enabled`와 Safari면 `auto_cart` 동의 줄을 읽음, 캐시 없음)로 상태를 구하고, 순수 함수 `autoCartViewOf`(지금 버전을 인자로 받음)·`withAutoCartValues`(`domain/auto-cart-consent.ts`)로 응답을 만든다.
+- 예 (Safari 토큰, 자동 담기 켜짐, 동의 없음 — 받는 목록이 비어 있는 지금은 켜진 사람도 늘 이 모양):
 
 ```json
 { "ok": true,
@@ -1144,7 +1145,16 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 - **유효한 동의**: 거두지 않았고 버전이 받는 목록(`AUTO_CART_CONSENT_VERSIONS`) 안. 자동 담기를 끄고 다시 켜도 줄은 그대로라 다시 묻지 않는다(팀 기본값 6, B3-50 4번).
 - **주소** `POST /api/extension/auto-cart-consent` `{ version }` → `{ ok: true }`. 확장 토큰(`Authorization: Bearer`)으로 부른다(세션 쿠키도 받는 `runExtensionApi` 입구 — 앱에서 부를 일은 없지만 막을 까닭도 없다). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`, 받는 목록 밖의 버전이면 400 `invalid_input`, 같은 버전의 유효한 줄이 있으면 줄을 더하지 않고 `{ ok: true }`. 동의는 서버에 남아 다른 아이폰에서도 다시 묻지 않는다(F3-41 2번).
 - **거두기 주소는 만들지 않는다.** 티켓·팀 기본값에 거두기가 없고, 이 동의는 개인정보 처리 동의가 아니라 "위험을 알았다"는 확인이다. 쓰고 싶지 않으면 "모두 담기"를 누르지 않으면 된다. 필요해지면 AI 동의의 `DELETE`와 같은 모양으로 더한다.
-- **문구 버전 값**: `domain/auto-cart-consent.ts`에 `AUTO_CART_CONSENT_VERSIONS`(받는 목록)·`AUTO_CART_CONSENT_VERSION`(응답의 `consentVersion`). B3-49가 빈 목록·`null`로 파일을 만들었고, 동의 읽기(`data/auto-cart.ts`의 `hasCurrentAutoCartConsent`)는 지금 늘 `false`다(표를 읽지 않음 — 목록이 비어 유효한 동의가 있을 수 없다). B3-50이 `consent_records` kind `auto_cart`(마이그레이션)·동의 주소와 함께 표를 읽게 바꾼다. 날짜 글자(`YYYY-MM-DD`), D3-24 2번 문구가 정해진 날. **처음에는 받는 목록이 비어 있고 지금 버전은 `null`이다** → 켜진 사람도 `consent_required` + `consentVersion: null`이고 동의 주소는 `invalid_input`이라, 운영에서 Safari 자동 담기가 켜지지 않는다. 첫 버전은 **PO3-04(처리방침)와 같은 push**에 넣는다(공통 사실 8 — 8.2의 B3-47과 같은 장치). E2E 서버의 시험 버전은 8.2 `"e2e-test"`와 같은 막음으로 둔다(B3-50).
+- **문구 버전 값 (B3-50 구현)**: 값은 `domain/auto-cart-consent-versions.ts` 한 곳에 둔다 — `AUTO_CART_CONSENT_VERSIONS`(받는 목록), `AUTO_CART_CONSENT_VERSION`(응답의 `consentVersion`, 늘 목록 안, 목록이 비면 `null`), `AUTO_CART_CONSENT_E2E_VERSION = "e2e-test"`. 몸 정보 동의의 `body-consent-versions.ts`처럼 값만 따로 둬서 테스트가 그 모듈을 바꿔 끼운다. `data/auto-cart.ts`의 함수(`hasCurrentAutoCartConsent`·`readExtensionAutoCart`·`agreeToAutoCartConsent`)는 마지막 인자로 버전(`AutoCartConsentVersions`)을 받고, 앱에서는 생략한다(`autoCartConsentVersions()`).
+  - **지금 받는 목록은 비어 있다.** 문구는 383행 ⑤("금지하는 것으로 알려져 있습니다"처럼 낮춘 문구, 약관 원문 미대조)로 정해졌고, **designer가 design-v3 52.2에 확정본을 적은 뒤 be가 그 날짜(`YYYY-MM-DD`)를 첫 값으로 넣는다**(버전 값과 확장에 든 문구가 짝). 비어 있는 동안 켜진 사람도 `consent_required` + `consentVersion: null`이고 동의 주소는 `invalid_input`이라, 운영에서 Safari 자동 담기가 켜지지 않는다. 첫 값이 운영에 나가는 것은 **PO3-04(처리방침)와 같은 push**다(공통 사실 8 — 8.2의 B3-47과 같은 장치).
+  - **E2E 서버**: 시험 버전 `"e2e-test"`를 더 받고, 지금 버전이 없으면 그것을 `consentVersion`으로 알린다. 막음은 8.2와 같다(Vercel 아님 + 오늘 고정 + E2E용 로컬 DB, `isE2eAiAllowed`). 운영·개발 서버는 받지 않는다. 섞임 검사와 확장 E2E가 첫 값 전에도 동의 흐름을 지난다.
+  - **개발 서버**: 몸 정보 동의의 `BODY_CONSENT_DEV_VERSION` 같은 개발용 길은 만들지 않았다. 그래서 첫 값 전에는 개발 서버(`pnpm dev`)로 붙인 실기기에서도 Safari 자동 담기가 켜지지 않는다. 첫 값이 들어가면 개발 서버에서는 바로 된다(운영은 push 때).
+- **동의 주소의 순서와 잠금 (B3-50 구현)**: `agreeToAutoCartConsent`는 한 트랜잭션에서 그 사용자 줄을 `for update`로 잡고(승인 화면의 켜고 끄기와 엇갈리지 않게, 두 번 눌러도 한 줄) (1) 꺼졌으면 403 `auto_cart_disabled`(버전이 틀려도 이것이 먼저), (2) 받는 버전이 아니면 400 `invalid_input`, (3) 같은 버전의 거두지 않은 줄이 없으면 한 줄을 더한다. 응답은 `{ ok: true }`뿐이고 장보기를 싣지 않는다 — 확장은 동의 뒤 장보기를 다시 읽어 `fillQuantity`를 받는다(아래 "동의를 묻는 때").
+- **동의를 묻는 때 (383행 ⑥ "모두 담기"를 누를 때)의 서버 영향**: 서버는 바꿀 것이 없다. 다만 확장이 지킬 순서가 있다(fe F3-41·F3-40):
+  1. 동의 전 장보기 응답은 `state: "consent_required"`이고 `fillQuantity`가 모두 `null`이다. 그래서 **"모두 담기" 단추를 보일지는 `fillQuantity`가 아니라 `autoCart.state`(`on`·`consent_required`)로 정해야 한다** — `fillQuantity`로 정하면 동의 전에는 단추가 없어 동의를 물을 자리가 없다.
+  2. 누르면 안내 → "동의"면 `POST /api/extension/auto-cart-consent { version: autoCart.consentVersion }` → **장보기를 다시 읽고**(10.2 끝의 "확인 상자 직전 다시 읽기"와 같은 읽기) `state: "on"`과 `fillQuantity`를 받은 뒤 확인 상자를 연다. 동의 응답만 보고 옛 목록(값 없음)으로 담기를 시작하지 않는다.
+  3. 품목 하나 누르기(F3-40 1번, 수량 채우기)도 같은 `fillQuantity`에서 출발하므로, 동의 전에는 값이 없다. 품목 하나를 누를 때도 같은 안내를 띄울지, 동의 전에는 수량 채우기 없이 상품 화면만 열지는 designer·fe가 정한다(서버는 어느 쪽이든 그대로).
+  4. `consentVersion`이 `null`(첫 값 전)이면 보낼 버전이 없다. 확장은 안내를 띄우지 않고 지금처럼 자동 담기 없이 둔다.
 - **문구 버전을 올리는 순서**: 8.2의 세 단계 그대로다(B3-35 2번과 같은 단계). 문구는 Safari 확장 안(아이폰 앱 묶음)에 있으므로 "앱을 낸다"가 2단계다.
   1. 서버: 새 버전을 받는 목록에 더한다(옛 버전도 받음). `consentVersion`은 아직 옛것.
   2. 앱(Safari 확장): 새 문구와 새 버전을 담아 낸다(TestFlight·App Store). 확장은 **자기가 보여 준 문구의 버전**을 보낸다. 그 뒤 서버 배포로 `consentVersion`을 새것으로.
@@ -1178,6 +1188,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 - 계정 삭제 "표마다 센다": 10.4.
 - 끄기: PC·Safari 둘 다 연결된 사람을 끄면 PC 토큰 요청은 401, Safari 토큰 요청은 200 + `state: "off"` + `fillQuantity` 모두 `null`(B3-49 3번).
 - 코드·확장의 `client` 엇갈림, `client` 없음 = `pc`, 잘못된 `client` 값 400.
+- **B3-50에서 만든 것**: `app/api/extension/auto-cart-consent.b3-50.test.ts`(버전 모듈을 바꿔 끼움: 1번 기록·두 번 한 줄·꺼짐 403·꺼짐이 버전보다 먼저·버전 400·415·401·세션도 받음, 2번 동의 전 `consent_required`·값 없음 → 동의 → 다음 읽기 `on`·앱과 같은 값, 다른 아이폰도 다시 묻지 않음, 지금 운영 모양(빈 목록), 3번 세 단계, 4번 끄고 켜기, 5번 심바 PC는 동의 없이 on·Safari는 동의 필요, 6번 계정 삭제·두 사용자), `domain/auto-cart-consent.b3-50.test.ts`(받는·지금 버전, E2E 시험 버전, 버전 받기), `data/auto-cart.b3-50.test.ts`(시험 버전은 E2E 서버에서만), `domain/auto-cart-consent.b3-49.test.ts`의 "빈 목록" 단언을 "지금 버전은 늘 받는 목록 안(비면 null)·날짜 모양·시험 버전 없음"으로 바꿈, `data/account-deletion.b3-15.test.ts` "표마다 센다"에 `auto_cart` 동의·PC·Safari 토큰 줄, `app/api/session-required.b3-02.test.ts` 확장 주소에 새 주소, 섞임 검사(Z 거절, Y 꺼짐 403, Y 켬 뒤 버전 400·동의 ok·줄은 Y에게만·Y만 on이고 X는 그대로).
 - **B3-49에서 만든 것**: `app/api/extension/extension.b3-49.test.ts`(Safari 연결·엇갈림·코드는 같은 client만 끝남·장보기 `autoCart`와 `fillQuantity`·끄기·앱 로그아웃은 그 토큰만·임시 비밀번호·계정 삭제·두 사용자), `domain/auto-cart-consent.b3-49.test.ts`(10.3 표, `client` 읽기), `db/extension-tokens-client.b3-49.test.ts`(0042가 기존 줄을 `pc`로 채우고 default를 지움), `app/api/session-required.b3-02.test.ts`(Safari 토큰도 확장 주소 밖에서 401), 섞임 검사 `scripts/mixing-e2e/check.ts`(X·Y Safari 토큰: 1-X 연결, 7번 Y 꺼진 채 연결, 9번 자기 목록에서 채울 수량만 null·`autoCart` 각자, 8번 삭제 뒤 401). 동의 주소의 섞임 검사는 B3-50.
 
 ### 10.8 C-22 계산 위치에 대한 서버 쪽 관점 (F3-35 4·5번 참고용, 결정은 F3-35)

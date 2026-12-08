@@ -302,6 +302,13 @@
       "when": 1796749057154,
       "tag": "0042_extension_tokens_client",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796752262028,
+      "tag": "0043_consent_records_auto_cart",
+      "breakpoints": true
     }
   ]
 }

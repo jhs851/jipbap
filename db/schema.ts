@@ -671,9 +671,12 @@ export const authRateLimits = pgTable("rate_limit", {
 /**
  * 동의 기록 (v3 B3-13·14 AI 첫 사용, B3-40 몸 정보 ①·②, docs/v3-auth-design.md 2장·7.1, docs/api-v3.md 8.2).
  * 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력). 다시 동의하면 줄을 더하고 옛 줄은 지우지 않는다.
- * - kind: ai(AI 첫 사용), body_storage(① 몸 정보 저장), body_ai(② 몸 정보 AI 전송). 값 목록은 domain/body-consent.ts.
- * - version: 앱이 보낸(앱이 보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts, domain/body-consent-versions.ts.
- * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts, data/body-consent.ts).
+ * - kind: ai(AI 첫 사용), body_storage(① 몸 정보 저장), body_ai(② 몸 정보 AI 전송), auto_cart(쿠팡 위험 안내, 묶음 라 B3-50).
+ *   값 목록은 domain/body-consent.ts.
+ * - version: 앱(auto_cart는 Safari 확장)이 보낸(보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts,
+ *   domain/body-consent-versions.ts, domain/auto-cart-consent-versions.ts.
+ * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts, data/body-consent.ts, data/auto-cart.ts).
+ *   auto_cart는 거두는 주소가 없다(api-v3 10.4). 자동 담기를 끄고 다시 켜도 줄은 그대로다.
  * - 가입 동의는 user 칸에 둔다(설계 1.2 B3-03).
  * - ①을 거둬도 동의 이력은 지우지 않는다(동의를 받았다는 증거). 계정을 지우면 함께 지워진다.
  */

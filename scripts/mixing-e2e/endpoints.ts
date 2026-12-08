@@ -101,6 +101,7 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "POST extension/pairing-code": "call",
   "POST extension/token": "call",
   "DELETE extension/token": "call",
+  "POST extension/auto-cart-consent": "call",
   // 예약 작업
   "GET cron/sunday-draft": "call",
   "GET cron/wake-db": {

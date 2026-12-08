@@ -53,6 +53,8 @@ const SESSIONLESS: Record<
 const EXTENSION_ROUTES = new Set([
   "weeks/[weekStart]/shopping-list",
   "ingredients/[ingredientId]/coupang-product",
+  // 쿠팡 위험 안내 동의 (묶음 라 B3-50, api-v3 10.4): Safari 확장이 토큰으로 부른다
+  "extension/auto-cart-consent",
 ]);
 
 /** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */

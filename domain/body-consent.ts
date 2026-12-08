@@ -20,8 +20,13 @@ import {
   BODY_STORAGE_CONSENT_VERSIONS,
 } from "./body-consent-versions.ts";
 
-/** consent_records.kind (B3-13의 ai, B3-40의 ①·②). */
-export const CONSENT_KINDS = ["ai", "body_storage", "body_ai"] as const;
+/** consent_records.kind (B3-13의 ai, B3-40의 ①·②, 묶음 라 B3-50의 쿠팡 위험 안내 auto_cart). */
+export const CONSENT_KINDS = [
+  "ai",
+  "body_storage",
+  "body_ai",
+  "auto_cart",
+] as const;
 
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 

@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO_CART_CONSENT_VERSION,
-  AUTO_CART_CONSENT_VERSIONS,
   autoCartViewOf,
   type ExtensionAutoCartView,
   withAutoCartValues,
 } from "./auto-cart-consent.ts";
+import {
+  AUTO_CART_CONSENT_E2E_VERSION,
+  AUTO_CART_CONSENT_VERSION,
+  AUTO_CART_CONSENT_VERSIONS,
+} from "./auto-cart-consent-versions.ts";
 import { EXTENSION_CLIENTS, extensionClientOf } from "./extension-client.ts";
 import type {
   ShoppingItemView,
@@ -35,11 +38,27 @@ describe("extensionClientOf (10.2: 없으면 pc, 그 밖의 값은 거절)", () 
   });
 });
 
-describe("쿠팡 위험 안내 문구 버전 (10.4: B3-50 전에는 비어 있다)", () => {
-  it("받는 목록이 비어 있고 지금 버전은 null이다 — 운영에서 Safari 자동 담기가 켜지지 않는다", () => {
-    // B3-50이 첫 버전을 넣을 때 이 테스트와 data/auto-cart.ts의 동의 읽기를 함께 바꾼다(PO3-04와 같은 push)
-    expect(AUTO_CART_CONSENT_VERSIONS).toEqual([]);
-    expect(AUTO_CART_CONSENT_VERSION).toBeNull();
+describe("쿠팡 위험 안내 문구 버전 (10.4, B3-50에서 바꿈)", () => {
+  // B3-49 때는 "빈 목록·null"을 단언했다. B3-50은 첫 버전을 designer 문구 확정 뒤에 넣으므로(383행 ⑤),
+  // 목록이 비었든 아니든 지켜야 할 규칙만 본다. 목록을 넣은 동작은 버전을 주입한 테스트(auto-cart-consent.b3-50.test.ts)가 본다.
+  it("지금 버전은 늘 받는 목록 안이고, 목록이 비면 null이다", () => {
+    if (AUTO_CART_CONSENT_VERSIONS.length === 0) {
+      expect(AUTO_CART_CONSENT_VERSION).toBeNull();
+    } else {
+      expect(AUTO_CART_CONSENT_VERSIONS).toContain(AUTO_CART_CONSENT_VERSION);
+    }
+  });
+
+  it("받는 버전은 날짜 글자(YYYY-MM-DD)이고 겹치지 않으며, E2E 시험 버전은 목록에 없다", () => {
+    for (const version of AUTO_CART_CONSENT_VERSIONS) {
+      expect(version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+    expect(new Set(AUTO_CART_CONSENT_VERSIONS).size).toBe(
+      AUTO_CART_CONSENT_VERSIONS.length,
+    );
+    expect(AUTO_CART_CONSENT_VERSIONS).not.toContain(
+      AUTO_CART_CONSENT_E2E_VERSION,
+    );
   });
 });
 
@@ -60,27 +79,25 @@ describe("autoCartViewOf (10.3 표)", () => {
         client,
         autoCartEnabled,
         hasCurrentConsent,
+        currentVersion: "2026-12-10",
       });
       expect(view.state).toBe(state);
     },
   );
 
-  it("consentVersion: Safari는 지금 버전, PC는 늘 null", () => {
-    for (const autoCartEnabled of [true, false]) {
-      expect(
-        autoCartViewOf({
-          client: "safari",
-          autoCartEnabled,
-          hasCurrentConsent: false,
-        }).consentVersion,
-      ).toBe(AUTO_CART_CONSENT_VERSION);
-      expect(
-        autoCartViewOf({
-          client: "pc",
-          autoCartEnabled,
-          hasCurrentConsent: true,
-        }).consentVersion,
-      ).toBeNull();
+  it("consentVersion: Safari는 받은 지금 버전(없으면 null), PC는 늘 null", () => {
+    for (const currentVersion of ["2026-12-10", null]) {
+      for (const autoCartEnabled of [true, false]) {
+        for (const hasCurrentConsent of [true, false]) {
+          const input = { autoCartEnabled, hasCurrentConsent, currentVersion };
+          expect(
+            autoCartViewOf({ ...input, client: "safari" }).consentVersion,
+          ).toBe(currentVersion);
+          expect(
+            autoCartViewOf({ ...input, client: "pc" }).consentVersion,
+          ).toBeNull();
+        }
+      }
     }
   });
 });

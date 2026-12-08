@@ -1464,6 +1464,7 @@ export async function runMixingChecks(
       ],
       ["POST", `/api/conversations/${xConversation}/end`, {}],
       ["POST", "/api/extension/pairing-code", {}],
+      ["POST", "/api/extension/auto-cart-consent", { version: "e2e-test" }],
       ["GET", "/api/admin/applicants"],
       ["GET", "/api/admin/users"],
       ["POST", `/api/admin/applicants/${zId}/approve`, {}],
@@ -2212,6 +2213,21 @@ export async function runMixingChecks(
       "Y Safari 토큰으로 X 재료 쿠팡 상품 저장 → unknown_ingredient",
       reasonOf(ySafariPut) === "unknown_ingredient",
       ySafariPut,
+    );
+    // 쿠팡 위험 안내 동의 (B3-50 1번): 자동 담기가 꺼진 Y는 버전이 맞아도 거절되고 줄이 생기지 않는다
+    const ySafariConsentOff = await call(
+      null,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "e2e-test" },
+      { authorization: ySafari },
+    );
+    check(
+      "9",
+      "Y Safari 토큰으로 위험 안내 동의 (자동 담기 꺼짐) → 403 auto_cart_disabled",
+      ySafariConsentOff.status === 403 &&
+        reasonOf(ySafariConsentOff) === "auto_cart_disabled",
+      ySafariConsentOff,
     );
     for (const a of yAttack) {
       const hits = scan(a.res.json, foreignForY, null);
@@ -2971,6 +2987,66 @@ export async function runMixingChecks(
         states.xSafari === "consent_required" &&
         states.ySafari === "consent_required",
       states,
+    );
+    // 쿠팡 위험 안내 동의 (B3-50): Y(켜짐)가 Safari로 동의하면 Y만 on이 되고 X는 그대로 동의 필요다
+    const yCartConsentBad = await call(
+      null,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "2000-01-01" },
+      { authorization: ySafari },
+    );
+    check(
+      "9",
+      "Y Safari 위험 안내 동의, 받지 않는 버전 → 400 invalid_input",
+      yCartConsentBad.status === 400 &&
+        reasonOf(yCartConsentBad) === "invalid_input",
+      yCartConsentBad,
+    );
+    const yCartConsent = await call(
+      null,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "e2e-test" },
+      { authorization: ySafari },
+    );
+    check(
+      "9",
+      "Y Safari 위험 안내 동의 (E2E 시험 버전) → ok",
+      yCartConsent.status === 200 && okOf(yCartConsent),
+      yCartConsent,
+    );
+    const consentKinds = async (userId: string) =>
+      (
+        await sql<{ version: string }>(
+          "select version from consent_records where user_id = $1 and kind = 'auto_cart' order by id",
+          [userId],
+        )
+      ).map((row) => row.version);
+    const yConsentRows = await consentKinds(yId);
+    const xConsentRows = await consentKinds(xId);
+    check(
+      "9",
+      "위험 안내 동의 줄은 Y에게만 하나 (X에게 없음)",
+      JSON.stringify(yConsentRows) === JSON.stringify(["e2e-test"]) &&
+        xConsentRows.length === 0,
+      { yConsentRows, xConsentRows },
+    );
+    const afterConsent = {
+      xSafari: await autoCartOf(xSafari),
+      ySafari: await autoCartOf(ySafari),
+    };
+    const ySafariAfter = (await shoppingItems(Y, W, ySafari)) ?? [];
+    const xSafariAfter = (await shoppingItems(X, W, xSafari)) ?? [];
+    check(
+      "9",
+      "동의 뒤 Y Safari는 on이고 Y 목록 그대로(채울 수량 있음), X Safari는 consent_required이고 채울 수량 null",
+      afterConsent.ySafari === "on" &&
+        afterConsent.xSafari === "consent_required" &&
+        JSON.stringify(ySafariAfter) === JSON.stringify(yItemsNow) &&
+        JSON.stringify(xSafariAfter) ===
+          JSON.stringify(withoutFillQuantity(xItemsNow)),
+      afterConsent,
     );
 
     return { xId, yId, yToken, ySafari };

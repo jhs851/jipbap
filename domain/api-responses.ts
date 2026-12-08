@@ -105,7 +105,7 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
  * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
  * - pairing_code_invalid: 확장 연결 코드가 없음·끝남(10분)·이미 씀 (400, B3-18)
- * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 확장 연결 코드를 받으려 함 (403, B3-18)
+ * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 PC 확장 연결 코드를 받으려 함 (403, B3-18), 또는 쿠팡 위험 안내 동의를 보냄 (403, B3-50)
  * - body_consent_required: ① 몸 정보 저장 동의가 없음·거둠·다시 동의 전인데 몸 정보·몸무게·건강 앱 저장 주소나 ② 동의를 부름
  *   (403, B3-40, docs/api-v3.md 8.6). 읽기 주소는 거절하지 않고 빈 값이다
 
@@ -692,6 +692,16 @@ export type ExtensionTokenResponse =
   | (ApiLayerRejection & {
       reason: "pairing_code_invalid" | "too_many_attempts";
     })
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/extension/auto-cart-consent` 쿠팡 위험 안내 동의 (묶음 라 B3-50, api-v3 10.4). 본문 `{ version }`.
+ * 자동 담기가 꺼졌으면 403 auto_cart_disabled, 받는 버전이 아니면 400 invalid_input. 같은 버전을 다시 보내도 ok.
+ */
+export type AgreeToAutoCartConsentResponse =
+  | { ok: true }
+  | (ApiLayerRejection & { reason: "auto_cart_disabled" })
   | WriteRequestRejection
   | UnexpectedFailure;
 
