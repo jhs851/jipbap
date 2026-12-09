@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 
 /**
  * F2-38 6번 (Q-EXT4): 확장은 쿠팡 화면의 내용(상품 이름, 가격, 무게 글자)을 읽지 않는다. 탭 주소만 쓴다.
- * 쿠팡 문서를 뒤지는 코드는 수량 칸 채우기(F2-39)와 "모두 담기"의 담기 단추·담긴 뒤 확인 문구·묶음 옵션(F2-41) 세 파일에만 둔다.
+ * 쿠팡 문서를 뒤지는 코드는 수량 칸 채우기(F2-39)와 "모두 담기"의 담기 단추·담긴 뒤 확인 문구·묶음 옵션(F2-41) 세 파일,
+ * 모바일 쿠팡의 보이는 수량 칸·크기 탭·덮개 X(src/mobile-cart/, F3-40 8·10번, F3-44 12번)에만 둔다.
+ * 크기 탭은 decisions 371행 범위(첫째 단계 탭의 이름·골라짐)만 읽는다. 가격·상품명·둘째 단계 옵션은 읽지 않는다(no-page-clicks.test.ts).
  * 우리 목록 안(그림자 DOM)을 찾는 것은 ref로 한다.
  */
 const ROOT = join(import.meta.dirname, "..");
@@ -12,6 +14,9 @@ const ALLOWED = new Set([
   "src/content/fill-quantity.ts",
   "src/content/add-to-cart.ts",
   "src/content/bundle-option.ts",
+  "src/mobile-cart/visible-quantity.ts",
+  "src/mobile-cart/size-tab.ts",
+  "src/mobile-cart/close-app-banner.ts",
   // 확장의 작은 창(팝업) 자기 문서. 쿠팡 페이지가 아니다
   "entrypoints/popup/main.tsx",
 ]);

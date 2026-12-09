@@ -1,0 +1,525 @@
+import { readFileSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import type {
+  MobileCartItem,
+  MobileCartOutcome,
+} from "../../src/mobile-cart/mobile-cart-step.ts";
+import { MODULE_BUNDLE } from "./build-module.ts";
+
+/**
+ * 모바일 쿠팡 담기 모듈 e2e (decisions 391행 ①: 화면과 상관없는 부분만).
+ * F3-40 8·9·10번, F3-43 5번, F3-44 3~8·11번을 가짜 페이지에서 **두 폭**(아이폰 Duo 접은 466×678, 편 951×669)으로 본다.
+ * 모듈은 확장 런타임 없이 한 파일로 묶어 넣는다(앱 웹뷰 주입과 같은 모양). 멈추기 묻기(begin…)는 여기서 늘 "누름"으로 답한다.
+ * 실제 쿠팡은 열지 않는다 — 모든 www.coupang.com 요청을 가짜 페이지로 돌려준다.
+ */
+
+const fixture = (name: string) =>
+  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+
+type CartEntry = {
+  product: string;
+  quantity: string;
+  tab: string;
+  option: string;
+};
+type Marks = Record<
+  | "tabPresses"
+  | "optionPresses"
+  | "bannerCloses"
+  | "goApp"
+  | "appOpen"
+  | "buyNow"
+  | "qty",
+  number
+>;
+
+declare global {
+  interface Window {
+    jipbapMobileCart: typeof import("./page-entry.ts");
+    __cart: CartEntry[];
+    __marks: Marks;
+    __run: Promise<MobileCartOutcome> | undefined;
+  }
+}
+
+const WIDTHS = [
+  {
+    name: "접은 화면 466 (모바일 배치, ② 칸·아래 고정 막대)",
+    width: 466,
+    height: 678,
+  },
+  {
+    name: "편 화면 951 (PC 배치, ① 칸·고정 아닌 막대)",
+    width: 951,
+    height: 669,
+  },
+] as const;
+
+/** g 품목 (등심) */
+const loin = (
+  count: number,
+  unitAmount: number | null = 200,
+): MobileCartItem => ({
+  count,
+  cartUnit: "개",
+  itemUnit: unitAmount === null ? null : "g",
+  unitAmount,
+});
+
+async function openProduct(page: Page, path: string): Promise<void> {
+  await page.route("https://www.coupang.com/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/__jipbap-mobile-e2e/mobile-product.js") {
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: fixture("mobile-product.js"),
+      });
+    }
+    return route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: fixture("mobile-product.html"),
+    });
+  });
+  await page.goto(`https://www.coupang.com${path}`);
+  // 웹뷰 주입 스크립트처럼 묶은 한 파일을 넣는다
+  await page.addScriptTag({ content: readFileSync(MODULE_BUNDLE, "utf8") });
+}
+
+/** 한 품목을 시작만 한다 (도중에 폭을 바꾸는 시험용) */
+async function startStep(page: Page, item: MobileCartItem): Promise<void> {
+  await page.evaluate((item) => {
+    window.__run = window.jipbapMobileCart.runMobileCartStep(item, {
+      doc: document,
+      href: () => location.href,
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      random: () => 0,
+      beginSizeTab: async () => true,
+      beginBundle: async () => true,
+      beginClick: async () => true,
+    });
+  }, item);
+}
+
+async function runStep(
+  page: Page,
+  item: MobileCartItem,
+): Promise<MobileCartOutcome> {
+  await startStep(page, item);
+  return page.evaluate(async () => {
+    const run = window.__run;
+    if (run === undefined) throw new Error("시작하지 않음");
+    return run;
+  });
+}
+
+const cartOf = (page: Page) => page.evaluate(() => window.__cart);
+const marksOf = (page: Page) => page.evaluate(() => window.__marks);
+const inputValues = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>(".product-quantity input"),
+    ).map((input) => ({
+      set: input.parentElement?.dataset.set ?? "",
+      value: input.value,
+      shown: input.offsetParent !== null,
+    })),
+  );
+
+/** 누르면 안 되는 쿠팡 부품이 하나도 눌리지 않았다 */
+async function expectNothingElsePressed(page: Page): Promise<void> {
+  const marks = await marksOf(page);
+  expect(marks.goApp).toBe(0);
+  expect(marks.appOpen).toBe(0);
+  expect(marks.buyNow).toBe(0);
+  expect(marks.qty).toBe(0);
+}
+
+for (const viewport of WIDTHS) {
+  test.describe(viewport.name, () => {
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+    });
+
+    test("F3-40 10번: 보이는 칸에만 넣고 장바구니 담기를 한 번 누른다 (숨은 칸은 그대로)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006");
+      const before = await inputValues(page);
+      expect(before.filter((input) => input.shown)).toHaveLength(1);
+      expect(before.find((input) => input.shown)?.set).toBe(
+        viewport.width <= 600 ? "narrow" : "wide",
+      );
+      const footer = await page.evaluate(
+        () =>
+          getComputedStyle(
+            document.querySelector(".prod-buy-footer") as Element,
+          ).position,
+      );
+      expect(footer).toBe(viewport.width < 768 ? "fixed" : "relative");
+
+      const outcome = await runStep(page, loin(3, null));
+      expect(outcome).toEqual({
+        kind: "done",
+        parts: [{ size: null, count: 3, bundle: null, result: "added" }],
+        sizeNotChosen: false,
+        notTried: [],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7006", quantity: "3", tab: "", option: "" },
+      ]);
+      const after = await inputValues(page);
+      expect(after.find((input) => !input.shown)?.value).toBe("1");
+      await expectNothingElsePressed(page);
+    });
+
+    test("F3-40 10번: 담는 도중 폭이 바뀌어 보이는 칸 값이 다르면 담지 않는다 (확인 필요)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006");
+      await startStep(page, loin(3, null));
+      await expect
+        .poll(async () =>
+          (await inputValues(page)).some(
+            (input) => input.shown && input.value === "3",
+          ),
+        )
+        .toBe(true);
+      await page.setViewportSize(
+        viewport.width <= 600
+          ? { width: 951, height: 669 }
+          : { width: 466, height: 678 },
+      );
+      const outcome = await page.evaluate(async () => window.__run);
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ result: "quantity_mismatch" }],
+      });
+      expect(await cartOf(page)).toEqual([]);
+    });
+
+    test("F3-40 1번: 품목 하나 누르기는 보이는 칸만 채우고 탭·옵션·덮개·담기를 누르지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001?banner=open");
+      const result = await page.evaluate(() =>
+        window.jipbapMobileCart.fillVisibleQuantity(document, 4, {
+          timeoutMs: 5_000,
+          settleMs: 300,
+          wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        }),
+      );
+      expect(result).toBe("filled");
+      expect((await inputValues(page)).find((i) => i.shown)?.value).toBe("4");
+      expect((await inputValues(page)).find((i) => !i.shown)?.value).toBe("1");
+      const marks = await marksOf(page);
+      expect(marks).toMatchObject({
+        tabPresses: 0,
+        optionPresses: 0,
+        bannerCloses: 0,
+      });
+      expect(await cartOf(page)).toEqual([]);
+      await expectNothingElsePressed(page);
+    });
+
+    test("F3-40 9번: 처음 값 1·'수량더하기' 막힘이어도 묶음을 고른 뒤(값이 1로 돌아감) 8개 = 4개 × 2를 담는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7003");
+      const outcome = await runStep(page, loin(8, null));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          {
+            size: null,
+            count: 8,
+            bundle: { size: 4, unit: "개" },
+            result: "added",
+          },
+        ],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7003", quantity: "2", tab: "200g", option: "4개" },
+      ]);
+    });
+
+    test("F3-40 9번: 쿠팡이 넣은 값을 되돌리면 다시 읽기에서 멈춘다 (수량을 맞추지 못함)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006?revert=1");
+      const outcome = await runStep(page, loin(3, null));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ result: "quantity_mismatch" }],
+      });
+      expect(await cartOf(page)).toEqual([]);
+    });
+
+    test("F3-43 5번·계산 예 카: 두부 6을 '3모' × 2로 담는다 (크기 탭으로 다루지 않음)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7010");
+      const outcome = await runStep(page, {
+        count: 6,
+        cartUnit: "모",
+        itemUnit: "모",
+        unitAmount: 1,
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          { size: null, bundle: { size: 3, unit: "모" }, result: "added" },
+        ],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7010", quantity: "2", tab: "", option: "3모" },
+      ]);
+    });
+
+    const SIZE_EXAMPLES = [
+      {
+        name: "가: 등심 200 g × 5 → 1kg × 1",
+        path: "/vp/products/7001",
+        item: loin(5),
+        cart: [{ tab: "1kg", quantity: "1", option: "1개" }],
+      },
+      {
+        name: "나: 등심 200 g × 6 → 1kg × 1 + 200g × 1",
+        path: "/vp/products/7001",
+        item: loin(6),
+        cart: [
+          { tab: "1kg", quantity: "1", option: "1개" },
+          { tab: "200g", quantity: "1", option: "1개" },
+        ],
+      },
+      {
+        name: "라: 등심 200 g × 7 → 500g × 2 + 200g × 2 (그 크기 안의 묶음 '2개' × 1)",
+        path: "/vp/products/7002",
+        item: loin(7),
+        cart: [
+          { tab: "500g", quantity: "1", option: "2개" },
+          { tab: "200g", quantity: "1", option: "2개" },
+        ],
+      },
+      {
+        name: "마 (C-21로 3): 200g × 3 → 탭을 누르지 않고 '3개' × 1",
+        path: "/vp/products/7001",
+        item: loin(3),
+        cart: [{ tab: "200g", quantity: "1", option: "3개" }],
+      },
+      {
+        name: "아: 간장 500 ml × 2 → 1L × 1",
+        path: "/vp/products/7004",
+        item: { count: 2, cartUnit: "개", itemUnit: "ml", unitAmount: 500 },
+        cart: [{ tab: "1L", quantity: "1", option: "" }],
+      },
+      {
+        name: "자: 계란 15구 × 2 → 30구 × 1",
+        path: "/vp/products/7005",
+        item: { count: 2, cartUnit: "개", itemUnit: "개", unitAmount: 15 },
+        cart: [{ tab: "30구", quantity: "1", option: "" }],
+      },
+      {
+        name: "차: 계란 15구 × 3 → 30구 × 1 + 15구 × 1",
+        path: "/vp/products/7005",
+        item: { count: 3, cartUnit: "개", itemUnit: "개", unitAmount: 15 },
+        cart: [
+          { tab: "30구", quantity: "1", option: "" },
+          { tab: "15구", quantity: "1", option: "" },
+        ],
+      },
+    ] as const;
+
+    for (const example of SIZE_EXAMPLES) {
+      test(`F3-44 3·4번 계산 예 ${example.name}`, async ({ page }) => {
+        await openProduct(page, example.path);
+        const outcome = await runStep(page, example.item);
+        expect(outcome.kind).toBe("done");
+        if (outcome.kind !== "done") return;
+        expect(outcome.sizeNotChosen).toBe(false);
+        expect(outcome.notTried).toEqual([]);
+        expect(outcome.parts.map((part) => part.result)).toEqual(
+          example.cart.map(() => "added"),
+        );
+        const product = example.path.split("/").at(-1) ?? "";
+        expect(await cartOf(page)).toEqual(
+          example.cart.map((entry) => ({ product, ...entry })),
+        );
+        await expectNothingElsePressed(page);
+      });
+    }
+
+    test("F3-44 6번·계산 예 타: 1개의 양(190)과 같은 탭이 없으면 열린 화면 그대로 담고 '크기를 고르지 못함'", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7003");
+      const outcome = await runStep(page, loin(5, 190));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 5, result: "added" }],
+        sizeNotChosen: true,
+      });
+      expect((await marksOf(page)).tabPresses).toBe(0);
+      expect(await cartOf(page)).toEqual([
+        { product: "7003", quantity: "5", tab: "200g", option: "1개" },
+      ]);
+    });
+
+    test("F3-44 6번·계산 예 파: 탭 줄이 없으면 지금 동작, 표시 없음", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006");
+      const outcome = await runStep(page, loin(5));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 5, result: "added" }],
+        sizeNotChosen: false,
+      });
+    });
+
+    test("F3-44 7번·계산 예 하: 1kg을 담은 뒤 200g 탭이 바뀌지 않으면 그 자리에서 멈춘다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7007");
+      const outcome = await runStep(page, loin(6));
+      expect(outcome).toEqual({
+        kind: "done",
+        parts: [
+          { size: 1000, count: 1, bundle: null, result: "added" },
+          { size: 200, count: 1, bundle: null, result: "size_not_selected" },
+        ],
+        sizeNotChosen: false,
+        notTried: [],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7007", quantity: "1", tab: "1kg", option: "1개" },
+      ]);
+    });
+
+    test("F3-44 8·11번: 분량 없는 살 것·담을 개수 0은 탭을 읽지도 누르지도 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001");
+      expect(await runStep(page, loin(0))).toEqual({ kind: "skipped" });
+      const outcome = await runStep(page, loin(2, null));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, result: "added" }],
+        sizeNotChosen: false,
+      });
+      expect((await marksOf(page)).tabPresses).toBe(0);
+      expect(await cartOf(page)).toEqual([
+        { product: "7001", quantity: "1", tab: "200g", option: "2개" },
+      ]);
+    });
+
+    test("F3-44 4번: 주소의 상품 번호가 바뀌면 담지 않고 멈춘다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006");
+      const outcome = await page.evaluate(() => {
+        let reads = 0;
+        return window.jipbapMobileCart.runMobileCartStep(
+          { count: 2, cartUnit: "개", itemUnit: null, unitAmount: null },
+          {
+            doc: document,
+            href: () => {
+              reads += 1;
+              return reads === 1
+                ? location.href
+                : "https://www.coupang.com/vp/products/9999";
+            },
+            wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            random: () => 0,
+            beginSizeTab: async () => true,
+            beginBundle: async () => true,
+            beginClick: async () => true,
+          },
+        );
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ result: "product_changed" }],
+      });
+      expect(await cartOf(page)).toEqual([]);
+    });
+
+    test("멈추기: 담기 직전에 멈추기를 눌렀으면 누르지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001");
+      const outcome = await page.evaluate(() =>
+        window.jipbapMobileCart.runMobileCartStep(
+          { count: 6, cartUnit: "개", itemUnit: "g", unitAmount: 200 },
+          {
+            doc: document,
+            href: () => location.href,
+            wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            random: () => 0,
+            beginSizeTab: async () => true,
+            beginBundle: async () => true,
+            beginClick: async (part) => part.size === 1000,
+          },
+        ),
+      );
+      expect(outcome).toEqual({
+        kind: "stopped",
+        done: [{ size: 1000, count: 1, bundle: null, result: "added" }],
+      });
+      expect(await cartOf(page)).toHaveLength(1);
+    });
+
+    const BANNERS = [
+      { mode: "none", closes: 0, note: "① 덮개 없음 → X를 누르지 않는다" },
+      {
+        mode: "open",
+        closes: 1,
+        note: "② 뜬 채 열림 → X 한 번, 끝까지 담는다",
+      },
+      {
+        mode: "late",
+        closes: 1,
+        note: "③ 채우는 동안 늦게 뜸 → 담기 직전 한 번",
+      },
+      {
+        mode: "reopen",
+        closes: 1,
+        note: "④ 닫은 뒤 다시 뜸 → 두 번째는 누르지 않는다",
+      },
+      {
+        mode: "stuck",
+        closes: 1,
+        note: "⑤ X로 닫히지 않음 → 실패 없이 담는다",
+      },
+    ] as const;
+
+    for (const banner of BANNERS) {
+      test(`F3-40 8번 덮개 ${banner.note}`, async ({ page }) => {
+        await openProduct(page, `/vp/products/7006?banner=${banner.mode}`);
+        const outcome = await runStep(page, loin(2, null));
+        expect(outcome).toMatchObject({
+          kind: "done",
+          parts: [{ result: "added" }],
+        });
+        expect(await cartOf(page)).toEqual([
+          { product: "7006", quantity: "2", tab: "", option: "" },
+        ]);
+        expect((await marksOf(page)).bannerCloses).toBe(banner.closes);
+        // ⑥ "쿠팡앱으로 보기" 그림·"앱 열기"는 어느 갈래에서도 눌리지 않는다
+        await expectNothingElsePressed(page);
+      });
+    }
+
+    test("F3-40 8번: 크기 둘을 담아도 덮개 X는 한 품목에 한 번까지다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001?banner=reopen");
+      const outcome = await runStep(page, loin(6));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ result: "added" }, { result: "added" }],
+      });
+      expect((await marksOf(page)).bannerCloses).toBe(1);
+    });
+  });
+}

@@ -14,7 +14,8 @@
     "format": "biome check --write",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "e2e": "node ../scripts/test-lock.ts playwright test"
+    "e2e": "node ../scripts/test-lock.ts playwright test",
+    "e2e:mobile": "playwright test -c playwright.mobile.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",
