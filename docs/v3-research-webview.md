@@ -191,3 +191,48 @@
 - [쿠팡 이용약관](https://www.coupang.com/nm/policies/terms) — HTTP 403, 열지 못함
 - [스윙투앱: 구글·페이스북 로그인 왜 웹뷰에서는 안될까](https://www.swing2app.co.kr/blog/808998/), [모바일파트너스: 웹뷰에서 카카오/구글 OAuth가 안 되는 이유](https://www.mobpa.co.kr/blog/blog_webview_oauth_trouble) — 2차 자료
 - [인프런: 쿠팡 사이트 접속 제한은?](https://www.inflearn.com/community/questions/850985/%EC%BF%A0%ED%8C%A1-%EC%82%AC%EC%9D%B4%ED%8A%B8-%EC%A0%91%EC%86%8D-%EC%A0%9C%ED%95%9C%EC%9D%80) — 검색 요약
+
+---
+
+## 10. fe 기술 확인 (2026-12-09, 시뮬레이터) — **실제 쿠팡에서 접근 거부 화면이 나와 중간에 멈춤**
+
+- 기준(심바 범위 좁힘, 389행 뒤 리더십 전달): **"모두 담기"만 앱 안 웹뷰**로 한다. 목록 보기·상품 열기·상품 저장은 지금대로(Safari 확장/쿠팡 앱). 결제(7번)는 범위 밖.
+- 방법: 기존 시뮬레이터 앱(`~/jipbap-sim-app/2026-12-01`·`2026-12-07`)에는 react-native-webview가 없다(Frameworks·바이너리에 `RNCWebView` 없음). 그래서 EAS 없이 **순수 Swift WKWebView 시험 앱**을 `swiftc`(Xcode 26.2 툴체인, x86_64 시뮬레이터)로 로컬 빌드했다. 코드는 스크래치패드(`webview-probe/`)에만 있고 저장소에는 넣지 않았다. 따로 만든 시뮬레이터 `webview-probe`(iPhone 17 Pro, iOS 26.3)만 썼다.
+  - 시험 앱: `WKWebsiteDataStore.default()`, 주입 스크립트는 `WKUserScript`(문서 끝, 메인 프레임만, 이름 붙인 content world `jipbap` — 확장 콘텐츠 스크립트처럼 페이지 스크립트와 분리), `decidePolicyFor`로 모든 이동 기록·http(s)/about/data/blob 밖의 스킴은 취소.
+  - 가짜 쿠팡: e2e 픽스처(`extension/e2e/fixtures/`)를 `extension-test.ts`와 같은 경로 규칙으로 `127.0.0.1:9137`에서 띄움(CSP `default-src 'self'` 포함).
+  - 주입 코드: **main의 PC 확장 담기 코드(`extension/src/content/cart-step.ts`·`add-to-cart.ts`·`fill-quantity.ts`·`bundle-option.ts`)를 고치지 않고** esbuild로 한 파일(13.7kB)로 묶어 넣음. 실제 쿠팡 주소에서는 누르기 직전 허락(`beginClick`·`beginBundle`)을 주지 않게 막아 두었고, 실제 쿠팡에서는 읽기 함수 외에는 부르지 않았다.
+- 실제 쿠팡 접속 기록: 첫 화면 2회, 로그인 화면 1회, 검색 화면 1회(여기서 거부). 로그인·담기·결제는 하지 않았다. 쿠키는 이름·도메인만 기록했다.
+
+### 10-1. 질문별 결과
+
+| # | 질문 | 결과 | 본 것 |
+|---|---|---|---|
+| 1 | 웹뷰에서 쿠팡이 막나, 사용자 에이전트 | **첫 화면·로그인 화면은 열림, 검색 화면은 거부됨** | 기본 UA `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148` — Safari와 달리 끝에 `Version/… Safari/…`가 없다. 첫 화면은 모바일 배치로 열리고 "쿠팡앱으로 보기" 덮개가 뜸(Safari와 같음). 그러나 `https://www.coupang.com/np/search?q=두부`를 주소로 바로 열자 **"요청하신 페이지의 사용권한이 없습니다"**(Ref 번호가 붙은 접근 거부 화면, PC 배치)가 나와 **즉시 멈춤**. 쿠키에 Akamai Bot Manager 쿠키(`_abck`·`bm_sz`·`ak_bmsc` 등)가 있다 — 쿠팡이 봇 판별 서비스를 쓴다. 거부 원인(웹뷰 UA, 직전에 쿠키를 모두 지운 새 상태, 주소 직접 열기, 짧은 시간 여러 번 접속)은 **미확인** |
+| 2 | 로그인 화면이 끝까지 되나, 인증 수단 | **화면은 끝까지 열림, 실제 로그인은 미확인(심바 손작업)** | `login.coupang.com/login/login.pang` 정상 표시. 수단: 이메일 로그인(아이디·비밀번호, "자동 로그인" 기본 체크), 휴대폰번호 로그인, **패스키 로그인**. 외부(구글·카카오 등) 로그인 단추는 없음. 패스키: 웹뷰에 `PublicKeyCredential`은 있으나 플랫폼 인증기 `false`. 일반 앱의 WKWebView는 남의 도메인(coupang.com) 패스키를 쓸 수 없는 것으로 알려져 있음(**미확인**, 심바가 패스키로만 로그인한다면 막힘) |
+| 3 | iOS 암호 자동 완성 | **미확인** | 칸을 손가락으로 눌러야 키보드·"암호" 제안이 뜨는데 시뮬레이터를 누를 도구가 없다. 심바 손작업 1회에 넣음. 로그인 칸 `autocomplete`는 아이디 `off`, 비밀번호 없음 |
+| 4 | 로그인이 앱을 껐다 켜도 남나, 집밥 로그아웃 때 지울 수 있나 | **된다(저장소 기준), 로그인 상태 자체는 손작업** | 앱 종료·다시 실행 뒤 쿠팡 영구 쿠키 19개가 그대로 남음(세션 쿠키만 사라짐). `removeData(ofTypes: allWebsiteDataTypes, modifiedSince: .distantPast)` 한 번에 쿠키 0개 — 집밥 로그아웃 때 지우기 가능. 쿠팡 로그인 쿠키가 남는지는 "자동 로그인" 체크에 달렸을 것(손작업에서 확인) |
+| 5 | 쿠팡 앱 열기(`coupang://`·유니버설 링크) 가로채기 | **`coupang://`은 된다, 유니버설 링크는 시뮬레이터에서 미확인** | 가짜 페이지에서 `location.href='coupang://home'`, iframe `coupang://cart`, 링크 클릭 모두 `decidePolicyFor`에 들어와 취소됨. 시스템 "'쿠팡'에서 열겠습니까?" 창은 뜨지 않음(웹뷰는 원래 남의 스킴을 스스로 열지 않는다). **실제 쿠팡 첫 화면이 스스로 메인 프레임을 `https://applink.coupang.com/open?page=coupang://home…&fallbackUrl=…?failRedirectApp=true`로 보냈다** — 쿠팡 앱이 깔린 폰에서는 이 유니버설 링크가 쿠팡 앱을 열 수 있다. 이것도 `decidePolicyFor`에 보이므로 `applink.coupang.com`을 취소하고 `fallbackUrl`을 직접 여는 처리가 필요(시뮬레이터엔 쿠팡 앱이 없어 실제로 앱이 열리는지는 미확인). 실제 "장바구니 담기" 때 무엇을 여는지는 담기를 눌러야 알 수 있어 손작업 |
+| 6 | 웹뷰에서 담은 장바구니가 쿠팡 앱·Safari에 보이나 | **미확인(심바 손작업)** | 로그인 필요 |
+| 7 | 웹뷰 안 결제 | **범위 밖**(심바 범위 좁힘) | 결제는 쿠팡 앱/Safari에서 |
+| 8 | 확장 담기 코드를 주입 스크립트로 옮기면 되나 | **가짜 페이지에서 된다, 실제 쿠팡 상품 화면은 미확인(거부로 멈춤)** | 위 PC 담기 코드를 그대로 넣어 9010(4개 → "4개" 묶음 × 1)·9027(실제 쿠팡 수량 단추 흉내, 8개 → "4개" 묶음 × 2) 모두 `added`, 가짜 장바구니에 맞는 수량·옵션이 쌓임. CSP `default-src 'self'` 페이지에서도 됨(content world 주입). **웹뷰를 화면에 보일 때·화면 밖(프레임을 오른쪽 밖으로)·1×1·`isHidden`·투명(alpha 0) 다섯 가지 모두 담기 성공**(품목당 약 2~2.6초, `document.hidden=false`). 앱을 백그라운드로 보내면 JS가 1초 간격 → 2초 간격으로 느려졌다(시뮬레이터. 실기기는 몇 초 뒤 앱이 멈출 수 있어 **담는 동안 집밥 앱이 앞에 있어야 함**). 옮기지 못하는 것: 확장 전용 API(`browser.runtime` 메시지·`storage.session`·`sendNativeMessage` 다리) — 웹뷰에서는 `WKScriptMessageHandler`(react-native-webview `postMessage`/`onMessage`)로 바꿔야 함. 주의: **이 코드는 PC 화면 구조 기준**인데 웹뷰는 아이폰 UA라 **모바일 쿠팡 화면**이 온다. 모바일 상품 화면의 수량 칸·담기 단추 구조는 아직 맞춘 적 없음(F3-40 몫과 같음) |
+| 9 | Safari 확장 `matches`에 로그인 화면이 있나 | **없다** | `extension/entrypoints/coupang.content/index.tsx`(main·`v3/f3-38-safari` 6dcc7e2 같음) `matches: ["https://www.coupang.com/*", "https://cart.coupang.com/*"]`, Safari 개발 빌드만 `http://127.0.0.1/*` 더함(`wxt.config.ts`). `login.coupang.com`은 없음 → 1장 5.1.1(vi) 비교 문장 그대로 맞음 |
+
+### 10-2. 웹뷰("모두 담기"만)로 갈 때 기술 위험
+
+1. **쿠팡 봇 판별(Akamai)에 걸림 — 가장 큼.** 사람이 아닌 웹뷰에서 몇 번 연 것만으로 검색 화면이 거부됐다. 담기 자동화는 이보다 훨씬 많은 요청을 보낸다. 거부는 IP 기준일 수도 있어(거부 화면에 접속 IP가 찍힘) **심바 집 인터넷에서 쿠팡이 한동안 막힐 위험**이 있다. Safari 확장은 진짜 Safari라 이 판별에서 사람과 구분이 덜 된다(추정).
+2. 모바일 쿠팡 화면 구조에 맞춘 담기 코드가 새로 필요(PC 코드 그대로는 실제 화면에서 미확인). 사용자 에이전트를 PC로 바꾸면 PC 코드를 쓸 수 있지만 2-2장 "신원 은닉" 걱정과 봇 판별 위험이 커진다.
+3. 쿠팡 첫 화면이 스스로 `applink.coupang.com` 유니버설 링크로 보냄 → 가로채기 처리 필요(가능, 위 5번).
+4. 담는 동안 집밥 앱이 앞에 있어야 함(백그라운드에서 멈출 수 있음). 웹뷰는 화면 밖·투명이어도 담김.
+5. 쿠팡 로그인이 앱 안에 따로 필요(Safari·쿠팡 앱 로그인 못 씀, 3-2장). 패스키 로그인은 웹뷰에서 막힐 가능성.
+6. react-native-webview 네이티브 모듈 추가 → 새 개발 빌드 필요(이번 달 EAS iOS 남은 횟수와 겹침).
+
+### 10-3. 심바 손작업 1회 (안내 초안 — **리더십이 계속하라고 할 때만**, 위 접근 거부 때문에 지금은 하지 않음)
+
+fe가 이 Mac의 시뮬레이터 `webview-probe`에 시험 앱 "웹뷰시험"을 띄워 둔 뒤 부른다. 캡처는 필요 없고 답 세 줄이면 된다.
+
+1. 위쪽 **"로그인"** 단추 → 아이디 칸을 누른다. **키보드 위에 "암호"(열쇠) 제안이 보이는지** 기억한다(3번). 이메일·비밀번호로 로그인("자동 로그인" 체크 그대로).
+2. fe가 앱을 껐다 켠다 → **"장바구니"** 단추: 로그인된 채인지(4번).
+3. 웹뷰에서 아무 싼 상품 하나를 손으로 열어 수량 1로 **"장바구니 담기"를 한 번** 누른다(fe는 이때 쿠팡이 무엇을 열려 하는지 기록, 5번). 결제는 하지 않는다.
+4. 폰의 쿠팡 앱 장바구니에 그 상품이 보이는지 보고(6번) 지운다.
+
+답: ① "암호" 제안 보임/안 보임 ② 다시 켠 뒤 로그인 유지 예/아니요 ③ 쿠팡 앱 장바구니에 보임 예/아니요.
