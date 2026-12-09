@@ -6,6 +6,7 @@ import {
   within,
 } from "expo-router/testing-library";
 import { Alert, type AlertButton } from "react-native";
+import { TERMS_VERSION } from "../../../domain/account.ts";
 import {
   createFakeServer,
   type FakeServer,
@@ -226,7 +227,7 @@ describe("F3-04 2번 이메일 신청", () => {
       password: "password1",
       name: "홍길동",
       age14: true,
-      termsVersion: "2026-12-07",
+      termsVersion: TERMS_VERSION,
     });
   });
 
@@ -306,7 +307,7 @@ describe("F3-04 신청서 전 계정 (Apple·Google로 들어옴)", () => {
     expect(server.applicationBodies[0]).toEqual({
       name: "길동",
       age14: true,
-      termsVersion: "2026-12-07",
+      termsVersion: TERMS_VERSION,
     });
   });
 });
