@@ -206,10 +206,10 @@ The privacy policy is linked on the first screen, in the application form, and i
 #### Safari 확장이 든 빌드 (묶음 라, PO3-04, po 2026-12-09)
 
 - **언제 쓰나**: F3-11을 다시 시작할 때 제출 빌드에 묶음 라의 Safari 확장이 들어 있으면 **위 글 대신 이 글 전체**를 붙여 넣는다(tickets-v3 F3-11 8번). Safari 확장이 없는 빌드면 위 글에 8.5를 더해 쓴다.
-- **위 글과 다른 것**: ① MAIN FLOW 2에서 "add items to a cart"를 뺐다(376행) — "The app does not place orders or take payments. There are no in-app purchases."만 남는다. ② 새 단락 SAFARI EXTENSION(목록 보기·상품 열기·상품 저장·켜는 법, 지침 4.4, 8장 ㉒). ③ 묶음 나 몫 8.5(AI 대화 기록 한 문장, HEALTH DATA 단락)를 미리 넣었다 — 이 빌드에는 묶음 나 기능도 들어 있다. ④ 4,000바이트 안에 넣으려고 줄였다: MAIN FLOW 1의 "to create a weekly plan from 19 default recipes", DEMO ACCOUNT 셋째 줄의 "(email, Sign in with Apple, or Google)"와 "This is expected: …", AI FEATURE 끝 "The operator turns AI on per user; it is off by default.", PRIVACY 단락(8.5가 정한 짧은 글). 뺀 문장은 모두 사실이었고, 뺀 뒤 남은 문장의 뜻이 바뀌지 않는다.
+- **위 글과 다른 것**: ① MAIN FLOW 2에서 "add items to a cart"를 뺐다(376행) — "The app does not place orders or take payments. There are no in-app purchases."만 남는다. ② 새 단락 SAFARI EXTENSION(목록 보기·손잡이로 목록 열기·상품 열기·상품 저장·켜는 법, 지침 4.4, 8장 ㉒). 손잡이 문장은 목록이 처음 접혀 있어(design-v3 53.1) 심사자가 찾도록 더했다(리더십 2026-12-09, po Q1 A). ③ 묶음 나 몫 8.5(AI 대화 기록 한 문장, HEALTH DATA 단락)를 미리 넣었다 — 이 빌드에는 묶음 나 기능도 들어 있다. ④ 4,000바이트 안에 넣으려고 줄였다: MAIN FLOW 1의 "to create a weekly plan from 19 default recipes", DEMO ACCOUNT 셋째 줄의 "(email, Sign in with Apple, or Google)"와 "This is expected: …", AI FEATURE 끝 "The operator turns AI on per user; it is off by default.", PRIVACY 단락(8.5가 정한 짧은 글). 뺀 문장은 모두 사실이었고, 뺀 뒤 남은 문장의 뜻이 바뀌지 않는다.
 - **자동 담기는 적지 않는다**(374행, 재확인에서 유지). 심사용 계정은 자동 담기가 꺼져 있어(2.5) 심사자의 Safari 확장에는 목록 보기·상품 열기·상품 저장만 보인다(F3-39 4번). "자동 담기가 없다"는 뜻의 문장도 쓰지 않는다(376행).
-- **바이트 어림: 약 3,900** (po가 단락마다 손으로 셈: 영문 1바이트, 한국어 글자 3바이트, 줄바꿈 포함). 여유가 100바이트 남짓이라 F3-11이 실제로 센다. 넘치면 이 순서로 줄인다: DEMO ACCOUNT 둘째 줄("If a screen titled …", 약 100) → ACCOUNT DELETION의 "For accounts that use Sign in with Apple, the Apple tokens are also revoked."(약 80). 그래도 넘치면 리더십에 올린다.
-- **붙여 넣기 전에 확인** — 2.4 끝 "Safari 확장이 든 빌드 — 문장 대조 표"에서 **"그 빌드에서 확인"**인 줄을 제출 빌드로 모두 본다(QA3-04 6번). 하나라도 다르면 그 문장을 고치거나 빼고, 맞는 문장을 모르면 넣지 않고 멈춰 리더십에 올린다(F3-11 8번). 확장 이름·켜는 길·단추 이름은 아직 D3-23 명세와 F3-39 구현 전이라 뼈대 빌드(stack-v2 E.14.7)·SPEC 270행·PC 확장 문구에서 옮겼다.
+- **바이트 어림: 약 3,960** (po가 단락마다 손으로 셈: 영문 1바이트, 한국어 글자 3바이트, 줄바꿈 포함. 2026-12-09 손잡이 문장 약 63바이트를 더함 — 리더십 Q1 A). 여유가 40바이트 남짓이라 F3-11이 실제로 센다. 넘치면 이 순서로 줄인다: DEMO ACCOUNT 둘째 줄("If a screen titled …", 약 100) → ACCOUNT DELETION의 "For accounts that use Sign in with Apple, the Apple tokens are also revoked."(약 80). 그래도 넘치면 리더십에 올린다.
+- **붙여 넣기 전에 확인** — 2.4 끝 "Safari 확장이 든 빌드 — 문장 대조 표"에서 **"그 빌드에서 확인"**인 줄을 제출 빌드로 모두 본다(QA3-04 6번). 하나라도 다르면 그 문장을 고치거나 빼고, 맞는 문장을 모르면 넣지 않고 멈춰 리더십에 올린다(F3-11 8번). 확장 이름·켜는 길·목록이 뜨는 자리·단추 이름은 D3-23 명세 초안(design-v3 53장, 1d90952, 2026-12-09)과 대조했다 — 명세와 어긋나는 문장은 없다. 다만 F3-39 구현과 실기기 확인 전이라 해당 줄은 "그 빌드에서 확인"으로 남긴다(376행).
 
 ```
 Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only. On the App Store it is listed as "집밥 - 한 주 식단과 장보기"; on the Home Screen and inside the app it is called "집밥".
@@ -229,7 +229,7 @@ MAIN FLOW
 3. 레시피 (Recipes) and 설정 (Settings) tabs: edit recipes and preferences.
 
 SAFARI EXTENSION
-The app includes a Safari web extension, "집밥 장보기", for the Coupang website. To try it, sign in to the app with the demo account and confirm a week (MAIN FLOW 1). Turn it on in Settings > Apps > Safari > Extensions, open www.coupang.com in Safari, and allow it for the site from Safari's page menu. It shows the shopping list of the confirmed week. Tapping an item opens its saved product page, or a Coupang search. On a product page, "지금 보는 상품으로 저장" (Save this product) for an item saves the page address and the amount in one pack. It uses the app's sign-in; no code to enter.
+The app includes a Safari web extension, "집밥 장보기", for the Coupang website. To try it, sign in to the app with the demo account and confirm a week (MAIN FLOW 1). Turn it on in Settings > Apps > Safari > Extensions, open www.coupang.com in Safari, and allow it for the site from Safari's page menu. It shows the shopping list of the confirmed week. Tap the "장보기" handle at the right edge to open the list. Tapping an item opens its saved product page, or a Coupang search. On a product page, "지금 보는 상품으로 저장" (Save this product) for an item saves the page address and the amount in one pack. It uses the app's sign-in; no code to enter.
 
 AI FEATURE (THIRD-PARTY AI)
 The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user taps "동의하고 쓰기" (Agree). With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it.
@@ -273,7 +273,7 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 >
 > **주요 흐름**: ① 식단 탭에서 주가 비어 있으면 "새로 짜기"를 누르고, 오른쪽 위 "확정"을 누릅니다. ② 장보기 탭은 확정한 주의 장보기 목록입니다. 쿠팡 단추는 검색 주소나 저장한 상품 주소로 쿠팡 앱(없으면 Safari의 쿠팡 사이트)을 열 뿐입니다. 앱은 주문이나 결제를 하지 않습니다. 인앱 구매가 없습니다. ③ 레시피·설정 탭에서 레시피와 설정을 고칩니다.
 >
-> **Safari 확장**: 앱에는 쿠팡 웹사이트용 Safari 웹 확장 "집밥 장보기"가 들어 있습니다. 써 보려면 데모 계정으로 앱에 로그인하고 주를 확정합니다(주요 흐름 ①). 설정 > 앱 > Safari > 확장 프로그램에서 켜고, Safari에서 www.coupang.com을 연 뒤 Safari 페이지 메뉴에서 그 사이트에 허용합니다. 확장은 확정한 주의 장보기 목록을 보입니다. 품목을 누르면 저장한 상품 화면이나 쿠팡 검색이 열립니다. 상품 화면에서 품목의 "지금 보는 상품으로 저장"을 누르면 그 화면 주소와 상품 1개에 든 양을 저장합니다. 확장은 앱의 로그인을 씁니다. 넣을 코드가 없습니다.
+> **Safari 확장**: 앱에는 쿠팡 웹사이트용 Safari 웹 확장 "집밥 장보기"가 들어 있습니다. 써 보려면 데모 계정으로 앱에 로그인하고 주를 확정합니다(주요 흐름 ①). 설정 > 앱 > Safari > 확장 프로그램에서 켜고, Safari에서 www.coupang.com을 연 뒤 Safari 페이지 메뉴에서 그 사이트에 허용합니다. 확장은 확정한 주의 장보기 목록을 보입니다. 오른쪽 가장자리의 "장보기" 손잡이를 누르면 목록이 열립니다. 품목을 누르면 저장한 상품 화면이나 쿠팡 검색이 열립니다. 상품 화면에서 품목의 "지금 보는 상품으로 저장"을 누르면 그 화면 주소와 상품 1개에 든 양을 저장합니다. 확장은 앱의 로그인을 씁니다. 넣을 코드가 없습니다.
 >
 > **AI 기능(제3자 AI)**: 탭 바 위의 "말로 시키기" 막대는 Anthropic(미국)의 API를 쓰는 AI 도우미입니다. AI 기능을 처음 쓸 때 "AI 사용 동의" 시트가 무엇이, 어디로, 언제 가는지 보여 줍니다. "동의하고 쓰기"를 누르기 전에는 AI로 아무것도 보내지 않습니다. "동의하지 않음"을 골라도 다른 기능은 모두 됩니다. 동의는 설정 > AI > "동의 거두기"에서 거둡니다. AI가 되물으면 그 대화는 설정 > AI > 대화 기록에 90일 남고, 거기서 지울 수 있습니다.
 >
@@ -300,19 +300,20 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 9 | The app does not place orders or take payments. | 확장이 누르는 것은 "장바구니 담기"·묶음 옵션·크기 탭·덮개 X뿐(공통 사실 1, `no-page-clicks` 테스트). 주문·결제 단추를 누르는 코드가 없다 | 사실. "add items to a cart"는 뺐다(376행) — 켜진 사람의 확장은 장바구니에 담으므로 |
 | 10 | There are no in-app purchases. | 결제 코드·인앱 구매 없음(1.4 Financial Info 줄) | 사실 |
 | 11 | MAIN FLOW 3 | 탭 이름 `mobile/src/navigation/app-tabs.tsx` | 사실 (PO3-02 그대로) |
-| 12 | The app includes a Safari web extension, "집밥 장보기", for the Coupang website. | 374행(App Store 빌드에 Safari 확장), 이름은 뼈대 빌드의 확장 이름(stack-v2 E.14.7 설정 화면 "집밥 장보기"), manifest `matches`가 coupang.com | **그 빌드에서 확인 (F3-39·QA3-04 6번)**: 확장 이름이 D3-23·F3-39에서 바뀌면 고침 |
-| 13 | To try it, sign in to the app with the demo account and confirm a week (MAIN FLOW 1). | 380행(앱 로그인을 넘겨받음), F3-39 1번(확정한 주의 목록) | 사실 (결정·티켓). 동작은 14~19번과 함께 그 빌드에서 |
-| 14 | Turn it on in Settings > Apps > Safari > Extensions | iOS 26.3 시뮬레이터 한국어 "설정 → 앱 → Safari → 확장 프로그램 → 집밥 장보기 → 확장 프로그램 허용"(stack-v2 E.14.7 1번). 영어 이름은 Apple 지원 문서 "Use Safari extensions on your Mac"(support.apple.com/102343)의 아이폰 경로 "Settings, tap Apps, tap Safari, tap Extensions" | **그 빌드에서 확인**: 영어 화면은 po가 보지 못함(미확인). 실기기에서 SB3-03 3번 ④ |
-| 15 | open www.coupang.com in Safari, and allow it for the site from Safari's page menu. | E.14.7 2번: 사이트 권한 기본값 "묻기", 주소 막대 왼쪽 페이지 메뉴 → 집밥 장보기 → "항상 허용…" | **그 빌드에서 확인**: 시뮬레이터 뼈대에서만 봄 |
-| 16 | It shows the shopping list of the confirmed week. | F3-39 1번 | **그 빌드에서 확인 (F3-39, QA3-04 6번)**: 목록이 어디에 어떻게 뜨는지는 D3-23 명세 전 |
-| 17 | Tapping an item opens its saved product page, or a Coupang search. | F3-39 2·3번(꺼진 사람: 상품 화면만 열고 수량을 채우지 않음, 저장 안 한 품목은 검색) | **그 빌드에서 확인**. 심사용 계정은 꺼진 사람이라 이 문장 그대로다 |
-| 18 | On a product page, "지금 보는 상품으로 저장" (Save this product) for an item saves the page address and the amount in one pack. | SPEC 270행(Safari 확장도 상품 저장, 자동 담기 권한과 무관), F3-39 3번, PC 확장 단추 글자(`extension/src/content/item-menu.tsx` "지금 보는 상품으로 저장") | **그 빌드에서 확인**: Safari 확장의 단추 글자·자리는 D3-23 전. 다르면 고침 |
-| 19 | It uses the app's sign-in; no code to enter. | 380행 Q1 A, F3-39 1번, 서버 B3-49(03ee43b) | **그 빌드에서 확인**: 키체인 넘겨받기 실기기 확인은 운영 push 뒤(F3-38 10번, 385행 ②). 안 되면 이 문장과 SAFARI 단락을 다시 쓴다 |
-| 20 | AI FEATURE 처음 다섯 문장 | 2.3 위 글(PO3-02), `mobile/src/ai/ai-messages.ts` | 사실 (PO3-02 그대로). 단추 이름은 그 빌드에서 |
-| 21 | If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 … | 8.5, 330행, 처리방침 2장 | 사실 (묶음 나). 이름은 design-v3 46.1 |
-| 22 | HEALTH DATA 여섯 문장 | 8.5(2026-12-07, PO3-03 대조), 처리방침 1장·민감정보 | 사실 (8.5 그대로). 2.5 표의 ①·② "하지 않음"이 맞아야 마지막 문장이 사실(8.5 끝) |
-| 23 | ACCOUNT DELETION 단락 | 2.3 위 글(PO3-02), 2.3 확인 메모(Apple 토큰 취소 확인됨) | 사실 (PO3-02 그대로). 계정을 지우면 Safari 확장 연결도 끝나지만 적지 않았다 |
-| 24 | The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking. | 2.3 위 글의 PRIVACY를 8.5대로 줄임, 처리방침 7장 | 사실 |
+| 12 | The app includes a Safari web extension, "집밥 장보기", for the Coupang website. | 374행(App Store 빌드에 Safari 확장), 이름은 뼈대 빌드의 확장 이름(stack-v2 E.14.7 설정 화면 "집밥 장보기"), manifest `matches`가 coupang.com. **D3-23 명세: 이름은 "집밥 장보기" 그대로**(design-v3 53.14, 아이폰 설정·페이지 메뉴에 보임) | **그 빌드에서 확인 (F3-39·QA3-04 6번)**: 명세로는 맞음. 제출 빌드의 아이폰 설정에 보이는 이름을 본다. 다르면 고침 |
+| 13 | To try it, sign in to the app with the demo account and confirm a week (MAIN FLOW 1). | 380행(앱 로그인을 넘겨받음), F3-39 1번(확정한 주의 목록) | 사실 (결정·티켓). 동작은 14~20번과 함께 그 빌드에서 |
+| 14 | Turn it on in Settings > Apps > Safari > Extensions | iOS 26.3 시뮬레이터 한국어 "설정 → 앱 → Safari → 확장 프로그램 → 집밥 장보기 → 확장 프로그램 허용"(stack-v2 E.14.7 1번). 영어 이름은 Apple 지원 문서 "Use Safari extensions on your Mac"(support.apple.com/102343)의 아이폰 경로 "Settings, tap Apps, tap Safari, tap Extensions". **D3-23 뒤 앱 설정 design-v3 52.3 "켜는 법" 1·2번**(다섯 단계 중, 시뮬레이터 실제 글자)과 같은 길 | **그 빌드에서 확인**: 영어 화면은 po가 보지 못함(미확인). 실기기에서 SB3-03 3번 ④. 실기기 글자가 다르면 52.3과 이 문장을 같이 고침 |
+| 15 | open www.coupang.com in Safari, and allow it for the site from Safari's page menu. | E.14.7 2번: 사이트 권한 기본값 "묻기", 주소 막대 왼쪽 페이지 메뉴 → 집밥 장보기 → "항상 허용…". **D3-23 뒤 52.3 3·4번**(주소창에 www.coupang.com을 직접 쳐서 엶, 주소창 왼쪽 단추 → 집밥 장보기 > 항상 허용… > 이 웹사이트에서 항상 허용)과 같은 뜻. 사이트 권한이 "묻기"인 동안 확장은 쿠팡 화면에 아무것도 붙이지 못함(53.1) | **그 빌드에서 확인**: 시뮬레이터 뼈대에서만 봄. 주소창 왼쪽 단추의 시스템 이름은 캡처로 보지 못함(52.3), "page menu"가 그 이름과 맞는지 실기기(SB3-03 3번 ④)에서 봄 |
+| 16 | It shows the shopping list of the confirmed week. | F3-39 1번. **D3-23 명세: 쿠팡 화면 오른쪽 가장자리의 장보기 손잡이 → 누르면 아래에서 올라오는 시트에 목록**(design-v3 53.1~53.3, 처음은 접힘). 확장 단추(주소창 왼쪽 → 집밥 장보기)로도 펴고 접음(53.1). 이 문장은 자리를 말하지 않아 명세와 어긋나지 않음 | **그 빌드에서 확인 (F3-39, QA3-04 6번)**: 명세로는 맞음. 시트·손잡이 실제 모양은 fe 캡처(53.17)와 실기기(SB3-03 3번) 전 |
+| 17 | Tap the "장보기" handle at the right edge to open the list. | **D3-23 명세** design-v3 53.1(목록은 처음 접힘, 손잡이 한 번으로 폄)·53.2(자리: 보이는 영역 오른쪽 가장자리 세로 가운데, 손잡이 안 글자 **장보기** + 숫자, 누르면 시트가 펴짐)·53.3(아래에서 올라오는 시트). 처음 접혀 있어 심사자가 목록을 찾도록 넣었다(리더십 2026-12-09, po Q1 A). 확장 단추로도 펴지만 적지 않았다(한 길이면 충분, 바이트) | **그 빌드에서 확인 (F3-39, QA3-04 6번)**: 명세로는 맞음. 제출 빌드에서 손잡이가 오른쪽 가장자리에 있고 글자가 "장보기"이며 누르면 목록이 열리는지 본다(fe 캡처 53.17, 실기기 SB3-03 3번). 다르면 고치거나 빼고, 모르면 멈춰 올림 |
+| 18 | Tapping an item opens its saved product page, or a Coupang search. | F3-39 2·3번(꺼진 사람: 상품 화면만 열고 수량을 채우지 않음, 저장 안 한 품목은 검색) | **그 빌드에서 확인**. 심사용 계정은 꺼진 사람이라 이 문장 그대로다 |
+| 19 | On a product page, "지금 보는 상품으로 저장" (Save this product) for an item saves the page address and the amount in one pack. | SPEC 270행(Safari 확장도 상품 저장, 자동 담기 권한과 무관), F3-39 3번, PC 확장 단추 글자(`extension/src/content/item-menu.tsx` "지금 보는 상품으로 저장"). **D3-23 명세: 저장 칸 구성·문구는 PC 그대로**(design-v3 53.6·53.19) — 품목 줄의 "…" 메뉴 안 "지금 보는 상품으로 저장", 1개에 든 양은 숫자 칸(소수점 자판)에 넣고 **저장** 단추로 저장 | **그 빌드에서 확인**: 명세로는 단추 글자가 같음. 제출 빌드의 Safari 확장 글자를 본다. 다르면 고침 |
+| 20 | It uses the app's sign-in; no code to enter. | 380행 Q1 A, F3-39 1번, 서버 B3-49(03ee43b) | **그 빌드에서 확인**: 키체인 넘겨받기 실기기 확인은 운영 push 뒤(F3-38 10번, 385행 ②). 안 되면 이 문장과 SAFARI 단락을 다시 쓴다 |
+| 21 | AI FEATURE 처음 다섯 문장 | 2.3 위 글(PO3-02), `mobile/src/ai/ai-messages.ts` | 사실 (PO3-02 그대로). 단추 이름은 그 빌드에서 |
+| 22 | If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 … | 8.5, 330행, 처리방침 2장 | 사실 (묶음 나). 이름은 design-v3 46.1 |
+| 23 | HEALTH DATA 여섯 문장 | 8.5(2026-12-07, PO3-03 대조), 처리방침 1장·민감정보 | 사실 (8.5 그대로). 2.5 표의 ①·② "하지 않음"이 맞아야 마지막 문장이 사실(8.5 끝) |
+| 24 | ACCOUNT DELETION 단락 | 2.3 위 글(PO3-02), 2.3 확인 메모(Apple 토큰 취소 확인됨) | 사실 (PO3-02 그대로). 계정을 지우면 Safari 확장 연결도 끝나지만 적지 않았다 |
+| 25 | The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking. | 2.3 위 글의 PRIVACY를 8.5대로 줄임, 처리방침 7장 | 사실 |
 
 ### 2.5 심사용 계정을 만들 때 (SB3-01 6번에 더하는 안내)
 
