@@ -1165,6 +1165,66 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 - 371행·E.4와의 관계: 371행이 정한 "누르는 것은 담기·묶음 라디오·크기 탭"에 덮개 X가 더해져 넷이 된다(383행 ⑦). E.4 표와 "하는 일" 표, E.11에 반영했다. 가짜 페이지 바꾸기는 (아) 5번.
 - **미확인**: X의 `click()`으로 덮개가 닫히는지(쿠팡 JS가 `isTrusted`를 보는지), 닫은 뒤 다시 뜨는 때, 덮개를 닫는 것이 쿠팡에 기록되는지. 실기기 SB3-03 3번에서 본다.
 
+#### E.14.10 F3-38 10번 실기기 확인 손작업 안내 (fe 2026-12-09, 미리 따라가 봄, decisions 385행 ②)
+
+(E.14.9는 브랜치 `v3/f3-38-safari`의 F3-39 진행 기록이라 번호를 비워 둔다. 이 안내는 심바가 읽는 main에 둔다.)
+
+- **SB3-03 실기기 개발용 빌드 안내 (fe 2026-12-09, 미리 따라가 봄)** — 심바에게 이대로 건넨다.
+  - **무엇을 보나**: 운영 서버에서 앱이 받은 진짜 Safari 출입증(확장 토큰)이 공유 키체인을 거쳐 Safari 확장에 넘어가는지, 앱에서 로그아웃하면 없어지는지, 실기기 Safari에서 확장 상자의 한국어가 □?로 나오는지(E.14.7 4번·E.14.9).
+  - **이번 빌드로는 못 보는 것**: 확장이 그 출입증으로 장보기 목록을 읽는지와 "앱을 열어 주세요" 화면(F3-38 10번의 나머지). 이 빌드의 확장 웹 부분은 F3-38 뼈대(상자 한 줄)라 서버를 부르지 않는다. F3-39 확장 화면(D3-23 53장)이 들어간 다음 빌드에서 본다.
+  - **빌드하는 코드**: 브랜치 `v3/f3-38-safari`(폴더 `~/Codes/Common/jipbap-f3-38`), 커밋 **6881bd6** = ad9757f(F3-39 앱 토큰 받기·로그아웃 끊기, **Swift 다리 service `"app:no-auth"` 고침 포함**) + 뼈대 상자 끝에 라틴 글자 `[token=yes]`/`[token=no]`를 붙인 것(한국어가 □?로 나와도 결과를 읽게). 이 브랜치는 main에 합치지 않았고, 개발용 프로필(`developmentClient`, `distribution: internal`, 올리기 없음)이라 **TestFlight·App Store Connect·main 어디에도 나가지 않는다**.
+  - **빌드 횟수**: 이번 달 iOS **12/15**(개발용 4·시뮬레이터 3·운영 5, 2026-12-09 `eas-build.sh count`) → 이 빌드로 **13/15**. 남는 2번 중 1번은 Safari 확장이 든 첫 TestFlight 빌드(운영 프로필 대화 모드, SB3-03 4번) 몫이다.
+  - **0. 준비**: 아이폰과 맥이 같은 와이파이. 아이폰은 F3-25(2026-12-07) 때 등록·개발자 모드를 켠 그대로면 된다. **지금 아이폰의 집밥(TestFlight)은 이 개발용 빌드로 바뀐다**(번들 ID가 같음). 끝나고 7번에서 되돌린다. 서버 데이터는 그대로다.
+  - **1. 빌드** (맥 터미널, 한 줄씩):
+    ```
+    cd ~/Codes/Common/jipbap-f3-38
+    git log --oneline -1
+    nvm use
+    cd mobile
+    npx eas-cli@27.11.0 build -p ios --profile development
+    ```
+    - 둘째 줄이 `6881bd6 chore(fe): F3-38 뼈대 상자에 라틴 표시 …`로 시작해야 한다(아니면 멈추고 알려 주기). `nvm use`는 `Now using node v26.13.1`.
+    - **래퍼(`mobile/scripts/eas-build.sh development`)는 쓰지 않는다.** 래퍼는 늘 `--non-interactive`(로봇 토큰)라 Apple에 로그인하지 못해 새 번들 ID `com.jhs851.jipbap.safari`의 프로파일을 만들 수 없다(336행, E.14.1). 래퍼가 빌드 전에 하던 확인 셋은 fe가 대신 했다: ① 작업 트리 깨끗 ② 표준 검사 6881bd6 통과 ③ 남은 횟수(위). 손 명령은 `y`를 묻지 않고 바로 시작한다.
+    - EAS가 물을 것 (**예상** — Apple 로그인이 필요해 fe가 미리 돌려 보지 못했다. 글자는 eas-cli 판에 따라 조금 다를 수 있다):
+      - `Do you want to log in to your Apple account?` → **Y** → Apple ID·비밀번호·2단계 인증 코드(로그인이 남아 있으면 묻지 않는다).
+      - 앱 `com.jhs851.jipbap`·위젯 `com.jhs851.jipbap.ExpoWidgetsTarget`의 인증서·프로파일을 다시 쓸지 → **Y**(다시 씀).
+      - 새 확장 `com.jhs851.jipbap.safari`: 번들 ID 등록과 앱 그룹 기능 맞추기는 EAS가 저절로 한다. `Generate a new Apple Provisioning Profile?` → **Y**.
+      - 기기 고르기(예: `Select devices for the ad hoc build`)가 나오면 심바 아이폰에 체크가 있는지 보고 Enter.
+      - 푸시 알림을 설정할지 → **N**.
+      - 그 밖에 처음 보는 질문(번들 ID를 직접 넣으라는 것 포함)은 답하지 말고 터미널을 그대로 둔 채 그 글자를 알려 주기.
+    - 끝나면 빌드 링크와 설치용 QR 코드가 나온다. 실패하면 마지막 몇 줄과 빌드 링크를 알려 주기(다시 돌리지 않는다).
+  - **2. 설치와 Metro**:
+    - 터미널의 QR 코드를 아이폰 카메라로 열어 설치한다.
+    - 맥 터미널 **새 창**에서(이 폴더에서 띄워야 한다):
+      ```
+      cd ~/Codes/Common/jipbap-f3-38
+      nvm use
+      pnpm --filter mobile start
+      ```
+      시작할 때 `env: load .env.local`과 `env: export EXPO_PUBLIC_API_BASE_URL EXPO_PUBLIC_CONTACT_EMAIL EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID EXPO_PUBLIC_PRIVACY_URL`이 나와야 한다(그 아래 `ios.appleTeamId` 경고와 `expo` 업데이트 안내는 무시, `Waiting on http://localhost:8081`이 나오면 준비 끝). 이 폴더의 `mobile/.env.local`(fe가 만들어 둠, git 밖)은 **운영 서버 `https://jipbap.vercel.app`**을 가리킨다(eas.json production과 같은 공개 값). `~/Codes/Common/jipbap`(main)에서 띄우면 개발 서버 주소와 Safari 코드가 없는 main 앱이 붙으니 안 된다.
+    - 아이폰에서 집밥을 열고 개발 서버 목록에서 이 맥을 고른다. 목록이 비면 아이폰 설정 > 개인정보 보호 및 보안 > 로컬 네트워크에서 집밥을 켜거나 주소 `http://jigeol-ui-iMac.local:8081`을 넣는다(README 7번).
+  - **3. 운영 서버인지·로그인**: 로그인 화면이면 평소처럼 로그인한다(이미 로그인돼 있을 수 있다). 식단 탭에 TestFlight 앱에서 보던 이번 주 식단이 그대로 보이면 운영 서버다. 그대로 10초쯤 둔 뒤 홈 화면으로 나갔다가 집밥을 다시 연다(앱이 앞에 올 때 출입증을 한 번 더 받는다). 앱에는 아무 표시도 뜨지 않는 것이 맞다.
+  - **4. 확장 켜기** (글자는 iOS 26.3 시뮬레이터에서 옮겨 적은 것, E.14.7): 설정 → **앱** → **Safari** → **확장 프로그램** → "이 확장 프로그램 허용" 아래 **집밥 장보기** → 스위치 **확장 프로그램 허용** 켬. "설명"에 뼈대 문구 "F3-38 뼈대: 쿠팡 화면에 확장이 뜨는지, 앱 로그인을 넘겨받는지만 본다"가 보이는 것이 맞다. 새로 생기는 "개인정보 보호 브라우징에서 허용"과 권한의 "coupang.com — 묻기"는 그대로 둔다.
+  - **5. 쿠팡에서 보기**:
+    - Safari 주소창에 `www.coupang.com`을 **직접 쳐서** 연다(다른 앱의 링크로 열면 쿠팡 앱으로 넘어간다, E.14.3). 쿠팡 로그인은 필요 없다. "쿠팡앱으로 보기" 덮개가 뜨면 X로 닫는다.
+    - 처음에는 상자가 뜨지 않는 것이 맞다(사이트 권한 기본값 "묻기"). 주소 막대 왼쪽 **페이지 메뉴** 단추 → **집밥 장보기**(오른쪽에 주황 경고 표시) → 창 "‘집밥 장보기’이(가) … 에 접근하려고 합니다." → **항상 허용…** → **이 웹사이트에서 항상 허용**. 상자가 안 뜨면 페이지를 한 번 새로 고친다.
+    - 화면 아래쪽(아래 막대 바로 위)에 테두리 상자가 뜬다. 기대: `집밥 장보기 (뼈대): 확장이 떴습니다. 다리 ok, 앱 로그인을 넘겨받음 [token=yes]`
+    - **알려 줄 것 (A)**: 상자 글자 그대로와 화면 캡처. 특히 `ok`, `[token=yes]`/`[token=no]`, 괄호 안 영어(예: `(keychain-…)`).
+    - **알려 줄 것 (B)**: 상자의 한국어가 글자로 보이는지, □?로 보이는지(쿠팡 본문 한국어는 바르게 보일 것이다).
+    - `[token=no]`이면: 집밥을 한 번 앞에 열어 10초 둔 뒤 Safari로 돌아와 새로 고친다. 그래도 `[token=no]`면 거기서 멈추고 (A)를 알려 주기. 로그아웃·로그인을 되풀이하지 않는다(연결 코드 요청 한도 10분에 10번, api-v3 10.2). `[no-response]`나 `다리 failed`가 보여도 멈추고 (A).
+    - "'집밥 장보기'이(가) … 접근하려고" 창에 나오는 주소(`coupang.com`인지 `www.coupang.com`인지)도 적어 주면 designer 52.3에 쓴다.
+  - **6. 로그아웃 뒤 끊기는지**: 집밥 → **설정** 탭 → **내 계정** → **로그아웃** → 창 "로그아웃할까요?"(본문 "이 아이폰의 위젯 내용과 예약한 알림이 지워지고, 이 아이폰의 Safari 확장 연결도 끊깁니다. …") → **로그아웃**. Safari의 쿠팡 탭을 새로 고친다. 기대: `… 다리 ok, 앱 로그인 없음 [token=no]`. **알려 줄 것 (C)**: 상자 글자 그대로.
+  - **7. 정리**: Metro 터미널에서 Ctrl+C. 아이폰 **TestFlight** 앱 → 집밥 → 설치(또는 업데이트) 단추로 운영 앱을 다시 설치하고 로그인한다. TestFlight 빌드에는 확장이 없어 설정의 "집밥 장보기"는 사라지는 것이 맞다(단추 이름은 **미확인**).
+  - **답장**: 빌드 링크, (A)(B)(C), 1번에서 실제로 물은 질문(예상과 달랐던 것만).
+- **미리 따라가 본 것 (fe, 2026-12-09)**:
+  - `~/Codes/Common/jipbap-f3-38`에서 `git log --oneline -1` = 6881bd6, `mobile/`·`domain/`·루트 lock 파일에 커밋 안 된 변경 없음.
+  - 표준 검사 `node scripts/clean-check/check.ts --ref 6881bd6` 통과(래퍼 ②와 같은 명령).
+  - `npx expo config`: `extra.eas.build.experimental.ios.appExtensions`에 `ExpoWidgetsTarget`·`JipbapSafari`(`com.jhs851.jipbap.safari`) 둘, 둘 다 앱 그룹 `group.com.jhs851.jipbap`. `expo prebuild --platform ios --clean --no-install` 통과: 앱·위젯·Safari 확장 entitlement 셋 모두 같은 앱 그룹, Safari 타깃이 `mobile/targets/safari`의 Swift(`service = "app:no-auth"`)와 `assets/`(라틴 표시 든 `content.js`)를 쓴다. 경고 `ios.appleTeamId` 없음은 그대로(위젯 때 개발용·운영 빌드가 이 경고로 실패하지 않았다).
+  - `npx eas-cli@27.11.0 whoami` → 이 맥에 심바의 Expo 로그인(jhs851)이 남아 있다(1번 손 명령이 쓰는 로그인). `eas-build.sh count` → 12/15.
+  - 운영 서버의 Safari 주소가 살아 있다: 세션 없이 `POST /api/extension/pairing-code {client:"safari"}` → 401, `POST /api/extension/token {code, client:"safari"}` → 400 `pairing_code_invalid`(`client:"safari"`가 `invalid_input`이 아니라 코드 확인까지 간다). 이 맥 IP로 토큰 요청 3번을 썼다(10분 한도, 심바 확인 때는 지나 있다).
+  - `~/Codes/Common/jipbap-f3-38/mobile/.env.local`을 만들었다(운영 주소·Google iOS 클라이언트 ID·처리방침 주소·문의 이메일, eas.json production과 같은 값). 2번 `pnpm --filter mobile start`를 같은 폴더에서 띄워 위 `env:` 두 줄을 보고 껐다.
+  - **못 따라간 것**: 1번의 EAS 대화 모드 질문(Apple 로그인이 필요하고 빌드 횟수를 쓴다), 설치·실기기 화면, 실기기 쿠팡 도메인의 권한 창 글자, 7번 TestFlight 단추 이름.
+
 #### E.14.6 미확인과 출처
 
 - **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
