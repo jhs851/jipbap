@@ -1224,8 +1224,26 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
   - 운영 서버의 Safari 주소가 살아 있다: 세션 없이 `POST /api/extension/pairing-code {client:"safari"}` → 401, `POST /api/extension/token {code, client:"safari"}` → 400 `pairing_code_invalid`(`client:"safari"`가 `invalid_input`이 아니라 코드 확인까지 간다). 이 맥 IP로 토큰 요청 3번을 썼다(10분 한도, 심바 확인 때는 지나 있다).
   - `~/Codes/Common/jipbap-f3-38/mobile/.env.local`을 만들었다(운영 주소·Google iOS 클라이언트 ID·처리방침 주소·문의 이메일, eas.json production과 같은 값). 2번 `pnpm --filter mobile start`를 같은 폴더에서 띄워 위 `env:` 두 줄을 보고 껐다.
   - **못 따라간 것**: 1번의 EAS 대화 모드 질문(Apple 로그인이 필요하고 빌드 횟수를 쓴다), 설치·실기기 화면, 실기기 쿠팡 도메인의 권한 창 글자, 7번 TestFlight 단추 이름.
+- **실기기 확인 결과 (심바 2026-12-09, fe 기록)** — F3-38 10번 **확인됨**(385행 ②, 진짜 출입증 포함).
+  - 빌드: EAS 개발용 `b0c72ffa-9680-4084-86a9-cec9120ba857`(6881bd6). 이번 달 iOS **13/15**. 1번 대화 모드에서 예상과 다르게 물은 것은 `All your registered devices are present in the Provisioning Profile. Would you like to reuse the profile?` 하나(→ Yes). 그 밖의 특이사항은 보고 없음.
+  - 기기: **iPhone Duo 편 화면.** 쿠팡이 **PC 화면**(넓은 배치, 브레드크럼·PC 머리글)으로 떴고, 아래에 "이 상품을 앱에서 확인하세요! 앱 열기 X" 띠가 있었다. 상품 등심 7006325087.
+  - (A) 상자 `집밥 장보기 (뼈대): 확장이 떴습니다. 다리 ok, 앱 로그인을 넘겨받음 [token=yes]` — 3번에서 10초 둔 뒤 앱을 완전히 닫았다 다시 연 다음. 운영 서버가 준 진짜 Safari 출입증이 앱 → 공유 키체인 → Swift 다리 → 확장 배경까지 왔다. ad9757f의 다리 service `"app:no-auth"` 고침이 실기기에서 맞았다.
+  - (B) 실기기에서는 상자의 한국어가 바르다(□? 없음). 이 빌드의 상자 글꼴은 `-apple-system` 그대로였다 → E.14.9의 □?는 시뮬레이터에서만 났다. design-v3 53.10 글꼴 줄(`"Apple SD Gothic Neo", sans-serif`)은 designer 결정대로 **그대로 둔다**(53.10 "실기기에서 바르게 나와도 그대로").
+  - (C) 앱 로그아웃 뒤 새로 고침: `… 다리 ok, 앱 로그인 없음 [token=no]`.
+  - 보고가 없어 **미확인**으로 남은 것: 권한 창 주소(`coupang.com`/`www.coupang.com`, designer 52.3), 7번 TestFlight 되돌리기 단추 이름.
+- **새 사실: Duo 편 화면 Safari는 쿠팡 PC 배치를 받는다 (2026-12-09 실기기)**
+  - 편 화면 앱 창은 951 × 669pt(안전 영역 오른쪽 84, learning.md 24번 실측)라 Safari의 보이는 폭이 쿠팡 폭 CSS(`min-[601px]:…`, 담기 막대 768px)의 넓은 쪽이다. 접은 화면(466 × 678pt)은 600 아래라 E.14.8의 모바일 배치일 것이다(**미확인**). 그래서 **같은 아이폰의 Safari 확장이 PC 배치와 모바일 배치를 둘 다 만나고**, 쓰는 도중 접고 펴면 같은 탭에서 배치가 바뀔 수 있다(폭 CSS라 새로 읽지 않고 바뀐다고 봄, **미확인**).
+  - "앱 열기" 띠(`.app-atf-redirect-nudge`, E.14.8 (가)에서 서버가 모바일일 때만 넣는다고 본 것)가 PC 배치와 함께 떴다 → 서버는 아이폰으로 보고 문서를 주고, 배치만 폭 CSS로 넓은 쪽이 된 것으로 **추정**한다. Safari가 넓은 화면에서 데스크톱 사용자 에이전트를 보냈을 가능성은 가르지 못했다(그 화면의 상태 JSON `isMobile`이나 `navigator.userAgent`로 가른다).
+  - **design-v3 53장 (F3-39)에 주는 영향 — 명세 범위 안**: 53.3 시트는 "폭 전체, 최대 600, 넓으면 가운데"라 951 폭에서는 600 폭 시트가 가운데에 뜨고 양옆으로 쿠팡이 보인다. 높이 669 ≥ 500이라 `safari.sheetTop` 56. 손잡이·말풍선 값은 폭과 상관없다. 품목을 누르면 **늘 접힌다**(53.3) — PC처럼 넓은 창에서 펴 둔 채 두는 갈래(`ext.wideWidth`)는 Safari에 없고, F3-39는 이대로 만든다. 편 화면의 쿠팡 담기 막대는 아래 고정이 아니라(768px 이상) 53.3 "아래 끝" 겹침은 접은 화면 쪽 문제다. 안전 영역 오른쪽 84가 Safari에서 오른쪽 가장자리 손잡이를 가리는지는 **미확인**(53.17 9번 실기기 목록에 더할 것).
+  - **F3-40 자동 담기 선택자 (E.14.8 (가)·(아))에 주는 영향**:
+    1. 수량 칸 두 벌: 편 화면에서는 ①(`max-[600px]:twc-hidden`, PC 가짜 페이지와 같은 칸)이 보이고 ②가 숨는다. 접은 화면은 반대. → E.14.8 "보이는 칸 고르기"는 좁은 화면용이 아니라 **Safari 갈래 전체에 필요**하다. "Safari = ②"처럼 칸을 정해 두면 안 된다.
+    2. 넣은 직후·담기 직전 다시 읽기도 **매번 보이는 칸을 새로 고른다.** 담는 도중 접고 펴면 고른 칸이 바뀐다. 두 칸이 한 값을 함께 보이는지 미확인이라 값이 다르면 다시 읽기에서 멈춘다(안전 쪽, 결과 목록 "확인 필요"). 이 갈래를 위해 문구를 더하지 않는다.
+    3. "장바구니 담기": 768px 이상에서는 아래 고정 막대가 아니다. `findCartButton`은 글자로 찾으므로 그대로.
+    4. "앱 열기" 띠는 PC 배치에서도 뜬다 → "누르지 않는 것" 목록 그대로. `#fullBanner` 덮개가 PC 배치에서 뜨는지는 **미확인** — (자) 조건이 "보일 때만"이라 고칠 것 없음.
+    5. 가짜 페이지 (아) 1·3번은 **폭 두 벌**로 e2e를 돈다: 466(②가 보임, 막대 아래 고정)과 951(①이 보임, 막대 고정 아님). 크기 탭·묶음 옵션은 같은 문서라 같은 구조로 본다(E.14.8 (가)).
+  - **실기기 확인(SB3-03 3번)은 접은 화면·편 화면 둘 다** 본다.
 
 #### E.14.6 미확인과 출처
 
-- **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27), A안의 키체인 공유를 실기기에서.
+- **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27). (A안의 키체인 공유는 실기기에서 확인됨, E.14.10 2026-12-09)
 - 출처 (2026-12-09 읽음): Apple "Messaging between the app and JavaScript in a Safari web extension"(날짜 없음), Apple "Sharing access to keychain items among a collection of apps"(날짜 없음), Apple App Review Guidelines 2.3.1·2.5.19·4.4·4.4.2(페이지에 갱신일 없음), Apple "Optimizing your web extension for Safari"(MV3 배경), Apple Developer Forums 758346(서비스 워커)·782680(유니버설 링크), MDN browser-compat-data `webextensions/api/storage.json`·`runtime.json`(main), npm `@bacons/apple-targets` 5.0.0(2026-07-17)과 그 README·`build/target.js`(type `safari` = `com.apple.Safari.web-extension`, 처리기 `SafariWebExtensionHandler`), Expo SDK 58 변경 기록(2026-10-15 출시), 설치된 `expo-secure-store` 58.0.3·`wxt` 0.21.5 코드.
