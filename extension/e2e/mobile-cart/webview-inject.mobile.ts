@@ -340,6 +340,9 @@ for (const viewport of WIDTHS) {
           sizeNotChosen: false,
           notTried: [],
         },
+        plan: [],
+        sizeNames: [],
+        noCartParts: false,
       });
       expect(await page.evaluate(() => window.__cart)).toEqual([
         { product: "7006", quantity: "3", tab: "", option: "" },
@@ -369,6 +372,10 @@ for (const viewport of WIDTHS) {
           kind: "done",
           parts: [{ size: 1000, count: 1, result: "added" }],
         },
+        // 결과 목록은 쿠팡 탭 이름 그대로 적는다 (design-v2 20.15 "담은 모양")
+        plan: [{ size: 1000, count: 1 }],
+        sizeNames: [{ size: 1000, name: "1kg" }],
+        noCartParts: false,
       });
       expect(await page.evaluate(() => window.__cart)).toEqual([
         { product: "7001", quantity: "1", tab: "1kg", option: "1개" },

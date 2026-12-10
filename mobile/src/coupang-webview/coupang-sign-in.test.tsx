@@ -226,13 +226,14 @@ describe("F3-47 1·2번 — 쿠팡 로그인 판 (54.6)", () => {
     const { onFailure } = await renderStep();
     await act(async () => {
       (mock.props.onError as (event: unknown) => void)({
-        nativeEvent: { description: "offline" },
+        nativeEvent: { description: "offline", code: -1009 },
       });
     });
     expect(onFailure).toHaveBeenCalledWith({
       kind: "load-error",
       url: COUPANG_SIGN_IN_URL,
       description: "offline",
+      code: -1009,
     });
   });
 });

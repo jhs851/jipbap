@@ -241,11 +241,18 @@ describe("F3-54 4번 바탕: 웹뷰 실패는 앱에 알린다", () => {
   it("불러오기 실패·내용 프로세스 끝남", async () => {
     const { handlers } = await renderView();
     (mock.props.onError as (e: unknown) => void)({
-      nativeEvent: { description: "offline", url: "" },
+      nativeEvent: { description: "offline", url: "", code: -1009 },
     });
     (mock.props.onContentProcessDidTerminate as () => void)();
     expect(handlers.onFailure.mock.calls).toEqual([
-      [{ kind: "load-error", url: PRODUCT, description: "offline" }],
+      [
+        {
+          kind: "load-error",
+          url: PRODUCT,
+          description: "offline",
+          code: -1009,
+        },
+      ],
       [{ kind: "process-terminated" }],
     ]);
   });

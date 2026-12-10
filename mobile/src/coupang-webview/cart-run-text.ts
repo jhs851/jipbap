@@ -1,0 +1,338 @@
+/**
+ * 앱 웹뷰 "모두 담기"의 글 (design-v3 54.5~54.9, design-v2 20.15 — 문구는 명세의 굵은 글자 그대로).
+ * 결과 줄은 20.15 "결과 목록"·"담은 모양"·"실패 이유"와 54.8 "결과 줄에 더하는 것"의 표를 따른다.
+ */
+
+import type { SizeCount } from "../../../domain/size-plan.ts";
+import type { CartBundle } from "../../../extension/src/cart-targets.ts";
+import type { MobileCartPart } from "../../../extension/src/mobile-cart/mobile-cart-step.ts";
+import type { SizeName } from "../../../extension/src/webview/webview-messages.ts";
+import { formatNumber } from "../plan/plan-format";
+import type {
+  CartRunItem,
+  CartTally,
+  FailReason,
+  ItemResult,
+  StopReason,
+} from "./cart-run-model";
+
+export const CART_RUN_TEXT = {
+  title: "쿠팡 장바구니 담기",
+  confirmTitle: (n: number) => `장바구니에 ${n}개 품목을 담을까요?`,
+  confirmNothing: "이번에 담을 품목이 없습니다",
+  otherDevice:
+    "다른 기기에서 오늘 담은 품목은 여기에서 알 수 없습니다. 이미 담았다면 0으로 바꿔 빼 주세요.",
+  caution:
+    '집밥이 앱 안 쿠팡 화면에서 상품 화면을 차례로 열고 수량을 채운 뒤 "장바구니 담기"를 누릅니다. 바로 구매나 결제는 누르지 않습니다. 담는 동안 집밥 앱을 켜 두세요.',
+  blockedByInvalid: "개수가 맞지 않는 품목이 있어 담기를 시작할 수 없습니다.",
+  blockedByZero:
+    "모든 품목을 0으로 두었습니다. 담으려면 개수를 1 이상으로 바꿔 주세요.",
+  cancel: "취소",
+  start: "담기 시작",
+  progressCount: (k: number, n: number) => `담는 중 ${k} / ${n}`,
+  opening: "쿠팡을 여는 중…",
+  stop: "멈추기",
+  stopping: "멈추는 중…",
+  progressNotice:
+    "담는 동안 집밥 앱을 켜 두세요. 다른 앱으로 가거나 화면을 잠그면 멈춥니다. 쿠팡 화면은 누를 수 없습니다.",
+  cartNote:
+    "담은 상품은 내 쿠팡 장바구니에 있습니다. 결제하기 전에 쿠팡 앱에서 장바구니를 꼭 확인해 주세요.",
+  openCart: "쿠팡 앱에서 장바구니 열기",
+  resume: "남은 품목 담기",
+  close: "닫기",
+  closeLabel: "닫기",
+  back: "돌아가기",
+} as const;
+
+/** 멈춘 이유 알림 줄 (54.9 표). 실패 종류는 danger, 앱을 떠남은 알림(warn) */
+export const STOP_NOTICE: Partial<
+  Record<StopReason, { kind: "notice" | "failure"; text: string }>
+> = {
+  left_app: {
+    kind: "notice",
+    text: "집밥 앱을 떠나 담기를 멈췄습니다. 담는 동안에는 집밥 앱을 켜 두세요.",
+  },
+  blocked: {
+    kind: "failure",
+    text: "쿠팡이 담기를 막았거나 쿠팡 로그인이 풀렸습니다. 남은 품목은 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요.",
+  },
+  webview_failed: {
+    kind: "failure",
+    text: "앱 안에서 쿠팡 화면을 열지 못했습니다. 남은 품목은 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요.",
+  },
+  offline: {
+    kind: "failure",
+    text: "인터넷 연결이 끊겨 멈췄습니다. 연결을 확인한 뒤 남은 품목을 담아 주세요.",
+  },
+};
+
+/** 담기 전 실패 (54.9 "담기 전 실패", 웹뷰 자리의 오류 화면) */
+export const BEFORE_START_FAILURE = {
+  webview_failed: {
+    title: "쿠팡 화면을 열지 못했습니다",
+    body: "앱 안에서 쿠팡 화면을 열지 못해 아무것도 담지 않았습니다. 이번에는 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요.",
+    action: "close",
+  },
+  offline: {
+    title: "인터넷에 연결되어 있지 않습니다",
+    body: "아무것도 담지 않았습니다. 연결을 확인한 뒤 다시 해 주세요.",
+    action: "back",
+  },
+  blocked: {
+    title: "쿠팡 화면을 열지 못했습니다",
+    body: "쿠팡이 화면을 보여 주지 않아 아무것도 담지 않았습니다. 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요.",
+    action: "close",
+  },
+} as const;
+
+export type BeforeStartFailure = keyof typeof BEFORE_START_FAILURE;
+
+/** 결과 첫 줄: `{k}개 담음 · {f}개 실패 · {r}개 남음` (0인 뒤 둘은 적지 않는다) */
+export function resultTitleOf(tally: CartTally): string {
+  return [
+    `${tally.added}개 담음`,
+    ...(tally.failed > 0 ? [`${tally.failed}개 실패`] : []),
+    ...(tally.remaining > 0 ? [`${tally.remaining}개 남음`] : []),
+  ].join(" · ");
+}
+
+export type CartExcluded = {
+  stock: number;
+  noProduct: number;
+  home: number;
+  already: number;
+  skipped: number;
+};
+
+/** 빠지는 품목 (0인 것은 적지 않는다). withGuide: 확인에서만 뒤 안내 (54.5 3번 앱 문장) */
+export function excludedLineOf(
+  excluded: CartExcluded,
+  withGuide: boolean,
+): string | null {
+  const parts = [
+    ["재고 확인", excluded.stock],
+    ["상품을 저장하지 않은 품목", excluded.noProduct],
+    ["집에 있음", excluded.home],
+    ["이미 담은 품목", excluded.already],
+    ["이번에 뺌", excluded.skipped],
+  ] as const;
+  const listed = parts
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} ${count}`);
+  if (listed.length === 0) return null;
+  const guide =
+    withGuide && excluded.noProduct > 0
+      ? " 상품을 저장하지 않은 품목은 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요."
+      : "";
+  return `빠지는 품목: ${listed.join(", ")}.${guide}`;
+}
+
+/** 진행 둘째 줄 (20.15 "진행"): `{목살} · {3}개` */
+export function progressLineOf(item: CartRunItem): string {
+  return `${item.name} · ${formatNumber(item.count)}${item.cartUnit}`;
+}
+
+/** 크기 이름: 쿠팡 탭 이름 그대로. 읽지 못했으면 품목 단위로 적는다(드묾) */
+function sizeLabelOf(
+  size: number,
+  names: readonly SizeName[],
+  itemUnit: string | null,
+): string {
+  const found = names.find((entry) => entry.size === size);
+  return found?.name ?? `${formatNumber(size)}${itemUnit ?? ""}`;
+}
+
+function bundleText(bundle: CartBundle, count: number): string {
+  return `${bundle.size}${bundle.unit} 묶음 ${count / bundle.size}개`;
+}
+
+/** 담은 모양 하나 (20.15 "담은 모양") */
+function partShapeOf(
+  part: Pick<MobileCartPart, "size" | "count" | "bundle">,
+  item: CartRunItem,
+  names: readonly SizeName[],
+): string {
+  if (part.size === null) {
+    return part.bundle === null
+      ? `${formatNumber(part.count)}${item.cartUnit}`
+      : bundleText(part.bundle, part.count);
+  }
+  const size = sizeLabelOf(part.size, names, item.itemUnit);
+  return part.bundle === null
+    ? `${size} ${formatNumber(part.count)}개`
+    : `${size} ${bundleText(part.bundle, part.count)}`;
+}
+
+function partsShapeOf(
+  parts: readonly Pick<MobileCartPart, "size" | "count" | "bundle">[],
+  item: CartRunItem,
+  names: readonly SizeName[],
+): string {
+  return parts.map((part) => partShapeOf(part, item, names)).join(" + ");
+}
+
+function failTextOf(
+  reason: FailReason,
+  failed: MobileCartPart | null,
+  item: CartRunItem,
+): string {
+  switch (reason) {
+    case "not_opened":
+      return "상품 화면이 열리지 않았습니다. 상품이 내려갔을 수 있습니다.";
+    case "quantity_not_found":
+      return "수량 칸을 찾지 못했습니다. 품절이거나 로그인이 필요할 수 있습니다.";
+    case "quantity_mismatch":
+      return `수량이 ${formatNumber(failed?.count ?? item.count)}개로 들어가지 않아 담지 않았습니다.`;
+    case "button_not_found":
+      return "장바구니 담기 단추를 찾지 못해 담지 않았습니다. 품절이거나 로그인이 필요할 수 있습니다.";
+    case "bundle_not_selected": {
+      const bundle = failed?.bundle ?? null;
+      const label =
+        bundle === null
+          ? `${formatNumber(failed?.count ?? item.count)}개`
+          : `${bundle.size}${bundle.unit}`;
+      return `${label} 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요.`;
+    }
+    case "unconfirmed":
+      return "장바구니 담기를 눌렀지만 담겼는지 확인하지 못했습니다. 장바구니에서 확인해 주세요.";
+    case "size_not_selected":
+      return "크기 탭을 눌렀지만 골라지지 않아 담지 않았습니다. 크기와 수량을 직접 골라 담아 주세요.";
+    case "product_changed":
+      return "크기 탭을 누르자 다른 상품 화면이 열려 담지 않았습니다. 크기와 수량을 직접 골라 담아 주세요.";
+  }
+}
+
+const REMAIN_TEXT = {
+  after_failure: "실패에서 멈춤",
+  stopped: "멈춤",
+  left_app: "앱을 떠나 멈춤",
+} as const;
+
+export type ResultMark = "added" | "failed" | "remaining";
+
+/** 결과 한 줄 (54.8 4번). extras: 덧붙임 줄 (색 이름은 토큰) */
+export type ResultRowText = {
+  mark: ResultMark;
+  line: string;
+  extras: { text: string; tone: "warn" | "danger" | "inkMuted" }[];
+};
+
+const SIZE_NOT_CHOSEN = "크기를 고르지 못해 열린 화면 그대로 담았습니다.";
+
+function leftoverOf(
+  failed: MobileCartPart | null,
+  notTried: readonly SizeCount[],
+): Pick<MobileCartPart, "size" | "count" | "bundle">[] {
+  const failedPart =
+    failed !== null && failed.size !== null
+      ? [{ size: failed.size, count: failed.count, bundle: null }]
+      : [];
+  return [
+    ...failedPart,
+    ...notTried.map((left) => ({
+      size: left.size,
+      count: left.count,
+      bundle: null,
+    })),
+  ];
+}
+
+export function resultRowOf(
+  item: CartRunItem,
+  result: ItemResult,
+): ResultRowText {
+  const name = item.name;
+  switch (result.kind) {
+    case "added":
+      return {
+        mark: "added",
+        line: `${name} · ${partsShapeOf(result.parts, item, result.sizeNames)}`,
+        extras: result.sizeNotChosen
+          ? [{ text: SIZE_NOT_CHOSEN, tone: "warn" }]
+          : [],
+      };
+    case "failed": {
+      const reason = failTextOf(result.reason, result.failed, item);
+      const size = result.failed?.size ?? null;
+      const prefixed =
+        size === null
+          ? reason
+          : `${sizeLabelOf(size, result.sizeNames, item.itemUnit)}: ${reason}`;
+      if (result.done.length === 0) {
+        return { mark: "failed", line: `${name} ${prefixed}`, extras: [] };
+      }
+      const leftover = leftoverOf(result.failed, result.notTried);
+      return {
+        mark: "failed",
+        line: `${name} · ${partsShapeOf(result.done, item, result.sizeNames)} 담음 · ${partsShapeOf(leftover, item, result.sizeNames)} 확인 필요`,
+        extras: [{ text: prefixed, tone: "danger" }],
+      };
+    }
+    case "partial": {
+      const leftover = leftoverOf(null, result.notTried);
+      const tail =
+        leftover.length === 0
+          ? ""
+          : ` · ${partsShapeOf(leftover, item, result.sizeNames)} 확인 필요`;
+      return {
+        mark: "remaining",
+        line: `${name} · ${partsShapeOf(result.done, item, result.sizeNames)} 담음${tail}`,
+        extras: [{ text: REMAIN_TEXT[result.why], tone: "inkMuted" }],
+      };
+    }
+    case "left_unknown":
+      return {
+        mark: "failed",
+        line: `${name} 앱을 떠난 사이 담겼는지 확인하지 못했습니다. 장바구니에서 확인해 주세요.`,
+        extras: [],
+      };
+    case "blocked":
+      return {
+        mark: "failed",
+        line: `${name} 쿠팡이 상품 화면을 보여 주지 않아 담지 않았습니다.`,
+        extras: [],
+      };
+    case "webview_failed":
+      return {
+        mark: "failed",
+        line: `${name} 앱 안 쿠팡 화면이 열리지 않아 담지 않았습니다.`,
+        extras: [],
+      };
+    case "offline":
+      return {
+        mark: "failed",
+        line: `${name} 인터넷 연결이 끊겨 담지 않았습니다.`,
+        extras: [],
+      };
+    case "remaining":
+      return {
+        mark: "remaining",
+        line: `${name} ${REMAIN_TEXT[result.why]}`,
+        extras: [],
+      };
+  }
+}
+
+/** 상태 글자와 VoiceOver 이름 (20.15: 글자는 숨기고 "담음·실패·남음"으로 읽는다) */
+export const RESULT_MARK = {
+  added: { glyph: "✓", spoken: "담음", tone: "ok" },
+  failed: { glyph: "!", spoken: "실패", tone: "danger" },
+  remaining: { glyph: "–", spoken: "남음", tone: "inkMuted" },
+} as const;
+
+/** 결과 줄을 한 줄로 읽는 이름: "{목살}, 실패, …" (가운뎃점은 쉼표로) */
+export function resultRowLabelOf(
+  item: CartRunItem,
+  row: ResultRowText,
+): string {
+  const rest = row.line.slice(item.name.length).replace(/^ · | /, "");
+  return [
+    item.name,
+    RESULT_MARK[row.mark].spoken,
+    rest,
+    ...row.extras.map((extra) => extra.text),
+  ]
+    .map((part) => part.replaceAll(" · ", ", ").replaceAll(" + ", ", 더하기 "))
+    .filter((part) => part !== "")
+    .join(", ");
+}

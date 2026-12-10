@@ -21,6 +21,9 @@ const outcome = {
     sizeNotChosen: false,
     notTried: [],
   },
+  plan: [{ size: 1000, count: 1 }],
+  sizeNames: [{ size: 1000, name: "1kg" }],
+  noCartParts: false,
 };
 
 describe("F3-46 3번 완화: 앱은 상품 화면 프레임의 검사된 메시지만 받는다", () => {

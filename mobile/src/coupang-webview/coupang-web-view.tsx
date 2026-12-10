@@ -16,7 +16,13 @@ import {
 
 /** 웹뷰가 더는 쓸 수 없게 된 까닭 (F3-54 4번에서 화면 문구로 바꾼다) */
 export type WebViewFailure =
-  | { kind: "load-error"; url: string; description: string }
+  | {
+      kind: "load-error";
+      url: string;
+      description: string;
+      /** NSURLError 번호 (-1009 = 인터넷 연결 없음) */
+      code: number;
+    }
   | { kind: "process-terminated" };
 
 export type CoupangWebViewHandle = {
@@ -112,6 +118,7 @@ export function CoupangWebView({
           kind: "load-error",
           url,
           description: event.nativeEvent.description,
+          code: event.nativeEvent.code,
         })
       }
       onContentProcessDidTerminate={() =>

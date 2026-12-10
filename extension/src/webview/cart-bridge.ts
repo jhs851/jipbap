@@ -8,13 +8,23 @@
  * - 묶음 옵션을 누르기 직전 `cart-resume`을 보낸다. 쿠팡이 화면을 새로 읽으면 새 문서의 이 코드가 다시 `cart-ready`를 보내고,
  *   앱이 그 값을 resume으로 다시 준다(순수 모듈 E.14.12 "부르는 모양").
  * 한 문서에서 한 품목만 담는다(두 번째 `cart-run`은 따르지 않는다).
+ *
+ * 결과에 붙이는 화면 사실 둘 (F3-48, 순수 모듈 밖에서 같은 모듈의 읽기 함수로):
+ * - `sizeNames`: 담은·못 담은 크기의 쿠팡 탭 이름(결과 목록은 탭 이름 그대로 적는다, design-v2 20.15 "담은 모양").
+ * - `noCartParts`: 보이는 수량 칸도 "장바구니 담기" 단추도 없는 화면 — 접근 거부 화면 모양(design-v3 54.9, F3-48 7번).
  */
+import type { SizeCount } from "../../../domain/size-plan.ts";
+import { findCartButton } from "../content/add-to-cart.ts";
 import {
   type MobileCartItem,
+  type MobileCartOutcome,
+  type MobileCartProgress,
   type MobileCartResume,
   runMobileCartStep,
 } from "../mobile-cart/mobile-cart-step.ts";
-import type { AppCommand, PageMessage } from "./webview-messages.ts";
+import { readSizeTabs, sameSize } from "../mobile-cart/size-tab.ts";
+import { findVisibleQuantityInput } from "../mobile-cart/visible-quantity.ts";
+import type { AppCommand, PageMessage, SizeName } from "./webview-messages.ts";
 
 type Bridge = {
   postMessage: (data: string) => void;
@@ -43,6 +53,43 @@ function parseCommand(data: unknown): AppCommand | null {
   }
 }
 
+function planOf(progress: MobileCartProgress | null): SizeCount[] {
+  return progress?.choice.kind === "sizes" ? progress.choice.plan : [];
+}
+
+/** 결과에 나온 크기의 탭 이름 (탭을 다시 읽어 크기가 같은 탭의 이름). 크기를 쓰지 않았으면 [] */
+function sizeNamesOf(
+  doc: Document,
+  item: MobileCartItem,
+  outcome: MobileCartOutcome,
+  plan: readonly SizeCount[],
+): SizeName[] {
+  if (item.itemUnit === null) return [];
+  const sizes = new Set<number>(plan.map((left) => left.size));
+  if (outcome.kind === "stopped") {
+    for (const part of outcome.done)
+      if (part.size !== null) sizes.add(part.size);
+  }
+  if (outcome.kind === "done") {
+    for (const part of outcome.parts)
+      if (part.size !== null) sizes.add(part.size);
+    for (const left of outcome.notTried) sizes.add(left.size);
+  }
+  if (sizes.size === 0) return [];
+  const tabs = readSizeTabs(doc, {
+    itemUnit: item.itemUnit,
+    cartUnit: item.cartUnit,
+  });
+  return [...sizes].flatMap((size) => {
+    const tab = tabs.find(
+      (candidate) => candidate.size !== null && sameSize(candidate.size, size),
+    );
+    return tab === undefined || tab.name === ""
+      ? []
+      : [{ size, name: tab.name }];
+  });
+}
+
 export function startCartBridge(win: Window = window): void {
   const bridge = bridgeOf(win);
   if (bridge === null) return;
@@ -57,6 +104,8 @@ export function startCartBridge(win: Window = window): void {
     item: MobileCartItem,
     resume: MobileCartResume | null,
   ) => {
+    // 크기로 나눠 담는 계획 (멈춘 결과에 남은 크기를 적으려고 쥐고 있는다)
+    let plan: SizeCount[] = planOf(resume?.progress ?? null);
     try {
       const outcome = await runMobileCartStep(
         item,
@@ -65,8 +114,12 @@ export function startCartBridge(win: Window = window): void {
           href: () => win.location.href,
           wait: (ms) => new Promise((done) => win.setTimeout(done, ms)),
           random: Math.random,
-          beginSizeTab: mayPress,
+          beginSizeTab: (_size, progress) => {
+            plan = planOf(progress);
+            return mayPress();
+          },
           beginBundle: async (bundle, progress) => {
+            plan = planOf(progress);
             if (stopped) return false;
             send({
               v: 1,
@@ -76,11 +129,24 @@ export function startCartBridge(win: Window = window): void {
             });
             return true;
           },
-          beginClick: mayPress,
+          beginClick: (_part, progress) => {
+            plan = planOf(progress);
+            return mayPress();
+          },
         },
         resume,
       );
-      send({ v: 1, kind: "cart-outcome", runId: id, outcome });
+      send({
+        v: 1,
+        kind: "cart-outcome",
+        runId: id,
+        outcome,
+        plan,
+        sizeNames: sizeNamesOf(win.document, item, outcome, plan),
+        noCartParts:
+          findVisibleQuantityInput(win.document) === null &&
+          findCartButton(win.document).kind === "none",
+      });
     } catch (error) {
       send({
         v: 1,

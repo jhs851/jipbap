@@ -93,6 +93,13 @@ const pageMessage = z.discriminatedUnion("kind", [
       kind: z.literal("cart-outcome"),
       runId: z.string(),
       outcome,
+      plan: z.array(sizeCount).max(20),
+      sizeNames: z
+        .array(
+          z.object({ size: z.number(), name: z.string().max(100) }).strict(),
+        )
+        .max(20),
+      noCartParts: z.boolean(),
     })
     .strict(),
   z
