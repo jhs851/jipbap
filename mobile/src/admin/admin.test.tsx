@@ -265,7 +265,7 @@ describe("F3-07 사용자 목록", () => {
       "민지님에게 쿠팡 자동 담기를 켤까요?",
     );
     expect(alert.mock.calls.at(-1)?.[1]).toMatch(
-      /^켜면 이 사람의 아이폰 Safari 확장이/,
+      /^켜면 이 사람의 집밥 앱이 앱 안 쿠팡 화면에서/,
     );
     await pressAlertButton("취소");
     expect(toggle()).toHaveProp("value", false);
