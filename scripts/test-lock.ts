@@ -223,6 +223,8 @@ export function leaveQueueOf(lockPath: string, pid: number): void {
 /**
  * 내 앞에서 기다리는 살아 있는 사람들. 비었으면 내 차례다.
  * 앞 번호표의 주인이 죽었거나 읽을 수 없으면 치운다 (그 사이 바뀌지 않았을 때만).
+ * 잠금을 이미 잡은 사람의 번호표는 세지 않는다: acquire는 잠금을 잡은 **다음에** 번호표를 버리므로
+ * 그 사이(맥이 바쁘면 길어진다) 잠금 주인의 번호표가 잠깐 남는다. 그 사람은 기다리는 중이 아니다.
  */
 export function waitingAhead(
   lockPath: string,
@@ -230,9 +232,13 @@ export function waitingAhead(
   alive: Alive = isProcessAlive,
 ): LockOwner[] {
   const ahead: LockOwner[] = [];
+  const holderPid = readOwner(lockPath)?.pid;
   for (const other of listTickets(lockPath)) {
     if (other.number >= ticket.number) break;
     const waiter = readOwner(other.path);
+    if (waiter !== null && waiter.pid === holderPid && alive(waiter.pid)) {
+      continue;
+    }
     if (waiter !== null && alive(waiter.pid)) {
       ahead.push(waiter);
       continue;

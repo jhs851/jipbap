@@ -159,6 +159,17 @@ describe("대기열 (FIFO)", () => {
     expect(waitingAhead(lockPath, mine, alive)).toEqual([]);
   });
 
+  it("잠금을 이미 잡은 사람의 남은 번호표는 앞 사람으로 세지 않고 치우지도 않는다", () => {
+    const alive = aliveOnly(101, 202);
+    const holderTicket = takeTicket(lockPath, owner(101));
+    // 101이 잠금을 잡았고, 아직 번호표를 버리기 전이다
+    tryAcquire(lockPath, owner(101), alive);
+    const mine = takeTicket(lockPath, owner(202));
+    expect(waitingAhead(lockPath, mine, alive)).toEqual([]);
+    expect(readOwner(holderTicket.path)?.pid).toBe(101);
+    expect(tryAcquire(lockPath, owner(202), alive)).toEqual(owner(101));
+  });
+
   it("leaveQueueOf는 그 pid의 번호표만 버린다", () => {
     takeTicket(lockPath, owner(101));
     takeTicket(lockPath, owner(202));
@@ -257,12 +268,25 @@ async function waitUntilHeldBy(pid: number | undefined, timeoutMs = 10_000) {
   }
 }
 
-/** 대기열의 번호표가 n개가 될 때까지 기다린다. */
-async function waitUntilTickets(count: number, timeoutMs = 10_000) {
+function queuedPids(): (number | undefined)[] {
+  return listTickets(lockPath).map((ticket) => readOwner(ticket.path)?.pid);
+}
+
+/**
+ * 대기열이 정확히 이 pid들의 번호표(번호순)가 될 때까지 기다린다.
+ * 개수만 세면 안 된다: 잠금을 막 잡은 주인의 번호표가 잠깐 남아 있어서(acquire는 잡은 뒤에 버린다)
+ * 맥이 바쁠 때 그 번호표를 기다리는 사람의 것으로 잘못 센다.
+ */
+async function waitUntilQueue(
+  pids: (number | undefined)[],
+  timeoutMs = 10_000,
+) {
   const until = Date.now() + timeoutMs;
-  while (listTickets(lockPath).length !== count) {
+  while (JSON.stringify(queuedPids()) !== JSON.stringify(pids)) {
     if (Date.now() > until)
-      throw new Error(`번호표가 ${count}개가 되지 않았다`);
+      throw new Error(
+        `대기열이 [${pids.join(", ")}]가 되지 않았다: [${queuedPids().join(", ")}]`,
+      );
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -323,9 +347,9 @@ describe("명령 감싸기 (실제 프로세스)", () => {
     const holder = runLocked(["sh", "-c", "sleep 1"]);
     await waitUntilHeldBy(holder.child.pid);
     const early = runLocked(["sh", "-c", "echo early-ran"]);
-    await waitUntilTickets(1);
+    await waitUntilQueue([early.child.pid]);
     const late = runLocked(["sh", "-c", "echo late-ran"]);
-    await waitUntilTickets(2);
+    await waitUntilQueue([early.child.pid, late.child.pid]);
     const [, first, second] = await Promise.all([
       holder.done,
       early.done,
@@ -345,7 +369,7 @@ describe("명령 감싸기 (실제 프로세스)", () => {
     const holder = runLocked(["sleep", "3"]);
     await waitUntilHeldBy(holder.child.pid);
     const waiter = runLocked(["sh", "-c", "echo should-not-run"]);
-    await waitUntilTickets(1);
+    await waitUntilQueue([waiter.child.pid]);
     waiter.child.kill("SIGINT");
     await waiter.done;
     expect(listTickets(lockPath)).toEqual([]);
