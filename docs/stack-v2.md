@@ -1721,3 +1721,9 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
   - `no-page-clicks`: sold-out.ts는 **누르는 파일 목록에 넣지 않았다**(읽기만 함). 대신 sold-out.ts에 누르기 흉내·누르는 함수 부르기가 없는지, `mobile-cart-step.ts`에서 품절 판정과 `sold_out` 반환이 덮개 X·크기 탭·묶음·채우기·담기보다 앞인지 시험을 더했다.
   - 시간: 칸이 없는 품절 화면은 칸을 5초(`CART_FILL_TIMEOUT_MS`) 기다린 뒤 판정한다(한 품목 제한 30초 안). 칸이 남는 품절 화면은 바로 판정하지만, 그때 "재입고 알림신청"이 칸보다 늦게 그려지면 품절로 못 보고 지금처럼 멈춘다(안전한 쪽, 실기기 미확인).
 - 남은 것: F3-46 3번·SB3-03 12번에 품절 확인 줄(po 몫), 결과 줄 글·"건너뜀"(designer 확인).
+
+**(사) 취소한 이동 기록 (BUG-RA-2, QA3-05, F3-46 4번)**
+- 고침: `CoupangWebView`(`coupang-web-view.tsx`, 담기·저장·쿠팡 로그인 판이 모두 지나는 껍데기)가 본체에 `onCancelledNavigation`을 넘겨, 판정 표가 취소한 이동을 `console.info("[coupang-webview] 이동 취소", …)` 한 줄로 남긴다. 부르는 화면이 따로 넘긴 것도 그대로 불린다.
+- 남기는 것 (`cancelled-navigation-log.ts`): `{web: cart|save, reason, scheme, host, opened}` — 판정 표가 보는 것만. **주소 원문·경로·질문·`#` 뒤·사용자 정보·포트는 남기지 않는다**(검색어·돌아갈 주소·토큰이 실릴 수 있음). 호스트는 http(s)만, 판정 표와 같은 `parseUrl`로 읽는다(사용자 정보로 속인 호스트도 같게). `coupang://`·다른 앱 스킴은 스킴만, applink는 호스트와 fallbackUrl을 대신 열었는지만. 허락한 이동은 남기지 않는다.
+- 어디에 남나: 기기 밖으로 보내지 않는다. React Native는 운영 빌드에서도 `console.info`를 시스템 기록(os_log, subsystem `com.facebook.react.log`, category `javascript`, `%{public}s`)에 남긴다(`node_modules/react-native/React/Base/RCTLog.mm` 기본 문턱 = info − 1). 실기기를 맥에 이어 Console.app에서 `[coupang-webview]`로 찾는다 — 실기기에서 실제로 보이는지는 **미확인**(1월 빌드).
+- 확인: jest `cancelled-navigation-log.test.ts`(이유 다섯 가지, 원문 조각이 남지 않음, 허락은 기록 없음), `coupang-web-view.test.tsx`(부르는 쪽이 넘기지 않아도 기록, 넘긴 것도 불림).

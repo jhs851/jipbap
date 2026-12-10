@@ -122,6 +122,25 @@ describe("F3-46 9번·5번: 웹뷰 설정", () => {
 });
 
 describe("F3-46 4번: 이동 판정이 웹뷰에 그대로 걸린다", () => {
+  it("BUG-RA-2: 취소한 이동은 부르는 화면이 따로 넘기지 않아도 기기 기록에 남는다 (주소 원문 없이)", async () => {
+    const info = jest.spyOn(console, "info").mockImplementation(() => {});
+    const { handlers } = await renderView("save");
+    expect(shouldStart("https://captcha.example.com/v?token=abc")).toBe(false);
+    expect(info).toHaveBeenCalledWith(
+      "[coupang-webview] 이동 취소",
+      '{"web":"save","reason":"outside-coupang","scheme":"https","host":"captcha.example.com","opened":false}',
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain("token");
+    // 부르는 쪽에 넘긴 것도 그대로 불린다
+    expect(handlers.onCancelledNavigation).toHaveBeenCalledWith(
+      "https://captcha.example.com/v?token=abc",
+      { kind: "cancel", reason: "outside-coupang" },
+    );
+    info.mockClear();
+    expect(shouldStart(PRODUCT)).toBe(true);
+    expect(info).not.toHaveBeenCalled();
+  });
+
   it("coupang:// 은 취소·기록하고, 쿠팡 상품 화면은 연다", async () => {
     const { handlers } = await renderView();
     expect(shouldStart("coupang://cart_from_mweb?x=1")).toBe(false);
