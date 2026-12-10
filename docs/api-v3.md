@@ -1263,7 +1263,7 @@ function planSizes(input: SizePlanInput): SizeCount[] | null;
 | 임시 비밀번호 발급 | 세션만 지운다(확장 줄이 없다) |
 | `extension_tokens` 표 | **0045 `DROP TABLE`**(CASCADE 없음). `client` 칸·값 목록(`EXTENSION_CLIENTS`, `domain/extension-client.ts`)·검사가 표와 함께 없어졌다(5번: 남는 `client` 값 없음). 백업 표 목록에서도 뺐다 — 0045 전 백업은 마이그레이션 수가 달라 원래 규칙대로 복원하지 않는다 |
 | 거절 코드 | `pairing_code_invalid`를 없앴다. `auto_cart_disabled`·`too_many_attempts`는 다른 곳이 써서 남긴다 |
-| `domain/` 타입 | `AutoCartCaller`·`withAutoCartValues`·`ExtensionTokenSuccess`/`Response`·`PairingCodeResponse`를 지웠다. `autoCartViewOf`는 `client` 인자가 없다. `PairingCodeSuccess`는 앱의 옛 PC 연결 화면이 import해 남김(F3-45가 그 화면과 함께 지운다). `ExtensionAutoCartView` 이름은 앱 import 때문에 그대로 |
+| `domain/` 타입 | `AutoCartCaller`·`withAutoCartValues`·`ExtensionTokenSuccess`를 지웠다. `autoCartViewOf`는 `client` 인자가 없다. `PairingCodeSuccess`(앱의 옛 PC 연결 화면)와 `PairingCodeResponse`·`ExtensionTokenResponse`(PC 확장 E2E)는 아직 import하는 곳이 있어 남김 — F3-45가 그 코드와 함께 지운다 `ExtensionAutoCartView` 이름은 앱 import 때문에 그대로 |
 
 **옛 부르는 쪽이 새 서버를 부를 때 (안전하게 실패하는지)**
 
