@@ -70,6 +70,7 @@ const { fakeAuth, authClient } = jest.requireMock<{
   fakeAuth: FakeAuth;
   authClient: {
     signIn: { email: jest.Mock | ((...args: never[]) => unknown) };
+    signOut: () => Promise<unknown>;
   };
 }>("./auth-client");
 const { knownStatus } = jest.requireMock<{
