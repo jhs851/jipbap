@@ -52,6 +52,8 @@ const INJECT_SOURCES = {
  * - 집밥 코드: `injectedJavaScript`로 모든 메인 프레임 문서 끝에(iframe 제외, 기본 `injectedJavaScriptForMainFrameOnly`),
  *   페이지 공간에서 돈다. 코드 맨 앞의 주소 가드가 상품 화면이 아니면 바로 끝낸다(Q-W3 B).
  * - 이동: `originWhitelist={["*"]}`로 모든 이동이 라이브러리의 `Linking.openURL`을 거치지 않고 판정 표(navigation-decision.ts)에 온다.
+ * - 새 창 요청(`target=_blank`·`window.open` — 실제 쿠팡은 검색 결과를 누르면 window.open을 보낸다): `onOpenWindow`를 주지 않는다.
+ *   14.0.1 iOS는 그러면 새 웹뷰를 만들지 않고 같은 웹뷰에 싣고, 그 이동도 판정 표를 거친다(E.15.9).
  * - 메시지: 상품 화면 프레임의 zod 검사를 지난 것만 넘긴다(page-message.ts). 메시지로는 표시만 한다(Q-W2 A).
  * - 설정: 사용자 에이전트·쿠키 공유·incognito를 주지 않는다(기본 영구 저장소, F3-46 5번). 상태 막대 되돌림(#4088) 끔,
  *   링크 미리 보기 끔, 개발 빌드에서만 Safari 웹 속성 보기.

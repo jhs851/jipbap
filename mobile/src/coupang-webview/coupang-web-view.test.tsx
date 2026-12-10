@@ -91,10 +91,25 @@ describe("F3-46 9번·5번: 웹뷰 설정", () => {
       "injectedJavaScriptForMainFrameOnly",
       "injectedJavaScriptBeforeContentLoaded",
       "onOpenWindow",
+      "javaScriptCanOpenWindowsAutomatically",
+      "setSupportMultipleWindows",
       "cacheEnabled",
     ]) {
       expect(mock.props).not.toHaveProperty(absent);
     }
+  });
+
+  it("새 창 요청(쿠팡 검색 결과 누름의 window.open): onOpenWindow를 주지 않아 라이브러리가 같은 웹뷰로 싣고, 그 주소도 판정 표를 거친다", async () => {
+    await renderView();
+    // 14.0.1 iOS: onOpenWindow가 없으면 createWebViewWithConfiguration이 같은 웹뷰에 loadRequest → 그 이동이 onShouldStartLoadWithRequest로 온다
+    expect(mock.props.onOpenWindow).toBeUndefined();
+    expect(
+      shouldStart(
+        "https://www.coupang.com/vp/products/1271064981?itemId=2743467546&q=%EA%B3%84%EB%9E%80&sourceType=search",
+      ),
+    ).toBe(true);
+    expect(shouldStart("https://evil.example/y")).toBe(false);
+    expect(shouldStart("coupang://cart")).toBe(false);
   });
 
   it("F3-46 3번: 담기 웹뷰는 담기 주입 파일, 저장 웹뷰는 읽기 주입 파일을 넣는다", async () => {

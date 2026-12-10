@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  expect,
+  type Page,
+  type Request,
+  test,
+} from "@playwright/test";
 import { CART_INJECT_SOURCE } from "../../../mobile/src/coupang-webview/generated/cart-inject.ts";
 import { SAVE_INJECT_SOURCE } from "../../../mobile/src/coupang-webview/generated/save-inject.ts";
+import { decideNavigation } from "../../../mobile/src/coupang-webview/navigation-decision.ts";
 import {
   acceptPageMessage,
   type MessageSource,
@@ -44,10 +51,18 @@ const CHECKOUT_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8
 <button>결제하기</button></body></html>`;
 const SEARCH_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>검색 (가짜)</title></head>
 <body><a id="go" href="/vp/products/7006">상품</a>
+<button id="open" type="button">새 창으로 상품</button>
+<button id="openOut" type="button">새 창으로 쿠팡 밖</button>
 <button id="push" type="button">주소만 바꾸기</button>
 <script src="/__jipbap-webview-e2e/search.js"></script></body></html>`;
-// 쿠팡이 검색 → 상품을 문서를 새로 싣지 않고 주소만 바꾸는 이동(pushState)으로 하는 경우의 흉내
-const SEARCH_JS = `document.getElementById("push").addEventListener("click", () => {
+// 실제 쿠팡은 검색 결과를 누르면 window.open(새 창 요청)을 보낸다(12-10 시험 앱 1의 실제 기록). pushState는 미확인 경로의 흉내
+const SEARCH_JS = `document.getElementById("open").addEventListener("click", () => {
+  window.open("/vp/products/7006?q=a&sourceType=search", "_blank");
+});
+document.getElementById("openOut").addEventListener("click", () => {
+  window.open("https://evil.example/y", "_blank");
+});
+document.getElementById("push").addEventListener("click", () => {
   history.pushState({}, "", "/vp/products/7006?from=push");
   document.title = "상품 (주소만 바뀜)";
 });`;
@@ -197,6 +212,42 @@ async function routeCoupang(
     }
     return html(pcFixture("coupang-page.html"));
   });
+}
+
+/**
+ * 라이브러리 14.0.1 iOS의 새 창 요청 처리 흉내(`onOpenWindow`를 주지 않은 경우, RNCWebViewImpl.m createWebViewWithConfiguration):
+ * 새 창은 만들지 않고 같은 웹뷰에 그 주소를 싣는다 — 그 이동은 앱의 판정 표를 거친다.
+ * Playwright는 팝업을 만들므로, 팝업 주소를 받아 닫고 판정이 허락할 때만 같은 페이지로 연다. 막힌 주소를 기록한다.
+ */
+async function emulateOpenWindow(
+  context: BrowserContext,
+  page: Page,
+): Promise<{ cancelled: string[] }> {
+  const cancelled: string[] = [];
+  // 팝업은 아무것도 싣지 않는다(새 웹뷰가 없는 라이브러리와 같게, 쿠팡 밖 주소에 닿지도 않게). 팝업 문서 요청의 주소를 받아 같은 페이지에서 판정한다
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    if (fromPage(request, page)) return route.fallback();
+    await route.abort();
+    if (!request.isNavigationRequest()) return;
+    const url = request.url();
+    if (decideNavigation({ url, isTopFrame: true }).kind === "allow") {
+      await page.goto(url);
+    } else {
+      cancelled.push(url);
+    }
+  });
+  page.on("popup", (popup) => void popup.close());
+  return { cancelled };
+}
+
+/** 팝업의 첫 요청은 프레임이 생기기 전이라 frame()이 던진다 — 그것도 팝업 것이다 */
+function fromPage(request: Request, page: Page): boolean {
+  try {
+    return request.frame().page() === page;
+  } catch {
+    return false;
+  }
 }
 
 /** 앱 → 페이지 명령 (라이브러리 postMessage와 같은 글) */
@@ -525,7 +576,46 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
     expect(await touchesOf(page)).toEqual([]);
   });
 
-  test("미확인 흉내: 검색 → 상품을 문서를 새로 싣는 이동이면 상품 화면 주소가 온다", async ({
+  test("검색 결과 누름 → 새 창 요청(window.open) → 같은 웹뷰에 상품 문서 → 상품 주소가 온다 (실제 쿠팡 경로)", async ({
+    page,
+    context,
+  }) => {
+    await routeCoupang(context);
+    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
+    const windows = await emulateOpenWindow(context, page);
+    await page.goto("https://www.coupang.com/np/search?q=a");
+    await page.click("#open");
+    await page.waitForURL("**/vp/products/7006?q=a&sourceType=search");
+    await expect
+      .poll(() => harness.accepted({ kind: "save" }))
+      .toEqual([
+        {
+          v: 1,
+          kind: "save-page",
+          href: "https://www.coupang.com/vp/products/7006?q=a&sourceType=search",
+        },
+      ]);
+    expect(windows.cancelled).toEqual([]);
+    await expect.poll(() => context.pages().length).toBe(1);
+  });
+
+  test("새 창 요청이 쿠팡 밖이면 판정 표가 막고 검색 화면에 머문다", async ({
+    page,
+    context,
+  }) => {
+    await routeCoupang(context);
+    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
+    const windows = await emulateOpenWindow(context, page);
+    await page.goto("https://www.coupang.com/np/search?q=a");
+    await page.click("#openOut");
+    await expect
+      .poll(() => windows.cancelled)
+      .toEqual(["https://evil.example/y"]);
+    expect(page.url()).toBe("https://www.coupang.com/np/search?q=a");
+    expect(harness.received).toEqual([]);
+  });
+
+  test("대조: 검색 → 상품을 같은 창 링크로 옮겨도 상품 화면 주소가 온다", async ({
     page,
     context,
   }) => {
@@ -537,7 +627,7 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
     await expect.poll(() => harness.accepted({ kind: "save" })).toHaveLength(1);
   });
 
-  test("미확인 흉내: 검색 → 상품을 주소만 바꾸는 이동(pushState)이면 주입 코드가 다시 돌지 않아 아무것도 오지 않는다", async ({
+  test("미확인 경로(실제 쿠팡에서 본 적 없음, F3-54 3번): 검색 → 상품을 주소만 바꾸는 이동(pushState)이면 주입 코드가 다시 돌지 않아 아무것도 오지 않는다", async ({
     page,
     context,
   }) => {

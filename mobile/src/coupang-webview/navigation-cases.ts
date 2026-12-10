@@ -231,6 +231,25 @@ export const NAVIGATION_CASES: readonly NavigationCase[] = [
     isTopFrame: true,
     expected: { kind: "cancel", reason: "outside-coupang" },
   },
+  // 새 창 요청(검색 결과 누름 → window.open, 12-10 실제 쿠팡 기록): 라이브러리가 같은 웹뷰로 loadRequest하고 그 load가 메인 프레임으로 온다
+  {
+    note: "새 창 요청 → 상품(검색에서 온 질문 꼬리)",
+    url: "https://www.coupang.com/vp/products/1271064981?itemId=2743467546&vendorItemId=70733487961&q=%EA%B3%84%EB%9E%80&sourceType=search&rank=7",
+    isTopFrame: true,
+    expected: allow,
+  },
+  {
+    note: "새 창 요청 → 쿠팡 밖",
+    url: "https://evil.example/y",
+    isTopFrame: true,
+    expected: { kind: "cancel", reason: "outside-coupang" },
+  },
+  {
+    note: "새 창 요청 → coupang://",
+    url: "coupang://cart",
+    isTopFrame: true,
+    expected: { kind: "cancel", reason: "coupang-app-scheme" },
+  },
   // 쿠팡 밖 iframe은 막지 않음 (화면 안 조각)
   {
     note: "쿠팡 밖 iframe",
