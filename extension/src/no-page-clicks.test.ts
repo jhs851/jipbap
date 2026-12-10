@@ -13,8 +13,6 @@ import { APP_BANNER_CLOSE_SELECTOR } from "./mobile-cart/close-app-banner.ts";
  * - "쿠팡앱으로 보기" 덮개 X: src/mobile-cart/close-app-banner.ts의 pressAppBannerClose. `#fullBanner` 안 X 단추 하나.
  * - 부르는 곳은 "모두 담기"의 한 품목뿐이다: PC는 src/content/cart-step.ts, 모바일 쿠팡(Safari 확장·앱 웹뷰 공용)은
  *   src/mobile-cart/mobile-cart-step.ts. 크기 탭·덮개 X는 모바일 쪽에서만 부른다. 품목 하나를 눌러 여는 동작은 누르지 않는다.
- * - 덮개 X만 하나 더: 앱 저장 웹뷰 입구 src/webview/save-entry.ts가 상품·검색 문서 하나에 한 번까지 부른다
- *   (SB3-03 10번 2 — 기기 레일이 X를 덮어 사람이 닫지 못했다, stack-v2 E.15.18).
  * - 두 한 품목 파일은 누르기 직전에 수량과 묶음 옵션을 다시 읽고, 멈추기를 눌렀는지 묻는다.
  * "바로 구매"·결제·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·그 밖의 ×·"쿠팡앱으로 보기" 그림·"앱 열기"·"앱 설치하기"를 누르는 코드는 없다.
  * 우리 목록 안의 단추는 React의 onClick(사람이 누를 때 불림)이라 여기 걸리지 않는다.
@@ -26,13 +24,12 @@ const SIZE_TAB = "src/mobile-cart/size-tab.ts";
 const CLOSE_APP_BANNER = "src/mobile-cart/close-app-banner.ts";
 const CART_STEP = "src/content/cart-step.ts";
 const MOBILE_CART_STEP = "src/mobile-cart/mobile-cart-step.ts";
-const SAVE_ENTRY = "src/webview/save-entry.ts";
 /** 누르는 함수, 그 파일, 부르는 곳 */
 const PRESSERS = [
   [ADD_TO_CART, "pressCartButton", [CART_STEP, MOBILE_CART_STEP]],
   [BUNDLE_OPTION, "pressBundleOption", [CART_STEP, MOBILE_CART_STEP]],
   [SIZE_TAB, "pressSizeTab", [MOBILE_CART_STEP]],
-  [CLOSE_APP_BANNER, "pressAppBannerClose", [MOBILE_CART_STEP, SAVE_ENTRY]],
+  [CLOSE_APP_BANNER, "pressAppBannerClose", [MOBILE_CART_STEP]],
 ] as const;
 /** 누르는 코드가 있어도 되는 파일 */
 const PRESSING_FILES: readonly string[] = PRESSERS.map(([file]) => file);
@@ -219,17 +216,5 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     );
     expect(body).toMatch(/if \(progress\.bannerClosed\) return;/);
     expect(body).toMatch(/progress\.bannerClosed = true;/);
-  });
-
-  it("save-entry.ts는 덮개 X를 문서 하나에 한 번까지만 누른다 (누르면 다시 보지 않는다), 그 밖의 누르기는 없다", () => {
-    const text = code(SAVE_ENTRY);
-    expect(text.match(/pressAppBannerClose\(/g)).toHaveLength(1);
-    expect(text).toMatch(
-      /if \(found !== null\) \{\s*pressAppBannerClose\(found\);\s*return;\s*\}/,
-    );
-    for (const pattern of FORBIDDEN) expect(text).not.toMatch(pattern);
-    expect(text).not.toMatch(
-      /pressCartButton|pressBundleOption|pressSizeTab|fillVisibleQuantity/,
-    );
   });
 });

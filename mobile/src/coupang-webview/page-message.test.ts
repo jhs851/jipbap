@@ -30,7 +30,7 @@ const outcome = {
 describe("F3-46 3번 완화: 앱은 상품 화면 프레임의 검사된 메시지만 받는다", () => {
   it("앱의 상품 화면 식이 주입 파일 맨 앞 가드와 같다", () => {
     const guard =
-      /^\(function \(\) \{\n {2}if \(!(\/.+?\/)\.test\(location\.href\)(?:\) return;| && )/;
+      /^\(function \(\) \{\n {2}if \(!(\/.+\/)\.test\(location\.href\)\) return;\n/;
     for (const source of [CART_INJECT_SOURCE, SAVE_INJECT_SOURCE]) {
       const injected = guard.exec(source)?.[1];
       expect(injected).toBe(

@@ -52,24 +52,13 @@ const CHECKOUT_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8
 // 10-1 1번처럼 상품 화면 주소로 열렸지만 수량 칸·담기 버튼이 없는 화면(접근 막힘 모양). 낱말은 보지 않는다 — 칸·버튼이 없다는 것만
 const NO_CART_PARTS_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>Access Denied</title></head>
 <body><h1>Access Denied</h1><p>You don't have permission to access this page.</p></body></html>`;
-// 검색 화면의 "쿠팡앱으로 보기" 덮개 (SB3-03 10번 2, 15/15 실기기 캡처): 상품 화면과 같은 `#fullBanner` 구조(E.14.8 (라))를 둔다.
-// 검색 화면의 실제 DOM은 받아 본 적이 없다(미확인) — 캡처의 모양(전체 덮개, 오른쪽 위 X)과 GW·SDP 화면의 같은 덮개를 따른다.
-// `#rail`은 기기 위 레일(Duo 바깥 화면 오른쪽 84)처럼 X 위를 덮는다 — 사람의 손가락은 X에 닿지 않는다.
-const SEARCH_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>검색 (가짜)</title>
-<style>#fullBanner { position: fixed; inset: 0; z-index: 9999; background: rgb(0 0 0 / 0.7); }
-#fullBanner .close-banner-icon-button { position: absolute; top: 80px; right: 24px; width: 32px; height: 32px; }
-#rail { position: fixed; top: 0; right: 0; width: 84px; height: 200px; z-index: 10000; }</style></head>
+const SEARCH_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>검색 (가짜)</title></head>
 <body><a id="go" href="/vp/products/7006">상품</a>
 <button id="open" type="button">새 창으로 상품</button>
 <button id="openOut" type="button">새 창으로 쿠팡 밖</button>
 <button id="push" type="button">주소만 바꾸기</button>
-<div id="wa-banners"><div id="fullBanner" style="z-index: 9999; display: none"><div class="heavy_dark_bg_layer innerContent"><div class="pannel">
-<a class="go-app-banner go-app" href="#go-app"><img alt="" width="200" height="300"></a>
-<button class="close-banner-icon-button" type="button"></button></div></div></div></div>
-<div id="rail"></div>
 <script src="/__jipbap-webview-e2e/search.js"></script></body></html>`;
 // 실제 쿠팡은 검색 결과를 누르면 window.open(새 창 요청)을 보낸다(12-10 시험 앱 1의 실제 기록). pushState는 미확인 경로의 흉내
-// 덮개: ?banner=open(뜬 채 열림)·late(1.5초 뒤 뜸)·reopen(닫으면 0.3초 뒤 다시 뜸)
 const SEARCH_JS = `document.getElementById("open").addEventListener("click", () => {
   window.open("/vp/products/7006?q=a&sourceType=search", "_blank");
 });
@@ -79,25 +68,6 @@ document.getElementById("openOut").addEventListener("click", () => {
 document.getElementById("push").addEventListener("click", () => {
   history.pushState({}, "", "/vp/products/7006?from=push");
   document.title = "상품 (주소만 바뀜)";
-});
-window.__searchMarks = { bannerCloses: 0, goApp: 0 };
-const banner = document.getElementById("fullBanner");
-const bannerMode = new URLSearchParams(location.search).get("banner");
-const showBanner = () => {
-  banner.style.display = "block";
-  banner.className = "show";
-};
-if (bannerMode === "open" || bannerMode === "reopen") showBanner();
-if (bannerMode === "late") setTimeout(showBanner, 1500);
-banner.querySelector(".close-banner-icon-button").addEventListener("click", () => {
-  window.__searchMarks.bannerCloses += 1;
-  banner.style.display = "none";
-  banner.className = "";
-  if (bannerMode === "reopen") setTimeout(showBanner, 300);
-});
-banner.querySelector(".go-app").addEventListener("click", (event) => {
-  event.preventDefault();
-  window.__searchMarks.goApp += 1;
 });`;
 
 type Received = { data: string; frameUrl: string };
@@ -683,8 +653,6 @@ test.describe("F3-46 3번 ㉯: 상품 화면이 아니면 집밥 코드는 아�
     ["저장", SAVE_INJECT_SOURCE],
   ] as const) {
     for (const [name, url] of pages) {
-      // 저장 파일은 검색 화면에서 덮개 X를 찾는다 (아래 "SB3-03 10번 2")
-      if (kind === "저장" && name === "검색") continue;
       test(`${kind} 주입 파일 — ${name}: 감시한 DOM·쿠키·저장소·입력 칸·누르기 0번, 메시지 0번`, async ({
         page,
         context,
@@ -712,7 +680,7 @@ test.describe("F3-46 3번 ㉯: 상품 화면이 아니면 집밥 코드는 아�
   });
 });
 
-test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기, 덮개 X만 누름)", () => {
+test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
   test("F3-51 3번: 상품 화면에서 주소와 상품 이름(h1)만 보내고, 쿠팡 화면의 어느 것도 누르지 않는다", async ({
     page,
     context,
@@ -733,10 +701,9 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기, 덮개 X만 누름)
     const marks = await page.evaluate(() => window.__marks);
     expect(Object.values(marks).every((count) => count === 0)).toBe(true);
     expect(await page.evaluate(() => window.__cart)).toEqual([]);
-    // 닿은 곳: 덮개 찾기(SB3-03 10번 2), h1 찾기와 그 글자, 앱 명령 듣기뿐 (누르기·이벤트 보내기·입력 칸 값·쿠키·저장소 없음)
+    // 닿은 곳: h1 찾기와 그 글자, 앱 명령 듣기뿐 (누르기·이벤트 보내기·입력 칸 값·쿠키·저장소 없음)
     expect([...new Set(await touchesOf(page))].sort()).toEqual([
       "addEventListener",
-      "document.querySelector",
       "document.querySelectorAll",
       "node.textContent",
     ]);
@@ -861,138 +828,5 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기, 덮개 X만 누름)
     await expect(page).toHaveURL(/\/vp\/products\/7006\?from=push$/);
     await page.waitForTimeout(1_000);
     expect(harness.received).toEqual([]);
-  });
-});
-
-type SearchMarks = { bannerCloses: number; goApp: number };
-const searchMarks = (page: Page) =>
-  page.evaluate(
-    () => (window as unknown as { __searchMarks: SearchMarks }).__searchMarks,
-  );
-const bannerShown = (page: Page) =>
-  page.evaluate(
-    () => document.getElementById("fullBanner")?.style.display === "block",
-  );
-
-test.describe('SB3-03 10번 2: 저장 웹뷰는 "쿠팡앱으로 보기" 덮개 X를 스스로 한 번 누른다 (기기 레일이 X를 덮어도)', () => {
-  test("검색 화면에 덮개가 뜬 채 열림 → X를 한 번 눌러 닫고, 그림 링크는 누르지 않고, 메시지는 0", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/np/search?q=a&banner=open");
-    await page.waitForLoadState("load");
-    await expect
-      .poll(() => searchMarks(page))
-      .toEqual({
-        bannerCloses: 1,
-        goApp: 0,
-      });
-    expect(await bannerShown(page)).toBe(false);
-    await page.waitForTimeout(500);
-    expect(harness.received).toEqual([]);
-    expect(page.url()).toBe(
-      "https://www.coupang.com/np/search?q=a&banner=open",
-    );
-  });
-
-  test("검색 화면에 덮개가 늦게(1.5초 뒤) 뜸 → 그때 닫는다", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/np/search?q=a&banner=late");
-    await expect
-      .poll(() => searchMarks(page), { timeout: 5_000 })
-      .toEqual({ bannerCloses: 1, goApp: 0 });
-    expect(await bannerShown(page)).toBe(false);
-    expect(harness.received).toEqual([]);
-  });
-
-  test("닫은 뒤 다시 뜨면 그 문서에서는 다시 누르지 않는다 (문서 하나에 한 번까지)", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    await installWebView(context, SAVE_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/np/search?q=a&banner=reopen");
-    await expect
-      .poll(() => searchMarks(page))
-      .toEqual({
-        bannerCloses: 1,
-        goApp: 0,
-      });
-    await expect.poll(() => bannerShown(page)).toBe(true);
-    await page.waitForTimeout(1_000);
-    expect(await searchMarks(page)).toEqual({ bannerCloses: 1, goApp: 0 });
-  });
-
-  test("검색 화면에 덮개가 없음 → 덮개 찾기 말고 닿은 곳 0, 누르기 0, 메시지 0", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/np/search?q=a");
-    await page.waitForLoadState("load");
-    await page.waitForTimeout(500);
-    expect([...new Set(await touchesOf(page))]).toEqual([
-      "document.querySelector",
-    ]);
-    expect(await searchMarks(page)).toEqual({ bannerCloses: 0, goApp: 0 });
-    expect(harness.received).toEqual([]);
-  });
-
-  test("상품 화면에 덮개가 뜬 채 열림 → X를 한 번 누르고, 주소와 상품 이름을 보낸다. 앱 열기·그림 링크·탭은 누르지 않는다", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/vp/products/7001?banner=open");
-    await expect
-      .poll(() => harness.accepted({ kind: "save" }))
-      .toEqual([
-        {
-          v: 1,
-          kind: "save-page",
-          href: "https://www.coupang.com/vp/products/7001?banner=open",
-          productName: "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개",
-        },
-      ]);
-    await expect
-      .poll(() => page.evaluate(() => window.__marks.bannerCloses))
-      .toBe(1);
-    const marks = await page.evaluate(() => window.__marks);
-    expect({ ...marks, bannerCloses: 0 }).toEqual(
-      Object.fromEntries(Object.keys(marks).map((key) => [key, 0])),
-    );
-    expect(await page.evaluate(() => window.__cart)).toEqual([]);
-  });
-
-  test("(대조) 담기 주입 파일은 검색 화면의 덮개를 누르지 않는다 (가드가 상품 화면만)", async ({
-    page,
-    context,
-  }) => {
-    await routeCoupang(context);
-    await installWebView(context, CART_INJECT_SOURCE);
-    await page.goto("https://www.coupang.com/np/search?q=a&banner=open");
-    await page.waitForLoadState("load");
-    await page.waitForTimeout(1_000);
-    expect(await searchMarks(page)).toEqual({ bannerCloses: 0, goApp: 0 });
-    expect(await bannerShown(page)).toBe(true);
-    // 가짜 레일이 X를 덮는다: 사람이 X 자리를 누르면 레일이 받는다 (15/15 실기기와 같은 모양, 저장 쪽 시험의 전제)
-    const box = await page
-      .locator("#fullBanner .close-banner-icon-button")
-      .boundingBox();
-    expect(box).not.toBeNull();
-    expect(
-      await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, {
-        x: (box?.x ?? 0) + 16,
-        y: (box?.y ?? 0) + 16,
-      }),
-    ).toBe("rail");
   });
 });

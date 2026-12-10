@@ -1657,7 +1657,7 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 
 **7번**: jest `webview-off-users.test.tsx` — 꺼진 사람과 자동 담기 상태가 없는 계정(심사용 계정과 같은 응답)이 식단·장보기·레시피·설정·계정 화면을 지나도 react-native-webview 대역 공장이 한 번도 돌지 않고(라이브러리를 불러오지 않음) 부품도 0번. 대조로 켜진 사람은 담기를 시작할 때 처음 1번 불러온다. 심사용 계정이 서버에서 어떤 값으로 오는지는 이 브랜치에서 확인하지 않았다(**미확인** — 꺼짐이든 없음이든 같은 결과).
 
-#### E.15.18 15/15 실기기 결과(SB3-03 10번)와 고침 — 저장 덮개, 레일 여백, 장바구니 열기 (fe 2026-12-11, main)
+#### E.15.18 15/15 실기기 결과(SB3-03 10번)와 고침 — 저장 덮개(레일 여백), 장바구니 열기 (fe 2026-12-11, main)
 
 **SB3-03 10번 결과 (심바, 15/15 = 빌드 8, iPhone Duo)** — 됨 / 안 됨 / 미확인
 
@@ -1673,20 +1673,15 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 캡처 크기 1398 × 2034 픽셀 = Duo **바깥(접은) 화면**(이 문서 F.7 표). decisions 403행의 "펼친 화면 오른쪽 위"와 다르다 — 캡처로는 접은 화면이다. 레일은 접은·편 화면 모두 안전 영역 오른쪽 84다(design-v2 1.16).
 - 고친 것은 모두 **다음 iOS 빌드(1월)에 실린다.** 이 앱에는 expo-updates가 없어 JS 고침도 빌드 없이 나가지 않는다.
 
-**(가) 저장 웹뷰가 덮개 X를 스스로 누른다 — 저장 주입의 새 동작**
-- 원인 (코드): ① 저장 주입(`save-entry.ts`)에는 덮개를 닫는 코드가 없었다(담기의 `mobile-cart-step.ts`만 `close-app-banner.ts`를 부름). ② 주소 가드가 상품 화면만 지나게 해서, 덮개가 뜬 **검색 화면에서는 저장 주입이 아예 돌지 않았다.**
-- 고침:
-  - 주소 가드를 종류별로 나눔(`build-inject.ts` `GUARD_PREFIXES`). 담기는 그대로 상품 화면만(생성 파일 첫 줄 글자 같음). **저장만 쿠팡 검색 화면 `^https://www.coupang.com/np/search([/?#]|$)`(`product-page.ts` `SEARCH_PAGE_PATTERN`)도 지난다.** 로그인·장바구니·결제·첫 화면·`m.coupang.com`은 두 파일 모두 지금처럼 아무것도 하지 않는다.
-  - `save-entry.ts`: 문서가 열리면 10초(`BANNER_WATCH_MS`, 0.2초마다) 동안 덮개를 보고, 보이고 X가 하나면 **`pressAppBannerClose` 한 번**(담기와 같은 함수·같은 조건, E.14.8 (자)). 문서 하나에 한 번까지 — 누른 뒤 다시 떠도 누르지 않는다. 덮개 안 그림 링크(`a.go-app`)·"앱 열기" 띠는 누르지 않는다.
-  - 좌표가 아니라 DOM의 단추 `click()`이라 **레일이 X를 덮어도 닫힌다**(가짜 레일로 Playwright 확인).
-  - 메시지 규칙 그대로: 검색 화면에서는 메시지 0. `save-page`·`save-name`은 상품 화면에서만(`isCoupangProductPage`).
-- **새 동작이다**: 저장 주입은 지금까지 읽기만 했다(팀 기본값 20, F3-51 3번 "쿠팡 화면의 어느 것도 누르거나 채우지 않는다"). 이제 덮개 X 하나를 누른다. 허용 목록을 맞춤: `no-page-clicks.test.ts`의 `pressAppBannerClose` 부르는 곳에 `src/webview/save-entry.ts`를 더하고 "문서 하나에 한 번" 검사를 더함, `build-inject.test.ts` "팀 기본값 20"은 "누르는 것은 덮개 X 하나뿐"(`click(` 한 곳, 담기·탭·묶음·수량 모듈 없음)으로 바꿈. `no-page-reading.test.ts`는 바꿀 것 없음(직접 `document.querySelector`가 없다).
-- 미확인: 검색 화면 덮개의 실제 DOM. 받은 HTML은 첫 화면(`data-page-name="GW"`)과 상품 화면(SDP)의 `#fullBanner`뿐이다. 캡처의 모양(전체 덮개, 오른쪽 위 X)이 같아 같은 구조로 보았다. 다르면 X를 찾지 못해 **누르지 않는다**(지금과 같은 안전한 쪽). 덮개가 뜨는 때(열자마자인지)도 미확인이라 10초 동안 본다.
-- 확인: 확장 vitest(`build-inject`·`no-page-*`), mobile jest `inject-guard.test.ts`(검색 화면: 덮개 찾기 말고 닿은 곳 0·메시지 0, 상품 화면: 덮개 찾기 + h1), Playwright `webview-inject.mobile.ts` "SB3-03 10번 2" 6개(검색 덮개 뜬 채·늦게 뜸·다시 뜸은 한 번만·덮개 없음·상품 화면 덮개 + `save-page`·담기 파일은 검색 덮개를 누르지 않음 + 가짜 레일이 X를 덮는다는 대조).
+**(가) 원인과 방향 — 저장 주입은 그대로 읽기만, 덮개는 사람이 닫는다**
+- 원인 (코드): ① 저장 주입(`save-entry.ts`)에는 덮개를 닫는 코드가 없다(담기의 `mobile-cart-step.ts`만 `close-app-banner.ts`를 부름, 383행 ⑦). ② 주소 가드가 상품 화면만 지나게 해서 덮개가 뜬 검색 화면에서는 저장 주입이 돌지 않는다. ③ 웹뷰가 안전 영역 오른쪽(레일)까지 그려져 X가 레일 밑에 있었다.
+- 방향 (리더십 정정 2026-12-11): **저장 주입에는 누르는 코드를 넣지 않는다**(팀 기본값 20 — 저장 화면은 위험 안내 동의 전인 사람도 쓰므로 동의 없이 누르기 코드가 돌 길을 두지 않는다). 처음에 저장 주입이 검색 화면에서도 덮개 X를 누르게 만들었다가(48f7a9d) 되돌렸다 — 가드·`save-entry.ts`·`no-page-clicks` 허용 목록·생성 파일 모두 그 앞과 같다. 덮개는 (나)의 여백으로 X가 레일 밖에 오게 해 **사람이 누른다.** 덮개를 CSS로 숨기는 것도 페이지를 바꾸는 일이라 하지 않았다(리더십 결정 없이 안 함).
+- 담기 쪽 덮개 X 자동 닫기(383행 ⑦)는 그대로.
+- 미확인: 검색 화면 덮개의 X가 웹뷰 안 어디에 그려지는지(캡처로는 덮개 오른쪽 위). 여백을 준 뒤 X가 레일 밖에서 눌리는지는 1월 빌드 실기기(SB3-03 12번 ①)에서 본다.
 
 **(나) 웹뷰 자리에 좌우 안전 영역 여백**
 - 레일은 iOS 안전 영역으로 잡힌다: design-v2 1.16 실측(접은·편 화면 모두 위 0 · 오른쪽 84 · 아래 34 · 왼쪽 0), 앱의 다른 화면이 이미 그 값을 쓴다(`duo-rail.test.tsx`). 이번 캡처에서도 같은 모달의 아래 판 "이 상품으로 저장" 단추가 1098px = 366pt(466 − 84 − 16)에서 끝난다 — 아래 판(`cart-run-bottom-panel.tsx`)이 `insets.right`를 쓰고 있어 그 모달 안에서도 오른쪽 84가 온다는 근거다. Duo 시뮬레이터는 이 맥에 없다(F.7).
-- 고침: 저장 웹뷰 자리(`coupang-save-web-area.tsx`), 담는 동안 웹뷰 자리(`cart-running-step.tsx`), 쿠팡 로그인 판(`coupang-sign-in-step.tsx`, 안내 띠 포함)이 `paddingLeft: insets.left`, `paddingRight: insets.right`. 비운 자리 바탕은 그 그릇의 `color.light.surface` 그대로(새 값 없음). jest `webview-rail.test.tsx`.
+- 고침(이것이 저장 덮개의 고침이다): 저장 웹뷰 자리(`coupang-save-web-area.tsx`), 담는 동안 웹뷰 자리(`cart-running-step.tsx`), 쿠팡 로그인 판(`coupang-sign-in-step.tsx`, 안내 띠 포함)이 `paddingLeft: insets.left`, `paddingRight: insets.right`. 비운 자리 바탕은 그 그릇의 `color.light.surface` 그대로(새 값 없음). jest `webview-rail.test.tsx`.
 - 그대로 둔 것: 모달 머리(`cart-run-header.tsx`)의 xmark와 저장 오류 화면·확인 중 자리는 손대지 않았다(지시 범위 밖). 캡처에서 머리 xmark는 레일 오른쪽 끝에 붙어 보이나 눌렸는지는 미확인.
 - design-v3 54·55장에 "웹뷰 자리는 좌우 안전 영역 안쪽" 한 줄이 필요하다(designer 몫).
 
