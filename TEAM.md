@@ -129,7 +129,13 @@ docs/design-direction-v2.md  v2 iOS 앱 디자인 방향 (designer)
 docs/design-v2.md    v2 iOS 앱 화면 명세 안내·옛 번호 대응표 (designer). 본문은 docs/design-v2/ 화면별 파일
 docs/v3-auth-research.md  v3 로그인 조사 자료 (be)
 docs/v3-plan.md      v3 후보 (po. 옛 backlog 항목 포함)
-docs/qa-report.md    검증 결과 (qa)
+docs/tickets-v3.md   v3 티켓과 인수 조건 (po)
+docs/design-v3.md    v3 화면 명세 안내 (designer). 본문은 docs/design-v3/ 화면별 파일
+docs/api-v3.md       v3 앱용 JSON API (be)
+docs/v3-research-*.md  v3 조사 자료 (auth-public·be·design·fe·policy·webview — 웹뷰 자동 담기 근거는 v3-research-webview.md)
+docs/privacy-policy.md  개인정보 처리방침 원문 (po, 운영 /privacy가 읽음)
+docs/app-store-connect.md  App Store Connect 입력값·심사 메모 (po)
+docs/qa-report.md    검증 결과 (qa). v2·v3는 qa-report-v2.md·qa-report-v3.md
 ```
 
 ## 시작하는 법
