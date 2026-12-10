@@ -1600,23 +1600,23 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 번호 ↔ 테스트: 1번 −로 1 → 주입 `cart-run` 개수 1·결과 "목살 · 1개"·서버 요청은 이름 기억 하나뿐(jest), 보이는 수량 칸에 넣고 다시 읽기는 F3-48 2번 Playwright · 2번 취소 뒤 다시 열면 2, 1로 담고 다음 날 다시 열면 2, 기기 파일 어디에도 개수 없음(jest), 웹뷰 저장소 금지는 `pure-module.test.ts` · 3번 0 → "이번에 뺌 · 원래 2모"·결과 "이번에 뺌 1."·같은 날 다시 열면 두부만 계산값 2(jest) · 4번 99·100·−1·1.5·빈칸(칸을 떠난 뒤)·글자, 0에서 −·99에서 + 막힘, 잘못된 값이면 시작 안 함(jest, 모두 0은 F3-48 묶음) · 5번 Playwright 두 폭 "두부 6 → 3모 × 2"(F3-48 때) · 6번 분량 없는 살 것 "사는 양 1개" → 3이면 "사는 양 3개 · 원래 1개"·주입 개수 3(jest) · 8번 재고 확인·저장 안 한 품목 줄 없음(jest) · 9번 확인에서 바꿔도 장보기 "2개 담으면 됩니다" 그대로(jest). 7번은 Safari 확장 몫이라 앱에 해당 없음.
 - **못 한 것**: 10번(Duo 접은·편 화면에서 숫자 키보드가 줄·담기 시작을 가리지 않는지, AX5 겹침)과 11번 캡처(바꾼 줄·0인 줄·오류·키보드·밝은/어두운·AX5)는 시뮬레이터 캡처 몫으로 남김(F3-54 3번).
 
-#### E.15.17 F3-54 15/15 빌드 전 점검 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+#### E.15.17 F3-54 15/15 빌드 전 점검 (fe 2026-12-10, 브랜치 `v3/ra-webview`에서 쓰고 main ce4e8b3에서 다시 돌림)
 
-**1번 점검표** — 대상: 브랜치 `v3/ra-webview`의 F3-54 커밋(이 표를 넣은 커밋. 아래 ⓑⓒⓓⓖ는 커밋 직전 작업 트리에서 돌렸고 커밋과 내용이 같다). **main 커밋이 아니다** — main에 합치는 것은 리더십 몫이라 ⓐ는 미확인이다. 합친 뒤 main 커밋에서 이 표를 다시 돌려야 한다(QA3-05 1번).
+**1번 점검표** — 대상: **main ce4e8b3**(로컬 main, push 전. cfd48ab = v3/ra-server·v3/ra-webview 합침 → 9065144 designer → ce4e8b3 웹뷰 뒤 바탕). ⓑⓒⓓⓖ는 메인 작업 트리(`/Users/jhs851/Codes/Common/jipbap`, HEAD ce4e8b3)에서, ⓔ는 표준 검사 `--ref ce4e8b3`(깨끗한 체크아웃)로 돌렸다. 처음 쓴 표는 브랜치 dbf3e97 기준이었고 결과는 ⓐ·ⓗ 말고 같았다.
 
 | | 항목 | 결과 | 근거 |
 |---|---|---|---|
-| ⓐ | main 기준, Safari 확장 타깃 없음 | **미확인**(main 아님) / 타깃 없음은 통과 | 브랜치 커밋이다. `expo prebuild` 뒤 `app.xcodeproj`에 `JipbapSafari`가 없다(타깃은 앱·`ExpoWidgetsTarget`). `app.json` 플러그인에 `@bacons/apple-targets` 없음 |
-| ⓑ | react-native-webview 판 = Expo SDK 58 권장(14.0.1) | 통과 | `npx expo install --check`(2026-12-10): 웹뷰·`expo-keep-awake` 줄 없음. 다른 11개 "판 올림 권장"(`expo` ~58.1.2, `react-native` 0.88.2, `typescript` ~6.0.3 등)은 Q-W5 A로 실패로 보지 않음 |
-| ⓒ | `expo prebuild` + `pod install`(HTTP/1.1), `Podfile.lock` | 통과 | `expo prebuild --platform ios --no-install` → `pod install --repo-update`(CocoaPods 1.17.0, `RUBYOPT`로 CDN만 HTTP/1.1, E.14.7) "Pod installation complete! 134 dependencies, 142 total pods". `Podfile.lock`: `react-native-webview (14.0.1)`, `WebDataStore (1.0.0)`(`../modules/web-data-store/ios`), `ExpoKeepAwake (58.0.4)`(main 기준 `../jipbap-f3-53`과 같음). 경고 `Unable to determine whether to build ... as a module` 8줄(DoubleConversion·RCT-Folly·React-jsinspector·SocketRocket·boost·fast_float·fmt·glog — 웹뷰·로컬 모듈과 무관한 RN 기본 pod, F3-53 때 기록과 대조는 못 함). `xcodebuild`는 하지 않음(396행) |
-| ⓓ | `expo export --platform ios` | 통과 | hbc 묶음 하나(5.6MB) |
-| ⓔ | 앱 jest·tsc·lint, 확장 vitest·Playwright 두 폭, `no-page-reading`·`no-page-clicks` | 통과(커밋 뒤 표준 검사로 다시 봄 — 보고에 결과) | 표준 검사(루트·mobile·extension), mobile biome, Playwright 모바일 114개(F3-44 772f709와 같은 extension 코드). `no-page-*`는 extension vitest 안 |
+| ⓐ | main 기준, Safari 확장 타깃 없음 | 통과 | main ce4e8b3. `expo prebuild` 뒤 `app.xcodeproj`에 `JipbapSafari` 0건(타깃은 앱·`ExpoWidgetsTarget`). `app.json` 플러그인에 `@bacons/apple-targets` 없음 |
+| ⓑ | react-native-webview 판 = Expo SDK 58 권장(14.0.1) | 통과 | `npx expo install --check`(main, 2026-12-11): 웹뷰·`expo-keep-awake` 줄 없음. 다른 11개 "판 올림 권장"(`expo` ~58.1.2, `react-native` 0.88.2, `typescript` ~6.0.3 등, 브랜치 때와 같은 목록)은 Q-W5 A로 실패로 보지 않음 |
+| ⓒ | `expo prebuild` + `pod install`(HTTP/1.1), `Podfile.lock` | 통과 | main 트리에서 `expo prebuild --platform ios --no-install` → `pod install`(CocoaPods 1.17.0, `RUBYOPT`로 CDN만 HTTP/1.1, E.14.7) "Pod installation complete! 134 dependencies, 142 total pods". `Podfile.lock`: `react-native-webview (14.0.1)`, `WebDataStore (1.0.0)`(`../modules/web-data-store/ios`), `ExpoKeepAwake (58.0.4)`. 경고 `Unable to determine whether to build ... as a module` 8줄(DoubleConversion·RCT-Folly·React-jsinspector·SocketRocket·boost·fast_float·fmt·glog — RN 기본 pod, F3-53 때 기록과 대조는 못 함). `xcodebuild`는 하지 않음(396행). 생긴 `mobile/ios/`는 gitignore |
+| ⓓ | `expo export --platform ios` | 통과 | main ce4e8b3 트리, hbc 묶음 하나(5.6MB) |
+| ⓔ | 앱 jest·tsc·lint, 확장 vitest·Playwright 두 폭, `no-page-reading`·`no-page-clicks` | 통과 | 표준 검사 `--ref ce4e8b3` 11항목 통과(루트 vitest 3091, mobile jest 1305, extension vitest 348 — `no-page-*` 포함). 같은 커밋 첫 회는 루트 vitest `scripts/test-lock.test.ts` "기다리는 실행 둘은 온 순서대로" 한 개가 시각 비교로 실패했다(같은 때 pod install·export·시험 앱을 함께 돌려 부하가 컸음). 그 파일만 세 번 다시 돌려 모두 통과, 부하 없이 전체를 다시 돌려 통과. mobile biome 통과. Playwright 모바일 두 폭 114개 통과 |
 | ⓕ | 주입 파일이 이 커밋의 순수 모듈에서 만들어짐 | 통과 | `build-inject.test.ts`(다시 만든 글자와 같음) |
-| ⓖ | Swift 시험 앱 ㉰를 이 커밋 주입 파일로 다시 돌림 | 통과 | 시험 앱 2(`tools/webview-probe`)에 `prepare.mjs`로 이 트리의 `cart-inject.ts`·`save-inject.ts`를 넣음(글자 비교 같음). 담기: 7001 `added`(묶음 2개), 7011 "15구 × 1개" 그대로 수량 2 `added`(F3-44 15번 ①②, 옵션 누름 0). 로그인·장바구니·결제·검색 화면에서 메시지 0·`__touches` 없음. 저장: 7001 `save-page` 이름 옴, 로그인·장바구니 0 |
-| ⓗ | 운영 서버에 B3-54·B3-55가 나가 있음 | **미확인** | fe가 운영 서버를 부르지 않았다. 아니면 켜진 사람도 꺼짐으로 보인다(6번 대로 안전한 쪽) |
+| ⓖ | Swift 시험 앱 ㉰를 이 커밋 주입 파일로 다시 돌림 | 통과 | 시험 앱 2(`tools/webview-probe`)에 `prepare.mjs`로 main 트리의 `cart-inject.ts`·`save-inject.ts`를 넣음. 담기: 7001 `added`(묶음 2개), 7011 "15구 × 1개" 그대로 수량 2 `added`(옵션 누름 0). 로그인·장바구니·결제·검색 화면에서 메시지 0·`__touches` 없음. 저장: 7001 `save-page` 이름 옴, 로그인·장바구니 0 |
+| ⓗ | 운영 서버에 B3-54·B3-55가 나가 있음 | **아직 아님 — push·마이그레이션·배포 전**(심바 허락 받음, QA 통과 뒤 진행) | 나가기 전에 15/15 앱이 운영 서버를 부르면 장보기 응답에 `autoCart`가 없어 켜진 사람도 꺼짐으로 보인다(6번대로 안전한 쪽) |
 | ⓘ | 앱 버전·빌드 번호, 운영 프로필이 14/15와 다른 점 | 적음 | `app.json` `version` 1.0.0 그대로, 빌드 번호는 `appVersionSource: remote` + 운영 프로필 `autoIncrement`(EAS가 올림). 14/15는 **개발용** 프로필(6dcc7e2), 15/15는 **운영** 프로필 — API 주소 `https://jipbap.vercel.app`, 개발 클라이언트 없음. 6dcc7e2 대비 네이티브 차이: `@bacons/apple-targets` 빠짐(Safari 타깃 없음), `react-native-webview` 14.0.1·`expo-keep-awake` 58.0.4(직접 의존성, 판 그대로)·로컬 모듈 `web-data-store` 더함 |
 
-→ 2번대로 ⓐ·ⓗ 미확인이 있어 **빌드 허락을 구하지 않는다.** 리더십에 올림.
+→ ⓗ가 끝나기 전(배포 전)이고 QA3-05가 남아 있어 **빌드 허락을 구하지 않는다.** 배포 뒤 ⓗ를 다시 본다.
 
 **3번 앱 안에서 처음 보는 것 목록** (E.15.6 두 표 + E.15.8~E.15.16의 "앱 안에서만" 줄, 399·400행 반영)
 
