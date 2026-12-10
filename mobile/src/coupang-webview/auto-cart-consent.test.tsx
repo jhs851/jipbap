@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   renderRouter,
   screen,
@@ -55,6 +54,15 @@ jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(async () => {}),
   impactAsync: jest.fn(async () => {}),
 }));
+// 켜진 사람이 누르면 담기 모달(F3-48)이 열린다 — 네이티브 웹뷰·화면 켜 두기는 흉내만
+jest.mock("expo-keep-awake", () => ({
+  activateKeepAwakeAsync: jest.fn(async () => {}),
+  deactivateKeepAwake: jest.fn(),
+}));
+jest.mock("react-native-webview", () => {
+  const { View } = jest.requireActual("react-native");
+  return { WebView: () => <View testID="coupang-web-view" /> };
+});
 
 const APP_DIR = "./src/app";
 const HINT = "처음 한 번 쿠팡 자동 담기 안내를 읽고 동의하면 담을 수 있습니다.";
@@ -248,7 +256,7 @@ describe("F3-49 동의 시트 (54.3)", () => {
     ).toBeOnTheScreen();
   });
 
-  it("1번: 위험을 알고 동의 → 앱에 든 버전을 보내고, 닫힌 뒤 장보기를 다시 읽어 켜진 단추가 된다", async () => {
+  it("1번: 위험을 알고 동의 → 앱에 든 버전을 보내고, 닫힌 뒤 장보기를 다시 읽고 담기 확인(54.5)이 열린다", async () => {
     useServer({ state: "consent_required", consentVersion: "2026-12-09" });
     await openShopping();
     await pressAllCart();
@@ -263,9 +271,8 @@ describe("F3-49 동의 시트 (54.3)", () => {
     );
     expect(server.autoCartConsentVersions).toEqual(["2026-12-09"]);
     expect(shoppingReads()).toBe(before + 1);
-    expect(
-      await screen.findByRole("button", { name: "모두 담기 (2)" }),
-    ).toBeOnTheScreen();
+    // 동의 뒤 바로 담기 확인(54.5)이 열린다 (장보기는 그 아래에 가려짐)
+    expect(await screen.findByTestId("cart-confirm")).toBeOnTheScreen();
     expect(screen.queryByText(HINT)).toBeNull();
   });
 
@@ -273,7 +280,7 @@ describe("F3-49 동의 시트 (54.3)", () => {
     useServer({ state: "on", consentVersion: "2026-12-09" });
     await openShopping();
     await pressAllCart("모두 담기 (2)");
-    await act(async () => {});
+    expect(await screen.findByTestId("cart-confirm")).toBeOnTheScreen();
     expect(screen.queryByTestId("auto-cart-consent-sheet")).toBeNull();
     expect(server.autoCartConsentVersions).toEqual([]);
   });

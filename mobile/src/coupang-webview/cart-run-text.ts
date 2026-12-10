@@ -3,11 +3,13 @@
  * 결과 줄은 20.15 "결과 목록"·"담은 모양"·"실패 이유"와 54.8 "결과 줄에 더하는 것"의 표를 따른다.
  */
 
+import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import type { SizeCount } from "../../../domain/size-plan.ts";
 import type { CartBundle } from "../../../extension/src/cart-targets.ts";
 import type { MobileCartPart } from "../../../extension/src/mobile-cart/mobile-cart-step.ts";
 import type { SizeName } from "../../../extension/src/webview/webview-messages.ts";
 import { formatNumber } from "../plan/plan-format";
+import { formatAmount } from "../shopping/shopping-format";
 import type {
   CartRunItem,
   CartTally,
@@ -125,6 +127,31 @@ export function excludedLineOf(
       ? " 상품을 저장하지 않은 품목은 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요."
       : "";
   return `빠지는 품목: ${listed.join(", ")}.${guide}`;
+}
+
+/** 사는 양: 개수 × 1개의 양 (1.13 표기). 분량 없는 살 것은 개수만 (20.15 "T") */
+function boughtAmountOf(item: CartRunItem, count: number): string {
+  if (item.unitAmount === null || item.itemUnit === null) {
+    return `${formatNumber(count)}개`;
+  }
+  return formatAmount(count * item.unitAmount, item.itemUnit as IngredientUnit);
+}
+
+/** 확인 품목 줄의 둘째 줄 (20.15 표): 처음 / 바꿈 / 0 */
+export function confirmSecondLineOf(item: CartRunItem, count: number): string {
+  const original = `원래 ${formatNumber(item.original)}${item.cartUnit}`;
+  if (count === 0) return `이번에 뺌 · ${original}`;
+  const bought = `사는 양 ${boughtAmountOf(item, count)}`;
+  return count === item.original ? bought : `${bought} · ${original}`;
+}
+
+/** ±로 바뀐 뒤 한 번 읽는 글 (20.15 스크린 리더): "{등심} {4}개, 사는 양 800 g" / "{두부} 이번에 뺌" */
+export function confirmChangeAnnouncementOf(
+  item: CartRunItem,
+  count: number,
+): string {
+  if (count === 0) return `${item.name} 이번에 뺌`;
+  return `${item.name} ${formatNumber(count)}${item.cartUnit}, 사는 양 ${boughtAmountOf(item, count)}`;
 }
 
 /** 진행 둘째 줄 (20.15 "진행"): `{목살} · {3}개` */

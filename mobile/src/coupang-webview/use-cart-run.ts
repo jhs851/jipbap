@@ -295,7 +295,7 @@ export function useCartRun(input: {
         },
         stopRequested.current ?? "stopped",
       );
-      if (AppState.currentState !== "active") {
+      if (stopRequested.current === "left_app") {
         // 앱을 떠난 사이 끝남: 돌아왔을 때 결과로 쓴다
         now.ended = result;
         return;
@@ -327,6 +327,19 @@ export function useCartRun(input: {
     if (finished.current) return;
     if (signedIn) startRunning();
     else setPhase({ kind: "signin" });
+  }
+
+  /** 로그인 판의 웹뷰가 열리지 않음: 아직 아무것도 담지 않았으므로 담기 전 실패 (54.9) */
+  function signInFailed(failure: WebViewFailure) {
+    if (finished.current) return;
+    finished.current = true;
+    setPhase({
+      kind: "before-failure",
+      failure:
+        failure.kind === "load-error" && OFFLINE_CODES.has(failure.code)
+          ? "offline"
+          : "webview_failed",
+    });
   }
 
   function stop() {
@@ -414,6 +427,7 @@ export function useCartRun(input: {
           },
     /** 로그인 판에서 로그인을 마침 (F3-47 1번 두 겹 판정 뒤) */
     signedIn: startRunning,
+    signInFailed,
     stop,
   };
 }

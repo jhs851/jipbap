@@ -49,6 +49,9 @@ const CART_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><t
 const CHECKOUT_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>주문·결제 (가짜)</title></head>
 <body><input name="address" value="서울시 어딘가"><input name="cardNumber" value="1234-5678-0000-0000">
 <button>결제하기</button></body></html>`;
+// 10-1 1번처럼 상품 화면 주소로 열렸지만 수량 칸·담기 버튼이 없는 화면(접근 막힘 모양). 낱말은 보지 않는다 — 칸·버튼이 없다는 것만
+const NO_CART_PARTS_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>Access Denied</title></head>
+<body><h1>Access Denied</h1><p>You don't have permission to access this page.</p></body></html>`;
 const SEARCH_PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>검색 (가짜)</title></head>
 <body><a id="go" href="/vp/products/7006">상품</a>
 <button id="open" type="button">새 창으로 상품</button>
@@ -200,6 +203,7 @@ async function routeCoupang(
     if (url.hostname === "cart.coupang.com") return html(CART_PAGE);
     if (url.hostname === "checkout.coupang.com") return html(CHECKOUT_PAGE);
     if (url.pathname.startsWith("/np/search")) return html(SEARCH_PAGE);
+    if (url.pathname === "/vp/products/8403") return html(NO_CART_PARTS_PAGE);
     if (/^\/vp\/products\/90\d\d$/.test(url.pathname)) {
       return html(pcFixture("coupang-product-page.html"), {
         "Content-Security-Policy": CSP,
@@ -406,6 +410,83 @@ for (const viewport of WIDTHS) {
       expect(await page.evaluate(() => window.__cart)).toEqual([
         { product: "7010", quantity: "2", tab: "", option: "2모" },
       ]);
+    });
+
+    test("F3-48 13번 계산 예 자: 계란 15구 × 2 → 30구 1개, 결과 이름은 탭 이름", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto("https://www.coupang.com/vp/products/7005");
+      const outcome = await cartOneItem(page, harness, "7005", {
+        count: 2,
+        cartUnit: "개",
+        itemUnit: "개",
+        unitAmount: 15,
+      });
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        outcome: { kind: "done", parts: [{ size: 30, result: "added" }] },
+        plan: [{ size: 30, count: 1 }],
+        sizeNames: [{ size: 30, name: "30구" }],
+        noCartParts: false,
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([
+        { product: "7005", quantity: "1", tab: "30구", option: "" },
+      ]);
+    });
+
+    test("F3-48 13번 계산 예 하: 1kg 담은 뒤 200g 탭이 안 바뀜 → 그 자리에서 멈춤, 계획·탭 이름이 함께 온다", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto("https://www.coupang.com/vp/products/7007");
+      const outcome = await cartOneItem(page, harness, "7007", {
+        count: 6,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+      });
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        outcome: {
+          kind: "done",
+          parts: [
+            { size: 1000, count: 1, result: "added" },
+            { size: 200, count: 1, result: "size_not_selected" },
+          ],
+        },
+        plan: [
+          { size: 1000, count: 1 },
+          { size: 200, count: 1 },
+        ],
+        sizeNames: [
+          { size: 1000, name: "1kg" },
+          { size: 200, name: "200g" },
+        ],
+        noCartParts: false,
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([
+        { product: "7007", quantity: "1", tab: "1kg", option: "1개" },
+      ]);
+    });
+
+    test("F3-48 7번: 수량 칸·담기 버튼이 없는 상품 주소 화면 → noCartParts true, 담지 않음", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto("https://www.coupang.com/vp/products/8403");
+      const outcome = await cartOneItem(page, harness, "8403", tofu(2));
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        noCartParts: true,
+      });
+      expect(JSON.stringify(outcome)).not.toContain('"added"');
     });
 
     for (const productId of ["9010", "9027"]) {

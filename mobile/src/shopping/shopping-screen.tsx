@@ -5,6 +5,12 @@ import {
   clearShoppingAppliedNotice,
   useShoppingAppliedNotice,
 } from "../assistant/shopping-applied-notice";
+import {
+  cartExcludedOf,
+  cartRunItemsOf,
+} from "../coupang-webview/cart-run-items";
+import { openCartRun } from "../coupang-webview/cart-run-session";
+import { readCartedToday } from "../coupang-webview/carted-today-storage";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
@@ -16,7 +22,7 @@ import { NoConfirmedPlan } from "./no-confirmed-plan";
 import { ShoppingHeader } from "./shopping-header";
 import { ShoppingListBoard } from "./shopping-list-board";
 import { ShoppingSkeleton } from "./shopping-skeleton";
-import { useAllCart } from "./use-all-cart";
+import { itemsOf, useAllCart } from "./use-all-cart";
 import { useShoppingChecks } from "./use-shopping-checks";
 import { useShoppingList } from "./use-shopping-list";
 
@@ -35,11 +41,21 @@ export function ShoppingScreen() {
   const errorAtRef = useRef(0);
   const clearRef = useRef(checks.clearNotices);
   const view = query.data?.view;
-  // 모두 담기 (design-v3 54.2). 담기 화면(54.4~)은 F3-48에서 연결한다
+  // 모두 담기 (design-v3 54.2) → 담는 화면 (54.4, F3-48)
   const allCart = useAllCart({
     data: query.data,
     haveAtHomeOf: checks.haveAtHomeOf,
-    onStart: () => {},
+    onStart: (targets, fresh) =>
+      openCartRun({
+        items: cartRunItemsOf(targets),
+        excluded: cartExcludedOf({
+          items: itemsOf(fresh),
+          haveAtHomeOf: checks.haveAtHomeOf,
+          cartedToday: readCartedToday(fresh.view.today),
+        }),
+        today: fresh.view.today,
+        onClosed: () => void query.refetch(),
+      }),
   });
   const clearAllCartRef = useRef(allCart.clearNotice);
   const loading = viewed !== null && view === undefined && !query.isError;

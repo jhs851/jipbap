@@ -1545,3 +1545,16 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 확인: jest `coupang-webview/auto-cart-consent.test.tsx` 21개(서버 응답 흉내). 앱 jest 전체 1,163개 통과.
 - 못 한 것: 개발 서버에 붙인 동의 요청 기록(6번), 캡처·Maestro(공통 사실 10), VoiceOver 첫 초점을 머리 제목에 두기(SheetHeader에 초점 옮기는 길이 없음 — AI 동의 시트도 같음).
 - 명세에 없는 값: 동의 상자 항목의 점(`•`)과 글 사이 간격 — `space.xs` 8을 썼다(54.3에 없음, designer 확인 필요).
+#### E.15.12 F3-48 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- **진행기**(`mobile/src/coupang-webview/use-cart-run.ts`, 커밋 d99ea92): 쿠팡 확인(CT_AT, E.15.10) → 없으면 로그인 판 → 품목마다 저장한 상품 주소를 웹뷰에 열고 `cart-ready`를 받으면 `cart-run`, 묶음으로 화면이 새로 읽히면 `cart-resume` 값으로 이어 줌, `cart-outcome`을 받으면 `CART_BETWEEN_ITEMS_MS`(E.11) 뒤 다음 품목. 서버에 요청을 보내지 않는다(11번). 끝나면 `addCartedToday`(이 아이폰의 그날 기록, 로그아웃 때 지움).
+  - 멈추는 때: 멈추기(보낸 품목은 `cart-stop` 뒤 끝까지), 앱이 배경으로 감(`AppState`, 다음 품목을 열지 않음 — 보낸 품목의 소식이 없으면 "앱을 떠난 사이 누른 품목"), 로그인 주소로 넘어감·수량 칸도 담기 단추도 없는 화면(`noCartParts`) → "쿠팡이 막음", 웹뷰 오류 코드 -1009·-1020·-1018 → 인터넷, 그 밖 싣기 실패·프로세스 끝 → 화면이 열리지 않음, 상품 화면 준비 20초·한 품목 30초 시간 제한(13-1번: 쿠팡 경고창을 대신 누르지 않고 시간이 지나면 "확인 필요").
+  - 접근 거부 판정은 낱말을 보지 않고 "보이는 수량 칸 없음 + 담기 단추 없음"(주입 파일이 결과와 함께 보냄). 10-1 1번 실제 화면이 그 모양인지는 저장한 HTML로만 봤다 — 상품 주소에서 뜨는지는 미확인.
+  - 결과 메시지에 더한 것(주입 파일 → 앱): `plan`(나눈 크기·개수 — 멈췄을 때 남은 크기를 적으려고), `sizeNames`(쿠팡 탭 이름 그대로, 20.15 "담은 모양"), `noCartParts`. 앱이 zod로 모양을 본다(`page-message.ts`).
+- **화면**(54.4~54.9): 장보기 Stack의 `cart-run`(`fullScreenModal`, 쓸어 닫기 없음). `cart-run-modal.tsx`가 ① 확인(`cart-confirm-step.tsx`, ± 칸·직접 치기 0~99·이번에 뺌·다른 기기 안내) → ②~④(`cart-run-flow.tsx`: 쿠팡 확인 → 로그인 판 → 진행 판 `cart-running-step.tsx` 웹뷰 + 아래 판, 담는 동안 웹뷰는 누를 수 없고 VoiceOver에서 숨김) → ⑤ 결과(`cart-result-step.tsx`, 첫 실패 줄로 스크롤, "장바구니 열기"·"남은 품목 담기"·"닫기"), 담기 전 실패(`cart-before-failure.tsx`). 장보기 `onStart`가 `openCartRun`으로 연다(동의 직후에도 바로 확인이 열린다 — F3-49 1번).
+- **장바구니 열기 주소**: `https://cart.coupang.com/cartView.pang`(시험 앱 1 `out.jsonl`에 12번 나온 실제 장바구니 주소). 쿠팡 앱이 깔린 아이폰에서 이 주소가 쿠팡 앱으로 열리는지·Safari로 열리는지는 미확인.
+- **새 토큰**(`theme/tokens.ts`, 54.13 값 그대로): `size.cartRow` 64, `size.cartCount` 52, `size.resultMark` 20, `ratio.signInNoticeMax` 0.3, `ratio.cartProgressMax` 0.5, `borderWidth.focus` 2.
+- **명세와 다르게 한 것**: 진행 둘째 줄은 `{품목} · {개수}{단위}`만(크기별 진행·"쿠팡을 여는 중…"은 없음 — 주입 파일이 품목 안 진행을 앱에 알리지 않음). "② 쿠팡 확인 중"은 웹뷰를 열지 않고 쿠키 이름만 본다. 탭 이름을 못 받은 크기는 `{크기}{단위}`로 적는다.
+- 확인: jest `cart-run.test.tsx` 11개·`use-cart-run.test.tsx` 19개·`cart-run-model.test.ts` 16개, `auto-cart-consent.test.tsx`(동의 뒤 확인이 열림). ㉯ Playwright `webview-inject.mobile.ts`에 계산 예 가·자·카·하와 접근 거부 모양(`/vp/products/8403`) — 두 폭.
+- **못 한 것**: ㉰ Swift 시험 앱으로 품목을 차례로 여는 진행기, 캡처·Maestro(공통 사실 10), F3-50 줄(다른 상품이 열림·이름을 못 읽음).
+- **앱 안에서만 볼 것 (F3-54 3번 목록)**: 실제 쿠팡 상품 주소의 접근 거부 화면이 `noCartParts` 모양인지, 장바구니 열기 주소가 어디로 열리는지, 쿠팡 `alert`/`confirm`이 뜨는지, 배경으로 갔다 돌아올 때 웹뷰가 살아 있는지, VoiceOver 첫 초점(머리 제목), 화면 켜 두기.

@@ -9,12 +9,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { font, layout, space } from "../theme/tokens";
+import { font, layout, ratio, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
-
-/** 안내 띠 최대 높이: 창 높이 대비 (54.6·54.13 자리 값) */
-const MAX_HEIGHT_RATIO = 0.3;
 
 type CoupangSignInNoticeProps = {
   purpose: "cart" | "save";
@@ -48,7 +45,7 @@ export function CoupangSignInNotice({ purpose }: CoupangSignInNoticeProps) {
         {
           backgroundColor: colors.surface,
           borderBottomColor: colors.line,
-          maxHeight: height * MAX_HEIGHT_RATIO,
+          maxHeight: height * ratio.signInNoticeMax,
         },
       ]}
     >

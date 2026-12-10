@@ -17,6 +17,15 @@ export default function ShoppingLayout() {
       <Stack.Screen name="ai-consent" options={CONSENT_SHEET_OPTIONS} />
       {/* 쿠팡 위험 안내 동의 시트 (design-v3 54.3, 33.2와 같은 시트) */}
       <Stack.Screen name="auto-cart-consent" options={CONSENT_SHEET_OPTIONS} />
+      {/* 앱 웹뷰 "모두 담기" 담는 화면 (design-v3 54.4): 시스템 전체 화면 모달, 쓸어 닫히지 않고 머리는 앱이 그린다 */}
+      <Stack.Screen
+        name="cart-run"
+        options={{
+          presentation: "fullScreenModal",
+          headerShown: false,
+          gestureEnabled: false,
+        }}
+      />
     </Stack>
   );
 }

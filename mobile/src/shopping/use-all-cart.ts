@@ -24,7 +24,8 @@ type AllCartNotice = {
   place: "below-button" | "below-header";
 };
 
-function itemsOf(data: ShoppingListData): readonly ShoppingItemView[] {
+/** 장보기 목록의 모든 품목 (분류 순서대로) */
+export function itemsOf(data: ShoppingListData): readonly ShoppingItemView[] {
   return data.view.list?.categories.flatMap((category) => category.items) ?? [];
 }
 
@@ -37,7 +38,11 @@ function itemsOf(data: ShoppingListData): readonly ShoppingItemView[] {
 export function useAllCart(input: {
   data: ShoppingListData | undefined;
   haveAtHomeOf: (item: ShoppingItemView) => boolean;
-  onStart: (targets: readonly ShoppingItemView[]) => void;
+  /** 켜짐·대상 있음: 다시 읽은 장보기와 그 대상으로 담는 화면을 연다 (54.4) */
+  onStart: (
+    targets: readonly ShoppingItemView[],
+    fresh: ShoppingListData,
+  ) => void;
 }) {
   const { data, haveAtHomeOf, onStart } = input;
   const queryClient = useQueryClient();
@@ -106,7 +111,7 @@ export function useAllCart(input: {
       return;
     }
     if (entry.targets.length > 0) {
-      onStart(entry.targets);
+      onStart(entry.targets, fresh);
       return;
     }
     if (entry.empty !== null) {

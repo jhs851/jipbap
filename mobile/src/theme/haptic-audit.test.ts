@@ -102,7 +102,17 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
   },
   "coupang-webview/auto-cart-consent-sheet.tsx": {
     kinds: ["error"],
-    actions: "쿠팡 위험 안내 동의 실패 error, 동의 성공은 진동 없음 (design-v3 54.3)",
+    actions:
+      "쿠팡 위험 안내 동의 실패 error, 동의 성공은 진동 없음 (design-v3 54.3)",
+  },
+  "coupang-webview/cart-result-step.tsx": {
+    kinds: ["success", "warning"],
+    actions:
+      "앱 웹뷰 담기 결과: 모두 담음 success, 실패·멈춘 이유 있음 warning, 멈추기로만 멈춤은 진동 없음 (design-v3 54.8)",
+  },
+  "coupang-webview/cart-before-failure.tsx": {
+    kinds: ["error"],
+    actions: "앱 웹뷰 담기 전 실패 error (54.9)",
   },
   "shopping/use-all-cart.ts": {
     kinds: ["error"],
