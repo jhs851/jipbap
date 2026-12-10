@@ -124,15 +124,22 @@ function savedList(): NonNullable<ShoppingListView["list"]> {
   };
 }
 
-async function openCartRun() {
+async function openCartRun(list = savedList()) {
   server = createFakeServer(TODAY);
-  server.shopping["2026-11-30"] = savedList();
+  server.shopping["2026-11-30"] = list;
   server.autoCart = { state: "on", consentVersion: "2026-12-09" };
   installFakeServer(server);
   await renderRouter(APP_DIR, { initialUrl: "/shopping" });
   await screen.findByText(/ · \d+\.\d+\(월\) ~ /);
-  await fireEvent.press(screen.getByRole("button", { name: "모두 담기 (2)" }));
-  await screen.findByText("장바구니에 2개 품목을 담을까요?");
+  await pressAllCart();
+}
+
+/** 장보기의 "모두 담기"를 눌러 ① 확인을 연다 (대상 수는 목록에 따라) */
+async function pressAllCart() {
+  await fireEvent.press(
+    screen.getByRole("button", { name: /^모두 담기 \(\d+\)$/ }),
+  );
+  await screen.findByText(/^장바구니에 \d+개 품목을 담을까요\?$/);
 }
 
 const posted = () =>
@@ -515,5 +522,188 @@ describe("F3-47 1번·54.6 — 쿠팡 로그인 판", () => {
     await navigate("https://www.coupang.com/");
     await screen.findByText("담는 중 1 / 2");
     await waitFor(() => expect(webView.props.source).toEqual({ uri: PORK }));
+  });
+});
+
+describe("F3-43 C-21 개수 바꾸기 (앱 웹뷰 담기 확인)", () => {
+  const cartRunCommands = () =>
+    posted().filter((command) => command.cmd === "cart-run");
+
+  it("1번: 목살 2 → 1로 줄여 담으면 주입에 개수 1을 보내고 결과 '목살 · 1개'. 담는 동안 서버 요청에 개수가 없다", async () => {
+    await openCartRun();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "목살 하나 줄이기" }),
+    );
+    expect(screen.getByText("사는 양 500 g · 원래 2개")).toBeTruthy();
+    const callsBefore = server.calls.length;
+    await startCart();
+    await waitFor(() => expect(cartRunCommands()).toHaveLength(0));
+    await cartItem(PORK, [added(1)]);
+    await cartItem(TOFU, [{ ...added(2), bundle: { size: 2, unit: "모" } }]);
+    await screen.findByText("✓ 2개 담음");
+    expect(screen.getByText("목살 · 1개")).toBeTruthy();
+    expect(
+      cartRunCommands().map(
+        (command) => (command.item as { count: number }).count,
+      ),
+    ).toEqual([1, 2]);
+    // 서버에는 결과 때 이름 기억 하나뿐 (개수를 보내지 않는다)
+    await waitFor(() => expect(server.rememberedNames).toHaveLength(1));
+    expect(server.calls.slice(callsBefore)).toEqual([
+      "POST /api/ingredients/2/coupang-product/name",
+    ]);
+  });
+
+  it("2번: 바꾼 값은 남지 않는다 — 닫고 다시 열거나, 담고 다음 날 다시 열면 계산값. 기기 파일은 담은 기록(품목 번호)뿐", async () => {
+    await openCartRun();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "목살 하나 줄이기" }),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/품목을 담을까요/)).toBeNull(),
+    );
+    await pressAllCart();
+    expect(screen.getByLabelText("목살 담을 개수").props.value).toBe("2");
+
+    await fireEvent.changeText(screen.getByLabelText("목살 담을 개수"), "1");
+    await startCart();
+    await cartItem(PORK, [added(1)]);
+    await cartItem(TOFU, [{ ...added(2), bundle: { size: 2, unit: "모" } }]);
+    await screen.findByText("✓ 2개 담음");
+    // 담기 쪽이 기기에 남긴 것은 그날 담은 품목 번호뿐 — 어느 파일에도 개수가 없다
+    for (const content of storedFiles.values()) {
+      expect(content).not.toMatch(/count/i);
+    }
+    expect(JSON.parse(cartedFile() ?? "{}")).toEqual({
+      today: TODAY,
+      ingredientIds: [1, 2],
+    });
+    const closes = screen.getAllByRole("button", { name: CART_RUN_TEXT.close });
+    await fireEvent.press(closes[1] as (typeof closes)[number]);
+    await screen.findByText("오늘 담을 품목을 모두 담았습니다.");
+    // 다음 날(그날 기록이 없음)이면 계산값으로 다시 시작
+    storedFiles.clear();
+    await fireEvent(screen.getByTestId("shopping-screen"), "refresh");
+    await screen.findByRole("button", { name: "모두 담기 (2)" });
+    await pressAllCart();
+    expect(screen.getByLabelText("목살 담을 개수").props.value).toBe("2");
+  });
+
+  it("3번: 두부를 0으로 두면 담지 않고 '이번에 뺌', 같은 날 다시 열면 두부가 계산값으로 대상", async () => {
+    await openCartRun();
+    await fireEvent.changeText(screen.getByLabelText("두부 담을 개수"), "0");
+    expect(screen.getByText("이번에 뺌 · 원래 2모")).toBeTruthy();
+    await startCart();
+    await cartItem(PORK, [added(2)]);
+    await screen.findByText("✓ 1개 담음");
+    expect(screen.getByText(/이번에 뺌 1\./)).toBeTruthy();
+    expect(
+      cartRunCommands().map(
+        (command) => (command.item as { count: number }).count,
+      ),
+    ).toEqual([2]);
+    const closes = screen.getAllByRole("button", { name: CART_RUN_TEXT.close });
+    await fireEvent.press(closes[1] as (typeof closes)[number]);
+    await screen.findByRole("button", { name: "모두 담기 (1)" });
+    await pressAllCart();
+    expect(screen.getByLabelText("두부 담을 개수").props.value).toBe("2");
+    expect(screen.queryByLabelText("목살 담을 개수")).toBeNull();
+  });
+
+  it("4번 경계: 99는 받고 100·−1·1.5·빈칸·글자는 문구, 0에서 −·99에서 +는 눌리지 않는다", async () => {
+    await openCartRun();
+    const field = () => screen.getByLabelText("목살 담을 개수");
+    await fireEvent.changeText(field(), "99");
+    expect(
+      screen.getByRole("button", { name: "목살 하나 늘리기" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
+    for (const [text, error] of [
+      ["100", "0부터 99까지 넣어 주세요."],
+      ["-1", "0부터 99까지 넣어 주세요."],
+      ["1.5", "소수 없이 넣어 주세요."],
+      ["", "개수를 넣어 주세요. 이번에 빼려면 0을 넣어 주세요."],
+      ["두개", "숫자로 넣어 주세요."],
+    ] as const) {
+      await fireEvent.changeText(field(), text);
+      // 빈칸 문구는 칸을 떠난 뒤에만 (20.15)
+      if (text === "") await fireEvent(field(), "blur");
+      expect(screen.getByText(error)).toBeTruthy();
+      expect(screen.getByText(CART_RUN_TEXT.blockedByInvalid)).toBeTruthy();
+    }
+    await startCart();
+    expect(webDataStoreFake.checkCalls).toBe(0);
+    await fireEvent.changeText(field(), "0");
+    expect(
+      screen.getByRole("button", { name: "목살 하나 줄이기" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
+  });
+
+  it("6·8번: 분량 없는 살 것은 개수만(3으로 바꾸면 3을 넣음), 재고 확인·저장 안 한 품목은 확인에 없다", async () => {
+    const RICE = "https://www.coupang.com/vp/products/7020";
+    const list = savedList();
+    const withRice = {
+      categories: list.categories.map((category) => ({
+        ...category,
+        items: category.items.map((item) =>
+          item.ingredientId === 5
+            ? {
+                ingredientId: 5,
+                name: "현미밥",
+                category: item.category,
+                kind: "no_amount" as const,
+                unit: null,
+                coupangUrl: item.coupangUrl,
+                coupangProduct: {
+                  url: RICE,
+                  unitAmount: null,
+                  productName: "햇반 현미밥 210g",
+                  fillQuantity: 1,
+                },
+                haveAtHome: false,
+                usages: [],
+              }
+            : item,
+        ),
+      })),
+    };
+    await openCartRun(withRice);
+    expect(screen.getByText("장바구니에 3개 품목을 담을까요?")).toBeTruthy();
+    expect(screen.getByText("사는 양 1개")).toBeTruthy();
+    // 재고 확인(단백질 파우더·다진마늘)·저장 안 한 품목(계란)은 줄이 없다
+    for (const name of ["계란", "단백질 파우더", "다진마늘"]) {
+      expect(screen.queryByLabelText(`${name} 담을 개수`)).toBeNull();
+    }
+    await fireEvent.changeText(screen.getByLabelText("현미밥 담을 개수"), "3");
+    expect(screen.getByText("사는 양 3개 · 원래 1개")).toBeTruthy();
+    await startCart();
+    await cartItem(PORK, [added(2)]);
+    await cartItem(TOFU, [{ ...added(2), bundle: { size: 2, unit: "모" } }]);
+    await waitFor(() => expect(webView.props.source).toEqual({ uri: RICE }));
+    await fromPage({ v: 1, kind: "cart-ready", href: RICE }, RICE);
+    await waitFor(() => expect(cartRunCommands()).toHaveLength(3));
+    const rice = cartRunCommands().at(-1)?.item as {
+      count: number;
+      itemUnit: string | null;
+    };
+    expect(rice).toMatchObject({ count: 3, itemUnit: null });
+  });
+
+  it("9번: 확인에서 개수를 바꿔도 장보기의 'n개 담으면 됩니다' 줄은 서버 값 그대로", async () => {
+    await openCartRun();
+    await fireEvent.changeText(screen.getByLabelText("목살 담을 개수"), "5");
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/품목을 담을까요/)).toBeNull(),
+    );
+    expect(
+      screen.getByText("저장한 상품 1개 500 g · 2개 담으면 됩니다"),
+    ).toBeTruthy();
   });
 });
