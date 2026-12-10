@@ -1516,3 +1516,16 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
   - 확인 ㉰(시험 앱 2를 라이브러리와 같게 바꿈 — 새 창 요청은 판정 후 허락만, `createWebViewWith`에서 같은 웹뷰로 `load(action.request)`): 저장 파일로 `window.open` 상품 → 같은 웹뷰에 상품 문서 → `save-page`(프레임 주소 = 상품). `target=_blank` 상품 링크 같음(판정 두 번: 새 창 요청 `isTopFrame` 참 허락 → 메인 프레임 허락). `target=_blank` 쿠팡 밖 → 새 창 요청 단계에서 취소. `window.open` 쿠팡 밖 → 메인 프레임 단계에서 취소. `window.open("coupang://cart")` → 취소(`coupang-app-scheme`). 모두 검색 화면에 머묾.
   - 두 웹뷰 모두 해당: 설정이 한 부품이라 같다. 저장 웹뷰는 이 길이 본 경로(검색 → 상품). 담기 웹뷰는 상품 주소를 직접 열지만, 화면 안 다른 상품을 누르면 같은 웹뷰가 그 상품으로 옮겨 간다(㉰: 7006에서 `window.open` 7001 → 7001 문서에 `cart-ready`). 그 메시지는 프레임의 상품 번호가 달라 앱이 버린다(page-message 검사) — 담기 흐름이 그 뒤 어떻게 보일지(기다림·실패 처리)는 F3-48에서 다룬다.
 - **주소만 바꾸는 이동(pushState)**: 실제 쿠팡에서 본 적 없음(위 기록은 문서 새로 싣기). 리더십 결정으로 다시 싣거나 다시 넣는 코드는 넣지 않는다. 가짜 쿠팡의 pushState 시험(주입 코드가 다시 돌지 않아 아무것도 안 옴)은 **미확인 경로**로 기록만 남긴다 — 15/15 실기기 확인 목록(F3-54 3번) 후보.
+
+#### E.15.10 F3-47 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`) — 지우기 먼저, 로그인 판은 로그인 확인 방법 결정 뒤
+
+- **로컬 모듈** `mobile/modules/web-data-store/`: `expo-module.config.json`(apple만, 모듈 `WebDataStoreModule`), `ios/WebDataStore.podspec`(expo-keep-awake 58.0.4 꼴 그대로: `swift_version '5.9'`, `ExpoModulesCore`, iOS 16.4), `ios/WebDataStoreModule.swift` — `AsyncFunction("clearAllAsync")` = `DispatchQueue.main.async { WKWebsiteDataStore.default().removeData(ofTypes: allWebsiteDataTypes(), modifiedSince: .distantPast) { promise.resolve(nil) } }`. 이 Mac에서는 컴파일하지 못한다(E.14.7). 확인한 것: `npx expo-modules-autolinking resolve --platform apple`이 `WebDataStore` pod(podspecDir `modules/web-data-store/ios`, 모듈 클래스 `WebDataStoreModule`)를 잡음, `swiftc -parse` 통과, 같은 호출을 시험 앱 2(`tools/webview-probe`, 명령 `clear`)에서 가짜 쿠키 2개(`CT_AT`·`ILOGIN` 이름) → 0개. 앱에서 react-native-webview가 그 저장소를 같이 쓰는지·실제로 지워지는지는 **앱 안에서만** — F3-54 3번 목록.
+- **앱 쪽**: `mobile/src/coupang-webview/clear-web-data-store.ts`(`requireOptionalNativeModule("WebDataStore")` — 모듈이 없는 옛 빌드는 부르지 않음, 실패해도 로그아웃을 막지 않음). `clearLocalAccountData`(로그아웃·로그인 끝남·계정 삭제가 모두 지나는 곳)에서 부른다 — 자동 담기가 꺼진 사람에게도(54.10). 인터넷이 필요 없다(서버 로그아웃이 실패해도 지움).
+- **로그아웃 경고창(54.10)**: 마지막으로 읽은 자동 담기 상태(`last-auto-cart-state.ts`, 파일 `auto-cart-state.json`)가 `on`·`consent_required`면 쿠팡 로그인 문장이 든 본문, 아니면 지금 본문. 상태를 적는 쪽은 장보기 읽기(B3-54가 앱에 상태를 줄 때, F3-48에서 연결) — 그 전까지는 늘 지금 본문(웹뷰도 보이지 않으므로 맞음). 상태 파일도 로그아웃 때 지운다.
+- **담은 기록 지우기**(4번 끝 문장)는 담은 기록을 만드는 F3-48에서 같은 곳에 더한다.
+- **3번 코드 검사**: 앱이 웹뷰에서 받는 것은 `onMessage` 하나이고 `acceptPageMessage`가 상품 화면 프레임·zod 모양(담기·저장 다섯 종류, 로그인 칸 값을 담을 칸 없음)만 넘긴다(F3-46). 로그인 화면에서는 주소 가드로 메시지 0번(㉯·㉰ F3-46). 앱 코드에 로그인 칸 값을 받거나 저장하거나 보내는 곳은 없다(이 커밋 기준).
+- **로그인 확인 방법(1번)**: 리더십 질문 — 실제 근거는 아래.
+  - 로그인 끝: 로그인 화면(`login.coupang.com/login/login.pang`)에서 로그인하면 메인 프레임이 `www.coupang.com`으로 옮겨 간다(시험 앱 1 `out.jsonl` 142→148줄, 288→293줄). 주소만 보면 되므로 공통 사실 1(탭 주소) 안이다.
+  - 로그인 전: 로그인하지 않은 웹뷰에서 검색 주소를 열면 **같은 주소에서** "사용권한이 없습니다" 화면(10-1 1번) — 주소로는 알 수 없다. 상품 주소에서도 그런지는 미확인.
+  - 로그인 쿠키 이름: 로그인 전(31·33·284줄)에는 없고 로그인 뒤(160줄, 앱 다시 켠 뒤 162줄)에는 있는 이름이 `CT_AT`·`ILOGIN`·`member_srl`·`rememberme`·`CUPT`·`CSID`·`CPUSR_RL`이다. 쿠키 이름을 읽는 것은 공통 사실 1 밖이다.
+  - 화면 글자 "로그아웃"(10-5 진행기의 로그인 표시)은 화면 읽기라 공통 사실 1 밖이다.

@@ -7,6 +7,7 @@ module.exports = {
   // 기본 글자 크기(배율 1)로 그린다 (React Native jest 대역의 배율 2 대신)
   setupFiles: [
     "<rootDir>/src/testing/native-module-mocks.ts",
+    "<rootDir>/src/testing/web-data-store-fake.ts",
     "<rootDir>/src/testing/window-defaults.ts",
   ],
   // 화면 테스트의 findBy·waitFor 한도 (qa BUG2-03)
