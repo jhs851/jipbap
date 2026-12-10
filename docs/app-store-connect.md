@@ -16,6 +16,7 @@
 - **묶음 나 (2026-12-07, PO3-03 준비)**: 몸 정보·건강 앱·대화 기록 때문에 바꿀 것은 **8장**에 미리 적었다. 1장은 처리방침 본문과 같은 때(묶음 나 첫 배포 push) 8장대로 고친다. 그 전까지 1장은 지금 게시된 처리방침과 짝이다.
   - **옮김 (2026-12-08, po, PO3-03)**: 8.1~8.4를 1장(1.3·1.4·1.5·1.6, 새 1.7)에 옮겼다. 이제 1장은 처리방침 시행일 2026-12-07 본문과 짝이다. **App Store Connect 입력은 하지 않았다** — F3-11 때 1.7 순서대로(decisions 360행). 심사 메모(2.3·2.4)·2.5 표는 아직 8.5대로 고치지 않았다(F3-11 때). decisions 367행까지 대조했다(366행 → 1.3 Health 줄·1.4 끝 줄, 365·367행은 해당 없음).
 - **묶음 라 (2026-12-09, po, PO3-04)**: decisions 385행까지 대조했다(닿는 것: 374·376·378·380·383·385행). 1장은 처리방침 본문의 묶음 라 고침(1·2장)과 짝으로 1.3 Other User Content·Coarse Location·Other Data Types, 1.4 Browsing History, 1.5 줄 이름 둘·새 줄 하나와 묶음 라 대조를 고쳤다. **Safari 확장이 든 빌드용 심사 메모**는 2.3 "Safari 확장이 든 빌드" 블록, 한국어 대조본은 2.4 같은 이름의 블록, 문장마다의 대조 표는 2.4 끝에 있다. 처음 블록(2.3·2.4 위쪽)은 Safari 확장이 없는 빌드용으로 그대로 둔다. 다음 갱신은 386행부터 대조한다.
+- **묶음 라 웹뷰 (2026-12-10, po, PO3-06)**: decisions 402행까지 대조했다. Safari 확장은 빌드에 없고(394행 ①) 자동 담기·상품 저장은 앱 웹뷰로 한다(393·394행). 1장은 처리방침 본문의 PO3-06 고침과 짝으로 1.3 Other User Content·Other Data Types, 1.4 Financial Info·Browsing History·기기 안 줄, 1.5 줄 이름과 웹뷰 대조를 고쳤다. **앱 웹뷰가 든 빌드용 심사 메모**는 2.3 "앱 웹뷰가 든 빌드" 블록(영어판), 2.4 같은 이름의 한국어 대조본과 문장 대조 표에 있다. **Safari 블록은 쓰지 않는다**(기록으로 둠). 다시 보고할 위험은 2.6, 15/15 TestFlight에 꼭 필요한 것과 외부 심사 때 필요한 것의 구분은 2.7. 다음 갱신은 403행부터 대조한다.
 
 ---
 
@@ -48,11 +49,11 @@ App Store Connect > 앱 > **앱 개인정보(App Privacy)**에 넣는 값이다.
 | Contact Info > **Name** (이름) | 신청 때 받는 이름(심바가 알아볼 이름, 1~30자) | 1장 "가입을 신청할 때" | App Functionality |
 | Contact Info > **Email Address** (이메일) | 신청·로그인 이메일. Apple "이메일 가리기"면 Apple 중계 주소 | 1장 "가입을 신청할 때" | App Functionality |
 | Identifiers > **User ID** (사용자 ID) | 계정 번호, Apple·Google 계정 식별 번호(`sub`) | 1장 "가입을 신청할 때" | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
-| User Content > **Other User Content** (기타 사용자 콘텐츠) | 주간 식단과 끼니마다 고른 메뉴, 직접 추가·수정한 레시피와 재료, 끼니 평가, 장보기 체크, 기억해 둔 외식·건너뛰기 일정, 설정(하루 영양 기준, 싫어하는 재료 문장, 알림 시각), 재료별 쿠팡 검색어·저장한 쿠팡 상품 주소·그 상품 1개에 든 양, AI에 보낸 문장(붙여 넣은 레시피 글·링크 포함), **AI 대화 기록**(내가 쓴 말, AI의 답, 할 일 목록과 적용한 줄, 대화를 시작한 때·마지막으로 주고받은 때, 끝난 방식) | 1장 "서비스를 쓸 때", "AI 기능을 쓸 때", "말로 시키기에서 AI가 되물어 대화가 이어질 때" | App Functionality, **Product Personalization** (평가가 다음 식단의 추천 빈도를 바꾼다, SPEC 257행 · 처리방침 1장 "평가에 따른 다음 식단 조정") |
+| User Content > **Other User Content** (기타 사용자 콘텐츠) | 주간 식단과 끼니마다 고른 메뉴, 직접 추가·수정한 레시피와 재료, 끼니 평가, 장보기 체크, 기억해 둔 외식·건너뛰기 일정, 설정(하루 영양 기준, 싫어하는 재료 문장, 알림 시각), 재료별 쿠팡 검색어·저장한 쿠팡 상품 주소·그 상품 1개에 든 양·**그 상품의 이름**(앱 웹뷰에서 저장할 때·처음 담을 때, 묶음 라 B3-55), AI에 보낸 문장(붙여 넣은 레시피 글·링크 포함), **AI 대화 기록**(내가 쓴 말, AI의 답, 할 일 목록과 적용한 줄, 대화를 시작한 때·마지막으로 주고받은 때, 끝난 방식) | 1장 "서비스를 쓸 때", "AI 기능을 쓸 때", "말로 시키기에서 AI가 되물어 대화가 이어질 때" | App Functionality, **Product Personalization** (평가가 다음 식단의 추천 빈도를 바꾼다, SPEC 257행 · 처리방침 1장 "평가에 따른 다음 식단 조정") |
 | Usage Data > **Product Interaction** (제품 상호작용) | AI 사용 기록: 호출 시각, 쓴 기능(대화·대화 이어 말하기·레시피 초안·일요일 판정), 토큰 수, 대략 금액(`ai_usage`). 승인 화면에 사람별 이번 달 호출 수·금액으로 보인다 | 1장 "AI 기능을 쓸 때" | App Functionality (사용자별 AI 켜기·끄기 관리와 비용 관리) |
 | Location > **Coarse Location** (대략적 위치) | 접속 IP 주소: 로그인 세션 표(`session.ip_address`), 로그인·가입·쿠팡 확장 연결 시도 한도 표(`rate_limit`), 서버 작동 기록. 우리는 IP로 위치를 계산하지 않지만, Apple 안내("IP를 저장하면 쓰임에 따라 대략적 위치·기기 ID·진단 등으로 신고")에 따라 가장 가까운 이 칸에 넣는다 | 1장 "로그인해 있는 동안", "로그인·가입을 시도할 때", "앱을 쓸 때" | App Functionality (로그인 유지, 무차별 대입·자동 가입 막기) |
 | Diagnostics > **Other Diagnostic Data** (기타 진단 데이터) | 서버 작동 기록: 요청 주소, 결과(상태 코드), 시각, 앱·기기 정보(User Agent), 접속 IP. 1시간 보관(Vercel). 식단 내용·비밀번호는 남기지 않는다 | 1장 "앱을 쓸 때 자동으로", 2장 | App Functionality (오류 찾기, 서비스 보호) |
-| Other Data > **Other Data Types** (기타 데이터 유형) | 만 14세 이상 확인 시각, 가입 동의(처리방침 버전·시각), 신청·승인 시각, AI·쿠팡 자동 담기 켜짐 여부, AI 사용 동의 기록(버전·시각·거둔 시각), 로그인 세션의 앱·기기 정보(User Agent), 로그인 수단 정보(비밀번호·임시 비밀번호는 되돌릴 수 없는 해시만, Apple 토큰 취소용 값), 쿠팡 확장 연결 기록(**PC·Safari 중 어느 확장인지**, 연결 값 해시, 만든 시각·마지막 사용·만료), **몸 정보 저장 동의·몸 정보 AI 전송 동의 기록**(버전·시각·거둔 시각), **직접 지운 일의 기록**(종류·대화 번호·시각, 90일), **쿠팡 위험 안내 동의 기록**(버전·시각, 묶음 라) | 1장 여러 줄, 8장 | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
+| Other Data > **Other Data Types** (기타 데이터 유형) | 만 14세 이상 확인 시각, 가입 동의(처리방침 버전·시각), 신청·승인 시각, AI·쿠팡 자동 담기 켜짐 여부, AI 사용 동의 기록(버전·시각·거둔 시각), 로그인 세션의 앱·기기 정보(User Agent), 로그인 수단 정보(비밀번호·임시 비밀번호는 되돌릴 수 없는 해시만, Apple 토큰 취소용 값), 쿠팡 확장 연결 기록(**어느 확장인지**, 연결 값 해시, 만든 시각·마지막 사용·만료), **몸 정보 저장 동의·몸 정보 AI 전송 동의 기록**(버전·시각·거둔 시각), **직접 지운 일의 기록**(종류·대화 번호·시각, 90일), **쿠팡 위험 안내 동의 기록**(버전·시각, 묶음 라) | 1장 여러 줄, 8장 | App Functionality, **Analytics** (Analytics는 Google SDK 몫, `[Q1]` A) |
 | Health & Fitness > **Health** (건강) — 묶음 나 | 키, 몸무게와 날짜별 몸무게 기록, 골격근량, 체지방률(건강 앱), 직접 넣은 기초대사량과 잰 날, 목표(유지·감량·증량, 양, 기간, 목표 몸무게·날짜), 태어난 해, 계산에 쓰는 성별, **건강 앱(HealthKit)에서 읽은 몸무게·체지방률·키**(처음 연결할 때와 허용 기간을 넓혔을 때 최근 365일, 그 밖에는 새 기록), 대화 기록의 할 일 목록에 든 몸 정보 값 | 1장 "몸 정보를 넣을 때", "아이폰 건강 앱 연동을 켤 때", "말로 시키기에서 AI가 되물어…" | App Functionality |
 | Health & Fitness > **Fitness** (피트니스) — 묶음 나 | 활동량(3단계), 근력 운동 여부 | 1장 "몸 정보를 넣을 때" | App Functionality |
 
@@ -86,18 +87,18 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 |---|---|
 | 식단·평가·하루 영양 기준 (Health로 두지 않는 것) | **Health가 아니라 Other User Content** (`[Q3]` A, 298행 그대로). 사용자가 정한 식단 계획이고, 처리방침도 건강 정보(민감정보)가 아닌 쪽으로 가정했다(처리방침 문서 관리 (다)). 몸 정보로 계산해 저장한 하루 기준도 사용자가 정한 설정 값이라 같다. 몸 정보·건강 앱 값은 1.3의 Health·Fitness로 신고한다(묶음 나) |
 | Contact Info > Physical Address, Other User Contact Info | 받지 않는다 (처리방침 1장 끝). Phone Number도 우리는 받지 않지만 `[Q1]` A라 Google SDK 몫으로 1.3 (나)에서 신고한다 |
-| Financial Info, Purchases | 결제·인앱 구매가 없다. 쿠팡은 앱 밖(쿠팡 앱 또는 Safari)으로 열 뿐이다 (`mobile/src/shopping/shopping-list-board.tsx`의 `Linking.openURL`) |
+| Financial Info, Purchases | 집밥의 결제·인앱 구매가 없다. **앱 웹뷰가 든 빌드 (PO3-06, 397행 ③)**: 자동 담기가 켜진 사람은 앱 안 쿠팡 화면에서 쿠팡 결제·배송지 화면까지 갈 수 있고 그 값은 그 화면에 입력되지만, 쿠팡으로 바로 가고 집밥 앱 코드는 받거나 저장하거나 서버로 보내지 않는다(`page-message.ts`가 상품 화면 프레임의 담기·저장 메시지만 받음, 주소 가드로 결제 화면 메시지 0 — 처리방침 문서 관리 "PO3-06"). 그래서 우리(와 앱에 넣은 SDK)가 모으는 것이 아니라고 본다(po 판단). 웹뷰에 실린 쿠팡 웹사이트가 모으는 것을 Apple이 이 앱의 "제3자 파트너" 몫으로 보는지는 **미확인**(Apple 정의는 SDK 등 앱에 넣은 제3자 코드를 예로 든다). 쿠팡 단추는 그대로 앱 밖으로 연다(`Linking.openURL`) |
 | Location > Precise Location | 위치 권한을 쓰지 않는다 (`mobile/app.json`에 위치 모듈·권한 없음) |
 | Sensitive Info | Apple의 Sensitive Info 목록(인종, 성적 지향, 임신·출산, 장애, 종교·신념, 노조, 정치 견해, 유전, 생체 정보)에 드는 것을 받지 않는다. 몸 정보는 Health로 신고한다. 계산에 쓰는 성별(남·여)은 성적 지향이 아니다. 의학 조언 문구의 "임신·수유 중이면"은 안내일 뿐 받지 않는다. 처리방침의 "민감정보"(한국 법)와 Apple의 Sensitive Info는 다른 말이라 섞지 않는다 |
 | Contacts, Photos or Videos, Gameplay Content | 쓰지 않는다. 레시피 그림은 앱에 든 그림이다 |
 | Audio Data | 말로 시키기의 음성은 iOS 키보드 받아쓰기다(v2 Q34 A, 201행). 앱은 녹음하지 않고 글자만 받는다. 받아쓰기는 Apple의 기능이라 Apple 몫이다 |
 | Emails or Text Messages | 남에게 보내는 메시지 기능이 없다 |
 | Customer Support | 문의는 앱 밖 이메일로 받는다. 앱이 모으지 않는다 |
-| Browsing History, Search History | 앱이 방문·검색 기록을 남기지 않는다. 재료별 쿠팡 검색어는 사용자가 정해 두는 설정 값이라 "Other User Content"에 넣었다. **Safari 확장이 든 빌드 (묶음 라)**: 확장은 쿠팡 페이지에서만 돌고, 서버로 보내는 페이지 주소는 사용자가 "지금 보는 상품으로 저장"을 누른 그 상품 주소 하나다(SPEC 270행, F3-39 3번, PC 확장 `extension/src/background/coupang-product.ts`와 같은 방식). 방문한 페이지 목록을 모으지 않으므로 Browsing History가 아니고, 저장한 주소는 지금처럼 Other User Content다. Safari 확장 코드로는 아직 확인하지 못했다 — 그 빌드에서 QA3-04 6번이 본다. iOS 설정에 보이는 확장 권한 이름 "웹 페이지 콘텐츠 및 브라우저 방문 기록"(stack-v2 E.14.7)은 Safari가 확장에 주는 권한의 이름이고, 서비스가 모으는 것이 아니다 |
+| Browsing History, Search History | 앱이 방문·검색 기록을 남기지 않는다. 재료별 쿠팡 검색어는 사용자가 정해 두는 설정 값이라 "Other User Content"에 넣었다. **Safari 확장이 든 빌드 (묶음 라)**: 확장은 쿠팡 페이지에서만 돌고, 서버로 보내는 페이지 주소는 사용자가 "지금 보는 상품으로 저장"을 누른 그 상품 주소 하나다(SPEC 270행, F3-39 3번, PC 확장 `extension/src/background/coupang-product.ts`와 같은 방식). 방문한 페이지 목록을 모으지 않으므로 Browsing History가 아니고, 저장한 주소는 지금처럼 Other User Content다. Safari 확장 코드로는 아직 확인하지 못했다 — 그 빌드에서 QA3-04 6번이 본다. iOS 설정에 보이는 확장 권한 이름 "웹 페이지 콘텐츠 및 브라우저 방문 기록"(stack-v2 E.14.7)은 Safari가 확장에 주는 권한의 이름이고, 서비스가 모으는 것이 아니다. **(PO3-06) Safari 확장은 빌드에 없다(394행 ①) — 위 Safari 문장은 기록으로만 둔다. 앱 웹뷰가 든 빌드**: 웹뷰의 주소 변화는 앱이 화면 판단(로그인 끝, 상품 화면인지)에만 쓰고 서버로 보내지 않는다. 서버로 가는 주소는 사용자가 "이 상품으로 저장"을 누른 상품 주소 하나다(F3-51, `save-coupang-product.ts`). 그래서 Browsing History가 아니고, 저장한 주소·이름은 Other User Content다 |
 | Advertising Data | 광고가 없다 |
 | Crash Data, Performance Data | 크래시·성능 수집 SDK가 없다(`mobile/package.json`). App Store Connect가 주는 크래시 보고는 Apple이 모으는 것이라 신고 대상이 아니다(Apple: "Apple이 모으는 데이터는 신고할 책임이 없다") |
 | Environment Scanning, Hands, Head | 해당 없음 |
-| 기기 안에만 있는 것 | 위젯 값(앱 그룹 저장소), 예약한 로컬 알림(서버 푸시 꺼짐, `enableRemoteNotifications: false`), Keychain의 로그인 값, 건강 앱 연결 상태(`healthLinked`, `healthLastNewAt`, 읽은 자리 `healthReadUntil` — HealthKit anchor, `healthLimitedNoticeShown`, `healthAllowedFrom` — 허용 시작일, design-v3 51.3)는 기기 밖으로 나가지 않으므로 "수집"이 아니다. 건강 앱 상태 값은 건강 앱의 값(몸무게·체지방률·키)이 아니고, 그 값은 기기에 두지 않는다(51.3) |
+| 기기 안에만 있는 것 | 위젯 값(앱 그룹 저장소), 예약한 로컬 알림(서버 푸시 꺼짐, `enableRemoteNotifications: false`), Keychain의 로그인 값, 건강 앱 연결 상태(`healthLinked`, `healthLastNewAt`, 읽은 자리 `healthReadUntil` — HealthKit anchor, `healthLimitedNoticeShown`, `healthAllowedFrom` — 허용 시작일, design-v3 51.3)는 기기 밖으로 나가지 않으므로 "수집"이 아니다. 건강 앱 상태 값은 건강 앱의 값(몸무게·체지방률·키)이 아니고, 그 값은 기기에 두지 않는다(51.3). **(PO3-06, 앱 웹뷰가 든 빌드)** 앱 안 쿠팡 화면의 웹사이트 데이터(쿠팡 쿠키 등, `WKWebsiteDataStore.default()`), 쿠팡 로그인 확인(`CT_AT` 쿠키가 있는지 이름만 보고 참/거짓 — 값은 읽지 않고 결과도 서버로 보내지 않음, 400행), 마지막으로 읽은 자동 담기 상태, 이 아이폰에서 오늘 담은 기록도 기기 안에만 있어 "수집"이 아니다. 모두 로그아웃·계정 삭제 때 지운다(`clear-local-account-data.ts`) |
 
 ### 1.5 처리방침과 같은 내용인지 대조 (PO3-02 1번)
 
@@ -111,14 +112,16 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | 로그인·가입·쿠팡 확장 연결을 시도할 때 자동으로 | Coarse Location(IP) |
 | 앱이나 쿠팡 확장을 쓸 때 자동으로 | Other Diagnostic Data, Coarse Location(IP) |
 | 운영자가 비밀번호를 재설정해 줄 때 | Other Data Types(임시 비밀번호 해시와 만료 시각) |
-| 쿠팡 확장을 연결할 때 (PC·Safari) | Other Data Types(확장 연결 기록, 어느 확장인지) |
-| 아이폰 Safari 확장에서 쿠팡 위험 안내에 동의할 때 | Other Data Types(쿠팡 위험 안내 동의 기록) |
+| 쿠팡 PC 확장을 연결할 때 | Other Data Types(확장 연결 기록, 어느 확장인지) |
+| 앱에서 쿠팡 자동 담기를 쓰기 전에 쿠팡 위험 안내에 동의할 때 | Other Data Types(쿠팡 위험 안내 동의 기록) |
+| (1장 아래 묶음) 앱 안 쿠팡 화면 | 새 종류 없음 — 서버로 가는 상품 주소·이름은 "서비스를 쓸 때"의 Other User Content, 나머지는 기기 안(1.4 끝 줄) 또는 쿠팡으로 바로 감(1.4 Financial Info 줄) |
 | 몸 정보를 넣을 때 | Health, Fitness, Other Data Types(몸 정보 동의 기록) |
 | 아이폰 건강 앱 연동을 켤 때 | Health |
 | 말로 시키기에서 AI가 되물어 대화가 이어질 때 | Other User Content(대화 기록), Health(할 일 목록의 몸 정보 값), Product Interaction(대화 이어 말하기 사용 기록) |
 | 몸 정보나 대화 기록을 직접 지울 때 자동으로 | Other Data Types(지운 일의 기록) |
 
 - **묶음 라 대조 (2026-12-09, po, PO3-04 3번)**: Safari 확장으로 새로 모으는 정보는 ① 쿠팡 위험 안내 동의 기록(버전·시각, `consent_records` kind `auto_cart`), ② Safari 확장 연결 기록(PC 확장과 같은 칸 + 어느 확장인지 `client`), ③ 사용자별 자동 담기 켜짐(`auto_cart_enabled`, PC 때부터 있던 칸인데 이 표에 없었음)이다. 셋 다 이미 신고하는 **Other Data Types** 안이다. 상품 주소·1개의 양은 PC 확장 때부터 있는 Other User Content이고, 확장 연결 요청의 IP는 이미 신고한 Coarse Location이다. 확장이 쿠팡 화면에서 읽는 것은 서버로 보내지 않아(decisions 378행) 수집이 아니다. **그래서 새 종류는 없고 1.6 미리보기도 그대로다.** App Store Connect에서 바꿀 답도 없다(무엇을 넣었는지 문장 칸이 없다, 1.7).
+- **앱 웹뷰 대조 (2026-12-10, po, PO3-06 2번)**: ① **쿠팡 쿠키**: 웹뷰의 쿠팡 쿠키는 기기 안(앱의 웹사이트 데이터 저장소)에만 있고, 앱이 `CT_AT`이 있는지 이름으로 보는 것도 기기 안의 일이며 그 결과가 서버로 가지 않는다(`WebDataStoreModule.swift`, `has-coupang-sign-in.ts` — 부르는 세 곳 모두 화면 판단에만 씀). Apple의 "수집"은 기기 밖으로 보내는 것이라 **그대로 "수집 아님"**이다(1.4 끝 줄). ② **상품 이름**: 서버로 가서 재료별 저장 상품 줄에 남는다(B3-55, 0044, 계정 삭제 때 지움, 백업에 듦). 사용자가 고른 상품의 이름이라 이미 신고하는 **Other User Content** 안이고, 용도도 App Functionality(열린 상품이 저장한 상품인지 확인)라 **새 종류·새 용도가 없다**. AI로 가지 않는다(`data/assistant/read-tools.ts` 장보기 줄에 상품 칸 없음). ③ **Safari 몫으로 적은 것**: 1.3 Other Data Types의 "PC·Safari 중"을 "어느 확장인지"로, 1.5 Safari 줄 둘을 PC·앱 줄로 바꿨다. 1.4 Browsing History의 Safari 문장은 기록으로 두고 웹뷰 문장을 더했다. 1.5 위 "묶음 라 대조"는 Safari 기준 기록이다. ④ 결제·배송 값은 1.4 Financial Info 줄(쿠팡으로 바로 감, 웹사이트 몫을 Apple이 어떻게 보는지는 미확인). **결론: 1.3 종류·답은 그대로이고 1.6 미리보기도 그대로다.** App Store Connect에서 바꿀 답이 없다. 남은 미확인: react-native-webview 14.0.1과 로컬 모듈의 privacy manifest(6장 첫 줄에 더함).
 - 빠진 줄이 없다. 처리방침 1장에 없는데 표에만 있는 것은 `[Q1]` A의 Google SDK 몫(Phone Number, Device ID, Other Usage Data, Analytics 용도)뿐이다. 이 몫은 처리방침 **4장 끝 둘째 줄**("앱에는 Google로 로그인하기 위한 Google의 로그인 모듈이 들어 있습니다…")에 적었다(`[Q2]` a, 2026-12-02 고침). 그래서 표와 처리방침이 같은 사실을 말한다.
 
 ### 1.6 App Store Connect 화면에서의 확인
@@ -205,7 +208,8 @@ The privacy policy is linked on the first screen, in the application form, and i
 
 #### Safari 확장이 든 빌드 (묶음 라, PO3-04, po 2026-12-09)
 
-- **언제 쓰나**: F3-11을 다시 시작할 때 제출 빌드에 묶음 라의 Safari 확장이 들어 있으면 **위 글 대신 이 글 전체**를 붙여 넣는다(tickets-v3 F3-11 8번). Safari 확장이 없는 빌드면 위 글에 8.5를 더해 쓴다.
+- **쓰지 않음 (2026-12-10, 394행 ①, PO3-06)**: Safari 확장은 빌드에 들지 않는다. 앱 웹뷰가 든 빌드는 아래 "앱 웹뷰가 든 빌드" 블록을 쓴다. 이 블록은 기록으로만 둔다.
+- **언제 쓰나 (옛 글)**: F3-11을 다시 시작할 때 제출 빌드에 묶음 라의 Safari 확장이 들어 있으면 **위 글 대신 이 글 전체**를 붙여 넣는다(tickets-v3 F3-11 8번). Safari 확장이 없는 빌드면 위 글에 8.5를 더해 쓴다.
 - **위 글과 다른 것**: ① MAIN FLOW 2에서 "add items to a cart"를 뺐다(376행) — "The app does not place orders or take payments. There are no in-app purchases."만 남는다. ② 새 단락 SAFARI EXTENSION(목록 보기·손잡이로 목록 열기·상품 열기·상품 저장·켜는 법, 지침 4.4, 8장 ㉒). 손잡이 문장은 목록이 처음 접혀 있어(design-v3 53.1) 심사자가 찾도록 더했다(리더십 2026-12-09, po Q1 A). ③ 묶음 나 몫 8.5(AI 대화 기록 한 문장, HEALTH DATA 단락)를 미리 넣었다 — 이 빌드에는 묶음 나 기능도 들어 있다. ④ 4,000바이트 안에 넣으려고 줄였다: MAIN FLOW 1의 "to create a weekly plan from 19 default recipes", DEMO ACCOUNT 셋째 줄의 "(email, Sign in with Apple, or Google)"와 "This is expected: …", AI FEATURE 끝 "The operator turns AI on per user; it is off by default.", PRIVACY 단락(8.5가 정한 짧은 글). 뺀 문장은 모두 사실이었고, 뺀 뒤 남은 문장의 뜻이 바뀌지 않는다.
 - **자동 담기는 적지 않는다**(374행, 재확인에서 유지). 심사용 계정은 자동 담기가 꺼져 있어(2.5) 심사자의 Safari 확장에는 목록 보기·상품 열기·상품 저장만 보인다(F3-39 4번). "자동 담기가 없다"는 뜻의 문장도 쓰지 않는다(376행).
 - **바이트 어림: 약 3,960** (po가 단락마다 손으로 셈: 영문 1바이트, 한국어 글자 3바이트, 줄바꿈 포함. 2026-12-09 손잡이 문장 약 63바이트를 더함 — 리더십 Q1 A). 여유가 40바이트 남짓이라 F3-11이 실제로 센다. 넘치면 이 순서로 줄인다: DEMO ACCOUNT 둘째 줄("If a screen titled …", 약 100) → ACCOUNT DELETION의 "For accounts that use Sign in with Apple, the Apple tokens are also revoked."(약 80). 그래도 넘치면 리더십에 올린다.
@@ -233,6 +237,45 @@ The app includes a Safari web extension, "집밥 장보기", for the Coupang web
 
 AI FEATURE (THIRD-PARTY AI)
 The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user taps "동의하고 쓰기" (Agree). With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it.
+
+HEALTH DATA (READ-ONLY)
+Optional: 설정 (Settings) > 몸 정보 (Body info) suggests a daily calorie and protein target from height, weight and goals. A separate consent sheet appears before anything is saved. "건강 앱에서 가져오기" (Import from Health) on that screen reads weight, body fat and height from Apple Health. The app never writes to Health and never sends Health data to the AI. Sending saved body info to the AI needs a second, separate consent. The demo account has given neither consent.
+
+ACCOUNT DELETION
+설정 (Settings) > 내 계정 (My account) > 계정 삭제 (Delete account). The user confirms with their password, or signs in again with Apple or Google, and the account and all its data are deleted immediately. For accounts that use Sign in with Apple, the Apple tokens are also revoked. An applicant who is still waiting for approval can delete their account with "신청 취소" (Cancel application) on the waiting screen.
+Please note: a deleted demo account cannot be restored. To try deletion, please create a new account and use "신청 취소", or delete the demo account as your last step.
+
+PRIVACY
+The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking.
+```
+
+#### 앱 웹뷰가 든 빌드 (15/15 이후, 묶음 라, PO3-06, po 2026-12-10)
+
+- **언제 쓰나**: 제출 빌드에 앱 웹뷰(react-native-webview, 자동 담기·상품 저장)가 들어 있으면 — 15/15 빌드부터 — **위 두 블록 대신 이 글 전체**를 붙여 넣는다. F3-11(App Store 심사)이든 TestFlight 외부 테스트의 베타 심사든 같다(2.7).
+- **위 글들과 다른 것**: ① SAFARI EXTENSION 단락과 Safari 문장이 없다(394행 ①). ② **웹뷰(모두 담기·상품 저장·앱 안 쿠팡 로그인)는 적지 않는다** — 자동 담기가 켜진 사람에게만 보이고 심사용 계정(꺼짐)에는 하나도 보이지 않는다(395행 ②, F3-54 7번). 374행의 자동 담기와 같은 처리이고, 395행 ③ "쿠팡 계정을 주지 않고 메모로 설명"은 **설명할 화면이 심사자에게 없으므로 적을 것이 없는 상태**로 정리한다(적지 않는 것까지만, 376행). ③ MAIN FLOW 2에서 "only opens the Coupang app"과 "The app does not place orders or take payments"를 쓰지 않는다 — 앞의 것은 앱이 쿠팡 화면을 품지 않는다는 뜻이고, 뒤의 것은 켜진 사람이 저장 웹뷰에서 쿠팡 주문·결제를 할 수 있어(397행 ③) "앱 안에서 주문·결제가 없다"로 읽힐 수 있다. 대신 "Jipbap does not place orders or process payments for the user"(44.5.4 "집밥은 주문이나 결제를 대신하지 않습니다"와 같은 뜻)를 쓴다. ④ Safari 블록에서 바이트 때문에 뺀 문장 넷(19 default recipes, 새 계정 수단 셋, This is expected, AI 기본 꺼짐)을 PO3-02 글대로 되살렸다 — 모두 PO3-02 대조에서 사실이었다. PRIVACY 단락은 8.5의 짧은 글 그대로.
+- **쓰지 않는 문장 (그 빌드에서 사실이 아님, 376행)**: "only opens the Coupang app", "The app does not add items to a cart", "products are saved only in the extension", "The app does not let users pay in the app", "No purchases or payments happen in the app", 그 밖에 앱이 쿠팡 화면을 품지 않는다·저장하지 않는다·앱에서 결제할 수 없다는 뜻의 모든 문장. 자동 담기·웹뷰가 **없다**는 뜻의 문장도 쓰지 않는다.
+- **바이트 어림: 약 3,500** (Safari 블록 약 3,960에서 SAFARI 단락 약 700을 빼고, 되살린 문장 약 200과 MAIN FLOW 2 차이 약 +5를 더함. 영문 1바이트·한국어 3바이트로 손으로 셈). 실제 바이트는 F3-11이 센다. 넘치면 ④에서 되살린 문장부터 다시 뺀다.
+- **메모에 웹뷰를 적어야 사실이 맞는 문장은 없다** — 아래 대조 표에서 그런 문장을 찾지 못했다(3번 끝 "멈추고 올림"에 해당 없음).
+
+```
+Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only. On the App Store it is listed as "집밥 - 한 주 식단과 장보기"; on the Home Screen and inside the app it is called "집밥".
+
+UNLISTED DISTRIBUTION
+This app is intended for Unlisted App distribution. Anyone can apply in the app, but only people approved by the operator can use it. We will submit the Unlisted app distribution request right after submitting this version.
+
+DEMO ACCOUNT
+Please use the demo account in the Sign-In Information fields. It is already approved and has the AI feature turned on.
+- On the first screen, tap "이메일로 로그인" (Sign in with email).
+- If a screen titled "승인됐습니다" (Approved) appears, you can tap "건너뛰기" (Skip).
+- A new account you create yourself (email, Sign in with Apple, or Google) will only see the "승인을 기다리고 있습니다" (Waiting for approval) screen. This is expected: the operator approves each applicant.
+
+MAIN FLOW
+1. 식단 (Plan) tab: if the week is empty, tap "새로 짜기" (Generate) to create a weekly plan from 19 default recipes, then tap "확정" (Confirm) at the top right.
+2. 장보기 (Shopping) tab: the shopping list of the confirmed week. Each item's Coupang button opens a Coupang search, or a saved product, in the Coupang app or on the Coupang website. Jipbap does not place orders or process payments for the user. There are no in-app purchases.
+3. 레시피 (Recipes) and 설정 (Settings) tabs: edit recipes and preferences.
+
+AI FEATURE (THIRD-PARTY AI)
+The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user taps "동의하고 쓰기" (Agree). With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it. The operator turns AI on per user; it is off by default.
 
 HEALTH DATA (READ-ONLY)
 Optional: 설정 (Settings) > 몸 정보 (Body info) suggests a daily calorie and protein target from height, weight and goals. A separate consent sheet appears before anything is saved. "건강 앱에서 가져오기" (Import from Health) on that screen reads weight, body fat and height from Apple Health. The app never writes to Health and never sends Health data to the AI. Sending saved body info to the AI needs a second, separate consent. The demo account has given neither consent.
@@ -315,6 +358,46 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 24 | ACCOUNT DELETION 단락 | 2.3 위 글(PO3-02), 2.3 확인 메모(Apple 토큰 취소 확인됨) | 사실 (PO3-02 그대로). 계정을 지우면 Safari 확장 연결도 끝나지만 적지 않았다 |
 | 25 | The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking. | 2.3 위 글의 PRIVACY를 8.5대로 줄임, 처리방침 7장 | 사실 |
 
+#### 앱 웹뷰가 든 빌드 (PO3-06) — 한국어 대조본
+
+> 첫 단락·Unlisted 배포: 위 2.4 그대로.
+>
+> **데모 계정**: 위 2.4 첫 블록 그대로(새 계정 수단 셋과 "운영자가 신청자를 하나씩 승인하는 앱이라 의도한 동작입니다" 포함).
+>
+> **주요 흐름**: ① 식단 탭에서 주가 비어 있으면 "새로 짜기"로 기본 레시피 19개에서 일주일 식단을 만들고, 오른쪽 위 "확정"을 누릅니다. ② 장보기 탭은 확정한 주의 장보기 목록입니다. 품목마다 쿠팡 단추가 쿠팡 검색이나 저장한 상품을 쿠팡 앱 또는 쿠팡 웹사이트에서 엽니다. 집밥은 사용자를 대신해 주문하거나 결제를 처리하지 않습니다. 인앱 구매가 없습니다. ③ 레시피·설정 탭에서 레시피와 설정을 고칩니다.
+>
+> **AI 기능(제3자 AI)**: Safari 블록 한국어 대조본 그대로 + 끝에 "AI는 운영자가 사용자마다 켜며, 기본은 꺼져 있습니다."
+>
+> **건강 데이터(읽기만)**: 8.5 한국어 대조본 그대로.
+>
+> **계정 삭제**: 위 2.4 그대로.
+>
+> **개인정보**: 처리방침은 첫 화면과 설정 > 내 계정에 링크가 있습니다. 광고와 추적이 없습니다.
+
+#### 앱 웹뷰가 든 빌드 — 문장 대조 표 (PO3-06 3번, 376행)
+
+"사실"은 근거로 확인된 것, **"그 빌드에서 확인"**은 제출 빌드가 나와야 볼 수 있는 것이다. 판정의 "켜진 사람"은 자동 담기가 켜진 사람이다 — 심사자에게는 보이지 않지만 그 사람에게도 거짓이 되는 문장은 쓰지 않는다(376행).
+
+| # | 문장 (영어판 단락) | 근거 | 판정 |
+|---|---|---|---|
+| 1 | 첫 단락 두 문장 | Safari 블록 표 1·2번 | 사실 |
+| 2 | UNLISTED 세 문장 | Safari 블록 표 3번 | 사실 |
+| 3 | It is already approved and has the AI feature turned on. | 299·300행, 2.5 표 | 사실 (제출 전 2.5 표대로 F3-11이 그 계정을 봄) |
+| 4 | DEMO 첫·둘째 줄 단추 이름 | 2.3 끝 메모 | 그 빌드에서 확인 (F3-11) |
+| 5 | A new account you create yourself (email, Sign in with Apple, or Google) will only see … This is expected: … | PO3-02 2번 대조, 262행 | 사실 (PO3-02 글 그대로) |
+| 6 | MAIN FLOW 1 ("새로 짜기" … from 19 default recipes, "확정") | PO3-02 글, 44.5.4 "기본 레시피 19개로 시작합니다" | 사실. 단추 이름은 그 빌드에서 확인 |
+| 7 | MAIN FLOW 2 "the shopping list of the confirmed week." | 공통 사실 2(앱 장보기 안내는 그대로) | 사실 |
+| 8 | Each item's Coupang button opens a Coupang search, or a saved product, in the Coupang app or on the Coupang website. | 장보기 쿠팡 단추는 `Linking.openURL`로 앱 밖에서 엶(`mobile/src/shopping/`, F2-44). 켜진 사람의 웹뷰 입구("모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기")는 이 단추와 다른 단추다(F3-51 stack-v2 E.15.14 "쿠팡에서 찾기" 아래에 저장 입구). "only"를 쓰지 않아 웹뷰가 없다는 뜻이 아니다 | 사실 (켜진 사람에게도). 저장한 상품이 없는 심사용 계정에는 검색만 보인다 — "or"라 어긋나지 않음 |
+| 9 | Jipbap does not place orders or process payments for the user. | 44.5.4 "집밥은 주문이나 결제를 대신하지 않습니다"(designer 2026-12-10 고침, 14-app-store.md 265행), 52.2 항목 4, 55.9(저장 웹뷰에서 집밥은 결제 화면의 아무것도 읽거나 누르지 않음), 담기 코드가 누르는 것은 담기·묶음·크기 탭·덮개 X뿐(공통 사실 1, `no-page-clicks`) | 사실 (켜진 사람에게도 — 주문·결제는 사용자가 쿠팡 화면에서 직접 함) |
+| 10 | There are no in-app purchases. | Apple 인앱 구매 코드·상품 없음(1.4 Financial Info 줄) | 사실. 쿠팡 결제는 Apple 인앱 구매가 아니다 |
+| 11 | MAIN FLOW 3 | Safari 블록 표 11번 | 사실 |
+| 12 | AI FEATURE 다섯 문장 + 대화 기록 문장 | Safari 블록 표 21·22번 | 사실. 단추 이름은 그 빌드에서 |
+| 13 | The operator turns AI on per user; it is off by default. | PO3-02 글, v3-plan 8장 팀 기본값 | 사실 |
+| 14 | HEALTH DATA 여섯 문장 | Safari 블록 표 23번 | 사실 (2.5 표 ①·② "하지 않음"이 맞아야 마지막 문장이 사실) |
+| 15 | ACCOUNT DELETION 단락 | Safari 블록 표 24번 | 사실. 계정을 지우면 앱 안 쿠팡 화면 기록도 지우지만(F3-47 4번) 적지 않았다 — 심사자에게 보이지 않는 기능이라서(적지 않는 것까지만) |
+| 16 | PRIVACY 두 문장 | Safari 블록 표 25번, 처리방침 7장 | 사실. "No tracking"은 앱이 광고 식별자·추적 도구를 쓰지 않는다는 뜻이고, 웹뷰의 쿠팡 쿠키는 쿠팡 웹사이트 몫이다(처리방침 7장 새 줄) |
+| — | (적지 않음) 웹뷰 담기·저장·쿠팡 로그인 | 395행 ②, 374·376행 | 심사용 계정에 없음. 적지 않는다. 위험은 2.6 |
+
 ### 2.5 심사용 계정을 만들 때 (SB3-01 6번에 더하는 안내)
 
 심사 메모가 맞으려면 심사용 계정이 제출 때 이 상태여야 한다.
@@ -326,10 +409,42 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | AI | 켜짐 (심바, 300행) | 팀 기본값(v3-plan 8장) |
 | **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. 지금 동의 여부는 **미확인**(제출 전 F3-11이 그 계정으로 한 번 본다) |
 | **쿠팡 자동 담기** (Safari 확장이 든 빌드) | **꺼짐** (승인 화면 스위치, 기본 꺼짐) | 374행: 심사용 계정은 꺼 두고 메모에 적지 않는다. 메모의 SAFARI EXTENSION 단락(상품 열기만, 수량 채움 없음)이 꺼진 사람의 화면이라 꺼져 있어야 사실이다(F3-42 4번, QA3-04 4번) |
+| **쿠팡 자동 담기** (앱 웹뷰가 든 빌드, PO3-06) | **꺼짐** | 395행 ②: 꺼져 있어야 심사용 계정에 웹뷰(모두 담기·상품 저장·쿠팡 로그인)가 하나도 보이지 않는다(F3-54 7번). 켜져 있으면 메모에 없는 화면이 심사자에게 보이므로 제출 전 F3-11이 승인 화면에서 꺼짐을 본다. 이 계정이 서버에서 `off`로 오는지는 **미확인**(F3-54 7번 기록 끝 — 꺼짐이든 없음이든 앱 화면은 같다) |
 | **쿠팡 위험 안내 동의** | 하지 않은 채 (꺼져 있으면 물을 자리도 없다) | 꺼진 사람에게는 동의 주소가 403이다(api-v3 10.4) |
 | 온보딩 | 마쳐도 되고 두어도 된다 | 메모가 두 경우를 모두 적는다 |
 | 식단 | 비어 있어도 된다 | 메모가 "새로 짜기"부터 적는다. D3-05 스크린샷은 이 계정이 아니라 개발 환경의 시험 계정으로 찍는다(D3-05 1번, design-v3 44.4.1). 그 시험 계정의 상태(승인됨, AI 켜짐, 관리자 아님)를 이 표와 같게 맞춘다 |
 | 이 계정의 실제 개인 정보 | 넣지 않는다 | 승인 화면에 보일 이름은 "App Review" 같은 이름으로 둔다(D3-05 1번의 "실제 사람의 개인 정보가 보이지 않는다"와 같은 취지) |
+
+### 2.6 앱 웹뷰가 든 빌드의 심사 위험 — 다시 보고 (PO3-06 4번, 394·395·397행)
+
+지침 원문은 po가 2026-12-10 https://developer.apple.com/app-store/review/guidelines/ 에서 다시 열어 봤다(개정일 표시 없음).
+
+| # | 위험 | 원문 | po 읽기 |
+|---|---|---|---|
+| ① | **2.5.19(숨긴 기능)가 커졌다** | "Don't include any hidden, dormant, or undocumented features in your app; your app's functionality should be clear to end users and App Review. … is grounds for removal of your app from the App Store and termination of your developer account." 2.3.1(a): "All new features, functionality, and product changes must be described with specificity in the Notes for Review section … and accessible for review." | 374행에서 심바가 알고 고른 것(자동 담기를 서버 권한으로 켜고 메모에 적지 않음)의 범위가 넓어졌다: 자동 담기에 더해 **상품 저장·앱 안 쿠팡 로그인 화면**까지 서버 권한으로 켜고 메모에 적지 않는 화면이 된다(395행 ②). 2.3.1(a)와도 부딪힌다. 걸리면 앱 내리기와 개발자 계정 종료가 함께 올 수 있다(374행 재확인 때 전한 위험 그대로 — App Store 앱·TestFlight·Apple 로그인 설정이 함께 멈출 수 있음) |
+| ② | **5.2.2·5.2.1·5.1.1(vi)** (쿠팡 콘텐츠·쿠팡 비밀번호 입력을 앱이 품음, `docs/v3-research-webview.md` 1장) | 5.2.2: "If your app uses, accesses, monetizes access to, or displays content from a third-party service, ensure that you are specifically permitted to do so under the service's terms of use. Authorization must be provided upon request." | 심사용 계정에는 웹뷰가 없어 심사에는 드러나지 않지만 기능 자체에는 그대로 있다. 나중에 드러나면 "Authorization must be provided upon request"에 낼 것이 없다(쿠팡의 허락 없음, 389행 쿠팡 자동화 사전 서면 승인 보도 — 원문 미확인) |
+| ③ | 심사자 쿠팡 계정 | — | 생기지 않는다. 심사용 계정에는 웹뷰가 없다(395행 ③, F3-54 7번) |
+| ④ | **2.5.19의 범위가 "앱 안에서 쿠팡 결제까지 할 수 있는 화면"으로 넓어졌다** (397행 ③ Q-D328-1 B) | 3.1.3(e): "If your app enables people to purchase physical goods or services that will be consumed outside of the app, you must use purchase methods other than in-app purchase to collect those payments, such as Apple Pay or traditional credit card entry." | 숨긴 화면이 쿠팡 결제·배송지 입력까지 품는다. 3.1 계열은: 쿠팡 식료품은 앱 밖에서 쓰는 실물이고 결제는 쿠팡의 결제 수단이라 **3.1.1(앱 내 구입 의무)과는 부딪히지 않는다고 본다**. 이것은 po의 지침 읽기이고 Apple의 답이 아니다(**미확인**). 거절되면 받은 문구를 그대로 리더십에 올리고 스스로 고쳐 다시 내지 않는다 |
+
+- 이 위험은 **외부 심사(F3-11 App Store 제출, 또는 TestFlight 외부 테스트의 베타 심사)에 내는 때** 생긴다. 15/15를 지금처럼 TestFlight **내부 테스트**로만 올리면 심사가 없다(2.7). 다만 ①의 "개발자 계정 종료"는 심사 때가 아니라도 나중에 드러나면 걸릴 수 있다는 것이 원문 뜻이다(po 읽기).
+- 위험을 줄이는 길(예: 웹뷰를 심사 메모에 적고 심사용 계정에서 켬, 외부 제출 빌드에서 웹뷰를 뺌)은 이미 374·395행에서 심바가 고르지 않았다. po는 다시 권하지 않고 사실만 다시 적는다. F3-11을 다시 시작할 때(375행 보류) 리더십이 이 표를 심바에게 함께 올린다.
+
+### 2.7 15/15 TestFlight에 꼭 필요한 것 / 외부 심사 때 필요한 것 (PO3-06, 2026-12-10)
+
+전제: 15/15는 지금까지처럼 **TestFlight 내부 테스트**로 올린다(stack-v2 머리 "배포는 TestFlight 내부 테스트", 117행). 내부 테스트에는 베타 심사가 없었다(tickets-v2 첫 빌드 3번 실제 결과). 15/15를 외부 테스트로 내기로 하면 아래 "외부 심사 때" 칸이 15/15에도 붙는다 — 그 결정은 리더십·심바 몫이다.
+
+| 무엇 | 15/15 TestFlight (내부 테스트) | 외부 심사 때 (F3-11 App Store, TestFlight 외부 테스트) |
+|---|---|---|
+| 처리방침 게시 (`docs/privacy-policy.md` PO3-06 고침) | **꼭 필요 — EAS 빌드 전 push로 운영 게시** (PO3-06 선행, 공통 사실 8). 402행 순서(push → 0044 → 배포 → 빌드)에 그대로 들어간다 | 이미 게시돼 있어야 한다(같은 본문) |
+| `TERMS_VERSION`·본문 시행일 `2026-12-10` (be 한 커밋) | **꼭 필요 — 같은 push** (처리방침 문서 관리 "PO3-06" 배포 때 할 일 1번). 빠지면 새 본문이 옛 버전 표시로 나간다 | 같음 |
+| App Privacy 답 (1장) | 필요 없음 — 지난 빌드들도 입력 없이 올라갔다(1.7: F3-11 때 한 번에, 360행). 웹뷰로 바뀌는 답도 없다(1.5 "앱 웹뷰 대조") | F3-11 때 1.7 순서로 입력·Publish. 1.3 그대로 |
+| 심사 메모 (2.3 "앱 웹뷰가 든 빌드" 블록) | 필요 없음 (베타 심사 없음) | **이 블록을 붙여 넣음**. Safari 블록·처음 블록은 쓰지 않는다. 바이트는 F3-11이 셈. TestFlight 외부 테스트의 베타 심사 화면에 같은 칸(Review Notes 등)이 있는지·이름은 **미확인** |
+| 심사용 계정 상태 (2.5) | 필요 없음 | 자동 담기 **꺼짐**, AI 동의·①·② 동의 하지 않은 채, 쿠팡 위험 안내 동의 없음 |
+| App Store 설명 (design-v3 44.5.4) | 필요 없음 | D3-28 4번 글 그대로. 이 메모와 같은 사실(아래 PO3-06 5번 대조) |
+| 위험 보고 (2.6) | 필요 없음 (심사 없음) | 제출 전 리더십 → 심바 |
+| 앱의 privacy manifest·Xcode 개인정보 보고서 (6장 첫 줄) | 필요 없음 (po 앎: Apple은 제출 때 본다. 내부 테스트 업로드가 막히는지는 미확인 — 14/15까지 막힌 적 없음) | F3-11 때 fe가 보고서를 만들어 1.3과 대조. react-native-webview 14.0.1·로컬 모듈 `WebDataStore` 몫이 새로 듦 |
+
+**PO3-06 5번 — App Store 설명(D3-28 4번, design-v3 44.5.4)과 이 메모 대조 (2026-12-10, po)**: 같은 사실이다. ① 설명 "품목마다 쿠팡 검색 결과를 바로 엽니다. 주문과 결제는 쿠팡에서 직접 합니다." ↔ 메모 MAIN FLOW 2 쿠팡 단추 문장(설명은 검색만, 메모는 검색 또는 저장한 상품 — 저장한 상품 열기는 모두에게 있는 F2-44 동작이라 둘 다 사실이고 어긋나지 않음). ② 설명 "집밥은 주문이나 결제를 대신하지 않습니다." ↔ 메모 "Jipbap does not place orders or process payments for the user." ③ 둘 다 웹뷰(자동 담기·상품 저장)를 적지 않고, 웹뷰가 없다는 뜻의 문장도 없다(14-app-store.md 275행 ↔ 2.3 웹뷰 블록 "쓰지 않는 문장"). ④ 설명 "계정" 묶음의 지워지는 것 목록에 쿠팡 화면 기록이 없지만, 없다고 말하지 않으므로 사실과 어긋나지 않는다. ⑤ Safari 문장은 둘 다 없다. 고칠 것 없음.
 
 ---
 
@@ -396,7 +511,7 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 
 | 항목 | 누가 | 어떻게 |
 |---|---|---|
-| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
+| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native, **(PO3-06) react-native-webview 14.0.1, 로컬 모듈 `WebDataStore`**) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
 | GoogleSignIn SDK가 실제로 Google에 보내는 것 | 확인 길 없음 | manifest는 "모을 수 있다"는 신고다. 실행 중 동작은 보지 않았다 (`[Q1]`의 전제) |
 | Better Auth가 `account` 표에 Apple·Google의 ID 토큰 자체를 저장하는지 | be | 저장해도 안의 값은 이름·이메일·계정 번호라 1.3 종류는 바뀌지 않는다. 처리방침 1장 "로그인 수단 정보"의 범위 확인용 |
 | 운영에서 문구 버전 `2026-12-01`에 동의한 계정이 심바 말고 있는지 (신청자 포함) | be | **닫음 (2026-12-02)**: 심바가 "동의자가 심바뿐"을 전제로 버전을 올리지 않기로 정했다(297행). po가 운영 DB로 확인한 값은 아니다. 신청자가 있었는지 궁금하면 be가 `wake-db`의 상태별 계정 수 로그로 볼 수 있다 |
