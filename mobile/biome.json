@@ -8,7 +8,13 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!.expo", "!src/coupang-webview/generated"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!.expo",
+      "!src/coupang-webview/generated",
+      "!assets/widget-recipe-icons"
+    ]
   },
   "formatter": {
     "enabled": true,
