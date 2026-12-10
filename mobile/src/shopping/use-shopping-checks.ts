@@ -7,17 +7,20 @@ import type {
 import { refusalMessage, SAVE_FAILED } from "../plan/plan-messages";
 import { haptic } from "../theme/tokens";
 import { saveShoppingCheck } from "./save-shopping-check";
-import { shoppingListQueryKey } from "./use-shopping-list";
+import {
+  type ShoppingListData,
+  shoppingListQueryKey,
+} from "./use-shopping-list";
 
 /** 과거 주 체크가 거절됐을 때 (3.6). 2.9의 past_week 문구와 다른 문장이다 */
 const PAST_WEEK_CHECK = "지난 주의 목록은 보기 전용이라 바꿀 수 없습니다.";
 
 function withCheck(
-  view: ShoppingListView | undefined,
+  view: ShoppingListView,
   ingredientId: number,
   haveAtHome: boolean,
-): ShoppingListView | undefined {
-  if (view?.list === undefined || view.list === null) return view;
+): ShoppingListView {
+  if (view.list === null) return view;
   return {
     ...view,
     list: {
@@ -81,9 +84,12 @@ export function useShoppingChecks(weekStart: string) {
       haptic.error();
       return;
     }
-    queryClient.setQueryData<ShoppingListView>(
+    queryClient.setQueryData<ShoppingListData>(
       shoppingListQueryKey(weekStart),
-      (view) => withCheck(view, ingredientId, haveAtHome),
+      (data) =>
+        data === undefined
+          ? data
+          : { ...data, view: withCheck(data.view, ingredientId, haveAtHome) },
     );
     const latest = wanted.current.get(ingredientId);
     if (latest !== undefined && latest !== haveAtHome) {

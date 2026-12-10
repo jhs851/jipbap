@@ -25,6 +25,7 @@ export function readShoppingApi(server: FakeServer, url: URL): Response | null {
         weeksFromToday: plan.weeksFromToday,
         list: server.shopping[weekStart] ?? null,
       },
+      ...(server.autoCart === null ? {} : { autoCart: server.autoCart }),
     });
   }
   return null;

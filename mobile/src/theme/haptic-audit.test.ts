@@ -100,6 +100,14 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "대화 기록 한 대화 지우기·모두 지우기 success, 실패 error (design-v3 46.6)",
   },
+  "coupang-webview/auto-cart-consent-sheet.tsx": {
+    kinds: ["error"],
+    actions: "쿠팡 위험 안내 동의 실패 error, 동의 성공은 진동 없음 (design-v3 54.3)",
+  },
+  "shopping/use-all-cart.ts": {
+    kinds: ["error"],
+    actions: "모두 담기를 누른 뒤 장보기 다시 읽기 실패 error (54.2)",
+  },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 success, 동의 실패 error (design-v3 33.3)",

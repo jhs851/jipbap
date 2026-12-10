@@ -15,6 +15,8 @@ export default function ShoppingLayout() {
       <Stack.Screen name="talk" options={TALK_SHEET_OPTIONS} />
       {/* AI 사용 동의 시트 (design-v3 33장) */}
       <Stack.Screen name="ai-consent" options={CONSENT_SHEET_OPTIONS} />
+      {/* 쿠팡 위험 안내 동의 시트 (design-v3 54.3, 33.2와 같은 시트) */}
+      <Stack.Screen name="auto-cart-consent" options={CONSENT_SHEET_OPTIONS} />
     </Stack>
   );
 }

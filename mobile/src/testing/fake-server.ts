@@ -19,6 +19,7 @@ import type {
   RecipeFormIngredient,
 } from "../../../domain/recipe-pool-view.ts";
 import type { SettingsView } from "../../../domain/settings.ts";
+import type { ExtensionAutoCartView } from "../../../domain/auto-cart-consent.ts";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import {
   resolveDayToShow,
@@ -160,6 +161,17 @@ export type FakeServer = {
   appleAuthorizationCodes: string[];
   /** stored: { ok: true, stored: true }, network: 서버에 닿지 못함, fail: 500 */
   appleAuthorizationReply: "stored" | "network" | "fail";
+  /** 장보기 응답의 자동 담기 상태 (B3-54가 앱 세션에 줄 모양, api-v3 10.3). null이면 칸이 없다(지금 서버) */
+  autoCart: ExtensionAutoCartView | null;
+  /** 받은 쿠팡 위험 안내 동의 버전 (POST /api/extension/auto-cart-consent, api-v3 10.4) */
+  autoCartConsentVersions: string[];
+  /** ok: 동의 남김(상태 on), auto_cart_disabled: 403(상태 off), invalid_input: 400, network: 닿지 못함, fail: 500 */
+  autoCartConsentReply:
+    | "ok"
+    | "auto_cart_disabled"
+    | "invalid_input"
+    | "network"
+    | "fail";
 };
 
 /** v1 기본 설정 (docs/design-v2.md 5.1) */
@@ -241,6 +253,9 @@ export function createFakeServer(today: string): FakeServer {
     appleAuthorizationReply: "stored",
     aiConsentVersions: [],
     aiConsentWithdrawals: 0,
+    autoCart: null,
+    autoCartConsentVersions: [],
+    autoCartConsentReply: "ok",
   };
 }
 
@@ -308,6 +323,12 @@ export function installFakeServer(server: FakeServer): void {
       if (url.pathname === "/api/extension/pairing-code" && method === "POST") {
         return pairingCodeReply(server);
       }
+      if (
+        url.pathname === "/api/extension/auto-cart-consent" &&
+        method === "POST"
+      ) {
+        return autoCartConsentReply(server, init?.body);
+      }
       if (url.pathname === "/api/week-to-show") {
         if (server.failWeekToShow)
           return json(500, { ok: false, reason: "unexpected" });
@@ -342,6 +363,34 @@ export function installFakeServer(server: FakeServer): void {
       );
     },
   ) as typeof fetch;
+}
+
+/** 쿠팡 위험 안내 동의 (B3-50, api-v3 10.4) */
+function autoCartConsentReply(
+  server: FakeServer,
+  body: BodyInit | null | undefined,
+): Response {
+  const { version } = JSON.parse(String(body)) as { version: string };
+  switch (server.autoCartConsentReply) {
+    case "network":
+      throw new TypeError("Network request failed");
+    case "fail":
+      return json(500, { ok: false, reason: "unexpected" });
+    case "invalid_input":
+      return json(400, { ok: false, reason: "invalid_input" });
+    case "auto_cart_disabled":
+      server.autoCart = {
+        state: "off",
+        consentVersion: server.autoCart?.consentVersion ?? null,
+      };
+      return json(403, { ok: false, reason: "auto_cart_disabled" });
+    case "ok":
+      server.autoCartConsentVersions.push(version);
+      if (server.autoCart?.state === "consent_required") {
+        server.autoCart = { ...server.autoCart, state: "on" };
+      }
+      return json(200, { ok: true });
+  }
 }
 
 /** 확장 연결 코드 (B3-18): 8자리, 10분. 새로 받으면 앞의 코드는 끝난다 */

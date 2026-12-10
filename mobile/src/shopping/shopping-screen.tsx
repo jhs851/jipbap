@@ -11,10 +11,12 @@ import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
+import { AllCartButton } from "./all-cart-button";
 import { NoConfirmedPlan } from "./no-confirmed-plan";
 import { ShoppingHeader } from "./shopping-header";
 import { ShoppingListBoard } from "./shopping-list-board";
 import { ShoppingSkeleton } from "./shopping-skeleton";
+import { useAllCart } from "./use-all-cart";
 import { useShoppingChecks } from "./use-shopping-checks";
 import { useShoppingList } from "./use-shopping-list";
 
@@ -32,12 +34,20 @@ export function ShoppingScreen() {
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const errorAtRef = useRef(0);
   const clearRef = useRef(checks.clearNotices);
-  const view = query.data;
+  const view = query.data?.view;
+  // 모두 담기 (design-v3 54.2). 담기 화면(54.4~)은 F3-48에서 연결한다
+  const allCart = useAllCart({
+    data: query.data,
+    haveAtHomeOf: checks.haveAtHomeOf,
+    onStart: () => {},
+  });
+  const clearAllCartRef = useRef(allCart.clearNotice);
   const loading = viewed !== null && view === undefined && !query.isError;
 
   useEffect(() => {
     errorAtRef.current = query.errorUpdatedAt;
     clearRef.current = checks.clearNotices;
+    clearAllCartRef.current = allCart.clearNotice;
   });
 
   useEffect(() => {
@@ -50,6 +60,7 @@ export function ShoppingScreen() {
       () => () => {
         setDismissedErrorAt(errorAtRef.current);
         clearRef.current();
+        clearAllCartRef.current();
         clearShoppingAppliedNotice();
       },
       [],
@@ -124,6 +135,31 @@ export function ShoppingScreen() {
         </View>
       )}
       <ShoppingHeader view={view} counts={counts} />
+      {allCart.notice?.place === "below-header" && (
+        <View style={styles.allCartNotice}>
+          <NoticeLine kind={allCart.notice.kind} text={allCart.notice.text} />
+        </View>
+      )}
+      {allCart.entry.kind !== "none" && (
+        <View style={styles.allCart}>
+          <AllCartButton
+            entry={allCart.entry}
+            busy={allCart.busy}
+            onPress={() => {
+              clearShoppingAppliedNotice();
+              void allCart.press();
+            }}
+          />
+          {allCart.notice?.place === "below-button" && (
+            <View style={styles.allCartNotice}>
+              <NoticeLine
+                kind={allCart.notice.kind}
+                text={allCart.notice.text}
+              />
+            </View>
+          )}
+        </View>
+      )}
       {appliedNotice !== null && (
         <View style={styles.applied}>
           <NoticeLine kind="done" text={appliedNotice} />
@@ -154,4 +190,6 @@ export function ShoppingScreen() {
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
   applied: { paddingHorizontal: space.md, paddingTop: space.xs },
+  allCart: { marginTop: space.md },
+  allCartNotice: { paddingHorizontal: space.md, paddingTop: space.xs },
 });
