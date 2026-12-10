@@ -1348,3 +1348,127 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 
 - **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27). (A안의 키체인 공유는 실기기에서 확인됨, E.14.10 2026-12-09)
 - 출처 (2026-12-09 읽음): Apple "Messaging between the app and JavaScript in a Safari web extension"(날짜 없음), Apple "Sharing access to keychain items among a collection of apps"(날짜 없음), Apple App Review Guidelines 2.3.1·2.5.19·4.4·4.4.2(페이지에 갱신일 없음), Apple "Optimizing your web extension for Safari"(MV3 배경), Apple Developer Forums 758346(서비스 워커)·782680(유니버설 링크), MDN browser-compat-data `webextensions/api/storage.json`·`runtime.json`(main), npm `@bacons/apple-targets` 5.0.0(2026-07-17)과 그 README·`build/target.js`(type `safari` = `com.apple.Safari.web-extension`, 처리기 `SafariWebExtensionHandler`), Expo SDK 58 변경 기록(2026-10-15 출시), 설치된 `expo-secure-store` 58.0.3·`wxt` 0.21.5 코드.
+
+### E.15 앱 웹뷰: react-native-webview 판·설정·저장소 지우기·화면 꺼짐 막기 (F3-46 1번, fe-라7 제안 2026-12-10, **컨펌 대기**)
+
+자동 담기(F3-48)와 상품 저장(F3-51)을 앱 안 웹뷰로 한다(393·394행). 로컬 네이티브 빌드는 접었으므로(396행) **네이티브 코드는 15/15 EAS 빌드에서 처음 컴파일되고, 앱 안에서 한 번도 돌려 보지 않은 채 TestFlight에 간다.** 그래서 이 절의 기준은 "기능이 많은 판"이 아니라 **"남이 이미 같은 조합으로 컴파일해 본 판, 새 네이티브 코드는 가장 적게"**다. **이 절이 컨펌되기 전에는 F3-46~F3-51 구현을 시작하지 않는다.** 조사는 코드를 앱에 넣지 않고 했다(설치 없음, `expo install --check`만 돌림).
+
+#### E.15.1 고른 판 (조사 2026-12-10)
+
+| 항목 | 내용 |
+|---|---|
+| 고른 판 | **`react-native-webview` 14.0.1** (정확한 판으로 고정, 레포 관례) |
+| Expo가 SDK 58에 권하는 판 | **14.0.1** — Expo API `api.expo.dev/v2/sdks/58.0.0/native-modules`의 `react-native-webview` = `14.0.1`(범위 없이 정확한 판), 설치된 `expo` 58.1.0의 `bundledNativeModules.json`도 `14.0.1`, Expo 문서 `docs.expo.dev/versions/v58.0.0/sdk/webview/` "Recommended version: 14.0.1". `npx expo install --check`는 설치된 것만 보므로 지금은 웹뷰 줄이 없다 — 넣은 뒤(F3-54 ⓑ) 같은 도구로 다시 본다 |
+| 같은 조합을 누가 컴파일했나 | Expo 저장소 `sdk-58` 가지의 `apps/bare-expo`·`apps/native-component-list`가 **`react-native-webview` 14.0.1 + `react-native` 0.88.2**로 고정돼 있다(Expo가 SDK 58 시험에 쓰는 앱). 우리는 RN 0.88.1 |
+| 네이티브 코드 언어 | **Objective-C만**(`apple/*.m`·`*.mm`, v14.0.1 태그 소스). Swift 파일이 없다 — 이 Mac을 막은 Swift 6 동시성 검사(`expo-modules-jsi`, E.14.7)와 같은 종류의 실패가 이 패키지에는 생길 자리가 없다. podspec은 `install_modules_dependencies`(New Architecture, Fabric 컴포넌트 `RNCWebView` + TurboModule `RNCWebViewModule`) |
+| Xcode·Swift 판 관련 알려진 문제 | **찾지 못함.** 14.0.1 출시(2026-06-20) 뒤 GitHub 이슈 목록(2026-06-20~12-10 전체 제목)과 "Xcode 26"·"Xcode 27"·"Swift 6"·"react-native 0.88" 검색에서 iOS 빌드 실패 이슈가 없었다. 다만 **이 Mac에서는 컴파일해 보지 못했고, EAS(Xcode 27.1, F.2)에서 처음 컴파일된다**(396행) |
+| 새 빌드가 필요한가 | **필요.** 네이티브 모듈이라 지금 앱(14/15 빌드)에 없다(웹뷰 10장: 기존 시뮬레이터 앱에 `RNCWebView` 없음). JS만 바꾸는 길로는 켤 수 없다 |
+| 14.0.1에 있는 알려진 결함 (우리에게 닿는 것) | ① **타입 결함**(#3970·#3977): `index.d.ts`가 `WebView<P = undefined>`라 `<WebView …/>`의 모든 prop이 tsc에서 `never` 오류. 16.0.0에서 고쳐졌고 14에는 고친 판이 없다 → 우리 쪽에서 `<WebView<object> …/>`처럼 형 인자를 넘겨 피한다(구현 때 tsc로 확인, **미확인**). 런타임과 무관 ② **배경이 투명**(#3994, Fabric에서 `backgroundColor`가 전달되지 않음, 17.1.0까지 안 고쳐짐 — PR #4002 열림): 쿠팡 화면 중 배경을 칠하지 않은 부분이 있으면 그 뒤의 앱 색(`canvas`)이 비친다. 어두운 화면에서 글자가 안 보일 수 있다 — 쿠팡이 바탕을 칠하는지 **미확인**(E.15.6) ③ **상태 막대 스타일 되돌림**(#4088): 기본 `autoManageStatusBarEnabled=true`이면 키보드 등 창이 뜰 때마다 상태 막대 스타일이 웹뷰 만들 때 값으로 돌아간다 → `false`로 둔다 ④ `onError`의 `url`이 비거나 이전 주소(#4054) → 실패한 주소는 앱이 자기가 연 주소로 기억한다 ⑤ `injectedJavaScript` 등을 바꾸면 웹뷰의 사용자 스크립트를 모두 지웠다 다시 넣는다(#4083) — 다른 스크립트가 없어 해는 없지만, 주입 prop을 실행 중에 바꾸는 설계는 피한다 |
+| 버린 대안 | **(가) 최신 17.1.0**: 타입 결함이 없고 공개 codegen API를 쓴다. 그러나 Expo가 SDK 58에 권하지 않아 `expo install --check`가 경고하고(F3-54 ⓑ 실패), SDK 58과 같이 컴파일한 기록을 찾지 못했다. 15/16에서 Paper 제거·Windows 대개편이 있었다. 이번 기준(남이 컴파일해 본 조합)에 맞지 않는다. **(나) 직접 쓴 WKWebView 네이티브 모듈**: 나뉜 실행 공간(content world)을 그대로 쓸 수 있어 시험 앱과 똑같이 만들 수 있지만, 수백 줄의 Swift를 이 Mac에서 컴파일하지 못한 채 넣어야 한다 — 15/15 빌드 전체를 깨뜨릴 위험이 가장 크다. **(다) SFSafariViewController**: 주입·이동 막기가 불가능(웹뷰 3-2). **(라) `@expo/dom-webview` 58.0.2**(이미 빌드에 들어 있어 새 네이티브가 없다는 장점): Expo DOM 컴포넌트 전용 내부 부품이고, iOS 소스에 이동 판정(`decidePolicyFor`)이 없어 applink 취소·fallbackUrl 처리(F3-46 4번)를 못 한다. 웹사이트 데이터 지우기도 없다 |
+
+#### E.15.2 쓸 기능이 14.0.1에서 되나 (v14.0.1 태그 소스 `apple/RNCWebViewImpl.m`·`src/WebViewShared.tsx`·`docs/Reference.md`로 확인)
+
+| 쓸 기능 | 14.0.1 | 근거와 주의 |
+|---|---|---|
+| `injectedJavaScript` | 됨 | 문서 끝(`AtDocumentEnd`) `WKUserScript`. `injectedJavaScriptForMainFrameOnly` 기본 `true`(메인 프레임만). **웹뷰의 모든 메인 프레임 문서에 들어간다**(주소 조건 없음) — 상품 화면만 고르려면 스크립트 안에서 주소를 보거나, 아래 `injectJavaScript`를 쓴다(Q-W3) |
+| `injectedJavaScriptBeforeContentLoaded` | 됨 | 문서 시작(`AtDocumentStart`), 메인 프레임만 기본. 우리는 쓸 일이 없다 |
+| `injectJavaScript(문자열)` (ref 메서드) | 됨 | `evaluateJavaScript`(메인 프레임, 페이지 공간). **돌려주는 값이 없다** — 결과는 `postMessage`로 받아야 한다(시험 앱의 `callAsyncJavaScript` 반환값과 다름) |
+| `onMessage` / `window.ReactNativeWebView.postMessage` | 됨 | 문자열만(`String(data)`). 메시지 이벤트의 `url`은 **보낸 프레임의 주소**(`message.frameInfo.request.URL`) — 앱은 이 주소가 상품 화면일 때만 받는다 |
+| `onShouldStartLoadWithRequest` | 됨 (iOS는 **모든 프레임**) | 네이티브 `decidePolicyForNavigationAction`이 JS에 묻고 답을 기다린다(`RNCWebViewDecisionManager`, JS 스레드를 거침). 이벤트: `url`, `mainDocumentURL`, `isTopFrame`(= `url`이 `mainDocumentURL`과 같음 — `targetFrame.isMainFrame`과 같은 값이 아니다), `navigationType`, `hasTargetFrame`. **중요**: 기본 `originWhitelist`(`http://*`, `https://*`)를 통과하지 못한 주소(`coupang://…`)는 **우리 함수에 오기 전에** 라이브러리가 `Linking.canOpenURL` → 되면 `Linking.openURL`로 앱 밖에서 연다. 지금 `app.json`에 `LSApplicationQueriesSchemes`가 없어 `canOpenURL`이 거짓이라 열리지는 않겠지만, 우리 판정·기록을 거치지 않는다 → **`originWhitelist={["*"]}`로 모든 주소를 우리 판정 표(F3-46 4번)로 보낸다** |
+| `coupang://` 취소 | 됨 | 위 판정에서 `false`. 웹뷰는 남의 스킴을 스스로 열지 않는다(10-1 5번, 시험 앱) |
+| `applink.coupang.com` 취소 + fallbackUrl만 열기 | 됨 | 판정에서 `false` 후 앱이 `fallbackUrl`(`https://www.coupang.com/`으로 시작할 때만)을 웹뷰에 다시 싣는다. 판정을 `true`로 돌려준 이동은 `WKNavigationActionPolicyAllow`라, 사용자가 누른 **다른 유니버설 링크 주소**가 쿠팡 앱을 여는지는 막을 수단이 없다(`…AllowWithoutTryingAppLink`를 쓰지 않음) — 쿠팡 앱이 깔린 실기기에서만 보임(E.15.6) |
+| 새 창(`target=_blank`, `window.open`) | 됨 | `onOpenWindow`를 주지 않으면 같은 웹뷰에 싣는다 → 다시 판정을 지난다. `javaScriptCanOpenWindowsAutomatically` 기본 꺼짐 |
+| `sharedCookiesEnabled` | 있음, **쓰지 않는다** | 켜면 앱의 `NSHTTPCookieStorage` 쿠키를 웹뷰에 넣고 웹뷰 쿠키를 앱 쪽에 되쓴다. `cacheEnabled=false`와 같이 쓰면 비영구 저장소로 바뀐다(소스 1886행). 우리는 기본(꺼짐) |
+| 쿠키 저장소 | 기본 영구 저장소 | `incognito` 기본 `false` → `WKWebsiteDataStore defaultDataStore`(소스 465행) — 시험 앱의 `WKWebsiteDataStore.default()`와 **같은 저장소**(F3-46 5번) |
+| 쿠키·웹사이트 데이터 지우기 | **안 됨 (쿠키)** | `clearCache(true)`는 메모리·디스크 캐시, 세션·로컬 저장소, WebSQL, IndexedDB만 지운다(소스 1683행) — **쿠키는 빠진다.** 쿠키를 지우는 JS API가 없다 → E.15.4 |
+| 나뉜 실행 공간 (content world) | **없음** | 14.0.1·17.1.0 소스 모두 `WKContentWorld`를 쓰지 않는다. 우리 스크립트, `ReactNativeWebView.postMessage`, 라이브러리가 넣는 주소 변화 알림(history shim)이 모두 **페이지 공간**에서 돈다 → Q-W2 |
+| `onContentProcessDidTerminate` | 됨 (iOS) | `webViewWebContentProcessDidTerminate` → 이벤트. 받으면 그 회를 멈춘다(F3-54 4번) |
+| `onError` / `onHttpError` / `onLoadEnd` | 됨 | `onError`의 주소는 믿지 않는다(#4054) |
+| 사용자 에이전트 | 바꾸지 않음 | `userAgent`·`applicationNameForUserAgent`를 주지 않는다(★16) |
+| 경고창(`alert`/`confirm`) | 라이브러리가 iOS 경고창을 띄움 | 시험 앱은 기록만 하고 `confirm`에 "아니요"였지만, 라이브러리는 "Ok"/"Cancel"(영어) 경고창을 띄우고 사람이 누를 때까지 기다린다. 바꿀 prop이 없다. 10-5에서 실제 쿠팡은 경고창을 띄우지 않았다 |
+| 그 밖에 정할 설정 | — | `autoManageStatusBarEnabled={false}`(#4088), `webviewDebuggingEnabled={__DEV__}`(운영 빌드에서 Safari 웹 속성 보기 막음), `allowsLinkPreview={false}`(길게 눌러 미리 보기에서 다른 곳으로 열리는 길을 줄임 — 미리 보기 메뉴에 무엇이 뜨는지는 **미확인**), `allowsBackForwardNavigationGestures` 기본 꺼짐 그대로(저장 화면 "뒤로"는 머리 단추, design 55.3) |
+
+#### E.15.3 시험 앱(webview-probe) 설정을 RN 웹뷰로 옮기는 표
+
+시험 앱: 스크래치패드 `webview-probe/app/main.swift`(225줄, 저장소 밖). 같은 원칙을 RN에서 어떻게 내는지와 **달라지는 것**을 적는다.
+
+| 시험 앱 (Swift) | RN 웹뷰 14.0.1 | 같은가 |
+|---|---|---|
+| `config.websiteDataStore = .default()` | `incognito`·`sharedCookiesEnabled`를 주지 않음(기본) → `defaultDataStore` | 같음 |
+| `WKUserScript(atDocumentEnd, forMainFrameOnly: true, in: world "jipbap")` | (Q-W3 추천) 상품 주소의 `onLoadEnd`에서 `injectJavaScript(묶은 파일)` — 메인 프레임, **페이지 공간**. (대안) `injectedJavaScript` + `injectedJavaScriptForMainFrameOnly` 기본 `true` — 문서 끝, **페이지 공간** | **다름: 나뉜 공간 없음** (Q-W2). 시점도 추천안은 문서 끝 → 문서 로드 끝(`didFinish`)으로 늦다 |
+| `ucc.add(self, contentWorld: world, name: "probe")` + `callAsyncJavaScript` 반환값 | `onMessage` + 스크립트가 `window.ReactNativeWebView.postMessage(JSON 문자열)`. 요청 번호를 붙여 보내고, 앱이 시간 제한을 둔다(F3-54 4번 "정해진 시간 안에 답하지 않음") | 다름: 반환값 대신 메시지. 페이지 스크립트도 `ReactNativeWebView.postMessage`를 부를 수 있다 → 앱은 메시지를 zod로 검사하고, 보낸 프레임 주소가 그 회의 상품 화면일 때만 받고, 메시지로는 진행·결과 표시만 한다(누르기·이동을 메시지로 시키지 않음) |
+| `decidePolicyFor`: 모든 이동 기록, http(s)/about/data/blob 밖의 스킴 취소 | `originWhitelist={["*"]}` + `onShouldStartLoadWithRequest`(F3-46 4번 판정 표, 순수 함수로 두어 jest·시험 앱이 같은 표를 씀) | 같음. 단 메인 프레임 판단이 `isTopFrame`(주소 비교)이다 — iframe이 메인 문서와 같은 주소를 열면 메인으로 보인다(우리 표는 스킴·호스트로만 판정하므로 결과는 같음) |
+| `createWebViewWith`: http(s)면 같은 웹뷰에 싣기 | `onOpenWindow` 안 줌 → 같은 웹뷰에 싣고 다시 판정 | 사실상 같음 |
+| `webViewWebContentProcessDidTerminate` 기록 | `onContentProcessDidTerminate` → 그 회 멈춤 | 같음 |
+| `didFailProvisionalNavigation`/`didFail` 기록 | `onError`(주소는 앱이 기억한 것), `onHttpError` | 같음(주소 결함만 다름) |
+| `runJavaScriptAlert/ConfirmPanel`: 기록, confirm에 아니요 | 라이브러리가 영어 경고창을 띄움(바꿀 수 없음) | **다름** — E.15.6 앱 안 목록 |
+| `removeData(ofTypes: allWebsiteDataTypes(), modifiedSince: .distantPast)` | 라이브러리에 없음 → E.15.4 로컬 모듈이 **같은 호출**을 한다 | 같은 호출(다른 자리) |
+| `httpCookieStore.getAllCookies`(쿠키 수 기록, 시험용) | 앱에는 넣지 않음. 지우기 전·후 쿠키 수는 시험 앱 ㉰에서만 잰다(F3-47 7번) | — |
+| `isInspectable = true` | `webviewDebuggingEnabled={__DEV__}` | 운영에서는 끔 |
+| 화면 모드(보임·화면 밖·1×1·숨김·투명) 다섯 가지 모두 담김 | design 54.7대로 **보이는 채**(막음 층만 위에) | 시험한 모드 중 하나 |
+| 사용자 에이전트 기본 | 기본 | 같음 |
+| (시험 앱에 없음) | 라이브러리가 **모든 메인 프레임 문서**(쿠팡 로그인 화면 포함) 시작에 작은 스크립트 둘을 넣는다: `ReactNativeWebView.postMessage` 통로(`onMessage`를 줄 때), `history.pushState`/`replaceState` 알림. 페이지 값을 읽지 않는다 | **새로 생김** — F3-46 3번 "로그인 화면에 주입 흔적이 없다"는 **집밥 담기·읽기 코드** 기준으로 적어야 하고, PO3-06 처리방침 문장도 이 사실과 맞춰야 한다(po에게) |
+
+**주입 파일 만드는 법 (F3-46 2번)**: 시험 앱과 같이 순수 모듈(`extension/src/mobile-cart/`, F3-52 뒤 main)과 그것이 쓰는 PC 모듈을 **고치지 않고** 묶는다. 묶는 도구는 `extension`이 이미 쓰는 Vite의 라이브러리 묶기(IIFE 한 파일, 대상 `safari16`)로 하고, 결과를 문자열로 내보내는 생성 파일(담기용, 저장용 읽기 전용 두 개 — F3-46 3번)을 `mobile/`에 커밋한다. 생성기를 다시 돌려 커밋된 파일과 한 글자도 다르지 않은지 보는 검사를 표준 검사에 넣는다(F3-54 ⓕ). 시험 앱은 esbuild를 썼지만 저장소에서는 전이 의존성 경로(`node_modules/.pnpm/esbuild@…`)를 부르지 않는다. 묶음 파일은 전역 이름을 남기지 않고(IIFE), 첫 줄에서 주소가 상품 화면이 아니면 아무것도 하지 않고 끝난다(이중 장치).
+
+#### E.15.4 웹뷰 저장소 지우기 (F3-47 4번)
+
+- 14.0.1로는 **쿠키를 지울 수 없다**(E.15.2). `clearCache(true)`는 쿠키를 빼고, 마운트된 웹뷰의 ref가 있어야 한다(로그아웃 때는 웹뷰가 없다).
+- 다른 기존 모듈: 설치된 네이티브 코드 전체(`node_modules/.pnpm`의 `*.swift`·`*.m`·`*.mm`)에 `WKWebsiteDataStore` 데이터 지우기를 JS로 내주는 것이 없다. `@react-native-cookies/cookies`는 마지막 판 6.2.1이 2022-05라 New Architecture 이전 코드다.
+- 그래서 **로컬 Expo 모듈 하나**가 필요하다(Q-W4): `mobile/modules/web-data-store/`(Expo 자동 연결이 `expo prebuild` 때 잡는다), 함수 하나 `clearAllAsync()` = `DispatchQueue.main.async { WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { promise.resolve(nil) } }`. 시험 앱 10-1 4번(지우기 뒤 쿠키 0개)과 **같은 호출**이고, 꼴은 **같은 빌드에 이미 들어 있는 `expo-keep-awake` 58.0.4의 Swift 모듈**(podspec `swift_version '5.9'`, `DispatchQueue.main.async`로 UIKit 부르기)을 그대로 따른다 — 같은 EAS에서 컴파일된 꼴을 베껴 컴파일 위험을 줄인다. 인터넷이 필요 없다(F3-47 5번).
+- 이 모듈도 **이 Mac에서 컴파일하지 못한다**(ExpoModulesCore가 ExpoModulesJSI 위에 있다, E.14.7). 15/15 전에 할 수 있는 것: `expo prebuild` + `pod install`(HTTP/1.1 길)에서 pod로 잡히는지(F3-54 ⓒ), 함수 본문을 시험 앱에서 같은 Swift로 돌린 지우기 전·후 쿠키 수(F3-47 7번 ㉰), jest에서 로그아웃·계정 삭제 때 불리는지(㉮).
+
+#### E.15.5 화면 꺼짐 막기 (design 54.4·54.17)
+
+- **새 네이티브 모듈이 아니다.** `expo-keep-awake` 58.0.4는 `expo` 58.1.0의 의존성이라 이미 앱 바이너리에 들어 있다: EAS 시뮬레이터 빌드 `~/jipbap-sim-app/2026-12-01`·`2026-12-07`의 실행 파일에 `ExpoKeepAwake`·`KeepAwakeModule`이 있고, main 기준 `pod install`(worktree `../jipbap-f3-53`)의 `Podfile.lock`에 `ExpoKeepAwake (58.0.4)`가 있다. 실기기 운영 빌드(14/15)도 같은 자동 연결이라 들어 있다고 보지만 그 바이너리는 열어 보지 않았다(**미확인**, 같은 설정이라 위험 작음).
+- Expo가 SDK 58에 권하는 판: `~58.0.4`(Expo API·`bundledNativeModules.json`). 설치된 판과 같다.
+- 할 일: pnpm은 직접 의존성만 import할 수 있으므로 `mobile/package.json`에 `"expo-keep-awake": "58.0.4"`를 더한다(JS만, 같은 판이라 네이티브 변화 없음 — F3-54 ⓒ의 `Podfile.lock`에서 판이 그대로인지 본다). ③ 담는 동안 `activateKeepAwakeAsync(태그)`, ④·멈춤·모달 닫힘에서 `deactivateKeepAwake(태그)`. 모듈이 배경 진입 때 풀고 앞으로 돌아오면 다시 건다(소스 `OnAppEntersBackground`/`Foreground`).
+
+#### E.15.6 15/15 전에 앱 밖에서 볼 수 있는 것 / 앱 안에서만 보이는 것 (F3-54 3번 목록에 이어 붙일 것 — 티켓 반영은 po)
+
+**앱 밖에서 확인할 수 있다**
+
+| 무엇 | 어떻게 |
+|---|---|
+| 판이 Expo 권장과 같음 | 넣은 뒤 `npx expo install --check`의 웹뷰 줄(F3-54 ⓑ). 지금 이 도구는 다른 11개 패키지를 "판 올림 권장"으로 이미 띄운다(`expo` ~58.1.2, `react-native` 0.88.2 등) — Q-W5 |
+| 두 네이티브 모듈이 빌드 설정에 들어감 | `expo prebuild` + `pod install`(HTTP/1.1) 뒤 `Podfile.lock`에 `react-native-webview (14.0.1)`과 로컬 모듈, `ExpoKeepAwake (58.0.4)` 그대로 (F3-54 ⓒ) |
+| JS 묶기 | `expo export --platform ios` (ⓓ) |
+| 타입 결함 우회 | `mobile` tsc (14.0.1 #3970) |
+| 이동 판정 표 | jest(순수 함수) + 시험 앱이 같은 표를 쓰는지 대조 (F3-46 8번) |
+| `originWhitelist={["*"]}`일 때 `coupang://`이 라이브러리의 `Linking.openURL`로 가지 않고 우리 판정에 옴 | jest — 라이브러리 JS(`createOnShouldStartLoadWithRequest`)를 그대로 불러 흉내 |
+| 페이지 공간 주입이 CSP 페이지에서도 됨 | **시험 앱을 라이브러리와 같게 바꿔**(content world 없이 `.page`, `evaluateJavaScript`) 가짜 쿠팡(CSP `default-src 'self'` 포함)에서 담기 `added` (㉰). 시험 앱의 지난 결과는 나뉜 공간 기준이라 그대로 옮길 수 없다 |
+| 로그인 화면에 집밥 코드가 없음 | 시험 앱(같은 주입 시점)과 jest — 상품 주소가 아닐 때 `injectJavaScript`를 부르지 않음 |
+| 지우기 호출이 쿠키를 0으로 | 시험 앱에서 같은 `removeData` (F3-47 7번) |
+| 메시지 검사(가짜 메시지·다른 프레임 주소) | jest |
+
+**앱 안에서만 보인다 (15/15, 심바 SB3-03 10번 또는 팀 1월 빌드)**
+
+| 무엇 | 누가 | 안 되면 |
+|---|---|---|
+| 웹뷰가 열리는가(네이티브 모듈이 빌드에 들었나, 14.0.1이 Xcode 27.1에서 컴파일·링크됐나) | 심바 | 담기·저장 입구가 실패 문구로 끝나고 쿠팡 링크로 돌아간다(F3-54 4번). 빌드 자체가 실패하면 15/15 TestFlight가 없다 |
+| 로컬 저장소 모듈이 컴파일됐고 로그아웃 때 실제로 쿠키가 지워지는가 | 팀 1월 빌드(심바 몫은 핵심만: "로그아웃 뒤 다시 로그인했더니 쿠팡 로그인 판부터 나옴") | X의 쿠팡 로그인이 Y에게 남는다 → Q-W4 B와 같은 상태 |
+| 페이지 공간 주입이 실제 쿠팡에서 담기까지 되는가(쿠팡 스크립트가 같은 공간에 있음) | 심바 | 그 회 멈춤 → 쿠팡 링크 |
+| `onShouldStartLoadWithRequest`가 메인 프레임·iframe·링크에서 실제로 불리는가, 판정이 JS 스레드를 거쳐도 담기 시간이 늘지 않는가 | 심바(담기 결과로) | `coupang://`이 열리면 Safari 같은 "열겠습니까?" 창은 없지만 담기 확인이 늦어질 수 있음 |
+| 쿠팡 앱이 깔린 폰에서 applink·다른 유니버설 링크가 쿠팡 앱을 여는가(F3-46 6번) | 심바 | 담기 중 쿠팡 앱으로 넘어가면 앱 떠남 → 54.9 "앱을 떠나 멈춤" |
+| 웹뷰 쿠키가 앱을 껐다 켜도 남는가(F3-47 2번) | 심바 | 매번 쿠팡 로그인 |
+| 웹뷰 배경 투명(#3994)으로 어두운 화면에서 쿠팡 글자가 안 보이는 곳이 있는가 | 팀 1월 빌드 캡처 | designer에게: 웹뷰 뒤 바탕을 어떻게 둘지(지금 명세는 `canvas`) |
+| 쿠팡이 `alert`/`confirm`을 띄우면 영어 경고창이 담기를 멈추는가 | 실제 쓰다 생기면 | 사람이 눌러야 진행 — 담기 멈춤 시간 제한에 걸림 |
+| 담는 동안 화면이 꺼지지 않는가(keep-awake) | 심바(37초 넘게 담는 회) | 자동 잠금 → 54.9 멈춤 |
+| 화면 캡처·Maestro(공통 사실 10), 상태 막대(`autoManageStatusBarEnabled={false}`) | 팀 1월 빌드 | — |
+
+#### E.15.7 심바 컨펌 질문
+
+| # | 질문 | 선택지 | 추천과 트레이드오프 |
+|---|---|---|---|
+| Q-W1 | 웹뷰 판 | A. **14.0.1** (Expo SDK 58 권장, Expo의 SDK 58 시험 앱과 같은 판) / B. 17.1.0 (최신) | **A 추천.** 한 번뿐인 빌드라 "남이 같은 조합으로 컴파일한 판"이 가장 중요하다. 대가: 타입 결함(#3970)을 우리 쪽에서 피해야 하고, 17의 고친 것(Android 위주)은 못 받는다. B는 F3-54 ⓑ와 어긋나고 SDK 58과 컴파일한 기록이 없다 |
+| Q-W2 | 나뉜 실행 공간이 없음 (F3-46 3번 "미확인이면 리더십에") | A. **페이지 공간에서 돌리고 완화책을 둔다** / B. 라이브러리 네이티브 코드를 고쳐(pnpm patch) content world를 넣는다 | **A 추천.** 완화: 메시지는 보낸 프레임 주소·zod 검사, 메시지로는 표시만, 묶음 파일은 전역을 남기지 않음, 시험 앱을 페이지 공간으로 바꿔 다시 확인. 대가: 쿠팡 페이지 스크립트가 우리 코드와 같은 공간에 있어, 쿠팡이 DOM 함수를 바꿔 두면 우리 코드가 그것을 쓴다(웹뷰 10-4·10-5의 결과는 나뉜 공간 기준이었다). B는 남의 ObjC를 컴파일 못 한 채 고치는 것이라 빌드 전체 위험 |
+| Q-W3 | 주입 방식 | A. **상품 주소의 로드 끝에서 `injectJavaScript`** / B. `injectedJavaScript` prop(모든 화면에 들어가고 스크립트가 주소를 보고 바로 끝남) | **A 추천.** 로그인 화면에 집밥 코드가 아예 들어가지 않아 F3-46 3번·PO3-06 문장이 그대로 사실이다. 대가: 시험 앱보다 늦은 시점(모든 자원 로드 뒤)이라 품목마다 조금 느릴 수 있고, 다시 싣기마다 다시 넣어야 한다(앱이 그 회 상품 주소로 판단). B는 시험 앱과 같은 시점이지만 로그인 화면에도 코드 글이 들어가므로 티켓 문장을 "들어가도 바로 끝남"으로 고쳐야 한다 |
+| Q-W4 | 웹뷰 저장소 지우기 (F3-47 4번) | A. **로컬 Expo 모듈 하나(Swift 약 15줄, `expo-keep-awake`와 같은 꼴)** / B. 15/15에는 넣지 않음 — 로그아웃 때 `clearCache(true)`만(쿠키는 남음), 팀 기본값 14를 1월 빌드까지 미룸 / C. `incognito` + `sharedCookiesEnabled`로 쿠키를 앱 쿠키 저장소에 두고 RN의 쿠키 지우기를 씀 | **A 추천.** X의 쿠팡 로그인이 Y에게 남지 않게 하는 유일한 확실한 길이고, 시험 앱과 같은 호출이다. 대가: 웹뷰에 더해 **컴파일해 보지 못한 Swift 파일이 하나 더** 15/15에 들어가고, 컴파일이 실패하면 빌드 전체가 실패한다(꼴을 같은 빌드에서 컴파일되는 모듈에 맞춰 위험을 줄임). B는 새 네이티브 0이지만 로그아웃 경고창 문구(D3-27 7번)·처리방침(PO3-06)을 "남는다"로 바꿔야 하고 380행 원칙의 예외가 된다. C는 라이브러리가 결함으로 보는 동작(#4074)에 기대고 앱 쿠키가 웹뷰로 섞여 비추천 |
+| Q-W5 | 다른 패키지 판과 화면 꺼짐 막기 | A. **웹뷰·로컬 모듈만 더하고 나머지 판은 14/15 그대로**, `expo-keep-awake` 58.0.4를 직접 의존성으로 적음(네이티브 변화 없음) / B. `expo install --fix`로 11개를 함께 올림 | **A 추천.** 14/15에서 돈 조합을 그대로 두어야 웹뷰 밖이 15/15에서 깨질 일이 없다. 대가: `expo install --check`는 15/15에서도 11줄 경고를 낸다 — F3-54 ⓑ는 웹뷰 줄만 본다고 적는다. B는 RN 0.88.2·expo 58.1.2 등 컴파일 못 해 본 네이티브 변경이 늘어난다 |
+
+fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `originWhitelist={["*"]}`, `autoManageStatusBarEnabled={false}`, `webviewDebuggingEnabled={__DEV__}`, `allowsLinkPreview={false}`, `sharedCookiesEnabled`·`incognito`·`userAgent` 주지 않음, 주입 파일은 Vite IIFE 생성 파일 + 같음 검사. 로그인 여부를 알아내는 법(F3-47 1번)은 F3-47 착수 때 이 절에 더한다.
+
+#### E.15.8 미확인과 출처
+
+- **미확인**: 14.0.1이 Xcode 27.1에서 우리 조합(RN 0.88.1)으로 컴파일되는지(Expo 시험 앱은 0.88.2), 로컬 모듈의 컴파일, 타입 결함 우회(`<WebView<object>>`)가 TypeScript 7.0.2·biome에서 통과하는지, 페이지 공간 주입이 실제 쿠팡 CSP·스크립트와 부딪치지 않는지, 쿠팡 화면이 바탕을 칠하는지(#3994), `allowsLinkPreview` 메뉴 항목, 쿠팡 `www.coupang.com` 주소가 유니버설 링크로 등록돼 있는지(쿠팡 `apple-app-site-association`을 열어 보지 않음 — 실제 쿠팡 접속이라 허락 필요), 14/15 실기기 바이너리에 `ExpoKeepAwake`가 있는지(시뮬레이터 빌드로만 확인), `onShouldStartLoadWithRequest`가 JS 스레드를 거칠 때의 지연.
+- 출처 (2026-12-10 읽음): Expo API `https://api.expo.dev/v2/sdks/58.0.0/native-modules`(항목 생성 2026-09-10), Expo 문서 `docs.expo.dev/versions/v58.0.0/sdk/webview/`("Recommended version: 14.0.1"), `expo/expo` `sdk-58` 가지 `apps/bare-expo/package.json`·`apps/native-component-list/package.json`, npm `react-native-webview`(dist-tags latest 14.0.1, next 17.1.0, 14.0.1 출시 2026-06-20), GitHub `react-native-webview/react-native-webview` 태그 v14.0.1 소스(`apple/RNCWebViewImpl.m`·`RNCWebViewModule.mm`·`RNCWebViewDecisionManager.m`·`src/WebViewShared.tsx`·`index.d.ts`·`docs/Reference.md`·podspec)와 v17.1.0 소스, 릴리스 노트 v14.0.0~v17.1.0, 이슈 #3970·#3977·#3994·#4002(PR)·#4054·#4074·#4083·#4088, npm `@react-native-cookies/cookies`(6.2.1, 2022-05-11), 설치된 `expo-keep-awake` 58.0.4·`@expo/dom-webview` 58.0.2 소스, `npx expo install --check`(2026-12-10, `mobile/`).
