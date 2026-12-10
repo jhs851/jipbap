@@ -118,17 +118,6 @@ type ShoppingItem = {
   coupangProduct: { url: string; fillQuantity: number | null } | null;
 };
 
-/** Safari 토큰이 자동 담기를 못 쓸 때 보는 모양: 앱 목록에서 채울 수량만 null (B3-49, api-v3 10.3). */
-function withoutFillQuantity(items: ShoppingItem[]): ShoppingItem[] {
-  return items.map((item) =>
-    item.coupangProduct === null
-      ? item
-      : {
-          ...item,
-          coupangProduct: { ...item.coupangProduct, fillQuantity: null },
-        },
-  );
-}
 type PlanMeal = {
   date: string;
   slot: string;
@@ -399,9 +388,6 @@ export async function runMixingChecks(
         `select count(*) n from consent_records where user_id = $1`,
       ),
       ai_usage: await q(`select count(*) n from ai_usage where user_id = $1`),
-      extension_tokens: await q(
-        `select count(*) n from extension_tokens where user_id = $1`,
-      ),
       conversations: await q(
         `select count(*) n from conversations where user_id = $1`,
       ),
@@ -535,18 +521,8 @@ export async function runMixingChecks(
   async function shoppingItems(
     who: User,
     week: string,
-    auth?: string,
   ): Promise<ShoppingItem[] | null> {
-    const r =
-      auth === undefined
-        ? await get(who, `/api/weeks/${week}/shopping-list`)
-        : await call(
-            null,
-            "GET",
-            `/api/weeks/${week}/shopping-list`,
-            undefined,
-            { authorization: auth },
-          );
+    const r = await get(who, `/api/weeks/${week}/shopping-list`);
     const list = (
       r.json as {
         view?: { list: null | { categories: { items: ShoppingItem[] }[] } };
@@ -1144,51 +1120,54 @@ export async function runMixingChecks(
     });
     check("1-X", "X 새 재료 만들기 ok", okOf(xNewStaple), xNewStaple);
 
-    // 쿠팡 상품 저장 (확장 토큰)
-    const xCode = await call(X, "POST", "/api/extension/pairing-code", {});
-    const xTokenRes = await call(
-      null,
-      "POST",
-      "/api/extension/token",
-      { code: (xCode.json as { code: string }).code },
-      {},
-      null,
-    );
-    const xToken = `Bearer ${(xTokenRes.json as { token: string }).token}`;
+    // 확장 연결 (라-4 B3-53, api-v3 10.2): 연결 코드·토큰 주소는 없어졌다(404). 옛 PC 확장의 Bearer는 401
+    const removedExtension = [
+      await call(X, "POST", "/api/extension/pairing-code", {}),
+      await call(X, "POST", "/api/extension/pairing-code", {
+        client: "safari",
+      }),
+      await call(
+        null,
+        "POST",
+        "/api/extension/token",
+        { code: "12345678" },
+        {},
+        null,
+      ),
+      await call(null, "DELETE", "/api/extension/token", undefined, {
+        authorization: `Bearer ${"q".repeat(43)}`,
+      }),
+    ];
     check(
       "1-X",
-      "X 확장 연결 (코드 → 토큰) ok",
-      xTokenRes.status === 200 && okOf(xTokenRes),
-      { xCode, xTokenRes },
+      "확장 연결 코드·토큰·확장 로그아웃 주소는 모두 404 unknown_endpoint (B3-53)",
+      removedExtension.every(
+        (r) => r.status === 404 && reasonOf(r) === "unknown_endpoint",
+      ),
+      removedExtension,
     );
-    // Safari 확장 연결 (B3-49): 앱이 세션으로 Safari 코드를 받아 곧바로 토큰으로 바꾼다 (사용자가 코드를 넣지 않음)
-    const xSafariCode = await call(X, "POST", "/api/extension/pairing-code", {
-      client: "safari",
-    });
-    const xSafariRes = await call(
-      null,
-      "POST",
-      "/api/extension/token",
-      { code: (xSafariCode.json as { code: string }).code, client: "safari" },
-      {},
-      null,
-    );
-    const xSafari = `Bearer ${(xSafariRes.json as { token: string }).token}`;
-    check(
-      "1-X",
-      "X Safari 확장 연결 (앱 세션 → safari 코드 → 토큰) ok",
-      xSafariRes.status === 200 && okOf(xSafariRes),
-      { xSafariCode, xSafariRes },
-    );
-    const xCoupang = await call(
+    const xBearerOnly = await call(
       null,
       "PUT",
       `/api/ingredients/${xChicken}/coupang-product`,
       { url: "https://www.coupang.com/vp/products/9100001", unitAmount: 1000 },
-      { authorization: xToken },
+      { authorization: `Bearer ${"q".repeat(43)}` },
+    );
+    check(
+      "1-X",
+      "옛 확장 토큰(Bearer)만으로 쿠팡 상품 저장 → 401",
+      xBearerOnly.status === 401,
+      xBearerOnly,
+    );
+    // 쿠팡 상품 저장 (앱 세션, 이름 없이 — 옛 PC 확장이 저장하던 모양)
+    const xCoupang = await call(
+      X,
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      { url: "https://www.coupang.com/vp/products/9100001", unitAmount: 1000 },
     );
     check("1-X", "X 쿠팡 상품 저장 ok (닭가슴살)", okOf(xCoupang), xCoupang);
-    // 묶음 라 B3-55 (api-v3 12.3·12.4): PC로 이름 없이 저장한 상품에 앱 세션이 처음 담을 때 이름을 기억하고,
+    // 묶음 라 B3-55 (api-v3 12.3·12.4): 이름 없이 저장한 상품에 앱 세션이 처음 담을 때 이름을 기억하고,
     // 앱 세션으로 이름과 함께 다시 저장한다 (빌드한 서버 + 앱 모양 쿠키)
     const xRememberName = await call(
       X,
@@ -1506,7 +1485,6 @@ export async function runMixingChecks(
         { text: "QA지대화", viewedWeek: W, selectedDay: null },
       ],
       ["POST", `/api/conversations/${xConversation}/end`, {}],
-      ["POST", "/api/extension/pairing-code", {}],
       ["POST", "/api/extension/auto-cart-consent", { version: "e2e-test" }],
       ["GET", "/api/admin/applicants"],
       ["GET", "/api/admin/users"],
@@ -1526,7 +1504,7 @@ export async function runMixingChecks(
     }
     check(
       "6",
-      `Z 세션: 사용자 데이터·AI·확장 연결·관리자 주소 ${zTargets.length}개 모두 403 pending_approval`,
+      `Z 세션: 사용자 데이터·AI·자동 담기 동의·관리자 주소 ${zTargets.length}개 모두 403 pending_approval`,
       zBad === 0,
       zBad,
     );
@@ -1550,7 +1528,7 @@ export async function runMixingChecks(
     );
     check(
       "6",
-      "확장 토큰 없이(가짜 토큰) 장보기 401",
+      "옛 확장 토큰 모양(Bearer)만으로 장보기 401",
       zExt.status === 401,
       zExt,
     );
@@ -1559,12 +1537,11 @@ export async function runMixingChecks(
     const zRows = await countRowsOf(zId);
     check(
       "6",
-      "Z에게 식단·레시피·재료·설정·확장 토큰이 하나도 생기지 않았다",
+      "Z에게 식단·레시피·재료·설정·동의가 하나도 생기지 않았다",
       zRows.weekly_plans +
         zRows.recipes +
         zRows.ingredients +
         zRows.settings +
-        zRows.extension_tokens +
         zRows.consent_records +
         zRows.conversations +
         zRows.body_profiles +
@@ -2192,95 +2169,35 @@ export async function runMixingChecks(
       undefined,
       notAdmin,
     );
-    // 확장: 자동 담기 꺼진 Y는 연결 못 함 (9번)
+    // 확장 연결 주소는 없어졌다 (라-4 B3-53): Y의 세션으로 불러도 404이고 아무것도 생기지 않는다
     await attack(
-      "POST 확장 연결 코드 (자동 담기 꺼짐)",
+      "POST 확장 연결 코드 (PC·옛 앱 {})",
       "POST",
       "/api/extension/pairing-code",
       {},
-      (r) => r.status === 403 && reasonOf(r) === "auto_cart_disabled",
+      (r) => r.status === 404 && reasonOf(r) === "unknown_endpoint",
     );
-    // Safari는 자동 담기가 꺼진 승인된 사람도 연결된다 (B3-49 1번)
     await attack(
-      "POST Safari 확장 연결 코드 (자동 담기 꺼짐이어도 받음)",
+      "POST 확장 연결 코드 (Safari)",
       "POST",
       "/api/extension/pairing-code",
       { client: "safari" },
-      (r) => r.status === 200 && okOf(r),
+      (r) => r.status === 404 && reasonOf(r) === "unknown_endpoint",
     );
     await attack(
       "DELETE 확장 토큰을 세션으로",
       "DELETE",
       "/api/extension/token",
       undefined,
-      (r) => r.status === 401,
-    );
-    // Y의 Safari 코드(위 7번 공격 목록에서 받은 것)를 토큰으로 바꾼다 — Y 자동 담기 꺼짐
-    const ySafariCode = yAttack.find((a) =>
-      a.name.startsWith("POST Safari 확장 연결 코드"),
-    )?.res.json as { code?: string } | undefined;
-    const ySafariRes = await call(
-      null,
-      "POST",
-      "/api/extension/token",
-      { code: ySafariCode?.code, client: "safari" },
-      {},
-      null,
-    );
-    const ySafari = `Bearer ${(ySafariRes.json as { token: string }).token}`;
-    check(
-      "9",
-      "Y Safari 확장 연결 ok (자동 담기 꺼짐이어도)",
-      ySafariRes.status === 200 && okOf(ySafariRes),
-      ySafariRes,
-    );
-    const ySafariX = await call(
-      null,
-      "GET",
-      `/api/weeks/${W_XONLY}/shopping-list`,
-      undefined,
-      { authorization: ySafari },
-    );
-    const ySafariXBody = ySafariX.json as {
-      view: { list: null };
-      autoCart?: { state: string };
-    };
-    check(
-      "9",
-      "Y Safari 토큰으로 X만 확정한 주 장보기 → list null, autoCart는 Y 것(off)",
-      ySafariX.status === 200 &&
-        ySafariXBody.view.list === null &&
-        ySafariXBody.autoCart?.state === "off" &&
-        scan(ySafariX.json, foreignForY, null).length === 0,
-      ySafariX,
-    );
-    const ySafariPut = await call(
-      null,
-      "PUT",
-      `/api/ingredients/${xChicken}/coupang-product`,
-      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
-      { authorization: ySafari },
-    );
-    check(
-      "9",
-      "Y Safari 토큰으로 X 재료 쿠팡 상품 저장 → unknown_ingredient",
-      reasonOf(ySafariPut) === "unknown_ingredient",
-      ySafariPut,
+      (r) => r.status === 404 && reasonOf(r) === "unknown_endpoint",
     );
     // 쿠팡 위험 안내 동의 (B3-50 1번): 자동 담기가 꺼진 Y는 버전이 맞아도 거절되고 줄이 생기지 않는다
-    const ySafariConsentOff = await call(
-      null,
+    await attack(
+      "POST 위험 안내 동의 (자동 담기 꺼짐)",
       "POST",
       "/api/extension/auto-cart-consent",
       { version: "e2e-test" },
-      { authorization: ySafari },
-    );
-    check(
-      "9",
-      "Y Safari 토큰으로 위험 안내 동의 (자동 담기 꺼짐) → 403 auto_cart_disabled",
-      ySafariConsentOff.status === 403 &&
-        reasonOf(ySafariConsentOff) === "auto_cart_disabled",
-      ySafariConsentOff,
+      (r) => r.status === 403 && reasonOf(r) === "auto_cart_disabled",
     );
     for (const a of yAttack) {
       const hits = scan(a.res.json, foreignForY, null);
@@ -2357,112 +2274,32 @@ export async function runMixingChecks(
       autoCartEnabled: true,
     });
     check("9", "심바가 Y 자동 담기 켬", okOf(featOn), featOn);
-    const yCode = await call(Y, "POST", "/api/extension/pairing-code", {});
-    const yTokenRes = await call(
-      null,
-      "POST",
-      "/api/extension/token",
-      { code: (yCode.json as { code: string }).code },
-      {},
-      null,
-    );
-    const yToken = `Bearer ${(yTokenRes.json as { token: string }).token}`;
-    check("9", "Y 확장 연결 ok (자동 담기 켠 뒤)", okOf(yTokenRes), yTokenRes);
-    const reuse = await call(
-      null,
-      "POST",
-      "/api/extension/token",
-      { code: (xCode.json as { code: string }).code },
-      {},
-      null,
-    );
+    const yAppX = await get(Y, `/api/weeks/${W_XONLY}/shopping-list`);
+    const yAppXBody = yAppX.json as {
+      view: { list: null };
+      autoCart?: { state: string };
+    };
     check(
       "9",
-      "X가 이미 쓴 연결 코드로 토큰을 다시 받을 수 없다",
-      reuse.status === 400 && reasonOf(reuse) === "pairing_code_invalid",
-      reuse,
+      "Y 앱(켜짐)으로 X만 확정한 주 장보기 → list null, autoCart는 Y 것",
+      yAppX.status === 200 &&
+        yAppXBody.view.list === null &&
+        yAppXBody.autoCart?.state === "consent_required" &&
+        scan(yAppX.json, foreignForY, null).length === 0,
+      yAppX,
     );
-    const yExtX = await call(
-      null,
-      "GET",
-      `/api/weeks/${W_XONLY}/shopping-list`,
-      undefined,
-      { authorization: yToken },
-    );
-    check(
-      "9",
-      "Y 토큰으로 X만 확정한 주 장보기 → list null",
-      yExtX.status === 200 &&
-        (yExtX.json as { view: { list: null } }).view.list === null,
-      yExtX,
-    );
-    const yExtW = await call(
+    const yOldToken = await call(
       null,
       "GET",
       `/api/weeks/${W}/shopping-list`,
       undefined,
-      { authorization: yToken },
+      { authorization: `Bearer ${"y".repeat(43)}` },
     );
     check(
       "9",
-      "Y 토큰으로 12-07 장보기 → Y는 미확정이라 list null (X의 확정 목록이 아님)",
-      yExtW.status === 200 &&
-        (yExtW.json as { view: { list: null } }).view.list === null,
-      yExtW,
-    );
-    const yExtPut = await call(
-      null,
-      "PUT",
-      `/api/ingredients/${xChicken}/coupang-product`,
-      { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
-      { authorization: yToken },
-    );
-    check(
-      "9",
-      "Y 토큰으로 X 재료 쿠팡 상품 저장 → unknown_ingredient",
-      reasonOf(yExtPut) === "unknown_ingredient",
-      yExtPut,
-    );
-    const yExtDel = await call(
-      null,
-      "DELETE",
-      `/api/ingredients/${xChicken}/coupang-product`,
-      undefined,
-      {
-        authorization: yToken,
-      },
-    );
-    check(
-      "9",
-      "Y 토큰으로 X 재료 쿠팡 상품 지우기 → unknown_ingredient",
-      reasonOf(yExtDel) === "unknown_ingredient",
-      yExtDel,
-    );
-    // 이름 기억 주소는 앱 세션만 받는다 (B3-55, api-v3 12.4): 확장 토큰은 입구에서 401(재료를 보기 전)
-    const yExtName = await call(
-      null,
-      "POST",
-      `/api/ingredients/${xChicken}/coupang-product/name`,
-      {
-        url: "https://www.coupang.com/vp/products/9100001",
-        productName: "QA와이재료 이름",
-      },
-      { authorization: yToken },
-    );
-    check(
-      "9",
-      "Y 토큰으로 이름 기억 → 401 (앱 세션만 받는 주소)",
-      yExtName.status === 401,
-      yExtName,
-    );
-    const yExtOther = await call(null, "GET", "/api/settings", undefined, {
-      authorization: yToken,
-    });
-    check(
-      "9",
-      "Y 토큰은 확장 주소 밖(설정)에서 401",
-      yExtOther.status === 401,
-      yExtOther,
+      "옛 확장 토큰 모양(Bearer)만으로 장보기 → 401 (확장 토큰은 B3-53으로 없어짐)",
+      yOldToken.status === 401,
+      yOldToken,
     );
 
     // ── Y의 행동 (1번 반대 방향, 2번) ──
@@ -2573,15 +2410,14 @@ export async function runMixingChecks(
     });
     check("1-Y", "Y 상시 재고 숙주 넣기 ok", okOf(yStaple), yStaple);
     const yCoupang = await call(
-      null,
+      Y,
       "PUT",
       `/api/ingredients/${yChicken}/coupang-product`,
       { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 500 },
-      { authorization: yToken },
     );
     check(
       "1-Y",
-      "Y 쿠팡 상품 저장 ok (확장 토큰, 닭가슴살)",
+      "Y 쿠팡 상품 저장 ok (앱 세션, 닭가슴살)",
       okOf(yCoupang),
       yCoupang,
     );
@@ -3000,92 +2836,6 @@ export async function runMixingChecks(
       Number(sameName[0].n) === 2,
       sameName,
     );
-    const yExtW2 = (await shoppingItems(Y, W, yToken)) ?? [];
-    check(
-      "9",
-      "Y 토큰 장보기(12-07)는 Y 목록과 같고 X의 쿠팡 상품·번호가 없다",
-      JSON.stringify(yExtW2) === JSON.stringify(yItemsNow) &&
-        scan(yExtW2, foreignForY, null).length === 0,
-      scan(yExtW2, foreignForY, null),
-    );
-    const xExtW = (await shoppingItems(X, W, xToken)) ?? [];
-    check(
-      "9",
-      "X 토큰 장보기(12-07)는 X 목록과 같고 Y의 것이 없다",
-      JSON.stringify(xExtW) === JSON.stringify(xItemsNow) &&
-        scan(xExtW, foreignForX, null).length === 0,
-      scan(xExtW, foreignForX, null),
-    );
-    // Safari 토큰 (B3-49): 자기 목록에서 채울 수량만 빠지고, autoCart는 각자의 상태
-    const autoCartOf = async (auth: string) =>
-      (
-        (
-          await call(null, "GET", `/api/weeks/${W}/shopping-list`, undefined, {
-            authorization: auth,
-          })
-        ).json as { autoCart?: { state: string } }
-      ).autoCart?.state;
-    const ySafariW = (await shoppingItems(Y, W, ySafari)) ?? [];
-    check(
-      "9",
-      "Y Safari 장보기(12-07)는 Y 목록에서 채울 수량만 null이고 X의 것이 없다",
-      JSON.stringify(ySafariW) ===
-        JSON.stringify(withoutFillQuantity(yItemsNow)) &&
-        scan(ySafariW, foreignForY, null).length === 0,
-      scan(ySafariW, foreignForY, null),
-    );
-    const xSafariW = (await shoppingItems(X, W, xSafari)) ?? [];
-    check(
-      "9",
-      "X Safari 장보기(12-07)는 X 목록에서 채울 수량만 null이고 Y의 것이 없다",
-      JSON.stringify(xSafariW) ===
-        JSON.stringify(withoutFillQuantity(xItemsNow)) &&
-        scan(xSafariW, foreignForX, null).length === 0,
-      scan(xSafariW, foreignForX, null),
-    );
-    const states = {
-      xPc: await autoCartOf(xToken),
-      xSafari: await autoCartOf(xSafari),
-      yPc: await autoCartOf(yToken),
-      ySafari: await autoCartOf(ySafari),
-    };
-    check(
-      "9",
-      "autoCart: PC 토큰은 on, Safari 토큰은 동의 없음(consent_required) — X·Y 각자 (Y는 9번에서 켬)",
-      states.xPc === "on" &&
-        states.yPc === "on" &&
-        states.xSafari === "consent_required" &&
-        states.ySafari === "consent_required",
-      states,
-    );
-    // 쿠팡 위험 안내 동의 (B3-50): Y(켜짐)가 Safari로 동의하면 Y만 on이 되고 X는 그대로 동의 필요다
-    const yCartConsentBad = await call(
-      null,
-      "POST",
-      "/api/extension/auto-cart-consent",
-      { version: "2000-01-01" },
-      { authorization: ySafari },
-    );
-    check(
-      "9",
-      "Y Safari 위험 안내 동의, 받지 않는 버전 → 400 invalid_input",
-      yCartConsentBad.status === 400 &&
-        reasonOf(yCartConsentBad) === "invalid_input",
-      yCartConsentBad,
-    );
-    const yCartConsent = await call(
-      null,
-      "POST",
-      "/api/extension/auto-cart-consent",
-      { version: "e2e-test" },
-      { authorization: ySafari },
-    );
-    check(
-      "9",
-      "Y Safari 위험 안내 동의 (E2E 시험 버전) → ok",
-      yCartConsent.status === 200 && okOf(yCartConsent),
-      yCartConsent,
-    );
     const consentKinds = async (userId: string) =>
       (
         await sql<{ version: string }>(
@@ -3093,6 +2843,32 @@ export async function runMixingChecks(
           [userId],
         )
       ).map((row) => row.version);
+    // 쿠팡 위험 안내 동의 (B3-50): Y(켜짐)가 앱으로 동의하면 Y만 on이 되고 X는 그대로 동의 필요다
+    const yCartConsentBad = await call(
+      Y,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "2000-01-01" },
+    );
+    check(
+      "9",
+      "Y 앱 위험 안내 동의, 받지 않는 버전 → 400 invalid_input",
+      yCartConsentBad.status === 400 &&
+        reasonOf(yCartConsentBad) === "invalid_input",
+      yCartConsentBad,
+    );
+    const yCartConsent = await call(
+      Y,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "e2e-test" },
+    );
+    check(
+      "9",
+      "Y 앱 위험 안내 동의 (E2E 시험 버전) → ok",
+      yCartConsent.status === 200 && okOf(yCartConsent),
+      yCartConsent,
+    );
     const yConsentRows = await consentKinds(yId);
     const xConsentRows = await consentKinds(xId);
     check(
@@ -3101,22 +2877,6 @@ export async function runMixingChecks(
       JSON.stringify(yConsentRows) === JSON.stringify(["e2e-test"]) &&
         xConsentRows.length === 0,
       { yConsentRows, xConsentRows },
-    );
-    const afterConsent = {
-      xSafari: await autoCartOf(xSafari),
-      ySafari: await autoCartOf(ySafari),
-    };
-    const ySafariAfter = (await shoppingItems(Y, W, ySafari)) ?? [];
-    const xSafariAfter = (await shoppingItems(X, W, xSafari)) ?? [];
-    check(
-      "9",
-      "동의 뒤 Y Safari는 on이고 Y 목록 그대로(채울 수량 있음), X Safari는 consent_required이고 채울 수량 null",
-      afterConsent.ySafari === "on" &&
-        afterConsent.xSafari === "consent_required" &&
-        JSON.stringify(ySafariAfter) === JSON.stringify(yItemsNow) &&
-        JSON.stringify(xSafariAfter) ===
-          JSON.stringify(withoutFillQuantity(xItemsNow)),
-      afterConsent,
     );
 
     // 앱 세션의 자동 담기 상태 (B3-54, api-v3 12.1·12.2): Safari와 같은 규칙, 사람마다 따로
@@ -3129,7 +2889,7 @@ export async function runMixingChecks(
     const appStates = { x: await appAutoCartOf(X), y: await appAutoCartOf(Y) };
     check(
       "9",
-      "앱 세션 autoCart: X(켜짐·동의 없음) consent_required, Y(Safari로 동의) on",
+      "앱 세션 autoCart: X(켜짐·동의 없음) consent_required, Y(앱으로 동의) on",
       appStates.x === "consent_required" && appStates.y === "on",
       appStates,
     );
@@ -3154,16 +2914,14 @@ export async function runMixingChecks(
     );
     const afterAppConsent = {
       xApp: await appAutoCartOf(X),
-      xSafari: await autoCartOf(xSafari),
       yApp: await appAutoCartOf(Y),
       xRows: await consentKinds(xId),
       yRows: await consentKinds(yId),
     };
     check(
       "9",
-      "X 앱 동의 뒤 X 앱·Safari 모두 on, Y는 그대로, 동의 줄은 각자 하나",
+      "X 앱 동의 뒤 X 앱 on, Y는 그대로, 동의 줄은 각자 하나",
       afterAppConsent.xApp === "on" &&
-        afterAppConsent.xSafari === "on" &&
         afterAppConsent.yApp === "on" &&
         JSON.stringify(afterAppConsent.xRows) ===
           JSON.stringify(["e2e-test"]) &&
@@ -3180,16 +2938,11 @@ export async function runMixingChecks(
       xNameItem?.coupangProduct,
     );
 
-    return { xId, yId, yToken, ySafari };
+    return { xId, yId };
   }
 
   // ── 8번: Y 계정 삭제 전후 X 줄 수 ──
-  async function deletion(state: {
-    xId: string;
-    yId: string;
-    yToken: string;
-    ySafari: string;
-  }) {
+  async function deletion(state: { xId: string; yId: string }) {
     const xBefore = await countRowsOf(state.xId);
     const del = await call(
       Y,
@@ -3214,27 +2967,8 @@ export async function runMixingChecks(
       Object.values(yAfter).every((n) => n === 0),
       yAfter,
     );
-    const ext = await call(
-      null,
-      "GET",
-      `/api/weeks/${W}/shopping-list`,
-      undefined,
-      { authorization: state.yToken },
-    );
-    check("8", "삭제 뒤 Y의 확장 토큰은 401", ext.status === 401, ext);
-    const safariExt = await call(
-      null,
-      "GET",
-      `/api/weeks/${W}/shopping-list`,
-      undefined,
-      { authorization: state.ySafari },
-    );
-    check(
-      "8",
-      "삭제 뒤 Y의 Safari 확장 토큰은 401",
-      safariExt.status === 401,
-      safariExt,
-    );
+    const ySession = await get(Y, `/api/weeks/${W}/shopping-list`);
+    check("8", "삭제 뒤 Y의 앱 세션은 401", ySession.status === 401, ySession);
   }
 
   try {

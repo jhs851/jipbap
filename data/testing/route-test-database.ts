@@ -23,7 +23,6 @@ import {
   bodyProfiles,
   consentRecords,
   conversations,
-  extensionTokens,
   ingredients,
   personalDataErasures,
   recipes,
@@ -150,7 +149,6 @@ async function resetToSeed(
   // AI는 꺼짐·동의 없음에서 시작한다 (새로 승인된 사용자와 같다, B3-13). AI 주소 테스트는 enableAi로 켠다
   await db.delete(consentRecords);
   // 확장 연결 코드·토큰도 없는 상태에서 시작한다 (B3-18)
-  await db.delete(extensionTokens);
   // 대화 기록과 지운 일도 없는 상태에서 시작한다 (B3-37)
   await db.delete(conversations);
   await db.delete(personalDataErasures);

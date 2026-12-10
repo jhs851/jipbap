@@ -3,7 +3,6 @@ import {
   readConsentRows,
   setAutoCart,
 } from "../../../../../data/testing/account-rows.ts";
-import { nextClientIp } from "../../../../../data/testing/client-ip.ts";
 import {
   type RouteTestUser,
   setUpRouteTestDatabase,
@@ -18,6 +17,7 @@ import {
 
 // 묶음 라 B3-54 앱에 자동 담기 상태 주기 (decisions 393·394행, docs/api-v3.md 12.1·12.2).
 // 앱(세션 쿠키)으로 부른 장보기에도 autoCart가 Safari 토큰과 같은 규칙으로 붙고, 품목 값(fillQuantity 등)은 그대로인지 본다.
+// Safari 토큰과 견주던 두 시험은 확장 토큰이 라-4(B3-53, api-v3 10.2)로 없어져 지웠다.
 // 요청은 앱(mobile/src/api/request-api.ts)과 같은 모양: Cookie·X-Jipbap-Client·Content-Type, Origin 없음.
 // 문구 버전 목록은 B3-50 테스트처럼 모듈을 바꿔 끼운다.
 
@@ -48,8 +48,6 @@ const consentRoute = await import(
 const coupangProductRoute = await import(
   "../../../ingredients/[ingredientId]/coupang-product/route.ts"
 );
-const pairingRoute = await import("../../../extension/pairing-code/route.ts");
-const tokenRoute = await import("../../../extension/token/route.ts");
 
 const WEEK_START = "2026-12-07";
 const DAY = [
@@ -138,25 +136,6 @@ async function weekWithSavedProduct(user?: RouteTestUser): Promise<number> {
   );
   expect((await saved.json()).ok).toBe(true);
   return target.ingredientId;
-}
-
-async function linkSafari(): Promise<string> {
-  const code = await (
-    await pairingRoute.POST(
-      jsonRequest("POST", "/api/extension/pairing-code", { client: "safari" }),
-    )
-  ).json();
-  const response = await tokenRoute.POST(
-    new Request("http://localhost/api/extension/token", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-forwarded-for": nextClientIp(),
-      },
-      body: JSON.stringify({ code: code.code, client: "safari" }),
-    }),
-  );
-  return (await response.json()).token;
 }
 
 async function autoCartRows(userId: string) {
@@ -268,30 +247,6 @@ describe("B3-54 2번: 앱 세션의 품목 값은 상태와 상관없이 그대�
     expect(new Set(fills.map((f) => JSON.stringify(f))).size).toBe(1);
     expect(new Set(views.map((v) => JSON.stringify(v))).size).toBe(1);
   });
-
-  it("같은 사람의 Safari 토큰은 같은 상태이고, on이 아니면 fillQuantity만 null이다 (앱과 다름)", async () => {
-    await setAutoCart(test.db, test.userId, true);
-    const id = await weekWithSavedProduct();
-    const token = await linkSafari();
-    const safari = await (
-      await shoppingListRoute.GET(
-        new Request(`http://localhost/api/weeks/${WEEK_START}/shopping-list`, {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        routeParams({ weekStart: WEEK_START }),
-      )
-    ).json();
-    const app = await appShoppingList();
-    expect(safari.autoCart).toEqual(app.autoCart);
-    expect(
-      itemsOf(safari).find((i) => i.ingredientId === id)?.coupangProduct
-        ?.fillQuantity,
-    ).toBeNull();
-    expect(
-      itemsOf(app).find((i) => i.ingredientId === id)?.coupangProduct
-        ?.fillQuantity,
-    ).toEqual(expect.any(Number));
-  });
 });
 
 describe("B3-54 3번: 앱이 부르는 방식 그대로 위험 안내 동의 주소를 부른다", () => {
@@ -314,19 +269,9 @@ describe("B3-54 3번: 앱이 부르는 방식 그대로 위험 안내 동의 주
     expect((await appShoppingList()).autoCart?.state).toBe("on");
   });
 
-  it("앱으로 한 동의는 Safari 토큰에도 같다(사람마다 하나): 앱 동의 뒤 Safari도 on, 같은 버전을 다시 보내도 줄 하나", async () => {
+  it("같은 버전을 다시 보내도 줄 하나 (사람마다 하나)", async () => {
     await setAutoCart(test.db, test.userId, true);
-    const token = await linkSafari();
     await appAgree({ version: "v1" });
-    const safari = await (
-      await shoppingListRoute.GET(
-        new Request(`http://localhost/api/weeks/${WEEK_START}/shopping-list`, {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        routeParams({ weekStart: WEEK_START }),
-      )
-    ).json();
-    expect(safari.autoCart?.state).toBe("on");
     await appAgree({ version: "v1" });
     expect(await autoCartRows(test.userId)).toHaveLength(1);
   });

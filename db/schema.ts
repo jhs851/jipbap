@@ -47,7 +47,6 @@ import {
   COUPANG_PRODUCT_URL_MAX_LENGTH,
 } from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
-import { EXTENSION_CLIENTS } from "../domain/extension-client.ts";
 import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_UNITS,
@@ -377,7 +376,7 @@ export const recipeIdempotencyKeys = pgTable(
 ).enableRLS();
 
 /**
- * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장과 앱 웹뷰(묶음 라 F3-51)에서 저장한다.
+ * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 앱 웹뷰(묶음 라 F3-51)에서 저장한다(쿠팡 PC 확장의 저장 길은 라-4 B3-53으로 없어짐).
  * url은 domain/coupang-product.ts의 normalizeCoupangProductUrl로 맞춘 모양이다. unit_amount는 그 재료의 단위로 적은
  * 상품 1개의 양이고, 단위가 없는 재료(김치 등)만 null이다 (재료 표를 봐야 하는 조건이라 data/가 지킨다).
  * product_name (묶음 라 B3-55, 마이그레이션 0044): 저장할 때 앱 웹뷰가 읽은 상품 이름(normalizeCoupangProductName 모양).
@@ -683,7 +682,7 @@ export const authRateLimits = pgTable("rate_limit", {
  * 동의할 때마다 한 줄, 거두면 그 줄에 시각을 적는다(이력). 다시 동의하면 줄을 더하고 옛 줄은 지우지 않는다.
  * - kind: ai(AI 첫 사용), body_storage(① 몸 정보 저장), body_ai(② 몸 정보 AI 전송), auto_cart(쿠팡 위험 안내, 묶음 라 B3-50).
  *   값 목록은 domain/body-consent.ts.
- * - version: 앱(auto_cart는 Safari 확장)이 보낸(보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts,
+ * - version: 앱이 보낸(보여 준) 문구 버전. 받는 버전 목록은 domain/ai-consent.ts,
  *   domain/body-consent-versions.ts, domain/auto-cart-consent-versions.ts.
  * - 지금 유효한 동의 = 거두지 않은 줄 가운데 버전이 받는 목록 안에 있는 것 (data/ai-consent.ts, data/body-consent.ts, data/auto-cart.ts).
  *   auto_cart는 거두는 주소가 없다(api-v3 10.4). 자동 담기를 끄고 다시 켜도 줄은 그대로다.
@@ -1012,47 +1011,6 @@ export const personalDataErasures = pgTable(
     check(
       "personal_data_erasures_conversation_check",
       sql`(${table.kind} = 'conversation') = (${table.conversationId} is not null)`,
-    ),
-  ],
-).enableRLS();
-
-/** 확장 연결 표의 줄 종류: 앱이 보여 주는 연결 코드(10분, 한 번), 확장이 쓰는 토큰(90일 미사용이면 끝). */
-export const EXTENSION_TOKEN_KINDS = ["pairing", "token"] as const;
-
-/**
- * 쿠팡 확장의 연결 코드와 토큰 (v3 B3-18, docs/v3-auth-design.md 1.6). 원문은 저장하지 않고 SHA-256(hex)만 둔다.
- * - pairing: 앱(승인된 사용자)이 받은 8자리 코드. 10분 뒤 끝나고, 토큰으로 바꾸면 줄을 지운다(한 번만).
- * - token: 확장이 `Authorization: Bearer`로 싣는 무작위 32바이트. 쓸 때마다 끝나는 시각을 지금 + 90일로 민다(90일 미사용이면 끝).
- * - client (묶음 라 B3-49, docs/api-v3.md 10.2): 어느 확장 것인가. pc = PC Chrome 확장(연결 코드를 사용자가 넣음, 자동 담기가 켜진 사람만),
- *   safari = 아이폰 Safari 확장(앱이 로그인 세션으로 받음, 승인된 누구나). 코드 줄의 client가 토큰 줄로 이어진다.
- *   default가 없다(0042가 기존 줄을 pc로 채운 뒤 지움): 코드가 늘 정해 넣는다.
- * 계정 삭제는 외래 키(cascade)로, 임시 비밀번호 발급·확장 로그아웃은 줄을 지워 끝낸다. 자동 담기를 끄면 pc 줄만 지운다(data/admin.ts).
- */
-export const extensionTokens = pgTable(
-  "extension_tokens",
-  {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: EXTENSION_TOKEN_KINDS }).notNull(),
-    client: text("client", { enum: EXTENSION_CLIENTS }).notNull(),
-    tokenHash: text("token_hash").notNull().unique(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
-  },
-  (table) => [
-    index("extension_tokens_user_id_idx").on(table.userId),
-    check(
-      "extension_tokens_kind_check",
-      isOneOf(table.kind, EXTENSION_TOKEN_KINDS),
-    ),
-    check(
-      "extension_tokens_client_check",
-      isOneOf(table.client, EXTENSION_CLIENTS),
     ),
   ],
 ).enableRLS();

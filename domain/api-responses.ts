@@ -98,15 +98,16 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unknown_endpoint: API 문서에 없는 주소
  * - ai_disabled: AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 (403, B3-13)
  * - ai_consent_required: AI가 켜졌지만 지금 유효한 AI 첫 사용 동의가 없음 (403, B3-13)
- * - too_many_attempts: 요청 한도를 넘음 (429). v2 AI 잠금 풀기에서 쓰던 이름을 확장 연결 코드 한도(B3-18)에 다시 쓴다
+ * - too_many_attempts: 요청 한도를 넘음 (429). v2 AI 잠금 풀기에서 쓰던 이름을 확장 연결 코드 한도(B3-18)에 다시 썼다.
+ *   그 주소는 라-4(B3-53)로 없어졌고, 앱은 로그인 한도(429)를 이 이름으로 본다(api-v3 2장)
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
  * - application_incomplete: Apple·Google로 들어왔지만 신청서를 아직 안 냄 (403, B3-03)
  * - pending_approval: 신청자(승인 대기) (403, B3-03 3번)
  * - not_admin: 관리자 주소(`/api/admin/*`)를 심바가 아닌 승인된 계정이 부름 (403, B3-12)
  * - password_change_required: 임시 비밀번호로 들어와 아직 새 비밀번호를 안 정함 (403, B3-19). 내 상태(`GET /api/me`)와 비밀번호 바꾸기만 된다
  * - no_password_login: Apple·Google로만 들어온 계정(비밀번호 없음)에 임시 비밀번호를 만들려 함 (400, B3-19)
- * - pairing_code_invalid: 확장 연결 코드가 없음·끝남(10분)·이미 씀 (400, B3-18)
- * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 PC 확장 연결 코드를 받으려 함 (403, B3-18), 또는 쿠팡 위험 안내 동의를 보냄 (403, B3-50)
+ * - auto_cart_disabled: 자동 담기가 꺼진 사용자가 쿠팡 위험 안내 동의를 보냄 (403, B3-50). PC 확장 연결 코드(B3-18)에도 썼으나
+ *   그 주소는 라-4(B3-53)로 없어졌다. 확장 연결 코드의 pairing_code_invalid(400)도 같이 뺐다(api-v3 10.2)
  * - body_consent_required: ① 몸 정보 저장 동의가 없음·거둠·다시 동의 전인데 몸 정보·몸무게·건강 앱 저장 주소나 ② 동의를 부름
  *   (403, B3-40, docs/api-v3.md 8.6). 읽기 주소는 거절하지 않고 빈 값이다
 
@@ -125,7 +126,6 @@ export const API_LAYER_REJECTION_REASONS = [
   "ai_consent_required",
   "password_change_required",
   "no_password_login",
-  "pairing_code_invalid",
   "auto_cart_disabled",
   "body_consent_required",
 ] as const;
@@ -670,41 +670,10 @@ export type IssueTemporaryPasswordResponse =
   | UnexpectedFailure;
 
 /**
- * `POST /api/extension/pairing-code` (B3-18): 8자리 연결 코드와 끝나는 시각(ISO 8601, 10분 뒤).
- * 본문 `{ client?: ExtensionClient }` (B3-49, 없으면 "pc"). auto_cart_disabled는 pc일 때만이다. safari는 승인된 누구나 받는다.
+ * 옛 `POST /api/extension/pairing-code` (B3-18)의 성공 모양. 주소는 라-4(B3-53)로 없어져 지금은 404 unknown_endpoint다(api-v3 10.2).
+ * 앱의 PC 연결 코드 화면(mobile/src/extension-pairing/)이 아직 이 타입을 import해 남겨 둔다 — F3-45가 그 화면을 지울 때 같이 지운다.
  */
 export type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
-
-export type PairingCodeResponse =
-  | PairingCodeSuccess
-  | (ApiLayerRejection & {
-      reason:
-        | "unauthenticated"
-        | "password_change_required"
-        | "application_incomplete"
-        | "pending_approval"
-        | "auto_cart_disabled";
-    })
-  | WriteRequestRejection
-  | UnexpectedFailure;
-
-/**
- * `POST /api/extension/token` (B3-18): 확장 토큰과 끝나는 시각(ISO 8601, 90일 뒤. 쓸 때마다 밀린다).
- * 본문 `{ code, client?: ExtensionClient }` (B3-49, 없으면 "pc"). 코드를 받은 client와 다르면 pairing_code_invalid.
- */
-export type ExtensionTokenSuccess = {
-  ok: true;
-  token: string;
-  expiresAt: string;
-};
-
-export type ExtensionTokenResponse =
-  | ExtensionTokenSuccess
-  | (ApiLayerRejection & {
-      reason: "pairing_code_invalid" | "too_many_attempts";
-    })
-  | WriteRequestRejection
-  | UnexpectedFailure;
 
 /**
  * `POST /api/extension/auto-cart-consent` 쿠팡 위험 안내 동의 (묶음 라 B3-50, api-v3 10.4). 본문 `{ version }`.

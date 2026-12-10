@@ -3,7 +3,6 @@ import {
   readCoupangProductRow,
   setAutoCart,
 } from "../../../../../data/testing/account-rows.ts";
-import { nextClientIp } from "../../../../../data/testing/client-ip.ts";
 import {
   type RouteTestUser,
   setUpRouteTestDatabase,
@@ -32,8 +31,6 @@ const nameRoute = await import("./name/route.ts");
 const shoppingListRoute = await import(
   "../../../weeks/[weekStart]/shopping-list/route.ts"
 );
-const pairingRoute = await import("../../../extension/pairing-code/route.ts");
-const tokenRoute = await import("../../../extension/token/route.ts");
 
 const WEEK_START = "2026-12-07";
 const DAY = [
@@ -80,27 +77,8 @@ function bearer(method: string, path: string, token: string, body?: unknown) {
   });
 }
 
-async function linkExtension(client: "pc" | "safari"): Promise<string> {
-  // PC 연결 코드는 자동 담기가 켜진 사람만 받는다(281행)
-  if (client === "pc") await setAutoCart(test.db, test.userId, true);
-  const code = await (
-    await pairingRoute.POST(
-      jsonRequest("POST", "/api/extension/pairing-code", { client }),
-    )
-  ).json();
-  const token = await tokenRoute.POST(
-    new Request("http://localhost/api/extension/token", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-forwarded-for": nextClientIp(),
-      },
-      body: JSON.stringify({ code: code.code, client }),
-    }),
-  );
-  expect(token.status).toBe(200);
-  return (await token.json()).token;
-}
+/** 옛 확장 토큰 모양의 값 (라-4 B3-53 뒤에는 서버에 이런 토큰이 없다). */
+const OLD_EXTENSION_TOKEN = "a".repeat(43);
 
 const productPath = (id: number) => `/api/ingredients/${id}/coupang-product`;
 
@@ -244,21 +222,31 @@ describe("B3-55 1번: 앱 세션으로 상품 저장, 이름을 함께 받는다
     expect(saved.body).toEqual({ ok: false, reason: "invalid_product_url" });
   });
 
-  it("PC 확장 모양(이름 없음)의 저장은 지금처럼 되고 이름은 null이다", async () => {
+  it("이름 없는 저장(옛 PC 확장이 저장하던 모양)도 되고 이름은 null이다", async () => {
     const id = await gIngredient();
-    const token = await linkExtension("pc");
-    const response = await productRoute.PUT(
-      bearer("PUT", productPath(id), token, { url: URL_A, unitAmount: 200 }),
-      routeParams({ ingredientId: String(id) }),
-    );
-    expect(await response.json()).toEqual({
+    const saved = await save(id, { url: URL_A, unitAmount: 200 });
+    expect(saved.body).toEqual({
       ok: true,
       product: { url: URL_A, unitAmount: 200, productName: null },
     });
     expect((await storedRow(id))?.productName).toBeNull();
   });
 
-  it("이름 없이 같은 상품을 다시 저장하면(PC가 1개의 양만 고침) 이름이 남고, 다른 상품이면 null이 된다", async () => {
+  it("옛 확장 토큰(Bearer)만으로는 저장하지 못한다: 401, 줄이 생기지 않는다 (라-4 B3-53)", async () => {
+    const id = await gIngredient();
+    const response = await productRoute.PUT(
+      bearer("PUT", productPath(id), OLD_EXTENSION_TOKEN, {
+        url: URL_A,
+        unitAmount: 200,
+      }),
+      routeParams({ ingredientId: String(id) }),
+    );
+    expect(response.status).toBe(401);
+    expect((await response.json()).reason).toBe("unauthenticated");
+    expect(await storedRow(id)).toBeUndefined();
+  });
+
+  it("이름 없이 같은 상품을 다시 저장하면(1개의 양만 고침) 이름이 남고, 다른 상품이면 null이 된다", async () => {
     const id = await gIngredient();
     await save(id, { url: URL_A, unitAmount: 200, productName: NAME_A });
 
@@ -318,21 +306,6 @@ describe("B3-55 2번: 장보기 품목의 쿠팡 상품에 저장한 이름이 �
     const product = await itemProduct(id);
     expect(product).toMatchObject({ url: URL_A, productName: NAME_A });
     expect(product?.fillQuantity).toEqual(expect.any(Number));
-  });
-
-  it("확장 토큰으로 읽은 장보기에도 같은 이름이 온다 (PC)", async () => {
-    const id = await gIngredient();
-    await save(id, { url: URL_A, unitAmount: 200, productName: NAME_A });
-    const token = await linkExtension("pc");
-    const response = await shoppingListRoute.GET(
-      bearer("GET", `/api/weeks/${WEEK_START}/shopping-list`, token),
-      routeParams({ weekStart: WEEK_START }),
-    );
-    const body = await response.json();
-    const item = body.view.list.categories
-      .flatMap((c: { items: ShoppingItemView[] }) => c.items)
-      .find((i: ShoppingItemView) => i.ingredientId === id);
-    expect(item?.coupangProduct?.productName).toBe(NAME_A);
   });
 });
 
@@ -438,21 +411,17 @@ describe("B3-55 3번 (A-1): 이름 없는 상품에 처음 담을 때 이름을 
     expect(notJson.status).toBe(415);
   });
 
-  it("확장 토큰(PC·Safari)으로는 401이고, 세션이 없어도 401이다 (앱만 부르는 주소)", async () => {
+  it("옛 확장 토큰(Bearer)만으로는 401이고, 세션이 없어도 401이다 (앱만 부르는 주소)", async () => {
     const id = await gIngredient();
     await save(id, { url: URL_A, unitAmount: 200 });
-    await setAutoCart(test.db, test.userId, true);
-    for (const client of ["pc", "safari"] as const) {
-      const token = await linkExtension(client);
-      const response = await nameRoute.POST(
-        bearer("POST", `${productPath(id)}/name`, token, {
-          url: URL_A,
-          productName: NAME_A,
-        }),
-        routeParams({ ingredientId: String(id) }),
-      );
-      expect(response.status, client).toBe(401);
-    }
+    const response = await nameRoute.POST(
+      bearer("POST", `${productPath(id)}/name`, OLD_EXTENSION_TOKEN, {
+        url: URL_A,
+        productName: NAME_A,
+      }),
+      routeParams({ ingredientId: String(id) }),
+    );
+    expect(response.status).toBe(401);
     const noSession = await nameRoute.POST(
       jsonRequest(
         "POST",

@@ -10,7 +10,6 @@ import {
   conversations,
   conversationTurns,
   deletedAccounts,
-  extensionTokens,
   ingredientCoupangProducts,
   ingredients,
   mealRatings,
@@ -257,27 +256,10 @@ async function approvedUserWithData(
     { userId, kind: "body_storage", version: "2026-12-07" },
     { userId, kind: "body_ai", version: "2026-12-07" },
   ]);
-  // 쿠팡 위험 안내 동의와 PC·Safari 확장 토큰 (묶음 라 B3-50 6번, B3-49 5번, api-v3 10.4)
+  // 쿠팡 위험 안내 동의 (묶음 라 B3-50 6번, api-v3 10.4). 확장 토큰 표는 라-4(B3-53, 0045)로 없어졌다.
   await test.db
     .insert(consentRecords)
     .values({ userId, kind: "auto_cart", version: "2026-12-10" });
-  const expiresAt = new Date(Date.now() + 86_400_000);
-  await test.db.insert(extensionTokens).values([
-    {
-      userId,
-      kind: "token",
-      client: "pc",
-      tokenHash: `pc-${email}`,
-      expiresAt,
-    },
-    {
-      userId,
-      kind: "token",
-      client: "safari",
-      tokenHash: `safari-${email}`,
-      expiresAt,
-    },
-  ]);
   return { userId, cookie: cookieOf(response) };
 }
 
@@ -289,8 +271,6 @@ async function countRows(userId: string): Promise<Record<string, number>> {
     account: sql`select count(*)::int as n from account where user_id = ${userId}`,
     consent_records: sql`select count(*)::int as n from consent_records where user_id = ${userId}`,
     consent_records_auto_cart: sql`select count(*)::int as n from consent_records where user_id = ${userId} and kind = 'auto_cart'`,
-    extension_tokens_pc: sql`select count(*)::int as n from extension_tokens where user_id = ${userId} and client = 'pc'`,
-    extension_tokens_safari: sql`select count(*)::int as n from extension_tokens where user_id = ${userId} and client = 'safari'`,
     ai_usage: sql`select count(*)::int as n from ai_usage where user_id = ${userId}`,
     settings: sql`select count(*)::int as n from settings where user_id = ${userId}`,
     ingredients: sql`select count(*)::int as n from ingredients where user_id = ${userId}`,

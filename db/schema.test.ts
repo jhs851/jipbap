@@ -274,17 +274,6 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "source",
       "updated_at",
     ],
-    // 확장 연결 코드·토큰 (B3-18): 해시만
-    extension_tokens: [
-      "id",
-      "user_id",
-      "kind",
-      "client",
-      "token_hash",
-      "created_at",
-      "expires_at",
-      "last_used_at",
-    ],
     // AI 첫 사용 동의 기록 (B3-13)
     consent_records: [
       "id",

@@ -30,7 +30,6 @@ const REJECTION_STATUS: Record<ApiLayerRejectionReason, number> = {
   ai_consent_required: 403,
   password_change_required: 403,
   no_password_login: 400,
-  pairing_code_invalid: 400,
   auto_cart_disabled: 403,
   body_consent_required: 403,
 };

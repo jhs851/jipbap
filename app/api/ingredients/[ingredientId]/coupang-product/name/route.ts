@@ -6,7 +6,7 @@
  * - 본문 `{ url: string, productName: string }` → `{ ok: true, remembered: boolean }`.
  *   저장한 주소가 보낸 주소와 같고 이름이 비어 있을 때만 적는다. 주소·1개의 양은 바꾸지 않는다. 조건이 안 맞으면 remembered: false.
  * - 항목 거절(200): invalid_input(재료 번호), invalid_product_url, invalid_product_name, unknown_ingredient(다른 사람의 재료 포함).
- * - 앱만 부르므로 세션 쿠키만 받는다(runApi — 확장 토큰은 401). 자동 담기 권한은 보지 않는다(12.6).
+ * - 앱만 부르므로 세션 쿠키만 받는다(runApi). 자동 담기 권한은 보지 않는다(12.6).
  */
 import { rememberCoupangProductName } from "../../../../../../data/coupang-products.ts";
 import { apiJson, rejectAtApiLayer } from "../../../../_shared/api-json.ts";

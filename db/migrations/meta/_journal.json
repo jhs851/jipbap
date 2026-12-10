@@ -316,6 +316,13 @@
       "when": 1796893679384,
       "tag": "0044_ingredient_coupang_products_product_name",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796925505400,
+      "tag": "0045_drop_extension_tokens",
+      "breakpoints": true
     }
   ]
 }

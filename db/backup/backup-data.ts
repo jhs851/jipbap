@@ -26,7 +26,7 @@ export const BACKUP_FORMAT = 1;
  * app_state(전환 전/뒤 모드, B3-02)도 넣는다: 복원 뒤에도 모드가 그대로다.
  * consent_records(AI 동의 기록, B3-13)도 넣는다: 누가 언제 어느 버전에 동의했는지가 복원 뒤에도 남게.
  * ai_usage(AI 호출 기록, B3-14)도 넣는다: 복원 뒤에도 이번 달 사용량·비용 경보가 이어지게.
- * extension_tokens(확장 연결, B3-18)도 넣는다: 세션처럼 복원 뒤에도 확장 로그인이 이어지게(해시만 있다).
+ * extension_tokens(확장 연결, B3-18)는 0045(라-4 B3-53)로 표가 없어져 뺐다. 0045 전의 백업은 마이그레이션 수가 달라 복원하지 않는다.
  * body_profiles·weight_records(몸 정보와 몸무게 기록, B3-40)도 넣는다 (docs/api-v3.md 8.1).
  * conversations·conversation_turns(대화 기록, B3-37)도 넣는다 (docs/api-v3.md 8.1).
  * personal_data_erasures(사용자가 지운 일, B3-37)는 deleted_accounts처럼 복원 때 비우지 않고 **더한다**(MERGED_TABLES).
@@ -46,7 +46,6 @@ export const BACKUP_TABLES = [
   "conversations",
   "conversation_turns",
   "ai_usage",
-  "extension_tokens",
   "settings",
   "ingredients",
   "recipes",

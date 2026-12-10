@@ -2,10 +2,10 @@ import "server-only";
 
 /**
  * 장보기의 자동 담기 상태와 쿠팡 위험 안내 동의 (묶음 라 B3-49·B3-50·B3-54, docs/api-v3.md 10.3·10.4·12.1).
- * 확장 토큰과 앱(세션 쿠키) 모두 같은 함수로 상태를 구한다. 앱은 Safari와 같은 규칙이다(B3-54).
+ * 앱(세션 쿠키)만 부른다. 확장 토큰은 라-4(B3-53)로 없어졌다.
  *
- * - 요청마다 사용자 표의 auto_cart_enabled와 동의 줄을 읽는다(캐시 없음). 그래서 심바가 승인 화면에서 끄면 Safari 확장은
- *   다음 장보기 읽기부터 꺼진 모양이 되고, 동의하면 다음 읽기부터 채울 수량이 온다(B3-48 2번, B3-50 2번).
+ * - 요청마다 사용자 표의 auto_cart_enabled와 동의 줄을 읽는다(캐시 없음). 그래서 심바가 승인 화면에서 끄면 앱은
+ *   다음 장보기 읽기부터 꺼진 모양이 되고, 동의하면 다음 읽기부터 on이다(B3-48 2번, B3-50 2번).
  * - 동의는 consent_records에 kind 'auto_cart'로 AI·몸 정보 동의와 같은 모양으로 남는다: 같은 버전의 유효한 줄이 있으면 더하지 않는다.
  *   거두는 주소는 없다(10.4). 자동 담기를 끄고 다시 켜도 줄은 그대로라 다시 묻지 않는다(B3-50 4번).
  * - 유효 = 거두지 않았고 버전이 받는 목록(domain/auto-cart-consent-versions.ts) 안. 목록에서 뺀 버전의 동의는 다시 동의 전이다(B3-50 3번).
@@ -17,7 +17,6 @@ import type { Database } from "../db/database.ts";
 import { authUsers, consentRecords } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
 import {
-  type AutoCartCaller,
   type AutoCartConsentVersions,
   autoCartConsentVersionsOf,
   autoCartViewOf,
@@ -61,12 +60,11 @@ export async function hasCurrentAutoCartConsent(
 }
 
 /**
- * 그 사람·그 요청(확장 토큰 또는 앱)에 줄 자동 담기 상태. 사용자 줄이 없으면(그 사이 지워짐) 꺼짐으로 본다.
- * PC 토큰은 동의를 읽지 않는다(팀 기본값 5). Safari·앱은 켜졌을 때만 동의 줄을 읽는다.
+ * 그 사람에게 줄 자동 담기 상태 (앱 장보기, B3-54 12.1). 사용자 줄이 없으면(그 사이 지워짐) 꺼짐으로 본다.
+ * 켜졌을 때만 동의 줄을 읽는다.
  */
-export async function readExtensionAutoCart(
+export async function readAutoCart(
   userId: UserId,
-  client: AutoCartCaller,
   db: Database = getDb(),
   versions: AutoCartConsentVersions = autoCartConsentVersions(),
 ): Promise<ExtensionAutoCartView> {
@@ -76,12 +74,10 @@ export async function readExtensionAutoCart(
     .where(eq(authUsers.id, userId));
   const autoCartEnabled = user?.autoCartEnabled === true;
   return autoCartViewOf({
-    client,
     autoCartEnabled,
-    hasCurrentConsent:
-      client !== "pc" && autoCartEnabled
-        ? await hasCurrentAutoCartConsent(userId, db, versions)
-        : false,
+    hasCurrentConsent: autoCartEnabled
+      ? await hasCurrentAutoCartConsent(userId, db, versions)
+      : false,
     currentVersion: versions.current,
   });
 }

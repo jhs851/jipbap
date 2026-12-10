@@ -273,7 +273,6 @@ describe("B-21 4번: 초기화하면 시드 직후 상태가 된다", () => {
       "conversation_turns",
       "conversations",
       "deleted_accounts",
-      "extension_tokens",
       "ingredient_coupang_products",
       "ingredients",
       "meal_ratings",

@@ -99,10 +99,7 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "GET admin/users": "call",
   "PUT admin/users/[userId]/features": "call",
   "POST admin/users/[userId]/temporary-password": "call",
-  // 쿠팡 확장
-  "POST extension/pairing-code": "call",
-  "POST extension/token": "call",
-  "DELETE extension/token": "call",
+  // 쿠팡 위험 안내 동의 (앱). 확장 연결 코드·토큰 주소는 라-4(B3-53)로 없어졌다
   "POST extension/auto-cart-consent": "call",
   // 예약 작업
   "GET cron/sunday-draft": "call",

@@ -14,12 +14,7 @@ import { randomInt } from "node:crypto";
 import { and, asc, count, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
-import {
-  authAccounts,
-  authSessions,
-  authUsers,
-  extensionTokens,
-} from "../db/schema.ts";
+import { authAccounts, authSessions, authUsers } from "../db/schema.ts";
 import { seedUserDefaults } from "../db/seed/seed-database.ts";
 import type { UserId } from "../domain/account.ts";
 import type {
@@ -223,8 +218,8 @@ export async function listApprovedUsers(
 /**
  * 승인된 사용자의 AI·자동 담기 켜고 끄기 (B3-12, B3-13 1번). 보낸 칸만 바꾼다.
  * 세션 쿠키 캐시를 끄고 있어(설계 1.2) 그 사람의 다음 요청부터 바로 적용된다. 승인된 사용자가 아니면 not_found.
- * 자동 담기를 끄면 그 사람의 PC 확장 연결 코드·토큰을 같은 트랜잭션에서 지운다(확장 로그아웃, B3-18).
- * Safari 확장 줄은 남는다: Safari는 꺼진 사람도 목록 보기·상품 저장·상품 열기를 쓴다(묶음 라 B3-49 3번, docs/api-v3.md 10.2).
+ * 자동 담기를 꺼도 다른 줄은 건드리지 않는다. 끌 때 PC 확장 토큰을 지우던 처리(B3-18)는 확장 토큰과 함께 라-4(B3-53,
+ * docs/api-v3.md 10.2)로 없어졌다.
  */
 export async function setUserFeatures(
   userId: string,
@@ -246,18 +241,7 @@ export async function setUserFeatures(
       .where(and(eq(authUsers.id, userId), eq(authUsers.status, "approved")))
       .returning({ id: authUsers.id });
     if (updated.length === 0) return NOT_FOUND;
-    // 자동 담기를 끄면 PC 확장 연결 코드·토큰도 끝낸다 (B3-18, 281행: PC 확장은 자동 담기가 켜진 사람만).
-    // 끌 때 PC 토큰을 어떻게 할지(api-v3 10.2 (가)/(나))는 보류(decisions 379행)라 지금 동작 그대로 둔다. Safari 줄은 남는다(B3-49 3번)
-    if (input.autoCartEnabled === false) {
-      await tx
-        .delete(extensionTokens)
-        .where(
-          and(
-            eq(extensionTokens.userId, userId),
-            eq(extensionTokens.client, "pc"),
-          ),
-        );
-    }
+    // 자동 담기를 꺼도 지울 확장 연결이 없다: 확장 토큰은 라-4(B3-53, api-v3 10.2)로 없어졌다. 동의 줄은 남는다(B3-50 4번).
     return { ok: true } as const;
   });
 }
@@ -282,7 +266,7 @@ const defaultTemporaryPasswordDeps: TemporaryPasswordDeps = {
  *    Apple·Google로만 들어왔거나, 소셜 로그인이 이어지며 비밀번호가 무효화된 계정이다(설계 3장).
  * 3. 그 수단의 비밀번호를 새 해시로 바꾼다. 원문은 DB·서버 기록 어디에도 남기지 않고 돌려주기만 한다.
  * 4. mustChangePassword = true, tempPasswordExpiresAt = 지금 + 24시간.
- * 5. 그 사람의 세션과 확장 연결 코드·토큰을 모두 지운다(모든 기기·확장 로그아웃, 설계 1.6). PC·Safari 모두(B3-49 5번).
+ * 5. 그 사람의 세션을 모두 지운다(모든 기기 로그아웃). 확장 연결 코드·토큰은 라-4(B3-53)로 없어져 지울 것이 없다.
  *
  * admin 플러그인의 setUserPassword를 쓰지 않는 이유: 플러그인을 켜지 않았고(data/access.ts), 그 함수는 비밀번호 수단이 없는
  * 계정에 새로 만들어 버리며 우리 트랜잭션 밖에서 돈다(1.7.29 소스 plugins/admin/routes.mjs). 해시는 라이브러리 것을 그대로 쓴다.
@@ -325,7 +309,6 @@ export async function issueTemporaryPassword(
       })
       .where(eq(authUsers.id, userId));
     await tx.delete(authSessions).where(eq(authSessions.userId, userId));
-    await tx.delete(extensionTokens).where(eq(extensionTokens.userId, userId));
     return { ok: true, temporaryPassword } as const;
   });
 }

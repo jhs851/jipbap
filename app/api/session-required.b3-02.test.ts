@@ -37,7 +37,7 @@ const BASE = "http://localhost:3000";
 /** 세션 없이 열리는 주소 (설계 5장). 값은 그 주소가 세션 없이 무엇을 돌려주는지. */
 const SESSIONLESS: Record<
   string,
-  "public" | "unknown_endpoint" | "library" | "cron" | "extension_token"
+  "public" | "unknown_endpoint" | "library" | "cron"
 > = {
   today: "public",
   "week-to-show": "public",
@@ -45,17 +45,13 @@ const SESSIONLESS: Record<
   "auth/[...all]": "library",
   "cron/wake-db": "cron",
   "cron/sunday-draft": "cron",
-  // 확장 연결 코드 → 토큰 (B3-18). POST는 코드가 증명, DELETE(확장 로그아웃)는 확장 토큰이 있어야 한다
-  "extension/token": "extension_token",
 };
 
-/** 확장 토큰(`Authorization: Bearer`)도 받는 주소 (B3-18, 설계 1.6). 그 밖의 주소는 토큰을 받지 않는다. */
-const EXTENSION_ROUTES = new Set([
-  "weeks/[weekStart]/shopping-list",
-  "ingredients/[ingredientId]/coupang-product",
-  // 쿠팡 위험 안내 동의 (묶음 라 B3-50, api-v3 10.4): Safari 확장이 토큰으로 부른다
-  "extension/auto-cart-consent",
-]);
+/**
+ * 라-4(B3-53, api-v3 10.2)로 없어진 확장 연결 주소. route.ts가 없어 모든 주소 잡기([...path])가 404 unknown_endpoint를 준다.
+ * 옛 PC 확장(코드 → 토큰, 확장 로그아웃)과 옛 앱 빌드 8 이하(PC 연결 코드 받기)가 부른다.
+ */
+const REMOVED_EXTENSION_ROUTES = ["extension/pairing-code", "extension/token"];
 
 /** 세션만 보는 주소 (B3-03): 신청서 전·승인 대기도 부를 수 있다. 세션이 없으면 다른 주소처럼 401이다. */
 const SESSION_ONLY = new Set([
@@ -404,45 +400,45 @@ describe("B3-19 2번: 임시 비밀번호 세션은 내 상태 말고 모든 주
   });
 });
 
-describe("B3-18: 확장 토큰은 확장 주소에서만 받고, 토큰 주소는 세션 없이 연다", () => {
-  it("살아 있는 확장 토큰(PC·Safari, B3-49)을 실어도 확장 주소 밖은 모두 401이고 사용자 데이터에 닿지 않는다", async () => {
-    const tokens = { pc: "a".repeat(43), safari: "b".repeat(43) };
-    for (const [client, token] of Object.entries(tokens)) {
-      await test.plain.execute(
-        `insert into extension_tokens (user_id, kind, client, token_hash, expires_at)
-         select id, 'token', '${client}', encode(sha256('${token}'::bytea), 'hex'), now() + interval '1 day'
-         from "user" where email = 'valid@example.com'`,
-      );
+describe("B3-53: 확장 토큰을 받는 주소가 없고, 확장 연결 주소는 없어졌다", () => {
+  it("옛 확장 토큰(`Authorization: Bearer`)만 실으면 모든 주소가 401이고 DB에 닿지 않는다 (옛 확장 주소였던 장보기·쿠팡 상품·동의 포함)", async () => {
+    for (const [label, method, route] of protectedCases()) {
+      test.queries.length = 0;
+      const response = await call(route, method, {
+        authorization: `Bearer ${"a".repeat(43)}`,
+      });
+      expect(response.status, label).toBe(401);
+      expect((await response.json()).reason, label).toBe("unauthenticated");
+      expect(test.queries.flatMap(tablesIn), label).toEqual([]);
     }
-    for (const token of Object.values(tokens)) {
-      for (const [label, method, route] of protectedCases()) {
-        if (EXTENSION_ROUTES.has(route.dir)) continue;
-        test.queries.length = 0;
-        const response = await call(route, method, {
-          authorization: `Bearer ${token}`,
-        });
-        expect(response.status, label).toBe(401);
-        expect(test.queries.flatMap(tablesIn), label).toEqual([]);
-      }
-    }
-    for (const dir of EXTENSION_ROUTES) {
-      const route = routes.find((candidate) => candidate.dir === dir);
-      expect(route, dir).toBeDefined();
+    for (const dir of [
+      "weeks/[weekStart]/shopping-list",
+      "ingredients/[ingredientId]/coupang-product",
+      "extension/auto-cart-consent",
+    ]) {
+      expect(
+        routes.some((candidate) => candidate.dir === dir),
+        dir,
+      ).toBe(true);
     }
   });
 
-  it("POST /api/extension/token은 세션 없이 열린다(틀린 코드는 400), DELETE는 토큰이 없으면 401", async () => {
-    const route = routes.find(
-      (candidate) => candidate.dir === "extension/token",
-    );
-    if (route === undefined) throw new Error("extension/token 없음");
-    const posted = await call(route, "POST", {
-      "x-forwarded-for": nextClientIp(),
-    });
-    expect(posted.status).toBe(400);
-    expect((await posted.json()).reason).toBe("pairing_code_invalid");
-    const deleted = await call(route, "DELETE");
-    expect(deleted.status).toBe(401);
+  it("연결 코드·토큰 주소의 route.ts가 없다 (모든 주소 잡기가 404 unknown_endpoint를 준다)", async () => {
+    for (const dir of REMOVED_EXTENSION_ROUTES) {
+      expect(
+        routes.some((candidate) => candidate.dir === dir),
+        dir,
+      ).toBe(false);
+    }
+    const catchAll = routes.find((candidate) => candidate.dir === "[...path]");
+    if (catchAll === undefined) throw new Error("[...path] 없음");
+    for (const method of ["POST", "DELETE"] as const) {
+      const response = await call(catchAll, method, {
+        authorization: `Bearer ${"a".repeat(43)}`,
+      });
+      expect(response.status, method).toBe(404);
+      expect((await response.json()).reason, method).toBe("unknown_endpoint");
+    }
   });
 });
 

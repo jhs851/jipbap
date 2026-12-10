@@ -24,10 +24,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { authUsers } from "../db/schema.ts";
 import type { AccountStatus, UserId } from "../domain/account.ts";
-import type { ExtensionClient } from "../domain/extension-client.ts";
 import { hasCurrentAiConsent } from "./ai-consent.ts";
 import { getAuth } from "./auth.ts";
-import { findExtensionTokenOwner } from "./extension-tokens.ts";
 
 /** 세션만 보는 주소(내 상태, 신청서)가 받는 사용자. 상태는 아무것이나다. */
 export type SessionUser = {
@@ -56,14 +54,6 @@ export type AdminAccessResult =
 
 export type ApiAccessResult =
   | { ok: true; userId: UserId }
-  | { ok: false; reason: AccessRejectionReason };
-
-/**
- * 확장도 쓰는 주소의 입구 결과. caller는 부른 쪽: 앱(세션 쿠키)이면 "app", 확장 토큰이면 그 토큰의 확장(pc·safari).
- * 장보기는 caller로 자동 담기 값을 뺄지 정한다(묶음 라 B3-49, docs/api-v3.md 10.3).
- */
-export type ExtensionAccessResult =
-  | { ok: true; userId: UserId; caller: "app" | ExtensionClient }
   | { ok: false; reason: AccessRejectionReason };
 
 export type SessionUserResult =
@@ -102,51 +92,6 @@ export async function resolveApiAccess(
     return { ok: false, reason: "pending_approval" };
   }
   return { ok: true, userId: user.userId };
-}
-
-/** `Authorization: Bearer <값>`의 값. 없거나 모양이 다르면 null. */
-export function bearerTokenOf(headers: Headers): string | null {
-  const match = /^Bearer ([A-Za-z0-9_-]{16,128})$/.exec(
-    headers.get("authorization") ?? "",
-  );
-  return match?.[1] ?? null;
-}
-
-/**
- * 쿠팡 확장도 쓰는 주소 (장보기 목록, 재료별 쿠팡 상품, B3-18, 설계 1.6). 확장 토큰(`Authorization: Bearer`)이 있으면 그것만 보고
- * (확장의 서비스 워커가 쿠키를 함께 실어도 토큰이 이긴다), 없으면 앱과 같다(resolveApiAccess). 토큰이 없음·끝남이면 unauthenticated.
- * 토큰 주인도 승인된 사용자여야 한다(그 밖의 상태는 앱과 같은 거절). 비밀번호 바꾸기 상태면 토큰이 이미 지워져 있다(임시 비밀번호 발급).
- * 다른 주소는 확장 토큰을 받지 않는다(세션 쿠키만).
- */
-export async function resolveExtensionAccess(
-  headers: Headers,
-): Promise<ExtensionAccessResult> {
-  const token = bearerTokenOf(headers);
-  if (token === null) {
-    const access = await resolveApiAccess(headers);
-    return access.ok ? { ...access, caller: "app" } : access;
-  }
-  const owner = await findExtensionTokenOwner(token);
-  if (owner === null) return { ok: false, reason: "unauthenticated" };
-  const { userId, client } = owner;
-  const [user] = await getDb()
-    .select({
-      status: authUsers.status,
-      mustChangePassword: authUsers.mustChangePassword,
-    })
-    .from(authUsers)
-    .where(eq(authUsers.id, userId));
-  if (user === undefined) return { ok: false, reason: "unauthenticated" };
-  if (user.mustChangePassword) {
-    return { ok: false, reason: "password_change_required" };
-  }
-  if (user.status === "incomplete") {
-    return { ok: false, reason: "application_incomplete" };
-  }
-  if (user.status === "pending") {
-    return { ok: false, reason: "pending_approval" };
-  }
-  return { ok: true, userId, caller: client };
 }
 
 /** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사(비밀번호 바꾸기 포함) 뒤에 역할을 본다 (설계 1.7의 5번). */

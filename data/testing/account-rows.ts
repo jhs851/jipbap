@@ -8,7 +8,6 @@ import {
   authSessions,
   authUsers,
   consentRecords,
-  extensionTokens,
   ingredientCoupangProducts,
   ingredients,
   recipes,
@@ -140,30 +139,6 @@ export async function setAutoCart(
     .update(authUsers)
     .set({ autoCartEnabled: enabled })
     .where(eq(authUsers.id, userId));
-}
-
-/** 그 사람의 확장 연결 코드·토큰 줄 (B3-18). */
-export function readExtensionTokenRows(db: Db, userId: string) {
-  return db
-    .select()
-    .from(extensionTokens)
-    .where(eq(extensionTokens.userId, userId))
-    .orderBy(asc(extensionTokens.id));
-}
-
-/** 그 사람의 확장 연결 코드·토큰의 끝나는 시각을 바꾼다 (만료 검사, B3-18). */
-export async function setExtensionTokenExpiry(
-  db: Db,
-  userId: string,
-  kind: "pairing" | "token",
-  expiresAt: Date,
-): Promise<void> {
-  await db
-    .update(extensionTokens)
-    .set({ expiresAt })
-    .where(
-      and(eq(extensionTokens.userId, userId), eq(extensionTokens.kind, kind)),
-    );
 }
 
 /** 그 재료의 저장한 쿠팡 상품 줄 (묶음 라 B3-55 테스트). 없으면 undefined. */
