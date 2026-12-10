@@ -30,8 +30,33 @@ name: 캡처 F3-45 설정 (확장 묶음 없음)
 - assertNotVisible: "쿠팡 PC 확장"
 - assertNotVisible: "확장 연결"
 - takeScreenshot: f3-45-settings-auto-cart-on
-- launchApp:
-    clearState: true
+# 로그인은 키체인에 남아 clearState로 지워지지 않는다. 내 계정에서 로그아웃하고 꺼진 계정으로 들어간다 (f3-new-user.yaml과 같다)
+- scrollUntilVisible:
+    element:
+      id: "settings-account-row"
+    direction: UP
+    speed: 100
+    timeout: 120000
+- tapOn:
+    id: "settings-account-row"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "account-sign-out"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: "account-sign-out"
+- extendedWaitUntil:
+    visible: "로그아웃할까요?"
+    timeout: 10000
+- tapOn:
+    text: "로그아웃"
+    index: 1
 - runFlow:
     file: f3-email-sign-in.yaml
     env:
