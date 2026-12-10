@@ -95,7 +95,7 @@
 | `POST /api/extension/pairing-code` | 승인됨. `pc`는 + `autoCartEnabled`(281행) | `{ client?: "pc" \| "safari" }` → `{ ok: true, code, expiresAt }` (8자리 숫자, 10분, 한 번만. 같은 `client`의 앞 코드는 끝남). `client`가 없으면 `pc`(옛 앱 `{}`), 그 밖의 값은 400 `invalid_input`. `pc`인데 자동 담기가 꺼졌으면 403 `auto_cart_disabled`. `safari`는 앱이 받아 곧바로 토큰으로 바꾼다(10.2). 타입 `PairingCodeResponse` (B3-18, B3-49 구현됨) |
 | `POST /api/extension/token` | 없음 (코드가 증명) | `{ code, client?: "pc" \| "safari" }` → `{ ok: true, token, expiresAt }` (토큰 43자 base64url, 90일, 쓸 때마다 밀림). `client`가 없으면 `pc`(옛 PC 확장), 그 밖의 값은 400 `invalid_input`. 실패는 400 `pairing_code_invalid`(없음·끝남·이미 씀·주인이 승인 아님·`pc`인데 자동 담기 꺼짐·코드의 `client`와 다름), 같은 IP 10분에 10번 넘으면 429 `too_many_attempts` + `Retry-After`(초). 타입 `ExtensionTokenResponse` (B3-18, B3-49 구현됨) |
 | `DELETE /api/extension/token` | 확장 토큰 | → `{ ok: true }` (확장 로그아웃, 그 토큰 한 줄). Safari 토큰은 **앱 로그아웃 때 앱이** 자기가 둔 토큰으로 부른다(10.2). 토큰이 없음·끝남이면 401 `unauthenticated` (B3-18, 구현됨) |
-| `POST /api/extension/auto-cart-consent` | 확장 토큰(세션 쿠키도 받음), 승인됨 + `autoCartEnabled` | `{ version }` → `{ ok: true }` (쿠팡 위험 안내 동의, `consent_records` kind `auto_cart`. 같은 버전 다시 보내도 줄 하나). 꺼졌으면 403 `auto_cart_disabled`, 받는 버전이 아니면 400 `invalid_input`. 동의 뒤 장보기를 다시 읽으면 `autoCart.state: "on"`. 타입 `AgreeToAutoCartConsentResponse` (B3-50 구현됨, 10.4) |
+| `POST /api/extension/auto-cart-consent` | 확장 토큰 또는 세션 쿠키(앱 웹뷰 담기의 동의, B3-54 12.2), 승인됨 + `autoCartEnabled` | `{ version }` → `{ ok: true }` (쿠팡 위험 안내 동의, `consent_records` kind `auto_cart`. 같은 버전 다시 보내도 줄 하나). 꺼졌으면 403 `auto_cart_disabled`, 받는 버전이 아니면 400 `invalid_input`. 동의 뒤 장보기를 다시 읽으면 `autoCart.state: "on"`. 타입 `AgreeToAutoCartConsentResponse` (B3-50 구현됨, 10.4) |
 
 - 관리자 주소에 쓰는 `{userId}`는 Better Auth의 사용자 id(문자열)다. 없는 id는 200 `{ ok: false, reason: "not_found" }`(v2 레시피 id와 같은 규칙)이다. 영문·숫자·`_`·`-` 1~128자가 아니면 400 `invalid_input`이다.
 - 관리자 주소의 거절은 설계 1.7 순서다: 세션 없음 401 `unauthenticated`, 신청서 전·대기 403, 승인된 일반 사용자 403 `not_admin`. 역할은 요청마다 `user.role`에서 읽는다(B3-12, `data/access.ts`의 `resolveAdminAccess`, 테스트 `app/api/admin/admin.b3-12.test.ts`).
@@ -1050,7 +1050,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 | 앱 로그아웃 | 확장 토큰은 그대로 | **Safari: 앱이 그 아이폰의 Safari 토큰을 끝냄**(380행). 다른 아이폰의 Safari 토큰·PC 토큰은 그대로 |
 | 장보기 응답 (확장 토큰으로 부름) | 늘 `fillQuantity` | Safari: 자동 담기 켜짐 + 위험 안내 동의가 있을 때만 `fillQuantity`, 그 밖에는 `null`. 응답에 `autoCart` 상태 칸을 더함 |
 | 쿠팡 위험 안내 동의 | 없음 | `consent_records`에 `kind = 'auto_cart'` 줄(마이그레이션 0043). 새 주소 `POST /api/extension/auto-cart-consent` (B3-50 구현됨, 첫 문구 버전 `2026-12-09`) |
-| 앱(세션 쿠키)의 장보기 | `fillQuantity` 있음 ("n개 담으면 됩니다") | **그대로.** 앱 장보기는 바뀌지 않는다(공통 사실 2) |
+| 앱(세션 쿠키)의 장보기 | `fillQuantity` 있음 ("n개 담으면 됩니다") | **품목 값은 그대로**(공통 사실 2). (B3-54) **`autoCart` 칸이 Safari와 같은 규칙으로 붙는다**(12.1) |
 
 ### 10.2 확장 토큰: PC와 Safari를 어떻게 다루나 (B3-48 1·2번, 심바 질문 "공유할 수 없나, 한 곳만 남겨야 하나")
 
@@ -1093,7 +1093,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 
 ### 10.3 꺼진 사람·동의 없는 사람에게 주지 않는 값과 응답 모양 (B3-48 3번)
 
-**확장 토큰으로 부른 장보기** `GET /api/weeks/{weekStart}/shopping-list`에 칸 하나를 더한다. 세션 쿠키(앱)로 부르면 이 칸이 없고 응답은 지금과 똑같다. (B3-49 구현됨)
+**확장 토큰으로 부른 장보기** `GET /api/weeks/{weekStart}/shopping-list`에 칸 하나를 더한다. (B3-49 구현됨) ~~세션 쿠키(앱)로 부르면 이 칸이 없고 응답은 지금과 똑같다~~ → **(B3-54) 앱으로 불러도 같은 칸이 붙고 품목 값은 그대로다(12.1).**
 
 ```ts
 // domain/auto-cart-consent.ts (domain/api-responses.ts가 import type, mobile tsc 통과)
@@ -1120,7 +1120,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 
 | 부른 쪽 | 자동 담기 | 동의 | `autoCart` | 품목의 `coupangProduct.fillQuantity` |
 |---|---|---|---|---|
-| 앱 (세션 쿠키) | 무엇이든 | 무엇이든 | 없음 | 지금 그대로 (앱의 "n개 담으면 됩니다" 안내) |
+| 앱 (세션 쿠키) — B3-54 | 꺼짐 / 켜짐 + 동의 없음 / 켜짐 + 동의 | (Safari 줄과 같음) | `off` / `consent_required` / `on`, `consentVersion: <지금 버전>` (12.1) | **늘 지금 그대로** (앱의 "n개 담으면 됩니다" 안내) |
 | PC 토큰 | 켜짐 (꺼지면 토큰이 없음) | 묻지 않음 (팀 기본값 5) | `{ state: "on", consentVersion: null }` | 지금 그대로 |
 | Safari 토큰 | 꺼짐 | 무엇이든 | `{ state: "off", consentVersion: <지금 버전> }` | **모두 `null`** |
 | Safari 토큰 | 켜짐 | 지금 버전 동의 없음 | `{ state: "consent_required", consentVersion: <지금 버전> }` | **모두 `null`** |
@@ -1143,7 +1143,7 @@ export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: E
 
 - **어디에**: 이미 있는 `consent_records`(AI·몸 정보 동의와 같은 표)에 `kind = 'auto_cart'`를 더한다. 칸은 그대로: `version`(문구 버전), `agreed_at`(언제), `withdrawn_at`(쓰지 않음, 아래). `consent_records_kind_check`를 지웠다가 다시 만든다(0041과 같은 방법). 새 표를 만들지 않는 이유: 계정 삭제(cascade)·백업(이미 `BACKUP_TABLES`에 있음)·"표마다 센다"·섞임 검사에 이미 들어 있어 새로 챙길 곳이 없다.
 - **유효한 동의**: 거두지 않았고 버전이 받는 목록(`AUTO_CART_CONSENT_VERSIONS`) 안. 자동 담기를 끄고 다시 켜도 줄은 그대로라 다시 묻지 않는다(팀 기본값 6, B3-50 4번).
-- **주소** `POST /api/extension/auto-cart-consent` `{ version }` → `{ ok: true }`. 확장 토큰(`Authorization: Bearer`)으로 부른다(세션 쿠키도 받는 `runExtensionApi` 입구 — 앱에서 부를 일은 없지만 막을 까닭도 없다). 자동 담기가 꺼졌으면 403 `auto_cart_disabled`, 받는 목록 밖의 버전이면 400 `invalid_input`, 같은 버전의 유효한 줄이 있으면 줄을 더하지 않고 `{ ok: true }`. 동의는 서버에 남아 다른 아이폰에서도 다시 묻지 않는다(F3-41 2번).
+- **주소** `POST /api/extension/auto-cart-consent` `{ version }` → `{ ok: true }`. 확장 토큰(`Authorization: Bearer`)으로 부른다. 세션 쿠키도 받는다(`runExtensionApi` 입구) — **앱 웹뷰 담기(F3-49)가 이 주소를 세션 쿠키로 부른다(B3-54 3번, 12.2).** 자동 담기가 꺼졌으면 403 `auto_cart_disabled`, 받는 목록 밖의 버전이면 400 `invalid_input`, 같은 버전의 유효한 줄이 있으면 줄을 더하지 않고 `{ ok: true }`. 동의는 서버에 남아 다른 아이폰에서도 다시 묻지 않는다(F3-41 2번).
 - **거두기 주소는 만들지 않는다.** 티켓·팀 기본값에 거두기가 없고, 이 동의는 개인정보 처리 동의가 아니라 "위험을 알았다"는 확인이다. 쓰고 싶지 않으면 "모두 담기"를 누르지 않으면 된다. 필요해지면 AI 동의의 `DELETE`와 같은 모양으로 더한다.
 - **문구 버전 값 (B3-50 구현)**: 값은 `domain/auto-cart-consent-versions.ts` 한 곳에 둔다 — `AUTO_CART_CONSENT_VERSIONS`(받는 목록), `AUTO_CART_CONSENT_VERSION`(응답의 `consentVersion`, 늘 목록 안, 목록이 비면 `null`), `AUTO_CART_CONSENT_E2E_VERSION = "e2e-test"`. 몸 정보 동의의 `body-consent-versions.ts`처럼 값만 따로 둬서 테스트가 그 모듈을 바꿔 끼운다. `data/auto-cart.ts`의 함수(`hasCurrentAutoCartConsent`·`readExtensionAutoCart`·`agreeToAutoCartConsent`)는 마지막 인자로 버전(`AutoCartConsentVersions`)을 받고, 앱에서는 생략한다(`autoCartConsentVersions()`).
   - **첫 값은 `2026-12-09`다.** 문구는 383행 ⑤("금지하는 것으로 알려져 있습니다"처럼 낮춘 문구, 약관 원문 미대조)로 정해졌고, designer가 design-v3 52.2에 확정본을 적은 날짜(1f51f67)를 be가 넣었다(버전 값과 확장에 든 문구가 짝). 이 값이 운영에 나가기 전까지 운영에서는 받는 목록이 비어 켜진 사람도 `consent_required` + `consentVersion: null`이고 동의 주소는 `invalid_input`이다. 첫 값이 운영에 나가는 것은 **PO3-04(처리방침)와 같은 push**다(공통 사실 8 — 8.2의 B3-47과 같은 장치).
@@ -1286,3 +1286,111 @@ function planSizes(input: SizePlanInput): SizeCount[] | null;
 - 순서 (두 번 돌거나 한 번도 안 도는 때가 없게, B3-52 2번): 두 작업 다 그날 실행 시각(UTC 03시대, 일요일이면 06시대)을 **피해서** 운영 배포 한 번에 바꾼다. Vercel은 그 배포가 운영이 되는 순간 Cron을 멈추고 Schedules를 만든다. 배포 뒤 대시보드 Schedules 목록에 두 개가 있는지 보고, wake-db만 "Run Schedule"로 한 번 돌려 로그 `[DB 깨우기] 성공`을 본다(sunday-draft는 이미 있으면 아무것도 안 하지만 일요일 전에는 다음 주 초안을 만들어 버리므로 손으로 돌리지 않는다). 다음 날 실행 기록에서 성공을 본다.
 - 운영 배포는 `git.deploymentEnabled.main: false`라 운영 자동화의 배포 훅으로 나간다(ops-automation-design 5.1). 설정 변경과 배포 모두 심바 허락.
 - 비공개 함수 대상(공개 주소 없앰)으로 바꾸는 것은 `@vercel/schedules`와 `schedule/v1beta` 트리거가 필요해 Beta 범위가 넓어진다. 같이 하지 않는다.
+
+## 12. 묶음 라: 앱 웹뷰용 서버 — 자동 담기 상태·상품 이름 (B3-54·B3-55, be, 2026-12-10)
+
+- 상태: **구현됨 (브랜치 `v3/ra-server`, push 안 함).** 마이그레이션 `0044`는 만들기만 했다 — **운영 DB에는 적용하지 않았다.** 운영은 이 브랜치가 main에 들어가 push될 때(F3-54 1번 ⓗ: 15/15 빌드 허락 전에 운영에 나가 있어야 켜진 사람에게 웹뷰 입구가 보인다).
+- 근거: `docs/tickets-v3.md` B3-54·B3-55, 공통 사실 1·2·4, 팀 기본값 20·21, F3-48·F3-50·F3-51, decisions 393~400행, design-v3 54.2·54.3·55.4·55.5.
+- fe가 맞출 응답 모양은 12.1(장보기 `autoCart`), 12.3(저장 본문·응답, 장보기 `productName`), 12.4(이름 기억)다. 타입은 모두 `domain/`에 있다(`ShoppingListSuccess`, `ShoppingCoupangProduct`, `SaveCoupangProductResponse`, `RememberCoupangProductNameResponse`).
+
+### 12.1 앱 세션 장보기의 `autoCart` (B3-54 1·2·4번)
+
+**주소는 그대로** `GET /api/weeks/{weekStart}/shopping-list`다. 세션 쿠키(앱)로 불러도 응답 끝에 `autoCart`가 붙는다. `/api/me` 같은 다른 주소에 두지 않은 이유: (1) design-v3 54.2 "누르면 장보기를 한 번 다시 읽는다"가 같은 읽기에서 상태와 담을 대상을 함께 받아야 둘이 엇갈리지 않는다, (2) 저장 입구(55.2)도 장보기 화면에 있다, (3) 새 주소가 없어 섞임 검사·세션 검사 표가 늘지 않는다.
+
+```ts
+// domain/api-responses.ts (그대로, 주석만 고침)
+export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & { autoCart?: ExtensionAutoCartView };
+// domain/auto-cart-consent.ts (그대로)
+export type ExtensionAutoCartView = { state: "on" | "off" | "consent_required"; consentVersion: string | null };
+```
+
+| 그 사람 | 앱의 `autoCart` | 품목의 `coupangProduct.fillQuantity` |
+|---|---|---|
+| 자동 담기 꺼짐 | `{ state: "off", consentVersion: <지금 버전> }` | **지금 그대로** |
+| 켜짐 + 지금 버전 동의 없음 | `{ state: "consent_required", consentVersion: <지금 버전> }` | **지금 그대로** |
+| 켜짐 + 동의 있음 | `{ state: "on", consentVersion: <지금 버전> }` | 지금 그대로 |
+| 받는 버전 목록이 빔(첫 버전 전·운영에 버전이 나가기 전) | 켜졌어도 `{ state: "consent_required", consentVersion: null }` | 지금 그대로 |
+
+- 규칙은 Safari 토큰과 같다(10.3 표). 코드는 같은 함수다: `readExtensionAutoCart(userId, caller)`가 `caller`로 `"app"`도 받고(`AutoCartCaller = "app" | ExtensionClient`), `autoCartViewOf`는 `pc`만 동의를 묻지 않는다. 지금 버전 값은 `2026-12-09`(10.4).
+- 섞임 없음: 요청마다 그 사람의 `user.auto_cart_enabled`와 그 사람의 `auto_cart` 동의 줄만 읽는다(캐시 없음). 심바가 끄면 다음 읽기부터 `off`.
+- **앱에는 `fillQuantity`를 빼지 않는다**(B3-54 2번, 공통 사실 2 — 앱 장보기 안내 "n개 담으면 됩니다"가 이 값을 쓴다). 그래서 **꺼진 사람의 앱도 채울 수량 값을 갖고 있다.** 꺼진 사람이 자동 담기를 못 하게 막는 것은 서버가 아니라 **App Store에 낸 앱 코드**다(`off`면 "모두 담기"·저장 입구·웹뷰를 그리지 않음, ★7, 공통 사실 4). 사용자는 서명된 앱을 고칠 수 없으므로 배포된 앱에 대해 공통 사실 4가 맞다. 10.3 "한계를 그대로 적는다"와 같은 판단이다.
+- 앱이 쓰는 법(design-v3 54.2 표 그대로): `off` → 단추 없음, `consent_required` + `consentVersion: null` → 단추 없음, `consent_required` + 버전 → 수 없는 "모두 담기"와 동의 안내 한 줄, `on` → "모두 담기 ({n})". **`autoCart`가 없음(B3-54 전 서버)·모르는 `state` 값은 `off`처럼 그린다**(54.2 "상태가 없음", F3-54 6번). 저장 입구(55.2)는 `on`과 `consent_required` + 버전일 때만(팀 기본값 21). 로그아웃 경고창(54.10)은 마지막으로 읽은 이 값을 쓴다.
+- **옛 앱 빌드**(B3-54 4번): 앱은 응답을 런타임 검사 없이 타입으로만 읽고(`mobile/src/shopping/use-shopping-list.ts`), 모르는 칸은 쓰지 않는다. 타입에서 `autoCart`는 생략할 수 있는 칸이라 새 앱이 옛 서버를 만나도 타입이 맞다. `view`는 앱으로 부를 때 한 글자도 바뀌지 않는다(테스트로 확인).
+- **담는 동안 서버를 부르지 않는다**(B3-54 5번, B3-48 6번, 10.6): 웹뷰 "모두 담기"는 시작 직전 장보기를 한 번 다시 읽고(54.2 "누르면" 1번), 그 뒤로는 서버를 부르지 않는다. 진행 중에 심바가 꺼도 그 회는 끝까지 하고 다음 읽기부터 `off`다(팀 기본값 8). 예외는 12.4의 이름 기억(담기가 끝난 뒤, 아래).
+- 예 (앱, 켜짐 + 동의 없음):
+
+```json
+{ "ok": true,
+  "view": { "weekStart": "2026-12-07", "list": { "categories": [ { "category": "protein", "items": [
+    { "ingredientId": 12, "name": "소고기 등심", "kind": "quantity", "unit": "g", "neededAmount": 1200,
+      "coupangProduct": { "url": "https://www.coupang.com/vp/products/1?itemId=2", "unitAmount": 200,
+                          "productName": "곰곰 소고기 등심 200g", "fillQuantity": 6 }, "…": "…" } ] } ] }, "…": "…" },
+  "autoCart": { "state": "consent_required", "consentVersion": "2026-12-09" } }
+```
+
+### 12.2 앱이 위험 안내 동의를 보냄 (B3-54 3번)
+
+- **앱용 주소를 따로 만들지 않는다.** 앱은 `POST /api/extension/auto-cart-consent`를 세션 쿠키로 부른다(10.4의 주소 그대로, `runExtensionApi`가 쿠키를 받는다). 이유: 같은 사람의 같은 동의 기록(`consent_records` kind `auto_cart`)이고, 동의는 사람마다 하나라 앱에서 한 동의가 Safari 토큰에도 같다(테스트로 확인). 주소 이름의 `extension`은 B3-50 때의 흔적이다.
+- 앱이 보내는 모양(`mobile/src/api/request-api.ts` 그대로): `Cookie: <세션>`, `X-Jipbap-Client: ios/<빌드>`, `Content-Type: application/json`, **Origin 없음**, 본문 `{ "version": "2026-12-09" }`(앱에 든 문구 버전). 확인: vitest가 이 머리글 그대로 route를 부르고(`auto-cart.b3-54.test.ts`), 섞임 검사가 빌드한 서버에 앱 로그인 쿠키(`expo-origin`)로 부른다(`scripts/mixing-e2e/check.ts` 9번).
+
+| 응답 | 언제 | 앱(design-v3 54.3) |
+|---|---|---|
+| 200 `{ ok: true }` | 켜짐 + 받는 버전. 같은 버전을 다시 보내도 줄 하나 | 시트를 닫고 **장보기를 다시 읽어** `on`을 받은 뒤 ① 확인 |
+| 403 `auto_cart_disabled` | 그사이 꺼짐(버전과 상관없이 먼저 본다) | 54.2 `off` 알림 줄 |
+| 400 `invalid_input` | 받지 않는 버전·문자열 아님·없음 | "앱을 업데이트해 주세요" |
+| 401 `unauthenticated` | 세션 없음·끝남 | 로그인 끝남 처리 |
+| 415 `unsupported_media_type` | `Content-Type`이 JSON 아님 | (앱은 늘 JSON) |
+
+### 12.3 상품 저장에 이름 (B3-55 1·2번)
+
+- **앱 세션으로 부를 수 있는지**: 된다 — `PUT /api/ingredients/{ingredientId}/coupang-product`는 B3-18부터 `runExtensionApi`(세션 쿠키 또는 확장 토큰)였다. 확인한 것: 앱 모양 요청(위 12.2의 머리글, Origin 없음)으로 저장되는 vitest, 빌드한 서버에 앱 로그인 쿠키로 저장하는 섞임 검사(1-X). 주소를 새로 만들지 않았다.
+- 본문: `{ url: string; unitAmount: number | null; productName?: string | null }`. **앱 웹뷰 저장(F3-51)은 늘 `productName`을 보낸다.** PC 확장은 보내지 않는다(지금 그대로 된다).
+- 이름 규칙 (`domain/coupang-product.ts` `normalizeCoupangProductName`, 서버가 저장 전에 적용):
+  - 공백류(줄 바꿈·탭·줄 바꿈 없는 공백 등, JS `\s`)가 이어진 곳을 공백 하나로 바꾸고 앞뒤 공백을 뺀다. 글자는 바꾸지 않는다(쿠팡 글자 그대로 — 55.4).
+  - 그 뒤 **1~300자**(`COUPANG_PRODUCT_NAME_MAX_LENGTH = 300`, JS 글자 수). 쿠팡 상품 이름의 실제 최대 길이는 **미확인**이라 넉넉히 잡았다. DB도 `char_length` 1~300을 검사한다(`ingredient_coupang_products_product_name_check`).
+  - 남은 제어 문자(`\u0000`~`\u001f`, `\u007f`)가 있으면 받지 않는다(`\u0000`은 DB에 넣을 수 없다).
+- 거절 (항목 거절이라 **HTTP 200** `{ ok: false, reason }`, api-v2 5.5와 같은 층): 새 코드 **`invalid_product_name`** — `productName`이 있는데(없음·`null`이 아님) 문자열이 아님·맞춘 뒤 빈 값·300자 초과·제어 문자. 검사 순서: `invalid_input`(재료 번호) → `invalid_product_url` → `invalid_unit_amount`(숫자·null이 아님) → `invalid_product_name` → `unknown_ingredient` → `invalid_unit_amount`(값 범위). 거절되면 원래 상품이 그대로 남는다. 앱 문구는 design-v3 55.5 "상품 이름이 거절됨".
+- 이름 없이 저장하면(PC 확장, 또는 `productName: null`): 저장한 주소(맞춘 모양)가 **같으면 이미 있는 이름을 두고**(1개의 양만 고친 경우), **다르면 `null`**이다(다른 상품에 옛 이름이 붙으면 F3-50 확인이 틀어진다).
+- 성공 응답: `{ ok: true, product: { url, unitAmount, productName } }` — `productName`은 저장된 값(맞춘 모양) 또는 `null`.
+- **장보기 품목**: `coupangProduct`가 `{ url, unitAmount, productName, fillQuantity }`가 된다. `productName`은 저장한 이름, 없으면 `null`. 앱·확장 토큰 모두 같다. 타입 `ShoppingCoupangProduct.productName?: string | null` — 서버는 늘 보내지만 타입에서 생략할 수 있게 둔 것은 B3-55 전 서버의 응답 때문이다. **앱은 없음(`undefined`)을 `null`과 같이 본다**(= 이름 없는 옛 상품, A-1).
+- **이름 견주기 (F3-50 3번, be 제안)**: 저장한 이름은 이미 위 규칙으로 맞춘 값이므로, 앱은 열린 상품 화면에서 읽은 이름을 `normalizeCoupangProductName`으로 맞춘 뒤 **글자가 똑같으면 같다**로 보면 서버와 같은 규칙이 된다(대소문자·전각 등은 바꾸지 않는다). 화면의 어느 글자를 이름으로 읽을지(옵션 글을 뺀 제목 등)는 fe가 정해 스택 문서에 적는다 — 저장 때(F3-51)와 담을 때(F3-50) **같은 자리**를 읽어야 한다.
+
+### 12.4 처음 담을 때 이름 기억 (B3-55 3번, A-1)
+
+- **지금 저장돼 있는 상품 줄의 이름은 `null`로 남는다**(마이그레이션이 채우지 않는다, 지어 내지 않는다).
+- 주소: **`POST /api/ingredients/{ingredientId}/coupang-product/name`** (세션 쿠키만, `runApi`. 확장 토큰은 401). PATCH를 쓰지 않은 이유: 앱 `requestApi`의 메서드가 GET·POST·PUT·DELETE뿐이고 지금 API에 PATCH가 없다. 1번 주소(PUT)를 다시 부르지 않은 이유: PUT은 이름을 덮어쓰므로 "이름이 `null`인 줄에만"을 서버가 지킬 수 없다.
+- 본문 `{ url: string; productName: string }` → `{ ok: true, remembered: boolean }`. 타입 `RememberCoupangProductNameResponse`.
+  - `url`: 장보기의 `coupangProduct.url` 그대로 보낸다(서버는 저장 때와 같은 규칙으로 맞춰 견준다).
+  - `productName`: 열린 상품 화면에서 읽은 이름(12.3 규칙. 이 주소에서는 꼭 있어야 한다).
+  - **적는 조건**: 그 재료에 저장한 상품이 있고, 저장한 주소가 보낸 주소와 같고, 이름이 `null`일 때만. 주소·1개의 양·저장 시각은 바꾸지 않는다. 그러면 `remembered: true`.
+  - 조건이 안 맞으면(이미 이름이 있음, 저장한 상품이 없음, 그사이 다른 상품으로 바뀜) **아무것도 바꾸지 않고 `remembered: false`**. 앱은 이 값으로 화면을 바꿀 필요가 없다.
+  - 거절(200): `invalid_input`(재료 번호), `invalid_product_url`, `invalid_product_name`, `unknown_ingredient`(없는 재료·**다른 사람의 재료**). API 층: 401, 403(신청자·대기 등 1.7 순서), 400 주소 값, 415, 413.
+- **자동 담기 권한은 보지 않는다**(12.6).
+- **언제 부르나 (be 제안, F3-48·F3-50 fe 판단)**: F3-48 11번 "담는 동안 서버에 요청을 보내지 않는다"를 지키려면 **그 회가 끝나 결과 목록을 보일 때** 이름 없는 상품의 "처음 담음" 줄마다 한 번씩 부르는 쪽을 권한다(담는 중의 네트워크 실패가 담기를 멈추지 않게). 실패해도 결과 목록은 그대로이고 다시 하지 않는다 — 다음 "모두 담기"에서 다시 "처음 담음"이 될 뿐이다. 담는 도중에 부르기로 하면 F3-48 11번 문장과 부딪히므로 리더십에 올린다.
+
+### 12.5 DB·마이그레이션·섞임·삭제·백업 (B3-55 4번)
+
+- `0044_ingredient_coupang_products_product_name.sql`: `ingredient_coupang_products`에 `product_name text`(null 허용)와 검사 `product_name is null or char_length(product_name) between 1 and 300`. 새 표가 아니라 칸 하나다. 기존 줄은 `null`(마이그레이션 테스트 `db/coupang-product-name.b3-55.test.ts`). 만든 곳: 별도 worktree(`jipbap-ra-server`, main 23ab080 기준, 남의 스키마 변경 없음), 만들 때 main의 마지막 번호 0043 확인.
+- **적용**: 운영 DB에는 적용하지 않았다(지시). 운영은 push 때 운영 자동화가 적용한다(258·259행).
+- 두 사용자 섞임: 상품 표에는 주인 칸이 없고 재료를 거쳐 거른다(지금 그대로). vitest(`product-name.b3-55.test.ts` 4번: Y가 X 재료에 저장·이름 기억 → `unknown_ingredient`, X의 이름이 Y 장보기에 없음)와 섞임 검사(1-X X가 앱 세션으로 이름 기억·저장, Y 공격 "POST 쿠팡 상품 이름 기억" → `unknown_ingredient`, Z 거절 목록, Y 토큰으로 이름 주소 → 401, X 이름 `QA엑스쿠팡상품`을 X 표시로 넣어 Y의 모든 읽기에서 찾음, 앱 세션 `autoCart` 각자).
+- 계정 삭제: 상품 줄은 재료 cascade로 지워진다(지금 그대로). "표마다 센다"(`data/account-deletion.b3-15.test.ts`)의 상품 줄에 이름을 넣었다.
+- 백업: 표 전체를 JSON으로 옮기므로 새 칸도 함께 간다. 복원 테스트(`db/backup/backup-data.test.ts`)의 상품 줄에 이름을 넣어 그대로인지 본다.
+- RLS: 같은 표라 바뀌지 않는다.
+
+### 12.6 저장·이름 기억에 자동 담기 권한 검사를 두지 않음 (be 판단 — 리더십 확인 요청)
+
+`PUT·DELETE .../coupang-product`와 `POST .../coupang-product/name`은 **자동 담기가 꺼진 사람에게도 403을 주지 않는다** (승인된 사람이면 받는다). 그래서 design-v3 55.5 표의 "403 (… **미확인**)" 줄은 지금 서버에서는 오지 않는다(앱이 다뤄 두는 것은 해롭지 않다).
+
+- 이유: (1) 395행 ② Q-V3-50 B는 "웹뷰 상품 저장은 켜진 사람에게만 **보인다**"이고, 저장은 쿠팡 화면을 누르는 일이 아니다(팀 기본값 20·21 — 동의도 묻지 않는 화면). 공통 사실 4("자동 담기 권한은 서버가 정한다")는 누르기·수량 채우기 값(`fillQuantity`)에 대한 것이다. (2) 저장은 원래 누구나 하던 일이다 — 8장 ⑳(꺼진 사람의 Safari 확장도 목록 보기·상품 저장·상품 열기)와 10.3 "1개의 양은 준다". 14/15 TestFlight에 든 Safari 확장으로 꺼진 사람이 저장하는 길이 막히지 않는다. (3) 꺼도 이미 저장한 상품은 남는다(F3-51 6번)는 것과 같은 결이다. (4) 이름 기억은 "모두 담기"(켜짐 + 동의) 뒤에만 앱이 부른다.
+- 고르지 않은 안: 앱 세션으로 부를 때만 `autoCartEnabled`를 보고 403 `auto_cart_disabled`(토큰은 그대로). 좋은 점: Q-V3-50 B를 서버에서도 지킨다. 나쁜 점: 같은 주소가 부른 쪽마다 다르게 굴고, 저장 화면에서 끈 직후의 저장이 실패한다(design-v3 55.5 403 줄이 쓰인다). 바꾸려면 작은 변경이다(`data/coupang-products.ts`에 검사 하나, 테스트).
+
+### 12.7 처리방침에 넘김 (B3-55 5번 → PO3-06 2번)
+
+서버로 새로 가는 값은 **저장한 쿠팡 상품의 이름** 하나다: 앱 웹뷰에서 상품을 저장할 때(F3-51), 그리고 이름 없이 저장된 상품을 "모두 담기"에서 처음 담을 때(F3-50 5번, 12.4). 재료별 상품 줄에 주소·1개의 양과 함께 남고, 그 사람의 장보기 응답으로만 나가며, 계정 삭제 때 함께 지워지고 백업에 든다. 가격·리뷰·재고는 서버로 가지 않는다. 쿠팡 `CT_AT` 쿠키가 있는지(400행)는 서버로 가지 않는다. App Privacy 분류에 영향이 있는지는 PO3-06 2번이 본다.
+
+### 12.8 테스트
+
+- `app/api/weeks/[weekStart]/shopping-list/auto-cart.b3-54.test.ts`: 앱 세션 상태 넷(off·consent_required·on·버전 없음), 옛 버전 동의, 식단 없음에도 상태, 두 사용자, 상태와 상관없이 `view`·`fillQuantity`가 같음, Safari와 같은 상태·Safari만 값 뺌, 앱 모양 동의(Origin 없음) 200·줄 하나·다음 읽기 on, 앱 동의가 Safari에도 같음, 꺼짐 403, 버전 400, 세션 없음 401.
+- `app/api/ingredients/[ingredientId]/coupang-product/product-name.b3-55.test.ts`: 앱 모양 저장과 이름, 공백 맞추기, 300자 경계, 거절 일곱 갈래와 원래 상품 남음, 검사 순서, PC 모양(이름 없음), 이름 없이 같은 주소·다른 주소, `null`, 바꾸기, 장보기 이름(앱·PC 토큰), 이름 기억 조건 다섯·주소 맞춤·거절, 토큰·세션 없음 401, 두 사용자, 꺼진 사람도 됨(12.6).
+- `domain/auto-cart-consent.b3-54.test.ts`, `domain/coupang-product-name.b3-55.test.ts`, `db/coupang-product-name.b3-55.test.ts`(0044).
+- 고친 것: `extension.b3-49.test.ts`("앱은 autoCart 없음" → 앱도 있음·값 그대로), `shopping-list/route.test.ts`, `coupang-product/route.test.ts`·`shopping-list.b3-34.test.ts`(`productName: null`), `db/schema.test.ts`(칸 목록), `account-deletion.b3-15.test.ts`·`backup-data.test.ts`(이름 있는 줄), 섞임 검사 표 `endpoints.ts`(새 주소 `"call"`)와 `check.ts`.
