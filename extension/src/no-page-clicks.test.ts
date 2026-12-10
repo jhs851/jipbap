@@ -24,6 +24,7 @@ const SIZE_TAB = "src/mobile-cart/size-tab.ts";
 const CLOSE_APP_BANNER = "src/mobile-cart/close-app-banner.ts";
 const CART_STEP = "src/content/cart-step.ts";
 const MOBILE_CART_STEP = "src/mobile-cart/mobile-cart-step.ts";
+const SOLD_OUT = "src/mobile-cart/sold-out.ts";
 /** 누르는 함수, 그 파일, 부르는 곳 */
 const PRESSERS = [
   [ADD_TO_CART, "pressCartButton", [CART_STEP, MOBILE_CART_STEP]],
@@ -216,5 +217,33 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     );
     expect(body).toMatch(/if \(progress\.bannerClosed\) return;/);
     expect(body).toMatch(/progress\.bannerClosed = true;/);
+  });
+
+  // 품절 읽기(stack-v2 E.15.18 (바))는 누르는 파일이 아니다: 누르는 목록(PRESSERS)에 넣지 않고 읽기만 하는지 지킨다
+  it('sold-out.ts는 읽기만 한다 — 누르기 흉내도, 누르는 함수 부르기도 없다 ("재입고 알림신청"을 누르지 않는다)', () => {
+    expect(PRESSING_FILES).not.toContain(SOLD_OUT);
+    const text = code(SOLD_OUT);
+    for (const pattern of FORBIDDEN) expect(text).not.toMatch(pattern);
+    for (const [, fn] of PRESSERS) {
+      expect(text).not.toMatch(new RegExp(`${fn}\\(`));
+    }
+  });
+
+  it("mobile-cart-step.ts는 품절이면 어느 것도 누르거나 채우기 전에 끝낸다 (품절 판정과 sold_out 반환이 첫 누르기·채우기보다 앞)", () => {
+    const text = code(MOBILE_CART_STEP);
+    const judged = text.indexOf("isSoldOutPage(doc)");
+    const returned = text.indexOf('kind: "sold_out"', judged);
+    expect(judged).toBeGreaterThan(-1);
+    expect(returned).toBeGreaterThan(judged);
+    for (const call of [
+      "closeBannerOnce()",
+      "pressSizeTab(",
+      "pressBundleOption(",
+      "fillVisibleQuantity(",
+      "pressCartButton(",
+    ]) {
+      const at = text.indexOf(call);
+      expect(at, call).toBeGreaterThan(returned);
+    }
   });
 });

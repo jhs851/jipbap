@@ -6,6 +6,11 @@ import {
   type Request,
   test,
 } from "@playwright/test";
+import {
+  type ItemEnd,
+  itemResultOf,
+  stopReasonOf,
+} from "../../../mobile/src/coupang-webview/cart-run-model.ts";
 import { CART_INJECT_SOURCE } from "../../../mobile/src/coupang-webview/generated/cart-inject.ts";
 import { SAVE_INJECT_SOURCE } from "../../../mobile/src/coupang-webview/generated/save-inject.ts";
 import { decideNavigation } from "../../../mobile/src/coupang-webview/navigation-decision.ts";
@@ -519,6 +524,107 @@ for (const viewport of WIDTHS) {
       });
       expect(JSON.stringify(outcome)).not.toContain('"added"');
     });
+
+    test("품절(E.15.18 (바)): 품절 화면은 아무것도 누르지 않고 sold_out → 앱은 회를 멈추지 않고 다음 품목을 담는다", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      // 첫 품목: 품절 (수량 칸·담기·구매 없이 "재입고 알림신청" 하나)
+      await page.goto("https://www.coupang.com/vp/products/7010?soldOut=1");
+      const first = await cartOneItem(page, harness, "7010", tofu(4));
+      expect(first).toMatchObject({
+        kind: "cart-outcome",
+        outcome: { kind: "sold_out", openedName: "가짜 상품 7010" },
+        // 칸·단추가 없는 화면이지만 품절 신호가 확실해 앱이 막힘으로 보지 않는다
+        noCartParts: true,
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([]);
+      expect(await page.evaluate(() => window.__marks)).toMatchObject({
+        tabPresses: 0,
+        optionPresses: 0,
+        bannerCloses: 0,
+        restock: 0,
+        buyNow: 0,
+        qty: 0,
+      });
+      // 앱 코드 그대로: 그 품목은 품절, 회는 멈추지 않는다
+      if (first.kind !== "cart-outcome" || first.outcome.kind === "skipped") {
+        throw new Error("품절 결과가 오지 않음");
+      }
+      const end: ItemEnd = {
+        outcome: first.outcome,
+        plan: first.plan,
+        sizeNames: first.sizeNames,
+        noCartParts: first.noCartParts,
+      };
+      const result = itemResultOf(end, "stopped", null);
+      expect(result).toEqual({ kind: "sold_out" });
+      expect(stopReasonOf(result)).toBeNull();
+
+      // 다음 품목: 같은 웹뷰에 다음 상품을 열면 지금처럼 담긴다
+      await page.goto("https://www.coupang.com/vp/products/7006");
+      const next = await cartOneItem(page, harness, "7006", {
+        count: 3,
+        cartUnit: "개",
+        itemUnit: null,
+        unitAmount: null,
+        savedName: null,
+      });
+      expect(next).toMatchObject({
+        kind: "cart-outcome",
+        outcome: {
+          kind: "done",
+          parts: [{ size: null, count: 3, result: "added" }],
+        },
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([
+        { product: "7006", quantity: "3", tab: "", option: "" },
+      ]);
+    });
+
+    const NOT_SOLD_OUT = [
+      ["8403", "", "접근 거부 화면(칸·단추·'재입고 알림신청' 없음)"],
+      ["7006", "?soldOut=hidden", "'재입고 알림신청' 단추가 숨어 있음"],
+      [
+        "7006",
+        "?soldOut=text",
+        "'재입고 알림신청'이 단추가 아닌 글·글자표에만",
+      ],
+    ] as const;
+    for (const [productId, query, note] of NOT_SOLD_OUT) {
+      test(`품절 신호가 확실하지 않은 막힘은 지금처럼 멈춘다: ${note} → sold_out이 아니고 앱은 막힘으로 회를 멈춘다`, async ({
+        page,
+        context,
+      }) => {
+        await routeCoupang(context);
+        const harness = await installWebView(context, CART_INJECT_SOURCE);
+        await page.goto(
+          `https://www.coupang.com/vp/products/${productId}${query}`,
+        );
+        const outcome = await cartOneItem(page, harness, productId, tofu(2));
+        if (
+          outcome.kind !== "cart-outcome" ||
+          outcome.outcome.kind === "skipped"
+        ) {
+          throw new Error("결과가 오지 않음");
+        }
+        expect(outcome.outcome.kind).not.toBe("sold_out");
+        const result = itemResultOf(
+          {
+            outcome: outcome.outcome,
+            plan: outcome.plan,
+            sizeNames: outcome.sizeNames,
+            noCartParts: outcome.noCartParts,
+          },
+          "stopped",
+          null,
+        );
+        expect(result).toEqual({ kind: "blocked" });
+        expect(stopReasonOf(result)).toBe("blocked");
+      });
+    }
 
     for (const productId of ["9010", "9027"]) {
       test(`PC 가짜 상품 ${productId}(묶음 옵션 누름${productId === "9027" ? "·고르면 값 1로" : ""}): 6개 → 묶음 고르고 담음`, async ({

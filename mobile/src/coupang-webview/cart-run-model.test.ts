@@ -464,3 +464,88 @@ describe("F3-50 — 열린 상품 확인 줄 (54.8 결과 줄에 더하는 것)"
     expect(cartedIdsOf(rows)).toEqual([3]);
   });
 });
+
+describe("품절 건너뛰기 (stack-v2 E.15.18 (바)) — 결과·셈·결과 줄", () => {
+  const soldOutEnd: ItemEnd = {
+    outcome: { kind: "sold_out", openedName: "국산콩 두부 300g" },
+    plan: [],
+    sizeNames: [],
+    // 품절 화면은 칸·담기 단추가 없어도 품절 신호가 먼저다 (막힘으로 보지 않음)
+    noCartParts: true,
+  };
+  const tofu = itemOf({
+    ingredientId: 9,
+    name: "두부",
+    cartUnit: "모",
+    itemUnit: "모",
+    unitAmount: 1,
+    savedName: "국산콩 두부 300g",
+  });
+
+  it("품절은 그 품목만 건너뛰고 회를 멈추지 않는다", () => {
+    const result = itemResultOf(soldOutEnd, "stopped", tofu.savedName);
+    expect(result).toEqual({ kind: "sold_out" });
+    expect(stopReasonOf(result)).toBeNull();
+  });
+
+  it("경계: 품절 신호 없이 칸·단추만 없는 화면은 지금처럼 막힘으로 회를 멈춘다", () => {
+    const result = itemResultOf(
+      done([part(null, 2, "quantity_not_found")], { noCartParts: true }),
+      "stopped",
+      tofu.savedName,
+    );
+    expect(result).toEqual({ kind: "blocked" });
+    expect(stopReasonOf(result)).toBe("blocked");
+  });
+
+  it("결과 줄: '{품목} · 품절이라 담지 않음', 표시는 '–', 읽는 말은 '건너뜀' (글은 designer 확인 전)", () => {
+    const row = resultRowOf(tofu, { kind: "sold_out" });
+    expect(row).toEqual({
+      mark: "skipped",
+      line: "두부 · 품절이라 담지 않음",
+      extras: [],
+    });
+    expect(resultRowLabelOf(tofu, row)).toBe(
+      "두부, 건너뜀, 품절이라 담지 않음",
+    );
+  });
+
+  it("셈과 첫 줄: 품절은 담음·실패·남음 어디에도 들지 않고 맨 끝 '{n}개 품절'", () => {
+    const rows: CartRunRow[] = [
+      {
+        item: itemOf({ ingredientId: 1 }),
+        result: itemResultOf(done([part(1000, 1)]), "stopped", "저장한 이름"),
+      },
+      { item: tofu, result: { kind: "sold_out" } },
+      {
+        item: itemOf({ ingredientId: 3 }),
+        result: itemResultOf(done([part(1000, 1)]), "stopped", "저장한 이름"),
+      },
+    ];
+    expect(tallyOf(rows)).toEqual({
+      added: 2,
+      failed: 0,
+      remaining: 0,
+      soldOut: 1,
+    });
+    expect(resultTitleOf(tallyOf(rows))).toBe("2개 담음 · 1개 품절");
+    expect(
+      resultTitleOf({ added: 1, failed: 1, remaining: 1, soldOut: 2 }),
+    ).toBe("1개 담음 · 1개 실패 · 1개 남음 · 2개 품절");
+    expect(
+      resultTitleOf({ added: 0, failed: 0, remaining: 0, soldOut: 1 }),
+    ).toBe("0개 담음 · 1개 품절");
+  });
+
+  it("품절 품목은 오늘 담은 기록에 넣지 않는다 (같은 날 다시 '모두 담기'에 남는다)", () => {
+    const rows: CartRunRow[] = [
+      {
+        item: itemOf({ ingredientId: 1 }),
+        result: itemResultOf(done([part(1000, 1)]), "stopped", "저장한 이름"),
+      },
+      { item: tofu, result: { kind: "sold_out" } },
+    ];
+    expect(cartedIdsOf(rows)).toEqual([1]);
+    expect(firstNamesOf(rows)).toEqual([]);
+  });
+});

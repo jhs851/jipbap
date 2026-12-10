@@ -540,3 +540,112 @@ describe("F3-48 7번·54.9 — 쿠팡이 막음, 화면이 열리지 않음, 인
     });
   });
 });
+
+describe("품절 건너뛰기 (stack-v2 E.15.18 (바)) — 회를 멈추지 않고 다음 품목", () => {
+  /** 웹뷰가 보낸 품절 끝 (품절 화면은 칸·담기 단추가 없어 noCartParts도 참) */
+  const soldOut = (run: Awaited<ReturnType<typeof setUp>>) =>
+    run.page({
+      v: 1,
+      kind: "cart-outcome",
+      runId: run.lastRunId(),
+      outcome: { kind: "sold_out", openedName: "국산콩 두부 300g" },
+      plan: [],
+      sizeNames: [],
+      noCartParts: true,
+    });
+
+  it("가운데 품목이 품절이면 건너뛰고 간격 뒤 다음 품목을 담는다. 담은 기록에는 넣지 않는다", async () => {
+    const run = await setUp();
+    await settle();
+    await run.ready(0);
+    await run.outcome([added()]);
+    await between();
+    await run.ready(1);
+    await soldOut(run);
+    // 결과로 가지 않고 같은 간격을 둔 뒤 다음 품목을 연다
+    expect(run.hook.result.current.phase).toMatchObject({
+      kind: "running",
+      index: 1,
+    });
+    await between();
+    expect(run.hook.result.current.webView?.url).toBe(ITEMS[2]?.productUrl);
+    await run.ready(2);
+    expect(
+      run.posted.filter((command) => command.cmd === "cart-run"),
+    ).toHaveLength(3);
+    await run.outcome([added()]);
+    expect(resultOf(run.hook)).toEqual({
+      stopReason: null,
+      rows: [
+        ["목살", "added", null],
+        ["두부", "sold_out", null],
+        ["계란", "added", null],
+      ],
+    });
+    expect(addCartedToday).toHaveBeenCalledWith("2026-12-10", [1, 3]);
+  });
+
+  it("첫 품목이 품절이어도 '담기 전 실패'가 아니고 다음 품목으로 간다", async () => {
+    const run = await setUp();
+    await settle();
+    await run.ready(0);
+    await soldOut(run);
+    await between();
+    expect(run.hook.result.current.phase).toMatchObject({
+      kind: "running",
+      index: 1,
+    });
+    await run.ready(1);
+    await run.outcome([added()]);
+    await between();
+    await run.ready(2);
+    await soldOut(run);
+    // 마지막 품목이 품절이면 그대로 결과 (멈춘 까닭 없음)
+    expect(resultOf(run.hook)).toEqual({
+      stopReason: null,
+      rows: [
+        ["목살", "sold_out", null],
+        ["두부", "added", null],
+        ["계란", "sold_out", null],
+      ],
+    });
+    expect(addCartedToday).toHaveBeenCalledWith("2026-12-10", [2]);
+  });
+
+  it("경계: 품절 신호 없이 칸·단추가 없는 화면은 지금처럼 막힘으로 회를 멈추고 남은 품목은 하지 않는다", async () => {
+    const run = await setUp();
+    await settle();
+    await run.ready(0);
+    await run.outcome([added()]);
+    await between();
+    await run.ready(1);
+    await run.outcome(
+      [{ size: null, count: 2, bundle: null, result: "quantity_not_found" }],
+      true,
+    );
+    expect(resultOf(run.hook)).toEqual({
+      stopReason: "blocked",
+      rows: [
+        ["목살", "added", null],
+        ["두부", "blocked", null],
+        ["계란", "remaining", "after_failure"],
+      ],
+    });
+  });
+
+  it("경계: 품절 품목을 끝낸 뒤 멈추기를 눌렀으면 다음 품목을 열지 않는다", async () => {
+    const run = await setUp();
+    await settle();
+    await run.ready(0);
+    await act(async () => run.hook.result.current.stop());
+    await soldOut(run);
+    expect(resultOf(run.hook)).toEqual({
+      stopReason: "stopped",
+      rows: [
+        ["목살", "sold_out", null],
+        ["두부", "remaining", "stopped"],
+        ["계란", "remaining", "stopped"],
+      ],
+    });
+  });
+});

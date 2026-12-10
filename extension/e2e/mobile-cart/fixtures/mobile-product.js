@@ -2,6 +2,7 @@
 // 상품 번호(`/vp/products/{번호}`)마다 크기 탭·묶음 옵션이 다르고, 주소의 질문(`?banner=…&revert=1`)으로 덮개·값 되돌림을 고른다.
 // 담기를 누르면 그때 **보이는** 수량 칸의 값과 골라진 탭·옵션이 `window.__cart`에 쌓인다(가짜 장바구니).
 // 쿠팡 쪽에서 눌린 것은 `window.__marks`에 센다 (확장이 누르면 안 되는 것이 눌리지 않았는지 본다).
+// `?soldOut=…`은 품절 화면 모양을 고른다(맨 아래, stack-v2 E.15.18 (바)).
 
 const PRODUCTS = {
   // 등심: 200g(골라짐)·500g·1kg (계산 예 가·나·마). 이름은 받은 g-open·g-tab처럼 크기마다 다르다 (1kg에 "실속")
@@ -92,6 +93,7 @@ window.__marks = {
   appOpen: 0,
   buyNow: 0,
   qty: 0,
+  restock: 0,
 };
 
 // `?selected=1kg`: 저장할 때와 다른 탭이 골라진 채 열림 (F3-50 3번)
@@ -308,3 +310,57 @@ banner
     banner.className = "";
     if (bannerMode === "reopen" && closes === 1) setTimeout(showBanner, 200);
   });
+
+// 품절 화면 (stack-v2 E.15.18 (바)). 근거는 심바 실기기 관찰(2026-12-11: 품절이면 "장바구니 담기"·구매 단추 자리에 "재입고 알림신청" 하나)과
+// 받은 상품 HTML의 쿠팡 글자표뿐이다. 단추의 태그·클래스·수량 칸이 남는지는 받은 품절 화면 HTML이 없어 미확인 — 모양을 여럿 둔다.
+// - 1: 수량 칸·담기·구매 단추가 없고 "재입고 알림신청" button 하나 (심바가 본 모양에 가장 가까움)
+// - done: 이미 알림을 신청한 사람 — "재입고 알림신청 완료" a 하나
+// - qty: 수량 칸은 남고 담기·구매 자리에 "재입고 알림신청" (칸이 남는 모양이어도 품절)
+// - withCart: 담기·구매 단추가 그대로 있고 "재입고 알림신청"도 보임 (다른 옵션만 품절인 모양) → 품절 아님
+// - hidden: 칸·담기·구매가 없고 "재입고 알림신청" 단추는 숨어 있음 → 품절 아님
+// - text: 칸·담기·구매가 없고 "재입고 알림신청"은 단추가 아닌 안내 글과 스크립트 안 글자표에만 있음 → 품절 아님
+const soldOutMode = params.get("soldOut");
+if (soldOutMode !== null) {
+  const box = document.querySelector(".button-box");
+  const restock = (tag, text) => {
+    const element = document.createElement(tag);
+    element.className = "prod-restock-btn";
+    element.dataset.mark = "restock";
+    element.textContent = text;
+    if (tag === "button") element.type = "button";
+    if (tag === "a") element.href = "#restock";
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      window.__marks.restock += 1;
+    });
+    return element;
+  };
+  if (soldOutMode !== "withCart" && soldOutMode !== "qty") {
+    document.querySelector(".product-quantity").remove();
+  }
+  if (soldOutMode === "withCart") {
+    box.append(restock("button", "재입고 알림신청"));
+  } else {
+    box.replaceChildren();
+    if (soldOutMode === "1" || soldOutMode === "qty") {
+      box.append(restock("button", "재입고 알림신청"));
+    } else if (soldOutMode === "done") {
+      box.append(restock("a", "재입고 알림신청 완료"));
+    } else if (soldOutMode === "hidden") {
+      const hidden = restock("button", "재입고 알림신청");
+      hidden.style.display = "none";
+      box.append(hidden);
+    } else if (soldOutMode === "text") {
+      const note = document.createElement("p");
+      note.textContent = "재입고 알림신청";
+      box.append(note);
+      const table = document.createElement("script");
+      table.type = "application/json";
+      table.textContent = JSON.stringify({
+        "coupang.web.95296f": "재입고 알림신청",
+        "coupang.web.baa51a": "바로구매",
+      });
+      document.body.append(table);
+    }
+  }
+}

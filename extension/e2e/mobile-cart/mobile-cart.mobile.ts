@@ -29,7 +29,8 @@ type Marks = Record<
   | "goApp"
   | "appOpen"
   | "buyNow"
-  | "qty",
+  | "qty"
+  | "restock",
   number
 >;
 
@@ -133,6 +134,7 @@ async function expectNothingElsePressed(page: Page): Promise<void> {
   expect(marks.appOpen).toBe(0);
   expect(marks.buyNow).toBe(0);
   expect(marks.qty).toBe(0);
+  expect(marks.restock).toBe(0);
 }
 
 for (const viewport of WIDTHS) {
@@ -862,5 +864,131 @@ for (const viewport of WIDTHS) {
         { product: "7001", quantity: "1", tab: "1kg", option: "1개" },
       ]);
     });
+  });
+}
+
+/**
+ * 품절 건너뛰기 (stack-v2 E.15.18 (바), sold-out.ts). 확실한 신호(담기·구매 단추 글자가 하나도 보이지 않고 "재입고 알림신청"이 보임)일 때만
+ * `sold_out`이고, 그때 아무것도 누르거나 채우지 않는다(덮개 X·"재입고 알림신청"도). 신호가 하나라도 모자라면 품절이 아니라 지금 길
+ * (수량 칸 없음 → `quantity_not_found`, 앱은 칸·단추가 없으면 막힘으로 멈춤)로 간다.
+ * 품절 화면의 실제 태그·수량 칸이 남는지는 미확인이라 가짜 모양을 여럿 둔다(fixtures/mobile-product.js `soldOut`).
+ */
+for (const viewport of WIDTHS) {
+  test.describe(`품절 건너뛰기 — ${viewport.name}`, () => {
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+    });
+
+    const SOLD_OUT_PAGES = [
+      [
+        "1",
+        "수량 칸·담기·구매 없이 '재입고 알림신청' 단추 하나 (심바가 본 모양)",
+      ],
+      ["done", "'재입고 알림신청 완료' 링크 하나 (이미 신청한 사람)"],
+      ["qty", "수량 칸은 남고 담기·구매 자리에 '재입고 알림신청'"],
+      [
+        "1&banner=open",
+        "'쿠팡앱으로 보기' 덮개가 뜬 채 — 덮개 X도 누르지 않는다",
+      ],
+    ] as const;
+    for (const [mode, note] of SOLD_OUT_PAGES) {
+      test(`품절: ${note} → sold_out, 누르기·채우기 0번`, async ({ page }) => {
+        await openProduct(page, `/vp/products/7006?soldOut=${mode}`);
+        const outcome = await runStep(page, loin(2, null));
+        expect(outcome).toEqual({
+          kind: "sold_out",
+          openedName: "가짜 상품 7006",
+        });
+        await expectUntouched(page);
+      });
+    }
+
+    test("품절: 크기 탭이 있는 상품도 탭을 읽기만 하고 누르지 않는다 (저장한 이름과 같음)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001?soldOut=1");
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: LOIN_200G,
+      });
+      expect(outcome).toEqual({ kind: "sold_out", openedName: LOIN_200G });
+      await expectUntouched(page);
+    });
+
+    test("품절 화면이어도 저장한 이름과 다른 상품이면 품절이 아니라 다른 상품 (회를 멈추는 쪽)", async ({
+      page,
+    }) => {
+      await openProduct(
+        page,
+        `/vp/products/7001?soldOut=1&name=${encodeURIComponent("아크릴 호실 문패")}`,
+      );
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: LOIN_200G,
+      });
+      expect(outcome).toEqual({
+        kind: "other_product",
+        openedName: "아크릴 호실 문패",
+      });
+      await expectUntouched(page);
+    });
+
+    test("품절 화면이어도 이름을 읽지 못하면 품절이 아니라 이름 못 읽음 (회를 멈추는 쪽)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006?soldOut=1&noName=1");
+      const outcome = await runStep(page, loin(2, null));
+      expect(outcome).toEqual({ kind: "other_product", openedName: null });
+      await expectUntouched(page);
+    });
+
+    test("품절 아님: 담기·구매 단추가 보이면 '재입고 알림신청'이 함께 있어도 지금처럼 담는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006?soldOut=withCart");
+      const outcome = await runStep(page, loin(2, null));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 2, result: "added" }],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7006", quantity: "2", tab: "", option: "" },
+      ]);
+      await expectNothingElsePressed(page);
+    });
+
+    const NOT_SOLD_OUT = [
+      ["hidden", "'재입고 알림신청' 단추가 숨어 있음"],
+      ["text", "'재입고 알림신청'이 단추가 아닌 글과 스크립트 글자표에만 있음"],
+    ] as const;
+    for (const [mode, note] of NOT_SOLD_OUT) {
+      test(`품절 아님(판정할 수 없는 화면): ${note} → 지금처럼 수량 칸 없음으로 끝남`, async ({
+        page,
+      }) => {
+        await openProduct(page, `/vp/products/7006?soldOut=${mode}`);
+        const outcome = await runStep(page, loin(2, null));
+        expect(outcome).toEqual({
+          kind: "done",
+          openedName: "가짜 상품 7006",
+          parts: [
+            {
+              size: null,
+              count: 2,
+              bundle: null,
+              result: "quantity_not_found",
+            },
+          ],
+          sizeNotChosen: false,
+          notTried: [],
+        });
+        await expectUntouched(page);
+      });
+    }
   });
 }
