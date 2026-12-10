@@ -42,7 +42,10 @@ import {
   type ConversationReplyLines,
   PERSONAL_DATA_ERASURE_KINDS,
 } from "../domain/conversation.ts";
-import { COUPANG_PRODUCT_URL_MAX_LENGTH } from "../domain/coupang-product.ts";
+import {
+  COUPANG_PRODUCT_NAME_MAX_LENGTH,
+  COUPANG_PRODUCT_URL_MAX_LENGTH,
+} from "../domain/coupang-product.ts";
 import { DISLIKED_INGREDIENTS_MAX_LENGTH } from "../domain/disliked-ingredients.ts";
 import { EXTENSION_CLIENTS } from "../domain/extension-client.ts";
 import {
@@ -374,9 +377,11 @@ export const recipeIdempotencyKeys = pgTable(
 ).enableRLS();
 
 /**
- * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장에서만 저장한다 (Q-EXT4).
+ * v2 재료별 쿠팡 상품 (B2-23, v2 Q20 B). 재료마다 하나. 쿠팡 PC 확장과 앱 웹뷰(묶음 라 F3-51)에서 저장한다.
  * url은 domain/coupang-product.ts의 normalizeCoupangProductUrl로 맞춘 모양이다. unit_amount는 그 재료의 단위로 적은
  * 상품 1개의 양이고, 단위가 없는 재료(김치 등)만 null이다 (재료 표를 봐야 하는 조건이라 data/가 지킨다).
+ * product_name (묶음 라 B3-55, 마이그레이션 0044): 저장할 때 앱 웹뷰가 읽은 상품 이름(normalizeCoupangProductName 모양).
+ * 이름 없이 저장한 줄(PC 확장, 0044 전의 줄)은 null이고 지어 채우지 않는다(A-1 — 앱이 처음 담을 때 기억한다).
  * v3: 주인 칸이 없다. 재료를 거쳐 그 재료의 주인 것이다 (설계 2장, data/coupang-products.ts).
  */
 export const ingredientCoupangProducts = pgTable(
@@ -391,11 +396,16 @@ export const ingredientCoupangProducts = pgTable(
       scale: 2,
       mode: "number",
     }),
+    productName: text("product_name"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
+    check(
+      "ingredient_coupang_products_product_name_check",
+      sql`${table.productName} is null or char_length(${table.productName}) between 1 and ${sql.raw(String(COUPANG_PRODUCT_NAME_MAX_LENGTH))}`,
+    ),
     check(
       "ingredient_coupang_products_url_check",
       sql`${table.url} like 'https://www.coupang.com/vp/products/%' and char_length(${table.url}) <= ${sql.raw(String(COUPANG_PRODUCT_URL_MAX_LENGTH))}`,

@@ -299,6 +299,7 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "ingredient_id",
       "url",
       "unit_amount",
+      "product_name",
       "updated_at",
     ],
     remembered_meals: [

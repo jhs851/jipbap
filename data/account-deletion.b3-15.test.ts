@@ -196,6 +196,8 @@ async function approvedUserWithData(
     ingredientId,
     url: "https://www.coupang.com/vp/products/1",
     unitAmount: 1,
+    // 묶음 라 B3-55: 이름이 있는 줄도 표마다 세기에서 0이 된다(api-v3 12.5)
+    productName: `상품-${email}`,
   });
   await test.db
     .insert(recipeIdempotencyKeys)

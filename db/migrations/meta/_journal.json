@@ -309,6 +309,13 @@
       "when": 1796752262028,
       "tag": "0043_consent_records_auto_cart",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796893679384,
+      "tag": "0044_ingredient_coupang_products_product_name",
+      "breakpoints": true
     }
   ]
 }

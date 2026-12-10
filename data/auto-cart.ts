@@ -1,7 +1,8 @@
 import "server-only";
 
 /**
- * 확장 토큰으로 부른 장보기의 자동 담기 상태와 쿠팡 위험 안내 동의 (묶음 라 B3-49·B3-50, docs/api-v3.md 10.3·10.4).
+ * 장보기의 자동 담기 상태와 쿠팡 위험 안내 동의 (묶음 라 B3-49·B3-50·B3-54, docs/api-v3.md 10.3·10.4·12.1).
+ * 확장 토큰과 앱(세션 쿠키) 모두 같은 함수로 상태를 구한다. 앱은 Safari와 같은 규칙이다(B3-54).
  *
  * - 요청마다 사용자 표의 auto_cart_enabled와 동의 줄을 읽는다(캐시 없음). 그래서 심바가 승인 화면에서 끄면 Safari 확장은
  *   다음 장보기 읽기부터 꺼진 모양이 되고, 동의하면 다음 읽기부터 채울 수량이 온다(B3-48 2번, B3-50 2번).
@@ -16,13 +17,13 @@ import type { Database } from "../db/database.ts";
 import { authUsers, consentRecords } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
 import {
+  type AutoCartCaller,
   type AutoCartConsentVersions,
   autoCartConsentVersionsOf,
   autoCartViewOf,
   type ExtensionAutoCartView,
   isAcceptedAutoCartConsentVersion,
 } from "../domain/auto-cart-consent.ts";
-import type { ExtensionClient } from "../domain/extension-client.ts";
 import { isE2eAiAllowed } from "./ai/e2e-ai-script.ts";
 
 type Env = Record<string, string | undefined>;
@@ -60,12 +61,12 @@ export async function hasCurrentAutoCartConsent(
 }
 
 /**
- * 그 사람·그 확장 토큰에 줄 자동 담기 상태. 사용자 줄이 없으면(그 사이 지워짐) 꺼짐으로 본다.
- * PC 토큰은 동의를 읽지 않는다(팀 기본값 5).
+ * 그 사람·그 요청(확장 토큰 또는 앱)에 줄 자동 담기 상태. 사용자 줄이 없으면(그 사이 지워짐) 꺼짐으로 본다.
+ * PC 토큰은 동의를 읽지 않는다(팀 기본값 5). Safari·앱은 켜졌을 때만 동의 줄을 읽는다.
  */
 export async function readExtensionAutoCart(
   userId: UserId,
-  client: ExtensionClient,
+  client: AutoCartCaller,
   db: Database = getDb(),
   versions: AutoCartConsentVersions = autoCartConsentVersions(),
 ): Promise<ExtensionAutoCartView> {
@@ -78,7 +79,7 @@ export async function readExtensionAutoCart(
     client,
     autoCartEnabled,
     hasCurrentConsent:
-      client === "safari" && autoCartEnabled
+      client !== "pc" && autoCartEnabled
         ? await hasCurrentAutoCartConsent(userId, db, versions)
         : false,
     currentVersion: versions.current,

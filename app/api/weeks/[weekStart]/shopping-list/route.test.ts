@@ -10,6 +10,7 @@ import {
   type WeekDays,
 } from "../../../../../data/testing/route-test-database.ts";
 import type { ShoppingListSuccess } from "../../../../../domain/api-responses.ts";
+import { AUTO_CART_CONSENT_VERSION } from "../../../../../domain/auto-cart-consent-versions.ts";
 import type { ShoppingItemView } from "../../../../../domain/shopping-list-view.ts";
 import {
   apiRequest,
@@ -164,7 +165,12 @@ describe("B2-06 1번: v1 B-15 1번의 확정 식단", () => {
       },
     );
 
-    expect(body).toEqual({ ok: true, view: JSON.parse(JSON.stringify(app)) });
+    // 앱(세션)에도 autoCart가 붙는다(B3-54). 이 테스트 계정은 자동 담기가 꺼져 있다. view는 그대로다
+    expect(body).toEqual({
+      ok: true,
+      view: JSON.parse(JSON.stringify(app)),
+      autoCart: { state: "off", consentVersion: AUTO_CART_CONSENT_VERSION },
+    });
   });
 });
 

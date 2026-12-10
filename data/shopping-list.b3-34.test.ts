@@ -282,6 +282,7 @@ describe("B3-34 5번: 쿠팡 수량 (팀 기본값: 저장한 상품이 있으�
     expect((await mirinItems())[0]?.coupangProduct).toEqual({
       url: "https://www.coupang.com/vp/products/555",
       unitAmount: null,
+      productName: null,
       fillQuantity: 1,
     });
   });

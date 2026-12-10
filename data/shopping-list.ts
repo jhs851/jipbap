@@ -60,6 +60,7 @@ export async function loadShoppingIngredients(
       packSize: ingredients.packSize,
       productUrl: ingredientCoupangProducts.url,
       productUnitAmount: ingredientCoupangProducts.unitAmount,
+      productName: ingredientCoupangProducts.productName,
     })
     .from(ingredients)
     .leftJoin(
@@ -68,13 +69,15 @@ export async function loadShoppingIngredients(
     )
     .where(eq(ingredients.userId, userId))
     .orderBy(asc(ingredients.id));
-  return rows.map(({ productUrl, productUnitAmount, ...ingredient }) => ({
-    ...ingredient,
-    coupangProduct:
-      productUrl === null
-        ? null
-        : { url: productUrl, unitAmount: productUnitAmount },
-  }));
+  return rows.map(
+    ({ productUrl, productUnitAmount, productName, ...ingredient }) => ({
+      ...ingredient,
+      coupangProduct:
+        productUrl === null
+          ? null
+          : { url: productUrl, unitAmount: productUnitAmount, productName },
+    }),
+  );
 }
 
 /** 그 사용자의 레시피 재료 줄. 레시피를 거쳐 거른다. */
