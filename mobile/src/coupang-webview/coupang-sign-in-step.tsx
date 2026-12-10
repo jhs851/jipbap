@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color } from "../theme/tokens";
 import type { WebViewFailure } from "./coupang-native-web-view";
 import { CoupangSignInNotice } from "./coupang-sign-in-notice";
@@ -38,6 +39,7 @@ export function CoupangSignInStep({
   onSignedIn,
   onFailure,
 }: CoupangSignInStepProps) {
+  const insets = useSafeAreaInsets();
   const lastUrl = useRef<string | null>(null);
   const movedOffSignIn = useRef(false);
   const checking = useRef(false);
@@ -74,7 +76,18 @@ export function CoupangSignInStep({
   }
 
   return (
-    <View style={[styles.step, { backgroundColor: color.light.surface }]}>
+    // 안내 띠와 웹뷰 모두 좌우 안전 영역 안쪽 (Duo 레일, design-v2 1.16, SB3-03 10번 2)
+    <View
+      testID="coupang-sign-in-step"
+      style={[
+        styles.step,
+        {
+          backgroundColor: color.light.surface,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <CoupangSignInNotice purpose={purpose} />
       <CoupangWebView
         kind={purpose}

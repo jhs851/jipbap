@@ -1,7 +1,8 @@
 /**
  * "쿠팡앱으로 보기" 전체 화면 덮개의 X 닫기 (F3-40 8번, decisions 383행 ⑦, stack-v2 E.14.8 (라)(자)).
  * 운반 층과 상관없는 순수 모듈이다. 쿠팡을 누르는 함수는 pressAppBannerClose 하나이고(src/no-page-clicks.test.ts),
- * 부르는 곳은 "모두 담기"의 한 품목(mobile-cart-step.ts) 하나, 한 품목에 한 번까지다.
+ * 부르는 곳은 둘이다: "모두 담기"의 한 품목(mobile-cart-step.ts, 한 품목에 한 번까지)과 앱 저장 웹뷰 입구
+ * (src/webview/save-entry.ts, 상품·검색 문서 하나에 한 번까지, SB3-03 10번 2 · stack-v2 E.15.18).
  *
  * - 누르는 것: `#fullBanner button.close-banner-icon-button` **하나만**. 글자·aria-label이 없어 클래스로만 찾고, `#fullBanner` 아래로 묶는다.
  *   덮개 안의 "쿠팡앱으로 보기" 그림 링크, 상품 화면의 "앱 열기" 띠, "앱 설치하기" 알림은 찾지도 누르지도 않는다(앱 주소 이동이 일어날 수 있다).

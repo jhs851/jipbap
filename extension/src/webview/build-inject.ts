@@ -8,7 +8,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { build, type Rollup } from "vite";
-import { PRODUCT_PAGE_PATTERN } from "./product-page.ts";
+import { PRODUCT_PAGE_PATTERN, SEARCH_PAGE_PATTERN } from "./product-page.ts";
 
 export type InjectKind = "cart" | "save";
 
@@ -38,8 +38,24 @@ const CONSTANT_NAMES: Record<InjectKind, string> = {
   save: "SAVE_INJECT_SOURCE",
 };
 
+/** 주소 가드가 지나게 하는 화면. 담기는 상품 화면만, 저장은 상품 화면과 검색 화면(덮개 X 닫기만, E.15.18) */
+const GUARD_PATTERNS: Record<InjectKind, readonly RegExp[]> = {
+  cart: [PRODUCT_PAGE_PATTERN],
+  save: [PRODUCT_PAGE_PATTERN, SEARCH_PAGE_PATTERN],
+};
+
+function guardPrefix(patterns: readonly RegExp[]): string {
+  const misses = patterns
+    .map((pattern) => `!${pattern.toString()}.test(location.href)`)
+    .join(" && ");
+  return `(function () {\n  if (${misses}) return;\n`;
+}
+
 /** 주입 파일의 첫 실행문. 이보다 앞에 도는 것이 없다(F3-46 3번 "가드보다 앞에 다른 실행문이 없음") */
-export const GUARD_PREFIX = `(function () {\n  if (!${PRODUCT_PAGE_PATTERN.toString()}.test(location.href)) return;\n`;
+export const GUARD_PREFIXES: Record<InjectKind, string> = {
+  cart: guardPrefix(GUARD_PATTERNS.cart),
+  save: guardPrefix(GUARD_PATTERNS.save),
+};
 
 async function bundle(kind: InjectKind): Promise<string> {
   const output = (await build({
@@ -70,7 +86,7 @@ async function bundle(kind: InjectKind): Promise<string> {
 /** 주입할 소스 한 덩어리 (가드 + 묶음) */
 export async function buildInjectSource(kind: InjectKind): Promise<string> {
   const code = await bundle(kind);
-  return `${GUARD_PREFIX}${code.trimEnd()}\n})();\n`;
+  return `${GUARD_PREFIXES[kind]}${code.trimEnd()}\n})();\n`;
 }
 
 /** 앱에 커밋하는 생성 파일 전체 */

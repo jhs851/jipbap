@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color } from "../theme/tokens";
 import type {
   CoupangWebViewHandle,
@@ -26,6 +27,7 @@ type CoupangSaveWebAreaProps = {
 /**
  * 저장 화면의 웹뷰 자리 (design-v3 55.3 "웹뷰"): 사용자가 직접 누르는 쿠팡 웹뷰(읽기만 하는 주입 파일).
  * 열리지 않거나 인터넷이 없으면 그 자리가 오류 화면이 된다(55.6).
+ * 좌우 안전 영역만큼 비운다 — iPhone Duo 바깥 화면의 오른쪽 레일(안전 영역 오른쪽 84, design-v2 1.16)이 쿠팡 화면을 덮지 않게(SB3-03 10번 2).
  */
 export function CoupangSaveWebArea({
   web,
@@ -37,11 +39,22 @@ export function CoupangSaveWebArea({
   onFailure,
   onFailureAction,
 }: CoupangSaveWebAreaProps) {
+  const insets = useSafeAreaInsets();
   if (failure !== null) {
     return <CoupangSaveFailure failure={failure} onAction={onFailureAction} />;
   }
   return (
-    <View style={[styles.area, { backgroundColor: color.light.surface }]}>
+    <View
+      testID="coupang-save-web-area"
+      style={[
+        styles.area,
+        {
+          backgroundColor: color.light.surface,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <CoupangWebView
         key={web.key}
         ref={webViewRef}

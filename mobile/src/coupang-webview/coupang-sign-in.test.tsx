@@ -27,6 +27,12 @@ const { join } = require("node:path") as {
 
 type Props = Record<string, unknown>;
 
+// 화면 틀(SafeAreaProvider) 없이 판만 그린다 — 안전 영역은 0 (레일 여백은 webview-rail.test.tsx)
+jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual("react-native-safe-area-context"),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
 /** 네이티브 웹뷰 대신 받은 prop을 남기는 대역 (앱 밖 확인 ㉮, 공통 사실 10) */
 jest.mock("react-native-webview", () => {
   const { View } = jest.requireActual("react-native");

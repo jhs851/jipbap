@@ -32,7 +32,9 @@ import {
 /**
  * 쿠팡 장바구니 화면 (앱 밖으로 연다: 쿠팡 앱이 있으면 쿠팡 앱, 없으면 Safari — v2 3.4와 같은 열기).
  * 근거: 시험 앱 1 out.jsonl에서 모바일 웹뷰가 연 장바구니 주소(`cart.coupang.com/cartView.pang`, 12회). 쿠팡 앱이 이 주소를
- * 받는지는 미확인(F3-54 3번).
+ * 받는지는 **안 됨(15/15 실기기, 2026-12-11)**: 쿠팡 앱이 깔린 아이폰에서도 Safari가 열린다 — 이 주소는 쿠팡 앱의 유니버설 링크가 아니다.
+ * 쿠팡 앱 장바구니를 여는 스킴은 실제 기록에 근거가 없어 쓰지 않는다(`coupang://cart`는 우리 시험 앱의 가짜 값, 실제로 본
+ * `coupang://cart_from_mweb?…`·`coupang://addCart?…`는 담기 동작이다 — stack-v2 E.15.18 (다)).
  */
 export const COUPANG_CART_URL = "https://cart.coupang.com/cartView.pang";
 
