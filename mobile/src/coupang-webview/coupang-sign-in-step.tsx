@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useColors } from "../theme/use-colors";
+import type { WebViewFailure } from "./coupang-native-web-view";
 import { CoupangSignInNotice } from "./coupang-sign-in-notice";
-import { CoupangWebView, type WebViewFailure } from "./coupang-web-view";
+import { CoupangWebView } from "./coupang-web-view";
 import { hasCoupangSignIn } from "./has-coupang-sign-in";
 import { parseUrl } from "./navigation-decision";
 import type { MessageSource } from "./page-message";

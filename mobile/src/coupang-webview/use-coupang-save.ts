@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { CART_NAVIGATION_TIMEOUT_MS } from "../../../extension/src/cart-timing.ts";
 import {
   checkUnitAmount,
   UNIT_AMOUNT_ERRORS,
 } from "../../../extension/src/content/unit-amount.ts";
 import { haptic } from "../theme/tokens";
+import type {
+  CoupangWebViewHandle,
+  WebViewFailure,
+} from "./coupang-native-web-view";
 import {
   amountStartTextOf,
   firstUrlOf,
@@ -13,7 +18,6 @@ import {
   type SaveTarget,
 } from "./coupang-save-model";
 import { COUPANG_SAVE_TEXT } from "./coupang-save-text";
-import type { CoupangWebViewHandle, WebViewFailure } from "./coupang-web-view";
 import { hasCoupangSignIn } from "./has-coupang-sign-in";
 import type { PageMessage } from "./page-message";
 import { productIdOfPage } from "./page-message";
@@ -94,6 +98,18 @@ export function useCoupangSave(input: {
       closed.current = true;
     };
   }, []);
+
+  // 웹뷰가 정해진 시간 안에 이동 알림을 한 번도 주지 않음 = 웹뷰가 열리지 않음 (F3-54 4번, 55.6).
+  // 기다리는 시간은 담기의 "상품 화면이 열리지 않음"과 같은 값
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 웹뷰를 (다시) 열 때마다 한 번
+  useEffect(() => {
+    if (phase !== "browse" || nav !== null || failure !== null) return;
+    const timer = setTimeout(
+      () => onFailure({ kind: "no-response" }),
+      CART_NAVIGATION_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [phase, nav, failure, web.key]);
 
   // 상품 화면이 다 실렸는데 이름 메시지가 오지 않으면 "이름을 읽지 못함"으로 (55.4)
   useEffect(() => {

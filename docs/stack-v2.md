@@ -1599,3 +1599,59 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 개수 칸·검사·0(이번에 뺌)·±·막기는 F3-48 때 만든 것(`cart-count-check.ts`·`use-cart-confirm.ts`·`cart-count-row.tsx`)을 그대로 쓴다. 이번에는 빠진 인수 조건을 앱 jest로 더했다(`cart-run.test.tsx` "F3-43 C-21" 묶음). 바꾼 개수는 확인 상자의 화면 상태에만 있고 담는 동안 진행 기록(메모리)·주입 명령에만 간다.
 - 번호 ↔ 테스트: 1번 −로 1 → 주입 `cart-run` 개수 1·결과 "목살 · 1개"·서버 요청은 이름 기억 하나뿐(jest), 보이는 수량 칸에 넣고 다시 읽기는 F3-48 2번 Playwright · 2번 취소 뒤 다시 열면 2, 1로 담고 다음 날 다시 열면 2, 기기 파일 어디에도 개수 없음(jest), 웹뷰 저장소 금지는 `pure-module.test.ts` · 3번 0 → "이번에 뺌 · 원래 2모"·결과 "이번에 뺌 1."·같은 날 다시 열면 두부만 계산값 2(jest) · 4번 99·100·−1·1.5·빈칸(칸을 떠난 뒤)·글자, 0에서 −·99에서 + 막힘, 잘못된 값이면 시작 안 함(jest, 모두 0은 F3-48 묶음) · 5번 Playwright 두 폭 "두부 6 → 3모 × 2"(F3-48 때) · 6번 분량 없는 살 것 "사는 양 1개" → 3이면 "사는 양 3개 · 원래 1개"·주입 개수 3(jest) · 8번 재고 확인·저장 안 한 품목 줄 없음(jest) · 9번 확인에서 바꿔도 장보기 "2개 담으면 됩니다" 그대로(jest). 7번은 Safari 확장 몫이라 앱에 해당 없음.
 - **못 한 것**: 10번(Duo 접은·편 화면에서 숫자 키보드가 줄·담기 시작을 가리지 않는지, AX5 겹침)과 11번 캡처(바꾼 줄·0인 줄·오류·키보드·밝은/어두운·AX5)는 시뮬레이터 캡처 몫으로 남김(F3-54 3번).
+
+#### E.15.17 F3-54 15/15 빌드 전 점검 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+**1번 점검표** — 대상: 브랜치 `v3/ra-webview`의 F3-54 커밋(이 표를 넣은 커밋. 아래 ⓑⓒⓓⓖ는 커밋 직전 작업 트리에서 돌렸고 커밋과 내용이 같다). **main 커밋이 아니다** — main에 합치는 것은 리더십 몫이라 ⓐ는 미확인이다. 합친 뒤 main 커밋에서 이 표를 다시 돌려야 한다(QA3-05 1번).
+
+| | 항목 | 결과 | 근거 |
+|---|---|---|---|
+| ⓐ | main 기준, Safari 확장 타깃 없음 | **미확인**(main 아님) / 타깃 없음은 통과 | 브랜치 커밋이다. `expo prebuild` 뒤 `app.xcodeproj`에 `JipbapSafari`가 없다(타깃은 앱·`ExpoWidgetsTarget`). `app.json` 플러그인에 `@bacons/apple-targets` 없음 |
+| ⓑ | react-native-webview 판 = Expo SDK 58 권장(14.0.1) | 통과 | `npx expo install --check`(2026-12-10): 웹뷰·`expo-keep-awake` 줄 없음. 다른 11개 "판 올림 권장"(`expo` ~58.1.2, `react-native` 0.88.2, `typescript` ~6.0.3 등)은 Q-W5 A로 실패로 보지 않음 |
+| ⓒ | `expo prebuild` + `pod install`(HTTP/1.1), `Podfile.lock` | 통과 | `expo prebuild --platform ios --no-install` → `pod install --repo-update`(CocoaPods 1.17.0, `RUBYOPT`로 CDN만 HTTP/1.1, E.14.7) "Pod installation complete! 134 dependencies, 142 total pods". `Podfile.lock`: `react-native-webview (14.0.1)`, `WebDataStore (1.0.0)`(`../modules/web-data-store/ios`), `ExpoKeepAwake (58.0.4)`(main 기준 `../jipbap-f3-53`과 같음). 경고 `Unable to determine whether to build ... as a module` 8줄(DoubleConversion·RCT-Folly·React-jsinspector·SocketRocket·boost·fast_float·fmt·glog — 웹뷰·로컬 모듈과 무관한 RN 기본 pod, F3-53 때 기록과 대조는 못 함). `xcodebuild`는 하지 않음(396행) |
+| ⓓ | `expo export --platform ios` | 통과 | hbc 묶음 하나(5.6MB) |
+| ⓔ | 앱 jest·tsc·lint, 확장 vitest·Playwright 두 폭, `no-page-reading`·`no-page-clicks` | 통과(커밋 뒤 표준 검사로 다시 봄 — 보고에 결과) | 표준 검사(루트·mobile·extension), mobile biome, Playwright 모바일 114개(F3-44 772f709와 같은 extension 코드). `no-page-*`는 extension vitest 안 |
+| ⓕ | 주입 파일이 이 커밋의 순수 모듈에서 만들어짐 | 통과 | `build-inject.test.ts`(다시 만든 글자와 같음) |
+| ⓖ | Swift 시험 앱 ㉰를 이 커밋 주입 파일로 다시 돌림 | 통과 | 시험 앱 2(`tools/webview-probe`)에 `prepare.mjs`로 이 트리의 `cart-inject.ts`·`save-inject.ts`를 넣음(글자 비교 같음). 담기: 7001 `added`(묶음 2개), 7011 "15구 × 1개" 그대로 수량 2 `added`(F3-44 15번 ①②, 옵션 누름 0). 로그인·장바구니·결제·검색 화면에서 메시지 0·`__touches` 없음. 저장: 7001 `save-page` 이름 옴, 로그인·장바구니 0 |
+| ⓗ | 운영 서버에 B3-54·B3-55가 나가 있음 | **미확인** | fe가 운영 서버를 부르지 않았다. 아니면 켜진 사람도 꺼짐으로 보인다(6번 대로 안전한 쪽) |
+| ⓘ | 앱 버전·빌드 번호, 운영 프로필이 14/15와 다른 점 | 적음 | `app.json` `version` 1.0.0 그대로, 빌드 번호는 `appVersionSource: remote` + 운영 프로필 `autoIncrement`(EAS가 올림). 14/15는 **개발용** 프로필(6dcc7e2), 15/15는 **운영** 프로필 — API 주소 `https://jipbap.vercel.app`, 개발 클라이언트 없음. 6dcc7e2 대비 네이티브 차이: `@bacons/apple-targets` 빠짐(Safari 타깃 없음), `react-native-webview` 14.0.1·`expo-keep-awake` 58.0.4(직접 의존성, 판 그대로)·로컬 모듈 `web-data-store` 더함 |
+
+→ 2번대로 ⓐ·ⓗ 미확인이 있어 **빌드 허락을 구하지 않는다.** 리더십에 올림.
+
+**3번 앱 안에서 처음 보는 것 목록** (E.15.6 두 표 + E.15.8~E.15.16의 "앱 안에서만" 줄, 399·400행 반영)
+
+- 앱 밖에서 확인 (15/15 전): 판이 Expo 권장과 같음(ⓑ 통과) · 두 네이티브 모듈이 `Podfile.lock`에 들어감(ⓒ 통과) · JS 묶기(ⓓ 통과) · 14.0.1 타입 결함 우회가 tsc 통과(ⓔ) · 이동 판정 표 jest + 시험 앱과 같은 표(F3-46 8번) · `originWhitelist={["*"]}`일 때 `coupang://`이 우리 판정에 옴(jest) · 페이지 공간 주입이 CSP 페이지에서도 담김(시험 앱 ㉰) · 로그인·장바구니·결제 화면에서 집밥 코드가 주소 가드에서 끝나 아무것도 읽거나 보내지 않음(399행 Q-W3 B — ⓖ 시험 앱·Playwright·jest; E.15.6의 "로그인 화면에 집밥 코드가 없음"은 이 줄로 바뀜) · 지우기 호출이 쿠키를 0으로(시험 앱) · 메시지 검사(jest).
+
+| 무엇 | 누가 | 안 되면 |
+|---|---|---|
+| 웹뷰가 열리는가(14.0.1이 Xcode 27.1에서 컴파일·링크됐나) | 심바 | 빌드가 실패하면 15/15 TestFlight 없음. 빌드는 됐는데 웹뷰가 안 그려지면 4번 길(그 회 멈춤 → "쿠팡 화면을 열지 못했습니다" → 쿠팡 링크) |
+| 로컬 저장소 모듈이 컴파일됐고 로그아웃 때 쿠키가 실제로 지워지는가 | 팀 1월 빌드(심바 몫은 "로그아웃 뒤 다시 로그인했더니 쿠팡 로그인 판부터"만) | X의 쿠팡 로그인이 Y에게 남음 |
+| 페이지 공간 주입이 실제 쿠팡에서 담기까지 되는가 | 심바 | 그 회 멈춤 → 쿠팡 링크 |
+| 모든 메인 프레임 주입이 실제 쿠팡 로그인 화면에서 로그인을 방해하지 않는가(399행 Q-W3 B) | 심바(SB3-03 10번 ①) | 로그인 못 함 → 담기·저장 못 함 → 쿠팡 링크 |
+| 검색 → 상품이 주소만 바꾸는 이동(pushState)일 때 저장 읽기 코드가 준비되는가(F3-46 3번) | 심바(⓪) | "이름을 읽지 못함" → 새로 고치기 |
+| `onShouldStartLoadWithRequest`가 메인 프레임·iframe·링크에서 실제로 불리고 담기 시간이 늘지 않는가 | 심바(담기 결과로) | 담기 확인이 늦어질 수 있음 |
+| 쿠팡 앱이 깔린 폰에서 applink·다른 유니버설 링크가 쿠팡 앱을 여는가(F3-46 6번) | 심바 | 열면 "앱을 떠나 멈춤" |
+| 웹뷰 쿠키가 앱을 껐다 켜도 남는가(F3-47 2번), 로그인 뒤 `CT_AT`이 알림 때 이미 저장소에 있는가 | 심바 | 매번 쿠팡 로그인 판 |
+| 로컬 모듈의 쿠키 확인이 react-native-webview와 같은 저장소(`WKWebsiteDataStore.default()`)를 보는가(400행) | 심바(SB3-03 10번 ①에서 함께) | 로그인했는데도 매번 로그인 판 → 담기·저장 막힘 → 쿠팡 링크(4·5번) |
+| 웹뷰 배경 투명(#3994)으로 어두운 화면에서 안 보이는 곳 | 팀 1월 빌드 캡처, designer | 바탕 명세 다시 |
+| 쿠팡 `alert`/`confirm` 영어 경고창이 담기를 멈추는가 | 실제 쓰다 생기면(F3-48 13-1번) | 한 품목 시간 제한 → "확인 필요" |
+| 담는 동안 화면이 꺼지지 않는가(keep-awake) | 심바(37초 넘게 담는 회) | 자동 잠금 → 54.9 멈춤 |
+| 실제 상품 주소의 접근 거부 화면이 `noCartParts` 모양인지, 장바구니 열기 주소, 배경 갔다 올 때 웹뷰가 살아 있는지 (E.15.12) | 심바(담기 결과로) | 멈춤 → 쿠팡 링크 |
+| 저장한 주소로 다시 열 때 크기 탭이 골라지는지, 크기 탭을 누른 뒤 h1이 바뀌는 모양, h1이 수량 칸보다 늦게 그려지는지 (E.15.13) | 심바(담기 결과로) | "이름을 읽지 못함"·"다른 상품"으로 멈춤(안전한 쪽) |
+| 저장 화면: 검색 → 상품 이동에서 판이 깜빡이지 않는지, `save-page`가 8초 안에 오는지, 소수 키패드·완료 막대·판이 키보드 위로 오는지, 모달이 닫힌 뒤 장보기 스크롤·알림, 크기 탭을 누르면 주소가 바뀌는지 (E.15.14) | 심바(저장 한 번) | "이름을 읽지 못함" → 새로 고치기 / 입력이 버려짐 |
+| 실제 1271064981 옵션 이름의 `×` 앞뒤 글자 (E.15.15) | 심바(계란 담기 결과로) | 앞 크기를 못 읽으면 지금(F-3) 동작 |
+| 개수 칸 키보드가 줄·담기 시작을 가리지 않는지(Duo 접은·편), AX5 겹침, F3-43 11번 캡처 (E.15.16) | 팀 1월 빌드 캡처 | 직접 스크롤 |
+| 화면 캡처·Maestro·상태 막대 | 팀 1월 빌드 | — |
+
+**4번 돌아가는 길 ① 빌드 안** — 새로 한 것:
+- `coupang-web-view.tsx`는 이제 오류 경계(`web-view-error-boundary.tsx`)로 본체(`coupang-native-web-view.tsx`)를 감싼다. 그리다 던지면 `onFailure({kind: "render-error"})` → 담기는 `webview_failed`, 저장은 55.6 "쿠팡 화면을 열지 못했습니다".
+- react-native-webview는 그릴 때 처음 불러온다(`load-native-web-view.ts`, `require`). 이 라이브러리는 불러오는 순간 `TurboModuleRegistry.getEnforcing("RNCWebViewModule")`로 네이티브 모듈을 찾고 없으면 던진다(14.0.1 `src/NativeRNCWebViewModule.ts`) — 파일 맨 위 import면 경계 밖(화면 파일을 싣는 자리)에서 던진다.
+- 저장 화면: 웹뷰를 연 뒤 20초(`CART_NAVIGATION_TIMEOUT_MS`, 담기의 "상품 화면이 열리지 않음"과 같은 값) 안에 이동 알림이 한 번도 없으면 `no-response` → 55.6 오류 화면. 담기는 원래 있던 품목 시간 제한이 같은 일을 한다.
+- jest `webview-fallback.test.tsx`: 담기(첫 품목) 그리다 던짐·주소 못 엶(-1004)·프로세스 끝남 → 담기 전 실패 화면, 그날 담은 기록 없음, 닫으면 장보기 쿠팡 링크 그대로, 같은 날 다시 "모두 담기(2)" → 웹뷰가 다시 열림(저절로 다시 하지 않음). 저장: 그리다 던짐·20초 무응답 → 오류 화면 → 닫으면 장보기. 둘째 품목부터의 실패와 담기 주입 무응답은 `use-cart-run.test.tsx` "F3-48 7번" 묶음.
+- 하지 않은 것: 담기·저장의 **쿠팡 로그인 판** 웹뷰가 아무 알림 없이 멈춰 있는 경우의 시간 제한은 없다(xmark로 닫을 수 있다). 그리다 던짐·주소 못 엶·프로세스 끝남은 로그인 판도 같은 `onFailure`로 담기 전 실패가 된다.
+
+**5번 돌아가는 길 ② 서버**: 개발 환경에서 심바 줄을 켬 → 끔 → 켬 하는 확인은 하지 않았다(개발 서버·심바 계정이 필요 — QA3-05 2번에서 qa가 한다). 앱 쪽 근거: 꺼짐이면 "모두 담기"·저장 입구가 없다(`all-cart-entry.ts`·`canSaveInApp`, 6번 jest), 앱이 다시 앞으로 오거나(AppState active, `api/query-client.ts`) 당겨서 새로 고치면 장보기를 다시 읽는다. README "5-9"에 이 길과 대가를 적었다.
+
+**6번**: jest `webview-fallback.test.tsx` — 장보기 응답에 `autoCart` 없음·모르는 값·장보기 읽기 실패 → "모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기" 없음, 쿠팡 링크 그대로.
+
+**7번**: jest `webview-off-users.test.tsx` — 꺼진 사람과 자동 담기 상태가 없는 계정(심사용 계정과 같은 응답)이 식단·장보기·레시피·설정·계정 화면을 지나도 react-native-webview 대역 공장이 한 번도 돌지 않고(라이브러리를 불러오지 않음) 부품도 0번. 대조로 켜진 사람은 담기를 시작할 때 처음 1번 불러온다. 심사용 계정이 서버에서 어떤 값으로 오는지는 이 브랜치에서 확인하지 않았다(**미확인** — 꺼짐이든 없음이든 같은 결과).

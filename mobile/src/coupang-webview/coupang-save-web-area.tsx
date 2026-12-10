@@ -1,13 +1,13 @@
 import type { Ref } from "react";
 import { StyleSheet, View } from "react-native";
 import { useColors } from "../theme/use-colors";
+import type {
+  CoupangWebViewHandle,
+  WebViewFailure,
+  WebViewNavigationState,
+} from "./coupang-native-web-view";
 import { CoupangSaveFailure } from "./coupang-save-failure";
-import {
-  CoupangWebView,
-  type CoupangWebViewHandle,
-  type WebViewFailure,
-  type WebViewNavigationState,
-} from "./coupang-web-view";
+import { CoupangWebView } from "./coupang-web-view";
 import type { PageMessage } from "./page-message";
 import type { SaveFailure } from "./use-coupang-save";
 

@@ -25,7 +25,10 @@ import {
 } from "./cart-run-model";
 import type { BeforeStartFailure } from "./cart-run-text";
 import { addCartedToday } from "./carted-today-storage";
-import type { CoupangWebViewHandle, WebViewFailure } from "./coupang-web-view";
+import type {
+  CoupangWebViewHandle,
+  WebViewFailure,
+} from "./coupang-native-web-view";
 import { hasCoupangSignIn } from "./has-coupang-sign-in";
 import { parseUrl } from "./navigation-decision";
 import { type PageMessage, productIdOfPage } from "./page-message";

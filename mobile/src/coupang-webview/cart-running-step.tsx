@@ -3,11 +3,11 @@ import { StyleSheet, View } from "react-native";
 import { useColors } from "../theme/use-colors";
 import { CartProgressPanel } from "./cart-progress-panel";
 import type { CartRunItem } from "./cart-run-model";
-import {
-  CoupangWebView,
-  type CoupangWebViewHandle,
-  type WebViewFailure,
-} from "./coupang-web-view";
+import type {
+  CoupangWebViewHandle,
+  WebViewFailure,
+} from "./coupang-native-web-view";
+import { CoupangWebView } from "./coupang-web-view";
 import type { MessageSource, PageMessage } from "./page-message";
 
 type CartRunningStepProps = {

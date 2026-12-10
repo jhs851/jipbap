@@ -4,7 +4,7 @@ import type { MobileCartPart } from "../../../extension/src/mobile-cart/mobile-c
 import { webDataStoreFake } from "../testing/web-data-store-fake";
 import type { CartRunItem } from "./cart-run-model";
 import { addCartedToday } from "./carted-today-storage";
-import type { CoupangWebViewHandle } from "./coupang-web-view";
+import type { CoupangWebViewHandle } from "./coupang-native-web-view";
 import type { PageMessage } from "./page-message";
 import { useCartRun } from "./use-cart-run";
 

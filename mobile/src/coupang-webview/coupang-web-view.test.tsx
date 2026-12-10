@@ -2,7 +2,8 @@ import { render } from "@testing-library/react-native";
 import { createRef } from "react";
 import { Linking } from "react-native";
 import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/WebViewShared";
-import { CoupangWebView, type CoupangWebViewHandle } from "./coupang-web-view";
+import type { CoupangWebViewHandle } from "./coupang-native-web-view";
+import { CoupangWebView } from "./coupang-web-view";
 import { CART_INJECT_SOURCE } from "./generated/cart-inject";
 import { SAVE_INJECT_SOURCE } from "./generated/save-inject";
 
