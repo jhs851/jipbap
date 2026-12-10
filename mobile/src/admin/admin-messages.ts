@@ -51,6 +51,29 @@ export const AI_SWITCH_FAILED = {
   off: "AI를 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
 } as const;
 
+/**
+ * 쿠팡 자동 담기 켜기 경고창 (32.4 "쿠팡 자동 담기 스위치", 문구 확정 2026-12-09 decisions 383행 ⑤).
+ * 약관 문장은 52.2 동의 문구와 같은 근거라 같은 뜻으로 낮춰 썼다. 52.2를 바꾸면 이 두 본문도 함께 고친다.
+ */
+export function autoCartOnAlert(name: string, self: boolean) {
+  return self
+    ? {
+        title: "내 쿠팡 자동 담기를 켤까요?",
+        body: "켜면 내 아이폰 Safari 확장에서도 쿠팡 자동 담기를 쓸 수 있습니다. 쿠팡 이용약관은 허락 없는 자동화 수단을 금지하는 것으로 알려져 있어 쿠팡이 내 쿠팡 계정을 제한할 수 있습니다. Safari 확장에서 처음 쓸 때 안내에 한 번 동의합니다.",
+        ok: "켜기",
+      }
+    : {
+        title: `${name}님에게 쿠팡 자동 담기를 켤까요?`,
+        body: "켜면 이 사람의 아이폰 Safari 확장이 이 사람의 쿠팡 계정으로 상품 화면을 열고 수량을 채워 장바구니에 담을 수 있습니다. 쿠팡 이용약관은 허락 없는 자동화 수단을 금지하는 것으로 알려져 있어 쿠팡이 이 사람의 쿠팡 계정을 제한할 수 있습니다. 이 사람이 Safari 확장에서 처음 쓸 때 안내를 읽고 동의해야 실제로 담깁니다.",
+        ok: "켜기",
+      };
+}
+export const AUTO_CART_LABEL = "쿠팡 자동 담기";
+export const AUTO_CART_SWITCH_FAILED = {
+  on: "쿠팡 자동 담기를 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  off: "쿠팡 자동 담기를 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+} as const;
+
 export function temporaryPasswordAlert(name: string) {
   return {
     title: `${name}님의 임시 비밀번호를 만들까요?`,
