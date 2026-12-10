@@ -96,7 +96,7 @@ pnpm db:seed
 | `node scripts/clean-check/check.ts` | 표준 검사: 커밋 하나를 깨끗한 worktree에서 설치부터 전부 검사한다 (아래 "표준 검사와 커밋 전 검사") |
 | `node scripts/auth-smoke/run.ts` | 로그인 스모크: 빌드한 Next 서버 + E2E용 로컬 DB에 앱(Expo) 모양의 요청(가입·로그인·세션·로그아웃, `expo-origin`)을 보내 500 없이 도는지 본다. 테스트 잠금을 잡는다. `--no-build`는 이미 빌드한 `.next`를 쓴다. vitest가 못 잡는 "진짜 Next 요청 객체" 문제를 잡는다 (2026-12-01 f7a6213 버그) |
 | `node scripts/mixing-e2e/run.ts` | 두 계정 섞임 검사 (QA3-01을 옮긴 것). 아래 "두 계정 섞임 검사" |
-| `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 확장 E2E(`pnpm --filter extension e2e`)는 알아서 띄우고, 앱 Maestro는 손으로 띄운다 |
+| `pnpm e2e:db` | E2E 테스트용 로컬 DB를 띄운다 (이 PC 안에서만 도는 내장형 Postgres). 앱 Maestro는 손으로 띄운다 (PC 확장 E2E는 F3-45로 지웠다) |
 | `pnpm e2e:db:reset` | 띄워 둔 E2E용 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. Supabase의 DB(개발용, 운영용)에는 접속하지 않는다 |
 
 ## 표준 검사와 커밋 전 검사
@@ -132,10 +132,10 @@ git config core.hooksPath .githooks
 남은 것은 앱과 확장의 E2E가 함께 쓰는 E2E 서버(운영 빌드를 3100번 포트에, 로컬 DB 54329)와 테스트 잠금이다.
 
 - 앱 Maestro: `JIPBAP_SIM_APP=<EAS 시뮬레이터 빌드 app> mobile/scripts/maestro.sh all`(`pnpm --filter mobile e2e`)이 서버와 DB까지 띄운다. 기기는 iOS 26 런타임 (`mobile/README.md` "Maestro").
-- 쿠팡 확장 Playwright: `pnpm --filter extension e2e` (`extension/README.md`). 서버와 DB를 스스로 띄운다.
+- 웹뷰 주입 가짜 페이지 Playwright: `pnpm --filter extension e2e:mobile` (`extension/README.md`). 서버·DB가 필요 없고 잠금도 잡지 않는다.
 - 3100·54329번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
-- **테스트 잠금**: `pnpm --filter mobile e2e`(Maestro)와 `pnpm --filter extension e2e`는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
-- 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm --filter mobile e2e`·`pnpm --filter extension e2e`는 기다리지 않는다.
+- **테스트 잠금**: `pnpm --filter mobile e2e`(Maestro)는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
+- 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm --filter mobile e2e`는 기다리지 않는다.
 - **실제 AI 키는 E2E 서버에 들어가지 않는다**: E2E 서버를 띄우는 곳(maestro.sh, 확장 Playwright, 두 계정 섞임 검사, 로그인 스모크)은 모두 `db/e2e/server-env.ts`의 `readE2eServerEnv`를 넘기고, 이 값은 `ANTHROPIC_API_KEY`를 빈 값으로 넣는다. `next start`가 `.env.local`을 읽어도 넘긴 값이 이긴다. 서버도 E2E 서버(`E2E_TODAY` 또는 E2E용 로컬 DB)에서는 키를 없는 것으로 다룬다(`data/ai/claude.ts`). 새 E2E 실행기를 만들 때도 `readE2eServerEnv`를 넘긴다.
 - **가짜 AI (앱 Maestro의 대화 흐름용)**: E2E 서버를 `E2E_AI_SCRIPT=<대본 JSON 경로>`로 띄우면 대화 입력(`POST /api/assistant/proposals`)이 실제 Claude 대신 대본으로 답한다 (`data/ai/e2e-ai-script.ts`). 할 일 목록·미리 보기·답 검사·레시피 초안 만들기는 실제 코드 그대로 돈다.
   - **E2E 서버에서만 켜진다**: Vercel이 아니고, `E2E_TODAY`가 있고, `DATABASE_URL`이 `127.0.0.1:54329`일 때만. 하나라도 어긋나면 켜지 않고 500으로 멈춘다(조용히 실제 AI로 가지 않는다). 대본은 요청마다 다시 읽는다.
@@ -164,7 +164,7 @@ mobile/scripts/maestro.sh qa3-01-1-5            # 같은 아이폰에서 X 로�
 
 E2E 테스트는 **이 PC 안에서 도는 내장형 Postgres**(PGlite)를 쓴다 (`docs/stack.md` T10, 심바 결정 2026-11-29). 운영용 DB가 아니고, `pnpm dev`가 쓰는 개발용 DB(Supabase)도 아니다. Supabase에 접속하지 않는다.
 
-- **필요한 환경 변수가 없다.** 주소는 `127.0.0.1:54329`로 코드에 고정돼 있다 (`db/e2e/local-target.ts`). `.env.local`에 넣을 값도, 만들 계정도 없다. 테스트 때 서버에 주는 `DATABASE_URL`은 `db/e2e/server-env.ts`의 값이다(확장은 `extension/playwright.config.ts`가 넣고, 앱 Maestro는 손으로 넣는다. `docs/api-v2.md` 7.2).
+- **필요한 환경 변수가 없다.** 주소는 `127.0.0.1:54329`로 코드에 고정돼 있다 (`db/e2e/local-target.ts`). `.env.local`에 넣을 값도, 만들 계정도 없다. 테스트 때 서버에 주는 `DATABASE_URL`은 `db/e2e/server-env.ts`의 값이다(앱 Maestro는 손으로 넣는다. `docs/api-v2.md` 7.2).
 - **띄울 때마다 새 DB다.** 빈 DB에 테이블을 만들고 시드(재료 23, 레시피 19, 설정 기본값)를 넣은 뒤 접속을 받는다. 끄면 데이터가 사라지고 파일을 남기지 않는다.
 - **초기화는 개발용 데이터를 지우지 않는다.** `pnpm e2e:db:reset`과 테스트의 초기화는 이 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. 접속 대상이 이 PC의 로컬 DB 하나로 고정이라, `pnpm dev`로 앱을 써 보며 넣은 식단과 레시피(개발용 Supabase 프로젝트)는 건드리지 않는다.
 - **접속되는지 확인하는 법**: 확장 E2E는 DB를 스스로 띄우므로 따로 확인할 것이 없다. 손으로 볼 때는 한 터미널에서 `pnpm e2e:db`를 실행해 `[성공] … 듣는 중`이 나오는지 보고, 다른 터미널에서 `pnpm e2e:db:reset`이 `[성공]`으로 끝나는지 본다. Supabase 프로젝트의 일시 정지는 E2E와 상관없다 (개발용 DB를 쓰는 `pnpm dev`에는 상관있다. 그쪽은 `pnpm db:check`로 본다).
@@ -687,5 +687,5 @@ e2e/      앱 Maestro가 쓰는 시작 상태 준비(app-prepare/)와 가짜 AI 
 | zod | 4.6.7 |
 
 - `@electric-sql/pglite`는 0.6.1이 하루 전(2026-11-27)에 나왔지만 0.6.0(2026-11-23)을 넣었다. pnpm은 갓 나온 버전을 바로 받지 않게 하는 보호 장치(공급망 보호)가 있는데, 0.6.1을 버전까지 지정해 설치하자 pnpm이 `pnpm-workspace.yaml`에 그 버전을 예외(`minimumReleaseAgeExclude`)로 적어 넣었다. 예외를 남기지 않으려고 되돌리고 0.6.0을 골랐다.
-- v1 웹 화면만 쓰던 `lucide-react`(아이콘), `@base-ui/react`(시트·확인 창)와 웹 E2E의 `@playwright/test`·`@axe-core/playwright`는 웹 화면을 걷어내며 루트에서 뺐다 (F2-30). 쿠팡 확장은 자기 `@playwright/test`를 가진다 (`extension/package.json`).
+- v1 웹 화면만 쓰던 `lucide-react`(아이콘), `@base-ui/react`(시트·확인 창)와 웹 E2E의 `@playwright/test`·`@axe-core/playwright`는 웹 화면을 걷어내며 루트에서 뺐다 (F2-30). `extension/`(웹뷰 주입 순수 모듈)은 자기 `@playwright/test`를 가진다 (`extension/package.json`).
 - `drizzle-kit`이 끌고 오는 `esbuild`의 설치 스크립트는 실행하지 않는다 (`pnpm-workspace.yaml`의 `allowBuilds`). 실행하지 않아도 `pnpm db:generate`가 돈다.

@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { AiGroup } from "../ai/ai-group";
 import { clearSettingsAppliedNotice } from "../assistant/settings-applied-notice";
-import { ExtensionGroup } from "../extension-pairing/extension-group";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
 import { space } from "../theme/tokens";
@@ -135,7 +134,6 @@ export function SettingsScreen() {
           }
         />
         <StapleGroup view={staples.data} />
-        <ExtensionGroup />
         <NotificationGroup />
         <AiGroup />
       </View>

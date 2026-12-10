@@ -670,28 +670,6 @@ export type IssueTemporaryPasswordResponse =
   | UnexpectedFailure;
 
 /**
- * 옛 `POST /api/extension/pairing-code` (B3-18)의 성공 모양. 주소는 라-4(B3-53)로 없어져 지금은 404 unknown_endpoint다(api-v3 10.2).
- * 앱의 PC 연결 코드 화면(mobile/src/extension-pairing/)이 아직 이 타입을 import해 남겨 둔다 — F3-45가 그 화면을 지울 때 같이 지운다.
- */
-export type PairingCodeSuccess = { ok: true; code: string; expiresAt: string };
-
-/**
- * 옛 연결 코드·토큰 주소(B3-18)의 응답 모양. 주소는 B3-53으로 없어졌다. PC 확장 E2E(`extension/e2e/connect-extension.ts`)가
- * 아직 import해 남긴다 — F3-45가 PC 확장 코드를 지울 때 위 PairingCodeSuccess와 함께 지운다.
- */
-export type PairingCodeResponse =
-  | PairingCodeSuccess
-  | ApiLayerRejection
-  | WriteRequestRejection
-  | UnexpectedFailure;
-
-export type ExtensionTokenResponse =
-  | { ok: true; token: string; expiresAt: string }
-  | ApiLayerRejection
-  | WriteRequestRejection
-  | UnexpectedFailure;
-
-/**
  * `POST /api/extension/auto-cart-consent` 쿠팡 위험 안내 동의 (묶음 라 B3-50, api-v3 10.4). 본문 `{ version }`.
  * 자동 담기가 꺼졌으면 403 auto_cart_disabled, 받는 버전이 아니면 400 invalid_input. 같은 버전을 다시 보내도 ok.
  */

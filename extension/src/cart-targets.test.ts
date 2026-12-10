@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ShoppingItemView } from "../../domain/shopping-list-view.ts";
-import { shoppingItem, shoppingView } from "./background/testing/fake-api.ts";
 import { cartTargetsOf, cartUnitOf } from "./cart-targets.ts";
+import { shoppingItem, shoppingView } from "./testing/shopping-fixtures.ts";
 
 function saved(
   item: ShoppingItemView,

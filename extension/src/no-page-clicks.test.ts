@@ -11,9 +11,9 @@ import { APP_BANNER_CLOSE_SELECTOR } from "./mobile-cart/close-app-banner.ts";
  * - 묶음 옵션: src/content/bundle-option.ts의 pressBundleOption. 이름이 "{k}{단위}"(앞에 "… ×"가 붙어도 됨, F-11)인 옵션 하나.
  * - 크기 탭: src/mobile-cart/size-tab.ts의 pressSizeTab. 옵션 표 안 첫째 단계 탭 중 크기로 읽힌 탭 하나 (371행).
  * - "쿠팡앱으로 보기" 덮개 X: src/mobile-cart/close-app-banner.ts의 pressAppBannerClose. `#fullBanner` 안 X 단추 하나.
- * - 부르는 곳은 "모두 담기"의 한 품목뿐이다: PC는 src/content/cart-step.ts, 모바일 쿠팡(Safari 확장·앱 웹뷰 공용)은
- *   src/mobile-cart/mobile-cart-step.ts. 크기 탭·덮개 X는 모바일 쪽에서만 부른다. 품목 하나를 눌러 여는 동작은 누르지 않는다.
- * - 두 한 품목 파일은 누르기 직전에 수량과 묶음 옵션을 다시 읽고, 멈추기를 눌렀는지 묻는다.
+ * - 부르는 곳은 "모두 담기"의 한 품목뿐이다: 앱 웹뷰가 주입하는 src/mobile-cart/mobile-cart-step.ts 하나
+ *   (PC 확장의 src/content/cart-step.ts는 F3-45로 지웠다). 품목 하나를 눌러 여는 동작은 누르지 않는다.
+ * - 한 품목 파일은 누르기 직전에 수량과 묶음 옵션을 다시 읽고, 멈추기를 눌렀는지 묻는다.
  * "바로 구매"·결제·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·그 밖의 ×·"쿠팡앱으로 보기" 그림·"앱 열기"·"앱 설치하기"를 누르는 코드는 없다.
  * 우리 목록 안의 단추는 React의 onClick(사람이 누를 때 불림)이라 여기 걸리지 않는다.
  */
@@ -22,13 +22,12 @@ const ADD_TO_CART = "src/content/add-to-cart.ts";
 const BUNDLE_OPTION = "src/content/bundle-option.ts";
 const SIZE_TAB = "src/mobile-cart/size-tab.ts";
 const CLOSE_APP_BANNER = "src/mobile-cart/close-app-banner.ts";
-const CART_STEP = "src/content/cart-step.ts";
 const MOBILE_CART_STEP = "src/mobile-cart/mobile-cart-step.ts";
 const SOLD_OUT = "src/mobile-cart/sold-out.ts";
 /** 누르는 함수, 그 파일, 부르는 곳 */
 const PRESSERS = [
-  [ADD_TO_CART, "pressCartButton", [CART_STEP, MOBILE_CART_STEP]],
-  [BUNDLE_OPTION, "pressBundleOption", [CART_STEP, MOBILE_CART_STEP]],
+  [ADD_TO_CART, "pressCartButton", [MOBILE_CART_STEP]],
+  [BUNDLE_OPTION, "pressBundleOption", [MOBILE_CART_STEP]],
   [SIZE_TAB, "pressSizeTab", [MOBILE_CART_STEP]],
   [CLOSE_APP_BANNER, "pressAppBannerClose", [MOBILE_CART_STEP]],
 ] as const;
@@ -52,9 +51,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const files = ["src", "entrypoints"].flatMap((dir) =>
-  sourceFiles(join(ROOT, dir)),
-);
+const files = sourceFiles(join(ROOT, "src"));
 
 function source(path: string): string {
   return readFileSync(join(ROOT, path), "utf8");
@@ -130,19 +127,6 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
   it('묶음 옵션은 이름이 "{k}{단위}"로 끝나는 것만 고른다 (중량 탭·가격은 보지 않는다)', () => {
     expect(code(BUNDLE_OPTION)).toContain("(\\\\d+)${unit}$");
     expect(code(BUNDLE_OPTION)).not.toMatch(/option-price/);
-  });
-
-  it("cart-step.ts는 담기를 누르기 전에 수량과 묶음 옵션을 다시 읽고 멈추기를 묻는다", () => {
-    const text = code(CART_STEP);
-    const press = text.indexOf("pressCartButton(");
-    const reread = text.lastIndexOf("findQuantityInput(", press);
-    expect(reread).toBeGreaterThan(-1);
-    expect(text.lastIndexOf("isBundleSelected(", press)).toBeGreaterThan(
-      reread,
-    );
-    expect(text.lastIndexOf("beginClick(", press)).toBeGreaterThan(
-      text.lastIndexOf("isBundleSelected(", press),
-    );
   });
 
   it("mobile-cart-step.ts는 담기를 누르기 전에 보이는 칸·묶음 옵션·크기 탭·상품 번호를 다시 읽고 멈추기를 묻는다", () => {

@@ -168,13 +168,6 @@ export type FakeServer = {
   unauthenticated: boolean;
   /** 받은 신청서 본문 (POST /api/me/application) */
   applicationBodies: unknown[];
-  /**
-   * 확장 연결 코드 (POST /api/extension/pairing-code, api-v3 3.2, B3-18).
-   * issue: 새 코드(10분), auto_cart_disabled: 403, network: 서버에 닿지 못함, fail: 500
-   */
-  pairingReply: "issue" | "auto_cart_disabled" | "network" | "fail";
-  /** 내준 코드 (차례대로) */
-  pairingCodes: string[];
   /** 받은 Apple authorization code (POST /api/me/apple-authorization, api-v3 3.2, B3-20) */
   appleAuthorizationCodes: string[];
   /** stored: { ok: true, stored: true }, network: 서버에 닿지 못함, fail: 500 */
@@ -268,8 +261,6 @@ export function createFakeServer(today: string): FakeServer {
     },
     unauthenticated: false,
     applicationBodies: [],
-    pairingReply: "issue",
-    pairingCodes: [],
     appleAuthorizationCodes: [],
     appleAuthorizationReply: "stored",
     aiConsentVersions: [],
@@ -340,9 +331,6 @@ export function installFakeServer(server: FakeServer): void {
           return json(500, { ok: false, reason: "unexpected" });
         }
         return json(200, { ok: true, stored: true });
-      }
-      if (url.pathname === "/api/extension/pairing-code" && method === "POST") {
-        return pairingCodeReply(server);
       }
       if (
         url.pathname === "/api/extension/auto-cart-consent" &&
@@ -443,25 +431,6 @@ function autoCartConsentReply(
         server.autoCart = { ...server.autoCart, state: "on" };
       }
       return json(200, { ok: true });
-  }
-}
-
-/** 확장 연결 코드 (B3-18): 8자리, 10분. 새로 받으면 앞의 코드는 끝난다 */
-function pairingCodeReply(server: FakeServer): Response {
-  switch (server.pairingReply) {
-    case "network":
-      throw new TypeError("Network request failed");
-    case "fail":
-      return json(500, { ok: false, reason: "unexpected" });
-    case "auto_cart_disabled":
-      server.me = { ...server.me, autoCartEnabled: false };
-      return json(403, { ok: false, reason: "auto_cart_disabled" });
-    case "issue": {
-      const code = String(48210937 + server.pairingCodes.length);
-      server.pairingCodes.push(code);
-      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-      return json(200, { ok: true, code, expiresAt });
-    }
   }
 }
 

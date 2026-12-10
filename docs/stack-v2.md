@@ -465,6 +465,8 @@ F.3·F.4에서 **미확인**이던 것과 티켓이 "스택 문서에 적어라"
 
 ## 쿠팡 확장 절: PC Chrome 확장 스택 (F2-27)
 
+> **PC 확장 삭제됨 (2026-12-11, F3-45 — decisions 390행 ②, 403·404행).** Chrome(PC) 확장의 빌드 대상(WXT·React)과 PC에만 쓰던 코드는 저장소에 없다. `extension/`에 남은 것은 **앱 웹뷰 주입이 쓰는 순수 모듈**(`src/mobile-cart/`, `src/content/add-to-cart.ts`·`bundle-option.ts`, `src/cart-timing.ts`·`cart-targets.ts`, `src/webview/`)과 그 테스트·가짜 페이지 e2e·`no-page-*` 검사·주입 파일 생성(`build-inject`)뿐이다. 아래 E.0~E.14는 **기록**이고, PC 확장을 말하는 문장은 구현 기준이 아니다. 무엇을 지우고 남겼는지는 E.16.
+
 - 작성: fe, 2026-11-29. 조사도 같은 날 했다. 버전은 이날 npm 레지스트리의 `latest`와 그 판의 배포일이고, 문서에 수정일이 없으면 "날짜 없음"으로 적었다. 출처는 E.9.
 - 상태: **심바 컨펌 완료 (2026-11-30, Q-EXT1~7, E.10).** 아래 본문의 "남은 질문"·"추천"은 제안 당시의 글이다. 결정은 E.10 표가 기준이다.
   - 정해진 것(decisions.md 2026-11-29): **Q-EXT2 = 쿠팡 페이지 안에 끼워 넣기**(fe 추천은 사이드 패널이었다), **Q-EXT4 = 확장 화면에서 저장**(fe 추천), **Q60 = 채울 수량 규칙**(po 추천 B).
@@ -581,6 +583,8 @@ fe 추천(사이드 패널)과 달랐다. 쿠팡 화면이 바뀌면 깨질 수 
 
 ### E.3 fe가 정한 항목 (선택, 이유, 버린 대안)
 
+> **삭제됨 (390행, F3-45).** 이 표는 PC 확장(콘텐츠 스크립트·닫힌 그림자 DOM·서비스 워커·팝업·WXT 빌드)의 결정 기록이다. 그 코드는 모두 지웠다. 지금도 유효한 줄은 **"저장소 안의 위치"**(`extension/`은 pnpm workspace 패키지, 루트 검사에서 뺌 — 남은 순수 모듈 그대로)와 **"판 고정"**, **"타입"** 가운데 `domain/`을 가져다 쓰는 규칙뿐이다(웹뷰 순수 모듈도 `domain/` 함수를 가져다 쓴다, E.13.2).
+
 | 항목 | 선택 | 이유 | 버린 대안 |
 |---|---|---|---|
 | **목록을 그리는 법** (Q-EXT2 결정에 따름) | 콘텐츠 스크립트가 `document.body` 맨 끝에 우리 요소 하나(`<jipbap-shopping>` 같은 사용자 정의 태그)를 붙인다. 그 안에 **닫힌(`mode: 'closed'`) 그림자 DOM**을 만들고 React 19.3.1로 목록을 그린다. 요소는 `position: fixed`로 화면 오른쪽에 떠 있고, 펼친 상태와 접은 상태(가장자리 손잡이) 둘이다. CSS는 그림자 DOM 안에만 넣는다. 맨 위에서 `:host { all: initial }`로 쿠팡에서 물려받는 글꼴·색·줄 간격을 지운다. 크기는 `rem`이 아니라 `px`로 쓴다(`rem`은 쿠팡 `<html>`의 글자 크기를 따른다). 토큰은 `:host`에 `--jipbap-` 접두어로 둔다(쿠팡 `:root` 변수와 이름이 겹치지 않게) | 쿠팡의 CSS가 우리 목록에 들어오지 않고, 우리 CSS도 쿠팡 화면에 새지 않는다. 닫힌 그림자 DOM은 쿠팡 스크립트가 `element.shadowRoot`로 안을 들여다보지 못하게 한다. 쿠팡 DOM 구조에 기대지 않고 `body` 끝에만 붙이므로 쿠팡이 화면 배치를 바꿔도 붙일 자리는 남는다 | 그림자 DOM 없이 바로 붙이기(쿠팡 CSS와 서로 섞인다), iframe 안에 그리기(WXT `createIframeUi`: 격리는 가장 강하고 HMR도 되지만, iframe 크기를 내용에 맞추는 일과 iframe ↔ 콘텐츠 스크립트 메시지가 하나 더 생긴다. 그림자 DOM으로 충분하지 않다고 드러나면 이리로 옮긴다), 쿠팡 화면의 특정 칸 옆에 붙이기(쿠팡 DOM에 기대어 개편 때 깨진다) |
@@ -605,6 +609,8 @@ fe 추천(사이드 패널)과 달랐다. 쿠팡 화면이 바뀌면 깨질 수 
 | 판 고정 | 정확한 판을 적는다(`^` 없이) | 저장소 규칙 | - |
 
 ### E.4 쿠팡이 화면을 바꾸면 깨질 수 있는 곳, 새로 생기는 위험 (F2-27 2번)
+
+> **PC 부분 삭제됨 (390행, F3-45).** "끼워 넣은 목록"·"수량 칸 찾기·채우기"(PC `fill-quantity.ts`)·상품 저장의 탭 주소 읽기(서비스 워커)·쿠팡 보안 정책(그림자 DOM `<style>`) 줄과 아래 "하는 일" 표의 목록 띄우기·검색 열기·수량 칸 채우기·상품 저장은 PC 확장 기록이다. **지금도 쓰이는 줄**은 앱 웹뷰 "모두 담기"가 같은 파일을 주입하는 **묶음 옵션**(`bundle-option.ts`)·**"장바구니 담기"**(`add-to-cart.ts`)·**덮개 X**(실제 파일은 `extension/src/mobile-cart/close-app-banner.ts`)·**크기 탭**과 "누르지 않는 것" 줄이다. 이 범위는 `src/no-page-clicks.test.ts`·`no-page-reading.test.ts`가 지금도 지킨다.
 
 Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 바꾸는 부분**은 세 가지다. 우리 요소 하나 붙이기, 탭 주소 읽기, 수량 칸 하나 읽고 바꾸기. 가격·상품명·리뷰·장바구니는 읽지도 누르지도 않는다.
 
@@ -645,6 +651,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 
 ### E.5 개발자 모드 설치 순서 (F2-27 1번, README에는 F2-28에서 옮긴다)
 
+> **삭제됨 (390행, F3-45).** PC 확장 빌드(`pnpm --filter extension build`)가 없다. 이미 설치한 PC Chrome의 확장을 지우는 순서는 E.16.3(SB3-03 9번).
+
 1. 저장소 루트에서 `pnpm install`을 한다.
 2. `pnpm --filter extension build`. 가(WXT)면 `extension/.output/chrome-mv3/`, 나(Vite)면 `extension/dist/`가 생긴다.
 3. Chrome에서 `chrome://extensions`을 열고 오른쪽 위 **개발자 모드**를 켠다.
@@ -653,6 +661,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 6. 업데이트: 자동 갱신은 없다. `git pull` → 2번 → `chrome://extensions`의 집밥 카드에서 다시 로드 → 열려 있는 쿠팡 탭 새로고침. 개발 중에는 가면 `pnpm --filter extension dev`와 Option+R을 쓴다.
 
 ### E.6 나중에 Safari 확장(F2-31)으로 옮길 때 (F2-27 3번)
+
+> **삭제됨 (390행, 394행 ①, F3-45).** PC 확장을 지웠고 Safari 확장도 빌드에 넣지 않는다(394행 ①). 아래 표는 기록이다. 모바일 쿠팡 자동 담기는 앱 웹뷰가 순수 모듈을 주입한다(E.15).
 
 - **(2026-12-09 갱신)** 묶음 라 조사 결과와 제안은 E.14(F3-38)에 있다. 아래 표 가운데 "새로 만드는 부분"의 Safari 패키징·유니버설 링크·나눠 쓰는 범위는 E.14.1·E.14.3·E.14.4가 대신한다.
 
@@ -751,6 +761,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | E.3 fe가 정한 항목 | 컨펌(F2-27 확장 스택 컨펌 완료, Q-EXT1~7) | 2026-11-30 (decisions.md) |
 
 ### E.11 "모두 담기" (F2-41, fe 2026-11-30, 구현 뒤 추가)
+
+> **PC 흐름 삭제됨 (390행, F3-45).** PC의 흐름 `background/cart-run.ts`·한 품목 `content/cart-step.ts`·결과 화면은 지웠다. **남은 것**: 쿠팡 단추·확인 `extension/src/content/add-to-cart.ts`, 묶음 옵션 `content/bundle-option.ts`, 대상 `extension/src/cart-targets.ts`, 기다림 값 `extension/src/cart-timing.ts` — 앱 웹뷰의 한 품목 `src/mobile-cart/mobile-cart-step.ts`가 이것들을 쓴다(E.14.12·E.15). 아래 흐름 표의 안전장치(다시 읽기, 멈추기, 두 번 담기 방지)는 웹뷰 쪽 기준이 E.15다.
 
 심바 결정(decisions.md 2026-11-30 "모두 담기" 행)으로 Q20 B("담기는 사용자")·Q-EXT3("쿠팡 버튼을 누르지 않음")가 이 기능에서만 바뀌었다. 화면은 design-v2 20.13-3. 코드: 흐름 `extension/src/background/cart-run.ts`, 한 품목 `extension/src/content/cart-step.ts`, 쿠팡 단추·확인 `extension/src/content/add-to-cart.ts`, 대상 `extension/src/cart-targets.ts`, 기다림 값 `extension/src/cart-timing.ts`.
 
@@ -964,6 +976,8 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 - 그래서 확장은 **한 코드에 브라우저별 갈래 두 곳**(화면 찾기, 토큰)이다. `no-page-reading`·`no-page-clicks` 검사는 Safari 갈래에도 돈다(F3-40 6번).
 
 #### E.14.5 PC를 deprecate할 때의 판단 자료 (379행)
+
+> **삭제됨 — 판단 끝 (390행 ②, 393·394·403·404행, F3-45).** PC는 deprecate 뒤 삭제했고, 새 자동 담기 길은 Safari가 아니라 **앱 웹뷰**다(393행). 아래 표와 추천은 결정 전 기록이다. 표의 "PC가 스토어 밖 예비 길"(1번)은 이제 없다 — 웹뷰가 막히면 돌아갈 길은 앱 장보기의 쿠팡 링크다(공통 사실 11).
 
 | | PC Chrome 확장 | Safari 확장 |
 |---|---|---|
@@ -1728,3 +1742,31 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 남기는 것 (`cancelled-navigation-log.ts`): `{web: cart|save, reason, scheme, host, opened}` — 판정 표가 보는 것만. **주소 원문·경로·질문·`#` 뒤·사용자 정보·포트는 남기지 않는다**(검색어·돌아갈 주소·토큰이 실릴 수 있음). 호스트는 http(s)만, 판정 표와 같은 `parseUrl`로 읽는다(사용자 정보로 속인 호스트도 같게). `coupang://`·다른 앱 스킴은 스킴만, applink는 호스트와 fallbackUrl을 대신 열었는지만. 허락한 이동은 남기지 않는다.
 - 어디에 남나: 기기 밖으로 보내지 않는다. React Native는 운영 빌드에서도 `console.info`를 시스템 기록(os_log, subsystem `com.facebook.react.log`, category `javascript`, `%{public}s`)에 남긴다(`node_modules/react-native/React/Base/RCTLog.mm` 기본 문턱 = info − 1). 실기기를 맥에 이어 Console.app에서 `[coupang-webview]`로 찾는다 — 실기기에서 실제로 보이는지는 **미확인**(1월 빌드).
 - 확인: jest `cancelled-navigation-log.test.ts`(이유 다섯 가지, 원문 조각이 남지 않음, 허락은 기록 없음), `coupang-web-view.test.tsx`(부르는 쪽이 넘기지 않아도 기록, 넘긴 것도 불림).
+
+### E.16 PC 확장 삭제 (F3-45, fe 2026-12-11, main)
+
+라-4(decisions 390행 ②, 403·404행). 서버는 B3-53(7e714ea·5caf498), 명세는 D3-26(348f3a5, design-v3 35장 머리 "삭제됨").
+
+#### E.16.1 지운 것
+- **빌드 대상**: `extension/wxt.config.ts`, `entrypoints/`(서비스 워커·쿠팡 콘텐츠 스크립트·팝업), `package.json`의 `dev`·`build`·`build:dev`·`build:e2e`·`postinstall`(`wxt prepare`)·`e2e` 스크립트, 의존성 `wxt`·`@wxt-dev/module-react`·`@types/chrome`·`react`·`react-dom`·`@types/react`·`@types/react-dom` (`pnpm-lock.yaml` 갱신).
+- **PC에만 쓰던 코드**: `src/background/`(API 호출·연결 코드·토큰·모두 담기 흐름·탭 상태), `src/content/`의 목록 화면·수량 칸 채우기(`fill-quantity.ts`)·한 품목(`cart-step.ts`) 등 PC 파일 전부(`add-to-cart.ts`·`bundle-option.ts` 빼고), `src/popup/`, `src/ui/`(연결 칸·연결 코드 입력·토큰 CSS), `src/messages.ts`, `src/coupang-pages.ts`, `src/env.d.ts`, 그 단위 테스트.
+- **PC 확장 e2e**: `playwright.config.ts`, `e2e/*.e2e.ts`(F2-28·29·38·39·41, F3-10·24)와 그 도우미(`extension-test.ts`·`build-extension.ts`·`connect-extension.ts`·`app-session.ts`·`shopping-api.ts`·`locators.ts`), 가짜 페이지 `coupang-removes-unknown.html`·`remove-unknown.js`.
+- **앱**: 설정의 "쿠팡 PC 확장" 묶음과 확장 연결 화면(`mobile/src/extension-pairing/`, 경로 `settings/extension-pairing`), 가짜 서버의 연결 코드 응답, 진동 표의 두 줄, Maestro `captures/f3-pairing-expiry.yaml`과 `f3-admin.yaml`의 35.2 부분.
+- **타입**: `domain/api-responses.ts`의 `PairingCodeSuccess`·`PairingCodeResponse`·`ExtensionTokenResponse`.
+
+#### E.16.2 남긴 것 (웹뷰 주입이 같이 씀)
+- 앱이 직접 가져다 쓰는 `src/content/unit-amount.ts`(웹뷰 저장의 "1개에 든 양" 검사, `mobile/src/coupang-webview/use-coupang-save.ts`)와 그 테스트.
+- 순수 모듈 `src/mobile-cart/`, 그것이 쓰는 `src/content/add-to-cart.ts`·`bundle-option.ts`, `src/cart-timing.ts`·`cart-targets.ts`, 웹뷰 주입 입구 `src/webview/`(`build-inject.ts`·`scripts/webview-inject.ts` 포함). 이 파일들은 **한 글자도 고치지 않았다** — 주입 생성 파일(`mobile/src/coupang-webview/generated/`)이 지우기 전과 같다(`build-inject.test.ts`).
+- 테스트: 위 모듈의 vitest, `no-page-reading`·`no-page-clicks`(검사 폴더를 `src/`로, PC 파일 줄을 뺌), 가짜 페이지 e2e `e2e/mobile-cart/`(`pnpm --filter extension e2e:mobile`, 두 폭). 웹뷰 e2e가 PC 가짜 상품(9010·9027 묶음 옵션)을 쓰므로 `e2e/fixtures/`의 `coupang-page.html`·`coupang-product-page.html`·`fake-product.js`·`mark-pressed.js`는 남겼다.
+- `cart-targets.test.ts`가 쓰던 장보기 만들기 두 함수는 `src/testing/shopping-fixtures.ts`로 옮겼다.
+- `extension/tsconfig.json`은 WXT가 만들던 설정(`.wxt/tsconfig.json`)의 값을 경로 별칭만 빼고 그대로 적었고, `vitest.config.ts`는 WXT 가짜 브라우저 없이 돈다(남은 테스트는 브라우저 API를 쓰지 않는다).
+- 폴더 이름 `extension/`과 패키지 이름은 그대로다 — 표준 검사(`scripts/clean-check`)·CI·문서가 이 이름을 가리킨다.
+
+#### E.16.3 심바 PC Chrome에서 확장 지우기 (SB3-03 9번, 선택)
+하지 않아도 된다. 운영에 B3-53이 나가면 확장은 "연결이 끝났습니다" 모양으로 멈춰 있을 뿐이다(design-v3 35장 머리 5번).
+1. PC Chrome 주소창에 `chrome://extensions` 를 넣고 Enter.
+2. **확장 프로그램** 화면의 **전체 확장 프로그램** 아래에서 이름이 **집밥 장보기**(설명 "쿠팡 화면에 이번 주 집밥 장보기 목록을 띄운다")인 카드를 찾는다.
+3. 그 카드 왼쪽 아래 **삭제** 단추를 누른다(옆 단추는 **세부정보**).
+4. 확인 창이 뜨면 그 창의 **삭제**를 누른다. 카드가 목록에서 사라지면 끝이다. 도구 막대의 집밥 아이콘도 없어진다.
+5. (선택) 설치할 때 고른 폴더 `extension/.output/chrome-mv3` 는 지워도 된다. 저장소에는 없는 빌드 결과다.
+- 미리 따라가 본 것(fe 2026-12-11): Playwright Chromium(한국어)에 같은 빌드를 띄워 1~3번 화면 글자(확장 프로그램, 전체 확장 프로그램, 집밥 장보기, 세부정보, 삭제)를 확인했다. **3번 뒤 확인 창은 Chrome이 페이지 밖 창으로 띄워 캡처하지 못했다** — 3번을 눌러도 카드가 바로 사라지지 않아 확인 창이 있다는 것까지만 확인했고, 창의 글자는 **미확인**이다.

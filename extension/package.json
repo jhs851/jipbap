@@ -4,35 +4,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wxt",
-    "build": "wxt build",
-    "build:dev": "wxt build --mode development",
-    "build:e2e": "wxt build --mode e2e",
-    "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",
     "lint": "biome check",
     "format": "biome check --write",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "e2e": "node ../scripts/test-lock.ts playwright test",
     "e2e:mobile": "playwright test -c playwright.mobile.config.ts",
     "webview:inject": "node scripts/webview-inject.ts"
-  },
-  "dependencies": {
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
-    "@types/chrome": "0.3.9",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "@wxt-dev/module-react": "1.2.2",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2",
-    "wxt": "0.21.5",
     "zod": "4.6.7"
   }
 }

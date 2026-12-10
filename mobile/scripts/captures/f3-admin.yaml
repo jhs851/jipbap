@@ -1,4 +1,4 @@
-# 캡처 묶음 F3 관리자 쪽: 사용자 관리(F3-06·07, design-v3 32장), 내 계정(F3-05, 34.2), 확장 연결(35.2).
+# 캡처 묶음 F3 관리자 쪽: 사용자 관리(F3-06·07, design-v3 32장), 내 계정(F3-05, 34.2). (확장 연결 35.2는 F3-45로 지움)
 # 단언은 최소로 두고 캡처만 남긴다. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
 # 시작 상태: `node e2e/app-prepare/f3-admin.ts` (신청 2건 민지·준호, 승인된 서연 AI 켜짐). E2E 관리자 계정으로 들어간다.
 # 지우기·임시 비밀번호·거절처럼 되돌릴 수 없는 동작은 경고창까지만 찍고 취소한다 (승인 하나와 거절 하나는 실제로 해서 빈 목록을 본다).
@@ -138,54 +138,10 @@ name: 캡처 F3 관리자
     direction: DOWN
     timeout: 60000
 - takeScreenshot: f3-07-password-done
-# 35.2 확장 연결
-- tapOn: "설정"
-# 큰 글자에서는 설정 맨 아래 가까이라 멀다. 빠르게 쓸면 멈출 때 글자 칸이 눌려 키보드가 올라온 적이 있어 기본 속도로 오래 쓴다
-- scrollUntilVisible:
-    element:
-      id: "settings-extension-row"
-    direction: DOWN
-    centerElement: true
-    timeout: 240000
-- waitForAnimationToEnd
-# 그래도 쓸다가 글자 칸이 눌려 키보드가 올라왔으면 내리고 그 칸을 다시 가운데로
-- runFlow:
-    when:
-      visible: "완료"
-    commands:
-      - hideKeyboard
-      - waitForAnimationToEnd
-      - scrollUntilVisible:
-          element:
-            id: "settings-extension-row"
-          direction: DOWN
-          centerElement: true
-          timeout: 60000
-- takeScreenshot: f3-10-settings-extension-group
-- tapOn:
-    id: "settings-extension-row"
-# 큰 글자에서는 설명이 길어 코드 상자가 첫 화면 아래다. 상자 이름은 "연결 코드, …, 9분 59초 남음"
-- scrollUntilVisible:
-    element: ".*남음"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- takeScreenshot: f3-10-pairing-code
-- scrollUntilVisible:
-    element: "복사"
-    direction: DOWN
-    timeout: 60000
-- tapOn: "복사"
-- takeScreenshot: f3-10-pairing-copied
-- scrollUntilVisible:
-    element: "새 코드를 받으면.*"
-    direction: DOWN
-    timeout: 60000
-- takeScreenshot: f3-10-pairing-bottom
 # 34.2 내 계정 (관리자). 맨 끝에 둔다: 가장 큰 글자에서 비밀번호 확인 경고창의 취소가 눌리지 않는 일이 있어(키보드가 같이 떠 있음),
 # 그 뒤 단계가 막히지 않게 한다
 - tapOn: "설정"
-# 설정은 확장 연결 칸(맨 아래 가까이)까지 내려가 있다
+# 설정이 아래로 내려가 있으면 위로 (사용자 관리에서 돌아온 자리)
 - scrollUntilVisible:
     element:
       id: "settings-account-row"
