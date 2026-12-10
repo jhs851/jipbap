@@ -65,6 +65,14 @@ const PRODUCTS = {
   },
   // 두부: 탭 없이 "1모"·"2모"·"3모" 묶음 (계산 예 카, F3-43 5번)
   7010: { tabs: [], options: ["1모", "2모", "3모"] },
+  // 계란: 10-4 실제 상품 1271064981의 옵션 표 한 줄 그대로 (크기 탭 없음, 15구 × 1개 골라짐, F3-44 15번)
+  7011: { tabs: [], options: ["15구 × 1개", "30구 × 1개", "60구 × 1개"] },
+  // 같은 크기 줄 안에 묶음이 둘 (F3-44 15번 ④)
+  7012: { tabs: [], options: ["15구 × 1개", "15구 × 2개", "30구 × 1개"] },
+  // 다른 크기 줄에만 2개 묶음 — 지금 규칙이면 30구 × 2개(60개)를 고를 수 있던 모양 (팀 기본값 18)
+  7014: { tabs: [], options: ["15구 × 1개", "30구 × 2개"] },
+  // g 품목: 앞 크기가 저장한 1개의 양(1kg)과 같은 줄 (F3-44 15번 ⑤ — 지금과 같다)
+  7013: { tabs: [], options: ["1kg × 1개", "1kg × 2개"] },
 };
 
 const productId = /\/vp\/products\/(\d+)/.exec(location.pathname)?.[1] ?? "";
@@ -85,6 +93,7 @@ window.__marks = {
 // `?selected=1kg`: 저장할 때와 다른 탭이 골라진 채 열림 (F3-50 3번)
 let selectedTab = params.get("selected") ?? config.selected ?? null;
 let selectedOption = null;
+let optionOpened = false;
 let soldOut = null;
 let itemNumber = 1;
 
@@ -119,7 +128,13 @@ function renderOptions(list) {
   // 쿠팡처럼 옵션 노드를 새로 갈아 끼운다
   list.replaceChildren();
   const names = optionNames();
-  selectedOption = names[0] ?? null;
+  // `?option=30구 × 1개`: 처음 열 때 그 옵션이 골라진 채 (F3-44 15번 ③). 탭을 누른 뒤에는 첫 옵션
+  const opening = params.get("option");
+  selectedOption =
+    opening !== null && names.includes(opening) && !optionOpened
+      ? opening
+      : (names[0] ?? null);
+  optionOpened = true;
   for (const name of names) {
     const option = document.createElement("div");
     option.className = `option-table-list__option${name === selectedOption ? " option-table-list__option--selected" : ""}`;

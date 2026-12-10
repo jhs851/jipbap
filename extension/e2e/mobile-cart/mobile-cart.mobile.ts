@@ -386,6 +386,100 @@ for (const viewport of WIDTHS) {
       ]);
     });
 
+    /** 계란 (개), 1개의 양 15 (10-4 실제 상품 1271064981) */
+    const egg = (count: number): MobileCartItem => ({
+      count,
+      cartUnit: "개",
+      itemUnit: "개",
+      unitAmount: 15,
+      savedName: null,
+    });
+
+    test("F3-44 15번 ①②: 옵션 표 '15구 × 1개 / 30구 × 1개 / 60구 × 1개'에서 다른 크기 줄은 후보가 아니다 — 누르지 않고 15구 × 2", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7011");
+      const outcome = await runStep(page, egg(2));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 2, bundle: null, result: "added" }],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7011", quantity: "2", tab: "", option: "15구 × 1개" },
+      ]);
+      expect((await marksOf(page)).optionPresses).toBe(0);
+    });
+
+    test("F3-44 15번 ①(팀 기본값 18): '15구 × 1개 / 30구 × 2개'에서 2개를 30구 × 2개(60개)로 고르지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7014");
+      const outcome = await runStep(page, egg(2));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 2, bundle: null, result: "added" }],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7014", quantity: "2", tab: "", option: "15구 × 1개" },
+      ]);
+      expect((await marksOf(page)).optionPresses).toBe(0);
+    });
+
+    test("F3-44 15번 ③: 다른 크기 줄(30구 × 1개)이 골라진 채 열리면 그대로 담고 '크기를 고르지 못함'", async ({
+      page,
+    }) => {
+      await openProduct(
+        page,
+        `/vp/products/7011?option=${encodeURIComponent("30구 × 1개")}`,
+      );
+      const outcome = await runStep(page, egg(2));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: null, count: 2, bundle: null, result: "added" }],
+        sizeNotChosen: true,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7011", quantity: "2", tab: "", option: "30구 × 1개" },
+      ]);
+      expect((await marksOf(page)).optionPresses).toBe(0);
+    });
+
+    test("F3-44 15번 ④: '15구 × 1개 / 15구 × 2개 / 30구 × 1개'에서 2개는 '15구 × 2개'를 골라 수량 1", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7012");
+      const outcome = await runStep(page, egg(2));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          { size: null, bundle: { size: 2, unit: "개" }, result: "added" },
+        ],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7012", quantity: "1", tab: "", option: "15구 × 2개" },
+      ]);
+    });
+
+    test("F3-44 15번 ⑤: 앞 크기가 저장한 1개의 양과 같은 줄('1kg × 2개')은 지금과 같다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7013");
+      const outcome = await runStep(page, loin(2, 1000));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          { size: null, bundle: { size: 2, unit: "개" }, result: "added" },
+        ],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7013", quantity: "1", tab: "", option: "1kg × 2개" },
+      ]);
+    });
+
     test("F3-44 6번·계산 예 파: 탭 줄이 없으면 지금 동작, 표시 없음", async ({
       page,
     }) => {

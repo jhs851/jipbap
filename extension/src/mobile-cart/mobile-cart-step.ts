@@ -18,6 +18,8 @@
  * ④ 크기마다(큰 것부터): 그 탭을 누르고 골라질 때까지 기다린 뒤 잠시 쉬고, 옵션 목록을 **새로 찾아** 231행 묶음(n = 그 크기의 개수)을 고르고,
  *    보이는 칸에 채운다. 담기 직전에 덮개를 한 번 더 보고(앞에서 누르지 않았을 때만), 보이는 칸 값·묶음·골라진 탭·주소의 상품 번호를
  *    다시 읽어 맞을 때만 멈추기를 묻고 "장바구니 담기"를 누른다.
+ *    옵션 이름 앞에 크기가 있는 줄("15구 × 1개")은 그 크기가 이 덩어리의 크기(탭이 없으면 저장한 1개의 양)와 같은 줄만 묶음 후보다
+ *    (F3-44 15번, 팀 기본값 18). 다른 크기 줄이 골라진 채 열렸으면 누르지 않고 그대로 채워 담고 "크기를 고르지 못함"을 단다.
  * ⑤ 한 크기가 담기지 않으면 그 자리에서 멈춘다. 남은 양을 다른 크기로 바꿔 다시 하지 않는다(F3-44 7번).
  */
 import type { SizeCount } from "../../../domain/size-plan.ts";
@@ -37,6 +39,7 @@ import {
   watchCartConfirmation,
 } from "../content/add-to-cart.ts";
 import {
+  type BundleOptionFilter,
   type BundlePlan,
   bundleUnitsFor,
   isBundleSelected,
@@ -64,6 +67,7 @@ import {
   type SizeTabUnits,
   waitSizeTabSelected,
 } from "./size-tab.ts";
+import { parseSizeTabName } from "./size-tab-name.ts";
 import {
   fillVisibleQuantity,
   readVisibleQuantity,
@@ -257,6 +261,24 @@ export async function runMobileCartStep(
         : { kind: "plain" };
   }
   const parts = partsOf(progress.choice, item.count);
+  // 옵션 표에서 다른 크기 줄이 골라진 채 열림 (F3-44 15번 ③)
+  let otherSizeRowSelected = false;
+
+  /** 옵션 이름 앞 크기가 이 덩어리의 크기와 다른 줄을 뺀다. 앞 크기가 없거나 크기로 읽히지 않으면 지금과 같다(⑤) */
+  const sameSizeRows = (
+    rowSize: number | null,
+  ): BundleOptionFilter | undefined =>
+    units === null || rowSize === null
+      ? undefined
+      : (option) => {
+          if (option.prefix === null) return true;
+          const size = parseSizeTabName(
+            option.prefix,
+            units.itemUnit,
+            units.cartUnit,
+          );
+          return size === null || size === rowSize;
+        };
 
   // ④ 크기마다
   const runPart = async (
@@ -286,16 +308,25 @@ export async function runMobileCartStep(
       }
     }
 
-    // 묶음 옵션 (231행, n = 이 크기의 개수). 탭을 고른 **뒤에** 새로 찾는다
+    // 묶음 옵션 (231행, n = 이 크기의 개수). 탭을 고른 **뒤에** 새로 찾는다.
+    // 이름 앞 크기가 이 덩어리의 크기와 다른 줄은 후보가 아니다 (F3-44 15번)
+    const keep = sameSizeRows(part.size ?? item.unitAmount);
+    const planNow = async (): Promise<BundlePlan> => {
+      const all = await waitBundleOptions(doc, bundleUnitsFor(item.cartUnit), {
+        timeoutMs: CART_BUNDLE_FIND_MS,
+        wait,
+      });
+      const kept = keep === undefined ? all : all.filter(keep);
+      if (all.some((option) => option.selected && !kept.includes(option))) {
+        // ③ 다른 크기 줄이 골라져 있음: 누르지 않고 그대로 채운다
+        otherSizeRowSelected = true;
+        return { kind: "none", fill: part.count };
+      }
+      return planBundle(kept, part.count);
+    };
     const plan: BundlePlan =
       resumeBundle === null
-        ? planBundle(
-            await waitBundleOptions(doc, bundleUnitsFor(item.cartUnit), {
-              timeoutMs: CART_BUNDLE_FIND_MS,
-              wait,
-            }),
-            part.count,
-          )
+        ? await planNow()
         : {
             kind: "select",
             bundle: resumeBundle,
@@ -305,15 +336,16 @@ export async function runMobileCartStep(
       return outcome("bundle_not_selected", plan.bundle);
     }
     if (plan.kind === "select") {
-      if (resumeBundle === null && !isBundleSelected(doc, plan.bundle)) {
+      if (resumeBundle === null && !isBundleSelected(doc, plan.bundle, keep)) {
         if (!(await deps.beginBundle(plan.bundle, progress))) return null;
-        if (!pressBundleOption(doc, plan.bundle)) {
+        if (!pressBundleOption(doc, plan.bundle, keep)) {
           return outcome("bundle_not_selected", plan.bundle);
         }
       }
       const selected = await waitBundleSelected(doc, plan.bundle, {
         timeoutMs: CART_BUNDLE_TIMEOUT_MS,
         wait,
+        keep,
       });
       if (!selected) return outcome("bundle_not_selected", plan.bundle);
     }
@@ -336,7 +368,7 @@ export async function runMobileCartStep(
     if (readVisibleQuantity(doc) !== String(plan.fill)) {
       return outcome("quantity_mismatch", bundle);
     }
-    if (plan.kind === "select" && !isBundleSelected(doc, plan.bundle)) {
+    if (plan.kind === "select" && !isBundleSelected(doc, plan.bundle, keep)) {
       return outcome("bundle_not_selected", plan.bundle);
     }
     if (
@@ -385,7 +417,7 @@ export async function runMobileCartStep(
     kind: "done",
     openedName,
     parts: tried,
-    sizeNotChosen: progress.choice.kind === "unsure",
+    sizeNotChosen: progress.choice.kind === "unsure" || otherSizeRowSelected,
     notTried,
   };
 }
