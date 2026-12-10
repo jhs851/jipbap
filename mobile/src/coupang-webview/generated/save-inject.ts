@@ -1,0 +1,3 @@
+// 생성 파일 — 고치지 마세요. extension/src/webview/build-inject.ts가 순수 모듈에서 만든다
+// (`pnpm --filter extension webview:inject`, F3-46 2번). 같은지는 extension/src/webview/build-inject.test.ts가 본다.
+export const SAVE_INJECT_SOURCE = "(function () {\n  if (!/^https:\\/\\/www\\.coupang\\.com\\/vp\\/products\\/\\d+(?:[/?#]|$)/.test(location.href)) return;\n(function() {\n\t// src/webview/save-entry.ts\n\tvar bridge = window.ReactNativeWebView;\n\tif (bridge && typeof bridge.postMessage === \"function\") {\n\t\tconst message = {\n\t\t\tv: 1,\n\t\t\tkind: \"save-page\",\n\t\t\thref: window.location.href\n\t\t};\n\t\tbridge.postMessage(JSON.stringify(message));\n\t}\n})();\n})();\n";

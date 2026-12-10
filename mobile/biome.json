@@ -8,7 +8,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!.expo"]
+    "includes": ["**", "!**/*.md", "!.expo", "!src/coupang-webview/generated"]
   },
   "formatter": {
     "enabled": true,
