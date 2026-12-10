@@ -89,12 +89,13 @@ export const BEFORE_START_FAILURE = {
 
 export type BeforeStartFailure = keyof typeof BEFORE_START_FAILURE;
 
-/** 결과 첫 줄: `{k}개 담음 · {f}개 실패 · {r}개 남음` (0인 뒤 둘은 적지 않는다) */
+/** 결과 첫 줄: `{k}개 담음 · {f}개 실패 · {r}개 남음 · {s}개 품절` (0인 뒤 셋은 적지 않는다. 품절 글은 designer 확인 전) */
 export function resultTitleOf(tally: CartTally): string {
   return [
     `${tally.added}개 담음`,
     ...(tally.failed > 0 ? [`${tally.failed}개 실패`] : []),
     ...(tally.remaining > 0 ? [`${tally.remaining}개 남음`] : []),
+    ...(tally.soldOut > 0 ? [`${tally.soldOut}개 품절`] : []),
   ].join(" · ");
 }
 
@@ -235,7 +236,7 @@ const REMAIN_TEXT = {
   left_app: "앱을 떠나 멈춤",
 } as const;
 
-export type ResultMark = "added" | "failed" | "remaining";
+export type ResultMark = "added" | "failed" | "remaining" | "skipped";
 
 /** 결과 한 줄 (54.8 4번). extras: 덧붙임 줄 (색 이름은 토큰) */
 export type ResultRowText = {
@@ -247,9 +248,20 @@ export type ResultRowText = {
 const SIZE_NOT_CHOSEN = "크기를 고르지 못해 열린 화면 그대로 담았습니다.";
 
 function leftoverOf(
+  item: CartRunItem,
+  done: readonly MobileCartPart[],
   failed: MobileCartPart | null,
   notTried: readonly SizeCount[],
 ): Pick<MobileCartPart, "size" | "count" | "bundle">[] {
+  // 크기 탭 없이 묶음을 섞어 담다 멈춤: 담을 개수에서 담은 개수를 뺀 나머지 하나 (실패한 덩어리와 해 보지 않은 덩어리를 합침)
+  const plain =
+    (failed === null || failed.size === null) &&
+    done.length > 0 &&
+    done.every((part) => part.size === null);
+  if (plain) {
+    const left = item.count - done.reduce((sum, part) => sum + part.count, 0);
+    return left > 0 ? [{ size: null, count: left, bundle: null }] : [];
+  }
   const failedPart =
     failed !== null && failed.size !== null
       ? [{ size: failed.size, count: failed.count, bundle: null }]
@@ -322,7 +334,12 @@ export function resultRowOf(
       if (result.done.length === 0) {
         return { mark: "failed", line: `${name} ${prefixed}`, extras: [] };
       }
-      const leftover = leftoverOf(result.failed, result.notTried);
+      const leftover = leftoverOf(
+        item,
+        result.done,
+        result.failed,
+        result.notTried,
+      );
       return {
         mark: "failed",
         line: `${name} · ${partsShapeOf(result.done, item, result.sizeNames)} 담음 · ${partsShapeOf(leftover, item, result.sizeNames)} 확인 필요`,
@@ -330,7 +347,7 @@ export function resultRowOf(
       };
     }
     case "partial": {
-      const leftover = leftoverOf(null, result.notTried);
+      const leftover = leftoverOf(item, result.done, null, result.notTried);
       const tail =
         leftover.length === 0
           ? ""
@@ -341,6 +358,13 @@ export function resultRowOf(
         extras: [{ text: REMAIN_TEXT[result.why], tone: "inkMuted" }],
       };
     }
+    case "sold_out":
+      // 문구는 designer 확인 전 (리더십 예: "{품목} · 품절이라 담지 않음")
+      return {
+        mark: "skipped",
+        line: `${name} · 품절이라 담지 않음`,
+        extras: [],
+      };
     case "left_unknown":
       return {
         mark: "failed",
@@ -379,6 +403,8 @@ export const RESULT_MARK = {
   added: { glyph: "✓", spoken: "담음", tone: "ok" },
   failed: { glyph: "!", spoken: "실패", tone: "danger" },
   remaining: { glyph: "–", spoken: "남음", tone: "inkMuted" },
+  // 품절이라 건너뜀 (2026-12-11). 모양은 남음과 같고 읽는 말만 다르다 — designer 확인 전
+  skipped: { glyph: "–", spoken: "건너뜀", tone: "inkMuted" },
 } as const;
 
 /** 결과 줄을 한 줄로 읽는 이름: "{목살}, 실패, …" (가운뎃점은 쉼표로) */

@@ -53,6 +53,18 @@ const resume = z
     progress: z
       .object({
         choice,
+        // 담을 덩어리 차례 (묶음 섞어 담기로 나눈 자리 포함, 2026-12-11)
+        parts: z
+          .array(
+            z
+              .object({
+                size: z.number().nullable(),
+                count: z.number().int(),
+                bundle: bundle.nullable(),
+              })
+              .strict(),
+          )
+          .nullable(),
         done: z.array(part),
         bannerClosed: z.boolean(),
         openedName,
@@ -67,6 +79,12 @@ const outcome = z.discriminatedUnion("kind", [
     .object({ kind: z.literal("stopped"), done: z.array(part), openedName })
     .strict(),
   z.object({ kind: z.literal("other_product"), openedName }).strict(),
+  z
+    .object({
+      kind: z.literal("sold_out"),
+      openedName: z.string().min(1).max(300),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("done"),

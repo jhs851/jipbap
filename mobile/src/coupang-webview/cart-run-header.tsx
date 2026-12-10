@@ -29,7 +29,7 @@ type CartRunHeaderProps = {
 
 /**
  * 담는 화면(전체 화면 모달)의 머리 (design-v3 54.4): 위 안전 영역 + 33.2-1 시트 머리 값, 아래 끝 `line` 구분선은 늘 있다
- * (아래가 웹뷰라 경계가 필요하다). 모달이 열리면 VoiceOver 초점은 머리 제목(54.11).
+ * (아래가 웹뷰라 경계가 필요하다). 모달이 열리면 VoiceOver 초점은 머리 제목(54.11). 좌우는 안전 영역 안쪽.
  */
 export function CartRunHeader({ title, close, back }: CartRunHeaderProps) {
   const colors = useColors();
@@ -45,7 +45,14 @@ export function CartRunHeader({ title, close, back }: CartRunHeaderProps) {
   return (
     <View
       ref={holder}
-      style={{ paddingTop: insets.top, backgroundColor: colors.surface }}
+      testID="cart-run-header"
+      style={{
+        paddingTop: insets.top,
+        // 좌우 안전 영역 안쪽 (Duo 레일이 xmark를 덮지 않게, design-v2 1.16, stack-v2 E.15.18 (나)). 바탕은 창 폭 전체
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+        backgroundColor: colors.surface,
+      }}
     >
       <SheetHeader
         title={title}

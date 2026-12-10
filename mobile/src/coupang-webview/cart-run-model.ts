@@ -60,6 +60,8 @@ export type ItemResult =
   | { kind: "other_product"; openedName: string }
   /** 열린 상품 이름을 읽지 못함 (F3-50 4번). 아무것도 누르지 않았다 */
   | { kind: "name_unread" }
+  /** 품절이라 담지 않음 (2026-12-11). 아무것도 누르지 않았다 — 회를 멈추지 않고 다음 품목으로, 담은 기록에 넣지 않는다 */
+  | { kind: "sold_out" }
   /** 실패: done은 그 전에 담은 크기들, failed는 실패한 덩어리, notTried는 해 보지 않은 크기 */
   | {
       kind: "failed";
@@ -112,6 +114,7 @@ export function itemResultOf(
       ? { kind: "name_unread" }
       : { kind: "other_product", openedName: outcome.openedName };
   }
+  if (outcome.kind === "sold_out") return { kind: "sold_out" };
   if (outcome.kind === "stopped") {
     return outcome.done.length === 0
       ? { kind: "remaining", why: stoppedWhy }
@@ -158,20 +161,28 @@ export function itemResultOf(
   };
 }
 
-/** 계획에서 담은 덩어리를 뺀 나머지 크기 (멈춘 결과의 "확인 필요") */
+/** 계획에서 담은 개수를 뺀 나머지 크기 (멈춘 결과의 "확인 필요"). 한 크기를 묶음으로 섞어 일부만 담았으면 그 나머지가 남는다 */
 function notTriedOf(
   plan: readonly SizeCount[],
   done: readonly MobileCartPart[],
 ): SizeCount[] {
-  return plan.filter(
-    (planned) => !done.some((part) => part.size === planned.size),
-  );
+  return plan
+    .map((planned) => ({
+      size: planned.size,
+      count:
+        planned.count -
+        done
+          .filter((part) => part.size === planned.size)
+          .reduce((sum, part) => sum + part.count, 0),
+    }))
+    .filter((left) => left.count > 0);
 }
 
 /** 이 결과에서 회를 멈추나 (실패면 남은 품목은 하지 않는다, 20.15) */
 export function stopReasonOf(result: ItemResult): StopReason | null {
   switch (result.kind) {
     case "added":
+    case "sold_out":
       return null;
     case "failed":
     case "other_product":
@@ -198,13 +209,20 @@ export function remainWhyOf(reason: StopReason): RemainWhy {
     : "after_failure";
 }
 
-export type CartTally = { added: number; failed: number; remaining: number };
+export type CartTally = {
+  added: number;
+  failed: number;
+  remaining: number;
+  /** 품절이라 담지 않은 품목 (2026-12-11) */
+  soldOut: number;
+};
 
 /** 첫 줄 셈 (54.8): 전부 담은 품목만 담음, 실패로 멈춘 일부는 실패, 멈추기·앱을 떠난 일부는 남음 */
 export function tallyOf(rows: readonly CartRunRow[]): CartTally {
-  const tally: CartTally = { added: 0, failed: 0, remaining: 0 };
+  const tally: CartTally = { added: 0, failed: 0, remaining: 0, soldOut: 0 };
   for (const { result } of rows) {
     if (result.kind === "added") tally.added += 1;
+    else if (result.kind === "sold_out") tally.soldOut += 1;
     else if (result.kind === "partial" || result.kind === "remaining") {
       tally.remaining += 1;
     } else tally.failed += 1;

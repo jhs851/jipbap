@@ -223,7 +223,7 @@ for (const viewport of WIDTHS) {
       await expectNothingElsePressed(page);
     });
 
-    test("F3-40 9번: 처음 값 1·'수량더하기' 막힘이어도 묶음을 고른 뒤(값이 1로 돌아감) 8개 = 4개 × 2를 담는다", async ({
+    test("F3-40 9번: 처음 값 1·'수량더하기' 막힘이어도 묶음을 고른 뒤(값이 1로 돌아감) 담는다 — 8개 = 6개 묶음 × 1 + 2개 묶음 × 1 (섞어 담기, 2026-12-11)", async ({
       page,
     }) => {
       await openProduct(page, "/vp/products/7003");
@@ -233,14 +233,21 @@ for (const viewport of WIDTHS) {
         parts: [
           {
             size: null,
-            count: 8,
-            bundle: { size: 4, unit: "개" },
+            count: 6,
+            bundle: { size: 6, unit: "개" },
+            result: "added",
+          },
+          {
+            size: null,
+            count: 2,
+            bundle: { size: 2, unit: "개" },
             result: "added",
           },
         ],
       });
       expect(await cartOf(page)).toEqual([
-        { product: "7003", quantity: "2", tab: "200g", option: "4개" },
+        { product: "7003", quantity: "1", tab: "200g", option: "6개" },
+        { product: "7003", quantity: "1", tab: "200g", option: "2개" },
       ]);
     });
 
@@ -276,6 +283,65 @@ for (const viewport of WIDTHS) {
       });
       expect(await cartOf(page)).toEqual([
         { product: "7010", quantity: "2", tab: "", option: "3모" },
+      ]);
+    });
+
+    test("묶음 섞어 담기 (2026-12-11, 15/15 두부): 1개·4개 묶음에서 5모 → 4개 묶음 × 1 + 1개 × 1, 두 번 담는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7015");
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "모",
+        itemUnit: "모",
+        unitAmount: 1,
+        savedName: null,
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          {
+            size: null,
+            count: 4,
+            bundle: { size: 4, unit: "개" },
+            result: "added",
+          },
+          { size: null, count: 1, bundle: null, result: "added" },
+        ],
+        sizeNotChosen: false,
+        notTried: [],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7015", quantity: "1", tab: "", option: "4개" },
+        { product: "7015", quantity: "1", tab: "", option: "1개" },
+      ]);
+      await expectNothingElsePressed(page);
+    });
+
+    test("묶음 섞어 담기: 1단위 묶음이 없으면(2개·4개) 섞지 않고 지금처럼 나누어떨어지는 묶음 하나 — 6모 → 2개 × 3", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7016");
+      const outcome = await runStep(page, {
+        count: 6,
+        cartUnit: "모",
+        itemUnit: "모",
+        unitAmount: 1,
+        savedName: null,
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [
+          {
+            size: null,
+            count: 6,
+            bundle: { size: 2, unit: "개" },
+            result: "added",
+          },
+        ],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7016", quantity: "3", tab: "", option: "2개" },
       ]);
     });
 
@@ -375,14 +441,19 @@ for (const viewport of WIDTHS) {
     }) => {
       await openProduct(page, "/vp/products/7003");
       const outcome = await runStep(page, loin(5, 190));
+      // 열린 화면(200g)의 묶음은 섞어 담는다: 5 = 4개 묶음 × 1 + 1개 × 1 (2026-12-11)
       expect(outcome).toMatchObject({
         kind: "done",
-        parts: [{ size: null, count: 5, result: "added" }],
+        parts: [
+          { size: null, count: 4, result: "added" },
+          { size: null, count: 1, result: "added" },
+        ],
         sizeNotChosen: true,
       });
       expect((await marksOf(page)).tabPresses).toBe(0);
       expect(await cartOf(page)).toEqual([
-        { product: "7003", quantity: "5", tab: "200g", option: "1개" },
+        { product: "7003", quantity: "1", tab: "200g", option: "4개" },
+        { product: "7003", quantity: "1", tab: "200g", option: "1개" },
       ]);
     });
 

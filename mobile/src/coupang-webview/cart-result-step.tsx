@@ -64,7 +64,8 @@ export function CartResultStep({
   const groupTop = useRef(0);
   const scrolledToFailure = useRef(false);
   const tally = tallyOf(rows);
-  const allAdded = tally.failed === 0 && tally.remaining === 0;
+  const allAdded =
+    tally.failed === 0 && tally.remaining === 0 && tally.soldOut === 0;
   const notice = stopReason === null ? undefined : STOP_NOTICE[stopReason];
   const carted = hasCartedSomething(rows);
   const remaining = rows.some((row) => row.result.kind === "remaining");

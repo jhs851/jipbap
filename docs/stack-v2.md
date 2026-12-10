@@ -1693,3 +1693,23 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
   - `coupang://addCart?itemId=…&productId=…` — 실제(`~/jipbap-coupang-html/` g-open·g-tab·egg-open). 담기 동작.
   - `coupang://webview?url=…`, `coupang://popupWebView?…` — 실제(같은 HTML). 쿠팡 앱 안 웹뷰로 주소를 여는 것으로 보이나, 장바구니 주소를 넣으면 쿠팡 앱 장바구니가 열리는지는 미확인.
 - 장바구니만 여는 스킴의 실제 근거가 없어 **버튼은 그대로 두었다**(주석만 "안 됨"으로 고침). 후보는 `coupang://webview?url=https%3A%2F%2Fcart.coupang.com%2FcartView.pang` 하나뿐이고, 쓰려면 실기기에서 한 번 열어 보는 확인이 먼저다. 쓰게 되면 `Linking.openURL`을 먼저 시도하고 실패(앱 없음)하면 https로 여는 길이라 `LSApplicationQueriesSchemes`가 필요 없다.
+
+**(라) 저장·담기 모달 아래 판 밑 여백이 큼 (15/15 캡처 둘: 아래 판 끝에서 화면 끝까지 약 85pt, 명세 55.3·54.4는 안전 영역 34 + 12 = 46)**
+- 원인(코드로 판단, 실기기 미확인): 두 모달(`cart-run`·`coupang-save`)은 장보기 탭 Stack 안의 경로다. expo-router `NativeTabs`는 탭마다 내용을 `SafeAreaProvider`로 감싸고(`expo-router/build/native-tabs/NativeTabsView.ios.js` 129행), 그 provider는 탭 화면의 안전 영역(아래 = 탭 바 높이, `bottom-accessory-inset.ts` 주석과 같은 사실)을 잰다. 모달은 그 provider의 값을 물려받아 `insets.bottom`이 탭 바만큼 커졌다. `KeyboardAvoidingView`(키보드를 열었다 닫은 뒤 남는 padding)도 의심했으나 첫 캡처는 키보드를 연 적이 없는 검색 화면이라 원인으로 보지 않았다.
+- 고침: 두 경로 파일(`mobile/src/app/(app)/shopping/cart-run.tsx`·`coupang-save.tsx`)이 `SafeAreaProvider`로 다시 감싸 모달 자신의 안전 영역을 잰다. 이 앱은 로컬 네이티브 빌드가 없고(F3-53 접음) Duo 시뮬레이터도 없어 **값은 1월 빌드 실기기에서 확인**(SB3-03 12번에 더할 것: 아래 판 밑 여백, 오른쪽 여백, 머리 xmark).
+- 머리(`cart-run-header.tsx`)도 좌우 안전 영역 안쪽으로 했다 — 캡처에서 xmark가 레일 오른쪽 끝에 걸려 있었다. 제목은 가운데에서 레일 폭의 반만큼 왼쪽으로 옮겨 보인다(designer 확인).
+- 대가 ((나)와 함께): 안전 영역은 화면 가장자리 전체에 걸려, 레일이 위쪽에만 있어도 웹뷰·머리·아래 판의 오른쪽이 화면 높이 전체로 84pt 좁아진다(designer 확인, design-v3 54·55장에 한 줄).
+- 덮개 CSS 숨김(심바 2026-12-11 밤 대안)은 넣지 않았다: 레일은 안전 영역으로 잡힌다(design-v2 1.16 실측, 캡처의 아래 판 오른쪽 여백 = 84 + 16). 숨김은 쿠팡 페이지를 바꾸고 저장 주입을 검색 화면까지 넓히며 처리방침 한 줄이 필요하다. 1월 빌드에서 X가 여전히 가리면 그때 넣는다.
+
+**(마) 묶음 섞어 담기 (심바 2026-12-11, 15/15 두부 5모가 1개 × 5로 담김)**
+- `extension/src/mobile-cart/bundle-mix.ts` `planBundleMix`: `planSizes`(372행 셈)를 묶음 크기에 그대로 써서 합이 딱 n인 큰 것부터 조합. 1·4개, 5 → 4개 × 1 + 1개 × 1. **1단위 묶음이 정확히 하나 없으면 섞지 않고 지금 `planBundle`**(나누어떨어지는 가장 큰 묶음 하나, 못 고르면 멈춤 — 안전한 쪽). 한 묶음으로 끝나면 역시 `planBundle`.
+- `mobile-cart-step.ts`: 덩어리 차례를 `progress.parts`에 적고, 섞으면 그 자리를 나눈다(크기 탭 덩어리 안에서도). 덩어리마다 묶음 다시 고르기·채우기·담기 직전 다시 읽기를 따로 한다. 화면을 새로 읽어 이어 가도(resume) 같은 차례 — 앱 zod(`page-message.ts`)에 `parts`를 더했다. `notTried`는 크기별 계획 개수에서 해 본 개수를 뺀 나머지. `only` 조건(같은 크기 묶음이 둘이면 그 크기 안 씀)과 F3-44 15번 크기 거르기(`keep`) 뒤의 옵션으로 센다.
+- 결과 줄: 지금 표기 그대로 " + "로 잇는다 — "두부 · 4개 묶음 1개 + 1모". 크기 탭 없이 섞다 멈추면 "확인 필요"는 담을 개수 − 담은 개수 하나로(`cart-run-text.ts` `leftoverOf`). 새 표기 없음.
+- 바뀐 기대값: Playwright 7003 8개는 이제 6개 묶음 + 2개 묶음, 190 g 5개는 4개 묶음 + 1개. PC 확장(`cart-step.ts`)은 `planBundle` 그대로(라-4로 지움).
+- 확인: vitest `bundle-mix.test.ts`, Playwright `mobile-cart.mobile.ts` 새 둘(7015 1·4개 5모, 7016 2·4개 6모)과 바뀐 둘(두 폭). 실제 두부 상품의 묶음 radio 구조: 받은 HTML이 없어 **미확인**(옵션 이름 "1개"·"4개"를 지금 `findBundleOptions`가 읽는다고 가정).
+
+**(바) 품절 건너뛰기 — 진행 중 (fe 인계, 테스트 미작성)**
+- 지금 판정(코드): 품절 화면은 수량 칸·"장바구니 담기"가 없어 ① `waitVisibleQuantityInput` 시간 초과 → `quantity_not_found`, 그리고 `cart-bridge.ts`의 `noCartParts`(칸·단추 둘 다 없음)가 참이면 앱이 `blocked`(접근 거부 모양)로 보고 회 전체를 멈춘다(`cart-run-model.ts` `itemResultOf`, `stopReasonOf`).
+- 넣은 것: `extension/src/mobile-cart/sold-out.ts` `isSoldOutPage` — 담기·구매 단추 글자("장바구니 담기"·"구매하기"·"바로구매")가 하나도 보이지 않고 "재입고 알림신청"(또는 "재입고 알림신청 완료")이 보이면 품절. 근거: 심바 실기기 관찰(2026-12-11) + 받은 상품 HTML의 쿠팡 글자표(`coupang.web.baa51a` "바로구매", `coupang.web.95296f` "재입고 알림신청", `coupang.web.687dc8` "재입고 알림신청 완료"). 단추의 태그·클래스는 **미확인**이라 `button, a, [role=button]` 중 글자가 같고 보이는 것. 누르지 않는다.
+- `mobile-cart-step.ts` ①-2: 처음 화면에서 품절이면 이름을 맞춘 뒤 `{kind: "sold_out", openedName}`(아무것도 누르거나 채우지 않음). 앱: zod에 `sold_out`, `ItemResult` `sold_out`, `stopReasonOf` → null(회를 멈추지 않음), `cartedIdsOf`에 들지 않음(오늘 담은 기록 아님), 첫 줄 "n개 품절", 결과 줄 "{품목} · 품절이라 담지 않음", 표시 "–"·읽는 말 "건너뜀"(designer 확인 전).
+- 남은 것: 가짜 품절 상품(fixture)으로 Playwright, `cart-run-model`/`cart-run-text`/`use-cart-run` jest, `no-page-clicks`에 sold-out.ts 누르기 없음 확인, F3-46 3번·SB3-03 12번에 품절 확인 줄(po 몫).

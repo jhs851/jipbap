@@ -12,6 +12,7 @@
  *    다르거나 이름을 읽지 못하면 아무것도 누르거나 채우지 않고 `other_product`로 끝낸다. 저장한 이름이 없으면(A-1) 그대로 담고
  *    읽은 이름을 결과에 실어 부르는 쪽이 기억하게 한다(읽지 못하면 역시 담지 않는다). 크기 탭을 누른 뒤에는 이름이 바뀌므로
  *    다시 견주지 않고 상품 번호만 본다(F3-50 6번, Q-F50-1).
+ * ①-2 품절 (2026-12-11, sold-out.ts): 담기·구매 단추 글자가 없고 "재입고 알림신청"이 보이면, 이름을 맞춘 뒤 `sold_out`으로 끝낸다(누르거나 채우지 않음).
  * ② 덮개 X: 보이면 한 번 누른다 (close-app-banner.ts, 한 품목에 한 번까지).
  * ③ 크기: 담을 개수 > 0이고 1개의 양이 있으면 크기 탭을 읽어 `planSizes`로 정한다 (size-choice.ts). 결과가 없으면 열린 화면 그대로 +
  *    "크기를 고르지 못함", 탭 줄이 없으면 열린 화면 그대로.
@@ -20,7 +21,10 @@
  *    다시 읽어 맞을 때만 멈추기를 묻고 "장바구니 담기"를 누른다.
  *    옵션 이름 앞에 크기가 있는 줄("15구 × 1개")은 그 크기가 이 덩어리의 크기(탭이 없으면 저장한 1개의 양)와 같은 줄만 묶음 후보다
  *    (F3-44 15번, 팀 기본값 18). 다른 크기 줄이 골라진 채 열렸으면 누르지 않고 그대로 채워 담고 "크기를 고르지 못함"을 단다.
- * ⑤ 한 크기가 담기지 않으면 그 자리에서 멈춘다. 남은 양을 다른 크기로 바꿔 다시 하지 않는다(F3-44 7번).
+ *    묶음은 크기 탭과 같은 셈으로 섞는다(심바 2026-12-11, bundle-mix.ts): 1·4개 묶음에서 5 → 4개 묶음 × 1을 담고, 1개를 골라 × 1을 담는다.
+ *    섞은 덩어리는 `progress.parts`에서 그 자리를 나눠 적어 두고(화면을 새로 읽어 다시 이어 가도 같은 차례), 덩어리마다 ④를 따로 한다.
+ *    1단위 묶음이 없으면 섞지 않고 지금처럼 `planBundle`(나누어떨어지는 가장 큰 묶음 하나, 못 고르면 멈춤).
+ * ⑤ 한 크기(덩어리)가 담기지 않으면 그 자리에서 멈춘다. 남은 양을 다른 크기로 바꿔 다시 하지 않는다(F3-44 7번).
  */
 import type { SizeCount } from "../../../domain/size-plan.ts";
 import type { CartBundle, CartUnit } from "../cart-targets.ts";
@@ -48,6 +52,7 @@ import {
   waitBundleOptions,
   waitBundleSelected,
 } from "../content/bundle-option.ts";
+import { type BundleChunk, planBundleMix } from "./bundle-mix.ts";
 import {
   findAppBannerClose,
   pressAppBannerClose,
@@ -68,6 +73,7 @@ import {
   waitSizeTabSelected,
 } from "./size-tab.ts";
 import { parseSizeTabName } from "./size-tab-name.ts";
+import { isSoldOutPage } from "./sold-out.ts";
 import {
   fillVisibleQuantity,
   readVisibleQuantity,
@@ -113,6 +119,8 @@ export type MobileCartPart = {
  */
 export type MobileCartProgress = {
   choice: SizeChoice;
+  /** 담을 덩어리 차례 (크기를 정한 뒤 적고, 묶음을 섞으면 그 자리를 나눈다). 아직 정하지 않았으면 null */
+  parts: MobileCartPlannedPart[] | null;
   /** 끝난 덩어리 (모두 added) */
   done: MobileCartPart[];
   /** 이 품목에서 덮개 X를 이미 눌렀나 */
@@ -153,6 +161,8 @@ export type MobileCartOutcome =
   | { kind: "skipped" }
   /** 멈추기를 눌러 누르지 않았다. done: 그 전에 담은 덩어리 */
   | { kind: "stopped"; done: MobileCartPart[]; openedName: string | null }
+  /** 품절 화면 ("재입고 알림신청"만 있음, sold-out.ts). 아무것도 누르거나 채우지 않았다 — 그 품목만 건너뛴다 */
+  | { kind: "sold_out"; openedName: string }
   /** 저장한 상품과 다른 이름이 열렸거나(openedName) 이름을 읽지 못함(null). 아무것도 누르거나 채우지 않았다 */
   | { kind: "other_product"; openedName: string | null }
   | {
@@ -176,10 +186,23 @@ export function productIdOf(href: string): string | null {
   }
 }
 
-type Part = { size: number | null; count: number };
+/** 담을 한 덩어리. bundle: 섞어 담기로 정해 둔 묶음(null이면 그 자리에서 묶음을 정한다) */
+export type MobileCartPlannedPart = {
+  size: number | null;
+  count: number;
+  bundle: CartBundle | null;
+};
+
+type Part = MobileCartPlannedPart;
 
 function partsOf(choice: SizeChoice, count: number): Part[] {
-  return choice.kind === "sizes" ? choice.plan : [{ size: null, count }];
+  return choice.kind === "sizes"
+    ? choice.plan.map(({ size, count: sizeCount }) => ({
+        size,
+        count: sizeCount,
+        bundle: null,
+      }))
+    : [{ size: null, count, bundle: null }];
 }
 
 export async function runMobileCartStep(
@@ -204,6 +227,7 @@ export async function runMobileCartStep(
   });
   const progress: MobileCartProgress = resume?.progress ?? {
     choice: { kind: "plain" },
+    parts: null,
     done: [],
     bannerClosed: false,
     openedName: null,
@@ -211,6 +235,17 @@ export async function runMobileCartStep(
   // ①-1 상품 이름: 처음 그려진 화면에서만 (다시 이어 갈 때는 처음 읽은 것 그대로)
   if (resume === null) progress.openedName = readProductName(doc);
   const { openedName } = progress;
+  // ①-2 품절 (2026-12-11, sold-out.ts): 처음 화면에서만, 이름을 맞춘 뒤. 아무것도 누르거나 채우지 않고 끝낸다 — 부르는 쪽은 다음 품목으로
+  if (resume === null && isSoldOutPage(doc)) {
+    if (
+      openedName === null ||
+      (item.savedName !== null &&
+        !isSameProductName(item.savedName, openedName))
+    ) {
+      return { kind: "other_product", openedName };
+    }
+    return { kind: "sold_out", openedName };
+  }
   if (ready === null) {
     return {
       kind: "done",
@@ -260,7 +295,9 @@ export async function runMobileCartStep(
         ? chooseSizes(readSizeTabs(doc, units), item)
         : { kind: "plain" };
   }
-  const parts = partsOf(progress.choice, item.count);
+  if (progress.parts === null) {
+    progress.parts = partsOf(progress.choice, item.count);
+  }
   // 옵션 표에서 다른 크기 줄이 골라진 채 열림 (F3-44 15번 ③)
   let otherSizeRowSelected = false;
 
@@ -282,13 +319,21 @@ export async function runMobileCartStep(
 
   // ④ 크기마다
   const runPart = async (
-    part: Part,
+    planned: Part,
+    index: number,
     resumeBundle: CartBundle | null,
   ): Promise<MobileCartPart | null> => {
+    // 묶음을 섞으면 이 자리가 첫 덩어리로 바뀐다
+    let part = planned;
     const outcome = (
       result: MobileStepResult,
       bundle: CartBundle | null = null,
-    ): MobileCartPart => ({ ...part, bundle, result });
+    ): MobileCartPart => ({
+      size: part.size,
+      count: part.count,
+      bundle,
+      result,
+    });
     if (!sameProduct()) return outcome("product_changed");
 
     if (part.size !== null && units !== null && resumeBundle === null) {
@@ -311,7 +356,9 @@ export async function runMobileCartStep(
     // 묶음 옵션 (231행, n = 이 크기의 개수). 탭을 고른 **뒤에** 새로 찾는다.
     // 이름 앞 크기가 이 덩어리의 크기와 다른 줄은 후보가 아니다 (F3-44 15번)
     const keep = sameSizeRows(part.size ?? item.unitAmount);
-    const planNow = async (): Promise<BundlePlan> => {
+    const planNow = async (): Promise<
+      BundlePlan | { kind: "mix"; chunks: BundleChunk[] }
+    > => {
       const all = await waitBundleOptions(doc, bundleUnitsFor(item.cartUnit), {
         timeoutMs: CART_BUNDLE_FIND_MS,
         wait,
@@ -322,16 +369,40 @@ export async function runMobileCartStep(
         otherSizeRowSelected = true;
         return { kind: "none", fill: part.count };
       }
+      const chunks = planBundleMix(kept, part.count);
+      if (chunks !== null) return { kind: "mix", chunks };
       return planBundle(kept, part.count);
     };
-    const plan: BundlePlan =
-      resumeBundle === null
-        ? await planNow()
-        : {
-            kind: "select",
-            bundle: resumeBundle,
-            fill: part.count / resumeBundle.size,
-          };
+    const fixed = resumeBundle ?? part.bundle;
+    let plan: BundlePlan;
+    if (fixed !== null) {
+      plan = { kind: "select", bundle: fixed, fill: part.count / fixed.size };
+    } else {
+      const planned = await planNow();
+      if (planned.kind === "mix") {
+        // 이 자리를 섞은 덩어리들로 나눠 적고 첫 덩어리부터 (큰 묶음부터)
+        const split = planned.chunks.map(({ bundle, fill }) => ({
+          size: part.size,
+          count: bundle.size * fill,
+          bundle,
+        }));
+        const all = progress.parts ?? [];
+        progress.parts = [
+          ...all.slice(0, index),
+          ...split,
+          ...all.slice(index + 1),
+        ];
+        const [first] = planned.chunks;
+        const [firstPart] = split;
+        if (first === undefined || firstPart === undefined) {
+          return outcome("bundle_not_selected");
+        }
+        part = firstPart;
+        plan = { kind: "select", bundle: first.bundle, fill: first.fill };
+      } else {
+        plan = planned;
+      }
+    }
     if (plan.kind === "unsure") {
       return outcome("bundle_not_selected", plan.bundle);
     }
@@ -395,11 +466,16 @@ export async function runMobileCartStep(
 
   const resumeAt = resume === null ? -1 : progress.done.length;
   const tried: MobileCartPart[] = [...progress.done];
-  for (let index = progress.done.length; index < parts.length; index++) {
-    const part = parts[index];
+  for (
+    let index = progress.done.length;
+    index < (progress.parts?.length ?? 0);
+    index++
+  ) {
+    const part = progress.parts?.[index];
     if (part === undefined) break;
     const result = await runPart(
       part,
+      index,
       index === resumeAt && resume !== null ? resume.bundle : null,
     );
     if (result === null) {
@@ -409,9 +485,19 @@ export async function runMobileCartStep(
     if (result.result !== "added") break;
     progress.done = [...progress.done, result];
   }
+  // 크기마다 계획한 개수에서 해 본 덩어리(담음·실패)를 뺀 나머지 (섞은 덩어리가 남아도 그 크기에 남는다)
   const notTried =
     progress.choice.kind === "sizes"
-      ? progress.choice.plan.slice(tried.length)
+      ? progress.choice.plan
+          .map(({ size, count }) => ({
+            size,
+            count:
+              count -
+              tried
+                .filter((part) => part.size === size)
+                .reduce((sum, part) => sum + part.count, 0),
+          }))
+          .filter((left) => left.count > 0)
       : [];
   return {
     kind: "done",

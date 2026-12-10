@@ -241,6 +241,7 @@ describe("F3-48 3·9·11번 — 차례로 담기", () => {
     const resume = {
       progress: {
         choice: { kind: "plain" as const },
+        parts: [{ size: null, count: 2, bundle: null }],
         done: [],
         bannerClosed: true,
         openedName: "가짜 상품",

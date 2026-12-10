@@ -274,11 +274,20 @@ describe("F3-48 4·9번 — 셈과 담은 기록", () => {
   ];
 
   it("첫 줄: 담음·실패·남음", () => {
-    expect(tallyOf(rows)).toEqual({ added: 1, failed: 3, remaining: 1 });
+    expect(tallyOf(rows)).toEqual({
+      added: 1,
+      failed: 3,
+      remaining: 1,
+      soldOut: 0,
+    });
     expect(resultTitleOf(tallyOf(rows))).toBe("1개 담음 · 3개 실패 · 1개 남음");
-    expect(resultTitleOf({ added: 2, failed: 0, remaining: 0 })).toBe(
-      "2개 담음",
-    );
+    expect(
+      resultTitleOf({ added: 2, failed: 0, remaining: 0, soldOut: 0 }),
+    ).toBe("2개 담음");
+    // 품절 (2026-12-11, 글은 designer 확인 전)
+    expect(
+      resultTitleOf({ added: 2, failed: 0, remaining: 0, soldOut: 1 }),
+    ).toBe("2개 담음 · 1개 품절");
   });
 
   it("같은 날 다시 담지 않을 것: 담음·일부 담음·앱을 떠난 사이 누름 (담은 것 없는 실패와 남음은 아님)", () => {
@@ -446,7 +455,12 @@ describe("F3-50 — 열린 상품 확인 줄 (54.8 결과 줄에 더하는 것)"
         result: itemResultOf(done([part(1000, 1)]), "stopped", null),
       },
     ];
-    expect(tallyOf(rows)).toEqual({ added: 1, failed: 2, remaining: 0 });
+    expect(tallyOf(rows)).toEqual({
+      added: 1,
+      failed: 2,
+      remaining: 0,
+      soldOut: 0,
+    });
     expect(cartedIdsOf(rows)).toEqual([3]);
   });
 });

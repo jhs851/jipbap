@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { createRef } from "react";
 import { StyleSheet } from "react-native";
+import { CartRunHeader } from "./cart-run-header";
 import { CartRunningStep } from "./cart-running-step";
 import type { CoupangWebViewHandle } from "./coupang-native-web-view";
 import { CoupangSaveWebArea } from "./coupang-save-web-area";
@@ -88,4 +89,11 @@ describe("SB3-03 10번 2: 웹뷰 자리는 Duo 레일(안전 영역 오른쪽 84
       });
     },
   );
+
+  it("모달 머리 (xmark가 레일 밑에 오지 않게)", async () => {
+    await render(
+      <CartRunHeader title="등심 상품 저장" close={{ onPress: jest.fn() }} />,
+    );
+    expect(paddingOf("cart-run-header")).toEqual({ left: 0, right: 84 });
+  });
 });
