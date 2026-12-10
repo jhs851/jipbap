@@ -1,10 +1,4 @@
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { ApprovedUser } from "../../../domain/api-responses.ts";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -15,10 +9,12 @@ import { TextButtonRow } from "../ui/text-button-row";
 import { ValueRow } from "../ui/value-row";
 import { formatAiUsage } from "./admin-format";
 import {
+  AUTO_CART_LABEL,
   MAKE_TEMPORARY_PASSWORD,
   MAKING_TEMPORARY_PASSWORD,
   USAGE_FOOTER,
 } from "./admin-messages";
+import { AdminSwitchRow } from "./admin-switch-row";
 
 type UserGroupProps = {
   user: ApprovedUser;
@@ -28,30 +24,37 @@ type UserGroupProps = {
   last: boolean;
   /** 보내는 중인 AI 값 (스위치는 새 값 모습, 32.4) */
   pendingAi: boolean | null;
+  /** 보내는 중인 쿠팡 자동 담기 값 (AI와 같은 규칙, 32.4) */
+  pendingAutoCart: boolean | null;
   makingPassword: boolean;
   /** 이 화면의 다른 일이 처리 중 (한 번에 하나) */
   locked: boolean;
   notice: { kind: NoticeKind; text: string } | null;
   onToggleAi: (next: boolean) => void;
+  onToggleAutoCart: (next: boolean) => void;
   onMakePassword: () => void;
 };
 
-/** 승인된 사용자 한 명의 묶음 (design-v3 32.4): 이름·승인 날짜, AI 스위치, 이번 달 AI 사용, 임시 비밀번호 만들기 */
+/**
+ * 승인된 사용자 한 명의 묶음 (design-v3 32.4): 이름·승인 날짜, AI 스위치, 이번 달 AI 사용, 쿠팡 자동 담기 스위치(심바 자신도 스위치),
+ * 임시 비밀번호 만들기
+ */
 export function UserGroup({
   user,
   header,
   last,
   pendingAi,
+  pendingAutoCart,
   makingPassword,
   locked,
   notice,
   onToggleAi,
+  onToggleAutoCart,
   onMakePassword,
 }: UserGroupProps) {
   const colors = useColors();
   /** 심바 자신: 이름 뒤 (나), 오른쪽 관리자, AI는 늘 켜짐 값, 임시 비밀번호 없음 (32.4) */
   const self = user.isSelf;
-  const aiValue = pendingAi ?? user.aiEnabled;
   const name = self ? `${user.name} (나)` : user.name;
   return (
     <View testID="admin-user">
@@ -95,30 +98,28 @@ export function UserGroup({
         {self ? (
           <ValueRow label="AI" value="켜짐" />
         ) : (
-          <View style={styles.switchRow}>
-            <Text
-              lineBreakStrategyIOS="hangul-word"
-              style={[styles.label, { color: colors.ink }]}
-            >
-              AI
-            </Text>
-            {pendingAi !== null && (
-              <ActivityIndicator size="small" color={colors.inkMuted} />
-            )}
-            <Switch
-              accessibilityLabel={`${user.name} AI`}
-              value={aiValue}
-              disabled={locked || pendingAi !== null}
-              onValueChange={onToggleAi}
-              trackColor={{ true: colors.accent }}
-              testID="admin-user-ai"
-              style={styles.switchCentered}
-            />
-          </View>
+          <AdminSwitchRow
+            label="AI"
+            accessibilityLabel={`${user.name} AI`}
+            value={pendingAi ?? user.aiEnabled}
+            pending={pendingAi !== null}
+            disabled={locked || pendingAi !== null}
+            onValueChange={onToggleAi}
+            testID="admin-user-ai"
+          />
         )}
         <ValueRow
           label="이번 달 AI 사용"
           value={formatAiUsage(user.aiThisMonth)}
+        />
+        <AdminSwitchRow
+          label={AUTO_CART_LABEL}
+          accessibilityLabel={`${user.name} ${AUTO_CART_LABEL}`}
+          value={pendingAutoCart ?? user.autoCartEnabled}
+          pending={pendingAutoCart !== null}
+          disabled={locked || pendingAutoCart !== null}
+          onValueChange={onToggleAutoCart}
+          testID="admin-user-auto-cart"
         />
         {!self && user.hasPassword && (
           <TextButtonRow
@@ -152,15 +153,5 @@ const styles = StyleSheet.create({
   name: { ...font.headline },
   meta: { ...font.footnote, fontVariant: ["tabular-nums"] },
   value: { ...font.body },
-  switchRow: {
-    minHeight: size.row,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    paddingHorizontal: space.md,
-  },
-  label: { ...font.body, flex: 1 },
-  // RN iOS Switch의 기본 alignSelf flex-start를 나란한 줄에서 가운데로 (rating-reminder-rows와 같다)
-  switchCentered: { alignSelf: "center" },
   notice: { paddingHorizontal: space.md, paddingTop: space.xs },
 });

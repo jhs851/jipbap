@@ -29,6 +29,8 @@ type NoticeLineProps = {
   action?: { label: string; onPress: () => void };
   /** 글자 버튼을 문구 아래 4에 둔다 (2.9 "레시피 화면으로 가기"). 기본은 오른쪽 끝 */
   actionBelow?: boolean;
+  /** 글자 크기: 기본 footnote, 앱 웹뷰 담기의 확인 주의·멈춘 이유는 subheadline (design-v3 54.5·54.8) */
+  textStyle?: "footnote" | "subheadline";
 };
 
 /**
@@ -40,6 +42,7 @@ export function NoticeLine({
   text,
   action,
   actionBelow = false,
+  textStyle = "footnote",
 }: NoticeLineProps) {
   const colors = useColors();
   const { icon, color } = KIND[kind];
@@ -57,11 +60,11 @@ export function NoticeLine({
         {icon === null ? (
           <ActivityIndicator size="small" color={colors[color]} />
         ) : (
-          <SfSymbol name={icon} textStyle="footnote" color={colors[color]} />
+          <SfSymbol name={icon} textStyle={textStyle} color={colors[color]} />
         )}
         <Text
           lineBreakStrategyIOS="hangul-word"
-          style={[styles.text, { color: colors[color] }]}
+          style={[styles.text, font[textStyle], { color: colors[color] }]}
         >
           {text}
         </Text>

@@ -15,8 +15,10 @@ import { formatKstDateTime } from "./admin-format";
 import {
   AI_SWITCH_FAILED,
   APPLICANT_GONE,
+  AUTO_CART_SWITCH_FAILED,
   aiOnAlert,
   approveAlert,
+  autoCartOnAlert,
   DECISION,
   NO_PASSWORD_LOGIN,
   NOT_ADMIN,
@@ -30,7 +32,7 @@ import {
 import {
   decideApplicant,
   issueTemporaryPassword,
-  setUserAi,
+  setUserFeature,
 } from "./admin-requests";
 import { ApplicantGroup } from "./applicant-group";
 import {
@@ -45,6 +47,7 @@ type Notice = { kind: NoticeKind; text: string };
 type Busy =
   | { kind: "decide"; userId: string; decision: "approve" | "reject" }
   | { kind: "ai"; userId: string; next: boolean }
+  | { kind: "autoCart"; userId: string; next: boolean }
   | { kind: "password"; userId: string }
   | null;
 
@@ -168,10 +171,18 @@ export function AdminScreen() {
     ]);
   }
 
-  async function changeAi(user: ApprovedUser, next: boolean) {
-    setBusy({ kind: "ai", userId: user.userId, next });
+  /** AI·쿠팡 자동 담기 스위치 (32.4: 보내는 동안·성공·실패가 같다. 실패 문구만 다르다) */
+  async function changeFeature(
+    user: ApprovedUser,
+    feature: "ai" | "autoCart",
+    next: boolean,
+  ) {
+    setBusy({ kind: feature, userId: user.userId, next });
     setUserNotices(({ [user.userId]: _gone, ...rest }) => rest);
-    const result = await setUserAi(user.userId, next);
+    const result = await setUserFeature(
+      user.userId,
+      feature === "ai" ? { aiEnabled: next } : { autoCartEnabled: next },
+    );
     if (result.kind === "success") {
       haptic.light();
       // 보낸 값이 목록에 보이도록 다시 읽은 뒤 처리 중을 푼다 (스위치가 옛 값으로 튀지 않게)
@@ -197,20 +208,33 @@ export function AdminScreen() {
       text:
         result.network === true
           ? OFFLINE_CHANGE
-          : AI_SWITCH_FAILED[next ? "on" : "off"],
+          : (feature === "ai" ? AI_SWITCH_FAILED : AUTO_CART_SWITCH_FAILED)[
+              next ? "on" : "off"
+            ],
     });
     if (result.network !== true) reloadAll();
   }
 
-  function toggleAi(user: ApprovedUser, next: boolean) {
+  /** 켤 때만 경고창, 끌 때는 바로 보낸다 (32.4 AI·쿠팡 자동 담기 같음. 자동 담기 끌 때 PC 안내는 보류 379행) */
+  function toggleFeature(
+    user: ApprovedUser,
+    feature: "ai" | "autoCart",
+    next: boolean,
+  ) {
     if (!next) {
-      void changeAi(user, false);
+      void changeFeature(user, feature, false);
       return;
     }
-    const alert = aiOnAlert(user.name);
+    const alert =
+      feature === "ai"
+        ? aiOnAlert(user.name)
+        : autoCartOnAlert(user.name, user.isSelf);
     Alert.alert(alert.title, alert.body, [
       { text: "취소", style: "cancel" },
-      { text: alert.ok, onPress: () => void changeAi(user, true) },
+      {
+        text: alert.ok,
+        onPress: () => void changeFeature(user, feature, true),
+      },
     ]);
   }
 
@@ -324,12 +348,18 @@ export function AdminScreen() {
               ? busy.next
               : null
           }
+          pendingAutoCart={
+            busy?.kind === "autoCart" && busy.userId === user.userId
+              ? busy.next
+              : null
+          }
           makingPassword={
             busy?.kind === "password" && busy.userId === user.userId
           }
           locked={busy !== null}
           notice={userNotices[user.userId] ?? null}
-          onToggleAi={(next) => toggleAi(user, next)}
+          onToggleAi={(next) => toggleFeature(user, "ai", next)}
+          onToggleAutoCart={(next) => toggleFeature(user, "autoCart", next)}
           onMakePassword={() => confirmPassword(user)}
         />
       ))}

@@ -100,6 +100,29 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "대화 기록 한 대화 지우기·모두 지우기 success, 실패 error (design-v3 46.6)",
   },
+  "coupang-webview/auto-cart-consent-sheet.tsx": {
+    kinds: ["error"],
+    actions:
+      "쿠팡 위험 안내 동의 실패 error, 동의 성공은 진동 없음 (design-v3 54.3)",
+  },
+  "coupang-webview/cart-result-step.tsx": {
+    kinds: ["success", "warning"],
+    actions:
+      "앱 웹뷰 담기 결과: 모두 담음 success, 실패·멈춘 이유 있음 warning, 멈추기로만 멈춤은 진동 없음 (design-v3 54.8)",
+  },
+  "coupang-webview/cart-before-failure.tsx": {
+    kinds: ["error"],
+    actions: "앱 웹뷰 담기 전 실패 error (54.9)",
+  },
+  "coupang-webview/use-coupang-save.ts": {
+    kinds: ["error", "success"],
+    actions:
+      "앱 웹뷰 상품 저장·바꾸기·고치기·지우기 success, 1개의 양 오류·저장·지우기 실패·웹뷰가 열리지 않음 error (design-v3 55.5~55.7)",
+  },
+  "shopping/use-all-cart.ts": {
+    kinds: ["error"],
+    actions: "모두 담기를 누른 뒤 장보기 다시 읽기 실패 error (54.2)",
+  },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 success, 동의 실패 error (design-v3 33.3)",

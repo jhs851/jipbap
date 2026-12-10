@@ -144,8 +144,13 @@ export const DELETE_FAILED = "지우지 못했습니다. 잠시 뒤 다시 시�
 
 /** 34.2 내 계정 */
 export const SIGN_OUT_TITLE = "로그아웃할까요?";
-export const SIGN_OUT_BODY =
-  "이 아이폰의 위젯 내용과 예약한 알림이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.";
+/** 34.2 로그아웃 경고창 본문. 자동 담기가 켜진 사람은 앱 안 쿠팡 로그인 문장이 든 본문 (design-v3 54.10, F3-47 4번) */
+export const SIGN_OUT_BODY = {
+  plain:
+    "이 아이폰의 위젯 내용과 예약한 알림이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.",
+  withCoupang:
+    "이 아이폰의 위젯 내용과 예약한 알림, 앱 안 쿠팡 로그인이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.",
+} as const;
 export const CONTACT_FOOTER =
   "내 정보의 사본이나 처리 멈춤을 원하면 문의 이메일로 보내 주세요.";
 

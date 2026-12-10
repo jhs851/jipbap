@@ -9,6 +9,8 @@ type SheetHeaderProps = {
   scrolled: boolean;
   /** 제목 줄 오른쪽 단추 (교체·남은 끼니 시트의 닫기, v2 2.8·design-v3 38.4). 있으면 제목 좌우에 같은 폭의 자리를 둔다 */
   trailing?: ReactNode;
+  /** 제목 줄 왼쪽 단추 (앱 웹뷰 저장 화면의 쿠팡 화면 뒤로, design-v3 55.3). 있으면 오른쪽과 같은 폭의 자리 */
+  leading?: ReactNode;
   /** 화면 테스트가 시트를 끄는 자리 (Maestro swipe from) */
   testID?: string;
 };
@@ -25,9 +27,11 @@ export function SheetHeader({
   title,
   scrolled,
   trailing,
+  leading,
   testID,
 }: SheetHeaderProps) {
   const colors = useColors();
+  const sided = trailing !== undefined || leading !== undefined;
   return (
     <View
       collapsable={false}
@@ -40,10 +44,8 @@ export function SheetHeader({
         },
       ]}
     >
-      <View
-        style={[styles.titleRow, trailing !== undefined && styles.withSide]}
-      >
-        {trailing !== undefined && <View style={styles.side} />}
+      <View style={[styles.titleRow, sided && styles.withSide]}>
+        {sided && <View style={styles.side}>{leading}</View>}
         <Text
           lineBreakStrategyIOS="hangul-word"
           accessibilityRole="header"
@@ -51,13 +53,13 @@ export function SheetHeader({
           maxFontSizeMultiplier={fontScale.sheetTitleMax}
           style={[
             styles.title,
-            trailing !== undefined && styles.titleInRow,
+            sided && styles.titleInRow,
             { color: colors.ink },
           ]}
         >
           {title}
         </Text>
-        {trailing !== undefined && <View style={styles.side}>{trailing}</View>}
+        {sided && <View style={styles.side}>{trailing}</View>}
       </View>
     </View>
   );

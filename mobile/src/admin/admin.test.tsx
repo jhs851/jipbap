@@ -202,8 +202,12 @@ describe("F3-07 사용자 목록", () => {
     const groups = screen.getAllByTestId("admin-user");
     const simba = within(groups[0] as never);
     expect(simba.getByText("심바 (나)")).toBeOnTheScreen();
-    expect(simba.queryByRole("switch")).toBeNull();
+    // 자기 AI는 스위치 없이 값만. 자동 담기 스위치는 자기 줄에도 있다 (F3-42 2번)
+    expect(simba.queryByRole("switch", { name: "심바 AI" })).toBeNull();
     expect(simba.getByLabelText("AI, 켜짐")).toBeOnTheScreen();
+    expect(
+      simba.getByRole("switch", { name: "심바 쿠팡 자동 담기" }),
+    ).toBeOnTheScreen();
     expect(simba.queryByText("임시 비밀번호 만들기")).toBeNull();
     expect(simba.getByText("12회 · 약 $0.34")).toBeOnTheScreen();
 
@@ -250,6 +254,71 @@ describe("F3-07 사용자 목록", () => {
       "value",
       true,
     );
+  });
+
+  it("F3-42 1번 자동 담기 켜기: 다른 사람 문구로 확인, 취소면 그대로, 켜기면 autoCartEnabled가 바뀌고 다시 열어도 켜짐", async () => {
+    await openAdmin();
+    const toggle = () =>
+      screen.getByRole("switch", { name: "민지 쿠팡 자동 담기" });
+    await fireEvent(toggle(), "valueChange", true);
+    expect(alert.mock.calls.at(-1)?.[0]).toBe(
+      "민지님에게 쿠팡 자동 담기를 켤까요?",
+    );
+    expect(alert.mock.calls.at(-1)?.[1]).toMatch(
+      /^켜면 이 사람의 집밥 앱이 앱 안 쿠팡 화면에서/,
+    );
+    await pressAlertButton("취소");
+    expect(toggle()).toHaveProp("value", false);
+    expect(fake.writes).toEqual([]);
+
+    await fireEvent(toggle(), "valueChange", true);
+    await pressAlertButton("켜기");
+    expect(fake.writes).toEqual(["PUT /api/admin/users/u2/features"]);
+    expect(fake.users.find((u) => u.userId === "u2")?.autoCartEnabled).toBe(
+      true,
+    );
+    await act(async () => {});
+    expect(toggle()).toHaveProp("value", true);
+  });
+
+  it("F3-42 2번 자기 줄: 켤 때 내 문구로 확인, 끌 때는 확인 없이 바로 꺼짐", async () => {
+    fake.users = fake.users.map((u) =>
+      u.isSelf ? { ...u, autoCartEnabled: false } : u,
+    );
+    await openAdmin();
+    const toggle = () =>
+      screen.getByRole("switch", { name: "심바 쿠팡 자동 담기" });
+    await fireEvent(toggle(), "valueChange", true);
+    expect(alert.mock.calls.at(-1)?.[0]).toBe("내 쿠팡 자동 담기를 켤까요?");
+    await pressAlertButton("켜기");
+    await act(async () => {});
+    expect(toggle()).toHaveProp("value", true);
+
+    const alerts = alert.mock.calls.length;
+    await fireEvent(toggle(), "valueChange", false);
+    await act(async () => {});
+    expect(alert.mock.calls.length).toBe(alerts);
+    expect(fake.users.find((u) => u.isSelf)?.autoCartEnabled).toBe(false);
+    expect(toggle()).toHaveProp("value", false);
+  });
+
+  it("F3-42 1번 실패(오프라인): 자동 담기 스위치가 원래 자리로, 실패 문구", async () => {
+    fake.offline = "PUT features";
+    await openAdmin();
+    await fireEvent(
+      screen.getByRole("switch", { name: "민지 쿠팡 자동 담기" }),
+      "valueChange",
+      true,
+    );
+    await pressAlertButton("켜기");
+    expect(
+      await screen.findByText(
+        "서버에 연결하지 못해 바꾸지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("switch", { name: "민지 쿠팡 자동 담기" }),
+    ).toHaveProp("value", false);
   });
 
   it("4번 임시 비밀번호: 확인 → 시트에 한 번 보이고 복사, 닫으면 완료 문구이고 다시 볼 수 없다", async () => {

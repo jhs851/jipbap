@@ -33,12 +33,16 @@ export function decideApplicant(
   );
 }
 
-export function setUserAi(userId: string, aiEnabled: boolean) {
+/** AI·쿠팡 자동 담기 스위치 (design-v3 32.4, F3-42 1번). 보낸 칸만 바뀐다 (`PUT …/features`) */
+export function setUserFeature(
+  userId: string,
+  feature: { aiEnabled: boolean } | { autoCartEnabled: boolean },
+) {
   return requestApi<{ ok: true }, NotFound | NotAdmin>(
     `/api/admin/users/${encodeURIComponent(userId)}/features`,
     {
       method: "PUT",
-      body: { aiEnabled },
+      body: feature,
       rejectionReasons: ["not_found", "not_admin"],
     },
   );

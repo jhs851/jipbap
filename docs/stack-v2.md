@@ -617,7 +617,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | 묶음 옵션 (F2-41 "모두 담기"에서만, decisions.md "묶음 옵션"·"규칙 보강" 행) | 이름이 "{k}{단위}"인 `div.option-table-list__option` 하나의 라디오 칸에 사람과 같은 차례의 누르기 이벤트를 보낸다. 누른 뒤 `--selected`를 다시 읽는다. 코드는 `extension/src/content/bundle-option.ts` 한 파일 | 옵션 표의 클래스 이름(`option-table-list__…`)이나 이름 글자 | 못 찾으면 옵션 없이 지금처럼(수량 n), 골라지지 않으면 담지 않고 멈춘다. 고치는 곳은 그 한 파일 |
 | "장바구니 담기" (F2-41 "모두 담기"에서만, 구현 뒤 바뀜) | 글자가 정확히 "장바구니 담기"인 `button`이 **하나**일 때만 `click()` 한 번. 누르기 직전에 수량 칸을 다시 읽어 맞을 때만. 누른 뒤 담긴 표시("장바구니에 담겼"·"담기 완료" 문구, "장바구니 가기" 단추)가 보이는지 읽는다(E.11). 코드는 `extension/src/content/add-to-cart.ts` 한 파일 | 단추 글자, 단추가 둘 이상 생김(떠 있는 막대 등), 담은 뒤 확인 문구·말풍선 | 단추를 못 찾거나 둘 이상이면 누르지 않고 "장바구니 담기 단추를 찾지 못해 담지 않았습니다", 문구가 시간 안에 안 보이면 "담겼는지 확인하지 못했습니다"로 멈춘다. 고치는 곳은 그 한 파일 |
 | **"쿠팡앱으로 보기" 덮개의 X** (Safari "모두 담기"에서만, 383행 ⑦, **설계만 — 구현은 F3-39·F3-40**) | `#fullBanner`가 보일 때만, 그 안의 `button.close-banner-icon-button`이 **정확히 하나**이면 `click()` 한 번. 상품 화면 하나에 한 번까지. 조건은 E.14.8 (자). 코드는 `extension/src/content/close-app-banner.ts` 한 파일(새로 만듦) | 덮개의 id·클래스(`#fullBanner`, `close-banner-icon-button`). 단추에 글자·`aria-label`이 없어 클래스밖에 기댈 곳이 없다 | 못 찾으면 누르지 않고 그대로 채우기·담기를 이어 간다(덮개는 확장의 DOM 동작을 막지 않는다, E.14.8 (라)). 고치는 곳은 그 한 파일 |
-| "바로 구매"·결제·중량 탭·그 밖의 옵션·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·×(덮개 X 말고)·덮개의 "쿠팡앱으로 보기"(`a.go-app`)·"앱 열기"·"앱 설치하기" | 누르지 않는다(Q4). 그런 코드가 없다(`src/no-page-clicks.test.ts`가 "누르는 코드는 add-to-cart.ts·bundle-option.ts의 하나씩뿐, 부르는 곳은 모두 담기 한 곳"을 지킨다). 결제 화면에는 목록을 붙이지 않는다 | - | - |
+| **크기 탭** (모바일 쿠팡 "모두 담기"에서만 — 앱 웹뷰, decisions 371행, F3-44) | 옵션 첫째 단계 탭(`.tab-selector__tab`)의 이름·골라짐을 읽고, 크기로 읽힌 탭 하나에 사람과 같은 차례의 누르기 이벤트를 보낸다. 누른 뒤 골라짐을 다시 읽고 옵션 목록을 새로 찾는다. 코드는 `extension/src/mobile-cart/size-tab.ts` 한 파일 | 탭 클래스 이름, 탭 이름 글자 모양(받은 것은 g "200g"·"1kg"뿐) | 읽을 탭이 없거나 맞는 크기가 없으면 열린 화면 그대로 + "크기를 고르지 못함", 눌러도 골라지지 않으면 그 자리에서 멈춘다(F3-44 6·7번). 고치는 곳은 그 한 파일과 `size-tab-name.ts` |
+| "바로 구매"·결제·둘째 단계 옵션·쿠폰·수량 +/−·"장바구니 가기"·"장바구니 바로가기"·×(덮개 X 말고)·덮개의 "쿠팡앱으로 보기"(`a.go-app`)·"앱 열기"·"앱 설치하기", PC의 크기(중량) 탭 | 누르지 않는다(Q4). 그런 코드가 없다(`src/no-page-clicks.test.ts`가 "누르는 코드는 add-to-cart.ts·bundle-option.ts·size-tab.ts·close-app-banner.ts의 하나씩뿐, 부르는 곳은 모두 담기 한 품목"을 지킨다). 결제 화면에는 목록을 붙이지 않는다 | - | - |
 | **감지** (끼워 넣기로 커짐) | 확장은 쿠팡에 직접 요청을 보내지 않는다. 하지만 우리 요소가 쿠팡 DOM에 있으므로 **쿠팡 스크립트가 "이 사용자 페이지에 모르는 요소가 붙었다"는 것을 알 수 있다**(닫힌 그림자 DOM은 안을 못 보게 할 뿐, 요소가 있다는 사실은 숨기지 못한다). 수량 칸 값이 사람이 친 것이 아니라는 것도 알아챌 수 있다(키 입력 없이 값만 바뀜) | 쿠팡이 확장을 알아채고 막거나 제재하는지는 **미확인** | 약관 위험(v2-plan 6.2)은 감수하기로 했다(Q3). 끼워 넣기로 "회사가 허락하지 않은 정보(컴퓨터 프로그램 포함)를 사이버몰에 … 게시"(서비스 이용 정책 발췌, v2-plan 6.1)와 글자로 더 가까워졌다. Q-EXT2 결정에 적힌 그대로다 |
 | 쿠팡 로그인 | 관여하지 않는다 | - | - |
 | 쿠팡 보안 정책(CSP) | 콘텐츠 스크립트가 그림자 DOM에 넣은 `<style>`과 `adoptedStyleSheets`는 `style-src 'self'`(인라인 스타일 금지)인 가짜 페이지에서도 먹었다. 같은 페이지의 인라인 `style` 속성은 막혔다(E.8 확인 실험, Chromium 159). **(F2-28에서 더함, 2026-11-30)** WXT가 넣는 `<style>`(`css` 옵션)도 `default-src 'self'` 가짜 페이지에서 적용됐다. 함정은 CSP가 아니라 WXT의 초기화 `:host { all: initial !important }`였다: `:host`에 다시 준 글꼴이 !important에 져서, 글꼴·글자색은 그림자 DOM 안 맨 바깥 요소에 준다 (`extension/src/content/panel.css`). 쿠팡의 실제 CSP는 **미확인** | 쿠팡이 CSP를 바꾼다 | 실험 기준으로는 엄한 CSP에서도 우리 스타일이 들어간다. 진짜 쿠팡에서 F2-28 첫 확인 때 다시 본다 |
@@ -630,13 +631,13 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | 쿠팡 검색 열기 (상품을 저장하지 않은 품목, F2-29) | 서버가 준 검색 주소로 탭을 옮긴다 |
 | 저장한 상품 화면 열기 (F2-39) | 서버가 준 상품 주소로 탭을 옮긴다 |
 | 수량 칸 채우기 (F2-39) | 품목을 누른 뒤 열린 상품 화면에서만, 한 번, 수량 칸 **하나**에 서버가 준 수를 넣는다. 상시 재고 품목은 하지 않는다 |
-| "모두 담기" (F2-41, 구현 뒤 추가) | 심바가 확인을 누른 품목만, 지금 탭 하나에서 차례로: 상품 화면 열기 → (Safari, 덮개가 보이면) "쿠팡앱으로 보기" 덮개 X 한 번 누르기(383행 ⑦, E.14.8 (자)) → (있으면) 수량에 맞는 "n개" 묶음 옵션 누르기 → 수량 칸 채우기 → 다시 읽기 → "장바구니 담기" 한 번 누르기 → 담긴 표시 읽기. 상시 재고·저장하지 않은 품목·집에 있음·오늘 이미 담은 품목은 하지 않는다 (E.11) |
+| "모두 담기" (F2-41, 구현 뒤 추가) | 심바가 확인을 누른 품목만, 지금 탭 하나에서 차례로: 상품 화면 열기 → (모바일 쿠팡, 덮개가 보이면) "쿠팡앱으로 보기" 덮개 X 한 번 누르기(383행 ⑦, E.14.8 (자)) → (모바일 쿠팡, 371행) 크기 탭 이름·골라짐을 읽고 큰 크기부터 그 탭 누르기(F3-44) → (있으면) 그 크기의 개수에 맞는 "{k}{단위}" 묶음 옵션 누르기 → 수량 칸 채우기 → 다시 읽기 → "장바구니 담기" 한 번 누르기 → 담긴 표시 읽기. 상시 재고·저장하지 않은 품목·집에 있음·오늘 이미 담은 품목은 하지 않는다 (E.11) |
 | 지금 보는 상품 저장 (F2-38, Q-EXT4) | 탭 주소만 읽는다. 1개에 든 양은 심바가 넣는다 |
 
 | 하지 않는 일 | 지키는 방법 |
 |---|---|
-| "바로 구매"·결제·옵션·쿠폰·수량 +/− 누르기, 품목 하나를 눌러 열 때 "장바구니 담기" 누르기 | 그런 코드가 없다. 쿠팡 단추를 누르는 코드는 "모두 담기"의 "장바구니 담기" 하나뿐이다(E.11). 결제 화면에는 붙지 않는다 |
-| 상품 고르기(검색 결과에서 고르기, 옵션 바꾸기) | 검색 결과·옵션은 건드리지 않는다. 옵션은 저장한 주소에 담긴 그대로다 |
+| "바로 구매"·결제·둘째 단계 옵션·쿠폰·수량 +/− 누르기, 품목 하나를 눌러 열 때 "장바구니 담기"·묶음·크기 탭 누르기 | 그런 코드가 없다. 쿠팡을 누르는 코드는 "모두 담기"의 한 품목 안의 "장바구니 담기"·묶음 옵션·(모바일 쿠팡) 크기 탭·덮개 X뿐이다(E.11, `no-page-clicks.test.ts`). 결제 화면에는 붙지 않는다 |
+| 상품 고르기(검색 결과에서 고르기, 다른 상품으로 바꾸기) | 검색 결과는 건드리지 않는다. 상품은 저장한 주소 그대로이고, 같은 상품 안의 크기 탭·묶음만 "모두 담기"가 고른다(371행) |
 | 쿠팡 화면 내용 읽기(상품명, 가격, 재고, 리뷰) | 읽는 것은 탭 주소와 수량 칸, 그리고 "모두 담기"에서만 담기 단추의 글자, 묶음 옵션의 이름·골라짐, 담은 뒤 표시다 |
 | 쿠팡에 직접 요청 보내기(스크래핑) | 서버 호출은 서비스 워커가 우리 API에만 한다 |
 | 심바가 직접 연 상품 화면에서 채우기 | "채울 일"은 목록에서 누른 그 한 번만 있고, 쓰면 지워진다 |
@@ -777,7 +778,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
   - 다시 읽기: 누른 뒤 최대 3초, 0.1초마다 옵션을 새로 찾아 `--selected`를 읽는다(쿠팡이 노드를 다시 그려도). 담기 직전에 한 번 더. 아니면 "{k}{단위} 묶음 옵션을 고르지 못해 담지 않았습니다. 옵션과 수량을 직접 골라 담아 주세요."로 멈춘다(design-v2 20.13-3).
   - 고르면 쿠팡이 같은 상품의 다른 옵션 주소로 화면을 새로 읽는 경우: 누르기 직전 서비스 워커에 알리고(`beginBundleSelect`, 단계 `bundling`), 같은 탭에 같은 상품 번호(`/vp/products/{번호}`)의 화면이 20초 안에 뜨면 "탭을 떠남"이 아니라 그 화면에서 고른 표시 읽기부터 이어서 한다.
   - 보이는 모양: 확인 상자는 필요한 수량만 품목 단위로 `{두부} · {4}모`, 진행 상자·결과 목록은 실제 담은 모양 `{두부} · 2모 묶음 2개` / 묶음 없이 `{두부} · 4모`.
-  - 중량 탭(1kg/200g)은 이름이 "{k}{단위}"로 끝나지 않아 건드리지 않는다(저장한 상품 주소의 중량 그대로). 가격은 읽지 않는다.
+  - 크기(중량) 탭(1kg/200g)은 이름이 "{k}{단위}"로 끝나지 않아 묶음으로 읽지 않는다. PC는 크기 탭을 건드리지 않는다(저장한 상품 주소의 크기 그대로). 모바일 쿠팡 "모두 담기"(앱 웹뷰)는 371행 범위로 크기 탭을 읽고 눌러 큰 크기부터 담고, 그 크기 안의 묶음을 탭을 고른 **뒤에** 고른다(F3-44, `mobile-cart-step.ts`). 가격은 읽지 않는다.
+  - (F3-44 15번, 팀 기본값 18) 옵션 이름 앞에 크기가 붙은 줄("15구 × 1개 / 30구 × 1개 / 60구 × 1개", 10-4 실제 상품 1271064981)은 앞 크기를 탭 이름 규칙(`size-tab-name.ts`)으로 읽어, 그 덩어리의 크기(탭이 없으면 저장한 1개의 양)와 **다른 줄을 묶음 후보에서 뺀다**. 다른 크기 줄이 골라진 채 열렸으면 누르지 않고 그대로 채워 담고 "크기를 고르지 못함"을 단다. 앞 크기가 없거나 크기로 읽히지 않는 줄, 같은 크기 줄("1kg × 2개"와 1개의 양 1kg)은 지금과 같다. 옵션 표의 크기 줄을 크기 고르기에 쓰지는 않는다(Q-V3-48 A). PC는 이 조건을 쓰지 않는다.
 - **"쿠팡앱으로 보기" 덮개 닫기 (decisions.md 383행 ⑦, Safari, 설계만 — 구현 F3-39·F3-40)**: ② 맨 앞(수량 칸이 그려지기를 기다린 직후, 크기 탭·묶음 옵션보다 먼저)과 ③ 다시 읽기 직전, 두 때에 덮개를 본다. 덮개가 보이고 X가 하나면 `pressAppBannerClose`가 `click()` 한 번. **그 상품 화면에서 한 번까지**(두 번째 때에 다시 떠 있어도 누르지 않는다). 닫히지 않거나 X를 못 찾아도 실패로 보지 않고 이어 간다. 덮개 안의 다른 것(`a.go-app` 등)은 누르지 않는다. 자세한 조건과 이유는 E.14.8 (자)
 - 옵션을 골라야 담기는 상품(위 묶음 말고 색·맛 등): 그 HTML을 받지 못해(**미확인**) 미리 알아채지 않는다. 옵션은 고르지 않고 "장바구니 담기"만 누른다. 쿠팡이 담지 않으면 ⑤의 문구가 나오지 않아 "확인하지 못함"으로 멈춘다(그 품목은 "확인 필요"로 남아 그날 다시 담지 않는다).
 - 쿠팡이 같은 화면에 "장바구니 담기" 단추를 둘 이상 두면(떠 있는 막대 등) 누르지 않고 멈춘다. 심바 PC에서 그렇게 나오면 고르는 규칙을 다시 정한다.
@@ -792,6 +794,8 @@ Q20 B와 Q-EXT2(끼워 넣기)에서 확장이 **쿠팡 페이지를 읽거나 �
 | 담긴 뒤 확인 기다림 | 12초 (처음 8초에서 늘림) | 쿠팡의 담기 요청이 느릴 때를 넉넉히 둔다. 말풍선이 금방 닫혀도 한 번 보인 것을 잡으므로 길어도 손해가 없다 (실제 걸리는 시간은 **미확인**) |
 | 묶음 옵션 표를 기다림 / 누른 뒤 골라짐을 기다림 | 2.5초 / 3초 (0.1초마다 다시 찾음) | 2026-11-30 심바 PC에서 등심 "4개"를 찾지 못했고 고르기가 되지 않아 늘렸다 (실제 걸리는 시간 **미확인**) |
 | 새 화면 기다림 / 한 품목 소식 끊김 | 20초 / 30초 | 위 "시간 초과" |
+| (모바일 쿠팡, F3-44) 크기 탭을 누른 뒤 골라짐을 기다림 / 골라진 뒤 옵션을 새로 찾기 전 쉼 | 3초 (0.1초마다 다시 찾음) / 0.8~1.5초 (고르게 뽑음) | 골라짐 기다림은 묶음 옵션과 같다. 쿠팡은 탭을 누르면 같은 주소에서 골라짐·옵션 목록·품목 번호를 다시 그린다(E.14.8 (나)) — 골라짐이 먼저 바뀌고 목록이 뒤에 바뀔 수 있어, 사람이 바뀐 목록을 눈으로 보는 정도를 쉰다(사람보다 빠르지 않게). 실제 다시 그리는 시간은 **미확인**(SB3-03 3번 ⑤). 값은 `extension/src/mobile-cart/mobile-cart-timing.ts` |
+| (모바일 쿠팡, F3-40 8번) 덮개 X를 누른 뒤 닫혔는지 봄 | 1초 (0.1초마다) | E.14.8 (자). 닫히지 않아도 실패가 아니다 |
 
 - 한 번에 여러 탭을 열지 않는다. 쿠팡에 직접 요청을 보내지 않는다(탭을 옮기고 화면의 단추를 누를 뿐이다).
 - 근거의 한계: 쿠팡이 어떤 기준으로 자동화를 알아채는지 자료가 없다(E.8 "감지" 그대로). 위 값은 "사람이 하는 속도보다 빠르지 않게"라는 기준으로 fe가 정했다. 심바 PC 확인에서 자동화 감지 화면이 보이면 간격을 늘린다.
@@ -1344,12 +1348,29 @@ Apple 문서가 정한 것 (Apple "Messaging between the app and JavaScript in a
 - **"말로 시키기" 막대 (심바 캡처)**: 이 화면은 다른 설정 화면(설정·내 계정·사용자 관리)과 **같은 `ReadableScroll`**(막대 높이만큼 `contentInset.bottom`, `bottom-accessory-inset.ts`)을 이미 쓴다. 시뮬레이터 iPhone SE(667pt, Duo 접은 화면 678pt와 비슷)·17 Pro Max 기본·AX5에서 **스크롤 끝까지 내리면 ⑤와 꼬리말이 막대 위에 다 보인다**(`captures/f3-42`, 2026-12-09 다시 돎). 그래서 심바 캡처는 스크롤 도중(막대는 모든 화면에서 내용 위에 떠 있다)이었을 가능성이 크다고 보고 **코드는 고치지 않았다**. 캡처를 받으면 스크롤 끝인지 다시 본다(Duo 실기기만의 차이라면 그때 고친다).
 - **(H) 팀 점검 (시뮬레이터·Chromium, 2026-12-09)**: 앱 "Safari 확장" 화면 — 기본·AX5·어두운 화면 캡처(iPhone 17 Pro Max, F3-42)와 iPhone SE 기본(오늘)에서 잘림·겹침 없음. Safari 시트 — Chromium Safari 빌드 e2e 캡처로 어두운 목록·어두운 동의 상자·편 화면 951 × 669(600 가운데 시트, 손잡이 오른쪽 가운데) 이상 없음. **못 본 것**: 시트의 큰 글자(AX5)는 Chromium에서 `-apple-system-body`가 없어 배율 1로만 그려지고, 시뮬레이터 Safari는 위 (나)로 막혀 **미확인**. 편 화면 안전 영역 오른쪽 84가 손잡이를 가리는지도 Chromium에는 안전 영역이 없어 **미확인**(53.2·53.13 `env(safe-area-inset-right)` 코드만 확인).
 
+#### E.14.12 모바일 쿠팡 담기 순수 모듈 (decisions 391행 ①, fe 2026-12-09, 브랜치 `v3/f3-38-safari` 47519d3 → **F3-52로 main에 옮김**, 2026-12-10)
+
+자동 담기 길(Safari 확장 F3-40 / 앱 웹뷰)이 정해지기 전에 **화면과 운반 층에 상관없는 부분만** 먼저 만들었다.
+
+- 자리: `extension/src/mobile-cart/` (새 폴더). 이유: ① `src/content/`는 Safari·PC 콘텐츠 스크립트의 화면(React)·메시지(`send-to-background`)와 섞여 있어, 웹뷰 주입 스크립트로 한 파일에 묶을 때 경계가 흐려진다. 폴더 하나로 두면 "이 폴더와 이 폴더가 닿는 파일에는 운반 층이 없다"를 검사 하나(`pure-module.test.ts`)로 지킨다. ② PC 파일(`content/cart-step.ts`·`fill-quantity.ts`·`add-to-cart.ts`·`bundle-option.ts`)은 390행으로 고치지 않으므로, 모바일 몫(보이는 칸·크기 탭·덮개 X·여러 크기 담기)은 옆에 새로 둔다. `add-to-cart.ts`(담기 단추·담긴 표시)와 `bundle-option.ts`(231행 묶음)는 **고치지 않고 가져다 쓴다** — 둘 다 문서만 읽는 순수 파일이다. ③ 확장(WXT)과 같은 패키지에 두어 `tsc`·`biome`·`vitest`·`no-page-*` 검사가 그대로 돈다. 웹뷰로 정해지면 이 폴더를 한 파일로 묶어 주입한다(아래 e2e가 같은 묶기).
+- 파일: `visible-quantity.ts`(두 벌 수량 칸 중 보이는 칸 하나, 넣은 뒤·담기 직전 매번 다시 찾기 — E.14.10 1·2번), `size-tab-name.ts`(탭 이름 → 품목 단위 크기, F3-44 2번·★3), `size-tab.ts`(`.option-table-v2 .tab-selector__tab` 이름·골라짐 읽기, `pressSizeTab`), `size-choice.ts`(부르는 쪽 몫 → `domain/size-plan.ts` `planSizes`, api-v3 10.10), `close-app-banner.ts`(E.14.8 (자). (자)가 적은 `src/content/close-app-banner.ts` 대신 이 폴더), `mobile-cart-step.ts`(한 품목 `runMobileCartStep`), `mobile-cart-timing.ts`(E.11 표 두 줄).
+- 탭 이름 읽기 자리(F3-44 2번 "be·fe가 정함"): fe가 **확장 쪽**(`size-tab-name.ts`)에 두었다. 쿠팡 화면 글자를 읽는 규칙이라 서버·앱에서 쓸 곳이 없고, `bundle-option.ts`의 묶음 이름 규칙(★3)을 함께 써야 한다. be와는 아직 맞추지 않았다(리더십 확인 필요).
+- 부르는 모양: `runMobileCartStep(item, deps, resume?)`. `item` = 담을 개수(`count`, C-21로 바꾼 값 포함)·수량 단위(`cartUnit`)·품목 단위(`itemUnit`)·1개의 양(`unitAmount`). `deps` = `doc`·`href()`·`wait`·`random`과 누르기 전 묻기 `beginSizeTab`·`beginBundle`·`beginClick`(멈추기 → `false`) — 운반 층은 이 셋을 서비스 워커 메시지(Safari)나 postMessage(웹뷰)로 구현한다. 결과는 크기별 덩어리(`parts`), "크기를 고르지 못함"(`sizeNotChosen`), 시도하지 않은 크기(`notTried`), 또는 `skipped`(개수 0)·`stopped`. 묶음을 누르자 화면을 새로 읽으면 운반 층이 `progress`를 쥐고 있다가 `resume`으로 넘긴다. 품목 하나 누르기(F3-40 1번)는 `fillVisibleQuantity`만 부른다. 결과 문구(결과 목록의 "확인 필요" 등)로 바꾸는 것은 화면 몫이라 만들지 않았다.
+- 검사: `no-page-clicks.test.ts`(누르는 것 넷: 담기·묶음·크기 탭·덮개 X, 부르는 곳, 다시 읽기 순서, 덮개 한 번), `no-page-reading.test.ts`(허용 파일 셋 더함), `mobile-cart/pure-module.test.ts`(닿는 파일에 `browser.`·`chrome.`·`sendNativeMessage`·`postMessage`·React·WXT·`fetch` 없음), `size-tab-name.test.ts`·`size-choice.test.ts`(계산 예 가·나·라·마·아·자·차·타·파, 0·분량 없음).
+- 가짜 페이지 e2e: `pnpm --filter extension e2e:mobile`(`playwright.mobile.config.ts`, 서버·DB 없음). 모듈을 vite로 한 IIFE 파일로 묶어(웹뷰 조사의 esbuild 대신 — 이 저장소에 esbuild 실행 파일이 없고 vite가 있다) `www.coupang.com`을 돌려준 가짜 모바일 상품 화면(`extension/e2e/mobile-cart/fixtures/`)에 넣고, 폭 466×678·951×669 두 벌로 25개씩(50개) 돈다. 가짜 화면은 E.14.8 (아) 1~5번을 따른다(두 칸은 서로 따로 값을 가짐 — 숨은 칸에 넣으면 담기에 쓰이지 않는 갈래).
+- 하지 않은 것(391행 ①대로 길 결정 뒤): Safari 서비스 워커·`cart-run.ts` 연결, 웹뷰 주입·postMessage, 확인 상자·진행·결과 목록 화면, F3-43 개수 칸 UI. `bundle-option.ts` 머리 주석의 371행·F-11 고침(F3-44 12·13번)은 PC 파일이라 하지 않았다.
+- **F3-52 main으로 옮김 (fe 2026-12-10, 394행 ①)**: 브랜치 `v3/f3-38-safari`의 맨 끝 커밋은 **47519d3**이고, 그 커밋 하나만 main 기준 브랜치 `v3/ra-webview`에 cherry-pick했다(브랜치는 지우지 않음). 47519d3은 순수 모듈 커밋이라 그 앞의 Safari 커밋(3d3d2d7~b2cb376)에 기대지 않는다 — 순수 모듈이 쓰는 PC 모듈(`content/add-to-cart.ts`·`bundle-option.ts`, `cart-timing.ts`·`cart-targets.ts`)과 `domain/size-plan.ts`는 브랜치와 main이 같다(`git diff main v3/f3-38-safari`에 없음).
+  - **가져온 것**: `extension/src/mobile-cart/` 전부(모듈 7개·테스트 3개), `extension/e2e/mobile-cart/`(묶기·입구·가짜 모바일 상품 화면 html/js·e2e), `extension/playwright.mobile.config.ts`, `extension/package.json`의 `e2e:mobile` 한 줄, `no-page-clicks.test.ts`·`no-page-reading.test.ts` 갱신, 이 절(E.14.12)과 E.11 표 두 줄.
+  - **남긴 것(브랜치에만)**: `mobile/targets/safari/`(Info.plist·`SafariWebExtensionHandler.swift`·운영 빌드 자산), `@bacons/apple-targets` 의존성·`app.json` 플러그인 줄, `mobile/src/safari-extension/`(키체인 다리·Safari 토큰 받기·로그아웃 때 끊기·"Safari 확장" 화면), 설정의 Safari 묶음과 `settings/safari-extension.tsx`, Safari 동의(`extension/src/content/use-auto-cart-consent.ts` 등)·Safari 시트·팝업(`popup-safari.css`·`safari-tokens.css`·`popup-open-app.tsx`), `wxt.config.ts`의 Safari 빌드, 확장 e2e `f3-39`·`f3-41`, Maestro `f3-39-sign-out`·`f3-42`, 그리고 **F3-42 승인 화면 자동 담기 스위치(6dcc7e2, `mobile/src/admin/admin-switch-row.tsx` 등)** — 아래 "주의".
+  - F3-42 승인 화면 스위치(12-10 리더십 Q2 A로 옮김): 6dcc7e2의 `mobile/src/admin/` 일곱 파일(`admin-switch-row.tsx` 새로, `admin-messages.ts`·`admin-requests.ts`·`admin-screen.tsx`·`user-group.tsx`·`testing/admin-fake.ts`·`admin.test.tsx`)만 그대로 가져왔다 — main의 그 파일들은 6dcc7e2 바로 앞과 같아 글자 그대로 옮김. 설정의 Safari 줄·"Safari 확장" 화면·`sf-symbol`의 1~5.circle·Maestro 캡처 `captures/f3-42.yaml`(Safari 화면을 찍음)은 가져오지 않았다. 서버 `PUT /api/admin/users/{id}/features {autoCartEnabled}`는 main에 있다. 켜기 경고창 문구는 32.4 확정 문구 그대로라 "Safari 확장" 낱말이 들어 있다(02-admin.md 114·115줄) — 웹뷰에 맞는 문구는 designer 몫.
+  - 확인(`v3/ra-webview`, main 83548ca 위): 확장 tsc·biome(경고 2건은 main에 원래 있던 것)·vitest 321개, `e2e:mobile` 50개(두 폭) 통과, 확장 Playwright(`pnpm e2e`, 서버·DB) 65개 통과. `mobile/`에 `targets/`·`appExtensions`·Safari 글자 0건(F3-52 4번 — 15/15 빌드에 Safari 타깃이 들지 않음).
+
 #### E.14.6 미확인과 출처
 
 - **미확인**: `@bacons/apple-targets` 5.0.0이 Expo SDK 58·expo-widgets 58.0.30과 함께 prebuild되는지, 아이폰 Safari의 서비스 워커 대 nonpersistent 배경, 확장의 `tabs.update` 이동이 Safari에 남는지(주소창 입력·화면 안 누름·메모 링크는 심바 실기기 2026-12-09로 확인됨), 뒤로 간 탭에서 "모두 담기"가 멈추는지, 좁은 화면 쿠팡 DOM 전부(주소는 `www.coupang.com`으로 확인됨), 아이폰 설정 메뉴의 정확한 글자(iOS 27). (A안의 키체인 공유는 실기기에서 확인됨, E.14.10 2026-12-09)
 - 출처 (2026-12-09 읽음): Apple "Messaging between the app and JavaScript in a Safari web extension"(날짜 없음), Apple "Sharing access to keychain items among a collection of apps"(날짜 없음), Apple App Review Guidelines 2.3.1·2.5.19·4.4·4.4.2(페이지에 갱신일 없음), Apple "Optimizing your web extension for Safari"(MV3 배경), Apple Developer Forums 758346(서비스 워커)·782680(유니버설 링크), MDN browser-compat-data `webextensions/api/storage.json`·`runtime.json`(main), npm `@bacons/apple-targets` 5.0.0(2026-07-17)과 그 README·`build/target.js`(type `safari` = `com.apple.Safari.web-extension`, 처리기 `SafariWebExtensionHandler`), Expo SDK 58 변경 기록(2026-10-15 출시), 설치된 `expo-secure-store` 58.0.3·`wxt` 0.21.5 코드.
 
-### E.15 앱 웹뷰: react-native-webview 판·설정·저장소 지우기·화면 꺼짐 막기 (F3-46 1번, fe-라7 제안 2026-12-10, **컨펌 대기**)
+### E.15 앱 웹뷰: react-native-webview 판·설정·저장소 지우기·화면 꺼짐 막기 (F3-46 1번, fe-라7 제안 2026-12-10, **컨펌됨 — decisions 399행**: Q-W1 A·Q-W2 A·Q-W3 B·Q-W4 A·Q-W5 A)
 
 자동 담기(F3-48)와 상품 저장(F3-51)을 앱 안 웹뷰로 한다(393·394행). 로컬 네이티브 빌드는 접었으므로(396행) **네이티브 코드는 15/15 EAS 빌드에서 처음 컴파일되고, 앱 안에서 한 번도 돌려 보지 않은 채 TestFlight에 간다.** 그래서 이 절의 기준은 "기능이 많은 판"이 아니라 **"남이 이미 같은 조합으로 컴파일해 본 판, 새 네이티브 코드는 가장 적게"**다. **이 절이 컨펌되기 전에는 F3-46~F3-51 구현을 시작하지 않는다.** 조사는 코드를 앱에 넣지 않고 했다(설치 없음, `expo install --check`만 돌림).
 
@@ -1472,3 +1493,165 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 
 - **미확인**: 14.0.1이 Xcode 27.1에서 우리 조합(RN 0.88.1)으로 컴파일되는지(Expo 시험 앱은 0.88.2), 로컬 모듈의 컴파일, 타입 결함 우회(`<WebView<object>>`)가 TypeScript 7.0.2·biome에서 통과하는지, 페이지 공간 주입이 실제 쿠팡 CSP·스크립트와 부딪치지 않는지, 쿠팡 화면이 바탕을 칠하는지(#3994), `allowsLinkPreview` 메뉴 항목, 쿠팡 `www.coupang.com` 주소가 유니버설 링크로 등록돼 있는지(쿠팡 `apple-app-site-association`을 열어 보지 않음 — 실제 쿠팡 접속이라 허락 필요), 14/15 실기기 바이너리에 `ExpoKeepAwake`가 있는지(시뮬레이터 빌드로만 확인), `onShouldStartLoadWithRequest`가 JS 스레드를 거칠 때의 지연.
 - 출처 (2026-12-10 읽음): Expo API `https://api.expo.dev/v2/sdks/58.0.0/native-modules`(항목 생성 2026-09-10), Expo 문서 `docs.expo.dev/versions/v58.0.0/sdk/webview/`("Recommended version: 14.0.1"), `expo/expo` `sdk-58` 가지 `apps/bare-expo/package.json`·`apps/native-component-list/package.json`, npm `react-native-webview`(dist-tags latest 14.0.1, next 17.1.0, 14.0.1 출시 2026-06-20), GitHub `react-native-webview/react-native-webview` 태그 v14.0.1 소스(`apple/RNCWebViewImpl.m`·`RNCWebViewModule.mm`·`RNCWebViewDecisionManager.m`·`src/WebViewShared.tsx`·`index.d.ts`·`docs/Reference.md`·podspec)와 v17.1.0 소스, 릴리스 노트 v14.0.0~v17.1.0, 이슈 #3970·#3977·#3994·#4002(PR)·#4054·#4074·#4083·#4088, npm `@react-native-cookies/cookies`(6.2.1, 2022-05-11), 설치된 `expo-keep-awake` 58.0.4·`@expo/dom-webview` 58.0.2 소스, `npx expo install --check`(2026-12-10, `mobile/`).
+
+#### E.15.9 F3-46 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+컨펌(399행)대로 만들었다. 앱 안에서는 돌려 보지 못했다(396행) — 확인은 공통 사실 10의 ㉮·㉯·㉰.
+
+- **넣은 패키지**: `react-native-webview` **14.0.1**, `expo-keep-awake` **58.0.4**(이미 빌드에 있는 판, 직접 의존성으로 적기만). `zod` 4.6.7은 `devDependencies`에서 `dependencies`로 옮겼다(판 그대로 — 앱이 메시지 검사에 런타임으로 쓴다, Q-W2 A). `pnpm-lock.yaml`의 패키지 목록에서 더해진 것은 `react-native-webview@14.0.1`과 그 의존성 `escape-string-regexp@4.0.0`뿐이고 나머지 판은 그대로다(`expo@58.1.0`의 피어 꼬리표가 pnpm 해시 표기로 바뀌었을 뿐 판은 같음). 로컬 모듈 `web-data-store`는 F3-47에서 더한다.
+- **파일**
+  - 주입 쪽(`extension/src/webview/`, 순수 모듈은 고치지 않음): `product-page.ts`(주소 가드 식 `^https://www.coupang.com/vp/products/\d+([/?#]|$)`), `cart-bridge.ts`·`cart-entry.ts`(담기: 운반만), `save-entry.ts`(저장: 읽기만, 순수 모듈을 가져오지 않음 — 팀 기본값 20), `webview-messages.ts`(메시지 모양 타입), `build-inject.ts`(생성기), 명령 `pnpm --filter extension webview:inject`(`extension/scripts/webview-inject.ts`).
+  - 생성 파일: `mobile/src/coupang-webview/generated/cart-inject.ts`·`save-inject.ts`(문자열 상수, biome 검사에서 뺌). **첫 실행문이 가드**: `(function () { if (!/…/.test(location.href)) return;` 다음에 Vite IIFE 묶음(전역 이름 없음, 대상 safari16, 줄이지 않음 — 읽어서 검사할 수 있게). 담기 39,785바이트, 저장 404바이트.
+  - 앱 쪽(`mobile/src/coupang-webview/`): `navigation-decision.ts`(판정 표)·`navigation-cases.ts`(사례 35개, jest와 시험 앱이 같이 씀), `page-message.ts`(받기: 프레임 주소 + zod), `coupang-web-view.tsx`(웹뷰 한 곳, E.15.7 설정). 아직 어느 화면에서도 부르지 않는다(F3-48·F3-51에서 연결) — 그래서 꺼진 사람·심사용 계정 화면은 그대로이고, `expo export`(통과)에도 웹뷰 코드가 아직 들지 않는다.
+- **메시지 규약**: 쿠팡 화면 → 앱은 `cart-ready`(상품 화면 준비), `cart-resume`(묶음 누르기 직전 진행), `cart-outcome`(한 품목 결과), `cart-error`, `save-page`(저장: 주소). 앱 → 화면은 라이브러리 `postMessage`(= `window.dispatchEvent(new MessageEvent('message'))`)로 `cart-run`(그 회 번호 runId·담을 품목·resume)·`cart-stop`. 주입 코드는 한 문서에서 첫 `cart-run` 하나만 따르고, 번호가 다른 멈추기는 무시한다. 앱은 보낸 프레임 주소가 상품 화면이고(담기는 그 품목의 상품 번호) zod 모양이 맞을 때만 받으며, 받은 메시지로는 표시만 한다.
+- **판정 표의 주소 읽기**: React Native의 `URL`(0.88.1 `Libraries/Blob/URL.js`)은 정규식 흉내라 `https://evil.example/@www.coupang.com/`의 호스트를 `www.coupang.com`으로 읽는다(사용자 정보 정규식이 `/`를 넘음). Swift 시험 앱의 JavaScriptCore에는 `URL`이 없다. 그래서 판정 표는 `URL`을 쓰지 않고 스킴·호스트·질문을 스스로 나눈다(`parseUrl`). applink의 `fallbackUrl`은 **메인 프레임일 때만** 연다(iframe이 메인 화면을 옮기지 못하게). 쿠팡 밖 iframe의 http(s)는 막지 않는다(티켓 4번은 메인 프레임만 말함).
+- **확인 (커밋 시점)**
+  - ㉮ jest(`mobile/src/coupang-webview/`, 86개): 판정 표 35사례, 라이브러리 JS(`createOnShouldStartLoadWithRequest`)를 그대로 불러 `originWhitelist={["*"]}`면 `coupang://`·`ispmobile://`·applink가 `Linking.canOpenURL/openURL`에 가지 않고 우리 판정으로 취소됨(대조: 기본 whitelist면 Linking으로 감), 웹뷰 prop(9번 설정, 사용자 에이전트·쿠키 공유·incognito 없음, 담기/저장 주입 파일), 메시지 받기(로그인·장바구니·결제·다른 상품·비슷한 호스트·빈 주소 프레임 버림, 모르는 종류·모르는 칸·판 다름 버림), **주입 파일을 그대로 돌려 상품 화면이 아닌 주소 9개에서 `location.href` 말고 닿은 전역 0·메시지 0**(대역 전역), 앱의 가드 식과 생성 파일 가드가 같음. 앱 jest 전체 72묶음 1,125개, mobile tsc(14.0.1 타입 결함은 `<WebView<object>>`로 통과 — E.15.8 미확인 하나 풀림).
+  - ㉯ Playwright(`extension/e2e/mobile-cart/webview-inject.mobile.ts`, 28개, `pnpm --filter extension e2e:mobile`): 앱 생성 파일 글자 그대로를 라이브러리처럼(메인 프레임 문서 시작에 통로, 문서 끝에 주입) 넣고 앱의 받기 코드를 그대로 부름. 두 폭(466·951)에서 모바일 가짜 상품 7006(3개)·7001(계산 예 가: 1kg 1개)·7010(계산 예 카: 2모 × 2), PC 가짜 상품 9010·9027(6개 묶음 × 1) 모두 `added`, 멈추기·다른 번호 무시. 상품 화면에는 CSP(스크립트는 같은 출처만, `eval` 없음 — 가짜 페이지의 인라인 style만 허락)를 붙였다. 상품 화면이 아닌 다섯 화면(아이디·비밀번호 칸이 든 로그인, 장바구니, 주소·카드 칸이 든 결제, 첫 화면, 검색) × 담기·저장 파일: DOM 찾기·쿠키·저장소·입력 칸 값·본문 글자·누르기·`dispatchEvent`·`addEventListener`·`fetch` 감시 0번, 메시지 0번(대조: 상품 화면에서는 감시가 `addEventListener`를 셈).
+  - ㉰ Swift 시험 앱 2(소스 `tools/webview-probe/` — 처음엔 스크래치패드에서 만들어 12-10 저장소로 옮김, 번들 `local.webviewprobe2` — 10장 시험 앱의 쿠팡 쿠키와 섞이지 않게 따로, 시뮬레이터 `webview-probe` iOS 26.3): **라이브러리와 같게** 바꿈 — 나뉜 공간 없이 페이지 공간, 라이브러리의 통로·history 알림 스크립트 그대로, 주입 파일은 모든 메인 프레임 문서 끝. 이동 판정은 **앱의 `navigation-decision.ts`를 묶어 JavaScriptCore로 부름**(표를 옮겨 적지 않음) — jest 사례 35개를 시험 앱에서 돌려 35/35 같음. 가짜 쿠팡은 쿠팡 주소 그대로 `loadHTMLString(baseURL:)`로 싣고(그래서 `location`이 진짜 쿠팡 주소라 가드를 지남), 콘텐츠 규칙으로 문서 밖 http(s) 요청을 모두 막고 iframe http(s) 이동도 취소해 **네트워크를 쓰지 않았다**(실제 쿠팡 접속 0). CSP는 `default-src 'self'; script-src 'self' 'nonce-…'`(인라인 스크립트는 nonce만, `eval` 없음). 결과: 7006·7001·7005(계산 예 자: 30구 1개)·7010·7007(계산 예 하: 1kg 담음 → 200g `size_not_selected`로 멈춤)·9010·9027 모두 앱이 할 일대로(준비 → 명령 → 결과) 돌아 기대대로 담김, 경고창 0. 이동: 메인 프레임 `coupang://`·링크 누름 `coupang://`·iframe `coupang://`·`ispmobile://`·쿠팡 밖 https 메인 프레임 모두 취소, applink는 취소 후 `www.coupang.com` fallback만 열림(쿠팡 밖 fallback은 아무 데도 안 감), 쿠팡 밖 iframe은 허락(시험 앱이 네트워크만 막음). 감시를 켠 웹뷰에서 로그인·장바구니·결제·첫 화면·검색: 닿은 곳 0·메시지 0(상품 화면은 `addEventListener` 1·`cart-ready` 1). (F3-47 7번 몫 미리) 가짜 쿠팡 쿠키 2개 → 앱과 같은 `removeData(allWebsiteDataTypes, .distantPast)` → 0개.
+  - 시험 앱 2 다시 돌리는 법: 소스는 저장소 `tools/webview-probe/`(빌드 산출물은 넣지 않음). `tools/webview-probe/tools/build.sh [출력 폴더]`(시뮬레이터용 `swiftc`·임시 서명·`simctl install`, 시뮬레이터는 `PROBE_SIM`, 기본 `webview-probe`) → `node tools/webview-probe/tools/prepare.mjs <저장소> <앱 Documents> cart|save`(생성 파일 글자 그대로·판정 함수 묶음·사례·가짜 html) → 앱 다시 실행 → `tools/cart.py`(담기)·`tools/guard.py`(가드)·`tools/window.py`(새 창 요청)·`tools/cmd.sh`(이동·쿠키·`decideAll`).
+- **새 창 요청 (실제 쿠팡 기록으로 확인 → 처리, 12-10 리더십 지시)**
+  - 근거: 시험 앱 1(`local.webviewprobe`) 앱 Documents `out.jsonl` 183~193줄(12-10 심바 손작업). 검색 `/np/search?…q=계란`에서 상품을 누르면 `decidePolicyFor` 없이 바로 `windowOpen`(= `window.open`), 이어 메인 프레임 `nav`(type -1) → `finish`로 `/vp/products/1271064981?itemId=…&sourceType=search…` **문서 전체를 새로 실음**. pushState가 아니다.
+  - 14.0.1 iOS 소스(`apple/RNCWebViewImpl.m`): `onOpenWindow`를 주지 않으면 `createWebViewWithConfiguration`이 새 웹뷰 없이 **같은 웹뷰에 `loadRequest`**하고(`targetFrame`이 메인 프레임이 아닐 때 — 새 창 요청은 `nil`이라 해당), 그 load는 다시 `decidePolicyFor` → `onShouldStartLoadWithRequest` → 판정 표를 지난다. `target=_blank` 링크는 그 앞에 새 창 요청 자체도 한 번 판정을 거친다(`isTopFrame`은 참으로 옴, 시험 앱 확인). `onOpenWindow`를 주면 반대로 이동을 취소하고 이벤트만 준다(우리가 직접 열어야 함). `javaScriptCanOpenWindowsAutomatically`는 기본 거짓 — 사용자가 누른 것이 아닌 `window.open`은 WebKit이 막는다(시험 앱: 1.5초 뒤 `window.open`은 아무 일 없음). `setSupportMultipleWindows`는 Android 전용.
+  - 처리: **기본 그대로 둔다**(`onOpenWindow`·`javaScriptCanOpenWindowsAutomatically`를 주지 않음, jest가 없음을 확인). 새 창 주소는 판정 표를 거친다 — 사례 3개 추가(실제 기록 모양의 상품 주소 허락, 쿠팡 밖·`coupang://` 취소), 사례 38개 jest = 시험 앱 38/38.
+  - 확인 ㉯: 가짜 검색 → `window.open` 상품 → 같은 페이지에 상품 문서 → `save-page`(그 주소), 새 창 0개. 쿠팡 밖 `window.open`은 취소되고 검색 화면에 머묾, 메시지 0(Playwright는 팝업을 만들므로 라이브러리처럼 팝업을 싣지 않고 같은 페이지에서 판정·열기로 흉내).
+  - 확인 ㉰(시험 앱 2를 라이브러리와 같게 바꿈 — 새 창 요청은 판정 후 허락만, `createWebViewWith`에서 같은 웹뷰로 `load(action.request)`): 저장 파일로 `window.open` 상품 → 같은 웹뷰에 상품 문서 → `save-page`(프레임 주소 = 상품). `target=_blank` 상품 링크 같음(판정 두 번: 새 창 요청 `isTopFrame` 참 허락 → 메인 프레임 허락). `target=_blank` 쿠팡 밖 → 새 창 요청 단계에서 취소. `window.open` 쿠팡 밖 → 메인 프레임 단계에서 취소. `window.open("coupang://cart")` → 취소(`coupang-app-scheme`). 모두 검색 화면에 머묾.
+  - 두 웹뷰 모두 해당: 설정이 한 부품이라 같다. 저장 웹뷰는 이 길이 본 경로(검색 → 상품). 담기 웹뷰는 상품 주소를 직접 열지만, 화면 안 다른 상품을 누르면 같은 웹뷰가 그 상품으로 옮겨 간다(㉰: 7006에서 `window.open` 7001 → 7001 문서에 `cart-ready`). 그 메시지는 프레임의 상품 번호가 달라 앱이 버린다(page-message 검사) — 담기 흐름이 그 뒤 어떻게 보일지(기다림·실패 처리)는 F3-48에서 다룬다.
+- **주소만 바꾸는 이동(pushState)**: 실제 쿠팡에서 본 적 없음(위 기록은 문서 새로 싣기). 리더십 결정으로 다시 싣거나 다시 넣는 코드는 넣지 않는다. 가짜 쿠팡의 pushState 시험(주입 코드가 다시 돌지 않아 아무것도 안 옴)은 **미확인 경로**로 기록만 남긴다 — 15/15 실기기 확인 목록(F3-54 3번) 후보.
+
+#### E.15.10 F3-47 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`) — 지우기 먼저, 로그인 판은 decisions 400행(Q-F47-1 A) 뒤
+
+- **로컬 모듈** `mobile/modules/web-data-store/`: `expo-module.config.json`(apple만, 모듈 `WebDataStoreModule`), `ios/WebDataStore.podspec`(expo-keep-awake 58.0.4 꼴 그대로: `swift_version '5.9'`, `ExpoModulesCore`, iOS 16.4), `ios/WebDataStoreModule.swift` — `AsyncFunction("clearAllAsync")` = `DispatchQueue.main.async { WKWebsiteDataStore.default().removeData(ofTypes: allWebsiteDataTypes(), modifiedSince: .distantPast) { promise.resolve(nil) } }`. 이 Mac에서는 컴파일하지 못한다(E.14.7). 확인한 것: `npx expo-modules-autolinking resolve --platform apple`이 `WebDataStore` pod(podspecDir `modules/web-data-store/ios`, 모듈 클래스 `WebDataStoreModule`)를 잡음, `swiftc -parse` 통과, 같은 호출을 시험 앱 2(`tools/webview-probe`, 명령 `clear`)에서 가짜 쿠키 2개(`CT_AT`·`ILOGIN` 이름) → 0개. 앱에서 react-native-webview가 그 저장소를 같이 쓰는지·실제로 지워지는지는 **앱 안에서만** — F3-54 3번 목록.
+- **앱 쪽**: `mobile/src/coupang-webview/clear-web-data-store.ts`(`requireOptionalNativeModule("WebDataStore")` — 모듈이 없는 옛 빌드는 부르지 않음, 실패해도 로그아웃을 막지 않음). `clearLocalAccountData`(로그아웃·로그인 끝남·계정 삭제가 모두 지나는 곳)에서 부른다 — 자동 담기가 꺼진 사람에게도(54.10). 인터넷이 필요 없다(서버 로그아웃이 실패해도 지움).
+- **로그아웃 경고창(54.10)**: 마지막으로 읽은 자동 담기 상태(`last-auto-cart-state.ts`, 파일 `auto-cart-state.json`)가 `on`·`consent_required`면 쿠팡 로그인 문장이 든 본문, 아니면 지금 본문. 상태를 적는 쪽은 장보기 읽기(B3-54가 앱에 상태를 줄 때, F3-48에서 연결) — 그 전까지는 늘 지금 본문(웹뷰도 보이지 않으므로 맞음). 상태 파일도 로그아웃 때 지운다.
+- **담은 기록 지우기**(4번 끝 문장)는 담은 기록을 만드는 F3-48에서 같은 곳에 더한다.
+- **3번 코드 검사**: 앱이 웹뷰에서 받는 것은 `onMessage` 하나이고 `acceptPageMessage`가 상품 화면 프레임·zod 모양(담기·저장 다섯 종류, 로그인 칸 값을 담을 칸 없음)만 넘긴다(F3-46). 로그인 화면에서는 주소 가드로 메시지 0번(㉯·㉰ F3-46). 앱 코드에 로그인 칸 값을 받거나 저장하거나 보내는 곳은 없다(이 커밋 기준).
+- **로그인 확인 방법(1번)**: 리더십 질문 — 실제 근거는 아래.
+  - 로그인 끝: 로그인 화면(`login.coupang.com/login/login.pang`)에서 로그인하면 메인 프레임이 `www.coupang.com`으로 옮겨 간다(시험 앱 1 `out.jsonl` 142→148줄, 288→293줄). 주소만 보면 되므로 공통 사실 1(탭 주소) 안이다.
+  - 로그인 전: 로그인하지 않은 웹뷰에서 검색 주소를 열면 **같은 주소에서** "사용권한이 없습니다" 화면(10-1 1번) — 주소로는 알 수 없다. 상품 주소에서도 그런지는 미확인.
+  - 로그인 쿠키 이름: 로그인 전(31·33·284줄)에는 없고 로그인 뒤(160줄, 앱 다시 켠 뒤 162줄)에는 있는 이름이 `CT_AT`·`ILOGIN`·`member_srl`·`rememberme`·`CUPT`·`CSID`·`CPUSR_RL`이다. 쿠키 이름을 읽는 것은 공통 사실 1 밖이다.
+  - 화면 글자 "로그아웃"(10-5 진행기의 로그인 표시)은 화면 읽기라 공통 사실 1 밖이다.
+- **로그인 확인 (1·2번, 400행 Q-F47-1 A로 구현)**:
+  - 모듈: `WebDataStoreModule.swift`에 `AsyncFunction("hasCoupangSignInCookieAsync")` = `httpCookieStore.getAllCookies`에서 이름 `CT_AT` + 도메인 `coupang.com`(또는 `.coupang.com`으로 끝남)인 것이 있는지 참/거짓만 돌려준다. 값·속성은 읽지 않는다(jest 코드 검사가 Swift 본문에 `.value`·`properties`가 없음을 본다). `swiftc -parse` 통과.
+  - 앱: `has-coupang-sign-in.ts` `hasCoupangSignIn()` — 모듈 없음(옛 빌드)·실패는 `false`(로그인 판을 연다). 앱 코드에 쿠키를 읽는 다른 길(`document.cookie`·`getAllCookies`·`sharedCookiesEnabled` 등)이 없음을 jest 코드 검사로 본다.
+  - 로그인 판: `coupang-sign-in-step.tsx`(안내 띠 `coupang-sign-in-notice.tsx` + 누를 수 있는 웹뷰, 처음 주소 `https://login.coupang.com/login/login.pang`), 글은 `coupang-sign-in-messages.ts`(54.6·54.11). 머리(제목·`xmark`)·"쿠팡 확인 중" 아래 판·돌아갈 곳은 담는 화면 모달(F3-48)이 붙인다.
+  - 로그인 끝 판정 두 겹: ① 메인 프레임 주소가 `login.coupang.com` → `www.coupang.com`(`sign-in-navigation.ts`, 실제 기록 142→148·288→293줄) ② `CT_AT` 이름. ①만 맞고 ②가 없으면 판에 머문다. **쿠키가 저장소에 닿는 때가 주소 알림보다 늦을 수 있어**(실제로 늦는지는 모름 — 160줄 기록은 로그인 뒤 따로 읽은 것), ① 뒤 `www.coupang.com`에 있는 동안 오는 주소 알림(싣기 끝 등)마다 다시 확인한다. 확인을 기다리는 사이 판이 닫히면 답을 버린다.
+  - 확인: jest `coupang-sign-in.test.tsx` 27개(쿠키 0개·로그인 전 실제 이름만(`CT_LSID` 포함)·로그인 뒤 이름·쿠팡 밖 도메인 `CT_AT`·실패·모듈 없음, 주소 변화 표, 두 겹 판정·늦은 쿠키·로그인 화면에 머묾·닫힘, 코드 검사). 시험 앱 2 명령 `signedIn`(모듈과 같은 조건)으로 가짜 쿠키: 없음 → false, `CT_LSID`·`PCID`·`evil.example`의 `CT_AT` → false, `.coupang.com` `CT_AT` 더함 → true, `clear` 뒤 → false.
+  - **앱 안에서만 볼 것 (F3-54 3번 목록)**: 실제 쿠팡 로그인 뒤 ①의 주소 알림이 오는 때에 `CT_AT`이 이미 react-native-webview 저장소에 있는지(늦으면 다음 알림에서 확인되는지), 앱을 다시 켠 뒤 로그인 판이 열리지 않는지(2번), 로그인 판에서 xmark·VoiceOver 첫 초점.
+#### E.15.11 F3-49 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- **장보기 데이터**: `useShoppingList`의 캐시 값이 `{ view, autoCart }`가 됐다(`autoCart`는 B3-54가 앱 세션에 줄 `ExtensionAutoCartView`, 지금 서버는 칸이 없어 `null`). 읽을 때 상태를 `last-auto-cart-state`에 적는다(54.10).
+- **단추(54.2)**: `allCartEntryOf`(`coupang-webview/all-cart-entry.ts`) — 상태 없음·`off`·버전 없는 `consent_required` → 없음, 버전 있는 `consent_required` → "모두 담기" + 한 줄, `on` → "모두 담기 (n)"(대상: 재고 확인이 아니고 상품을 저장했고 집에 있음이 아니고 이 아이폰에서 오늘 담지 않은 품목), n = 0이면 누를 수 없음 + 이유 셋. 지난 주·확정 식단 없음이면 없음. 오늘 담은 기록 `carted-today-storage.ts`(서버의 오늘과 다르면 빈 것, 적는 쪽은 F3-48, 로그아웃 때 지움 — F3-47 4번 끝 문장).
+- **누르면**(`shopping/use-all-cart.ts`): 장보기를 직접 한 번 다시 읽어 캐시에 넣고(목록 쿼리를 오류 상태로 만들지 않음) 가른다 — 동의 없음 → 동의 시트, 동의 뒤 다시 읽어 이어 감, 켜짐·n ≥ 1 → 담기 시작(**F3-48에서 연결, 지금은 아무것도 하지 않음**), 꺼짐 → 머리말 아래 알림, 읽기 실패 → 단추 아래 실패 알림 + `error`.
+- **동의 시트(54.3)**: 장보기 탭 Stack의 `auto-cart-consent`(AI 동의 시트와 같은 `CONSENT_SHEET_OPTIONS`). 문구·버전은 `auto-cart-consent-text.ts`(Safari 브랜치 문구와 글자 같음, 업데이트 안내 본문은 397행 고친 글). 쓸어 닫기·닫기 = 동의하지 않음. 실패 표대로(403 닫고 꺼진 모양, 400·서버 버전이 더 새것 → 업데이트 안내, 401 로그인 끝남, 닿지 못함·그 밖 시트 안 알림).
+- 확인: jest `coupang-webview/auto-cart-consent.test.tsx` 21개(서버 응답 흉내). 앱 jest 전체 1,163개 통과.
+- 못 한 것: 개발 서버에 붙인 동의 요청 기록(6번), 캡처·Maestro(공통 사실 10), VoiceOver 첫 초점을 머리 제목에 두기(SheetHeader에 초점 옮기는 길이 없음 — AI 동의 시트도 같음).
+- 명세에 없는 값: 동의 상자 항목의 점(`•`)과 글 사이 간격 — `space.xs` 8을 썼다(54.3에 없음, designer 확인 필요).
+#### E.15.12 F3-48 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- **진행기**(`mobile/src/coupang-webview/use-cart-run.ts`, 커밋 d99ea92): 쿠팡 확인(CT_AT, E.15.10) → 없으면 로그인 판 → 품목마다 저장한 상품 주소를 웹뷰에 열고 `cart-ready`를 받으면 `cart-run`, 묶음으로 화면이 새로 읽히면 `cart-resume` 값으로 이어 줌, `cart-outcome`을 받으면 `CART_BETWEEN_ITEMS_MS`(E.11) 뒤 다음 품목. 서버에 요청을 보내지 않는다(11번). 끝나면 `addCartedToday`(이 아이폰의 그날 기록, 로그아웃 때 지움).
+  - 멈추는 때: 멈추기(보낸 품목은 `cart-stop` 뒤 끝까지), 앱이 배경으로 감(`AppState`, 다음 품목을 열지 않음 — 보낸 품목의 소식이 없으면 "앱을 떠난 사이 누른 품목"), 로그인 주소로 넘어감·수량 칸도 담기 단추도 없는 화면(`noCartParts`) → "쿠팡이 막음", 웹뷰 오류 코드 -1009·-1020·-1018 → 인터넷, 그 밖 싣기 실패·프로세스 끝 → 화면이 열리지 않음, 상품 화면 준비 20초·한 품목 30초 시간 제한(13-1번: 쿠팡 경고창을 대신 누르지 않고 시간이 지나면 "확인 필요").
+  - 접근 거부 판정은 낱말을 보지 않고 "보이는 수량 칸 없음 + 담기 단추 없음"(주입 파일이 결과와 함께 보냄). 10-1 1번 실제 화면이 그 모양인지는 저장한 HTML로만 봤다 — 상품 주소에서 뜨는지는 미확인.
+  - 결과 메시지에 더한 것(주입 파일 → 앱): `plan`(나눈 크기·개수 — 멈췄을 때 남은 크기를 적으려고), `sizeNames`(쿠팡 탭 이름 그대로, 20.15 "담은 모양"), `noCartParts`. 앱이 zod로 모양을 본다(`page-message.ts`).
+- **화면**(54.4~54.9): 장보기 Stack의 `cart-run`(`fullScreenModal`, 쓸어 닫기 없음). `cart-run-modal.tsx`가 ① 확인(`cart-confirm-step.tsx`, ± 칸·직접 치기 0~99·이번에 뺌·다른 기기 안내) → ②~④(`cart-run-flow.tsx`: 쿠팡 확인 → 로그인 판 → 진행 판 `cart-running-step.tsx` 웹뷰 + 아래 판, 담는 동안 웹뷰는 누를 수 없고 VoiceOver에서 숨김) → ⑤ 결과(`cart-result-step.tsx`, 첫 실패 줄로 스크롤, "장바구니 열기"·"남은 품목 담기"·"닫기"), 담기 전 실패(`cart-before-failure.tsx`). 장보기 `onStart`가 `openCartRun`으로 연다(동의 직후에도 바로 확인이 열린다 — F3-49 1번).
+- **장바구니 열기 주소**: `https://cart.coupang.com/cartView.pang`(시험 앱 1 `out.jsonl`에 12번 나온 실제 장바구니 주소). 쿠팡 앱이 깔린 아이폰에서 이 주소가 쿠팡 앱으로 열리는지·Safari로 열리는지는 미확인.
+- **새 토큰**(`theme/tokens.ts`, 54.13 값 그대로): `size.cartRow` 64, `size.cartCount` 52, `size.resultMark` 20, `ratio.signInNoticeMax` 0.3, `ratio.cartProgressMax` 0.5, `borderWidth.focus` 2.
+- **명세와 다르게 한 것**: 진행 둘째 줄은 `{품목} · {개수}{단위}`만(크기별 진행·"쿠팡을 여는 중…"은 없음 — 주입 파일이 품목 안 진행을 앱에 알리지 않음). "② 쿠팡 확인 중"은 웹뷰를 열지 않고 쿠키 이름만 본다. 탭 이름을 못 받은 크기는 `{크기}{단위}`로 적는다.
+- 확인: jest `cart-run.test.tsx` 11개·`use-cart-run.test.tsx` 19개·`cart-run-model.test.ts` 16개, `auto-cart-consent.test.tsx`(동의 뒤 확인이 열림). ㉯ Playwright `webview-inject.mobile.ts`에 계산 예 가·자·카·하와 접근 거부 모양(`/vp/products/8403`) — 두 폭.
+- **못 한 것**: ㉰ Swift 시험 앱으로 품목을 차례로 여는 진행기, 캡처·Maestro(공통 사실 10), F3-50 줄(다른 상품이 열림·이름을 못 읽음).
+- **앱 안에서만 볼 것 (F3-54 3번 목록)**: 실제 쿠팡 상품 주소의 접근 거부 화면이 `noCartParts` 모양인지, 장바구니 열기 주소가 어디로 열리는지, 쿠팡 `alert`/`confirm`이 뜨는지, 배경으로 갔다 돌아올 때 웹뷰가 살아 있는지, VoiceOver 첫 초점(머리 제목), 화면 켜 두기.
+#### E.15.13 F3-50 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`, B3-55 merge 21d972b 뒤)
+
+- **이름 읽는 자리 (리더십 결정 Q-F50-1)**: 상품 화면이 그려진 직후(보이는 수량 칸이 나타난 때), 아무것도 누르기 전의 `h1.product-title` 글자. 근거: 받은 실제 HTML(E.14.8) — g-open·g-tab·egg-open 모두 h1이 하나이고 그 안이 상품 이름이다. 같은 주소에서 크기 탭을 누르면 h1이 그 크기의 이름으로 바뀐다(200g "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개" → 1kg "목우촌 국내산 소고기 **실속** 등심 구이용 (냉장), 1kg, 1개"). og:title은 받은 HTML이 body뿐이라 head의 meta를 확인하지 못해 쓰지 않는다.
+- **견주기**: 순수 모듈 `extension/src/mobile-cart/product-name.ts` — `readProductName`(h1이 정확히 하나일 때 `normalizeCoupangProductName`으로 맞춘 글자, 아니면 null), `isSameProductName`(맞춘 글자가 똑같아야 같음). 서버(B3-55 12.3)와 같은 함수를 domain에서 그대로 부른다.
+- **순서** (`runMobileCartStep` ①-1): ① 보이는 수량 칸을 기다림 → 이름 읽기 → 수량 칸이 없으면 지금처럼 `quantity_not_found`(접근 거부 판정이 먼저) → 이름을 못 읽음이면 `other_product`(openedName null) → 저장한 이름이 있고 다르면 `other_product`(openedName) → 덮개 X·크기 탭·묶음·수량 칸·담기. 두 `other_product`는 아무것도 누르거나 채우지 않는다(Playwright가 탭·옵션·덮개·담기·수량 칸 값을 본다). 저장한 이름이 없으면(A-1) 견주지 않고 담고 읽은 이름을 결과(`openedName`)에 싣는다. 묶음으로 화면이 새로 읽혀 이어 갈 때는 처음 읽은 이름을 `progress.openedName`으로 넘겨 다시 읽지 않는다.
+- **6번**: 크기 탭을 누른 뒤에는 이름을 다시 견주지 않고 상품 번호만 본다(지금 코드 그대로).
+- **3번 (Q-F50-1)**: 저장한 주소로 열었는데 다른 탭이 골라진 채 열려 이름이 다르면 다른 상품으로 보고 담지 않는다(안전한 쪽). 인수 조건 문장 수정은 po 몫.
+- **앱**: `CartRunItem.savedName` = 장보기 `coupangProduct.productName ?? null`(B3-55 전 서버의 없음은 null). 결과 줄 54.8 셋(다른 상품이 열림·이름을 읽지 못함·처음 담음, 처음 담음은 크기를 고르지 못함 줄보다 먼저). 다른 상품·이름 못 읽음은 실패로 세고 회를 멈춘다(멈춘 이유 알림 줄 없음), 같은 날 기억에 넣지 않는다.
+- **이름 기억 (B3-55 3번, 12.4)**: 회가 끝나 결과 목록을 보일 때 `firstNamesOf`(이름 없이 저장한 상품을 모두 담은 줄)마다 `POST /api/ingredients/{id}/coupang-product/name` `{ url: 장보기의 coupangProduct.url, productName: 열린 이름 }`을 한 번씩(`remember-coupang-product-names.ts`). 실패는 무시하고 다시 하지 않는다. 일부만 담고 멈춘 줄·확인 필요 줄은 기억하지 않는다(다음 회에 다시 "처음 담음").
+- 확인: vitest `product-name.test.ts`(같음·다름·탭 이름·대소문자/전각), 순수 모듈 Playwright `mobile-cart.mobile.ts` "F3-50 열린 상품 이름 확인" 1~6번 두 폭, ㉯ `webview-inject.mobile.ts` 다른 상품(앱 zod까지), jest `cart-run-model.test.ts`(줄·읽기 이름·셈·기억 대상)·`cart-run.test.tsx`(다른 상품·이름 못 읽음 화면, 처음 담음 줄, 결과 때 이름 기억 요청 하나·담는 동안 0). 가짜 쿠팡 h1은 받은 HTML 모양 그대로(등심 7001은 크기마다 받은 이름).
+- **앱 안에서만 볼 것 (F3-54 3번에 더함)**: 저장한 주소로 다시 열 때 저장할 때의 크기 탭이 골라지는지, 크기 탭을 누른 뒤 h1이 실제로 어떻게 바뀌는지(받은 것은 등심 하나), 웹뷰에서 h1이 수량 칸보다 늦게 그려지는 일이 있는지(그러면 "이름을 읽지 못함"으로 멈춘다 — 안전한 쪽).
+#### E.15.14 F3-51 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- **읽는 것 (3번, Q-F50-1)**: 저장 주입 파일(`extension/src/webview/save-entry.ts`)은 주소 가드를 지난 상품 화면에서 `h1.product-title`이 나타나기를 5초까지(200ms 간격) 기다려 `save-page {href, productName|null}`을 한 번 보낸다 — 담기 확인(F3-50)과 같은 `readProductName`. 앱이 저장을 누를 때 `save-reread`를 보내면 지금 h1을 다시 읽어 `save-name`으로 답한다. **저장하는 이름은 로드 직후 이름**이고, 누른 때 이름이 다르면 `console.info` 기록만 남긴다(실기기 확인용). 누르는 코드(담기·탭·묶음·덮개·`.click(`·`dispatchEvent`)는 저장 파일에 없다(`build-inject.test.ts` 금지 목록).
+- **입구 (55.2, 6번)**: `canSaveInApp(autoCart)` = `on` 또는 `consent_required` + 문구 버전 있음. 저장 안 한 품목은 "쿠팡에서 찾기" 아래 8에 "쿠팡 상품 저장", 저장한 품목은 "검색으로 찾기" 오른쪽 16에 "저장한 상품 바꾸기"(배율 1.5 이상 쌓기). 집에 있음 칸은 없음. 지난 주 장보기(읽기 전용)에도 입구가 있다 — 저장은 주와 상관없는 재료 값이라서(fe 판단, 명세에 지난 주 언급 없음).
+- **저장 화면**: 경로 `/shopping/coupang-save`(전체 화면 모달, 담는 화면과 같은 옵션), 세션은 앱 메모리(`coupang-save-session.ts`). 쿠팡 확인(`hasCoupangSignIn`) → 로그인 판(`CoupangSignInStep purpose="save"`, xmark = 모달 닫기) → 웹뷰(누를 수 있음, 처음 주소는 저장한 상품 주소 또는 품목 검색) + 아래 판. 쿠팡 확인 중 판에는 취소 단추를 두지 않았다(돌아갈 ① 확인이 없고 머리 xmark가 닫는다 — 명세에 이 단계 판 모양이 따로 없음).
+- **아래 판 상태 (55.4)**: 순수 함수 `panelStateOf` — 상품 화면이고 그 상품 번호의 `save-page`를 받았으면 이름으로 가른다(싣는 중이어도). 아니면 싣는 중 = 여는 중, 상품 화면이 아님, 다 실렸는데 8초(`SAVE_PAGE_WAIT_MS`, 주입 코드의 5초 기다림 + 여유) 안에 메시지가 없으면 이름을 읽지 못함, 그 전은 읽는 중. 같은 상품인지는 상품 번호만(크기 탭이 달라도 같음).
+- **1개의 양 (55.5)**: 검사는 확장의 `checkUnitAmount`·`UNIT_AMOUNT_ERRORS`를 그대로 가져다 쓴다(`extension/src/content/unit-amount.ts`). 분량 없는 살 것·단위 없는 재료는 `unitAmount: null`. 웹뷰 주소가 바뀌면 입력을 버린다(쿼리만 바뀌어도 — 안전한 쪽). 고치기(같은 상품)는 **저장한 주소 그대로** 1개의 양만 바꾸고, 이름은 저장한 이름(없던 옛 상품이면 지금 읽은 로드 직후 이름)을 보낸다.
+- **요청 (B3-55, api-v3 12장)**: `PUT /api/ingredients/{id}/coupang-product` `{url: save-page href, unitAmount, productName}` — 주소 맞춤(`itemId`·`vendorItemId`만)은 서버가 한다(`data/coupang-products.ts`). 거절 → 55.5 표 문구(`invalid_input`·`invalid_product_url` 주소, `invalid_product_name` 이름, `invalid_unit_amount`·`unknown_ingredient` "저장하지 못했습니다", 닿지 못함 인터넷). 서버에 저장 권한 검사가 없어 403 줄은 오지 않아 만들지 않았다. 지우기 `DELETE` 같은 주소, iOS 경고창 뒤.
+- **완료 알림**: 모달을 닫을 때 세션의 `onDone`이 장보기 화면 상태에 `{품목, 글}`을 넣고 다시 읽는다. 품목 칸 맨 위 done 알림 줄(아래 8), 화면을 떠나면 지움. 스크롤은 `useRevealNoticeOn`(알림 줄을 막대 바로 아래로) — 전체 화면 모달이 닫힐 때 장보기에 `transitionEnd`가 오는지는 **미확인**(앱 안에서 봄).
+- **3-1번**: 이동 판정(`decideNavigation`)은 웹뷰 종류를 받지 않는다 — 저장 웹뷰를 위한 예외 허락 목록이 코드에 없다. 장바구니·주문(`cart.coupang.com`·`checkout.coupang.com`)은 허락, `ispmobile://`·쿠팡 밖 https는 취소 — `navigation-decision.test.ts` 사례 그대로.
+- **새 토큰 (designer 검토 몫)**: `size.amountField` 120(55.5 숫자 칸 폭), `ratio.savePanelMax` 0.5(55.3 판 최대 높이). 명세 값 그대로이고 토큰 이름만 새로 붙였다.
+- 확인: ㉮ jest `coupang-save-model.test.ts`(입구 대상 다섯, 판 상태, 저장한 상품 줄)·`coupang-save.test.tsx`(입구 보임·안 보임 셋, 검색 → 상품 → 500 저장 요청 모양·`save-reread`·완료 알림·다시 읽기, 1개의 양 오류, 이름 다름 기록, 서버 거절 넷, 입력 중 이동·취소, 상품 화면 아님, 이름 null·기다림 끝, 분량 없음·단위 없음, 고치기·바꾸기·지우기, 뒤로, 로그인 판, 인터넷 없음·열리지 않음, 입력 중 웹뷰 끝남)·`page-message.test.ts`(save-page 이름·null, save-name, 담기 웹뷰는 버림)·`inject-guard.test.ts`(상품 화면에서 document는 h1 찾기만). ㉯ `webview-inject.mobile.ts` 저장 셋(이름, 사람이 1kg 탭을 누른 뒤 save-name은 1kg 이름·save-page는 200g 그대로, 이름 없음). ㉰ 시험 앱 2(`prepare.mjs … save`): 7001 → `save-page` 200g 이름, 사람이 1kg 탭 누름 + `save-reread` → `save-name` "…실속 등심…1kg", 7006 `noName=1` → 5초 뒤 `productName: null`, 검색·장바구니·주문·로그인 화면 메시지 0.
+- **못 한 것**: 개발 서버에 저장 요청 한 번(8번 — 웹뷰 없이 같은 요청)은 이 worktree에서 개발 서버를 띄워 계정 쿠키로 부르는 일이라 하지 않았다(가짜 서버 jest로 요청 모양만 확인). 캡처·Maestro(공통 사실 10).
+- **앱 안에서만 볼 것 (F3-54 3번에 더함)**: 실제 쿠팡 검색 → 상품 이동에서 `canGoBack`·싣는 중 알림이 판을 깜빡이게 하지 않는지, 실제 상품 화면에서 `save-page`가 8초 안에 오는지(늦으면 "이름을 읽지 못함"), 소수 키패드 + 완료 막대 + 판이 키보드 위로 올라오는지(KeyboardAvoidingView), 모달이 닫힌 뒤 장보기 스크롤·VoiceOver 알림, 실제 쿠팡에서 크기 탭을 누르면 주소가 바뀌는지(바뀌면 입력이 버려진다).
+
+#### E.15.15 F3-44 15번·13번 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- **15번 (10-4 묶음 옵션 오판, 팀 기본값 18)**: `bundle-option.ts`가 옵션 이름의 `×`(또는 x·X·*) 앞 글자를 `prefix`로 함께 돌려주고, 찾기·골라짐·누르기·기다리기가 선택 인자 `keep`(줄 거르기)을 받는다. 거르는 규칙은 `mobile-cart-step.ts` 한 곳: 앞 글자가 탭 이름 규칙(`parseSizeTabName`)으로 크기로 읽히고 그 덩어리 크기(`part.size ?? unitAmount`)와 **다르면** 후보에서 뺀다. 앞 글자가 없거나 크기로 읽히지 않으면 지금(F-3)과 같다(⑤). 뺀 줄이 골라진 채 열렸으면 아무 옵션도 누르지 않고 개수를 그대로 수량 칸에 넣고 `sizeNotChosen`(③, 6번과 같은 "크기를 고르지 못함"). PC 확장(`bundle-option.ts`를 쓰는 다른 곳)은 `keep`을 넘기지 않아 동작이 그대로다.
+- Q-V3-48(옵션 표의 크기 줄을 크기 고르기에 쓸지) 답 전이라 ①~⑤까지만 했다 — 크기 줄을 `planSizes` 후보로 넘기지 않는다.
+- **13번**: E.4 크기 탭 줄·"누르지 않는다" 줄·"하는 일"/"하지 않는 일"의 "모두 담기" 줄, E.11 중량 탭 줄과 15번 줄, `bundle-option.ts`·`mobile-cart-step.ts` 머리 주석(F-11, 371행)을 고쳤다. 탭을 누른 뒤 기다리는 값은 E.11 표(앞서 F3-44 구현 때)에 있다.
+- 확인: ㉯ Playwright 두 폭(`e2e/mobile-cart/mobile-cart.mobile.ts`, 가짜 상품 7011 `15구 × 1개/30구 × 1개/60구 × 1개`, 7012 `15구 × 1개/15구 × 2개/30구 × 1개`, 7014 `15구 × 1개/30구 × 2개`, 7013 `1kg × 1개/1kg × 2개`, `?option=`으로 처음 골라진 줄) — ①② 수량 2·누르기 없음, ③ 30구가 골라진 채 → 누르기 없음 + `sizeNotChosen`, ④ "15구 × 2개" 수량 1, ⑤ "1kg × 2개". 모바일 e2e 전체 114 통과, extension vitest 348 통과. 웹뷰 주입 파일 다시 만듦(`build-inject.test.ts` 통과).
+- **미확인 (F3-54 3번)**: 실제 1271064981 옵션 이름의 `×` 앞뒤 글자(받은 HTML 없음 — 10-4 보고 글자 그대로 옮김). 다른 구분 글자(`/`·`,`)를 쓰는 상품은 앞 크기로 읽지 않아 지금 동작이다.
+
+#### E.15.16 F3-43 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+- 개수 칸·검사·0(이번에 뺌)·±·막기는 F3-48 때 만든 것(`cart-count-check.ts`·`use-cart-confirm.ts`·`cart-count-row.tsx`)을 그대로 쓴다. 이번에는 빠진 인수 조건을 앱 jest로 더했다(`cart-run.test.tsx` "F3-43 C-21" 묶음). 바꾼 개수는 확인 상자의 화면 상태에만 있고 담는 동안 진행 기록(메모리)·주입 명령에만 간다.
+- 번호 ↔ 테스트: 1번 −로 1 → 주입 `cart-run` 개수 1·결과 "목살 · 1개"·서버 요청은 이름 기억 하나뿐(jest), 보이는 수량 칸에 넣고 다시 읽기는 F3-48 2번 Playwright · 2번 취소 뒤 다시 열면 2, 1로 담고 다음 날 다시 열면 2, 기기 파일 어디에도 개수 없음(jest), 웹뷰 저장소 금지는 `pure-module.test.ts` · 3번 0 → "이번에 뺌 · 원래 2모"·결과 "이번에 뺌 1."·같은 날 다시 열면 두부만 계산값 2(jest) · 4번 99·100·−1·1.5·빈칸(칸을 떠난 뒤)·글자, 0에서 −·99에서 + 막힘, 잘못된 값이면 시작 안 함(jest, 모두 0은 F3-48 묶음) · 5번 Playwright 두 폭 "두부 6 → 3모 × 2"(F3-48 때) · 6번 분량 없는 살 것 "사는 양 1개" → 3이면 "사는 양 3개 · 원래 1개"·주입 개수 3(jest) · 8번 재고 확인·저장 안 한 품목 줄 없음(jest) · 9번 확인에서 바꿔도 장보기 "2개 담으면 됩니다" 그대로(jest). 7번은 Safari 확장 몫이라 앱에 해당 없음.
+- **못 한 것**: 10번(Duo 접은·편 화면에서 숫자 키보드가 줄·담기 시작을 가리지 않는지, AX5 겹침)과 11번 캡처(바꾼 줄·0인 줄·오류·키보드·밝은/어두운·AX5)는 시뮬레이터 캡처 몫으로 남김(F3-54 3번).
+
+#### E.15.17 F3-54 15/15 빌드 전 점검 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
+
+**1번 점검표** — 대상: 브랜치 `v3/ra-webview`의 F3-54 커밋(이 표를 넣은 커밋. 아래 ⓑⓒⓓⓖ는 커밋 직전 작업 트리에서 돌렸고 커밋과 내용이 같다). **main 커밋이 아니다** — main에 합치는 것은 리더십 몫이라 ⓐ는 미확인이다. 합친 뒤 main 커밋에서 이 표를 다시 돌려야 한다(QA3-05 1번).
+
+| | 항목 | 결과 | 근거 |
+|---|---|---|---|
+| ⓐ | main 기준, Safari 확장 타깃 없음 | **미확인**(main 아님) / 타깃 없음은 통과 | 브랜치 커밋이다. `expo prebuild` 뒤 `app.xcodeproj`에 `JipbapSafari`가 없다(타깃은 앱·`ExpoWidgetsTarget`). `app.json` 플러그인에 `@bacons/apple-targets` 없음 |
+| ⓑ | react-native-webview 판 = Expo SDK 58 권장(14.0.1) | 통과 | `npx expo install --check`(2026-12-10): 웹뷰·`expo-keep-awake` 줄 없음. 다른 11개 "판 올림 권장"(`expo` ~58.1.2, `react-native` 0.88.2, `typescript` ~6.0.3 등)은 Q-W5 A로 실패로 보지 않음 |
+| ⓒ | `expo prebuild` + `pod install`(HTTP/1.1), `Podfile.lock` | 통과 | `expo prebuild --platform ios --no-install` → `pod install --repo-update`(CocoaPods 1.17.0, `RUBYOPT`로 CDN만 HTTP/1.1, E.14.7) "Pod installation complete! 134 dependencies, 142 total pods". `Podfile.lock`: `react-native-webview (14.0.1)`, `WebDataStore (1.0.0)`(`../modules/web-data-store/ios`), `ExpoKeepAwake (58.0.4)`(main 기준 `../jipbap-f3-53`과 같음). 경고 `Unable to determine whether to build ... as a module` 8줄(DoubleConversion·RCT-Folly·React-jsinspector·SocketRocket·boost·fast_float·fmt·glog — 웹뷰·로컬 모듈과 무관한 RN 기본 pod, F3-53 때 기록과 대조는 못 함). `xcodebuild`는 하지 않음(396행) |
+| ⓓ | `expo export --platform ios` | 통과 | hbc 묶음 하나(5.6MB) |
+| ⓔ | 앱 jest·tsc·lint, 확장 vitest·Playwright 두 폭, `no-page-reading`·`no-page-clicks` | 통과(커밋 뒤 표준 검사로 다시 봄 — 보고에 결과) | 표준 검사(루트·mobile·extension), mobile biome, Playwright 모바일 114개(F3-44 772f709와 같은 extension 코드). `no-page-*`는 extension vitest 안 |
+| ⓕ | 주입 파일이 이 커밋의 순수 모듈에서 만들어짐 | 통과 | `build-inject.test.ts`(다시 만든 글자와 같음) |
+| ⓖ | Swift 시험 앱 ㉰를 이 커밋 주입 파일로 다시 돌림 | 통과 | 시험 앱 2(`tools/webview-probe`)에 `prepare.mjs`로 이 트리의 `cart-inject.ts`·`save-inject.ts`를 넣음(글자 비교 같음). 담기: 7001 `added`(묶음 2개), 7011 "15구 × 1개" 그대로 수량 2 `added`(F3-44 15번 ①②, 옵션 누름 0). 로그인·장바구니·결제·검색 화면에서 메시지 0·`__touches` 없음. 저장: 7001 `save-page` 이름 옴, 로그인·장바구니 0 |
+| ⓗ | 운영 서버에 B3-54·B3-55가 나가 있음 | **미확인** | fe가 운영 서버를 부르지 않았다. 아니면 켜진 사람도 꺼짐으로 보인다(6번 대로 안전한 쪽) |
+| ⓘ | 앱 버전·빌드 번호, 운영 프로필이 14/15와 다른 점 | 적음 | `app.json` `version` 1.0.0 그대로, 빌드 번호는 `appVersionSource: remote` + 운영 프로필 `autoIncrement`(EAS가 올림). 14/15는 **개발용** 프로필(6dcc7e2), 15/15는 **운영** 프로필 — API 주소 `https://jipbap.vercel.app`, 개발 클라이언트 없음. 6dcc7e2 대비 네이티브 차이: `@bacons/apple-targets` 빠짐(Safari 타깃 없음), `react-native-webview` 14.0.1·`expo-keep-awake` 58.0.4(직접 의존성, 판 그대로)·로컬 모듈 `web-data-store` 더함 |
+
+→ 2번대로 ⓐ·ⓗ 미확인이 있어 **빌드 허락을 구하지 않는다.** 리더십에 올림.
+
+**3번 앱 안에서 처음 보는 것 목록** (E.15.6 두 표 + E.15.8~E.15.16의 "앱 안에서만" 줄, 399·400행 반영)
+
+- 앱 밖에서 확인 (15/15 전): 판이 Expo 권장과 같음(ⓑ 통과) · 두 네이티브 모듈이 `Podfile.lock`에 들어감(ⓒ 통과) · JS 묶기(ⓓ 통과) · 14.0.1 타입 결함 우회가 tsc 통과(ⓔ) · 이동 판정 표 jest + 시험 앱과 같은 표(F3-46 8번) · `originWhitelist={["*"]}`일 때 `coupang://`이 우리 판정에 옴(jest) · 페이지 공간 주입이 CSP 페이지에서도 담김(시험 앱 ㉰) · 로그인·장바구니·결제 화면에서 집밥 코드가 주소 가드에서 끝나 아무것도 읽거나 보내지 않음(399행 Q-W3 B — ⓖ 시험 앱·Playwright·jest; E.15.6의 "로그인 화면에 집밥 코드가 없음"은 이 줄로 바뀜) · 지우기 호출이 쿠키를 0으로(시험 앱) · 메시지 검사(jest).
+
+| 무엇 | 누가 | 안 되면 |
+|---|---|---|
+| 웹뷰가 열리는가(14.0.1이 Xcode 27.1에서 컴파일·링크됐나) | 심바 | 빌드가 실패하면 15/15 TestFlight 없음. 빌드는 됐는데 웹뷰가 안 그려지면 4번 길(그 회 멈춤 → "쿠팡 화면을 열지 못했습니다" → 쿠팡 링크) |
+| 로컬 저장소 모듈이 컴파일됐고 로그아웃 때 쿠키가 실제로 지워지는가 | 팀 1월 빌드(심바 몫은 "로그아웃 뒤 다시 로그인했더니 쿠팡 로그인 판부터"만) | X의 쿠팡 로그인이 Y에게 남음 |
+| 페이지 공간 주입이 실제 쿠팡에서 담기까지 되는가 | 심바 | 그 회 멈춤 → 쿠팡 링크 |
+| 모든 메인 프레임 주입이 실제 쿠팡 로그인 화면에서 로그인을 방해하지 않는가(399행 Q-W3 B) | 심바(SB3-03 10번 ①) | 로그인 못 함 → 담기·저장 못 함 → 쿠팡 링크 |
+| 검색 → 상품이 주소만 바꾸는 이동(pushState)일 때 저장 읽기 코드가 준비되는가(F3-46 3번) | 심바(⓪) | "이름을 읽지 못함" → 새로 고치기 |
+| `onShouldStartLoadWithRequest`가 메인 프레임·iframe·링크에서 실제로 불리고 담기 시간이 늘지 않는가 | 심바(담기 결과로) | 담기 확인이 늦어질 수 있음 |
+| 쿠팡 앱이 깔린 폰에서 applink·다른 유니버설 링크가 쿠팡 앱을 여는가(F3-46 6번) | 심바 | 열면 "앱을 떠나 멈춤" |
+| 웹뷰 쿠키가 앱을 껐다 켜도 남는가(F3-47 2번), 로그인 뒤 `CT_AT`이 알림 때 이미 저장소에 있는가 | 심바 | 매번 쿠팡 로그인 판 |
+| 로컬 모듈의 쿠키 확인이 react-native-webview와 같은 저장소(`WKWebsiteDataStore.default()`)를 보는가(400행) | 심바(SB3-03 10번 ①에서 함께) | 로그인했는데도 매번 로그인 판 → 담기·저장 막힘 → 쿠팡 링크(4·5번) |
+| 웹뷰 배경 투명(#3994)으로 어두운 화면에서 안 보이는 곳 | 팀 1월 빌드 캡처, designer | 바탕 명세 다시 |
+| 쿠팡 `alert`/`confirm` 영어 경고창이 담기를 멈추는가 | 실제 쓰다 생기면(F3-48 13-1번) | 한 품목 시간 제한 → "확인 필요" |
+| 담는 동안 화면이 꺼지지 않는가(keep-awake) | 심바(37초 넘게 담는 회) | 자동 잠금 → 54.9 멈춤 |
+| 실제 상품 주소의 접근 거부 화면이 `noCartParts` 모양인지, 장바구니 열기 주소, 배경 갔다 올 때 웹뷰가 살아 있는지 (E.15.12) | 심바(담기 결과로) | 멈춤 → 쿠팡 링크 |
+| 저장한 주소로 다시 열 때 크기 탭이 골라지는지, 크기 탭을 누른 뒤 h1이 바뀌는 모양, h1이 수량 칸보다 늦게 그려지는지 (E.15.13) | 심바(담기 결과로) | "이름을 읽지 못함"·"다른 상품"으로 멈춤(안전한 쪽) |
+| 저장 화면: 검색 → 상품 이동에서 판이 깜빡이지 않는지, `save-page`가 8초 안에 오는지, 소수 키패드·완료 막대·판이 키보드 위로 오는지, 모달이 닫힌 뒤 장보기 스크롤·알림, 크기 탭을 누르면 주소가 바뀌는지 (E.15.14) | 심바(저장 한 번) | "이름을 읽지 못함" → 새로 고치기 / 입력이 버려짐 |
+| 실제 1271064981 옵션 이름의 `×` 앞뒤 글자 (E.15.15) | 심바(계란 담기 결과로) | 앞 크기를 못 읽으면 지금(F-3) 동작 |
+| 개수 칸 키보드가 줄·담기 시작을 가리지 않는지(Duo 접은·편), AX5 겹침, F3-43 11번 캡처 (E.15.16) | 팀 1월 빌드 캡처 | 직접 스크롤 |
+| 화면 캡처·Maestro·상태 막대 | 팀 1월 빌드 | — |
+
+**4번 돌아가는 길 ① 빌드 안** — 새로 한 것:
+- `coupang-web-view.tsx`는 이제 오류 경계(`web-view-error-boundary.tsx`)로 본체(`coupang-native-web-view.tsx`)를 감싼다. 그리다 던지면 `onFailure({kind: "render-error"})` → 담기는 `webview_failed`, 저장은 55.6 "쿠팡 화면을 열지 못했습니다".
+- react-native-webview는 그릴 때 처음 불러온다(`load-native-web-view.ts`, `require`). 이 라이브러리는 불러오는 순간 `TurboModuleRegistry.getEnforcing("RNCWebViewModule")`로 네이티브 모듈을 찾고 없으면 던진다(14.0.1 `src/NativeRNCWebViewModule.ts`) — 파일 맨 위 import면 경계 밖(화면 파일을 싣는 자리)에서 던진다.
+- 저장 화면: 웹뷰를 연 뒤 20초(`CART_NAVIGATION_TIMEOUT_MS`, 담기의 "상품 화면이 열리지 않음"과 같은 값) 안에 이동 알림이 한 번도 없으면 `no-response` → 55.6 오류 화면. 담기는 원래 있던 품목 시간 제한이 같은 일을 한다.
+- jest `webview-fallback.test.tsx`: 담기(첫 품목) 그리다 던짐·주소 못 엶(-1004)·프로세스 끝남 → 담기 전 실패 화면, 그날 담은 기록 없음, 닫으면 장보기 쿠팡 링크 그대로, 같은 날 다시 "모두 담기(2)" → 웹뷰가 다시 열림(저절로 다시 하지 않음). 저장: 그리다 던짐·20초 무응답 → 오류 화면 → 닫으면 장보기. 둘째 품목부터의 실패와 담기 주입 무응답은 `use-cart-run.test.tsx` "F3-48 7번" 묶음.
+- 하지 않은 것: 담기·저장의 **쿠팡 로그인 판** 웹뷰가 아무 알림 없이 멈춰 있는 경우의 시간 제한은 없다(xmark로 닫을 수 있다). 그리다 던짐·주소 못 엶·프로세스 끝남은 로그인 판도 같은 `onFailure`로 담기 전 실패가 된다.
+
+**5번 돌아가는 길 ② 서버**: 개발 환경에서 심바 줄을 켬 → 끔 → 켬 하는 확인은 하지 않았다(개발 서버·심바 계정이 필요 — QA3-05 2번에서 qa가 한다). 앱 쪽 근거: 꺼짐이면 "모두 담기"·저장 입구가 없다(`all-cart-entry.ts`·`canSaveInApp`, 6번 jest), 앱이 다시 앞으로 오거나(AppState active, `api/query-client.ts`) 당겨서 새로 고치면 장보기를 다시 읽는다. README "5-9"에 이 길과 대가를 적었다.
+
+**6번**: jest `webview-fallback.test.tsx` — 장보기 응답에 `autoCart` 없음·모르는 값·장보기 읽기 실패 → "모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기" 없음, 쿠팡 링크 그대로.
+
+**7번**: jest `webview-off-users.test.tsx` — 꺼진 사람과 자동 담기 상태가 없는 계정(심사용 계정과 같은 응답)이 식단·장보기·레시피·설정·계정 화면을 지나도 react-native-webview 대역 공장이 한 번도 돌지 않고(라이브러리를 불러오지 않음) 부품도 0번. 대조로 켜진 사람은 담기를 시작할 때 처음 1번 불러온다. 심사용 계정이 서버에서 어떤 값으로 오는지는 이 브랜치에서 확인하지 않았다(**미확인** — 꺼짐이든 없음이든 같은 결과).

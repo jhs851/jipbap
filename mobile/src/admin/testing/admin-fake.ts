@@ -117,11 +117,12 @@ export function installAdminFake(fake: AdminFake, server: FakeServer): void {
       }
       const features = path.match(/^\/api\/admin\/users\/([^/]+)\/features$/);
       if (features !== null) {
-        const { aiEnabled } = JSON.parse(String(init?.body)) as {
-          aiEnabled: boolean;
-        };
+        // 한 번에 한 기능만 보낸다 (aiEnabled 또는 autoCartEnabled)
+        const change = JSON.parse(String(init?.body)) as
+          | { aiEnabled: boolean }
+          | { autoCartEnabled: boolean };
         fake.users = fake.users.map((u) =>
-          u.userId === features[1] ? { ...u, aiEnabled } : u,
+          u.userId === features[1] ? { ...u, ...change } : u,
         );
         return json(200, { ok: true });
       }

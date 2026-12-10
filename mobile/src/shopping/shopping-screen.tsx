@@ -1,20 +1,42 @@
 import { useFocusEffect } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   clearShoppingAppliedNotice,
   useShoppingAppliedNotice,
 } from "../assistant/shopping-applied-notice";
+import {
+  cartExcludedOf,
+  cartRunItemsOf,
+} from "../coupang-webview/cart-run-items";
+import { openCartRun } from "../coupang-webview/cart-run-session";
+import { readCartedToday } from "../coupang-webview/carted-today-storage";
+import {
+  canSaveInApp,
+  saveDoneTextOf,
+  saveTargetOf,
+} from "../coupang-webview/coupang-save-model";
+import { openCoupangSave } from "../coupang-webview/coupang-save-session";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useRevealNoticeOn } from "../ui/use-reveal-notice-on";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
+import { AllCartButton } from "./all-cart-button";
 import { NoConfirmedPlan } from "./no-confirmed-plan";
 import { ShoppingHeader } from "./shopping-header";
 import { ShoppingListBoard } from "./shopping-list-board";
 import { ShoppingSkeleton } from "./shopping-skeleton";
+import { itemsOf, useAllCart } from "./use-all-cart";
 import { useShoppingChecks } from "./use-shopping-checks";
 import { useShoppingList } from "./use-shopping-list";
 
@@ -32,12 +54,44 @@ export function ShoppingScreen() {
   const [dismissedErrorAt, setDismissedErrorAt] = useState(0);
   const errorAtRef = useRef(0);
   const clearRef = useRef(checks.clearNotices);
-  const view = query.data;
+  const view = query.data?.view;
+  // 모두 담기 (design-v3 54.2) → 담는 화면 (54.4, F3-48)
+  const allCart = useAllCart({
+    data: query.data,
+    haveAtHomeOf: checks.haveAtHomeOf,
+    onStart: (targets, fresh) =>
+      openCartRun({
+        items: cartRunItemsOf(targets),
+        excluded: cartExcludedOf({
+          items: itemsOf(fresh),
+          haveAtHomeOf: checks.haveAtHomeOf,
+          cartedToday: readCartedToday(fresh.view.today),
+        }),
+        today: fresh.view.today,
+        onClosed: () => void query.refetch(),
+      }),
+  });
+  const clearAllCartRef = useRef(allCart.clearNotice);
+  // 앱 안 쿠팡 상품 저장에서 돌아온 완료 알림 (design-v3 55.5·55.7): 그 품목 칸 맨 위, 칸이 보이게 스크롤
+  const [saveNotice, setSaveNotice] = useState<{
+    ingredientId: number;
+    text: string;
+  } | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const saveNoticeRef = useRef<HostInstance>(null);
+  useRevealNoticeOn({
+    notice: saveNotice,
+    scrollRef,
+    noticeRef: saveNoticeRef,
+    headingRef: saveNoticeRef,
+    visibleTop: useHeaderHeight(),
+  });
   const loading = viewed !== null && view === undefined && !query.isError;
 
   useEffect(() => {
     errorAtRef.current = query.errorUpdatedAt;
     clearRef.current = checks.clearNotices;
+    clearAllCartRef.current = allCart.clearNotice;
   });
 
   useEffect(() => {
@@ -50,7 +104,9 @@ export function ShoppingScreen() {
       () => () => {
         setDismissedErrorAt(errorAtRef.current);
         clearRef.current();
+        clearAllCartRef.current();
         clearShoppingAppliedNotice();
+        setSaveNotice(null);
       },
       [],
     ),
@@ -108,11 +164,14 @@ export function ShoppingScreen() {
           home: items.filter((item) => checks.haveAtHomeOf(item)).length,
         };
 
+  const autoCart = query.data?.autoCart ?? null;
   return (
     <ReadableScroll
       testID="shopping-screen"
       onRefresh={refresh}
       refreshing={pulling}
+      scrollRef={scrollRef}
+      scrollToOverflowEnabled
     >
       {refreshFailed && (
         <View style={styles.notice}>
@@ -124,6 +183,31 @@ export function ShoppingScreen() {
         </View>
       )}
       <ShoppingHeader view={view} counts={counts} />
+      {allCart.notice?.place === "below-header" && (
+        <View style={styles.allCartNotice}>
+          <NoticeLine kind={allCart.notice.kind} text={allCart.notice.text} />
+        </View>
+      )}
+      {allCart.entry.kind !== "none" && (
+        <View style={styles.allCart}>
+          <AllCartButton
+            entry={allCart.entry}
+            busy={allCart.busy}
+            onPress={() => {
+              clearShoppingAppliedNotice();
+              void allCart.press();
+            }}
+          />
+          {allCart.notice?.place === "below-button" && (
+            <View style={styles.allCartNotice}>
+              <NoticeLine
+                kind={allCart.notice.kind}
+                text={allCart.notice.text}
+              />
+            </View>
+          )}
+        </View>
+      )}
       {appliedNotice !== null && (
         <View style={styles.applied}>
           <NoticeLine kind="done" text={appliedNotice} />
@@ -145,6 +229,24 @@ export function ShoppingScreen() {
             clearShoppingAppliedNotice();
             checks.toggle(...args);
           }}
+          onSaveInApp={
+            canSaveInApp(autoCart)
+              ? (item) => {
+                  const target = saveTargetOf(item);
+                  openCoupangSave({
+                    target,
+                    onDone: (done) =>
+                      setSaveNotice({
+                        ingredientId: target.ingredientId,
+                        text: saveDoneTextOf(done, target.name),
+                      }),
+                    onClosed: () => void query.refetch(),
+                  });
+                }
+              : null
+          }
+          saveNotice={saveNotice}
+          saveNoticeRef={saveNoticeRef}
         />
       )}
     </ReadableScroll>
@@ -154,4 +256,6 @@ export function ShoppingScreen() {
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
   applied: { paddingHorizontal: space.md, paddingTop: space.xs },
+  allCart: { marginTop: space.md },
+  allCartNotice: { paddingHorizontal: space.md, paddingTop: space.xs },
 });

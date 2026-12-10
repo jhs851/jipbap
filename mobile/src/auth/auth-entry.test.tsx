@@ -12,6 +12,7 @@ import {
   type FakeServer,
   installFakeServer,
 } from "../testing/fake-server";
+import { webDataStoreFake } from "../testing/web-data-store-fake";
 import type { TodayTimelineEntry } from "../widget/build-today-timeline";
 
 // F3-01 (design-v3 31.2~31.4·31.7·31.8, 34.2 로그아웃). 로그인 라이브러리는 testing/auth-client-mock.ts의 대역이다.
@@ -34,6 +35,9 @@ jest.mock("expo-file-system", () => {
     }
     writeSync(text: string) {
       files.set(this.path, text);
+    }
+    delete() {
+      files.delete(this.path);
     }
   }
   return { File, Paths: { document: "doc" }, __files: files };
@@ -66,6 +70,7 @@ const { fakeAuth, authClient } = jest.requireMock<{
   fakeAuth: FakeAuth;
   authClient: {
     signIn: { email: jest.Mock | ((...args: never[]) => unknown) };
+    signOut: () => Promise<unknown>;
   };
 }>("./auth-client");
 const { knownStatus } = jest.requireMock<{
@@ -115,6 +120,7 @@ async function signInWith(email: string, password: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   storedFiles.clear();
+  webDataStoreFake.reset();
   widgets.timelines.length = 0;
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
@@ -361,6 +367,102 @@ describe("F3-01 5·6번 로그아웃 (34.2)과 다른 계정", () => {
   });
 });
 
+describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀 기본값 14)", () => {
+  const AUTO_CART_STATE_FILE = "doc/auto-cart-state.json";
+
+  async function signOutFromAccount() {
+    await renderRouter(APP_DIR);
+    await screen.findByTestId("plan-screen");
+    await act(async () => router.push("/settings/account"));
+    await fireEvent.press(await screen.findByTestId("account-sign-out"));
+  }
+
+  it("자동 담기가 켜진 사람: 경고창에 쿠팡 로그인 문장, 로그아웃하면 웹뷰 저장소 전부와 기억한 상태를 지운다", async () => {
+    useServer();
+    storedFiles.set(AUTO_CART_STATE_FILE, JSON.stringify("on"));
+    webDataStoreFake.signInToCoupang(); // X가 쿠팡에 로그인해 둔 웹뷰
+    await signOutFromAccount();
+
+    expect(alertSpy.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "로그아웃할까요?",
+      "이 아이폰의 위젯 내용과 예약한 알림, 앱 안 쿠팡 로그인이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.",
+    ]);
+    await pressAlertButton("로그아웃");
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(webDataStoreFake.clearCalls).toBe(1);
+    expect(webDataStoreFake.cookies).toHaveLength(0);
+    expect(storedFiles.has(AUTO_CART_STATE_FILE)).toBe(false);
+  });
+
+  it("동의 전(consent_required)도 켜진 사람의 문장", async () => {
+    useServer();
+    storedFiles.set(AUTO_CART_STATE_FILE, JSON.stringify("consent_required"));
+    await signOutFromAccount();
+    expect(alertSpy.mock.calls.at(-1)?.[1]).toMatch(/앱 안 쿠팡 로그인이/);
+  });
+
+  it.each([
+    ["꺼진 사람(off)", JSON.stringify("off")],
+    ["읽은 적 없음(심사용 계정·옛 서버)", null],
+  ])("%s: 지금 문장 그대로지만 지우기는 똑같이 한다", async (_, stored) => {
+    useServer();
+    if (stored !== null) storedFiles.set(AUTO_CART_STATE_FILE, stored);
+    await signOutFromAccount();
+
+    expect(alertSpy.mock.calls.at(-1)?.[1]).toBe(
+      "이 아이폰의 위젯 내용과 예약한 알림이 지워집니다. 데이터는 서버에 남아 다시 로그인하면 그대로입니다.",
+    );
+    await pressAlertButton("로그아웃");
+    await screen.findByTestId("login-screen");
+    expect(webDataStoreFake.clearCalls).toBe(1);
+  });
+
+  it("5번 인터넷이 없어 서버 로그아웃이 실패해도 웹뷰 저장소는 지운다", async () => {
+    useServer();
+    webDataStoreFake.signInToCoupang();
+    jest
+      .spyOn(authClient, "signOut")
+      .mockRejectedValueOnce(new TypeError("Network request failed"));
+    await signOutFromAccount();
+    await pressAlertButton("로그아웃");
+
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(webDataStoreFake.cookies).toHaveLength(0);
+  });
+
+  it("지우기가 실패해도 로그아웃은 끝난다 (로그아웃할 길이 늘 있어야 한다)", async () => {
+    useServer();
+    webDataStoreFake.fail = true;
+    await signOutFromAccount();
+    await pressAlertButton("로그아웃");
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(webDataStoreFake.clearCalls).toBe(1);
+  });
+
+  it("모듈이 없는 옛 빌드(웹뷰도 없음)에서는 부르지 않고 로그아웃한다", async () => {
+    useServer();
+    webDataStoreFake.uninstall();
+    await signOutFromAccount();
+    await pressAlertButton("로그아웃");
+    expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
+    expect(webDataStoreFake.clearCalls).toBe(0);
+  });
+
+  it("X가 로그아웃한 뒤 Y로 로그인하면 웹뷰 쿠키가 0개다", async () => {
+    useServer();
+    storedFiles.set(AUTO_CART_STATE_FILE, JSON.stringify("on"));
+    webDataStoreFake.signInToCoupang();
+    await signOutFromAccount();
+    await pressAlertButton("로그아웃");
+    await screen.findByTestId("login-screen");
+    server.me = { ...server.me, name: "Y", email: "y@example.com" };
+    await signInWith("y@example.com", "password-y");
+    await screen.findByTestId("plan-screen");
+    expect(webDataStoreFake.cookies).toHaveLength(0);
+    expect(storedFiles.has(AUTO_CART_STATE_FILE)).toBe(false);
+  });
+});
+
 describe("31.2 내 상태를 읽지 못함", () => {
   it("세션은 있고 상태를 모르는데 /api/me가 실패하면 오류 화면과 로그아웃", async () => {
     useServer();
@@ -450,6 +552,8 @@ describe("F3-05 계정 삭제 (34.2, 31.10)", () => {
     expect(widgets.timelines.at(-1)?.[0]?.props.content).toMatchObject({
       kind: "unknown",
     });
+    // F3-47 4번: 계정 삭제 때도 앱 안 쿠팡 웹뷰 저장소를 지운다
+    expect(webDataStoreFake.clearCalls).toBe(1);
   });
 
   it("3번 확인 창에서 취소하면 그대로", async () => {

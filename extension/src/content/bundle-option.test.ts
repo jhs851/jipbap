@@ -21,6 +21,7 @@ function options(
     size,
     unit,
     selected: size === selected,
+    prefix: null,
   }));
 }
 

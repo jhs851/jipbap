@@ -17,6 +17,10 @@ import { loginMethodLabel } from "../auth/login-method-label";
 import { openPrivacyPolicy } from "../auth/open-privacy-policy";
 import { PolicyLinkRow } from "../auth/policy-link-row";
 import { useAccountDeletion } from "../auth/use-account-deletion";
+import {
+  mayHaveCoupangSignIn,
+  readLastAutoCartState,
+} from "../coupang-webview/last-auto-cart-state";
 import { font, haptic, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
@@ -32,7 +36,8 @@ type Notice = { kind: NoticeKind; text: string };
  * 내 계정 (docs/design-v3/04-account.md 34.2): 설정 탭 안으로 밀어 들어온 화면. 탭 바 보임.
  * 계정(이름, 로그인 방법), 처리방침 보기·문의(주소 복사), 로그아웃, 계정 삭제(31.10 흐름, 심바 계정은 더 강한 경고).
  * 처음 읽기·로딩이 없다 (마지막으로 읽은 /api/me로 그린다). 나타날 때 /api/me를 조용히 다시 읽는다.
- * 로그아웃은 확인 경고창 뒤 서버 로그아웃(실패해도 진행) → 기기의 값·위젯·알림을 지우고 로그인 첫 화면 (F3-01 5번).
+ * 로그아웃은 확인 경고창 뒤 서버 로그아웃(실패해도 진행) → 기기의 값·위젯·알림·앱 안 쿠팡 웹뷰 저장소를 지우고 로그인 첫 화면
+ * (F3-01 5번, F3-47 4번). 경고창 본문은 마지막으로 읽은 자동 담기 상태로 고른다(54.10).
  */
 export function AccountScreen() {
   const colors = useColors();
@@ -73,7 +78,10 @@ export function AccountScreen() {
   }
 
   function confirmSignOut() {
-    Alert.alert(SIGN_OUT_TITLE, SIGN_OUT_BODY, [
+    const body = mayHaveCoupangSignIn(readLastAutoCartState())
+      ? SIGN_OUT_BODY.withCoupang
+      : SIGN_OUT_BODY.plain;
+    Alert.alert(SIGN_OUT_TITLE, body, [
       { text: "취소", style: "cancel" },
       { text: "로그아웃", onPress: () => void signOut() },
     ]);

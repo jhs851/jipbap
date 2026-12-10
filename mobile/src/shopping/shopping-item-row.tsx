@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
+import { COUPANG_SAVE_TEXT } from "../coupang-webview/coupang-save-text";
 import { forReader } from "../plan/plan-format";
 import { duration, font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -16,6 +17,7 @@ import { CircleCheck } from "../ui/circle-check";
 import { NoticeLine } from "../ui/notice-line";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
+import { TextButton } from "../ui/text-button";
 import { useReduceMotion } from "../ui/use-reduce-motion";
 import { CoupangButton } from "./coupang-button";
 import { SavedProductExtras } from "./saved-product-extras";
@@ -38,9 +40,16 @@ type ShoppingItemRowProps = {
   onOpenCoupang: () => void;
   /** 저장한 상품이 있는 품목의 "검색으로 찾기" (22.3) */
   onSearchCoupang: () => void;
+  /**
+   * 앱 안 쿠팡 화면에서 상품 저장·바꾸기 (design-v3 55.2). 자동 담기가 켜진 사람만 — 꺼진 사람은 null이고 글자 버튼이 없다
+   */
+  onSaveInApp: (() => void) | null;
   readOnly: boolean;
   onCheck: () => void;
   notice: string | null;
+  /** 저장 화면에서 돌아온 완료 알림 (칸 안 맨 위, 55.5·55.7) */
+  doneNotice: string | null;
+  doneNoticeRef: Ref<HostInstance> | undefined;
   checkRef: Ref<HostInstance>;
 };
 
@@ -56,9 +65,12 @@ export function ShoppingItemRow({
   opened,
   onOpenCoupang,
   onSearchCoupang,
+  onSaveInApp,
   readOnly,
   onCheck,
   notice,
+  doneNotice,
+  doneNoticeRef,
   checkRef,
 }: ShoppingItemRowProps) {
   const colors = useColors();
@@ -131,6 +143,11 @@ export function ShoppingItemRow({
 
   return (
     <View style={styles.row} testID={`shopping-item-${item.ingredientId}`}>
+      {doneNotice !== null && (
+        <View ref={doneNoticeRef} style={styles.doneNotice}>
+          <NoticeLine kind="done" text={doneNotice} />
+        </View>
+      )}
       <View style={styles.firstLine}>
         <View style={[styles.checkSlot, { height: firstLineHeight }]}>
           <CircleCheck
@@ -206,7 +223,19 @@ export function ShoppingItemRow({
           itemName={item.name}
           line={savedProductLineOf(item)}
           onSearch={onSearchCoupang}
+          onChange={onSaveInApp}
         />
+      )}
+      {!saved && onSaveInApp !== null && (
+        <View style={styles.saveInApp}>
+          <TextButton
+            label={COUPANG_SAVE_TEXT.entrySave}
+            accessibilityLabel={`${item.name} ${COUPANG_SAVE_TEXT.entrySave}`}
+            accessibilityHint={COUPANG_SAVE_TEXT.entryHint}
+            textStyle="footnote"
+            onPress={onSaveInApp}
+          />
+        </View>
       )}
     </View>
   );
@@ -236,4 +265,7 @@ const styles = StyleSheet.create({
   indent: { marginLeft: NAME_INDENT },
   notice: { marginTop: space.xxs },
   button: { marginTop: space.xs },
+  // 쿠팡에서 찾기 아래 8, 왼쪽 정렬 (55.2)
+  saveInApp: { marginTop: space.xs, alignItems: "flex-start" },
+  doneNotice: { marginBottom: space.xs },
 });
