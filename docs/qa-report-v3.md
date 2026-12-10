@@ -655,3 +655,137 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 - **통과 10, 실패 0, 확인 불가 0** (1·2번의 화면·위젯 일부와 카의 다른 경계는 미확인으로 남지만 판정을 막지 않는다). 11번은 첫 배포 뒤 TestFlight.
 - **막는 버그 0건.** BUG-NA-1(be)·BUG-NA-2·3(fe) 모두 고쳐짐 확인.
 - **qa 판단: push 해도 된다.** 배포 전 확인할 것 하나: 운영 Anthropic 키의 크레딧(8절, 개발 키가 크레딧 없음으로 400을 낸 적 있음, 운영 키가 같은 계정인지 미확인).
+
+## QA3-05 15/15 빌드 허락 전 qa 대조 (묶음 라 웹뷰, 1~4번)
+
+- 작성: qa, 2026-12-11(금) 00:00~00:50. 코드는 고치지 않았다. push·운영 DB·배포·EAS 빌드는 하지 않았다.
+- 대상: F3-54 1번 표의 커밋 **`ce4e8b3`**(main). 지금 HEAD `a0e1c7c`와의 차이는 docs와 `domain/account.ts`(`TERMS_VERSION` 2026-12-10, fadc5ba)뿐이라 HEAD도 표준 검사로 따로 돌렸다(1절 끝).
+- 환경: macOS(Intel), Node 26.13.1. ⓐ~ⓕ는 모두 **깨끗한 체크아웃**(표준 검사 `--ref ce4e8b3 --keep`이 만든 임시 worktree, frozen-lockfile 설치)에서 돌렸다 — fe는 ⓑⓒⓓ를 메인 작업 트리에서 돌렸다. 2번의 개발 서버는 메인 트리의 `next dev --port 3310`(개발 DB, `.env.local`), 계정은 개발 시험 계정 `dev-tester@example.com`. **실제 쿠팡에는 접속하지 않았다.**
+
+### 0. 요약
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 | **실패 1항목** (ⓔ lint) | ⓐⓑⓒⓓⓕ와 ⓔ의 jest·tsc·vitest·Playwright는 fe와 같은 결과. **ⓔ의 앱 lint(`mobile` `biome check`)는 실패** — fe 표는 "mobile biome 통과"(BUG-RA-1) |
+| 2 | 통과 | 4번 오류 넷 jest, 6·7번 jest 통과. 5번은 개발 서버에서 켬 → 끔 → 켬 응답 확인(관리자 화면 대신 같은 함수 `setUserFeatures`, 아래) |
+| 3 | 통과 | F3-46~F3-51 번호 전체가 "앱 밖에서 확인됨" 또는 "F3-54 3번 목록에 있음"으로 나뉨(2절 표). **F3-47 3번·F3-51 3번은 "앱 밖에서 확인됨"** |
+| 4 | 이 절 | |
+
+- 통과 2 (2·3), 실패 1 (1 — ⓔ lint), 미확인 0. **QA3-05 1번 규칙("다르면 막는 버그")상 막는 버그 1건(BUG-RA-1).** 다만 앱 번들·네이티브 빌드에 들어가는 파일이 아니다(아래). 그 밖에 사소 1건(BUG-RA-2).
+
+### 1. 1번 — ⓐ~ⓕ 다시 돌림 (ce4e8b3, 깨끗한 체크아웃)
+
+| | 결과 | qa가 본 것 | fe 표와 |
+|---|---|---|---|
+| ⓐ | 통과 | `expo prebuild --platform ios --no-install` 뒤 `project.pbxproj`에 `JipbapSafari` 0건, 타깃은 `app`·`ExpoWidgetsTarget`. `app.json`·`package.json`에 `@bacons/apple-targets` 없음. ce4e8b3는 main 위 | 같음 |
+| ⓑ | 통과 | `expo install --check`: 웹뷰·`expo-keep-awake` 줄 없음. 판 올림 권장 11개(`@expo/ui`, `expo` ~58.1.2, `expo-file-system`, `expo-notifications`, `expo-router`, `expo-secure-store`, `expo-status-bar`, `expo-widgets`, `react-native` 0.88.2, `react-native-screens`, `typescript` ~6.0.3) — Q-W5 A로 실패 아님 | 같음 |
+| ⓒ | 통과 | `pod install`(CocoaPods 1.17.0, `RUBYOPT`로 CDN만 HTTP/1.1) "Pod installation complete! 134 dependencies, 142 total pods". `Podfile.lock`: `react-native-webview (14.0.1)`, `WebDataStore (1.0.0)`(`../modules/web-data-store/ios`), `ExpoKeepAwake (58.0.4)`. "Unable to determine whether to build" 경고 8줄. `xcodebuild` 안 함 | 같음 |
+| ⓓ | 통과 | `expo export --platform ios`: hbc 묶음 하나 5.6MB | 같음 |
+| ⓔ | **실패 (lint)** | 표준 검사 11항목 첫 회에 모두 통과(루트 vitest 3091, mobile jest 1305, extension vitest 348 — 흔들림 없음). 확장 `no-page-reading`·`no-page-clicks`·`build-inject` 3파일 51개 통과. Playwright 모바일 두 폭 **114개 통과**. **`mobile`에서 `biome check`(= `pnpm lint`) 오류 8개로 실패** — BUG-RA-1. `biome check src modules app.json package.json`만이면 통과 | **다름** (fe: "mobile biome 통과") |
+| ⓕ | 통과 | `build-inject.test.ts` 통과(생성 파일 = 순수 모듈에서 다시 만든 글자) | 같음 |
+
+- ⓖ(Swift 시험 앱)·ⓗ(운영 서버)·ⓘ는 1번 범위 밖이라 다시 돌리지 않았다. ⓖ는 fe 기록을 그대로 근거로 쓴다(2절 표에 "fe 기록"으로 표시).
+- **HEAD `a0e1c7c`(push할 커밋) 표준 검사**: 11항목 첫 회에 모두 통과(루트 vitest 3091, mobile jest 1305, extension vitest 348). `TERMS_VERSION` 2026-12-10 변경으로 깨진 테스트 없음. `mobile` `biome check`는 ce4e8b3와 같은 8개로 실패(그 사이 mobile 변경 없음).
+
+### 2. 3번 — F3-46~F3-51 번호별 나눔
+
+근거 줄임: ㉮ = jest(ce4e8b3 깨끗한 체크아웃, qa 다시 돌림), ㉯ = Playwright 모바일(qa 다시 돌림, 114개), ㉰ = Swift 시험 앱(fe 기록, E.15.17 ⓖ·E.15.9~16), 검사 = qa 코드 읽기, 개발 = qa 개발 서버 요청, 목록 = F3-54 3번 목록(stack-v2 E.15.17 3번)의 줄.
+
+| 번호 | 나눔 | 근거 |
+|---|---|---|
+| F3-46 1 | 앱 밖 | 문서: stack-v2 E.15.1~E.15.8, decisions 399행 |
+| F3-46 2 | 앱 밖 | ⓕ `build-inject.test.ts` |
+| F3-46 3 | 앱 밖 + 목록 | ㉮ `inject-guard.test.ts`(로그인 2·장바구니·주문·첫 화면·검색·`m.`·`evil.example`·about:blank에서 담기·저장 파일 모두 `location.href` 말고 닿은 곳 0·메시지 0), `page-message.test.ts`(가드 식 = 앱 식, 다른 프레임·모양 버림), ㉯ "상품 화면이 아니면 … 0번" 6개, ㉰. 실제 쿠팡과 같은 공간에서 담기 → 목록 "페이지 공간 주입이 실제 쿠팡에서", pushState 미확인 → 목록 "검색 → 상품이 주소만 바꾸는 이동" |
+| F3-46 4 | 앱 밖 + 목록 | ㉮ `navigation-decision.test.ts`·`coupang-web-view.test.tsx`(라이브러리 `createOnShouldStartLoadWithRequest`로 `originWhitelist` 확인), ㉰. 실제로 불리는지 → 목록 `onShouldStartLoadWithRequest` 줄. "기록한다"는 BUG-RA-2 |
+| F3-46 5 | 앱 밖 + 목록 | ㉮ "정한 값만 주고 사용자 에이전트·쿠키 공유·incognito는 주지 않는다". 껐다 켜도 남음 → 목록 "웹뷰 쿠키가 앱을 껐다 켜도" |
+| F3-46 6 | 목록 | "쿠팡 앱이 깔린 폰에서 applink" |
+| F3-46 7 | 앱 밖 + 목록 | ㉮·tsc·ⓓ, `webview-off-users.test.tsx`. Maestro → 목록 "화면 캡처·Maestro" |
+| F3-46 8 | 앱 밖 | ㉮·㉯·㉰(fe: 판정 표 38/38 같음, CSP 페이지 `added`) |
+| F3-46 9 | 앱 밖 | ㉮ 웹뷰 설정 테스트, mobile tsc |
+| F3-46 10 | 앱 밖 | 검사: `mobile/package.json` `react-native-webview` "14.0.1", `expo-keep-awake` "58.0.4", 네이티브는 `modules/web-data-store`뿐(ⓒ Podfile.lock) |
+| F3-47 0 | 앱 밖 | ㉮ `webview-off-users`, `coupang-save` 6번, `auto-cart-consent` 단추 조건 |
+| F3-47 1 | 앱 밖 + 목록 | ㉮ `coupang-sign-in.test.tsx`(CT_AT 이름만, 두 겹 판정, 모듈 없음 → 로그인 안 됨), 검사 `WebDataStoreModule.swift`(이름·도메인만, `.value` 없음), ㉰ 가짜 쿠키. 같은 저장소인지 → 목록 "로컬 모듈의 쿠키 확인이 … 같은 저장소" |
+| F3-47 2 | 목록 | "웹뷰 쿠키가 앱을 껐다 켜도 남는가" |
+| **F3-47 3** | **앱 밖** | ① 가드: ㉮ `inject-guard`(로그인 주소 2개에서 닿은 곳 0·메시지 0), ㉯ 가짜 로그인 화면(아이디·비밀번호 칸에 값 있음)에서 감시한 DOM·쿠키·저장소·입력 칸·누르기 0·메시지 0(담기·저장 두 파일) ② 메시지 버림: ㉮ `page-message`, 검사 — 앱이 보는 프레임 주소는 라이브러리 14.0.1 `RNCWebViewImpl.m` 802행 `message.frameInfo.request.URL`이고 상품 주소 식이 아니면 버림 ③ 앱 코드: ㉮ 코드 검사 3개(`password·loginId·email` 등 0곳, 쿠키 읽는 API 0곳), 검사 — 웹뷰 흐름에서 서버로 가는 요청은 저장(`PUT …/coupang-product` 주소·양·이름)과 이름 기억(`POST …/name`)뿐이고 둘 다 상품 화면 프레임에서 zod를 지난 값만 씀 |
+| F3-47 4 | 앱 밖 + 목록 | ㉮ 로그아웃·계정 삭제 때 `clearWebDataStore`·담은 기록 지움, ㉰ `removeData` 2 → 0. 실제로 지워지는지 → 목록 "로컬 저장소 모듈이 컴파일됐고 로그아웃 때" |
+| F3-47 5 | 앱 밖 | ㉮ 인터넷 없음 포함 |
+| F3-47 6 | 목록 | "모든 메인 프레임 주입이 실제 쿠팡 로그인 화면에서 … (SB3-03 10번 ①)" — ①이 "이메일 로그인, 암호 제안" (패스키는 목록에 낱말 없음, 4절) |
+| F3-47 7 | 앱 밖 + 목록 | ㉮·㉰. 캡처·Maestro → 목록 |
+| F3-48 1 | 앱 밖 | ㉮ `cart-run.test.tsx` "대상 품목 …(서버를 한 번 다시 읽은 뒤)", `auto-cart-consent` 대상 수 |
+| F3-48 2 | 앱 밖 | ㉯ 순수 모듈(`mobile-cart.mobile.ts`) |
+| F3-48 3 | 앱 밖 + 목록 | ㉮ `use-cart-run`·`cart-run`, ㉯ 계산 예 가·자·카·하. 실제 쿠팡 → 목록 "페이지 공간 주입이 실제 쿠팡에서 담기까지" |
+| F3-48 4 | 앱 밖 | ㉮ "한 품목 실패: 그 자리에서 멈추고" |
+| F3-48 5 | 앱 밖 | ㉮ 멈추기 |
+| F3-48 6 | 앱 밖 + 목록 | ㉮ 배경으로 감. 웹뷰가 살아 있는지 → 목록 "배경 갔다 올 때 웹뷰가 살아 있는지" |
+| F3-48 7 | 앱 밖 + 목록 | ㉮ "F3-48 7번·54.9" 6개, ㉯ `noCartParts`. 실제 거부 화면 모양 → 목록 |
+| F3-48 8 | 앱 밖 | ㉮ 담는 동안 서버 요청 없음(11번) + 꺼진 뒤 다시 읽으면 단추 없음(`auto-cart-consent` 3번), 개발(2번 5번 기록) |
+| F3-48 9 | 앱 밖 | ㉮ 담은 기록(같은 날·다음 날·로그아웃) |
+| F3-48 10 | 앱 밖 | ㉮ `webview-off-users`, F3-54 6번 |
+| F3-48 11 | 앱 밖 | ㉮ `use-cart-run` "담는 동안 서버에 요청을 보내지 않는다" |
+| F3-48 12 | 앱 밖 | ㉮ `cart-run` 결과 문구 |
+| F3-48 13-1 | 앱 밖 + 목록 | ㉮ "13-1번: 한 품목 시간 제한" → 확인 필요. 실제 경고창 → 목록 "쿠팡 alert/confirm" |
+| F3-48 13 | 앱 밖 + 목록 | ㉮·㉯·㉰(fe). 캡처·Maestro → 목록 |
+| F3-49 1~5 | 앱 밖 | ㉮ `auto-cart-consent.test.tsx` 1~5번 |
+| F3-49 6 | 앱 밖 + 목록 | ㉮ + **개발(이번에 qa가 함)**: 켬(`consent_required`) → `POST /api/extension/auto-cart-consent {version:"2026-12-09"}` 200 `{ok:true}` → 장보기 `on`. 꺼진 뒤 같은 요청은 403 `auto_cart_disabled`. 캡처·Maestro → 목록 |
+| F3-50 1~8 | 앱 밖 + 목록 | 확장 vitest(`product-name`·`pure-module`)·㉯(F3-50 2번 등, 두 폭), `no-page-reading` 허용 목록. 실제 h1·크기 탭 → 목록 E.15.13 줄 |
+| F3-51 1 | 앱 밖 + 목록 | ㉮ `coupang-save` 1번, ㉯ 로드 직후 h1, 개발(아래). 실제 쿠팡 → 목록 "저장 화면" 줄 |
+| F3-51 2 | 앱 밖 | ㉮ "2번: 상품 화면이 아니면 … 누를 수 없다" |
+| **F3-51 3** | **앱 밖** | ㉮ `inject-guard`(장바구니 `cart.coupang.com`·주문 `checkout.coupang.com/order?vp/products/1`에서 저장 파일 닿은 곳 0·메시지 0), ㉯ "주문·결제(주소·카드 칸)" 화면에서 저장 파일 감시 0·메시지 0, ㉯ 저장 파일은 상품 화면에서 주소·h1만 보내고 누르지 않음, ㉮ `page-message`(저장 웹뷰도 상품 화면 프레임만), 검사 — 저장 주입 파일(5.5KB)이 읽는 것은 `location.href`와 `h1.product-title`뿐, 앱의 저장 요청 본문은 `{url(정규화), unitAmount(앱 입력), productName}`뿐 |
+| F3-51 3-1 | 앱 밖 + 목록 | ㉮ `navigation-decision` "저장 웹뷰를 위한 예외 허락 목록이 없다", 웹뷰 테스트 "쿠팡 결제 화면은 막지 않는다". 실제 결제가 쿠팡 밖으로 나가는지는 티켓이 미확인으로 둠 |
+| F3-51 4·5 | 앱 밖 | ㉮ 4번 둘·5번 |
+| F3-51 6 | 앱 밖 | ㉮ 6번(켜짐·동의 전·꺼짐·상태 없음), 개발(끔 → `off`) |
+| F3-51 7 | 앱 밖 + 목록 | ㉮ F3-47 4번과 같은 지우기. 실제 → 목록 "로컬 저장소 모듈 … 로그아웃 때" |
+| F3-51 8 | 앱 밖 + 목록 | ㉮·㉯·㉰ + **개발(이번에 qa가 함)**: 아래. 캡처·Maestro → 목록 |
+
+**F3-51 8번 개발 서버 저장 요청 (2026-12-11 00:28)**: `PUT /api/ingredients/199/coupang-product`(두부) `{url:"https://www.coupang.com/vp/products/1234567?itemId=11&vendorItemId=22&q=…&sourceType=search", unitAmount:1, productName:"  QA3-05 시험   두부 300g "}` → 200, 응답·DB 모두 주소 `…/1234567?itemId=11&vendorItemId=22`, 이름 `QA3-05 시험 두부 300g`(공백 정리). 빈 이름은 200 `invalid_product_name`. 끝에 `DELETE`로 지웠다(시작 때 저장한 상품 0개 → 끝 0개).
+
+### 3. 2번 — F3-54 4~7번
+
+- **4번** (㉮, 깨끗한 체크아웃): `webview-fallback.test.tsx` 담기 — 그리다 던짐·주소 못 엶(-1004)·내용 프로세스 끝남 각각 앱이 꺼지지 않고 담기 전 실패 문구, 그날 담은 기록 없음, 닫으면 장보기 쿠팡 링크 그대로, 같은 날 다시 누르면 웹뷰가 다시 열림. 저장 — 그리다 던짐·20초 무응답 → 오류 화면 → 닫으면 장보기. 넷째 "주입 코드가 정해진 시간 안에 답하지 않음"은 `use-cart-run.test.tsx`의 "상품 화면이 정해진 시간 안에 준비되지 않으면"(→ `webview_failed`)·"13-1번 한 품목 시간 제한"(→ 확인 필요)이 본다 — 이 둘은 훅 테스트라 장보기 쿠팡 링크까지는 그리지 않지만 닫은 뒤 장보기는 위 세 경우와 같은 길이다. 3파일 31개 통과.
+- **5번** (개발 서버, 2026-12-11 00:27~00:29, `dev-tester`의 `GET /api/weeks/2026-12-07/shopping-list` `autoCart`):
+
+  | 순서 | 서버 상태 | 장보기 응답 `autoCart` |
+  |---|---|---|
+  | 시작 | 자동 담기 꺼짐, 동의 없음 | `{state:"off", consentVersion:"2026-12-09"}` |
+  | 켬 | 켜짐 | `consent_required` |
+  | 동의(F3-49 6번) | 켜짐 + 동의 | `on` |
+  | **끔** | 꺼짐 | `off` |
+  | **다시 켬** | 켜짐 | **`on`** — 동의를 다시 묻지 않음 |
+  | 끝(시작 상태로) | 꺼짐 | `off` |
+
+  - 켜고 끄기는 관리자 승인 화면 스위치가 부르는 `data/admin.ts` `setUserFeatures(userId, {autoCartEnabled})`를 저장소 밖 일회용 스크립트로 불렀다. 심바 관리자 세션이 없어 **승인 화면의 스위치 자체와 "자기 줄"은 누르지 않았다** — 서버에 남는 상태와 앱이 받는 응답은 같다.
+  - 앱 화면: `off`·없음·모르는 값이면 "모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기"가 없다(㉮ F3-54 6번·F3-51 6번). 이번 주 dev-tester의 장보기는 확정 식단이 없어 `list: null`이라 품목 단위로는 보지 못했다.
+  - README "5-9"에 이 길과 대가(PC 확장 연결 끝남, 꺼 둔 동안 저장 못 함)가 있다. 끌 때 PC 토큰을 지우는 것은 `setUserFeatures` 코드로 확인.
+- **6번** (㉮): `autoCart` 없음·모르는 값·장보기 읽기 실패 → 웹뷰 입구 없음, 쿠팡 링크 그대로. 통과.
+- **7번** (㉮): `webview-off-users.test.tsx` 꺼진 사람·상태 없음(심사용 계정과 같은 응답)이 식단·장보기·레시피·설정·계정 탭을 지나도 웹뷰 라이브러리 불러오기 0·부품 0, 대조(켜진 사람은 담기 시작 때 1번). 통과. 심사용 계정은 `autoCartEnabled` false라 서버 코드상 `off`(B3-54) — 운영 응답 자체는 보지 않았다.
+
+### 4. 버그
+
+**BUG-RA-1 `mobile`의 lint(`biome check`)가 실패한다 — F3-54 ⓔ 표와 다름 (QA3-05 1번 규칙상 막음, fe)**
+- 재현: ce4e8b3(또는 HEAD) 깨끗한 체크아웃 → `cd mobile && ./node_modules/.bin/biome check` (= `pnpm lint`). 메인 작업 트리에서도 같다.
+- 기대: F3-54 ⓔ 표대로 "mobile biome 통과".
+- 실제: `Found 8 errors. Found 2 warnings.` — `.maestro/f3-26-ai-off.js`(useTemplate·useArrowFunction·format), `scripts/captures/f3-approve.js`(같음), `assets/widget-recipe-icons/{beef,chicken,pork,seafood,snack,tofu}.svg`(a11y/noSvgWithoutTitle). `biome check src modules app.json package.json`는 통과.
+- 영향: 셋 다 앱 JS 묶음이 아니다(Maestro 도우미, 캡처 스크립트, 위젯 그림 원본). 처음 들어온 커밋은 8a22778·55129f4(12/7)로 웹뷰와 무관하고, 표준 검사가 `mobile` biome을 돌리지 않아 지금까지 안 잡혔다. 빌드 결과(ⓒⓓ)에는 영향이 없다고 본다.
+- 판정: QA3-05 1번은 "다르면 막는 버그"라 그대로 적는다. 고치는 데 빌드·네이티브 변경은 필요 없다(JS 두 파일 `biome check --write`, SVG는 위젯 에셋을 바꾸지 않게 하려면 biome 설정에서 그 폴더를 빼는 쪽 — fe 판단). 또는 리더십이 "앱 lint = `src` 범위"로 기준을 정하면 통과다.
+
+**BUG-RA-2 취소한 이동을 기록하지 않는다 (사소, fe)**
+- 재현: 코드 검사. `CoupangNativeWebView`의 `onCancelledNavigation`을 넘기는 화면이 없다(`grep onCancelledNavigation mobile/src` → 정의·호출 자리만, 테스트 빼면 넘기는 곳 0).
+- 기대: F3-46 4번 "쿠팡 밖 https 메인 프레임 이동 → 취소하고 기록한다" — 실제 로그인·담기에 필요한 쿠팡 밖 주소(보안 문자 등)를 찾는 재료.
+- 실제: 취소만 하고 어디에도 남기지 않는다. 15/15에서 쿠팡 밖 주소 때문에 멈추면 어느 주소였는지 알 수 없다(심바는 화면만 보고 알려 주게 됨).
+- 빌드를 막지 않는다(동작은 안전한 쪽). 1월 빌드 몫.
+
+### 5. 미확인·실기기 목록에 남는 것
+
+- **실기기 몫**(F3-54 3번 목록 그대로, 이번에 바꾼 것 없음): 웹뷰가 열리는가, 쿠키 지우기·같은 저장소, 실제 쿠팡 담기·로그인 방해 없음, pushState, 이동 판정 호출, applink, 쿠키 유지, 어두운 화면 바탕, alert/confirm, keep-awake, 접근 거부 모양·배경 복귀, 크기 탭·h1, 저장 화면 키보드·8초, `×` 글자, Duo·AX5 캡처, Maestro.
+- **목록에 낱말이 없는 것**: F3-47 6번의 **패스키 로그인이 막히는지**. SB3-03 10번 ①(이메일 로그인·암호 제안)과 같은 자리에서 보게 목록 줄에 한 낱말 더하면 된다(fe·po, 사소).
+- 개발 서버로 못 본 것: 승인 화면 스위치를 직접 누르는 것(관리자 세션 없음), 품목이 있는 장보기에서의 응답(이번 주 확정 식단 없음).
+- ⓖ Swift 시험 앱은 qa가 다시 돌리지 않았다(1번 범위 밖, fe 기록).
+
+### 6. 개발 DB에 남은 것
+
+- `dev-tester@example.com`: 자동 담기 **꺼짐**(시작과 같음). 저장한 쿠팡 상품 0개(시작과 같음). **자동 담기 위험 안내 동의(2026-12-09) 한 줄이 새로 남았다** — 거두는 주소가 없어(api-v3 10.4) 지우지 않았다. 다음에 켜면 동의를 묻지 않는다.
+
+### 7. 다시 보는 법
+
+- 1번: `node scripts/clean-check/check.ts --ref ce4e8b3 --keep` → 남긴 worktree의 `mobile`에서 `expo install --check`, `expo prebuild --platform ios --no-install`, `ios`에서 HTTP/1.1 `pod install`(E.14.7), `expo export --platform ios`, `biome check`; `extension`에서 `playwright test -c playwright.mobile.config.ts`.
+- 2번 5번: 메인 트리 `next dev`, 저장소 밖 스크립트로 `setUserFeatures`, `dev-tester`로 앱처럼(`expo-origin: jipbap://`) 로그인해 장보기 읽기.
