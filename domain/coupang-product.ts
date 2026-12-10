@@ -1,7 +1,8 @@
 /**
  * 재료별로 저장해 둔 쿠팡 상품 (B2-23)과 쿠팡 확장이 수량 칸에 넣을 수 (B2-34). v2 Q20 B, Q60, Q-EXT4.
  *
- * - 상품은 쿠팡 PC 확장에서만 저장한다 (Q-EXT4). 확장은 탭 주소만 읽으므로 받는 것은 상품 화면의 주소다.
+ * - 상품은 쿠팡 PC 확장과 앱 웹뷰(묶음 라 F3-51, 394행 ①)에서 저장한다. 받는 것은 상품 화면의 주소와 1개의 양이고,
+ *   앱 웹뷰는 상품 이름도 함께 보낸다(B3-55, 394행 ② Q-V3-45 A — SPEC 270행 "상품명은 읽지 않는다"의 예외).
  * - 주소는 한 모양으로 맞춰 저장한다: `https://www.coupang.com/vp/products/{상품 번호}` 뒤에
  *   있으면 `?itemId=…&vendorItemId=…`(이 순서). 그 밖의 추적 값과 `#…`은 버린다. 같은 상품이면 같은 값이 된다 (B2-23 6번).
  * - 채울 수량은 g 품목이면 "1개의 양 × 개수 ≥ 필요량의 90%"인 가장 작은 개수, 그 밖의 단위는 올림. 0은 없다 (Q60, Q55와 같은 기준).
@@ -16,17 +17,31 @@ export const COUPANG_PRODUCT_URL_MAX_LENGTH = 2048;
 /** 상품 1개의 양의 상한. DB 칸이 numeric(7,2)라 그 안에 든다. 100 kg·10만 개를 넘는 상품은 없다고 본다. */
 export const UNIT_AMOUNT_MAX = 99999.99;
 
-/** 저장해 둔 상품. unitAmount는 그 재료의 단위로 적은 상품 1개의 양이고, 단위가 없는 재료(김치 등)는 null이다. */
+/** 상품 이름의 최대 길이 (글자 수, normalizeCoupangProductName 뒤). 쿠팡 상품 이름의 실제 상한은 미확인이라 넉넉히 둔다(B3-55). */
+export const COUPANG_PRODUCT_NAME_MAX_LENGTH = 300;
+
+/**
+ * 저장해 둔 상품. unitAmount는 그 재료의 단위로 적은 상품 1개의 양이고, 단위가 없는 재료(김치 등)는 null이다.
+ * productName (B3-55): 저장할 때 앱 웹뷰가 읽은 상품 이름(normalizeCoupangProductName 모양). 이름 없이 저장한 상품
+ * (PC 확장, B3-55 전에 저장한 줄)은 null이다 — 지어 채우지 않는다(A-1).
+ */
 export type SavedCoupangProduct = {
   url: string;
   unitAmount: number | null;
+  productName: string | null;
 };
 
 /**
  * 장보기 품목에 붙는 저장한 상품 (B2-23 1번, B2-34). 저장하지 않은 재료는 품목의 coupangProduct가 null이다.
  * fillQuantity: 확장이 쿠팡 수량 칸에 넣을 수. 상시 재고 품목("재고 확인")은 null이다 (확장은 상품 화면만 연다, B2-34 4번).
+ * productName: 서버는 늘 보낸다(이름이 없으면 null, B3-55 2번). 타입에서 칸을 생략할 수 있게 둔 것은 B3-55 전 서버의 응답(칸 없음)을
+ * 앱이 받아도 타입이 맞게 하려는 것이다 — 앱은 없음(undefined)을 null과 같이 본다(docs/api-v3.md 12.3).
  */
-export type ShoppingCoupangProduct = SavedCoupangProduct & {
+export type ShoppingCoupangProduct = Omit<
+  SavedCoupangProduct,
+  "productName"
+> & {
+  productName?: string | null;
   fillQuantity: number | null;
 };
 
@@ -38,6 +53,22 @@ export type SaveCoupangProductResult =
         | "invalid_input"
         | "invalid_product_url"
         | "invalid_unit_amount"
+        | "invalid_product_name"
+        | "unknown_ingredient";
+    };
+
+/**
+ * 이름이 없는 저장한 상품에 처음 담을 때 열린 이름을 기억한 결과 (B3-55 3번, A-1, docs/api-v3.md 12.4).
+ * remembered: 이름을 적었으면 true. 이미 이름이 있음·저장한 상품이 없음·저장한 주소가 보낸 주소와 다름이면 false이고 아무것도 바꾸지 않는다.
+ */
+export type RememberCoupangProductNameResult =
+  | { ok: true; remembered: boolean }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "invalid_product_url"
+        | "invalid_product_name"
         | "unknown_ingredient";
     };
 
@@ -95,6 +126,25 @@ export function normalizeCoupangProductUrl(value: unknown): string | null {
   }
   const query = kept.length === 0 ? "" : `?${kept.join("&")}`;
   return `https://www.coupang.com/vp/products/${path[1]}${query}`;
+}
+
+/** 이름 안의 제어 문자 (공백류를 공백 하나로 바꾼 뒤에 남은 것). DB의 text에 넣을 수 없는 \u0000도 여기 든다. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: 제어 문자를 찾는 것이 목적이다
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+
+/**
+ * 쿠팡 상품 이름을 저장할 모양으로 맞춘다. 받을 수 없으면 null이다 (B3-55 1번, docs/api-v3.md 12.2).
+ *
+ * - 공백류(줄 바꿈·탭·줄 바꿈 없는 공백 등)가 이어진 곳은 공백 하나로 바꾸고 앞뒤 공백을 뺀다. 글자는 바꾸지 않는다(쿠팡 글자 그대로).
+ * - 문자열이 아님, 바꾼 뒤 빈 값, COUPANG_PRODUCT_NAME_MAX_LENGTH 초과, 제어 문자가 남음 → null.
+ * 앱이 열린 상품 이름과 저장한 이름을 견줄 때(F3-50)도 이 함수로 맞춘 뒤 견주면 서버가 저장한 값과 같은 규칙이 된다.
+ */
+export function normalizeCoupangProductName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\s+/g, " ").trim();
+  if (text === "" || text.length > COUPANG_PRODUCT_NAME_MAX_LENGTH) return null;
+  if (CONTROL_CHARACTER.test(text)) return null;
+  return text;
 }
 
 /**

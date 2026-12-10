@@ -745,6 +745,8 @@ PUT /api/settings/rating-reminders   { "lunch": { "enabled": true, "time": "13:1
 | `PUT /api/ingredients/{ingredientId}/coupang-product` | `{ url: string; unitAmount: number \| null }` | `SaveCoupangProductResponse`: `{ ok: true, product: { url, unitAmount } }` 또는 거절 |
 | `DELETE /api/ingredients/{ingredientId}/coupang-product` | 없음 | `RemoveCoupangProductResponse`: `{ ok: true }` 또는 거절 |
 
+> **v3 묶음 라 (B3-55, 2026-12-10)**: 앱 웹뷰도 이 주소로 저장하고 본문에 `productName`(상품 이름)을 더한다. 응답 `product`와 장보기 품목의 `coupangProduct`에 `productName`이 붙고, 이름 기억 주소 `POST …/coupang-product/name`이 생겼다 — `docs/api-v3.md` 12.3·12.4.
+
 **구현됨 (B2-23).** 코드: `app/api/ingredients/[ingredientId]/coupang-product/route.ts`, `data/coupang-products.ts`, `domain/coupang-product.ts`, 표 `ingredient_coupang_products`(마이그레이션 `0010_ingredient_coupang_products.sql`). 재료마다 상품 하나다. 다시 저장하면 바뀐다.
 
 - **부르는 곳은 쿠팡 PC 확장의 서비스 워커뿐이다.** 앱에는 저장하는 곳이 없다 (Q-EXT4). 잠금은 걸지 않는다 (Q-EXT6). 읽기 API는 따로 없고 장보기(5.1)의 `coupangProduct`로 읽는다.

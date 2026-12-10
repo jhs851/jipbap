@@ -229,12 +229,14 @@ describe("B3-30 4·6번: 쿠팡 상품 1개의 양은 ml 값 그대로, 채울 �
       product: {
         url: "https://www.coupang.com/vp/products/77",
         unitAmount: 500,
+        productName: null,
       },
     });
 
     expect((await oilItem())?.coupangProduct).toEqual({
       url: "https://www.coupang.com/vp/products/77",
       unitAmount: 500,
+      productName: null,
       fillQuantity: 1,
     });
   });

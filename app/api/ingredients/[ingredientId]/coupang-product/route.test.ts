@@ -133,13 +133,17 @@ describe("B2-23 1번: 저장한 상품이 장보기 품목에 온다", () => {
     const pork = await ingredientId("목살");
     expect(await save(pork, { url: PORK_URL, unitAmount: 500 })).toEqual({
       status: 200,
-      body: { ok: true, product: { url: PORK_URL, unitAmount: 500 } },
+      body: {
+        ok: true,
+        product: { url: PORK_URL, unitAmount: 500, productName: null },
+      },
     });
 
     const after = await item("목살");
     expect(after.coupangProduct).toEqual({
       url: PORK_URL,
       unitAmount: 500,
+      productName: null,
       fillQuantity: 1, // B2-34 1번
     });
     expect(after.coupangUrl).toBe(before.coupangUrl);
@@ -202,6 +206,7 @@ describe("B2-23 2번: 쿠팡 상품 주소가 아니면 거절한다", () => {
     expect((await item("목살")).coupangProduct).toEqual({
       url: PORK_URL,
       unitAmount: 500,
+      productName: null,
       fillQuantity: 1,
     });
   });
@@ -242,11 +247,15 @@ describe("B2-23 4번: 바꾸기와 지우기", () => {
     await save(pork, { url: PORK_URL, unitAmount: 500 });
     expect(
       (await save(pork, { url: OTHER_PORK_URL, unitAmount: 300 })).body,
-    ).toEqual({ ok: true, product: { url: OTHER_PORK_URL, unitAmount: 300 } });
+    ).toEqual({
+      ok: true,
+      product: { url: OTHER_PORK_URL, unitAmount: 300, productName: null },
+    });
     // 510 g, 300 g 상품: 300 g × 2 = 600 g ≥ 459 g, 300 g × 1 = 300 g < 459 g
     expect((await item("목살")).coupangProduct).toEqual({
       url: OTHER_PORK_URL,
       unitAmount: 300,
+      productName: null,
       fillQuantity: 2,
     });
   });
@@ -290,13 +299,14 @@ describe("B2-23 5번, B2-34 4번: 상시 재고 품목", () => {
     const url = "https://www.coupang.com/vp/products/555?itemId=6";
     expect((await save(powder, { url, unitAmount: 30 })).body).toEqual({
       ok: true,
-      product: { url, unitAmount: 30 },
+      product: { url, unitAmount: 30, productName: null },
     });
     const entry = await item("단백질 파우더");
     expect(entry.kind).toBe("stock_check");
     expect(entry.coupangProduct).toEqual({
       url,
       unitAmount: 30,
+      productName: null,
       fillQuantity: null,
     });
   });
@@ -311,11 +321,12 @@ describe("B2-23 5번, B2-34 4번: 상시 재고 품목", () => {
     });
     expect((await save(kimchi, { url, unitAmount: null })).body).toEqual({
       ok: true,
-      product: { url, unitAmount: null },
+      product: { url, unitAmount: null, productName: null },
     });
     expect((await item("김치")).coupangProduct).toEqual({
       url,
       unitAmount: null,
+      productName: null,
       fillQuantity: null,
     });
   });
@@ -353,7 +364,7 @@ describe("B2-23 6번: 같은 상품의 여러 주소 모양, 소수 1개의 양"
     ]) {
       expect((await save(pork, { url, unitAmount: 500 })).body, url).toEqual({
         ok: true,
-        product: { url: PORK_URL, unitAmount: 500 },
+        product: { url: PORK_URL, unitAmount: 500, productName: null },
       });
     }
   });
@@ -373,11 +384,13 @@ describe("B2-23 6번: 같은 상품의 여러 주소 모양, 소수 1개의 양"
       product: {
         url: "https://www.coupang.com/vp/products/222",
         unitAmount: 0.5,
+        productName: null,
       },
     });
     expect((await item("두부")).coupangProduct).toEqual({
       url: "https://www.coupang.com/vp/products/222",
       unitAmount: 0.5,
+      productName: null,
       fillQuantity: 3,
     });
   });
@@ -480,7 +493,7 @@ describe("API 층의 거절", () => {
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
     expect(await response.json()).toEqual({
       ok: true,
-      product: { url: PORK_URL, unitAmount: 500 },
+      product: { url: PORK_URL, unitAmount: 500, productName: null },
     });
   });
 

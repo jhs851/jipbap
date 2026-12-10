@@ -9,6 +9,7 @@ import {
   authUsers,
   consentRecords,
   extensionTokens,
+  ingredientCoupangProducts,
   ingredients,
   recipes,
   settings,
@@ -163,4 +164,13 @@ export async function setExtensionTokenExpiry(
     .where(
       and(eq(extensionTokens.userId, userId), eq(extensionTokens.kind, kind)),
     );
+}
+
+/** 그 재료의 저장한 쿠팡 상품 줄 (묶음 라 B3-55 테스트). 없으면 undefined. */
+export async function readCoupangProductRow(db: Db, ingredientId: number) {
+  const [row] = await db
+    .select()
+    .from(ingredientCoupangProducts)
+    .where(eq(ingredientCoupangProducts.ingredientId, ingredientId));
+  return row;
 }

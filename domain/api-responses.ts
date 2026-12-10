@@ -36,6 +36,7 @@ import type {
   ConversationReadResult,
 } from "./conversation.ts";
 import type {
+  RememberCoupangProductNameResult,
   RemoveCoupangProductResult,
   SaveCoupangProductResult,
 } from "./coupang-product.ts";
@@ -242,8 +243,9 @@ export type ReleaseMealOutResponse =
  * `GET /api/weeks/{weekStart}/shopping-list`의 성공 본문 (B2-06, 5.1).
  * view는 data/shopping-list.ts의 getShoppingListViewForApp 결과 그대로다 (g 단위 품목의 쿠팡 검색어에 무게가 붙는다, B2-25).
  * 확정된 식단이 없으면 view.list가 null이다.
- * autoCart (묶음 라 B3-49, api-v3 10.3): 확장 토큰으로 부를 때만 있다. state가 on이 아니면 품목의 coupangProduct.fillQuantity가 모두 null이다.
- * 앱(세션 쿠키)으로 부르면 없다.
+ * autoCart (묶음 라 B3-49, api-v3 10.3): 확장 토큰으로 부르면 있고, state가 on이 아니면 품목의 coupangProduct.fillQuantity가 모두 null이다.
+ * 앱(세션 쿠키)으로 불러도 있다(B3-54, api-v3 12.1). 앱에는 품목 값을 빼지 않는다. 칸을 생략할 수 있게 둔 것은 B3-54 전 서버의 응답 때문이다 —
+ * 앱은 없음을 off처럼 다룬다(design-v3 54.2 "상태가 없음").
  */
 export type ShoppingListSuccess = ViewSuccess<ShoppingListView> & {
   autoCart?: ExtensionAutoCartView;
@@ -261,11 +263,20 @@ export type SaveShoppingCheckResponse =
   | UnexpectedFailure;
 
 /**
- * `PUT /api/ingredients/{ingredientId}/coupang-product` 재료별 쿠팡 상품 저장 (B2-23, 5.5). 쿠팡 확장만 부른다.
- * 성공하면 맞춘 모양의 주소와 1개의 양이 온다. 장보기 품목의 값(`ShoppingItemView.coupangProduct`)은 5.1로 읽는다.
+ * `PUT /api/ingredients/{ingredientId}/coupang-product` 재료별 쿠팡 상품 저장 (B2-23, 5.5). 쿠팡 PC 확장과 앱 웹뷰 저장(F3-51)이 부른다.
+ * 성공하면 맞춘 모양의 주소·1개의 양·상품 이름이 온다(B3-55, api-v3 12.2). 장보기 품목의 값(`ShoppingItemView.coupangProduct`)은 5.1로 읽는다.
  */
 export type SaveCoupangProductResponse =
   | SaveCoupangProductResult
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
+/**
+ * `POST /api/ingredients/{ingredientId}/coupang-product/name` 이름 없는 저장한 상품에 처음 담을 때 열린 이름을 기억 (B3-55 3번, A-1, api-v3 12.4).
+ * 앱(세션 쿠키)만 부른다.
+ */
+export type RememberCoupangProductNameResponse =
+  | RememberCoupangProductNameResult
   | WriteRequestRejection
   | UnexpectedFailure;
 

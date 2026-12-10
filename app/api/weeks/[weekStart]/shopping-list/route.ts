@@ -12,7 +12,8 @@
  *
  * 쿠팡 확장도 부른다: 세션 쿠키 대신 확장 토큰(`Authorization: Bearer`)도 받는다 (v3 B3-18, runExtensionApi).
  * 확장 토큰으로 부르면 `autoCart`(자동 담기 상태)가 붙고, 그 상태가 on이 아니면 품목의 채울 수량(fillQuantity)을 모두 null로 준다
- * (묶음 라 B3-49, docs/api-v3.md 10.3). 앱(세션 쿠키)으로 부르면 `autoCart`가 없고 응답은 그대로다.
+ * (묶음 라 B3-49, docs/api-v3.md 10.3). 앱(세션 쿠키)으로 부르면 `autoCart`가 Safari와 같은 규칙으로 붙고(B3-54, 12.1)
+ * 품목 값은 그대로다 — 앱 장보기 안내("n개 담으면 됩니다")가 채울 수량을 쓴다(묶음 라 공통 사실 2).
  */
 
 import { readExtensionAutoCart } from "../../../../../data/auto-cart.ts";
@@ -35,14 +36,10 @@ export function GET(
     const view = await getShoppingListViewForApp(userId, weekStart, undefined, {
       today,
     });
-    if (caller === "app") {
-      const body: ShoppingListSuccess = { ok: true, view };
-      return apiJson(body);
-    }
     const autoCart = await readExtensionAutoCart(userId, caller);
     const body: ShoppingListSuccess = {
       ok: true,
-      view: withAutoCartValues(view, autoCart),
+      view: caller === "app" ? view : withAutoCartValues(view, autoCart),
       autoCart,
     };
     return apiJson(body);
