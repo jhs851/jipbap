@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { useColors } from "../theme/use-colors";
+import { color } from "../theme/tokens";
 import type { WebViewFailure } from "./coupang-native-web-view";
 import { CoupangSignInNotice } from "./coupang-sign-in-notice";
 import { CoupangWebView } from "./coupang-web-view";
@@ -38,7 +38,6 @@ export function CoupangSignInStep({
   onSignedIn,
   onFailure,
 }: CoupangSignInStepProps) {
-  const colors = useColors();
   const lastUrl = useRef<string | null>(null);
   const movedOffSignIn = useRef(false);
   const checking = useRef(false);
@@ -75,7 +74,7 @@ export function CoupangSignInStep({
   }
 
   return (
-    <View style={[styles.step, { backgroundColor: colors.canvas }]}>
+    <View style={[styles.step, { backgroundColor: color.light.surface }]}>
       <CoupangSignInNotice purpose={purpose} />
       <CoupangWebView
         kind={purpose}
@@ -84,7 +83,7 @@ export function CoupangSignInStep({
         onPageMessage={ignoreMessage}
         onFailure={onFailure}
         onUrlChange={handleUrlChange}
-        style={[styles.webView, { backgroundColor: colors.canvas }]}
+        style={[styles.webView, { backgroundColor: color.light.surface }]}
       />
     </View>
   );

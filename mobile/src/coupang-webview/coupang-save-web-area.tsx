@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { StyleSheet, View } from "react-native";
-import { useColors } from "../theme/use-colors";
+import { color } from "../theme/tokens";
 import type {
   CoupangWebViewHandle,
   WebViewFailure,
@@ -37,12 +37,11 @@ export function CoupangSaveWebArea({
   onFailure,
   onFailureAction,
 }: CoupangSaveWebAreaProps) {
-  const colors = useColors();
   if (failure !== null) {
     return <CoupangSaveFailure failure={failure} onAction={onFailureAction} />;
   }
   return (
-    <View style={[styles.area, { backgroundColor: colors.canvas }]}>
+    <View style={[styles.area, { backgroundColor: color.light.surface }]}>
       <CoupangWebView
         key={web.key}
         ref={webViewRef}
@@ -52,7 +51,7 @@ export function CoupangSaveWebArea({
         onPageMessage={onPageMessage}
         onFailure={onFailure}
         onNavigationState={onNavigationState}
-        style={[styles.webView, { backgroundColor: colors.canvas }]}
+        style={[styles.webView, { backgroundColor: color.light.surface }]}
       />
       {shielded && (
         <View

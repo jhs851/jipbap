@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { StyleSheet, View } from "react-native";
-import { useColors } from "../theme/use-colors";
+import { color } from "../theme/tokens";
 import { CartProgressPanel } from "./cart-progress-panel";
 import type { CartRunItem } from "./cart-run-model";
 import type {
@@ -29,7 +29,7 @@ type CartRunningStepProps = {
 
 /**
  * ③ 담는 동안 (design-v3 54.7): 웹뷰를 보이되 누를 수 없게 투명한 막음 층을 덮는다(손가락·스크롤을 받지 않고,
- * VoiceOver에서도 웹뷰 내용을 숨긴다 — 54.11). 웹뷰 바깥 바탕은 canvas.
+ * VoiceOver에서도 웹뷰 내용을 숨긴다 — 54.11). 웹뷰 바깥 바탕은 화면 모드와 상관없이 `color.light.surface`(design-v3 54.4·54.12, 투명 바탕 #3994).
  */
 export function CartRunningStep({
   webView,
@@ -39,12 +39,11 @@ export function CartRunningStep({
   stopping,
   onStop,
 }: CartRunningStepProps) {
-  const colors = useColors();
   const { key, ...props } = webView;
   return (
     <>
       <View
-        style={[styles.area, { backgroundColor: colors.canvas }]}
+        style={[styles.area, { backgroundColor: color.light.surface }]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
@@ -52,7 +51,7 @@ export function CartRunningStep({
           key={key}
           kind="cart"
           {...props}
-          style={[styles.webView, { backgroundColor: colors.canvas }]}
+          style={[styles.webView, { backgroundColor: color.light.surface }]}
         />
         <View
           testID="cart-run-shield"
