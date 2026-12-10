@@ -395,14 +395,14 @@ for (const viewport of WIDTHS) {
       ]);
     });
 
-    test("모바일 가짜 상품: 묶음 옵션(계산 예 카 — 두부 4 → 2모 × 2)", async ({
+    test("모바일 가짜 상품: 묶음 옵션(계산 예 카 — 옵션 '1모'·'2모', 두부 4 → 2모 × 2)", async ({
       page,
       context,
     }) => {
       await routeCoupang(context);
       const harness = await installWebView(context, CART_INJECT_SOURCE);
-      await page.goto("https://www.coupang.com/vp/products/7010");
-      const outcome = await cartOneItem(page, harness, "7010", tofu(4));
+      await page.goto("https://www.coupang.com/vp/products/7017");
+      const outcome = await cartOneItem(page, harness, "7017", tofu(4));
       expect(outcome).toMatchObject({
         kind: "cart-outcome",
         outcome: {
@@ -417,7 +417,31 @@ for (const viewport of WIDTHS) {
         },
       });
       expect(await page.evaluate(() => window.__cart)).toEqual([
-        { product: "7010", quantity: "2", tab: "", option: "2모" },
+        { product: "7017", quantity: "2", tab: "", option: "2모" },
+      ]);
+    });
+
+    test("모바일 가짜 상품: 묶음 섞어 담기(2026-12-11) — '1모'·'2모'·'3모'에서 두부 4 → 3모 × 1 + 1모 × 1, 묶음을 누른 뒤 이어 가기도 같은 차례", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto("https://www.coupang.com/vp/products/7010");
+      const outcome = await cartOneItem(page, harness, "7010", tofu(4));
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        outcome: {
+          kind: "done",
+          parts: [
+            { count: 3, bundle: { size: 3, unit: "모" }, result: "added" },
+            { count: 1, bundle: null, result: "added" },
+          ],
+        },
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([
+        { product: "7010", quantity: "1", tab: "", option: "3모" },
+        { product: "7010", quantity: "1", tab: "", option: "1모" },
       ]);
     });
 
