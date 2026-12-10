@@ -47,6 +47,8 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "PUT staples/[ingredientId]": "call",
   "PUT ingredients/[ingredientId]/coupang-product": "call",
   "DELETE ingredients/[ingredientId]/coupang-product": "call",
+  // 이름 없는 저장한 상품에 처음 담을 때 이름 기억 (묶음 라 B3-55 3번, 앱 세션만)
+  "POST ingredients/[ingredientId]/coupang-product/name": "call",
   // 설정
   "GET settings": "call",
   "PUT settings": "call",

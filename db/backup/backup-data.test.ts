@@ -64,6 +64,7 @@ beforeAll(async () => {
     ingredientId: pork?.id ?? 0,
     url: "https://www.coupang.com/vp/products/1?itemId=2",
     unitAmount: 0.5,
+    productName: "두부 300g", // 묶음 라 B3-55 (0044)
   });
 });
 
@@ -132,6 +133,7 @@ describe("내보내기 → 바꾸기 → 복원", () => {
     expect(egg?.packSize).toEqual([10, 15]);
     const [product] = await test.db.select().from(ingredientCoupangProducts);
     expect(product?.unitAmount).toBe(0.5);
+    expect(product?.productName).toBe("두부 300g");
 
     const maxId = Math.max(
       ...(await test.db.select({ id: recipes.id }).from(recipes)).map(

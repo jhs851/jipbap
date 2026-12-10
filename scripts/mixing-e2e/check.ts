@@ -47,6 +47,8 @@ const X_MARKERS = [
   "QA엑스싫어함",
   "QA엑스대화",
   "9100001",
+  // 묶음 라 B3-55: X가 저장한 쿠팡 상품 이름
+  "QA엑스쿠팡상품",
 ];
 const Y_MARKERS = [
   "QA와이레시피",
@@ -1186,6 +1188,42 @@ export async function runMixingChecks(
       { authorization: xToken },
     );
     check("1-X", "X 쿠팡 상품 저장 ok (닭가슴살)", okOf(xCoupang), xCoupang);
+    // 묶음 라 B3-55 (api-v3 12.3·12.4): PC로 이름 없이 저장한 상품에 앱 세션이 처음 담을 때 이름을 기억하고,
+    // 앱 세션으로 이름과 함께 다시 저장한다 (빌드한 서버 + 앱 모양 쿠키)
+    const xRememberName = await call(
+      X,
+      "POST",
+      `/api/ingredients/${xChicken}/coupang-product/name`,
+      {
+        url: "https://www.coupang.com/vp/products/9100001",
+        productName: "QA엑스쿠팡상품",
+      },
+    );
+    check(
+      "1-X",
+      "X 앱 세션 이름 기억 (이름 없던 상품) → remembered: true",
+      okOf(xRememberName) &&
+        (xRememberName.json as { remembered?: boolean }).remembered === true,
+      xRememberName,
+    );
+    const xAppSave = await call(
+      X,
+      "PUT",
+      `/api/ingredients/${xChicken}/coupang-product`,
+      {
+        url: "https://www.coupang.com/vp/products/9100001",
+        unitAmount: 1000,
+        productName: "QA엑스쿠팡상품",
+      },
+    );
+    check(
+      "1-X",
+      "X 앱 세션 쿠팡 상품 저장 (이름 함께) ok, 응답에 이름",
+      okOf(xAppSave) &&
+        (xAppSave.json as { product?: { productName?: string } }).product
+          ?.productName === "QA엑스쿠팡상품",
+      xAppSave,
+    );
 
     // 설정 (기준, 싫어하는 재료, 탄수지방, 평가 시각)
     const xs = [
@@ -1404,6 +1442,11 @@ export async function runMixingChecks(
         { url: "https://www.coupang.com/vp/products/1", unitAmount: 1 },
       ],
       ["DELETE", `/api/ingredients/${xChicken}/coupang-product`],
+      [
+        "POST",
+        `/api/ingredients/${xChicken}/coupang-product/name`,
+        { url: "https://www.coupang.com/vp/products/1", productName: "Z" },
+      ],
       ["GET", "/api/settings"],
       [
         "PUT",
@@ -1848,6 +1891,16 @@ export async function runMixingChecks(
       "PUT",
       `/api/ingredients/${xChicken}/coupang-product`,
       { url: "https://www.coupang.com/vp/products/9200002", unitAmount: 1 },
+      is200("unknown_ingredient"),
+    );
+    await attack(
+      "POST 쿠팡 상품 이름 기억 (세션, X 닭가슴살, B3-55)",
+      "POST",
+      `/api/ingredients/${xChicken}/coupang-product/name`,
+      {
+        url: "https://www.coupang.com/vp/products/9100001",
+        productName: "QA와이재료 이름",
+      },
       is200("unknown_ingredient"),
     );
     await attack(
@@ -2384,6 +2437,23 @@ export async function runMixingChecks(
       "Y 토큰으로 X 재료 쿠팡 상품 지우기 → unknown_ingredient",
       reasonOf(yExtDel) === "unknown_ingredient",
       yExtDel,
+    );
+    // 이름 기억 주소는 앱 세션만 받는다 (B3-55, api-v3 12.4): 확장 토큰은 입구에서 401(재료를 보기 전)
+    const yExtName = await call(
+      null,
+      "POST",
+      `/api/ingredients/${xChicken}/coupang-product/name`,
+      {
+        url: "https://www.coupang.com/vp/products/9100001",
+        productName: "QA와이재료 이름",
+      },
+      { authorization: yToken },
+    );
+    check(
+      "9",
+      "Y 토큰으로 이름 기억 → 401 (앱 세션만 받는 주소)",
+      yExtName.status === 401,
+      yExtName,
     );
     const yExtOther = await call(null, "GET", "/api/settings", undefined, {
       authorization: yToken,
@@ -3047,6 +3117,67 @@ export async function runMixingChecks(
         JSON.stringify(xSafariAfter) ===
           JSON.stringify(withoutFillQuantity(xItemsNow)),
       afterConsent,
+    );
+
+    // 앱 세션의 자동 담기 상태 (B3-54, api-v3 12.1·12.2): Safari와 같은 규칙, 사람마다 따로
+    const appAutoCartOf = async (who: User) =>
+      (
+        (await get(who, `/api/weeks/${W}/shopping-list`)).json as {
+          autoCart?: { state: string };
+        }
+      ).autoCart?.state;
+    const appStates = { x: await appAutoCartOf(X), y: await appAutoCartOf(Y) };
+    check(
+      "9",
+      "앱 세션 autoCart: X(켜짐·동의 없음) consent_required, Y(Safari로 동의) on",
+      appStates.x === "consent_required" && appStates.y === "on",
+      appStates,
+    );
+    const xAppItems = (await shoppingItems(X, W)) ?? [];
+    check(
+      "9",
+      "앱 세션 장보기는 consent_required여도 채울 수량을 빼지 않는다 (X 목록 그대로)",
+      JSON.stringify(xAppItems) === JSON.stringify(xItemsNow),
+      null,
+    );
+    const xAppConsent = await call(
+      X,
+      "POST",
+      "/api/extension/auto-cart-consent",
+      { version: "e2e-test" },
+    );
+    check(
+      "9",
+      "X 앱 세션(쿠키)으로 위험 안내 동의 → ok",
+      xAppConsent.status === 200 && okOf(xAppConsent),
+      xAppConsent,
+    );
+    const afterAppConsent = {
+      xApp: await appAutoCartOf(X),
+      xSafari: await autoCartOf(xSafari),
+      yApp: await appAutoCartOf(Y),
+      xRows: await consentKinds(xId),
+      yRows: await consentKinds(yId),
+    };
+    check(
+      "9",
+      "X 앱 동의 뒤 X 앱·Safari 모두 on, Y는 그대로, 동의 줄은 각자 하나",
+      afterAppConsent.xApp === "on" &&
+        afterAppConsent.xSafari === "on" &&
+        afterAppConsent.yApp === "on" &&
+        JSON.stringify(afterAppConsent.xRows) ===
+          JSON.stringify(["e2e-test"]) &&
+        JSON.stringify(afterAppConsent.yRows) === JSON.stringify(["e2e-test"]),
+      afterAppConsent,
+    );
+    const xNameItem = xAppItems.find((i) => i.ingredientId === xChicken);
+    check(
+      "9",
+      "X 앱 장보기의 닭가슴살 상품 이름은 X가 저장한 이름 (목록에 있을 때)",
+      xNameItem === undefined ||
+        (xNameItem.coupangProduct as { productName?: string } | null)
+          ?.productName === "QA엑스쿠팡상품",
+      xNameItem?.coupangProduct,
     );
 
     return { xId, yId, yToken, ySafari };

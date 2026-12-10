@@ -140,7 +140,12 @@ function coupangProductOf(
       : item.kind === "no_amount"
         ? 1
         : null;
-  return { url: product.url, unitAmount: product.unitAmount, fillQuantity };
+  return {
+    url: product.url,
+    unitAmount: product.unitAmount,
+    productName: product.productName,
+    fillQuantity,
+  };
 }
 
 function toItemView(

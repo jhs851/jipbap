@@ -278,14 +278,14 @@ describe("B3-49 1번: 앱 로그인 세션으로 Safari 토큰 받기 (연결 �
 });
 
 describe("B3-49 4번·10.3: 장보기 응답의 autoCart와 fillQuantity", () => {
-  it("앱(세션)은 autoCart가 없고 fillQuantity가 그대로다", async () => {
+  it("앱(세션)도 autoCart가 있고(B3-54, 켜짐 + 동의 없음 → consent_required) fillQuantity는 빼지 않고 그대로다", async () => {
     const item = await confirmedWeekWithSavedProduct();
     const body = await (
       await shoppingListBy(
         apiRequest("GET", `/api/weeks/${WEEK_START}/shopping-list`),
       )
     ).json();
-    expect("autoCart" in body).toBe(false);
+    expect(body.autoCart?.state).toBe("consent_required");
     expect(
       itemsOf(body).find((i) => i.ingredientId === item.ingredientId)
         ?.coupangProduct?.fillQuantity,
@@ -359,6 +359,7 @@ describe("B3-49 4번·10.3: 장보기 응답의 autoCart와 fillQuantity", () =>
     ).toEqual({
       url: "https://www.coupang.com/vp/products/4900002?itemId=2",
       unitAmount: 500,
+      productName: null,
       fillQuantity: null,
     });
     const removed = await coupangProductRoute.DELETE(
