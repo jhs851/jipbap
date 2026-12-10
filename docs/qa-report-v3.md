@@ -797,3 +797,104 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 - **`scripts/test-lock.test.ts`**: 825c4e4 표준 검사에서 부하 때 한 번 실패(fe 기록). HEAD 깨끗한 체크아웃(`git worktree add --detach` + 루트 `pnpm install --frozen-lockfile`)에서 그 파일만 3번 → 3번 모두 20/20 통과. 알려진 흔들림(리더십 판단, 원인 조사는 be 몫)으로 본다. 표준 검사 전체는 리더십 지시로 다시 돌리지 않았다(a0e1c7c 11/11, 그 뒤 코드 변경은 lint 대상 JS 둘뿐).
 - BUG-RA-2(사소)는 열린 채 1월 빌드 몫. 패스키 낱말은 825c4e4로 E.15.17 3번 목록에 들어갔다.
 - **최종 판정: QA3-05 통과 — 15/15를 막는 버그 0건.** 대상 커밋 main `c0f4135`.
+
+## 운영 반영 전 점검 — B3-53·PO3-05 push 전 (main `e8f80b5`, 2026-12-11 04:37~05:30)
+
+- 작성: qa. 코드는 고치지 않았다. push·운영 DB·배포는 하지 않았다. 실제 쿠팡에는 접속하지 않았다.
+- 대상: origin/main 뒤 로컬 main 전체(HEAD `e8f80b5`). 서버 B3-53(7e714ea·5caf498), 처리방침·App Privacy PO3-05(2966c76), 앱·주입(48f7a9d·b39c36c·d3dc294·05b97e1·aca22ed·97037cb·eba53db·b824c3b·e8f80b5), test-lock 36c8e45, docs.
+- 환경: macOS(Intel), Node 26. 부하가 컸다 — 시작 때 `uptime` 1분 14.5(15분 154), vitest 중 115, Maestro 중 최대 264(같은 때 다른 `xcodebuild`·시뮬레이터가 돎).
+
+### 0. 판정
+
+**0045 결정만 남고 push 가능** (서버·처리방침 기준). 막는 결함 0건.
+- 단 **Maestro 전체 흐름은 끝까지 돌리지 못했다**(4절, 미확인). 앱 수정은 다음 iOS 빌드 전에는 사용자에게 보이지 않으므로 서버 push를 막는 근거로 쓰지 않았다. 1월 빌드 전에 SE에서 다시 돌려야 한다.
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 표준 검사·lint | 통과(알려진 1건 빼고) | 11항목 중 10 통과. 루트 vitest 실패는 `db/ci/destructive-sql.test.ts` 1개뿐(0045 `DROP TABLE`, 결정 대기). mobile `pnpm lint` 통과 |
+| 2 서버 인수 조건 | 통과 | B3-53 0·1·2·4·5·6·7번 통과, 3번 운영 줄 수는 운영 반영 때(확인 불가). 처리방침 본문 = 새 서버 동작. 옛 빌드 8·깔린 PC 확장은 안전하게 실패 |
+| 3 앱 인수 조건 | 통과 | F3-45 1·2·3번, 섞어 담기·품절·BUG-RA-2를 jest·Playwright로 확인. 실기기 몫은 SB3-03 12번에 있음(빠진 두 줄은 사소) |
+| 4 Maestro 전체 | 미확인 | 66개 중 12개 돌고 멈춤. 4개 실패는 기기 차이로 보임(원인 미확인) |
+
+- 통과 3, 실패 0, 확인 불가 1(Maestro 전체), 막는 버그 0. 사소 1건(BUG-RA-3).
+
+### 1. 표준 검사 11항목 (`node scripts/clean-check/check.ts --ref e8f80b5 --keep`, 깨끗한 체크아웃)
+
+| 항목 | 결과 |
+|---|---|
+| 루트 next typegen·tsc·biome·next build·로그인 스모크 | 통과 |
+| 루트 vitest | **실패 1** — 222파일 중 221 통과, 3029개 중 3028 통과. 실패: `db/ci/destructive-sql.test.ts` "검토한 목록 밖의 걸리는 문장이 없다" → `0045_drop_extension_tokens.sql: ['DROP TABLE']`. 0045 검토 목록 결정 대기로 알려진 실패. 그 밖의 실패·시간 초과 없음(test-lock 흔들림도 이번엔 없음) |
+| mobile tsc | 통과 |
+| mobile jest | 통과 — 83 묶음, 1315개 |
+| extension tsc·biome·vitest | 통과 — vitest 11파일 153개(F3-45 상태 줄의 153과 같음). biome 경고 1개(오류 아님) |
+
+- mobile `pnpm lint`(메인 트리, 작업 트리 깨끗): "Checked 747 files … No fixes applied", 오류 0. 752 → 747은 F3-45가 지운 파일 몫.
+- 0045 결정이 "검토 목록에 넣음"이면 그 커밋 뒤 루트 vitest를 다시 돌려야 push 파이프라인(같은 vitest)이 지난다.
+
+### 2. 서버 인수 조건 (B3-53, PO3-05, api-v3 10.11)
+
+근거: ㉠ 루트 vitest `app/api/extension/extension-removed.b3-53.test.ts`·`db/extension-tokens-drop.b3-53.test.ts`(1절), ㉡ **빌드한 서버** 두 계정 섞임 검사 `scripts/mixing-e2e/run.ts --no-build`(같은 깨끗한 체크아웃, 199개 모두 통과), ㉢ qa 코드 읽기.
+
+| 번호 | 결과 | 근거 |
+|---|---|---|
+| B3-53 0 | 통과 | api-v3 10.11 0번에 Safari 길도 지움과 이유. ㉠ 서버 코드에 `extension_tokens`·연결 주소·`client: "pc"/"safari"` 0곳. `auto-cart-consent`는 남음(㉡ 1-X·7) |
+| B3-53 1 | 통과 | ㉡ 세션으로 `POST /api/extension/pairing-code` `{}`·`{client:"safari"}` → 404 `unknown_endpoint`(X·Y 둘 다). 줄이 생길 표 자체가 없음 |
+| B3-53 2 | 통과 | ㉡ `POST /api/extension/token`(세션 없음)·`DELETE …/token`(Bearer) → 404 `unknown_endpoint` |
+| B3-53 3 | 부분 통과 / 운영 줄 수 확인 불가 | ㉡ 옛 토큰 모양 Bearer만으로 장보기 401(6·9번), 쿠팡 상품 저장 401(1-X). 운영 `client='pc'` 전·후 줄 수는 운영 반영 때 be가 적는다(지금은 운영에 0045 전) |
+| B3-53 4 | 통과 | ㉠ 끄기 경로가 확장 줄을 찾지 않음, ㉢ api-v3 10.11 표 |
+| B3-53 5 | 통과 | api-v3 10.11 표 `extension_tokens` 줄(남는 `client` 값 없음). 0045는 `migrations` 폴더에 한 줄 `DROP TABLE "extension_tokens";`(CASCADE 없음) |
+| B3-53 6 | 통과 | 거절 테스트로 바뀜(㉠), 표준 검사·섞임 검사 통과(1절·㉡) |
+| B3-53 7 | 통과 | api-v3 1장 주소 표 세 줄 "없어짐", 10.2 머리 "PC 삭제로 닫혔다", 10.9 질문 1·2 "PC 삭제로 닫힘". "보류(379행)" 글 0곳 |
+| PO3-05 1 | 통과 | 아래 처리방침 대조 |
+| PO3-05 2 | 통과 | `docs/app-store-connect.md` 1.3 Coarse Location·Other Data Types, 1.5 두 줄 이름·PC 줄 삭제, "PC 확장 삭제 대조" 줄. 신고 종류 그대로 |
+| PO3-05 3 | 통과 | 쓰는 심사 메모("앱 웹뷰가 든 빌드")에 PC 문장 없음 — 2.4 표 끝 줄. 바이트 그대로 |
+| PO3-05 4·5 | 확인 불가(qa 범위 밖) | po 보고로 리더십에 감(상태 줄) |
+
+**처리방침 본문 = 운영 동작 대조** (`docs/privacy-policy.md` 게시 본문, 190행 이후)
+- 본문에 "확장"·"PC"·"토큰" 낱말 0곳. 바뀐 넷(1장 "로그인·가입을 시도할 때", "앱을 쓸 때", PC 연결 줄 삭제, 2장 "쿠팡 확장 연결" 줄 삭제·"로그인·가입 시도 횟수")은 새 서버와 같은 사실이다: 연결 주소 404(㉡), 표 없음(0045), 서버의 요청 한도는 로그인·가입(`data/auth-core.ts` `rate_limit`)뿐.
+- **순서 주의(결함 아님)**: 본문은 "확장 연결 기록을 두지 않음"을 말하는데, 운영 DB에서는 **0045가 적용돼야** 그 표가 사라진다. 404행 순서(push → 0045 → 배포)를 지키면 배포 시점에 사실이 된다. 0045 없이 배포만 되면 표와 남은 줄(심바 PC 토큰)이 운영 DB에 남아 본문과 어긋난다.
+- 시행일 10장 "2026년 12월 10일 (버전 2026-12-10)" — 지시대로 결함 아님(be가 push 직전 올림).
+
+**옛 부르는 쪽이 새 서버에서 안전하게 실패하는가 (api-v3 10.11 표)**
+- 이미 깔린 PC 확장(547b011 빌드): `extension/src/background/request-api.ts`(b824c3b^, 547b011과 diff 없음)는 401 `unauthenticated`면 `signedOut()`로 토큰·기억한 값을 지우고 "로그인 안 됨". ㉡로 새 서버가 Bearer에 401 `unauthenticated` JSON을 주는 것을 확인 → 저장·담기가 일어나지 않음. 연결 코드 넣기 404 → 거절 목록 밖이라 `unexpected` → 토큰 생기지 않음. **통과**.
+- 앱 빌드 8: `mobile/src/extension-pairing/`·`api/request-api.ts`는 6dcc7e2 → b824c3b^ 사이 diff 없음(빌드 8과 같은 코드). 404 `unknown_endpoint`는 401이 아니라 로그아웃되지 않고, 거절 목록(`auto_cart_disabled`) 밖이라 `unexpected` → `failed`("코드를 받지 못했습니다"). 다른 화면·세션 영향 없음. **통과(코드 경로 + 빌드한 서버 응답)**. 빌드 8 화면을 시뮬레이터로 띄워 본 것은 아니다.
+- 남는 위험(api-v3 10.11에 이미 적힘): 0045 적용과 새 코드 배포 사이 수십 초~몇 분은 옛 코드가 없는 표를 찾아 승인 화면 끄기·임시 비밀번호·옛 PC 확장 요청이 500일 수 있다. 데이터는 바뀌지 않는다. 그 사이 승인 화면을 쓰지 않으면 된다.
+
+### 3. 앱 수정 인수 조건 (jest·Playwright)
+
+근거: ㉮ mobile jest(1절, 1315개 통과), ㉯ Playwright 웹뷰 가짜 쿠팡 두 폭 `extension` `playwright test -c playwright.mobile.config.ts`(깨끗한 체크아웃) **148개 통과**(8.0분, F3-45 상태 줄의 148/148과 같음), ㉰ 확장 vitest 153.
+
+| 무엇 | 결과 | 근거 |
+|---|---|---|
+| F3-45 1 | 통과 | 빌드 대상·PC 코드 삭제(stack-v2 E.16.1), ㉰ `build-inject.test.ts`(생성 파일 = 순수 모듈), ㉯ 148 = 지우기 전 수 |
+| F3-45 2 | 통과 | ㉰ 153(362 → 153, 빠진 209는 PC 전용 — E.16), `no-page-reading`·`no-page-clicks` 통과 |
+| F3-45 3 | 통과 | ㉮ `settings/no-extension-group.test.tsx`. `mobile/src`(테스트 빼고)에 `pairing-code`·`extension/token` 0곳. 남은 "PC 확장에서 저장한" 글자는 장보기 주석 3곳뿐(동작 없음) |
+| F3-45 4·5 | 통과(문서) | stack-v2 E.3·E.4·E.6·E.11·E.14.5 "삭제됨", SB3-03 9번 안내 |
+| F3-45 6 | 확인 불가 | 캡처 흐름은 fe 기록. qa의 Maestro 전체가 그 흐름에 닿기 전에 멈춤(4절). Duo 편 화면은 시뮬레이터 없음 |
+| F3-48 상태 ① 섞어 담기 | 통과(가짜 쿠팡) | ㉰ `bundle-mix.test.ts`, ㉯ 7015(1·4개 5모 → 4개 묶음 1 + 1)·7016(2·4개 6모) 두 폭, `webview-inject` 두부 4 기대값. 실제 두부 radio 이름은 미확인(SB3-03 12번 ⑤) |
+| F3-48 상태 ② 품절 | 통과(가짜 쿠팡) | ㉯ "품절 건너뛰기" 10 × 2(누르기 0번·장바구니 0, 경계 `withCart`·`hidden`·`text`·이름 다름), `webview-inject` 품절 → 다음 품목 담김·접근 거부는 멈춤, ㉮ `cart-run-model`·`use-cart-run`·`cart-run`(결과 줄·덧붙임 줄·"n개 품절"·warning 진동·담은 기록 빠짐). 실제 품절 화면 모양은 미확인(SB3-03 12번 ④) |
+| F3-48 상태 ③ 장바구니 열기 | 해당 없음 | 409행으로 그대로. SB3-03 12번 ⑥ |
+| BUG-RA-2 | **닫힘** | `CoupangWebView`가 `onCancelledNavigation`을 넘겨 `[coupang-webview] 이동 취소` 한 줄(판정 이유·스킴·호스트·opened, 원문 없음). ㉮ `cancelled-navigation-log.test.ts`·`coupang-web-view.test.tsx` |
+| 저장 덮개·안전 영역 | 통과(jest) | ㉮ `webview-rail.test.tsx`. b39c36c로 저장 주입은 48f7a9d 전과 같음(누르기 없음, `no-page-clicks` 통과) |
+
+**실기기 몫이 SB3-03 12번에 있는가**: 저장 다시 확인 ①, 덮개 X ②, 아래 여백 ③, 품절 ④, 섞어 담기·radio 이름 ⑤, 장바구니 scheme ⑥, 설정 PC 줄 ⑦ — 있음. 빠진 두 가지는 BUG-RA-3.
+
+### 4. Maestro 전체 흐름 — 미확인 (끝까지 못 돌림)
+
+- **기본 기기 `iPhone SE (3rd generation) 26.3`이 이미 켜진 4대 중 하나라 쓰지 않았다**(지시: 켜진 4대는 건드리지 않음). 꺼져 있던 **iPhone 16e(390 × 844) 하나를 켜서** `DEVICE=<16e> mobile/scripts/maestro.sh all`(시뮬레이터 앱 `~/jipbap-sim-app/2026-12-07`, 웹뷰 네이티브 없음 — 웹뷰는 지연 로드라 다른 화면에는 영향 없음)을 돌렸다.
+- 04:57~05:28, 66개 중 12개 시작. 부하(1분 평균 56~264, 다른 `xcodebuild`·시뮬레이터)로 흐름 하나에 2~5분이 걸려 끝까지 4시간 넘게 걸릴 것으로 보여 **멈췄다**. 16e는 끄고, 서버(3100)·DB(54329)가 남지 않은 것을 확인했다. 켜진 4대는 그대로.
+- 결과: 통과 7(f2-03-1-2, f2-03-3-5, f2-04-1-3, f2-05-1-2, f2-06-1-2, f2-08-1-3, f2-12-1), 실패 4(f2-01-tabs 로그인 단계, f2-09-1, f2-10-1, f2-11-1), 결과 없음 1(f2-17-1 끝 무렵 멈춤).
+- 실패 셋(f2-09-1·f2-10-1·f2-11-1)의 캡처는 같은 모양이다: 화면 아래쪽 칸을 누른 것이 **"말로 시키기" 막대에 맞아 시트가 열렸다**(장보기·레시피 수정 두 화면 다). 기준 기기(SE)와 다른 16e 배치·부하 타이밍에서 나온 것으로 보이며, **앱 결함 근거로 보지 않는다**(SE에서 다시 돌려야 판정 가능). f2-09-1은 누르기 전 `scrollUntilVisible`이 없다(TEAM.md 흐름 규칙) — 12-10 F3-49로 장보기 위에 "모두 담기" 단추·안내 줄이 생겨(E2E 계정은 자동 담기 켜짐) SE에서도 같은 일이 날 수 있다. 미확인.
+- 결과 폴더: 이 실행의 scratchpad(세션 임시). 다시 보는 법: 다른 작업이 SE를 쓰지 않을 때 `mobile/scripts/maestro.sh all`(기본 SE).
+
+### 5. 버그
+
+**BUG-RA-3 SB3-03 12번에 실기기 몫 두 줄이 빠짐 (사소, po)**
+- 재현: stack-v2 E.15.18 (라)·(사)와 SB3-03 12번 ①~⑦ 대조.
+- 기대: E.15.18이 "1월 빌드 실기기에서 확인"이라 적은 것이 12번에 있다.
+- 실제: ⓐ 모달 머리 xmark가 레일 밖에서 눌리는지(E.15.18 (라) "SB3-03 12번에 더할 것: … 머리 xmark") ⓑ BUG-RA-2 기록이 실기기 Console.app에 `[coupang-webview]`로 보이는지(E.15.18 (사) "미확인(1월 빌드)") — 둘 다 12번에 줄이 없다. ②는 쿠팡 덮개 X만 말한다.
+- push를 막지 않는다(다음 세션의 1월 빌드 확인 몫).
+
+### 6. 개발 DB·환경에 남은 것
+
+- 개발 DB는 건드리지 않았다(서버 확인은 E2E 로컬 DB·빌드한 서버). 표준 검사 worktree는 지웠다. 켠 시뮬레이터(16e)는 껐다.
