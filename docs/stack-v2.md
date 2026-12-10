@@ -1517,7 +1517,7 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
   - 두 웹뷰 모두 해당: 설정이 한 부품이라 같다. 저장 웹뷰는 이 길이 본 경로(검색 → 상품). 담기 웹뷰는 상품 주소를 직접 열지만, 화면 안 다른 상품을 누르면 같은 웹뷰가 그 상품으로 옮겨 간다(㉰: 7006에서 `window.open` 7001 → 7001 문서에 `cart-ready`). 그 메시지는 프레임의 상품 번호가 달라 앱이 버린다(page-message 검사) — 담기 흐름이 그 뒤 어떻게 보일지(기다림·실패 처리)는 F3-48에서 다룬다.
 - **주소만 바꾸는 이동(pushState)**: 실제 쿠팡에서 본 적 없음(위 기록은 문서 새로 싣기). 리더십 결정으로 다시 싣거나 다시 넣는 코드는 넣지 않는다. 가짜 쿠팡의 pushState 시험(주입 코드가 다시 돌지 않아 아무것도 안 옴)은 **미확인 경로**로 기록만 남긴다 — 15/15 실기기 확인 목록(F3-54 3번) 후보.
 
-#### E.15.10 F3-47 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`) — 지우기 먼저, 로그인 판은 로그인 확인 방법 결정 뒤
+#### E.15.10 F3-47 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`) — 지우기 먼저, 로그인 판은 decisions 400행(Q-F47-1 A) 뒤
 
 - **로컬 모듈** `mobile/modules/web-data-store/`: `expo-module.config.json`(apple만, 모듈 `WebDataStoreModule`), `ios/WebDataStore.podspec`(expo-keep-awake 58.0.4 꼴 그대로: `swift_version '5.9'`, `ExpoModulesCore`, iOS 16.4), `ios/WebDataStoreModule.swift` — `AsyncFunction("clearAllAsync")` = `DispatchQueue.main.async { WKWebsiteDataStore.default().removeData(ofTypes: allWebsiteDataTypes(), modifiedSince: .distantPast) { promise.resolve(nil) } }`. 이 Mac에서는 컴파일하지 못한다(E.14.7). 확인한 것: `npx expo-modules-autolinking resolve --platform apple`이 `WebDataStore` pod(podspecDir `modules/web-data-store/ios`, 모듈 클래스 `WebDataStoreModule`)를 잡음, `swiftc -parse` 통과, 같은 호출을 시험 앱 2(`tools/webview-probe`, 명령 `clear`)에서 가짜 쿠키 2개(`CT_AT`·`ILOGIN` 이름) → 0개. 앱에서 react-native-webview가 그 저장소를 같이 쓰는지·실제로 지워지는지는 **앱 안에서만** — F3-54 3번 목록.
 - **앱 쪽**: `mobile/src/coupang-webview/clear-web-data-store.ts`(`requireOptionalNativeModule("WebDataStore")` — 모듈이 없는 옛 빌드는 부르지 않음, 실패해도 로그아웃을 막지 않음). `clearLocalAccountData`(로그아웃·로그인 끝남·계정 삭제가 모두 지나는 곳)에서 부른다 — 자동 담기가 꺼진 사람에게도(54.10). 인터넷이 필요 없다(서버 로그아웃이 실패해도 지움).
@@ -1529,6 +1529,13 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
   - 로그인 전: 로그인하지 않은 웹뷰에서 검색 주소를 열면 **같은 주소에서** "사용권한이 없습니다" 화면(10-1 1번) — 주소로는 알 수 없다. 상품 주소에서도 그런지는 미확인.
   - 로그인 쿠키 이름: 로그인 전(31·33·284줄)에는 없고 로그인 뒤(160줄, 앱 다시 켠 뒤 162줄)에는 있는 이름이 `CT_AT`·`ILOGIN`·`member_srl`·`rememberme`·`CUPT`·`CSID`·`CPUSR_RL`이다. 쿠키 이름을 읽는 것은 공통 사실 1 밖이다.
   - 화면 글자 "로그아웃"(10-5 진행기의 로그인 표시)은 화면 읽기라 공통 사실 1 밖이다.
+- **로그인 확인 (1·2번, 400행 Q-F47-1 A로 구현)**:
+  - 모듈: `WebDataStoreModule.swift`에 `AsyncFunction("hasCoupangSignInCookieAsync")` = `httpCookieStore.getAllCookies`에서 이름 `CT_AT` + 도메인 `coupang.com`(또는 `.coupang.com`으로 끝남)인 것이 있는지 참/거짓만 돌려준다. 값·속성은 읽지 않는다(jest 코드 검사가 Swift 본문에 `.value`·`properties`가 없음을 본다). `swiftc -parse` 통과.
+  - 앱: `has-coupang-sign-in.ts` `hasCoupangSignIn()` — 모듈 없음(옛 빌드)·실패는 `false`(로그인 판을 연다). 앱 코드에 쿠키를 읽는 다른 길(`document.cookie`·`getAllCookies`·`sharedCookiesEnabled` 등)이 없음을 jest 코드 검사로 본다.
+  - 로그인 판: `coupang-sign-in-step.tsx`(안내 띠 `coupang-sign-in-notice.tsx` + 누를 수 있는 웹뷰, 처음 주소 `https://login.coupang.com/login/login.pang`), 글은 `coupang-sign-in-messages.ts`(54.6·54.11). 머리(제목·`xmark`)·"쿠팡 확인 중" 아래 판·돌아갈 곳은 담는 화면 모달(F3-48)이 붙인다.
+  - 로그인 끝 판정 두 겹: ① 메인 프레임 주소가 `login.coupang.com` → `www.coupang.com`(`sign-in-navigation.ts`, 실제 기록 142→148·288→293줄) ② `CT_AT` 이름. ①만 맞고 ②가 없으면 판에 머문다. **쿠키가 저장소에 닿는 때가 주소 알림보다 늦을 수 있어**(실제로 늦는지는 모름 — 160줄 기록은 로그인 뒤 따로 읽은 것), ① 뒤 `www.coupang.com`에 있는 동안 오는 주소 알림(싣기 끝 등)마다 다시 확인한다. 확인을 기다리는 사이 판이 닫히면 답을 버린다.
+  - 확인: jest `coupang-sign-in.test.tsx` 27개(쿠키 0개·로그인 전 실제 이름만(`CT_LSID` 포함)·로그인 뒤 이름·쿠팡 밖 도메인 `CT_AT`·실패·모듈 없음, 주소 변화 표, 두 겹 판정·늦은 쿠키·로그인 화면에 머묾·닫힘, 코드 검사). 시험 앱 2 명령 `signedIn`(모듈과 같은 조건)으로 가짜 쿠키: 없음 → false, `CT_LSID`·`PCID`·`evil.example`의 `CT_AT` → false, `.coupang.com` `CT_AT` 더함 → true, `clear` 뒤 → false.
+  - **앱 안에서만 볼 것 (F3-54 3번 목록)**: 실제 쿠팡 로그인 뒤 ①의 주소 알림이 오는 때에 `CT_AT`이 이미 react-native-webview 저장소에 있는지(늦으면 다음 알림에서 확인되는지), 앱을 다시 켠 뒤 로그인 판이 열리지 않는지(2번), 로그인 판에서 xmark·VoiceOver 첫 초점.
 #### E.15.11 F3-49 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`)
 
 - **장보기 데이터**: `useShoppingList`의 캐시 값이 `{ view, autoCart }`가 됐다(`autoCart`는 B3-54가 앱 세션에 줄 `ExtensionAutoCartView`, 지금 서버는 칸이 없어 `null`). 읽을 때 상태를 `last-auto-cart-state`에 적는다(54.10).

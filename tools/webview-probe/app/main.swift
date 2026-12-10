@@ -194,6 +194,16 @@ final class ProbeVC: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScr
             WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
                 log(["ev": "cleared", "id": id])
             }
+        case "signedIn":
+            // 앱의 로컬 모듈(web-data-store hasCoupangSignInCookieAsync)과 같은 조건: 이름 CT_AT + coupang.com 도메인, 값은 읽지 않음
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+                let found = cookies.contains { cookie in
+                    cookie.name == "CT_AT"
+                        && (cookie.domain == ".coupang.com" || cookie.domain == "coupang.com"
+                            || cookie.domain.hasSuffix(".coupang.com"))
+                }
+                log(["ev": "signedIn", "id": id, "found": found])
+            }
         default: log(["ev": "unknownOp", "op": op])
         }
     }

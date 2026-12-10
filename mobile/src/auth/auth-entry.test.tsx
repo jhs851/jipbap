@@ -380,7 +380,7 @@ describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀
   it("자동 담기가 켜진 사람: 경고창에 쿠팡 로그인 문장, 로그아웃하면 웹뷰 저장소 전부와 기억한 상태를 지운다", async () => {
     useServer();
     storedFiles.set(AUTO_CART_STATE_FILE, JSON.stringify("on"));
-    webDataStoreFake.cookies = 35; // X가 쿠팡에 로그인해 둔 웹뷰 (10-4 실제 기록의 로그인 뒤 쿠키 수)
+    webDataStoreFake.signInToCoupang(); // X가 쿠팡에 로그인해 둔 웹뷰
     await signOutFromAccount();
 
     expect(alertSpy.mock.calls.at(-1)?.slice(0, 2)).toEqual([
@@ -390,7 +390,7 @@ describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀
     await pressAlertButton("로그아웃");
     expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
     expect(webDataStoreFake.clearCalls).toBe(1);
-    expect(webDataStoreFake.cookies).toBe(0);
+    expect(webDataStoreFake.cookies).toHaveLength(0);
     expect(storedFiles.has(AUTO_CART_STATE_FILE)).toBe(false);
   });
 
@@ -419,7 +419,7 @@ describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀
 
   it("5번 인터넷이 없어 서버 로그아웃이 실패해도 웹뷰 저장소는 지운다", async () => {
     useServer();
-    webDataStoreFake.cookies = 35;
+    webDataStoreFake.signInToCoupang();
     jest
       .spyOn(authClient, "signOut")
       .mockRejectedValueOnce(new TypeError("Network request failed"));
@@ -427,7 +427,7 @@ describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀
     await pressAlertButton("로그아웃");
 
     expect(await screen.findByTestId("login-screen")).toBeOnTheScreen();
-    expect(webDataStoreFake.cookies).toBe(0);
+    expect(webDataStoreFake.cookies).toHaveLength(0);
   });
 
   it("지우기가 실패해도 로그아웃은 끝난다 (로그아웃할 길이 늘 있어야 한다)", async () => {
@@ -451,14 +451,14 @@ describe("F3-47 4·5번 앱 안 쿠팡 로그인 지우기 (design-v3 54.10, 팀
   it("X가 로그아웃한 뒤 Y로 로그인하면 웹뷰 쿠키가 0개다", async () => {
     useServer();
     storedFiles.set(AUTO_CART_STATE_FILE, JSON.stringify("on"));
-    webDataStoreFake.cookies = 35;
+    webDataStoreFake.signInToCoupang();
     await signOutFromAccount();
     await pressAlertButton("로그아웃");
     await screen.findByTestId("login-screen");
     server.me = { ...server.me, name: "Y", email: "y@example.com" };
     await signInWith("y@example.com", "password-y");
     await screen.findByTestId("plan-screen");
-    expect(webDataStoreFake.cookies).toBe(0);
+    expect(webDataStoreFake.cookies).toHaveLength(0);
     expect(storedFiles.has(AUTO_CART_STATE_FILE)).toBe(false);
   });
 });
