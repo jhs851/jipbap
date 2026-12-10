@@ -8,6 +8,10 @@
  *
  * 한 품목의 차례 (PC src/content/cart-step.ts와 같은 안전장치에 모바일 몫을 더함):
  * ① 보이는 수량 칸이 그려질 때까지 기다린다 (visible-quantity.ts — 폭 466·951 모두 그때 보이는 칸).
+ * ①-1 상품 이름 (F3-50, product-name.ts): 그려진 직후, 아무것도 누르기 전에 한 번 읽는다. 저장한 이름이 있으면 맞춘 글자가 같아야 하고,
+ *    다르거나 이름을 읽지 못하면 아무것도 누르거나 채우지 않고 `other_product`로 끝낸다. 저장한 이름이 없으면(A-1) 그대로 담고
+ *    읽은 이름을 결과에 실어 부르는 쪽이 기억하게 한다(읽지 못하면 역시 담지 않는다). 크기 탭을 누른 뒤에는 이름이 바뀌므로
+ *    다시 견주지 않고 상품 번호만 본다(F3-50 6번, Q-F50-1).
  * ② 덮개 X: 보이면 한 번 누른다 (close-app-banner.ts, 한 품목에 한 번까지).
  * ③ 크기: 담을 개수 > 0이고 1개의 양이 있으면 크기 탭을 읽어 `planSizes`로 정한다 (size-choice.ts). 결과가 없으면 열린 화면 그대로 +
  *    "크기를 고르지 못함", 탭 줄이 없으면 열린 화면 그대로.
@@ -51,6 +55,7 @@ import {
   CART_SIZE_TAB_SETTLE_MS,
   CART_SIZE_TAB_TIMEOUT_MS,
 } from "./mobile-cart-timing.ts";
+import { isSameProductName, readProductName } from "./product-name.ts";
 import { chooseSizes, needsSizeTabs, type SizeChoice } from "./size-choice.ts";
 import {
   isSizeTabSelected,
@@ -74,6 +79,8 @@ export type MobileCartItem = {
   itemUnit: string | null;
   /** 저장한 상품 1개의 양 (품목 단위). 분량 없는 살 것이면 null */
   unitAmount: number | null;
+  /** 저장한 상품 이름 (B3-55). 이름 없이 저장한 옛 상품이면 null — 견주지 않고 담은 뒤 읽은 이름을 돌려준다(A-1) */
+  savedName: string | null;
 };
 
 /** 한 크기(또는 열린 화면 그대로)의 결과. PC CartStepResult에 크기 탭·상품 번호 둘을 더했다 */
@@ -106,6 +113,8 @@ export type MobileCartProgress = {
   done: MobileCartPart[];
   /** 이 품목에서 덮개 X를 이미 눌렀나 */
   bannerClosed: boolean;
+  /** 처음 그려진 화면에서 읽은 상품 이름 (읽지 못했으면 null) */
+  openedName: string | null;
 };
 
 export type MobileCartResume = {
@@ -139,9 +148,13 @@ export type MobileCartOutcome =
   /** 담을 개수 0: 문서를 읽지 않았다 */
   | { kind: "skipped" }
   /** 멈추기를 눌러 누르지 않았다. done: 그 전에 담은 덩어리 */
-  | { kind: "stopped"; done: MobileCartPart[] }
+  | { kind: "stopped"; done: MobileCartPart[]; openedName: string | null }
+  /** 저장한 상품과 다른 이름이 열렸거나(openedName) 이름을 읽지 못함(null). 아무것도 누르거나 채우지 않았다 */
+  | { kind: "other_product"; openedName: string | null }
   | {
       kind: "done";
+      /** 처음 그려진 화면에서 읽은 상품 이름 (읽지 못했으면 null) */
+      openedName: string | null;
       /** 시도한 덩어리 순서대로. 마지막이 added가 아니면 거기서 멈춘 것 */
       parts: MobileCartPart[];
       /** 크기 탭은 있는데 고르지 못해 열린 화면 그대로 담음 ("크기를 고르지 못함") */
@@ -189,10 +202,15 @@ export async function runMobileCartStep(
     choice: { kind: "plain" },
     done: [],
     bannerClosed: false,
+    openedName: null,
   };
+  // ①-1 상품 이름: 처음 그려진 화면에서만 (다시 이어 갈 때는 처음 읽은 것 그대로)
+  if (resume === null) progress.openedName = readProductName(doc);
+  const { openedName } = progress;
   if (ready === null) {
     return {
       kind: "done",
+      openedName,
       parts: [
         ...progress.done,
         {
@@ -205,6 +223,16 @@ export async function runMobileCartStep(
       sizeNotChosen: false,
       notTried: [],
     };
+  }
+
+  if (resume === null) {
+    if (openedName === null) return { kind: "other_product", openedName };
+    if (
+      item.savedName !== null &&
+      !isSameProductName(item.savedName, openedName)
+    ) {
+      return { kind: "other_product", openedName };
+    }
   }
 
   // ② 덮개 X (한 품목에 한 번까지)
@@ -343,7 +371,7 @@ export async function runMobileCartStep(
       index === resumeAt && resume !== null ? resume.bundle : null,
     );
     if (result === null) {
-      return { kind: "stopped", done: progress.done };
+      return { kind: "stopped", done: progress.done, openedName };
     }
     tried.push(result);
     if (result.result !== "added") break;
@@ -355,6 +383,7 @@ export async function runMobileCartStep(
       : [];
   return {
     kind: "done",
+    openedName,
     parts: tried,
     sizeNotChosen: progress.choice.kind === "unsure",
     notTried,

@@ -7,6 +7,7 @@
 
 import { isAcceptedAiConsentVersion } from "../../../domain/ai-consent.ts";
 import type { MeView } from "../../../domain/api-responses.ts";
+import type { ExtensionAutoCartView } from "../../../domain/auto-cart-consent.ts";
 import { weekStartOf } from "../../../domain/date.ts";
 import type { IngredientUnit } from "../../../domain/ingredient.ts";
 import {
@@ -19,7 +20,6 @@ import type {
   RecipeFormIngredient,
 } from "../../../domain/recipe-pool-view.ts";
 import type { SettingsView } from "../../../domain/settings.ts";
-import type { ExtensionAutoCartView } from "../../../domain/auto-cart-consent.ts";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import {
   resolveDayToShow,
@@ -141,6 +141,8 @@ export type FakeServer = {
   /** true면 탄수·지방 참고값 저장만 500 (일부만 성공, 13.7) */
   failCarbFatWrite: boolean;
   calls: string[];
+  /** 받은 이름 기억 (POST /api/ingredients/{id}/coupang-product/name, api-v3 12.4). 답은 늘 remembered: true */
+  rememberedNames: { ingredientId: number; body: unknown }[];
   /** GET /api/me (api-v3 3.2). 기본은 승인된 관리자, AI 켜짐·동의함 */
   me: MeView;
   /** 받은 AI 동의 (POST /api/me/ai-consent의 version)와 거두기 수 */
@@ -229,6 +231,7 @@ export function createFakeServer(today: string): FakeServer {
     failEstimate: false,
     failCarbFatWrite: false,
     calls: [],
+    rememberedNames: [],
     me: {
       name: "심바",
       email: "simba@example.com",
@@ -328,6 +331,15 @@ export function installFakeServer(server: FakeServer): void {
         method === "POST"
       ) {
         return autoCartConsentReply(server, init?.body);
+      }
+      const rememberName =
+        /^\/api\/ingredients\/(\d+)\/coupang-product\/name$/.exec(url.pathname);
+      if (rememberName !== null && method === "POST") {
+        server.rememberedNames.push({
+          ingredientId: Number(rememberName[1]),
+          body: JSON.parse(String(init?.body)),
+        });
+        return json(200, { ok: true, remembered: true });
       }
       if (url.pathname === "/api/week-to-show") {
         if (server.failWeekToShow)

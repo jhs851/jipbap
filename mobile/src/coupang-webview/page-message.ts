@@ -40,6 +40,8 @@ const part = z
     result: stepResult,
   })
   .strict();
+// 열린 상품 이름 (F3-50, normalizeCoupangProductName 뒤라 300자 안)
+const openedName = z.string().min(1).max(300).nullable();
 const sizeCount = z.object({ size: z.number(), count: z.number() }).strict();
 const choice = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("plain") }).strict(),
@@ -53,6 +55,7 @@ const resume = z
         choice,
         done: z.array(part),
         bannerClosed: z.boolean(),
+        openedName,
       })
       .strict(),
     bundle,
@@ -60,10 +63,14 @@ const resume = z
   .strict();
 const outcome = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("skipped") }).strict(),
-  z.object({ kind: z.literal("stopped"), done: z.array(part) }).strict(),
+  z
+    .object({ kind: z.literal("stopped"), done: z.array(part), openedName })
+    .strict(),
+  z.object({ kind: z.literal("other_product"), openedName }).strict(),
   z
     .object({
       kind: z.literal("done"),
+      openedName,
       parts: z.array(part),
       sizeNotChosen: z.boolean(),
       notTried: z.array(sizeCount),

@@ -60,11 +60,13 @@ function reachable(): string[] {
 describe("모바일 쿠팡 담기 모듈은 운반 층과 분리돼 있다 (391행 ①)", () => {
   const files = reachable();
 
-  it("닿는 파일은 이 폴더·PC와 같이 쓰는 쿠팡 화면 파일·시간·domain/size-plan.ts뿐이다", () => {
+  it("닿는 파일은 이 폴더·PC와 같이 쓰는 쿠팡 화면 파일·시간·domain의 크기 계획과 상품 이름 맞추기(F3-50, 서버와 같은 규칙)뿐이다", () => {
     const outside = files
       .map((file) => relative(REPO, file))
       .filter((file) => !file.startsWith("extension/src/mobile-cart/"));
     expect(outside).toEqual([
+      "domain/coupang-product.ts",
+      "domain/ingredient.ts",
       "domain/size-plan.ts",
       "extension/src/cart-timing.ts",
       "extension/src/content/add-to-cart.ts",

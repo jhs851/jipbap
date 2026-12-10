@@ -25,6 +25,8 @@ export function cartRunItemsOf(
         productUrl: product.url,
         // 서버가 맞춘 상품 주소라 늘 있다. 없으면 상품 화면이 열리지 않음으로 끝난다
         productId: productIdOfPage(product.url) ?? "",
+        // B3-55 전 서버는 칸이 없다 — 없음은 null과 같다 (api-v3 12.3)
+        savedName: product.productName ?? null,
       },
     ];
   });

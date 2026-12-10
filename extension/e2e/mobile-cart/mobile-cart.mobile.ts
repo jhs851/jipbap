@@ -64,6 +64,7 @@ const loin = (
   cartUnit: "개",
   itemUnit: unitAmount === null ? null : "g",
   unitAmount,
+  savedName: null,
 });
 
 async function openProduct(page: Page, path: string): Promise<void> {
@@ -160,6 +161,7 @@ for (const viewport of WIDTHS) {
       const outcome = await runStep(page, loin(3, null));
       expect(outcome).toEqual({
         kind: "done",
+        openedName: "가짜 상품 7006",
         parts: [{ size: null, count: 3, bundle: null, result: "added" }],
         sizeNotChosen: false,
         notTried: [],
@@ -263,6 +265,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "모",
         itemUnit: "모",
         unitAmount: 1,
+        savedName: null,
       });
       expect(outcome).toMatchObject({
         kind: "done",
@@ -310,19 +313,37 @@ for (const viewport of WIDTHS) {
       {
         name: "아: 간장 500 ml × 2 → 1L × 1",
         path: "/vp/products/7004",
-        item: { count: 2, cartUnit: "개", itemUnit: "ml", unitAmount: 500 },
+        item: {
+          count: 2,
+          cartUnit: "개",
+          itemUnit: "ml",
+          unitAmount: 500,
+          savedName: null,
+        },
         cart: [{ tab: "1L", quantity: "1", option: "" }],
       },
       {
         name: "자: 계란 15구 × 2 → 30구 × 1",
         path: "/vp/products/7005",
-        item: { count: 2, cartUnit: "개", itemUnit: "개", unitAmount: 15 },
+        item: {
+          count: 2,
+          cartUnit: "개",
+          itemUnit: "개",
+          unitAmount: 15,
+          savedName: null,
+        },
         cart: [{ tab: "30구", quantity: "1", option: "" }],
       },
       {
         name: "차: 계란 15구 × 3 → 30구 × 1 + 15구 × 1",
         path: "/vp/products/7005",
-        item: { count: 3, cartUnit: "개", itemUnit: "개", unitAmount: 15 },
+        item: {
+          count: 3,
+          cartUnit: "개",
+          itemUnit: "개",
+          unitAmount: 15,
+          savedName: null,
+        },
         cart: [
           { tab: "30구", quantity: "1", option: "" },
           { tab: "15구", quantity: "1", option: "" },
@@ -384,6 +405,7 @@ for (const viewport of WIDTHS) {
       const outcome = await runStep(page, loin(6));
       expect(outcome).toEqual({
         kind: "done",
+        openedName: "가짜 상품 7007, 200g",
         parts: [
           { size: 1000, count: 1, bundle: null, result: "added" },
           { size: 200, count: 1, bundle: null, result: "size_not_selected" },
@@ -420,7 +442,13 @@ for (const viewport of WIDTHS) {
       const outcome = await page.evaluate(() => {
         let reads = 0;
         return window.jipbapMobileCart.runMobileCartStep(
-          { count: 2, cartUnit: "개", itemUnit: null, unitAmount: null },
+          {
+            count: 2,
+            cartUnit: "개",
+            itemUnit: null,
+            unitAmount: null,
+            savedName: null,
+          },
           {
             doc: document,
             href: () => {
@@ -450,7 +478,13 @@ for (const viewport of WIDTHS) {
       await openProduct(page, "/vp/products/7001");
       const outcome = await page.evaluate(() =>
         window.jipbapMobileCart.runMobileCartStep(
-          { count: 6, cartUnit: "개", itemUnit: "g", unitAmount: 200 },
+          {
+            count: 6,
+            cartUnit: "개",
+            itemUnit: "g",
+            unitAmount: 200,
+            savedName: null,
+          },
           {
             doc: document,
             href: () => location.href,
@@ -465,6 +499,7 @@ for (const viewport of WIDTHS) {
       expect(outcome).toEqual({
         kind: "stopped",
         done: [{ size: 1000, count: 1, bundle: null, result: "added" }],
+        openedName: "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개",
       });
       expect(await cartOf(page)).toHaveLength(1);
     });
@@ -520,6 +555,147 @@ for (const viewport of WIDTHS) {
         parts: [{ result: "added" }, { result: "added" }],
       });
       expect((await marksOf(page)).bannerCloses).toBe(1);
+    });
+  });
+}
+
+const LOIN_200G = "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개";
+
+/** 이름 확인에서 멈춘 화면: 탭·옵션·덮개·담기·수량 칸 어느 것도 누르거나 채우지 않았다 */
+async function expectUntouched(page: Page): Promise<void> {
+  await expectNothingElsePressed(page);
+  const marks = await marksOf(page);
+  expect(marks.tabPresses).toBe(0);
+  expect(marks.optionPresses).toBe(0);
+  expect(marks.bannerCloses).toBe(0);
+  expect(await cartOf(page)).toEqual([]);
+  expect((await inputValues(page)).every((input) => input.value === "1")).toBe(
+    true,
+  );
+}
+
+for (const viewport of WIDTHS) {
+  test.describe(`F3-50 열린 상품 이름 확인 — ${viewport.name}`, () => {
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+    });
+
+    test("1번: 저장한 이름과 열린 이름(맞춘 뒤)이 같으면 지금처럼 담는다 — h1의 공백·줄 바꿈은 맞추기로 사라짐", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7006");
+      const outcome = await runStep(page, {
+        count: 3,
+        cartUnit: "개",
+        itemUnit: null,
+        unitAmount: null,
+        savedName: "가짜 상품 7006",
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        openedName: "가짜 상품 7006",
+        parts: [{ result: "added" }],
+      });
+    });
+
+    test("2번: 다른 이름이 열리고 담기 단추가 있어도 덮개 X·크기 탭·묶음·수량 칸·담기를 하나도 건드리지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(
+        page,
+        `/vp/products/7001?banner=open&name=${encodeURIComponent("아크릴 호실 문패")}`,
+      );
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: "돼지 목살 구이용 500g",
+      });
+      expect(outcome).toEqual({
+        kind: "other_product",
+        openedName: "아크릴 호실 문패",
+      });
+      await expectUntouched(page);
+    });
+
+    test("3번 (Q-F50-1): 저장할 때와 다른 크기 탭이 골라진 채 열려 이름이 다르면 다른 상품으로 보고 담지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001?selected=1kg");
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: LOIN_200G,
+      });
+      expect(outcome).toEqual({
+        kind: "other_product",
+        openedName: "목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개",
+      });
+      await expectUntouched(page);
+    });
+
+    for (const savedName of [LOIN_200G, null]) {
+      test(`4번: 이름을 찾지 못하면 담지 않는다 (저장한 이름 ${savedName === null ? "없음 — A-1도 같음" : "있음"})`, async ({
+        page,
+      }) => {
+        await openProduct(page, "/vp/products/7001?noName=1");
+        const outcome = await runStep(page, {
+          count: 5,
+          cartUnit: "개",
+          itemUnit: "g",
+          unitAmount: 200,
+          savedName,
+        });
+        expect(outcome).toEqual({ kind: "other_product", openedName: null });
+        await expectUntouched(page);
+      });
+    }
+
+    test("5번 (A-1): 저장한 이름이 없으면 견주지 않고 담고, 처음 화면의 이름을 돌려준다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001");
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: null,
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        openedName: LOIN_200G,
+        parts: [{ size: 1000, count: 1, result: "added" }],
+      });
+    });
+
+    test("6번 (Q-F50-1): 크기 탭을 누르면 이름이 바뀌어도(1kg에 '실속') 다시 견주지 않고 상품 번호만 본다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7001");
+      const outcome = await runStep(page, {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: LOIN_200G,
+      });
+      expect(outcome).toMatchObject({
+        kind: "done",
+        openedName: LOIN_200G,
+        parts: [{ size: 1000, count: 1, result: "added" }],
+      });
+      expect(
+        await page.evaluate(
+          () => document.querySelector("h1.product-title")?.textContent,
+        ),
+      ).toBe("목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개");
+      expect(await cartOf(page)).toEqual([
+        { product: "7001", quantity: "1", tab: "1kg", option: "1개" },
+      ]);
     });
   });
 }

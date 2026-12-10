@@ -17,6 +17,7 @@ const outcome = {
   runId: "r1",
   outcome: {
     kind: "done",
+    openedName: "목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개",
     parts: [{ size: 1000, count: 1, bundle: null, result: "added" }],
     sizeNotChosen: false,
     notTried: [],

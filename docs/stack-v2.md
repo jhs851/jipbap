@@ -1558,3 +1558,14 @@ fe가 정한 것(컨펌 질문 아님, 다르게 원하면 말해 달라): `orig
 - 확인: jest `cart-run.test.tsx` 11개·`use-cart-run.test.tsx` 19개·`cart-run-model.test.ts` 16개, `auto-cart-consent.test.tsx`(동의 뒤 확인이 열림). ㉯ Playwright `webview-inject.mobile.ts`에 계산 예 가·자·카·하와 접근 거부 모양(`/vp/products/8403`) — 두 폭.
 - **못 한 것**: ㉰ Swift 시험 앱으로 품목을 차례로 여는 진행기, 캡처·Maestro(공통 사실 10), F3-50 줄(다른 상품이 열림·이름을 못 읽음).
 - **앱 안에서만 볼 것 (F3-54 3번 목록)**: 실제 쿠팡 상품 주소의 접근 거부 화면이 `noCartParts` 모양인지, 장바구니 열기 주소가 어디로 열리는지, 쿠팡 `alert`/`confirm`이 뜨는지, 배경으로 갔다 돌아올 때 웹뷰가 살아 있는지, VoiceOver 첫 초점(머리 제목), 화면 켜 두기.
+#### E.15.13 F3-50 구현 기록 (fe 2026-12-10, 브랜치 `v3/ra-webview`, B3-55 merge 21d972b 뒤)
+
+- **이름 읽는 자리 (리더십 결정 Q-F50-1)**: 상품 화면이 그려진 직후(보이는 수량 칸이 나타난 때), 아무것도 누르기 전의 `h1.product-title` 글자. 근거: 받은 실제 HTML(E.14.8) — g-open·g-tab·egg-open 모두 h1이 하나이고 그 안이 상품 이름이다. 같은 주소에서 크기 탭을 누르면 h1이 그 크기의 이름으로 바뀐다(200g "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개" → 1kg "목우촌 국내산 소고기 **실속** 등심 구이용 (냉장), 1kg, 1개"). og:title은 받은 HTML이 body뿐이라 head의 meta를 확인하지 못해 쓰지 않는다.
+- **견주기**: 순수 모듈 `extension/src/mobile-cart/product-name.ts` — `readProductName`(h1이 정확히 하나일 때 `normalizeCoupangProductName`으로 맞춘 글자, 아니면 null), `isSameProductName`(맞춘 글자가 똑같아야 같음). 서버(B3-55 12.3)와 같은 함수를 domain에서 그대로 부른다.
+- **순서** (`runMobileCartStep` ①-1): ① 보이는 수량 칸을 기다림 → 이름 읽기 → 수량 칸이 없으면 지금처럼 `quantity_not_found`(접근 거부 판정이 먼저) → 이름을 못 읽음이면 `other_product`(openedName null) → 저장한 이름이 있고 다르면 `other_product`(openedName) → 덮개 X·크기 탭·묶음·수량 칸·담기. 두 `other_product`는 아무것도 누르거나 채우지 않는다(Playwright가 탭·옵션·덮개·담기·수량 칸 값을 본다). 저장한 이름이 없으면(A-1) 견주지 않고 담고 읽은 이름을 결과(`openedName`)에 싣는다. 묶음으로 화면이 새로 읽혀 이어 갈 때는 처음 읽은 이름을 `progress.openedName`으로 넘겨 다시 읽지 않는다.
+- **6번**: 크기 탭을 누른 뒤에는 이름을 다시 견주지 않고 상품 번호만 본다(지금 코드 그대로).
+- **3번 (Q-F50-1)**: 저장한 주소로 열었는데 다른 탭이 골라진 채 열려 이름이 다르면 다른 상품으로 보고 담지 않는다(안전한 쪽). 인수 조건 문장 수정은 po 몫.
+- **앱**: `CartRunItem.savedName` = 장보기 `coupangProduct.productName ?? null`(B3-55 전 서버의 없음은 null). 결과 줄 54.8 셋(다른 상품이 열림·이름을 읽지 못함·처음 담음, 처음 담음은 크기를 고르지 못함 줄보다 먼저). 다른 상품·이름 못 읽음은 실패로 세고 회를 멈춘다(멈춘 이유 알림 줄 없음), 같은 날 기억에 넣지 않는다.
+- **이름 기억 (B3-55 3번, 12.4)**: 회가 끝나 결과 목록을 보일 때 `firstNamesOf`(이름 없이 저장한 상품을 모두 담은 줄)마다 `POST /api/ingredients/{id}/coupang-product/name` `{ url: 장보기의 coupangProduct.url, productName: 열린 이름 }`을 한 번씩(`remember-coupang-product-names.ts`). 실패는 무시하고 다시 하지 않는다. 일부만 담고 멈춘 줄·확인 필요 줄은 기억하지 않는다(다음 회에 다시 "처음 담음").
+- 확인: vitest `product-name.test.ts`(같음·다름·탭 이름·대소문자/전각), 순수 모듈 Playwright `mobile-cart.mobile.ts` "F3-50 열린 상품 이름 확인" 1~6번 두 폭, ㉯ `webview-inject.mobile.ts` 다른 상품(앱 zod까지), jest `cart-run-model.test.ts`(줄·읽기 이름·셈·기억 대상)·`cart-run.test.tsx`(다른 상품·이름 못 읽음 화면, 처음 담음 줄, 결과 때 이름 기억 요청 하나·담는 동안 0). 가짜 쿠팡 h1은 받은 HTML 모양 그대로(등심 7001은 크기마다 받은 이름).
+- **앱 안에서만 볼 것 (F3-54 3번에 더함)**: 저장한 주소로 다시 열 때 저장할 때의 크기 탭이 골라지는지, 크기 탭을 누른 뒤 h1이 실제로 어떻게 바뀌는지(받은 것은 등심 하나), 웹뷰에서 h1이 수량 칸보다 늦게 그려지는 일이 있는지(그러면 "이름을 읽지 못함"으로 멈춘다 — 안전한 쪽).

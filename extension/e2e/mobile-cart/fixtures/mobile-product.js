@@ -4,8 +4,13 @@
 // 쿠팡 쪽에서 눌린 것은 `window.__marks`에 센다 (확장이 누르면 안 되는 것이 눌리지 않았는지 본다).
 
 const PRODUCTS = {
-  // 등심: 200g(골라짐)·500g·1kg (계산 예 가·나·마)
+  // 등심: 200g(골라짐)·500g·1kg (계산 예 가·나·마). 이름은 받은 g-open·g-tab처럼 크기마다 다르다 (1kg에 "실속")
   7001: {
+    names: {
+      "200g": "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개",
+      "500g": "목우촌 국내산 소고기 등심 구이용 (냉장), 500g, 1개",
+      "1kg": "목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개",
+    },
     tabs: [
       ["200g", ["1개", "2개", "3개", "4개", "6개"]],
       ["500g", ["1개", "2개"]],
@@ -77,7 +82,8 @@ window.__marks = {
   qty: 0,
 };
 
-let selectedTab = config.selected ?? null;
+// `?selected=1kg`: 저장할 때와 다른 탭이 골라진 채 열림 (F3-50 3번)
+let selectedTab = params.get("selected") ?? config.selected ?? null;
 let selectedOption = null;
 let soldOut = null;
 let itemNumber = 1;
@@ -135,6 +141,23 @@ function renderOptions(list) {
   }
 }
 
+// 상품 이름 (h1): 상품마다·크기마다. `?name=…`은 처음 그린 이름을 바꾸고(다른 상품이 열림, F3-50 2번),
+// `?noName=1`은 h1을 없앤다(이름을 읽지 못함, 4번). 이름 사이 공백·줄 바꿈은 맞추기(normalizeCoupangProductName)로 본다
+let nameOverride = params.get("name");
+function renderProductName() {
+  const title = document.querySelector("h1.product-title");
+  if (title === null) return;
+  if (params.get("noName") === "1") {
+    title.remove();
+    return;
+  }
+  const name =
+    nameOverride ??
+    config.names?.[selectedTab] ??
+    `  가짜 상품\n  ${productId}${selectedTab ? `, ${selectedTab}` : ""}  `;
+  title.querySelector("span").textContent = name;
+}
+
 function renderProductNumber() {
   document.getElementById("product-number").textContent =
     `쿠팡상품번호: ${productId} - ${itemNumber}`;
@@ -172,6 +195,8 @@ function render() {
             itemNumber += 1;
             renderOptions(list);
             renderProductNumber();
+            nameOverride = null;
+            renderProductName();
             resetQuantity();
           }, 150);
         }, 150);
@@ -193,6 +218,7 @@ function render() {
 
 render();
 renderProductNumber();
+renderProductName();
 
 // 수량 칸: 넣은 값에 따라 빼기 단추가 풀린다. revert=1이면 1보다 큰 값을 0.1초 뒤 1로 되돌린다 (쿠팡이 값을 받지 않음)
 for (const input of inputs()) {

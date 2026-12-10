@@ -274,9 +274,43 @@ export function resultRowOf(
       return {
         mark: "added",
         line: `${name} · ${partsShapeOf(result.parts, item, result.sizeNames)}`,
-        extras: result.sizeNotChosen
-          ? [{ text: SIZE_NOT_CHOSEN, tone: "warn" }]
-          : [],
+        // 처음 담음 줄 → 크기를 고르지 못함 줄 (54.8)
+        extras: [
+          ...(result.firstName === null
+            ? []
+            : [
+                {
+                  text: `처음 담은 상품: ${result.firstName}. 맞는 상품인지 장바구니에서 확인해 주세요.`,
+                  tone: "warn" as const,
+                },
+              ]),
+          ...(result.sizeNotChosen
+            ? [{ text: SIZE_NOT_CHOSEN, tone: "warn" as const }]
+            : []),
+        ],
+      };
+    case "other_product":
+      return {
+        mark: "failed",
+        line: `${name} 저장한 상품과 다른 상품이 열려 담지 않았습니다.`,
+        extras: [
+          { text: `열린 상품: ${result.openedName}`, tone: "danger" },
+          {
+            text: "상품이 바뀌었으면 장보기에서 저장한 상품 바꾸기로 다시 저장해 주세요.",
+            tone: "inkMuted",
+          },
+        ],
+      };
+    case "name_unread":
+      return {
+        mark: "failed",
+        line: `${name} 상품 이름을 읽지 못해 담지 않았습니다.`,
+        extras: [
+          {
+            text: "상품 화면에서 직접 확인하고 담아 주세요.",
+            tone: "inkMuted",
+          },
+        ],
       };
     case "failed": {
       const reason = failTextOf(result.reason, result.failed, item);
@@ -359,7 +393,14 @@ export function resultRowLabelOf(
     rest,
     ...row.extras.map((extra) => extra.text),
   ]
-    .map((part) => part.replaceAll(" · ", ", ").replaceAll(" + ", ", 더하기 "))
+    .map((part) =>
+      part
+        .replaceAll(" · ", ", ")
+        .replaceAll(" + ", ", 더하기 ")
+        // "처음 담은 상품: {이름}. 맞는…" → "처음 담은 상품, {이름}, 맞는…" (54.8 스크린 리더)
+        .replace(/^(처음 담은 상품|열린 상품): /, "$1, ")
+        .replace(/\. (맞는 상품인지)/, ", $1"),
+    )
     .filter((part) => part !== "")
     .join(", ");
 }

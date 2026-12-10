@@ -52,6 +52,7 @@ function itemOf(
     unitAmount: null,
     productUrl: `https://www.coupang.com/vp/products/${productId}`,
     productId,
+    savedName: null,
     ...overrides,
   };
 }
@@ -95,7 +96,13 @@ async function setUp(items: readonly CartRunItem[] = ITEMS) {
       v: 1,
       kind: "cart-outcome",
       runId: lastRunId(),
-      outcome: { kind: "done", parts, sizeNotChosen: false, notTried: [] },
+      outcome: {
+        kind: "done",
+        openedName: "가짜 상품",
+        parts,
+        sizeNotChosen: false,
+        notTried: [],
+      },
       plan: [],
       sizeNames: [],
       noCartParts,
@@ -105,7 +112,7 @@ async function setUp(items: readonly CartRunItem[] = ITEMS) {
       v: 1,
       kind: "cart-outcome",
       runId: lastRunId(),
-      outcome: { kind: "stopped", done },
+      outcome: { kind: "stopped", done, openedName: "가짜 상품" },
       plan: [],
       sizeNames: [],
       noCartParts: false,
@@ -234,6 +241,7 @@ describe("F3-48 3·9·11번 — 차례로 담기", () => {
         choice: { kind: "plain" as const },
         done: [],
         bannerClosed: true,
+        openedName: "가짜 상품",
       },
       bundle: { size: 2, unit: "개" as const },
     };
@@ -260,6 +268,7 @@ describe("F3-48 3·9·11번 — 차례로 담기", () => {
       runId: "other-run",
       outcome: {
         kind: "done",
+        openedName: "가짜 상품",
         parts: [added()],
         sizeNotChosen: false,
         notTried: [],

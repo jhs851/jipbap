@@ -94,8 +94,9 @@ let server: FakeServer;
 
 const PORK = "https://www.coupang.com/vp/products/7001";
 const TOFU = "https://www.coupang.com/vp/products/7002";
+const PORK_NAME = "곰곰 국내산 돼지 목살 구이용 500g";
 
-/** 목살(500 g 상품 2개)·두부(1모 상품 2개)에 상품을 저장해 둔 목록 */
+/** 목살(500 g 상품 2개, 이름 있음)·두부(1모 상품 2개, 이름 없이 저장한 옛 상품 — A-1)에 상품을 저장해 둔 목록 */
 function savedList(): NonNullable<ShoppingListView["list"]> {
   const list = exampleShoppingList();
   return {
@@ -105,7 +106,12 @@ function savedList(): NonNullable<ShoppingListView["list"]> {
         item.ingredientId === 1
           ? {
               ...item,
-              coupangProduct: { url: PORK, unitAmount: 500, fillQuantity: 2 },
+              coupangProduct: {
+                url: PORK,
+                unitAmount: 500,
+                productName: PORK_NAME,
+                fillQuantity: 2,
+              },
             }
           : item.ingredientId === 2
             ? {
@@ -153,6 +159,7 @@ async function cartItem(
   url: string,
   parts: MobileCartPart[],
   noCartParts = false,
+  openedName: string | null = url === PORK ? PORK_NAME : "국산콩 두부 2모",
 ) {
   await waitFor(() => expect(webView.props.source).toEqual({ uri: url }));
   await fromPage({ v: 1, kind: "cart-ready", href: url }, url);
@@ -161,7 +168,13 @@ async function cartItem(
       v: 1,
       kind: "cart-outcome",
       runId: lastRunId(),
-      outcome: { kind: "done", parts, sizeNotChosen: false, notTried: [] },
+      outcome: {
+        kind: "done",
+        openedName,
+        parts,
+        sizeNotChosen: false,
+        notTried: [],
+      },
       plan: [],
       sizeNames: [],
       noCartParts,
@@ -274,6 +287,12 @@ describe("F3-48 3·5·9·11번 — 담는 동안과 결과", () => {
     await screen.findByText("✓ 2개 담음");
     expect(screen.getByText("목살 · 2개")).toBeTruthy();
     expect(screen.getByText("두부 · 2모 묶음 1개")).toBeTruthy();
+    // 이름 없이 저장한 두부는 처음 담음 (F3-50 5번, 54.8)
+    expect(
+      screen.getByText(
+        "처음 담은 상품: 국산콩 두부 2모. 맞는 상품인지 장바구니에서 확인해 주세요.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(CART_RUN_TEXT.cartNote)).toBeTruthy();
     expect(
       screen.getByRole("button", { name: CART_RUN_TEXT.openCart }),
@@ -281,8 +300,18 @@ describe("F3-48 3·5·9·11번 — 담는 동안과 결과", () => {
     expect(
       screen.queryByRole("button", { name: CART_RUN_TEXT.resume }),
     ).toBeNull();
-    // 담는 동안 서버에 요청을 보내지 않았다 (11번)
-    expect(server.calls.length).toBe(callsBefore);
+    // 담는 동안 서버에 요청을 보내지 않았고(11번), 결과를 보일 때 처음 담은 두부의 이름만 기억한다 (B3-55 3번)
+    await waitFor(() =>
+      expect(server.rememberedNames).toEqual([
+        {
+          ingredientId: 2,
+          body: { url: TOFU, productName: "국산콩 두부 2모" },
+        },
+      ]),
+    );
+    expect(server.calls.slice(callsBefore)).toEqual([
+      "POST /api/ingredients/2/coupang-product/name",
+    ]);
     // 담은 기록: 이 아이폰, 그날 (9번)
     expect(JSON.parse(cartedFile() ?? "{}")).toEqual({
       today: TODAY,
@@ -315,7 +344,7 @@ describe("F3-48 3·5·9·11번 — 담는 동안과 결과", () => {
         v: 1,
         kind: "cart-outcome",
         runId: lastRunId(),
-        outcome: { kind: "stopped", done: [] },
+        outcome: { kind: "stopped", done: [], openedName: PORK_NAME },
         plan: [],
         sizeNames: [],
         noCartParts: false,
@@ -347,6 +376,65 @@ describe("F3-48 4·7번·54.9 — 멈춘 이유", () => {
       screen.getByRole("button", { name: CART_RUN_TEXT.resume }),
     ).toBeTruthy();
     expect(cartedFile()).toBeUndefined();
+  });
+
+  it("F3-50 2번: 저장한 상품과 다른 상품이 열림 — 그 자리에서 멈추고 열린 이름 그대로, 다시 저장 안내 (알림 줄 없음)", async () => {
+    await openCartRun();
+    await startCart();
+    await waitFor(() => expect(webView.props.source).toEqual({ uri: PORK }));
+    await fromPage({ v: 1, kind: "cart-ready", href: PORK }, PORK);
+    expect(posted().at(-1)).toMatchObject({
+      cmd: "cart-run",
+      item: { savedName: PORK_NAME },
+    });
+    await fromPage(
+      {
+        v: 1,
+        kind: "cart-outcome",
+        runId: lastRunId(),
+        outcome: { kind: "other_product", openedName: "아크릴 호실 문패" },
+        plan: [],
+        sizeNames: [],
+        noCartParts: false,
+      },
+      PORK,
+    );
+    await screen.findByText("0개 담음 · 1개 실패 · 1개 남음");
+    expect(
+      screen.getByText("목살 저장한 상품과 다른 상품이 열려 담지 않았습니다."),
+    ).toBeTruthy();
+    expect(screen.getByText("열린 상품: 아크릴 호실 문패")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "상품이 바뀌었으면 장보기에서 저장한 상품 바꾸기로 다시 저장해 주세요.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("두부 실패에서 멈춤")).toBeTruthy();
+    expect(cartedFile()).toBeUndefined();
+    expect(server.rememberedNames).toEqual([]);
+  });
+
+  it("F3-50 4번: 이름을 읽지 못함 — 담지 않고 직접 확인 안내", async () => {
+    await openCartRun();
+    await startCart();
+    await waitFor(() => expect(webView.props.source).toEqual({ uri: PORK }));
+    await fromPage({ v: 1, kind: "cart-ready", href: PORK }, PORK);
+    await fromPage(
+      {
+        v: 1,
+        kind: "cart-outcome",
+        runId: lastRunId(),
+        outcome: { kind: "other_product", openedName: null },
+        plan: [],
+        sizeNames: [],
+        noCartParts: false,
+      },
+      PORK,
+    );
+    await screen.findByText("목살 상품 이름을 읽지 못해 담지 않았습니다.");
+    expect(
+      screen.getByText("상품 화면에서 직접 확인하고 담아 주세요."),
+    ).toBeTruthy();
   });
 
   it("담는 도중 로그인 화면으로 넘어감: 막힘 알림 줄, 남은 품목 담기 없음", async () => {

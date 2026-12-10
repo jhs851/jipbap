@@ -274,6 +274,7 @@ const tofu = (count: number): MobileCartItem => ({
   cartUnit: "모",
   itemUnit: "모",
   unitAmount: 1,
+  savedName: null,
 });
 
 /** 앱이 하는 한 품목: 준비를 기다려 cart-run, 묶음으로 화면이 새로 읽히면 resume으로 다시, 결과를 받는다 */
@@ -333,6 +334,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "개",
         itemUnit: null,
         unitAmount: null,
+        savedName: null,
       });
       expect(outcome).toEqual({
         v: 1,
@@ -340,6 +342,7 @@ for (const viewport of WIDTHS) {
         runId: "run-7006",
         outcome: {
           kind: "done",
+          openedName: "가짜 상품 7006",
           parts: [{ size: null, count: 3, bundle: null, result: "added" }],
           sizeNotChosen: false,
           notTried: [],
@@ -369,6 +372,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "개",
         itemUnit: "g",
         unitAmount: 200,
+        savedName: null,
       });
       expect(outcome).toMatchObject({
         kind: "cart-outcome",
@@ -424,6 +428,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "개",
         itemUnit: "개",
         unitAmount: 15,
+        savedName: null,
       });
       expect(outcome).toMatchObject({
         kind: "cart-outcome",
@@ -449,6 +454,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "개",
         itemUnit: "g",
         unitAmount: 200,
+        savedName: null,
       });
       expect(outcome).toMatchObject({
         kind: "cart-outcome",
@@ -472,6 +478,31 @@ for (const viewport of WIDTHS) {
       expect(await page.evaluate(() => window.__cart)).toEqual([
         { product: "7007", quantity: "1", tab: "1kg", option: "1개" },
       ]);
+    });
+
+    test("F3-50 2번: 저장한 이름과 다른 상품이 열리면 아무것도 누르지 않고 열린 이름을 앱에 보낸다", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto(
+        `https://www.coupang.com/vp/products/7001?name=${encodeURIComponent("아크릴 호실 문패")}`,
+      );
+      const outcome = await cartOneItem(page, harness, "7001", {
+        count: 5,
+        cartUnit: "개",
+        itemUnit: "g",
+        unitAmount: 200,
+        savedName: "돼지 목살 구이용 500g",
+      });
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        outcome: { kind: "other_product", openedName: "아크릴 호실 문패" },
+        noCartParts: false,
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([]);
+      expect(await page.evaluate(() => window.__marks.tabPresses)).toBe(0);
     });
 
     test("F3-48 7번: 수량 칸·담기 버튼이 없는 상품 주소 화면 → noCartParts true, 담지 않음", async ({
@@ -503,6 +534,7 @@ for (const viewport of WIDTHS) {
           cartUnit: "개",
           itemUnit: null,
           unitAmount: null,
+          savedName: null,
         });
         expect(outcome).toMatchObject({
           kind: "cart-outcome",
@@ -531,7 +563,13 @@ for (const viewport of WIDTHS) {
         v: 1,
         cmd: "cart-run",
         runId: "r",
-        item: { count: 2, cartUnit: "개", itemUnit: null, unitAmount: null },
+        item: {
+          count: 2,
+          cartUnit: "개",
+          itemUnit: null,
+          unitAmount: null,
+          savedName: null,
+        },
         resume: null,
       });
       await sendCommand(page, { v: 1, cmd: "cart-stop", runId: "r" });
@@ -557,6 +595,7 @@ for (const viewport of WIDTHS) {
         cartUnit: "개",
         itemUnit: null,
         unitAmount: null,
+        savedName: null,
       } as const;
       await expect
         .poll(() => harness.accepted({ kind: "cart", productId: "7006" }))

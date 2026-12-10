@@ -28,6 +28,8 @@ export type CartRunItem = {
   productUrl: string;
   /** 저장한 주소의 상품 번호 (이 번호의 화면에서 온 메시지만 받는다) */
   productId: string;
+  /** 저장한 상품 이름 (B3-55, F3-50). 이름 없이 저장한 옛 상품이면 null — 담은 뒤 "처음 담음"(A-1) */
+  savedName: string | null;
 };
 
 /** 한 품목이 끝나지 않고 멈춘 까닭 (결과 줄 "남음") */
@@ -46,13 +48,18 @@ export type StopReason =
 export type FailReason = Exclude<MobileStepResult, "added"> | "not_opened";
 
 export type ItemResult =
-  /** 모두 담음 */
+  /** 모두 담음. firstName: 이름 없이 저장한 상품을 처음 담았을 때 열린 상품 이름 (A-1, 54.8 "처음 담음") */
   | {
       kind: "added";
       parts: MobileCartPart[];
       sizeNotChosen: boolean;
       sizeNames: SizeName[];
+      firstName: string | null;
     }
+  /** 저장한 상품과 다른 상품이 열림 (F3-50 2·3번). 아무것도 누르지 않았다 */
+  | { kind: "other_product"; openedName: string }
+  /** 열린 상품 이름을 읽지 못함 (F3-50 4번). 아무것도 누르지 않았다 */
+  | { kind: "name_unread" }
   /** 실패: done은 그 전에 담은 크기들, failed는 실패한 덩어리, notTried는 해 보지 않은 크기 */
   | {
       kind: "failed";
@@ -90,12 +97,21 @@ export type ItemEnd = {
   noCartParts: boolean;
 };
 
-/** 한 품목의 끝을 결과로. stoppedWhy: 그때 멈추기를 눌렀는지·앱을 떠났는지 (멈춘 결과의 이름) */
+/**
+ * 한 품목의 끝을 결과로. stoppedWhy: 그때 멈추기를 눌렀는지·앱을 떠났는지 (멈춘 결과의 이름).
+ * savedName: 그 품목의 저장한 상품 이름 (null이면 담았을 때 "처음 담음")
+ */
 export function itemResultOf(
   end: ItemEnd,
   stoppedWhy: "stopped" | "left_app",
+  savedName: string | null,
 ): ItemResult {
   const { outcome, sizeNames } = end;
+  if (outcome.kind === "other_product") {
+    return outcome.openedName === null
+      ? { kind: "name_unread" }
+      : { kind: "other_product", openedName: outcome.openedName };
+  }
   if (outcome.kind === "stopped") {
     return outcome.done.length === 0
       ? { kind: "remaining", why: stoppedWhy }
@@ -126,6 +142,7 @@ export function itemResultOf(
       parts: outcome.parts,
       sizeNotChosen: outcome.sizeNotChosen,
       sizeNames,
+      firstName: savedName === null ? outcome.openedName : null,
     };
   }
   const done = outcome.parts.filter((part) => part.result === "added");
@@ -157,6 +174,8 @@ export function stopReasonOf(result: ItemResult): StopReason | null {
     case "added":
       return null;
     case "failed":
+    case "other_product":
+    case "name_unread":
     case "left_unknown":
       return result.kind === "left_unknown" ? "left_app" : "failure";
     case "partial":
@@ -207,6 +226,26 @@ export function cartedIdsOf(rows: readonly CartRunRow[]): number[] {
         (result.reason === "unconfirmed" || result.done.length > 0));
     return remember ? [item.ingredientId] : [];
   });
+}
+
+/**
+ * 이름을 기억할 품목 (B3-55 3번, A-1): 이름 없이 저장한 상품을 이번에 처음 담은 줄. 결과 목록을 보일 때 한 번씩 부른다
+ * (담는 동안에는 서버를 부르지 않는다, F3-48 11번).
+ */
+export function firstNamesOf(
+  rows: readonly CartRunRow[],
+): { ingredientId: number; url: string; productName: string }[] {
+  return rows.flatMap(({ item, result }) =>
+    result.kind === "added" && result.firstName !== null
+      ? [
+          {
+            ingredientId: item.ingredientId,
+            url: item.productUrl,
+            productName: result.firstName,
+          },
+        ]
+      : [],
+  );
 }
 
 /** 담음·확인 필요가 1개 이상이면 장바구니 안내와 "쿠팡 앱에서 장바구니 열기"를 보인다 (54.8 5·6번) */

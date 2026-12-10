@@ -16,6 +16,7 @@ import {
   type CartRunItem,
   type CartRunRow,
   cartedIdsOf,
+  firstNamesOf,
   type ItemResult,
   itemResultOf,
   remainWhyOf,
@@ -28,6 +29,7 @@ import type { CoupangWebViewHandle, WebViewFailure } from "./coupang-web-view";
 import { hasCoupangSignIn } from "./has-coupang-sign-in";
 import { parseUrl } from "./navigation-decision";
 import { type PageMessage, productIdOfPage } from "./page-message";
+import { rememberCoupangProductNames } from "./remember-coupang-product-names";
 
 /** NSURLErrorNotConnectedToInternet 등 인터넷이 없다는 오류 번호 */
 const OFFLINE_CODES = new Set([-1009, -1020, -1018]);
@@ -64,6 +66,7 @@ function moduleItemOf(item: CartRunItem): MobileCartItem {
     cartUnit: item.cartUnit,
     itemUnit: item.itemUnit,
     unitAmount: item.unitAmount,
+    savedName: item.savedName,
   };
 }
 
@@ -145,6 +148,8 @@ export function useCartRun(input: {
     const all = [...rows.current, ...remaining];
     addCartedToday(today, cartedIdsOf(all));
     setPhase({ kind: "result", rows: all, stopReason });
+    // 결과 목록을 보일 때 처음 담은 상품의 이름을 기억한다 (담는 동안에는 부르지 않음, F3-48 11번)
+    void rememberCoupangProductNames(firstNamesOf(all));
   }
 
   /** 지금 품목을 이 결과로 끝내고, 멈출지 다음으로 갈지 정한다 */
@@ -294,6 +299,7 @@ export function useCartRun(input: {
           noCartParts: message.noCartParts,
         },
         stopRequested.current ?? "stopped",
+        item.savedName,
       );
       if (stopRequested.current === "left_app") {
         // 앱을 떠난 사이 끝남: 돌아왔을 때 결과로 쓴다
