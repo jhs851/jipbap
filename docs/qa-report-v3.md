@@ -789,3 +789,11 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 
 - 1번: `node scripts/clean-check/check.ts --ref ce4e8b3 --keep` → 남긴 worktree의 `mobile`에서 `expo install --check`, `expo prebuild --platform ios --no-install`, `ios`에서 HTTP/1.1 `pod install`(E.14.7), `expo export --platform ios`, `biome check`; `extension`에서 `playwright test -c playwright.mobile.config.ts`.
 - 2번 5번: 메인 트리 `next dev`, 저장소 밖 스크립트로 `setUserFeatures`, `dev-tester`로 앱처럼(`expo-origin: jipbap://`) 로그인해 장보기 읽기.
+
+### 8. 다시 대조: BUG-RA-1 고친 뒤 (main `c0f4135`, 2026-12-11) — 최종 판정
+
+- a0e1c7c 뒤로 바뀐 것: `mobile/.maestro/f3-26-ai-off.js`, `mobile/scripts/captures/f3-approve.js`, `mobile/biome.json`(`!assets/widget-recipe-icons`), docs뿐(`git diff --stat a0e1c7c c0f4135`). SVG 파일 자체는 바뀌지 않았다.
+- **BUG-RA-1 닫힘**: 메인 트리(HEAD c0f4135, 작업 트리 깨끗)에서 `mobile` `pnpm lint` → "Checked 752 files … No fixes applied", 오류 0. 고친 JS 둘은 `mobile/src`·`app.json`·`package.json` 어디에서도 부르지 않아 앱 JS 묶음 밖이다. 위젯 그림은 lint 대상에서만 빠졌고 `plugins/with-widget-recipe-icons.js`가 읽는 원본은 그대로라 위젯 에셋에도 영향이 없다.
+- **`scripts/test-lock.test.ts`**: 825c4e4 표준 검사에서 부하 때 한 번 실패(fe 기록). HEAD 깨끗한 체크아웃(`git worktree add --detach` + 루트 `pnpm install --frozen-lockfile`)에서 그 파일만 3번 → 3번 모두 20/20 통과. 알려진 흔들림(리더십 판단, 원인 조사는 be 몫)으로 본다. 표준 검사 전체는 리더십 지시로 다시 돌리지 않았다(a0e1c7c 11/11, 그 뒤 코드 변경은 lint 대상 JS 둘뿐).
+- BUG-RA-2(사소)는 열린 채 1월 빌드 몫. 패스키 낱말은 825c4e4로 E.15.17 3번 목록에 들어갔다.
+- **최종 판정: QA3-05 통과 — 15/15를 막는 버그 0건.** 대상 커밋 main `c0f4135`.
