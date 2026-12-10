@@ -77,7 +77,10 @@ export function CartResultStep({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 결과가 보이는 순간 한 번
   useEffect(() => {
     if (allAdded) void haptic.success();
-    else if (tally.failed > 0 || notice !== undefined) void haptic.warning();
+    // 품절만 있어도 warning (design-v3 54.8 "진동")
+    else if (tally.failed > 0 || tally.soldOut > 0 || notice !== undefined) {
+      void haptic.warning();
+    }
   }, []);
 
   return (

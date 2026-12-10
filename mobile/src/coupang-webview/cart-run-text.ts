@@ -89,7 +89,7 @@ export const BEFORE_START_FAILURE = {
 
 export type BeforeStartFailure = keyof typeof BEFORE_START_FAILURE;
 
-/** 결과 첫 줄: `{k}개 담음 · {f}개 실패 · {r}개 남음 · {s}개 품절` (0인 뒤 셋은 적지 않는다. 품절 글은 designer 확인 전) */
+/** 결과 첫 줄: `{k}개 담음 · {f}개 실패 · {r}개 남음 · {s}개 품절` (0인 뒤 셋은 적지 않는다, design-v3 54.8) */
 export function resultTitleOf(tally: CartTally): string {
   return [
     `${tally.added}개 담음`,
@@ -246,6 +246,8 @@ export type ResultRowText = {
 };
 
 const SIZE_NOT_CHOSEN = "크기를 고르지 못해 열린 화면 그대로 담았습니다.";
+const SOLD_OUT_NEXT =
+  "다른 상품은 장보기의 검색으로 찾기에서 골라 담아 주세요.";
 
 function leftoverOf(
   item: CartRunItem,
@@ -359,11 +361,11 @@ export function resultRowOf(
       };
     }
     case "sold_out":
-      // 문구는 designer 확인 전 (리더십 예: "{품목} · 품절이라 담지 않음")
+      // design-v3 54.8 "품절" (designer 확인 2026-12-11): 할 일은 결과 밖(장보기의 검색으로 찾기)이라 덧붙임 줄 하나
       return {
         mark: "skipped",
         line: `${name} · 품절이라 담지 않음`,
-        extras: [],
+        extras: [{ text: SOLD_OUT_NEXT, tone: "inkMuted" }],
       };
     case "left_unknown":
       return {
@@ -403,7 +405,7 @@ export const RESULT_MARK = {
   added: { glyph: "✓", spoken: "담음", tone: "ok" },
   failed: { glyph: "!", spoken: "실패", tone: "danger" },
   remaining: { glyph: "–", spoken: "남음", tone: "inkMuted" },
-  // 품절이라 건너뜀 (2026-12-11). 모양은 남음과 같고 읽는 말만 다르다 — designer 확인 전
+  // 품절이라 건너뜀 (2026-12-11). 모양은 남음과 같고 읽는 말만 다르다 (design-v3 54.8)
   skipped: { glyph: "–", spoken: "건너뜀", tone: "inkMuted" },
 } as const;
 

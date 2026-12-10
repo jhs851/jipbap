@@ -498,15 +498,20 @@ describe("품절 건너뛰기 (stack-v2 E.15.18 (바)) — 결과·셈·결과 �
     expect(stopReasonOf(result)).toBe("blocked");
   });
 
-  it("결과 줄: '{품목} · 품절이라 담지 않음', 표시는 '–', 읽는 말은 '건너뜀' (글은 designer 확인 전)", () => {
+  it("결과 줄: '{품목} · 품절이라 담지 않음' + 검색으로 찾기 덧붙임 줄, 표시는 '–', 읽는 말은 '건너뜀' (design-v3 54.8)", () => {
     const row = resultRowOf(tofu, { kind: "sold_out" });
     expect(row).toEqual({
       mark: "skipped",
       line: "두부 · 품절이라 담지 않음",
-      extras: [],
+      extras: [
+        {
+          text: "다른 상품은 장보기의 검색으로 찾기에서 골라 담아 주세요.",
+          tone: "inkMuted",
+        },
+      ],
     });
     expect(resultRowLabelOf(tofu, row)).toBe(
-      "두부, 건너뜀, 품절이라 담지 않음",
+      "두부, 건너뜀, 품절이라 담지 않음, 다른 상품은 장보기의 검색으로 찾기에서 골라 담아 주세요.",
     );
   });
 

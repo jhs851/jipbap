@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import {
   act,
   fireEvent,
@@ -366,6 +367,51 @@ describe("F3-48 3·5·9·11번 — 담는 동안과 결과", () => {
     );
     await screen.findByText("장바구니에 2개 품목을 담을까요?");
     expect(screen.getByLabelText("두부 담을 개수").props.value).toBe("3");
+  });
+});
+
+describe("품절 건너뛰기 (design-v3 54.8, stack-v2 E.15.18 (바))", () => {
+  it("첫 품목이 품절이면 건너뛰고 다음 품목을 담는다 — 첫 줄 ✓ 없음·'1개 품절', 덧붙임 줄, 진동 warning, 담은 기록·남은 품목 담기 없음", async () => {
+    await openCartRun();
+    await startCart();
+    await waitFor(() => expect(webView.props.source).toEqual({ uri: PORK }));
+    await fromPage({ v: 1, kind: "cart-ready", href: PORK }, PORK);
+    await fromPage(
+      {
+        v: 1,
+        kind: "cart-outcome",
+        runId: lastRunId(),
+        outcome: { kind: "sold_out", openedName: PORK_NAME },
+        plan: [],
+        sizeNames: [],
+        noCartParts: true,
+      },
+      PORK,
+    );
+    await cartItem(TOFU, [added(2)]);
+
+    await screen.findByText("1개 담음 · 1개 품절");
+    // 첫 줄 앞 ✓ 없음 (품절이 있으면 모두 담음이 아니다). 줄 앞 ✓는 담은 두부 줄의 표시
+    expect(screen.queryByText(/^✓ \d+개 담음/)).toBeNull();
+    expect(screen.getByText("목살 · 품절이라 담지 않음")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "다른 상품은 장보기의 검색으로 찾기에서 골라 담아 주세요.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("두부 · 2모")).toBeTruthy();
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Warning,
+    );
+    expect(
+      screen.queryByRole("button", { name: CART_RUN_TEXT.resume }),
+    ).toBeNull();
+    // 품절 목살은 담은 기록에 없다 (같은 날 다시 모두 담기 대상)
+    expect(JSON.parse(cartedFile() ?? "{}")).toEqual({
+      today: TODAY,
+      ingredientIds: [2],
+    });
   });
 });
 
