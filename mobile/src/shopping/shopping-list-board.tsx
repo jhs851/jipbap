@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, type HostInstance, Linking } from "react-native";
 import type {
   ShoppingCategoryView,
@@ -19,6 +19,11 @@ type ShoppingListBoardProps = {
   haveAtHomeOf: (item: ShoppingItemView) => boolean;
   noticeOf: (ingredientId: number) => string | null;
   onToggleCheck: (item: ShoppingItemView) => void;
+  /** 앱 안 쿠팡 화면에서 상품 저장 (design-v3 55.2). 자동 담기가 꺼진 사람은 null */
+  onSaveInApp: ((item: ShoppingItemView) => void) | null;
+  /** 저장 화면에서 돌아온 완료 알림과 그 품목 (55.5·55.7) */
+  saveNotice: { ingredientId: number; text: string } | null;
+  saveNoticeRef: RefObject<HostInstance | null>;
 };
 
 /**
@@ -33,6 +38,9 @@ export function ShoppingListBoard({
   haveAtHomeOf,
   noticeOf,
   onToggleCheck,
+  onSaveInApp,
+  saveNotice,
+  saveNoticeRef,
 }: ShoppingListBoardProps) {
   // 펼친 합산 내역 (여러 칸을 동시에 펼칠 수 있다). 처음에는 모두 접혀 있다
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
@@ -113,9 +121,22 @@ export function ShoppingListBoard({
                     markOpened(item.ingredientId);
                     Linking.openURL(item.coupangUrl);
                   }}
+                  onSaveInApp={
+                    onSaveInApp === null ? null : () => onSaveInApp(item)
+                  }
                   readOnly={readOnly}
                   onCheck={() => toggleCheck(item)}
                   notice={noticeOf(item.ingredientId)}
+                  doneNotice={
+                    saveNotice?.ingredientId === item.ingredientId
+                      ? saveNotice.text
+                      : null
+                  }
+                  doneNoticeRef={
+                    saveNotice?.ingredientId === item.ingredientId
+                      ? saveNoticeRef
+                      : undefined
+                  }
                   checkRef={registerCheck(item.ingredientId)}
                 />
               ),

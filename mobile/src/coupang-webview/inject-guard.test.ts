@@ -30,7 +30,10 @@ function runInjected(source: string, href: string) {
   );
   const sandbox: Record<string, unknown> = {
     location,
-    document: watch("document"),
+    // 상품 이름 h1 하나만 있는 문서 (F3-51: 저장 파일이 이름을 읽는다)
+    document: watch("document", {
+      querySelectorAll: () => [{ textContent: " 가짜 상품 " }],
+    }),
     localStorage: watch("localStorage"),
     sessionStorage: watch("sessionStorage"),
     indexedDB: watch("indexedDB"),
@@ -96,11 +99,11 @@ describe("F3-46 3번: 주소 가드 — 상품 화면이 아니면 아무것도 
     ]);
     const save = runInjected(SAVE_INJECT_SOURCE, href);
     expect(save.posted.map((data) => JSON.parse(data))).toEqual([
-      { v: 1, kind: "save-page", href },
+      { v: 1, kind: "save-page", href, productName: "가짜 상품" },
     ]);
-    // 저장 파일은 상품 화면에서도 document에 닿지 않는다 (이름 읽기는 F3-51에서 더함)
-    expect(save.touched.filter((key) => key.startsWith("document"))).toEqual(
-      [],
-    );
+    // 저장 파일이 상품 화면의 document에서 닿는 곳은 상품 이름 h1 찾기뿐이다 (F3-51 3번)
+    expect(save.touched.filter((key) => key.startsWith("document"))).toEqual([
+      "document.querySelectorAll",
+    ]);
   });
 });

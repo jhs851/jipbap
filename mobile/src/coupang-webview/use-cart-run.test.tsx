@@ -71,6 +71,8 @@ async function setUp(items: readonly CartRunItem[] = ITEMS) {
   const handle: CoupangWebViewHandle = {
     postMessage: (message) =>
       posted.push(JSON.parse(message) as Record<string, unknown>),
+    goBack: () => {},
+    reload: () => {},
   };
   const hook = await renderHook(() =>
     useCartRun({ items, today: "2026-12-10", random: () => 0 }),

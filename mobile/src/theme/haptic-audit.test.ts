@@ -114,6 +114,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error"],
     actions: "앱 웹뷰 담기 전 실패 error (54.9)",
   },
+  "coupang-webview/use-coupang-save.ts": {
+    kinds: ["error", "success"],
+    actions:
+      "앱 웹뷰 상품 저장·바꾸기·고치기·지우기 success, 1개의 양 오류·저장·지우기 실패·웹뷰가 열리지 않음 error (design-v3 55.5~55.7)",
+  },
   "shopping/use-all-cart.ts": {
     kinds: ["error"],
     actions: "모두 담기를 누른 뒤 장보기 다시 읽기 실패 error (54.2)",

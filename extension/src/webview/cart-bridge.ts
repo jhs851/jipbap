@@ -164,7 +164,7 @@ export function startCartBridge(win: Window = window): void {
       if (command.runId === runId) stopped = true;
       return;
     }
-    if (runId !== null) return;
+    if (command.cmd !== "cart-run" || runId !== null) return;
     runId = command.runId;
     void run(command.runId, command.item, command.resume);
   });

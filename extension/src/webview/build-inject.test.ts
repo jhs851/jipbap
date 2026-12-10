@@ -67,10 +67,11 @@ describe("F3-46 3번: 주소 가드가 맨 앞이다", () => {
 });
 
 describe("팀 기본값 20: 저장 주입 파일에는 누르는 코드가 없다", () => {
-  it("저장 묶음은 순수 모듈(누르기·채우기)을 가져오지 않는다", async () => {
+  it("저장 묶음은 순수 모듈의 누르기·채우기를 가져오지 않는다 (상품 이름 읽기 product-name.ts만, F3-51 3번)", async () => {
     const source = await buildInjectSource("save");
     expect(source).not.toMatch(
-      /mobile-cart|add-to-cart|bundle-option|\.click\(|dispatchEvent|runMobileCartStep|fillVisibleQuantity/,
+      /mobile-cart-step|close-app-banner|size-tab|visible-quantity|add-to-cart|bundle-option|\.click\(|dispatchEvent|runMobileCartStep|fillVisibleQuantity/,
     );
+    expect(source).toMatch(/src\/mobile-cart\/product-name\.ts/);
   });
 });

@@ -118,7 +118,20 @@ const pageMessage = z.discriminatedUnion("kind", [
     })
     .strict(),
   z
-    .object({ v: z.literal(1), kind: z.literal("save-page"), href: z.string() })
+    .object({
+      v: z.literal(1),
+      kind: z.literal("save-page"),
+      href: z.string(),
+      productName: openedName,
+    })
+    .strict(),
+  z
+    .object({
+      v: z.literal(1),
+      kind: z.literal("save-name"),
+      href: z.string(),
+      productName: openedName,
+    })
     .strict(),
 ]);
 
@@ -158,10 +171,13 @@ export function acceptPageMessage(
   const parsed = pageMessage.safeParse(value);
   if (!parsed.success) return null;
   const message = parsed.data;
-  const isCartMessage = message.kind !== "save-page";
-  if (isCartMessage !== (source.kind === "cart")) return null;
+  const isSaveMessage =
+    message.kind === "save-page" || message.kind === "save-name";
+  if (isSaveMessage !== (source.kind === "save")) return null;
   if (
-    (message.kind === "cart-ready" || message.kind === "save-page") &&
+    (message.kind === "cart-ready" ||
+      message.kind === "save-page" ||
+      message.kind === "save-name") &&
     productIdOfPage(message.href) !== frameProductId
   ) {
     return null;

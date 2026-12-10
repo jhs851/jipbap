@@ -98,6 +98,8 @@ export const ratio = {
   signInNoticeMax: 0.3,
   /** 담는 동안 진행 판의 최대 높이, 창 높이 대비 (54.12·54.13) */
   cartProgressMax: 0.5,
+  /** 앱 웹뷰 상품 저장 아래 판의 최대 높이, 창 높이 대비 (55.3·55.8) */
+  savePanelMax: 0.5,
   /** 로그인 첫 화면의 앱 아이콘 그림 모서리 = 크기 × 이 값 (연속 곡선 borderCurve continuous, 31.3) */
   appIconCorner: 0.2237,
 } as const;
@@ -131,6 +133,8 @@ export const size = {
   cartCount: 52,
   /** 앱 웹뷰 담기 결과의 상태 글자 칸 폭 (54.8·54.13) */
   resultMark: 20,
+  /** 앱 웹뷰 상품 저장의 "1개에 든 양" 숫자 칸 폭 (design-v3 55.5, 높이는 입력 줄 hit) */
+  amountField: 120,
   /** 로그인 첫 화면의 앱 아이콘 그림 (design-v3 31.3·31.11). 글자 배율을 곱하지 않는다. 보통 */
   appIcon: 112,
   /** 같은 그림, 안전 영역 안 높이가 낮은 창 (700 미만) */

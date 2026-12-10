@@ -26,6 +26,15 @@ export default function ShoppingLayout() {
           gestureEnabled: false,
         }}
       />
+      {/* 앱 웹뷰 쿠팡 상품 저장 화면 (design-v3 55.3): 담는 화면과 같은 전체 화면 모달 */}
+      <Stack.Screen
+        name="coupang-save"
+        options={{
+          presentation: "fullScreenModal",
+          headerShown: false,
+          gestureEnabled: false,
+        }}
+      />
     </Stack>
   );
 }

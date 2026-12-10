@@ -43,8 +43,13 @@ export type PageMessage =
     }
   /** 담기 웹뷰: 주입 코드 안의 예외 */
   | { v: 1; kind: "cart-error"; runId: string; message: string }
-  /** 저장 웹뷰: 상품 화면의 주소 (상품 이름은 F3-51에서 더함) */
-  | { v: 1; kind: "save-page"; href: string };
+  /**
+   * 저장 웹뷰: 상품 화면의 주소와 화면이 그려진 직후의 상품 이름 (F3-51, Q-F50-1 — 못 읽으면 null).
+   * 앱이 "이 상품으로 저장"에 쓰는 이름이다.
+   */
+  | { v: 1; kind: "save-page"; href: string; productName: string | null }
+  /** 저장 웹뷰: `save-reread`에 대한 답 — 지금 h1 (로드 직후 이름과 다른지 기록만 한다) */
+  | { v: 1; kind: "save-name"; href: string; productName: string | null };
 
 export type AppCommand =
   | {
@@ -54,4 +59,6 @@ export type AppCommand =
       item: MobileCartItem;
       resume: MobileCartResume | null;
     }
-  | { v: 1; cmd: "cart-stop"; runId: string };
+  | { v: 1; cmd: "cart-stop"; runId: string }
+  /** 저장 웹뷰: 지금 상품 이름을 다시 읽어 달라 (저장을 누를 때, 기록용) */
+  | { v: 1; cmd: "save-reread" };

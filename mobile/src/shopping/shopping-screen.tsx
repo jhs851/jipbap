@@ -1,6 +1,13 @@
 import { useFocusEffect } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   clearShoppingAppliedNotice,
   useShoppingAppliedNotice,
@@ -11,11 +18,18 @@ import {
 } from "../coupang-webview/cart-run-items";
 import { openCartRun } from "../coupang-webview/cart-run-session";
 import { readCartedToday } from "../coupang-webview/carted-today-storage";
+import {
+  canSaveInApp,
+  saveDoneTextOf,
+  saveTargetOf,
+} from "../coupang-webview/coupang-save-model";
+import { openCoupangSave } from "../coupang-webview/coupang-save-session";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useRevealNoticeOn } from "../ui/use-reveal-notice-on";
 import { useViewedWeek } from "../viewed-week/viewed-week-context";
 import { AllCartButton } from "./all-cart-button";
 import { NoConfirmedPlan } from "./no-confirmed-plan";
@@ -58,6 +72,20 @@ export function ShoppingScreen() {
       }),
   });
   const clearAllCartRef = useRef(allCart.clearNotice);
+  // 앱 안 쿠팡 상품 저장에서 돌아온 완료 알림 (design-v3 55.5·55.7): 그 품목 칸 맨 위, 칸이 보이게 스크롤
+  const [saveNotice, setSaveNotice] = useState<{
+    ingredientId: number;
+    text: string;
+  } | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const saveNoticeRef = useRef<HostInstance>(null);
+  useRevealNoticeOn({
+    notice: saveNotice,
+    scrollRef,
+    noticeRef: saveNoticeRef,
+    headingRef: saveNoticeRef,
+    visibleTop: useHeaderHeight(),
+  });
   const loading = viewed !== null && view === undefined && !query.isError;
 
   useEffect(() => {
@@ -78,6 +106,7 @@ export function ShoppingScreen() {
         clearRef.current();
         clearAllCartRef.current();
         clearShoppingAppliedNotice();
+        setSaveNotice(null);
       },
       [],
     ),
@@ -135,11 +164,14 @@ export function ShoppingScreen() {
           home: items.filter((item) => checks.haveAtHomeOf(item)).length,
         };
 
+  const autoCart = query.data?.autoCart ?? null;
   return (
     <ReadableScroll
       testID="shopping-screen"
       onRefresh={refresh}
       refreshing={pulling}
+      scrollRef={scrollRef}
+      scrollToOverflowEnabled
     >
       {refreshFailed && (
         <View style={styles.notice}>
@@ -197,6 +229,24 @@ export function ShoppingScreen() {
             clearShoppingAppliedNotice();
             checks.toggle(...args);
           }}
+          onSaveInApp={
+            canSaveInApp(autoCart)
+              ? (item) => {
+                  const target = saveTargetOf(item);
+                  openCoupangSave({
+                    target,
+                    onDone: (done) =>
+                      setSaveNotice({
+                        ingredientId: target.ingredientId,
+                        text: saveDoneTextOf(done, target.name),
+                      }),
+                    onClosed: () => void query.refetch(),
+                  });
+                }
+              : null
+          }
+          saveNotice={saveNotice}
+          saveNoticeRef={saveNoticeRef}
         />
       )}
     </ReadableScroll>

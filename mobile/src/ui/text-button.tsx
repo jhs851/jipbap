@@ -12,6 +12,8 @@ type TextButtonProps = {
   semibold?: boolean;
   /** VoiceOver 이름. 기본은 보이는 글자 (이름은 보이는 글자로 시작한다, 1.14) */
   accessibilityLabel?: string;
+  /** VoiceOver 힌트 (앱 안 쿠팡 화면을 여는 글자 버튼, design-v3 55.2) */
+  accessibilityHint?: string;
   /** 누를 수 없음: 글자 inkDisabled (1.7) */
   disabled?: boolean;
   /** 글자 색: 기본 accent. 되돌릴 수 없는 동작(휴지통의 완전히 삭제, design-v3 36.4)만 danger */
@@ -32,6 +34,7 @@ export function TextButton({
   textStyle = "subheadline",
   semibold = true,
   accessibilityLabel,
+  accessibilityHint,
   disabled = false,
   tone = "accent",
   widthOf,
@@ -49,6 +52,7 @@ export function TextButton({
     <FadePressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

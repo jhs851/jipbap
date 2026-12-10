@@ -681,7 +681,7 @@ test.describe("F3-46 3번 ㉯: 상품 화면이 아니면 집밥 코드는 아�
 });
 
 test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
-  test("상품 화면에서 주소만 보내고, 쿠팡 화면의 어느 것도 누르지 않는다", async ({
+  test("F3-51 3번: 상품 화면에서 주소와 상품 이름(h1)만 보내고, 쿠팡 화면의 어느 것도 누르지 않는다", async ({
     page,
     context,
   }) => {
@@ -695,12 +695,74 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
           v: 1,
           kind: "save-page",
           href: "https://www.coupang.com/vp/products/7001?itemId=1",
+          productName: "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개",
         },
       ]);
     const marks = await page.evaluate(() => window.__marks);
     expect(Object.values(marks).every((count) => count === 0)).toBe(true);
     expect(await page.evaluate(() => window.__cart)).toEqual([]);
-    expect(await touchesOf(page)).toEqual([]);
+    // 닿은 곳: h1 찾기와 그 글자, 앱 명령 듣기뿐 (누르기·이벤트 보내기·입력 칸 값·쿠키·저장소 없음)
+    expect([...new Set(await touchesOf(page))].sort()).toEqual([
+      "addEventListener",
+      "document.querySelectorAll",
+      "node.textContent",
+    ]);
+  });
+
+  test("F3-51 (Q-F50-1): 저장할 이름은 로드 직후 h1이고, 사람이 크기 탭을 바꾼 뒤 save-reread에는 지금 h1로 답한다(기록용)", async ({
+    page,
+    context,
+  }) => {
+    await routeCoupang(context);
+    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
+    await page.goto("https://www.coupang.com/vp/products/7001");
+    await expect.poll(() => harness.accepted({ kind: "save" })).toHaveLength(1);
+    // 사람이 웹뷰에서 1kg 탭을 누름 (집밥 코드가 아니다)
+    await page.click(".tab-selector__tab:has-text('1kg')");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.querySelector("h1.product-title")?.textContent,
+        ),
+      )
+      .toBe("목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개");
+    await sendCommand(page, { v: 1, cmd: "save-reread" });
+    await expect
+      .poll(() => harness.accepted({ kind: "save" }))
+      .toEqual([
+        {
+          v: 1,
+          kind: "save-page",
+          href: "https://www.coupang.com/vp/products/7001",
+          productName: "목우촌 국내산 소고기 등심 구이용 (냉장), 200g, 1개",
+        },
+        {
+          v: 1,
+          kind: "save-name",
+          href: "https://www.coupang.com/vp/products/7001",
+          productName: "목우촌 국내산 소고기 실속 등심 구이용 (냉장), 1kg, 1개",
+        },
+      ]);
+  });
+
+  test("F3-51 4번: 상품 화면에 이름(h1)이 없으면 잠깐 기다린 뒤 이름 없이(null) 알린다", async ({
+    page,
+    context,
+  }) => {
+    await routeCoupang(context);
+    const harness = await installWebView(context, SAVE_INJECT_SOURCE);
+    await page.goto("https://www.coupang.com/vp/products/7001?noName=1");
+    await expect
+      .poll(() => harness.accepted({ kind: "save" }), { timeout: 10_000 })
+      .toEqual([
+        {
+          v: 1,
+          kind: "save-page",
+          href: "https://www.coupang.com/vp/products/7001?noName=1",
+          productName: null,
+        },
+      ]);
+    expect(await page.evaluate(() => window.__marks.tabPresses)).toBe(0);
   });
 
   test("검색 결과 누름 → 새 창 요청(window.open) → 같은 웹뷰에 상품 문서 → 상품 주소가 온다 (실제 쿠팡 경로)", async ({
@@ -720,6 +782,7 @@ test.describe("F3-46 3번 ㉯: 저장 주입 파일 (읽기만)", () => {
           v: 1,
           kind: "save-page",
           href: "https://www.coupang.com/vp/products/7006?q=a&sourceType=search",
+          productName: "가짜 상품 7006",
         },
       ]);
     expect(windows.cancelled).toEqual([]);

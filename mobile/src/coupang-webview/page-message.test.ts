@@ -92,11 +92,17 @@ describe("F3-46 3번 완화: 앱은 상품 화면 프레임의 검사된 메시�
   });
 
   it("저장: 어느 상품 화면이든 save-page를 받고, 상품 화면이 아닌 프레임은 버린다", () => {
-    const data = json({ v: 1, kind: "save-page", href: PRODUCT });
+    const data = json({
+      v: 1,
+      kind: "save-page",
+      href: PRODUCT,
+      productName: "곰곰 무항생제 신선한 왕란 30구",
+    });
     expect(acceptPageMessage({ data, url: PRODUCT }, save)).toEqual({
       v: 1,
       kind: "save-page",
       href: PRODUCT,
+      productName: "곰곰 무항생제 신선한 왕란 30구",
     });
     expect(
       acceptPageMessage(
@@ -106,6 +112,58 @@ describe("F3-46 3번 완화: 앱은 상품 화면 프레임의 검사된 메시�
     ).toBeNull();
     expect(
       acceptPageMessage({ data: json(outcome), url: PRODUCT }, save),
+    ).toBeNull();
+  });
+
+  it("저장: 이름을 읽지 못한 save-page(null)와 다시 읽은 save-name을 받는다 (F3-51)", () => {
+    const unread = json({
+      v: 1,
+      kind: "save-page",
+      href: PRODUCT,
+      productName: null,
+    });
+    expect(acceptPageMessage({ data: unread, url: PRODUCT }, save)).toEqual({
+      v: 1,
+      kind: "save-page",
+      href: PRODUCT,
+      productName: null,
+    });
+    const reread = json({
+      v: 1,
+      kind: "save-name",
+      href: PRODUCT,
+      productName: "다시 읽은 이름",
+    });
+    expect(acceptPageMessage({ data: reread, url: PRODUCT }, save)).toEqual({
+      v: 1,
+      kind: "save-name",
+      href: PRODUCT,
+      productName: "다시 읽은 이름",
+    });
+    // 담기 웹뷰는 저장 메시지를 받지 않고, 이름이 없는 옛 모양·다른 상품 주소는 버린다
+    expect(acceptPageMessage({ data: reread, url: PRODUCT }, cart)).toBeNull();
+    expect(
+      acceptPageMessage(
+        {
+          data: json({ v: 1, kind: "save-page", href: PRODUCT }),
+          url: PRODUCT,
+        },
+        save,
+      ),
+    ).toBeNull();
+    expect(
+      acceptPageMessage(
+        {
+          data: json({
+            v: 1,
+            kind: "save-name",
+            href: "https://www.coupang.com/vp/products/999",
+            productName: "다른 상품",
+          }),
+          url: PRODUCT,
+        },
+        save,
+      ),
     ).toBeNull();
   });
 

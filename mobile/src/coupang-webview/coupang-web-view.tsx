@@ -28,6 +28,17 @@ export type WebViewFailure =
 export type CoupangWebViewHandle = {
   /** 앱 → 주입 코드 명령 (JSON 문자열, extension/src/webview/webview-messages.ts AppCommand) */
   postMessage: (message: string) => void;
+  /** 한 화면 뒤로 (저장 화면 머리의 `chevron.left`, design-v3 55.3) */
+  goBack: () => void;
+  /** 지금 화면을 다시 불러옴 (저장 화면의 "새로 고치기", 55.4) */
+  reload: () => void;
+};
+
+/** 웹뷰의 이동 상태 (라이브러리 onNavigationStateChange 그대로의 세 값) */
+export type WebViewNavigationState = {
+  url: string;
+  loading: boolean;
+  canGoBack: boolean;
 };
 
 type CoupangWebViewProps = {
@@ -43,6 +54,8 @@ type CoupangWebViewProps = {
   onFailure: (failure: WebViewFailure) => void;
   /** 주소가 바뀜 (문서를 새로 싣거나 주소만 바꾼 이동 모두 — 라이브러리 history 알림 포함) */
   onUrlChange?: (url: string) => void;
+  /** 이동 상태 (싣는 중·뒤로 갈 수 있음 포함, 저장 화면 55.3·55.4) */
+  onNavigationState?: (state: WebViewNavigationState) => void;
   ref?: Ref<CoupangWebViewHandle>;
   style?: StyleProp<ViewStyle>;
 };
@@ -72,12 +85,15 @@ export function CoupangWebView({
   onCancelledNavigation,
   onFailure,
   onUrlChange,
+  onNavigationState,
   ref,
   style,
 }: CoupangWebViewProps) {
   const webView = useRef<WebView<object> | null>(null);
   useImperativeHandle(ref, () => ({
     postMessage: (message) => webView.current?.postMessage(message),
+    goBack: () => webView.current?.goBack(),
+    reload: () => webView.current?.reload(),
   }));
 
   const handleShouldStart = (request: ShouldStartLoadRequest): boolean => {
@@ -112,7 +128,14 @@ export function CoupangWebView({
       injectedJavaScript={INJECT_SOURCES[kind]}
       onShouldStartLoadWithRequest={handleShouldStart}
       onMessage={handleMessage}
-      onNavigationStateChange={(state) => onUrlChange?.(state.url)}
+      onNavigationStateChange={(state) => {
+        onUrlChange?.(state.url);
+        onNavigationState?.({
+          url: state.url,
+          loading: state.loading,
+          canGoBack: state.canGoBack,
+        });
+      }}
       onError={(event) =>
         onFailure({
           kind: "load-error",
