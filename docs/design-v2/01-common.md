@@ -588,8 +588,9 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | `size.recipeIcon` (v3) | `list` 28 (레시피 목록·휴지통·레시피 보기 머리), `meal` 24 (식단 끼니 칸·교체 시트), `inline` 16 (초안 훑어보기·위젯 홈 중간) | design-v3 39.3 |
 | `space` | `xxxs` 2 (요일 칸 안에만), `xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 24, `xl` 32 | 1.6 |
 | `radius` | `control` 12, `group` 16 (`full`은 지름의 절반으로 계산) | 1.6 |
-| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), v3 `bubbleInset` 48 (말풍선 반대쪽 빈 폭, 배율 1.5 이상이면 `space.md` 16, design-v3 45.3), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32 | 1.6 |
-| `borderWidth` | `control` 1, `ring` 1.5 (구분선은 `StyleSheet.hairlineWidth`로 토큰이 아니다) | 1.6 |
+| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), v3 `bubbleInset` 48 (말풍선 반대쪽 빈 폭, 배율 1.5 이상이면 `space.md` 16, design-v3 45.3), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32, v3 `cartRow` 64·`cartCount` 52·`resultMark` 20·`amountField` 120 (앱 웹뷰 담기·저장, design-v3 54.13) | 1.6 |
+| `borderWidth` | `control` 1, `ring` 1.5, v3 `focus` 2 (초점이 간 입력 칸, design-v3 54.13) (구분선은 `StyleSheet.hairlineWidth`로 토큰이 아니다) | 1.6 |
+| `ratio` (v3) | `signInNoticeMax` 0.3, `cartProgressMax` 0.5, `savePanelMax` 0.5 (창 높이 대비 최대 높이, design-v3 54.13), `appIconCorner` 0.2237 (아래 `brand` 줄) | design-v3 54.13, 31.11 |
 | `skeleton` | `lineWidth` 160, `dayStatusWidth` 24 (높이는 그 자리 글자의 줄 높이, 덩어리 자리는 계산식) | 1.6 |
 | `opacity` | `pressed` 0.7, `skeletonMin` 0.5 | 1.7, 1.11 |
 | `duration` | `press` 100, `skeletonCycle` 1200, `fold` 200 (ms) | 1.7, 1.11, 2.4 |
