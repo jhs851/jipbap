@@ -361,6 +361,8 @@ describe("B3-03 5번: 내 상태", () => {
           storage: { status: "none", version: BODY_STORAGE_CONSENT_VERSION },
           ai: { status: "none", version: BODY_AI_CONSENT_VERSION },
         },
+        // 말로 시키기 기록 동의 (B3-75, api-v3 19.5). 문구 버전은 D3-38 전까지 없음
+        assistantLogConsent: { status: "none", version: null },
         autoCartEnabled: false,
         mustChangePassword: false,
       },

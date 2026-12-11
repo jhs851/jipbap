@@ -50,7 +50,11 @@ const CONVERSATION_WRITE_LOCK = 7003;
  */
 export const PERSONAL_DATA_ERASURE_RETENTION_MS = DELETED_ACCOUNT_RETENTION_MS;
 
-async function lockConversationWrites(
+/**
+ * 그 사람의 대화 쓰기를 한 줄로 세운다. 트랜잭션 안에서 부른다.
+ * 말로 시키기 기록(넣기·동의 끄기, data/assistant-log-consent.ts)도 같은 잠금을 쓴다: 대화 지우기·기록 끄기·기록 넣기가 엇갈리지 않게 (api-v3 19.3).
+ */
+export async function lockConversationWrites(
   tx: Database,
   userId: UserId,
 ): Promise<void> {

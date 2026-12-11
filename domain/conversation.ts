@@ -86,6 +86,8 @@ export const PERSONAL_DATA_ERASURE_KINDS = [
   "body_info",
   "conversation",
   "all_conversations",
+  // 말로 시키기 기록 동의 끄기: 기록을 모두 지우고 동의를 거둠 (묶음 바 B3-75, api-v3 19.7)
+  "assistant_logs",
 ] as const;
 
 export type PersonalDataErasureKind =

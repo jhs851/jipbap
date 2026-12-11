@@ -246,6 +246,32 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     ],
     // 사용자가 지운 일 (B3-37): 지운 내용 없이 번호·종류·시각만
     personal_data_erasures: ["user_id", "kind", "conversation_id", "erased_at"],
+    // 말로 시키기 기록 (B3-75, api-v3 19.4): 기록 동의가 있을 때만 쌓임
+    assistant_logs: [
+      "id",
+      "user_id",
+      "created_at",
+      "path",
+      "entry",
+      "conversation_id",
+      "turn_no",
+      "idempotency_key",
+      "user_text",
+      "context",
+      "steps",
+      "draft",
+      "reply",
+      "answer_check",
+      "failure",
+      "failure_detail",
+      "duration_ms",
+      "ai_calls",
+      "ai_usage_ids",
+      "prompt_ref",
+      "apply_state",
+      "apply_result",
+      "applied_at",
+    ],
     // 몸 정보와 몸무게 기록 (B3-40, api-v3 8.1)
     body_profiles: [
       "user_id",

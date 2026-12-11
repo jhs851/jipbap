@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   aiUsage,
+  assistantLogs,
   authAccounts,
   authSessions,
   authUsers,
@@ -235,6 +236,32 @@ async function approvedUserWithData(
   await test.db
     .insert(personalDataErasures)
     .values({ userId, kind: "all_conversations" });
+  // 말로 시키기 기록과 기록 동의 (묶음 바 B3-75, api-v3 19.6): 대화에 이어진 줄과 한 문장 일 줄
+  await test.db
+    .insert(consentRecords)
+    .values({ userId, kind: "assistant_log", version: "2026-12-11" });
+  await test.db.insert(assistantLogs).values([
+    {
+      userId,
+      path: "conversation",
+      entry: "first",
+      conversationId: conversation?.id ?? 0,
+      turnNo: 1,
+      userText: "다음 주에 외식 하나 넣어 줘",
+      context: {},
+      durationMs: 1000,
+      promptRef: {},
+    },
+    {
+      userId,
+      path: "sentence",
+      entry: "first",
+      userText: "수요일 저녁 외식",
+      context: {},
+      durationMs: 1000,
+      promptRef: {},
+    },
+  ]);
   // 몸 정보와 몸무게 기록, ①·② 동의 (B3-40 7번, 공통 사실 1)
   await test.db.insert(bodyProfiles).values({
     userId,
@@ -294,6 +321,8 @@ async function countRows(userId: string): Promise<Record<string, number>> {
     body_profiles: sql`select count(*)::int as n from body_profiles where user_id = ${userId}`,
     weight_records: sql`select count(*)::int as n from weight_records where user_id = ${userId}`,
     deleted_weight_dates: sql`select count(*)::int as n from deleted_weight_dates where user_id = ${userId}`,
+    assistant_logs: sql`select count(*)::int as n from assistant_logs where user_id = ${userId}`,
+    consent_records_assistant_log: sql`select count(*)::int as n from consent_records where user_id = ${userId} and kind = 'assistant_log'`,
   };
   const counts: Record<string, number> = {};
   for (const [name, query] of Object.entries(queries)) {

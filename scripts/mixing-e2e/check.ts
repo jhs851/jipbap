@@ -665,6 +665,26 @@ export async function runMixingChecks(
           }),
       [xBodyConsent0, xStorage, xBodyAi, xBodyConsent1],
     );
+    // 말로 시키기 기록 동의 (B3-75 5번): E2E 서버의 시험 버전으로 X가 켜 둔다. 아래 Y의 켜기·끄기 뒤 X의 /api/me가 그대로인지 스냅숏이 본다
+    const xLogVersion = (
+      xBodyConsent1.me as { assistantLogConsent?: { version: string | null } }
+    ).assistantLogConsent?.version;
+    const xLogConsent = await call(X, "POST", "/api/me/assistant-log-consent", {
+      version: xLogVersion,
+    });
+    const xLogState = (
+      (await get(X, "/api/me")).json as {
+        me: { assistantLogConsent?: { status: string } };
+      }
+    ).me.assistantLogConsent;
+    check(
+      "준비",
+      "X 기록 동의 200 (E2E 시험 버전) → /api/me assistantLogConsent agreed",
+      typeof xLogVersion === "string" &&
+        okOf(xLogConsent) &&
+        xLogState?.status === "agreed",
+      [xLogVersion, xLogConsent, xLogState],
+    );
     // 몸 정보·몸무게 기록 (B3-41 7번): X에 몸 정보(계산 예 가)와 몸무게 기록 둘(오늘·12-01)을 넣어 둔다.
     // 아래 7번에서 Y가 같은 날짜로 넣기·지우기를 해도 X의 줄 수·값이 그대로인지 본다
     const xBodyProfile = await call(X, "PUT", "/api/body-profile", {
@@ -1535,6 +1555,8 @@ export async function runMixingChecks(
       ["DELETE", "/api/me/body-storage-consent"],
       ["POST", "/api/me/body-ai-consent", { version: "2026-12-07" }],
       ["DELETE", "/api/me/body-ai-consent"],
+      ["POST", "/api/me/assistant-log-consent", { version: "e2e-test" }],
+      ["DELETE", "/api/me/assistant-log-consent"],
       ["GET", "/api/body-profile"],
       ["PUT", "/api/body-profile", { birthYear: 1991 }],
       ["GET", "/api/weight-records"],
@@ -2285,6 +2307,21 @@ export async function runMixingChecks(
       "DELETE ① 거두기 (Y 자기 것만, 몸 정보 지우기)",
       "DELETE",
       "/api/me/body-storage-consent",
+      undefined,
+      (r) => r.status === 200 && okOf(r),
+    );
+    // 말로 시키기 기록 동의 (B3-75 5번): 주소에 사용자 번호가 없어 Y는 자기 동의만 바꾼다. X는 준비에서 켰다
+    await attack(
+      "POST 기록 동의 (Y는 AI 꺼짐)",
+      "POST",
+      "/api/me/assistant-log-consent",
+      { version: testVersion },
+      (r) => r.status === 403 && reasonOf(r) === "ai_disabled",
+    );
+    await attack(
+      "DELETE 기록 동의 끄기 (Y 자기 것만, X의 동의·기록은 그대로)",
+      "DELETE",
+      "/api/me/assistant-log-consent",
       undefined,
       (r) => r.status === 200 && okOf(r),
     );

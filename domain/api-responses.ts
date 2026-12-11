@@ -15,6 +15,7 @@ import type {
   ApplyAssistantActionsResult,
   CreateAssistantProposalResult,
 } from "./assistant-action.ts";
+import type { AssistantLogConsentView } from "./assistant-log.ts";
 import type { ExtensionAutoCartView } from "./auto-cart-consent.ts";
 import type { BodyConsentView } from "./body-consent.ts";
 import type { BodyProfileReadView, WeightRecordView } from "./body-profile.ts";
@@ -605,6 +606,12 @@ export type MeView = {
    * ② agreed여도 ①이 유효하고 AI 켜짐 + AI 동의가 있어야 AI로 보낸다(공통 사실 4). 옛 앱은 이 칸을 모르고 무시한다(8.7 나).
    */
   bodyConsent: BodyConsentView;
+  /**
+   * 말로 시키기 기록 동의 (묶음 바 B3-75, docs/api-v3.md 19.5). bodyConsent 한 칸과 같은 모양:
+   * status none(동의한 적 없음·끔) · agreed · outdated, version은 앱이 보여 줄 지금 문구 버전(D3-38 전에는 null — 그동안 동의 주소는 invalid_input).
+   * 서버는 늘 보낸다. 칸이 선택인 것은 앱의 시험용 가짜 `/api/me` 값과 빌드 8(이 칸을 모르고 무시, 8.7 나) 때문이다.
+   */
+  assistantLogConsent?: AssistantLogConsentView;
   autoCartEnabled: boolean;
   mustChangePassword: boolean;
   /** 승인 대기 신청 수. 관리자(심바)에게만 온다 (B3-12 7번, 265행 ③). 다른 계정은 칸이 없다. */

@@ -2281,7 +2281,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 
 ## 19. 묶음 바: 말로 시키기 기록 설계 (B3-74, 바-9, be, 2026-12-11)
 
-- 상태: **설계만 (B3-74).** 구현은 B3-75(동의)·B3-76(남기기)·B3-77(적용 잇기)·B3-78(보관·지우기·복원)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
+- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용).** 남은 구현은 B3-76(남기기)·B3-77(적용 잇기)·B3-78(보관·지우기·복원의 나머지)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
 - 근거: decisions 451~456행(심바, Q-V3-58~62 모두 A), `docs/tickets-v3.md` 바-9(지금 사실 1~7, B3-74 1~11번, 팀 기본값 ★20~26), 이 문서 8장(대화 기록·동의·지운 일·백업), 코드 `data/assistant/proposal.ts`·`conversation-turn.ts`·`recipe-draft.ts`·`body-actions.ts`·`body-context.ts`·`weight-change.ts`, `data/conversations.ts`, `data/ai-usage.ts`, `db/backup/backup-data.ts`, `data/account-deletion.ts`.
 - 읽는 사람: PO3-11(처리방침 문장)은 19.1·19.3·19.6·19.7, D3-38(화면 문구)은 19.3·19.5·19.6, fe(F3-70)는 19.5·19.8.
 - 풀이: "기록 줄"은 새 표 `assistant_logs`의 한 줄이다. "가림"은 값을 지우고 `"[가림]"` 글자로 바꿔 남기는 것이다. "권고 잠금"·"cascade"·"트랜잭션"은 8장 머리의 풀이와 같다.
@@ -2419,7 +2419,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 | 매일 정리 `GET /api/cron/wake-db` | **재사용** | 19.6 |
 | 계정 삭제 | **재사용**(cascade) | `user` 줄과 함께 지워진다. B3-15 1번 "표마다 센다"에 새 표 |
 
-**마이그레이션 (be 판단)**: 설계가 이 장으로 정해져 있으므로 B3-75에서 하나로 낸다: `assistant_logs` 표, `consent_records_kind_check`에 `assistant_log`, `personal_data_erasures_kind_check`에 `assistant_logs`(검사는 지웠다가 다시 만듦, 기존 줄을 바꾸지 않음). B3-75의 "끄면 지움"이 표를 필요로 하기 때문이다. 별도 worktree에서 만들고 번호를 확인한다(TEAM.md). 운영에는 1월 빌드 전 push에 먼저 나가도 된다 — 동의 버전 목록이 비어 있거나 동의를 보내는 앱이 없어 0줄이다(★21, 19.5).
+**마이그레이션 (be 판단)**: 설계가 이 장으로 정해져 있으므로 B3-75에서 하나로 냈다 — **`0049_assistant_logs`** (2026-12-11, 개발 DB에 적용, 운영은 아직): `assistant_logs` 표, `consent_records_kind_check`에 `assistant_log`, `personal_data_erasures_kind_check`에 `assistant_logs`(검사는 지웠다가 다시 만듦, 기존 줄을 바꾸지 않음). B3-75의 "끄면 지움"이 표를 필요로 하기 때문이다. 별도 worktree에서 만들고 번호를 확인한다(TEAM.md). 운영에는 1월 빌드 전 push에 먼저 나가도 된다 — 동의 버전 목록이 비어 있거나 동의를 보내는 앱이 없어 0줄이다(★21, 19.5).
 
 ### 19.4 적용 결과 잇기 (B3-77)
 
@@ -2465,6 +2465,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - 거절 코드는 모두 기존 코드다(새 코드 없음).
 - 앱의 순서(F3-70 1·2번): AI 동의(`POST /api/me/ai-consent`)가 성공한 **뒤** 기록 동의를 보낸다. 기록 동의만 실패하면 AI는 쓸 수 있고 문구는 D3-38이 정한다. 다시 동의 판(60.7)에서 기록 항목의 처음 상태(이미 켠 사람에게 켜진 채 보일지)와 그 판에서 끄면 `DELETE`를 부를지는 D3-38이 정한다.
 - 섞임: 세션의 사람 것만 읽고 바꾼다(B3-75 5번, 섞임 검사에 더함).
+- **구현 (B3-75, 2026-12-11)**: `domain/assistant-log.ts`(값 목록·`AssistantLogConsentView`·`assistantLogConsentVersionsOf`), `domain/assistant-log-consent-versions.ts`(빈 목록·`null`·E2E `"e2e-test"`), `data/assistant-log-consent.ts`(`agreeToAssistantLogConsent`, `withdrawAssistantLogConsent`, `getAssistantLogConsentView`, B3-76이 부를 확인 지점 `hasValidAssistantLogConsent`), `app/api/me/assistant-log-consent/route.ts`, `data/me.ts`, `MeView.assistantLogConsent?`(`domain/api-responses.ts`). 상태 계산은 몸 정보 동의의 `bodyConsentStatusOf`·`isAcceptedBodyConsentVersion`을 그대로 쓴다(모양이 같음). 켜기·끄기는 대화 쓰기 잠금(`lockConversationWrites`, 이번에 export) 안이다. 섞임 검사: `scripts/mixing-e2e`(X 준비에서 켬, Y 켜기 시도 `ai_disabled`·끄기, Z `pending_approval`).
+  - 테스트: `app/api/me/assistant-log-consent.b3-75.test.ts`(1~5번, ★25, 목록이 빈 때), `data/assistant-log-consent.b3-75.test.ts`(끄기의 지우기·지운 일, 복원 뒤 기록 0줄·동의 꺼짐, 두 번 눌러도 한 줄), `domain/assistant-log.b3-75.test.ts`(실제 버전 목록이 비어 있음), `data/account-deletion.b3-15.test.ts`("표마다 센다"에 `assistant_logs`·기록 동의).
 
 ### 19.6 보관과 지우기 (B3-74 5·6번, ★20·★25, Q-V3-60·62 A)
 
@@ -2490,8 +2492,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - `PERSONAL_DATA_ERASURE_KINDS`에 **`assistant_logs`**(기록 동의 끄기)를 더한다. 새 `kind`가 필요한 이유: 끄기는 기록과 함께 **동의도 거두는** 일이라, 복원 때 동의를 다시 거둬야 한다(안 그러면 복원 뒤 끈 사람의 기록이 다시 쌓인다). 대화 지우기 두 종류로는 표현할 수 없다.
 - 복원 트랜잭션 안의 다시 지우기(`db/backup/backup-data.ts`):
   - `conversation`: 지금처럼 대화를 다시 지운다(`reEraseConversations`) → 그 대화의 기록 줄은 cascade.
-  - `all_conversations`: 지금의 대화 다시 지우기에 더해 그 사람의 `created_at <= erased_at`인 기록 줄을 지운다(새 `reEraseAssistantLogs`). 기능 전의 `all_conversations` 줄에도 같이 적용되지만, 그때는 기록 줄이 없었으므로 지울 것이 없다.
-  - `assistant_logs`: 그 사람의 `created_at <= erased_at`인 기록 줄을 지우고, `agreed_at <= erased_at`이고 거두지 않은 `assistant_log` 동의에 `withdrawn_at = erased_at`을 적는다(`reEraseBodyInfo`의 동의 거둠과 같은 방식). 다시 켠 뒤의 동의·기록은 지운 시각 뒤라 남는다.
+  - `all_conversations` (B3-78): 지금의 대화 다시 지우기에 더해 그 사람의 `created_at <= erased_at`인 기록 줄을 지운다(`reEraseAssistantLogs`에 더함). 기능 전의 `all_conversations` 줄에도 같이 적용되지만, 그때는 기록 줄이 없었으므로 지울 것이 없다.
+  - `assistant_logs` (**B3-75에서 구현**, `reEraseAssistantLogs`): 그 사람의 `created_at <= erased_at`인 기록 줄을 지우고, `agreed_at <= erased_at`이고 거두지 않은 `assistant_log` 동의에 `withdrawn_at = erased_at`을 적는다(`reEraseBodyInfo`의 동의 거둠과 같은 방식). 다시 켠 뒤의 동의·기록은 지운 시각 뒤라 남는다.
   - 계정 삭제는 지금처럼 `deleted_accounts`.
 - `restoreBackup` 결과에 `reErasedAssistantLogs`(다시 지운 기록 줄 수)를 더한다. 백업 파일에는 지운 기록도 최대 90일 남는다(처리방침 2장 백업 행 — PO3-11이 기록을 넣어 적는다).
 - 테스트(B3-78 7번): 백업 → 모두 지우기 / 한 대화 지우기 / 끄기 → 복원 → 그 기록 0줄, 끄기는 동의도 꺼짐.

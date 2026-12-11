@@ -30,6 +30,7 @@ export const BACKUP_FORMAT = 1;
  * body_profiles·weight_records(몸 정보와 몸무게 기록, B3-40)도 넣는다 (docs/api-v3.md 8.1).
  * deleted_weight_dates(지운 날 표시, B3-65)도 넣는다 (docs/api-v3.md 8.15). 복원하면 백업 때의 몸무게 기록·표시로 돌아간다.
  * conversations·conversation_turns(대화 기록, B3-37)도 넣는다 (docs/api-v3.md 8.1).
+ * assistant_logs(말로 시키기 기록, 묶음 바 B3-75)도 넣는다 (docs/api-v3.md 19.3). 대화를 가리키므로 대화 뒤다.
  * personal_data_erasures(사용자가 지운 일, B3-37)는 deleted_accounts처럼 복원 때 비우지 않고 **더한다**(MERGED_TABLES).
  * 그리고 복원이 끝나기 전에 그 줄마다 지우기를 다시 한다. 백업 뒤에 사용자가 지운 대화·몸 정보가 되살아나지 않게 한다.
  * deleted_accounts(지운 계정 번호, B3-15)는 맨 뒤다. 복원 때 비우지 않고 백업의 줄을 **더한다**(MERGED_TABLES).
@@ -47,6 +48,7 @@ export const BACKUP_TABLES = [
   "deleted_weight_dates",
   "conversations",
   "conversation_turns",
+  "assistant_logs",
   "ai_usage",
   "settings",
   "ingredients",
@@ -233,6 +235,8 @@ export type RestoreResult = {
   reErasedConversations: number;
   /** 복원한 뒤 ① 거둠(body_info)으로 다시 지운 몸 정보·몸무게 기록 줄 수 (B3-40 5번). 다시 거둔 동의 줄은 세지 않는다. */
   reErasedBodyRows: number;
+  /** 복원한 뒤 기록 동의 끄기(assistant_logs)로 다시 지운 말로 시키기 기록 줄 수 (B3-75, api-v3 19.7). 다시 거둔 동의 줄은 세지 않는다. */
+  reErasedAssistantLogs: number;
 };
 
 /**
@@ -323,11 +327,13 @@ export async function restoreBackup(
     const erasures = names.includes("personal_data_erasures");
     const reErasedConversations = erasures ? await reEraseConversations(tx) : 0;
     const reErasedBodyRows = erasures ? await reEraseBodyInfo(tx) : 0;
+    const reErasedAssistantLogs = erasures ? await reEraseAssistantLogs(tx) : 0;
     return {
       rowCounts,
       reDeletedAccounts,
       reErasedConversations,
       reErasedBodyRows,
+      reErasedAssistantLogs,
     };
   });
 }
@@ -393,4 +399,29 @@ async function reEraseBodyInfo(tx: Database): Promise<number> {
           and c.kind in ('body_storage', 'body_ai') and c.withdrawn_at is null and c.agreed_at <= e.erased_at`,
   );
   return profiles + weights;
+}
+
+/**
+ * 말로 시키기 기록 동의를 꺼서 지운 기록을 다시 지운다 (묶음 바 B3-75, docs/api-v3.md 19.7). 복원 트랜잭션 안에서 부른다.
+ * assistant_logs 줄마다 그 사람의
+ * - 기록 줄: 지운 시각 전에 남긴 것(created_at)을 지운다. 다시 켠 뒤의 기록은 그 뒤에 남겼으므로 남는다.
+ * - 기록 동의: 지운 시각 전에 한 동의 가운데 거두지 않은 것을 지운 시각에 거둔 것으로 적는다(이력은 남긴다).
+ *   안 그러면 복원 뒤 끈 사람의 기록이 다시 쌓인다.
+ * 다시 지운 기록 줄 수를 돌려준다. 모두 지우기(all_conversations)의 기록 다시 지우기는 B3-78이 더한다.
+ */
+async function reEraseAssistantLogs(tx: Database): Promise<number> {
+  const logs = rowsOf<{ id: number }>(
+    await tx.execute(
+      sql`delete from public.assistant_logs l using public.personal_data_erasures e
+          where e.kind = 'assistant_logs' and l.user_id = e.user_id and l.created_at <= e.erased_at
+          returning l.id`,
+    ),
+  ).length;
+  await tx.execute(
+    sql`update public.consent_records c set withdrawn_at = e.erased_at
+        from public.personal_data_erasures e
+        where e.kind = 'assistant_logs' and c.user_id = e.user_id
+          and c.kind = 'assistant_log' and c.withdrawn_at is null and c.agreed_at <= e.erased_at`,
+  );
+  return logs;
 }

@@ -86,6 +86,9 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "DELETE me/body-storage-consent": "call",
   "POST me/body-ai-consent": "call",
   "DELETE me/body-ai-consent": "call",
+  // 말로 시키기 기록 동의 (묶음 바 B3-75). D3-38 전에는 받는 버전이 없어 운영·개발에서는 거절되고, E2E는 시험 버전을 받는다
+  "POST me/assistant-log-consent": "call",
+  "DELETE me/assistant-log-consent": "call",
   // 몸 정보·몸무게 기록 (B3-41)
   "GET body-profile": "call",
   "PUT body-profile": "call",

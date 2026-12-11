@@ -110,6 +110,7 @@ describe("wakeDatabase", () => {
       "account",
       "ai_usage",
       "app_state",
+      "assistant_logs",
       "body_profiles",
       "consent_records",
       "conversation_turns",

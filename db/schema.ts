@@ -27,6 +27,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { AI_USAGE_KINDS } from "../domain/ai-usage.ts";
 import type { ApplyLine } from "../domain/assistant-action.ts";
+import {
+  ASSISTANT_LOG_APPLY_STATES,
+  ASSISTANT_LOG_ENTRIES,
+  ASSISTANT_LOG_FAILURES,
+  ASSISTANT_LOG_PATHS,
+} from "../domain/assistant-log.ts";
 import { CONSENT_KINDS } from "../domain/body-consent.ts";
 import {
   BODY_ACTIVITIES,
@@ -1016,6 +1022,88 @@ export const conversationTurns = pgTable(
       "conversation_turns_applied_check",
       sql`(${table.appliedLines} is null) = (${table.appliedAt} is null)`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * 말로 시키기 기록 (v3 묶음 바 바-9, B3-75가 표를 만들고 B3-76~78이 채우고 지운다, docs/api-v3.md 19장).
+ * 대화 막대로 들어와 AI를 부르기 시작한 요청 하나에 한 줄. 기록 동의(consent_records kind assistant_log)가 유효한 사람만 남는다.
+ * - 운영자가 AI 동작을 고치려고 읽는다. 앱 주소 가운데 이 표를 읽어 돌려주는 것은 없다(Q-V3-62 A).
+ * - created_at(남긴 때)부터 90일이 지나면 매일 정리가 지운다(★20). 기록 동의를 끄면 그 사람의 줄을 모두 지운다(Q-V3-60 A).
+ * - conversation_id는 대화를 가리키고 cascade다: 대화를 지우면(한 대화·모두·대화 90일 정리) 그 대화의 기록 줄도 지워진다.
+ * - user_text(내 문장)만 원문이다. 다른 jsonb 칸의 몸 정보 값은 "[가림]"이다(19.2). 문맥 원문·링크 본문은 없다.
+ * - 계정 삭제는 외래 키(cascade)로 함께 지워진다.
+ */
+export const assistantLogs = pgTable(
+  "assistant_logs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: ownerColumn(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    path: text("path", { enum: ASSISTANT_LOG_PATHS }).notNull(),
+    entry: text("entry", { enum: ASSISTANT_LOG_ENTRIES }).notNull(),
+    conversationId: integer("conversation_id").references(
+      () => conversations.id,
+      { onDelete: "cascade" },
+    ),
+    turnNo: integer("turn_no"),
+    idempotencyKey: text("idempotency_key"),
+    userText: text("user_text").notNull(),
+    // 19.1 표의 모양. 칸 타입은 남기는 코드(B3-76)가 domain/assistant-log.ts에 둔다
+    context: jsonb("context").notNull(),
+    steps: jsonb("steps").notNull().default([]),
+    draft: jsonb("draft"),
+    reply: jsonb("reply"),
+    answerCheck: jsonb("answer_check"),
+    failure: text("failure", { enum: ASSISTANT_LOG_FAILURES }),
+    failureDetail: text("failure_detail"),
+    durationMs: integer("duration_ms").notNull(),
+    aiCalls: integer("ai_calls").notNull().default(0),
+    aiUsageIds: integer("ai_usage_ids").array().notNull().default([]),
+    promptRef: jsonb("prompt_ref").notNull(),
+    applyState: text("apply_state", { enum: ASSISTANT_LOG_APPLY_STATES }),
+    applyResult: jsonb("apply_result"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("assistant_logs_user_id_created_at_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("assistant_logs_created_at_idx").on(table.createdAt),
+    index("assistant_logs_conversation_id_idx").on(table.conversationId),
+    index("assistant_logs_user_id_idempotency_key_idx").on(
+      table.userId,
+      table.idempotencyKey,
+    ),
+    check(
+      "assistant_logs_path_check",
+      isOneOf(table.path, ASSISTANT_LOG_PATHS),
+    ),
+    check(
+      "assistant_logs_entry_check",
+      isOneOf(table.entry, ASSISTANT_LOG_ENTRIES),
+    ),
+    check(
+      "assistant_logs_failure_check",
+      isOneOf(table.failure, ASSISTANT_LOG_FAILURES),
+    ),
+    check(
+      "assistant_logs_apply_state_check",
+      isOneOf(table.applyState, ASSISTANT_LOG_APPLY_STATES),
+    ),
+    // 대화 번호와 턴 번호는 함께 있거나 함께 없다
+    check(
+      "assistant_logs_conversation_check",
+      sql`(${table.conversationId} is null) = (${table.turnNo} is null)`,
+    ),
+    check(
+      "assistant_logs_turn_no_check",
+      sql`${table.turnNo} between 1 and ${sql.raw(String(CONVERSATION_MAX_TURNS))}`,
+    ),
+    check("assistant_logs_duration_check", sql`${table.durationMs} >= 0`),
   ],
 ).enableRLS();
 
