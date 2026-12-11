@@ -1060,3 +1060,4 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 
 - 표준 검사 worktree는 섞임 E2E 뒤 지웠다. 시뮬레이터는 켜지 않았다. 개발 DB·운영 DB는 건드리지 않았다(섞임 E2E는 로컬 PGlite).
 - 점검 중 main이 움직였다: 누군가 01b27a2를 amend(d024f0f)했다가 01b27a2로 되돌리고 a45aee2를 올렸다(reflog 17:13:35~17:13:44). 01b27a2 자체는 그대로 있고 이 점검은 01b27a2 기준이다.
+- **다시 점검 (리더십 결정 A, 기준 `c8f8f7f` = a45aee2 + 이 qa 문서 커밋)**: Node 26에서 `check.ts --ref c8f8f7f`를 돌렸고 **12항목이 모두 통과**했습니다. 루트 vitest는 241파일 3270개, mobile jest는 1358개, extension vitest는 153개가 통과했습니다. `git diff 01b27a2 a45aee2 --stat`에 나온 파일은 `regression.b3-36.test.ts.snap`(+2, `blankAmountIngredients: []` 두 줄)과 `docs/api-v3.md`(1줄)뿐이고, a45aee2 → c8f8f7f는 `docs/qa-report-v3.md`뿐입니다. 서버·DB·스크립트 코드는 같으므로 섞임 E2E(205 통과), 마이그레이션 0046·0047, 빌드 8 결과는 그대로 씁니다. BUG-BA-1은 고쳐졌습니다. **판정: c8f8f7f push 가능.**
