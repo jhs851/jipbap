@@ -38,7 +38,7 @@ export const RecipeDraftModelOutput = z
     name: z
       .string()
       .describe(
-        "원문이 말한 메뉴 이름 그대로(더 구체적인 메뉴로 바꾸지 않음). 점심·저녁이면 '… + 밥' 꼴",
+        "원문이 말한 메뉴 이름 그대로(더 구체적인 메뉴로 바꾸지 않음). 점심·저녁이면 '… + 밥' 꼴. 이름에 밥이 든 메뉴(덮밥·볶음밥·비빔밥·주먹밥·김밥·리조또 등)는 ' + 밥'을 붙이지 않음",
       ),
     mainProtein: z
       .enum(MAIN_PROTEINS)
