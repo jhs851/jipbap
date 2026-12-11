@@ -174,6 +174,29 @@ describe("B3-58 3번: 지시문이 분량을 비우지 않게 한다", () => {
   });
 });
 
+describe("B3-58 4번 실제 AI 확인 뒤 고침 (리더십 결정, 2026-12-11, api-v3 16.5)", () => {
+  it("닭갈비처럼 메뉴가 뜻하는 고기 부위가 기존 재료에 없으면 닭가슴살로 바꾸지 않고 새 재료로 넣는다", () => {
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "메뉴가 뜻하는 고기·생선의 종류와 부위가 기존 재료에 없으면 비슷한 기존 재료로 바꾸지 않고 새 재료로 넣는다",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "닭갈비·닭볶음탕의 고기는 닭다리살(정육)이라 기존 재료 닭가슴살로 바꾸지 않는다",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "메뉴 이름이나 원문이 그 재료를 말했으면(닭가슴살 카레) 그대로 쓴다",
+    );
+  });
+
+  it("현미밥 등 단위가 있는 재료의 분량을 null로 두지 않게 한 번 더 본다 (오징어볶음 1번째의 현미밥 null)", () => {
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "현미밥을 넣으면 amount는 1이다(1개 = 130 g)",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "단위가 있는데 amount가 null인 줄이 없는지 한 번 더 본다",
+    );
+  });
+});
+
 describe("B3-58 5번: 초안 응답 모양은 그대로다 (빌드 8)", () => {
   it("input과 notes의 칸이 고치기 전과 같다", async () => {
     const draft = await draftOf(DAKGALBI_BEFORE);

@@ -438,7 +438,7 @@ export const BODY_TOOLS: readonly AssistantTool[] = [
   defineTool({
     name: "propose_record_weight",
     strict: false,
-    description: `몸무게 기록 한 줄을 넣거나 고치는 줄을 만든다 (기존 saveWeightRecord, 날짜마다 한 줄). '오늘 72.4킬로'나 단위 없이 '72.4'처럼 몸무게를 말하면 kg로 넣는다. 날짜를 말하지 않으면 오늘이다. 골격근량을 말했으면 skeletalMuscleKg, 아니면 null. 미래 날짜는 future_date. 하루 기준을 다시 계산해 달라는 말이 함께 있거나, 다시 계산을 위해 지금 몸무게를 물어 답을 받은 것이면 propose_recalculate_daily_standard도 함께 부른다. ${BODY_NOTE} ${COMMON_NOTE}`,
+    description: `몸무게 기록 한 줄을 넣거나 고치는 줄을 만든다 (기존 saveWeightRecord, 날짜마다 한 줄). '오늘 72.4킬로'나 단위 없이 '72.4'처럼 몸무게를 말하면 kg로 넣는다. 날짜를 말하지 않으면 오늘이다. 골격근량을 말했으면 skeletalMuscleKg, 아니면 null. 미래 날짜는 future_date. 하루 기준을 다시 계산해 달라는 말이 함께 있거나, 다시 계산을 위해 지금 몸무게를 물어 답을 받은 것이면 propose_recalculate_daily_standard도 함께 부른다. 결과가 invalid_input(weightKg out_of_range 등, 받는 범위 30~300 kg 밖)이면 값을 짐작해 고치지 않고, 끝내지도 않는다: ask_clarification으로 지금 몸무게를 다시 묻는다(범위를 함께 알린다). ${BODY_NOTE} ${COMMON_NOTE}`,
     input: z
       .object({
         date: DateText,
@@ -458,7 +458,7 @@ export const BODY_TOOLS: readonly AssistantTool[] = [
     // 입력이 없어 strict가 지킬 것이 없다. strict 도구는 요청 하나에 20개까지라 끈다 (BUG-NA-1, data/ai/tool-limits.ts).
     // 숫자는 이 도구의 입력이 아니라 서버의 계산(applyBodyRecommendation)이 낸다 (공통 사실 3).
     strict: false,
-    description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight(지금 몸무게가 오래됨)와 no_current_weight(몸무게 기록이 하나도 없음)면 ask_clarification으로 지금 몸무게를 묻는다(몸무게를 짐작해 넣지 않는다). no_body_profile·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
+    description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight(지금 몸무게가 오래됨)와 no_current_weight(몸무게 기록이 하나도 없음)면 ask_clarification으로 지금 몸무게를 묻는다(몸무게를 짐작해 넣지 않는다). 물어서 받은 답이 몸무게가 아니거나 함께 부른 몸무게 기록이 invalid_input이면 끝내지 말고 다시 묻는다. no_body_profile·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
     input: z.object({}).strict(),
     toAction: () => ({ type: "recalculate_daily_standard" }),
   }),

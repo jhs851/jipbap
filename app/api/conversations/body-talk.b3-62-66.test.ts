@@ -306,8 +306,59 @@ describe("B3-62 1번: 몸무게 기록이 하나도 없으면 AI가 지금 몸�
   });
 });
 
-describe("B3-62 2번: 되물음에 범위 밖 답이면 줄을 만들지 않고 지금 거절 규칙과 같은 사유", () => {
-  it("'25킬로'(30.0~300.0 밖) → record_weight의 invalid_input(weightKg out_of_range), 하루 기준은 no_current_weight. 줄 없음", async () => {
+describe("B3-62 2번: 되물음에 범위 밖 답이면 줄을 만들지 않는다. AI는 끝내지 않고 다시 묻는다 (실제 AI 확인 뒤 리더십 결정, 2026-12-11)", () => {
+  it("도구 설명이 범위 밖 몸무게(invalid_input)에서 끝내지 말고 다시 묻게 한다", async () => {
+    await agree("both");
+    replies([]);
+    await first("음");
+    const weightTool = sent[0]?.tools.find(
+      (item) => item.name === "propose_record_weight",
+    );
+    expect(weightTool?.description).toContain(
+      "결과가 invalid_input(weightKg out_of_range 등, 받는 범위 30~300 kg 밖)이면 값을 짐작해 고치지 않고, 끝내지도 않는다: ask_clarification으로 지금 몸무게를 다시 묻는다(범위를 함께 알린다).",
+    );
+    const standardTool = sent[0]?.tools.find(
+      (item) => item.name === "propose_recalculate_daily_standard",
+    );
+    expect(standardTool?.description).toContain(
+      "물어서 받은 답이 몸무게가 아니거나 함께 부른 몸무게 기록이 invalid_input이면 끝내지 말고 다시 묻는다.",
+    );
+  });
+
+  it("'25킬로' → AI가 invalid_input을 받고 다시 물음 → 줄 없이 되묻기, 아무것도 저장 안 됨 → '73킬로'로 두 줄", async () => {
+    await agree("both");
+    await insertBodyProfileRow(test.db, test.userId);
+    replies(
+      [recalc],
+      [ask("지금 몸무게는요?")],
+      [recordWeight(25), recalc],
+      [ask("몸무게는 30~300 kg 사이로 알려 주세요. 지금 몇 kg인가요?")],
+      [recordWeight(73), recalc],
+      [],
+    );
+    const { conversationId } = kit.clarificationOf(
+      await first("기준 다시 계산해 줘"),
+    );
+    const again = await say(conversationId, "25킬로");
+    expect(toolResultsIn(3)).toMatchObject([
+      { ok: false, reason: "invalid_input" },
+      { ok: false, reason: "no_current_weight" },
+    ]);
+    expect(again.body.clarification).toEqual({
+      question: "몸무게는 30~300 kg 사이로 알려 주세요. 지금 몇 kg인가요?",
+    });
+    expect((await recommendation()).reason, "아무것도 저장되지 않았다").toBe(
+      "no_current_weight",
+    );
+    const { lines, notes } = proposalOf(await say(conversationId, "73킬로"));
+    expect(notes).toEqual([]);
+    expect(lines.map((line) => line.preview.action.type)).toEqual([
+      "record_weight",
+      "apply_daily_standard",
+    ]);
+  });
+
+  it("그래도 AI가 다시 묻지 않고 끝내면 지금 거절 규칙과 같은 사유다: '25킬로'(30.0~300.0 밖) → record_weight의 invalid_input(weightKg out_of_range), 하루 기준은 no_current_weight. 줄 없음", async () => {
     await agree("both");
     await insertBodyProfileRow(test.db, test.userId);
     replies(
