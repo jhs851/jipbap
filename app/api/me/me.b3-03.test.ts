@@ -20,6 +20,7 @@ vi.mock(
 
 const { GET: getMe } = await import("./route.ts");
 const { POST: postApplication } = await import("./application/route.ts");
+const { GET: getSettings } = await import("../settings/route.ts");
 
 const BASE = "http://localhost:3000";
 type Db = Awaited<ReturnType<typeof createSeededDatabase>>;
@@ -417,5 +418,139 @@ describe("B3-03 6번: 승인을 거두는 길이 없다 (상태는 앞으로만)
     expect((await userByEmail("stay-approved@example.com"))?.status).toBe(
       "approved",
     );
+  });
+});
+
+// B3-59 (M-21, decisions 425행): 받는 가입 동의 버전은 2026-12-11 하나다. 옛 넷은 새 신청에서 거절되고,
+// 이미 신청·승인된 사람의 저장된 버전은 다시 보지 않는다(326행).
+const OLD_TERMS_VERSIONS = [
+  "2026-12-01",
+  "2026-12-07",
+  "2026-12-09",
+  "2026-12-10",
+] as const;
+
+describe("B3-59 2번: 옛 가입 동의 버전의 새 신청은 거절되고 저장되지 않는다", () => {
+  it.each(OLD_TERMS_VERSIONS)(
+    "이메일 신청 termsVersion %s → 400 APPLICATION_INVALID(terms outdated_version), 계정 없음",
+    async (termsVersion) => {
+      const email = `old-terms-${termsVersion}@example.com`;
+      const countBefore = await userCount();
+      const response = await signUpRequest({ ...VALID, email, termsVersion });
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.code).toBe("APPLICATION_INVALID");
+      expect(body.errors).toEqual([
+        { field: "terms", code: "outdated_version" },
+      ]);
+      expect(await userCount()).toBe(countBefore);
+      expect(await userByEmail(email)).toBeUndefined();
+    },
+  );
+
+  it.each(OLD_TERMS_VERSIONS)(
+    "Apple·Google 신청서 termsVersion %s → 400 application_invalid(terms outdated_version), 신청서 전 그대로",
+    async (termsVersion) => {
+      const email = `old-terms-social-${termsVersion}@example.com`;
+      const cookie = await signUpIncomplete(email);
+      const response = await apply(cookie, {
+        name: "이름",
+        age14: true,
+        termsVersion,
+      });
+      expect(response.status).toBe(400);
+      const json = await response.json();
+      expect(json.reason).toBe("application_invalid");
+      expect(json.errors).toEqual([
+        { field: "terms", code: "outdated_version" },
+      ]);
+      const user = await userByEmail(email);
+      expect(user?.status).toBe("incomplete");
+      expect(user?.applied_at).toBeNull();
+      expect(user?.terms_agreed_version).toBeNull();
+    },
+  );
+
+  it("2026-12-11이면 이메일·Apple·Google 신청 모두 지금처럼 된다", async () => {
+    expect(TERMS_VERSION).toBe("2026-12-11");
+    await signUp("new-terms@example.com");
+    const emailUser = await userByEmail("new-terms@example.com");
+    expect(emailUser?.status).toBe("pending");
+    expect(emailUser?.terms_agreed_version).toBe("2026-12-11");
+
+    const cookie = await signUpIncomplete("new-terms-social@example.com");
+    const response = await apply(cookie, {
+      name: "이름",
+      age14: true,
+      termsVersion: "2026-12-11",
+    });
+    expect(response.status).toBe(200);
+    const socialUser = await userByEmail("new-terms-social@example.com");
+    expect(socialUser?.status).toBe("pending");
+    expect(socialUser?.terms_agreed_version).toBe("2026-12-11");
+  });
+});
+
+describe("B3-59 3번: 옛 버전으로 이미 신청·승인된 사람은 그대로다 (다시 묻지 않음, 326행)", () => {
+  /** 옛 버전으로 신청했던 사람을 흉내 낸다: 지금 버전으로 가입한 뒤 저장된 버전만 옛것으로 바꾼다. */
+  async function signUpWithStoredVersion(
+    email: string,
+    storedVersion: string,
+  ): Promise<string> {
+    const cookie = await signUp(email);
+    await test.db.execute(
+      `update "user" set terms_agreed_version = '${storedVersion}' where email = '${email}'`,
+    );
+    return cookie;
+  }
+
+  it.each(OLD_TERMS_VERSIONS)(
+    "승인된 사람(저장된 버전 %s): 내 상태 approved, 사용자 데이터 주소 200, 다시 신청은 already_applied, 저장된 버전 그대로",
+    async (storedVersion) => {
+      const email = `approved-old-${storedVersion}@example.com`;
+      const cookie = await signUpWithStoredVersion(email, storedVersion);
+      await test.db.execute(
+        `update "user" set status = 'approved' where email = '${email}'`,
+      );
+
+      const meResponse = await me(cookie);
+      expect(meResponse.status).toBe(200);
+      expect((await meResponse.json()).me.status).toBe("approved");
+
+      const settings = await getSettings(
+        new Request(`${BASE}/api/settings`, { headers: { cookie } }),
+      );
+      expect(settings.status).toBe(200);
+
+      const again = await apply(cookie, {
+        name: "이름",
+        age14: true,
+        termsVersion: TERMS_VERSION,
+      });
+      expect((await again.json()).reason).toBe("already_applied");
+
+      const user = await userByEmail(email);
+      expect(user?.status).toBe("approved");
+      expect(user?.terms_agreed_version).toBe(storedVersion);
+    },
+  );
+
+  it("이미 신청한 신청자(저장된 버전 2026-12-10): 내 상태 pending 그대로, 저장된 버전 그대로", async () => {
+    const email = "pending-old-terms@example.com";
+    const cookie = await signUpWithStoredVersion(email, "2026-12-10");
+    const meResponse = await me(cookie);
+    expect(meResponse.status).toBe(200);
+    expect((await meResponse.json()).me.status).toBe("pending");
+
+    const again = await apply(cookie, {
+      name: "이름",
+      age14: true,
+      termsVersion: TERMS_VERSION,
+    });
+    expect((await again.json()).reason).toBe("already_applied");
+
+    const user = await userByEmail(email);
+    expect(user?.status).toBe("pending");
+    expect(user?.terms_agreed_version).toBe("2026-12-10");
   });
 });

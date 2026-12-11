@@ -66,6 +66,23 @@ describe("checkApplication", () => {
     ).toEqual({ ok: false, errors: [{ field: "age14", code: "required" }] });
   });
 
+  it("받는 가입 동의 버전은 2026-12-11 하나다 (B3-59 1번, decisions 425행)", () => {
+    expect(TERMS_VERSIONS).toEqual(["2026-12-11"]);
+    expect(TERMS_VERSION).toBe("2026-12-11");
+  });
+
+  it.each(["2026-12-01", "2026-12-07", "2026-12-09", "2026-12-10"])(
+    "옛 가입 동의 버전 %s → outdated_version (B3-59 2번)",
+    (termsVersion) => {
+      expect(
+        checkApplication({ name: "이름", age14: true, termsVersion }),
+      ).toEqual({
+        ok: false,
+        errors: [{ field: "terms", code: "outdated_version" }],
+      });
+    },
+  );
+
   it.each([
     ["없음", undefined, "required"],
     ["빈 글자", "", "required"],
