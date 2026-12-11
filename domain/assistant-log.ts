@@ -224,6 +224,85 @@ export function previewLogOf(preview: AssistantActionPreview): unknown {
   };
 }
 
+// ── 적용 결과 잇기 (19.4, B3-77) ────────────────────────────────────────
+
+/**
+ * 앱이 한 문장 일의 적용 본문에 requestKey(그 문장을 보낼 때 쓴 Idempotency-Key)를 싣는다는 표시 (요청 본문 features, 19.4).
+ * 이 표시가 있는 요청의 할 일 목록 줄은 not_applied로 시작하고, 없으면(빌드 8) unknown이다.
+ */
+export const APPLY_REQUEST_KEY_FEATURE = "apply_request_key";
+
+/**
+ * 기록 줄의 처음 적용 상태: 할 일 줄이 있는 목록만 상태를 가진다(되묻기·답만·초안·실패·사유만은 null).
+ * 대화 안 목록은 적용 요청의 conversationId로 이을 수 있어 not_applied, 한 문장 목록은 앱이 apply_request_key를 알렸을 때만 not_applied, 아니면 unknown.
+ */
+export function initialApplyStateOf(input: {
+  replyKind: AssistantLogReplyKind | null;
+  lineCount: number;
+  conversationId: number | null;
+  features: readonly string[];
+}): AssistantLogApplyState | null {
+  if (input.replyKind !== "proposal" || input.lineCount === 0) return null;
+  if (input.conversationId !== null) return "not_applied";
+  return input.features.includes(APPLY_REQUEST_KEY_FEATURE)
+    ? "not_applied"
+    : "unknown";
+}
+
+/** 적용 결과의 모양 (마지막 적용 시도). lines는 받은 줄의 할 일(가림), rejected는 규칙 거절 줄들. */
+export type AssistantLogApplyResult = {
+  lines: unknown[];
+  rejected: { index: number; reason: string }[] | null;
+  reason: "rejected" | "conversation_ended" | "not_found" | null;
+};
+
+/** 적용 응답 (applyAssistantActions의 결과)에서 기록할 것. 모양이 틀린 줄(invalid_input)은 적용 시도가 아니라 null. */
+export type AssistantApplyOutcome =
+  | { ok: true; applied: number }
+  | {
+      ok: false;
+      reason: string;
+      rejected?: readonly { index: number; reason: string }[];
+    };
+
+/** 적용 한 번의 결과를 기록 칸으로 (순수). 몸 정보 줄의 값은 가린다(19.2 "적용 결과"). */
+export function applyLogOf(
+  actions: readonly unknown[],
+  outcome: AssistantApplyOutcome,
+): {
+  applyState: "applied" | "rejected";
+  applyResult: AssistantLogApplyResult;
+} | null {
+  const lines = actions.map(maskBodyFields);
+  if (outcome.ok) {
+    return {
+      applyState: "applied",
+      applyResult: { lines, rejected: null, reason: null },
+    };
+  }
+  if (
+    outcome.reason !== "rejected" &&
+    outcome.reason !== "conversation_ended" &&
+    outcome.reason !== "not_found"
+  ) {
+    return null;
+  }
+  return {
+    applyState: "rejected",
+    applyResult: {
+      lines,
+      rejected:
+        outcome.reason === "rejected"
+          ? (outcome.rejected ?? []).map(({ index, reason }) => ({
+              index,
+              reason,
+            }))
+          : null,
+      reason: outcome.reason,
+    },
+  };
+}
+
 // ── 몸 정보 가림 (19.2, Q-V3-59 A, ★23) ──────────────────────────────────
 
 /** 가린 값 자리에 남는 글자. */

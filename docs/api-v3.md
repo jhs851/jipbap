@@ -2281,7 +2281,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 
 ## 19. 묶음 바: 말로 시키기 기록 설계 (B3-74, 바-9, be, 2026-12-11)
 
-- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용). B3-76(남기기: 한 문장 일·이어 말하기·초안·새 메뉴 추천·실패, 가림, ai_usage 잇기) 구현됨 (2026-12-11, 가짜 AI로만 시험, 새 마이그레이션 없음).** 남은 구현은 B3-77(적용 잇기)·B3-78(보관·지우기·복원의 나머지)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
+- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용). B3-76(남기기: 한 문장 일·이어 말하기·초안·새 메뉴 추천·실패, 가림, ai_usage 잇기) 구현됨 (2026-12-11, 가짜 AI로만 시험, 새 마이그레이션 없음). B3-77(적용 잇기)·B3-78(90일 정리, 모두 지우기에 기록 포함, 복원 다시 지우기) 구현됨 (2026-12-11, 새 마이그레이션 없음).** 남은 구현은 B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
 - 근거: decisions 451~456행(심바, Q-V3-58~62 모두 A), `docs/tickets-v3.md` 바-9(지금 사실 1~7, B3-74 1~11번, 팀 기본값 ★20~26), 이 문서 8장(대화 기록·동의·지운 일·백업), 코드 `data/assistant/proposal.ts`·`conversation-turn.ts`·`recipe-draft.ts`·`body-actions.ts`·`body-context.ts`·`weight-change.ts`, `data/conversations.ts`, `data/ai-usage.ts`, `db/backup/backup-data.ts`, `data/account-deletion.ts`.
 - 읽는 사람: PO3-11(처리방침 문장)은 19.1·19.3·19.6·19.7, D3-38(화면 문구)은 19.3·19.5·19.6, fe(F3-70)는 19.5·19.8.
 - 풀이: "기록 줄"은 새 표 `assistant_logs`의 한 줄이다. "가림"은 값을 지우고 `"[가림]"` 글자로 바꿔 남기는 것이다. "권고 잠금"·"cascade"·"트랜잭션"은 8장 머리의 풀이와 같다.
@@ -2437,6 +2437,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
   - `requestKey`가 없거나 모양이 틀리거나 맞는 줄이 없으면 **무시**하고 적용은 지금 그대로다. 적용 응답·거절 코드는 바뀌지 않는다.
 - **쓰는 때**: 적용이 끝난 뒤(성공이든 규칙 거절이든) 따로 한 번 쓴다. 적용 트랜잭션 안에 넣지 않는다 — 거절이면 그 트랜잭션은 되돌려지고(`ConversationRollback`), 기록 쓰기 실패가 적용을 실패시키면 안 된다. 실패해도 응답은 그대로, 로그는 19.3과 같은 한 줄.
 - 레시피 초안을 저장했는지는 남기지 않는다(★22, B3-77 5번).
+- 구현 (B3-77): 처음 상태는 기록 줄을 넣을 때 정한다(`domain/assistant-log.ts` `initialApplyStateOf`: 할 일 줄이 있는 목록만, 대화 번호가 있으면 `not_applied`, 한 문장이면 `apply_request_key`가 있을 때 `not_applied` 아니면 `unknown`). 적용 주소가 응답을 만든 뒤 `recordAssistantLogApply`(`data/assistant-log.ts`)가 잠금 7003 안에서 줄을 찾아 고친다. 대화 번호가 있으면 그 대화로만 찾는다(requestKey는 보지 않음). `requestKey`가 글자가 아니거나 모양이 틀리면 없는 것으로 본다(400 아님). 거절로 남는 사유는 `rejected`(줄 거절)·`conversation_ended`·`not_found`이고 `invalid_input`(줄 모양)은 남기지 않는다. 이미 `applied`인 줄에 뒤 시도가 거절되면(끝난 대화에 다시 보냄 등) `apply_state`·`applied_at`은 그대로 두고 `apply_result`만 마지막 시도로 바꾼다(be 판단). 기록 쓰기가 실패해도 적용 응답은 같고 로그는 19.3과 같은 한 줄이다.
 
 ### 19.5 기록 동의 (Q-V3-60 A, B3-75)
 
@@ -2485,7 +2486,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 | ① 거두기, AI 동의 거두기, 운영자가 AI를 끔 | **지우지 않음**(★25) | — |
 | 새 대화로(`superseded`)·그만둠(`end`)·10턴 다 씀 | 지우지 않음 | — |
 
-- 지우기는 모두 권고 잠금(7003) 안이고, 사람 조건(`user_id`)으로만 지운다(B3-78 8번 섞임).
+- 지우기는 모두 권고 잠금(7003) 안이고, 사람 조건(`user_id`)으로만 지운다(B3-78 8번 섞임). 90일 정리는 잠금 없이 시각 조건으로만 지운다(대화 90일 정리와 같음).
+- 구현 (B3-78): 90일 정리 `purgeExpiredAssistantLogs`(`data/assistant-log.ts`, 매일 정리에서 대화 정리 뒤, 실패 로그도 오류 종류만), 모두 지우기 `deleteAllConversations`(`data/conversations.ts`)가 기록 줄도 지우고 대화나 기록 줄 하나라도 지웠으면 `all_conversations`를 남긴다. 한 대화 지우기·계정 삭제는 cascade 그대로, 끄기는 B3-75. 테스트: `data/assistant-log.b3-78.test.ts`, `app/api/cron/wake-db/assistant-logs.b3-78.test.ts`(★25·끄기·계정 삭제는 B3-75·B3-15 테스트).
 - 앱 주소 가운데 기록을 읽어 돌려주는 것은 없다(Q-V3-62 A). 관리자 화면에도 없다.
 
 ### 19.7 백업 복원 때 되살아나지 않게 (B3-74 7번, 8.1 방식 그대로)
@@ -2494,7 +2496,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - `PERSONAL_DATA_ERASURE_KINDS`에 **`assistant_logs`**(기록 동의 끄기)를 더한다. 새 `kind`가 필요한 이유: 끄기는 기록과 함께 **동의도 거두는** 일이라, 복원 때 동의를 다시 거둬야 한다(안 그러면 복원 뒤 끈 사람의 기록이 다시 쌓인다). 대화 지우기 두 종류로는 표현할 수 없다.
 - 복원 트랜잭션 안의 다시 지우기(`db/backup/backup-data.ts`):
   - `conversation`: 지금처럼 대화를 다시 지운다(`reEraseConversations`) → 그 대화의 기록 줄은 cascade.
-  - `all_conversations` (B3-78): 지금의 대화 다시 지우기에 더해 그 사람의 `created_at <= erased_at`인 기록 줄을 지운다(`reEraseAssistantLogs`에 더함). 기능 전의 `all_conversations` 줄에도 같이 적용되지만, 그때는 기록 줄이 없었으므로 지울 것이 없다.
+  - `all_conversations` (**B3-78에서 구현**): 지금의 대화 다시 지우기에 더해 그 사람의 `created_at <= erased_at`인 기록 줄을 지운다(`reEraseAssistantLogs`에 더함). 기능 전의 `all_conversations` 줄에도 같이 적용되지만, 그때는 기록 줄이 없었으므로 지울 것이 없다.
   - `assistant_logs` (**B3-75에서 구현**, `reEraseAssistantLogs`): 그 사람의 `created_at <= erased_at`인 기록 줄을 지우고, `agreed_at <= erased_at`이고 거두지 않은 `assistant_log` 동의에 `withdrawn_at = erased_at`을 적는다(`reEraseBodyInfo`의 동의 거둠과 같은 방식). 다시 켠 뒤의 동의·기록은 지운 시각 뒤라 남는다.
   - 계정 삭제는 지금처럼 `deleted_accounts`.
 - `restoreBackup` 결과에 `reErasedAssistantLogs`(다시 지운 기록 줄 수)를 더한다. 백업 파일에는 지운 기록도 최대 90일 남는다(처리방침 2장 백업 행 — PO3-11이 기록을 넣어 적는다).

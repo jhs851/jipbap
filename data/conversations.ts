@@ -17,6 +17,7 @@ import { and, asc, desc, eq, lt, lte, max, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
+  assistantLogs,
   conversations,
   conversationTurns,
   personalDataErasures,
@@ -686,7 +687,10 @@ export async function deleteConversation(
   return { ok: true };
 }
 
-/** 그 사람의 대화 기록을 모두 지운다. 지운 것이 있으면 "지운 일"을 남긴다 (복원 때 다시 지움). */
+/**
+ * 그 사람의 대화 기록을 모두 지운다. 말로 시키기 기록 줄도 한 문장 일·초안·실패 줄까지 모두 지운다(묶음 바 B3-78 3번, Q-V3-62 A).
+ * 대화나 기록 줄 가운데 하나라도 지웠으면 "지운 일"(all_conversations)을 남긴다 (복원 때 둘 다 다시 지움, api-v3 19.7).
+ */
 export async function deleteAllConversations(
   userId: UserId,
   db: Database = getDb(),
@@ -698,7 +702,11 @@ export async function deleteAllConversations(
       .delete(conversations)
       .where(eq(conversations.userId, userId))
       .returning({ id: conversations.id });
-    if (deleted.length === 0) return;
+    const deletedLogs = await tx
+      .delete(assistantLogs)
+      .where(eq(assistantLogs.userId, userId))
+      .returning({ id: assistantLogs.id });
+    if (deleted.length + deletedLogs.length === 0) return;
     await tx
       .insert(personalDataErasures)
       .values({ userId, kind: "all_conversations", erasedAt: now })

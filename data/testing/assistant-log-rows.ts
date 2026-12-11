@@ -3,7 +3,7 @@
  * 기록을 남기는 코드(B3-76)가 생기기 전에도 "끄면 지움"을 확인하려고 표에 바로 넣는다.
  * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
  */
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import {
   aiUsage,
   assistantLogs,
@@ -130,4 +130,35 @@ export async function readTurnNumbers(
     .where(eq(conversationTurns.conversationId, conversationId))
     .orderBy(asc(conversationTurns.turnNo));
   return rows.map((row) => row.turnNo);
+}
+
+/** 그 대화 그 턴의 적용한 줄의 할 일들 (대화 기록 applied_lines, B3-77 4번과 맞춰 본다). */
+export async function readAppliedActions(
+  db: Db,
+  conversationId: number,
+  turnNo: number,
+): Promise<unknown[] | null> {
+  const [row] = await db
+    .select({ appliedLines: conversationTurns.appliedLines })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.conversationId, conversationId),
+        eq(conversationTurns.turnNo, turnNo),
+      ),
+    );
+  const lines = row?.appliedLines as { action: unknown }[] | null | undefined;
+  return lines == null ? null : lines.map((line) => line.action);
+}
+
+/** 기록 줄 하나를 남긴 때를 바꾼다 (90일 경계 테스트). */
+export async function setAssistantLogCreatedAt(
+  db: Db,
+  id: number,
+  createdAt: Date,
+): Promise<void> {
+  await db
+    .update(assistantLogs)
+    .set({ createdAt })
+    .where(eq(assistantLogs.id, id));
 }

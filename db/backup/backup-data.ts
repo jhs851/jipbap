@@ -407,13 +407,16 @@ async function reEraseBodyInfo(tx: Database): Promise<number> {
  * - 기록 줄: 지운 시각 전에 남긴 것(created_at)을 지운다. 다시 켠 뒤의 기록은 그 뒤에 남겼으므로 남는다.
  * - 기록 동의: 지운 시각 전에 한 동의 가운데 거두지 않은 것을 지운 시각에 거둔 것으로 적는다(이력은 남긴다).
  *   안 그러면 복원 뒤 끈 사람의 기록이 다시 쌓인다.
- * 다시 지운 기록 줄 수를 돌려준다. 모두 지우기(all_conversations)의 기록 다시 지우기는 B3-78이 더한다.
+ * 대화 기록 모두 지우기(all_conversations, B3-78 3·7번)도 그 사람의 지운 시각 전 기록 줄을 지운다(한 문장 일 줄까지). 동의는 건드리지 않는다.
+ * 한 대화 지우기(conversation)의 기록 줄은 대화를 다시 지울 때 cascade로 지워진다(reEraseConversations).
+ * 다시 지운 기록 줄 수를 돌려준다.
  */
 async function reEraseAssistantLogs(tx: Database): Promise<number> {
   const logs = rowsOf<{ id: number }>(
     await tx.execute(
       sql`delete from public.assistant_logs l using public.personal_data_erasures e
-          where e.kind = 'assistant_logs' and l.user_id = e.user_id and l.created_at <= e.erased_at
+          where e.kind in ('assistant_logs', 'all_conversations') and l.user_id = e.user_id
+            and l.created_at <= e.erased_at
           returning l.id`,
     ),
   ).length;

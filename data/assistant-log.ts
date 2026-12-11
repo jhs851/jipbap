@@ -14,7 +14,8 @@ import "server-only";
  */
 import { createHash } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, lte } from "drizzle-orm";
+import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import { assistantLogs, bodyProfiles, weightRecords } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
@@ -22,6 +23,8 @@ import type { AssistantProposalLine } from "../domain/assistant-action.ts";
 import type { AnswerCheck } from "../domain/assistant-answer.ts";
 import { BODY_INFO_FEATURE } from "../domain/assistant-body-action.ts";
 import {
+  ASSISTANT_LOG_RETENTION_MS,
+  type AssistantApplyOutcome,
   type AssistantLogContext,
   type AssistantLogDraft,
   type AssistantLogDraftResult,
@@ -31,8 +34,10 @@ import {
   type AssistantLogLink,
   type AssistantLogReply,
   type AssistantLogStep,
+  applyLogOf,
   assistantLogPathOf,
   changedSlotsOf,
+  initialApplyStateOf,
   maskAssistantLogParts,
 } from "../domain/assistant-log.ts";
 import type { AssistantTurnResult } from "../domain/conversation.ts";
@@ -319,6 +324,12 @@ export class AssistantLogRecorder {
     return {
       userId: this.userId,
       createdAt: new Date(now),
+      applyState: initialApplyStateOf({
+        replyKind: masked.reply?.kind ?? null,
+        lineCount: masked.reply?.lines.length ?? 0,
+        conversationId: outcome.conversationId,
+        features: this.context.features,
+      }),
       path: assistantLogPathOf({
         hasDraft: this.draft !== null,
         conversationId: outcome.conversationId,
@@ -453,4 +464,83 @@ export async function saveAssistantLog(
   } catch (error) {
     logFailure(error);
   }
+}
+
+/**
+ * 적용 결과를 기록 줄에 잇는다 (B3-77, api-v3 19.4). 적용이 끝난 뒤(성공이든 규칙 거절이든) 따로 한 번 쓴다 — 적용 트랜잭션 밖이라
+ * 거절의 되돌림과 상관없고, 기록 쓰기가 실패해도 적용 응답은 그대로다(로그 한 줄).
+ * - 대화 안 목록: conversationId로 그 대화의 가장 최근 목록 줄(적용 상태가 있는 줄).
+ * - 한 문장 목록: requestKey(그 문장의 Idempotency-Key)가 같은 그 사람의 가장 최근 목록 줄. 대화 번호가 있으면 그것을 먼저 본다.
+ * - 둘 다 없거나 맞는 줄이 없으면 아무것도 하지 않는다(빌드 8 등: 처음 상태 unknown 그대로, B3-77 6번).
+ * - 레시피 초안을 저장했는지는 남기지 않는다(★22): 초안 저장은 이 길이 아니다.
+ * - apply_result는 마지막 적용 시도다. 한 번 applied가 된 줄은 뒤 시도가 거절이어도 applied·applied_at을 그대로 둔다.
+ */
+export async function recordAssistantLogApply(
+  request: {
+    userId: UserId;
+    conversationId: number | null;
+    requestKey: string | null;
+    actions: readonly unknown[];
+  },
+  outcome: AssistantApplyOutcome,
+  db: Database = getDb(),
+  now: Date = new Date(),
+): Promise<void> {
+  const { userId, conversationId, requestKey } = request;
+  if (conversationId === null && requestKey === null) return;
+  const logged = applyLogOf(request.actions, outcome);
+  if (logged === null) return;
+  try {
+    await db.transaction(async (tx) => {
+      await lockConversationWrites(tx, userId);
+      const [target] = await tx
+        .select({ id: assistantLogs.id, applyState: assistantLogs.applyState })
+        .from(assistantLogs)
+        .where(
+          and(
+            eq(assistantLogs.userId, userId),
+            isNotNull(assistantLogs.applyState),
+            conversationId !== null
+              ? eq(assistantLogs.conversationId, conversationId)
+              : eq(assistantLogs.idempotencyKey, requestKey ?? ""),
+          ),
+        )
+        .orderBy(desc(assistantLogs.id))
+        .limit(1);
+      if (target === undefined) return;
+      await tx
+        .update(assistantLogs)
+        .set({
+          // 이미 적용한 목록의 뒤 시도가 거절이면(끝난 대화에 다시 보냄 등) 적용함은 그대로 두고 마지막 시도만 적는다
+          applyState:
+            target.applyState === "applied" ? "applied" : logged.applyState,
+          applyResult: logged.applyResult,
+          ...(logged.applyState === "applied" ? { appliedAt: now } : {}),
+        })
+        .where(eq(assistantLogs.id, target.id));
+    });
+  } catch (error) {
+    logFailure(error);
+  }
+}
+
+/**
+ * 남긴 지 90일이 지난 기록 줄을 지운다 (매일 정리, B3-78 1번, api-v3 19.6). 90일 0분은 지우고 89일 23시간은 남긴다.
+ * 지운 개수만 돌려준다. 기간이 지나 지운 것은 "지운 일"을 남기지 않는다(복원해도 다음 정리가 지운다).
+ */
+export async function purgeExpiredAssistantLogs(
+  db: Database = getDb(),
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - ASSISTANT_LOG_RETENTION_MS);
+  const purged = await db
+    .delete(assistantLogs)
+    .where(lte(assistantLogs.createdAt, cutoff))
+    .returning({ id: assistantLogs.id });
+  return purged.length;
+}
+
+/** 서버 로그 한 줄용 오류 종류 (값·문장 없음). 매일 정리의 실패 줄에도 쓴다. */
+export function assistantLogErrorKindOf(error: unknown): string {
+  return errorKindOf(error);
 }

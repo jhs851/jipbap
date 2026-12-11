@@ -14,6 +14,10 @@ import {
 } from "../../../../data/account-housekeeping.ts";
 import { countConversationCacheMisses } from "../../../../data/ai-usage.ts";
 import {
+  assistantLogErrorKindOf,
+  purgeExpiredAssistantLogs,
+} from "../../../../data/assistant-log.ts";
+import {
   purgeExpiredConversations,
   purgeExpiredPersonalDataErasures,
   purgeStalePendingTurns,
@@ -48,6 +52,17 @@ export function GET(request: Request): Promise<Response> {
           console.info(`[지운 일 기록 정리] 90일 지난 줄 ${deleted}개 지움`),
         (error: unknown) =>
           console.error("[지운 일 기록 정리] 실패했습니다", error),
+      );
+      // 말로 시키기 기록 정리 (B3-78, api-v3 19.6): 남긴 때부터 90일 지난 줄. 개수만 남긴다(사용자 id·내용 없음)
+      await purgeExpiredAssistantLogs().then(
+        (deleted) =>
+          console.info(
+            `[말로 시키기 기록 정리] 90일 지난 줄 ${deleted}개 지움`,
+          ),
+        (error: unknown) =>
+          console.error(
+            `[말로 시키기 기록 정리] 실패했습니다 (${assistantLogErrorKindOf(error)})`,
+          ),
       );
       // 응답을 못 받고 죽은 이어 말하기의 pending 턴 (B3-38, api-v3 8.4): 만든 지 6분 지난 줄
       await purgeStalePendingTurns().then(
