@@ -350,9 +350,9 @@ F.3·F.4에서 **미확인**이던 것과 티켓이 "스택 문서에 적어라"
 - 앱을 지웠다 다시 설치해도 Keychain 항목은 남을 수 있다(iOS 동작). 그 아이폰에서는 다시 설치해도 풀린 채일 수 있다. Maestro 흐름은 `clearKeychain`으로 지우고 시작한다.
 - 출처: Apple "kSecAttrAccessibleWhenUnlockedThisDeviceOnly" (developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly), Expo SecureStore SDK 58 (docs.expo.dev/versions/v58.0.0/sdk/securestore). 이번 작업에서 웹으로 다시 열어 보지 못했다(설치한 패키지의 타입 주석 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`로 등급 이름과 뜻만 확인). **미확인**: 위 두 문서 원문 재확인.
 
-### F.15 카메라 찍기·사진 고르기: 라이브러리·판·HEIC·EXIF·권한 (F3-65 0번·F3-68 1·5번, fe-바4 제안 2026-12-12, **컨펌 대기**)
+### F.15 카메라 찍기·사진 고르기: 라이브러리·판·HEIC·EXIF·권한 (F3-65 0번·F3-68 1·5번, fe-바4 제안 2026-12-12, **컨펌됨 (심바, 2026-12-12, A)**)
 
-design-v3 60장(D3-35)의 "사진으로 채우기"와 api-v3 15장(B3-70 `POST /api/ingredients/nutrition-photo`)을 앱에서 잇는 새 네이티브 모듈의 스택이다. **이 절이 컨펌되기 전에는 F3-65·F3-67·F3-68 구현을 시작하지 않는다.** 조사는 설치 없이 했다(`mobile/`은 건드리지 않음): Expo SDK 58 문서, Expo API의 SDK 58 권장 판, 설치된 `expo` 58.1.0의 `bundledNativeModules.json`, Expo 저장소 `sdk-58` 가지의 iOS 소스(Swift)와 config plugin 소스, 설치된 `@expo/config-plugins` 58.0.14, Apple 문서, main에서 만든 iOS 프로젝트(`expo prebuild` 결과, 스크래치패드)의 `Podfile.lock`·entitlements·`PrivacyInfo.xcprivacy`. 기준은 E.15와 같다: **로컬 네이티브 빌드를 접었으므로(decisions 396행) 네이티브 코드는 1월 빌드의 EAS에서 처음 컴파일된다 → "남이 같은 조합으로 컴파일해 본 판, 우리 Swift는 가장 적게".**
+design-v3 60장(D3-35)의 "사진으로 채우기"와 api-v3 15장(B3-70 `POST /api/ingredients/nutrition-photo`)을 앱에서 잇는 새 네이티브 모듈의 스택이다. **컨펌됨 (심바, 2026-12-12, Q-P1 A: `expo-image-picker` 58.0.10 + `expo-image-manipulator` 58.0.16).** 구현(F3-65·F3-67·F3-68)은 리더십이 맡길 때 시작한다. 조사는 설치 없이 했다(`mobile/`은 건드리지 않음): Expo SDK 58 문서, Expo API의 SDK 58 권장 판, 설치된 `expo` 58.1.0의 `bundledNativeModules.json`, Expo 저장소 `sdk-58` 가지의 iOS 소스(Swift)와 config plugin 소스, 설치된 `@expo/config-plugins` 58.0.14, Apple 문서, main에서 만든 iOS 프로젝트(`expo prebuild` 결과, 스크래치패드)의 `Podfile.lock`·entitlements·`PrivacyInfo.xcprivacy`. 기준은 E.15와 같다: **로컬 네이티브 빌드를 접었으므로(decisions 396행) 네이티브 코드는 1월 빌드의 EAS에서 처음 컴파일된다 → "남이 같은 조합으로 컴파일해 본 판, 우리 Swift는 가장 적게".**
 
 #### F.15.1 고른 것 (추천안 = Q-P1 A)
 
