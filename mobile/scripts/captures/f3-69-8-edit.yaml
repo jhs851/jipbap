@@ -1,0 +1,63 @@
+# 캡처 F3-69 8번 대신 찍기 (design-v3 58.12 3차 "다시 캡처할 것" 1번): AX5에서 AI 초안 폼의 재료로 계산 흐름(f3-69-8)이 Maestro로 끝나지 않을 때,
+# 레시피 수정 폼(재료 관리 → 간장 → 제육볶음 + 밥)에서 재료로 계산 → 1번 줄과 그 아래 줄의 되돌리기(배율 1.5 이상, 58.12 3차 fe 2번) → 되돌리기.
+# 2026-12-11 AX5: 재료로 계산을 누른 뒤 화면이 영양 묶음 위 목표 범위 경고 줄로 옮겨 가 결과 줄 확인에서 멈춘다 (fe 보고, 원인 미확인).
+# 시작 상태: `node e2e/app-prepare/f3-61.ts`. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+appId: com.jhs851.jipbap
+name: 캡처 F3-69 8번 수정 폼 재료로 계산
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- tapOn: "설정"
+- scrollUntilVisible:
+    element: "재료 관리"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- tapOn: "재료 관리"
+- extendedWaitUntil:
+    visible: "재료를 누르면 쓰는 레시피를 보고.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "간장, .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- tapOn: "간장, .*"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "제육볶음 \\+ 밥, .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- tapOn: "제육볶음 \\+ 밥, .*"
+- scrollUntilVisible:
+    element: "재료로 계산"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- waitForAnimationToEnd
+- tapOn: "재료로 계산"
+- extendedWaitUntil:
+    visible: "재료로 계산해 칸을 채웠습니다.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "되돌리기"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- waitForAnimationToEnd
+- takeScreenshot: f369-8-edit-calculated
+- tapOn: "되돌리기"
+- waitForAnimationToEnd
+- assertNotVisible: "재료로 계산해 칸을 채웠습니다.*"
+- takeScreenshot: f369-8-edit-undone

@@ -371,11 +371,14 @@ function largeStewDraft(
 
 /** 영양 묶음 결과 줄 글자를 그린 순서대로 */
 function resultTexts(): string[] {
-  return form()
-    .getAllByText(
-      /^(한 끼 분량보다|분량이 빈 재료 빠짐|양념·기름 빠짐|영양 값이 없는 재료 빠짐|재료로 계산해 칸을|계산할 수 있는)/,
-    )
-    .map((node) => String(node.props.children));
+  return (
+    form()
+      .getAllByText(
+        /^(한 끼 분량보다|분량이 빈 재료 빠짐|양념·기름 빠짐|영양 값이 없는 재료 빠짐|재료로 계산해 칸을|계산할 수 있는)/,
+      )
+      // 보이는 글자의 줄 바꿈 금지 문자(U+2060, NoticeLine)는 빼고 원래 문자열로 견준다 (58.12 3차 fe 1번)
+      .map((node) => String(node.props.children).replace(/\u2060/g, ""))
+  );
 }
 
 describe("F3-69 8번 초안 한 끼 칼로리 큼 (design-v3 58.7-8, v2 15.3 1''번)", () => {

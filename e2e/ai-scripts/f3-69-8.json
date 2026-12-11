@@ -32,7 +32,12 @@
             "unit": "g",
             "category": "protein",
             "coupangQuery": "닭다리살 정육",
-            "nutrition": { "kcal": 185.4, "proteinG": 18, "carbG": 0, "fatG": 12 }
+            "nutrition": {
+              "kcal": 185.4,
+              "proteinG": 18,
+              "carbG": 0,
+              "fatG": 12
+            }
           },
           {
             "name": "현미밥",
