@@ -127,7 +127,7 @@ async function insertDecemberManual() {
 }
 
 describe("B3-63 1번: 답의 숫자는 서버가 기록으로 계산한 값 (시작·끝 날짜 포함)", () => {
-  it("이번 달 → 12월 1일 75.0 kg → 12월 31일 73.4 kg, 1.6 kg 줄었습니다. AI는 한 번만 불린다", async () => {
+  it("이번 달 → 12.1(화) 75.0 kg → 12.31(목) 73.4 kg, 1.6 kg 줄었습니다. AI는 한 번만 불린다", async () => {
     await agree("both");
     await insertBodyProfileRow(test.db, test.userId);
     await insertDecemberManual();
@@ -141,7 +141,7 @@ describe("B3-63 1번: 답의 숫자는 서버가 기록으로 계산한 값 (시
         lines: [],
         notes: [],
         answer:
-          "몸무게 변화: 12월 1일 75.0 kg → 12월 31일 73.4 kg, 1.6 kg 줄었습니다.",
+          "몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.4 kg, 1.6 kg 줄었습니다.",
       },
     });
     expect(sent).toHaveLength(1);
@@ -171,7 +171,7 @@ describe("B3-63 1번: 답의 숫자는 서버가 기록으로 계산한 값 (시
     );
     const proposal = proposalOf(await first("이번 달 얼마나 빠졌어?"));
     expect(proposal.answer).toBe(
-      "몸무게 변화: 12월 1일 75.0 kg → 12월 31일 73.4 kg, 1.6 kg 줄었습니다.",
+      "몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.4 kg, 1.6 kg 줄었습니다.",
     );
     expect(proposal.notes).toEqual([]);
   });
@@ -209,7 +209,7 @@ describe("B3-63 1번: 답의 숫자는 서버가 기록으로 계산한 값 (시
     replies([change("2026-12-01", "2027-01-31")]);
     const { answer: text } = proposalOf(await first("이번 달 얼마나 빠졌어?"));
     expect(text).toBe(
-      "몸무게 변화: 12월 1일 75.0 kg → 12월 10일 74.4 kg, 0.6 kg 줄었습니다.",
+      "몸무게 변화: 12.1(화) 75.0 kg → 12.10(목) 74.4 kg, 0.6 kg 줄었습니다.",
     );
   });
 });
@@ -221,7 +221,7 @@ describe("B3-63 2번: 기간 안 기록이 하나뿐이거나 없으면 숫자 �
     replies([change(addDays(TODAY, -6))]);
     const { answer: text } = proposalOf(await first("지난주보다 빠졌어?"));
     expect(text).toBe(
-      "몸무게 변화: 12월 25일~12월 31일에는 몸무게 기록이 12월 31일 하루뿐이라 비교할 수 없습니다.",
+      "몸무게 변화: 12.25(금) ~ 12.31(목)에는 몸무게 기록이 12.31(목) 하루뿐이라 비교할 수 없습니다.",
     );
     expect(text).not.toMatch(/kg/);
   });
@@ -232,7 +232,7 @@ describe("B3-63 2번: 기간 안 기록이 하나뿐이거나 없으면 숫자 �
     replies([change("2026-11-01", "2026-11-30")]);
     const { answer: text } = proposalOf(await first("지난달 얼마나 빠졌어?"));
     expect(text).toBe(
-      "몸무게 변화: 11월 1일~11월 30일에는 몸무게 기록이 없어 비교할 수 없습니다.",
+      "몸무게 변화: 11.1(일) ~ 11.30(월)에는 몸무게 기록이 없어 비교할 수 없습니다.",
     );
   });
 });
@@ -252,7 +252,7 @@ describe("B3-63 3번: 건강 앱 값과 그것으로 계산한 숫자는 AI로 �
     replies([change("2026-12-01"), { name: "read_settings", input: {} }], []);
     const { answer: text } = proposalOf(await first("이번 달 얼마나 빠졌어?"));
     expect(text).toBe(
-      "몸무게 변화: 12월 1일 76.3 kg → 12월 31일 74.9 kg, 1.4 kg 줄었습니다. 건강 앱에서 가져온 값이 들어 있습니다.",
+      "몸무게 변화: 12.1(화) 76.3 kg → 12.31(목) 74.9 kg, 1.4 kg 줄었습니다. 두 값 모두 건강 앱에서 가져왔습니다.",
     );
     const all = sentToAi(sent);
     for (const value of ["76.3", "74.9", "1.4", "24.6", "24.1"]) {
@@ -269,7 +269,7 @@ describe("B3-63 3번: 건강 앱 값과 그것으로 계산한 숫자는 AI로 �
     replies([change("2026-12-01"), { name: "read_settings", input: {} }], []);
     const { answer: text } = proposalOf(await first("이번 달 얼마나 빠졌어?"));
     expect(text).toBe(
-      "몸무게 변화: 12월 1일 75.0 kg → 12월 31일 73.7 kg, 1.3 kg 줄었습니다. 건강 앱에서 가져온 값이 들어 있습니다.",
+      "몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.7 kg, 1.3 kg 줄었습니다. 12.31(목) 값은 건강 앱에서 가져왔습니다.",
     );
     const all = sentToAi(sent);
     // 검사가 헛돌지 않음: 직접 값은 지금처럼 문맥에 있다
@@ -295,7 +295,7 @@ describe("B3-63 3번: 건강 앱 값과 그것으로 계산한 숫자는 AI로 �
       await first("12월 1일부터 얼마나 빠졌어?"),
     );
     expect(text).toBe(
-      "몸무게 변화: 12월 1일 75.0 kg → 12월 31일 73.0 kg, 2.0 kg 줄었습니다.",
+      "몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.0 kg, 2.0 kg 줄었습니다.",
     );
     const all = sentToAi(sent);
     expect(all).toContain("2026-12-31: 73.0 kg");

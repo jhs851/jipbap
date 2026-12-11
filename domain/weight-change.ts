@@ -14,7 +14,8 @@
  * - 변화 = 끝 − 시작, 0.1 kg 단위(기록이 0.1 kg 단위라 안에서는 정수 1/10 kg로 셈해 부동소수 오차가 없다).
  */
 import type { BodyValueSource } from "./body-profile.ts";
-import { isDateString } from "./date.ts";
+import { isDateString, weekdayOf } from "./date.ts";
+import type { Weekday } from "./settings.ts";
 
 export type WeightChangeRecord = {
   date: string;
@@ -127,11 +128,29 @@ export const WEIGHT_CHANGE_ANSWER_HEAD = "몸무게 변화: ";
 export const WEIGHT_CHANGE_SHOWN_TO_AI =
   "[몸무게 변화 답을 보였다. 숫자는 사용자에게만 보였고 AI에게는 주지 않는다]";
 
-/** 12월 1일. 올해가 아니면 2025년 12월 1일. */
-function dayText(date: string, today: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const head = date.slice(0, 4) === today.slice(0, 4) ? "" : `${year}년 `;
-  return `${head}${month}월 ${day}일`;
+const WEEKDAY_NAMES: Record<Weekday, string> = {
+  mon: "월",
+  tue: "화",
+  wed: "수",
+  thu: "목",
+  fri: "금",
+  sat: "토",
+  sun: "일",
+};
+
+/**
+ * 한 문장 안의 날들을 앱 표기로 (design-v3 56.7, v2 1.13). `12.1(화)`.
+ * 그 가운데 하나라도 올해가 아니면 모두 연도를 붙인다: `2026.12.29(화)`.
+ * 문장의 두 날(시작·끝, 또는 기간 from·to)과, 기간 안의 "하루뿐"인 날을 함께 받는다.
+ */
+function dayText(dates: readonly string[], today: string): string[] {
+  const thisYear = today.slice(0, 4);
+  const withYear = dates.some((date) => date.slice(0, 4) !== thisYear);
+  return dates.map((date) => {
+    const [year, month, day] = date.split("-").map(Number);
+    const head = withYear ? `${year}.` : "";
+    return `${head}${month}.${day}(${WEEKDAY_NAMES[weekdayOf(date)]})`;
+  });
 }
 
 function kgText(value: number): string {
@@ -139,24 +158,33 @@ function kgText(value: number): string {
 }
 
 /**
- * 사용자에게 보이는 답 글 (빌드 8의 답 말풍선 그대로). 예:
- * - 몸무게 변화: 12월 1일 75.0 kg → 12월 31일 73.4 kg, 1.6 kg 줄었습니다.
- * - 몸무게 변화: 12월 1일~12월 31일에는 몸무게 기록이 12월 15일 하루뿐이라 비교할 수 없습니다.
+ * 사용자에게 보이는 답 글 (빌드 8의 답 말풍선 그대로, 문구 design-v3 56.7 확정). 예:
+ * - 몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.4 kg, 1.6 kg 줄었습니다.
+ * - 몸무게 변화: 12.1(화) 75.0 kg → 12.31(목) 73.7 kg, 1.3 kg 줄었습니다. 12.31(목) 값은 건강 앱에서 가져왔습니다.
+ * - 몸무게 변화: 12.25(금) ~ 12.31(목)에는 몸무게 기록이 12.31(목) 하루뿐이라 비교할 수 없습니다.
+ * "하루뿐"·건강 앱 문장의 날짜는 앞 문장의 같은 날과 같은 글이다(연도가 붙었으면 붙는다).
  */
 export function formatWeightChangeAnswer(
   change: WeightChange,
   today: string,
 ): string {
   if (!change.ok) {
-    const period = `${dayText(change.from, today)}~${dayText(change.to, today)}`;
     const only = change.dates[0];
-    const body =
+    const [from, to, onlyText] = dayText(
       only === undefined
+        ? [change.from, change.to]
+        : [change.from, change.to, only],
+      today,
+    );
+    const period = `${from} ~ ${to}`;
+    const body =
+      onlyText === undefined
         ? `${period}에는 몸무게 기록이 없어 비교할 수 없습니다.`
-        : `${period}에는 몸무게 기록이 ${dayText(only, today)} 하루뿐이라 비교할 수 없습니다.`;
+        : `${period}에는 몸무게 기록이 ${onlyText} 하루뿐이라 비교할 수 없습니다.`;
     return `${WEIGHT_CHANGE_ANSWER_HEAD}${body}`;
   }
   const { start, end, changeKg } = change;
+  const [startDay, endDay] = dayText([start.date, end.date], today);
   const amount = Math.abs(changeKg);
   const verdict =
     changeKg < 0
@@ -164,11 +192,17 @@ export function formatWeightChangeAnswer(
       : changeKg > 0
         ? `${kgText(amount)} 늘었습니다.`
         : "변화가 없습니다.";
+  const startHealth = start.source === "health";
+  const endHealth = end.source === "health";
   const health =
-    start.source === "health" || end.source === "health"
-      ? " 건강 앱에서 가져온 값이 들어 있습니다."
-      : "";
-  return `${WEIGHT_CHANGE_ANSWER_HEAD}${dayText(start.date, today)} ${kgText(start.weightKg)} → ${dayText(end.date, today)} ${kgText(end.weightKg)}, ${verdict}${health}`;
+    startHealth && endHealth
+      ? " 두 값 모두 건강 앱에서 가져왔습니다."
+      : startHealth
+        ? ` ${startDay} 값은 건강 앱에서 가져왔습니다.`
+        : endHealth
+          ? ` ${endDay} 값은 건강 앱에서 가져왔습니다.`
+          : "";
+  return `${WEIGHT_CHANGE_ANSWER_HEAD}${startDay} ${kgText(start.weightKg)} → ${endDay} ${kgText(end.weightKg)}, ${verdict}${health}`;
 }
 
 /** 서버가 지은 몸무게 변화 답인가. 대화의 다음 턴에 AI로 다시 보낼 때 숫자를 가린다. */
