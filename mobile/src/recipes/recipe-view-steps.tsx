@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { font, space } from "../theme/tokens";
+import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 
@@ -52,7 +52,7 @@ export function RecipeViewSteps({ steps, inTrash }: RecipeViewStepsProps) {
 
 const styles = StyleSheet.create({
   // 안쪽 위아래 11·좌우 16 (42.2 6번, v2 4.4 여러 줄 칸과 같다)
-  box: { paddingVertical: space.sm - 1, paddingHorizontal: space.md },
+  box: { paddingVertical: size.valueRowInset, paddingHorizontal: space.md },
   body: { ...font.body },
   hint: { ...font.footnote, marginTop: space.xxs },
 });

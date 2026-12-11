@@ -39,10 +39,19 @@ export type ConfirmText = {
 
 const CONSEQUENCE =
   "바뀐 영양 값으로 새로 짜기와 하루 판정이 달라집니다. 이미 확정한 주의 하루 판정 숫자도 바뀝니다. 식단에 들어간 메뉴는 그대로입니다.";
-const ZERO_NOTICE =
-  "영양 값이 없는 재료와 분량이 빈 재료는 0으로 계산되어 값이 낮아질 수 있습니다.";
-export const IMPACT_FOOTER =
-  "다시 계산한 값은 남은 재료 줄의 합입니다. 지금 값이 재료 합과 달랐던 레시피는 더 크게 바뀌거나 오를 수도 있습니다. 탄수·지방 추정 표시는 없어집니다.";
+/** 다시 계산 알림의 뒤 문장 (58.4 "다시 계산 알림") */
+const RECALC_BOTH_WAYS =
+  "지금 값이 재료를 더한 값과 달랐던 레시피는 오르거나 내릴 수 있습니다. 레시피마다 아래에 오름·내림을 적었습니다.";
+const ZERO_FOOTER =
+  "'0으로 계산'에 적힌 재료는 영양 값이 없거나 분량이 없거나 비어 있어 0으로 더하므로, 그만큼 실제보다 낮게 계산됩니다.";
+const ESTIMATE_FOOTER = "다시 계산하면 탄수·지방 추정 표시는 없어집니다.";
+
+/** 레시피 영향 묶음 꼬리말 (58.4 4번): 칸에 '0으로 계산' 줄이 하나라도 있으면 첫 문장을 둔다 */
+export function impactFooter(recipes: readonly RecipeImpact[]): string {
+  return recipes.some((recipe) => recipe.zeroIngredients.length > 0)
+    ? `${ZERO_FOOTER} ${ESTIMATE_FOOTER}`
+    : ESTIMATE_FOOTER;
+}
 
 const count = (value: number) => formatNumber(value);
 
@@ -85,7 +94,12 @@ function deleteText(preview: IngredientDeletePreview): ConfirmText {
         : []),
       ...(also.length > 0 ? [`함께 지워지는 것: ${also.join(", ")}`] : []),
     ],
-    notices: recalculated > 0 ? [ZERO_NOTICE] : [],
+    notices:
+      recalculated > 0
+        ? [
+            `다시 계산하면 레시피 영양 값이 남은 재료를 더한 값으로 바뀝니다. ${RECALC_BOTH_WAYS}`,
+          ]
+        : [],
     impactHeader: `영양 값이 바뀌는 레시피 ${count(recalculated)}`,
     keptHeader: keptHeader(preview.keptRecipes),
     keptLine: `남은 재료로 계산할 수 있는 것이 없어 영양 값을 그대로 두고 ${name} 줄만 뺍니다.`,
@@ -176,11 +190,13 @@ function unitText(preview: UnitChangePreview): ConfirmText {
       ? "상시 재고가 아니라서 장보기에는 분량 없이 이름만 나옵니다."
       : `분량을 채울 때까지 그 레시피의 ${withParticle(name, TOPIC)} 장보기 합계에 들어가지 않습니다. 장보기의 ${name} 줄에 분량 빈 레시피가 표시됩니다.`;
   const recalcSentence = `레시피 ${count(recalculated)}개의 영양 값을 다시 계산해 바꿉니다.${kind === "toNone" ? "" : " 분량을 채우면 레시피 폼이 한 번 더 계산합니다."}`;
-  const zeroNotice: Record<UnitCase, string> = {
-    unit: `${withParticle(name, TOPIC)} 분량과 영양 값이 비어 0으로 계산되므로 레시피 영양 값이 낮아질 수 있습니다.`,
-    toNone: `${withParticle(name, TOPIC)} 분량이 없어 영양 계산에 들어가지 않으므로 레시피 영양 값이 낮아질 수 있습니다.`,
-    fromNone: ZERO_NOTICE,
+  // 다시 계산 알림 (58.4): 앞 문장 + 재료 문장 + 뒤 문장
+  const zeroSentence: Record<UnitCase, string> = {
+    unit: `${withParticle(name, TOPIC)} 분량을 채울 때까지 0으로 더합니다.`,
+    toNone: `${withParticle(name, TOPIC)} 분량 없는 재료가 되어 0으로 더합니다.`,
+    fromNone: `${withParticle(name, TOPIC)} 분량을 채울 때까지 지금처럼 0으로 더합니다.`,
   };
+  const recalcNotice = `다시 계산하면 레시피 영양 값이 재료를 더한 값으로 바뀝니다. ${zeroSentence[kind]} ${RECALC_BOTH_WAYS}`;
   const last: Record<UnitCase, string> = {
     unit: `다시 ${from === null ? "" : unitWithRo(from)} 바꿔도 비워진 분량과 값은 돌아오지 않습니다.`,
     toNone: "다시 단위를 정해도 비워진 분량과 값은 돌아오지 않습니다.",
@@ -200,7 +216,7 @@ function unitText(preview: UnitChangePreview): ConfirmText {
       ...(preview.leavesFixedStaple ? [fixedStapleSentence(name)] : []),
     ],
     notices: [
-      ...(recalculated > 0 ? [zeroNotice[kind]] : []),
+      ...(recalculated > 0 ? [recalcNotice] : []),
       ...(coupang === null ? [] : [coupang]),
     ],
     impactHeader: `${kind === "toNone" ? "분량이 없어지는 레시피" : "분량이 비워지는 레시피"} ${count(recalculated)}`,
@@ -262,6 +278,17 @@ export function unitChangedNotice(
   return keptCount > 0 ? `${base} ${keptSentence(keptCount)}` : base;
 }
 
+/** 오름·내림 표시 (58.4): 보이는 두 숫자를 견준다. 같으면 null ("그대로") */
+export type Direction = "(오름)" | "(내림)";
+
+function directionOf(before: number, after: number): Direction | null {
+  if (after > before) return "(오름)";
+  return after < before ? "(내림)" : null;
+}
+
+/** 칼로리·단백질 줄: 글자와 (있으면) 끝의 방향 표시. 방향 표시만 굵게 그린다 */
+export type ValueLine = { text: string; direction: Direction | null };
+
 /** 레시피 영향 칸의 줄들 (58.4 표). 두 끼 레시피는 `한 끼 ` (값은 서버 한 끼 몫) */
 export function impactLines(
   impact: RecipeImpact,
@@ -269,8 +296,8 @@ export function impactLines(
   showLineChange: boolean,
 ): {
   lineChange: string | null;
-  kcal: string;
-  protein: string;
+  kcal: ValueLine;
+  protein: ValueLine;
   zero: string | null;
   reader: string;
 } {
@@ -278,18 +305,33 @@ export function impactLines(
   const before = impact.beforePerMeal;
   const after = impact.afterPerMeal;
   const n = formatNumber;
-  const kcalSame = before.kcal === after.kcal;
-  const proteinSame = before.proteinG === after.proteinG;
   const lineChange =
     showLineChange && impact.lineAfter !== null
       ? `${ingredientName} ${lineValueOf(impact.lineBefore)} → ${lineValueOf(impact.lineAfter)}`
       : null;
-  const kcal = kcalSame
-    ? `${meal}칼로리 ${n(before.kcal)} kcal 그대로`
-    : `${meal}칼로리 ${n(before.kcal)} → ${n(after.kcal)} kcal`;
-  const protein = proteinSame
-    ? `${meal}단백질 ${n(before.proteinG)} g 그대로`
-    : `${meal}단백질 ${n(before.proteinG)} → ${n(after.proteinG)} g`;
+  const valueLine = (
+    label: string,
+    unit: string,
+    from: number,
+    to: number,
+  ): { line: ValueLine; reader: string } => {
+    const direction = directionOf(from, to);
+    if (direction === null) {
+      const text = `${meal}${label} ${n(from)} ${unit} 그대로`;
+      return { line: { text, direction }, reader: text };
+    }
+    // VoiceOver: "칼로리 675에서 882 kcal로 오름" (58.4)
+    const word = direction === "(오름)" ? "오름" : "내림";
+    return {
+      line: {
+        text: `${meal}${label} ${n(from)} → ${n(to)} ${unit}`,
+        direction,
+      },
+      reader: `${meal}${label} ${n(from)}에서 ${n(to)} ${unit}${unit === "g" ? "으로" : "로"} ${word}`,
+    };
+  };
+  const kcal = valueLine("칼로리", "kcal", before.kcal, after.kcal);
+  const protein = valueLine("단백질", "g", before.proteinG, after.proteinG);
   const zero =
     impact.zeroIngredients.length > 0
       ? `0으로 계산: ${impact.zeroIngredients.join(", ")}`
@@ -302,13 +344,15 @@ export function impactLines(
     ...(lineChange === null
       ? []
       : [`${lineChange.replace(" → ", "에서 ")}으로`]),
-    kcalSame
-      ? kcal
-      : `${meal}칼로리 ${n(before.kcal)}에서 ${n(after.kcal)} kcal로`,
-    proteinSame
-      ? protein
-      : `${meal}단백질 ${n(before.proteinG)}에서 ${n(after.proteinG)} g으로`,
+    kcal.reader,
+    protein.reader,
     ...(zero === null ? [] : ["0으로 계산", ...impact.zeroIngredients]),
   ].join(", ");
-  return { lineChange, kcal, protein, zero, reader };
+  return {
+    lineChange,
+    kcal: kcal.line,
+    protein: protein.line,
+    zero,
+    reader,
+  };
 }

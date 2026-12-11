@@ -1,6 +1,6 @@
 # 캡처 묶음 바 재료 관리 (design-v3 58장, F3-61·F3-63·F3-69): 가장 큰 글자(AX5)용. 밝은·어두운 화면은 f3-61-2·f3-63-69 흐름의 캡처를 쓴다.
 # 재료 관리 목록 → 간장 → 지우기 확인 화면 맨 위·맨 아래 단추(지우지 않고 뒤로) → 단위 ml 확인 화면 맨 아래 단추 → 바꾸기 →
-# 제육볶음 수정 폼의 분량 빈 줄 → 20 넣고 완료(다시 계산 알림 줄) → 폼을 닫았다 다시 열기.
+# 제육볶음 수정 폼의 분량 빈 줄 → 20 넣고 완료(다시 계산 결과 줄이 분량 칸 바로 아래, 막대 위로 스크롤) → 폼을 닫았다 다시 열기.
 # 시작 상태: `node e2e/app-prepare/f3-61.ts`. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
 appId: com.jhs851.jipbap
 name: 캡처 바 재료 관리
@@ -23,8 +23,9 @@ name: 캡처 바 재료 관리
     timeout: 240000
 - takeScreenshot: ba-settings-entry
 - tapOn: "재료 관리"
+# 큰 글자에서는 안내 글(58.2 2번, 최종 문구)이 화면을 채워 첫 묶음 머리말이 화면 밖이다
 - extendedWaitUntil:
-    visible: "단백질 · \\d+개"
+    visible: "재료를 누르면 쓰는 레시피를 보고.*"
     timeout: 20000
 - takeScreenshot: ba-list-top
 - scrollUntilVisible:
@@ -116,6 +117,8 @@ name: 캡처 바 재료 관리
 - extendedWaitUntil:
     visible: "영양 칸을 다시 계산했습니다: 칼로리 .*"
     timeout: 20000
+# 결과 줄이 보이게 하는 스크롤(58.7-5 4번)이 끝난 뒤: 결과 줄이 분량 칸 아래에 있고 다른 재료 묶음으로 튀지 않는다
+- waitForAnimationToEnd
 - takeScreenshot: ba-form-refilled
 - scrollUntilVisible:
     element: "간장은 영양 값이 없어 계산에 들어가지 않았습니다\\."
@@ -127,10 +130,11 @@ name: 캡처 바 재료 관리
 - extendedWaitUntil:
     visible: "간장 지우기|쓰는 레시피 3|재료 관리"
     timeout: 20000
-# 폼을 닫았다 다시 열기: 돼지 목살 구이는 아직 분량 빔
+# 폼을 닫았다 다시 열기: 돼지 목살 구이는 아직 분량 빔. 큰 글자에서는 저장하고 돌아온 재료 화면이 아래쪽(지우기 묶음)에 있어
+# 쓰는 레시피 묶음(맨 위)까지 위로 올린다
 - scrollUntilVisible:
     element: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
-    direction: DOWN
+    direction: UP
     centerElement: true
     timeout: 240000
 - tapOn: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
@@ -141,7 +145,7 @@ name: 캡처 바 재료 관리
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element: "제육볶음 \\+ 밥, 간장 20 ml.*"
-    direction: DOWN
+    direction: UP
     centerElement: true
     timeout: 240000
 - tapOn: "제육볶음 \\+ 밥, 간장 20 ml.*"

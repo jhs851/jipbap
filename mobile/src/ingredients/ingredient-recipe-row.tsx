@@ -14,7 +14,6 @@ import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { BLANK_LABEL, recipeUseLineOf } from "./ingredient-format";
 import { TRASH_USE_LINE } from "./ingredient-messages";
-import { ROW_PADDING } from "./ingredient-sizes";
 
 type IngredientRecipeRowProps = {
   use: IngredientRecipeUse;
@@ -126,7 +125,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
-    paddingVertical: ROW_PADDING,
+    paddingVertical: size.listRowInset,
     paddingHorizontal: space.md,
   },
   // 그림과 글자 사이 12 (칸의 gap 8 + 4, design-v3 39.3)

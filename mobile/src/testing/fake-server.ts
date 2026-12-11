@@ -130,6 +130,8 @@ export type FakeServer = {
   estimateBodies: unknown[];
   /** true면 재료로 계산이 예상 못 한 오류 */
   failEstimate: boolean;
+  /** true면 재료로 계산 응답에 blankAmountIngredients가 없다 (B3-73 전 서버, design-v3 58.7-7 9번) */
+  estimateWithoutBlank: boolean;
   /** 받은 Idempotency-Key 머리글 (레시피 추가) */
   idempotencyKeys: string[];
   /** 받은 평가 요청 알림 저장 본문 */
@@ -238,6 +240,7 @@ export function createFakeServer(today: string): FakeServer {
     failReminderWrite: false,
     estimateBodies: [],
     failEstimate: false,
+    estimateWithoutBlank: false,
     failCarbFatWrite: false,
     calls: [],
     rememberedNames: [],

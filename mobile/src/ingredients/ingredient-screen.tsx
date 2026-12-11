@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     ...font.body,
     minHeight: size.row,
     paddingHorizontal: space.md,
-    paddingVertical: space.sm - 1,
+    paddingVertical: size.valueRowInset,
   },
   bottom: { height: space.lg },
 });

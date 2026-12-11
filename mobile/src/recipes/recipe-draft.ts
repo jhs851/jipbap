@@ -43,9 +43,11 @@ export type LineDraft = {
   aiNutrition?: true;
   /** 말로 시키기 초안에서 단위가 맞지 않아 분량을 비운 기존 재료 (19.3 4'). 분량을 넣으면 안내가 사라진다 */
   unitMismatch?: true;
+  /** 말로 시키기 초안에서 그 밖의 까닭으로 분량이 빈 줄 (design-v3 58.7-7 3·4번: 4b번 줄과 칸 표시) */
+  draftBlank?: true;
   /**
-   * 폼을 연 때 분량 빈 줄이던 줄 (재료 단위를 바꿔 생김, design-v3 58.7-5, api-v3 13.5). 재료로 계산에 amountBlank로 싣고,
-   * 분량을 채우면 영양 칸을 저절로 다시 계산한다
+   * 폼을 연 때 분량 빈 줄이던 줄 (재료 단위를 바꿔 생김 design-v3 58.7-5, api-v3 13.5. 초안의 분량 빈 줄 58.7-7 5번).
+   * 재료로 계산에 amountBlank로 싣고, 분량을 채우면 영양 칸을 저절로 다시 계산한다
    */
   blankAtOpen?: true;
   /** 단위를 바꾸기 전 분량 `15 g` (★15). 서버가 줄 때만 */
@@ -232,19 +234,44 @@ export function draftFromAssistant(
   };
 }
 
-/** 초안의 단위가 맞지 않아 분량을 비운 재료(이름)를 그 줄에 표시한다 (19.3 4') */
-export function markUnitMismatch(
+/** 줄의 재료 이름: 기존 재료면 고른 재료, 새 재료면 넣은 이름. 고르지 않았으면 undefined */
+export function lineName(
+  line: LineDraft,
+  ingredients: readonly RecipeFormIngredient[],
+): string | undefined {
+  if (line.choice === NEW_INGREDIENT) return line.newName.trim();
+  return chosenIngredient(line, ingredients)?.name;
+}
+
+/**
+ * 초안의 분량 빈 줄에 표시를 붙인다 (19.3 4', design-v3 58.7-7 3~5번). 이름은 서버가 준 목록이다 (앱이 단위로 짐작하지 않는다).
+ * - 단위가 맞지 않아 비운 기존 재료: unitMismatch (4'번 줄과 칸 표시)
+ * - 그 밖에 분량이 빈 줄(blankAmountIngredients): draftBlank (4b번 줄과 칸 표시)
+ * - 둘 다 blankAtOpen: 채우면 저절로 다시 계산하고, 재료로 계산에 amountBlank로 보낸다
+ * 서버가 blankAmountIngredients를 주지 않으면(B3-73 전) 단위가 맞지 않는 줄만 (58.7-7 9번).
+ */
+export function markDraftBlanks(
   draft: RecipeDraft,
-  names: readonly string[],
+  notes: {
+    unitMismatchIngredients: readonly string[];
+    blankAmountIngredients?: readonly string[];
+  },
   ingredients: readonly RecipeFormIngredient[],
 ): RecipeDraft {
-  if (names.length === 0) return draft;
+  const mismatch = notes.unitMismatchIngredients;
+  const blank = notes.blankAmountIngredients ?? [];
+  if (mismatch.length === 0 && blank.length === 0) return draft;
   return {
     ...draft,
-    lines: draft.lines.map((line) => {
-      const ingredient = chosenIngredient(line, ingredients);
-      return ingredient !== undefined && names.includes(ingredient.name)
-        ? { ...line, unitMismatch: true as const }
+    lines: draft.lines.map((line): LineDraft => {
+      const name = lineName(line, ingredients);
+      if (name === undefined || line.amount.trim() !== "") return line;
+      const existing = line.choice !== NEW_INGREDIENT;
+      if (existing && mismatch.includes(name)) {
+        return { ...line, unitMismatch: true, blankAtOpen: true };
+      }
+      return blank.includes(name)
+        ? { ...line, draftBlank: true, blankAtOpen: true }
         : line;
     }),
   };
@@ -274,6 +301,10 @@ function toLineInput(
       unit: line.unit || null,
       coupangQuery: line.coupangQuery,
       amount: noAmount ? null : line.amount,
+      // 재료로 계산만: 초안에서 분량이 빈 채 온 새 재료 줄 (api-v3 17.3 (가), design-v3 58.7-7 6번)
+      ...(forEstimate && !noAmount && line.blankAtOpen === true
+        ? { amountBlank: true }
+        : {}),
       // 네 칸이 모두 비었으면 값 없음 (B2-26). 일부만 넣으면 그대로 보내 서버가 빈 칸을 거절한다 (15.6)
       nutrition:
         noAmount || Object.values(line.nutrition).every((value) => value === "")

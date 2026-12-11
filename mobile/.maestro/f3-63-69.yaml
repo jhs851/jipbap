@@ -83,7 +83,10 @@ name: F3-63·F3-69 단위 바꾸기와 분량 채우기
 - extendedWaitUntil:
     visible: "영양 칸을 다시 계산했습니다: 칼로리 .*"
     timeout: 20000
+# 결과 줄은 분량 칸 바로 아래, 막대 위로 보이게 스크롤된다 (58.7-5 4번): 스크롤하지 않고 둘째 줄까지 보인다
+- waitForAnimationToEnd
 - assertVisible: "간장은 영양 값이 없어 계산에 들어가지 않았습니다\\."
+- assertVisible: "영양 칸을 다시 계산했습니다: 칼로리 [\\d,]+ kcal 그대로"
 - assertNotVisible: "분량이 빈 재료가 있습니다: 간장\\..*"
 - takeScreenshot: f3-69-1-refilled
 - tapOn: "저장"

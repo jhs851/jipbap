@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import {
   Alert,
+  type HostInstance,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -67,7 +68,12 @@ type RecipeFormProps = {
   notice: ReactNode;
   /** 분량 빈 줄을 채워 저절로 돈 계산 (design-v3 58.7-5 4번): 결과 줄이 붙는 줄과 입력이 끝났을 때 */
   refill: Refill | null;
+  /** 결과 줄이 보이게 하는 스크롤이 잴 뷰 */
+  refillNoticeRef: Ref<HostInstance>;
   onAmountEnd: (lineKey: string, amount: string) => void;
+  /** 분량 칸 밖에서 숟가락 단추 ((나) 1초 기다림) / 분량 칸을 누름 (기다림 버림) */
+  onSpoonOutside: (lineKey: string) => void;
+  onAmountPress: (lineKey: string) => void;
 };
 
 /**
@@ -94,7 +100,10 @@ export function RecipeForm({
   activeGroup,
   notice,
   refill,
+  refillNoticeRef,
   onAmountEnd,
+  onSpoonOutside,
+  onAmountPress,
 }: RecipeFormProps) {
   const colors = useColors();
   const set = (patch: Partial<RecipeDraft>) => onChange({ ...draft, ...patch });
@@ -235,8 +244,11 @@ export function RecipeForm({
                 lines: draft.lines.filter((item) => item.key !== line.key),
               })
             }
-            refill={refill?.lineKey === line.key ? refill.result : null}
+            refill={refill?.lineKey === line.key ? refill : null}
+            refillNoticeRef={refillNoticeRef}
             onAmountEnd={(amount) => onAmountEnd(line.key, amount)}
+            onSpoonOutside={() => onSpoonOutside(line.key)}
+            onAmountPress={() => onAmountPress(line.key)}
           />
         </View>
       ))}

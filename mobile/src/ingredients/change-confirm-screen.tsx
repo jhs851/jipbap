@@ -10,15 +10,14 @@ import {
   View,
 } from "react-native";
 import type { RecipeImpact } from "../../../domain/ingredient-manage.ts";
-import { font, radius, space } from "../theme/tokens";
+import { font, radius, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { SecondaryButton } from "../ui/secondary-button";
-import { confirmTextOf, IMPACT_FOOTER } from "./change-confirm-text";
+import { confirmTextOf, impactFooter } from "./change-confirm-text";
 import { ImpactRow } from "./impact-row";
-import { SUMMARY_PADDING } from "./ingredient-sizes";
 import { pendingIngredientChange } from "./pending-ingredient-change";
 import {
   type LeaveTo,
@@ -97,7 +96,7 @@ export function ChangeConfirmScreen() {
     return (
       <FormGroup
         header={header}
-        footer={kept ? undefined : IMPACT_FOOTER}
+        footer={kept ? undefined : impactFooter(impacts)}
         testID={kept ? "kept-group" : "impact-group"}
       >
         {impacts.map((impact) => (
@@ -194,7 +193,7 @@ const styles = StyleSheet.create({
   separator: { height: StyleSheet.hairlineWidth, marginLeft: space.md },
   sentence: {
     ...font.body,
-    paddingVertical: SUMMARY_PADDING,
+    paddingVertical: size.valueRowInset,
     paddingHorizontal: space.md,
   },
   notices: {

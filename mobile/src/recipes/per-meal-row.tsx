@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: space.xs,
     paddingHorizontal: space.md,
-    paddingVertical: space.sm - 1,
+    paddingVertical: size.valueRowInset,
   },
   stacked: { flexDirection: "column", gap: space.xxs },
   label: { ...font.body },

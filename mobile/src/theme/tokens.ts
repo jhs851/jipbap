@@ -149,6 +149,10 @@ export const size = {
   googleLogo: 20,
   /** 레시피 그림 (design-v3 39.3): 목록·휴지통·레시피 보기 머리 28, 식단 끼니 칸·교체 후보 24, 훑어보기 16. 배율은 1.5까지 곱한다 */
   recipeIcon: { list: 28, meal: 24, inline: 16 },
+  /** 한 줄 값 칸·글자 칸의 위아래 여백: body 22 + 11 × 2 = row 44 (1.6, 4의 배수 예외, design-v3 58.12 7번) */
+  valueRowInset: 11,
+  /** 두 줄 이상인 목록 칸의 위아래 여백 (1.6, 4.1 레시피 목록, design-v3 58.2·58.3-1) */
+  listRowInset: 10,
 } as const;
 
 /**
@@ -207,6 +211,8 @@ export const timeout = {
   dislikeCheck: 8000,
   /** 대화 turn_in_progress 자동 다시 보내기 간격 (v3 design-v3 45.5) */
   turnRetry: 2000,
+  /** 분량 빔 줄을 칸 밖 +1큰술·+1작은술로 채울 때 마지막 누름 뒤 입력이 끝났다고 보는 간격 (v3 design-v3 58.7-5 4번) */
+  amountSettle: 1000,
 } as const;
 
 /** 투명도 (1.7, 1.11). */

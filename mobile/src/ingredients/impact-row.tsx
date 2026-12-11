@@ -6,6 +6,7 @@ import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { impactLines } from "./change-confirm-text";
+import { ImpactValueLine } from "./impact-value-line";
 
 type ImpactRowProps = {
   impact: RecipeImpact;
@@ -74,12 +75,8 @@ export function ImpactRow({
                 {lines.lineChange}
               </Text>
             )}
-            <Text lineBreakStrategyIOS="hangul-word" style={muted}>
-              {lines.kcal}
-            </Text>
-            <Text lineBreakStrategyIOS="hangul-word" style={muted}>
-              {lines.protein}
-            </Text>
+            <ImpactValueLine line={lines.kcal} />
+            <ImpactValueLine line={lines.protein} />
             {lines.zero !== null && (
               <Text
                 lineBreakStrategyIOS="hangul-word"

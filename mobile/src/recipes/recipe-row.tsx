@@ -22,10 +22,10 @@ import { formatRecipeLine } from "./recipe-format";
 import { RecipeIcon } from "./recipe-icon";
 
 /**
- * 4.1의 칸 값 가운데 1.15 토큰 목록에 없는 것 (designer 검토 R4: 토큰으로 옮길지 designer가 1.15에서 정한다):
- * 최소 높이 82 (10 + 22 + 20 + 20 + 10, 13.3), 안쪽 위아래 10
+ * 4.1의 칸 값 가운데 1.15 토큰 목록에 없는 것 (designer 검토 R4): 최소 높이 82 (10 + 22 + 20 + 20 + 10, 13.3).
+ * 안쪽 위아래 10은 size.listRowInset (1.6)
  */
-const ROW = { minHeight: 82, paddingVertical: 10 } as const;
+const ROW = { minHeight: 82, paddingVertical: size.listRowInset } as const;
 
 type RecipeRowProps = {
   recipe: RecipeListItem;

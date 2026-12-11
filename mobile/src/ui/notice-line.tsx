@@ -31,6 +31,8 @@ type NoticeLineProps = {
   actionBelow?: boolean;
   /** 글자 크기: 기본 footnote, 앱 웹뷰 담기의 확인 주의·멈춘 이유는 subheadline (design-v3 54.5·54.8) */
   textStyle?: "footnote" | "subheadline";
+  /** 나올 때 VoiceOver가 읽는다. 여러 줄을 한 번에 읽히는 쪽(레시피 폼 다시 계산 결과 줄)은 끄고 직접 읽힌다 */
+  announce?: boolean;
 };
 
 /**
@@ -43,13 +45,14 @@ export function NoticeLine({
   action,
   actionBelow = false,
   textStyle = "footnote",
+  announce = true,
 }: NoticeLineProps) {
   const colors = useColors();
   const { icon, color } = KIND[kind];
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+    if (announce) AccessibilityInfo.announceForAccessibility(text);
+  }, [text, announce]);
 
   return (
     <View

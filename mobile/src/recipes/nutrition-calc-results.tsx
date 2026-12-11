@@ -1,7 +1,10 @@
 import { StyleSheet, View } from "react-native";
 import { space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
-import { REFILLED_FILLED } from "./blank-amount-messages";
+import {
+  blankAmountExcludedLine,
+  REFILLED_FILLED,
+} from "./blank-amount-messages";
 import type { CalcLine } from "./use-nutrition-calc";
 
 /**
@@ -42,6 +45,14 @@ function lineElement(line: CalcLine, twoMeals: boolean) {
           key="none"
           kind="notice"
           text="계산할 수 있는 재료가 없습니다."
+        />
+      );
+    case "blankAmount":
+      return (
+        <NoticeLine
+          key="blankAmount"
+          kind="notice"
+          text={blankAmountExcludedLine(line.names)}
         />
       );
     case "noAmount":

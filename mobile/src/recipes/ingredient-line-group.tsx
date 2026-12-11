@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { type Ref, useRef, useState } from "react";
 import {
+  type HostInstance,
   Pressable,
   StyleSheet,
   Text,
@@ -38,7 +39,7 @@ import type { LineMessages } from "./recipe-errors";
 import { RefillNotices } from "./refill-notices";
 import { AMOUNT_MAX, addSpoon } from "./spoon-amount";
 import { SpoonHelpRow } from "./spoon-help-row";
-import type { RefillResult } from "./use-nutrition-calc";
+import type { Refill } from "./use-nutrition-calc";
 
 const NO_AMOUNT_LABEL = "분량 없음";
 const UNIT_HELP =
@@ -57,10 +58,16 @@ type IngredientLineGroupProps = {
   disabled: boolean;
   onChange: (patch: Partial<LineDraft>) => void;
   onRemove: () => void;
-  /** 이 줄의 분량을 채워 저절로 돈 계산 결과 (design-v3 58.7-5 4번). 없으면 null */
-  refill: RefillResult | null;
-  /** 분량 입력이 끝났을 때 (칸에서 나옴, 칸 밖에서 숟가락 단추). 방금 값을 준다 */
+  /** 이 줄의 분량을 채워 저절로 돈 계산 (design-v3 58.7-5 4번). 이 줄의 것이 아니면 null */
+  refill: Refill | null;
+  /** 결과 줄이 보이게 하는 스크롤이 잴 뷰 (58.7-5 4번) */
+  refillNoticeRef: Ref<HostInstance>;
+  /** 분량 칸에서 나옴 ((가) 입력이 끝남). 방금 값을 준다 */
   onAmountEnd: (amount: string) => void;
+  /** 분량 칸에 커서가 없을 때 숟가락 단추를 누름 ((나) 1초 기다림) */
+  onSpoonOutside: () => void;
+  /** 분량 칸을 누르는 순간 ((나)의 기다림을 버리고 (가)로) */
+  onAmountPress: () => void;
 };
 
 /**
@@ -77,7 +84,10 @@ export function IngredientLineGroup({
   onChange,
   onRemove,
   refill,
+  refillNoticeRef,
   onAmountEnd,
+  onSpoonOutside,
+  onAmountPress,
 }: IngredientLineGroupProps) {
   const colors = useColors();
   const amountInput = useRef<TextInputInstance>(null);
@@ -146,9 +156,14 @@ export function IngredientLineGroup({
           onChange({ amount });
         }}
         onBlur={() => onAmountEnd(line.amount)}
+        onPressIn={onAmountPress}
         inputRef={amountInput}
-        // 단위를 바꿔 빈 줄 (58.7-5 1번): 입력 오류 모양이 아니라 안내 글자
-        placeholder={line.blankAtOpen ? BLANK_PLACEHOLDER : undefined}
+        // 단위를 바꿔 빈 줄 (58.7-5 1번): 입력 오류 모양이 아니라 안내 글자. 초안의 빈 줄은 칸 표시가 대신한다 (19.3 4')
+        placeholder={
+          line.blankAtOpen && !line.unitMismatch && !line.draftBlank
+            ? BLANK_PLACEHOLDER
+            : undefined
+        }
         unit={unit}
         decimal
         editable={!disabled}
@@ -177,15 +192,36 @@ export function IngredientLineGroup({
               }
               setSpoonError(null);
               onChange({ amount: result.amount });
-              // 칸이 열려 있으면 키보드를 내릴 때 한 번, 칸 밖에서 누르면 그 자리에서 입력이 끝난 것으로 본다 (58.7-5 4번)
+              // 칸이 열려 있으면 칸에서 나올 때 한 번 ((가)), 칸 밖에서 누르면 마지막 누름 뒤 1초에 한 번 ((나), 58.7-5 4번)
               if (amountInput.current?.isFocused() !== true) {
-                onAmountEnd(result.amount);
+                onSpoonOutside();
               }
             }}
           />,
           errorRow("spoon", spoonError ?? undefined),
         ]
       : [];
+
+  // 초안에서 분량이 빈 줄의 칸 표시 (19.3 4', design-v3 58.7-7 4번): 값을 넣으면 사라진다
+  const hintUnit = isNew ? unit : (chosen?.unit ?? null);
+  const blankHintRow =
+    (line.unitMismatch || line.draftBlank) &&
+    line.amount.trim() === "" &&
+    hintUnit !== null ? (
+      <View key="blankHint" style={styles.hint}>
+        <NoticeLine kind="notice" text={unitMismatchHint(hintUnit)} />
+      </View>
+    ) : null;
+  // 다시 계산 결과 줄: 분량 칸 바로 아래, 칸 표시보다 아래 (58.7-5 4번, 58.7-7 4번)
+  const refillRow =
+    refill === null || refill.result.kind === "pending" ? null : (
+      <RefillNotices
+        key="refill"
+        result={refill.result}
+        ingredientName={refill.name}
+        viewRef={refillNoticeRef}
+      />
+    );
 
   const removeLabel =
     chosen !== undefined ? `${chosen.name} 빼기` : `${prefix} 빼기`;
@@ -294,6 +330,8 @@ export function IngredientLineGroup({
         />,
         amountRow,
         errorRow("amount", errors.amount),
+        blankHintRow,
+        refillRow,
         ...spoonRows,
         ...(newNoAmount
           ? []
@@ -312,7 +350,9 @@ export function IngredientLineGroup({
         errorRow("ingredient", errors.ingredient),
         amountRow,
         errorRow("amount", errors.amount),
-        // 단위를 바꾸기 전 분량 (58.7-5 2번): 분량 칸 바로 아래, 숟가락 도움보다 위
+        blankHintRow,
+        refillRow,
+        // 단위를 바꾸기 전 분량 (58.7-5 2번): 분량 칸 아래(결과 줄이 있으면 그 아래), 숟가락 도움보다 위
         line.previousAmount === undefined ? null : (
           <Text
             lineBreakStrategyIOS="hangul-word"
@@ -322,20 +362,7 @@ export function IngredientLineGroup({
             {previousAmountLine(line.previousAmount)}
           </Text>
         ),
-        refill === null || refill.kind === "pending" ? null : (
-          <RefillNotices
-            key="refill"
-            result={refill}
-            ingredientName={chosen?.name ?? ""}
-          />
-        ),
         ...spoonRows,
-        // 말로 시키기 초안에서 단위가 맞지 않아 비운 분량 (19.3 4'): 값을 넣으면 사라진다
-        line.unitMismatch && line.amount.trim() === "" && chosen?.unit ? (
-          <View key="unitMismatch" style={styles.hint}>
-            <NoticeLine kind="notice" text={unitMismatchHint(chosen.unit)} />
-          </View>
-        ) : null,
         // 단위가 없는 재료(분량 없음)에는 영양 칸이 없다 (15.5)
         chosen === undefined || chosen.noAmount ? null : (
           <IngredientNutritionView

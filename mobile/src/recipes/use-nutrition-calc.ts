@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { haptic } from "../theme/tokens";
 import {
-  chosenIngredient,
+  lineName,
   NEW_INGREDIENT,
   type RecipeDraft,
   toFormInput,
@@ -53,12 +53,15 @@ type LastCalc = {
   /** 계산에 들어간 재료가 하나도 없었다 (칸을 바꾸지 않음) */
   noneUsed: boolean;
   noAmount: readonly string[];
+  /** noAmount 가운데 단위가 있는데 분량이 빈 재료 (B3-73 blankAmountIngredients, 58.7-7). 서버가 주지 않으면 빈 목록 */
+  blankAmount: readonly string[];
   noNutrition: readonly string[];
 };
 
 export type CalcLine =
   | { kind: "filled"; onUndo: () => void; refill: boolean }
   | { kind: "none" }
+  | { kind: "blankAmount"; names: string }
   | { kind: "noAmount"; names: string }
   | { kind: "noNutrition"; names: string }
   | { kind: "failed"; text: string };
@@ -81,6 +84,9 @@ export function useNutritionCalc(options: {
   const [last, setLast] = useState<LastCalc | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [refill, setRefill] = useState<Refill | null>(null);
+  // 칸 밖 숟가락 단추의 기다림(58.7-5 4번 (나))이 끝날 때 부르는 refillAt은 그때의 폼 값으로 계산한다
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   // 줄마다 마지막으로 저절로 계산한 분량 (같은 값이면 다시 돌지 않는다, 58.7-5 4번)
   const refilledAmounts = useRef(new Map<string, string>());
   const queryClient = useQueryClient();
@@ -170,6 +176,7 @@ export function useNutritionCalc(options: {
         filled: used ? { values, previous: fourOf(sentDraft) } : null,
         noneUsed: !used,
         noAmount: estimate.noAmountIngredients,
+        blankAmount: estimate.blankAmountIngredients ?? [],
         noNutrition: estimate.noNutritionIngredients,
       });
       if (used) {
@@ -202,23 +209,25 @@ export function useNutritionCalc(options: {
 
   /**
    * 분량 빈 줄(연 때 분량 빔)의 분량 입력이 끝났을 때 (design-v3 58.7-5 4번, ★18): 값이 0보다 큰 숫자이고
-   * 바로 앞 계산 때의 값과 다르면 "재료로 계산"과 똑같이 돈다. amount는 방금 넣은 값(숟가락 단추는 아직 그려지기 전).
+   * 바로 앞 계산 때의 값과 다르면 "재료로 계산"과 똑같이 돈다. amount를 주지 않으면 지금 폼의 그 줄 값으로.
    */
-  function refillAt(lineKey: string, amount: string) {
-    if (draft === null || ingredients === undefined) return;
-    const line = draft.lines.find((item) => item.key === lineKey);
+  function refillAt(lineKey: string, amount?: string) {
+    const current = latestDraft.current;
+    if (current === null || ingredients === undefined) return;
+    const line = current.lines.find((item) => item.key === lineKey);
     if (line?.blankAtOpen !== true) return;
-    const trimmed = amount.trim();
+    const typed = amount ?? line.amount;
+    const trimmed = typed.trim();
     const value = Number(trimmed);
     if (trimmed === "" || !Number.isFinite(value) || value <= 0) return;
     if (refilledAmounts.current.get(lineKey) === trimmed) return;
     refilledAmounts.current.set(lineKey, trimmed);
-    const name = chosenIngredient(line, ingredients)?.name ?? "";
+    const name = lineName(line, ingredients) ?? "";
     send(
       {
-        ...draft,
-        lines: draft.lines.map((item) =>
-          item.key === lineKey ? { ...item, amount } : item,
+        ...current,
+        lines: current.lines.map((item) =>
+          item.key === lineKey ? { ...item, amount: typed } : item,
         ),
       },
       { lineKey, name },
@@ -231,16 +240,20 @@ export function useNutritionCalc(options: {
    */
   function showComputed(
     lines: RecipeDraft["lines"],
-    noAmount: readonly string[],
-    noNutrition: readonly string[],
+    notes: {
+      noAmountIngredients: readonly string[];
+      blankAmountIngredients?: readonly string[];
+      noNutritionIngredients: readonly string[];
+    },
   ) {
     setLast({
       refill: false,
       linesKey: JSON.stringify(lines),
       filled: null,
       noneUsed: false,
-      noAmount,
-      noNutrition,
+      noAmount: notes.noAmountIngredients,
+      blankAmount: notes.blankAmountIngredients ?? [],
+      noNutrition: notes.noNutritionIngredients,
     });
   }
 
@@ -259,8 +272,18 @@ export function useNutritionCalc(options: {
       resultLines.push({ kind: "filled", onUndo: undo, refill: last.refill });
     }
     if (last.noneUsed) resultLines.push({ kind: "none" });
-    if (last.noAmount.length > 0) {
-      resultLines.push({ kind: "noAmount", names: last.noAmount.join(", ") });
+    // 분량 빔(2'번)을 분량 없음(2번) 위에. 2번에는 분량 빔 이름을 뺀 것만 (design-v3 58.7-7 2번, 이름은 사용자 안에서 하나뿐)
+    if (last.blankAmount.length > 0) {
+      resultLines.push({
+        kind: "blankAmount",
+        names: last.blankAmount.join(", "),
+      });
+    }
+    const noAmountOnly = last.noAmount.filter(
+      (name) => !last.blankAmount.includes(name),
+    );
+    if (noAmountOnly.length > 0) {
+      resultLines.push({ kind: "noAmount", names: noAmountOnly.join(", ") });
     }
     if (last.noNutrition.length > 0) {
       resultLines.push({

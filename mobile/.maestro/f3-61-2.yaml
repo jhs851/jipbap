@@ -46,11 +46,20 @@ name: F3-61 재료 지우기
     visible: "간장을 지울까요\\?"
     timeout: 20000
 - assertVisible: "레시피 3개\\(휴지통 1개 포함\\)에서 간장 줄이 빠집니다\\."
+# 다시 계산 알림 (58.4, 2026-12-11 고침): 재료 합으로 바뀌고 오르거나 내릴 수 있다
+- assertVisible: "다시 계산하면 레시피 영양 값이 남은 재료를 더한 값으로 바뀝니다\\..*"
 - takeScreenshot: f3-61-2-confirm
 - scrollUntilVisible:
     element: "제육볶음 \\+ 밥, 칼로리 .*"
     direction: DOWN
     centerElement: true
+- takeScreenshot: f3-61-2-confirm-impact
+# 레시피 영향 칸 줄마다 오름·내림 (58.4): 휴지통의 연어 구이는 재료 합으로 바뀌어 칼로리가 오른다
+- scrollUntilVisible:
+    element: "연어 구이 \\+ 밥, 휴지통, 칼로리 [\\d,]+에서 [\\d,]+ kcal로 오름.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-61-2-confirm-impact-rise
 - scrollUntilVisible:
     element:
       text: "간장 지우기"

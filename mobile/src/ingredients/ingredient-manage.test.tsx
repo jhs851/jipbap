@@ -166,8 +166,9 @@ function deletePreview(
         name: "닭가슴살 간장조림",
         lineBefore: { kind: "amount", amount: 30, unit: "g" },
         lineAfter: null,
-        kcal: [520, 504],
-        protein: [48, 46],
+        // 저장 값이 재료 합과 달라 다시 계산하면 칼로리가 오른다 (api-v3 13.1, 58.4 오름·내림)
+        kcal: [675, 882],
+        protein: [48, 48],
       }),
       impact({
         id: 13,
@@ -293,6 +294,12 @@ describe("F3-61 재료 관리 목록·지우기 (design-v3 58.1·58.2·58.5)", (
     );
     expect(await screen.findByText("단백질 · 1개")).toBeOnTheScreen();
     expect(screen.getByText("채소·양념 · 2개")).toBeOnTheScreen();
+    // 안내 최종 문구 (a950b91, 58.2 2번)
+    expect(
+      screen.getByText(
+        "재료를 누르면 쓰는 레시피를 보고, 단위를 바꾸거나 지울 수 있습니다. 새 재료는 설정의 상시 재고 묶음, 레시피 폼, 말로 시키기에서 만듭니다.",
+      ),
+    ).toBeOnTheScreen();
     expect(
       within(screen.getByTestId("ingredient-8")).getByText("분량 빔"),
     ).toBeOnTheScreen();
@@ -306,6 +313,12 @@ describe("F3-61 재료 관리 목록·지우기 (design-v3 58.1·58.2·58.5)", (
     api.list = [];
     await renderRouter(APP_DIR, { initialUrl: "/settings/ingredients" });
     expect(await screen.findByText("재료가 없습니다")).toBeOnTheScreen();
+    // 최종 문구 (a950b91, 58.2): 말로 시키기를 더함
+    expect(
+      screen.getByText(
+        "레시피 폼, 설정의 상시 재고 묶음, 말로 시키기에서 새 재료를 만들 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
   });
 
   it("2번: 지우기 전에 확인 화면에 레시피 수·휴지통·장보기·지금 값 → 바뀔 값·판정·되돌릴 수 없음이 보이고, 확인하면 목록으로 돌아가 알림", async () => {
@@ -327,15 +340,33 @@ describe("F3-61 재료 관리 목록·지우기 (design-v3 58.1·58.2·58.5)", (
     ).toBeOnTheScreen();
     expect(confirm().getByText(/장보기에서 간장이 빠집니다/)).toBeOnTheScreen();
     expect(confirm().getByText(/하루 판정이 달라집니다/)).toBeOnTheScreen();
+    // 다시 계산 알림 (58.4): "낮아질 수"가 아니라 재료 합으로 바뀌고 오르거나 내릴 수 있다
     expect(
-      confirm().getByText(/0으로 계산되어 값이 낮아질 수 있습니다/),
+      confirm().getByText(
+        "다시 계산하면 레시피 영양 값이 남은 재료를 더한 값으로 바뀝니다. 지금 값이 재료를 더한 값과 달랐던 레시피는 오르거나 내릴 수 있습니다. 레시피마다 아래에 오름·내림을 적었습니다.",
+      ),
     ).toBeOnTheScreen();
+    expect(confirm().queryByText(/낮아질 수/)).toBeNull();
     expect(
       confirm().getByText("함께 지워지는 것: 저장한 쿠팡 상품"),
     ).toBeOnTheScreen();
     const first = within(screen.getByTestId("impact-11"));
-    expect(first.getByText("칼로리 711 → 703 kcal")).toBeOnTheScreen();
-    expect(first.getByText("단백질 45 → 44 g")).toBeOnTheScreen();
+    expect(first.getByText("칼로리 711 → 703 kcal (내림)")).toBeOnTheScreen();
+    expect(first.getByText("단백질 45 → 44 g (내림)")).toBeOnTheScreen();
+    expect(first.getAllByText("(내림)")).toHaveLength(2);
+    const second = within(screen.getByTestId("impact-12"));
+    expect(second.getByText("칼로리 675 → 882 kcal (오름)")).toBeOnTheScreen();
+    expect(second.getByText("단백질 48 g 그대로")).toBeOnTheScreen();
+    // 방향 표시만 600 ink, 나머지는 inkMuted (색으로 가르지 않는다)
+    expect(second.getByText("(오름)")).toHaveStyle({ fontWeight: "600" });
+    expect(screen.getByTestId("impact-12")).toHaveProp(
+      "accessibilityLabel",
+      "닭가슴살 간장조림, 칼로리 675에서 882 kcal로 오름, 단백질 48 g 그대로",
+    );
+    // '0으로 계산' 줄이 없으면 꼬리말은 추정 표시 문장만 (58.4 4번)
+    expect(
+      confirm().getByText("다시 계산하면 탄수·지방 추정 표시는 없어집니다."),
+    ).toBeOnTheScreen();
     expect(
       within(screen.getByTestId("impact-13")).getByText("휴지통"),
     ).toBeOnTheScreen();
@@ -569,7 +600,22 @@ describe("F3-63 단위 바꾸기 (design-v3 58.6)", () => {
     expect(confirm().getByText(/1개의 양 고치기/)).toBeOnTheScreen();
     const first = within(screen.getByTestId("impact-11"));
     expect(first.getByText("간장 15 g → 분량 빔")).toBeOnTheScreen();
-    expect(first.getByText("칼로리 711 → 703 kcal")).toBeOnTheScreen();
+    expect(first.getByText("칼로리 711 → 703 kcal (내림)")).toBeOnTheScreen();
+    expect(screen.getByTestId("impact-11")).toHaveProp(
+      "accessibilityLabel",
+      "제육볶음 + 밥, 간장 15 g에서 분량 빔으로, 칼로리 711에서 703 kcal로 내림, 단백질 45에서 44 g으로 내림, 0으로 계산, 간장",
+    );
+    // 다시 계산 알림의 단위 바꾸기 1 문구, '0으로 계산'이 있으면 꼬리말 첫 문장까지 (58.4, 58.6-3)
+    expect(
+      confirm().getByText(
+        "다시 계산하면 레시피 영양 값이 재료를 더한 값으로 바뀝니다. 간장은 분량을 채울 때까지 0으로 더합니다. 지금 값이 재료를 더한 값과 달랐던 레시피는 오르거나 내릴 수 있습니다. 레시피마다 아래에 오름·내림을 적었습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      confirm().getByText(
+        "'0으로 계산'에 적힌 재료는 영양 값이 없거나 분량이 없거나 비어 있어 0으로 더하므로, 그만큼 실제보다 낮게 계산됩니다. 다시 계산하면 탄수·지방 추정 표시는 없어집니다.",
+      ),
+    ).toBeOnTheScreen();
     expect(api.unitBodies).toEqual([]);
 
     await fireEvent.press(

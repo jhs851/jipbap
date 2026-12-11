@@ -314,6 +314,7 @@ function estimate(
   if (server.failEstimate) return { ok: false, reason: "unexpected" };
   const total = { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 };
   const noAmountIngredients: string[] = [];
+  const blankAmountIngredients: string[] = [];
   const noNutritionIngredients: string[] = [];
   for (const line of ingredients) {
     const amount = Number(line.amount);
@@ -353,6 +354,8 @@ function estimate(
       (line.amount === null || line.amount === undefined || line.amount === "");
     if (unit === null || blank) {
       noAmountIngredients.push(name);
+      // 단위가 있는데 비운 줄은 분량 빔 목록에도 (api-v3 17.4)
+      if (unit !== null && unit !== "none") blankAmountIngredients.push(name);
       continue;
     }
     if (per === null) {
@@ -373,6 +376,7 @@ function estimate(
       carbG: Math.round(total.carbG),
       fatG: Math.round(total.fatG),
       noAmountIngredients,
+      ...(server.estimateWithoutBlank ? {} : { blankAmountIngredients }),
       noNutritionIngredients,
     },
   };

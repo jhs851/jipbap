@@ -1,7 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  type HostInstance,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import { ingredientsChanged } from "../../../domain/disliked-check.ts";
 import type { RecipeFormInput } from "../../../domain/recipe-input.ts";
 import type {
@@ -29,7 +35,8 @@ import {
   draftFromRecipe,
   emptyDraft,
   emptyLine,
-  markUnitMismatch,
+  lineName,
+  markDraftBlanks,
   NEW_INGREDIENT,
   type RecipeDraft,
   toFormInput,
@@ -66,10 +73,12 @@ import {
   RECIPE_TRASH_QUERY_KEY,
   setRecipeHidden,
 } from "./recipe-trash-requests";
+import { useAmountSettle } from "./use-amount-settle";
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY, withoutRecipe } from "./use-recipe-list";
+import { useRevealRefill } from "./use-reveal-refill";
 import { useTargetRangeWarnings } from "./use-target-range-warnings";
 
 const NOT_FOUND =
@@ -113,6 +122,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const sectionY = useRef(new Map<string, number>());
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const refillNoticeRef = useRef<HostInstance>(null);
   const nextLineId = useRef(1);
   // 저장·비활성화 중인지 (빠르게 두 번 누르면 한 번만: 누를 수 없음 표시는 다음 그리기 때 반영되므로 바로 알 수 있는 값으로 막는다)
   const writing = useRef(false);
@@ -140,6 +150,14 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     },
   });
 
+  // 분량 빈 줄을 칸 밖 숟가락 단추로 채울 때의 기다림 (58.7-5 4번 (나))
+  const amountSettle = useAmountSettle((lineKey) => calc.refillAt(lineKey));
+  useRevealRefill({
+    result: calc.refill?.result ?? null,
+    scrollRef,
+    noticeRef: refillNoticeRef,
+  });
+
   // 불러온 값으로 한 번만 채운다 (다시 불러와도 입력하던 값을 덮지 않는다)
   useEffect(() => {
     if (draft !== null) return;
@@ -149,9 +167,9 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           ? null
           : assistant.original === null || assistant.notes === null
             ? emptyDraft()
-            : markUnitMismatch(
+            : markDraftBlanks(
                 assistant.original,
-                assistant.notes.unitMismatchIngredients,
+                assistant.notes,
                 ingredientsQuery.data,
               )
         : edit === undefined || edit === null
@@ -168,11 +186,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     // 초안이 목표 범위 밖이면 처음 열 때부터 경고가 보인다 (22.4)
     if (assistant.notes !== null) {
       rangeWarnings.checkAll();
-      calc.showComputed(
-        loaded.lines,
-        assistant.notes.noAmountIngredients,
-        assistant.notes.noNutritionIngredients,
-      );
+      calc.showComputed(loaded.lines, assistant.notes);
     }
     // calc는 그릴 때마다 새 값이지만 폼을 채운 뒤에는 위에서 바로 돌아간다 (한 번만 채운다)
   }, [
@@ -300,6 +314,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       calc.calculating
     )
       return;
+    // 저장은 숟가락 기다림을 버린다: 계산하지 않고 보이는 값으로 저장한다 (58.7-5 4번, B3-72 7-1)
+    amountSettle.cancel();
     writing.current = true;
     setNotice(null);
     setActiveFailure(null);
@@ -497,11 +513,24 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     );
   }
 
-  // 연 때 분량 빔이던 줄 중 아직 빈 줄의 재료 이름 (58.7-5 3번). 채우거나 빼면 빠진다
+  // 연 때 분량 빔이던 줄 중 아직 빈 줄의 재료 이름 (58.7-5 3번, 초안은 58.7-7 3번 4b번 줄). 채우거나 빼면 빠진다.
+  // 초안에서 단위가 달라 비운 줄은 4'번 줄이 말하므로 뺀다
   const blankNames = draft.lines
-    .filter((line) => line.blankAtOpen === true && line.amount.trim() === "")
-    .map((line) => chosenIngredient(line, ingredients)?.name)
-    .filter((name) => name !== undefined);
+    .filter(
+      (line) =>
+        line.blankAtOpen === true &&
+        line.unitMismatch !== true &&
+        line.amount.trim() === "",
+    )
+    .map((line) => lineName(line, ingredients))
+    .filter((name): name is string => name !== undefined && name !== "");
+  const blankNotice =
+    blankNames.length === 0 ? null : (
+      <NoticeLine kind="notice" text={blankFormNotice(blankNames)} />
+    );
+
+  // 수정 폼은 맨 위 실패 줄 아래(58.7-5 3번), 초안 폼은 초안 알림 줄들의 4'번 줄 다음(58.7-7 3번 4b번 줄)
+  const editBlankNotice = assistant.notes === null ? blankNotice : null;
 
   // 계산하는 동안에도 칸·재료·저장을 막는다 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
   const busy = saving || activeBusy || deleteBusy !== null || calc.calculating;
@@ -551,29 +580,33 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
               !activeBusy &&
               deleteBusy === null,
             calculating: calc.calculating,
-            onCalculate: calc.calculate,
+            onCalculate: () => {
+              // 재료로 계산이 같은 일을 한다: 숟가락 기다림을 버린다 (58.7-5 4번)
+              amountSettle.cancel();
+              calc.calculate();
+            },
             resultLines: calc.resultLines,
           }}
           refill={calc.refill}
+          refillNoticeRef={refillNoticeRef}
           onAmountEnd={calc.refillAt}
+          onSpoonOutside={amountSettle.spoonPressed}
+          onAmountPress={amountSettle.amountPressed}
           notice={
             <>
               {notice !== null && (
                 <View
                   style={[
                     styles.notice,
-                    blankNames.length > 0 && styles.noticeBeforeBlank,
+                    editBlankNotice !== null && styles.noticeBeforeBlank,
                   ]}
                 >
                   <NoticeLine kind="failure" text={notice} />
                 </View>
               )}
-              {blankNames.length > 0 && (
+              {editBlankNotice !== null && (
                 <View style={styles.notice} testID="recipe-form-blank-notice">
-                  <NoticeLine
-                    kind="notice"
-                    text={blankFormNotice(blankNames)}
-                  />
+                  {editBlankNotice}
                 </View>
               )}
               {changedByAssistant && (
@@ -587,6 +620,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
               {assistant.notes !== null && (
                 <RecipeDraftNotices
                   notes={assistant.notes}
+                  blankNotice={blankNotice}
                   onOpenSameName={(id) => router.replace(`/recipes/${id}`)}
                 />
               )}

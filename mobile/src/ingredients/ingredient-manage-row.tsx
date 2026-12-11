@@ -6,7 +6,6 @@ import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { BLANK_LABEL, manageRowParts } from "./ingredient-format";
-import { ROW_PADDING } from "./ingredient-sizes";
 
 type IngredientManageRowProps = {
   item: IngredientManageItem;
@@ -71,7 +70,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
-    paddingVertical: ROW_PADDING,
+    paddingVertical: size.listRowInset,
     paddingHorizontal: space.md,
   },
   text: { flex: 1 },

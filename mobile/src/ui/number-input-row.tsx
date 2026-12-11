@@ -20,6 +20,8 @@ type NumberInputRowProps = {
   onChangeText: (value: string) => void;
   /** 칸에서 나올 때 (레시피 폼의 목표 범위 검사, 22.4) */
   onBlur?: () => void;
+  /** 칸을 누르는 순간, 커서가 가기 전 (레시피 폼 분량 칸의 숟가락 기다림 버리기, design-v3 58.7-5 4번) */
+  onPressIn?: () => void;
   /** 값 뒤의 단위 (`kcal`, `g`). 없으면 빈 자리 */
   unit: string | null;
   /** 소수점이 있는 키패드 (분량만) */
@@ -46,6 +48,7 @@ export function NumberInputRow({
   value,
   onChangeText,
   onBlur,
+  onPressIn,
   unit,
   decimal = false,
   placeholder,
@@ -64,6 +67,7 @@ export function NumberInputRow({
   return (
     <Pressable
       accessible={false}
+      onPressIn={onPressIn}
       onPress={() => input.current?.focus()}
       style={[styles.row, stacked && styles.rowStacked]}
     >
@@ -84,6 +88,7 @@ export function NumberInputRow({
         value={value}
         onChangeText={onChangeText}
         onBlur={onBlur}
+        onPressIn={onPressIn}
         placeholder={placeholder}
         placeholderTextColor={colors.inkMuted}
         keyboardType={decimal ? "decimal-pad" : "number-pad"}

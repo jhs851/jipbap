@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from "expo-router/testing-library";
+import { Keyboard } from "react-native";
 import type {
   RecipeDetail,
   RecipeFormIngredient,
@@ -275,8 +276,30 @@ describe("F3-69 분량 빈 줄 채우기 (design-v3 58.7)", () => {
         amountBlank: true,
       }),
     );
-    expect(await screen.findByText(/양념·기름 빠짐: .*간장/)).toBeOnTheScreen();
+    // 7-5 (58.7-5 6번): 분량 빔 간장은 2'번 줄, 분량 없는 김치만 2번 줄
+    expect(
+      await screen.findByText(
+        "분량이 빈 재료 빠짐: 간장. 분량을 채우기 전까지 이 재료는 계산에 들어가지 않습니다. 채우면 영양 칸을 다시 계산합니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "양념·기름 빠짐: 김치. 분량이 없는 재료는 계산에 넣지 않았습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/양념·기름 빠짐: .*간장/)).toBeNull();
     expect(screen.queryByTestId("refill-notice")).toBeNull();
+  });
+
+  it("7-6 (58.7-7 9번): 재료로 계산 응답에 blankAmountIngredients가 없으면(B3-73 전 서버) 지금처럼 모두 양념·기름 줄", async () => {
+    useServer();
+    server.estimateWithoutBlank = true;
+    await openEdit(12);
+    await fireEvent.press(screen.getByRole("button", { name: "재료로 계산" }));
+    expect(
+      await screen.findByText(/양념·기름 빠짐: (김치, 간장|간장, 김치)\./),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/분량이 빈 재료 빠짐/)).toBeNull();
   });
 
   it("3번: 비운 채 저장하면 그 줄 분량 오류이고 저장 본문에는 amountBlank가 없다", async () => {
@@ -309,5 +332,137 @@ describe("F3-69 분량 빈 줄 채우기 (design-v3 58.7)", () => {
     await openEdit(12);
     await fireEvent.press(screen.getByRole("button", { name: "간장 빼기" }));
     expect(screen.queryByTestId("recipe-form-blank-notice")).toBeNull();
+  });
+});
+
+describe("F3-69 다시 계산 결과 줄 문구와 칸 밖 숟가락 단추 (design-v3 58.7-5 4번, 58.12 3·4·5번)", () => {
+  const SOY_NUTRITION = {
+    kcal: 0.6,
+    proteinG: 0.08,
+    carbG: 0.05,
+    fatG: 0,
+    basis: { amount: 1, unit: "ml" as const },
+  };
+
+  it("결과가 칼로리 칸과 같으면 '칼로리 12 kcal 그대로'", async () => {
+    useServer(soy(SOY_NUTRITION));
+    await openEdit(12);
+    await fireEvent.changeText(kcalField(), "12");
+    await fireEvent.changeText(soyAmount(), "20");
+    await fireEvent(soyAmount(), "blur");
+    expect(
+      await within(await screen.findByTestId("refill-notice")).findByText(
+        "영양 칸을 다시 계산했습니다: 칼로리 12 kcal 그대로",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("직전 칼로리 칸이 비었으면 화살표 없이 '칼로리 12 kcal'", async () => {
+    useServer(soy(SOY_NUTRITION));
+    await openEdit(12);
+    await fireEvent.changeText(kcalField(), "");
+    await fireEvent.changeText(soyAmount(), "20");
+    await fireEvent(soyAmount(), "blur");
+    expect(
+      await within(await screen.findByTestId("refill-notice")).findByText(
+        "영양 칸을 다시 계산했습니다: 칼로리 12 kcal",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("천 단위 쉼표: 칼로리 1,200 → 1,212 kcal", async () => {
+    useServer(soy(SOY_NUTRITION));
+    await openEdit(12);
+    await fireEvent.changeText(kcalField(), "1200");
+    await fireEvent.changeText(soyAmount(), "2020");
+    await fireEvent(soyAmount(), "blur");
+    expect(
+      await within(await screen.findByTestId("refill-notice")).findByText(
+        "영양 칸을 다시 계산했습니다: 칼로리 1,200 → 1,212 kcal",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  describe("칸 밖 +1큰술·+1작은술 (나): 마지막 누름 뒤 timeout.amountSettle 1초", () => {
+    const spoon = () =>
+      screen.getByRole("button", { name: "재료 3 1큰술 더하기" });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("두 번 누르면 1초 뒤 계산 한 번, 그 값(30 ml)으로", async () => {
+      useServer(soy(SOY_NUTRITION));
+      await openEdit(12);
+      jest.useFakeTimers();
+      await fireEvent.press(spoon());
+      await act(async () => jest.advanceTimersByTime(600));
+      await fireEvent.press(spoon());
+      await act(async () => jest.advanceTimersByTime(999));
+      expect(server.estimateBodies).toHaveLength(0);
+      await act(async () => jest.advanceTimersByTime(1));
+      jest.useRealTimers();
+      await waitFor(() => expect(server.estimateBodies).toHaveLength(1));
+      expect(server.estimateBodies[0]).toContainEqual(
+        expect.objectContaining({
+          ingredientId: String(SOY_ID),
+          amount: "30",
+          amountBlank: true,
+        }),
+      );
+      expect(
+        await screen.findByText(
+          "영양 칸을 다시 계산했습니다: 칼로리 711 → 18 kcal",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it("기다리는 동안 그 분량 칸을 누르면 기다림을 버리고 칸에서 나올 때 계산한다", async () => {
+      useServer(soy(SOY_NUTRITION));
+      await openEdit(12);
+      jest.useFakeTimers();
+      await fireEvent.press(spoon());
+      await fireEvent(soyAmount(), "pressIn");
+      await act(async () => jest.advanceTimersByTime(2000));
+      expect(server.estimateBodies).toHaveLength(0);
+      jest.useRealTimers();
+      await fireEvent(soyAmount(), "blur");
+      await waitFor(() => expect(server.estimateBodies).toHaveLength(1));
+    });
+
+    it("기다리는 동안 재료로 계산을 누르면 기다림을 버린다 (계산은 그 한 번)", async () => {
+      useServer(soy(SOY_NUTRITION));
+      await openEdit(12);
+      jest.useFakeTimers();
+      await fireEvent.press(spoon());
+      await fireEvent.press(
+        screen.getByRole("button", { name: "재료로 계산" }),
+      );
+      await act(async () => jest.advanceTimersByTime(2000));
+      jest.useRealTimers();
+      await waitFor(() => expect(server.estimateBodies).toHaveLength(1));
+      expect(screen.queryByTestId("refill-notice")).toBeNull();
+    });
+
+    it("기다리는 동안 다른 칸에 커서가 가면(키보드가 올라옴) 바로 계산한다", async () => {
+      const listeners: (() => void)[] = [];
+      const addListener = jest
+        .spyOn(Keyboard, "addListener")
+        .mockImplementation((event, listener) => {
+          if (event === "keyboardWillShow") {
+            listeners.push(listener as () => void);
+          }
+          return { remove: () => {} } as ReturnType<
+            typeof Keyboard.addListener
+          >;
+        });
+      useServer(soy(SOY_NUTRITION));
+      await openEdit(12);
+      await fireEvent.press(spoon());
+      expect(server.estimateBodies).toHaveLength(0);
+      await act(async () => listeners.at(-1)?.());
+      await waitFor(() => expect(server.estimateBodies).toHaveLength(1));
+      addListener.mockRestore();
+    });
   });
 });
