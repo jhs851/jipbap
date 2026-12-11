@@ -1061,3 +1061,96 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 - 표준 검사 worktree는 섞임 E2E 뒤 지웠다. 시뮬레이터는 켜지 않았다. 개발 DB·운영 DB는 건드리지 않았다(섞임 E2E는 로컬 PGlite).
 - 점검 중 main이 움직였다: 누군가 01b27a2를 amend(d024f0f)했다가 01b27a2로 되돌리고 a45aee2를 올렸다(reflog 17:13:35~17:13:44). 01b27a2 자체는 그대로 있고 이 점검은 01b27a2 기준이다.
 - **다시 점검 (리더십 결정 A, 기준 `c8f8f7f` = a45aee2 + 이 qa 문서 커밋)**: Node 26에서 `check.ts --ref c8f8f7f`를 돌렸고 **12항목이 모두 통과**했습니다. 루트 vitest는 241파일 3270개, mobile jest는 1358개, extension vitest는 153개가 통과했습니다. `git diff 01b27a2 a45aee2 --stat`에 나온 파일은 `regression.b3-36.test.ts.snap`(+2, `blankAmountIngredients: []` 두 줄)과 `docs/api-v3.md`(1줄)뿐이고, a45aee2 → c8f8f7f는 `docs/qa-report-v3.md`뿐입니다. 서버·DB·스크립트 코드는 같으므로 섞임 E2E(205 통과), 마이그레이션 0046·0047, 빌드 8 결과는 그대로 씁니다. BUG-BA-1은 고쳐졌습니다. **판정: c8f8f7f push 가능.**
+
+## 바-9 말로 시키기 기록 서버 점검 — B3-75~80 (main `d32adae`, 2026-12-12 00:34~00:52)
+
+- 작성: qa. 코드는 고치지 않았다. push·운영 DB·실제 AI는 쓰지 않았다. 대상 커밋: be 0cc1a11(B3-75), 34f478a(B3-76), e17a459(B3-77·78), bc32c5e(B3-79), d32adae(B3-80), api-v3 19장.
+- 환경: macOS, Node 26(`nvm use 26`, v26.13.1). 시작 때 부하 1분 36. 메인 트리의 파일·node_modules는 건드리지 않았다(검사·E2E는 모두 표준 검사가 남긴 깨끗한 worktree에서, 끝난 뒤 지움). 메인 트리 `node_modules/.modules.yaml` 해시가 앞뒤로 같고, 루트·mobile·extension node_modules의 깨진 링크는 0개다.
+- QA3-08 전체가 아니다. QA3-08 1번(표준 검사)·3번(섞임 중 새 주소)·9번(바-9) 가운데 서버로 지금 볼 수 있는 것만이다. 9번의 앱 몫(F3-70)은 "앱 대기"다.
+
+### 0. 판정
+
+**서버 쪽 막는 버그 0건.** 표준 검사 12항목, 섞임 E2E 211개, QA3-08 9번 서버 시나리오 45개(첫 실행 36 + 둘째 실행 9)가 통과했다. 사소한 검사 빈틈 1건(BUG-BA9-1)이 있다.
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 표준 검사 | 통과 | 12항목 모두. 루트 vitest 258파일 3460개, mobile jest 90묶음 1399개, extension vitest 153개 |
+| 2 섞임 E2E | 통과 | 211개, "call" 주소 80개 모두 부름(새 `POST`·`DELETE /api/me/assistant-log-consent` 포함) |
+| 3 QA3-08 9번 | 서버 몫 통과, 앱 몫 대기 | 아래 3절 표 |
+
+- 통과 13, 실패 0, 확인 불가 3(90일 정리의 E2E 확인, 빌드 8 화면, 1월 빌드 앱의 적용 잇기), 막는 버그 0.
+
+### 1. 표준 검사 (`node scripts/clean-check/check.ts --ref d32adae940e8 --keep`)
+
+| 항목 | 결과 |
+|---|---|
+| 루트 next typegen · tsc · biome · next build | 통과 |
+| 루트 로그인 스모크 (빌드한 서버) | 통과 (8개) |
+| 루트 vitest | 통과 — 258파일 3460개 (B3-75~80 테스트 9파일 포함) |
+| mobile tsc · biome · jest | 통과 — jest 90묶음 1399개. 끝에 "worker process has failed to exit gracefully" 경고(전부터 있음, 실패 아님) |
+| extension tsc · biome · vitest | 통과 — vitest 11파일 153개. biome 경고 1개는 전부터 있던 것 |
+
+### 2. 섞임 E2E (`node <d32adae worktree>/scripts/mixing-e2e/run.ts --no-build`)
+
+- **확인 211개 모두 통과(12초), 종료 코드 0.** 주소 표의 "call" 주소 80개를 모두 불렀다.
+- 새 주소 관련 확인: `[준비] X 기록 동의 200 (/api/me의 지금 버전) → agreed`, `[7] Y POST 기록 동의 (Y는 AI 꺼짐) → 403 ai_disabled`, `[7] Y DELETE 기록 동의 끄기 (Y 자기 것만)` 뒤 X의 `/api/me` 스냅숏 같음, Z는 `pending_approval`.
+- 빈틈: 3절의 BUG-BA9-1.
+
+### 3. QA3-08 9번 (B3-61 `scripts/qa-env/drive.ts` + 가짜 AI 대본)
+
+- 실행: `node scripts/qa-env/drive.ts db server=2026-12-08,ai=<qa 대본> setup run=<qa 확인 스크립트>`. E2E 서버(127.0.0.1:3100)와 E2E용 로컬 DB(127.0.0.1:54329, 메모리)만 썼다. 대본과 확인 스크립트는 qa 임시 폴더에 두었다(저장소 밖, 세션이 끝나면 지워질 수 있음).
+- 계정: X = E2E 고정 계정(관리자, AI 켜짐, AI 동의·①·②, setup이 만듦). **Y = 승인 뒤 X가 AI를 켜고(`PUT /api/admin/users/{id}/features`) Y가 AI 동의, 기록 동의는 하지 않음.** B3-61 setup의 Y는 AI 꺼짐이라 9번의 Y(AI 켜짐)를 맞추려고 켰다.
+- 백업 복원은 `pnpm db:restore:dev`가 아니라 같은 함수(`db/backup/backup-data.ts` `exportBackup`·`restoreBackup`)를 E2E DB에 직접 불렀다(개발 DB를 건드리지 않으려고).
+- 첫 실행에서 실패로 나온 5개는 모두 qa 대본·확인의 잘못이었다: 초안 대본에 만드는 법이 없어 `stepsChars`가 null(설계대로), 적용 시험 전에 그 주 식단이 없어 목록이 빈 것(`no_plan`). 식단을 만들고 만드는 법이 있는 초안을 더해 둘째 실행으로 다시 봤다(9개 모두 통과).
+
+| 9번 항목 | 결과 | 근거 |
+|---|---|---|
+| X 한 문장 일 "목요일 점심 포케 추가" | 통과 | 한 줄. `path: sentence`, `entry: first`, 내 문장 그대로, `steps`에 `read_recipes`(결과 `{ ok, chars }`만) → `report_unhandled`, `reply.kind: proposal`, notes에 `not_understood`, `ai_calls` 3, `ai_usage_ids` 3개가 모두 X의 사용량 줄, `prompt_ref.assistantPromptHash` 있음 |
+| X 3턴 대화 | 통과 | 턴마다 한 줄씩 3줄, 같은 대화 번호, `turn_no` 1·2·3, `entry` first·continue·continue, `previousTurns` 0·1·2이고 앞 턴 원문은 문맥 칸에 없음. 대화 기록 턴 수도 3. 같은 `Idempotency-Key`로 첫 문장을 다시 보내면 줄이 늘지 않음(B3-76 5번) |
+| X 레시피 글 초안 | 통과 | `path: recipe_draft`, `draft.source: text`, 초안 이름 "닭갈비 + 밥", 재료 줄 3개(기존 재료는 번호·분량만), `notes` 있음. 만드는 법이 있는 초안은 `stepsChars`(숫자)만 있고 본문 글자("졸인다")가 기록에 없음 |
+| X AI 실패 | 통과 | 대본 `fail` → `failure: ai_failed`, `failure_detail: script_fail`, `duration_ms` 있음. 네 번 모두 도구 → `failure: too_many_steps`, `steps` 4개 |
+| Y의 같은 요청 0줄 | 통과 | Y(AI 켜짐, 기록 동의 없음)가 같은 일곱 요청(한 문장·3턴·초안·실패 둘)을 보냄 → 기록 0줄. Y의 `ai_usage`는 늘어 AI가 실제로 불렸음을 확인 |
+| 가림 "73킬로로 기록해 줘" | 통과 | 도구 입력 `weightKg: "[가림]"`, 결과 `action`·`fields`의 `[가림]`, AI 답 "오늘 몸무게 [가림] kg…"(`reply.text`, `answer_question` 입력). `user_text`만 "73킬로로 기록해 줘". 앱이 받은 응답에는 73이 그대로 |
+| 한 대화 지우기 | 통과 | 그 대화의 3줄만 0, 다른 줄은 남음 |
+| 모두 지우기 | 통과 | X 기록 0줄(한 문장 일·초안·실패 줄까지) |
+| 기록 끄기 | 통과 | X 0줄, `/api/me` `none`, 끈 뒤 요청도 0줄 |
+| 계정 삭제 | 통과 (Y로) | X는 고정 관리자 계정이라 지우지 않았다. 기록 동의한 Y가 한 줄을 남긴 뒤 계정 삭제 → Y 0줄, X 줄 그대로, 주인 없는 줄 0 |
+| 백업 → 지우기 → 복원 | 통과 | 한 대화 지우기: 복원 뒤 그 대화 0줄, 나머지 그대로. 모두 지우기: 복원 뒤 X 0줄. 끄기: 복원 뒤 X 0줄, 동의도 `none`, 복원 뒤 요청도 0줄(동의가 되살아나지 않음) |
+| ★25 | 통과 | AI 동의 거두기·① 거두기 뒤 기록 그대로. AI 동의가 없는 요청(403 `ai_consent_required`)은 줄이 생기지 않음 |
+| X·Y 섞임 | 통과 | X의 모두 지우기·끄기 뒤 Y의 기록 1줄 그대로. Y의 `/api/me`는 Y 자기 상태(`none`)이고 X의 `agreed`가 아님. 섞임 E2E 211개 통과 |
+| 빌드 8 응답 모양 (회귀 B3-36) | 서버 통과, 화면 미확인 | 같은 요청의 응답이 기록 동의 전·후로 글자 하나 다르지 않음(포케). `features` 없는 요청(빌드 8의 v2 길)은 `proposal` 모양 그대로. B3-36 회귀 스냅숏은 표준 검사 vitest에서 통과. 빌드 8 앱 화면으로 띄운 확인은 하지 않음 |
+| B3-79 개발 내려받기 | 통과 | 4절 |
+| 적용 잇기 (1월 빌드 앱, F3-70 7번) | 앱 대기 (서버 몫 통과) | 서버만 앱처럼 불러 봄: `apply_request_key` + `requestKey`로 적용 → `applied`·`applied_at`·적용 줄. 적용하지 않음 → `not_applied` 그대로. 표시 없는 목록(빌드 8) → `unknown`이고 적용은 성공. `requestKey`가 숫자여도 400이 아니고 적용 성공(458행). 대화 안 적용 → 그 턴 줄 `applied`, 적용 줄이 대화 기록 `applied_lines`의 action과 같음. 주 확정 뒤 적용 → `rejected`와 사유. 앱 코드로 한 확인은 F3-70 뒤 |
+
+B3-80 인수 조건도 E2E 서버로 함께 봤다: 1번 `/api/me` `{ status: "none", version: "2026-12-11" }`(E2E 서버도 실제 버전을 알림), 2번 `2026-12-11` 동의 → `{ ok: true }`·`agreed`, 두 번 눌러도 동의 줄 1개, 3번 `2026-12-10` → 400 `invalid_input`(버전 없음도 400), 4번 E2E 서버는 `e2e-test`도 받음(Y). 3번의 "E2E 서버가 아닌 곳에서 `e2e-test` 거절"은 개발 서버를 띄우지 않아 `assistant-log-consent.b3-80.test.ts`(통과)로 대신했다.
+
+- **90일 정리(B3-78 1번)**: E2E 서버에 `CRON_SECRET`이 없어 `GET /api/cron/wake-db`를 부르지 않았다. **미확인(E2E)**, `data/assistant-log.b3-78.test.ts`·`app/api/cron/wake-db/assistant-logs.b3-78.test.ts`(표준 검사에서 통과)로 대신.
+
+### 4. B3-79 개발 DB 내려받기
+
+- 순서: 개발 DB에 지어낸 기록 3줄(dev-tester 2줄 — 그중 하나는 `[가림]`과 61.5초, 다른 계정 1줄)을 넣음 → 임시 HOME으로 `pnpm ai-logs:setup --dev --email dev-tester@example.com` → `pnpm ai-logs:download --dev --from 2026-12-11 --to 2026-12-12`.
+- 결과:
+  - setup: `[성공]` 세 줄, "그 역할로 기록 2줄이 보이고…". 접속 값 파일은 임시 HOME의 `.jipbap/assistant-log-reader.dev.env`(0600, 폴더 0700)에 생겼다.
+  - download: `[성공] 기록 2줄을 저장했습니다`. 파일(0600)에는 dev-tester의 2줄만 있고 다른 계정 문장은 0번 나온다. 가림은 `[가림]` 그대로 나오고, 61.5초 줄에는 "60초를 넘어 앱은 시간 초과로 보았을 것"이 붙는다. 문맥·도구·마지막 응답·지시문 해시는 사람이 읽을 수 있는 꼴이다.
+  - `--out <저장소>/docs`: `[실패] … 저장 위치가 이 저장소 안입니다 … 아무것도 쓰지 않았습니다.`(종료 1). 운영 파일이 없을 때 운영 download는 "먼저 pnpm ai-logs:setup" 안내.
+  - 그 역할로 직접 접속: 기록 2줄(사람 1명)만 보이고 다른 계정 줄 조회는 0, `user` 표 읽기는 `permission denied`, DELETE는 읽기 전용 트랜잭션이라 거절.
+- 치움: 넣은 3줄을 지웠다(개발 DB 기록 0줄). 읽기 역할의 정책은 시험 전 대상(개발 관리자 계정)으로 setup을 다시 돌려 되돌렸다. 그 결과 역할 비밀번호가 두 번 바뀌었다(전부터 있던 개발 접속 값 파일이 있다면 다시 setup해야 함). 임시 HOME을 지웠고 `~/.jipbap`·`~/jipbap-ai-logs`는 만들어지지 않았다.
+
+### 5. 버그
+
+**BUG-BA9-1 섞임 E2E가 X의 기록 줄 수를 세지 않음 (사소, be)**
+- 재현: `scripts/mixing-e2e/check.ts`의 `countRowsOf`를 읽는다. 표 목록에 `assistant_logs`가 없다(`grep -n assistant_logs scripts/mixing-e2e/check.ts`는 0건).
+- 기대: B3-75 5번과 B3-78 8번은 섞임 검사에 더한다고 적었다. 그렇다면 "Y의 공격 앞뒤로 X의 표별 줄 수가 같다"와 "Y 계정 삭제 뒤 X 줄 수가 같다"에 기록 줄도 들어가야 한다. `[7] Y DELETE 기록 동의 끄기 (… X의 동의·기록은 그대로)`라는 이름과 달리, 지금은 X의 `/api/me` 스냅숏(동의 상태)만 본다.
+- 실제: X는 준비에서 기록에 동의하고 그 뒤 가짜 AI 대화로 기록 줄을 만든다. 그런데 그 줄이 Y의 끄기·모두 지우기·계정 삭제 뒤에도 그대로인지는 섞임 E2E가 보지 않는다. qa 시나리오(3절)와 단위 테스트(`data/assistant-log.b3-78.test.ts` 8번)로는 확인했으므로 지금 결함은 없다. 다만 뒤에 회귀가 생기면 섞임 E2E가 잡지 못한다.
+- 영향: 막지 않음. `countRowsOf`에 `assistant_logs` 한 줄을 더하는 것을 권한다.
+
+### 6. 앱 대기·미확인
+
+- 앱 대기 (F3-70): 1월 빌드 앱 코드로 한 문장 일 목록을 적용하면 `applied`, 닫으면 `not_applied`, `unknown`이면 F3-70 7번 실패. 서버 몫은 3절에서 통과했다.
+- 미확인: 빌드 8 앱 화면으로 말로 시키기·대화·대화 기록을 띄워 본 확인(서버 응답 비교로 대신). 90일 정리의 E2E 확인(단위 테스트로 대신). 개발 서버(E2E 아님)에서 `e2e-test` 거절(route 테스트로 대신).
+
+### 7. 환경에 남은 것
+
+- 표준 검사 worktree는 섞임 E2E와 qa 시나리오 뒤 지웠다(`git worktree list`에 main 하나). E2E DB는 메모리라 남은 것이 없다.
+- 개발 DB: 넣은 기록 3줄은 지웠다. 읽기 역할 `assistant_log_reader`의 정책은 원래 대상으로 되돌렸고, 비밀번호는 바뀌었다(4절).
+- 점검이 끝날 무렵 127.0.0.1:3100·54329에 떠 있던 E2E 서버(00:50 시작, 메인 트리 cwd)는 qa가 띄운 것이 아니다(fe 작업으로 보임). 끄지 않았다.
