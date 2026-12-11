@@ -2048,7 +2048,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
   - `mobile/src/recipes/recipe-form-screen.tsx`: 초안 `notes`의 `unitMismatchIngredients`·`noAmountIngredients`·`noNutritionIngredients`만 읽는다.
   - 응답을 엄격 검사(모르는 칸 거절)하는 곳이 이 경로에는 없다. `strict`는 `coupang-webview/page-message.ts`에만 있다.
 - 빌드 8은 새 재료 줄에 `amountBlank`를 보내지 않는다. 그래서 그 경로의 거절(15.4)도 지금 그대로다.
-- 테스트: `data/assistant/recipe-draft.b3-58.test.ts`의 응답 칸 목록이 `blankAmountIngredients` 하나만 늘었다. `app/api/recipes/nutrition-estimate/route.test.ts`·`domain/recipe-nutrition.test.ts`·`data/staples.b3-29.test.ts`의 응답 전체 비교는 `blankAmountIngredients: []` 하나만 늘었다. 다른 값은 고치지 않았다.
+- 테스트: `data/assistant/recipe-draft.b3-58.test.ts`의 응답 칸 목록이 `blankAmountIngredients` 하나만 늘었다. `app/api/recipes/nutrition-estimate/route.test.ts`·`domain/recipe-nutrition.test.ts`·`data/staples.b3-29.test.ts`의 응답 전체 비교와 `app/api/assistant/proposals/__snapshots__/regression.b3-36.test.ts.snap`(대화 초안 2개)은 `blankAmountIngredients: []` 하나만 늘었다. 다른 값은 고치지 않았다.
 
 ### 17.6 테스트
 

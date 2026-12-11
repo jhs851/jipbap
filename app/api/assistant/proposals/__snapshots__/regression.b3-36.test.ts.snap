@@ -9263,6 +9263,7 @@ exports[`B2-22·33, B3-31 레시피 초안 > 메뉴 이름 → 초안 (ml 재료
           "steps": null,
         },
         "notes": {
+          "blankAmountIngredients": [],
           "estimated": true,
           "excludedIngredients": [
             "양배추",
@@ -9354,6 +9355,7 @@ exports[`B2-22·33, B3-31 레시피 초안 > 붙여 넣은 글(분량이 적힌 
 양념을 넣는다.",
         },
         "notes": {
+          "blankAmountIngredients": [],
           "estimated": true,
           "excludedIngredients": [
             "양배추",
