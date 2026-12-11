@@ -898,3 +898,76 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 ### 6. 개발 DB·환경에 남은 것
 
 - 개발 DB는 건드리지 않았다(서버 확인은 E2E 로컬 DB·빌드한 서버). 표준 검사 worktree는 지웠다. 켠 시뮬레이터(16e)는 껐다.
+
+## push 전 점검 — 3888681 뒤 세 커밋 (main `79fe83d`, 명세 대조는 `9bc8121`까지, 2026-12-11 11:20~11:50)
+
+- 작성: qa. 코드는 고치지 않았다. push·운영 DB·배포는 하지 않았다. 실제 쿠팡에는 접속하지 않았다.
+- 대상: 8d22e75(be 주석·문서), e16449e(be 0045 검토 목록·mobile biome·TERMS_VERSION 2026-12-11), 79fe83d(fe 저장 아래 판 안 A·담기 ③ 줄임). 점검 도중 designer `9bc8121`(docs만 — 25-webview-save·24-webview-cart·design-v3.md·design-v2/01-common)이 들어와 명세 대조는 그 본문으로 했다. 코드는 79fe83d와 같다.
+- 환경: macOS(Intel), Node 26. 시작 때 `uptime` 1분 7.3.
+
+### 0. 판정
+
+**push 가능.** 막는 결함 0건, 사소 1건(BUG-RA-4).
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 표준 검사 | 통과 | `check.ts --ref 79fe83d` **12항목 모두 통과**(mobile biome 새로 들어감, 루트 vitest의 destructive-sql 통과 — 0045 `DROP TABLE` 검토 목록). mobile jest 1321 통과, 로그인 스모크 8/8 |
+| 2 79fe83d ↔ design-v3 55.3·55.4·55.5·55.7·55.8·54.7 | 통과 | 동작 다섯 모두 남음, 좌우 safe area 그대로, 저장 주입 바뀌지 않음(누르기 없음), 한 파일 한 컴포넌트, 인라인 색 0. fe가 정한 넷은 designer가 9bc8121 55.14-3에서 받아들임 — 명세와 충돌 없음 |
+| 3 시뮬레이터 캡처 | 건너뜀(확인 불가) | EAS 시뮬레이터 앱(`~/jipbap-sim-app/2026-12-07`)에 웹뷰 네이티브가 없다(실행 파일에 `RNCWebView` 0곳) — 저장 화면 막대가 그려질 수 없다. 막대 높이는 1월 빌드 실기기(55.11 6번, SB3-03 12번) |
+| 4 e16449e | 통과 | `TERMS_VERSION = "2026-12-11"`, `TERMS_VERSIONS`에 12-10 남음, 처리방침 339행 "시행일: 2026년 12월 11일 (버전 2026-12-11)". destructive-sql 허용 목록은 0045의 `DROP TABLE` 하나뿐 |
+
+- 통과 3, 실패 0, 확인 불가 1(캡처), 막는 버그 0.
+
+### 1. 표준 검사
+
+`source ~/.nvm/nvm.sh && nvm use 26` → `node scripts/clean-check/check.ts --ref 79fe83d` (깨끗한 worktree, 끝나고 지워짐 — `git worktree list`에 main 하나).
+
+| 항목 | 결과 |
+|---|---|
+| 루트 next typegen · tsc · biome · next build | 통과 |
+| 루트 로그인 스모크 (빌드한 서버) | 통과 (8개) |
+| 루트 vitest | 통과 (210초, `db/ci/destructive-sql.test.ts` 포함) |
+| mobile tsc · **biome**(e16449e로 새로) · jest | 통과 (jest 1321/1321) |
+| extension tsc · biome · vitest | 통과 |
+
+### 2. 79fe83d ↔ design-v3 55장(9bc8121 본문)
+
+| 무엇 | 결과 | 근거 |
+|---|---|---|
+| 저장 | 통과 | `saveBarOf` "new" → 작은 주 버튼 **이 상품 저장** → `onAmount("save")` → 입력 판. jest "F3-51 1번" |
+| 바꾸기 | 통과 | "other" → **이 상품으로 바꾸기**(라벨 **저장한 상품과 다른 상품**, "…" 없음). jest "다른 상품이면…" |
+| 새로 고치기 | 통과 | "name-unread" → 알림 줄 실패 **상품 이름을 읽지 못해 저장할 수 없습니다.** + 보조 버튼 **새로 고치기**, 저장 단추 없음. jest "4번" 둘 |
+| 1개의 양 고치기 | 통과 | "…" 메뉴 `fix`는 `state.kind === "same" && amount.kind === "unit"`일 때만(55.4 메뉴 항목 규칙과 같음). jest "같은 상품이면 1개의 양 고치기(지금 값에서 시작)" |
+| 지우기 | 통과 | "…" > **저장한 상품 지우기**(SwiftUI `role="destructive"`, 동작 시트 대체는 `destructiveButtonIndex` 마지막) → 55.7 경고창 → 지우는 중 막대(단추 없음) → 실패 막대 + "…". jest "저장한 상품 지우기…", "지우기 실패 줄은 웹뷰가 다른 화면으로 옮기면 사라진다" |
+| 쿠팡 확인 중 | 통과 | 같은 `CoupangSaveBar`(slim)에 진행 줄, 단추 없음(55.3) |
+| 좌우 safe area | 통과 | `CartRunBottomPanel`의 `paddingLeft: insets.left + space.md`·`paddingRight: insets.right + space.md` 그대로. 막대(slim)·입력 판(bar)·담기 ③ 모두 이 부품. 아래는 `inset + insets.bottom`(막대 8, 입력 판·담기 ③ 12 — 55.3 표·54.7과 같음) |
+| 저장 주입에 누르기 없음 (팀 기본값 20) | 통과 | 79fe83d는 `generated/save-inject.ts`·`src/webview/`를 건드리지 않음(마지막 변경 b39c36c). 지금 파일에 `click`·`dispatchEvent`·`submit` 0곳. jest `inject-guard.test.ts`, 확장 vitest `no-page-clicks` 통과 |
+| 한 파일 한 컴포넌트 | 통과 | 새 파일 `coupang-save-bar.tsx`·`-bar-text.tsx`·`-bar-button.tsx`·`-menu.tsx` 각각 내보내는 컴포넌트 1개. 옛 `coupang-save-panel.tsx` 지움. 훅은 `use-keyboard-shown.ts` 따로 |
+| 토큰만 | 통과 | 79fe83d 더한 줄에 `#hex`·`rgb(` 0곳. 색은 `useColors()`, 크기는 `space`·`size`·`radius`·`font`·`ratio` |
+| 문구 | 통과 | `COUPANG_SAVE_TEXT` = 55.4 표(이 상품 저장, 저장한 상품과 다른 상품, 저장한 상품 · 1개 {양}, 저장한 상품을 지우는 중…, 저장한 상품 메뉴). 담기 ③ 알림 줄 = 54.7 줄인 문장 |
+| 입력 판 | 통과 | 이름 `numberOfLines={1}`, 키보드가 올라오면 `maxHeight` 없음, 화면 옮기면 저장 실패 줄도 버림(55.5) |
+| 담기 ③ | 통과 | `담는 중 k / n`(600 ink, 폭 같은 숫자) + ` · {품목} · {개수}`(inkMuted) 한 줄 끝 줄임, VoiceOver 전체(jest `getByLabelText("담는 중 1 / 2 · 목살 · 2개")`), 안쪽 12 |
+
+**fe가 스스로 정한 것 — 명세와 충돌하는가**: 넷 모두 충돌 없음. designer가 9bc8121 55.14-3 "구현 대조" 표에서 받아들이고 본문(55.4·55.8·54.13)에 적었다.
+1. 지우기 실패 줄은 "…" 상태에서만 → 55.4 "지우기 실패 줄이 보이는 때"와 같다. 다른 상품·이름을 읽지 못함은 그 상태가 먼저, 주소가 바뀌면 사라짐.
+2. 배율 1.5 이상 문장 줄 제한 없음 + 막대 안 스크롤(창 × 0.35) → 55.8과 같다. 라벨 + 이름은 그대로 1줄씩(코드도 1줄).
+3. (fe 보고 밖이지만 같은 성격) 막대 알림 줄 줄 수 제한 없음 → 55.4 "알림 줄 … 줄 수를 묶지 않는다"로 고쳐짐.
+4. `size.iconMenu` 22, `ratio.saveBarMax` 0.35 → 54.13 토큰 표.
+
+### 3. 버그
+
+**BUG-RA-4 글자 배율 약 1.16~1.5에서 막대 높이가 상태마다 달라짐 (사소, designer 판단 → fe)**
+- 재현(코드 계산, 캡처 미확인): 설정 > 손쉬운 사용 > 더 큰 텍스트를 xxLarge(배율 약 1.24) 또는 xxxLarge(약 1.35)로 → 저장한 상품이 있는 품목의 저장 화면 → 여는 중(진행 한 줄) → 같은 상품 화면(라벨 + 이름 두 줄).
+- 기대: 55.3 표 "막대 높이 **모든 상태에서 같다** … 배율 1.5 이상은 55.8" — 1.5 미만에서는 웹뷰가 흔들리지 않는다.
+- 실제: 막대 줄은 `minHeight: size.hit`(44)만 있다. 라벨 + 이름은 `footnote` 18 + `subheadline` 20 = 38 × 배율이라 배율 1.16을 넘으면 44보다 커진다(1.24 → 약 47, 1.35 → 약 51). 진행 한 줄(18 × 배율)은 44에 머물러, 여는 중 → 상품 화면에서 막대가 3~7 커지고 웹뷰가 그만큼 줄어든다. 문장 두 줄(36 × 배율)도 1.22부터 같다.
+- 영향: 웹뷰가 몇 포인트 흔들릴 뿐 저장·바꾸기·지우기는 된다. push를 막지 않는다. designer가 "1.5 미만에서도 받아들임"으로 명세를 고칠지, fe가 막대 최소 높이를 배율에 맞출지 정한다. 1월 빌드 실기기에서 함께 본다.
+
+### 4. 참고 (결함 아님)
+
+- decisions.md에 55.14 안 A·Q2 결정(심바 12-11) 줄이 아직 없다(411행까지 확인). design-v3 55.14와 커밋 메시지에만 있다 — 리더십 기록 몫.
+- 9bc8121 55.13 표: 옛 시안 `v3-ra-webview-save-product-light.png`의 아래 판은 옛 모양이라고 적혀 있다. fe·qa가 그 그림의 판을 기준으로 보지 않도록 이미 표시됨.
+- 작업 트리의 `docs/tickets-v3.md` 수정(남의 것)은 건드리지 않았다.
+
+### 5. 환경에 남은 것
+
+- 표준 검사 worktree는 스크립트가 지웠다. 시뮬레이터는 켜지 않았다. 개발 DB는 건드리지 않았다.
