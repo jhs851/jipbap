@@ -37,11 +37,25 @@ name: F3-31 대화의 몸 정보 줄
       TARGET: "동의하지 않음"
       DIR: "DOWN"
 - tapOn: "동의하지 않음"
+# 가장 큰 글자에서는 거절 안내가 긴 입력칸 아래, 화면 밖에 있다: 안내까지 내렸다가 입력칸으로 돌아온다
 - extendedWaitUntil:
-    visible: "몸 정보를 AI로 보내지 않아 대화로는 할 수 없습니다.*"
+    visible:
+      id: "assistant-input"
     timeout: 10000
-- assertVisible: "175cm 75kg born 1991 male, lose 5kg in 3 months"
+- waitForAnimationToEnd
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보를 AI로 보내지 않아 대화로는 할 수 없습니다.*"
+      DIR: "DOWN"
+- assertVisible: "몸 정보를 AI로 보내지 않아 대화로는 할 수 없습니다.*"
 - takeScreenshot: declined-single
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "보내기"
+      DIR: "UP"
+- assertVisible: "175cm 75kg born 1991 male, lose 5kg in 3 months"
 # 같은 말을 다시 보내면 또 묻는다(팀 기본값 4). 이번에는 동의
 - tapOn: "보내기"
 - extendedWaitUntil:
@@ -77,6 +91,13 @@ name: F3-31 대화의 몸 정보 줄
     env:
       TARGET: "칼로리 1,800 → 2,140 kcal"
 - assertVisible: "칼로리 1,800 → 2,140 kcal"
+# F3-59 기초대사량 줄 (design-v3 56.1, 56.4 줄바꿈 기록)
+- runFlow:
+    file: talk-bring-into-view.yaml
+    env:
+      TARGET: "기초대사량 .*"
+- assertVisible: "기초대사량 .*"
+- takeScreenshot: lines-bmr
 - runFlow:
     file: talk-bring-into-view.yaml
     env:

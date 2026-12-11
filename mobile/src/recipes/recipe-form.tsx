@@ -43,7 +43,13 @@ type RecipeFormProps = {
   draft: RecipeDraft;
   ingredients: readonly RecipeFormIngredient[];
   errors: RecipeFormErrors;
+  /** 저장·비활성화·삭제 중: 폼 전체를 막는다 (4.6) */
   disabled: boolean;
+  /**
+   * 재료로 계산 중: 네 칸·재료 묶음만 막는다 (15.2). 이름 칸 등은 그대로 둔다 — 여러 줄 입력칸은 editable이 바뀌면
+   * 높이가 다시 재어져 아래 영양 묶음이 위아래로 움직였다 (AX5, 계산 뒤 화면 자리 15.3)
+   */
+  calculating: boolean;
   onChange: (next: RecipeDraft) => void;
   onAddLine: () => void;
   /** 덩어리마다 위치(내용 맨 위에서 잰 y)를 알린다. 오류 칸·새 재료 묶음으로 스크롤하는 데 쓴다 */
@@ -74,6 +80,8 @@ type RecipeFormProps = {
   /** 분량 칸 밖에서 숟가락 단추 ((나) 1초 기다림) / 분량 칸을 누름 (기다림 버림) */
   onSpoonOutside: (lineKey: string) => void;
   onAmountPress: (lineKey: string) => void;
+  /** 재료 묶음마다 (저절로 돈 계산 뒤 화면 자리의 기준 칸, 04-recipes 15.3) */
+  lineRef?: (lineKey: string) => Ref<HostInstance>;
 };
 
 /**
@@ -89,6 +97,7 @@ export function RecipeForm({
   ingredients,
   errors,
   disabled,
+  calculating,
   onChange,
   onAddLine,
   onSectionLayout,
@@ -104,6 +113,7 @@ export function RecipeForm({
   onAmountEnd,
   onSpoonOutside,
   onAmountPress,
+  lineRef,
 }: RecipeFormProps) {
   const colors = useColors();
   const set = (patch: Partial<RecipeDraft>) => onChange({ ...draft, ...patch });
@@ -214,7 +224,7 @@ export function RecipeForm({
         <RecipeNutritionGroup
           draft={draft}
           errors={errors.fields}
-          disabled={disabled}
+          disabled={disabled || calculating}
           estimated={carbFatEstimated}
           aiEstimated={aiEstimated.nutrition}
           rangeWarnings={rangeWarnings}
@@ -231,13 +241,17 @@ export function RecipeForm({
         {draft.twoMeals && draft.meal !== "snack" ? "재료 (두 끼 몫)" : "재료"}
       </Text>
       {draft.lines.map((line, index) => (
-        <View key={line.key} onLayout={layout(line.key)}>
+        <View
+          key={line.key}
+          ref={lineRef?.(line.key)}
+          onLayout={layout(line.key)}
+        >
           <IngredientLineGroup
             number={index + 1}
             line={line}
             ingredients={ingredients}
             errors={errors.lines[line.key] ?? {}}
-            disabled={disabled}
+            disabled={disabled || calculating}
             onChange={(patch) => setLine(line.key, patch)}
             onRemove={() =>
               set({
@@ -264,8 +278,8 @@ export function RecipeForm({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="재료 추가"
-            accessibilityState={{ disabled }}
-            disabled={disabled}
+            accessibilityState={{ disabled: disabled || calculating }}
+            disabled={disabled || calculating}
             onPress={onAddLine}
             style={({ pressed }) => [
               styles.actionRow,

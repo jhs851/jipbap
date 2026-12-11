@@ -83,9 +83,21 @@ export function useNutritionCalc(options: {
   onCalculated?: (before: RecipeDraft) => void;
   /** 되돌리기로 네 칸이 계산 직전 값으로 돌아갔을 때 (AI 추정 알약도 계산 직전 상태로, 19.3 "되돌리기 뒤의 알약") */
   onUndone?: () => void;
+  /**
+   * 계산 결과(성공·계산할 재료 없음·실패·거절)를 폼 상태에 넣는 것과 같은 묶음에서 부른다 (계산 뒤 화면 자리, 04-recipes 15.3).
+   * 저절로 돈 계산이면 그 줄 키
+   */
+  onResult?: (refillLineKey: string | null) => void;
 }) {
-  const { draft, ingredients, setDraft, setErrors, onCalculated, onUndone } =
-    options;
+  const {
+    draft,
+    ingredients,
+    setDraft,
+    setErrors,
+    onCalculated,
+    onUndone,
+    onResult,
+  } = options;
   const [last, setLast] = useState<LastCalc | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [refill, setRefill] = useState<Refill | null>(null);
@@ -121,6 +133,7 @@ export function useNutritionCalc(options: {
       const refillWith = (result: RefillResult) => {
         if (refillOf !== null) setRefill({ ...refillOf, result });
       };
+      onResult?.(refillOf === null ? null : refillOf.lineKey);
       if (outcome.kind === "unexpected") {
         setFailure(CALC_FAILED);
         refillWith({ kind: "failed" });

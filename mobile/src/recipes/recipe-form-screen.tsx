@@ -25,6 +25,7 @@ import { ReadableScroll } from "../ui/readable-scroll";
 import { blankFormNotice } from "./blank-amount-messages";
 import { deleteConfirmText } from "./delete-confirm-text";
 import { DISLIKED_TITLE, dislikedMessage } from "./disliked-warning-text";
+import { calcLineText } from "./nutrition-calc-results";
 import { RecipeActiveGroup } from "./recipe-active-group";
 import {
   type RecipeDeleteBusy,
@@ -75,6 +76,7 @@ import {
 } from "./recipe-trash-requests";
 import { useAmountSettle } from "./use-amount-settle";
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
+import { useCalcAnchor } from "./use-calc-anchor";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
 import { type CalcLine, useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY, withoutRecipe } from "./use-recipe-list";
@@ -158,7 +160,36 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       rangeWarnings.checkAll();
     },
     // 되돌리면 AI 추정 알약도 계산 직전 상태로 (19.3 "되돌리기 뒤의 알약")
-    onUndone: assistant.onUndone,
+    onUndone: () => {
+      assistant.onUndone();
+      // 되돌리기 뒤 화면 자리: 재료로 계산 칸을 제자리에, 포커스는 그 칸으로 (15.3 "계산 뒤 화면 자리")
+      calcAnchor.hold({ kind: "undo" });
+    },
+    // 계산 뒤 화면 자리: 위에 생기거나 사라진 높이만큼 같은 프레임에 옮기고 결과 줄이 보이게 (15.3, 58.7-5 4번 5)
+    onResult: (refillLineKey) =>
+      calcAnchor.hold(
+        refillLineKey === null
+          ? { kind: "calc" }
+          : { kind: "refill", lineKey: refillLineKey },
+      ),
+  });
+  // 영양 묶음 결과 줄 (1 → 1' → 1'' → 2' → 2 → 3)
+  const resultLines =
+    draft === null
+      ? []
+      : withLargeForOneMeal(
+          calc.resultLines,
+          assistant.largeForOneMealKcal(draft),
+        );
+  const calcAnchor = useCalcAnchor({
+    scrollRef,
+    firstResultText:
+      resultLines[0] === undefined || draft === null
+        ? null
+        : calcLineText(
+            resultLines[0],
+            draft.twoMeals && draft.meal !== "snack",
+          ),
   });
 
   // 분량 빈 줄을 칸 밖 숟가락 단추로 채울 때의 기다림 (58.7-5 4번 (나))
@@ -546,14 +577,18 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
   // 수정 폼은 맨 위 실패 줄 아래(58.7-5 3번), 초안 폼은 초안 알림 줄들의 4'번 줄 다음(58.7-7 3번 4b번 줄)
   const editBlankNotice = assistant.notes === null ? blankNotice : null;
 
-  // 계산하는 동안에도 칸·재료·저장을 막는다 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
-  const busy = saving || activeBusy || deleteBusy !== null || calc.calculating;
+  // 저장·비활성화·삭제 중에는 폼 전체를 막는다 (4.6). 계산하는 동안에는 네 칸·재료·저장만 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
+  const busy = saving || activeBusy || deleteBusy !== null;
 
   return (
     <>
       {header}
       {/* 한 칸 화면의 바탕: 안전 영역 좌우(Duo 옆 레일 84), 넓은 배치의 읽기 폭, 대화 막대·키보드 아래 여백 (1.16, 4.8) */}
-      <ReadableScroll testID="recipe-form-screen" scrollRef={scrollRef}>
+      <ReadableScroll
+        testID="recipe-form-screen"
+        scrollRef={scrollRef}
+        contentOffset={calcAnchor.contentOffset}
+      >
         <RecipeForm
           mode={props.mode}
           savedTwoMeals={
@@ -575,6 +610,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
           ingredients={ingredients}
           errors={errors}
           disabled={busy}
+          calculating={calc.calculating}
           onChange={setDraft}
           onAddLine={() => {
             const key = `line-${nextLineId.current}`;
@@ -599,11 +635,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
               amountSettle.cancel();
               calc.calculate();
             },
-            resultLines: withLargeForOneMeal(
-              calc.resultLines,
-              assistant.largeForOneMealKcal(draft),
-            ),
+            resultLines,
+            buttonRef: calcAnchor.buttonRef,
+            resultsRef: calcAnchor.resultsRef,
+            firstResultRef: calcAnchor.firstResultRef,
           }}
+          lineRef={calcAnchor.lineRef}
           refill={calc.refill}
           refillNoticeRef={refillNoticeRef}
           onAmountEnd={calc.refillAt}

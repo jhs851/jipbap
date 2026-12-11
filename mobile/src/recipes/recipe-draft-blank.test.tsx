@@ -489,6 +489,12 @@ describe("F3-69 8번 초안 한 끼 칼로리 큼 (design-v3 58.7-8, v2 15.3 1''
     expect(form().getByLabelText("칼로리")).toHaveProp("value", "900");
     for (const name of ["단백질", "탄수화물", "지방"])
       expect(form().getByLabelText(`${name}, AI 추정`)).toBeOnTheScreen();
+    // 알약이 하나라도 돌아오면 묶음 꼬리말도 다시 보인다 (19.3 "되돌리기 뒤의 알약", design-v3 58.12 4차 3번)
+    expect(
+      form().getByText(
+        /재료와 분량은 AI가 골랐고, 네 칸은 그 재료로 계산했습니다./,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it("8-3: largeForOneMeal이 false이거나 칸이 없으면 줄이 없고 나머지는 그대로", async () => {

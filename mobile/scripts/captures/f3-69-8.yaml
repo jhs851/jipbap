@@ -2,6 +2,10 @@
 # 영양 묶음 결과 줄 → 현미밥 줄을 빼고(줄은 남음) 재료로 계산(927 kcal, 줄이 사라짐) → 되돌리기(1,102로 돌아와 줄이 다시 보임).
 # 시작 상태: e2e/app-prepare/f2-10.ts, 서버 E2E_TODAY=2026-12-06, E2E_AI_SCRIPT=e2e/ai-scripts/f3-69-8.json.
 # 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+# 폼 안에서는 scrollUntilVisible을 쓰지 않는다: 화면 가운데에서 밀어 AX5에서 글자 칸을 눌러 키보드가 떴다 (design-v3 58.12 4차 2번).
+# 왼쪽 가장자리(입력칸 없는 여백)를 미는 bring-into-view를 쓰고, 단언 전에 키보드가 떠 있으면 내린다.
+# 계산 뒤 화면 자리 (v2 15.3, 58.12 4차 "다시 캡처할 것" 2·3): 누른 뒤 스크롤 없이 찍는다 — 1번 줄과 되돌리기가 막대 위에 보여야 한다.
+# 되돌리기 뒤(calc-after-undo)의 재료로 계산 칸 자리는 calc-before-tap과 같아야 한다.
 appId: com.jhs851.jipbap
 name: 캡처 F3-69 8번 초안 한 끼 칼로리 큼
 ---
@@ -40,51 +44,49 @@ name: 캡처 F3-69 8번 초안 한 끼 칼로리 큼
 - extendedWaitUntil:
     visible: "AI가 만든 초안입니다.*"
     timeout: 30000
-- scrollUntilVisible:
-    element: "한 끼 분량보다 많을 수 있음: 1,102 kcal.*"
-    direction: DOWN
-    centerElement: true
-    timeout: 240000
-- waitForAnimationToEnd
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "한 끼 분량보다 많을 수 있음: 1,102 kcal.*"
+      DIR: "DOWN"
 - takeScreenshot: f369-8-large
 # 현미밥 줄을 뺀다 (값 칸을 고치는 대신: 오른쪽 정렬 칸은 Maestro가 커서를 값 앞에 두어 지우기가 먹지 않는다)
-- scrollUntilVisible:
-    element: "현미밥 빼기"
-    direction: DOWN
-    centerElement: true
-    timeout: 240000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "현미밥 빼기"
+      DIR: "DOWN"
 - tapOn: "현미밥 빼기"
 - waitForAnimationToEnd
 # 재료를 바꿔도 칼로리 칸이 그대로라 줄은 남는다
-- scrollUntilVisible:
-    element: "재료로 계산"
-    direction: UP
-    centerElement: true
-    timeout: 240000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "재료로 계산"
+      DIR: "UP"
+- runFlow:
+    file: hide-keyboard-if-shown.yaml
 - assertVisible: "한 끼 분량보다 많을 수 있음: 1,102 kcal.*"
 - waitForAnimationToEnd
-# 누르기 직전 자리 (AX5에서 누른 뒤 화면이 옮겨 가는 원인 확인용)
 - takeScreenshot: calc-before-tap
 - tapOn: "재료로 계산"
-- waitForAnimationToEnd
-- takeScreenshot: calc-after-tap
 - extendedWaitUntil:
     visible: "재료로 계산해 칸을 채웠습니다.*"
     timeout: 20000
 - waitForAnimationToEnd
 - assertNotVisible: "한 끼 분량보다 많을 수 있음.*"
-- takeScreenshot: f369-8-calculated
-# 큰 글자에서는 1번 줄 오른쪽 끝의 되돌리기가 화면 아래에 있다
-- scrollUntilVisible:
-    element: "되돌리기"
-    direction: DOWN
-    centerElement: true
-    timeout: 240000
+# 스크롤하지 않은 채: 1번 줄 전체와 되돌리기가 대화 막대 위 (15.3 계산 뒤 화면 자리 2단계)
+- takeScreenshot: calc-after-tap
 - tapOn: "되돌리기"
-- scrollUntilVisible:
-    element: "한 끼 분량보다 많을 수 있음: 1,102 kcal.*"
-    direction: UP
-    centerElement: true
-    timeout: 240000
 - waitForAnimationToEnd
+- assertNotVisible: "재료로 계산해 칸을 채웠습니다.*"
+# 재료로 계산 칸이 누르기 전 자리 (15.3 1단계)
+- takeScreenshot: calc-after-undo
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "한 끼 분량보다 많을 수 있음: 1,102 kcal.*"
+      DIR: "UP"
+- runFlow:
+    file: hide-keyboard-if-shown.yaml
 - takeScreenshot: f369-8-undone

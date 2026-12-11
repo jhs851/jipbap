@@ -19,6 +19,14 @@ appId: com.jhs851.jipbap
       - waitForAnimationToEnd
 - tapOn: "말로 시키기"
 - runFlow: ai-consent.yaml
+# 시트를 먼저 크게 올린다: SE AX5 중간 높이에서는 입력칸(높이 226) 가운데가 화면 밖(y 675 > 667)이라 tapOn id가 그 자리를 눌러
+# 시트가 닫혔다 (F3-59 f3-31 SE AX5, 2026-12-12). 손잡이를 끌어 올린다 (talk-bring-into-view.yaml과 같음, 이미 크게면 그대로)
+- swipe:
+    from:
+      text: "시트 손잡이"
+    direction: UP
+    duration: 400
+- waitForAnimationToEnd
 - repeat:
     while:
       notVisible:

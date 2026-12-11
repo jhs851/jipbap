@@ -26,6 +26,11 @@ type ReadableScrollProps = {
    * contentInset(우리는 0)으로 자르는데 iOS가 더한 막대 여백은 모르므로, 끄면 y가 0에서 멈춰 맨 위 묶음이 막대 밑에 남는다.
    */
   scrollToOverflowEnabled?: boolean;
+  /**
+   * 그리기와 같은 프레임에 스크롤 자리를 옮길 때 (레시피 폼의 계산 뒤 화면 자리, 04-recipes 15.3).
+   * 값이 바뀔 때만 UIScrollView의 contentOffset에 넣는다. 처음부터 주지 않으면 지금처럼 맨 위에서 시작한다
+   */
+  contentOffset?: { x: number; y: number };
 };
 
 /**
@@ -40,6 +45,7 @@ export function ReadableScroll({
   refreshing = false,
   scrollRef,
   scrollToOverflowEnabled = false,
+  contentOffset,
 }: ReadableScrollProps) {
   const colors = useColors();
   const accessoryInset = useBottomAccessoryInset();
@@ -55,6 +61,7 @@ export function ReadableScroll({
     <ScrollView
       ref={scrollRef}
       scrollToOverflowEnabled={scrollToOverflowEnabled}
+      contentOffset={contentOffset}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       // 탭 바 위 대화 막대가 가리는 만큼 아래 여백을 더한다 (1.6, 16.1)

@@ -1,4 +1,4 @@
-import { type Ref, useEffect } from "react";
+import { type Ref, useLayoutEffect } from "react";
 import {
   AccessibilityInfo,
   type HostInstance,
@@ -36,7 +36,8 @@ export function RefillNotices({
   const lines = linesOf(result, ingredientName);
   const spoken = lines.map((line) => line.text).join(" ");
 
-  useEffect(() => {
+  // 레이아웃 효과: 같은 커밋에 새로 생긴 목표 범위 경고 줄(줄을 세워 읽음)보다 먼저 읽는다 (04-recipes 15.3 "계산 뒤 화면 자리")
+  useLayoutEffect(() => {
     AccessibilityInfo.announceForAccessibility(spoken);
   }, [spoken]);
 

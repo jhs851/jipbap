@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from "expo-router/testing-library";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import {
   createFakeServer,
   type FakeServer,
@@ -1120,8 +1120,8 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     ).toBeOnTheScreen();
   });
 
-  it("3번: 재료로 계산으로 채운 값(점심 475 kcal, 단백질 33 g)으로 칸에서 나오지 않아도 다시 판정한다", async () => {
-    useServer();
+  /** 안심 200 kcal·20 g(100 g당), 현미밥 175 kcal·3 g(1개당): 레시피 11을 계산하면 점심 475 kcal, 단백질 33 g */
+  function serveCalcIngredients() {
     server.ingredients = server.ingredients.map((item) =>
       item.name === "안심"
         ? {
@@ -1147,6 +1147,11 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
             }
           : item,
     );
+  }
+
+  it("3번: 재료로 계산으로 채운 값(점심 475 kcal, 단백질 33 g)으로 칸에서 나오지 않아도 다시 판정한다", async () => {
+    useServer();
+    serveCalcIngredients();
     await openEdit(11);
     expect(warnings()).toHaveLength(0);
 
@@ -1156,6 +1161,49 @@ describe("F2-45 레시피 폼 목표 범위 경고 (design-v2 22.4)", () => {
     expect(
       form().getByText("점심 목표 단백질 45~65 g을 벗어납니다. 저장은 됩니다."),
     ).toBeOnTheScreen();
+  });
+
+  it("15.3 계산 뒤 화면 자리 VoiceOver: 첫 결과 줄을 먼저 읽고 새 경고 줄은 줄을 세워 그 뒤에. 되돌리기 뒤 포커스는 재료로 계산 칸", async () => {
+    useServer();
+    serveCalcIngredients();
+    await openEdit(11);
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    const queued = jest.spyOn(
+      AccessibilityInfo,
+      "announceForAccessibilityWithOptions",
+    );
+    const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+
+    await fireEvent.press(screen.getByRole("button", { name: "재료로 계산" }));
+    await screen.findByText(LUNCH_KCAL);
+
+    const FILLED = "재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다.";
+    // 결과 줄은 첫 줄만, 한 번 (뒤 줄이 앞 줄을 끊지 않게). 다른 화면의 "불러오는 중"은 뺀다
+    expect(
+      announce.mock.calls.filter(([text]) => text !== "불러오는 중"),
+    ).toEqual([[FILLED]]);
+    // 경고 줄은 줄을 세운다(queue): 결과 줄 문장을 끊지 않는다
+    expect(queued).toHaveBeenCalledWith(LUNCH_KCAL, { queue: true });
+    expect(queued).toHaveBeenCalledWith(
+      "점심 목표 단백질 45~65 g을 벗어납니다. 저장은 됩니다.",
+      { queue: true },
+    );
+    expect(announce.mock.invocationCallOrder[0]).toBeLessThan(
+      queued.mock.invocationCallOrder[0] ?? 0,
+    );
+
+    await fireEvent.press(form().getByRole("button", { name: "되돌리기" }));
+    expect(form().queryByText(FILLED)).toBeNull();
+    // jest의 ref는 렌더러의 컴포넌트 객체라 이름(props)으로 본다
+    await waitFor(() =>
+      expect(
+        focus.mock.calls.map(([target, event]) => [
+          (target as { props?: { accessibilityLabel?: string } }).props
+            ?.accessibilityLabel,
+          event,
+        ]),
+      ).toEqual([["재료로 계산", "focus"]]),
+    );
   });
 });
 

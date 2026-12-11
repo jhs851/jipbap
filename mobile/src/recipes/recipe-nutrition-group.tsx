@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+import type { HostInstance } from "react-native";
 import { FormFieldError } from "../ui/form-field-error";
 import { FormGroup } from "../ui/form-group";
 import { NumberInputRow } from "../ui/number-input-row";
@@ -33,6 +35,10 @@ type RecipeNutritionGroupProps = {
     calculating: boolean;
     onCalculate: () => void;
     resultLines: readonly CalcLine[];
+    /** 계산 뒤 화면 자리 (15.3): 기준 칸인 단추, 보이게 할 결과 줄 묶음과 그 첫 줄 */
+    buttonRef?: Ref<HostInstance>;
+    resultsRef?: Ref<HostInstance>;
+    firstResultRef?: Ref<HostInstance>;
   };
 };
 
@@ -153,9 +159,15 @@ export function RecipeNutritionGroup({
         enabled={calc.enabled}
         calculating={calc.calculating}
         onPress={calc.onCalculate}
+        ref={calc.buttonRef}
       />
       {calc.resultLines.length > 0 && (
-        <NutritionCalcResults lines={calc.resultLines} twoMeals={twoMeals} />
+        <NutritionCalcResults
+          lines={calc.resultLines}
+          twoMeals={twoMeals}
+          ref={calc.resultsRef}
+          firstLineRef={calc.firstResultRef}
+        />
       )}
     </FormGroup>
   );

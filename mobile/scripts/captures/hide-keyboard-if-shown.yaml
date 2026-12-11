@@ -1,0 +1,11 @@
+# 공통 단계: 키보드가 떠 있으면 내린다 (단언 전에. design-v3 58.12 4차 2번).
+# 키보드가 없을 때 hideKeyboard를 부르지 않는다 (없는 키보드를 내리려 화면을 밀 수 있다). 키보드는 id "inputView"로 본다 (f3-31-send와 같다)
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    when:
+      visible:
+        id: "inputView"
+    commands:
+      - hideKeyboard
+      - waitForAnimationToEnd

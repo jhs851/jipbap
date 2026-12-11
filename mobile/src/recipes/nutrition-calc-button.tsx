@@ -1,4 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import type { Ref } from "react";
+import {
+  ActivityIndicator,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+} from "react-native";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -7,6 +14,8 @@ type NutritionCalcButtonProps = {
   enabled: boolean;
   calculating: boolean;
   onPress: () => void;
+  /** 계산 뒤 화면 자리의 기준 칸이자 되돌리기 뒤 VoiceOver 포커스 자리 (15.3) */
+  ref?: Ref<HostInstance>;
 };
 
 /**
@@ -17,12 +26,14 @@ export function NutritionCalcButton({
   enabled,
   calculating,
   onPress,
+  ref,
 }: NutritionCalcButtonProps) {
   const colors = useColors();
   const disabled = !enabled || calculating;
   const tint = enabled ? colors.accent : colors.inkDisabled;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={calculating ? "계산하는 중…" : "재료로 계산"}
       accessibilityState={{ disabled, busy: calculating }}
