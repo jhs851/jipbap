@@ -209,7 +209,9 @@ v1 `docs/design.md` 1.2의 규칙을 앱에 옮긴 것이다. "다시 로드"는
 
 ### 1.6 간격, 모서리, 크기
 
-- 간격은 4의 배수만 쓴다. 예외는 `space.xxxs` 2 하나다 (요일 칸 안의 줄 사이. 칸 높이 68 안에 세 줄을 넣기 위해서다).
+- 간격은 4의 배수만 쓴다. 예외는 `space.xxxs` 2 하나다 (요일 칸 안의 줄 사이. 칸 높이 68 안에 세 줄을 넣기 위해서다). (2026-12-11 더함, design-v3 58.12 7번) 칸 안쪽 위아래 여백 둘도 예외이고, `space`가 아니라 `size` 토큰이다:
+  - `size.valueRowInset` 11: 한 줄 값 칸·글자 칸의 위아래 여백. `body` 줄 22 + 11 × 2 = `size.row` 44 (iOS 묶음 목록 한 줄 칸과 같다). 13.6·15.5·4.9, design-v3 38.1·42장·58.4. 앱의 `space.sm - 1`을 이것으로 바꾼다.
+  - `size.listRowInset` 10: 두 줄 이상인 목록 칸의 위아래 여백. 4.1 레시피 목록, design-v3 37·38.4·58.2·58.3-1.
 
   | 토큰 | 값 | 주로 쓰는 곳 |
   |---|---|---|
@@ -602,7 +604,7 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | `size.recipeIcon` (v3) | `list` 28 (레시피 목록·휴지통·레시피 보기 머리), `meal` 24 (식단 끼니 칸·교체 시트), `inline` 16 (초안 훑어보기·위젯 홈 중간) | design-v3 39.3 |
 | `space` | `xxxs` 2 (요일 칸 안에만), `xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 24, `xl` 32 | 1.6 |
 | `radius` | `control` 12, `group` 16 (`full`은 지름의 절반으로 계산) | 1.6 |
-| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), v3 `bubbleInset` 48 (말풍선 반대쪽 빈 폭, 배율 1.5 이상이면 `space.md` 16, design-v3 45.3), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32, v3 `cartRow` 64·`cartCount` 52·`resultMark` 20·`amountField` 120·`iconMenu` 22 (앱 웹뷰 담기·저장, design-v3 54.13) | 1.6 |
+| `size` | `iconSend` 28 (16.2, 2026-11-30 더함), v3 `bubbleInset` 48 (말풍선 반대쪽 빈 폭, 배율 1.5 이상이면 `space.md` 16, design-v3 45.3), `hit` 44, `buttonLarge` 50, `row` 44, `weekNav` 44, `weekStatus` 32, `dayCell` 68, `dateCircle` 24, `overviewRow` 56, `overviewDateColumn` 72, `mealRow` 76, `check` 24, `moreButton` 32, `iconSmall` 13, `iconButton` 20, `iconState` 32, v3 `cartRow` 64·`cartCount` 52·`resultMark` 20·`amountField` 120·`iconMenu` 22 (앱 웹뷰 담기·저장, design-v3 54.13), v3 `valueRowInset` 11·`listRowInset` 10 (칸 안쪽 위아래 여백, 4의 배수 예외, 1.6·design-v3 58.12 7번) | 1.6 |
 | `borderWidth` | `control` 1, `ring` 1.5, v3 `focus` 2 (초점이 간 입력 칸, design-v3 54.13) (구분선은 `StyleSheet.hairlineWidth`로 토큰이 아니다) | 1.6 |
 | `ratio` (v3) | `signInNoticeMax` 0.3, `cartProgressMax` 0.5, `savePanelMax` 0.5, `saveBarMax` 0.35 (창 높이 대비 최대 높이, design-v3 54.13), `appIconCorner` 0.2237 (아래 `brand` 줄) | design-v3 54.13, 31.11 |
 | `skeleton` | `lineWidth` 160, `dayStatusWidth` 24 (높이는 그 자리 글자의 줄 높이, 덩어리 자리는 계산식) | 1.6 |
@@ -610,7 +612,7 @@ fe의 토큰 파일 하나(`StyleSheet` + `useColorScheme()`, stack-v2 Q-APP2 �
 | `duration` | `press` 100, `skeletonCycle` 1200, `fold` 200 (ms) | 1.7, 1.11, 2.4 |
 | `haptic` | `success`, `warning`, `error`, `light` (각각 1.10 표의 `expo-haptics` 호출) | 1.10 |
 | `mealTime` | `snackDone` 17:00, `lunchDoneDefault` 14:00, `dinnerDoneDefault` 21:00 (한국 시간. 점심·저녁은 설정 값의 처음 값이고 사용자가 바꾼다, Q39 B. 위젯의 다음 끼니와 평가 요청 알림이 함께 쓴다) | 10.2, 11.5 |
-| `timeout` | `read` 15000, `write` 20000 (ms. 말로 시키기는 60000, 16.3), v3 `comboPreview` 5000 (삭제 확인 창 앞 조합 수, design-v3 36.1), v3 `dislikeCheck` 8000 (싫어하는 재료 검사, be 값이 정해지면 그 값, design-v3 43.2), v3 `turnRetry` 2000 (대화 `turn_in_progress` 자동 다시 보내기 간격, design-v3 45.5), v3 `photoRead` 60000 (사진으로 영양 채우기, 올림 + AI 한 번, design-v3 60.3) | 1.17 |
+| `timeout` | `read` 15000, `write` 20000 (ms. 말로 시키기는 60000, 16.3), v3 `comboPreview` 5000 (삭제 확인 창 앞 조합 수, design-v3 36.1), v3 `dislikeCheck` 8000 (싫어하는 재료 검사, be 값이 정해지면 그 값, design-v3 43.2), v3 `turnRetry` 2000 (대화 `turn_in_progress` 자동 다시 보내기 간격, design-v3 45.5), v3 `photoRead` 60000 (사진으로 영양 채우기, 올림 + AI 한 번, design-v3 60.3), v3 `amountSettle` 1000 (분량 빔 줄을 칸 밖 +1큰술·+1작은술로 채울 때 마지막 누름 뒤 입력이 끝났다고 보는 간격, design-v3 58.7-5 4번) | 1.17 |
 | `layout` | `readableMax` 672 (넓은 배치 한 칸의 내용 폭 한도, 글자 배율을 곱한다), `wideAtWidth` 600 (가로 크기 등급을 읽을 수 없을 때만 쓰는 대비 값) | 1.16 |
 | `brand` (v3) | `google.light`·`google.dark` 각각 `fill`, `stroke`, `ink` (Google 로그인 단추에만). `size.appIcon` 112·`appIconCompact` 80·`appIconSmall` 64, `ratio.appIconCorner` 0.2237, `font.title1` 28/34/700도 v3에서 더함 | design-v3 31.11 |
 
@@ -778,5 +780,5 @@ pt 크기는 Apple이 공개하지 않았다 (Apple 지원 문서는 픽셀만 �
 | 다이내믹 타입으로 쌓았을 때 위아래 사이 | 8 (`space.xs`) | 받아들임 (위 "가장 큰 글자 크기"에 적음) |
 | 설정 상시 재고의 추가 칸 | 값이 왼쪽에서 시작 + `chevron.up.chevron.down` | 받아들임. 5.4가 "왼쪽 목록에서 고르기"라 값이 왼쪽인 것이 맞고, 화살표는 1.7의 목록에서 고르기 규칙이다 (시안에 없던 것은 시안 쪽 빠짐) |
 | 장보기 품목 첫 줄 최소 높이 / 재고 확인 알약 위아래 | 32 / 2 | 3.3 그대로 |
-| 레시피 칸 최소 높이 / 위아래 여백 | 60 / 10 | 4.1 그대로 (13.3에서 82로 바뀐다, 기록 H6.3 R4) |
+| 레시피 칸 최소 높이 / 위아래 여백 | 60 / 10 | 4.1 그대로 (13.3에서 82로 바뀐다, 기록 H6.3 R4). 위아래 10은 2026-12-11부터 `size.listRowInset` (1.6) |
 | 레시피 목록 뼈대: 제목 줄 폭 / 칸 덩어리 높이 | 80 / 240 | 4.2 그대로 (13.3에서 328로 바뀐다) |
