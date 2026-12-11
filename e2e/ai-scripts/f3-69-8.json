@@ -1,0 +1,59 @@
+{
+  "proposals": [
+    {
+      "text": "add dakjorim",
+      "turns": [
+        [
+          {
+            "name": "propose_recipe_draft",
+            "input": {
+              "source": "menu",
+              "menu": "닭조림",
+              "otherRequests": false
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "recipeDrafts": [
+    {
+      "match": "닭조림",
+      "output": {
+        "isRecipe": true,
+        "slot": "dinner",
+        "name": "닭조림 + 밥",
+        "mainProtein": "chicken",
+        "servings": null,
+        "ingredients": [
+          {
+            "name": "닭다리살",
+            "amount": 500,
+            "unit": "g",
+            "category": "protein",
+            "coupangQuery": "닭다리살 정육",
+            "nutrition": { "kcal": 185.4, "proteinG": 18, "carbG": 0, "fatG": 12 }
+          },
+          {
+            "name": "현미밥",
+            "amount": 1,
+            "unit": "개",
+            "category": "carb",
+            "coupangQuery": "현미밥",
+            "nutrition": null
+          },
+          {
+            "name": "고추장",
+            "amount": null,
+            "unit": null,
+            "category": "veg_seasoning",
+            "coupangQuery": "고추장",
+            "nutrition": null
+          }
+        ],
+        "excludedIngredients": [],
+        "otherRequests": false
+      }
+    }
+  ]
+}

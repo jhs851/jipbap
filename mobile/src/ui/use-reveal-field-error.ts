@@ -8,14 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { afterKeyboardHidden } from "./after-keyboard-hidden";
 import type { FieldErrorFocusRequest } from "./form-field-error";
-
-type Box = { y: number; height: number };
-
-function windowBox(view: HostInstance): Promise<Box> {
-  return new Promise((resolve) => {
-    view.measureInWindow((_x, y, _width, height) => resolve({ y, height }));
-  });
-}
+import { windowBox } from "./window-box";
 
 type RevealFieldErrorOptions<Field extends string> = {
   scrollRef: RefObject<ScrollViewInstance | null>;

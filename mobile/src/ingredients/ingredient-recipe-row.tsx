@@ -1,4 +1,6 @@
+import type { Ref } from "react";
 import {
+  type HostInstance,
   Pressable,
   StyleSheet,
   Text,
@@ -21,6 +23,8 @@ type IngredientRecipeRowProps = {
   /** 다른 동작이 처리 중이라 누를 수 없음 (58.5 1번) */
   disabled: boolean;
   onOpen: () => void;
+  /** 칸 뷰 (수정 폼에서 돌아온 뒤 스크롤이 잰다, 58.3-1) */
+  ref?: Ref<HostInstance>;
 };
 
 /**
@@ -32,6 +36,7 @@ export function IngredientRecipeRow({
   ingredientName,
   disabled,
   onOpen,
+  ref,
 }: IngredientRecipeRowProps) {
   const colors = useColors();
   const iconTop = useWindowDimensions().fontScale >= fontScale.stackAt;
@@ -86,6 +91,7 @@ export function IngredientRecipeRow({
   if (use.inTrash) {
     return (
       <View
+        ref={ref}
         style={styles.row}
         accessible
         accessibilityLabel={label}
@@ -97,6 +103,7 @@ export function IngredientRecipeRow({
   }
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="두 번 탭하면 레시피를 수정합니다"

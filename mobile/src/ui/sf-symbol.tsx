@@ -1,5 +1,5 @@
 import { SymbolView } from "expo-symbols";
-import { Text, useWindowDimensions } from "react-native";
+import { PixelRatio, Text, useWindowDimensions } from "react-native";
 import { font } from "../theme/tokens";
 import { nativeAvailability } from "./native-availability";
 
@@ -126,11 +126,16 @@ type SfSymbolProps = {
 export function SfSymbol(props: SfSymbolProps) {
   const { name, color } = props;
   const scale = useWindowDimensions().fontScale;
+  // 글자 옆 아이콘은 화소 격자에 맞춘다. 배율을 곱한 크기(예: AX5 footnote 13 × 3.24 = 42.06)가 격자에서 벗어나면
+  // 곁의 flex 글자가 그 폭(260.94)으로 재여 줄 수를 세고, 그릴 때는 격자로 넓혀진 폭(261)으로 그려 줄이 하나 적게 나온다.
+  // 그러면 잰 높이와 그린 줄 사이에 한 줄만큼 빈 공간이 생긴다 (2026-12-11 AX5 결과 줄, design-v3 58.12 2차 1번)
   const size =
     props.textStyle === undefined
       ? props.size
-      : font[props.textStyle].fontSize *
-        Math.min(scale, props.maxFontScale ?? scale);
+      : PixelRatio.roundToNearestPixel(
+          font[props.textStyle].fontSize *
+            Math.min(scale, props.maxFontScale ?? scale),
+        );
   if (symbolsAvailable) {
     return (
       <SymbolView

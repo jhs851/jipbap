@@ -11,15 +11,8 @@ import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { space } from "../theme/tokens";
 import { afterKeyboardHidden } from "../ui/after-keyboard-hidden";
 import { useReduceMotion } from "../ui/use-reduce-motion";
+import { windowBox } from "../ui/window-box";
 import type { RefillResult } from "./use-nutrition-calc";
-
-type Box = { y: number; height: number };
-
-function windowBox(view: HostInstance): Promise<Box> {
-  return new Promise((resolve) => {
-    view.measureInWindow((_x, y, _width, height) => resolve({ y, height }));
-  });
-}
 
 type Edges = {
   /** 내비게이션 막대 아래 끝 (창 기준 y) */

@@ -1,10 +1,12 @@
 import { StyleSheet, View } from "react-native";
+import { formatNumber } from "../plan/plan-format";
 import { space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
 import {
   blankAmountExcludedLine,
   REFILLED_FILLED,
 } from "./blank-amount-messages";
+import { largeForOneMealNotice } from "./recipe-draft-messages";
 import type { CalcLine } from "./use-nutrition-calc";
 
 /**
@@ -45,6 +47,14 @@ function lineElement(line: CalcLine, twoMeals: boolean) {
           key="none"
           kind="notice"
           text="계산할 수 있는 재료가 없습니다."
+        />
+      );
+    case "largeForOneMeal":
+      return (
+        <NoticeLine
+          key="largeForOneMeal"
+          kind="notice"
+          text={largeForOneMealNotice(formatNumber(line.kcal))}
         />
       );
     case "blankAmount":

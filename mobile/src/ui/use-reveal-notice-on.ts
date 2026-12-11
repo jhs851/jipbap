@@ -10,13 +10,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { space } from "../theme/tokens";
 import { useReduceMotion } from "./use-reduce-motion";
+import { windowBox } from "./window-box";
 
 /** 스택 화면이 다 나타났을 때 (react-native-screens onAppear) */
 type TransitionEvents = {
   transitionEnd: { data: { closing: boolean } };
 };
-
-type Box = { y: number; height: number };
 
 type RevealState = {
   notice: unknown;
@@ -25,12 +24,6 @@ type RevealState = {
   reduceMotion: boolean;
   headingRef: RefObject<HostInstance | null> | null;
 };
-
-function windowBox(view: HostInstance): Promise<Box> {
-  return new Promise((resolve) => {
-    view.measureInWindow((_x, y, _width, height) => resolve({ y, height }));
-  });
-}
 
 type RevealNoticeOptions = {
   /** 완료 알림 줄. 바뀌어 null이 아니게 된 채로 화면이 다시 나타나면 움직인다 */

@@ -127,11 +127,22 @@ name: 캡처 바 재료 관리
     timeout: 60000
 - takeScreenshot: ba-form-refilled-centered
 - tapOn: "저장"
+# 돌아온 뒤 스크롤(58.3-1): 다시 읽은 뒤 누른 제육볶음 칸이 다 보인다 (아래 위로 올리는 스크롤보다 먼저 찍는다)
 - extendedWaitUntil:
-    visible: "간장 지우기|쓰는 레시피 3|재료 관리"
+    visible: "제육볶음 \\+ 밥, 간장 20 ml.*"
     timeout: 20000
-# 폼을 닫았다 다시 열기: 돼지 목살 구이는 아직 분량 빔. 큰 글자에서는 저장하고 돌아온 재료 화면이 아래쪽(지우기 묶음)에 있어
-# 쓰는 레시피 묶음(맨 위)까지 위로 올린다
+- waitForAnimationToEnd
+- takeScreenshot: ba-ingredient-saved
+# 폼을 닫았다 다시 열기: 돌아온 자리에서 다 보이는 제육볶음을 바로 연다 (아래쪽 칸을 누르면 큰 글자에서 대화 막대가 눌린다)
+- tapOn: "제육볶음 \\+ 밥, 간장 20 ml.*"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 20000
+- assertNotVisible: "분량이 빈 재료가 있습니다: 간장\\..*"
+- takeScreenshot: ba-form-reopened
+- tapOn: "재료"
+- waitForAnimationToEnd
+# 돼지 목살 구이는 아직 분량 빔
 - scrollUntilVisible:
     element: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
     direction: UP
@@ -141,16 +152,3 @@ name: 캡처 바 재료 관리
 - extendedWaitUntil:
     visible: "분량이 빈 재료가 있습니다: 간장\\..*"
     timeout: 20000
-- tapOn: "재료"
-- waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "제육볶음 \\+ 밥, 간장 20 ml.*"
-    direction: UP
-    centerElement: true
-    timeout: 240000
-- tapOn: "제육볶음 \\+ 밥, 간장 20 ml.*"
-- extendedWaitUntil:
-    visible: "저장"
-    timeout: 20000
-- assertNotVisible: "분량이 빈 재료가 있습니다: 간장\\..*"
-- takeScreenshot: ba-form-reopened

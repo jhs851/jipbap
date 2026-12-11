@@ -15,6 +15,10 @@ export function dividedNotice(servings: number): string {
 }
 export const UNKNOWN_SERVINGS_NOTICE =
   "몇 인분인지 알 수 없어 분량을 그대로 두었습니다. 1인분이 맞는지 확인해 주세요.";
+/** 영양 묶음 결과 줄 1''번 (design-v3 58.7-8 2번, v2 15.3). kcal은 쉼표 표기 글자 */
+export function largeForOneMealNotice(kcal: string): string {
+  return `한 끼 분량보다 많을 수 있음: ${kcal} kcal. 여러 인분의 분량이 그대로 들어왔을 수 있습니다. 재료 분량이 1인분인지 확인해 주세요.`;
+}
 export function sameNameNotice(name: string, slot: Slot): string {
   return `같은 이름의 레시피가 이미 있습니다: ${name} (${SLOT_LABELS[slot]}). 그대로 저장하면 하나 더 생깁니다.`;
 }

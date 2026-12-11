@@ -352,3 +352,111 @@ describe("F3-69 7번 초안 폼의 분량 빔과 분량 없음 가르기 (design
     );
   });
 });
+
+const LARGE_LINE =
+  "한 끼 분량보다 많을 수 있음: 1,102 kcal. 여러 인분의 분량이 그대로 들어왔을 수 있습니다. 재료 분량이 1인분인지 확인해 주세요.";
+
+/** 가짜 AI 초안 "닭조림" 한 끼 1,102 kcal (F3-69 8-1, api-v3 16.5): 인분 없음, 서버가 largeForOneMeal을 준다 */
+function largeStewDraft(
+  notes: Partial<AssistantRecipeDraft["notes"]> = {},
+): AssistantRecipeDraft {
+  const draft = stewDraft({
+    servings: { source: null, dividedToOne: false },
+    largeForOneMeal: true,
+    ...notes,
+  });
+  draft.input.kcal = 1102;
+  return draft;
+}
+
+/** 영양 묶음 결과 줄 글자를 그린 순서대로 */
+function resultTexts(): string[] {
+  return form()
+    .getAllByText(
+      /^(한 끼 분량보다|분량이 빈 재료 빠짐|양념·기름 빠짐|영양 값이 없는 재료 빠짐|재료로 계산해 칸을|계산할 수 있는)/,
+    )
+    .map((node) => String(node.props.children));
+}
+
+describe("F3-69 8번 초안 한 끼 칼로리 큼 (design-v3 58.7-8, v2 15.3 1''번)", () => {
+  it("8-1·8-4: 연 모양 — 칼로리 칸 1102 그대로, 1''번 줄이 쉼표 표기로 빠진 재료 줄(2'·2·3) 위", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+
+    expect(form().getByLabelText("칼로리, AI 추정")).toHaveProp(
+      "value",
+      "1102",
+    );
+    expect(resultTexts()).toEqual([
+      LARGE_LINE,
+      BLANK_LINE,
+      SEASONING_LINE,
+      "영양 값이 없는 재료 빠짐: 현미밥. 그만큼 직접 더해 주세요.",
+    ]);
+    // 맨 위 알림 줄 자리에는 두지 않는다 (3'번 인분 없음 줄은 그대로)
+    const top = within(screen.getByTestId("recipe-draft-notices"));
+    expect(top.queryByText(LARGE_LINE)).toBeNull();
+    expect(
+      top.getByText(
+        "몇 인분인지 알 수 없어 분량을 그대로 두었습니다. 1인분이 맞는지 확인해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it("8-2: 칼로리 칸을 고치면 사라지고 초안 값으로 돌아오면 다시 보인다. 재료를 바꿔도 남는다", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+
+    await fireEvent.changeText(form().getByLabelText("칼로리, AI 추정"), "900");
+    expect(form().queryByText(LARGE_LINE)).toBeNull();
+    await fireEvent.changeText(form().getByLabelText("칼로리"), "1102");
+    expect(form().getByText(LARGE_LINE)).toBeOnTheScreen();
+
+    // 재료(분량)를 바꿔도 칼로리 칸이 그대로면 남는다 (2'번 줄은 사라진다)
+    await fireEvent.changeText(form().getByLabelText("재료 3 분량"), "2");
+    expect(form().getByText(LARGE_LINE)).toBeOnTheScreen();
+    expect(form().queryByText(BLANK_LINE)).toBeNull();
+  });
+
+  it("8-2: 두 끼 분량을 켜면 사라지고 끄면 다시 보인다", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+
+    await fireEvent(form().getByLabelText("두 끼 분량"), "valueChange", true);
+    expect(form().queryByText(LARGE_LINE)).toBeNull();
+    await fireEvent(form().getByLabelText("두 끼 분량"), "valueChange", false);
+    expect(form().getByText(LARGE_LINE)).toBeOnTheScreen();
+  });
+
+  it("8-2: 계산으로 칸이 바뀌면 사라지고, 되돌리기로 1,102로 돌아오면 다시 보인다", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+
+    // 분량을 채워 저절로 다시 계산 (58.7-5 4번): 1102 → 278
+    await fireEvent.changeText(sirloinAmount(), "150");
+    await fireEvent(sirloinAmount(), "blur");
+    await screen.findByTestId("refill-notice");
+    expect(form().getByLabelText("칼로리")).toHaveProp("value", "278");
+    expect(form().queryByText(LARGE_LINE)).toBeNull();
+
+    await fireEvent.press(form().getByRole("button", { name: "되돌리기" }));
+    expect(form().getByLabelText(/^칼로리/)).toHaveProp("value", "1102");
+    expect(form().getByText(LARGE_LINE)).toBeOnTheScreen();
+  });
+
+  it("8-3: largeForOneMeal이 false이거나 칸이 없으면 줄이 없고 나머지는 그대로", async () => {
+    openWith(largeStewDraft({ largeForOneMeal: false }));
+    await openDraftForm();
+    expect(form().queryByText(/한 끼 분량보다/)).toBeNull();
+    expect(form().getByText(BLANK_LINE)).toBeOnTheScreen();
+  });
+
+  it("8-3: 칸이 없는 응답(B3-58 고침 전 서버)", async () => {
+    const draft = largeStewDraft();
+    delete draft.notes.largeForOneMeal;
+    openWith(draft);
+    await openDraftForm();
+    expect(form().queryByText(/한 끼 분량보다/)).toBeNull();
+    expect(form().getByText(SEASONING_LINE)).toBeOnTheScreen();
+  });
+});

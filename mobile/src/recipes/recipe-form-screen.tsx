@@ -76,7 +76,7 @@ import {
 import { useAmountSettle } from "./use-amount-settle";
 import { useAssistantRecipeDraft } from "./use-assistant-recipe-draft";
 import { useChangedByAssistant } from "./use-changed-by-assistant";
-import { useNutritionCalc } from "./use-nutrition-calc";
+import { type CalcLine, useNutritionCalc } from "./use-nutrition-calc";
 import { RECIPE_LIST_QUERY_KEY, withoutRecipe } from "./use-recipe-list";
 import { useRevealRefill } from "./use-reveal-refill";
 import { useTargetRangeWarnings } from "./use-target-range-warnings";
@@ -86,9 +86,17 @@ const NOT_FOUND =
 const SLOT_LOCKED =
   "지금은 할 수 없는 동작입니다. 목록으로 돌아가 다시 열어 주세요.";
 
+/** 수정 폼이 성공해 떠날 때 무엇을 했는지 (재료 화면의 돌아온 뒤 스크롤, design-v3 58.3-1) */
+export type RecipeFormDone = "saved" | "activeChanged" | "deleted";
+
 type RecipeFormScreenProps =
   | { mode: "add" }
-  | { mode: "edit"; recipeId: string };
+  | {
+      mode: "edit";
+      recipeId: string;
+      /** 저장·비활성화·다시 활성화·삭제에 성공해 떠나기 직전에 부른다 */
+      onDone?: (done: RecipeFormDone) => void;
+    };
 
 /**
  * 레시피 추가·수정 화면 (docs/design-v2.md 4.3~4.7, F2-11). 목록에서 밀어 들어온다.
@@ -100,6 +108,7 @@ type RecipeFormScreenProps =
 export function RecipeFormScreen(props: RecipeFormScreenProps) {
   const queryClient = useQueryClient();
   const recipeId = props.mode === "edit" ? props.recipeId : null;
+  const onDone = props.mode === "edit" ? props.onDone : undefined;
   const ingredientsQuery = useFormIngredients(props.mode === "add");
   const editQuery = useRecipeEdit(recipeId);
   // 싫어하는 재료 문장은 폼을 열 때 읽는다. 읽지 못하면 꼬리말을 두지 않는다 (막지 않고 오류 문구도 없다, 13.8)
@@ -357,6 +366,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     if (outcome.kind === "success") {
       refreshAfterSave();
       haptic.success();
+      onDone?.("saved");
       setLeaving(true);
       return;
     }
@@ -392,6 +402,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     if (outcome.kind === "success") {
       refreshAfterSave();
       haptic.success();
+      onDone?.("activeChanged");
       setLeaving(true);
       return;
     }
@@ -443,6 +454,7 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       );
       refreshAfterSave();
       haptic.success();
+      onDone?.("deleted");
       setLeaving(true);
       return;
     }
@@ -585,7 +597,10 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
               amountSettle.cancel();
               calc.calculate();
             },
-            resultLines: calc.resultLines,
+            resultLines: withLargeForOneMeal(
+              calc.resultLines,
+              assistant.largeForOneMealKcal(draft),
+            ),
           }}
           refill={calc.refill}
           refillNoticeRef={refillNoticeRef}
@@ -659,3 +674,23 @@ const styles = StyleSheet.create({
   // 실패 줄과 분량 빈 재료 알림 줄 사이 4 (design-v3 58.7-5 3번)
   noticeBeforeBlank: { paddingBottom: space.xxs },
 });
+
+/**
+ * 영양 결과 줄에 1''번(초안 한 끼 칼로리 큼)을 끼운다 (design-v3 58.7-8 3번, v2 15.3 순서 1 → 1' → 1'' → 2' → 2 → 3).
+ * 계산 결과 줄(실패·1·1')보다 아래, 빠진 재료 줄(2'·2·3)보다 위.
+ */
+function withLargeForOneMeal(
+  lines: readonly CalcLine[],
+  kcal: number | null,
+): readonly CalcLine[] {
+  if (kcal === null) return lines;
+  const after = lines.findLastIndex(
+    (line) =>
+      line.kind === "failed" || line.kind === "filled" || line.kind === "none",
+  );
+  return [
+    ...lines.slice(0, after + 1),
+    { kind: "largeForOneMeal", kcal },
+    ...lines.slice(after + 1),
+  ];
+}

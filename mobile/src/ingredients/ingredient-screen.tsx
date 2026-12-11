@@ -35,8 +35,10 @@ import {
 } from "./ingredient-notice";
 import { IngredientRecipeRow } from "./ingredient-recipe-row";
 import { useIngredientDetail } from "./ingredient-requests";
+import { takeIngredientReturn } from "./ingredient-return";
 import { IngredientUnitGroup } from "./ingredient-unit-group";
 import { useIngredientActions } from "./use-ingredient-actions";
+import { useRevealAfterReturn } from "./use-reveal-after-return";
 
 /** 로딩 뼈대 높이 (58.3-5 상태 표) */
 const SKELETON = {
@@ -58,6 +60,8 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const [pulling, setPulling] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const noticeRef = useRef<HostInstance>(null);
+  const recipesHeaderRef = useRef<HostInstance>(null);
+  const recipeRowViews = useRef(new Map<number, HostInstance>());
   const firstFocus = useRef(true);
   const latest = useRef(query);
   latest.current = query;
@@ -71,10 +75,23 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
     visibleTop: useHeaderHeight(),
   });
 
+  // 수정 폼에서 저장·비활성화·다시 활성화·삭제하고 돌아오면 다시 읽은 뒤 누른 칸이나 머리말로 (58.3-1)
+  const afterReturn = useRevealAfterReturn({
+    scrollRef,
+    rowViews: recipeRowViews,
+    headerRef: recipesHeaderRef,
+  });
+  const latestAfterReturn = useRef(afterReturn);
+  latestAfterReturn.current = afterReturn;
+
   useFocusEffect(
     useCallback(() => {
       if (firstFocus.current) firstFocus.current = false;
-      else void latest.current.refetch();
+      else
+        latestAfterReturn.current(
+          takeIngredientReturn(),
+          latest.current.refetch(),
+        );
       return () => clearIngredientNotice();
     }, []),
   );
@@ -189,6 +206,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
       </View>
       <FormGroup
         header={recipesHeader(ingredient.recipes.length)}
+        headerRef={recipesHeaderRef}
         footer={
           hasBlank ? blankUseFooter(ingredient.name, nutritionEmpty) : undefined
         }
@@ -207,6 +225,13 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
               use={use}
               ingredientName={ingredient.name}
               disabled={busy}
+              ref={(view) => {
+                if (view === null) return;
+                recipeRowViews.current.set(use.id, view);
+                return () => {
+                  recipeRowViews.current.delete(use.id);
+                };
+              }}
               onOpen={() =>
                 router.push(`/settings/ingredient-recipe/${use.id}`)
               }

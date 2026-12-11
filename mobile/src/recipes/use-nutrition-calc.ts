@@ -61,6 +61,8 @@ type LastCalc = {
 export type CalcLine =
   | { kind: "filled"; onUndo: () => void; refill: boolean }
   | { kind: "none" }
+  /** 1''번: 초안 한 끼 칼로리 큼 (design-v3 58.7-8). 이 훅이 아니라 폼이 화면 값으로 끼운다 */
+  | { kind: "largeForOneMeal"; kcal: number }
   | { kind: "blankAmount"; names: string }
   | { kind: "noAmount"; names: string }
   | { kind: "noNutrition"; names: string }

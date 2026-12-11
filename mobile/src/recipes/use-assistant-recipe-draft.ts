@@ -50,12 +50,25 @@ export function useAssistantRecipeDraft(enabled: boolean) {
     };
   }
 
+  /**
+   * 영양 결과 줄 1''번의 칼로리 (design-v3 58.7-8 4번): 서버가 largeForOneMeal을 주었고, 칼로리 칸이 초안 값 그대로이고,
+   * 두 끼 분량이 꺼져 있을 때(간식은 늘 꺼짐)만. 화면 값으로만 정한다 (따로 기억하는 닫힘 없음). 아니면 null
+   */
+  function largeForOneMealKcal(draft: RecipeDraft | null): number | null {
+    if (source === null || original === null || draft === null) return null;
+    if (source.notes.largeForOneMeal !== true) return null;
+    if (draft.kcal !== original.kcal) return null;
+    if (draft.twoMeals && draft.meal !== "snack") return null;
+    return source.input.kcal;
+  }
+
   return {
     /** 초안의 안내 (알림 줄, 빠진 재료). 초안이 아니면 null */
     notes: source?.notes ?? null,
     /** 초안으로 채운 폼 값. 초안이 아니면 null */
     original,
     pillsOf,
+    largeForOneMealKcal,
     onRecalculated: () => setRecalculated(true),
   };
 }
