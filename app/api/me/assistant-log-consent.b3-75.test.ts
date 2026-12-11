@@ -14,7 +14,7 @@ import {
 import { apiRequest, jsonRequest } from "../_shared/testing/route-request.ts";
 
 // B3-75 말로 시키기 기록 동의: 켜기·끄기·/api/me 상태·끄면 지움·두 사용자 섞임. 설계 docs/api-v3.md 19.5·19.6.
-// 첫 문구 버전은 D3-38 뒤에 넣는다. 여기서는 버전 모듈을 바꿔 끼워 "v1"을 받게 하고, 한 묶음만 목록을 비워 지금(D3-38 전) 모양을 본다.
+// 버전 모듈을 바꿔 끼워 "v1"을 받게 하고, 한 묶음만 목록을 비워 "목록이 빈 때"(B3-80 전) 모양을 본다. 실제 값("2026-12-11")은 assistant-log-consent.b3-80.test.ts.
 // 기록을 남기는 코드는 B3-76이다. 끄면 지움은 기록 줄을 표에 바로 넣어 본다(data/testing/assistant-log-rows.ts).
 
 vi.mock(
@@ -138,7 +138,7 @@ describe("B3-75 3번: 받는 목록에 없는 버전은 400 invalid_input", () =
     expect(await logConsentRows(test.userId)).toEqual([]);
   });
 
-  it("D3-38 전(받는 목록이 비어 있음): /api/me의 version은 null이고 동의는 400 invalid_input (서버가 먼저 나가도 0줄, ★21)", async () => {
+  it("목록이 빈 때(B3-80 전 모양): /api/me의 version은 null이고 동의는 400 invalid_input (서버가 먼저 나가도 0줄, ★21)", async () => {
     versions.accepted.splice(0);
     versions.current = null;
     await test.enableAi();

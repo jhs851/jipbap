@@ -5,7 +5,7 @@ import "server-only";
  *
  * - AI 이용 동의와 따로 받는 선택 동의다. consent_records에 kind assistant_log로 AI 동의와 같은 모양으로 남는다:
  *   켜기는 줄을 더하고(같은 버전의 유효한 줄이 있으면 더하지 않음), 끄기는 거두지 않은 줄에 시각을 적는다. 이력은 계정을 지울 때까지 남는다.
- * - 유효 = 끄지 않았고 버전이 받는 목록(domain/assistant-log-consent-versions.ts) 안. D3-38 전에는 목록이 비어 늘 무효다(★21).
+ * - 유효 = 끄지 않았고 버전이 받는 목록(domain/assistant-log-consent-versions.ts) 안. B3-80 전에는 목록이 비어 늘 무효였다(★21).
  * - 켜기는 AI 켜짐 + AI 첫 사용 동의가 유효해야 한다 (B3-75 2번). 끄기는 AI가 꺼졌어도 된다.
  * - 끄기는 한 트랜잭션에서 동의를 거두고 그 사람의 기록을 모두 지우고, 무엇이든 거두거나 지웠으면 지운 일(assistant_logs)을 남긴다
  *   (복원 때 다시 지우고 동의도 다시 거둔다, db/backup/backup-data.ts, 19.7). AI 동의 거두기·AI 끔·① 거두기는 이 동의와 기록을 건드리지 않는다(★25).

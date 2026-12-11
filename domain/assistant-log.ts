@@ -57,7 +57,7 @@ export type AssistantLogConsentView = BodyConsentState;
 
 /**
  * 기록 동의의 버전. e2e가 참이면(E2E 서버, data/assistant-log-consent.ts가 정함) 시험 버전도 받고, 지금 문구 버전이 아직 없으면
- * 시험 버전을 지금 버전으로 알린다. 운영·개발 서버는 목록 그대로다(D3-38 전에는 비어 있음).
+ * 시험 버전을 지금 버전으로 알린다. 운영·개발 서버는 목록 그대로다(B3-80 전에는 비어 있었다).
  */
 export function assistantLogConsentVersionsOf(options: {
   e2e: boolean;

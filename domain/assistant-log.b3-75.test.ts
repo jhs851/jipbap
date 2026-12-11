@@ -5,23 +5,23 @@ import {
   ASSISTANT_LOG_CONSENT_VERSIONS,
 } from "./assistant-log-consent-versions.ts";
 
-// B3-75: D3-38 문구 전에는 받는 버전이 없어 운영·개발 서버에서 기록 동의를 받을 수 없다 (★21, api-v3 19.5).
-// 바꿔 끼우지 않은 실제 값을 고정한다. 첫 버전을 넣을 때 이 테스트를 그 값으로 고친다.
+// B3-75 → B3-80: 바꿔 끼우지 않은 실제 값을 고정한다. 첫 버전은 D3-38 문구 버전 "2026-12-11"이다 (design-v3 33.9, api-v3 19.5).
+// "목록이 빈 때"(지금 버전 null, 동의 400) 갈래는 app/api/me/assistant-log-consent.b3-75.test.ts가 버전 모듈을 바꿔 끼워 본다.
 
 describe("기록 동의 버전 (실제 값)", () => {
-  it("D3-38 전: 받는 목록이 비어 있고 지금 버전은 null", () => {
-    expect(ASSISTANT_LOG_CONSENT_VERSIONS).toEqual([]);
-    expect(ASSISTANT_LOG_CONSENT_VERSION).toBeNull();
+  it("B3-80: 받는 목록은 2026-12-11 하나이고 지금 버전도 2026-12-11", () => {
+    expect(ASSISTANT_LOG_CONSENT_VERSIONS).toEqual(["2026-12-11"]);
+    expect(ASSISTANT_LOG_CONSENT_VERSION).toBe("2026-12-11");
     expect(assistantLogConsentVersionsOf({ e2e: false })).toEqual({
-      accepted: [],
-      current: null,
+      accepted: ["2026-12-11"],
+      current: "2026-12-11",
     });
   });
 
-  it("E2E 서버만 시험 버전을 받고 그것을 지금 버전으로 알린다", () => {
+  it("E2E 서버만 시험 버전을 더 받고, 지금 버전은 실제 문구 버전이다", () => {
     expect(assistantLogConsentVersionsOf({ e2e: true })).toEqual({
-      accepted: ["e2e-test"],
-      current: "e2e-test",
+      accepted: ["2026-12-11", "e2e-test"],
+      current: "2026-12-11",
     });
   });
 });

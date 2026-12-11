@@ -665,7 +665,7 @@ export async function runMixingChecks(
           }),
       [xBodyConsent0, xStorage, xBodyAi, xBodyConsent1],
     );
-    // 말로 시키기 기록 동의 (B3-75 5번): E2E 서버의 시험 버전으로 X가 켜 둔다. 아래 Y의 켜기·끄기 뒤 X의 /api/me가 그대로인지 스냅숏이 본다
+    // 말로 시키기 기록 동의 (B3-75 5번): /api/me가 알려 준 지금 버전으로 X가 켜 둔다(B3-80부터 "2026-12-11", 그 전은 E2E 시험 버전). 아래 Y의 켜기·끄기 뒤 X의 /api/me가 그대로인지 스냅숏이 본다
     const xLogVersion = (
       xBodyConsent1.me as { assistantLogConsent?: { version: string | null } }
     ).assistantLogConsent?.version;
@@ -679,7 +679,7 @@ export async function runMixingChecks(
     ).me.assistantLogConsent;
     check(
       "준비",
-      "X 기록 동의 200 (E2E 시험 버전) → /api/me assistantLogConsent agreed",
+      "X 기록 동의 200 (/api/me의 지금 버전) → /api/me assistantLogConsent agreed",
       typeof xLogVersion === "string" &&
         okOf(xLogConsent) &&
         xLogState?.status === "agreed",

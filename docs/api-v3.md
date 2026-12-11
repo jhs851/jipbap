@@ -2447,8 +2447,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 |---|---|---|---|---|
 | 말로 시키기 기록 (`assistantLog`) | `consent_records` `kind = 'assistant_log'` | 줄마다 버전, `agreed_at`, `withdrawn_at` | 거두지 않은 줄에 `withdrawn_at` + **그 사람의 기록 모두 지움**(같은 트랜잭션) + 지운 일 `assistant_logs`(19.7) | 새 줄을 더한다. 같은 버전의 유효한 줄이 있으면 더하지 않는다. 다시 켜면 빈 기록에서 시작 |
 
-- **버전 값**: `domain/assistant-log-consent-versions.ts`에 `ASSISTANT_LOG_CONSENT_VERSIONS`(받는 목록)·`ASSISTANT_LOG_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구). 날짜 글자이고 값은 **D3-38 문구가 확정된 날** B3-75가 넣는다. 기록 항목이 AI 동의 시트(`2026-12-11` 문구) 안에 들어가고 그 문구에 아직 운영 동의자가 없으므로(바-9 사실 7) `2026-12-11`을 그대로 쓰는 것이 자연스럽다 — 정하는 것은 D3-38·PO3-11과 맞춰 B3-75. **넣기 전에는 받는 목록이 비어 지금 버전이 `null`이고 동의 주소는 400 `invalid_input`**(8.2 B3-47 전과 같은 방식).
-- E2E 서버에서만 시험 버전 `"e2e-test"`를 더 받는다(8.2 E2E 시험 버전과 같은 막음: Vercel 아님 + 오늘 고정 + E2E용 로컬 DB). Maestro·섞임 검사는 `/api/me`의 `version`을 그대로 보낸다.
+- **버전 값**: `domain/assistant-log-consent-versions.ts`에 `ASSISTANT_LOG_CONSENT_VERSIONS`(받는 목록)·`ASSISTANT_LOG_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구). 날짜 글자다. **B3-80(2026-12-12)에서 `ASSISTANT_LOG_CONSENT_VERSIONS = ["2026-12-11"]`, `ASSISTANT_LOG_CONSENT_VERSION = "2026-12-11"`을 넣었다** — D3-38이 정한 문구 버전(design-v3 33.9 "문구 버전", d5d635f)이고, 기록 항목이 든 AI 동의 시트 문구 버전과 같은 날짜다. 1월 빌드 전이라 이 버전에 동의한 사람이 없으면 F3-70 캡처 뒤 문구를 고쳐도 값은 그대로 둔다(design-v3 33.4와 같은 기준). 넣기 전(B3-75~B3-80 사이)에는 받는 목록이 비어 지금 버전이 `null`이고 동의 주소가 400 `invalid_input`이었다 — 그 갈래는 코드에 그대로 있고 테스트가 버전 모듈을 바꿔 끼워 본다. 빌드 8은 `assistantLogConsent`를 읽지 않으므로(19.9) 바뀌는 것은 그 칸의 `version` 값뿐이고, 동의 화면이 없어 운영 기록은 여전히 0줄이다(★21).
+- E2E 서버에서만 시험 버전 `"e2e-test"`를 더 받는다(8.2 E2E 시험 버전과 같은 막음: Vercel 아님 + 오늘 고정 + E2E용 로컬 DB). E2E 서버의 `/api/me` `version`은 B3-80부터 실제 버전 `"2026-12-11"`이다(그 전에는 `"e2e-test"`). Maestro·섞임 검사는 `/api/me`의 `version`을 그대로 보낸다.
 - **유효한 기록 동의**: 거두지 않았고 버전이 받는 목록 안. 기록은 여기에 더해 요청이 AI 검사(AI 켜짐 + AI 동의, `runAiApi`)를 지난 때만 생긴다.
 - **AI 동의 거두기·AI 끔·① 거두기**: 기록 동의 줄은 그대로다(② 줄과 같은 규칙, 8.2). 다시 AI를 쓰게 되면 그대로 기록된다. 기록도 지우지 않는다(★25).
 
@@ -2458,7 +2458,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 "assistantLogConsent": { "status": "none", "version": "2026-12-11" }
 ```
 
-- `status`: `"none"`(동의한 적 없음·끔) · `"agreed"` · `"outdated"`(끄지 않았지만 버전이 목록 밖). `version`: 앱이 보여 줄 지금 문구 버전(넣기 전 `null`). 타입 `AssistantLogConsentView`(`domain/assistant-log.ts`), `MeView.assistantLogConsent`는 **선택 칸**(`?`)으로 둔다 — 앱의 기존 시험용 가짜 `/api/me` 값이 깨지지 않게(15.2 `agreedVersion`과 같은 이유). 서버는 늘 보낸다.
+- `status`: `"none"`(동의한 적 없음·끔) · `"agreed"` · `"outdated"`(끄지 않았지만 버전이 목록 밖). `version`: 앱이 보여 줄 지금 문구 버전(지금 `"2026-12-11"`, 받는 목록이 비면 `null`). 타입 `AssistantLogConsentView`(`domain/assistant-log.ts`), `MeView.assistantLogConsent`는 **선택 칸**(`?`)으로 둔다 — 앱의 기존 시험용 가짜 `/api/me` 값이 깨지지 않게(15.2 `agreedVersion`과 같은 이유). 서버는 늘 보낸다.
 
 | 주소 | AI 검사 | 본문 → 결과 |
 |---|---|---|
@@ -2469,7 +2469,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - 앱의 순서(F3-70 1·2번): AI 동의(`POST /api/me/ai-consent`)가 성공한 **뒤** 기록 동의를 보낸다. 기록 동의만 실패하면 AI는 쓸 수 있고 문구는 D3-38이 정한다. 다시 동의 판(60.7)에서 기록 항목의 처음 상태(이미 켠 사람에게 켜진 채 보일지)와 그 판에서 끄면 `DELETE`를 부를지는 D3-38이 정한다.
 - 섞임: 세션의 사람 것만 읽고 바꾼다(B3-75 5번, 섞임 검사에 더함).
 - **구현 (B3-75, 2026-12-11)**: `domain/assistant-log.ts`(값 목록·`AssistantLogConsentView`·`assistantLogConsentVersionsOf`), `domain/assistant-log-consent-versions.ts`(빈 목록·`null`·E2E `"e2e-test"`), `data/assistant-log-consent.ts`(`agreeToAssistantLogConsent`, `withdrawAssistantLogConsent`, `getAssistantLogConsentView`, B3-76이 부를 확인 지점 `hasValidAssistantLogConsent`), `app/api/me/assistant-log-consent/route.ts`, `data/me.ts`, `MeView.assistantLogConsent?`(`domain/api-responses.ts`). 상태 계산은 몸 정보 동의의 `bodyConsentStatusOf`·`isAcceptedBodyConsentVersion`을 그대로 쓴다(모양이 같음). 켜기·끄기는 대화 쓰기 잠금(`lockConversationWrites`, 이번에 export) 안이다. 섞임 검사: `scripts/mixing-e2e`(X 준비에서 켬, Y 켜기 시도 `ai_disabled`·끄기, Z `pending_approval`).
-  - 테스트: `app/api/me/assistant-log-consent.b3-75.test.ts`(1~5번, ★25, 목록이 빈 때), `data/assistant-log-consent.b3-75.test.ts`(끄기의 지우기·지운 일, 복원 뒤 기록 0줄·동의 꺼짐, 두 번 눌러도 한 줄), `domain/assistant-log.b3-75.test.ts`(실제 버전 목록이 비어 있음), `data/account-deletion.b3-15.test.ts`("표마다 센다"에 `assistant_logs`·기록 동의).
+  - 테스트: `app/api/me/assistant-log-consent.b3-75.test.ts`(1~5번, ★25, 목록이 빈 때), `data/assistant-log-consent.b3-75.test.ts`(끄기의 지우기·지운 일, 복원 뒤 기록 0줄·동의 꺼짐, 두 번 눌러도 한 줄), `domain/assistant-log.b3-75.test.ts`(실제 버전 값, B3-80에서 `"2026-12-11"`로 고침), `data/account-deletion.b3-15.test.ts`("표마다 센다"에 `assistant_logs`·기록 동의).
+  - **B3-80 (2026-12-12)**: `domain/assistant-log-consent-versions.ts`에 값 넣음. 테스트 `app/api/me/assistant-log-consent.b3-80.test.ts`(바꿔 끼우지 않은 실제 값으로 1~4번: 개발 서버 `none`·`2026-12-11`, 동의 → `agreed`, `2026-12-10`·`e2e-test` 400, E2E 서버 `e2e-test`와 실제 버전 모두 받음). 새 마이그레이션 없음.
 
 ### 19.6 보관과 지우기 (B3-74 5·6번, ★20·★25, Q-V3-60·62 A)
 
