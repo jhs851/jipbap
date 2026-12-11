@@ -1,0 +1,90 @@
+# 캡처 F3-59 5번 (design-v3 49.3 지우기 확인, 56.3): 건강 앱 줄과, 건강 앱을 연결하지 않은 기기의 직접 넣은 줄의 지우기 확인 본문.
+# 지우지 않고 취소한다. 연결한 기기의 직접 줄은 captures/f3-59-delete-linked.
+# 시작 상태: `node e2e/app-prepare/f3-30.ts` (12.5 건강 앱 줄 75.4·체지방률, 12.3 직접 줄 75.6). 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE.
+appId: com.jhs851.jipbap
+name: 캡처 F3-59 지우기 확인
+---
+- launchApp:
+    clearState: true
+# 가장 큰 글자에서는 로그인 단추가 첫 화면 아래라 내려서 누르는 로그인 단계를 쓴다
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "모두 보기 \\(6\\)"
+      DIR: "DOWN"
+- tapOn: "모두 보기 \\(6\\)"
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+# 건강 앱 줄
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "12월 5일 토요일, 75.4킬로그램, 체지방률 22.1퍼센트, 건강 앱"
+      DIR: "DOWN"
+- tapOn: "12월 5일 토요일, 75.4킬로그램, 체지방률 22.1퍼센트, 건강 앱"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "이 기록 지우기"
+      DIR: "DOWN"
+- tapOn: "이 기록 지우기"
+- extendedWaitUntil:
+    visible: ".*이 날의 건강 앱 값은 다시 가져오지 않습니다.*"
+    timeout: 5000
+- takeScreenshot: delete-health
+# 가장 큰 글자에서는 경고창 본문이 길어 화면에 첫 문장 앞부분만 보인다. 더한 문장이 있는지는 위의 기다림(본문 글자)이 본다
+- tapOn: "취소"
+- tapOn: "몸무게 기록"
+- extendedWaitUntil:
+    visible:
+      id: "weight-records-screen"
+    timeout: 10000
+# 직접 넣은 줄 (이 기기는 건강 앱을 연결하지 않음: 건강 앱 문장 없음)
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "12월 3일 목요일, 75.6킬로그램, 직접"
+      DIR: "DOWN"
+- tapOn: "12월 3일 목요일, 75.6킬로그램, 직접"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "이 기록 지우기"
+      DIR: "DOWN"
+- tapOn: "이 기록 지우기"
+- extendedWaitUntil:
+    visible: "이 몸무게 기록을 지울까요\\?"
+    timeout: 5000
+- assertNotVisible: ".*건강 앱 값은.*"
+- takeScreenshot: delete-manual-not-linked
+- tapOn: "취소"

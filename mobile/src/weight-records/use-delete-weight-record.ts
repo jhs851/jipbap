@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert } from "react-native";
 import type { WeightRecordView } from "../../../domain/body-profile.ts";
+import { healthAppState } from "../health-app/health-app-store";
 import { haptic } from "../theme/tokens";
 import { deleteAlertBody } from "./weight-record-format";
 import {
@@ -51,7 +52,13 @@ export function useDeleteWeightRecord({
   function confirm(record: WeightRecordView) {
     if (deleting) return;
     setFailure(null);
-    Alert.alert(DELETE_TITLE, deleteAlertBody(record, records, today), [
+    const body = deleteAlertBody(
+      record,
+      records,
+      today,
+      healthAppState().linked,
+    );
+    Alert.alert(DELETE_TITLE, body, [
       { text: DELETE_CANCEL, style: "cancel" },
       {
         text: DELETE_CONFIRM,

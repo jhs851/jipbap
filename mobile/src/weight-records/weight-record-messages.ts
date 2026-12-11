@@ -90,7 +90,11 @@ export const FIELD_ERROR_OTHER = "이 항목을 확인해 주세요.";
 export const DELETE_TITLE = "이 몸무게 기록을 지울까요?";
 export const DELETE_CANCEL = "취소";
 export const DELETE_CONFIRM = "지우기";
-export const DELETE_HEALTH_NOTE = "건강 앱의 기록은 그대로입니다.";
+/** 건강 앱 줄을 지울 때 (56.3: 지운 날의 건강 앱 값은 다시 가져오지 않는다, B3-65) */
+export const DELETE_HEALTH_NOTE =
+  "건강 앱의 기록은 그대로이지만, 이 날의 건강 앱 값은 다시 가져오지 않습니다. 이 날에 직접 넣으면 다시 기록됩니다.";
+/** 직접 넣은 줄이고 이 기기가 건강 앱을 연결했을 때 (56.3) */
+export const DELETE_LINKED_NOTE = "이 날의 건강 앱 값은 가져오지 않습니다.";
 export const DELETE_LAST_NOTE =
   "남은 몸무게 기록이 없어 하루 기준을 다시 계산하려면 몸무게를 새로 넣어야 합니다.";
 

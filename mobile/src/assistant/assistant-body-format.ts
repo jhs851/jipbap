@@ -24,6 +24,7 @@ import {
 import {
   ACTIVITY_OPTIONS,
   BMR_NOT_ENTERED,
+  belowBmrText,
   CALCULATED_VALUE,
   ENTERED_VALUE,
   GOAL_LABELS,
@@ -103,11 +104,26 @@ export function standardOf(
   return outcome.ok && "standard" in outcome ? outcome.standard : null;
 }
 
-/** 경고 줄 (50.1 ③ 계산 경고, 50.3 경고창 본문) */
+/**
+ * 경고 줄 (50.1 ③ 계산 경고, 50.3 경고창 본문). 서버가 기초대사량 숫자를 주면 `below_bmr`에도 숫자 (design-v3 56.1,
+ * 48.4와 같은 문장). 주지 않으면(B3-66 전 서버) 숫자 없는 문장
+ */
 export function standardWarningTexts(standard: BodyStandardPreview): string[] {
-  return standard.warnings.map((warning) =>
-    warning === "below_bmr" ? BELOW_BMR_LINE : WARNING_TEXT[warning],
-  );
+  return standard.warnings.map((warning) => {
+    if (warning !== "below_bmr") return WARNING_TEXT[warning];
+    return standard.bmrKcal === undefined
+      ? BELOW_BMR_LINE
+      : belowBmrText(formatKcal(standard.bmrKcal));
+  });
+}
+
+/** 3번 자세한 줄: `기초대사량 1,674 kcal · 계산값(어림)`, 숫자가 없으면 `기초대사량: 계산값(어림)` (56.1) */
+function bmrDetail(standard: BodyStandardPreview): string {
+  const source =
+    standard.bmrSource === "entered" ? ENTERED_VALUE : CALCULATED_VALUE;
+  return standard.bmrKcal === undefined
+    ? `${LABEL.bmr}: ${source}`
+    : `${LABEL.bmr} ${formatKcal(standard.bmrKcal)} kcal · ${source}`;
 }
 
 function dayText(date: string, today: string): string {
@@ -395,9 +411,7 @@ export function bodyLineContent(
       ];
       if (standard === null)
         return { ...emptyContent(APPLY_STANDARD_TITLE), details };
-      details.push(
-        `${LABEL.bmr}: ${standard.bmrSource === "entered" ? ENTERED_VALUE : CALCULATED_VALUE}`,
-      );
+      details.push(bmrDetail(standard));
       if (standard.goalReached) details.push(GOAL_REACHED_LINE);
       if (standard.remeasureBmr) details.push(REMEASURE_LINE);
       const warnings = standardWarningTexts(standard);

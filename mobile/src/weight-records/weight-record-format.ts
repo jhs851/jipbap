@@ -21,6 +21,7 @@ import {
   bodyFatClearedText,
   DELETE_HEALTH_NOTE,
   DELETE_LAST_NOTE,
+  DELETE_LINKED_NOTE,
   deleteBodyText,
   existingDayText,
   FIELD_ERROR,
@@ -148,7 +149,8 @@ export function recordFieldErrorText(
 
 /**
  * 지우기 경고창 본문 (49.3, 51.6). records는 최신순 목록(지울 줄 포함).
- * - 건강 앱 줄이면 "건강 앱의 기록은 그대로입니다."
+ * - 건강 앱 줄이면 지운 날의 건강 앱 값은 다시 가져오지 않는다는 문장, 직접 넣은 줄이면 이 기기가 건강 앱을 연결했을 때만
+ *   "이 날의 건강 앱 값은 가져오지 않습니다." (56.3)
  * - 지우는 줄이 지금 몸무게(몸무게가 있는 가장 최근 줄)이고 몸무게가 있는 다른 줄이 있으면 다음 지금 몸무게
  * - 남는 줄이 없으면 다시 계산하려면 새로 넣어야 한다는 문장
  */
@@ -156,6 +158,8 @@ export function deleteAlertBody(
   record: WeightRecordView,
   records: readonly WeightRecordView[],
   today: string,
+  /** 이 기기가 건강 앱을 연결함 (`healthLinked`, 51.3 "아직 연결 안 함"이 아님) */
+  healthLinked: boolean,
 ): string {
   const sentences = [
     deleteBodyText(
@@ -166,6 +170,7 @@ export function deleteAlertBody(
     ),
   ];
   if (record.source === "health") sentences.push(DELETE_HEALTH_NOTE);
+  else if (healthLinked) sentences.push(DELETE_LINKED_NOTE);
   const others = records.filter((other) => other.date !== record.date);
   if (others.length === 0) {
     sentences.push(DELETE_LAST_NOTE);

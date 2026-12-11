@@ -116,6 +116,42 @@ describe("F3-31 몸 정보 줄의 글 (design-v3 50.1)", () => {
     ]);
   });
 
+  it("F3-59 1번: 서버가 기초대사량 숫자를 주면 3번 줄과 below_bmr 경고에 숫자 (56.1, 반올림·쉼표)", () => {
+    const calculated = lineContent(
+      standardLine({
+        bmrSource: "calculated",
+        bmrKcal: 1673.75,
+        warnings: ["below_bmr"],
+      }),
+      null,
+      FORMAT,
+    );
+    expect(calculated.details).toContain(
+      "기초대사량 1,674 kcal · 계산값(어림)",
+    );
+    expect(calculated.warnings).toEqual([
+      "하루 칼로리가 기초대사량(1,674 kcal)보다 낮습니다.",
+    ]);
+    const entered = lineContent(
+      standardLine({ bmrSource: "entered", bmrKcal: 1450 }),
+      null,
+      FORMAT,
+    );
+    expect(entered.details).toContain("기초대사량 1,450 kcal · 넣은 값");
+  });
+
+  it("F3-59 2번: 숫자가 없는 응답(B3-66 전 서버)은 지금 문장", () => {
+    const content = lineContent(
+      standardLine({ bmrSource: "entered", warnings: ["below_bmr"] }),
+      null,
+      FORMAT,
+    );
+    expect(content.details).toContain("기초대사량: 넣은 값");
+    expect(content.warnings).toEqual([
+      "하루 칼로리가 기초대사량보다 낮습니다.",
+    ]);
+  });
+
   it("지난 할 일 칸의 제목 한 줄 (50.1 표)", () => {
     const titles = [FIRST_SAVE_LINE, RECORD_LINE, standardLine()].map((line) =>
       bodyPastTitle(line.preview.action as never, BODY_TODAY),

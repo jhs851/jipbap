@@ -1,0 +1,92 @@
+# 캡처 F3-59 5번 (design-v3 49.3 지우기 확인, 56.3): 건강 앱을 연결한 기기(healthLinked)에서 직접 넣은 줄의 지우기 확인 본문.
+# 건강 앱에서 가져오기 → 권한 시트 허용(f3-32와 같다) → 몸무게 직접 넣기 72.4 → 그 줄 고치기 → 이 기록 지우기 → 확인 본문 → 취소.
+# 시작 상태: `node e2e/app-prepare/f3-32.ts` (① 동의함, 기록 없음), 앱 다시 설치(flows.tsv reinstall yes). 시뮬레이터 건강 앱에 값이 없어야 한다.
+appId: com.jhs851.jipbap
+name: 캡처 F3-59 연결한 기기의 지우기 확인
+---
+- launchApp:
+    clearState: true
+# 가장 큰 글자에서는 로그인 단추가 첫 화면 아래라 내려서 누르는 로그인 단계를 쓴다
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "DOWN"
+- tapOn:
+    id: "body-entrance"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "건강 앱의 몸무게·체지방률·키를 읽어 옵니다.*"
+      DIR: "DOWN"
+- tapOn: "건강 앱에서 가져오기"
+- extendedWaitUntil:
+    visible: "Turn On All|모두 켜기|Health Access|건강 접근"
+    timeout: 15000
+- tapOn: "Turn On All|모두 켜기"
+- runFlow:
+    when:
+      notVisible: "Allow|허용"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Allow|허용"
+          direction: DOWN
+- tapOn: "Allow|허용"
+- extendedWaitUntil:
+    visible: "건강 앱, 가져온 기록 없음"
+    timeout: 15000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "몸무게 직접 기록하기"
+      DIR: "DOWN"
+- tapOn: "몸무게 직접 기록하기"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    {
+      file: ../../.maestro/f3-29-field.yaml,
+      env: { ID: "weight-entry-weight", VALUE: "72.4", UNIT: "kg" },
+    }
+- runFlow: ../../.maestro/f3-30-save.yaml
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: ".*72.4킬로그램, 직접"
+      DIR: "DOWN"
+- tapOn: ".*72.4킬로그램, 직접"
+- extendedWaitUntil:
+    visible:
+      id: "weight-entry-screen"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "이 기록 지우기"
+      DIR: "DOWN"
+- tapOn: "이 기록 지우기"
+- extendedWaitUntil:
+    visible: ".*이 날의 건강 앱 값은 가져오지 않습니다.*"
+    timeout: 5000
+- takeScreenshot: delete-manual-linked
+- tapOn: "취소"

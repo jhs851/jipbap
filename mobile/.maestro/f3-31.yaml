@@ -10,7 +10,12 @@ name: F3-31 대화의 몸 정보 줄
 ---
 - launchApp:
     clearState: true
-- runFlow: sign-in.yaml
+# 가장 큰 글자에서는 로그인 단추가 첫 화면 아래라 내려서 누르는 로그인 단계를 쓴다
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
 - extendedWaitUntil:
     visible: "이번 주, .*"
     timeout: 20000
