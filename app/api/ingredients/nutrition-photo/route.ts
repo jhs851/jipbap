@@ -9,7 +9,7 @@
  * - E2E 서버에서 E2E_AI_SCRIPT를 주면 실제 Claude 대신 대본의 photoReads로 답한다 (data/ai/e2e-ai-script.ts).
  */
 import { e2eAiModels } from "../../../../data/ai/e2e-ai-script.ts";
-import { askClaudePhotoNutritionFor } from "../../../../data/ai/photo-nutrition-model.ts";
+import { askClaudePhotoNutrition } from "../../../../data/ai/photo-nutrition-model.ts";
 import {
   readNutritionPhoto,
   readPhotoNutritionInput,
@@ -25,8 +25,7 @@ export function POST(request: Request): Promise<Response> {
     if (!body.ok) return rejectAtApiLayer(body.reason);
     const input = readPhotoNutritionInput(body.body);
     if (input === null) return rejectAtApiLayer("invalid_input");
-    const askModel =
-      e2eAiModels()?.askPhotoModel ?? askClaudePhotoNutritionFor(userId);
-    return apiJson(await readNutritionPhoto(input, askModel));
+    const askModel = e2eAiModels()?.askPhotoModel ?? askClaudePhotoNutrition;
+    return apiJson(await readNutritionPhoto(input, { userId, askModel }));
   });
 }

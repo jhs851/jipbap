@@ -837,6 +837,11 @@ export async function runMixingChecks(
     );
 
     // 4번: 일요일 예약 작업 (서버 오늘 2026-12-06 일요일)
+    // Y의 사용량은 준비 때 만든 대화(가짜 AI, B3-60)만큼 있다. 예약 작업이 Y 몫을 더하지 않는지 본다
+    const yUsageBeforeCron = await sql<{ n: string }>(
+      `select count(*) n from ai_usage where user_id = $1`,
+      [yId],
+    );
     const cron = await call(
       null,
       "GET",
@@ -882,22 +887,26 @@ export async function runMixingChecks(
         total: itemsOwner.length,
       },
     );
-    const aiUsageAll = await sql<{ user_id: string; n: string }>(
-      `select user_id, count(*) n from ai_usage group by user_id`,
+    const yUsageAfterCron = await sql<{ n: string }>(
+      `select count(*) n from ai_usage where user_id = $1`,
+      [yId],
     );
     check(
       "4",
-      "AI 서비스 호출 기록(ai_usage)에 Y 몫이 없다",
-      !aiUsageAll.some((r) => r.user_id === yId),
-      aiUsageAll,
+      "예약 작업이 AI 서비스 호출 기록(ai_usage)에 Y 몫을 더하지 않았다 (Y 줄은 준비 때 대화 몫 그대로)",
+      yUsageAfterCron[0]?.n === yUsageBeforeCron[0]?.n,
+      { before: yUsageBeforeCron, after: yUsageAfterCron },
     );
-    // 실제 Claude 호출만 ai_usage를 남긴다 (가짜 AI는 남기지 않는다). X는 AI 켜짐·동의·싫어하는 재료가 있어
-    // 서버에 키가 들어가면 일요일 판정이 실제로 불린다. E2E 서버는 키를 받지 않으므로 한 줄도 없어야 한다.
+    // 가짜 AI는 모델 이름 "e2e-fake"로 사용량을 남긴다(B3-60). 그 밖의 줄은 실제 Claude 호출이다. X는 AI 켜짐·동의·싫어하는
+    // 재료가 있어 서버에 키가 들어가면 일요일 판정이 실제로 불린다. E2E 서버는 키를 받지 않으므로 실제 호출 줄은 없어야 한다.
+    const realAiUsage = await sql<{ n: string }>(
+      `select count(*) n from ai_usage where model <> 'e2e-fake'`,
+    );
     check(
       "4",
-      "실제 AI 호출 기록(ai_usage)이 한 줄도 없다 (E2E 서버는 실제 Claude를 부르지 않는다)",
-      aiUsageAll.length === 0,
-      aiUsageAll,
+      "실제 AI 호출 기록(ai_usage, 모델이 e2e-fake가 아닌 줄)이 한 줄도 없다 (E2E 서버는 실제 Claude를 부르지 않는다)",
+      Number(realAiUsage[0]?.n) === 0,
+      realAiUsage,
     );
     const zPlan = await get(Z, `/api/weeks/${W}/plan`);
     check(
@@ -917,6 +926,17 @@ export async function runMixingChecks(
 
     // 3번: AI 켜진 X가 대화 입력으로 "수요일 저녁 외식"을 적용
     const yPlanBeforeAi = await planOf(Y, W);
+    const usageCountOf = async (userId: string) =>
+      Number(
+        (
+          await sql<{ n: string }>(
+            `select count(*) n from ai_usage where user_id = $1`,
+            [userId],
+          )
+        )[0]?.n,
+      );
+    const xUsageBeforeAi = await usageCountOf(xId);
+    const yUsageBeforeAi = await usageCountOf(yId);
     const ai = await proposeAndApply(X, "수요일 저녁 외식", W);
     check(
       "3",
@@ -973,10 +993,26 @@ export async function runMixingChecks(
     ).view;
     check(
       "3",
-      "승인 화면 사용자 목록에 X·Y가 있고 Y의 이번 달 AI 호출은 0",
+      "승인 화면 사용자 목록에 X·Y가 있고 Y의 이번 달 AI 호출은 준비 때 대화 몫 그대로 (꺼진 뒤 0번)",
       usage.length === 2 &&
-        usage.find((u) => !u.isSelf)?.aiThisMonth.calls === 0,
+        usage.find((u) => !u.isSelf)?.aiThisMonth.calls === yUsageBeforeAi,
       usage,
+    );
+    // B3-60 (OBS-2): 가짜 AI도 사용량을 남겨 "사용량이 X에만 늘었다"를 E2E로 본다
+    const xUsageAfterAi = await usageCountOf(xId);
+    const yUsageAfterAi = await usageCountOf(yId);
+    check(
+      "3",
+      "AI 사용량이 X에만 늘었다 (가짜 AI 기록, DB와 승인 화면 둘 다)",
+      xUsageAfterAi > xUsageBeforeAi &&
+        yUsageAfterAi === yUsageBeforeAi &&
+        (usage.find((u) => u.isSelf)?.aiThisMonth.calls ?? 0) >=
+          xUsageAfterAi - xUsageBeforeAi,
+      {
+        x: [xUsageBeforeAi, xUsageAfterAi],
+        y: [yUsageBeforeAi, yUsageAfterAi],
+        usage,
+      },
     );
 
     // 교체·외식·평가·확정

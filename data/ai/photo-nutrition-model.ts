@@ -24,6 +24,8 @@ import { recordAiUsage } from "../ai-usage.ts";
 import { AI_MODEL, getClaudeClient, hasAiKey, logAiUsage } from "./claude.ts";
 
 export type PhotoNutritionModelRequest = {
+  /** 요청의 주인. AI 사용량을 이 사람의 것으로 남긴다 (B3-14, 가짜 AI도 B3-60). */
+  userId: UserId;
   system: string;
   prompt: string;
   /** 재료 단위 (E2E 가짜 AI가 대본을 고를 때 쓴다). 프롬프트에도 들어 있다. */
@@ -54,47 +56,50 @@ export function buildPhotoNutritionPrompt(unit: IngredientUnit): string {
   return `재료 단위: ${unit}\n이 사진의 영양성분표를 옮겨 적어 줘.`;
 }
 
-/** 그 사람 몫의 실제 Claude 호출. */
-export const askClaudePhotoNutritionFor =
-  (userId: UserId): AskPhotoNutritionModel =>
-  async ({ system, prompt, image }) => {
-    // 키가 없는 서버(E2E·키를 넣기 전 개발 서버)는 실제 AI에 닿지 않는다: ai_failed
-    if (!hasAiKey()) throw new Error("AI 키 없음");
-    const response = await getClaudeClient().messages.parse(
-      {
-        model: AI_MODEL,
-        max_tokens: 8000,
-        output_config: {
-          effort: "medium",
-          format: zodOutputFormat(PhotoNutritionModelOutput),
-        },
-        system,
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "image",
-                source: {
-                  type: "base64",
-                  media_type: image.mediaType,
-                  data: image.base64,
-                },
-              },
-              { type: "text", text: prompt },
-            ],
-          },
-        ],
-      },
-      { timeout: PHOTO_READ_TIMEOUT_MS, maxRetries: 0 },
-    );
-    logAiUsage("사진 영양 판독", response.usage);
-    await recordAiUsage({
-      userId,
-      kind: "photo_read",
+/** 실제 Claude 호출. 사용량은 요청의 userId 몫이다. */
+export const askClaudePhotoNutrition: AskPhotoNutritionModel = async ({
+  userId,
+  system,
+  prompt,
+  image,
+}) => {
+  // 키가 없는 서버(E2E·키를 넣기 전 개발 서버)는 실제 AI에 닿지 않는다: ai_failed
+  if (!hasAiKey()) throw new Error("AI 키 없음");
+  const response = await getClaudeClient().messages.parse(
+    {
       model: AI_MODEL,
-      usage: response.usage,
-    });
-    if (response.stop_reason === "refusal") return null;
-    return response.parsed_output ?? null;
-  };
+      max_tokens: 8000,
+      output_config: {
+        effort: "medium",
+        format: zodOutputFormat(PhotoNutritionModelOutput),
+      },
+      system,
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: image.mediaType,
+                data: image.base64,
+              },
+            },
+            { type: "text", text: prompt },
+          ],
+        },
+      ],
+    },
+    { timeout: PHOTO_READ_TIMEOUT_MS, maxRetries: 0 },
+  );
+  logAiUsage("사진 영양 판독", response.usage);
+  await recordAiUsage({
+    userId,
+    kind: "photo_read",
+    model: AI_MODEL,
+    usage: response.usage,
+  });
+  if (response.stop_reason === "refusal") return null;
+  return response.parsed_output ?? null;
+};

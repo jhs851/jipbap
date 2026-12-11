@@ -2,8 +2,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
+import { aiUsage } from "../../db/schema.ts";
 import {
   type DaySpec,
   insertWeekPlan,
@@ -17,18 +27,26 @@ import {
   createAssistantProposal,
   createAssistantTurn,
 } from "../assistant/proposal.ts";
+import { connectAppDb } from "../testing/app-db-mock.ts";
 import {
   createSeededDatabase,
   restoreSeededState,
 } from "../testing/seeded-database.ts";
 import {
   E2E_AI_SCRIPT_ENV,
+  E2E_FAKE_AI_MODEL,
   e2eAiModels,
   isE2eAiAllowed,
 } from "./e2e-ai-script.ts";
 import { MAX_STRICT_TOOLS } from "./tool-limits.ts";
 
 // E2E 서버의 가짜 AI (앱 Maestro 흐름용). 실제 AI 호출 없음.
+
+// 가짜 AI가 남기는 사용량(B3-60)을 보려고 앱의 DB 자리에 테스트 DB를 붙인다
+vi.mock(
+  "../../db/client.ts",
+  async () => (await import("../testing/app-db-mock.ts")).appDbMock,
+);
 
 const SAMPLE = new URL("../../e2e/ai-scripts/sample.json", import.meta.url)
   .pathname;
@@ -94,6 +112,7 @@ describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초�
 
   beforeAll(async () => {
     test = await createSeededDatabase();
+    connectAppDb(test.db);
     dir = mkdtempSync(join(tmpdir(), "jipbap-e2e-ai-"));
   });
   beforeEach(async () => {
@@ -101,8 +120,51 @@ describe("대본으로 도는 흐름 (실제 할 일 목록·미리 보기·초�
     await insertWeekPlan(test.db, { weekStart: "2026-12-07", days: DAYS });
   });
   afterAll(async () => {
+    connectAppDb(undefined);
     await test.close();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** 그 사람의 사용량 줄 (종류, 모델, 토큰). */
+  async function usageRows() {
+    const rows = await test.db
+      .select({
+        kind: aiUsage.kind,
+        model: aiUsage.model,
+        inputTokens: aiUsage.inputTokens,
+        outputTokens: aiUsage.outputTokens,
+      })
+      .from(aiUsage)
+      .where(eq(aiUsage.userId, TEST_OWNER))
+      .orderBy(aiUsage.id);
+    return rows;
+  }
+
+  it("B3-60 1·3번: 대본이 답할 때마다 요청 주인의 사용량에 한 줄(실제와 같은 종류, 모델 e2e-fake, 토큰 0). 대본의 실패는 남기지 않는다", async () => {
+    const before = (await usageRows()).length;
+    await ask("  수요일 저녁 회식, 토요일 점심 외식 ");
+    const afterProposal = (await usageRows()).slice(before);
+    expect(afterProposal.length).toBeGreaterThan(0);
+    expect(
+      afterProposal.every(
+        (row) =>
+          row.kind === "assistant" &&
+          row.model === E2E_FAKE_AI_MODEL &&
+          row.inputTokens === 0 &&
+          row.outputTokens === 0,
+      ),
+    ).toBe(true);
+
+    const beforeDraft = (await usageRows()).length;
+    await ask("닭갈비 추가해 줘");
+    expect(
+      (await usageRows()).slice(beforeDraft).map((row) => row.kind),
+    ).toContain("recipe_draft");
+
+    const beforeFail = (await usageRows()).length;
+    const failed = await ask("대본에 없는 문장");
+    expect(failed.ok).toBe(false);
+    expect((await usageRows()).length).toBe(beforeFail);
   });
 
   function ask(
@@ -287,6 +349,7 @@ describe("사진 판독 대본 photoReads (묶음 바 B3-70, F3-65 Maestro용)",
   );
   const env = { ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: path };
   const request = (unit: "g" | "ml" | "개") => ({
+    userId: TEST_OWNER,
     system: "",
     prompt: "",
     unit,

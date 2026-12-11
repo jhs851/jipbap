@@ -9,6 +9,9 @@ import "server-only";
  *   db/e2e/local-target.ts와 같은 검사). 그래서 운영·개발 서버에서는 켜질 수 없다.
  * - 대화 루프(할 일 목록·답·레시피 고르기), 레시피 초안, 사진 판독(B3-70)이 대본으로 돈다. 그 밖의 흐름(잠금, 미리 보기, 적용, 답 검사)은 실제 그대로다.
  * - 대본에 없는 문장은 AI 서비스 실패와 같다 (`ai_failed`). 서버 로그에 한 줄 남긴다.
+ * - **AI 사용량을 남긴다 (묶음 바 B3-60, OBS-2)**: 대본이 답을 돌려줄 때마다(형식이 틀린 답 null 포함, 실제 AI와 같다) 요청 주인의
+ *   `ai_usage`에 실제와 같은 종류로 한 줄, 모델 이름 E2E_FAKE_AI_MODEL, 토큰 0. 대본의 실패(AI 서비스 실패 흉내)는 남기지 않는다.
+ *   그래서 E2E로 "승인 화면 사용량이 X에만 늘었다"(QA3-01 3번)를 볼 수 있다. 실제 AI 호출의 기록 방식은 그대로다.
  *
  * 대본 형식은 README "화면 테스트 (E2E)"의 "가짜 AI"와 e2e/ai-scripts/의 예.
  */
@@ -16,9 +19,12 @@ import { readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { isLocalE2eTarget } from "../../db/e2e/local-target.ts";
+import type { UserId } from "../../domain/account.ts";
+import type { AiUsageKind } from "../../domain/ai-usage.ts";
 import { INGREDIENT_UNITS } from "../../domain/ingredient.ts";
 import { PhotoNutritionModelOutput } from "../../domain/photo-nutrition.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
+import { recordAiUsage } from "../ai-usage.ts";
 import {
   type AskAssistantModel,
   AssistantModelError,
@@ -30,6 +36,19 @@ import type { AskRecipeDraftModel } from "./recipe-draft-model.ts";
 import { strictToolLimitError } from "./tool-limits.ts";
 
 export const E2E_AI_SCRIPT_ENV = "E2E_AI_SCRIPT";
+
+/** 가짜 AI가 남기는 사용량 줄의 모델 이름 (B3-60). 실제 호출(AI_MODEL)과 가른다. */
+export const E2E_FAKE_AI_MODEL = "e2e-fake";
+
+/** 가짜 AI 호출 하나의 사용량 (토큰 0). */
+function recordFakeUsage(userId: UserId, kind: AiUsageKind): Promise<void> {
+  return recordAiUsage({
+    userId,
+    kind,
+    model: E2E_FAKE_AI_MODEL,
+    usage: { input_tokens: 0, output_tokens: 0 },
+  });
+}
 
 type Env = Record<string, string | undefined>;
 
@@ -181,7 +200,12 @@ export function e2eAiModels(env: Env = process.env): {
     );
   }
 
-  const askModel: AskAssistantModel = async ({ messages, tools }) => {
+  const askModel: AskAssistantModel = async ({
+    userId,
+    messages,
+    tools,
+    usageKind,
+  }) => {
     // 실제 API의 strict 한도를 가짜 AI도 본다: 넘으면 실제처럼 ai_failed (BUG-NA-1)
     const limitError = strictToolLimitError(tools);
     if (limitError !== null) {
@@ -202,10 +226,11 @@ export function e2eAiModels(env: Env = process.env): {
     const turn = messages
       .slice(sentenceIndexOf(messages) + 1)
       .filter((message) => message.role === "assistant").length;
+    await recordFakeUsage(userId, usageKind ?? "assistant");
     return replyOf(turn, entry.turns?.[turn] ?? []);
   };
 
-  const askRecipeModel: AskRecipeDraftModel = async ({ prompt }) => {
+  const askRecipeModel: AskRecipeDraftModel = async ({ userId, prompt }) => {
     const entry = loadScript(path).recipeDrafts.find((draft) =>
       prompt.includes(draft.match),
     );
@@ -215,10 +240,11 @@ export function e2eAiModels(env: Env = process.env): {
       );
       throw new AssistantModelError("E2E 대본");
     }
+    await recordFakeUsage(userId, "recipe_draft");
     return entry.output ?? null;
   };
 
-  const askPhotoModel: AskPhotoNutritionModel = async ({ unit }) => {
+  const askPhotoModel: AskPhotoNutritionModel = async ({ userId, unit }) => {
     const entry = loadScript(path).photoReads.find(
       (read) => read.unit === undefined || read.unit === unit,
     );
@@ -228,6 +254,7 @@ export function e2eAiModels(env: Env = process.env): {
       );
       throw new AssistantModelError("E2E 대본");
     }
+    await recordFakeUsage(userId, "photo_read");
     return entry.output ?? null;
   };
 

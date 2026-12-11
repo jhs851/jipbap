@@ -12,6 +12,7 @@ import "server-only";
  * - AI 쪽 예외(서비스 오류·시간 넘음·키 없음)는 ai_failed다. 서버 로그에 사유 이름만 남긴다(사진·숫자는 남기지 않는다).
  */
 import { Buffer } from "node:buffer";
+import type { UserId } from "../domain/account.ts";
 import { INGREDIENT_UNITS, type IngredientUnit } from "../domain/ingredient.ts";
 import {
   PHOTO_MAX_BYTES,
@@ -57,8 +58,9 @@ function decodeBase64(text: string): Uint8Array | null {
 
 export async function readNutritionPhoto(
   input: { unit: IngredientUnit; mediaType: PhotoMediaType; base64: string },
-  askModel: AskPhotoNutritionModel,
+  context: { userId: UserId; askModel: AskPhotoNutritionModel },
 ): Promise<PhotoNutritionResult> {
+  const { userId, askModel } = context;
   // 풀기 전에 글자 수로 먼저 거른다 (base64 4글자 = 3바이트)
   if (input.base64.length > Math.ceil(PHOTO_MAX_BYTES / 3) * 4) {
     return { ok: false, reason: "photo_unsupported" };
@@ -76,6 +78,7 @@ export async function readNutritionPhoto(
   let output: Awaited<ReturnType<AskPhotoNutritionModel>>;
   try {
     output = await askModel({
+      userId,
       system: PHOTO_NUTRITION_SYSTEM,
       prompt: buildPhotoNutritionPrompt(input.unit),
       unit: input.unit,

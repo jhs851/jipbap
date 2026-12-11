@@ -18,6 +18,7 @@ import type { UserId } from "../../domain/account.ts";
 import { matchByName } from "../../domain/assistant-settings-action.ts";
 import { isWeekStart } from "../../domain/date.ts";
 import { isMeasuredUnit } from "../../domain/ingredient.ts";
+import { weekDailyAverage } from "../../domain/week-daily-average.ts";
 import { getMenuRatingHistory } from "../meal-rating.ts";
 import { getRecipeFormIngredients, getRecipeListView } from "../recipes.ts";
 import { getRememberedMeals } from "../remembered-meals.ts";
@@ -86,34 +87,37 @@ async function readWeekPlan(weekStart: string, context: AssistantReadContext) {
     view.plan?.days
       .filter((day) => day.verdict.status === status)
       .map((day) => day.date) ?? [];
+  const days = view.plan.days.map((day) => ({
+    date: day.date,
+    weekday: day.weekday,
+    status: day.verdict.status,
+    reasons: day.verdict.reasons,
+    kcal: day.verdict.kcal,
+    proteinG: day.verdict.proteinG,
+    carbG: day.carbFat.carbG,
+    fatG: day.carbFat.fatG,
+    meals: day.meals.map((meal) => ({
+      slot: meal.slot,
+      kind: meal.kind,
+      menu: meal.recipe?.name ?? null,
+      kcal: meal.recipe?.kcal ?? null,
+      proteinG: meal.recipe?.proteinG ?? null,
+      rating: meal.rating,
+    })),
+  }));
   return {
     weekStart,
     period: view.period,
     standard,
     plan: {
       status: view.plan.status,
+      // 하루 평균 (B3-57): 판정한 날만 평균, 판정 제외 날은 뺀다. 넣을 날이 없으면 null (domain/week-daily-average.ts)
+      dailyAverage: weekDailyAverage(days),
       // 판정에서 빠진 날(외식·스킵·치팅이 있는 날)은 모자란 날이 아니다 (SPEC 3장 규칙 5 판정)
       metDays: datesBy("met"),
       missedDays: datesBy("missed"),
       excludedDays: datesBy("excluded"),
-      days: view.plan.days.map((day) => ({
-        date: day.date,
-        weekday: day.weekday,
-        status: day.verdict.status,
-        reasons: day.verdict.reasons,
-        kcal: day.verdict.kcal,
-        proteinG: day.verdict.proteinG,
-        carbG: day.carbFat.carbG,
-        fatG: day.carbFat.fatG,
-        meals: day.meals.map((meal) => ({
-          slot: meal.slot,
-          kind: meal.kind,
-          menu: meal.recipe?.name ?? null,
-          kcal: meal.recipe?.kcal ?? null,
-          proteinG: meal.recipe?.proteinG ?? null,
-          rating: meal.rating,
-        })),
-      })),
+      days,
     },
   };
 }
@@ -255,7 +259,7 @@ async function readIngredientNutrition(
 export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   defineReadTool({
     name: "read_week_plan",
-    description: `한 주의 식단을 읽는다 (기존 getWeekPlanView). 하루 기준(standard: dailyKcal, dailyProteinG)과 날마다 판정(status met/missed/excluded, reasons kcal_low·kcal_high·protein_low), 하루 합계(kcal, proteinG, carbG, fatG), 세 끼(menu, kind recipe/cheat/eat_out/skip)가 온다. missedDays가 기준을 못 맞춘 날이다. excludedDays(외식·스킵·치팅이 있는 날)는 판정에서 빠진 날이라 모자란 날이 아니다. 식단이 없으면 plan이 null이다. 과거 주도 읽힌다. ${READ_NOTE}`,
+    description: `한 주의 식단을 읽는다 (기존 getWeekPlanView). 하루 기준(standard: dailyKcal, dailyProteinG)과 날마다 판정(status met/missed/excluded, reasons kcal_low·kcal_high·protein_low), 하루 합계(kcal, proteinG, carbG, fatG), 세 끼(menu, kind recipe/cheat/eat_out/skip)가 온다. missedDays가 기준을 못 맞춘 날이다. excludedDays(외식·스킵·치팅이 있는 날)는 판정에서 빠진 날이라 모자란 날이 아니다. 하루 평균(칼로리·단백질·탄수·지방)을 물으면 plan.dailyAverage의 숫자 하나를 그대로 답한다(날마다 값을 나열하지 않는다). dailyAverage는 판정한 날(countedDays)만 평균한 값이고 skippedDays(외식·스킵·치팅이 있는 날)는 뺐다 — 뺀 날이 있으면 그렇다고 함께 말한다. dailyAverage가 null이면(판정한 날이 없음) 평균을 낼 수 없다고 답한다. 식단이 없으면 plan이 null이고 평균도 낼 수 없다. 과거 주도 읽힌다. ${READ_NOTE}`,
     input: WeekInput,
     read: (input, context) => readWeekPlan(input.weekStart, context),
   }),
