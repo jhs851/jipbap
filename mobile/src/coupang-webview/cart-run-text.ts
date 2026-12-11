@@ -36,7 +36,7 @@ export const CART_RUN_TEXT = {
   stop: "멈추기",
   stopping: "멈추는 중…",
   progressNotice:
-    "담는 동안 집밥 앱을 켜 두세요. 다른 앱으로 가거나 화면을 잠그면 멈춥니다. 쿠팡 화면은 누를 수 없습니다.",
+    "담는 동안 집밥 앱을 켜 두세요. 쿠팡 화면은 누를 수 없습니다.",
   cartNote:
     "담은 상품은 내 쿠팡 장바구니에 있습니다. 결제하기 전에 쿠팡 앱에서 장바구니를 꼭 확인해 주세요.",
   openCart: "쿠팡 앱에서 장바구니 열기",
@@ -155,7 +155,7 @@ export function confirmChangeAnnouncementOf(
   return `${item.name} ${formatNumber(count)}${item.cartUnit}, 사는 양 ${boughtAmountOf(item, count)}`;
 }
 
-/** 진행 둘째 줄 (20.15 "진행"): `{목살} · {3}개` */
+/** 진행 줄의 품목 부분 (20.15 "진행", 55.14-3에서 담는 중 k / n 뒤에 붙음): `{목살} · {3}개` */
 export function progressLineOf(item: CartRunItem): string {
   return `${item.name} · ${formatNumber(item.count)}${item.cartUnit}`;
 }

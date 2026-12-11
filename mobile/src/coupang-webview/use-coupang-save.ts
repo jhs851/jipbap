@@ -118,12 +118,19 @@ export function useCoupangSave(input: {
     return () => clearTimeout(timer);
   }, [productId, nav?.loading, hasPage]);
 
-  // 입력 중 웹뷰에서 다른 화면으로 옮김: 입력을 버린다 (55.5)
+  // 입력 중 웹뷰에서 다른 화면으로 옮김: 입력과 저장 실패 줄을 버린다 (55.5)
   useEffect(() => {
     if (amount !== null && nav !== null && nav.url !== amount.openedAt) {
       setAmount(null);
+      setNotice(null);
     }
   }, [amount, nav]);
+
+  // 지우기 실패 줄은 그 화면에서만: 웹뷰가 다른 화면으로 옮기면 막대는 그 화면의 상태로 (55.14-3)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 주소가 바뀔 때만
+  useEffect(() => {
+    setNotice((current) => (amount === null ? null : current));
+  }, [nav?.url]);
 
   function onNavigationState(state: {
     url: string;

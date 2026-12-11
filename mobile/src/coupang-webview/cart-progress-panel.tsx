@@ -36,7 +36,8 @@ type CartProgressPanelProps = {
 };
 
 /**
- * ③ 담는 동안의 아래 판 (design-v3 54.7): 담는 중 k / n · 멈추기, 지금 품목, 진행 막대, 알림 줄.
+ * ③ 담는 동안의 아래 판 (design-v3 54.7, 55.14-3에서 줄임): 한 줄 `담는 중 k / n · {목살} · {3개}`(끝 줄임, VoiceOver는 전체) · 멈추기,
+ * 진행 막대, 알림 줄. 안쪽 위아래 12.
  * 품목이 바뀔 때마다 "{k} / {n}, {목살}"을 한 번 읽는다(54.11). 진행 막대 폭만 200ms로 움직인다(동작 줄이기면 바로).
  * 글자 배율 1.5 이상이면 멈추기를 아래로 쌓고, 판이 창 높이의 50%를 넘으면 판 안에서 스크롤한다(54.12).
  */
@@ -52,6 +53,8 @@ export function CartProgressPanel({
   const { height, fontScale: scale } = useWindowDimensions();
   const stacked = scale >= fontScale.stackAt;
   const progress = useRef(new Animated.Value(ordinal / total)).current;
+  const count = CART_RUN_TEXT.progressCount(ordinal, total);
+  const itemLine = progressLineOf(item);
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(
@@ -65,14 +68,19 @@ export function CartProgressPanel({
   }, [ordinal, total, item.name, progress, reduceMotion]);
 
   return (
-    <CartRunBottomPanel padding="panel">
+    <CartRunBottomPanel padding="bar">
       <ScrollView
         style={{ maxHeight: height * ratio.cartProgressMax }}
         bounces={false}
       >
         <View style={[styles.first, stacked && styles.firstStacked]}>
-          <Text style={[styles.count, { color: colors.ink }]}>
-            {CART_RUN_TEXT.progressCount(ordinal, total)}
+          <Text
+            numberOfLines={1}
+            accessibilityLabel={`${count} · ${itemLine}`}
+            style={[styles.line, { color: colors.inkMuted }]}
+          >
+            <Text style={[styles.count, { color: colors.ink }]}>{count}</Text>
+            {` · ${itemLine}`}
           </Text>
           <FadePressable
             accessibilityRole="button"
@@ -94,12 +102,6 @@ export function CartProgressPanel({
             </Text>
           </FadePressable>
         </View>
-        <Text
-          lineBreakStrategyIOS="hangul-word"
-          style={[styles.item, { color: colors.inkMuted }]}
-        >
-          {progressLineOf(item)}
-        </Text>
         <View
           accessible
           accessibilityRole="progressbar"
@@ -138,12 +140,8 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     alignItems: "flex-start",
   },
-  count: {
-    ...font.subheadline,
-    fontWeight: fontWeight.semibold,
-    fontVariant: ["tabular-nums"],
-    flexShrink: 1,
-  },
+  line: { ...font.subheadline, flexShrink: 1 },
+  count: { fontWeight: fontWeight.semibold, fontVariant: ["tabular-nums"] },
   stop: {
     minHeight: size.hit,
     paddingHorizontal: space.md,
@@ -152,7 +150,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   stopLabel: { ...font.subheadline, fontWeight: fontWeight.semibold },
-  item: { ...font.subheadline, marginTop: space.xxs },
   track: {
     height: space.xxs,
     borderRadius: space.xxs / 2,

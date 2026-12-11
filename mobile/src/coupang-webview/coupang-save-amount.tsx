@@ -30,7 +30,7 @@ type CoupangSaveAmountProps = {
 };
 
 /**
- * 1개의 양 입력 (design-v3 55.5): 같은 아래 판이 입력으로 바뀐다. 제목 · 상품 이름 · 입력 줄 · 도움말 · (오류) · 취소/저장.
+ * 1개의 양 입력 (design-v3 55.5): 같은 아래 판이 입력으로 바뀐다. 제목 · 상품 이름(1줄, 55.14-3) · 입력 줄 · 도움말 · (오류) · 취소/저장.
  * 분량 없는 살 것·단위 없는 재료는 입력 줄 대신 한 줄(키보드 없음). 배율 1.5 이상이면 단추를 쌓는다(위 취소, 아래 저장).
  */
 export function CoupangSaveAmount({
@@ -65,7 +65,7 @@ export function CoupangSaveAmount({
       </Text>
       <Text
         lineBreakStrategyIOS="hangul-word"
-        numberOfLines={2}
+        numberOfLines={1}
         style={[styles.name, { color: colors.inkMuted }]}
       >
         {entry.page.productName}

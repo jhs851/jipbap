@@ -6,8 +6,11 @@ import { useColors } from "../theme/use-colors";
 
 type CartRunBottomPanelProps = {
   children: ReactNode;
-  /** 안쪽 위아래: ① 단추 막대·② 확인 중은 12, ③ 진행은 16 (54.5·54.6·54.7) */
-  padding: "bar" | "panel";
+  /**
+   * 안쪽 위아래: ① 단추 막대·② 확인 중·③ 진행·저장 1개의 양 입력은 12 (54.5·54.6·54.7·55.3, ③은 55.14-3에서 16 → 12),
+   * 저장 화면 둘러보기의 한 줄 막대는 8 (55.14-3 안 A)
+   */
+  padding: "slim" | "bar";
 };
 
 /**
@@ -21,7 +24,7 @@ export function CartRunBottomPanel({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const inset = padding === "bar" ? space.sm : space.md;
+  const inset = INSET[padding];
   return (
     <View
       style={[
@@ -45,7 +48,11 @@ export function CartRunBottomPanel({
   );
 }
 
+const INSET = { slim: space.xs, bar: space.sm } as const;
+
+// 내용이 창에 다 들어가지 않으면 웹뷰 자리(flex 1)가 먼저 줄고, 그래도 넘치면 판이 줄어 판 안 스크롤이 맡는다
+// (키보드가 올라온 저장 1개의 양 입력 — 웹뷰가 0이 되어도 된다, 55.14-3)
 const styles = StyleSheet.create({
-  panel: { borderTopWidth: StyleSheet.hairlineWidth },
-  column: { width: "100%", alignSelf: "center" },
+  panel: { borderTopWidth: StyleSheet.hairlineWidth, flexShrink: 1 },
+  column: { width: "100%", alignSelf: "center", flexShrink: 1 },
 });

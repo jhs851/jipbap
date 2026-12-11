@@ -10,6 +10,8 @@ export type SfSymbolName =
   | "chevron.up"
   | "chevron.down"
   | "ellipsis"
+  // 저장 웹뷰 막대의 "…" 메뉴 단추 (design-v3 55.14-3)
+  | "ellipsis.circle"
   | "lock.fill"
   | "exclamationmark.triangle"
   | "exclamationmark.circle.fill"
@@ -59,6 +61,7 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "chevron.up": "˄",
   "chevron.down": "˅",
   ellipsis: "…",
+  "ellipsis.circle": "…",
   "lock.fill": "",
   "exclamationmark.triangle": "!",
   "exclamationmark.circle.fill": "!",

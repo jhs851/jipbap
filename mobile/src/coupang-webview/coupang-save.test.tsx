@@ -15,6 +15,7 @@ import {
   installFakeServer,
 } from "../testing/fake-server";
 import { webDataStoreFake } from "../testing/web-data-store-fake";
+import { showOptionsSheet } from "../ui/show-options-sheet";
 import { COUPANG_SAVE_TEXT } from "./coupang-save-text";
 import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
 
@@ -22,6 +23,7 @@ import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
 jest.mock("../ui/native-availability", () => ({
   nativeAvailability: { symbols: false, expoUi: false },
 }));
+jest.mock("../ui/show-options-sheet", () => ({ showOptionsSheet: jest.fn() }));
 jest.mock("expo-haptics", () => ({
   ...jest.requireActual<typeof import("expo-haptics")>("expo-haptics"),
   notificationAsync: jest.fn(async () => {}),
@@ -182,6 +184,24 @@ const panelButton = (name: string) =>
   within(screen.getByTestId("coupang-save-panel")).getByRole("button", {
     name,
   });
+
+/** 막대의 "…"를 눌러 동작 시트에 보인 항목과 파괴 동작 번호 */
+async function openMenu() {
+  await fireEvent.press(
+    within(screen.getByTestId("coupang-save-bar")).getByRole("button", {
+      name: COUPANG_SAVE_TEXT.menu,
+    }),
+  );
+  const call = jest.mocked(showOptionsSheet).mock.calls.at(-1);
+  return {
+    labels: call?.[0],
+    destructive: call?.[2],
+    pick: (label: string) =>
+      act(async () => {
+        call?.[1](call[0].indexOf(label));
+      }),
+  };
+}
 
 const posted = () =>
   webView.posted.map(
@@ -405,16 +425,17 @@ describe("F3-51 1번: 검색에서 상품을 골라 저장", () => {
 });
 
 describe("F3-51 2·4·5번", () => {
-  it("2번: 상품 화면이 아니면 이 상품으로 저장을 누를 수 없다", async () => {
+  it('2번: 상품 화면이 아니면 저장 단추가 없다 (55.14-3 — 이유 문장이 할 일), 저장한 상품이 없으면 "…"도 없다', async () => {
     await openShopping();
     await openSave("목살");
     await navigate(SEARCH);
-    const button = screen.getByRole("button", {
-      name: COUPANG_SAVE_TEXT.saveThis,
-    });
-    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.press(button);
-    expect(screen.queryByTestId("coupang-save-amount")).toBeNull();
+    expect(screen.getByText(COUPANG_SAVE_TEXT.notProduct)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: COUPANG_SAVE_TEXT.saveThis }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: COUPANG_SAVE_TEXT.menu }),
+    ).toBeNull();
   });
 
   it("4번: 이름을 읽지 못하면 저장 단추가 없고 새로 고치기만", async () => {
@@ -487,11 +508,21 @@ describe("55.4·55.5·55.7: 저장한 상품이 있는 품목", () => {
     await openSave("목살", COUPANG_SAVE_TEXT.entryChange);
     await waitFor(() => expect(webView.props.source).toEqual({ uri: PORK }));
     await productPage(PORK, PORK_NAME);
-    expect(screen.getByText(COUPANG_SAVE_TEXT.savedLabel)).toBeTruthy();
-    expect(screen.getByText("1개 500 g")).toBeTruthy();
-    await fireEvent.press(
-      screen.getByRole("button", { name: COUPANG_SAVE_TEXT.fixAmount }),
-    );
+    expect(screen.getByText("저장한 상품 · 1개 500 g")).toBeTruthy();
+    expect(
+      screen.getByLabelText(`저장한 상품, 1개 500 g, ${PORK_NAME}`),
+    ).toBeTruthy();
+    // 고치기·지우기는 "…" 메뉴에 (막대에 다른 단추 없음)
+    expect(
+      screen.queryByRole("button", { name: COUPANG_SAVE_TEXT.fixAmount }),
+    ).toBeNull();
+    const menu = await openMenu();
+    expect(menu.labels).toEqual([
+      COUPANG_SAVE_TEXT.fixAmount,
+      COUPANG_SAVE_TEXT.remove,
+    ]);
+    expect(menu.destructive).toBe(1);
+    await menu.pick(COUPANG_SAVE_TEXT.fixAmount);
     expect(
       screen.getByText(COUPANG_SAVE_TEXT.amountTitleFix("목살")),
     ).toBeTruthy();
@@ -509,13 +540,15 @@ describe("55.4·55.5·55.7: 저장한 상품이 있는 품목", () => {
     });
   });
 
-  it("다른 상품이면 지금 저장한 상품 줄과 이 상품으로 바꾸기", async () => {
+  it('다른 상품이면 저장한 상품과 다른 상품 라벨과 이 상품으로 바꾸기 ("…" 없음)', async () => {
     await openShopping(undefined, savedPorkList());
     await openSave("목살", COUPANG_SAVE_TEXT.entryChange);
     await productPage(OTHER, OTHER_NAME);
+    expect(screen.getByText(COUPANG_SAVE_TEXT.otherLabel)).toBeTruthy();
+    expect(screen.getByText(OTHER_NAME)).toBeTruthy();
     expect(
-      screen.getByText(`지금 저장한 상품: ${PORK_NAME} · 1개 500 g`),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: COUPANG_SAVE_TEXT.menu }),
+    ).toBeNull();
     await fireEvent.press(
       screen.getByRole("button", { name: COUPANG_SAVE_TEXT.changeThis }),
     );
@@ -532,36 +565,69 @@ describe("55.4·55.5·55.7: 저장한 상품이 있는 품목", () => {
     });
   });
 
-  it("저장한 상품 지우기: 경고창의 지우기 → DELETE, 장보기 완료 알림. 실패는 판 안 알림 줄", async () => {
+  it('저장한 상품 지우기: "…" 메뉴 → 경고창의 지우기 → DELETE, 장보기 완료 알림. 실패는 막대의 실패 줄 + "…"(다시 지우기)', async () => {
     const alert = jest.spyOn(Alert, "alert");
     await openShopping(undefined, savedPorkList());
     await openSave("목살", COUPANG_SAVE_TEXT.entryChange);
     await navigate(SEARCH);
     server.coupangProductReply = "fail";
-    await fireEvent.press(
-      screen.getByRole("button", { name: COUPANG_SAVE_TEXT.remove }),
-    );
+    const menu = await openMenu();
+    // 상품 화면이 아니면 고치기 없이 지우기만
+    expect(menu.labels).toEqual([COUPANG_SAVE_TEXT.remove]);
+    expect(menu.destructive).toBe(0);
+    await menu.pick(COUPANG_SAVE_TEXT.remove);
     expect(alert.mock.calls[0]?.[0]).toBe(COUPANG_SAVE_TEXT.removeAlert.title);
     expect(alert.mock.calls[0]?.[1]).toBe(
       COUPANG_SAVE_TEXT.removeAlert.body("목살"),
     );
+    let release = () => {};
+    server.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const confirm = () =>
       act(async () => {
         const buttons = alert.mock.calls.at(-1)?.[2] ?? [];
         buttons.find((button) => button.style === "destructive")?.onPress?.();
       });
     await confirm();
+    // 지우는 중: 막대에 단추 없음, 머리 닫기를 누를 수 없음
+    expect(screen.getByText(COUPANG_SAVE_TEXT.removing)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: COUPANG_SAVE_TEXT.menu }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "닫기" }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    server.hold = null;
+    release();
     await screen.findByText(COUPANG_SAVE_TEXT.failure.remove);
+    expect(screen.queryByText(COUPANG_SAVE_TEXT.notProduct)).toBeNull();
     server.coupangProductReply = "ok";
-    await fireEvent.press(
-      screen.getByRole("button", { name: COUPANG_SAVE_TEXT.remove }),
-    );
+    await (await openMenu()).pick(COUPANG_SAVE_TEXT.remove);
     await confirm();
     await screen.findByText("목살의 저장한 쿠팡 상품을 지웠습니다.");
     expect(server.coupangProductCalls.map((call) => call.method)).toEqual([
       "DELETE",
       "DELETE",
     ]);
+    alert.mockRestore();
+  });
+
+  it("지우기 실패 줄은 웹뷰가 다른 화면으로 옮기면 사라진다", async () => {
+    const alert = jest.spyOn(Alert, "alert");
+    await openShopping(undefined, savedPorkList());
+    await openSave("목살", COUPANG_SAVE_TEXT.entryChange);
+    await navigate(SEARCH);
+    server.coupangProductReply = "fail";
+    await (await openMenu()).pick(COUPANG_SAVE_TEXT.remove);
+    await act(async () => {
+      const buttons = alert.mock.calls.at(-1)?.[2] ?? [];
+      buttons.find((button) => button.style === "destructive")?.onPress?.();
+    });
+    await screen.findByText(COUPANG_SAVE_TEXT.failure.remove);
+    await navigate(`${SEARCH}&page=2`);
+    expect(screen.queryByText(COUPANG_SAVE_TEXT.failure.remove)).toBeNull();
+    expect(screen.getByText(COUPANG_SAVE_TEXT.notProduct)).toBeTruthy();
     alert.mockRestore();
   });
 });

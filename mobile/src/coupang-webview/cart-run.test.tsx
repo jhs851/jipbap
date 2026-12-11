@@ -283,6 +283,8 @@ describe("F3-48 3·5·9·11번 — 담는 동안과 결과", () => {
       screen.getByRole("button", { name: CART_RUN_TEXT.stop }),
     ).toBeTruthy();
     expect(screen.getByText(CART_RUN_TEXT.progressNotice)).toBeTruthy();
+    // 진행 한 줄 (55.14-3): 끝 줄임, VoiceOver는 전체
+    expect(screen.getByLabelText("담는 중 1 / 2 · 목살 · 2개")).toBeTruthy();
     // 웹뷰 위 막음 층 (VoiceOver에서도 웹뷰 내용을 숨긴다 — 그래서 숨은 요소까지 찾는다)
     expect(
       screen.getByTestId("cart-run-shield", { includeHiddenElements: true }),

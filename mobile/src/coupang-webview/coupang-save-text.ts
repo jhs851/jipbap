@@ -9,21 +9,22 @@ export const COUPANG_SAVE_TEXT = {
   entrySave: "쿠팡 상품 저장",
   entryChange: "저장한 상품 바꾸기",
   entryHint: "앱 안 쿠팡 화면이 열립니다",
-  /** 아래 판 상태 (55.4) */
+  /** 아래 판 한 줄 막대 (55.4, 55.14-3 안 A) */
   opening: "쿠팡 화면을 여는 중…",
   notProduct: "상품을 눌러 상품 화면을 열면 저장할 수 있습니다.",
   readingName: "상품 이름을 읽는 중…",
   nowViewing: "지금 보는 상품",
   savedLabel: "저장한 상품",
-  nameUnread:
-    "상품 이름을 읽지 못해 저장할 수 없습니다. 화면을 새로 고치거나 다른 상품을 골라 주세요.",
+  otherLabel: "저장한 상품과 다른 상품",
+  nameUnread: "상품 이름을 읽지 못해 저장할 수 없습니다.",
   reload: "새로 고치기",
-  saveThis: "이 상품으로 저장",
+  saveThis: "이 상품 저장",
   changeThis: "이 상품으로 바꾸기",
+  /** "…" 단추의 VoiceOver 이름과 메뉴 항목 */
+  menu: "저장한 상품 메뉴",
   fixAmount: "1개의 양 고치기",
   remove: "저장한 상품 지우기",
-  removing: "지우는 중…",
-  noName: "이름 없음",
+  removing: "저장한 상품을 지우는 중…",
   noAmount: "1개의 양 없음",
   manualCount: "수량은 직접",
   /** 1개의 양 입력 (55.5) */

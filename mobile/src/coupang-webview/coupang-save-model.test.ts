@@ -1,7 +1,9 @@
 import {
   canSaveInApp,
-  currentSavedLineOf,
+  type PanelState,
   panelStateOf,
+  type SaveTarget,
+  saveBarOf,
   savedAmountLineOf,
 } from "./coupang-save-model";
 
@@ -111,16 +113,133 @@ describe("55.4 판의 저장한 상품 줄", () => {
     expect(savedAmountLineOf({ kind: "unitless" }, null)).toBe("수량은 직접");
     expect(savedAmountLineOf({ kind: "unit", unit: "모" }, 1)).toBe("1개 1모");
   });
+});
 
-  it("다른 상품: 저장한 이름(없으면 이름 없음) · 1개의 양 (분량 없음·단위 없음이면 뺌)", () => {
-    expect(currentSavedLineOf(g, SAVED)).toBe(
-      `지금 저장한 상품: ${NAME} · 1개 500 g`,
-    );
-    expect(currentSavedLineOf(g, { ...SAVED, productName: null })).toBe(
-      "지금 저장한 상품: 이름 없음 · 1개 500 g",
+describe("55.14-3 안 A: 한 줄 막대의 글 덩어리와 단추", () => {
+  const PAGE = { href: PRODUCT, productName: NAME };
+  const target = (
+    saved: SaveTarget["saved"],
+    amount: SaveTarget["amount"] = { kind: "unit", unit: "g" },
+  ): SaveTarget => ({
+    ingredientId: 1,
+    name: "목살",
+    searchUrl: SEARCH,
+    saved,
+    amount,
+  });
+  const bar = (
+    state: PanelState,
+    saved: SaveTarget["saved"],
+    extra: {
+      removing?: boolean;
+      removeFailed?: boolean;
+      amount?: SaveTarget["amount"];
+    } = {},
+  ) =>
+    saveBarOf({
+      state,
+      target: target(saved, extra.amount),
+      removing: extra.removing ?? false,
+      removeFailed: extra.removeFailed ?? false,
+    });
+
+  it("저장한 상품이 없으면: 여는 중·상품 화면이 아님·읽는 중은 단추 없음 (누를 수 없는 저장 단추를 두지 않는다)", () => {
+    expect(bar({ kind: "opening" }, null)).toEqual({
+      content: { kind: "progress", text: "쿠팡 화면을 여는 중…" },
+      action: null,
+    });
+    expect(bar({ kind: "not-product" }, null)).toEqual({
+      content: {
+        kind: "statement",
+        text: "상품을 눌러 상품 화면을 열면 저장할 수 있습니다.",
+      },
+      action: null,
+    });
+    expect(bar({ kind: "reading" }, null).action).toBeNull();
+  });
+
+  it('저장한 상품이 있으면 같은 세 상태에 "…"(고치기 없음)', () => {
+    for (const state of [
+      { kind: "opening" },
+      { kind: "not-product" },
+      { kind: "reading" },
+    ] as const) {
+      expect(bar(state, SAVED).action).toEqual({ kind: "menu", fix: false });
+    }
+  });
+
+  it('상품 화면: 지금 보는 상품 + 이 상품 저장 / 다른 상품 + 이 상품으로 바꾸기("…" 없음)', () => {
+    expect(bar({ kind: "new", page: PAGE }, null)).toEqual({
+      content: {
+        kind: "product",
+        label: "지금 보는 상품",
+        name: NAME,
+        spoken: `지금 보는 상품, ${NAME}`,
+      },
+      action: { kind: "save" },
+    });
+    expect(bar({ kind: "other", page: PAGE }, SAVED)).toEqual({
+      content: {
+        kind: "product",
+        label: "저장한 상품과 다른 상품",
+        name: NAME,
+        spoken: `저장한 상품과 다른 상품, ${NAME}`,
+      },
+      action: { kind: "change" },
+    });
+  });
+
+  it('같은 상품: 라벨에 1개의 양, "…"에 고치기 (분량 없음·단위 없음이면 고치기 없음)', () => {
+    expect(bar({ kind: "same", page: PAGE }, SAVED)).toEqual({
+      content: {
+        kind: "product",
+        label: "저장한 상품 · 1개 500 g",
+        name: NAME,
+        spoken: `저장한 상품, 1개 500 g, ${NAME}`,
+      },
+      action: { kind: "menu", fix: true },
+    });
+    const noAmount = bar({ kind: "same", page: PAGE }, SAVED, {
+      amount: { kind: "no_amount" },
+    });
+    expect(noAmount.content).toMatchObject({
+      label: "저장한 상품 · 1개의 양 없음",
+    });
+    expect(noAmount.action).toEqual({ kind: "menu", fix: false });
+    expect(
+      bar({ kind: "same", page: PAGE }, SAVED, { amount: { kind: "unitless" } })
+        .content,
+    ).toMatchObject({ label: "저장한 상품 · 수량은 직접" });
+  });
+
+  it("이름을 읽지 못함: 실패 줄 + 새로 고치기", () => {
+    expect(bar({ kind: "name-unread" }, SAVED)).toEqual({
+      content: {
+        kind: "failure",
+        text: "상품 이름을 읽지 못해 저장할 수 없습니다.",
+      },
+      action: { kind: "reload" },
+    });
+  });
+
+  it('지우는 중은 단추 없음, 지우기 실패는 "…"(다시 지우기) — 다른 상품·이름을 읽지 못함은 제 단추가 먼저', () => {
+    expect(
+      bar({ kind: "same", page: PAGE }, SAVED, { removing: true }),
+    ).toEqual({
+      content: { kind: "progress", text: "저장한 상품을 지우는 중…" },
+      action: null,
+    });
+    expect(bar({ kind: "not-product" }, SAVED, { removeFailed: true })).toEqual(
+      {
+        content: {
+          kind: "failure",
+          text: "지우지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+        },
+        action: { kind: "menu", fix: false },
+      },
     );
     expect(
-      currentSavedLineOf({ kind: "no_amount" }, { ...SAVED, unitAmount: null }),
-    ).toBe(`지금 저장한 상품: ${NAME}`);
+      bar({ kind: "other", page: PAGE }, SAVED, { removeFailed: true }).action,
+    ).toEqual({ kind: "change" });
   });
 });

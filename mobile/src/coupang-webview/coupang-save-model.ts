@@ -127,7 +127,7 @@ export function unitAmountTextOf(
   return `1개 ${formatAmount(unitAmount, amount.unit)}`;
 }
 
-/** 같은 상품의 1개의 양 줄 (55.4): `1개 500 g` / `1개의 양 없음` / `수량은 직접` */
+/** 같은 상품 막대의 라벨 뒤 1개의 양 (55.14-3): `1개 500 g` / `1개의 양 없음` / `수량은 직접` */
 export function savedAmountLineOf(
   amount: SaveAmountKind,
   unitAmount: number | null,
@@ -136,16 +136,121 @@ export function savedAmountLineOf(
   return unitAmountTextOf(amount, unitAmount) ?? COUPANG_SAVE_TEXT.noAmount;
 }
 
-/** 다른 상품일 때 저장한 상품 줄 (55.4): `지금 저장한 상품: {이름|이름 없음} · 1개 500 g` */
-export function currentSavedLineOf(
-  amount: SaveAmountKind,
-  saved: SavedProduct,
-): string {
-  const name = saved.productName ?? COUPANG_SAVE_TEXT.noName;
-  const unitAmount = unitAmountTextOf(amount, saved.unitAmount);
-  return unitAmount === null
-    ? `지금 저장한 상품: ${name}`
-    : `지금 저장한 상품: ${name} · ${unitAmount}`;
+/** 막대 왼쪽 글 덩어리 (55.14-3 표) */
+export type SaveBarContent =
+  | { kind: "progress"; text: string }
+  | { kind: "statement"; text: string }
+  | { kind: "failure"; text: string }
+  | {
+      kind: "product";
+      /** 위 줄 `지금 보는 상품` / `저장한 상품 · 1개 100 g` */
+      label: string;
+      /** 아래 줄 (한 줄 끝 줄임, VoiceOver는 전체) */
+      name: string;
+      /** VoiceOver: `저장한 상품, 1개 100 g, {전체 이름}` */
+      spoken: string;
+    };
+
+/** 막대 오른쪽 단추 하나 (없으면 null). menu는 "…" — fix면 메뉴에 **1개의 양 고치기**가 있다 */
+export type SaveBarAction =
+  | { kind: "save" }
+  | { kind: "change" }
+  | { kind: "reload" }
+  | { kind: "menu"; fix: boolean };
+
+export type SaveBar = { content: SaveBarContent; action: SaveBarAction | null };
+
+function productContentOf(label: string, name: string): SaveBarContent {
+  return {
+    kind: "product",
+    label,
+    name,
+    spoken: `${label.replaceAll(" · ", ", ")}, ${name}`,
+  };
+}
+
+/**
+ * 저장 화면 아래 판의 한 줄 막대 (design-v3 55.14-3 안 A 표). 판 상태(55.4)와 지우기(55.7)에서 글 덩어리와 단추를 정한다.
+ * - "…"는 저장한 상품이 있고 막대에 다른 단추가 없을 때만. 누를 수 없는 단추는 두지 않는다
+ * - 지우기 실패는 "…"가 있는 상태(여는 중·상품 화면이 아님·읽는 중·같은 상품)에서만 글 자리에 보인다 — 다른 상품·이름을 읽지 못함은 제 단추가 먼저다
+ */
+export function saveBarOf(input: {
+  state: PanelState;
+  target: SaveTarget;
+  removing: boolean;
+  removeFailed: boolean;
+}): SaveBar {
+  const { state, target, removing, removeFailed } = input;
+  if (removing) {
+    return {
+      content: { kind: "progress", text: COUPANG_SAVE_TEXT.removing },
+      action: null,
+    };
+  }
+  const menu: SaveBarAction | null =
+    target.saved === null
+      ? null
+      : {
+          kind: "menu",
+          fix: state.kind === "same" && target.amount.kind === "unit",
+        };
+  if (
+    removeFailed &&
+    menu !== null &&
+    state.kind !== "other" &&
+    state.kind !== "name-unread"
+  ) {
+    return {
+      content: { kind: "failure", text: COUPANG_SAVE_TEXT.failure.remove },
+      action: menu,
+    };
+  }
+  switch (state.kind) {
+    case "opening":
+      return {
+        content: { kind: "progress", text: COUPANG_SAVE_TEXT.opening },
+        action: menu,
+      };
+    case "not-product":
+      return {
+        content: { kind: "statement", text: COUPANG_SAVE_TEXT.notProduct },
+        action: menu,
+      };
+    case "reading":
+      return {
+        content: { kind: "progress", text: COUPANG_SAVE_TEXT.readingName },
+        action: menu,
+      };
+    case "name-unread":
+      return {
+        content: { kind: "failure", text: COUPANG_SAVE_TEXT.nameUnread },
+        action: { kind: "reload" },
+      };
+    case "new":
+      return {
+        content: productContentOf(
+          COUPANG_SAVE_TEXT.nowViewing,
+          state.page.productName,
+        ),
+        action: { kind: "save" },
+      };
+    case "other":
+      return {
+        content: productContentOf(
+          COUPANG_SAVE_TEXT.otherLabel,
+          state.page.productName,
+        ),
+        action: { kind: "change" },
+      };
+    case "same":
+      return {
+        content: productContentOf(
+          `${COUPANG_SAVE_TEXT.savedLabel} · ${savedAmountLineOf(target.amount, target.saved?.unitAmount ?? null)}`,
+          state.page.productName,
+        ),
+        action: menu,
+      };
+  }
 }
 
 /** 1개의 양 도움말 (55.5 4번, v2 20.6 셋째 줄) */

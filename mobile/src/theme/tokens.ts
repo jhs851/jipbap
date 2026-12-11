@@ -98,8 +98,10 @@ export const ratio = {
   signInNoticeMax: 0.3,
   /** 담는 동안 진행 판의 최대 높이, 창 높이 대비 (54.12·54.13) */
   cartProgressMax: 0.5,
-  /** 앱 웹뷰 상품 저장 아래 판의 최대 높이, 창 높이 대비 (55.3·55.8) */
+  /** 앱 웹뷰 상품 저장 1개의 양 입력 판의 최대 높이, 창 높이 대비 — 키보드가 내려가 있을 때 (55.3·55.8, 55.14-3 안 A) */
   savePanelMax: 0.5,
+  /** 앱 웹뷰 상품 저장 한 줄 막대의 최대 높이, 창 높이 대비 — 글자 배율 1.5 이상에서 쌓을 때 (design-v3 55.14-3 안 A) */
+  saveBarMax: 0.35,
   /** 로그인 첫 화면의 앱 아이콘 그림 모서리 = 크기 × 이 값 (연속 곡선 borderCurve continuous, 31.3) */
   appIconCorner: 0.2237,
 } as const;
@@ -125,6 +127,8 @@ export const size = {
   check: 24,
   moreButton: 32,
   iconSmall: 13,
+  /** 앱 웹뷰 상품 저장 막대의 "…" 단추 아이콘 `ellipsis.circle` (design-v3 55.14-3, 누르는 영역은 hit) */
+  iconMenu: 22,
   iconButton: 20,
   iconState: 32,
   /** 앱 웹뷰 담기 확인의 품목 줄 최소 높이 (design-v3 54.5·54.13 자리 값) */

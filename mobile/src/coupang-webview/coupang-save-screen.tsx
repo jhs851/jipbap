@@ -9,12 +9,11 @@ import {
 } from "react-native";
 import { ratio } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
-import { NoticeLine } from "../ui/notice-line";
 import { CartRunBottomPanel } from "./cart-run-bottom-panel";
 import { CartRunHeader } from "./cart-run-header";
 import { CoupangSaveAmount } from "./coupang-save-amount";
-import type { SaveDone } from "./coupang-save-model";
-import { CoupangSavePanel } from "./coupang-save-panel";
+import { CoupangSaveBar } from "./coupang-save-bar";
+import { type SaveDone, saveBarOf } from "./coupang-save-model";
 import {
   type CoupangSaveSession,
   endCoupangSaveSession,
@@ -24,6 +23,7 @@ import { CoupangSaveWebArea } from "./coupang-save-web-area";
 import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
 import { CoupangSignInStep } from "./coupang-sign-in-step";
 import { useCoupangSave } from "./use-coupang-save";
+import { useKeyboardShown } from "./use-keyboard-shown";
 
 function finish(done: SaveDone | null) {
   endCoupangSaveSession(done);
@@ -31,7 +31,8 @@ function finish(done: SaveDone | null) {
 }
 
 /**
- * 저장 화면의 내용 (design-v3 55.3~55.7): 쿠팡 확인 → (로그인 판) → 웹뷰 + 아래 판(55.4 상태 또는 55.5 1개의 양).
+ * 저장 화면의 내용 (design-v3 55.3~55.7): 쿠팡 확인 → (로그인 판) → 웹뷰 + 아래 판(55.14-3 한 줄 막대 또는 55.5 1개의 양).
+ * 1개의 양 입력 판은 키보드가 내려가 있으면 창 높이 × ratio.savePanelMax까지, 올라오면 머리 아래부터 키보드 위까지 다 쓴다(웹뷰가 0이 되어도 된다, 55.14-3).
  * 머리는 단계마다: 로그인 판은 "쿠팡 로그인"(xmark가 모달을 닫는다), 그 밖은 "{목살} 상품 저장" + 뒤로(갈 수 있을 때만).
  */
 export function CoupangSaveScreen({
@@ -43,6 +44,7 @@ export function CoupangSaveScreen({
   const { height } = useWindowDimensions();
   const { target } = session;
   const save = useCoupangSave({ target, onFinish: finish });
+  const keyboardShown = useKeyboardShown();
   const busy = save.busy !== null;
 
   function confirmRemove() {
@@ -97,12 +99,15 @@ export function CoupangSaveScreen({
         {save.failure === null ? (
           <>
             <View style={styles.area} />
-            <CartRunBottomPanel padding="bar">
-              <NoticeLine
-                kind="progress"
-                text={COUPANG_SIGN_IN_TEXT.checking}
-              />
-            </CartRunBottomPanel>
+            <CoupangSaveBar
+              bar={{
+                content: {
+                  kind: "progress",
+                  text: COUPANG_SIGN_IN_TEXT.checking,
+                },
+                action: null,
+              }}
+            />
           </>
         ) : (
           <CoupangSaveWebArea
@@ -122,7 +127,6 @@ export function CoupangSaveScreen({
     );
   }
 
-  const showPanel = save.failure === null || save.amount !== null;
   return (
     <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
       {header}
@@ -139,35 +143,41 @@ export function CoupangSaveScreen({
             save.failure === "offline" ? save.reopen : save.close
           }
         />
-        {showPanel && (
+        {save.amount === null ? (
+          save.failure === null && (
+            <CoupangSaveBar
+              bar={saveBarOf({
+                state: save.panel,
+                target,
+                removing: save.busy === "removing",
+                removeFailed: save.notice !== null,
+              })}
+              onAmount={save.openAmount}
+              onReload={save.reload}
+              onRemove={confirmRemove}
+            />
+          )
+        ) : (
           <CartRunBottomPanel padding="bar">
             <ScrollView
               testID="coupang-save-panel"
-              style={{ maxHeight: height * ratio.savePanelMax }}
+              style={
+                keyboardShown
+                  ? undefined
+                  : { maxHeight: height * ratio.savePanelMax }
+              }
               bounces={false}
               keyboardShouldPersistTaps="handled"
             >
-              {save.amount === null ? (
-                <CoupangSavePanel
-                  state={save.panel}
-                  target={target}
-                  busy={save.busy}
-                  notice={save.notice}
-                  onAmount={save.openAmount}
-                  onReload={save.reload}
-                  onRemove={confirmRemove}
-                />
-              ) : (
-                <CoupangSaveAmount
-                  target={target}
-                  entry={save.amount}
-                  saving={save.busy === "saving"}
-                  notice={save.notice}
-                  onType={save.typeAmount}
-                  onCancel={save.cancelAmount}
-                  onSave={save.save}
-                />
-              )}
+              <CoupangSaveAmount
+                target={target}
+                entry={save.amount}
+                saving={save.busy === "saving"}
+                notice={save.notice}
+                onType={save.typeAmount}
+                onCancel={save.cancelAmount}
+                onSave={save.save}
+              />
             </ScrollView>
           </CartRunBottomPanel>
         )}

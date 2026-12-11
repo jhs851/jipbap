@@ -4,10 +4,15 @@ import { Alert } from "react-native";
 export function showOptionsSheet(
   labels: readonly string[],
   onPick: (index: number) => void,
+  destructiveIndex?: number,
 ): void {
   Alert.alert("", "", [
     ...labels.map((label, index) => ({
       text: label,
+      style:
+        index === destructiveIndex
+          ? ("destructive" as const)
+          : ("default" as const),
       onPress: () => onPick(index),
     })),
     { text: "취소", style: "cancel" as const },
