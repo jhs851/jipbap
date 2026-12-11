@@ -359,6 +359,8 @@ export async function runBodyAction(
         ok: true,
         standard: {
           bmrSource: view.bmr.source,
+          // 몸 정보 화면 추천과 같은 값 (B3-66). AI에게 가는 aiViewOfBodyLine에는 넣지 않는다
+          bmrKcal: view.bmr.kcal,
           warnings: view.warnings,
           goalReached: view.goalReached,
           remeasureBmr: view.remeasureBmr,

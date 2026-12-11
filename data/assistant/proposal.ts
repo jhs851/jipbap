@@ -46,13 +46,27 @@ import {
   BODY_INFO_FEATURE,
   isBodyAction,
 } from "../../domain/assistant-body-action.ts";
-import { matchByName } from "../../domain/assistant-settings-action.ts";
+import {
+  BUNDLE_BA_CHAT_FEATURE,
+  isNewIngredientDependent,
+} from "../../domain/assistant-ingredient-action.ts";
+import {
+  matchByName,
+  normalizeEntityName,
+} from "../../domain/assistant-settings-action.ts";
 import {
   type AssistantTurnResult,
   CONVERSATION_FEATURE,
 } from "../../domain/conversation.ts";
 import { weekStartOf } from "../../domain/date.ts";
+import {
+  formatMenuRecommendation,
+  NO_MENU_RECOMMENDATION_TEXT,
+  sameMenuName,
+} from "../../domain/menu-recommendation.ts";
 import { slotsOfMeal } from "../../domain/recipe.ts";
+import type { AskJudgeModel } from "../ai/disliked-judge.ts";
+import { askClaudeMenuJudgeFor } from "../ai/menu-dislike-judge.ts";
 import {
   type AskRecipeDraftModel,
   askClaudeRecipeDraft,
@@ -65,6 +79,13 @@ import {
   isBodyRequest,
   isDailyStandardRequest,
 } from "./body-actions.ts";
+import {
+  MENU_TOOL_NAME,
+  menuCandidatesOf,
+  menuRecommendationTool,
+  recommendNewMenus,
+  shownMenusOf,
+} from "./menu-recommendation.ts";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "./prompt.ts";
 import {
   claudeAssistantReadTools,
@@ -75,6 +96,7 @@ import { createRecipeDraft, type RecipeDraftSource } from "./recipe-draft.ts";
 import type { FetchPageOptions } from "./safe-fetch.ts";
 import {
   claudeAssistantBodyTools,
+  claudeAssistantBundleBaTools,
   claudeAssistantTools,
   parseAssistantToolCall,
 } from "./tools.ts";
@@ -146,6 +168,8 @@ export type CreateAssistantProposalDeps = {
   askModel: AskAssistantModel;
   /** 테스트에서 새로 짜기 시드를 고정할 때만. */
   seed?: () => number;
+  /** 새 메뉴 추천의 싫어하는 재료 판정 (B3-69). 생략하면 Claude. 테스트는 가짜를 넣는다. */
+  askMenuJudge?: AskJudgeModel;
 };
 
 /** 할 수 없는 부분을 알리는 도구. 할 일은 만들지 않는다. */
@@ -276,6 +300,9 @@ function clarificationQuestionOf(input: unknown): string | null {
 /** 하루 기준 다시 계산 도구 (B3-44, tools.ts BODY_TOOLS). 같은 응답의 다른 도구 뒤에 돌린다. */
 const STANDARD_TOOL_NAME = "propose_recalculate_daily_standard";
 
+/** 새 재료 만들기 도구 (B3-64, tools.ts BUNDLE_BA_TOOLS). 같은 응답의 다른 도구 앞에 돌린다. */
+const CREATE_INGREDIENT_TOOL_NAME = "propose_create_ingredient";
+
 /** 이 도구들만 부른 응답이면 도구 결과를 다시 보내지 않고 끝낸다 (답을 낸 뒤 AI 호출을 아낀다). */
 const FINISHING_TOOLS = new Set([
   ANSWER_TOOL_NAME,
@@ -381,6 +408,15 @@ function targetKey(request: AssistantActionRequest): string {
     case "recalculate_daily_standard":
     case "apply_daily_standard":
       return "daily_standard";
+    // 새 재료 (B3-64): 이름마다 하나. 기대는 줄은 이름으로 찾던 상시 재고·검색어 줄과 같은 열쇠
+    case "new_ingredient":
+      return `new_ingredient ${normalizeEntityName(request.name)}`;
+    case "create_ingredient":
+      return `new_ingredient ${normalizeEntityName(request.name)}`;
+    case "set_new_ingredient_staple":
+      return `staple ${request.ingredientName}`;
+    case "set_new_ingredient_query":
+      return `ingredient ${request.ingredientName}`;
   }
 }
 
@@ -479,6 +515,17 @@ function refusalFields(
         fieldErrors,
         currentValues,
       });
+    // 새 재료 (B3-64): quote에 재료 이름. 쓸 수 없는 단위는 currentValues에 말한 단위 (design-v3 57.3)
+    case "new_ingredient":
+    case "create_ingredient":
+      return note(reason, { quote: request.name, fieldErrors, currentValues });
+    case "set_new_ingredient_staple":
+    case "set_new_ingredient_query":
+      return note(reason, {
+        quote: request.ingredientName,
+        fieldErrors,
+        currentValues,
+      });
     default:
       return note(reason, { fieldErrors, candidates, currentValues });
   }
@@ -564,7 +611,10 @@ type Loop =
       calls: number;
       skippedOthers: boolean;
     }
-  /** AI가 되물었다 (B3-38). 이번 턴의 다른 할 일·알림·답은 버린다 (다음 턴에 AI가 다시 부른다). */
+  /**
+   * AI가 되물었다 (B3-38). 이번 턴의 다른 할 일·알림·답은 버린다 (다음 턴에 AI가 다시 부른다).
+   * 새 메뉴 추천(B3-69)도 이 모양이다: question은 서버가 지은 추천 글이다.
+   */
   | { ok: "clarification"; question: string }
   /** AI가 몸 정보 도구를 불렀는데 ②가 없다 (B3-44 4번). 이번 턴 전체를 거절하고 아무것도 돌려 보지 않는다. */
   | { ok: "body_ai_consent_required" };
@@ -670,11 +720,22 @@ async function runToolLoop(
     stepsTool(),
     // 새 도구는 목록 뒤에 붙인다: 기능을 알리지 않은 요청의 목록과 캐시 앞부분이 그대로 (api-v3 8.7)
     ...(features.includes(CONVERSATION_FEATURE) ? [clarificationTool()] : []),
+    // 새 메뉴 추천은 되묻기로 돌려주므로 되묻기를 그리는 요청에만, 되묻기 도구 바로 뒤에 (B3-69, design-v3 59.0).
+    // 몸 정보·묶음 바 도구는 그 뒤라 conversation만 알린 요청의 목록이 늘 앞부분이다 (api-v3 8.7)
+    ...(features.includes(CONVERSATION_FEATURE)
+      ? [menuRecommendationTool()]
+      : []),
     ...(features.includes(BODY_INFO_FEATURE) ? claudeAssistantBodyTools() : []),
+    ...(features.includes(BUNDLE_BA_CHAT_FEATURE)
+      ? claudeAssistantBundleBaTools()
+      : []),
   ];
   const history = input.history ?? [];
   const messages = conversationMessages(context, history, input.text);
   let accepted: AssistantActionRequest[] = [];
+  // 받아들인 줄이 불린 자리 (몇 번째 호출의 몇 번째 도구). 같은 응답에서 도구를 돌리는 순서를 바꿔도(새 재료 먼저, 하루 기준 나중)
+  // 목록은 부른 순서다 (B3-64)
+  const calledAt = new Map<string, number>();
   const refused = new Map<string, AssistantProposalNote>();
   const reported: AssistantProposalNote[] = [];
   // 답 검사의 근거: 문맥과 사용자가 한 말들 (앞 턴의 사용자 말 포함, AI가 보인 글은 넣지 않는다)
@@ -716,6 +777,39 @@ async function runToolLoop(
     if (clarification !== undefined && clarification !== null) {
       return { ok: "clarification", question: clarification };
     }
+    // 새 메뉴 추천 (B3-69): 서버가 거른 뒤 되묻기 글로 끝낸다. 같은 응답의 다른 도구와 앞서 쌓인 줄은 버린다(되묻기와 같다)
+    const menuUse = features.includes(CONVERSATION_FEATURE)
+      ? reply.toolUses.find((use) => use.name === MENU_TOOL_NAME)
+      : undefined;
+    const candidates =
+      menuUse === undefined ? null : menuCandidatesOf(menuUse.input);
+    if (candidates !== null) {
+      const { menus } = await recommendNewMenus(
+        candidates,
+        shownMenusOf(history.map((turn) => turn.shownText)).map(
+          (menu) => menu.name,
+        ),
+        {
+          db: deps.db,
+          userId: deps.userId,
+          askJudge: deps.askMenuJudge ?? askClaudeMenuJudgeFor(deps.userId),
+        },
+      );
+      if (menus.length > 0) {
+        return {
+          ok: "clarification",
+          question: formatMenuRecommendation(menus),
+        };
+      }
+      // 0개는 답이다 (고를 것이 없어 대화가 시작되지 않는다, 59.3). 서버가 지은 글이라 그 글이 답 검사의 근거다
+      return {
+        ok: true,
+        requests: [],
+        notes: [],
+        answer: NO_MENU_RECOMMENDATION_TEXT,
+        sources: [NO_MENU_RECOMMENDATION_TEXT],
+      };
+    }
     const recipeUse = reply.toolUses.find(
       (use) => use.name === RECIPE_TOOL_NAME,
     );
@@ -723,12 +817,22 @@ async function runToolLoop(
       const parsed = RecipeInput.safeParse(recipeUse.input);
       if (parsed.success) {
         const menu = parsed.data.menu?.trim() ?? "";
+        // 앞 턴의 추천에서 고른 메뉴면 추천의 끼니를 초안에 넘긴다 (B3-69 3번, design-v3 59.2). 서버가 지은 추천 글에서 다시 읽는다
+        const recommended = shownMenusOf(history.map((turn) => turn.shownText))
+          .reverse()
+          .find((shown) => sameMenuName(shown.name, menu));
         const source: RecipeDraftSource =
           parsed.data.source === "pasted_text" ||
           menu === "" ||
           listsIngredientAmounts(input.text)
             ? { kind: "text", text: input.text }
-            : { kind: "menu", text: menu };
+            : recommended === undefined
+              ? { kind: "menu", text: menu }
+              : {
+                  kind: "menu",
+                  text: recommended.name,
+                  meal: recommended.meal,
+                };
         const skippedOthers =
           parsed.data.otherRequests ||
           accepted.length > 0 ||
@@ -753,13 +857,14 @@ async function runToolLoop(
 
     // 도구 결과는 부른 순서대로 돌려준다. 하루 기준 도구만 같은 응답의 다른 도구 뒤에 돌린다(그 몸무게·몸 정보를 적용한 상태로 계산)
     const slots: (Anthropic.ToolResultBlockParam | undefined)[] = [];
+    // 새 재료 도구는 맨 앞에 돌린다: 같은 응답의 상시 재고·검색어 도구가 그 새 재료를 가리킬 수 있게 (B3-64)
+    const rank = (name: string) =>
+      name === CREATE_INGREDIENT_TOOL_NAME
+        ? -1
+        : Number(name === STANDARD_TOOL_NAME);
     const order = reply.toolUses
       .map((use, index) => ({ use, index }))
-      .sort(
-        (a, b) =>
-          Number(a.use.name === STANDARD_TOOL_NAME) -
-          Number(b.use.name === STANDARD_TOOL_NAME),
-      );
+      .sort((a, b) => rank(a.use.name) - rank(b.use.name));
     for (const { use, index } of order) {
       const put = (block: Anthropic.ToolResultBlockParam) => {
         slots[index] = block;
@@ -813,6 +918,19 @@ async function runToolLoop(
           tool_use_id: use.id,
           content,
           is_error: !read.ok,
+        });
+        continue;
+      }
+      if (
+        use.name === MENU_TOOL_NAME &&
+        features.includes(CONVERSATION_FEATURE)
+      ) {
+        // 여기까지 왔으면 입력 모양이 틀렸다 (맞으면 위에서 끝났다). 대화 기능이 없으면 아래에서 unknown_tool
+        put({
+          type: "tool_result",
+          tool_use_id: use.id,
+          content: JSON.stringify({ ok: false, reason: "invalid_input" }),
+          is_error: true,
         });
         continue;
       }
@@ -889,6 +1007,7 @@ async function runToolLoop(
       if (preview === undefined) throw new Error("미리 보기 결과가 없다");
       if (preview.outcome.ok) {
         accepted = [...others, preview.action];
+        calledAt.set(targetKey(preview.action), call * 1_000 + index);
         refused.delete(key);
       } else {
         refused.set(key, noteFor(preview.action, preview.outcome));
@@ -910,6 +1029,10 @@ async function runToolLoop(
     messages.push({ role: "user", content: results });
   }
 
+  accepted.sort(
+    (a, b) =>
+      (calledAt.get(targetKey(a)) ?? 0) - (calledAt.get(targetKey(b)) ?? 0),
+  );
   const acceptedKeys = new Set(accepted.map(targetKey));
   const notes = [
     ...[...refused.entries()]
@@ -918,6 +1041,64 @@ async function runToolLoop(
     ...reported,
   ];
   return { ok: true, requests: accepted, notes, answer, sources };
+}
+
+/** 새 재료 요청(정해진 줄 포함)의 이름 열쇠. 아니면 null. */
+function newIngredientKeyOf(request: AssistantActionRequest): string | null {
+  if (
+    request.type === "new_ingredient" ||
+    request.type === "create_ingredient"
+  ) {
+    return normalizeEntityName(request.name);
+  }
+  return null;
+}
+
+/** 그 새 재료에 기대는(기댈) 상시 재고·검색어 줄인가. 이름 열쇠를 돌려준다. */
+function dependentKeyOf(request: AssistantActionRequest): string | null {
+  switch (request.type) {
+    case "set_staple_by_name":
+    case "update_ingredient":
+      return normalizeEntityName(request.ingredientName);
+    case "set_new_ingredient_staple":
+    case "set_new_ingredient_query":
+      return normalizeEntityName(request.ingredientName);
+    default:
+      return null;
+  }
+}
+
+/**
+ * 새 재료 줄을 그 재료를 쓰는 줄 바로 앞에 둔다 (B3-64, design-v3 57.1 "줄 순서"): 새 재료 → 그 재료의 상시 재고·검색어 → 다음 새 재료 → ….
+ * 새 재료 줄은 그 묶음에서 가장 앞선 자리에 온다. 새 재료와 상관없는 줄의 순서는 그대로다.
+ */
+function withNewIngredientsFirst(
+  requests: readonly AssistantActionRequest[],
+): AssistantActionRequest[] {
+  const newKeys = new Set(
+    requests.map(newIngredientKeyOf).filter((key) => key !== null),
+  );
+  if (newKeys.size === 0) return [...requests];
+  const placed = new Set<string>();
+  const result: AssistantActionRequest[] = [];
+  for (const request of requests) {
+    const key = newIngredientKeyOf(request) ?? dependentKeyOf(request);
+    if (key === null || !newKeys.has(key)) {
+      result.push(request);
+      continue;
+    }
+    if (placed.has(key)) continue;
+    placed.add(key);
+    const group = requests.filter(
+      (other) =>
+        newIngredientKeyOf(other) === key || dependentKeyOf(other) === key,
+    );
+    result.push(
+      ...group.filter((other) => newIngredientKeyOf(other) !== null),
+      ...group.filter((other) => newIngredientKeyOf(other) === null),
+    );
+  }
+  return result;
 }
 
 function noticesOf(
@@ -1081,12 +1262,14 @@ export async function createAssistantTurn(
   ) {
     requests.push({ type: "recalculate_daily_standard" });
   }
-  const ordered = recalculatedStandard(requests)
-    .map((request, index) => ({ request, index }))
-    .sort(
-      (a, b) => phaseOf(a.request) - phaseOf(b.request) || a.index - b.index,
-    )
-    .map(({ request }) => request);
+  const ordered = withNewIngredientsFirst(
+    recalculatedStandard(requests)
+      .map((request, index) => ({ request, index }))
+      .sort(
+        (a, b) => phaseOf(a.request) - phaseOf(b.request) || a.index - b.index,
+      )
+      .map(({ request }) => request),
+  );
 
   const previews = await previewAssistantActions(
     ordered,
@@ -1103,13 +1286,27 @@ export async function createAssistantTurn(
     const isRest =
       preview.action.type === "regenerate_week" &&
       rest.has(preview.action.weekStart);
+    const id = `line-${lines.length + 1}`;
+    const { action } = preview;
+    // 기대는 줄에 그 새 재료 줄의 id (B3-64, design-v3 57.2). 새 재료 줄은 바로 앞에 있다(withNewIngredientsFirst)
+    const dependsOn = isNewIngredientDependent(action)
+      ? lines.find(
+          (line) =>
+            line.preview.action.type === "create_ingredient" &&
+            line.preview.action.name === action.ingredientName,
+        )?.id
+      : undefined;
     lines.push({
-      id: `line-${lines.length + 1}`,
+      id,
       preview,
-      notices: isBodyAction(preview.action)
-        ? []
-        : noticesOf(preview.action, isRest),
+      notices: isBodyAction(action) ? [] : noticesOf(action, isRest),
+      ...(dependsOn === undefined ? {} : { dependsOnLineId: dependsOn }),
     });
+  }
+  // 같은 이름 재료가 이미 있어 새 재료를 만들지 않은 것은 AI에게 알리는 값이다. 그 재료로 한 줄이 있으면 목록 사유에서 뺀다 (B3-64 2번)
+  if (lines.length > 0) {
+    const kept = notes.filter((item) => item.reason !== "ingredient_exists");
+    notes.splice(0, notes.length, ...kept);
   }
 
   let answer: string | null = null;

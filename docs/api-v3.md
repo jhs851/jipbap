@@ -904,6 +904,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
 - **하루 기준 줄**: 공식 추천(8.13)과 같은 `getBodyRecommendation`을 그 목록의 앞 줄(몸 정보 저장·몸무게 기록)을 미리 적용한 상태에서 부른다. 그래서 한 응답 안에서 도구 순서가 어떻든 하루 기준은 목록 **맨 뒤**에 계산하고, AI에게는 부른 순서대로 결과를 돌려준다. 몸 정보 저장 줄이 있는데 하루 기준 줄이 없으면 서버가 하나 붙인다(1번 "몸 정보 저장 + 하루 기준" 두 줄). 적용은 `applyBodyRecommendation`으로 다시 계산해 줄의 값과 다르면 `recommendation_changed`(그 줄 거절, 하루 기준 그대로). 사유(줄 없음, 하루 기준 그대로):
   - `no_body_profile`, `no_current_weight`, `age_out_of_range`(+ `currentValues: [{ field: "age", value }]`), `recommendation_out_of_range` — 8.6과 같은 뜻.
   - `stale_weight`: 지금 몸무게가 14일 넘게 오래됨(8.9). 줄을 만들지 않고 AI에게 이 사유를 돌려줘 "지금 몸무게는요?"를 되묻게 한다. 답을 받으면 몸무게 기록 + 하루 기준 두 줄.
+  - **`no_current_weight` 바뀜 (B3-62, 2026-12-11, 14.2)**: 이제 `stale_weight`처럼 AI가 먼저 지금 몸무게를 되묻는다. 목록의 사유로는 AI가 되묻지 않았을 때만 온다. 아래 17번 표의 "되묻지 않음"은 B3-62 전 동작이다.
   - `already_set`(+ `currentValues: dailyKcal·dailyProteinG`): 계산한 값이 지금 하루 기준과 같음.
 - **성공한 줄의 `outcome`**: 하루 기준은 `{ ok: true, standard: { bmrSource, warnings, goalReached, remeasureBmr, disclaimer, numbersShownToUserOnly } }`. `numbersShownToUserOnly`는 지금 몸무게가 건강 앱 출처이거나, 넣은 기초대사량 없이 건강 앱 키로 계산했을 때 참이다. 참이면 AI에게 숫자를 돌려주지 않고(8.8) 앱은 숫자를 목록에서만 보여 준다. 몸 정보 저장·몸무게 기록은 저장 함수의 결과(`SaveBodyProfileResult`·`SaveWeightRecordResult`)다.
 - **적용 거절의 칸 오류** (2026-12-08, F3-31에서 찾음): 적용(`POST /api/assistant/proposals/apply`) 때 몸 정보 저장·몸무게 기록 줄이 저장 함수의 칸 검사에 걸리면(그사이 범위 밖이 됨 등) 그 줄의 거절에 `errors`가 함께 온다. 모양·코드는 저장 주소(`PUT /api/body-profile`·`PUT /api/weight-records/{date}`, 8.6 표)의 `errors`와 같다. 칸 오류가 없는 거절(`changed_since_proposal`, `body_consent_required` 등)과 몸 정보가 아닌 줄의 거절에는 `errors` 칸이 없다(지금 모양 그대로). 타입은 `ApplyRejection.errors?`(`domain/assistant-action.ts`). 목록의 사유는 지금처럼 `fieldErrors`라 이름이 다르다(사유는 v2 10.7 모양, 적용 거절은 저장 주소 모양).
@@ -1632,3 +1633,94 @@ type ChangeIngredientUnitResponse =
 - 지우기·단위 바꾸기는 레시피 쓰기 잠금(`lockRecipeWrites`)을 먼저 잡아 레시피 저장과 엇갈리지 않는다.
 - 테스트: `domain/ingredient-manage.b3-67.test.ts`, `data/ingredient-manage.b3-67.test.ts`·`b3-68`·`b3-72`, `app/api/ingredients/ingredient-manage.b3-67.test.ts`.
 - 고친 테스트: `domain/shopping-list.b15.test.ts`(분량 없는 줄에 오류 → 분량 빔 표시), `db/schema.test.ts`(칸 목록), `data/recipes.b18.test.ts`(내보내는 함수 목록), 마이그레이션 스냅숏 세 곳(`migration-b`·`migration-c`·`recipe-meal-move`, 뒤에 생긴 칸 빼기). `db/seed/seed-database.ts`의 옛 모양 시드는 레시피 줄도 SQL로 넣는다 (0046 전 DB에는 새 칸이 없다).
+
+## 14. 묶음 바: 대화 쪽 — 기초대사량 숫자·몸무게 없음 되묻기·대화로 새 재료·새 메뉴 추천 (B3-66·B3-62·B3-64·B3-69, be, 2026-12-11)
+
+- 상태: **구현됨 (main, push 안 함).** 마이그레이션 없음. 실제 AI는 부르지 않고 가짜 AI 테스트로만 확인했다(실제 AI 확인은 14.5).
+- 근거: tickets-v3 묶음 바 B3-62·B3-64·B3-66·B3-69, decisions 421~434행(Q-V3-55 A: 새 메뉴 추천은 대화에서), design-v3 56장(`26-talk-body-bmr.md`)·57장(`27-talk-new-ingredient.md`)·59장(`29-talk-new-menu.md`).
+- `domain/api-responses.ts`는 바꾸지 않았다. 더한 칸은 모두 선택 칸이다(`?`): `BodyStandardPreview.bmrKcal`, `AssistantProposalLine.dependsOnLineId`.
+
+### 14.1 하루 기준 줄의 기초대사량 숫자 (B3-66)
+
+- 하루 기준 줄(`apply_daily_standard`)의 `outcome.standard`에 `bmrKcal: number`를 더했다. 출처 `bmrSource`(`"entered" | "calculated"`)는 지금처럼 같은 곳에 있다. 값은 공식 추천(8.13)의 `bmr.kcal`과 같다(넣은 값이면 그 값, 계산이면 공식 값, 반올림하지 않음 — 앱이 표시 규칙대로 반올림).
+  - 예: `"standard": { "bmrSource": "calculated", "bmrKcal": 1673.75, "warnings": [], "goalReached": false, "remeasureBmr": false, "disclaimer": "...", "numbersShownToUserOnly": false }`
+- **AI에게는 가지 않는다.** AI가 받는 도구 결과(`aiViewOfBodyLine`)는 그대로다. `numbersShownToUserOnly`가 참이어도 목록(사용자)에는 온다(8.8과 같은 원칙: 숫자는 사용자에게만).
+- 타입은 `bmrKcal?: number`(선택)지만 서버는 하루 기준 성공 줄에 늘 싣는다. 빌드 8은 모르는 칸이라 쓰지 않는다.
+
+### 14.2 몸무게 기록이 없을 때 되묻기 (B3-62)
+
+- **바꾼 것**: `propose_recalculate_daily_standard` 도구 설명만. `no_current_weight`도 `stale_weight`와 같이 AI가 `ask_clarification`으로 지금 몸무게를 묻는다(짐작해 넣지 않음). 답을 받으면 지금 흐름 그대로 몸무게 기록 + 하루 기준 두 줄(8.14). 서버 코드·응답 모양은 그대로다.
+- **티켓 전제와 코드가 달랐다 (설계 56.2, 보고함)**: 티켓·설계는 "② 동의가 없으면 `no_current_weight`가 사유로 온다"고 보았지만, 지금 코드는 ② 동의 전이면 **턴 전체**가 `body_ai_consent_required`이고(`proposal.ts`의 `bodyToolGate`, 8.14 동의) AI는 몸 정보 도구를 부르지 않는다. 그래서 ② 동의 전 사용자는 `no_current_weight`를 받지 않는다. ② 설계는 바꾸지 않았다.
+- `no_current_weight`가 목록 사유로 오는 경우는 이제 둘뿐: AI가 되묻지 않고 끝냈을 때, 또는 B3-62 전 서버. 앱은 지금처럼 그 사유를 그린다.
+- 되묻기 답이 몸무게가 아니거나(예: "몰라") 범위 밖(25kg)이면: 범위 밖은 몸무게 기록 도구가 `invalid_input`(`weightKg out_of_range`)을 AI에게 돌려줘 AI가 다시 묻는다. 끝까지 묻지 않으면 사유 `invalid_input` + `no_current_weight`.
+
+### 14.3 대화로 새 재료 만들기 (B3-64)
+
+- **켜지는 조건**: 요청 `features`에 `"bundle_ba_chat"`(`BUNDLE_BA_CHAT_FEATURE`, `domain/assistant-ingredient-action.ts`)이 있을 때만 AI에게 `propose_create_ingredient`를 준다. 도구 목록 **맨 뒤**(몸 정보 도구 뒤)라 캐시 앞부분은 그대로다. 없으면(빌드 8) 도구가 없고 그 이름을 불러도 `unknown_tool` — 빌드 8은 새 재료 줄을 받지 않는다. **1월 빌드(F3-60)가 `features`에 `"bundle_ba_chat"`을 더해야 한다.**
+- **도구**: `propose_create_ingredient { name, category: "protein" | "carb" | "veg_seasoning", unit: string | null }`. 단위는 사용자가 말했을 때만, 아니면 null(= 분량 없음, 57.0-4). AI는 같은 이름으로 `propose_set_staple`·`propose_update_ingredient`(쿠팡 검색어)를 함께 부른다(도구 설명).
+- **줄 `action`** (모두 `domain/assistant-ingredient-action.ts`):
+
+| `type` | 칸 | 뜻 |
+|---|---|---|
+| `create_ingredient` | `name`(앞뒤 공백 뗌, 40자까지), `category`, `unit: IngredientUnit \| null` | 새 재료 하나. 상시 재고 아님, 쿠팡 검색어는 이름, 영양·묶음 없음 |
+| `set_new_ingredient_staple` | `ingredientName`, `isStaple` | 같은 목록 새 재료의 상시 재고 넣기·빼기 |
+| `set_new_ingredient_query` | `ingredientName`, `coupangQuery` | 같은 목록 새 재료의 쿠팡 검색어 |
+
+- **기대는 줄**: 아래 두 종류의 줄에는 `dependsOnLineId`(그 새 재료 줄의 `id`)가 있다. 다른 줄에는 칸이 없다. 앱은 이 값으로 "새 재료 줄을 빼면 함께 빠지는 줄"을 그린다(57.2).
+  - 예: `lines: [ { id: "line-0", preview: { action: { type: "create_ingredient", name: "간장", category: "veg_seasoning", unit: null }, outcome: { ok: true, ingredient: {...} }, ... } }, { id: "line-1", dependsOnLineId: "line-0", preview: { action: { type: "set_new_ingredient_staple", ingredientName: "간장", isStaple: true }, ... } } ]`
+- **순서**: 새 재료 줄 바로 뒤에 그 재료에 기대는 줄들. 재료가 둘이면 새 재료 → 기대는 줄 → 새 재료 → 기대는 줄. 이 묶음은 그 묶음의 첫 줄 자리(AI가 부른 순서)에 오고, 상관없는 줄은 제자리다. AI가 순서를 섞어 불러도 서버가 맞춘다.
+- **이름 규칙**: 같은 재료가 있는지는 C-5와 같이 **앞뒤 공백만 뗀 글자 그대로** 본다(DB의 `(user_id, name)` 유일과 같음).
+- **사유** (목록 `notes`, 줄 없음):
+  - `unsupported_unit`(+ `currentValues: [{ field: "unit", value: "큰술" }]`): 단위가 g·ml·개·모·봉·스쿱·쪽 밖. 단위 글자는 앞뒤 공백·대소문자를 무시하고, `"none"`·`"분량 없음"`·빈 글자는 null로 받는다. AI가 먼저 되묻고, 되묻지 않으면 이 사유(57.3).
+  - `ingredient_exists`: 같은 이름 재료가 이미 있음. 새 재료 줄을 만들지 않고 AI는 기존 재료로 상시 재고 도구를 부른다. **목록에 다른 줄이 하나라도 있으면 이 사유는 빠진다.** 다른 줄이 없을 때만 남는다(designer 문구 아직 없음 — 14.6).
+  - `invalid_input`(+ `fieldErrors: [{ field: "name", code: "required" | "too_long" }]`): 이름이 비었거나 40자 초과.
+- **적용**:
+  - 새 재료 줄을 빼고 기대는 줄만 적용하면 그 줄은 거절 `new_ingredient_missing`(57.5-5).
+  - 미리 본 뒤 다른 곳에서 같은 이름 재료가 생기면 새 재료 줄은 `changed_since_proposal`(전부 아니면 없음 규칙이라 반쯤 만들어진 것 없음).
+  - AI 꺼짐은 지금처럼 403 `ai_disabled`.
+- 코드: `data/assistant/tools.ts`(`BUNDLE_BA_TOOLS`), `data/assistant/ingredient-actions.ts`, `data/assistant/actions.ts`·`apply.ts`, `data/assistant/proposal.ts`(`withNewIngredientsFirst`, `dependsOnLineId`).
+
+### 14.4 새 메뉴 추천 (B3-69)
+
+- **되묻기로 온다 (59.0 조건 성립)**: 추천은 `{ clarification: { question }, conversation: { id, turn } }`이고 `question`은 **서버가 지은 글**(59.1 틀)이다. 앱은 지금 되묻기 말풍선을 그대로 쓴다 — 새 칸·새 화면 없음. 빌드 8도 말풍선으로 그리므로 서버는 1월 빌드 전에 나가도 된다(F3-64는 0번으로 닫는 근거).
+- **켜지는 조건**: `features`에 `"conversation"`이 있으면 `propose_new_menus`를 준다(되묻기 도구 바로 뒤). 없으면 도구가 없고 불러도 `unknown_tool`.
+- **흐름**:
+  1. AI가 `read_meal_ratings`로 평가를 읽고, `propose_new_menus { menus: [{ name, meal, reason, ingredients }] }`(후보 3~6개)를 부른다.
+  2. 서버가 거른다: 지금 레시피·휴지통 레시피와 같은 이름(공백·대소문자 무시), 후보끼리 같은 이름, 이 대화에서 앞서 보인 메뉴("다른 걸로"), 이유 한 줄 문제(비었음·80자 초과·숫자 있음·의학/다이어트 표현), 싫어하는 재료.
+  3. 싫어하는 재료는 일요일 초안과 **같은 지시문**(`DISLIKED_JUDGE_SYSTEM`)으로 판정한다. 싫어하는 재료 문장이 비었으면 부르지 않는다. **판정이 실패하면(시간 초과·형식 오류) 빼지 않는다**(decisions 172행과 같은 규칙). 사용량 종류는 `disliked_check`(마이그레이션 없이 있는 종류를 씀).
+  4. 남은 것 앞에서부터 3개로 되묻기 글. 1·2개면 첫 줄 끝에 " 조건에 맞는 메뉴가 더 없었습니다."
+  5. 0개면 되묻기가 아니라 **답**(`proposal.answer` = 59.3 문구, 줄·사유 없음, 대화 안 생김).
+- **글 모양** (59.1):
+
+```
+지금 레시피에 없는 메뉴 3개를 골라 봤습니다.
+
+1. 두부 버섯 덮밥 (점심·저녁)
+두부 평가가 좋아 두부를 덮밥으로 먹어 보는 메뉴입니다.
+
+2. 닭가슴살 카레 + 밥 (저녁만)
+...
+
+만들어 볼 메뉴의 번호나 이름을 말해 주세요. 예: 2번으로
+다른 메뉴를 보려면 "다른 걸로"라고 말해 주세요.
+```
+
+  끼니 글자: `lunch_dinner` 점심·저녁, `lunch` 점심만, `dinner` 저녁만, `snack` 간식.
+- **고르면**: 이어 말하기("2번으로")에서 AI가 `propose_recipe_draft(source "menu", 그 이름)`을 부르고, 응답은 지금 레시피 초안(B2-22)과 같은 `recipeDraft`다. 서버는 앞 턴 추천 글에서 그 이름의 끼니를 다시 읽어 초안 AI에게 알리고, 초안의 `meals`·`slot`을 추천 끼니로 맞춘다(간식이면 `mainProtein: null`). 추천에 없던 메뉴면 지금처럼 AI가 고른 끼니. 저장 전에는 아무것도 저장되지 않는다.
+- **"다른 걸로"**: AI가 추천 도구를 다시 부르고, 서버가 이 대화에서 앞서 보인 메뉴(앞 턴 되묻기 글에서 다시 읽음)를 뺀다.
+- AI 꺼짐·AI 동의 전: 지금 대화 거절과 같다(403 `ai_disabled`·`ai_consent_required`).
+- 코드: `domain/menu-recommendation.ts`(글 짓기·다시 읽기·이유 검사), `data/assistant/menu-recommendation.ts`(도구·거르기), `data/ai/menu-dislike-judge.ts`(판정 호출), `data/assistant/proposal.ts`, `data/assistant/recipe-draft.ts`(끼니).
+
+### 14.5 실제 AI 확인이 필요한 것 (가짜 AI로만 확인함)
+
+- B3-62 5번: 몸무게 기록 없음 상태에서 "기준 다시 계산해 줘" → 되묻는가, 답("73킬로") 뒤 두 줄인가, 이상한 답에 다시 묻는가 (각 2번).
+- B3-64 6번: "간장 상시 재고에 넣어 줘"(간장 없음), "간장 ml로 상시 재고", "맛술이랑 식초도", "간장 큰술로" 네 문장 (각 2번) — 새 재료 + 같은 이름 기대는 줄을 부르는가, 단위를 짐작하지 않는가, 큰술에서 되묻는가.
+- B3-69 6번: "새 메뉴 추천해 줘" 3번 + 1번의 비슷한 말 비교 — 평가를 먼저 읽는가, 추천 도구를 혼자 부르는가, 이유에 숫자·의학 표현을 넣지 않는가, "2번으로"에서 정확한 이름으로 초안을 부르는가.
+- B3-66은 서버 값만이라 실제 AI 확인이 필요 없다.
+
+### 14.6 남은 것·테스트
+
+- `ingredient_exists`가 혼자 남을 때의 문구는 design-v3에 아직 없다(designer).
+- 섞임 검사 스크립트(`scripts/mixing-e2e`)는 고치지 않았다. 새 주소가 없고, 두 사용자 확인은 route 테스트에 있다.
+- `ASSISTANT_SYSTEM`은 그대로다. 안내는 도구 설명에 있어, 도구 목록이 바뀐 요청에서 캐시가 한 번 새로 쓰인다.
+- 테스트: `app/api/conversations/body-talk.b3-62-66.test.ts`, `new-ingredient.b3-64.test.ts`, `new-menu.b3-69.test.ts`, `domain/menu-recommendation.b3-69.test.ts`. 공용 묶음 `app/api/_shared/testing/talk-kit.ts`. 고친 테스트: `body-info.b3-44.test.ts`(`bmrKcal`, 도구 순서), `conversation-flow.b3-38.test.ts`(도구 순서).

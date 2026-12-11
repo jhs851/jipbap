@@ -375,6 +375,8 @@ describe("B3-44 1번: 처음 말 → 모자란 칸 되묻기 → 몸 정보 저�
       ok: true,
       standard: {
         bmrSource: "calculated",
+        // 묶음 바 B3-66: 계산에 쓴 기초대사량 (몸 정보 화면 추천과 같은 값, 계산 예 가)
+        bmrKcal: 1673.75,
         warnings: [],
         goalReached: false,
         remeasureBmr: false,
@@ -1111,7 +1113,11 @@ describe("B3-44 9번·api-v3 8.7: 몸 정보 도구는 body_info를 알린 요�
     expect(
       none.some((name) => name.includes("body") || name.includes("weight")),
     ).toBe(false);
-    expect(conversation.at(-1)).toBe("ask_clarification");
+    // 묶음 바 B3-69: 되묻기 도구 뒤에 새 메뉴 추천 도구가 붙는다 (conversation만 알린 목록이 늘 앞부분, api-v3 8.7·14.4)
+    expect(conversation.slice(-2)).toEqual([
+      "ask_clarification",
+      "propose_new_menus",
+    ]);
     expect(body.slice(0, conversation.length)).toEqual(conversation);
     expect(body.slice(conversation.length)).toEqual([
       "propose_save_body_profile",

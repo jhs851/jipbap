@@ -15,6 +15,12 @@ import {
   type BodyActionRequest,
 } from "./assistant-body-action.ts";
 import {
+  INGREDIENT_CHAT_ACTION_TYPES,
+  type IngredientChatAction,
+  type IngredientChatOutcome,
+  type IngredientChatRequest,
+} from "./assistant-ingredient-action.ts";
+import {
   type CurrentValue,
   type FieldChange,
   type RecipeCandidate,
@@ -122,13 +128,15 @@ export type RecipeTrashAction = {
 
 /**
  * 할 일 한 줄: 식단을 건드리는 것(WeekAction), 설정·레시피를 건드리는 것(SettingsAction, B2-29), 휴지통 숨기기(B3-33),
- * 몸 정보(BodyAction, B3-44 — 앱이 BODY_INFO_FEATURE를 알린 요청에서만 나온다).
+ * 몸 정보(BodyAction, B3-44 — 앱이 BODY_INFO_FEATURE를 알린 요청에서만 나온다),
+ * 새 재료 만들기와 기대는 줄(IngredientChatAction, B3-64 — 앱이 BUNDLE_BA_CHAT_FEATURE를 알린 요청에서만 나온다).
  */
 export type AssistantAction =
   | WeekAction
   | SettingsAction
   | RecipeTrashAction
-  | BodyAction;
+  | BodyAction
+  | IngredientChatAction;
 
 /**
  * 묶음 가의 대화 할 일(place_leftover, set_recipe_hidden)을 그릴 줄 아는 앱이 대화 요청 본문 features에 싣는 값 (B3-33).
@@ -167,7 +175,10 @@ export type AssistantActionRequest =
   | { type: "hide_recipe_by_name"; recipeName: string; slot: Slot | null }
   /** 몸 정보 (B3-44, domain/assistant-body-action.ts): 정해진 할 일과 하려는 일. */
   | BodyAction
-  | BodyActionRequest;
+  | BodyActionRequest
+  /** 새 재료 (B3-64, domain/assistant-ingredient-action.ts): 하려는 일과 정해진 할 일. */
+  | IngredientChatRequest
+  | IngredientChatAction;
 
 /**
  * 할 일 단계에서 더해진 거절 (기존 함수의 거절 사유에 없는 것만).
@@ -195,6 +206,7 @@ export type AssistantActionOutcome =
   | SetRecipeHiddenResult
   | SettingsActionOutcome
   | BodyActionOutcome
+  | IngredientChatOutcome
   | { ok: false; reason: AssistantActionRefusal };
 
 /** 하려는 일이 이미 정해진 할 일인가 ("다른 걸로" 교체가 아님). 적용(B2-21)은 정해진 할 일만 받는다. */
@@ -211,6 +223,7 @@ const RESOLVED_TYPES: readonly string[] = [
   "set_recipe_hidden",
   ...SETTINGS_ACTION_TYPES,
   ...BODY_ACTION_TYPES,
+  ...INGREDIENT_CHAT_ACTION_TYPES,
 ];
 
 export function isResolvedAction(
@@ -619,6 +632,11 @@ export type AssistantProposalLine = {
   id: string;
   preview: AssistantActionPreview;
   notices: readonly AssistantLineNotice[];
+  /**
+   * 이 줄이 기대는 새 재료 줄의 id (B3-64, design-v3 57.2). 새 재료 줄에 기대는 줄(set_new_ingredient_staple·
+   * set_new_ingredient_query)에만 온다. 그 밖의 줄에는 이 칸이 없다(지금 줄 모양 그대로). 앱은 그 새 재료 줄을 빼면 이 줄도 함께 뺀다.
+   */
+  dependsOnLineId?: string;
 };
 
 /**

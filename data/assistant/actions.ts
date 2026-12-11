@@ -34,8 +34,15 @@ import {
   type BodyAction,
   isBodyAction,
 } from "../../domain/assistant-body-action.ts";
+import {
+  type IngredientChatAction,
+  isIngredientChatAction,
+} from "../../domain/assistant-ingredient-action.ts";
 import type { SettingsAction } from "../../domain/assistant-settings-action.ts";
-import { diffFields } from "../../domain/assistant-settings-action.ts";
+import {
+  diffFields,
+  normalizeEntityName,
+} from "../../domain/assistant-settings-action.ts";
 import { isDateString, isWeekStart, weekStartOf } from "../../domain/date.ts";
 import type { Slot } from "../../domain/recipe.ts";
 import { placeLeftover } from "../leftover.ts";
@@ -58,6 +65,12 @@ import {
   resolveBodyRequest,
   runBodyAction,
 } from "./body-actions.ts";
+import {
+  loadIngredientChatState,
+  resolveNewIngredient,
+  resolveNewIngredientDependent,
+  runIngredientChatAction,
+} from "./ingredient-actions.ts";
 import {
   isSettingsRequest,
   loadSettingsState,
@@ -125,6 +138,9 @@ export async function runAssistantAction(
   }
   if (isBodyAction(action)) {
     return runBodyAction(tx, options.userId, action, options.today);
+  }
+  if (isIngredientChatAction(action)) {
+    return runIngredientChatAction(tx, options.userId, action);
   }
   const at = { today: options.today };
   const { userId } = options;
@@ -286,7 +302,22 @@ async function resolveRequest(
   userId: UserId,
   request: AssistantActionRequest,
   today: string,
+  createdIngredients: ReadonlyMap<string, string>,
 ): Promise<Resolved> {
+  if (request.type === "new_ingredient") {
+    return resolveNewIngredient(tx, userId, request);
+  }
+  // 같은 목록에서 만든 새 재료를 가리키는 상시 재고·검색어는 이름으로 가리키는 기대는 줄 (B3-64)
+  if (
+    request.type === "set_staple_by_name" ||
+    request.type === "update_ingredient"
+  ) {
+    const dependent = resolveNewIngredientDependent(
+      request,
+      createdIngredients,
+    );
+    if (dependent !== null) return dependent;
+  }
   if (isSettingsRequest(request)) {
     return resolveSettingsRequest(tx, userId, request);
   }
@@ -315,14 +346,19 @@ async function resolveRequest(
   return { ok: true, action: request };
 }
 
-/** 주가 없고 지금 값으로 비교하는 줄: 설정·레시피(B2-29), 휴지통 숨기기(B3-33), 몸 정보(B3-44). */
+/** 주가 없고 지금 값으로 비교하는 줄: 설정·레시피(B2-29), 휴지통 숨기기(B3-33), 몸 정보(B3-44), 새 재료(B3-64). */
 export function isStateAction(
   action: AssistantAction,
-): action is SettingsAction | RecipeTrashAction | BodyAction {
+): action is
+  | SettingsAction
+  | RecipeTrashAction
+  | BodyAction
+  | IngredientChatAction {
   return (
     isSettingsAction(action) ||
     isRecipeTrashAction(action) ||
-    isBodyAction(action)
+    isBodyAction(action) ||
+    isIngredientChatAction(action)
   );
 }
 
@@ -330,10 +366,17 @@ export function isStateAction(
 export async function loadStateOf(
   tx: Database,
   userId: UserId,
-  action: SettingsAction | RecipeTrashAction | BodyAction,
+  action:
+    | SettingsAction
+    | RecipeTrashAction
+    | BodyAction
+    | IngredientChatAction,
   today: string,
 ) {
   if (isBodyAction(action)) return loadBodyState(tx, userId, action, today);
+  if (isIngredientChatAction(action)) {
+    return loadIngredientChatState(tx, userId, action);
+  }
   return isRecipeTrashAction(action)
     ? loadTrashState(tx, userId, action)
     : loadSettingsState(tx, userId, action);
@@ -390,12 +433,15 @@ export async function previewAssistantActions(
         );
       let before = await snapshotAll();
       const previews: AssistantActionPreview[] = [];
+      // 이 목록에서 앞서 만든 새 재료 (공백·대소문자를 뗀 이름 → 만든 이름, B3-64)
+      const createdIngredients = new Map<string, string>();
       for (const request of actions) {
         const resolved = await resolveRequest(
           tx,
           userId,
           request,
           options.today,
+          createdIngredients,
         );
         if (!resolved.ok) {
           previews.push({
@@ -425,6 +471,9 @@ export async function previewAssistantActions(
             fields: null,
           });
           continue;
+        }
+        if (action.type === "create_ingredient") {
+          createdIngredients.set(normalizeEntityName(action.name), action.name);
         }
         const after = await snapshotAll();
         const change = before

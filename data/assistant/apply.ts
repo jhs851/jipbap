@@ -25,8 +25,13 @@ import {
   weekStartOfAction,
 } from "../../domain/assistant-action.ts";
 import { isBodyAction } from "../../domain/assistant-body-action.ts";
+import { isNewIngredientDependent } from "../../domain/assistant-ingredient-action.ts";
 import type { ConversationApplyRejection } from "../../domain/conversation.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
+import {
+  INGREDIENT_CATEGORIES,
+  INGREDIENT_UNITS,
+} from "../../domain/ingredient.ts";
 import { recordConversationApplied } from "../conversations.ts";
 import { lockPlanWrites } from "../week-store.ts";
 import {
@@ -36,6 +41,7 @@ import {
   runAssistantAction,
 } from "./actions.ts";
 import { runBodyAction } from "./body-actions.ts";
+import { hasIngredientNamed } from "./ingredient-actions.ts";
 import { loadWeekSnapshot } from "./week-snapshot.ts";
 
 /** 한 번에 적용할 수 있는 줄 수. 한 문장의 목록은 몇 줄이다 (be 판단). */
@@ -170,6 +176,29 @@ const ActionSchema: z.ZodType<AssistantAction> = z.discriminatedUnion("type", [
       type: z.literal("apply_daily_standard"),
       kcal: z.number().int(),
       proteinG: z.number().int(),
+    })
+    .strict(),
+  // 묶음 바 (B3-64): 새 재료와 그 재료에 기대는 줄. 이름 검사·같은 이름은 적용 때 다시 본다(기준과 DB 고유 조건)
+  z
+    .object({
+      type: z.literal("create_ingredient"),
+      name: z.string(),
+      category: z.enum(INGREDIENT_CATEGORIES),
+      unit: z.enum(INGREDIENT_UNITS).nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_new_ingredient_staple"),
+      ingredientName: z.string(),
+      isStaple: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("set_new_ingredient_query"),
+      ingredientName: z.string(),
+      coupangQuery: z.string(),
     })
     .strict(),
   // 묶음 가 (B3-33): 휴지통 숨기기, 남은 끼니 넣기
@@ -372,7 +401,17 @@ export async function applyAssistantActions(
             await loadWeekSnapshot(tx, userId, weekStart),
           );
         };
-        if ((await stateOf()) !== basis.before) {
+        const stateBefore = await stateOf();
+        // 새 재료 줄을 빼고 기대는 줄만 적용하면 그 재료가 없다: 따로 알린다 (B3-64, design-v3 57.5-5)
+        if (
+          isNewIngredientDependent(action) &&
+          stateBefore !== basis.before &&
+          !(await hasIngredientNamed(tx, userId, action.ingredientName))
+        ) {
+          rejected.push({ index, reason: "new_ingredient_missing" });
+          continue;
+        }
+        if (stateBefore !== basis.before) {
           rejected.push({ index, reason: "changed_since_proposal" });
           continue;
         }

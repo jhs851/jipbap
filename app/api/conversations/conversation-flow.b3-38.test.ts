@@ -352,7 +352,12 @@ describe("B3-38 1번: 처음 문장에 할 일 목록이나 답이면 v2와 같�
     replies([]);
     await first("음");
     const withFeature = sentRequest(0).tools.map((tool) => tool.name);
-    expect(withFeature).toEqual([...plain, "ask_clarification"]);
+    // 묶음 바 B3-69: 되묻기 도구 바로 뒤에 새 메뉴 추천 도구 (되묻기로 돌려주는 도구라 같은 기능에 붙는다, api-v3 14.4)
+    expect(withFeature).toEqual([
+      ...plain,
+      "ask_clarification",
+      "propose_new_menus",
+    ]);
     expect(plain).not.toContain("ask_clarification");
   });
 });

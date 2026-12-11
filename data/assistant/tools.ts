@@ -24,6 +24,7 @@ import {
   BUNDLE_GA_CHAT_FEATURE,
 } from "../../domain/assistant-action.ts";
 import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
+import { BUNDLE_BA_CHAT_FEATURE } from "../../domain/assistant-ingredient-action.ts";
 import { isDateString, isWeekStart } from "../../domain/date.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 
@@ -457,9 +458,39 @@ export const BODY_TOOLS: readonly AssistantTool[] = [
     // 입력이 없어 strict가 지킬 것이 없다. strict 도구는 요청 하나에 20개까지라 끈다 (BUG-NA-1, data/ai/tool-limits.ts).
     // 숫자는 이 도구의 입력이 아니라 서버의 계산(applyBodyRecommendation)이 낸다 (공통 사실 3).
     strict: false,
-    description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight면 지금 몸무게가 오래됐다: ask_clarification으로 지금 몸무게를 묻는다. no_body_profile·no_current_weight·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
+    description: `저장된 몸 정보와 지금 몸무게로 하루 기준(칼로리·단백질)을 다시 계산해 바꾸는 줄을 만든다 (기존 applyBodyRecommendation, 몸 정보 화면의 공식 추천과 같은 계산). '기준 다시 계산해 줘'에 부른다. 같은 응답에서 부른 몸무게 기록·몸 정보 저장을 적용한 상태로 계산한다. 결과에 numbersShownToUserOnly가 있으면 숫자는 확인 화면에만 보이므로 답에 숫자를 쓰지 않는다. stale_weight(지금 몸무게가 오래됨)와 no_current_weight(몸무게 기록이 하나도 없음)면 ask_clarification으로 지금 몸무게를 묻는다(몸무게를 짐작해 넣지 않는다). no_body_profile·age_out_of_range·recommendation_out_of_range·already_set은 그대로 두면 서버가 사용자에게 알린다. ${BODY_NOTE} ${COMMON_NOTE}`,
     input: z.object({}).strict(),
     toAction: () => ({ type: "recalculate_daily_standard" }),
+  }),
+];
+
+/**
+ * 묶음 바의 대화 도구 (v3 B3-64): 새 재료 만들기. 앱이 features에 BUNDLE_BA_CHAT_FEATURE를 실었을 때만 준다(빌드 8은 새 재료 줄을
+ * 그리지 못한다). 도구 목록 **맨 뒤**에 붙인다 — proposal.ts가 붙인다. strict 도구 20개 한도(BUG-NA-1) 때문에 strict를 끈다.
+ * 상시 재고·검색어는 기존 도구(propose_set_staple·propose_update_ingredient)를 그 이름으로 함께 부르게 한다: 서버가 같은 목록의
+ * 새 재료를 가리키는 줄로 바꾼다(기대는 줄, data/assistant/ingredient-actions.ts).
+ */
+export const BUNDLE_BA_TOOLS: readonly AssistantTool[] = [
+  defineTool({
+    name: "propose_create_ingredient",
+    strict: false,
+    description: `앱에 없는 재료를 새로 만드는 줄을 만든다 (설정의 새 재료와 같은 규칙). 사용자가 상시 재고에 넣거나 쿠팡 검색어를 붙이려는 재료가 문맥의 '상시 재고'·'그 밖의 재료'에 없을 때 부른다. 이 도구만 부르지 말고, 같은 응답에서 그 일의 도구(propose_set_staple 또는 propose_update_ingredient)도 같은 이름으로 함께 부른다(예: 간장 상시 재고에 넣어 줘 → propose_create_ingredient(간장) + propose_set_staple(간장, true)). 재료가 여럿이면 재료마다 둘씩 부른다. name은 사용자가 말한 재료 이름 그대로다. category: protein(고기·생선·달걀·두부·유제품처럼 단백질 재료), carb(밥·면·빵·떡·감자처럼 탄수화물), veg_seasoning(채소·과일·버섯·양념·장·소스·기름). unit은 사용자가 단위를 말했을 때만 넣는다(g, ml, 개, 모, 봉, 스쿱, 쪽 가운데 그대로). 말하지 않았으면 null이다(분량 없음). 단위를 짐작해 넣지 않는다. 사용자가 말한 단위가 목록에 없으면(큰술, 컵 등) 그 말 그대로 넣는다: unsupported_unit이 오면 ask_clarification으로 'g·ml·개·모·봉·스쿱·쪽 가운데 무엇으로 할지, 분량을 적지 않을 재료면 분량 없음'을 묻는다. ingredient_exists면 이미 있는 재료다: 새로 만들지 않고 그 재료로 다른 도구만 부른다. ${COMMON_NOTE}`,
+    input: z
+      .object({
+        name: z.string(),
+        category: z.enum(["protein", "carb", "veg_seasoning"]),
+        unit: z
+          .string()
+          .nullable()
+          .describe("사용자가 말한 단위. 말하지 않았으면 null(분량 없음)"),
+      })
+      .strict(),
+    toAction: (input) => ({
+      type: "new_ingredient",
+      name: input.name,
+      category: input.category,
+      unit: input.unit,
+    }),
   }),
 ];
 
@@ -474,9 +505,11 @@ function toolsFor(features: readonly string[]): readonly AssistantTool[] {
 function callableToolsFor(
   features: readonly string[],
 ): readonly AssistantTool[] {
-  return features.includes(BODY_INFO_FEATURE)
-    ? [...toolsFor(features), ...BODY_TOOLS]
-    : toolsFor(features);
+  return [
+    ...toolsFor(features),
+    ...(features.includes(BODY_INFO_FEATURE) ? BODY_TOOLS : []),
+    ...(features.includes(BUNDLE_BA_CHAT_FEATURE) ? BUNDLE_BA_TOOLS : []),
+  ];
 }
 
 function toClaudeTool(tool: AssistantTool): Anthropic.Tool {
@@ -495,6 +528,11 @@ function toClaudeTool(tool: AssistantTool): Anthropic.Tool {
 /** 몸 정보 도구의 Claude 정의 (B3-44). 도구 목록 맨 뒤에 붙인다(앞부분 캐시와 옛 빌드의 목록이 그대로). */
 export function claudeAssistantBodyTools(): Anthropic.Tool[] {
   return BODY_TOOLS.map(toClaudeTool);
+}
+
+/** 묶음 바 도구의 Claude 정의 (B3-64). 도구 목록 맨 뒤에 붙인다. */
+export function claudeAssistantBundleBaTools(): Anthropic.Tool[] {
+  return BUNDLE_BA_TOOLS.map(toClaudeTool);
 }
 
 /** 몸 정보 도구 이름인가. */

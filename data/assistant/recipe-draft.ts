@@ -14,7 +14,12 @@ import type { Database } from "../../db/database.ts";
 import { ingredients, recipes } from "../../db/schema.ts";
 import type { UserId } from "../../domain/account.ts";
 import { pageTextOf } from "../../domain/page-text.ts";
-import { servesSlot, slotsOfMeal } from "../../domain/recipe.ts";
+import {
+  type RecipeMeal,
+  type Slot,
+  servesSlot,
+  slotsOfMeal,
+} from "../../domain/recipe.ts";
 import {
   type CreateRecipeDraftResult,
   type DraftKnownIngredient,
@@ -35,7 +40,11 @@ import { type FetchPageOptions, fetchPage } from "./safe-fetch.ts";
 
 /** 무엇으로 초안을 만드나. */
 export type RecipeDraftSource =
-  | { kind: "menu"; text: string }
+  /**
+   * meal: 대화의 새 메뉴 추천(B3-69)에서 고른 메뉴면 추천에 적은 끼니. 초안의 끼니를 이 값으로 정한다(design-v3 59.2:
+   * 추천 글의 끼니와 초안 폼의 끼니가 같다). 없으면 AI가 고른 끼니(지금 그대로).
+   */
+  | { kind: "menu"; text: string; meal?: RecipeMeal }
   | { kind: "text"; text: string }
   /** words: 글에서 링크를 뺀 나머지 (사용자 말). 다른 할 일이 섞였는지 AI가 본다 (B2-33 11번) */
   | { kind: "link"; url: string; words: string };
@@ -65,7 +74,7 @@ async function loadKnown(
 }
 
 type Material =
-  | { kind: "menu"; text: string }
+  | { kind: "menu"; text: string; meal: RecipeMeal | null }
   | { kind: "data"; text: string; words: string | null };
 
 function promptOf(
@@ -82,7 +91,12 @@ function promptOf(
     "",
   ];
   if (source.kind === "menu") {
-    return [...head, `메뉴: ${source.text}`].join("\n");
+    return [
+      ...head,
+      `메뉴: ${source.text}`,
+      // 추천에서 고른 메뉴의 끼니 (B3-69). 주 단백질을 끼니에 맞게 고르게 한다
+      ...(source.meal === null ? [] : [`끼니: ${MEAL_PROMPT[source.meal]}`]),
+    ].join("\n");
   }
   return [
     ...head,
@@ -92,6 +106,33 @@ function promptOf(
     source.text,
     "</자료>",
   ].join("\n");
+}
+
+/** 초안 AI에게 알리는 끼니 (추천에서 고른 메뉴, B3-69). */
+const MEAL_PROMPT: Readonly<Record<RecipeMeal, string>> = {
+  lunch_dinner: "점심·저녁 (slot은 lunch나 dinner)",
+  lunch: "점심 (slot lunch)",
+  dinner: "저녁 (slot dinner)",
+  snack: "간식 (slot snack)",
+};
+
+/**
+ * 초안의 끼니 (meals·slot). 정해진 끼니(추천에서 고른 메뉴)가 있으면 그 끼니, 없으면 AI가 고른 끼니다
+ * (점심·저녁 초안은 둘 다, B3-23 9번 팀 기본값). slot은 옛 앱 빌드가 읽는 끼니 하나다.
+ */
+function draftMealsOf(
+  aiSlot: Slot,
+  meal: RecipeMeal | null,
+): { meals: Slot[]; slot: Slot } {
+  if (meal === null) {
+    return {
+      meals: aiSlot === "snack" ? ["snack"] : ["lunch", "dinner"],
+      slot: aiSlot,
+    };
+  }
+  const meals = slotsOfMeal(meal);
+  const slot = meals.includes(aiSlot) ? aiSlot : (meals[0] ?? aiSlot);
+  return { meals, slot };
 }
 
 async function sameNameRecipe(
@@ -139,7 +180,7 @@ export async function createRecipeDraft(
   } else if (source.kind === "text") {
     material = { kind: "data", text: source.text, words: null };
   } else {
-    material = { kind: "menu", text: source.text };
+    material = { kind: "menu", text: source.text, meal: source.meal ?? null };
   }
 
   const known = await loadKnown(db, deps.userId);
@@ -213,15 +254,20 @@ export async function createRecipeDraft(
     noNutritionIngredients: string[];
   }): Promise<CreateRecipeDraftResult> {
     if (output === null) return { ok: false, reason: "ai_failed" };
+    // 점심·저녁 초안은 둘 다로 온다 (B3-23 9번, 팀 기본값). 옛 앱 빌드는 slot(끼니 하나)을 읽는다.
+    // 추천에서 고른 메뉴면 추천의 끼니 그대로다 (B3-69)
+    const { meals, slot } = draftMealsOf(
+      output.slot,
+      material.kind === "menu" ? material.meal : null,
+    );
     return {
       ok: true,
       draft: {
         input: {
-          // 점심·저녁 초안은 둘 다로 온다 (B3-23 9번, 팀 기본값). 옛 앱 빌드는 slot(AI가 고른 끼니 하나)을 읽는다
-          meals: output.slot === "snack" ? ["snack"] : ["lunch", "dinner"],
-          slot: output.slot,
+          meals,
+          slot,
           name: output.name.trim(),
-          mainProtein: output.slot === "snack" ? null : output.mainProtein,
+          mainProtein: slot === "snack" ? null : output.mainProtein,
           kcal: numbers.kcal,
           proteinG: numbers.proteinG,
           carbG: numbers.carbG,

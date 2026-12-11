@@ -114,6 +114,10 @@ export type BodyActionRequest =
 /**
  * 하루 기준 바꾸기 줄의 계산 정보 (미리 보기의 outcome, 앱의 줄이 그린다. AI에게는 가지 않는다).
  * - bmrSource: 쓴 기초대사량의 출처 (entered 넣은 값 · calculated 식, D3-19 1번)
+ * - bmrKcal: 계산에 쓴 기초대사량(kcal, 반올림하지 않은 값 — 식이면 소수가 나올 수 있다(예: 1,659.75), 앱이 반올림). 몸 정보 화면
+ *   추천(`GET /api/body-profile/recommendation`의 `bmr.kcal`, design-v3 48.4)과 같은 계산이다 (B3-66, api-v3 14.1).
+ *   AI에게는 가지 않는다(aiViewOfBodyLine이 싣지 않는다). 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다
+ *   (없으면 앱은 숫자 없는 지금 문장, design-v3 56.1).
  * - warnings·goalReached·remeasureBmr: 공식 추천(B3-43)과 같은 뜻
  * - disclaimer: 의학 조언 문구 (늘)
  * - numbersShownToUserOnly: 건강 앱 출처 값(지금 몸무게, 식에 쓴 키)으로 계산했다 → 숫자는 할 일 목록에만 있고 AI에게 보내지 않았다
@@ -121,6 +125,7 @@ export type BodyActionRequest =
  */
 export type BodyStandardPreview = {
   bmrSource: "entered" | "calculated";
+  bmrKcal?: number;
   warnings: DailyStandardWarning[];
   goalReached: boolean;
   remeasureBmr: boolean;
