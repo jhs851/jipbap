@@ -447,6 +447,50 @@ describe("F3-69 8번 초안 한 끼 칼로리 큼 (design-v3 58.7-8, v2 15.3 1''
     expect(form().getByText(LARGE_LINE)).toBeOnTheScreen();
   });
 
+  it("19.3 되돌리기 뒤의 알약: 계산 → 되돌리기면 네 칸 알약·꼬리말·VoiceOver 이름이 계산 직전 상태로", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+    const footer = /재료와 분량은 AI가 골랐고, 네 칸은 그 재료로 계산했습니다./;
+    for (const name of ["칼로리", "단백질", "탄수화물", "지방"])
+      expect(form().getByLabelText(`${name}, AI 추정`)).toBeOnTheScreen();
+
+    // 계산할 수 있는 재료는 분량 빈 등심뿐이라, 분량을 채워 같은 계산을 돌린다 (58.7-5 4번, 1번 줄과 되돌리기는 같다)
+    await fireEvent.changeText(sirloinAmount(), "150");
+    await fireEvent(sirloinAmount(), "blur");
+    await screen.findByTestId("refill-notice");
+    // 주 단백질·새 재료 출처의 AI 추정은 계산과 상관없어 네 칸 이름으로 본다
+    for (const name of ["칼로리", "단백질", "탄수화물", "지방"])
+      expect(form().queryByLabelText(`${name}, AI 추정`)).toBeNull();
+    expect(form().getByLabelText("칼로리")).toHaveProp("value", "278");
+    expect(form().queryByText(footer)).toBeNull();
+
+    await fireEvent.press(form().getByRole("button", { name: "되돌리기" }));
+    for (const name of ["칼로리", "단백질", "탄수화물", "지방"])
+      expect(form().getByLabelText(`${name}, AI 추정`)).toBeOnTheScreen();
+    expect(form().getByLabelText("칼로리, AI 추정")).toHaveProp(
+      "value",
+      "1102",
+    );
+    expect(form().getByText(footer)).toBeOnTheScreen();
+  });
+
+  it("19.3 되돌리기 뒤의 알약: 칼로리만 손으로 고친 뒤 계산 → 되돌리기면 칼로리 칸만 알약이 없다", async () => {
+    openWith(largeStewDraft());
+    await openDraftForm();
+    await fireEvent.changeText(form().getByLabelText("칼로리, AI 추정"), "900");
+
+    await fireEvent.changeText(sirloinAmount(), "150");
+    await fireEvent(sirloinAmount(), "blur");
+    await screen.findByTestId("refill-notice");
+    for (const name of ["칼로리", "단백질", "탄수화물", "지방"])
+      expect(form().queryByLabelText(`${name}, AI 추정`)).toBeNull();
+    await fireEvent.press(form().getByRole("button", { name: "되돌리기" }));
+
+    expect(form().getByLabelText("칼로리")).toHaveProp("value", "900");
+    for (const name of ["단백질", "탄수화물", "지방"])
+      expect(form().getByLabelText(`${name}, AI 추정`)).toBeOnTheScreen();
+  });
+
   it("8-3: largeForOneMeal이 false이거나 칸이 없으면 줄이 없고 나머지는 그대로", async () => {
     openWith(largeStewDraft({ largeForOneMeal: false }));
     await openDraftForm();

@@ -79,10 +79,13 @@ export function useNutritionCalc(options: {
   ingredients: readonly RecipeFormIngredient[] | undefined;
   setDraft: (update: (current: RecipeDraft) => RecipeDraft) => void;
   setErrors: (errors: RecipeFormErrors) => void;
-  /** 계산이 끝나 네 칸을 채웠을 때 (말로 시키기 초안의 AI 추정 알약을 없앤다, 19.3) */
-  onCalculated?: () => void;
+  /** 계산이 끝나 네 칸을 채웠을 때. 받는 값은 계산 직전 폼 (말로 시키기 초안의 AI 추정 알약을 없애고 그 직전 상태를 적어 둔다, 19.3) */
+  onCalculated?: (before: RecipeDraft) => void;
+  /** 되돌리기로 네 칸이 계산 직전 값으로 돌아갔을 때 (AI 추정 알약도 계산 직전 상태로, 19.3 "되돌리기 뒤의 알약") */
+  onUndone?: () => void;
 }) {
-  const { draft, ingredients, setDraft, setErrors, onCalculated } = options;
+  const { draft, ingredients, setDraft, setErrors, onCalculated, onUndone } =
+    options;
   const [last, setLast] = useState<LastCalc | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [refill, setRefill] = useState<Refill | null>(null);
@@ -183,7 +186,7 @@ export function useNutritionCalc(options: {
       });
       if (used) {
         setDraft((current) => ({ ...current, ...values }));
-        onCalculated?.();
+        onCalculated?.(sentDraft);
       }
     },
   });
@@ -265,6 +268,7 @@ export function useNutritionCalc(options: {
     setDraft((current) => ({ ...current, ...previous }));
     setLast({ ...last, filled: null });
     setRefill(null);
+    onUndone?.();
   }
 
   const resultLines: CalcLine[] = [];

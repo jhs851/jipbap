@@ -8,12 +8,19 @@ import { draftFromAssistant, type RecipeDraft } from "./recipe-draft";
 import { type AiNutritionPills, NO_AI_PILLS } from "./recipe-nutrition-group";
 
 const NO_PILLS = { mainProtein: false, nutrition: NO_AI_PILLS, steps: false };
+const ALL_AI_PILLS: AiNutritionPills = {
+  kcal: true,
+  proteinG: true,
+  carbG: true,
+  fatG: true,
+};
 
 /**
  * 말로 시키기가 준 레시피 초안으로 연 추가 폼 (docs/design-v2.md 19.2·19.3, F2-26).
  * - 폼이 처음 그려질 때 들어온 초안을 받고, 그린 뒤 저장소에서 치운다.
  * - AI 추정 알약: 주 단백질과 영양 네 칸은 초안 값 그대로일 때만 보인다 (값을 바꾸면 사라진다).
  *   사람이 재료로 계산을 다시 하면 네 칸의 알약은 모두 사라진다 (그때부터는 사람이 고른 재료의 계산).
+ *   되돌리기를 누르면 계산 직전에 적어 둔 칸마다의 알약 상태로 돌아간다 (값으로 정하지 않는다, 19.3 "되돌리기 뒤의 알약").
  * - 만드는 법의 AI 초안 알약: 초안이 채운 글 그대로일 때만 (글을 고치면 사라진다, 22.2).
  */
 export function useAssistantRecipeDraft(enabled: boolean) {
@@ -23,7 +30,9 @@ export function useAssistantRecipeDraft(enabled: boolean) {
   const [original] = useState<RecipeDraft | null>(() =>
     source === null ? null : draftFromAssistant(source.input),
   );
-  const [recalculated, setRecalculated] = useState(false);
+  // 네 칸 알약을 둘 수 있는지 (값이 초안 그대로인지와 함께 본다). 처음엔 모두, 계산하면 모두 아님, 되돌리면 계산 직전 상태
+  const [allowed, setAllowed] = useState<AiNutritionPills>(ALL_AI_PILLS);
+  const [beforeCalc, setBeforeCalc] = useState<AiNutritionPills>(NO_AI_PILLS);
 
   useEffect(() => {
     if (source !== null) clearRecipeDraft(source);
@@ -36,7 +45,7 @@ export function useAssistantRecipeDraft(enabled: boolean) {
   } {
     if (original === null || draft === null) return NO_PILLS;
     const same = (field: keyof AiNutritionPills) =>
-      !recalculated && draft[field] === original[field];
+      allowed[field] && draft[field] === original[field];
     return {
       mainProtein:
         draft.meal !== "snack" && draft.mainProtein === original.mainProtein,
@@ -69,6 +78,12 @@ export function useAssistantRecipeDraft(enabled: boolean) {
     original,
     pillsOf,
     largeForOneMealKcal,
-    onRecalculated: () => setRecalculated(true),
+    /** 재료로 계산이 네 칸을 채웠을 때: 계산 직전 폼의 알약 상태를 적어 두고 알약을 없앤다 */
+    onRecalculated: (before: RecipeDraft) => {
+      setBeforeCalc(pillsOf(before).nutrition);
+      setAllowed(NO_AI_PILLS);
+    },
+    /** 되돌리기: 적어 둔 계산 직전 상태로 */
+    onUndone: () => setAllowed(beforeCalc),
   };
 }

@@ -1,0 +1,36 @@
+# 캡처 대화 막대 세로 자리 (design-v2 16.1 "세로 자리"): 식단 탭 보통 모양, 장보기 탭 아래로 스크롤한 작아진 모양.
+# 캡슐 위 끝~글자 잉크 위 끝과 잉크 아래 끝~캡슐 아래 끝의 차이가 1pt(2배 2px) 안이면 통과. AX5는 LOOK_SIZE로 보통 모양만 본다.
+# 시작 상태: `node e2e/app-prepare/f3-61.ts` (장보기에 줄이 있어 아래로 스크롤된다).
+appId: com.jhs851.jipbap
+name: 캡처 대화 막대 세로 자리
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "assistant-bar"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: bar-plan-regular
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, .*'
+    timeout: 20000
+# 아래로 스크롤하면 탭 바가 작아지고 막대가 탭 바 옆 한 줄 모양이 된다 (f3-63-69와 같은 장보기 줄)
+- scrollUntilVisible:
+    element: "간장 .*"
+    direction: DOWN
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: bar-shopping-compact

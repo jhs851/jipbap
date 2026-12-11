@@ -152,11 +152,13 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     setDraft: (update) =>
       setDraft((current) => (current === null ? current : update(current))),
     setErrors,
-    onCalculated: () => {
-      assistant.onRecalculated();
+    onCalculated: (before) => {
+      assistant.onRecalculated(before);
       // 재료로 계산으로 채운 값으로 목표 범위를 다시 판정한다 (22.4, F2-45 3번)
       rangeWarnings.checkAll();
     },
+    // 되돌리면 AI 추정 알약도 계산 직전 상태로 (19.3 "되돌리기 뒤의 알약")
+    onUndone: assistant.onUndone,
   });
 
   // 분량 빈 줄을 칸 밖 숟가락 단추로 채울 때의 기다림 (58.7-5 4번 (나))

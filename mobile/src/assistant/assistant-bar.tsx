@@ -15,7 +15,7 @@ import {
 import { showAiAlert } from "../ai/show-ai-alert";
 import { useAiState } from "../ai/use-ai-state";
 import { reportBottomAccessoryTop } from "../navigation/bottom-accessory-inset";
-import { font, fontScale, fontWeight, size, space } from "../theme/tokens";
+import { font, fontScale, fontWeight, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FadePressable } from "../ui/fade-pressable";
 import { SfSymbol } from "../ui/sf-symbol";
@@ -95,6 +95,7 @@ export function AssistantBar({
           : undefined
       }
       testID="assistant-bar"
+      containerStyle={styles.fill}
       style={styles.bar}
     >
       {disabled ? (
@@ -147,8 +148,12 @@ export function AssistantBar({
 }
 
 const styles = StyleSheet.create({
+  // 시스템 부속 막대 그릇(약 48) 높이를 채우고 그 안에서 세로 가운데 (design-v2 16.1 "세로 자리").
+  // 따로 최소 높이를 두면 그릇 맨 위에 붙어 글자가 2pt 위로 쏠렸다. 누르는 영역은 시스템 막대 전체.
+  // FadePressable은 style을 안쪽 뷰에 주므로 누르는 영역(containerStyle)도 채워야 안쪽 flex: 1이 높이를 받는다
+  fill: { flex: 1 },
   bar: {
-    minHeight: size.hit,
+    flex: 1,
     justifyContent: "center",
     paddingHorizontal: space.md,
   },
