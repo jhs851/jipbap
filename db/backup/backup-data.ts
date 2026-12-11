@@ -28,6 +28,7 @@ export const BACKUP_FORMAT = 1;
  * ai_usage(AI 호출 기록, B3-14)도 넣는다: 복원 뒤에도 이번 달 사용량·비용 경보가 이어지게.
  * extension_tokens(확장 연결, B3-18)는 0045(라-4 B3-53)로 표가 없어져 뺐다. 0045 전의 백업은 마이그레이션 수가 달라 복원하지 않는다.
  * body_profiles·weight_records(몸 정보와 몸무게 기록, B3-40)도 넣는다 (docs/api-v3.md 8.1).
+ * deleted_weight_dates(지운 날 표시, B3-65)도 넣는다 (docs/api-v3.md 8.15). 복원하면 백업 때의 몸무게 기록·표시로 돌아간다.
  * conversations·conversation_turns(대화 기록, B3-37)도 넣는다 (docs/api-v3.md 8.1).
  * personal_data_erasures(사용자가 지운 일, B3-37)는 deleted_accounts처럼 복원 때 비우지 않고 **더한다**(MERGED_TABLES).
  * 그리고 복원이 끝나기 전에 그 줄마다 지우기를 다시 한다. 백업 뒤에 사용자가 지운 대화·몸 정보가 되살아나지 않게 한다.
@@ -43,6 +44,7 @@ export const BACKUP_TABLES = [
   "consent_records",
   "body_profiles",
   "weight_records",
+  "deleted_weight_dates",
   "conversations",
   "conversation_turns",
   "ai_usage",
@@ -362,6 +364,7 @@ async function reEraseConversations(tx: Database): Promise<number> {
  * - 몸 정보: 지운 시각 전에 만든 것(created_at)을 지운다. 다시 동의한 뒤 새로 만든 몸 정보는 그 뒤에 만들었으므로 남는다.
  * - 몸무게 기록: 지운 시각 전에 마지막으로 바뀐 것(updated_at)을 지운다. 거둘 때 모두 지웠으므로 그 뒤에 바뀐 줄은 다시 동의한 뒤의 것이다.
  * - ①·② 동의: 지운 시각 전에 한 동의 가운데 거두지 않은 것을 지운 시각에 거둔 것으로 적는다(이력은 남긴다).
+ * - 지운 날 표시(B3-65): 지운 시각 전에 남긴 것을 지운다(① 거둘 때 모두 지웠다). 줄 수에는 넣지 않는다.
  * 다시 지운 몸 정보·몸무게 기록 줄 수를 돌려준다.
  */
 async function reEraseBodyInfo(tx: Database): Promise<number> {
@@ -379,6 +382,10 @@ async function reEraseBodyInfo(tx: Database): Promise<number> {
           returning w.user_id`,
     ),
   ).length;
+  await tx.execute(
+    sql`delete from public.deleted_weight_dates d using public.personal_data_erasures e
+        where e.kind = 'body_info' and d.user_id = e.user_id and d.deleted_at <= e.erased_at`,
+  );
   await tx.execute(
     sql`update public.consent_records c set withdrawn_at = e.erased_at
         from public.personal_data_erasures e

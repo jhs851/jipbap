@@ -277,6 +277,8 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
       "source",
       "updated_at",
     ],
+    // 지운 날 표시 (B3-65)
+    deleted_weight_dates: ["user_id", "date", "deleted_at"],
     // AI 첫 사용 동의 기록 (B3-13)
     consent_records: [
       "id",

@@ -858,6 +858,29 @@ export const weightRecords = pgTable(
 ).enableRLS();
 
 /**
+ * 지운 날 표시 (v3 묶음 바 B3-65, C-18, docs/api-v3.md 8.15). 사용자가 몸무게 기록 한 날을 지우면 그 날짜를 남긴다.
+ * - 그 날의 건강 앱 값은 다시 저장하지 않는다(저절로 읽기·다른 아이폰 첫 연결 365일·기간 넓히기 모두).
+ * - 그 날에 직접 넣으면(화면·몸 정보 저장·대화) 표시를 지운다(★ 팀 기본값 3).
+ * - ① 거두기 때 모두 지우고, 계정 삭제는 외래 키(cascade)로 함께 지워진다. 몸무게 값은 남기지 않는다(날짜와 지운 시각만).
+ */
+export const deletedWeightDates = pgTable(
+  "deleted_weight_dates",
+  {
+    userId: ownerColumn(),
+    date: date("date", { mode: "string" }).notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "deleted_weight_dates_pk",
+      columns: [table.userId, table.date],
+    }),
+  ],
+).enableRLS();
+
+/**
  * AI 호출 기록 (v3 B3-14, docs/v3-auth-design.md 2장). Claude 호출 하나에 한 줄: 누가, 언제, 어느 길(대화·초안·일요일 판정),
  * 토큰 수와 대략 금액(그때의 가격표, domain/ai-usage.ts). 월 합계는 질의로 낸다. 보낸 문장·받은 내용은 남기지 않는다.
  */

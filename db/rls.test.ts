@@ -28,6 +28,7 @@ const TABLES = [
   "conversation_turns",
   "conversations",
   "deleted_accounts",
+  "deleted_weight_dates",
   "ingredient_coupang_products",
   "ingredients",
   "meal_ratings",

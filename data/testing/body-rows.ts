@@ -100,6 +100,20 @@ export async function insertWeightRows(
     .values(rows.map((row) => ({ ...row, userId })));
 }
 
+/**
+ * 몸무게 기록 한 날을 표에서 바로 없앤다 (준비용). 지우기 주소(B3-65)와 달리 지운 날 표시를 남기지 않는다.
+ * 그 날의 건강 앱 값을 다시 받는 상태를 만들 때 쓴다.
+ */
+export async function deleteWeightRow(
+  db: Db,
+  userId: string,
+  date: string,
+): Promise<void> {
+  await db
+    .delete(weightRecords)
+    .where(and(eq(weightRecords.userId, userId), eq(weightRecords.date, date)));
+}
+
 /** 그 사람의 몸 정보 줄 수와 몸무게 기록 줄 수. */
 export async function countBodyRows(
   db: Db,

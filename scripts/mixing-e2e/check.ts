@@ -39,6 +39,7 @@ const Y_BODY_PROFILE = {
 };
 const X_WEIGHT_DATE = "2026-12-01"; // X만 몸무게 기록이 있는 날 (오늘 TODAY에도 몸 정보 저장으로 한 줄)
 const X_HEALTH_DATE = "2026-11-30"; // X만 건강 앱 기록이 있는 날 (B3-46)
+const X_DELETED_DATE = "2026-11-28"; // X가 건강 앱 줄을 지운 날 (B3-65). Y는 같은 날짜를 저장할 수 있어야 한다
 
 const X_MARKERS = [
   "QA엑스레시피",
@@ -403,6 +404,9 @@ export async function runMixingChecks(
       weight_records: await q(
         `select count(*) n from weight_records where user_id = $1`,
       ),
+      deleted_weight_dates: await q(
+        `select count(*) n from deleted_weight_dates where user_id = $1`,
+      ),
     };
   }
 
@@ -702,6 +706,31 @@ export async function runMixingChecks(
         xBodyRows.body_profiles === 1 &&
         xBodyRows.weight_records === 3,
       [xBodyProfile, xWeight, xHealth, xBodyRows],
+    );
+    // 지운 날 (B3-65): X가 건강 앱 줄 하나를 넣고 지운다 → 같은 날짜를 다시 보내도 저장되지 않는다(unchanged).
+    // 아래 7번에서 Y가 같은 날짜를 보내면 Y 자기 줄은 저장되는지 본다
+    const xDeletedHealth = await call(X, "POST", "/api/weight-records/health", {
+      rows: [{ date: X_DELETED_DATE, weightKg: 77.9 }],
+    });
+    const xDeleteDay = await call(
+      X,
+      "DELETE",
+      `/api/weight-records/${X_DELETED_DATE}`,
+    );
+    const xDeletedAgain = await call(X, "POST", "/api/weight-records/health", {
+      rows: [{ date: X_DELETED_DATE, weightKg: 77.9 }],
+    });
+    const xRowsAfterDelete = await countRowsOf(await userIdOf(X.email));
+    check(
+      "준비",
+      "X 건강 앱 줄을 지운 날을 다시 보냄 → saved 0·unchanged 1, 몸무게 기록 3줄 그대로·지운 날 1줄",
+      okOf(xDeletedHealth) &&
+        okOf(xDeleteDay) &&
+        JSON.stringify(xDeletedAgain.json) ===
+          JSON.stringify({ ok: true, saved: 0, unchanged: 1, skipped: 0 }) &&
+        xRowsAfterDelete.weight_records === 3 &&
+        xRowsAfterDelete.deleted_weight_dates === 1,
+      [xDeletedHealth, xDeleteDay, xDeletedAgain, xRowsAfterDelete],
     );
     // 공식 추천 (B3-43): X의 추천은 계산 예 가 그대로 2,140 kcal·150 g. 아래 7번에서 Y의 추천·저장이 X의 하루 기준을 바꾸지 않는지 본다
     const xRecommendation = await get(X, "/api/body-profile/recommendation");
@@ -2226,6 +2255,24 @@ export async function runMixingChecks(
               source: "manual",
             },
           ]),
+    );
+    // 지운 날 (B3-65 3번): X가 지운 날짜라도 Y의 건강 앱 값은 Y 자기 줄로 저장된다. 뒤의 줄 수가 그대로이게 Y가 다시 지운다
+    await attack(
+      "POST 건강 앱 값 (X가 지운 날짜, Y 자기 줄은 저장됨)",
+      "POST",
+      "/api/weight-records/health",
+      { rows: [{ date: X_DELETED_DATE, weightKg: 61.2 }] },
+      (r) =>
+        r.status === 200 &&
+        JSON.stringify(r.json) ===
+          JSON.stringify({ ok: true, saved: 1, unchanged: 0, skipped: 0 }),
+    );
+    await attack(
+      "DELETE 몸무게 기록 (X가 지운 날짜, Y 자기 줄만)",
+      "DELETE",
+      `/api/weight-records/${X_DELETED_DATE}`,
+      undefined,
+      (r) => r.status === 200 && okOf(r),
     );
     await attack(
       "DELETE ② 거두기 (Y 자기 것만)",

@@ -20,6 +20,7 @@ import {
   authUsers,
   bodyProfiles,
   consentRecords,
+  deletedWeightDates,
   personalDataErasures,
   weightRecords,
 } from "../db/schema.ts";
@@ -220,7 +221,7 @@ export async function agreeToBodyStorageConsent(
 
 /**
  * ① 거두기 (`DELETE /api/me/body-storage-consent`, B3-40 5번, api-v3 8.1 "① 거둠의 지우기"). 한 트랜잭션에서:
- * 그 사람의 몸무게 기록 전부와 몸 정보를 지우고, ①·②의 거두지 않은 줄을 거두고, 무엇이든 지우거나 거뒀으면 지운 일(body_info)을 남긴다.
+ * 그 사람의 몸무게 기록 전부·지운 날 표시(B3-65)와 몸 정보를 지우고, ①·②의 거두지 않은 줄을 거두고, 무엇이든 지우거나 거뒀으면 지운 일(body_info)을 남긴다.
  * 하루 기준·대화 기록·동의 이력·다른 사람의 줄은 건드리지 않는다. 동의가 없어도 ok.
  */
 export async function withdrawBodyStorageConsent(
@@ -234,6 +235,10 @@ export async function withdrawBodyStorageConsent(
       .delete(weightRecords)
       .where(eq(weightRecords.userId, userId))
       .returning({ date: weightRecords.date });
+    // 지운 날 표시도 함께 지운다 (B3-65 3번). 다시 ①에 동의하면 365일을 다시 읽어 돌아온다(design-v3 51.5)
+    await tx
+      .delete(deletedWeightDates)
+      .where(eq(deletedWeightDates.userId, userId));
     const profiles = await tx
       .delete(bodyProfiles)
       .where(eq(bodyProfiles.userId, userId))

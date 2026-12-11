@@ -36,6 +36,10 @@ import {
   hasValidBodyConsent,
   lockBodyWrites,
 } from "./body-consent.ts";
+import {
+  clearDeletedWeightDate,
+  markDeletedWeightDate,
+} from "./deleted-weight-dates.ts";
 
 type BodyProfileRow = typeof bodyProfiles.$inferSelect;
 
@@ -263,6 +267,8 @@ export async function saveBodyProfile(
           updatedAt: now,
         },
       });
+    // 그날 직접 넣었으므로 지운 날 표시를 푼다 (B3-65 2번, ★ 팀 기본값 3)
+    await clearDeletedWeightDate(tx, userId, today);
     return { ok: true };
   });
 }
@@ -325,23 +331,34 @@ export async function saveWeightRecord(
         target: [weightRecords.userId, weightRecords.date],
         set,
       });
+    // 그날 직접 넣었으므로 지운 날 표시를 푼다 (B3-65 2번, ★ 팀 기본값 3). 대화의 몸무게 기록 줄도 이 함수로 저장한다
+    await clearDeletedWeightDate(tx, userId, parsed.value.date);
     return { ok: true };
   });
 }
 
-/** `DELETE /api/weight-records/{date}` (B3-41 4·5번): 그날의 기록을 지운다. 없어도 ok, 남의 줄은 닿지 않는다. ①을 보지 않는다. */
+/**
+ * `DELETE /api/weight-records/{date}` (B3-41 4·5번): 그날의 기록을 지운다. 없어도 ok, 남의 줄은 닿지 않는다. ①을 보지 않는다.
+ * 줄을 지웠으면 출처(직접·건강 앱)와 상관없이 그 날을 지운 날로 남긴다(B3-65 1번, design-v3 56.3): 그 날의 건강 앱 값은 다시 저장하지 않는다.
+ * 지울 줄이 없었으면 표시도 남기지 않는다.
+ */
 export async function deleteWeightRecord(
   userId: UserId,
   date: string,
   db: Database = getDb(),
+  now: Date = new Date(),
 ): Promise<{ ok: true }> {
   await db.transaction(async (tx) => {
     await lockBodyWrites(tx, userId);
-    await tx
+    const deleted = await tx
       .delete(weightRecords)
       .where(
         and(eq(weightRecords.userId, userId), eq(weightRecords.date, date)),
-      );
+      )
+      .returning({ date: weightRecords.date });
+    if (deleted.length > 0) {
+      await markDeletedWeightDate(tx, userId, date, now);
+    }
   });
   return { ok: true };
 }

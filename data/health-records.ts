@@ -11,6 +11,8 @@ import "server-only";
  *   - 건강 앱 줄: 온 칸만 바꾼다(몸무게만 오면 체지방률은 그대로). 값이 같으면 쓰지 않고 unchanged로 센다 — 같은 줄을 두 번 보내도 줄도 updated_at도 그대로다.
  *   앱은 마지막으로 읽은 뒤의 값만 읽으므로(팀 기본값 8) 같은 날의 몸무게와 체지방률이 다른 때에 따로 올 수 있어, 빠진 칸을 지우지 않는다.
  * - 쓴 줄의 updated_at은 지금 시각이다(복원 때 다시 지우기 reEraseBodyInfo의 기준). 골격근량은 직접만이라 쓰지 않는다.
+ * - 사용자가 지운 날(deleted_weight_dates, B3-65)은 저장하지 않고 unchanged로 센다. 앱은 skipped를 "범위를 벗어난 n일치"로 보이므로
+ *   그쪽에 넣지 않는다(빌드 8 문구가 틀리지 않게). 그 날에 직접 넣으면 표시가 풀린다(data/body-profile.ts).
  * - 키는 받지 않는다 (팀 기본값 8). 건강 앱 줄은 AI 문맥에 들어가지 않는다(data/assistant/body-context.ts가 source로 거른다, api-v3 8.8).
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -23,6 +25,7 @@ import {
   type SaveHealthRecordsResult,
 } from "../domain/health-records-input.ts";
 import { hasValidBodyConsent, lockBodyWrites } from "./body-consent.ts";
+import { deletedWeightDatesAmong } from "./deleted-weight-dates.ts";
 
 /**
  * `POST /api/weight-records/health` (B3-46 1~6번). rows는 본문의 `rows` 배열(배열인지는 주소가 본다), today는 한국 날짜.
@@ -64,12 +67,17 @@ export async function saveHealthRecords(
         ),
       );
     const byDate = new Map(existing.map((row) => [row.date, row]));
+    const deletedDates = await deletedWeightDatesAmong(
+      tx,
+      userId,
+      parsed.rows.map((row) => row.date),
+    );
 
     const writes: (typeof weightRecords.$inferInsert)[] = [];
     let unchanged = 0;
     for (const row of parsed.rows) {
       const old = byDate.get(row.date);
-      if (old?.source === "manual") {
+      if (old?.source === "manual" || deletedDates.has(row.date)) {
         unchanged += 1;
         continue;
       }

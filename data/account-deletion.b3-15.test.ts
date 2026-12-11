@@ -10,6 +10,7 @@ import {
   conversations,
   conversationTurns,
   deletedAccounts,
+  deletedWeightDates,
   ingredientCoupangProducts,
   ingredients,
   mealRatings,
@@ -252,6 +253,10 @@ async function approvedUserWithData(
     weightKg: 75,
     source: "manual",
   });
+  // 지운 날 표시 (B3-65 3번)
+  await test.db
+    .insert(deletedWeightDates)
+    .values({ userId, date: "2026-12-05" });
   await test.db.insert(consentRecords).values([
     { userId, kind: "body_storage", version: "2026-12-07" },
     { userId, kind: "body_ai", version: "2026-12-07" },
@@ -288,6 +293,7 @@ async function countRows(userId: string): Promise<Record<string, number>> {
     personal_data_erasures: sql`select count(*)::int as n from personal_data_erasures where user_id = ${userId}`,
     body_profiles: sql`select count(*)::int as n from body_profiles where user_id = ${userId}`,
     weight_records: sql`select count(*)::int as n from weight_records where user_id = ${userId}`,
+    deleted_weight_dates: sql`select count(*)::int as n from deleted_weight_dates where user_id = ${userId}`,
   };
   const counts: Record<string, number> = {};
   for (const [name, query] of Object.entries(queries)) {

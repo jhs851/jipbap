@@ -23,6 +23,7 @@ import {
   bodyProfiles,
   consentRecords,
   conversations,
+  deletedWeightDates,
   ingredients,
   personalDataErasures,
   recipes,
@@ -155,6 +156,8 @@ async function resetToSeed(
   // 몸 정보와 몸무게 기록도 없는 상태에서 시작한다 (B3-40). ①·② 동의는 위 consentRecords에서 함께 지워졌다
   await db.delete(weightRecords);
   await db.delete(bodyProfiles);
+  // 지운 날 표시도 없는 상태에서 시작한다 (B3-65)
+  await db.delete(deletedWeightDates);
   await db
     .update(authUsers)
     .set({

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   countBodyRows,
   deleteAiConsentRows,
+  deleteWeightRow,
 } from "../../../../data/testing/body-rows.ts";
 import {
   type RouteTestUser,
@@ -462,11 +463,40 @@ describe("B3-46 7번 (323·331행): 이 주소로 받은 건강 앱 값과 건�
   });
 });
 
+describe("B3-65: 지우기 주소로 지운 날 (응답 모양은 빌드 8 그대로)", () => {
+  it("오늘 건강 앱 줄을 지운 뒤 오늘의 건강 앱 값은 다시 생기지 않고 unchanged로 센다", async () => {
+    await agree();
+    await expectStatus(
+      sendHealth({ rows: [{ date: TODAY, weightKg: 73.6 }] }),
+      200,
+      { ok: true, saved: 1, unchanged: 0, skipped: 0 },
+    );
+    const recordRoute = await import("../[date]/route.ts");
+    const response = await recordRoute.DELETE(
+      apiRequest("DELETE", `/api/weight-records/${TODAY}`),
+      { params: Promise.resolve({ date: TODAY }) },
+    );
+    expect(response.status).toBe(200);
+    await expectStatus(
+      sendHealth({
+        rows: [
+          { date: TODAY, weightKg: 73.6, bodyFatPct: 21.7 },
+          { date: "2026-12-06", weightKg: 75.9 },
+        ],
+      }),
+      200,
+      { ok: true, saved: 1, unchanged: 1, skipped: 0 },
+    );
+    expect(
+      (await listRecords()).map((row: { date: string }) => row.date),
+    ).toEqual(["2026-12-06"]);
+  });
+});
+
+/**
+ * 오늘 직접 줄을 표에서 바로 없앤다 (준비용). 지우기 주소로 지우면 B3-65부터 그 날이 지운 날이 되어
+ * 오늘의 건강 앱 값을 받지 않는다(아래 B3-65 묶음). 여기서는 "지금 몸무게가 건강 앱 값"인 상태만 만든다.
+ */
 async function deleteTodayManual() {
-  const recordRoute = await import("../[date]/route.ts");
-  const response = await recordRoute.DELETE(
-    apiRequest("DELETE", `/api/weight-records/${TODAY}`),
-    { params: Promise.resolve({ date: TODAY }) },
-  );
-  expect(response.status).toBe(200);
+  await deleteWeightRow(test.db, test.userId, TODAY);
 }
