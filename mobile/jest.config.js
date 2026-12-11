@@ -5,7 +5,9 @@ module.exports = {
   watchman: false,
   // 알림·위젯 네이티브 모듈의 동작하는 대역 (앱의 뿌리에서 늘 돈다)
   // 기본 글자 크기(배율 1)로 그린다 (React Native jest 대역의 배율 2 대신)
+  // 폰 시계 바꾸기는 JIPBAP_TEST_CLOCK이 있을 때만 (F3-57, scripts/clock-check.sh)
   setupFiles: [
+    "<rootDir>/src/testing/shifted-clock.ts",
     "<rootDir>/src/testing/native-module-mocks.ts",
     "<rootDir>/src/testing/web-data-store-fake.ts",
     "<rootDir>/src/testing/window-defaults.ts",

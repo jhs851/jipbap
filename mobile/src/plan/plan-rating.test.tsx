@@ -358,6 +358,36 @@ describe("F2-18 3번: 평가할 수 없는 칸에는 평가 버튼이 없다", (
   });
 });
 
+describe("F3-57 3번 해를 넘는 주 (2026-12-28 월 ~ 2027-01-03 일)", () => {
+  it("오늘 2027-01-01(금): 어제(2026-12-31 목) 저녁도 오늘 점심도 평가하고 그 날짜로 저장한다. 내일(토)은 평가 항목이 없다", async () => {
+    server = createFakeServer("2027-01-01");
+    installFakeServer(server);
+    server.weeks["2026-12-28"] = { status: "confirmed" };
+    await openApp();
+    expect(screen.getByText("2026.12.28(월) ~ 2027.1.3(일)")).toBeOnTheScreen();
+
+    // 오늘(금 1) 점심
+    await pickFromMenu("점심", "또 먹을래");
+    await within(mealCell("lunch")).findByText("또 먹을래");
+    expect(ratingWrites()).toEqual(["PUT /api/meals/2027-01-01/lunch/rating"]);
+
+    // 어제(목 31) 저녁: 해가 바뀌기 전 날
+    await fireEvent.press(dayCell("목 31"));
+    await pickFromMenu("저녁", "별로");
+    await within(mealCell("dinner")).findByText("별로");
+    expect(ratingWrites()).toEqual([
+      "PUT /api/meals/2027-01-01/lunch/rating",
+      "PUT /api/meals/2026-12-31/dinner/rating",
+    ]);
+
+    // 내일(토 2)은 아직 먹지 않아 평가 항목이 없다
+    await fireEvent.press(dayCell("토 2"));
+    const labels = await menuLabels("저녁");
+    expect(labels).not.toContain("또 먹을래");
+    expect(labels).not.toContain("별로");
+  });
+});
+
 describe("F2-18 저장 실패와 거절 (12.4)", () => {
   it("예상 못 한 오류: 그 칸 안에 저장 실패 문구, 평가 표시는 하기 전 그대로, 진동 error", async () => {
     useWeek();

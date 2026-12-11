@@ -342,6 +342,52 @@ describe("F2-09 1번 (v1 F-07) 집에 있음 체크와 합산 내역", () => {
   });
 });
 
+describe("F3-57 3번 해를 넘는 주 (2026-12-28 월 ~ 2027-01-03 일)", () => {
+  it("오늘 2027-01-01(금): 이번 주는 양쪽에 연도(v2 1.13), 합산 내역은 요일로, 체크는 그 주(2026-12-28)에 저장", async () => {
+    useServer("2027-01-01");
+    server.shopping["2026-12-28"] = exampleShoppingList();
+    // openShopping이 기다리는 머리말 모양(` · 11.30(월) ~ `)에는 연도가 없어 여기서는 머리말 전체를 기다린다
+    await renderRouter(APP_DIR, { initialUrl: "/shopping" });
+
+    expect(
+      await screen.findByText(
+        "이번 주 · 2026.12.28(월) ~ 2027.1.3(일) · 확정됨",
+      ),
+    ).toBeOnTheScreen();
+    expect(server.calls).toContain("GET /api/weeks/2026-12-28/shopping-list");
+
+    await fireEvent.press(
+      screen.getByRole("button", { name: "목살 510 g, 합산 내역" }),
+    );
+    expect(
+      screen.getByText("월 점심 · 제육볶음 + 밥 · 180 g"),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(checkOf("목살"));
+    await waitFor(() =>
+      expect(server.calls).toContain(
+        "PUT /api/weeks/2026-12-28/shopping-checks/1",
+      ),
+    );
+  });
+
+  it("오늘 2027-01-04(월): 지난주(2026-12-28 주)는 보기 전용이고 양쪽에 연도", async () => {
+    useServer("2027-01-04");
+    server.shopping["2026-12-28"] = exampleShoppingList();
+    await renderRouter(APP_DIR);
+    await screen.findByText(/^이번 주 · (초안|확정됨|식단 없음)$/);
+    await fireEvent.press(screen.getByRole("button", { name: "이전 주" }));
+    await act(async () => router.navigate("/shopping"));
+
+    await screen.findByText(
+      "지난주 · 2026.12.28(월) ~ 2027.1.3(일) · 확정됨 · 보기 전용",
+    );
+    expect(checkOf("목살").props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+});
+
 describe("F2-08 1번 (v1 F-13) 쿠팡 열어봄", () => {
   it("1·2·4번: 처음에는 없고, 누르면 그 품목만 열어봄. 살 목록과 체크는 그대로", async () => {
     useServer("2026-12-02");

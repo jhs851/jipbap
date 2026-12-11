@@ -14,6 +14,7 @@ Expo SDK 58 (React Native 0.88) 앱이다. 스택과 이유는 [`docs/stack-v2.m
 | `pnpm --filter mobile start` | Metro(앱의 JS를 보내는 개발 서버). 아이폰에 설치한 개발용 빌드가 여기에 붙는다 |
 
 - 앱 테스트(Jest)는 작업자 수를 코어의 절반(이 iMac 3개), 테스트 하나의 한도를 30초, 화면을 기다리는 한도(findBy·waitFor)를 5초로 둔다(`jest.config.js`, `src/testing/async-timeouts.ts`). 기본값(작업자 5개, 5초·1초)으로는 이 맥이 바쁠 때 맞는 화면도 시간 초과로 실패했다 (qa BUG2-03). `--runInBand`(작업자 없이 한 줄로)도 끝나면 바로 종료된다. 테스트가 끝나고 멈추면 `NODE_OPTIONS=--require <async_hooks로 Timeout을 기록하는 스크립트>`로 남은 타이머가 어디서 만들어졌는지 본다 (이번 원인: 테스트가 직접 만든 QueryClient의 5분 캐시 정리 타이머)
+- 폰 시계를 바꿔 앱 테스트 전체를 돌리려면 `zsh mobile/scripts/clock-check.sh`(해가 바뀌는 세 시각: 2026-12-31 23:59, 2027-01-01 00:00, 2027-01-04(월) 00:00, 한국 시각) 또는 `JIPBAP_TEST_CLOCK=<ISO 시각> ./node_modules/.bin/jest`(mobile 폴더). 인자 없는 `new Date()`·`Date.now()`만 그 시각에서 시작해 흐른다(`src/testing/shifted-clock.ts`). `renderRouter`(expo-router 테스트 도구)는 그 순간의 시계로 jest 가짜 타이머를 켜므로 앱 화면 테스트도 바꾼 시계를 본다. 날짜에 매인 결과를 보는 테스트는 `jest.useFakeTimers({ now })`로 폰 시계를 서버의 오늘 안에 고정한다 (F3-57)
 
 ## 빌드 종류와 서버 주소 (F2-01 5번)
 

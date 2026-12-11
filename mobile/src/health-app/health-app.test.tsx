@@ -212,6 +212,29 @@ beforeEach(() => {
     });
   appStateListeners.clear();
   files.clear();
+  // 폰 시계를 서버의 오늘(TODAY) 10시에 둔다. 일부 기간 줄의 날짜는 폰 시계의 올해가 아니면 연도를 붙여(v2 1.13)
+  // 실제 시계로 두면 2027년부터 "11.7(토)"가 "2026.11.7(토)"가 된다 (F3-57). 여기서는 시계(Date)만 바꾸고,
+  // 화면을 그릴 때 renderRouter(expo-router)가 이 시각으로 가짜 타이머 전체를 다시 켠다
+  jest.useFakeTimers({
+    now: at(`${TODAY}T10:00:00`),
+    advanceTimers: true,
+    doNotFake: [
+      "hrtime",
+      "nextTick",
+      "performance",
+      "queueMicrotask",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+      "requestIdleCallback",
+      "cancelIdleCallback",
+      "setImmediate",
+      "clearImmediate",
+      "setInterval",
+      "clearInterval",
+      "setTimeout",
+      "clearTimeout",
+    ],
+  });
   resetHealthAppStoreForTest();
   Object.assign(health, {
     available: true,
@@ -235,6 +258,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 async function openBodyProfile() {
