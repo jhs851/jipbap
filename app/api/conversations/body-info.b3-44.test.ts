@@ -1119,10 +1119,12 @@ describe("B3-44 9번·api-v3 8.7: 몸 정보 도구는 body_info를 알린 요�
       "propose_new_menus",
     ]);
     expect(body.slice(0, conversation.length)).toEqual(conversation);
+    // 묶음 바 B3-63: 몸무게 변화 답 도구가 맨 뒤에 붙는다 (api-v3 18장)
     expect(body.slice(conversation.length)).toEqual([
       "propose_save_body_profile",
       "propose_record_weight",
       "propose_recalculate_daily_standard",
+      "answer_weight_change",
     ]);
   });
 

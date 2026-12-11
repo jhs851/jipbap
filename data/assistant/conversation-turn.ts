@@ -28,6 +28,10 @@ import {
   type FirstSentenceResult,
 } from "../../domain/conversation.ts";
 import {
+  isWeightChangeAnswer,
+  WEIGHT_CHANGE_SHOWN_TO_AI,
+} from "../../domain/weight-change.ts";
+import {
   beginConversationTurn,
   cancelConversationTurn,
   completeConversationTurn,
@@ -104,11 +108,20 @@ export function replyPayloadOf(
  * 앞 턴에서 AI가 보인 것을 AI에게 다시 보낼 글로 (api-v3 8.4). 되묻기·답은 그 글 그대로.
  * 할 일 목록은 줄의 할 일과 사유 코드만 적는다(미리 보기의 바뀐 칸·기준 값 같은 도구 결과는 넣지 않는다).
  */
+/**
+ * 앞 턴의 답을 AI에게 다시 보낼 때의 글. 서버가 지은 몸무게 변화 답(B3-63)은 숫자(건강 앱 값, 오래된 기록 포함)를
+ * 사용자에게만 보였으므로 가린다. 그 밖의 답은 그대로다.
+ */
+function aiViewOfAnswer(text: string): string {
+  return isWeightChangeAnswer(text) ? WEIGHT_CHANGE_SHOWN_TO_AI : text;
+}
+
 export function shownTextOf(reply: ConversationReply): string {
   switch (reply.kind) {
     case "clarification":
-    case "answer":
       return reply.text ?? "";
+    case "answer":
+      return aiViewOfAnswer(reply.text ?? "");
     case "recipe_draft":
       return `[레시피 초안을 보였다: ${reply.recipeDraft?.input.name ?? ""}]`;
     case "proposal": {
@@ -125,7 +138,7 @@ export function shownTextOf(reply: ConversationReply): string {
           `할 수 없음: ${note.reason}${note.quote === null ? "" : ` (${note.quote})`}`,
         );
       }
-      if (reply.text !== null) parts.push(`답: ${reply.text}`);
+      if (reply.text !== null) parts.push(`답: ${aiViewOfAnswer(reply.text)}`);
       return parts.join("\n");
     }
   }

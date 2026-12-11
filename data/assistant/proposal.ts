@@ -100,6 +100,12 @@ import {
   claudeAssistantTools,
   parseAssistantToolCall,
 } from "./tools.ts";
+import {
+  answerWeightChange,
+  WEIGHT_CHANGE_TOOL_NAME,
+  weightChangeResultForAi,
+  weightChangeTool,
+} from "./weight-change.ts";
 
 /**
  * 입력의 최대 글자 수 (앞뒤 공백을 뗀 뒤, be 판단, docs/api-v2.md 10.8). 말로 시키는 문장과 붙여 넣는 레시피 글(B2-33)을
@@ -308,7 +314,11 @@ const FINISHING_TOOLS = new Set([
   ANSWER_TOOL_NAME,
   REPORT_TOOL_NAME,
   STEPS_TOOL_NAME,
+  WEIGHT_CHANGE_TOOL_NAME,
 ]);
+
+/** 서버가 답 글을 짓는 도구 (답 하나로 끝난다) */
+const SERVER_ANSWER_TOOLS = new Set([STEPS_TOOL_NAME, WEIGHT_CHANGE_TOOL_NAME]);
 
 /** 만드는 법의 답 (서버가 만든 글) 또는 사유. */
 async function recipeStepsAnswer(
@@ -729,6 +739,8 @@ async function runToolLoop(
     ...(features.includes(BUNDLE_BA_CHAT_FEATURE)
       ? claudeAssistantBundleBaTools()
       : []),
+    // 몸무게 변화 답 (B3-63)은 맨 뒤: 그 앞 도구 목록(묶음 바 도구까지)의 캐시 앞부분이 그대로다 (api-v3 8.7)
+    ...(features.includes(BODY_INFO_FEATURE) ? [weightChangeTool()] : []),
   ];
   const history = input.history ?? [];
   const messages = conversationMessages(context, history, input.text);
@@ -745,6 +757,8 @@ async function runToolLoop(
     input.text,
   ];
   let answer: string | null = null;
+  // 서버가 지은 몸무게 변화 답이 있으면 AI의 answer_question은 버린다 (B3-63: AI가 기록으로 계산한 숫자를 내지 않게)
+  let weightAnswered = false;
   // 몸 정보 동의 확인은 몸 정보 도구가 처음 불릴 때 한 번 (B3-44)
   let bodyGate: ReturnType<typeof bodyToolGate> | null = null;
 
@@ -849,8 +863,11 @@ async function runToolLoop(
     // 답(과 알림)만 부른 응답은 결과를 다시 보낼 필요가 없어 마지막 호출이어도 받는다
     const finishing =
       reply.toolUses.some(
-        (use) => use.name === ANSWER_TOOL_NAME || use.name === STEPS_TOOL_NAME,
+        (use) =>
+          use.name === ANSWER_TOOL_NAME || SERVER_ANSWER_TOOLS.has(use.name),
       ) && reply.toolUses.every((use) => FINISHING_TOOLS.has(use.name));
+    // 몸무게 변화 기간이 틀렸으면 결과를 돌려줘 AI가 고치게 한다 (끝내지 않음)
+    let retry = false;
     if (call === MAX_ASSISTANT_CALLS && !finishing) {
       return { ok: false, reason: "too_many_steps" };
     }
@@ -893,10 +910,57 @@ async function runToolLoop(
         });
         continue;
       }
+      if (
+        use.name === WEIGHT_CHANGE_TOOL_NAME &&
+        features.includes(BODY_INFO_FEATURE)
+      ) {
+        bodyGate ??= bodyToolGate(deps.userId, deps.db);
+        const gate = await bodyGate;
+        // ② 없음: 몸 정보 도구와 같이 이 턴 전체를 거절한다 (B3-63 5번)
+        if (gate === "no_ai") return { ok: "body_ai_consent_required" };
+        if (gate === "no_storage") {
+          // ① 없음: 몸무게 기록 줄의 사유와 같은 문구로 몸 정보 화면 안내 (빌드 8이 그린다)
+          reported.push(
+            note("body_consent_required", {
+              screen: "settings",
+              actionType: "record_weight",
+            }),
+          );
+          put({
+            type: "tool_result",
+            tool_use_id: use.id,
+            content: JSON.stringify({
+              ok: false,
+              reason: "body_consent_required",
+            }),
+          });
+          continue;
+        }
+        const result = await answerWeightChange(use.input, {
+          userId: deps.userId,
+          today: deps.today,
+          db: deps.db,
+        });
+        if (result.ok) {
+          // 서버가 지은 답이라 그 글 자체가 답 검사의 근거다. AI에게는 숫자 없는 결과만 간다
+          answer = result.answer;
+          weightAnswered = true;
+          sources.push(result.answer);
+        } else {
+          retry = true;
+        }
+        put({
+          type: "tool_result",
+          tool_use_id: use.id,
+          content: weightChangeResultForAi(result),
+          is_error: !result.ok,
+        });
+        continue;
+      }
       if (use.name === ANSWER_TOOL_NAME) {
         const parsed = AnswerInput.safeParse(use.input);
-        // 답을 두 번 내면 나중 답이 남는다
-        if (parsed.success) answer = parsed.data.text;
+        // 답을 두 번 내면 나중 답이 남는다. 서버가 지은 몸무게 변화 답은 AI 답이 덮지 않는다
+        if (parsed.success && !weightAnswered) answer = parsed.data.text;
         put({
           type: "tool_result",
           tool_use_id: use.id,
@@ -1023,7 +1087,7 @@ async function runToolLoop(
         content,
       });
     }
-    if (finishing) break;
+    if (finishing && !retry) break;
     const results = slots.filter((block) => block !== undefined);
     messages.push({ role: "assistant", content: reply.content });
     messages.push({ role: "user", content: results });
