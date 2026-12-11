@@ -22,7 +22,7 @@ import type {
   RecipeTrashView,
   SetRecipeHiddenResult,
 } from "../domain/recipe-trash.ts";
-import { readRecipeId } from "./recipes.ts";
+import { loadBlankAmountRecipeIds, readRecipeId } from "./recipes.ts";
 import { getSettings } from "./settings.ts";
 import { loadRecipePool } from "./week-store.ts";
 
@@ -85,6 +85,7 @@ export async function getRecipeTrashView(
   userId: UserId,
   db: Database = getDb(),
 ): Promise<RecipeTrashView> {
+  const blank = await loadBlankAmountRecipeIds(db, userId);
   const rows = await db
     .select({
       id: recipes.id,
@@ -107,6 +108,7 @@ export async function getRecipeTrashView(
             {
               ...recipe,
               meals: slotsOfMeal(meal),
+              ...(blank.has(recipe.id) ? { hasBlankAmount: true } : {}),
               hiddenAt: hiddenAt.toISOString(),
               canPurge: !used,
             },

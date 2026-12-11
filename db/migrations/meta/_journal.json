@@ -323,6 +323,13 @@
       "when": 1796925505400,
       "tag": "0045_drop_extension_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796965430935,
+      "tag": "0046_recipe_ingredients_previous_amount",
+      "breakpoints": true
     }
   ]
 }

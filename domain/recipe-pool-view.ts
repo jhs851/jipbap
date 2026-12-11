@@ -4,6 +4,7 @@
  */
 
 import type { IngredientCategory, IngredientUnit } from "./ingredient.ts";
+import type { PreviousAmount } from "./ingredient-manage.ts";
 import {
   type IngredientNutrition,
   type NutritionBasis,
@@ -62,6 +63,11 @@ export type RecipeListItem = {
     carbG: number | null;
     fatG: number | null;
   };
+  /**
+   * 분량 빈 줄이 있는 레시피인가 (v3 묶음 바 B3-72 8번, 화면 명세(v3) 58.7-1 **분량 빔** 알약). 재료 단위를 바꾸면 생긴다.
+   * 있을 때만 true로 온다. 없으면 칸이 없다 (옛 빌드·기존 시험 자료와 같은 모양).
+   */
+  hasBlankAmount?: boolean;
 };
 
 /** 슬롯 묶음 하나. 묶음 제목 줄의 `활성 7 / 전체 8`이 activeCount, totalCount다. */
@@ -138,8 +144,15 @@ export type RecipeFormIngredient = {
 /** 수정 폼에 채울 레시피의 재료 줄 하나. */
 export type RecipeDetailLine = {
   ingredientId: number;
-  /** 분량을 정하지 않는 재료면 null. */
+  /** 분량을 정하지 않는 재료면 null. 분량 빈 줄(amountBlank)도 null이다. */
   amount: number | null;
+  /**
+   * 분량 빈 줄인가 (v3 묶음 바 B3-72 8번): 단위가 있는 재료인데 분량이 비어 있다. 재료 단위를 바꾸면 생긴다(★14: 채워야 저장된다).
+   * 분량 빈 줄에만 true로 온다. 다른 줄에는 칸이 없다.
+   */
+  amountBlank?: boolean;
+  /** 단위를 바꾸기 전 분량과 단위 (★15, 폼의 `단위를 바꾸기 전 분량: 15 g`). 분량 빈 줄이고 남긴 값이 있을 때만 온다. */
+  previousAmount?: PreviousAmount;
 };
 
 /** 수정 폼에 채울 레시피. */

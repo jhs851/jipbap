@@ -22,6 +22,11 @@ export type ShoppingUsage = {
    * 서버(shoppingBreakdown)는 늘 넣는다. 선택 칸인 것은 이 칸 전에 만든 앱 테스트 값이 그대로 타입 검사를 지나게 하려는 것이고, 없으면 false로 본다.
    */
   twoMeals?: boolean;
+  /**
+   * 분량 빈 줄인가 (v3 묶음 바 B3-72, 58.7-6 `… · 분량 빔`): 단위가 있는 재료인데 그 레시피 줄의 분량이 비어 있다. amount는 null이다.
+   * 장보기 화면(domain/shopping-list-view.ts)이 분량 빈 줄이 섞인 품목에만 true로 단다. 없으면 분량 빈 줄이 아니다.
+   */
+  amountBlank?: boolean;
 };
 
 /** 레시피 id와 이름, 두 끼 여부. 식단에 든 레시피가 모두 있어야 한다 (비활성 레시피 포함). */

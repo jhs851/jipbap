@@ -74,8 +74,22 @@ export type ShoppingItemView = ShoppingItemViewBase &
         unit: IngredientUnit;
         neededAmount: number;
         purchase: Purchase;
+        /**
+         * 분량 빈 레시피 이름 (v3 묶음 바 B3-72 1번, ★10, 화면 명세(v3) 58.7-6 "일부만 빔"). 그 주 쓰임 중 분량 빈 줄의 레시피이고,
+         * 식단 순서(날짜, 점심·간식·저녁)로 같은 이름은 한 번이다. 이때 neededAmount·purchase는 분량 있는 줄만 더한 값이다.
+         * 분량 빈 줄이 있을 때만 온다(비어 있지 않은 목록). 없으면 칸이 없다.
+         */
+        blankAmountRecipeNames?: readonly string[];
       }
-    | { kind: "no_amount"; unit: null }
+    | {
+        kind: "no_amount";
+        unit: null;
+        /**
+         * 분량 빈 레시피 이름 (B3-72 2번, 58.7-6 "모두 빔"): 단위가 있는 재료인데 그 주 쓰임이 모두 분량 빈 줄이라 이름만 있는 줄이다.
+         * 있을 때만 온다. 없으면 상시 재고에서 뺀 분량 없는 재료(B3-34)의 줄이다.
+         */
+        blankAmountRecipeNames?: readonly string[];
+      }
     | { kind: "stock_check"; unit: IngredientUnit | null }
   );
 
@@ -148,12 +162,39 @@ function coupangProductOf(
   };
 }
 
+/**
+ * 분량 빈 줄이 섞인 품목(B3-72)의 합산 내역: 분량 빈 줄에 amountBlank: true를 단다. 분량 빈 레시피 이름도 고른다
+ * (식단 순서, 같은 이름은 한 번). 분량 빈 줄이 없는 품목은 그대로다.
+ */
+function markBlankUsages(
+  item: ShoppingItem,
+  usages: readonly ShoppingUsage[],
+): { usages: readonly ShoppingUsage[]; blankAmountRecipeNames: string[] } {
+  if (item.kind === "stock_check" || item.amountBlank !== true) {
+    return { usages, blankAmountRecipeNames: [] };
+  }
+  const marked = usages.map((usage) =>
+    usage.amount === null ? { ...usage, amountBlank: true } : usage,
+  );
+  const names = [
+    ...new Set(
+      marked
+        .filter((usage) => usage.amountBlank === true)
+        .map((usage) => usage.recipeName),
+    ),
+  ];
+  return { usages: marked, blankAmountRecipeNames: names };
+}
+
 function toItemView(
   item: ShoppingItem,
   ingredient: ShoppingViewIngredient,
-  usages: readonly ShoppingUsage[],
+  allUsages: readonly ShoppingUsage[],
   haveAtHome: boolean,
 ): ShoppingItemView {
+  const { usages, blankAmountRecipeNames } = markBlankUsages(item, allUsages);
+  const blank =
+    blankAmountRecipeNames.length > 0 ? { blankAmountRecipeNames } : {};
   const base: ShoppingItemViewBase = {
     ingredientId: item.ingredientId,
     name: item.name,
@@ -167,13 +208,14 @@ function toItemView(
     return { ...base, kind: "stock_check", unit: ingredient.unit };
   }
   if (item.kind === "no_amount")
-    return { ...base, kind: "no_amount", unit: null };
+    return { ...base, kind: "no_amount", unit: null, ...blank };
   return {
     ...base,
     kind: "quantity",
     unit: item.unit,
     neededAmount: item.neededAmount,
     purchase: purchaseOf(item.neededAmount, ingredient.packSize),
+    ...blank,
   };
 }
 

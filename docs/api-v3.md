@@ -1434,3 +1434,201 @@ export type ExtensionAutoCartView = { state: "on" | "off" | "consent_required"; 
 - `app/api/ingredients/[ingredientId]/coupang-product/product-name.b3-55.test.ts`: 앱 모양 저장과 이름, 공백 맞추기, 300자 경계, 거절 일곱 갈래와 원래 상품 남음, 검사 순서, PC 모양(이름 없음), 이름 없이 같은 주소·다른 주소, `null`, 바꾸기, 장보기 이름(앱·PC 토큰), 이름 기억 조건 다섯·주소 맞춤·거절, 토큰·세션 없음 401, 두 사용자, 꺼진 사람도 됨(12.6).
 - `domain/auto-cart-consent.b3-54.test.ts`, `domain/coupang-product-name.b3-55.test.ts`, `db/coupang-product-name.b3-55.test.ts`(0044).
 - 고친 것: `extension.b3-49.test.ts`("앱은 autoCart 없음" → 앱도 있음·값 그대로), `shopping-list/route.test.ts`, `coupang-product/route.test.ts`·`shopping-list.b3-34.test.ts`(`productName: null`), `db/schema.test.ts`(칸 목록), `account-deletion.b3-15.test.ts`·`backup-data.test.ts`(이름 있는 줄), 섞임 검사 표 `endpoints.ts`(새 주소 `"call"`)와 `check.ts`.
+
+## 13. 묶음 바: 재료 관리 — 지우기·단위 바꾸기·분량 빈 줄 (B3-67·B3-68·B3-72, be, 2026-12-11)
+
+- 상태: **구현됨 (main, push 안 함).** 마이그레이션 `0046_recipe_ingredients_previous_amount`(칸 둘·검사 둘을 더하기만 함)는 **개발 DB에만 적용했다 (2026-12-11, 적용 47개).** 운영 DB에는 적용하지 않았다. 새 주소는 1월 빌드(F3-61·F3-63·F3-69)와 함께 나간다 (tickets-v3 묶음 바 진행 4번).
+- 근거: tickets-v3 B3-67·B3-68·B3-72, 팀 기본값 ★10~19, decisions 429·430·434행(Q-V3-53 C·Q-V3-54 C·Q-V3-57 B), design-v3 58장(특히 58.11).
+- 타입은 모두 `domain/`에 있다: `domain/ingredient-manage.ts`(뷰·결과), `domain/api-responses.ts`(`IngredientManageListResponse`·`IngredientDetailResponse`·`IngredientDeletePreviewResponse`·`DeleteIngredientResponse`·`UnitChangePreviewResponse`·`ChangeIngredientUnitResponse`), `domain/shopping-list-view.ts`·`domain/recipe-pool-view.ts`(13.5 칸).
+
+### 13.1 시드 레시피의 저장 값과 다시 계산한 값 (착수 전 측정)
+
+다시 계산(Q-V3-57 B)은 재료를 지우거나 단위를 바꾼 레시피에만 일어난다. 시드 레시피가 그 대상이 되면 값이 얼마나 움직이는지 먼저 쟀다. **시드 값(`db/seed/`)으로만 쟀다 (개발 DB·운영 DB는 보지 않음).** 지금 줄 그대로 `estimateRecipeFormNutrition`과 같은 규칙으로 계산했고, 두 끼 레시피는 없다.
+
+| 레시피 | kcal 저장 → 계산 | 단백질 g 저장 → 계산 |
+|---|---|---|
+| 소고기 등심 + 밥 (점심) | 720 → 825 (+15%) | 60 → 41 (-32%) |
+| 소고기 안심 + 밥 | 650 → 551 (-15%) | 53 → 38 (-28%) |
+| 제육볶음 + 밥 | 700 → 616 (-12%) | 45 → 35 (-22%) |
+| 오징어볶음 + 밥 | 650 → 535 (-18%) | 50 → 58 (+16%) |
+| 차돌박이 숙주볶음 + 밥 (점심) | 750 → 1057 (+41%) | 45 → 41 (-9%) |
+| 두부 김치찌개 + 밥 | 650 → 797 (+23%) | 50 → 51 (+2%) |
+| 돼지 목살 구이 + 밥 (점심) | 720 → 667 (-7%) | 55 → 40 (-27%) |
+| 새우 볶음 + 밥 | 620 → 474 (-24%) | 45 → 48 (+7%) |
+| 연어 구이 + 밥 (저녁) | 675 → 882 (+31%) | 55 → 55 (0%) |
+| 새우 + 두부 + 밥 | 625 → 542 (-13%) | 53 → 55 (+4%) |
+| 대구 구이 + 밥 | 625 → 549 (-12%) | 58 → 56 (-3%) |
+| 돼지 목살 구이 + 밥 (저녁) | 695 → 815 (+17%) | 58 → 52 (-10%) |
+| 닭가슴살 스테이크 + 밥 | 655 → 581 (-11%) | 65 → 63 (-3%) |
+| 차돌박이 숙주볶음 + 밥 (저녁) | 725 → 1057 (+46%) | 48 → 41 (-15%) |
+| 소고기 등심 + 밥 (저녁) | 755 → 893 (+18%) | 65 → 48 (-26%) |
+| 셰이크 2스쿱 + 바나나 | 340 → 323 (-5%) | 50 → 41 (-18%) |
+| 셰이크 2스쿱 + 사과 | 330 → 336 (+2%) | 50 → 40 (-20%) |
+| 셰이크 1스쿱 + 바나나 | 220 → 207 (-6%) | 25 → 21 (-16%) |
+| 셰이크 1스쿱 + 삶은 계란 | 190 → 184 (-3%) | 31 → 26 (-16%) |
+
+- 반 이상(±50%) 바뀌는 레시피는 없다. 가장 큰 것은 차돌박이 저녁 kcal +46%, 등심 점심 단백질 -32%다.
+- 0으로 빠지는 재료: 점심·저녁 레시피 모두의 김치(단위 없음), 일부의 다진마늘·고추장·올리브유(영양 값 없음).
+- 뜻: 시드 레시피에서 재료 하나를 지우거나 단위를 바꾸면 **그 재료 몫만이 아니라 레시피 값 전체가 재료 합으로 바뀐다** (B3-68 2번 "재료 합 전체로 바뀌어"). 미리 보기(13.3·13.4)가 지금 값 → 바뀔 값을 보이는 이유다.
+
+### 13.2 목록과 재료 화면
+
+| 주소 | 응답 `view` |
+|---|---|
+| `GET /api/ingredients/manage` | `IngredientManageListView` = `{ ingredients: IngredientManageItem[] }`. 카테고리 순서(단백질·탄수화물·채소·양념) 뒤 이름순 |
+| `GET /api/ingredients/{ingredientId}` | `IngredientDetailView` |
+
+```ts
+type IngredientManageItem = {
+  id: number; name: string; category: IngredientCategory;
+  unit: IngredientUnit | null;          // null = 분량 없음
+  isStaple: boolean; isFixedStaple: boolean;
+  recipeCount: number;                  // 이 재료를 쓰는 레시피 수 (휴지통 포함)
+  blankRecipeCount: number;             // 그중 이 재료 줄이 분량 빈 줄인 레시피 수 (58.2 "분량 빔" 알약)
+};
+type IngredientDetailView = IngredientManageItem & {
+  nutrition: (IngredientNutrition & { basis: { amount: number; unit: IngredientUnit } }) | null;
+  coupangProduct: { unitAmount: number | null } | null;
+  packSize: number[] | null;
+  recipes: IngredientRecipeUse[];       // 휴지통이 뒤, 분량 빈 줄이 앞, 그다음 이름순
+};
+type ManagedRecipeSummary = {
+  id: number; name: string; meals: Slot[]; mainProtein: MainProtein | null;
+  twoMeals: boolean; isActive: boolean; inTrash: boolean;
+};
+type IngredientRecipeUse = ManagedRecipeSummary & { line: RecipeLineState };
+type RecipeLineState =
+  | { kind: "amount"; amount: number; unit: IngredientUnit }   // 간장 15 ml
+  | { kind: "no_amount" }                                      // 단위 없는 재료의 줄 (김치)
+  | { kind: "blank"; previous: { amount: number; unit: IngredientUnit } | null };  // 분량 빈 줄 (★15 지난 분량)
+```
+
+### 13.3 지우기 (B3-67)
+
+| 주소 | 하는 일 |
+|---|---|
+| `GET /api/ingredients/{ingredientId}/delete-preview` | 미리 보기. 아무것도 바꾸지 않는다 (2번) |
+| `DELETE /api/ingredients/{ingredientId}` | 지우기 (본문 없음) |
+
+```ts
+type IngredientDeletePreview = {
+  ingredient: { id; name; category; unit; isStaple; isFixedStaple };
+  recipeCount: number;            // recipes + keptRecipes (휴지통 포함)
+  trashRecipeCount: number;
+  blockedBy: { id: number; name: string; inTrash: boolean }[];  // 비어 있지 않으면 지울 수 없음 (★12)
+  recipes: RecipeImpact[];        // 다시 계산하는 레시피
+  keptRecipes: RecipeImpact[];    // 계산할 줄이 없어 값을 그대로 두는 레시피 (★17)
+  alsoDeleted: { coupangProduct: boolean; staple: boolean; haveAtHome: boolean };
+};
+type RecipeImpact = ManagedRecipeSummary & {
+  lineBefore: RecipeLineState;
+  lineAfter: RecipeLineState | null;     // 지우기는 null (줄이 빠짐)
+  recalculated: boolean;                 // false면 keptRecipes 쪽, after = before
+  before: { kcal; proteinG; carbG: number | null; fatG: number | null };  // 저장 값 (두 끼 레시피는 두 끼 몫)
+  after:  { kcal; proteinG; carbG: number | null; fatG: number | null };
+  beforePerMeal: { kcal: number; proteinG: number };   // 화면에 보일 한 끼 몫 (두 끼 레시피는 반, 58.11)
+  afterPerMeal:  { kcal: number; proteinG: number };
+  zeroIngredients: string[];             // 바뀐 뒤 줄 중 0으로 빠지는 재료 (단위 없음·분량 빔·영양 값 없음)
+};
+type DeleteIngredientResponse =
+  | { ok: true; recalculatedCount: number; keptCount: number }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "only_ingredient"; recipes: { id; name; inTrash }[] };
+```
+
+규칙:
+
+- 한 트랜잭션에서: 레시피 쓰기 잠금 → 재료 줄 잠금 → ★12 검사 → 그 재료의 레시피 줄 삭제 → 남은 줄로 다시 계산해 덮어쓰기 → 재료 삭제. 쿠팡 상품·"집에 있음" 체크는 외래 키로 함께 지워진다. 상시 재고는 재료의 칸이라 재료와 함께 없어진다. 어디서 실패하면 아무것도 바뀌지 않는다 (테스트: 트리거로 중간 실패).
+- 다시 계산: `domain/recipe-nutrition.ts`의 "재료로 계산"과 같다. 저장은 두 끼 몫 그대로, `carbFatEstimated`는 false. 계산한 kcal이 0 이하면 값을 그대로 둔다 (★17, `keptRecipes`·`keptCount`).
+- ★12: 이 재료 하나만 든 레시피(휴지통 포함)가 있으면 `only_ingredient`와 그 레시피들. 아무것도 지우지 않는다.
+- 기본 품목 5개(김치 등)도 같은 규칙으로 지울 수 있다 (★4, 6번). 시드 레시피에서 김치를 지우면 김치는 원래 0으로 빠지던 줄이라 계산 값은 김치가 없을 때와 같다. 예: 안심 + 밥 → 551 kcal / 38 g (13.1 표의 계산 값).
+- 지운 뒤 같은 이름의 새 재료를 만들 수 있다 (7번).
+- **3번 예 (시험 자료, `app/api/ingredients/ingredient-manage.b3-67.test.ts`)**: 남은 줄 = 목살 150 g(100 g당 227 kcal) + 김치 + 영양 값 없는 사용자 재료 → `after = { kcal: 341, proteinG: 26, carbG: 0, fatG: 25 }`, `zeroIngredients: ["김치", "<그 재료>"]`. 레시피 "간장 목살"(저장 500 / 30)에서 간장(15 g)을 지우면 341 / 26 / 0 / 25가 된다.
+
+### 13.4 단위 바꾸기 (B3-68)
+
+| 주소 | 하는 일 |
+|---|---|
+| `GET /api/ingredients/{ingredientId}/unit-preview?unit=ml` | 미리 보기. `unit`은 `g`·`ml`·… 또는 분량 없음 `none`. 빠지거나 틀리면 200 `invalid_input` |
+| `PUT /api/ingredients/{ingredientId}/unit` | 본문 `{ "unit": "ml" }`, 분량 없음은 `{ "unit": null }` (본문에서 `"none"`은 `invalid_input`) |
+
+```ts
+type UnitChangePreview = {
+  ingredient: { id; name; category; unit; isStaple; isFixedStaple };
+  from: IngredientUnit | null; to: IngredientUnit | null;
+  same: boolean;                         // 같은 단위: 바꿔도 아무 일 없음 (6번)
+  recipes: RecipeImpact[]; keptRecipes: RecipeImpact[];   // 13.3과 같은 칸. lineAfter는 blank 또는 no_amount
+  cleared: {                             // 바꾸면 비워지는 지금 값 (★5)
+    nutrition: (IngredientNutrition & { basis }) | null;
+    coupangUnitAmount: number | null;    // 저장한 쿠팡 상품의 1개의 양 (상품은 남음)
+    packSize: number[] | null;
+  };
+  hasCoupangProduct: boolean;
+  leavesFixedStaple: boolean;            // 기본 품목이라 바꾸면 기본 품목에서 빠짐 (5번)
+};
+type ChangeIngredientUnitResponse =
+  | { ok: true; changed: boolean; unit: IngredientUnit | null;
+      recipeCount: number; recalculatedCount: number; keptCount: number }
+  | { ok: false; reason: "invalid_input" | "not_found" };
+```
+
+규칙 (한 트랜잭션):
+
+- 재료: 단위를 바꾸고 영양 값 넷·출처·묶음(`packSize`)을 비운다. 저장한 쿠팡 상품은 남기고 1개의 양만 비운다 (★5).
+- 레시피 줄: 그 재료의 줄은 모두 분량이 빈다.
+  - 새 단위가 있으면 **분량 빈 줄**이 되고, 바꾸기 전 분량과 단위를 `previous_amount`·`previous_unit`에 남긴다 (★15). 이미 분량 빈 줄이었으면 처음 남긴 지난 분량을 그대로 둔다. 바꾸기 전에 분량 없음이었으면 지난 분량이 없다 (`previous: null`, 4번).
+  - 새 단위가 분량 없음(`null`)이면 단위 없는 줄이 되고 지난 분량도 지운다 (3번). 상시 재고 여부는 그대로라 상시 재고가 아니면 장보기에 "분량 없는 살 것"(6.5)으로 나온다.
+- 영양 값: 13.3과 같은 규칙으로 다시 계산해 덮어쓴다. 바꾼 재료는 영양 값이 비어 늘 0으로 빠진다. 예: 제육볶음 + 밥의 간장을 지우거나 분량 빈 줄로 만들면 616 / 35 / 46 / 31 (탄수·지방 포함).
+- 같은 단위면 아무것도 하지 않고 `changed: false`, 수는 모두 0 (6번).
+- **기본 품목(김치 등 5개, 5번)**: 단위를 바꿀 수 있다. 바꾸면 기본 품목에서 빠지고(`is_fixed_staple = false`) **상시 재고(`is_staple`)로는 남는다** (팀 기본값, `ingredients_fixed_staple_check`를 지킨다). 미리 보기의 `leavesFixedStaple: true`로 알린다. 기본 품목이 아닌 재료는 이 칸이 늘 false다.
+
+### 13.5 분량 빈 줄이 나오는 응답 (B3-72)
+
+**분량 빈 줄** = 재료에 단위가 있는데 그 레시피 줄의 분량이 빈 줄. 13.4로만 생긴다. 새 칸은 모두 **해당할 때만** 붙는다 (없으면 칸 자체가 없다). 그래서 분량 빈 줄이 없는 사람의 응답은 전과 같다.
+
+| 응답 | 새 칸 |
+|---|---|
+| 장보기 `GET /api/weeks/{weekStart}/shopping-list`의 품목 (quantity·no_amount) | `blankAmountRecipeNames: string[]` (식단 순서, 같은 이름 한 번) |
+| 그 품목의 합산 내역 `usages[]` | 분량 빈 쓰임에 `amountBlank: true` (`amount`는 null) |
+| 레시피 목록 `GET /api/recipes`의 레시피, 휴지통 목록의 레시피 | `hasBlankAmount: true` |
+| 레시피 보기 `GET /api/recipes/{recipeId}`의 `recipe` | `hasBlankAmount: true`, 줄마다 `amountBlank: true`, `previousAmount: { amount, unit }`(있을 때) |
+| 대화 `read_shopping_list` | 품목에 `blankAmount: "분량 비어 있음"`, `blankAmountRecipes: string[]` |
+
+장보기 규칙 (★10):
+
+- 분량 있는 쓰임이 하나라도 있으면 보통 줄(`quantity`)이고 `neededAmount`·`purchase`는 **분량 있는 줄만 더한 값**이다. 빈 줄 몫을 어림해 더하지 않는다. "모두 담기" 수량(`fillQuantity`)도 이 값으로 센다 (3번).
+- 쓰임이 모두 분량 빈 줄이면 이름만 있는 줄(`no_amount`, `unit: null`)이고 `blankAmountRecipeNames`가 붙는다. 저장한 쿠팡 상품이 있으면 `fillQuantity`는 1 (6.5와 같음).
+- 카테고리 안 순서: 보통 줄 → 분량 빈 줄만 있는 no_amount → 상시 재고에서 뺀 no_amount → 재고 확인.
+- 상시 재고 품목은 분량 빈 줄이 있어도 그대로 재고 확인(`stock_check`)이고 새 칸이 없다.
+- 이번 주·지난 주 모두 같은 규칙이다 (4번). 예전의 "분량이 없는 레시피가 있다" 오류는 없어졌다.
+- **계산 예 (`data/ingredient-manage.b3-72.test.ts`)**: 간장(ml)을 쓰는 A(분량 빔)와 B(20 ml)
+  - 1번 A + B → `{ kind: "quantity", neededAmount: 20, unit: "ml", blankAmountRecipeNames: ["A"] }`
+  - 2번 A만 → `{ kind: "no_amount", unit: null, blankAmountRecipeNames: ["A"] }`, 쿠팡 상품이 있으면 `fillQuantity: 1`
+  - 7번 A를 20 ml로 채워 저장 → 40 ml, `blankAmountRecipeNames` 없음
+
+레시피 폼:
+
+- 저장 검사는 그대로다 (★14): 분량 빈 줄을 비운 채 저장하면 그 줄 `amount` `required`로 거절. 채우면 저장되고 분량 빈 줄이 아니게 되며 지난 분량도 지워진다. 영양 값은 폼이 보낸 값 그대로 저장한다 (7-1, ★18).
+- **재료로 계산 `POST /api/recipes/nutrition-estimate`**: 줄에 `amountBlank: true`를 실어 보내면 비운 분량을 오류 없이 계산에서 빼고 `noAmountIngredients`에 넣는다 (6번). 표시 없이 비운 분량은 전처럼 `required`다. 앱은 레시피 보기의 `amountBlank`를 폼 줄에 그대로 실어 보내면 된다 (be 판단: 폼에서 사람이 새로 비운 칸과 원래 빈 칸을 가르려고 표시를 받았다).
+- 식단 생성·교체 후보는 분량 빈 줄이 있어도 레시피를 그대로 쓴다 (★11). 값은 13.4에서 다시 계산한 저장 값이다.
+
+대화:
+
+- `read_shopping_list` 도구 설명에 "비어 있는 분량을 짐작해 숫자를 만들지 않는다"를 더했다. 레시피 재료 줄을 읽는 대화 도구는 지금 없다 (`read_recipes`는 이름·영양 값만).
+- 이름으로 레시피 고치기(`update_recipe_by_name`)는 지금 줄을 그대로 실어 저장 검사를 거치므로, 분량 빈 줄이 있는 레시피는 ★14대로 거절된다.
+
+### 13.6 빌드 8 (B3-67 9번, B3-68 8번, B3-72 10번)
+
+- 13.2~13.4 주소는 빌드 8이 부르지 않는다. 분량 빈 줄은 13.4로만 생기므로 **빌드 8만 쓰는 동안에는 생기지 않는다.** 1월 빌드 뒤에만 생긴다.
+- 지운 뒤 응답: 레시피·장보기에서 줄이 하나 적을 뿐 모양은 같다.
+- 분량 빈 줄을 빌드 8이 받으면 (mobile 코드를 읽어 확인, 고치지 않음):
+  - 레시피 보기 `recipe-view-ingredients.tsx`: `amount: null`을 "분량 없음"으로 그린다. 모르는 칸 `amountBlank`·`previousAmount`·`hasBlankAmount`는 쓰지 않는다.
+  - 레시피 폼 `recipe-draft.ts`: 분량 칸이 빈 채 열리고, 저장하면 서버가 `required`로 거절해 그 칸 오류가 보인다 (★14와 같은 결과).
+  - 장보기 `shopping-format.ts` `formatUsage`: 분량이 null인 쓰임은 분량 없이 이름만. `shopping-item-row`: `no_amount`는 이름만 그린다. `blankAmountRecipeNames`는 쓰지 않는다.
+
+### 13.7 섞임·잠금·테스트
+
+- 다른 사람의 재료 번호: 다섯 주소 모두 200 `not_found` (아무것도 바뀌지 않음). 숫자가 아닌 번호는 400 `invalid_input`. 섞임 검사 표 `scripts/mixing-e2e/endpoints.ts`에 새 주소를 `"call"`로 넣고 `check.ts`에 Y 공격을 더했다.
+- 지우기·단위 바꾸기는 레시피 쓰기 잠금(`lockRecipeWrites`)을 먼저 잡아 레시피 저장과 엇갈리지 않는다.
+- 테스트: `domain/ingredient-manage.b3-67.test.ts`, `data/ingredient-manage.b3-67.test.ts`·`b3-68`·`b3-72`, `app/api/ingredients/ingredient-manage.b3-67.test.ts`.
+- 고친 테스트: `domain/shopping-list.b15.test.ts`(분량 없는 줄에 오류 → 분량 빔 표시), `db/schema.test.ts`(칸 목록), `data/recipes.b18.test.ts`(내보내는 함수 목록), 마이그레이션 스냅숏 세 곳(`migration-b`·`migration-c`·`recipe-meal-move`, 뒤에 생긴 칸 빼기). `db/seed/seed-database.ts`의 옛 모양 시드는 레시피 줄도 SQL로 넣는다 (0046 전 DB에는 새 칸이 없다).

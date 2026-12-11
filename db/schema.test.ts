@@ -136,6 +136,9 @@ describe("B-02 1번: 마이그레이션을 실행하면 7개 테이블과 SPEC 7
     "recipes.hidden_at",
     // v3 묶음 가: 기본 품목 표시 (B3-29)
     "ingredients.is_fixed_staple",
+    // v3 묶음 바: 단위를 바꿔 분량이 빈 줄의 지난 분량 (B3-68, 팀 기본값 ★15)
+    "recipe_ingredients.previous_amount",
+    "recipe_ingredients.previous_unit",
   ];
   /** SPEC 7장 밖에서 v2가 더한 테이블. SPEC 9장 v2 "먹은 뒤 평가"(B2-13)와 "AI 잠금"의 틀린 시도 기록(B2-16). */
   const V2_TABLES: Record<string, string[]> = {

@@ -276,21 +276,29 @@ async function insertSeed(
       throw new Error(`레시피를 넣지 못했습니다: ${recipe.name}`);
     }
 
-    await tx.insert(recipeIngredients).values(
-      recipe.ingredients.map((item) => {
-        const ingredientId = ingredientIdByName.get(item.name);
-        if (ingredientId === undefined) {
-          throw new Error(
-            `시드 레시피 "${recipe.name}"의 재료 "${item.name}"이 재료 시드에 없습니다.`,
-          );
-        }
-        return {
-          recipeId: inserted.id,
-          ingredientId,
-          amount: item.amount,
-        };
-      }),
-    );
+    const lineValues = recipe.ingredients.map((item) => {
+      const ingredientId = ingredientIdByName.get(item.name);
+      if (ingredientId === undefined) {
+        throw new Error(
+          `시드 레시피 "${recipe.name}"의 재료 "${item.name}"이 재료 시드에 없습니다.`,
+        );
+      }
+      return {
+        recipeId: inserted.id,
+        ingredientId,
+        amount: item.amount,
+      };
+    });
+    if (shape === "current") {
+      await tx.insert(recipeIngredients).values(lineValues);
+    } else {
+      // 옛 모양 DB에는 지난 분량 칸(previous_amount·previous_unit, B3-68의 0046)이 없다. 세 칸만 SQL로 넣는다.
+      for (const line of lineValues) {
+        await tx.execute(
+          sql`insert into recipe_ingredients (recipe_id, ingredient_id, amount) values (${line.recipeId}, ${line.ingredientId}, ${line.amount})`,
+        );
+      }
+    }
     recipesAdded += 1;
   }
 

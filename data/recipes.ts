@@ -16,7 +16,7 @@ import "server-only";
  * - 사용자별 (v3 B3-10): 모든 함수의 첫 인자는 요청의 주인(userId)이다. 레시피·재료는 user_id로, 레시피 재료 줄은 레시피를 거쳐 거른다.
  *   다른 사람의 레시피·재료 번호는 "없음"과 같다 (not_found, 재료 줄은 unknown_ingredient). 다른 사람의 것이 있다는 사실이 응답에 드러나지 않는다.
  */
-import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
 import {
@@ -27,6 +27,7 @@ import {
 } from "../db/schema.ts";
 import type { UserId } from "../domain/account.ts";
 import { IDEMPOTENCY_KEY_TTL_HOURS } from "../domain/idempotency-key.ts";
+import { isBlankAmountLine } from "../domain/ingredient-manage.ts";
 import type { IngredientNutrition } from "../domain/ingredient-nutrition.ts";
 import {
   type AddRecipeResult,
@@ -45,6 +46,7 @@ import {
 import {
   buildRecipeFormIngredients,
   buildRecipeListView,
+  type RecipeDetailLine,
   type RecipeEditView,
   type RecipeFormIngredient,
   type RecipeListView,
@@ -66,7 +68,11 @@ import {
  */
 const RECIPE_WRITE_LOCK = 7002;
 
-async function lockRecipeWrites(tx: Database, userId: UserId): Promise<void> {
+/** 레시피 쓰기 잠금. 재료 지우기·단위 바꾸기(data/ingredient-manage.ts)도 레시피 줄과 영양 값을 바꾸므로 같은 잠금을 잡는다. */
+export async function lockRecipeWrites(
+  tx: Database,
+  userId: UserId,
+): Promise<void> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(${RECIPE_WRITE_LOCK}::int4, ${userLockKeyOf(userId)}::int4)`,
   );
@@ -122,8 +128,8 @@ async function loadFormIngredients(
   return buildRecipeFormIngredients(rows.map(withNutrition));
 }
 
-/** DB의 영양 네 칸을 하나로 묶는다. 네 칸은 다 있거나 다 없다 (DB 검사). */
-function withNutrition<
+/** DB의 영양 네 칸을 하나로 묶는다. 네 칸은 다 있거나 다 없다 (DB 검사). 재료 관리(data/ingredient-manage.ts)도 쓴다. */
+export function withNutrition<
   Row extends {
     kcal: number | null;
     proteinG: number | null;
@@ -164,6 +170,29 @@ async function loadKnownIngredients(
 }
 
 /**
+ * 분량 빈 줄이 있는 그 사람의 레시피 id (v3 묶음 바 B3-72 8번): 단위가 있는 재료인데 줄의 분량이 비어 있다.
+ * 재료 단위를 바꾸면 생긴다(data/ingredient-manage.ts). 레시피 목록·휴지통의 표시에 쓴다.
+ */
+export async function loadBlankAmountRecipeIds(
+  tx: Database,
+  userId: UserId,
+): Promise<Set<number>> {
+  const rows = await tx
+    .selectDistinct({ recipeId: recipeIngredients.recipeId })
+    .from(recipeIngredients)
+    .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
+    .innerJoin(ingredients, eq(ingredients.id, recipeIngredients.ingredientId))
+    .where(
+      and(
+        eq(recipes.userId, userId),
+        isNull(recipeIngredients.amount),
+        isNotNull(ingredients.unit),
+      ),
+    );
+  return new Set(rows.map((row) => row.recipeId));
+}
+
+/**
  * 레시피 목록. 옛 묶음 3개(점심, 저녁, 간식, 묶음 안은 만든 순서)와 새 묶음 2개(점심·저녁, 간식, 이름 가나다순, B3-23)가 함께 온다.
  * 비활성 레시피도 들어 있다. 숨긴 레시피(휴지통)는 없다 (B3-21).
  */
@@ -171,13 +200,23 @@ export async function getRecipeListView(
   userId: UserId,
   db: Database = getDb(),
 ): Promise<RecipeListView> {
-  const rows: RecipeRow[] = await db
-    .select(recipeColumns)
-    .from(recipes)
-    .where(and(eq(recipes.userId, userId), isNull(recipes.hiddenAt)))
-    // 만든 순서. 시드 19개는 한 트랜잭션에서 들어가 created_at이 같으므로 id로 가린다.
-    .orderBy(asc(recipes.createdAt), asc(recipes.id));
-  return buildRecipeListView(rows);
+  return db.transaction(
+    async (tx) => {
+      const rows = await tx
+        .select(recipeColumns)
+        .from(recipes)
+        .where(and(eq(recipes.userId, userId), isNull(recipes.hiddenAt)))
+        // 만든 순서. 시드 19개는 한 트랜잭션에서 들어가 created_at이 같으므로 id로 가린다.
+        .orderBy(asc(recipes.createdAt), asc(recipes.id));
+      const blank = await loadBlankAmountRecipeIds(tx, userId);
+      // 분량 빈 줄이 있는 레시피만 hasBlankAmount: true를 단다 (B3-72 8번). 없으면 칸이 없다.
+      const withBlank: RecipeRow[] = rows.map((row) =>
+        blank.has(row.id) ? { ...row, hasBlankAmount: true } : row,
+      );
+      return buildRecipeListView(withBlank);
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
 
 /** 추가 폼의 재료 선택 칸에 넣을 재료 전부. 이름 가나다순이고 재료마다 분량을 정하지 않는 품목인지가 온다 (B-18 11번). */
@@ -216,17 +255,45 @@ export async function getRecipeEditView(
         ...row,
         hiddenAt: row.hiddenAt?.toISOString() ?? null,
       });
-      const lines = await tx
+      const lineRows = await tx
         .select({
           ingredientId: recipeIngredients.ingredientId,
           amount: recipeIngredients.amount,
+          previousAmount: recipeIngredients.previousAmount,
+          previousUnit: recipeIngredients.previousUnit,
+          unit: ingredients.unit,
         })
         .from(recipeIngredients)
+        .innerJoin(
+          ingredients,
+          eq(ingredients.id, recipeIngredients.ingredientId),
+        )
         .where(eq(recipeIngredients.recipeId, id))
         .orderBy(asc(recipeIngredients.ingredientId));
+      // 분량 빈 줄(B3-72 8번)만 amountBlank: true와 바꾸기 전 분량(★15, 있으면)을 단다. 다른 줄은 전과 같은 모양이다.
+      const lines: RecipeDetailLine[] = lineRows.map(
+        ({ ingredientId, amount, previousAmount, previousUnit, unit }) => {
+          if (!isBlankAmountLine(unit, amount)) return { ingredientId, amount };
+          return {
+            ingredientId,
+            amount,
+            amountBlank: true,
+            ...(previousAmount === null || previousUnit === null
+              ? {}
+              : {
+                  previousAmount: {
+                    amount: previousAmount,
+                    unit: previousUnit,
+                  },
+                }),
+          };
+        },
+      );
+      const hasBlankAmount = lines.some((line) => line.amountBlank === true);
       return {
         recipe: {
           ...detail,
+          ...(hasBlankAmount ? { hasBlankAmount: true } : {}),
           lines,
           leftoverCellCount: await countLeftoversOfRecipe(tx, userId, id),
         },

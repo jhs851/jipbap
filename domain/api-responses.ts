@@ -44,6 +44,14 @@ import type { HidePreview } from "./daily-combos.ts";
 import type { DislikedCheckResult } from "./disliked-check.ts";
 import type { SaveDislikedIngredientsResult } from "./disliked-ingredients.ts";
 import type { SaveHealthRecordsResult } from "./health-records-input.ts";
+import type {
+  ChangeIngredientUnitResult,
+  DeleteIngredientResult,
+  IngredientDeletePreview,
+  IngredientDetailView,
+  IngredientManageListView,
+  UnitChangePreview,
+} from "./ingredient-manage.ts";
 import type { LeftoverTargetsResult, PlaceLeftoverResult } from "./leftover.ts";
 import type {
   ClearMealRatingResult,
@@ -345,6 +353,44 @@ export type PurgeRecipeResponse = PurgeRecipeResult | UnexpectedFailure;
 export type HidePreviewResponse =
   | ViewSuccess<HidePreview>
   | { ok: false; reason: "not_found" }
+  | UnexpectedFailure;
+
+/** `GET /api/ingredients/manage`: 재료 관리 목록 (v3 묶음 바 B3-67·B3-68, api-v3 13.2). */
+export type IngredientManageListResponse =
+  | ViewSuccess<IngredientManageListView>
+  | UnexpectedFailure;
+
+/** `GET /api/ingredients/{ingredientId}`: 재료 화면 (api-v3 13.2). 없는(다른 사람의) 재료는 200 not_found, 숫자가 아닌 id는 400 invalid_input. */
+export type IngredientDetailResponse =
+  | ViewSuccess<IngredientDetailView>
+  | { ok: false; reason: "not_found" }
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `GET /api/ingredients/{ingredientId}/delete-preview`: 재료 지우기 미리 보기 (B3-67 2번, api-v3 13.3). */
+export type IngredientDeletePreviewResponse =
+  | ViewSuccess<IngredientDeletePreview>
+  | { ok: false; reason: "not_found" }
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `DELETE /api/ingredients/{ingredientId}`: 재료 지우기 (B3-67, api-v3 13.3). not_found, only_ingredient. */
+export type DeleteIngredientResponse =
+  | DeleteIngredientResult
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `GET /api/ingredients/{ingredientId}/unit-preview?unit=ml`: 단위 바꾸기 미리 보기 (B3-68 2번, api-v3 13.4). */
+export type UnitChangePreviewResponse =
+  | ViewSuccess<UnitChangePreview>
+  | { ok: false; reason: "invalid_input" | "not_found" }
+  | InvalidPathRejection
+  | UnexpectedFailure;
+
+/** `PUT /api/ingredients/{ingredientId}/unit` 본문 `{ unit: "ml" | null }`: 단위 바꾸기 (B3-68, api-v3 13.4). */
+export type ChangeIngredientUnitResponse =
+  | ChangeIngredientUnitResult
+  | WriteRequestRejection
   | UnexpectedFailure;
 
 /**

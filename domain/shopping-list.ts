@@ -8,6 +8,9 @@
  * - 일반 품목은 필요량이 0이면(식단에 쓰이지 않으면) 나오지 않는다.
  * - 상시 재고에서 뺀 분량 없는 재료(사용자가 만든 것, v3 B3-29)는 그 주 식단에 쓰이면 "분량 없는 살 것" 줄(no_amount)로
  *   이름만 나온다 (Q-T3-4 B, B3-34). 쓰이지 않으면 나오지 않는다. 여러 레시피·여러 끼니에 있어도 한 줄이다.
+ * - 분량 빈 줄(v3 묶음 바 B3-72, ★10: 단위가 있는 재료인데 레시피 줄의 분량이 빔. 재료 단위를 바꾸면 생긴다)은 합계에 넣지 않는다.
+ *   분량이 있는 쓰임이 하나라도 있으면 그 합계로 보통 줄(quantity)이고, 쓰임이 모두 분량 빈 줄이면 이름만 있는 줄(no_amount)이다.
+ *   둘 다 amountBlank: true가 붙는다. 빈 줄 몫을 어림해 더하지 않는다. 상시 재고 품목은 그대로 "재고 확인"이다.
  * - 구매 단위로 올리기, 쿠팡 링크, 합산 내역, "집에 있음" 체크는 여기서 하지 않는다 (B-16, B-17).
  */
 import {
@@ -62,18 +65,25 @@ type ShoppingItemBase = {
  * 장보기 품목 하나.
  * - quantity: 일반 품목. 필요량(neededAmount)은 식단의 분량 합계다. 구매 단위로 올리기 전 값이다.
  * - no_amount: 분량 없는 살 것 (v3 B3-34). 상시 재고에서 뺀 분량 없는 재료가 그 주 식단에 쓰인다. 이름만 있고 분량·단위가 없다.
+ *   단위가 있는 재료의 쓰임이 모두 분량 빈 줄일 때도 이 종류다 (B3-72 2번, amountBlank: true).
  * - stock_check: 상시 재고 품목. 수량 없이 "재고 확인"으로 보인다.
+ * - amountBlank: 분량 빈 줄이 섞인 품목 (B3-72, ★10). 있을 때만 true로 붙는다. quantity면 분량 있는 줄만 더한 합계다.
  */
 export type ShoppingItem = ShoppingItemBase &
   (
-    | { kind: "quantity"; unit: IngredientUnit; neededAmount: number }
-    | { kind: "no_amount" }
+    | {
+        kind: "quantity";
+        unit: IngredientUnit;
+        neededAmount: number;
+        amountBlank?: true;
+      }
+    | { kind: "no_amount"; amountBlank?: true }
     | { kind: "stock_check" }
   );
 
 /**
- * 카테고리 하나의 품목. 일반 품목이 먼저, 그 뒤에 분량 없는 살 것, 그 뒤에 상시 재고 품목이 온다. 각각은 재료 순서다.
- * (사야 하는 품목이 먼저, 집에 있는지 볼 품목이 뒤다. 화면 명세(v3) 40.4)
+ * 카테고리 하나의 품목. 일반 품목이 먼저, 그 뒤에 분량 빈 줄만 있는 품목(B3-72 2번), 분량 없는 살 것, 상시 재고 품목 순서다.
+ * 각각은 재료 순서다. (사야 하는 품목이 먼저, 집에 있는지 볼 품목이 뒤다. 화면 명세(v3) 40.4, 58.7-6)
  */
 export type ShoppingCategoryGroup = {
   category: IngredientCategory;
@@ -96,11 +106,18 @@ function roundAmount(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** 재료 하나의 합계. knownCount는 분량이 있는 쓰임 수다. */
+type AmountSum = {
+  total: number;
+  knownCount: number;
+  hasUnknownAmount: boolean;
+};
+
 /** 식단의 레시피 칸마다 재료 분량을 더한다. 재료 id → 합계. */
 function sumAmounts(
   plan: WeekPlan,
   recipeIngredients: readonly RecipeIngredientAmount[],
-): Map<number, { total: number; hasUnknownAmount: boolean }> {
+): Map<number, AmountSum> {
   const byRecipe = new Map<number, RecipeIngredientAmount[]>();
   for (const row of recipeIngredients) {
     const rows = byRecipe.get(row.recipeId) ?? [];
@@ -108,17 +125,21 @@ function sumAmounts(
     byRecipe.set(row.recipeId, rows);
   }
 
-  const sums = new Map<number, { total: number; hasUnknownAmount: boolean }>();
+  const sums = new Map<number, AmountSum>();
   for (const item of plan.items) {
     // 남은 끼니 칸(B3-26)은 처음 끼니의 두 끼 몫 재료로 이미 샀다
     if (item.kind !== "recipe" || item.leftoverOf) continue;
     for (const row of byRecipe.get(item.recipeId) ?? []) {
       const sum = sums.get(row.ingredientId) ?? {
         total: 0,
+        knownCount: 0,
         hasUnknownAmount: false,
       };
       if (row.amount === null) sum.hasUnknownAmount = true;
-      else sum.total += row.amount;
+      else {
+        sum.total += row.amount;
+        sum.knownCount += 1;
+      }
       sums.set(row.ingredientId, sum);
     }
   }
@@ -127,7 +148,7 @@ function sumAmounts(
 
 function toItem(
   ingredient: ShoppingIngredient,
-  sum: { total: number; hasUnknownAmount: boolean } | undefined,
+  sum: AmountSum | undefined,
 ): ShoppingItem | null {
   const base: ShoppingItemBase = {
     ingredientId: ingredient.id,
@@ -138,11 +159,18 @@ function toItem(
   if (sum === undefined) return null;
   // 상시 재고에서 뺀 분량 없는 재료 (B3-34): 레시피 줄에 분량이 없으니 합칠 수가 없다. 이름만 한 줄이다
   if (ingredient.unit === null) return { ...base, kind: "no_amount" };
-  // 아래 경우는 레시피 저장 검증이 막는다 (단위가 있는 재료는 분량이 있다). 나오면 넘긴 쪽의 실수다.
+  // 분량 빈 줄 (B3-72, ★10): 분량 있는 줄만 더한다. 모두 비면 이름만 있는 줄이다 (빈 줄 몫을 지어내지 않는다)
   if (sum.hasUnknownAmount) {
-    throw new Error(
-      `상시 재고가 아닌 재료에 분량이 없는 레시피가 있다: "${ingredient.name}"`,
-    );
+    if (sum.knownCount === 0) {
+      return { ...base, kind: "no_amount", amountBlank: true };
+    }
+    return {
+      ...base,
+      kind: "quantity",
+      unit: ingredient.unit,
+      neededAmount: roundAmount(sum.total),
+      amountBlank: true,
+    };
   }
   return {
     ...base,
@@ -187,7 +215,12 @@ export function buildShoppingList(
           category,
           items: [
             ...inCategory.filter((item) => item.kind === "quantity"),
-            ...inCategory.filter((item) => item.kind === "no_amount"),
+            ...inCategory.filter(
+              (item) => item.kind === "no_amount" && item.amountBlank === true,
+            ),
+            ...inCategory.filter(
+              (item) => item.kind === "no_amount" && item.amountBlank !== true,
+            ),
             ...inCategory.filter((item) => item.kind === "stock_check"),
           ],
         };

@@ -471,13 +471,21 @@ describe("B-15: 그 밖의 동작", () => {
     ).toThrow("재료 목록에 없는 재료다");
   });
 
-  it("상시 재고가 아닌 재료에 분량이 없으면 오류를 던진다 (넘긴 쪽의 실수)", () => {
+  // 예전에는 "분량이 없는 레시피가 있다" 오류를 던졌다. 묶음 바 B3-72(단위 바꾸기로 분량이 빈 줄)부터는
+  // 넘긴 쪽의 실수가 아니라 있을 수 있는 상태라 던지지 않고 그 품목에 amountBlank를 단다 (자세한 규칙은 domain/shopping-list.b3-72 쪽 테스트).
+  it("상시 재고가 아닌 재료에 분량이 없으면 던지지 않고 분량 빔으로 표시한다 (B3-72)", () => {
     const egg = seedIngredient("계란").id;
     const recipeIngredients = SEED_RECIPE_INGREDIENTS.map((row) =>
       row.ingredientId === egg ? { ...row, amount: null } : row,
     );
-    expect(() =>
-      buildShoppingList({ ...inputOf(plainWeek({})), recipeIngredients }),
-    ).toThrow("분량이 없는 레시피가 있다");
+    const result = buildShoppingList({
+      ...inputOf(plainWeek({})),
+      recipeIngredients,
+    });
+    if (!result.ok) throw new Error("장보기를 만들지 못했다");
+    const eggItem = result.list.categories
+      .flatMap((category) => category.items)
+      .find((item) => item.ingredientId === egg);
+    expect(eggItem).toMatchObject({ amountBlank: true });
   });
 });

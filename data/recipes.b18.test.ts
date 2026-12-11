@@ -864,10 +864,16 @@ describe("B-18 8번: 레시피 삭제 기능이 없다", () => {
       "getRecipeEditView",
       "getRecipeFormIngredients",
       "getRecipeListView",
+      // 분량 빈 줄이 있는 레시피 번호 (B3-72, data/recipe-trash.ts와 함께 쓴다)
+      "loadBlankAmountRecipeIds",
+      // 레시피 쓰기 잠금 (B3-67·B3-68 재료 관리가 함께 쓴다)
+      "lockRecipeWrites",
       // 레시피 번호 읽기 (data/recipe-trash.ts와 함께 쓴다)
       "readRecipeId",
       "setRecipeActive",
       "updateRecipe",
+      // 영양 값 붙이기 (B3-67·B3-68 재료 관리가 함께 쓴다)
+      "withNutrition",
     ]);
   });
 });

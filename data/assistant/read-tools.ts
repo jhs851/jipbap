@@ -138,13 +138,23 @@ async function readShoppingList(
     weekStart,
     period: view.period,
     list: view.list.categories.flatMap((group) =>
-      group.items.map((item) =>
-        item.kind === "stock_check" || item.kind === "no_amount"
+      group.items.map((item) => {
+        // 분량 빈 줄(B3-72 9번): 숫자 없이 "분량 비어 있음"과 그 레시피 이름만 간다. 빈 줄 몫의 분량은 어디에도 없다
+        const blank =
+          item.kind !== "stock_check" &&
+          item.blankAmountRecipeNames !== undefined
+            ? {
+                blankAmount: "분량 비어 있음",
+                blankAmountRecipes: item.blankAmountRecipeNames,
+              }
+            : {};
+        return item.kind === "stock_check" || item.kind === "no_amount"
           ? {
               name: item.name,
               category: item.category,
               kind: item.kind,
               haveAtHome: item.haveAtHome,
+              ...blank,
             }
           : {
               name: item.name,
@@ -155,8 +165,9 @@ async function readShoppingList(
               buyAmount: item.purchase.amount,
               packs: item.purchase.packs,
               haveAtHome: item.haveAtHome,
-            },
-      ),
+              ...blank,
+            };
+      }),
     ),
   };
 }
@@ -250,7 +261,7 @@ export const ASSISTANT_READ_TOOLS: readonly ReadTool[] = [
   }),
   defineReadTool({
     name: "read_shopping_list",
-    description: `한 주의 장보기 목록을 읽는다 (기존 장보기). 품목마다 필요량(neededAmount, unit), 살 양(buyAmount, packs), 집에 있음 체크가 온다. 상시 재고 품목은 kind stock_check(수량 없음). kind no_amount는 상시 재고에서 뺀 분량 없는 재료라 사야 하지만 분량이 없다(이름만 말하고 숫자를 붙이지 않는다). 확정된 식단이 없으면(식단이 없거나 초안뿐) list가 null이다. ${READ_NOTE}`,
+    description: `한 주의 장보기 목록을 읽는다 (기존 장보기). 품목마다 필요량(neededAmount, unit), 살 양(buyAmount, packs), 집에 있음 체크가 온다. 상시 재고 품목은 kind stock_check(수량 없음). kind no_amount는 상시 재고에서 뺀 분량 없는 재료라 사야 하지만 분량이 없다(이름만 말하고 숫자를 붙이지 않는다). blankAmount("분량 비어 있음")가 있는 품목은 blankAmountRecipes의 레시피에서 그 재료의 분량이 비어 있다: quantity면 neededAmount는 분량이 있는 레시피만 더한 값이라 실제보다 적을 수 있다고 말하고, no_amount면 이름만 말한다. 비어 있는 분량을 짐작해 숫자를 만들지 않는다. 확정된 식단이 없으면(식단이 없거나 초안뿐) list가 null이다. ${READ_NOTE}`,
     input: WeekInput,
     read: (input, context) => readShoppingList(input.weekStart, context),
   }),

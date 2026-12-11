@@ -204,6 +204,11 @@ export type RecipeLineInput =
       /** 분량을 정하지 않는 재료면 null이나 빈 글자로 둔다. */
       amount: string | number | null;
       /**
+       * 재료로 계산(parseNutritionEstimateInput)에서만 읽는다 (v3 묶음 바 B3-72 6번): 폼을 연 때 분량 빈 줄이던 줄이면 true.
+       * 그 줄의 분량이 비어 있으면 오류 없이 계산에서 빼고 noAmountIngredients에 넣는다. 레시피 저장은 이 값을 보지 않는다 (★14).
+       */
+      amountBlank?: boolean;
+      /**
        * 그 재료의 쿠팡 검색어를 고칠 때만 넣는다. 생략하거나 null이면 지금 검색어 그대로다.
        * 빈 글자면 재료 이름이 검색어가 된다 (Q10). 이 재료를 쓰는 모든 레시피의 장보기 링크에 적용된다.
        */
@@ -930,6 +935,9 @@ export function parseNutritionEstimateInput(
     let amount: number | null = null;
     if (ingredient.unit === null) {
       if (!isBlank(item.amount)) lineError("amount", "not_allowed");
+    } else if (item.amountBlank === true && isBlank(item.amount)) {
+      // 분량 빈 줄 (v3 묶음 바 B3-72 6번): 폼을 연 때 분량이 비어 있던 줄을 앱이 amountBlank: true로 보낸다.
+      // 비운 채면 더하지 않고 noAmountIngredients로 보인다. 표시가 없는 빈 분량은 전처럼 required다 (저장 검사도 그대로, ★14)
     } else {
       const parsed = readAmount(item.amount);
       if (parsed.ok) amount = parsed.value;

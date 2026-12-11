@@ -236,7 +236,16 @@ export const recipeIngredients = pgTable(
       .notNull()
       .references(() => ingredients.id, { onDelete: "restrict" }),
     // 재료의 단위로 센 분량. 두부 반 모는 0.5. 분량을 정하지 않는 품목은 null이다.
+    // 단위가 있는 재료인데 null이면 "분량 빈 줄"이다 (v3 묶음 바 B3-68: 재료 단위를 바꾸면 그 재료의 줄 분량을 비운다, 430행).
     amount: numeric("amount", { precision: 8, scale: 2, mode: "number" }),
+    // 단위를 바꾸기 전 분량과 단위 (B3-68 1번, ★15). 분량 빈 줄을 채울 때 참고로만 보인다. 둘 다 있거나 둘 다 없고,
+    // 분량이 빈 줄에만 있다. 레시피를 저장하면(줄을 새로 쓴다) 없어진다.
+    previousAmount: numeric("previous_amount", {
+      precision: 8,
+      scale: 2,
+      mode: "number",
+    }),
+    previousUnit: text("previous_unit", { enum: INGREDIENT_UNITS }),
   },
   (table) => [
     primaryKey({
@@ -246,6 +255,14 @@ export const recipeIngredients = pgTable(
     check(
       "recipe_ingredients_amount_check",
       sql`${table.amount} is null or ${table.amount} > 0`,
+    ),
+    check(
+      "recipe_ingredients_previous_check",
+      sql`(${table.previousAmount} is null) = (${table.previousUnit} is null) and (${table.previousAmount} is null or (${table.amount} is null and ${table.previousAmount} > 0))`,
+    ),
+    check(
+      "recipe_ingredients_previous_unit_check",
+      isOneOf(table.previousUnit, INGREDIENT_UNITS),
     ),
   ],
 ).enableRLS();

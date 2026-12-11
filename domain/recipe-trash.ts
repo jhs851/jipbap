@@ -35,6 +35,8 @@ export type RecipeTrashItem = {
    * 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다 (옛 빌드는 읽지 않는다).
    */
   twoMeals?: boolean;
+  /** 분량 빈 줄이 있는 레시피인가 (v3 묶음 바 B3-72 8번, 58.7-1 휴지통 칸 알약). 있을 때만 true로 온다. */
+  hasBlankAmount?: boolean;
   /** 숨긴 시각 (ISO 8601, UTC). 앱이 한국 날짜로 바꿔 `12.2(수) 삭제`로 보인다. */
   hiddenAt: string;
   /**

@@ -49,6 +49,13 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "DELETE ingredients/[ingredientId]/coupang-product": "call",
   // 이름 없는 저장한 상품에 처음 담을 때 이름 기억 (묶음 라 B3-55 3번, 앱 세션만)
   "POST ingredients/[ingredientId]/coupang-product/name": "call",
+  // 재료 관리: 목록·재료 하나·지우기·단위 바꾸기 (묶음 바 B3-67·B3-68)
+  "GET ingredients/manage": "call",
+  "GET ingredients/[ingredientId]": "call",
+  "DELETE ingredients/[ingredientId]": "call",
+  "GET ingredients/[ingredientId]/delete-preview": "call",
+  "GET ingredients/[ingredientId]/unit-preview": "call",
+  "PUT ingredients/[ingredientId]/unit": "call",
   // 설정
   "GET settings": "call",
   "PUT settings": "call",

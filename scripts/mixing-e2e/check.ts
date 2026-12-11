@@ -478,6 +478,7 @@ export async function runMixingChecks(
     await add("/api/recipes", "recipe");
     await add("/api/recipes/trash", "recipe");
     await add("/api/ingredients", "ingredient");
+    await add("/api/ingredients/manage", "ingredient");
     await add("/api/staples", "ingredient");
     await add("/api/settings", null);
     await add("/api/conversations", null);
@@ -1412,6 +1413,12 @@ export async function runMixingChecks(
       ["POST", "/api/recipes/nutrition-estimate", { ingredients: [] }],
       ["POST", "/api/recipes/disliked-check", { ingredients: [] }],
       ["GET", "/api/ingredients"],
+      ["GET", "/api/ingredients/manage"],
+      ["GET", `/api/ingredients/${xChicken}`],
+      ["DELETE", `/api/ingredients/${xChicken}`],
+      ["GET", `/api/ingredients/${xChicken}/delete-preview`],
+      ["GET", `/api/ingredients/${xChicken}/unit-preview?unit=ml`],
+      ["PUT", `/api/ingredients/${xChicken}/unit`, { unit: "ml" }],
       ["GET", "/api/staples"],
       ["POST", "/api/staples", { name: "Z", category: "veg_seasoning" }],
       ["PUT", `/api/staples/${xOnion}`, { isStaple: false }],
@@ -1886,6 +1893,42 @@ export async function runMixingChecks(
       `/api/ingredients/${xChicken}/coupang-product`,
       undefined,
       is200("unknown_ingredient"),
+    );
+    // 재료 관리 (묶음 바 B3-67 8번·B3-68 7번): X의 재료 번호는 없는 재료와 같고, X의 재료·레시피 줄이 남는다(아래 X 스냅숏 비교)
+    await attack(
+      "GET 재료 화면 (X 닭가슴살)",
+      "GET",
+      `/api/ingredients/${xChicken}`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "GET 재료 지우기 미리 보기 (X 닭가슴살)",
+      "GET",
+      `/api/ingredients/${xChicken}/delete-preview`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "DELETE 재료 지우기 (X 닭가슴살)",
+      "DELETE",
+      `/api/ingredients/${xChicken}`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "GET 단위 바꾸기 미리 보기 (X 닭가슴살)",
+      "GET",
+      `/api/ingredients/${xChicken}/unit-preview?unit=ml`,
+      undefined,
+      is200("not_found"),
+    );
+    await attack(
+      "PUT 단위 바꾸기 (X 닭가슴살)",
+      "PUT",
+      `/api/ingredients/${xChicken}/unit`,
+      { unit: "ml" },
+      is200("not_found"),
     );
     // 관리자 (Y는 일반 사용자)
     await attack(

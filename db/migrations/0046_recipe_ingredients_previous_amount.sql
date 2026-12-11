@@ -1,0 +1,4 @@
+ALTER TABLE "recipe_ingredients" ADD COLUMN "previous_amount" numeric(8, 2);--> statement-breakpoint
+ALTER TABLE "recipe_ingredients" ADD COLUMN "previous_unit" text;--> statement-breakpoint
+ALTER TABLE "recipe_ingredients" ADD CONSTRAINT "recipe_ingredients_previous_check" CHECK (("recipe_ingredients"."previous_amount" is null) = ("recipe_ingredients"."previous_unit" is null) and ("recipe_ingredients"."previous_amount" is null or ("recipe_ingredients"."amount" is null and "recipe_ingredients"."previous_amount" > 0)));--> statement-breakpoint
+ALTER TABLE "recipe_ingredients" ADD CONSTRAINT "recipe_ingredients_previous_unit_check" CHECK ("recipe_ingredients"."previous_unit" in ('g', 'ml', '개', '모', '봉', '스쿱', '쪽'));
