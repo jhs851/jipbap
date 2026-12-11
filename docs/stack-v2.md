@@ -350,6 +350,124 @@ F.3·F.4에서 **미확인**이던 것과 티켓이 "스택 문서에 적어라"
 - 앱을 지웠다 다시 설치해도 Keychain 항목은 남을 수 있다(iOS 동작). 그 아이폰에서는 다시 설치해도 풀린 채일 수 있다. Maestro 흐름은 `clearKeychain`으로 지우고 시작한다.
 - 출처: Apple "kSecAttrAccessibleWhenUnlockedThisDeviceOnly" (developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly), Expo SecureStore SDK 58 (docs.expo.dev/versions/v58.0.0/sdk/securestore). 이번 작업에서 웹으로 다시 열어 보지 못했다(설치한 패키지의 타입 주석 `WHEN_UNLOCKED_THIS_DEVICE_ONLY`로 등급 이름과 뜻만 확인). **미확인**: 위 두 문서 원문 재확인.
 
+### F.15 카메라 찍기·사진 고르기: 라이브러리·판·HEIC·EXIF·권한 (F3-65 0번·F3-68 1·5번, fe-바4 제안 2026-12-12, **컨펌 대기**)
+
+design-v3 60장(D3-35)의 "사진으로 채우기"와 api-v3 15장(B3-70 `POST /api/ingredients/nutrition-photo`)을 앱에서 잇는 새 네이티브 모듈의 스택이다. **이 절이 컨펌되기 전에는 F3-65·F3-67·F3-68 구현을 시작하지 않는다.** 조사는 설치 없이 했다(`mobile/`은 건드리지 않음): Expo SDK 58 문서, Expo API의 SDK 58 권장 판, 설치된 `expo` 58.1.0의 `bundledNativeModules.json`, Expo 저장소 `sdk-58` 가지의 iOS 소스(Swift)와 config plugin 소스, 설치된 `@expo/config-plugins` 58.0.14, Apple 문서, main에서 만든 iOS 프로젝트(`expo prebuild` 결과, 스크래치패드)의 `Podfile.lock`·entitlements·`PrivacyInfo.xcprivacy`. 기준은 E.15와 같다: **로컬 네이티브 빌드를 접었으므로(decisions 396행) 네이티브 코드는 1월 빌드의 EAS에서 처음 컴파일된다 → "남이 같은 조합으로 컴파일해 본 판, 우리 Swift는 가장 적게".**
+
+#### F.15.1 고른 것 (추천안 = Q-P1 A)
+
+| 항목 | 선택 | 근거 |
+|---|---|---|
+| 찍기·고르기 | **`expo-image-picker` 58.0.10** (정확한 판 고정, 레포 관례) | Expo API `api.expo.dev/v2/sdks/58.0.0/native-modules` = `~58.0.10`, 설치된 `expo` 58.1.0의 `bundledNativeModules.json`도 `~58.0.10`, npm의 58 줄 최신도 58.0.10(2026-10-01). 찍기는 iOS 시스템 카메라(`UIImagePickerController`), 고르기는 iOS 시스템 사진 고르기(`PHPickerViewController`, 한 장) — design 60.2 "카메라·사진 고르기 화면은 시스템 것"과 그대로 맞는다. 자르기(`allowsEditing`)는 쓰지 않는다(60.2) |
+| 줄이기·JPEG로 바꾸기·회전 반영·정보 떼기 | **`expo-image-manipulator` 58.0.16** | Expo API·`bundledNativeModules.json` = `~58.0.16`, npm 58 줄 최신 58.0.16(2026-10-28). HEIC를 읽고, 회전을 그림에 반영하고, 긴 변을 줄이고, JPEG로 새로 만든다(F.15.2) |
+| 같은 조합을 누가 컴파일했나 | Expo 저장소 `sdk-58` 가지의 `apps/native-component-list`가 두 패키지를 모두 쓰고 `react-native` 0.88.2다(Expo가 SDK 58 시험에 쓰는 앱). 우리는 RN 0.88.1 | E.15.1과 같은 판단 |
+| 따라 들어오는 네이티브 | `expo-image-loader`(~58.0.3, 두 패키지의 의존성), manipulator의 podspec 의존성 **`SDWebImageWebPCoder` → `SDWebImage/Core` ~5.17, `libwebp` ~1.0** | main의 `Podfile.lock`(prebuild)에 셋 다 아직 없다 → 새 pod 다섯 개: ExpoImagePicker, ExpoImageManipulator, ExpoImageLoader, SDWebImage(+WebPCoder), libwebp. SDWebImage는 WebP 저장용이고 우리는 JPEG만 쓴다 — 이것이 Q-P1 B를 따로 둔 이유다 |
+| 액션 시트 | RN 기본 `ActionSheetIOS` | 새 모듈 아님. design 60.0 "fe가 고름" |
+| 설정 열기 | RN 기본 `Linking.openSettings` | 새 모듈 아님. 51.6과 같음 |
+| 보낸 뒤 임시 파일 지우기 | 이미 있는 `expo-file-system` 58.0.15 | 두 모듈은 앱 캐시 폴더(`ImagePicker/`, `ImageManipulator/`)에 사본을 남긴다. 보낸 뒤(성공·실패·그만두기 모두) 둘 다 지운다 — 60.8 "찍은 사진은 집밥에 저장하지 않습니다"를 기기 안에서도 지키기 위해서다 |
+
+**버린 대안**
+
+| 대안 | 버린 이유 |
+|---|---|
+| `expo-image-picker`만 (줄이기 없이) | ① 줄이는 옵션이 없다. 찍은 사진은 원래 크기 JPEG(48MP 카메라 기본 24MP 등)라 3 MiB 한도(api-v3 15.3)를 넘기 쉽다. ② 고르기는 기본 설정에서 **HEIC 원본 파일을 그대로 복사**한다(소스 `MediaHandler.swift` fast path, `ImageUtils.readDataAndFileExtension`의 `heic` → `.heic`). `base64: true`로 JPEG를 받을 수는 있지만 크기는 그대로다. 두 가지 모두 서버가 받지 못한다 |
+| `expo-camera` 58.0.14 (앱이 그리는 카메라 화면) | 카메라 화면·셔터·미리보기를 우리가 그려야 한다. design 60.2는 시스템 카메라다. 고르기는 따로 image-picker가 또 필요하다. 바코드 읽기 등 쓰지 않는 네이티브가 크다 |
+| `react-native-image-picker`, `react-native-vision-camera` 등 Expo 밖 라이브러리 | Expo SDK 58 권장 목록 밖이라 `expo install --check`의 판 확인을 못 받고, SDK 58과 같이 컴파일한 기록을 찾을 이유가 없다. Expo 모듈로 다 된다 |
+| 사진 고르기에 `preferredAssetRepresentationMode: "compatible"`(iOS가 HEIC를 JPEG로 바꿔 줌) | 크기는 그대로라 어차피 줄여야 한다. 줄이는 단계에서 JPEG가 되므로 두 번 바꿀 일이 없다 |
+
+#### F.15.2 보내는 사진 만드는 순서 (F3-65 3번, design 60.2, api-v3 15.3·15.5)
+
+be가 실제 AI 확인에 쓴 사진(api-v3 15.7: HEIC → JPEG 품질 85, 긴 변 1568 px, 회전 반영, 메타데이터 없음, 226 KB)과 같게 만든다.
+
+1. **찍기**: `requestCameraPermissionsAsync()`(F.15.3) → `launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false, base64: false })`. 소스상 카메라 사진은 `originalImage.fixOrientation()`으로 **세운 그림**을 JPEG(`jpegData`)로 쓴다 → `.jpg`. Expo 문서: "On iOS, camera-captured images do not include GPS tags".
+2. **고르기**: `launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: false, base64: false })`(`allowsMultipleSelection` 기본 false = 한 장). 소스상 기본값(`preferredAssetRepresentationMode` Swift 기본 `.current`, `quality` 1)이면 **원본 파일을 그대로 복사**한다 → HEIC면 `.heic`, 위치 정보(EXIF GPS)·회전 정보가 **그대로 들어 있다**. 그래서 3번이 꼭 필요하다.
+3. **줄이고 JPEG로**: `ImageManipulator.manipulate(uri, { maxWidth: 1568, maxHeight: 1568 })` → `renderAsync()` → `saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true })`.
+   - HEIC 읽기: 로컬 파일은 ImageIO(`CGImageSourceCreateWithURL`)로 읽는다 — iOS가 HEIC를 푼다.
+   - 회전: 줄이는 길(`CGImageSourceCreateThumbnailAtIndex` + `kCGImageSourceCreateThumbnailWithTransform: true`)이 EXIF 회전을 **그림에 굽는다**("Bake the EXIF orientation into the pixels"). 1568보다 작아 줄이지 않는 길은 `UIImage(data:)` 뒤 `manipulate`가 늘 붙이는 `ImageFixOrientationTransformer`가 세운다. 어느 길이든 결과 그림은 서 있다.
+   - 정보 떼기: 저장은 `UIImage.jpegData(compressionQuality:)`로 **풀어 놓은 그림(CGImage)에서 JPEG를 새로 만든다**. 원본의 EXIF·GPS·XMP 사전을 넘기는 코드가 없다(`imageData(from:format:compression:)`, `saveImage`). 그래서 위치 정보가 따라가지 않는다고 판단한다 — **실제 결과 파일의 바이트는 F3-65에서 확인한다**(F.15.6). 서버도 한 번 더 뗀다(api-v3 15.5, 이중 장치).
+   - 크기: 긴 변 1568 px, 품질 0.85 → 보통 수백 KB(be 두부 226 KB). base64로 약 4/3배가 돼도 본문 4.3 MB·사진 3 MiB 한도 안이다. 메모리: `maxWidth/maxHeight`를 주면 원본 전체를 풀지 않고 줄이며 읽는다(문서 "reduces peak memory use for large photos").
+4. **보내기**: `{ unit, photo: { mediaType: "image/jpeg", base64 } }`. PNG로 보낼 일은 없다(늘 JPEG로 새로 만든다).
+5. **지우기**: 1·2의 사본과 3의 결과 파일을 `expo-file-system`으로 지운다.
+
+#### F.15.3 권한 설정 (F3-68 1번, design 60.8)
+
+`app.json`의 `plugins`에 더한다(1월 빌드에 들어감):
+
+```json
+[
+  "expo-image-picker",
+  {
+    "cameraPermission": "포장지의 영양성분표를 찍어 AI로 재료 영양 값을 읽을 때 카메라를 씁니다. 찍은 사진은 집밥에 저장하지 않습니다.",
+    "photosPermission": "앨범에서 고른 영양성분표 사진을 AI로 읽어 재료 영양 값을 채울 때 씁니다. 고른 사진은 집밥에 저장하지 않습니다.",
+    "microphonePermission": false
+  }
+]
+```
+
+- 문구는 D3-35 5번(60.8 표) 그대로다. `expo-image-manipulator`에는 config plugin이 없다(`app.plugin.js` 없음) — 넣을 것 없음.
+- **마이크 문구 빼기**(60.8 "마이크 권한은 넣지 않는다"): 플러그인은 값을 주지 않으면 `NSMicrophoneUsageDescription`에 영어 기본 문구를 **넣는다**. `false`를 주면 `@expo/config-plugins`의 `applyPermissions`가 Info.plist에서 그 키를 **지운다**(설치된 58.0.14 `build/ios/Permissions.js`: `permissions[permission] === false` → `delete infoPlist[permission]`). 문서의 `false` 설명은 Android(`RECORD_AUDIO` 막기)만 말하지만, iOS에서도 지우는 것을 소스로 확인했다. 마이크는 동영상 찍기에서만 검사한다(`requiresMicrophonePermission`), 우리는 사진만이다.
+- `NSCameraUsageDescription`은 반드시 있어야 한다: 소스의 `CameraPermissionRequester`는 키가 없으면 `RCTFatal`(앱 멈춤)이다. 플러그인이 넣으므로 문제없다.
+- `NSPhotoLibraryAddUsageDescription`은 넣지 않는다(앨범에 저장하지 않음, 60.8). 플러그인도 이 키를 다루지 않는다.
+
+**사진 고르기에 권한 창이 뜨는가 (F3-68 1번) — 소스·문서로는 "뜨지 않는다", 시뮬레이터 확인은 F3-68에서**
+
+- `launchImageLibraryAsync`는 `allowsEditing`이 거짓이면 `PHPickerViewController`(`PHPickerConfiguration(photoLibrary: .shared())`, 한 장)를 띄운다(`ImagePickerModule.swift` `launchImagePicker` → `launchMultiSelectPicker`). 사진(이미지) 처리 길(`handleImage(from: PHPickerResult)`)은 `NSItemProvider`로만 읽고 **사진 보관함 권한을 요청하지도 확인하지도 않는다**. 권한 상태를 보는 곳은 동영상 길(`handleVideo`)뿐이고, 거기서도 상태를 읽기만 한다.
+- Apple "Delivering an enhanced privacy experience in your photos app": PHPicker를 쓰면 "The user doesn't need to explicitly authorize your app to select photos". Expo 문서: "No permissions request is necessary for launching the image library" ("Requires `Permissions.MEDIA_LIBRARY` on iOS 10 only" — 우리 최소 iOS는 그보다 훨씬 높다). 60.8이 말한 "원본 HEIC를 그대로 받으면 권한을 묻는 경우"는 Expo 문서상 **동영상**(`videoExportPreset: Passthrough`) 이야기이고 사진은 해당 없다.
+- 그래도 `photosPermission` 문구는 넣는다(60.8 결정). 넣지 않아도 플러그인이 영어 기본 문구를 넣으므로, 넣는다면 한국어여야 한다. 뜨지 않으면 화면에 나올 일이 없는 문구다.
+- 이 결과는 **iOS 판과 무관하게** PHPicker의 동작이다(iOS 14부터). 1월 빌드의 iOS 27 시뮬레이터에서 실제로 뜨지 않는지 F3-68에서 본다.
+
+**카메라 권한 흐름 (F3-68 2~4번)**
+
+- `launchCameraAsync`는 권한이 없으면 창을 띄우지 않고 `MissingCameraPermissionException`으로 거절한다(소스). 그래서 "사진 찍기"를 누르면 먼저 `requestCameraPermissionsAsync()`(처음이면 iOS 권한 창) → `granted`면 카메라, 아니면 60.8 알림 줄 + **아이폰 설정 열기**.
+- 설정에서 켜고 돌아오면 `AppState`가 `active`가 될 때 `getCameraPermissionsAsync()`로 다시 읽어 알림 줄을 없앤다(60.8). iOS는 카메라 권한을 바꾸면 앱을 다시 시작시킬 수 있다(일반 iOS 동작) — 그 경우에도 폼 입력은 4.6 그대로다(**미확인**, 1월 빌드 실기기).
+- **시뮬레이터(카메라 없음)**: 소스의 `launchLegacyImagePicker`는 `UIImagePickerController.isSourceTypeAvailable(.camera)`를 보지 않고 `sourceType = .camera`를 넣는다. UIKit은 카메라가 없는 기기에서 이 값을 넣으면 예외를 던지는 것으로 알려져 있어 **앱이 멈출 수 있다**(**미확인**). 60.8의 "이 기기에서는 카메라를 쓸 수 없습니다" 줄을 보이려면 카메라를 열기 **전에** JS에서 카메라 없음을 알아야 한다. 새 모듈 없이(설치된 것으로) 알아내는 방법은 F3-68 구현 때 정하고, 새 모듈이 필요해지면 멈추고 보고한다.
+
+#### F.15.4 새 entitlement·privacy manifest·App Privacy (F3-65 0번, F3-68 5번)
+
+- **새 entitlement: 없다.** iOS에서 카메라·사진 고르기는 Info.plist 사용 목적 문구만 필요하다. Apple "Requesting authorization to capture and save media": 카메라는 `NSCameraUsageDescription` 키, entitlement는 "In macOS, you also need to enable the following entitlements"(macOS만). `expo-image-picker` 플러그인은 `withInfoPlist`(사용 목적 문구)와 Android 설정만 고치고 entitlements를 건드리지 않는다(플러그인 소스). manipulator는 플러그인이 없다. 지금 앱의 entitlements(prebuild): `applesignin`, `healthkit`, `application-groups` — 그대로다.
+  - 그래서 **이 모듈 때문에 대화 모드 빌드(decisions 336행)가 필요하지는 않다.** 프로비저닝 프로파일의 기능 목록이 바뀌지 않는다. 다만 1월 빌드에 같이 들어가는 다른 것(웹뷰·`web-data-store` 등, E.15)의 판단은 그쪽 절을 따른다.
+- **privacy manifest(`PrivacyInfo.xcprivacy`)**: Expo는 앱의 manifest를 모든 pod의 것과 합쳐 만든다.
+  - `expo-image-picker`·`expo-image-manipulator` iOS 소스에는 자기 `PrivacyInfo.xcprivacy`가 없고, 이유를 적어야 하는 API(UserDefaults, 파일 시각, 부팅 시각, 남은 용량, 활성 키보드)를 쓰지 않는다(`sdk-58` 소스 검색. 파일 크기는 `fileSizeKey`로 읽어 해당 없음).
+  - `SDWebImage`는 자기 manifest에 **파일 시각(`NSPrivacyAccessedAPICategoryFileTimestamp`, `C617.1`)** 하나를 적는다(SDWebImage 저장소 `WebImage/PrivacyInfo.xcprivacy`). 지금 앱 manifest(prebuild)에 이미 `FileTimestamp` `C617.1`이 있다 → **새 종류·새 이유 없음.** 수집 데이터(`NSPrivacyCollectedDataTypes`)는 비어 있고 추적 없음. SDWebImage는 Apple의 "흔히 쓰는 서드파티 SDK" 목록에 있어 manifest·서명이 필요한 SDK인데, pod이 manifest를 함께 싣는다(서명 확인은 **미확인**, 1월 빌드 업로드 때 App Store Connect 경고로 보임).
+- **App Privacy(App Store Connect) — po(PO3-08·PO3-10)에게 넘길 것**: 기기 권한(카메라)은 App Privacy 항목이 아니다. 바뀔 수 있는 것은 **사진 데이터**: 사진이 기기를 떠나 서버를 거쳐 Anthropic으로 가고, 집밥 서버는 저장하지 않는다(api-v3 15.5). Apple 정의의 "수집"(실시간 처리에 필요한 시간보다 오래 남김)에 드는지는 Anthropic 쪽 보관(처리방침 4장)에 달려 있어 po가 판단한다(design 60.11과 같음). 기기 안 사본은 F.15.2 5번대로 지운다. F3-66 3번 개인정보 보고서와의 대조는 1월 빌드 업로드 뒤다.
+
+#### F.15.5 1월 빌드에 들어간다 (F3-65 0번)
+
+- 두 모듈은 네이티브라 **지금 앱(빌드 8)에는 없고, JS만 바꾸는 길로 켤 수 없다.** 1월 빌드(decisions 428행: 묶음 바의 새 기능을 모두 넣고 한 번만 빌드)에 들어간다. 그 빌드의 다른 새 네이티브(E.15: `react-native-webview`, 로컬 `web-data-store`)와 함께 EAS에서 처음 컴파일된다.
+- 빌드 8에서 사진으로 채우기 칸은 보이지 않게 한다: `requireOptionalNativeModule("ExponentImagePicker")`·`("ExpoImageManipulator")`가 없으면 칸을 그리지 않는다(F.14 Keychain 모듈과 같은 방식, 불러오기만 해도 앱이 멈추는 것을 피함). 1단계 서버(B3-71)도 빌드 8의 사진 요청을 받지 않으므로 둘이 맞는다.
+- 1월 빌드 전에 앱 밖에서 볼 수 있는 것(F3-65·F3-68 안에서): `npx expo install --check`의 두 줄, `expo prebuild` 뒤 Info.plist에 카메라·사진 문구가 D3-35 5번 그대로이고 **마이크 키가 없음**, `Podfile.lock`에 새 pod 다섯이 잡힘(`pod install`은 HTTP/1.1 길, E.15.6), `expo export --platform ios`, jest(권한 거부·설정 다녀옴·빌드 8에서 칸 없음·임시 파일 지움). 시뮬레이터에서 사진 고르기·HEIC·권한 창 없음·결과 파일에 EXIF 없음은 **1월 빌드의 시뮬레이터 빌드가 나온 뒤**(F3-65 4번, F3-68 6번).
+- 앱 안에서만 보이는 것(1월 빌드 실기기, SB3-04 3번 ⑤): 카메라 권한 창과 실제 찍기, 거부 → 설정 → 돌아와 찍기, 찍은 사진이 서서 읽히는가.
+
+#### F.15.6 심바 컨펌 질문
+
+| # | 질문 | 선택지 | 추천과 트레이드오프 |
+|---|---|---|---|
+| Q-P1 | 사진을 줄이고 JPEG로 바꾸고 정보를 떼는 데 무엇을 쓰나 (찍기·고르기는 셋 다 `expo-image-picker` 58.0.10) | **A. `expo-image-manipulator` 58.0.16** / B. 우리 로컬 Expo 모듈 하나(`mobile/modules/` 아래, Swift 약 40줄: ImageIO로 줄이며 회전 굽기 + `CGImageDestination`으로 메타데이터 없이 JPEG) / C. `expo-camera` 58.0.14로 앱이 카메라 화면을 그리고 + A | **A 추천.** Expo가 SDK 58 시험 앱에서 같이 컴파일하는 판이라 한 번뿐인 1월 빌드의 컴파일 위험이 가장 작고, 우리 Swift가 늘지 않는다. 대가: 쓰지 않는 WebP용 `SDWebImage`·`libwebp`(C 라이브러리) pod이 따라와 빌드가 조금 길어지고 앱이 조금 커진다(크기 **미확인**). 정보 떼기가 "새로 만든 JPEG라 원본 정보가 따라가지 않는다"는 소스 판단이라 결과 파일로 확인해야 한다. **B**: 서드파티 pod이 없고 "메타데이터를 넣지 않는다"를 우리 코드로 직접 보장한다. 대신 이 Mac에서 컴파일하지 못하는 우리 Swift가 1월 빌드에 하나 더 들어가(이미 `web-data-store`가 있음) 틀리면 빌드 전체가 실패한다. **C**: design 60.2(시스템 카메라)와 다르고 카메라 화면을 새로 만들어야 해 반나절 티켓에 맞지 않는다 |
+
+나머지(F.15.1~F.15.5)는 fe가 정했다. 사진 고르기 권한 문구를 넣는 것, 마이크 문구를 빼는 것, 정확한 판 고정은 design 60.8과 레포 관례를 따른 것이라 질문하지 않는다.
+
+#### F.15.7 미확인
+
+1. 결과 JPEG에 EXIF·GPS가 정말 없는가: 소스상 원본 정보를 넘기지 않지만 실제 바이트는 F3-65에서 본다(위치 정보가 든 사진을 시뮬레이터에 넣고 결과 base64의 APP1을 검사). 서버가 한 번 더 떼므로 새도 AI로 가지는 않는다(api-v3 15.5).
+2. 사진 고르기에 권한 창이 뜨지 않는가: 소스·Apple·Expo 문서로는 뜨지 않음. iOS 27 시뮬레이터에서 F3-68 1번으로 확인.
+3. 시뮬레이터에서 `launchCameraAsync`가 앱을 멈추는가, 새 모듈 없이 카메라 없음을 알 수 있는가(F.15.3).
+4. 두 모듈과 SDWebImage·libwebp가 EAS(Xcode 27.1)에서 컴파일되는가: 이 Mac에서는 못 본다(decisions 396행). Expo `native-component-list`가 RN 0.88.2로 같이 쓰는 것까지가 근거다. 두 패키지 GitHub 이슈의 iOS 빌드 실패는 찾아보지 않았다.
+5. 새 pod 때문에 앱이 얼마나 커지는가.
+6. SDWebImage manifest·서명이 App Store Connect 업로드에서 경고 없이 지나가는가.
+7. 카메라 권한을 설정에서 바꾼 뒤 iOS가 앱을 다시 시작하는가, 그때 폼이 어떻게 되는가(실기기).
+8. pnpm에서 `expo-image-loader`(두 패키지의 의존성)가 자동 연결로 잡히는가: Expo는 SDK 54부터 전이 의존성 네이티브 모듈을 잡는다고 보지만 `Podfile.lock`으로 확인한다(F.15.5).
+
+#### F.15.8 출처 (2026-12-12 확인)
+
+- Expo ImagePicker SDK 58 문서 `docs.expo.dev/versions/v58.0.0/sdk/imagepicker/` (2026-09-15 수정): 권장 판 ~58.0.10, 플러그인 옵션, "No permissions request is necessary for launching the image library", "On iOS, camera-captured images do not include GPS tags", iOS 시뮬레이터에 카메라 없음.
+- Expo ImageManipulator SDK 58 문서 `docs.expo.dev/versions/v58.0.0/sdk/imagemanipulator/` (2026-09-15 수정): 권장 판 ~58.0.16, `manipulate`·`saveAsync`(`format` 기본 JPEG, `compress`, `base64`), `maxWidth`/`maxHeight` 읽기 옵션. 메타데이터·회전·HEIC는 문서에 없어 소스로 확인했다.
+- Expo API `api.expo.dev/v2/sdks/58.0.0/native-modules`: `expo-image-picker` `~58.0.10`, `expo-image-manipulator` `~58.0.16`, `expo-camera` `~58.0.14`. 설치된 `mobile/node_modules/expo/bundledNativeModules.json`도 같다. npm: 58.0.10(2026-10-01), 58.0.16(2026-10-28)이 58 줄 최신.
+- Expo 저장소 `sdk-58` 가지 소스: `packages/expo-image-picker/ios/ImagePickerModule.swift`·`MediaHandler.swift`·`ImageUtils.swift`·`ImagePickerPermissionRequesters.swift`·`ImagePickerOptions.swift`·`plugin/src/withImagePicker.ts`·`package.json`(58.0.10)·`CHANGELOG.md`, `packages/expo-image-manipulator/ios/ImageManipulatorModule.swift`·`ImageManipulatorUtils.swift`·`ImageDownsampling.swift`·`ExpoImageManipulator.podspec`·`package.json`(58.0.16), `apps/native-component-list/package.json`.
+- 설치된 `@expo/config-plugins` 58.0.14 `build/ios/Permissions.js` (`false`면 Info.plist 키 삭제).
+- SDWebImage 저장소 `WebImage/PrivacyInfo.xcprivacy`, SDWebImageWebPCoder `SDWebImageWebPCoder.podspec`(0.15.0, `SDWebImage/Core ~> 5.17`, `libwebp ~> 1.0`).
+- Apple "Requesting authorization to capture and save media"(AVFoundation), Apple "Delivering an enhanced privacy experience in your photos app"(PhotoKit).
+- main에서 만든 iOS 프로젝트(prebuild, 스크래치패드 `ios-from-main`): `Podfile.lock`, `app/*.entitlements`, `app/PrivacyInfo.xcprivacy`. 웹뷰가 들어가기 전 상태일 수 있다.
+
 ---
 
 ## be 절: 서버와 앱용 API (B2-00)
