@@ -56,6 +56,10 @@ export const ENDPOINTS: Record<string, EndpointPlan> = {
   "GET ingredients/[ingredientId]/delete-preview": "call",
   "GET ingredients/[ingredientId]/unit-preview": "call",
   "PUT ingredients/[ingredientId]/unit": "call",
+  // 사진으로 영양 채우기 (묶음 바 B3-70 7번: 섞임 해당 없음)
+  "POST ingredients/nutrition-photo": {
+    skip: "번호를 받지 않고 사진과 단위만 받는다. 사용자 데이터를 읽지도 저장하지도 않는다(AI 사용량 한 줄만). api-v3 15.5",
+  },
   // 설정
   "GET settings": "call",
   "PUT settings": "call",

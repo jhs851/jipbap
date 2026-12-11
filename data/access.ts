@@ -24,7 +24,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { authUsers } from "../db/schema.ts";
 import type { AccountStatus, UserId } from "../domain/account.ts";
-import { hasCurrentAiConsent } from "./ai-consent.ts";
+import { hasCurrentAiConsent, hasPhotoAiConsent } from "./ai-consent.ts";
 import { getAuth } from "./auth.ts";
 
 /** 세션만 보는 주소(내 상태, 신청서)가 받는 사용자. 상태는 아무것이나다. */
@@ -92,6 +92,25 @@ export async function resolveApiAccess(
     return { ok: false, reason: "pending_approval" };
   }
   return { ok: true, userId: user.userId };
+}
+
+export type PhotoAiAccessResult =
+  | AiAccessResult
+  | { ok: false; reason: "ai_reconsent_required" };
+
+/**
+ * 사진 판독 주소 (B3-70 5번, B3-71 2번, ★ 팀 기본값 13). resolveAiAccess를 모두 통과한 뒤, 사진이 든 문구
+ * (AI_PHOTO_CONSENT_VERSIONS)의 동의가 없으면 `ai_reconsent_required`다. 옛 버전에만 동의한 사람의 다른 AI 주소는 그대로 된다.
+ */
+export async function resolvePhotoAiAccess(
+  headers: Headers,
+): Promise<PhotoAiAccessResult> {
+  const access = await resolveAiAccess(headers);
+  if (!access.ok) return access;
+  if (!(await hasPhotoAiConsent(access.userId))) {
+    return { ok: false, reason: "ai_reconsent_required" };
+  }
+  return access;
 }
 
 /** 관리자 주소 (승인 화면, `/api/admin/*`). 승인된 사용자 검사(비밀번호 바꾸기 포함) 뒤에 역할을 본다 (설계 1.7의 5번). */

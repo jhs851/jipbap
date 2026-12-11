@@ -350,7 +350,12 @@ describe("B3-03 5번: 내 상태", () => {
         status: "pending",
         role: "user",
         aiEnabled: false,
-        aiConsent: { required: true, version: AI_CONSENT_VERSION },
+        // agreedVersion: 묶음 바 B3-71 (api-v3 15.2)
+        aiConsent: {
+          required: true,
+          version: AI_CONSENT_VERSION,
+          agreedVersion: null,
+        },
         // 몸 정보 동의 둘 (B3-40). 첫 문구 버전은 B3-47에서 넣는다(그 전에는 null)
         bodyConsent: {
           storage: { status: "none", version: BODY_STORAGE_CONSENT_VERSION },

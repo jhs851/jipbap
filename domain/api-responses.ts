@@ -57,6 +57,7 @@ import type {
   ClearMealRatingResult,
   SaveMealRatingResult,
 } from "./meal-rating.ts";
+import type { PhotoNutritionResult } from "./photo-nutrition.ts";
 import type {
   ConfirmWeekPlanResult,
   RegenerateWeekPlanResult,
@@ -106,6 +107,8 @@ import type { UnexpectedFailure } from "./write-result.ts";
  * - unknown_endpoint: API 문서에 없는 주소
  * - ai_disabled: AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 (403, B3-13)
  * - ai_consent_required: AI가 켜졌지만 지금 유효한 AI 첫 사용 동의가 없음 (403, B3-13)
+ * - ai_reconsent_required: 사진 판독(B3-70)인데 사진이 든 AI 동의 문구(2026-12-11)의 동의가 없음 — 옛 버전에만 동의함
+ *   (403, 묶음 바 B3-71, docs/api-v3.md 15.2). 다른 AI 주소는 이 사유로 거절하지 않는다
  * - too_many_attempts: 요청 한도를 넘음 (429). v2 AI 잠금 풀기에서 쓰던 이름을 확장 연결 코드 한도(B3-18)에 다시 썼다.
  *   그 주소는 라-4(B3-53)로 없어졌고, 앱은 로그인 한도(429)를 이 이름으로 본다(api-v3 2장)
  * - unauthenticated: 세션이 없음·망가짐·끝남 (401, v3 B3-02, docs/api-v3.md 2장). 전환 전 모드에서는 쓰지 않는다
@@ -132,6 +135,7 @@ export const API_LAYER_REJECTION_REASONS = [
   "not_admin",
   "ai_disabled",
   "ai_consent_required",
+  "ai_reconsent_required",
   "password_change_required",
   "no_password_login",
   "auto_cart_disabled",
@@ -479,6 +483,22 @@ export type AiAccessRejection = ApiLayerRejection & {
   reason: "ai_disabled" | "ai_consent_required";
 };
 
+/** 사진 판독 주소의 AI 입구 거절 (403, B3-70·B3-71): AI 꺼짐, AI 동의 없음, 사진이 든 문구로 다시 동의가 필요함. */
+export type PhotoAiAccessRejection = ApiLayerRejection & {
+  reason: "ai_disabled" | "ai_consent_required" | "ai_reconsent_required";
+};
+
+/**
+ * `POST /api/ingredients/nutrition-photo` 사진으로 영양 채우기 (묶음 바 B3-70, docs/api-v3.md 15.3).
+ * 200: 결과(domain/photo-nutrition.ts PhotoNutritionResult — 읽음·일부만 읽음·unreadable·photo_unsupported·ai_failed).
+ * 403: AI 입구 거절. 400 invalid_input(본문 모양)·415·413(본문 4.3 MB 넘음).
+ */
+export type NutritionPhotoResponse =
+  | PhotoNutritionResult
+  | PhotoAiAccessRejection
+  | WriteRequestRejection
+  | UnexpectedFailure;
+
 /** `POST /api/me/ai-consent` (B3-13). 받는 버전이 아니면 400 invalid_input. */
 export type AgreeToAiConsentResponse =
   | { ok: true }
@@ -568,7 +588,16 @@ export type MeView = {
    * AI 첫 사용 동의 (B3-13). required: 지금 유효한 동의가 없음(처음·거둠·문구가 바뀜). AI 켜짐과 따로 온다.
    * version: 지금 서버가 보여 줄 문구 버전. 앱은 동의할 때 **자기가 보여 준 문구의 버전**을 보낸다(설계 7.1).
    */
-  aiConsent: { required: boolean; version: string };
+  aiConsent: {
+    required: boolean;
+    version: string;
+    /**
+     * 그 사람이 거두지 않은 AI 동의 가운데 가장 새 문구 버전. 처음·거둔 뒤에는 null (묶음 바 B3-71, api-v3 15.2).
+     * 앱은 이 값이 앱 문구 버전보다 옛것이면 사진을 보내기 전에 다시 동의를 묻는다(design-v3 60.7). 비교는 날짜 글자 순서다.
+     * 서버(B3-71 1단계 뒤)는 늘 보낸다. 칸이 선택인 것은 그 전 서버의 응답과 앱의 시험용 가짜 값 때문이다.
+     */
+    agreedVersion?: string | null;
+  };
   /**
    * 몸 정보 동의 둘 (B3-40, docs/api-v3.md 8.2). storage = ① 몸 정보 저장, ai = ② 몸 정보 AI 전송.
    * status: none(동의한 적 없음·거둠) · agreed(유효) · outdated(거두지 않았지만 문구가 바뀌어 다시 동의 전).

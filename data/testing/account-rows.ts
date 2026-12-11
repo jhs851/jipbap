@@ -2,8 +2,9 @@
  * 승인 API 검사(app/api/admin/*.test.ts, B3-12)와 AI 동의 검사(B3-13)가 계정과 그 사람의 줄을 보거나 준비하려고 쓰는 함수.
  * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
  */
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import {
+  aiUsage,
   authAccounts,
   authSessions,
   authUsers,
@@ -90,6 +91,45 @@ export function readConsentRows(db: Db, userId: string) {
     .from(consentRecords)
     .where(eq(consentRecords.userId, userId))
     .orderBy(asc(consentRecords.id));
+}
+
+/** AI 동의 줄을 버전 그대로 넣는다 (받는 목록 밖의 옛 버전 동의를 흉내, B3-71 3단계 테스트). */
+export async function insertAiConsentRow(
+  db: Db,
+  userId: string,
+  version: string,
+): Promise<void> {
+  await db.insert(consentRecords).values({ userId, kind: "ai", version });
+}
+
+/** 그 사람의 AI 사용량 줄의 종류, 넣은 순서 (B3-70 6번). */
+export async function readAiUsageKinds(
+  db: Db,
+  userId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ kind: aiUsage.kind })
+    .from(aiUsage)
+    .where(eq(aiUsage.userId, userId))
+    .orderBy(asc(aiUsage.id));
+  return rows.map((row) => row.kind);
+}
+
+/** public 스키마의 모든 표의 줄 수 (표 이름 → 수). "아무것도 저장하지 않는다" 확인용 (B3-70 1번). */
+export async function countAllTableRows(
+  db: Db,
+): Promise<Record<string, number>> {
+  const tables = await db.execute<{ table_name: string }>(
+    sql`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`,
+  );
+  const counts: Record<string, number> = {};
+  for (const { table_name } of tables.rows) {
+    const result = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from ${sql.identifier(table_name)}`,
+    );
+    counts[table_name] = result.rows[0]?.n ?? 0;
+  }
+  return counts;
 }
 
 /** 그 사람의 이메일+비밀번호 수단의 해시 (B3-19). 수단이 없거나 비밀번호가 비었으면 null. */

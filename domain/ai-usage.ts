@@ -16,6 +16,8 @@ export const AI_USAGE_KINDS = [
   "disliked_check",
   // 대화의 2턴째부터 (v3 B3-38, api-v3 8.4). 첫 문장은 대화가 될지 모르므로 assistant
   "assistant_turn",
+  // 포장지 영양성분표 사진 판독 (v3 묶음 바 B3-70, api-v3 15장). 마이그레이션 0047이 DB 검사 조건에 더한다
+  "photo_read",
 ] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];
 

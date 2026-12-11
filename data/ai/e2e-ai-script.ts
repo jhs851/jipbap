@@ -7,7 +7,7 @@ import "server-only";
  * - **E2E 서버에서만 켜진다.** 다음을 모두 만족할 때만 쓰고, 하나라도 어긋나면 켜지 않고 오류를 던진다(500, 조용히 실제 AI로 가지 않는다):
  *   Vercel이 아님(VERCEL·VERCEL_ENV·VERCEL_URL 없음), 오늘 고정(E2E_TODAY)이 켜져 있음, 앱의 DB가 E2E용 로컬 DB(127.0.0.1:54329,
  *   db/e2e/local-target.ts와 같은 검사). 그래서 운영·개발 서버에서는 켜질 수 없다.
- * - 대화 루프(할 일 목록·답·레시피 고르기)와 레시피 초안 둘 다 대본으로 돈다. 그 밖의 흐름(잠금, 미리 보기, 적용, 답 검사)은 실제 그대로다.
+ * - 대화 루프(할 일 목록·답·레시피 고르기), 레시피 초안, 사진 판독(B3-70)이 대본으로 돈다. 그 밖의 흐름(잠금, 미리 보기, 적용, 답 검사)은 실제 그대로다.
  * - 대본에 없는 문장은 AI 서비스 실패와 같다 (`ai_failed`). 서버 로그에 한 줄 남긴다.
  *
  * 대본 형식은 README "화면 테스트 (E2E)"의 "가짜 AI"와 e2e/ai-scripts/의 예.
@@ -16,6 +16,8 @@ import { readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { isLocalE2eTarget } from "../../db/e2e/local-target.ts";
+import { INGREDIENT_UNITS } from "../../domain/ingredient.ts";
+import { PhotoNutritionModelOutput } from "../../domain/photo-nutrition.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import {
   type AskAssistantModel,
@@ -23,6 +25,7 @@ import {
   type ModelReply,
 } from "../assistant/proposal.ts";
 import { isTodayFixed } from "../fixed-today.ts";
+import type { AskPhotoNutritionModel } from "./photo-nutrition-model.ts";
 import type { AskRecipeDraftModel } from "./recipe-draft-model.ts";
 import { strictToolLimitError } from "./tool-limits.ts";
 
@@ -41,6 +44,8 @@ const ToolCall = z
  *   빈 배열이거나 turns가 모자라면 도구 없이 끝낸다. fail: true면 AI 서비스 실패(ai_failed).
  * - recipeDrafts: 레시피 초안 호출. 프롬프트에 match 글자가 들어 있는 첫 항목을 쓴다. output은 초안 모델의 답 그대로
  *   (domain/recipe-draft.ts의 RecipeDraftModelOutput), null이면 형식이 틀린 답. fail: true면 AI 서비스 실패.
+ * - photoReads: 사진 판독 호출 (B3-70). 요청의 재료 단위가 unit과 같은 첫 항목(unit이 없으면 어느 단위든)을 쓴다. 사진은 보지 않는다.
+ *   output은 판독 모델의 답 그대로(domain/photo-nutrition.ts의 PhotoNutritionModelOutput), null이면 형식이 틀린 답. fail: true면 AI 실패.
  */
 const Script = z
   .object({
@@ -67,6 +72,17 @@ const Script = z
             })
               .nullable()
               .optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+    photoReads: z
+      .array(
+        z
+          .object({
+            unit: z.enum(INGREDIENT_UNITS).optional(),
+            fail: z.boolean().optional(),
+            output: PhotoNutritionModelOutput.strict().nullable().optional(),
           })
           .strict(),
       )
@@ -155,6 +171,7 @@ function replyOf(
 export function e2eAiModels(env: Env = process.env): {
   askModel: AskAssistantModel;
   askRecipeModel: AskRecipeDraftModel;
+  askPhotoModel: AskPhotoNutritionModel;
 } | null {
   const path = env[E2E_AI_SCRIPT_ENV];
   if (!isSet(path)) return null;
@@ -201,5 +218,18 @@ export function e2eAiModels(env: Env = process.env): {
     return entry.output ?? null;
   };
 
-  return { askModel, askRecipeModel };
+  const askPhotoModel: AskPhotoNutritionModel = async ({ unit }) => {
+    const entry = loadScript(path).photoReads.find(
+      (read) => read.unit === undefined || read.unit === unit,
+    );
+    if (entry === undefined || entry.fail === true) {
+      console.warn(
+        `[E2E 가짜 AI] 사진 판독(${unit}): ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,
+      );
+      throw new AssistantModelError("E2E 대본");
+    }
+    return entry.output ?? null;
+  };
+
+  return { askModel, askRecipeModel, askPhotoModel };
 }

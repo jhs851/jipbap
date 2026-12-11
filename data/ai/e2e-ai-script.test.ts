@@ -259,3 +259,55 @@ describe("API 한도 (BUG-NA-1): 가짜 AI도 실제 API처럼 strict 도구 한
     ).rejects.toBeInstanceOf(AssistantModelError);
   });
 });
+
+describe("사진 판독 대본 photoReads (묶음 바 B3-70, F3-65 Maestro용)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-photo-"));
+  const path = join(dir, "photo.json");
+  const label = {
+    isNutritionLabel: true,
+    kcal: 120,
+    carbG: 3,
+    proteinG: 24,
+    fatG: 1.5,
+    basisText: "100 g",
+    basisWeightAmount: 100,
+    basisWeightUnit: "g",
+    basisCountAmount: null,
+    basisCountUnit: null,
+  };
+  writeFileSync(
+    path,
+    JSON.stringify({
+      photoReads: [
+        { unit: "개", fail: true },
+        { unit: "ml", output: null },
+        { output: label },
+      ],
+    }),
+  );
+  const env = { ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: path };
+  const request = (unit: "g" | "ml" | "개") => ({
+    system: "",
+    prompt: "",
+    unit,
+    image: { mediaType: "image/jpeg" as const, base64: "" },
+  });
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("단위가 맞는 첫 항목(단위 없는 항목은 아무 단위)을 쓴다", async () => {
+    const models = e2eAiModels(env);
+    expect(await models?.askPhotoModel(request("g"))).toEqual(label);
+    expect(await models?.askPhotoModel(request("ml"))).toBeNull();
+    await expect(models?.askPhotoModel(request("개"))).rejects.toBeInstanceOf(
+      AssistantModelError,
+    );
+  });
+
+  it("photoReads가 없는 옛 대본도 읽히고, 사진 판독은 AI 실패다", async () => {
+    const models = e2eAiModels(E2E_ENV);
+    await expect(models?.askPhotoModel(request("g"))).rejects.toBeInstanceOf(
+      AssistantModelError,
+    );
+  });
+});

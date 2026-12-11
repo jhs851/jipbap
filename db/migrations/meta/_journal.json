@@ -330,6 +330,13 @@
       "when": 1796965430935,
       "tag": "0046_recipe_ingredients_previous_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796969924909,
+      "tag": "0047_ai_usage_photo_read",
+      "breakpoints": true
     }
   ]
 }

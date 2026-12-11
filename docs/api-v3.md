@@ -51,6 +51,7 @@
 | `not_admin` | 403 | 관리자 주소를 심바가 아닌 계정이 부름 | (앱은 이 주소를 심바에게만 보임) |
 | `ai_disabled` | 403 | AI를 부르는 주소인데 그 사용자의 AI가 꺼짐 | AI 꺼짐 안내 |
 | `ai_consent_required` | 403 | AI가 켜졌지만 지금 문구 버전의 첫 사용 동의가 없음 | 동의 화면 |
+| `ai_reconsent_required` | 403 | 사진 판독(`POST /api/ingredients/nutrition-photo`)인데 사진이 든 문구(`2026-12-11`)의 동의가 없음 — 옛 버전에만 동의함. 이 주소만 보낸다(묶음 바 B3-71, 15.2) | 다시 동의 시트 판 1 (design-v3 60.7) |
 | `auto_cart_disabled` | 403 | 자동 담기가 꺼진 사람의 위험 안내 동의(10.3·10.4). PC 확장 연결 코드 요청에도 썼으나 그 주소는 라-4(B3-53)로 없어졌다(10.11) | 앱: 동의 시트를 닫고 꺼진 모양 |
 | `reauthentication_required` | 403 | 계정 삭제인데 본인 확인이 없음(비밀번호 계정은 비밀번호, 소셜 계정은 10분 안 다시 로그인). 라이브러리 주소라 본문은 `{ code: "REAUTHENTICATION_REQUIRED" }` | 비밀번호 입력 또는 다시 로그인 |
 | `no_password_login` | 400 | Apple·Google로만 가입한 계정에 임시 비밀번호를 만들려 함 | (단추를 숨김) |
@@ -81,7 +82,7 @@
 
 | 주소 | 세션·상태 | 본문 → 결과 |
 |---|---|---|
-| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **구현됨** (B3-03·12·13). `aiConsent.required`는 지금 유효한 동의가 없음(AI 켜짐과 따로 옴), `aiConsent.version`은 지금 서버가 보여 줄 문구 버전이다. 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
+| `GET /api/me` | 세션만(상태 무관) | → `{ ok: true, me: { name, email, providers: ("email"\|"apple"\|"google")[], status: "incomplete"\|"pending"\|"approved", role: "user"\|"admin", aiEnabled, aiConsent: { required: boolean, version, agreedVersion: string \| null }, autoCartEnabled, mustChangePassword, pendingApplicants?: number } }`. `pendingApplicants`는 관리자에게만(265행 ③). **구현됨** (B3-03·12·13). `aiConsent.required`는 지금 유효한 동의가 없음(AI 켜짐과 따로 옴), `aiConsent.version`은 지금 서버가 보여 줄 문구 버전이다. `aiConsent.agreedVersion`은 그 사람이 거두지 않은 동의 가운데 가장 새 문구 버전(없으면 `null`, 묶음 바 B3-71, 15.2). 타입은 `domain/api-responses.ts`의 `MeView`. 관리자 주소 타입은 같은 파일의 `ApplicantsResponse` 등 |
 | `POST /api/me/application` | 세션만(상태 무관) | `{ name, age14: true, termsVersion }` → `{ ok: true, status: "pending" }`. 오류는 400 `application_invalid`. 이미 낸 사람(대기·승인)은 200 `{ ok: false, reason: "already_applied" }`이고 아무것도 바꾸지 않는다 (B3-03, 구현됨) |
 | `POST /api/me/apple-authorization` | 세션만(상태 무관, 임시 비밀번호 상태면 403 `password_change_required`) | `{ code }`(Apple 로그인 직후의 authorization code, 1~2048자) → `{ ok: true, stored }`. 서버가 Apple에서 refresh token으로 바꿔 그 사람의 apple 로그인 수단에 저장하고, 계정 삭제 때 그 값으로 Apple 토큰을 취소한다. 키가 없거나 교환이 실패하면 200 `stored: false`(로그인을 막지 않음, 앱은 결과와 상관없이 진행). Apple로 이어지지 않은 계정도 `stored: false`. 코드 모양이 틀리면 400 `invalid_input`. 타입 `AppleAuthorizationResponse` (B3-20, 구현됨) |
 | `POST /api/me/ai-consent` | 승인됨 | `{ version }` → `{ ok: true }`. `version`은 **앱이 보여 준 문구의 버전**(설계 7.1). 받는 버전(`domain/ai-consent.ts`의 `AI_CONSENT_VERSIONS`)이 아니면 400 `invalid_input`. 같은 버전의 유효한 동의가 있으면 줄을 더하지 않는다. AI 켜짐과 상관없이 받는다 (B3-13, 구현됨) |
@@ -689,6 +690,7 @@ POST /api/recipes/disliked-check   본문 { "recipeId"?: 12, "ingredients": [ �
     |---|---|---|---|
     | `TERMS_VERSIONS`·`TERMS_VERSION` (`domain/account.ts`) | `2026-12-01`, `2026-12-07` | `2026-12-07` (처리방침 본문 끝 시행일과 같음, `domain/privacy-policy.test.ts`) | 1단계. `2026-12-01`은 옛 앱의 **새 신청**을 받으려고 남긴다. 옛 앱이 다 사라지면(심바 판단) 3단계로 뺀다. 이미 승인된 사람에게는 어느 단계에서도 다시 받지 않는다(Q-T3-5, B3-47 4번) |
     | `AI_CONSENT_VERSIONS`·`AI_CONSENT_VERSION` (`domain/ai-consent.ts`) | `2026-12-07` | `2026-12-07` | 2·3단계를 같은 배포에서 했다. `2026-12-01` 동의자(심바·심사용 계정)는 다음 AI 사용 전에 `ai_consent_required` → 새 앱에서 다시 동의. 옛 앱(문구 `2026-12-01`)은 `aiConsent.version`이 더 새것이라 33.1 "앱을 업데이트해 주세요"(`mobile/src/ai/ai-state.ts` `outdated`) |
+    | `AI_CONSENT_VERSIONS`·`AI_CONSENT_VERSION` — **묶음 바 B3-71 1단계 (2026-12-11, 15.1)** | `2026-12-07`, `2026-12-11` | `2026-12-07` | 1단계. 사진 판독만 `2026-12-11`(`AI_PHOTO_CONSENT_VERSIONS`)을 요구한다. 3단계(옛 버전 빼기, 지금 버전 `2026-12-11`)는 심바가 1월 빌드를 깐 뒤 따로 허락 |
     | `BODY_*_CONSENT_VERSIONS`·`BODY_*_CONSENT_VERSION` (`domain/body-consent-versions.ts`) | `2026-12-07` | `2026-12-07` | 첫 버전이라 옛 버전 없음. 앱은 `/api/me`의 `version`을 그대로 보내고, 그 값이 앱의 D3-16 문구 날짜(47.0, `2026-12-07`)와 같다(B3-47 3번) |
   - **B3-59에서 뺀 값 (2026-12-11, M-21, decisions 425행, 심바)**: `TERMS_VERSIONS`는 `2026-12-11` 하나다(`TERMS_VERSION`과 같음). 그사이 1단계로 더해 둔 `2026-12-01`·`2026-12-07`·`2026-12-09`·`2026-12-10`을 3단계로 모두 뺐다(418행의 "옛 2026-12-10도 받는다"를 바꿈. 조건 "옛 앱이 다 사라지면"은 심바가 "지금 쓰는 사람은 나뿐"으로 풀었다).
     - **옛 앱의 새 신청**: 이메일 신청(`POST /api/auth/sign-up/email`)과 Apple·Google 신청서(`POST /api/me/application`) 모두 옛 넷 중 하나를 보내면 400 `application_invalid`, `errors: [{ field: "terms", code: "outdated_version" }]`이고 계정·신청서가 저장되지 않는다. **빌드 8은 1월 빌드(F3-66)가 나올 때까지 새 신청을 할 수 없다.** 앱은 이때 "처리방침이 바뀌어 이 버전의 앱으로는 신청할 수 없습니다. 앱을 업데이트한 뒤 다시 신청해 주세요."를 보인다(코드 경로: `mobile/src/auth/submit-application.ts` `errorsFromServer`가 `outdated_version`이면 `outdatedTerms` → `application-screen.tsx` → `auth-messages.ts`의 문구, 테스트 `mobile/src/auth/auth-application.test.tsx`).
@@ -1724,3 +1726,100 @@ type ChangeIngredientUnitResponse =
 - 섞임 검사 스크립트(`scripts/mixing-e2e`)는 고치지 않았다. 새 주소가 없고, 두 사용자 확인은 route 테스트에 있다.
 - `ASSISTANT_SYSTEM`은 그대로다. 안내는 도구 설명에 있어, 도구 목록이 바뀐 요청에서 캐시가 한 번 새로 쓰인다.
 - 테스트: `app/api/conversations/body-talk.b3-62-66.test.ts`, `new-ingredient.b3-64.test.ts`, `new-menu.b3-69.test.ts`, `domain/menu-recommendation.b3-69.test.ts`. 공용 묶음 `app/api/_shared/testing/talk-kit.ts`. 고친 테스트: `body-info.b3-44.test.ts`(`bmrKcal`, 도구 순서), `conversation-flow.b3-38.test.ts`(도구 순서).
+
+## 15. 묶음 바: 사진으로 영양 채우기·AI 동의 버전 올림 (B3-70·B3-71, be, 2026-12-11)
+
+근거: `docs/tickets-v3.md` 바-6, decisions 432행(Q-V3-56 A), ★ 팀 기본값 8·13, design-v3 60장(`docs/design-v3/30-photo-nutrition.md`). 실제 AI는 부르지 않았다. 판독은 가짜 Claude 클라이언트와 고정 답으로 확인했다(15.7).
+
+### 15.1 AI 동의 문구 버전 `2026-12-11` (B3-71, `domain/ai-consent.ts` 세 단계)
+
+| 단계 | `AI_CONSENT_VERSIONS` | `AI_CONSENT_VERSION` | `AI_PHOTO_CONSENT_VERSIONS` | 언제 |
+|---|---|---|---|---|
+| 1 (이번 커밋) | `2026-12-07`, `2026-12-11` | `2026-12-07` | `2026-12-11` | PO3-10 처리방침 고침과 같은 push 묶음(바 진행 순서 4). 빌드 8은 그대로 된다 |
+| 2 (앱) | 그대로 | 그대로 | 그대로 | 1월 빌드(F3-67)가 새 문구와 `2026-12-11`을 보낸다 |
+| 3 | `2026-12-11` | `2026-12-11` | `2026-12-11` | **심바가 1월 빌드를 깐 뒤 따로 허락**. 아직 하지 않음 |
+
+- 1단계 동안: 옛 버전(`2026-12-07`)에만 동의한 사람은 대화·초안·일요일 판정·싫어하는 재료 검사가 그대로 되고(`aiConsent.required: false`), **사진 판독만** 403 `ai_reconsent_required`다(★13).
+- 3단계 뒤: 옛 버전에만 동의한 사람은 `required: true` + `agreedVersion: "2026-12-07"` → 앱은 다시 동의 판 2(design-v3 60.7), 다음 AI 사용 전에 한 번 동의. 빌드 8은 `version`이 앱 문구보다 새것이라 33.1 "앱을 업데이트해 주세요". 빌드 8이 옛 버전으로 동의를 보내면 400 `invalid_input`(B3-47과 같은 방식). 시험 서버 흉내: `app/api/ingredients/nutrition-photo/stage3.b3-71.test.ts`.
+- 1단계 날짜: 이 커밋은 2026-12-11. 운영에 나가는 날은 push 날(심바 허락)이고, 나가면 이 줄에 적는다. 3단계 날짜도 그때 적는다(B3-71 7번).
+- B3-71 5번(`TERMS_VERSION`이 함께 오를 때): 이번 커밋은 `TERMS_VERSION`을 건드리지 않는다. PO3-10이 처리방침을 고쳐 올리면 받는 목록은 ★9대로 새 버전 하나다(그 일은 PO3-10과 같은 커밋 묶음에서 be가 한다).
+
+### 15.2 `GET /api/me`의 `aiConsent.agreedVersion`과 다시 동의 사유
+
+- `aiConsent: { required, version, agreedVersion }`. `agreedVersion`은 **거두지 않은 AI 동의 가운데 가장 새 문구 버전**이다(받는 목록 밖의 옛 버전도 그대로). 동의한 적이 없거나 거뒀으면 `null`.
+  - 시각이 아니라 버전 글자 순서로 고른다. 빌드 8이 다른 기기에서 옛 버전을 나중에 보내도 새 버전 동의가 가려지지 않는다.
+  - 앱(1월 빌드)은 `agreedVersion < 앱 문구 버전`이면 사진을 보내기 **전에** 다시 동의 판 1을 보인다(design-v3 60.7 be 요청). `null`이면 보통 동의 시트.
+  - 타입: `MeView.aiConsent.agreedVersion?: string | null` (`domain/api-responses.ts`). 서버는 늘 보낸다. 선택 칸인 것은 앱의 시험용 가짜 값(`mobile/src/testing/fake-server.ts` 등)을 이 커밋에서 건드리지 않기 위해서다. fe가 가짜 값을 고친 뒤 필수 칸으로 바꿔도 된다.
+- 새 거절 사유 `ai_reconsent_required` (403): 사진 판독 주소만 보낸다. 검사 순서는 세션·승인 → `ai_disabled` → `ai_consent_required`(받는 목록 안의 동의 없음) → `ai_reconsent_required`(사진 버전 동의 없음). 어느 거절이든 본문(사진)을 읽기 전에 끝나고 AI를 부르지 않는다.
+
+### 15.3 `POST /api/ingredients/nutrition-photo` (B3-70)
+
+| 항목 | 값 |
+|---|---|
+| 입구 | 세션 + 승인됨 + AI 켜짐 + AI 동의 + 사진 버전 동의 (`runPhotoAiApi`, `app/api/_shared/ai-guard.ts`) |
+| 본문 | `{ unit: "g"\|"ml"\|"개"\|"모"\|"봉"\|"스쿱"\|"쪽", photo: { mediaType: "image/jpeg"\|"image/png", base64: string } }`. `unit`은 폼에서 고른 새 재료의 단위(분량 없음 `"none"`은 400 — 그 단위는 영양 칸이 없다, design-v3 60.1) |
+| 크기 | 사진은 풀어서 **3 MiB**(3,145,728바이트)까지, 본문은 **4.3 MB**까지(이 주소만, 다른 쓰기 주소는 16 KB 그대로). 앱은 HEIC를 JPEG로 바꾸고 회전을 그림에 반영한 뒤 긴 변 1568 px 안팎으로 줄여 보낸다(보통 수백 KB). Vercel 함수 본문 한도 4.5 MB, Claude 사진 한도 5 MB 안이다 |
+| 400 `invalid_input` | 본문 모양이 틀림(단위·형식·`photo` 없음, `photo`가 객체가 아님) |
+| 413 `payload_too_large` | 본문 4.3 MB 넘음 |
+| 403 | `ai_disabled` · `ai_consent_required` · `ai_reconsent_required` (15.2) |
+| 200 결과 | 아래 표. 타입 `PhotoNutritionResult`(`domain/photo-nutrition.ts`), `NutritionPhotoResponse`(`domain/api-responses.ts`) |
+
+| 결과 | 모양 | 앱 (design-v3) |
+|---|---|---|
+| 읽음, 같은 기준 | `{ ok: true, result: "read", read, label, ingredientBasis, conversion: "same", values }` (`values` = `read`) | 60.4 기준 줄 "그대로 넣었습니다" |
+| 읽음, 바꿔 넣음 | `conversion: "converted"`, `values` = 재료 기준으로 바꾼 값(소수 둘째 자리 반올림) | 60.4 "…당으로 바꿔 넣었습니다" |
+| 읽음, 못 바꿈 | `conversion: "not_convertible"`, `values: null`, `fillableUnit: "g"\|"ml"\|null` (그 단위로 고르면 채울 수 있음) | 60.5 "기준을 바꿀 수 없음" (+ `fillableUnit`이 있으면 단위 권유) |
+| 일부만 읽음 | `{ ok: true, result: "partial", read: { kcal, proteinG, carbG, fatG } }` (못 읽은 값은 `null`), 채울 값 없음 | 60.5 "네 값 중 일부만 읽음" |
+| `{ ok: false, reason: "unreadable" }` | 표가 아님·흐림·잘림, 네 값 모두 못 읽음, 기준(무엇당인지)을 못 읽음, 값이 범위 밖(음수, kcal 10,000·g 1,000 초과 — 바꾼 값 포함) | 60.5 "영양성분표를 읽지 못했습니다" |
+| `{ ok: false, reason: "photo_unsupported" }` | 사진이 JPEG·PNG 서명이 아님, 밝힌 `mediaType`과 다름, base64가 깨짐·빔, 3 MiB 넘음, 파일 구조가 깨짐 | 60.5 "이 사진은 보낼 수 없습니다" |
+| `{ ok: false, reason: "ai_failed" }` | AI 서비스 오류·시간 넘음(서버 50초)·거절·형식 오류·키 없음 | 60.5 "사진을 읽지 못했습니다. 잠시 뒤…" |
+
+- `read`: AI가 표에서 읽은 숫자 그대로(서버가 고치지 않음). `label`: `{ text, weight: { amount, unit: "g"\|"ml" } \| null, count: { amount, unit } \| null }` — `text`는 표의 기준 글 그대로(예 `1회 제공량(1스쿱 30 g)`), 기준 줄의 `{…}` 자리에 쓴다. `ingredientBasis`: `{ amount, unit }` — 재료 쪽 기준(`100 g`, `100 ml`, `1스쿱`), 15.6 영양 기준 칸과 같다.
+- 예시 (단위 g, 표 "1회 제공량(1스쿱 30 g)" 120 kcal·탄수 3·단백질 24·지방 1.5):
+  ```json
+  { "ok": true, "result": "read",
+    "read": { "kcal": 120, "proteinG": 24, "carbG": 3, "fatG": 1.5 },
+    "label": { "text": "1회 제공량(1스쿱 30 g)", "weight": { "amount": 30, "unit": "g" }, "count": { "amount": 1, "unit": "스쿱" } },
+    "ingredientBasis": { "amount": 100, "unit": "g" },
+    "conversion": "converted",
+    "values": { "kcal": 400, "proteinG": 80, "carbG": 10, "fatG": 5 } }
+  ```
+  같은 사진을 단위 `스쿱`으로 보내면 `conversion: "same"`, `values` = `read`, `ingredientBasis: { amount: 1, unit: "스쿱" }`. 단위 `개`면 `not_convertible`, `fillableUnit: "g"`.
+- 출처 칸 "제품 포장 표기"는 앱이 채운다(design-v3 60.4). 서버는 출처 글을 주지 않는다.
+
+### 15.4 환산 규칙 (B3-70 3번: AI는 환산하지 않는다)
+
+- AI에게는 표의 숫자와 기준(글·무게/부피·낱개)을 **그대로 옮기라**고만 시킨다. 표에 기준 열이 여럿이면 재료 단위와 같은 종류의 열을 고르게 한다(고르는 것은 사진에 있는 숫자를 고르는 것이라 환산이 아니다).
+- 서버(`domain/photo-nutrition.ts` `photoNutritionResultOf`)가 재료 기준으로 바꾼다. 재료 기준은 g·ml면 100, 그 밖은 1단위(`nutritionBasisOf`).
+  - 재료 g·ml: 표 기준에 같은 단위의 무게·부피가 있어야 한다. 값 × (100 ÷ 표의 양).
+  - 재료 낱개(개·모·봉·스쿱·쪽): 표 기준에 같은 낱말의 낱개가 있어야 한다. 값 × (1 ÷ 표의 낱개 수). 표의 "봉지"는 "봉"으로 본다.
+  - 무게 ↔ 부피, 무게 ↔ 낱개, 다른 낱개끼리는 바꾸지 않는다(비중·한 개 무게를 지어내지 않는다, design-v3 60.0-3).
+- 네 값 중 하나라도 못 읽으면 채울 값을 주지 않는다(15.6 "모두 넣거나 모두 비움").
+
+### 15.5 사진을 남기지 않음·위치 정보·섞임 (B3-70 1·7번)
+
+- **집밥 서버는 사진을 저장하지 않는다.** 요청 메모리에서 base64를 풀어 검사하고, 정보를 뗀 사진을 Anthropic(Claude Sonnet 5.5, 다른 AI와 같은 곳)에 한 번 보낸 뒤 버린다. DB·파일·로그 어디에도 사진과 읽은 값을 남기지 않는다. 로그에는 토큰 수와 실패 사유 이름만 남는다. 바뀌는 표는 `ai_usage` 한 줄뿐이다(테스트: 모든 표의 줄 수를 앞뒤로 비교). Anthropic 쪽 보관은 다른 AI 호출과 같고, 처리방침 4장 Anthropic 줄이 다룬다(PO3-10 대조).
+- **위치 정보(EXIF)**: 앱이 떼고 보낸다(design-v3 60.2, F3-65). 서버도 AI로 보내기 전에 한 번 더 뗀다 — JPEG의 APP1(Exif·XMP, GPS가 여기 든다)·APP13(IPTC)·주석, PNG의 eXIf·tEXt·zTXt·iTXt. 그림 데이터는 바꾸지 않는다(다시 압축하지 않음). APP1과 함께 회전 정보도 빠지므로 앱은 회전을 그림에 반영해 보낸다.
+- **AI 사용량**: 호출마다 `ai_usage`에 종류 `photo_read`로 한 줄(B3-70 6번). DB 검사 조건에 이 종류를 더하는 마이그레이션 **0047**(`0047_ai_usage_photo_read.sql`, 검사 조건만 넓힘)이 있다. **아직 어느 DB에도 적용하지 않았다.** 적용 전 DB에서는 사진 판독 자체는 되고 사용량 한 줄만 남지 않는다(`recordAiUsage`가 실패를 삼킨다). 운영 적용은 이 코드의 push와 함께.
+- **섞임 검사**: 해당 없음. 사용자 번호를 받지 않고, 사용자 데이터(재료·레시피)를 읽지도 쓰지도 않는다. `scripts/mixing-e2e/endpoints.ts`에 skip으로 적었다. 두 사용자 동의 상태가 섞이지 않는 것은 route 테스트에 있다(15.8).
+
+### 15.6 빌드 8 (바 공통 사실 4)
+
+- 새 주소는 빌드 8이 부르지 않는다. `/api/me`의 `aiConsent`에 칸 하나가 더해질 뿐이라 빌드 8은 무시한다. 1단계에서 `AI_CONSENT_VERSION`은 그대로라 빌드 8의 대화·초안·일요일 AI는 지금처럼 된다(`ai-access.b3-13.test.ts`, 이 장의 테스트). 그래서 1단계는 1월 빌드 전에 나가도 빌드 8이 깨지지 않는다.
+- E2E 서버의 가짜 AI 대본에 `photoReads`를 더했다(`data/ai/e2e-ai-script.ts`): `[{ unit?, fail?, output? }]`, 요청 단위와 같은 첫 항목(단위 없으면 아무 단위). `output`은 15.4의 AI 답 모양(`PhotoNutritionModelOutput`). F3-65 Maestro용.
+
+### 15.7 실제 AI 확인이 필요한 것 (가짜로만 확인함, 심바 허락 뒤)
+
+- B3-70 4번: 시험 사진 5장(현미밥·단백질 파우더·두부·고추장·올리브유 라벨) 각 1번 — 읽은 네 값·기준 글이 라벨과 같은가, 대조표를 이 절에 적는다. 사진은 아직 없다(공개 이미지나 심바 제공, 출처 적음).
+- 나쁜 사진 3장: 영양표가 아닌 사진(앞면), 흐린 사진, 표가 잘린 사진 → `unreadable`이고 숫자를 만들지 않는가.
+- 기준 열이 둘인 표(100 g당 + 1회 제공량당)에서 재료 단위에 맞는 열을 고르는가(g 한 번, 스쿱 한 번).
+- 회전된(옆으로 찍은) 사진 한 장: 회전 정보를 뗀 사진을 읽는가.
+- 지연·비용: 한 장 판독의 응답 시간과 토큰(긴 변 1568 px 사진이면 가로×세로÷750 어림으로 약 2,500 입력 토큰)을 적는다. 50초 안에 끝나는가. effort는 `medium`으로 두었다(숫자 옮기기라 높일 이유가 없다고 봄, 실제로 틀리면 올린다).
+
+### 15.8 테스트
+
+- `domain/photo-nutrition.b3-70.test.ts`: 파일 서명, 정보 떼기(JPEG·PNG, 깨진 파일), 환산(같음·바꿈·낱개·봉지·못 바꿈·g↔ml), 읽지 못함·일부·범위 밖·AI 실패. 다섯 시험 라벨 꼴의 고정 답 포함.
+- `domain/ai-consent.b3-71.test.ts`: 1단계 상수와 늘 지키는 것(사진 버전 ⊂ 받는 목록).
+- `app/api/ingredients/nutrition-photo/nutrition-photo.b3-70-71.test.ts`: 거절 셋(AI 꺼짐·동의 없음·옛 버전만 — 대화는 됨), 새 버전 동의와 `agreedVersion`, AI로 간 사진에 위치 정보 없음, 환산, `photo_read` 사용량, 아무것도 저장 안 함, 사진 형식·크기·본문 모양, 두 사용자.
+- `app/api/ingredients/nutrition-photo/stage3.b3-71.test.ts`: 3단계 흉내(옛 버전 동의자 `required: true`·대화·사진 모두 `ai_consent_required`, 빌드 8의 옛 버전 동의 400, 새 버전 다시 동의 뒤 모두 됨).
+- 고친 테스트: `app/api/assistant/ai-access.b3-13.test.ts`·`app/api/me/me.b3-03.test.ts`(`agreedVersion`), `app/api/_shared/api-json.test.ts`(새 사유), `data/ai/e2e-ai-script.test.ts`(`photoReads`).

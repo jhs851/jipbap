@@ -163,7 +163,12 @@ describe("B3-14 1~3번: 동의 기록", () => {
   it("동의하면 누가·언제·어느 버전이 남고, 내 상태의 aiConsent.required가 false가 된다", async () => {
     expect(await aiConsentOfMe()).toEqual({
       aiEnabled: false,
-      aiConsent: { required: true, version: AI_CONSENT_VERSION },
+      // agreedVersion: 묶음 바 B3-71 (api-v3 15.2)
+      aiConsent: {
+        required: true,
+        version: AI_CONSENT_VERSION,
+        agreedVersion: null,
+      },
     });
     const response = await agree(AI_CONSENT_VERSION);
     expect(await response.json()).toEqual({ ok: true });
@@ -224,7 +229,11 @@ describe("B3-14 1~3번: 동의 기록", () => {
     await setAi(true);
     expect(await aiConsentOfMe()).toEqual({
       aiEnabled: true,
-      aiConsent: { required: false, version: AI_CONSENT_VERSION },
+      aiConsent: {
+        required: false,
+        version: AI_CONSENT_VERSION,
+        agreedVersion: AI_CONSENT_VERSION,
+      },
     });
     expect((await ask()).status).toBe(200);
   });
