@@ -4,7 +4,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { fontScale, ratio, size, space } from "../theme/tokens";
+import { font, fontScale, ratio, size, space } from "../theme/tokens";
 import { CartRunBottomPanel } from "./cart-run-bottom-panel";
 import { CoupangSaveBarButton } from "./coupang-save-bar-button";
 import { CoupangSaveBarText } from "./coupang-save-bar-text";
@@ -21,7 +21,8 @@ type CoupangSaveBarProps = {
 
 /**
  * 저장 화면 둘러보기의 아래 판 — 한 줄 막대 (design-v3 55.14-3 안 A). 안쪽 위아래 8, 왼쪽 글 덩어리 · 사이 최소 12 · 오른쪽 단추 하나.
- * 높이는 모든 상태에서 최소 44 + 위아래 8로 같다(상태가 바뀌어도 웹뷰가 흔들리지 않게, 움직임 없음).
+ * 높이는 모든 상태에서 같다(상태가 바뀌어도 웹뷰가 흔들리지 않게, 움직임 없음, 55.3): 막대 줄 최소 높이 =
+ * max(44, 가장 높은 글 덩어리 = 라벨 footnote + 이름 subheadline 두 줄의 줄 높이 × 배율) + 위아래 8 (qa BUG-RA-4).
  * 글자 배율 1.5 이상이면 글 덩어리 → 8 → 단추로 쌓고, 창 높이 × ratio.saveBarMax를 넘으면 막대 안에서 스크롤한다.
  */
 export function CoupangSaveBar({
@@ -32,6 +33,13 @@ export function CoupangSaveBar({
 }: CoupangSaveBarProps) {
   const { height, fontScale: scale } = useWindowDimensions();
   const stacked = scale >= fontScale.stackAt;
+  // 쌓으면 상태마다 높이가 달라도 받아들인다(55.8) — 최소 높이는 단추 hit만
+  const rowMinHeight = stacked
+    ? size.hit
+    : Math.max(
+        size.hit,
+        (font.footnote.lineHeight + font.subheadline.lineHeight) * scale,
+      );
   const { action } = bar;
 
   return (
@@ -41,7 +49,14 @@ export function CoupangSaveBar({
         style={{ maxHeight: height * ratio.saveBarMax }}
         bounces={false}
       >
-        <View style={[styles.row, stacked && styles.stacked]}>
+        <View
+          testID="coupang-save-bar-row"
+          style={[
+            styles.row,
+            { minHeight: rowMinHeight },
+            stacked && styles.stacked,
+          ]}
+        >
           <View style={!stacked && styles.text}>
             <CoupangSaveBarText content={bar.content} stacked={stacked} />
           </View>
@@ -82,7 +97,6 @@ export function CoupangSaveBar({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: size.hit,
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
