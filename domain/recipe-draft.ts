@@ -48,7 +48,7 @@ export const RecipeDraftModelOutput = z
       .number()
       .nullable()
       .describe(
-        "원문이 몇 인분인지. 메뉴 이름만 받았으면 1, 원문에 없으면 null",
+        "원문이 몇 인분인지. 메뉴 이름만 받았으면 1. 원문에 인분이 없어도 적힌 분량이 여러 인분이면 추정해 적고, 분량을 원문에 맞춰 늘렸으면 반드시 적는다. null은 1인분으로 본다",
       ),
     ingredients: z
       .array(
@@ -127,7 +127,8 @@ export function normalizeIngredientName(name: string): string {
  * - newIngredientNames: 기존 재료에 없어 새로 만드는 재료
  * - unitMismatchIngredients: 기존 재료인데 AI가 다른 단위로 분량을 줘서 분량을 비운 재료 (폼에서 채운다)
  * - sameNameRecipe: 같은 이름의 레시피가 이미 있음 (B2-22 11번. 저장하면 같은 이름이 둘이 된다)
- * - servings: 원문이 몇 인분이었나와 1인분으로 나눴는지 (B2-33 1·9번)
+ * - servings: 원문이 몇 인분이었나와 1인분으로 나눴는지 (B2-33 1·9번). source가 null이면 1인분으로 보고 나누지 않는다
+ * - largeForOneMeal: 1인분으로 본 뒤의 한 끼 칼로리가 DRAFT_ONE_MEAL_KCAL_LIMIT를 넘는다 (B3-58, 인분을 적지 않은 여러 인분 글 등)
  * - stepsTruncated: 만드는 법이 상한을 넘어 잘랐다 (B-5, B2-37 3번)
  * - skippedOtherRequests: 같은 글에 다른 할 일(외식 등)이나 두 번째 링크가 있었는데 초안만 만들고 하지 않았다
  *   (B2-22 13번, B2-33 11번: 알리지 않고 버리지 않는다. 앱은 "다른 할 일은 따로 보내 주세요"를 보인다)
@@ -150,7 +151,15 @@ export type RecipeDraftNotes = {
   skippedOtherRequests: boolean;
   /** AI가 옮긴 만드는 법이 2,000자(RECIPE_STEPS_MAX_LENGTH)를 넘어 잘랐다 (B2-37 3번). 앱은 "줄였다"는 안내를 보인다. 서버는 늘 보낸다. 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다. */
   stepsTruncated?: boolean;
+  /**
+   * 한 끼 값이 비정상으로 크다: 1인분으로 나눈 뒤(인분이 없으면 나누지 않은 채) kcal이 DRAFT_ONE_MEAL_KCAL_LIMIT를 넘는다 (v3 묶음 바 B3-58 재확인, 리더십 결정 2026-12-11).
+   * 여러 인분 글인데 AI가 인분을 적지 않은 경우를 알린다. 값은 그대로 두고 표시만 한다. 서버는 늘 보낸다. 빌드 8과 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  largeForOneMeal?: boolean;
 };
+
+/** 초안 한 끼가 이 칼로리를 넘으면 notes.largeForOneMeal (B3-58 재확인: 닭조림 1,102 kcal). 하루 기준 기본값 1,800의 절반을 넘는 값이다. */
+export const DRAFT_ONE_MEAL_KCAL_LIMIT = 1000;
 
 export type RecipeDraft = {
   /** 레시피 추가 폼에 그대로 채울 값 (POST /api/recipes의 본문과 같은 모양). */

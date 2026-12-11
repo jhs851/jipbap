@@ -22,6 +22,7 @@ import {
 } from "../../domain/recipe.ts";
 import {
   type CreateRecipeDraftResult,
+  DRAFT_ONE_MEAL_KCAL_LIMIT,
   type DraftKnownIngredient,
   draftLinesOf,
   draftStepsOf,
@@ -309,6 +310,8 @@ export async function createRecipeDraft(
             source.kind !== "menu" &&
             Array.from(output.steps?.trim() ?? "").length >
               RECIPE_STEPS_MAX_LENGTH,
+          // 한 끼 값이 비정상으로 큼 (B3-58 재확인: 인분을 적지 않은 여러 인분 글)
+          largeForOneMeal: numbers.kcal > DRAFT_ONE_MEAL_KCAL_LIMIT,
         },
       },
     };

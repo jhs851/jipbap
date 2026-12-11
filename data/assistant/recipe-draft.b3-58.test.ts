@@ -10,6 +10,7 @@ import {
   createSeededDatabase,
   restoreSeededState,
 } from "../testing/seeded-database.ts";
+import { DRAFT_ONE_MEAL_KCAL_LIMIT } from "../../domain/recipe-draft.ts";
 import { createRecipeDraft } from "./recipe-draft.ts";
 
 // B3-58 레시피 AI 초안의 영양이 낮게 나옴 (C-13, OBS-GA-3). AI는 가짜 응답으로 바꿔 끼운다 (실제 AI 호출 없음).
@@ -197,6 +198,76 @@ describe("B3-58 4번 실제 AI 확인 뒤 고침 (리더십 결정, 2026-12-11, 
   });
 });
 
+/** B3-58 재확인 (실제 AI, a2a1e25): 닭조림 글에 닭다리살 500 g을 넣고 인분은 null로 둠 → 한 끼 1,102 kcal. */
+function braisedThigh(servings: number | null): RecipeDraftModelOutput {
+  return draftOutput(
+    "닭조림 + 밥",
+    [
+      {
+        name: "닭다리살",
+        amount: 500,
+        unit: "g",
+        category: "protein",
+        coupangQuery: "닭다리살",
+        nutrition: { kcal: 120, proteinG: 19, carbG: 0, fatG: 5 },
+      },
+      {
+        name: "올리고당",
+        amount: 100,
+        unit: "ml",
+        category: "veg_seasoning",
+        coupangQuery: "올리고당",
+        nutrition: { kcal: 300, proteinG: 0, carbG: 75, fatG: 0 },
+      },
+      {
+        name: "진간장",
+        amount: 45,
+        unit: "ml",
+        category: "veg_seasoning",
+        coupangQuery: "진간장",
+        nutrition: { kcal: 60, proteinG: 6, carbG: 9, fatG: 0 },
+      },
+    ],
+    servings,
+  );
+}
+
+describe("B3-58 재확인 뒤 고침: 여러 인분 글의 인분 (리더십 결정 2026-12-11, api-v3 16.5)", () => {
+  it("지시문: 원문에 인분이 없어도 여러 인분이면 servings를 추정해 적고, 분량을 늘렸으면 반드시 적는다. null은 1인분", () => {
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "원문에 인분이 적혀 있지 않아도 적힌 분량이 여러 인분이면(올리고당 1/2컵·진간장 3큰술처럼 한 사람 한 끼보다 많은 양) 몇 인분인지 추정해 servings에 적는다",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "적히지 않은 재료의 분량을 원문 분량에 맞춰 늘렸으면 servings도 반드시 적는다",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).toContain(
+      "servings가 null이면 서버는 1인분으로 본다",
+    );
+    expect(RECIPE_DRAFT_SYSTEM).not.toContain("(원문에 없으면 null)");
+  });
+
+  it("인분 null(서버는 1인분으로 봄)인데 한 끼가 1,000 kcal을 넘으면 값은 그대로 두고 notes.largeForOneMeal", async () => {
+    const draft = await draftOf(braisedThigh(null), "올리고당 1/2컵, 진간장 3큰술 닭조림");
+    // 닭다리살 500 g(600) + 올리고당 100 ml(300) + 진간장 45 ml(27) + 현미밥 1개(175) = 1,102 (실제 AI 재확인 값과 같다)
+    expect(draft.input.kcal).toBe(1102);
+    expect(draft.input.kcal).toBeGreaterThan(DRAFT_ONE_MEAL_KCAL_LIMIT);
+    expect(draft.notes.servings).toEqual({ source: null, dividedToOne: false });
+    expect(draft.notes.largeForOneMeal).toBe(true);
+  });
+
+  it("AI가 인분(3)을 적으면 1인분으로 나눠 표시가 없다", async () => {
+    const draft = await draftOf(braisedThigh(3), "올리고당 1/2컵, 진간장 3큰술 닭조림");
+    expect(draft.notes.servings).toEqual({ source: 3, dividedToOne: true });
+    expect(draft.input.kcal).toBeLessThanOrEqual(DRAFT_ONE_MEAL_KCAL_LIMIT);
+    expect(draft.notes.largeForOneMeal).toBe(false);
+  });
+
+  it("보통 한 끼(닭갈비 350 kcal)는 표시가 없다. 경계: 1,000 kcal 그대로는 표시 안 함(넘을 때만)", async () => {
+    expect((await draftOf(DAKGALBI_BEFORE)).notes.largeForOneMeal).toBe(false);
+    expect(DRAFT_ONE_MEAL_KCAL_LIMIT).toBe(1000);
+  });
+});
+
 describe("B3-58 5번: 초안 응답 모양은 그대로다 (빌드 8)", () => {
   it("input과 notes의 칸이 고치기 전과 같다", async () => {
     const draft = await draftOf(DAKGALBI_BEFORE);
@@ -220,6 +291,8 @@ describe("B3-58 5번: 초안 응답 모양은 그대로다 (빌드 8)", () => {
         "blankAmountIngredients",
         "estimated",
         "excludedIngredients",
+        // B3-58 재확인: 새 칸 하나만 더했다 (한 끼 값이 비정상으로 큼)
+        "largeForOneMeal",
         "newIngredientNames",
         "noAmountIngredients",
         "noNutritionIngredients",

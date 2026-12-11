@@ -9268,6 +9268,7 @@ exports[`B2-22·33, B3-31 레시피 초안 > 메뉴 이름 → 초안 (ml 재료
           "excludedIngredients": [
             "양배추",
           ],
+          "largeForOneMeal": false,
           "newIngredientNames": [
             "닭다리살",
             "간장",
@@ -9360,6 +9361,7 @@ exports[`B2-22·33, B3-31 레시피 초안 > 붙여 넣은 글(분량이 적힌 
           "excludedIngredients": [
             "양배추",
           ],
+          "largeForOneMeal": false,
           "newIngredientNames": [
             "닭다리살",
             "간장",
