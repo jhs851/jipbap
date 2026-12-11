@@ -971,3 +971,92 @@ f3-29-2-7 캡처(`maestro-3/2026-12-08_212408/F3-29 몸 정보 입력과 공식 
 ### 5. 환경에 남은 것
 
 - 표준 검사 worktree는 스크립트가 지웠다. 시뮬레이터는 켜지 않았다. 개발 DB는 건드리지 않았다.
+
+## 묶음 바 서버 운영 push 전 점검 (기준 `01b27a2` 고정, 대상 `origin/main..01b27a2` 16커밋, 2026-12-11 16:57~17:20)
+
+- 작성: qa. 코드는 고치지 않았다. push·운영 DB·배포는 하지 않았다. 실제 AI는 부르지 않았다(섞임 E2E는 가짜 AI 대본).
+- 허락: decisions 436행(fe 보고 → qa 점검 → be push). 01b27a2 뒤 커밋은 범위 밖이다.
+- 환경: macOS, Node 26(`nvm use 26`, v26.13.1). 부하 1분 34. 다른 표준 검사(b486731)의 잠금이 풀리기를 기다렸다가 돌렸다.
+
+### 0. 판정
+
+**01b27a2 그대로는 push 불가.** 표준 검사의 루트 vitest가 2개 실패한다(1절, BUG-BA-1). 파이프라인(`.github/workflows/pipeline.yml`)은 `database`가 `needs: check`라 이 커밋을 push하면 표준 검사에서 멈춘다. 0046·0047 적용과 Vercel 배포가 돌지 않는다. 운영은 그대로 남아 해는 없지만 436행 순서의 목적을 이루지 못한다.
+- 실패 원인은 스냅숏 갱신 누락 하나뿐이다. 서버 동작에는 결함이 없다. 나머지 항목(섞임 E2E, 마이그레이션, 빌드 8, 개인정보 문서)은 막는 것이 없다.
+- 점검 도중 be가 `a45aee2`(부모 01b27a2, 스냅숏 2개에 `blankAmountIngredients: []`를 더하고 api-v3 한 줄 고침)를 올렸다. **이 커밋은 점검하지 않았다.** push 기준을 a45aee2로 옮기려면 그 커밋으로 표준 검사를 다시 돌려야 한다(리더십 결정).
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 표준 검사 | **실패** | 12항목 중 11 통과. 루트 vitest 3270개 중 2개 실패(`regression.b3-36` 스냅숏) |
+| 2 섞임 E2E | 통과 | 205개 모두 통과, "call" 주소 78개 모두 부름 |
+| 3 마이그레이션 0046·0047 | 통과 | 더하기·넓히기만. 파괴적 SQL 검사 걸림 0 |
+| 4 빌드 8 | 통과 (코드 경로·테스트) | 응답은 칸 더하기만, 새 재료 줄은 `bundle_ba_chat` 뒤, 옛 가입 동의는 새 신청만 막힘. 새 메뉴 추천은 features 뒤가 **아니다**(4절, 빌드 8에 켜짐, 설계대로) |
+| 5 PO3-10 미완 | 막지 않음 | 사진이 AI로 가는 길이 이 push로 열리지 않는다(5절) |
+
+- 통과 4, 실패 1, 확인 불가 0(빌드 8 화면을 시뮬레이터로 띄운 확인은 하지 않음, 4절), 막는 버그 1(BUG-BA-1, push 막음 — v1 사용 흐름은 막지 않음).
+
+### 1. 표준 검사 (`node scripts/clean-check/check.ts --ref 01b27a2 --keep`)
+
+| 항목 | 결과 |
+|---|---|
+| 루트 next typegen · tsc · biome · next build | 통과 |
+| 루트 로그인 스모크 (빌드한 서버) | 통과 |
+| 루트 vitest | **실패** — 241파일 중 240, 3270개 중 3268 통과. 실패 2개: `app/api/assistant/proposals/regression.b3-36.test.ts` "B2-22·33, B3-31 레시피 초안 > 메뉴 이름 → 초안 (ml 재료 포함)", "붙여 넣은 글(분량이 적힌 재료) → 글 그대로 초안". 둘 다 스냅숏에 `notes.blankAmountIngredients: []` 한 줄이 더 옴. `db/ci/destructive-sql.test.ts`는 통과 |
+| mobile tsc · biome · jest | 통과 (jest 87묶음 1358개. 끝에 "worker process has failed to exit gracefully" 경고, 실패 아님) |
+| extension tsc · biome · vitest | 통과 (vitest 11파일 153개, biome 경고 1개는 원래 있던 것) |
+
+**BUG-BA-1 B3-73이 대화 초안 회귀 스냅숏을 고치지 않아 표준 검사 실패 (막음 — push 막음, be)**
+- 재현: `node scripts/clean-check/check.ts --ref 01b27a2` → 루트 vitest.
+- 기대: 12항목 통과. B3-73(b486731)은 칸만 더했으므로 회귀 스냅숏도 같은 커밋에서 갱신돼야 한다.
+- 실제: b486731은 `__snapshots__/regression.b3-36.test.ts.snap`을 고치지 않았다(`git show --stat b486731`에 없음). 받은 응답에 `"blankAmountIngredients": []`가 더 있어 2개 실패. 응답 변화 자체는 api-v3 17장과 같고 빌드 8에 안전하다(4절).
+- 영향: 파이프라인 표준 검사에서 멈춰 운영 반영이 되지 않는다. be의 a45aee2가 이 고침으로 보이나 qa는 점검하지 않았다.
+
+### 2. 섞임 E2E (`node <01b27a2 worktree>/scripts/mixing-e2e/run.ts --no-build`)
+
+- **확인 205개 모두 통과(12초), 종료 코드 0.** 주소 표의 "call" 주소 78개를 모두 불렀다(재료 관리 새 주소 다섯 포함, api-v3 13.7). 사진 판독 주소는 표에 skip(사용자 번호·데이터 없음, 15.5). "[3] AI 사용량이 X에만 늘었다" 통과(B3-60).
+- 표준 검사가 남긴 01b27a2 worktree에서 돌렸고, 끝난 뒤 worktree를 지웠다(`git worktree list`에 main 하나).
+
+### 3. 마이그레이션 0046·0047
+
+| 파일 | 문장 | 판단 |
+|---|---|---|
+| `0046_recipe_ingredients_previous_amount.sql` | `ADD COLUMN previous_amount numeric(8,2)`, `ADD COLUMN previous_unit text`(둘 다 null 허용, 기본값 없음), `ADD CONSTRAINT recipe_ingredients_previous_check`, `ADD CONSTRAINT recipe_ingredients_previous_unit_check` | 더하기만. 기존 줄은 두 칸이 null이라 두 검사 모두 참(`null = null`, `previous_unit in (...)`의 null은 통과) — 적용 때 기존 줄이 검사에 걸리지 않는다 |
+| `0047_ai_usage_photo_read.sql` | `DROP CONSTRAINT ai_usage_kind_check` → `ADD CONSTRAINT ai_usage_kind_check ... in (기존 다섯 + 'photo_read')` | 넓히기만. 기존 다섯(0040과 같음)을 모두 담은 상위 목록이라 기존 줄이 모두 통과한다. 데이터 변경 없음 |
+
+- 파괴적 SQL 검사(`db/ci/destructive-sql.ts` `findDestructiveStatements`, 01b27a2 판)를 두 파일에 직접 돌렸다: 0046 문장 4개 걸림 0, 0047 문장 2개 걸림 0. 표준 검사의 `db/ci/destructive-sql.test.ts`도 통과.
+- 저널은 46·47 두 줄만 더해졌다. 운영 적용 수는 45 → 47이 된다.
+
+### 4. 빌드 8이 이 서버로 깨지지 않는가
+
+빌드 8의 앱 코드는 ba0f77c 무렵 main으로 봤다(`TERMS_VERSION = "2026-12-10"`, `AI_CONSENT_VERSION = "2026-12-07"`, `talkFeatures` = `bundle_ga_chat`·`conversation`(+`body_info`)). 정확한 빌드 커밋은 문서에서 찾지 못했다. 이 세 값은 그 무렵 바뀌지 않았다.
+
+| 무엇 | 결과 | 근거 |
+|---|---|---|
+| 응답 칸은 더하기만 | 통과 | `domain/api-responses.ts`·`shopping-list-view.ts`·`recipe-pool-view.ts` diff의 지운 줄은 모두 타입을 넓힌 자리뿐. 더한 칸은 모두 선택 칸(`aiConsent.agreedVersion?`, `hasBlankAmount?`, `amountBlank?`, `previousAmount?`, `blankAmountRecipeNames?`, `bmrKcal?`, `dependsOnLineId?`) 또는 `notes.blankAmountIngredients`(B3-58 테스트 "초안 응답 모양은 그대로다 (빌드 8)"). 앱은 서버 응답을 형 단언으로 읽는다(`request-api.ts` `response.json()`, zod strict는 웹뷰 메시지에만) — 모르는 칸은 무시 |
+| 새 주소 | 통과 | 재료 관리 다섯·사진 판독은 빌드 8이 부르지 않는다. 분량 빈 줄은 13.4로만 생겨 빌드 8만 쓰는 동안 생기지 않는다(api-v3 13.6) |
+| 새 재료 줄(B3-64) | 통과 | `data/assistant/tools.ts` `callableToolsFor`: `features.includes(BUNDLE_BA_CHAT_FEATURE)`일 때만 `BUNDLE_BA_TOOLS`. 빌드 8·현재 mobile 모두 `bundle_ba_chat`을 보내지 않는다. 테스트 `new-ingredient.b3-64.test.ts` "빌드 8의 features…도구가 없고, 불러도 unknown_tool" |
+| 새 메뉴 추천(B3-69) | 통과, **features 뒤 아님** | 켜지는 조건이 `conversation`(api-v3 14.4)이라 **빌드 8에도 이 push로 켜진다.** 리더십 지시의 "대화 쪽 넷은 `bundle_ba_chat` 뒤"는 B3-64에만 맞다. B3-69는 되묻기 말풍선(지금 부품)으로 오고, 고르면 지금과 같은 `recipeDraft`라 빌드 8이 그린다(F3-64 0번 닫음 근거, 443행). B3-66 `bmrKcal`은 선택 칸, B3-62·B3-57·B3-58은 도구 설명·지시문·서버 계산만 바뀜 — 모두 빌드 8에 켜지지만 응답 모양은 같다 |
+| 옛 가입 동의 버전 (B3-59) | 통과 | `TERMS_VERSIONS = ["2026-12-11"]`. 쓰는 곳은 이메일 신청(`data/auth-core.ts` `user.create.before`, path `/sign-up/email`일 때만)과 신청서 검사(`domain/account.ts`)뿐 — 로그인·세션·이미 승인된 사람은 비교하지 않는다. 빌드 8은 `2026-12-10`을 보내 400 `outdated_version` → 빌드 8 `submit-application.ts` `outdatedTerms` → 업데이트 안내 문구. 테스트 `me.b3-03.test.ts` "B3-59 2번·3번" |
+| AI 동의 1단계 (B3-71) | 통과 | `AI_CONSENT_VERSION` 그대로 `2026-12-07`이라 빌드 8의 `ai-state.ts` 비교(`AI_CONSENT_TEXT_VERSION < consent.version`)가 바뀌지 않는다. 받는 목록에 `2026-12-07`이 남아 빌드 8의 대화·초안·일요일 AI 그대로. 새 사유 `ai_reconsent_required`는 사진 주소만 보내고 빌드 8은 부르지 않는다 |
+
+- 시뮬레이터로 빌드 8 화면을 띄운 확인은 하지 않았다(코드 경로와 route 테스트, 섞임 E2E로 확인).
+
+### 5. 개인정보 문서 (PO3-10 아직) — 공통 사실 6에 비춘 판정
+
+- **사실 한 줄**: 이 push로 사진 판독 서버(B3-70)와 AI 동의 `2026-12-11` 1단계(B3-71)가 운영에 나가지만, 처리방침·AI 동의 "보내는 것"을 맞추는 PO3-10은 아직이다. 빌드 8에는 사진 입구가 없어 실제로 사진이 AI로 가는 일은 없다.
+- **판정: 막지 않는다.** 근거:
+  1. 사진 주소는 `AI_PHOTO_CONSENT_VERSIONS = ["2026-12-11"]` 동의가 있어야 열린다. 그 버전으로 동의를 보내는 앱이 없다(빌드 8은 `/api/me`의 `2026-12-07`을 보냄, 1월 빌드 F3-67 전). 그래서 앱으로는 사진이 AI로 가는 길이 열리지 않는다. 공통 사실 6·PO3-10 3번의 "그 기능이 운영에서 처음 켜지는 push"는 이 push가 아니다.
+  2. 남는 길은 세션을 가진 사람이 직접 HTTP로 `2026-12-11` 동의를 보낸 뒤 사진을 보내는 경우뿐이다. 그 사람이 스스로 고른 일이고, 그 문구는 어느 앱에도 보이지 않는다.
+  3. B3-69 추천이 빌드 8에 켜지지만(4절) AI가 읽는 평가는 기존 `read_meal_ratings`로 이미 가던 것이고, 싫어하는 재료 판정은 일요일 초안과 같은 지시문이다. PO3-10 1번이 "추천에 쓰는 평가"를 대조 대상으로 적었으므로, 새로 가는 것인지 최종 판단은 po 몫이다. qa 판단으로는 새 종류가 아니다. 저장 쪽 새 칸(`previous_amount`·`previous_unit`)은 레시피 데이터이고 빌드 8로는 생기지 않는다.
+- 문서 어긋남(사소, be·po): api-v3 15.1 표 1단계 줄은 "PO3-10 처리방침 고침과 같은 push 묶음"이라고 적었고, tickets-v3 진행 순서 4번도 "B3-71은 이 push(PO3-10 push)에서 1단계만"이라 적었다. 436행 허락으로 1단계가 PO3-10보다 먼저 나가므로 두 줄이 사실과 달라진다. **PO3-10은 1월 빌드(F3-65·F3-67)를 내기 전에 끝나야 한다**는 조건을 진행 순서에 남기는 것을 권한다.
+
+### 6. 버그 요약
+
+| 번호 | 제목 | 심각도 | 담당 |
+|---|---|---|---|
+| BUG-BA-1 | B3-73이 회귀 스냅숏 2개를 고치지 않아 표준 검사 실패 → 파이프라인 멈춤 | 막음(이번 push) | be (a45aee2가 고침으로 보임, 미점검) |
+| BUG-BA-2 | api-v3 15.1·tickets-v3 진행 순서 4번이 "B3-71 1단계는 PO3-10과 같은 push"라고 적음 — 436행 순서와 다름 | 사소 | be(api-v3)·po(tickets-v3) |
+
+### 7. 환경에 남은 것
+
+- 표준 검사 worktree는 섞임 E2E 뒤 지웠다. 시뮬레이터는 켜지 않았다. 개발 DB·운영 DB는 건드리지 않았다(섞임 E2E는 로컬 PGlite).
+- 점검 중 main이 움직였다: 누군가 01b27a2를 amend(d024f0f)했다가 01b27a2로 되돌리고 a45aee2를 올렸다(reflog 17:13:35~17:13:44). 01b27a2 자체는 그대로 있고 이 점검은 01b27a2 기준이다.
