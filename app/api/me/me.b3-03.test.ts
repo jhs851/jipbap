@@ -21,6 +21,7 @@ vi.mock(
 const { GET: getMe } = await import("./route.ts");
 const { POST: postApplication } = await import("./application/route.ts");
 const { GET: getSettings } = await import("../settings/route.ts");
+const { approveApplicant } = await import("../../../data/admin.ts");
 
 const BASE = "http://localhost:3000";
 type Db = Awaited<ReturnType<typeof createSeededDatabase>>;
@@ -509,9 +510,10 @@ describe("B3-59 3번: 옛 버전으로 이미 신청·승인된 사람은 그대
     async (storedVersion) => {
       const email = `approved-old-${storedVersion}@example.com`;
       const cookie = await signUpWithStoredVersion(email, storedVersion);
-      await test.db.execute(
-        `update "user" set status = 'approved' where email = '${email}'`,
-      );
+      // 관리자 승인과 같은 길(기본 재료·레시피·설정을 넣고 승인됨)
+      const id = (await userByEmail(email))?.id;
+      if (id === undefined) throw new Error("신청자가 없다");
+      expect(await approveApplicant(id)).toEqual({ ok: true });
 
       const meResponse = await me(cookie);
       expect(meResponse.status).toBe(200);
