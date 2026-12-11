@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
 import { TEST_OWNER } from "../../db/testing/test-owner.ts";
 import type { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
+import { DRAFT_ONE_MEAL_KCAL_LIMIT } from "../../domain/recipe-draft.ts";
 import {
   type AskRecipeDraftModel,
   RECIPE_DRAFT_SYSTEM,
@@ -10,7 +11,6 @@ import {
   createSeededDatabase,
   restoreSeededState,
 } from "../testing/seeded-database.ts";
-import { DRAFT_ONE_MEAL_KCAL_LIMIT } from "../../domain/recipe-draft.ts";
 import { createRecipeDraft } from "./recipe-draft.ts";
 
 // B3-58 레시피 AI 초안의 영양이 낮게 나옴 (C-13, OBS-GA-3). AI는 가짜 응답으로 바꿔 끼운다 (실제 AI 호출 없음).
@@ -247,7 +247,10 @@ describe("B3-58 재확인 뒤 고침: 여러 인분 글의 인분 (리더십 결
   });
 
   it("인분 null(서버는 1인분으로 봄)인데 한 끼가 1,000 kcal을 넘으면 값은 그대로 두고 notes.largeForOneMeal", async () => {
-    const draft = await draftOf(braisedThigh(null), "올리고당 1/2컵, 진간장 3큰술 닭조림");
+    const draft = await draftOf(
+      braisedThigh(null),
+      "올리고당 1/2컵, 진간장 3큰술 닭조림",
+    );
     // 닭다리살 500 g(600) + 올리고당 100 ml(300) + 진간장 45 ml(27) + 현미밥 1개(175) = 1,102 (실제 AI 재확인 값과 같다)
     expect(draft.input.kcal).toBe(1102);
     expect(draft.input.kcal).toBeGreaterThan(DRAFT_ONE_MEAL_KCAL_LIMIT);
@@ -256,7 +259,10 @@ describe("B3-58 재확인 뒤 고침: 여러 인분 글의 인분 (리더십 결
   });
 
   it("AI가 인분(3)을 적으면 1인분으로 나눠 표시가 없다", async () => {
-    const draft = await draftOf(braisedThigh(3), "올리고당 1/2컵, 진간장 3큰술 닭조림");
+    const draft = await draftOf(
+      braisedThigh(3),
+      "올리고당 1/2컵, 진간장 3큰술 닭조림",
+    );
     expect(draft.notes.servings).toEqual({ source: 3, dividedToOne: true });
     expect(draft.input.kcal).toBeLessThanOrEqual(DRAFT_ONE_MEAL_KCAL_LIMIT);
     expect(draft.notes.largeForOneMeal).toBe(false);
