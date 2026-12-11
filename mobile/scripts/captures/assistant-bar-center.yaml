@@ -25,7 +25,7 @@ name: 캡처 대화 막대 세로 자리
     env:
       TAB: "장보기"
 - extendedWaitUntil:
-    visible: '이번 주, .*'
+    visible: "이번 주, .*"
     timeout: 20000
 # 아래로 스크롤하면 탭 바가 작아지고 막대가 탭 바 옆 한 줄 모양이 된다 (f3-63-69와 같은 장보기 줄)
 - scrollUntilVisible:
