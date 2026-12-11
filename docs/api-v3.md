@@ -2278,3 +2278,276 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - 6번: "이번 달 몸무게 얼마나 빠졌어?", "지난주보다 몸무게 줄었어?", "12월 1일부터 얼마나 빠졌어?" × 2번 — `answer_weight_change`를 부르는가, `from`·`to`가 18.2 안내대로인가, 문맥 기록으로 직접 계산해 `answer_question`을 내지 않는가(`answer_unverified`가 나오면 실패), 도구 뒤에 `answer_question`을 또 부르는가(서버 답이 남지만 호출이 하나 늘어남).
 - 함께 보면 좋은 것: 기간 없는 "몸무게 얼마나 빠졌어?"에서 되묻는가 (1번), ② 없는 계정에서 `body_ai_consent_required` (1번).
 - 준비: `~/jipbap-dev`에 ①·② 동의, 직접 기록을 이번 달 1일·중간·오늘에, 건강 앱 기록 하나(섞임). 실제 오늘 날짜 기준이라 결과 표에 그날을 적는다.
+
+## 19. 묶음 바: 말로 시키기 기록 설계 (B3-74, 바-9, be, 2026-12-11)
+
+- 상태: **설계만 (B3-74).** 구현은 B3-75(동의)·B3-76(남기기)·B3-77(적용 잇기)·B3-78(보관·지우기·복원)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
+- 근거: decisions 451~456행(심바, Q-V3-58~62 모두 A), `docs/tickets-v3.md` 바-9(지금 사실 1~7, B3-74 1~11번, 팀 기본값 ★20~26), 이 문서 8장(대화 기록·동의·지운 일·백업), 코드 `data/assistant/proposal.ts`·`conversation-turn.ts`·`recipe-draft.ts`·`body-actions.ts`·`body-context.ts`·`weight-change.ts`, `data/conversations.ts`, `data/ai-usage.ts`, `db/backup/backup-data.ts`, `data/account-deletion.ts`.
+- 읽는 사람: PO3-11(처리방침 문장)은 19.1·19.3·19.6·19.7, D3-38(화면 문구)은 19.3·19.5·19.6, fe(F3-70)는 19.5·19.8.
+- 풀이: "기록 줄"은 새 표 `assistant_logs`의 한 줄이다. "가림"은 값을 지우고 `"[가림]"` 글자로 바꿔 남기는 것이다. "권고 잠금"·"cascade"·"트랜잭션"은 8장 머리의 풀이와 같다.
+- 사례 글(★24): 이 장의 예 문장은 모두 지어낸 것이다. 운영 기록 원문은 이 문서·테스트·커밋 어디에도 넣지 않는다.
+
+### 19.1 무엇을 남기나 (B3-74 1·2·4번, Q-V3-58 A)
+
+**남기는 요청**: 대화 막대로 들어와 AI를 부르기 시작한 요청 하나에 기록 줄 하나.
+
+| 들어오는 길 | 주소 | 기록 |
+|---|---|---|
+| 한 문장 일 (할 일 목록·답으로 바로 끝남) | `POST /api/assistant/proposals` | 한 줄 (`path: "sentence"`) |
+| 첫 문장이 되묻기·새 메뉴 추천으로 대화가 됨 | 같음 | 한 줄 (`path: "conversation"`, `turnNo: 1`) |
+| 이어 말하기 한 턴 | `POST /api/conversations/{id}/messages` | 턴마다 한 줄 (`path: "conversation"`) |
+| 레시피 글·링크·메뉴 이름 초안 (한 문장이든 대화 안이든) | 위 둘 | 한 줄 (`path: "recipe_draft"`, 대화 안이면 대화 번호도) |
+| AI 실패(`ai_failed`·`too_many_steps`), ② 필요(`body_ai_consent_required`), 서버 예외 | 위 둘 | 한 줄 (`failure`에 사유) |
+
+**남기지 않는 것**
+- AI를 부르기 전에 끝난 요청: 400 `invalid_input`, 403 `ai_disabled`·`ai_consent_required`, `not_found`·`conversation_ended`·`conversation_turn_limit`·`turn_in_progress`. AI 동작을 고칠 거리가 없다.
+- 같은 `Idempotency-Key`로 다시 보내 저장된 응답을 그대로 받은 요청(첫 문장의 되묻기 다시 받기, 이어 말하기의 `done` 턴 다시 받기). AI를 다시 부르지 않았다(B3-76 5번). 첫 문장이 되묻기가 아니어서 같은 키로 AI를 다시 부른 경우는 새 요청이라 한 줄 더 남는다(8.4 "첫 문장").
+- 사진 판독(`POST /api/ingredients/nutrition-photo`), 일요일 판정, 손으로 만든 레시피의 싫어하는 재료 검사(`POST /api/recipes`·`PUT`). 다른 주소라 기록 코드가 닿지 않는다(Q-V3-58 A, B3-76 11번).
+- 기록 동의가 없거나 끈 사람의 요청 (19.5). 기록 코드는 요청 처음에 동의를 보고, 없으면 기록할 것을 모으지도 않는다.
+- 링크 페이지 본문, 사진, 문맥 원문, 초안을 저장했는지(★22). 레시피 초안의 만드는 법 글도 남기지 않고 글자 수만 남긴다(링크에서 왔으면 남의 글이고, 붙여 넣은 글이면 내 문장 칸에 이미 있다).
+
+**한 줄에 남는 것** (B3-74 1번의 목록 순서)
+
+| 목록의 것 | 칸 | 모양 |
+|---|---|---|
+| 사람 | `user_id` | 사용자 번호 |
+| 시각 | `created_at` | 기록을 남긴 때(응답을 만든 직후). 90일 기준점(19.6) |
+| 걸린 시간 | `duration_ms` | 요청을 받은 때부터 응답을 만든 때까지 |
+| 길 | `path`, `entry` | `path`: `sentence`·`conversation`·`recipe_draft`. `entry`: `first`(첫 문장 주소)·`continue`(이어 말하기 주소) |
+| 대화 번호·턴 번호 | `conversation_id`, `turn_no` | 있을 때만(둘 다 있거나 둘 다 없음). 실패한 이어 말하기는 시도한 턴 번호(그 턴은 대화 기록에 없다, 8.4) |
+| 다시 보내기 키 | `idempotency_key` | 앱이 보낸 `Idempotency-Key`(없으면 null). 적용을 이을 때 쓴다(19.4) |
+| 내 문장 원문 | `user_text` | 거르지 않고 그대로(Q-V3-59 A, 처리방침 법적 해석 (바)와 같은 판단). 이 칸만 가리지 않는다 |
+| 문맥에 무엇을 넣었나 | `context` jsonb | `{ today, viewedWeek, selectedDay, features, bodyInfoIncluded, previousTurns }`. 문맥 원문(그 주 식단·레시피·설정·몸 정보 줄)은 없다(B3-74 2번) |
+| AI 호출 수 | `ai_calls` | 대화 도구 고리의 호출 수 + 초안·새 메뉴 판정 호출 |
+| AI가 부른 도구의 순서·이름·입력, 도구마다 서버 결과 | `steps` jsonb | `[{ call, tools: [{ name, input, result }] }]`. `call`은 몇 번째 AI 호출, `tools`는 그 응답에 나온 순서(서버가 돌린 순서는 새 재료 먼저·하루 기준 나중이라 다를 수 있다). `input`은 AI가 넘긴 그대로에 19.2 가림. `result`는 아래 표 |
+| AI의 마지막 응답 종류와 글 | `reply` jsonb | `{ kind, text, lines, notes }`. `kind`: `proposal`·`answer`·`clarification`·`menu_recommendation`·`recipe_draft`. `text`는 답·되묻기·추천 글(19.2 가림). `lines`는 줄마다 `{ action, ok, reason, fields, changedSlots, notices }`(바뀐 칸은 개수만), `notes`는 사유 그대로 |
+| 초안 | `draft` jsonb | `{ source: "menu" \| "text" \| "link", menu, link, result }`. `link`는 `{ url, ok, reason, chars }`(주소, 읽기 성공 여부, 실패 사유 `timeout`·`blocked_address` 등, 읽은 글자 수 — 본문 없음, B3-74 4번). `result`는 `{ ok, reason }` 또는 `{ ok: true, name, meal, slot, lines: [{ name, amount, unit, ingredientId }], notes, kcal, proteinG, carbG, fatG, stepsChars }` |
+| 답 검사(B2-30)가 거른 것 | `answer_check` jsonb | 걸렀을 때만: `{ reason: "unverified_numbers" \| "empty" \| "too_long", numbers, text }`. `text`는 거른 AI 답(19.2 가림), `numbers`는 근거에 없던 숫자 |
+| 실패 사유 | `failure`, `failure_detail` | `failure`: `ai_failed`·`too_many_steps`·`body_ai_consent_required`·`server_error`. `failure_detail`: `api_error_<HTTP 상태>`·`connection`·`sdk_timeout`·`no_key`·`refusal`·`max_tokens`·`script_missing`(가짜 AI 대본에 없음)·`exception`. 오류 글 원문은 남기지 않는다 |
+| 같은 요청의 `ai_usage` 줄 | `ai_usage_ids` integer[] | 그 요청에서 남은 `ai_usage.id` 모두(도구 왕복·초안·새 메뉴 판정 포함, B3-76 10번) |
+| 지시문·도구 정의 | `prompt_ref` jsonb | `{ commit, assistantPromptHash, draftPromptHash }`. `commit`은 Vercel이 주는 `VERCEL_GIT_COMMIT_SHA`(로컬은 null), 해시는 실제로 보낸 지시문 + 도구 목록 JSON의 SHA-256 앞 12자(features마다 도구 목록이 달라서 커밋만으로는 모자람). 초안 길이면 초안 지시문 해시도 |
+| 적용 결과 (B3-77) | `apply_state`, `apply_result`, `applied_at` | 19.4 |
+
+**도구별 `result`** (도구 결과를 AI에게 돌려준 것과 같은 정보에서 가림을 거친 것)
+
+| 도구 | `result` |
+|---|---|
+| 식단·설정·재료·레시피·휴지통·남은 끼니 할 일 도구(`propose_*`, 몸 정보 셋 빼고) | `{ ok: true, action, fields, changedSlots }` 또는 `{ ok: false, reason }`. `fields`는 설정·레시피 줄의 "지금 값 → 새 값"(하루 기준 포함, 가리지 않음 ★23), `changedSlots`는 바뀐 칸 수 |
+| 몸 정보 셋(`propose_save_body_profile`·`propose_record_weight`·`propose_recalculate_daily_standard`) | 같은 모양에 19.2 가림. 칸 오류는 `{ ok: false, reason: "invalid_input", errors: [{ field, code }] }` 그대로(값 없음) |
+| 읽기 도구(`read_*`) | `{ ok, chars }`만. 읽은 값(식단·레시피·설정 등)은 문맥과 같은 것이라 남기지 않는다(Q-V3-59 A) |
+| `report_unhandled` | `{ reason, quote, screen }`(입력 그대로에 19.2 가림) |
+| `answer_question`·`answer_recipe_steps` | `{ ok }`. 답 글은 `reply.text`·`answer_check`에 |
+| `answer_weight_change` (B3-63) | 입력(`from`·`to` 날짜)은 그대로, 결과는 `{ ok: true, answer: "[가림]" }` 또는 기간 오류 사유. 서버가 지은 답 글은 몸무게 숫자라 통째로 가린다 |
+| `ask_clarification` | `{ ok }`. 되묻기 글은 `reply.text` |
+| `propose_new_menus` (B3-69) | 입력(후보 메뉴 이름·끼니) 그대로, 결과 `{ shown: [이름], dropped: [이름], judged }`(`judged`는 싫어하는 재료 판정 `ok`·`failed`·`skipped`, `recommendNewMenus` 결과 그대로. 거른 이유를 하나씩 나누지는 않는다) |
+| `propose_recipe_draft` | 입력 그대로. 결과는 `draft` 칸 |
+| 이름을 모르는 도구·입력 모양 틀림 | `{ ok: false, reason }`(`unknown_tool`·`invalid_input`) |
+
+**예** (지어낸 문장. 포케 레시피가 없는 X의 한 문장 일)
+
+```json
+{
+  "path": "sentence", "entry": "first", "conversationId": null, "turnNo": null,
+  "userText": "목요일 점심 포케 추가",
+  "context": { "today": "2027-01-04", "viewedWeek": "2027-01-04", "selectedDay": null,
+               "features": ["bundle_ga_chat", "conversation", "body_info", "bundle_ba_chat", "apply_request_key"],
+               "bodyInfoIncluded": false, "previousTurns": 0 },
+  "steps": [
+    { "call": 1, "tools": [
+      { "name": "read_recipes", "input": {}, "result": { "ok": true, "chars": 2140 } } ] },
+    { "call": 2, "tools": [
+      { "name": "report_unhandled", "input": { "reason": "not_understood", "quote": "포케", "screen": null },
+        "result": { "ok": true } } ] }
+  ],
+  "reply": { "kind": "proposal", "text": null, "lines": [], "notes": [{ "reason": "not_understood", "quote": "포케" }] },
+  "failure": null, "durationMs": 6210, "aiCalls": 2, "aiUsageIds": [9120, 9121],
+  "promptRef": { "commit": "abc1234…", "assistantPromptHash": "3f9c0d1e2a4b", "draftPromptHash": null },
+  "applyState": null
+}
+```
+
+### 19.2 몸 정보 가림 (B3-74 3번, Q-V3-59 A, ★23)
+
+**규칙**: `user_text` 밖의 모든 칸에서 몸 정보 **값**은 `"[가림]"`이 된다. 값이 있었는지(null이 아님)와 칸 이름은 남긴다 — "AI가 키를 넘겼나"는 볼 수 있고 몇이었는지는 볼 수 없다. 숫자만이 아니라 성별·활동량·근력 운동·목표 종류도 몸 정보 표(`body_profiles`)의 값이라 가린다(★23 "몸 정보 값은 가리고"). 하루 기준(설정 값: 칼로리·단백질, 탄수·지방 기준)은 가리지 않는다. 기록 날짜(`record_weight`의 `date`)·기간 날짜(`answer_weight_change`의 `from`·`to`)·키 출처(`heightSource`)는 값이 아니라 남긴다.
+
+| 어디 | 칸 | 남는 모양 |
+|---|---|---|
+| `propose_save_body_profile` 입력 | `birthYear`, `sex`, `heightCm`, `weightKg`, `skeletalMuscleKg`, `bmrKcal`, `bmrMeasuredOn`, `activity`, `strengthTraining`, `goalKind`, `goalAmountKg`, `goalWeeks`, `goalMonths`, `goalUntil` | null이 아니면 `"[가림]"` |
+| 그 줄의 미리 보기 `action.input` (`save_body_profile`, 저장된 몸 정보와 합친 전체 — 건강 앱 키·몸무게가 들 수 있음) | 위 칸 모두 | 같음. `heightSource`는 그대로 |
+| `propose_record_weight` 입력·미리 보기 `action` | `weightKg`, `skeletalMuscleKg` | `"[가림]"`. `date`는 그대로 |
+| `propose_recalculate_daily_standard` 미리 보기 `action` (`apply_daily_standard`) | `kcal`, `proteinG` | **그대로**(하루 기준, ★23) |
+| 같은 줄의 `standard` | `bmrKcal` | `"[가림]"`. `bmrSource`·`warnings`·`goalReached`·`remeasureBmr`·`numbersShownToUserOnly`는 그대로 |
+| 몸 정보 줄의 `fields` ("지금 값 → 새 값") | 몸 정보 칸의 값 | `"[가림]"`. 하루 기준 칸은 그대로 |
+| 사유 `age_out_of_range`의 `currentValues` | `age` | `"[가림]"` |
+| 사유 `already_set`의 `currentValues` | 지금 하루 기준 | 그대로 |
+| `answer_weight_change` 결과와 그 답 글(`reply.text`) | 답 글 전체 | `"[가림]"` (B3-63 답은 몸무게 숫자로만 된 글) |
+| 적용 결과(19.4)의 몸 정보 줄 | 위 `action`과 같음 | 같음 |
+| 문맥의 몸 정보 줄(`loadBodyContextForAi`) | — | 남기지 않음. `bodyInfoIncluded: true`만 |
+| **AI가 쓴 글**: `reply.text`(답·되묻기), `answer_check.text`·`numbers`, `report_unhandled`의 `quote`, 할 일 줄 안의 AI 글 | 아래 "몸 값 목록"과 같은 숫자 | 그 숫자만 `"[가림]"` |
+
+- **몸 값 목록**: 그 요청에서 서버가 본 몸 정보 값 — 문맥에 넣은 몸 정보(②가 있을 때: 태어난 해·키·넣은 기초대사량·목표 양·직접 몸무게·골격근량), 몸 정보 도구의 입력, 미리 보기에서 합친 저장값·계산한 기초대사량, 몸무게 변화 계산에 쓴 기록. AI가 쓴 글에서 이 값과 같은 숫자(`domain/assistant-answer.ts` `numbersIn`이 읽는 숫자, "73"·"73.0"·"1,659.75")를 가린다. 내 문장 칸은 건드리지 않는다. 그래서 "73킬로로 기록해 줘"(②·①이 있는 X)의 기록은 `user_text`에만 `73`이 있다(B3-76 6번).
+- **대가**: 몸 값과 우연히 같은 다른 숫자(레시피 단백질 73 g 등)도 AI 글에서 가려질 수 있다(덜 남기는 쪽으로 틀림). 숫자 때문에 생긴 문제는 사유 코드와 가림 표시로만 본다(decisions 453행의 대가 그대로).
+- **표가 다루는 도구 — 빠짐없이 찾은 방법**: 몸 정보 표(`body_profiles`·`weight_records`)를 읽거나 쓰는 대화 코드는 `data/assistant/body-actions.ts`(몸 정보 셋의 미리 보기·적용, `aiViewOfBodyLine`), `body-context.ts`(문맥), `weight-change.ts`(몸무게 변화)뿐이고, `actions.ts`는 몸 정보 줄을 `body-actions.ts`의 `loadBodyState`로 넘기기만 한다(`data/assistant/`에서 `bodyProfiles`·`weightRecords`·`loadBodyState`를 찾아 확인, 2026-12-11 HEAD 8077a06). 읽기 도구 7개(`read_*`)는 몸 정보를 읽지 않는다(`read_settings`는 하루 기준만). 새 몸 정보 도구를 만들면 이 표에 줄을 더하고 B3-76 6번 테스트에 같은 문장을 더한다.
+- **대화 기록과 다른 점**: 대화 기록(`conversation_turns.reply_lines`)은 지금처럼 몸 정보 줄의 값을 그대로 둔다. 그것은 사용자 자신에게 보이는 대화 기록이고(8.5, Q-B35-1), 이 기록은 운영자가 읽는 것이라 다르다.
+- 구현 자리: 가림은 순수 함수(`domain/assistant-log.ts`의 `maskBodyValues`·`maskBodyAction` 등)로 두고 표의 줄마다 테스트한다(B3-76).
+
+### 19.3 표와 저장 방식, 기존 방식 재사용 판단
+
+**새 표 `assistant_logs`** (19.1의 칸 그대로)
+
+| 표 | 누구의 것 | 한 줄은 | 계정 삭제 | 백업 |
+|---|---|---|---|---|
+| **새** `assistant_logs` | `user_id` 직접(외래 키 cascade) | 말로 시키기 요청 하나 | cascade | 넣음 (`conversation_turns` 바로 뒤) |
+
+- `conversation_id`는 `conversations.id`를 가리키는 외래 키 **cascade**다. 대화가 지워지면(한 대화 지우기, 모두 지우기, 대화 90일 정리) 그 대화의 기록 줄이 DB에서 함께 지워진다.
+- 검사: `path`·`entry`·`failure`·`apply_state` 값 목록, `(conversation_id is null) = (turn_no is null)`, `turn_no` 1~10.
+- 색인: `(user_id, created_at)`(내려받기·사람별 지우기), `(created_at)`(90일 정리), `(conversation_id)`(대화 cascade), `(user_id, idempotency_key)`(적용 잇기).
+- RLS 켬, 정책 없음(다른 표와 같음, 8.1). 앱 서버만 닿는다. 내려받기용 읽기 전용 역할은 19.8.
+- **쓰는 때**: 요청 하나에 쓰기 한 번(응답을 만든 직후, 같은 권고 잠금 안에서 "기록 동의가 지금도 유효한가"를 다시 보고 넣는다). 요청 중에는 서버 메모리에만 모은다. 그래서 Vercel이 함수를 끊으면(최대 300초, 8.4) 그 요청은 줄이 없다. 앱은 60초에 포기하지만 서버는 끝까지 돌아 줄을 남기므로, 앱이 본 "시간 초과"는 `duration_ms`가 60,000을 넘는 줄로 본다(내려받기가 표시).
+- **실패해도 응답은 그대로** (B3-76 9번): 기록 쓰기는 `try … catch`로 감싸고 응답을 바꾸지 않는다. 서버 로그에는 `[말로 시키기 기록] 남기지 못했습니다 (<오류 종류·Postgres 코드>)` 한 줄만 — 오류 객체를 통째로 찍지 않는다(Drizzle 오류에는 넣으려던 값, 곧 내 문장이 들어 있다).
+- **잠금**: 대화 쓰기 잠금(`lockConversationWrites`, 권고 잠금 7003)을 함께 쓴다. 기록 넣기, 기록 끄기, 한 대화·모두 지우기가 줄을 서서, "끄기와 동시에 끝난 요청이 끈 뒤에 줄을 남기는" 일이 없다. 모두 지우기 **뒤에** 끝난 요청의 줄은 남는다(지운 뒤의 새 기록이다, 복원 때도 `created_at`이 지운 시각 뒤라 같다).
+
+**기존 방식 재사용 판단**
+
+| 기존 것 | 판단 | 이유 |
+|---|---|---|
+| `conversations`·`conversation_turns`에 한 문장 일까지 넣기 | **쓰지 않음**, 새 표 | 대화 기록은 동의 없이 AI 사용의 일부로 남고(8.9), 사용자가 목록으로 보며(`GET /api/conversations`), 기준점이 마지막으로 주고받은 때다. 기록은 따로 받는 동의(Q-V3-60 A)·사용자에게 보이지 않음(Q-V3-62 A)·남긴 때 기준(★20)이라 셋 다 다르다. 한 문장 일을 넣으면 대화 목록에 보이게 된다 |
+| 대화와의 연결 | **외래 키 cascade** | 한 대화 지우기·대화 90일 정리를 새 코드 없이 따른다 |
+| `ai_usage` | **표는 그대로**, 기록 줄이 그 줄 번호를 가짐 | `ai_usage`는 모든 사람의 비용 기록(동의와 상관없음)이라 칸을 더하지 않는다. 요청 안에서 `recordAiUsage`가 넣은 줄 번호를 모은다: `AsyncLocalStorage`(Node 내장) 한 칸으로 "지금 요청의 기록 모음"을 두고, `recordAiUsage`가 그 칸이 있으면 넣은 `id`를 더한다. AI 부르는 함수들(대화 `askClaudeAssistant`, 초안 `askClaudeRecipeDraft`, 새 메뉴 판정 `askClaudeMenuJudgeFor`, 가짜 AI `e2e-ai-script.ts`)의 모양을 바꾸지 않아도 된다 |
+| `consent_records` | **재사용**: `kind`에 `assistant_log` | 19.5 |
+| `personal_data_erasures` + 복원 때 다시 지우기 | **재사용**: 새 `kind` `assistant_logs` 하나, `all_conversations`의 뜻을 넓힘 | 19.7 |
+| 매일 정리 `GET /api/cron/wake-db` | **재사용** | 19.6 |
+| 계정 삭제 | **재사용**(cascade) | `user` 줄과 함께 지워진다. B3-15 1번 "표마다 센다"에 새 표 |
+
+**마이그레이션 (be 판단)**: 설계가 이 장으로 정해져 있으므로 B3-75에서 하나로 낸다: `assistant_logs` 표, `consent_records_kind_check`에 `assistant_log`, `personal_data_erasures_kind_check`에 `assistant_logs`(검사는 지웠다가 다시 만듦, 기존 줄을 바꾸지 않음). B3-75의 "끄면 지움"이 표를 필요로 하기 때문이다. 별도 worktree에서 만들고 번호를 확인한다(TEAM.md). 운영에는 1월 빌드 전 push에 먼저 나가도 된다 — 동의 버전 목록이 비어 있거나 동의를 보내는 앱이 없어 0줄이다(★21, 19.5).
+
+### 19.4 적용 결과 잇기 (B3-77)
+
+| 칸 | 값 |
+|---|---|
+| `apply_state` | `null`(할 일 목록이 아님: 되묻기·답만·초안·실패) · `not_applied`(목록을 보였고 아직 적용 없음 — 앱이 닫으면 그대로) · `applied` · `rejected` · `unknown`(적용을 이을 수 없는 앱의 목록) |
+| `apply_result` | `{ lines: [action…](19.2 가림), rejected: [{ index, reason }] \| null, reason: "rejected" \| "conversation_ended" \| "not_found" \| null }` — 마지막 적용 시도 |
+| `applied_at` | 적용이 성공한 때 |
+
+- **대화 안의 목록**: 적용 요청의 `conversationId`(빌드 8도 보냄)로 그 대화의 가장 최근 할 일 목록 줄을 찾는다. 적용한 줄은 대화 기록의 `applied_lines`와 같은 것이다(B3-77 4번). 그래서 대화 안 목록 줄은 처음부터 `not_applied`다.
+- **한 문장 일의 목록**: 지금 적용 요청에는 어느 문장의 목록인지 알 값이 없다. 그래서 **적용 본문에 선택 칸 `requestKey`를 더한다**: 그 문장을 보낼 때 쓴 `Idempotency-Key`(앱은 이미 말마다 만든다, 8.4). 서버는 그 사람의 `idempotency_key`가 같은 가장 최근 줄을 찾는다.
+  - 앱이 이것을 한다는 표시로 요청 본문 `features`에 **`"apply_request_key"`**를 싣는다. 이 표시가 있는 요청의 목록 줄은 `not_applied`로 시작하고, 없으면(빌드 8) `unknown`이다(B3-77 6번 "적용 모름"). `features`의 모르는 글자는 도구 목록에 영향이 없다(`includes`로만 본다).
+  - `requestKey`가 없거나 모양이 틀리거나 맞는 줄이 없으면 **무시**하고 적용은 지금 그대로다. 적용 응답·거절 코드는 바뀌지 않는다.
+- **쓰는 때**: 적용이 끝난 뒤(성공이든 규칙 거절이든) 따로 한 번 쓴다. 적용 트랜잭션 안에 넣지 않는다 — 거절이면 그 트랜잭션은 되돌려지고(`ConversationRollback`), 기록 쓰기 실패가 적용을 실패시키면 안 된다. 실패해도 응답은 그대로, 로그는 19.3과 같은 한 줄.
+- 레시피 초안을 저장했는지는 남기지 않는다(★22, B3-77 5번).
+
+### 19.5 기록 동의 (Q-V3-60 A, B3-75)
+
+8.2 표 꼴:
+
+| 동의 | 어디에 | 남기는 것 | 거두기(끄기) | 다시 동의 |
+|---|---|---|---|---|
+| 말로 시키기 기록 (`assistantLog`) | `consent_records` `kind = 'assistant_log'` | 줄마다 버전, `agreed_at`, `withdrawn_at` | 거두지 않은 줄에 `withdrawn_at` + **그 사람의 기록 모두 지움**(같은 트랜잭션) + 지운 일 `assistant_logs`(19.7) | 새 줄을 더한다. 같은 버전의 유효한 줄이 있으면 더하지 않는다. 다시 켜면 빈 기록에서 시작 |
+
+- **버전 값**: `domain/assistant-log-consent-versions.ts`에 `ASSISTANT_LOG_CONSENT_VERSIONS`(받는 목록)·`ASSISTANT_LOG_CONSENT_VERSION`(`/api/me`가 알려 줄 지금 문구). 날짜 글자이고 값은 **D3-38 문구가 확정된 날** B3-75가 넣는다. 기록 항목이 AI 동의 시트(`2026-12-11` 문구) 안에 들어가고 그 문구에 아직 운영 동의자가 없으므로(바-9 사실 7) `2026-12-11`을 그대로 쓰는 것이 자연스럽다 — 정하는 것은 D3-38·PO3-11과 맞춰 B3-75. **넣기 전에는 받는 목록이 비어 지금 버전이 `null`이고 동의 주소는 400 `invalid_input`**(8.2 B3-47 전과 같은 방식).
+- E2E 서버에서만 시험 버전 `"e2e-test"`를 더 받는다(8.2 E2E 시험 버전과 같은 막음: Vercel 아님 + 오늘 고정 + E2E용 로컬 DB). Maestro·섞임 검사는 `/api/me`의 `version`을 그대로 보낸다.
+- **유효한 기록 동의**: 거두지 않았고 버전이 받는 목록 안. 기록은 여기에 더해 요청이 AI 검사(AI 켜짐 + AI 동의, `runAiApi`)를 지난 때만 생긴다.
+- **AI 동의 거두기·AI 끔·① 거두기**: 기록 동의 줄은 그대로다(② 줄과 같은 규칙, 8.2). 다시 AI를 쓰게 되면 그대로 기록된다. 기록도 지우지 않는다(★25).
+
+`GET /api/me`에 더하는 칸 (B3-75):
+
+```json
+"assistantLogConsent": { "status": "none", "version": "2026-12-11" }
+```
+
+- `status`: `"none"`(동의한 적 없음·끔) · `"agreed"` · `"outdated"`(끄지 않았지만 버전이 목록 밖). `version`: 앱이 보여 줄 지금 문구 버전(넣기 전 `null`). 타입 `AssistantLogConsentView`(`domain/assistant-log.ts`), `MeView.assistantLogConsent`는 **선택 칸**(`?`)으로 둔다 — 앱의 기존 시험용 가짜 `/api/me` 값이 깨지지 않게(15.2 `agreedVersion`과 같은 이유). 서버는 늘 보낸다.
+
+| 주소 | AI 검사 | 본문 → 결과 |
+|---|---|---|
+| `POST /api/me/assistant-log-consent` | 동의할 때만 예 | `{ version }` → `{ ok: true }`. 확인 순서: AI 켜짐(403 `ai_disabled`) → AI 동의 유효(403 `ai_consent_required`) → 받는 버전(400 `invalid_input`). 입구는 `runApi`, AI 검사는 data 함수 안(② 동의 주소와 같은 방식, 8.5). 두 번 눌러도 한 줄 |
+| `DELETE /api/me/assistant-log-consent` | 아니오 | → `{ ok: true }`. AI가 꺼졌거나 동의가 없어도 된다. 한 트랜잭션: 권고 잠금 → 동의 거둠 → 기록 모두 지움 → 거둔 동의나 지운 줄이 있으면 지운 일 `assistant_logs` 한 줄. 아무것도 없으면 지운 일을 남기지 않는다 |
+
+- 거절 코드는 모두 기존 코드다(새 코드 없음).
+- 앱의 순서(F3-70 1·2번): AI 동의(`POST /api/me/ai-consent`)가 성공한 **뒤** 기록 동의를 보낸다. 기록 동의만 실패하면 AI는 쓸 수 있고 문구는 D3-38이 정한다. 다시 동의 판(60.7)에서 기록 항목의 처음 상태(이미 켠 사람에게 켜진 채 보일지)와 그 판에서 끄면 `DELETE`를 부를지는 D3-38이 정한다.
+- 섞임: 세션의 사람 것만 읽고 바꾼다(B3-75 5번, 섞임 검사에 더함).
+
+### 19.6 보관과 지우기 (B3-74 5·6번, ★20·★25, Q-V3-60·62 A)
+
+- **기준점: 남긴 때**(`created_at`). `created_at <= 지금 − 90일`이면 매일 정리(`GET /api/cron/wake-db`, 한국 정오)가 지운다 — 그래서 **90일 + 최대 하루**. 89일 23시간은 남고 90일 0분은 지운다(8.3과 같은 식). 로그는 `[말로 시키기 기록 정리] 90일 지난 줄 n개 지움`만(사용자 id·내용 없음). 실패해도 깨우기는 성공(8.3과 같음). 상수 `ASSISTANT_LOG_RETENTION_MS`(90일).
+- **대화 기록과 기준점이 다르다**: 대화는 마지막으로 주고받은 때부터 90일이다(8.3). 그래서 오래 이어진 대화는 앞 턴 기록 줄이 대화보다 먼저 지워진다. 반대로 대화가 90일 정리로 지워지면 cascade로 그 대화의 기록 줄도 지워진다 — 실패한 이어 말하기 줄은 대화의 `last_activity_at`을 바꾸지 않으므로 자기 90일보다 **일찍** 지워질 수 있다(덜 남기는 쪽).
+
+| 일 | 지워지는 기록 | 지운 일 (`personal_data_erasures`) |
+|---|---|---|
+| 한 대화 지우기 `DELETE /api/conversations/{id}` | 그 대화의 기록 줄(cascade). 다른 대화와 한 문장 일 줄은 남음 | 지금처럼 `conversation`(대화를 지웠을 때) |
+| 대화 기록 모두 지우기 `DELETE /api/conversations` | 그 사람의 기록 **모두**(한 문장 일·초안·실패 줄까지, Q-V3-62 A) | `all_conversations` — **대화나 기록 줄 중 하나라도 지웠으면** 남긴다(지금은 대화를 지웠을 때만) |
+| 기록 동의 끄기 `DELETE /api/me/assistant-log-consent` | 그 사람의 기록 모두 | 새 `assistant_logs` |
+| 계정 삭제 | 모두(`user` cascade) | 지금처럼 그 사람의 줄도 지움(`deleted_accounts`가 막음) |
+| 90일 지남 | 그 줄 | 남기지 않음(복원해도 다음 정리가 지움) |
+| ① 거두기, AI 동의 거두기, 운영자가 AI를 끔 | **지우지 않음**(★25) | — |
+| 새 대화로(`superseded`)·그만둠(`end`)·10턴 다 씀 | 지우지 않음 | — |
+
+- 지우기는 모두 권고 잠금(7003) 안이고, 사람 조건(`user_id`)으로만 지운다(B3-78 8번 섞임).
+- 앱 주소 가운데 기록을 읽어 돌려주는 것은 없다(Q-V3-62 A). 관리자 화면에도 없다.
+
+### 19.7 백업 복원 때 되살아나지 않게 (B3-74 7번, 8.1 방식 그대로)
+
+- `assistant_logs`를 `BACKUP_TABLES`의 `conversation_turns` 바로 뒤에 넣는다(참조하는 `user`·`conversations` 뒤). 표가 늘면 기존 테스트가 알린다.
+- `PERSONAL_DATA_ERASURE_KINDS`에 **`assistant_logs`**(기록 동의 끄기)를 더한다. 새 `kind`가 필요한 이유: 끄기는 기록과 함께 **동의도 거두는** 일이라, 복원 때 동의를 다시 거둬야 한다(안 그러면 복원 뒤 끈 사람의 기록이 다시 쌓인다). 대화 지우기 두 종류로는 표현할 수 없다.
+- 복원 트랜잭션 안의 다시 지우기(`db/backup/backup-data.ts`):
+  - `conversation`: 지금처럼 대화를 다시 지운다(`reEraseConversations`) → 그 대화의 기록 줄은 cascade.
+  - `all_conversations`: 지금의 대화 다시 지우기에 더해 그 사람의 `created_at <= erased_at`인 기록 줄을 지운다(새 `reEraseAssistantLogs`). 기능 전의 `all_conversations` 줄에도 같이 적용되지만, 그때는 기록 줄이 없었으므로 지울 것이 없다.
+  - `assistant_logs`: 그 사람의 `created_at <= erased_at`인 기록 줄을 지우고, `agreed_at <= erased_at`이고 거두지 않은 `assistant_log` 동의에 `withdrawn_at = erased_at`을 적는다(`reEraseBodyInfo`의 동의 거둠과 같은 방식). 다시 켠 뒤의 동의·기록은 지운 시각 뒤라 남는다.
+  - 계정 삭제는 지금처럼 `deleted_accounts`.
+- `restoreBackup` 결과에 `reErasedAssistantLogs`(다시 지운 기록 줄 수)를 더한다. 백업 파일에는 지운 기록도 최대 90일 남는다(처리방침 2장 백업 행 — PO3-11이 기록을 넣어 적는다).
+- 테스트(B3-78 7번): 백업 → 모두 지우기 / 한 대화 지우기 / 끄기 → 복원 → 그 기록 0줄, 끄기는 동의도 꺼짐.
+
+### 19.8 내려받기 (B3-74 11번, Q-V3-61 A, B3-79)
+
+**명령 모양** (README에 화면 글자 단위로, B3-79 5번)
+
+```bash
+# 처음 한 번: 운영 주소를 붙여 넣으면(화면에 안 보임) 읽기 전용 접속 값을 저장소 밖 파일에 만든다
+pnpm ai-logs:setup
+# 매번: 기간(한국 날짜, 양끝 포함)만 넣는다. 계정은 고르지 않는다(늘 심바)
+pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
+```
+
+- **계정**: 운영에서는 고를 수 없다. 늘 `role = 'admin'`인 계정(심바) 하나다 — 다른 사람 번호·이메일을 받는 칸이 없다(Q-V3-61 A). 개발 DB 시험용 `--dev --email <이메일>`만 다른 계정을 받는다(`.env.local`의 개발 DB에서만, B3-79 1·3번 시험과 ★26 개발 시험 기록용).
+- **저장 위치**: 기본 `~/jipbap-ai-logs/`(폴더 0700, 파일 0600), 이름 `assistant-log_<from>_<to>.md`. `--out`으로 바꿀 수 있지만 실제 경로(`realpath`)가 이 저장소(`git rev-parse --show-toplevel`) 안이면 **거절**하고 아무것도 쓰지 않는다(B3-79 2번). 화면에는 줄 수와 파일 경로만 찍는다.
+- **파일 모양**: 줄마다 한 절 — 시각(한국), 길, 대화·턴, 걸린 시간(60초 넘으면 "앱은 시간 초과로 보았을 것"), 내 문장, 문맥에 넣은 것, 도구 순서(호출마다 이름·입력·결과), 마지막 응답, 답 검사, 실패, 적용 결과, `ai_usage` 줄의 종류·토큰(같은 접속으로 읽음), 지시문 해시·커밋. 가린 값은 `[가림]` 그대로(B3-79 4번).
+- **운영 DB 접속 값을 두는 곳**: 심바 컴퓨터의 `~/.jipbap/assistant-log-reader.env`(폴더 0700, 파일 0600, 저장소 밖). 명령은 이 파일에서만 읽는다 — 환경 변수·명령 줄 인자로 받지 않아 셸 기록에 남지 않는다(B3-79 3번). 파일 권한이 0600보다 넓거나 파일이 저장소 안이면 거절.
+- **be 판단: 그 파일에는 운영 관리자 비밀번호가 아니라 읽기 전용 역할의 값을 둔다.** `ai-logs:setup`이 지금의 `db:prod:*`와 같은 방식(운영 주소를 화면에 안 보이게 붙여 넣기, 세션 풀러·개발 프로젝트 아님 검사, `prod` 입력, `db/production/connect.ts`)으로 한 번 접속해:
+  1. 역할 `assistant_log_reader`(로그인 가능, 무작위 비밀번호, RLS 건너뛰기 없음)를 만들거나 비밀번호를 새로 바꾸고,
+  2. `assistant_logs`·`ai_usage`에 SELECT만 주고,
+  3. 두 표에 그 역할 전용 RLS 정책 `user_id = '<심바 번호>'`(설정 때 관리자 번호를 읽어 글자로 넣음)를 만든다.
+  그래서 그 파일이 새어도 심바 계정의 기록과 사용량만 읽힌다 — 다른 사람 기록은 DB가 막는다(Q-V3-61의 "심바 계정만"을 스크립트 조건과 DB 둘로 지킴). 다시 돌리면 비밀번호를 바꾼다(유출 의심 때). 역할·정책은 마이그레이션이 아니라 이 설정이 만든다(개발·E2E DB에는 필요 없음). 관리자를 바꾸면(심바가 아닌 사람이 admin) 다시 돌린다.
+- 운영에서 돌리는 사람은 심바다. be는 개발 DB로만 시험한다(B3-79 3번).
+- 팀이 그 파일을 읽으면 내용이 Claude Code를 거쳐 Anthropic으로 간다(바-9 사실 6). 심바 계정의 학습 허용 설정은 **미확인**이고, 첫 내려받기를 부탁할 때 리더십이 한 번 보도록 안내한다(SB3-04 7번).
+
+### 19.9 빌드 8 (B3-74 9번, 바 공통 사실 4)
+
+| 바뀌는 것 | 빌드 8이 보는 것 | 근거 |
+|---|---|---|
+| 기록 남기기 | 없음. 응답 본문·상태 코드·머리글이 기록 전과 같다. 기록 쓰기가 실패해도 응답은 같다 | 19.3. B3-36 회귀 테스트·스냅숏이 그대로 통과해야 한다(B3-76 1번) |
+| `GET /api/me`의 `assistantLogConsent` | 모르는 칸이라 무시 | 8.7 (나): `mobile/src/auth/me-request.ts`는 모양 검사 없이 아는 칸만 읽는다 |
+| 새 주소 `…/assistant-log-consent` | 부르지 않음 | 빌드 8에 없는 화면 |
+| 적용 본문의 `requestKey`, `features`의 `apply_request_key` | 보내지 않음 → 적용은 그대로, 기록은 `unknown` | 19.4. 빌드 8은 동의할 길이 없어 기록 줄 자체가 없다(★21) |
+| 마이그레이션(새 표, 검사 두 개) | 없음 | 기존 줄을 바꾸지 않는다 |
+
+- 빌드 8은 기록 동의를 보낼 화면이 없고, 받는 버전 목록을 D3-38 문구와 함께 넣으므로, 서버가 먼저 나가도 운영 기록은 **0줄**이다(★21). 그래서 빌드 8의 46.2·46.5 문구("한 번에 끝난 말로 시키기는 남지 않습니다")가 거짓이 되는 사람이 없다.
+
+### 19.10 크기 (B3-74 10번)
+
+| 경우 | 한 줄 어림 | 근거 |
+|---|---|---|
+| 짧은 한 문장 일 (40자, 호출 2번, 도구 2~3개, 목록 1~3줄) | 약 2~4 KB | 내 문장 ~120 B, `steps` ~1.5 KB(도구 입력·결과 각 100~300 B), `reply` ~1 KB(바뀐 칸은 개수만), 나머지 칸 ~0.5 KB |
+| 대화 한 턴 | 같음 | 앞 턴 문맥 원문을 남기지 않음 |
+| 붙여 넣은 레시피 글 4,000자 → 초안 | 약 15~20 KB | 내 문장 ~12 KB(한글 3 B/자) + 초안 재료 20줄 ~2 KB. 2 KB 넘는 칸은 Postgres가 압축(TOAST)해 실제는 더 작다 |
+| 링크 초안 | 약 3 KB | 본문을 남기지 않음 |
+
+- **심바 하루 10요청 × 90일 = 900줄**: 보통 900 × 4 KB ≈ **3.6 MB**, 모두 4,000자 글이라는 최악 900 × 20 KB ≈ **18 MB**. 색인 몇백 KB 더.
+- Supabase Free(운영·개발 모두, decisions 31·40·79행. 262행에서 Pro는 "나중에 정함"이고 바꾼 기록은 찾지 못함): 프로젝트당 DB **500 MB**(`docs/stack.md` 요금제 표, 2026-11-28 조사 — 이번에 다시 보지 않음). 보통 0.7%, 최악 3.6%다. 지금 운영 DB 크기는 be가 운영 DB를 보지 않아 **미확인**이다(v3 어림: 한 사람 1년 1 MB 안쪽, `docs/v3-research-auth-public.md`).
+- 암호화 백업 파일도 같은 만큼 커진다.
+
+### 19.11 코드 자리 (B3-75~79가 만들 것)
+
+- `domain/assistant-log.ts`(순수): 줄 타입, `path` 정하기, 19.2 가림 함수, `ASSISTANT_LOG_RETENTION_MS`, `AssistantLogConsentView`. `domain/assistant-log-consent-versions.ts`(버전 값).
+- `data/assistant-log.ts`: 요청 안 모음(`AssistantLogRecorder`, deps로 `runToolLoop`·`createRecipeDraft`에 넘김), 동의 확인, 넣기, 적용 잇기, 지우기, 90일 정리. `data/assistant-log-consent.ts`: 동의·끄기·상태.
+- `data/ai-usage.ts`: `AsyncLocalStorage` 모음 칸과 `recordAiUsage`가 넣은 `id`를 돌려받도록(`returning`).
+- 붙는 곳: `data/assistant/conversation-turn.ts`(`proposeFirstSentence`·`continueConversation`이 동의를 보고 모음을 만들고 끝에 넣음), `data/assistant/proposal.ts`(도구·결과·답 검사·실패 사유), `data/assistant/recipe-draft.ts`(링크 읽기·초안), `data/assistant/apply.ts`·적용 주소(`requestKey`), `data/conversations.ts`(모두 지우기·지운 일 조건), `app/api/cron/wake-db/route.ts`, `db/backup/backup-data.ts`, `data/me.ts`, `app/api/me/assistant-log-consent/route.ts`, `db/schema.ts`.
+- 내려받기: `scripts/assistant-log/`(`setup.ts`, `download.ts`, `README.md`), `package.json`의 `ai-logs:setup`·`ai-logs:download`.
