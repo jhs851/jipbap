@@ -11,7 +11,7 @@
  *    - 설치 뒤 worktree의 node_modules 링크가 worktree 밖을 가리키면 멈춘다.
  *    - 메인 트리의 node_modules 기록(.modules.yaml)이 검사 도중 바뀌면 멈춘다 (12/1 공용 링크 808개 사고).
  * 4. `./node_modules/.bin/…`을 직접 부른다 (pnpm 스크립트를 거치지 않는다):
- *    루트 next typegen·tsc·biome·next build·로그인 스모크(빌드한 서버, scripts/auth-smoke/run.ts)·vitest, mobile tsc·jest, extension tsc·biome·vitest.
+ *    루트 next typegen·tsc·biome·next build·로그인 스모크(빌드한 서버, scripts/auth-smoke/run.ts)·vitest, mobile tsc·biome(lint)·jest, extension tsc·biome·vitest.
  *    하나가 실패해도 나머지를 끝까지 돌리고 마지막에 표로 보인다. 하나라도 실패하면 종료 코드 1.
  * 5. 끝나면(성공·실패·Ctrl+C) worktree를 지운다. --keep이면 남기고 경로를 알려 준다.
  *
@@ -72,6 +72,8 @@ export const CHECK_STEPS: readonly CheckStep[] = [
   },
   { name: "루트 vitest", dir: ".", bin: "vitest", args: ["run"] },
   { name: "mobile tsc", dir: "mobile", bin: "tsc", args: ["--noEmit"] },
+  // mobile package.json의 lint(`biome check`)와 같다
+  { name: "mobile biome", dir: "mobile", bin: "biome", args: ["check"] },
   { name: "mobile jest", dir: "mobile", bin: "jest", args: ["--ci"] },
   { name: "extension tsc", dir: "extension", bin: "tsc", args: ["--noEmit"] },
   { name: "extension biome", dir: "extension", bin: "biome", args: ["check"] },

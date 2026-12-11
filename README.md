@@ -136,7 +136,7 @@ git config core.hooksPath .githooks
 - 3100·54329번 포트를 쓴다. 그 포트에 다른 서버가 떠 있으면 시작하지 않는다. 개발 서버(3000)는 켜 둔 채로 돌려도 된다.
 - **테스트 잠금**: `pnpm --filter mobile e2e`(Maestro)는 시작할 때 이 맥에 하나뿐인 잠금(`scripts/test-lock.ts`, 파일은 임시 폴더의 `jipbap-test.lock`)을 잡는다. 누가 돌리고 있으면 `[테스트 잠금] … 기다립니다: <명령> (pid, 시작 시각, 폴더)`를 한 줄 출력하고 끝날 때까지 기다렸다가 돈다. **기다리는 실행은 온 순서대로 돈다** (대기열 `jipbap-test.lock.queue/`의 번호표. 앞에 기다리는 실행이 있으면 `먼저 온 n개가 끝날 때까지 차례를 기다립니다`). 끝나면(성공·실패·Ctrl+C) 풀리고, 죽은 프로세스가 남긴 잠금과 번호표는 다음 사람이 자동으로 치운다.
 - 손으로 여러 단계를 돌릴 때(`pnpm e2e:db` + 3100 서버 + `maestro test …`)는 `pnpm test:lock zsh`로 잠금을 잡은 셸을 열고 그 안에서 돌린 뒤 `exit`한다. 그 셸 안의 `pnpm --filter mobile e2e`는 기다리지 않는다.
-- **실제 AI 키는 E2E 서버에 들어가지 않는다**: E2E 서버를 띄우는 곳(maestro.sh, 확장 Playwright, 두 계정 섞임 검사, 로그인 스모크)은 모두 `db/e2e/server-env.ts`의 `readE2eServerEnv`를 넘기고, 이 값은 `ANTHROPIC_API_KEY`를 빈 값으로 넣는다. `next start`가 `.env.local`을 읽어도 넘긴 값이 이긴다. 서버도 E2E 서버(`E2E_TODAY` 또는 E2E용 로컬 DB)에서는 키를 없는 것으로 다룬다(`data/ai/claude.ts`). 새 E2E 실행기를 만들 때도 `readE2eServerEnv`를 넘긴다.
+- **실제 AI 키는 E2E 서버에 들어가지 않는다**: E2E 서버를 띄우는 곳(maestro.sh, 두 계정 섞임 검사, 로그인 스모크)은 모두 `db/e2e/server-env.ts`의 `readE2eServerEnv`를 넘기고, 이 값은 `ANTHROPIC_API_KEY`를 빈 값으로 넣는다. `next start`가 `.env.local`을 읽어도 넘긴 값이 이긴다. 서버도 E2E 서버(`E2E_TODAY` 또는 E2E용 로컬 DB)에서는 키를 없는 것으로 다룬다(`data/ai/claude.ts`). 새 E2E 실행기를 만들 때도 `readE2eServerEnv`를 넘긴다.
 - **가짜 AI (앱 Maestro의 대화 흐름용)**: E2E 서버를 `E2E_AI_SCRIPT=<대본 JSON 경로>`로 띄우면 대화 입력(`POST /api/assistant/proposals`)이 실제 Claude 대신 대본으로 답한다 (`data/ai/e2e-ai-script.ts`). 할 일 목록·미리 보기·답 검사·레시피 초안 만들기는 실제 코드 그대로 돈다.
   - **E2E 서버에서만 켜진다**: Vercel이 아니고, `E2E_TODAY`가 있고, `DATABASE_URL`이 `127.0.0.1:54329`일 때만. 하나라도 어긋나면 켜지 않고 500으로 멈춘다(조용히 실제 AI로 가지 않는다). 대본은 요청마다 다시 읽는다.
   - 대본 모양 (예: `e2e/ai-scripts/sample.json`):
@@ -167,8 +167,8 @@ E2E 테스트는 **이 PC 안에서 도는 내장형 Postgres**(PGlite)를 쓴�
 - **필요한 환경 변수가 없다.** 주소는 `127.0.0.1:54329`로 코드에 고정돼 있다 (`db/e2e/local-target.ts`). `.env.local`에 넣을 값도, 만들 계정도 없다. 테스트 때 서버에 주는 `DATABASE_URL`은 `db/e2e/server-env.ts`의 값이다(앱 Maestro는 손으로 넣는다. `docs/api-v2.md` 7.2).
 - **띄울 때마다 새 DB다.** 빈 DB에 테이블을 만들고 시드(재료 23, 레시피 19, 설정 기본값)를 넣은 뒤 접속을 받는다. 끄면 데이터가 사라지고 파일을 남기지 않는다.
 - **초기화는 개발용 데이터를 지우지 않는다.** `pnpm e2e:db:reset`과 테스트의 초기화는 이 로컬 DB의 모든 테이블을 비우고 시드를 다시 넣는다. 접속 대상이 이 PC의 로컬 DB 하나로 고정이라, `pnpm dev`로 앱을 써 보며 넣은 식단과 레시피(개발용 Supabase 프로젝트)는 건드리지 않는다.
-- **접속되는지 확인하는 법**: 확장 E2E는 DB를 스스로 띄우므로 따로 확인할 것이 없다. 손으로 볼 때는 한 터미널에서 `pnpm e2e:db`를 실행해 `[성공] … 듣는 중`이 나오는지 보고, 다른 터미널에서 `pnpm e2e:db:reset`이 `[성공]`으로 끝나는지 본다. Supabase 프로젝트의 일시 정지는 E2E와 상관없다 (개발용 DB를 쓰는 `pnpm dev`에는 상관있다. 그쪽은 `pnpm db:check`로 본다).
-- **E2E는 한 번에 하나씩 돌린다.** 포트 하나를 쓰므로 앱 Maestro와 확장 E2E를 동시에 돌릴 수 없다(위 잠금이 막는다). 확장 E2E는 54329번 포트에 `pnpm e2e:db`를 따로 띄워 둔 채로는 시작되지 않는다. 끄고 돌린다.
+- **접속되는지 확인하는 법**: 한 터미널에서 `pnpm e2e:db`를 실행해 `[성공] … 듣는 중`이 나오는지 보고, 다른 터미널에서 `pnpm e2e:db:reset`이 `[성공]`으로 끝나는지 본다. Supabase 프로젝트의 일시 정지는 E2E와 상관없다 (개발용 DB를 쓰는 `pnpm dev`에는 상관있다. 그쪽은 `pnpm db:check`로 본다).
+- **E2E는 한 번에 하나씩 돌린다.** 포트 하나를 쓰므로 앱 Maestro 실행 둘을 동시에 돌릴 수 없다(위 잠금이 막는다). DB를 스스로 띄우던 PC 쿠팡 확장 E2E는 F3-45로 지웠다.
 - 운영 Postgres와 완전히 같은 프로그램은 아니다. DB 구조 변경을 운영에 적용하기 전에 진짜 Supabase에서 돌려 보는 일은 개발용 프로젝트에서 한다 (`db/README.md`).
 - 테스트에서 "오늘"을 고정하는 법과 시작 상태(확정된 주, 외식이 있는 주)를 만드는 법은 [`docs/archive/api.md`](docs/archive/api.md) 15장에 있다.
 

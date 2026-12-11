@@ -21,7 +21,7 @@ DB 연결, 스키마, 마이그레이션, 시드. be가 쓴다. `app/`에서는 
 | `check-connection.ts` | 연결 확인 (`pnpm db:check`) |
 | `verify.ts` | 실제 DB에서만 볼 수 있는 것 확인 (`pnpm db:verify`) |
 | `testing/` | 테스트용 메모리 DB(PGlite)와 테스트 도우미. `insert-week-plan.ts`는 메뉴 이름으로 적은 한 주를 넣는다 (data/ 테스트와 E2E 준비 함수가 함께 쓴다) |
-| `e2e/` | E2E 테스트용 로컬 DB: 서버(`local-server.ts`, `serve.ts`), 주소(`local-target.ts`), 초기화(`reset.ts`, `reset-database.ts`), 표시(`marker.ts`), 앱 Maestro 준비(`e2e/app-prepare/`)와 쿠팡 확장 Playwright가 부르는 준비 함수(`prepare.ts`, `server-env.ts`). 아래 "E2E 테스트용 로컬 DB" |
+| `e2e/` | E2E 테스트용 로컬 DB: 서버(`local-server.ts`, `serve.ts`), 주소(`local-target.ts`), 초기화(`reset.ts`, `reset-database.ts`), 표시(`marker.ts`), 앱 Maestro 준비(`e2e/app-prepare/`)가 부르는 준비 함수(`prepare.ts`)와 E2E 서버 환경 변수(`server-env.ts`). 아래 "E2E 테스트용 로컬 DB" |
 
 ## 명령
 

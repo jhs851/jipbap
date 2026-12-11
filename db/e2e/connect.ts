@@ -52,6 +52,6 @@ export function explainConnectionError(error: unknown): unknown {
   if (code !== "ECONNREFUSED") return error;
   return new LocalE2eDatabaseError(
     `E2E용 로컬 DB(${LOCAL_E2E_HOST}:${LOCAL_E2E_PORT})에 접속하지 못했습니다. 서버가 떠 있지 않습니다. ` +
-      "쿠팡 확장 E2E(pnpm --filter extension e2e)는 스스로 띄웁니다. 앱 Maestro처럼 따로 띄우려면 다른 터미널에서 pnpm e2e:db를 실행해 두세요.",
+      "다른 터미널에서 pnpm e2e:db를 실행해 두세요.",
   );
 }

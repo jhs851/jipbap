@@ -127,6 +127,7 @@ describe("인자와 검사 목록", () => {
       ". scripts/auth-smoke/run.ts",
       ". vitest",
       "mobile tsc",
+      "mobile biome",
       "mobile jest",
       "extension tsc",
       "extension biome",
