@@ -1735,13 +1735,14 @@ type ChangeIngredientUnitResponse =
 
 | 단계 | `AI_CONSENT_VERSIONS` | `AI_CONSENT_VERSION` | `AI_PHOTO_CONSENT_VERSIONS` | 언제 |
 |---|---|---|---|---|
-| 1 (이번 커밋) | `2026-12-07`, `2026-12-11` | `2026-12-07` | `2026-12-11` | PO3-10 처리방침 고침과 같은 push 묶음(바 진행 순서 4). 빌드 8은 그대로 된다 |
+| 1 (이번 커밋) | `2026-12-07`, `2026-12-11` | `2026-12-07` | `2026-12-11` | 묶음 바 서버 운영 반영과 같은 push(decisions 436행 순서: fe 보고 → qa 점검 → be push → 파이프라인). PO3-10과 묶지 않는다. **운영 반영 끝 2026-12-11** (아래 기록). 빌드 8은 그대로 된다 |
 | 2 (앱) | 그대로 | 그대로 | 그대로 | 1월 빌드(F3-67)가 새 문구와 `2026-12-11`을 보낸다 |
 | 3 | `2026-12-11` | `2026-12-11` | `2026-12-11` | **심바가 1월 빌드를 깐 뒤 따로 허락**. 아직 하지 않음 |
 
 - 1단계 동안: 옛 버전(`2026-12-07`)에만 동의한 사람은 대화·초안·일요일 판정·싫어하는 재료 검사가 그대로 되고(`aiConsent.required: false`), **사진 판독만** 403 `ai_reconsent_required`다(★13).
 - 3단계 뒤: 옛 버전에만 동의한 사람은 `required: true` + `agreedVersion: "2026-12-07"` → 앱은 다시 동의 판 2(design-v3 60.7), 다음 AI 사용 전에 한 번 동의. 빌드 8은 `version`이 앱 문구보다 새것이라 33.1 "앱을 업데이트해 주세요". 빌드 8이 옛 버전으로 동의를 보내면 400 `invalid_input`(B3-47과 같은 방식). 시험 서버 흉내: `app/api/ingredients/nutrition-photo/stage3.b3-71.test.ts`.
 - 1단계 날짜: 이 커밋은 2026-12-11. 운영에 나가는 날은 push 날(심바 허락)이고, 나가면 이 줄에 적는다. 3단계 날짜도 그때 적는다(B3-71 7번).
+- **운영 반영 기록 (2026-12-11, be)**: 심바 허락(decisions 436행), qa push 전 점검 c8f8f7f 12항목 통과(qa-report-v3, 650b776). origin/main `70dec79..650b776` push(묶음 바 서버 B3-59·B3-67·B3-68·B3-72·B3-62·B3-64·B3-66·B3-69·B3-70·B3-71 1단계·B3-57·B3-58·B3-60·B3-61·B3-73, fe F3-61·F3-63·F3-69 등 문서·테스트 포함). 파이프라인 실행 `48744850163` 전 단계 성공: 표준 검사 3개 → 백업 `production-2026-12-11_173453-650b776.tar.gz.age`(artifact 16499629917) → `[plan] 적용할 마이그레이션 2개 (0046_recipe_ingredients_previous_amount, 0047_ai_usage_photo_read)`·`[migrate] 새로 적용 2개, 지금까지 적용 48개`(시드 새로 넣은 것 0) → Vercel 배포 → 배포 점검. 배포 뒤 운영 확인: 가입 동의 `2026-12-10`으로 한 이메일 신청은 400 `APPLICATION_INVALID` `terms`/`outdated_version`(같은 이메일 로그인 401 `INVALID_EMAIL_OR_PASSWORD`로 계정이 생기지 않은 것 확인), 로그인 없이 `GET /api/ingredients/manage`·`POST /api/ingredients/nutrition-photo`는 401 `unauthenticated`. 3단계는 아직 하지 않음(날짜 없음).
 - B3-71 5번(`TERMS_VERSION`이 함께 오를 때): 이번 커밋은 `TERMS_VERSION`을 건드리지 않는다. PO3-10이 처리방침을 고쳐 올리면 받는 목록은 ★9대로 새 버전 하나다(그 일은 PO3-10과 같은 커밋 묶음에서 be가 한다).
 
 ### 15.2 `GET /api/me`의 `aiConsent.agreedVersion`과 다시 동의 사유
