@@ -87,6 +87,11 @@ name: 캡처 바 재료 관리
     visible: "단위를 ml로 바꿨습니다\\..*"
     timeout: 20000
 - takeScreenshot: ba-unit-changed
+- scrollUntilVisible:
+    element: "제육볶음 \\+ 밥, 분량 빔.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
 - tapOn: "제육볶음 \\+ 밥, 분량 빔.*"
 - extendedWaitUntil:
     visible: "분량이 빈 재료가 있습니다: 간장\\..*"
@@ -98,6 +103,12 @@ name: 캡처 바 재료 관리
     centerElement: true
     timeout: 240000
 - takeScreenshot: ba-form-blank
+# 큰 글자에서는 분량 칸이 바꾸기 전 분량 줄 위로 멀리 있어 칸을 가운데로 가져온 뒤 누른다
+- scrollUntilVisible:
+    element: "채워 주세요"
+    direction: UP
+    centerElement: true
+    timeout: 60000
 - tapOn: "채워 주세요"
 - inputText: "20"
 - takeScreenshot: ba-form-keyboard
@@ -114,14 +125,25 @@ name: 캡처 바 재료 관리
 - takeScreenshot: ba-form-refilled-centered
 - tapOn: "저장"
 - extendedWaitUntil:
-    visible: "쓰는 레시피 3"
+    visible: "간장 지우기|쓰는 레시피 3|재료 관리"
     timeout: 20000
 # 폼을 닫았다 다시 열기: 돼지 목살 구이는 아직 분량 빔
+- scrollUntilVisible:
+    element: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
 - tapOn: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
 - extendedWaitUntil:
     visible: "분량이 빈 재료가 있습니다: 간장\\..*"
     timeout: 20000
 - tapOn: "재료"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "제육볶음 \\+ 밥, 간장 20 ml.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
 - tapOn: "제육볶음 \\+ 밥, 간장 20 ml.*"
 - extendedWaitUntil:
     visible: "저장"
