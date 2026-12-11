@@ -1612,7 +1612,7 @@ type ChangeIngredientUnitResponse =
 레시피 폼:
 
 - 저장 검사는 그대로다 (★14): 분량 빈 줄을 비운 채 저장하면 그 줄 `amount` `required`로 거절. 채우면 저장되고 분량 빈 줄이 아니게 되며 지난 분량도 지워진다. 영양 값은 폼이 보낸 값 그대로 저장한다 (7-1, ★18).
-- **재료로 계산 `POST /api/recipes/nutrition-estimate`**: 줄에 `amountBlank: true`를 실어 보내면 비운 분량을 오류 없이 계산에서 빼고 `noAmountIngredients`에 넣는다 (6번). 표시 없이 비운 분량은 전처럼 `required`다. 앱은 레시피 보기의 `amountBlank`를 폼 줄에 그대로 실어 보내면 된다 (be 판단: 폼에서 사람이 새로 비운 칸과 원래 빈 칸을 가르려고 표시를 받았다).
+- **재료로 계산 `POST /api/recipes/nutrition-estimate`**: 줄에 `amountBlank: true`를 실어 보내면 비운 분량을 오류 없이 계산에서 빼고 `noAmountIngredients`에 넣는다 (6번). 그 이름은 `blankAmountIngredients`에도 온다 (B3-73, 17장). 새 재료 줄도 같은 표시를 받는다 (17.3). 표시 없이 비운 분량은 전처럼 `required`다. 앱은 레시피 보기의 `amountBlank`를 폼 줄에 그대로 실어 보내면 된다 (be 판단: 폼에서 사람이 새로 비운 칸과 원래 빈 칸을 가르려고 표시를 받았다).
 - 식단 생성·교체 후보는 분량 빈 줄이 있어도 레시피를 그대로 쓴다 (★11). 값은 13.4에서 다시 계산한 저장 값이다.
 
 대화:
@@ -1887,7 +1887,7 @@ plan.dailyAverage: {
 - 메뉴 이름만이면 그 음식의 보통 집밥 1인분 재료와 분량으로 고른다. 영양을 낮추려고 분량을 줄이거나 양념·기름을 빼지 않는다. 볶음·조림의 설탕·간장·고춧가루 같은 양념도 분량과 함께 넣는다.
 - 앞선 규칙은 그대로다. 적힌 분량은 숫자 그대로 두고, 칼로리 합계는 서버가 계산한다.
 
-**3번 (분량 빈 기존 재료 줄)**: 지금 서버도 그 줄을 0으로 더하지 않는다. 계산에서 빼고 `notes.noAmountIngredients`에 이름을 넣는다. 빌드 8 앱은 초안 폼을 열 때 이 목록을 계산 결과 줄로 보인다. 문구는 "양념·기름 빠짐: 닭가슴살. 분량이 없는 재료는 계산에 넣지 않았습니다."(`mobile/src/recipes/nutrition-calc-results.tsx`)다. 그 줄의 분량 칸은 비어 있어 저장 검사가 막는다. 그래서 사용자는 저장 전에 알 수 있다. 다만 이 문구는 "양념·기름"이라고 말해 주재료가 빠졌다는 뜻이 약하다. 분량을 채운 뒤 "재료로 계산"을 다시 누르지 않으면 빠진 값으로 저장될 수 있다. `unitMismatchIngredients`로 보내면 그 줄에 "분량을 넣어 주세요. 이 재료는 g 단위입니다."가 붙는다. 하지만 맨 위 문구가 "글의 단위가 앱의 단위와 달라"라서 사실과 다르다. 그래서 그렇게 바꾸지 않았다. **새 문구가 필요한지는 리더십 판단이다**(designer·fe, 1월 빌드 몫).
+**3번 (분량 빈 기존 재료 줄)**: 지금 서버도 그 줄을 0으로 더하지 않는다. 계산에서 빼고 `notes.noAmountIngredients`에 이름을 넣는다. 빌드 8 앱은 초안 폼을 열 때 이 목록을 계산 결과 줄로 보인다. 문구는 "양념·기름 빠짐: 닭가슴살. 분량이 없는 재료는 계산에 넣지 않았습니다."(`mobile/src/recipes/nutrition-calc-results.tsx`)다. 그 줄의 분량 칸은 비어 있어 저장 검사가 막는다. 그래서 사용자는 저장 전에 알 수 있다. 다만 이 문구는 "양념·기름"이라고 말해 주재료가 빠졌다는 뜻이 약하다. 분량을 채운 뒤 "재료로 계산"을 다시 누르지 않으면 빠진 값으로 저장될 수 있다. `unitMismatchIngredients`로 보내면 그 줄에 "분량을 넣어 주세요. 이 재료는 g 단위입니다."가 붙는다. 하지만 맨 위 문구가 "글의 단위가 앱의 단위와 달라"라서 사실과 다르다. 그래서 그렇게 바꾸지 않았다. **새 문구가 필요한지는 리더십 판단이다**(designer·fe, 1월 빌드 몫). → designer가 design-v3 58.7-7로 정했고(8c7e0aa), 서버는 가르는 값 `notes.blankAmountIngredients`를 준다 (B3-73, 17장).
 
 **메뉴 5개의 공공 기준값 (2번)**
 
@@ -1950,3 +1950,107 @@ plan.dailyAverage: {
   - `data/assistant/recipe-draft.b3-58.test.ts`: 원인 재현(닭갈비 350 kcal·지방 3 g, 닭조림 단백질 7 g), 분량을 적으면 들어감, 지시문 문장, 응답 칸 목록
   - `data/ai/e2e-ai-script.test.ts`의 "B3-60 1·3번"
   - `scripts/qa-env/target.test.ts`, `scripts/qa-env/drive.test.ts`
+
+## 17. 묶음 바: 분량 빔과 분량 없음을 가르는 값 (B3-73, be, 2026-12-11)
+
+design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 **더하기만** 했다. 다른 칸의 이름·값·순서는 그대로다. 실제 AI 호출은 하지 않았다(8번). 가짜 AI 초안과 테스트로 확인했다.
+
+### 17.1 낱말
+
+| 낱말 | 서버가 보는 것 | 들어가는 칸 |
+|---|---|---|
+| **분량 빔** | 단위가 있는 재료(g·ml·개 등)인데 그 줄의 분량이 비어 계산에서 뺐다 | `noAmountIngredients`와 `blankAmountIngredients` 둘 다 |
+| **분량 없음** | 단위가 없는 재료(고추장·김치 등 "분량 없음" 품목, 새 재료 `unit: "none"`) | `noAmountIngredients`에만 |
+
+- `blankAmountIngredients`는 **늘 `noAmountIngredients`의 부분 목록**이다. `noAmountIngredients`는 빌드 8 때문에 지금처럼 두 종류를 다 담는다.
+- 순서는 `noAmountIngredients`와 같은 규칙이다 (초안: 계산한 줄 다음에 계산에서 뺀 줄, 각각 줄 순서. 재료로 계산: 줄 순서).
+- **분량 빈 줄이 없으면 빈 목록 `[]`이다.** 칸을 빼지 않는다 (5번). 다만 앱은 칸이 없는 응답(B3-73 전 서버)도 "없음"으로 읽어야 한다(58.7-7 9번). 그래서 `domain/` 타입은 `blankAmountIngredients?: string[]`(선택 항목)이다. `perMeal`·`stepsTruncated`와 같은 이유로, 앱의 기존 시험 자료가 깨지지 않게 하려는 것이다.
+- 앱이 "분량 없음" 줄(2번 줄)에 보일 이름은 `noAmountIngredients`에서 `blankAmountIngredients`에 든 이름을 뺀 것이다. 재료 이름은 한 사용자 안에서 하나뿐이다(DB 유일). 그래서 이름끼리 빼도 된다.
+
+### 17.2 레시피 AI 초안 `notes.blankAmountIngredients` (1·2번)
+
+`POST /api/recipes/draft`의 응답과 대화 `propose_recipe_draft`의 초안은 같은 함수(`data/assistant/recipe-draft.ts`)를 쓴다. 둘 다 같은 칸이 온다.
+
+| 줄 | `blankAmountIngredients` | `noAmountIngredients` |
+|---|---|---|
+| 기존 재료(단위 있음), AI가 분량을 비움 | 듦 | 듦 (지금 그대로) |
+| 기존 재료(단위 있음), 단위가 달라 서버가 분량을 비움 (`unitMismatchIngredients`) | 듦 | 듦 (지금 그대로) |
+| 새 재료, 단위가 있는데 AI가 분량 `null` | 듦 (17.3) | 듦 (지금 그대로) |
+| 기존 "분량 없음" 품목, 단위 없는 새 양념(`unit: null`) | 안 듦 | 듦 |
+
+예 (1번: 닭가슴살 g 분량 빔, 고추장, 양파 0.5개):
+
+```jsonc
+"notes": {
+  "noAmountIngredients": ["고추장", "닭가슴살"],
+  "blankAmountIngredients": ["닭가슴살"],
+  "unitMismatchIngredients": [],
+  …지금 칸 그대로
+}
+```
+
+- 58.7-7 3번의 4b번 줄(채워야 저장)에 쓸 이름은 `blankAmountIngredients`에서 `unitMismatchIngredients`를 뺀 것이다. 4'번 줄은 지금처럼 `unitMismatchIngredients`다.
+- 초안의 재료 줄(`input.ingredients`) 모양은 바꾸지 않았다. 분량 빈 줄은 지금처럼 `amount: null`이고 `amountBlank` 칸은 싣지 않는다. 앱이 폼을 연 때 `blankAmountIngredients`로 표시를 붙인다(58.7-7 6번).
+
+### 17.3 새 재료 줄의 `amountBlank` — **(가) 받는다** (3번, be 판단)
+
+고른 것: **(가)** 재료로 계산은 **새 재료 줄**(`kind: "new"`)에도 `amountBlank: true`를 받는다. 단위가 있는 새 재료 줄이 `amountBlank: true`이고 분량이 비어 있으면 오류 없이 계산에서 뺀다. 그리고 `noAmountIngredients`·`blankAmountIngredients`에 이름을 넣는다. 기존 재료 줄(13.5, B3-72 6번)과 같은 규칙이다.
+
+- 표시 없이 비운 분량은 전처럼 `amount` `required`다 (v2 15.4 재료 거절).
+- `unit: "none"`인 새 재료 줄에 `amountBlank: true`가 붙어도 분량 없음일 뿐이다 (`blankAmountIngredients`에 안 듦).
+- 레시피 저장(`POST /api/recipes`·`PUT`)은 이 표시를 보지 않는다. 비운 채 저장하면 지금처럼 `required`다 (58.7-7 7번).
+- 분량을 채워 보내면 표시가 있어도 그 분량으로 계산한다.
+
+고르지 않은 것: **(나)** 지시문으로 이런 줄이 생기지 않게 막기. 고르지 않은 이유는 다음과 같다.
+1. 지시문은 막을 수 없다. 지시문(`RECIPE_DRAFT_SYSTEM`, B3-58)은 이미 "단위 있는 재료의 분량을 비우지 않는다"이고, 스키마 설명도 `null`은 "분량 없음" 재료와 분량을 정하지 않는 새 양념만이라고 적는다. 그래도 AI가 단위 있는 새 재료에 `null`을 주면 지금 서버는 그 줄을 그대로 초안에 싣는다 (OBS-GA-3과 같은 모양).
+2. (나)면 그 줄이 폼에서 "재료로 계산"을 누르는 순간 15.4 재료 거절이 된다. 같은 "분량 빔"에 기존 재료와 다른 동작이 생긴다 (58.7-7 5번 "같은 낱말에 다른 동작을 두지 않는다").
+3. (가)의 비용은 입력 검사 한 곳(`parseNutritionEstimateInput`)과 타입 한 줄이다. 마이그레이션은 없다.
+
+지시문은 바꾸지 않았다. 이 티켓 때문에 실제 AI를 확인하지도 않았다.
+
+### 17.4 재료로 계산 `POST /api/recipes/nutrition-estimate` (4번)
+
+`estimate`에 `blankAmountIngredients: string[]`를 더했다. `amountBlank: true`로 보냈고 비어 있어 계산에서 뺀 줄(기존·새 재료)의 이름이다. 계산 값(`kcal`·`proteinG`·`carbG`·`fatG`·`perMeal`)은 그 줄을 빼고 보낸 것과 같다 (지금과 같음).
+
+요청 (간장은 ml, 고추장은 분량 없음):
+
+```json
+{ "ingredients": [
+  { "kind": "existing", "ingredientId": 9,  "amount": 150 },
+  { "kind": "existing", "ingredientId": 31, "amount": null, "amountBlank": true },
+  { "kind": "existing", "ingredientId": 7,  "amount": null },
+  { "kind": "new", "name": "올리고당", "category": "veg_seasoning", "unit": "ml", "coupangQuery": "올리고당",
+    "amount": null, "amountBlank": true, "nutrition": { "kcal": 300, "proteinG": 0, "carbG": 75, "fatG": 0 } }
+] }
+```
+
+응답:
+
+```jsonc
+{ "ok": true, "estimate": {
+  "kcal": 159, "proteinG": 34, "carbG": 0, "fatG": 1,
+  "noAmountIngredients": ["간장", "고추장", "올리고당"],
+  "blankAmountIngredients": ["간장", "올리고당"],
+  "noNutritionIngredients": [],
+  "perMeal": { "kcal": 80, "proteinG": 17, "carbG": 0, "fatG": 1 }
+} }
+```
+
+(재료 id는 예다. 계산 값은 시드 닭가슴살 100 g당 106 kcal·단백질 22.97 g·지방 0.97 g × 1.5이고, 분량 빈 간장·올리고당과 분량 없는 고추장은 더하지 않는다.)
+
+- 이 칸은 `domain/recipe-nutrition.ts`의 `estimateRecipeNutrition`이 만든다. 그래서 재료 지우기·단위 바꾸기의 다시 계산(13.3·13.4)도 내부에서 같은 값을 갖는다. 다만 그 응답 모양은 바뀌지 않는다 (`zeroIngredients` 그대로).
+
+### 17.5 빌드 8 (6번)
+
+- 새 칸 하나만 더했고 `noAmountIngredients`는 그대로 두 종류를 다 담는다. 그래서 빌드 8의 표시는 지금 그대로 "양념·기름 빠짐: 닭가슴살…"이다 (58.7-7 8번).
+- 코드 경로 (mobile, 고치지 않음)
+  - `mobile/src/recipes/use-nutrition-calc.ts`: `noAmountIngredients`·`noNutritionIngredients`의 길이와 이름만 읽는다. 들어간 재료가 있는지는 보낸 줄 수 > 두 목록 길이의 합으로 판정한다. `noAmountIngredients`가 그대로라 판정도 그대로다.
+  - `mobile/src/recipes/recipe-form-screen.tsx`: 초안 `notes`의 `unitMismatchIngredients`·`noAmountIngredients`·`noNutritionIngredients`만 읽는다.
+  - 응답을 엄격 검사(모르는 칸 거절)하는 곳이 이 경로에는 없다. `strict`는 `coupang-webview/page-message.ts`에만 있다.
+- 빌드 8은 새 재료 줄에 `amountBlank`를 보내지 않는다. 그래서 그 경로의 거절(15.4)도 지금 그대로다.
+- 테스트: `data/assistant/recipe-draft.b3-58.test.ts`의 응답 칸 목록이 `blankAmountIngredients` 하나만 늘었다. `app/api/recipes/nutrition-estimate/route.test.ts`·`domain/recipe-nutrition.test.ts`·`data/staples.b3-29.test.ts`의 응답 전체 비교는 `blankAmountIngredients: []` 하나만 늘었다. 다른 값은 고치지 않았다.
+
+### 17.6 테스트
+
+- `data/assistant/recipe-draft.b3-73.test.ts`: 1번(닭가슴살·고추장·양파), 2번(단위가 달라 비운 진간장), 3번 (가)(새 재료 올리고당 ml 분량 null: 초안 칸, 표시 있으면 계산·없으면 `required`, 채우면 계산, 저장은 `required`), 4번(진간장 ml `amountBlank` + 고추장, 계산 값이 그 줄을 뺀 것과 같음), 5번(분량 빈 줄 없으면 `[]`, 초안·계산 둘 다)
+- `domain/recipe-nutrition.test.ts`의 "B3-73": 순수 함수에서 기존·새 재료 줄, `unit: "none"` 줄

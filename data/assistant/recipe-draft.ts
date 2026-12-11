@@ -214,13 +214,19 @@ export async function createRecipeDraft(
     line.kind === "existing"
       ? line.amount !== null || unitOf.get(Number(line.ingredientId)) === null
       : line.amount !== null && line.unit !== null;
-  const skipped = drafted.lines
-    .filter((line) => !computable(line))
-    .map((line) =>
-      line.kind === "existing"
-        ? (nameOf.get(Number(line.ingredientId)) ?? "")
-        : line.name,
+  const skippedLines = drafted.lines.filter((line) => !computable(line));
+  const skipped = skippedLines.map((line) =>
+    line.kind === "existing"
+      ? (nameOf.get(Number(line.ingredientId)) ?? "")
+      : line.name,
+  );
+  // 그중 단위가 있는 줄이 "분량 빔"이다 (B3-73). 기존 재료는 computable 정의상 단위가 있고, 새 재료는 단위가 null이면 분량 없음이다
+  const blankAmount = skipped.filter((_, at) => {
+    const line = skippedLines[at];
+    return (
+      line?.kind === "existing" || (line?.kind === "new" && line.unit !== null)
     );
+  });
   const estimateOf = (lines: typeof drafted.lines) =>
     estimateRecipeFormNutrition(
       deps.userId,
@@ -243,6 +249,10 @@ export async function createRecipeDraft(
   return finish({
     ...estimate.estimate,
     noAmountIngredients: [...estimate.estimate.noAmountIngredients, ...skipped],
+    blankAmountIngredients: [
+      ...(estimate.estimate.blankAmountIngredients ?? []),
+      ...blankAmount,
+    ],
   });
 
   async function finish(numbers: {
@@ -251,6 +261,7 @@ export async function createRecipeDraft(
     carbG: number;
     fatG: number;
     noAmountIngredients: string[];
+    blankAmountIngredients: string[];
     noNutritionIngredients: string[];
   }): Promise<CreateRecipeDraftResult> {
     if (output === null) return { ok: false, reason: "ai_failed" };
@@ -283,6 +294,7 @@ export async function createRecipeDraft(
           estimated: true,
           excludedIngredients: output.excludedIngredients,
           noAmountIngredients: numbers.noAmountIngredients,
+          blankAmountIngredients: numbers.blankAmountIngredients,
           noNutritionIngredients: numbers.noNutritionIngredients,
           newIngredientNames: drafted.newIngredientNames,
           unitMismatchIngredients: drafted.unitMismatchIngredients,

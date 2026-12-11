@@ -593,6 +593,7 @@ describe("B3-29 10번: 분량 없는 새 재료의 영양 값은 계산에 쓰�
         carbG: 0,
         fatG: 0,
         noAmountIngredients: ["간장", "참깨"],
+        blankAmountIngredients: [],
         noNutritionIngredients: [],
         perMeal: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 },
       },

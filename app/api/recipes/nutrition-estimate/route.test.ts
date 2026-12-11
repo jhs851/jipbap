@@ -67,6 +67,7 @@ describe("POST /api/recipes/nutrition-estimate (B2-27)", () => {
         carbG: 0,
         fatG: 18,
         noAmountIngredients: ["김치"],
+        blankAmountIngredients: [],
         noNutritionIngredients: ["테스트 소스"],
         perMeal: { kcal: 135, proteinG: 14, carbG: 0, fatG: 9 },
       },
@@ -160,6 +161,7 @@ describe("B2-28 2번: 반영한 재료 값으로 계산한다", () => {
         carbG: Math.round(0 + 39 + 0.4),
         fatG: Math.round(13.14 * 1.5 + 1 + 4.13),
         noAmountIngredients: ["김치"],
+        blankAmountIngredients: [],
         noNutritionIngredients: [],
         perMeal: {
           kcal: Math.round(Math.round(205 * 1.5 + 175 + 68) / 2),
@@ -188,6 +190,7 @@ describe("B2-27 7번 (구현 뒤 추가된 조건): 계산의 경계", () => {
         carbG: 0,
         fatG: 0,
         noAmountIngredients: [],
+        blankAmountIngredients: [],
         noNutritionIngredients: [],
         perMeal: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 },
       },

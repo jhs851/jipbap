@@ -193,6 +193,8 @@ describe("B3-58 5번: 초안 응답 모양은 그대로다 (빌드 8)", () => {
     );
     expect(Object.keys(draft.notes).sort()).toEqual(
       [
+        // B3-73: 새 칸 하나만 더했다 (빌드 8은 모르는 칸을 읽지 않는다)
+        "blankAmountIngredients",
         "estimated",
         "excludedIngredients",
         "newIngredientNames",

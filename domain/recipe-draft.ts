@@ -123,6 +123,7 @@ export function normalizeIngredientName(name: string): string {
  * - estimated: 칼로리·단백질·탄수·지방과 새 재료의 영양 값이 AI 추정이다 (Q45 A: 폼에서만 보이고 저장 뒤에는 구분하지 않음)
  * - excludedIngredients: 싫어하는 재료라서 뺀 재료 (Q11 A)
  * - noAmountIngredients / noNutritionIngredients: 계산에서 뺀 재료 (B2-27과 같다)
+ * - blankAmountIngredients: noAmountIngredients 가운데 단위가 있는데 분량이 빈 줄 (분량 빔, v3 묶음 바 B3-73)
  * - newIngredientNames: 기존 재료에 없어 새로 만드는 재료
  * - unitMismatchIngredients: 기존 재료인데 AI가 다른 단위로 분량을 줘서 분량을 비운 재료 (폼에서 채운다)
  * - sameNameRecipe: 같은 이름의 레시피가 이미 있음 (B2-22 11번. 저장하면 같은 이름이 둘이 된다)
@@ -135,6 +136,12 @@ export type RecipeDraftNotes = {
   estimated: true;
   excludedIngredients: string[];
   noAmountIngredients: string[];
+  /**
+   * 단위가 있는 재료인데 분량이 빈 줄의 이름 (줄 순서, v3 묶음 바 B3-73, design-v3 58.7-7). 늘 noAmountIngredients의 부분 목록이다.
+   * 기존 재료(AI가 비움, 단위가 달라 비움 = unitMismatchIngredients 모두)와 새 재료(단위가 있는데 분량 null)가 든다. 단위가 없는 재료는 들지 않는다.
+   * 없으면 빈 목록이다. 서버는 늘 보낸다. 빌드 8과 앱의 기존 시험 자료가 깨지지 않게 타입만 선택 항목이다.
+   */
+  blankAmountIngredients?: string[];
   noNutritionIngredients: string[];
   newIngredientNames: string[];
   unitMismatchIngredients: string[];

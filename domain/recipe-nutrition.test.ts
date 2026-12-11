@@ -51,6 +51,7 @@ describe("estimateRecipeNutrition", () => {
       carbG: 39,
       fatG: 27,
       noAmountIngredients: ["김치"],
+      blankAmountIngredients: [],
       noNutritionIngredients: [],
       perMeal: { kcal: 288, proteinG: 22, carbG: 20, fatG: 14 },
     });
@@ -65,6 +66,7 @@ describe("estimateRecipeNutrition", () => {
       carbG: 39,
       fatG: 27,
       noAmountIngredients: ["김치"],
+      blankAmountIngredients: [],
       noNutritionIngredients: ["테스트 닭다리"],
       perMeal: { kcal: 288, proteinG: 22, carbG: 20, fatG: 14 },
     });
@@ -94,6 +96,7 @@ describe("estimateRecipeNutrition", () => {
       carbG: 39,
       fatG: 45,
       noAmountIngredients: ["김치"],
+      blankAmountIngredients: [],
       noNutritionIngredients: [],
       perMeal: { kcal: 423, proteinG: 35, carbG: 20, fatG: 23 },
     });
@@ -119,8 +122,59 @@ describe("estimateRecipeNutrition", () => {
       carbG: 0,
       fatG: 0,
       noAmountIngredients: [],
+      blankAmountIngredients: [],
       noNutritionIngredients: [],
       perMeal: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 },
+    });
+  });
+});
+
+describe("B3-73: 분량 빔(단위 있음, 분량 빈 줄)과 분량 없음(단위 없음)을 가른다", () => {
+  it("기존 재료 줄(amountBlank: true, 분량 빔)은 noAmountIngredients와 blankAmountIngredients 둘 다에, 단위 없는 김치는 noAmountIngredients에만", () => {
+    expect(
+      estimate([
+        { kind: "existing", ingredientId: 1, amount: null, amountBlank: true },
+        { kind: "existing", ingredientId: 3, amount: null },
+        { kind: "existing", ingredientId: 2, amount: 1 },
+      ]),
+    ).toMatchObject({
+      noAmountIngredients: ["등심", "김치"],
+      blankAmountIngredients: ["등심"],
+    });
+  });
+
+  it("새 재료 줄도 단위가 있고 amountBlank: true로 비우면 분량 빔이다. 표시가 없으면 전처럼 required, 단위 없음(none)이면 분량 없음에만", () => {
+    const blankNew = {
+      kind: "new",
+      name: "테스트 닭다리",
+      unit: "g",
+      amount: "",
+      nutrition: { kcal: 180, proteinG: 18, carbG: 0, fatG: 12 },
+    };
+    expect(estimate([{ ...blankNew, amountBlank: true }])).toMatchObject({
+      kcal: 0,
+      noAmountIngredients: ["테스트 닭다리"],
+      blankAmountIngredients: ["테스트 닭다리"],
+    });
+    expect(
+      parseNutritionEstimateInput({ ingredients: [blankNew] }, KNOWN),
+    ).toMatchObject({
+      ok: false,
+      lineErrors: [{ line: 0, field: "amount", code: "required" }],
+    });
+    expect(
+      estimate([
+        {
+          kind: "new",
+          name: "테스트 소스",
+          unit: "none",
+          amount: null,
+          amountBlank: true,
+        },
+      ]),
+    ).toMatchObject({
+      noAmountIngredients: ["테스트 소스"],
+      blankAmountIngredients: [],
     });
   });
 });

@@ -205,7 +205,7 @@ export type RecipeLineInput =
       amount: string | number | null;
       /**
        * 재료로 계산(parseNutritionEstimateInput)에서만 읽는다 (v3 묶음 바 B3-72 6번): 폼을 연 때 분량 빈 줄이던 줄이면 true.
-       * 그 줄의 분량이 비어 있으면 오류 없이 계산에서 빼고 noAmountIngredients에 넣는다. 레시피 저장은 이 값을 보지 않는다 (★14).
+       * 그 줄의 분량이 비어 있으면 오류 없이 계산에서 빼고 noAmountIngredients·blankAmountIngredients(B3-73)에 넣는다. 레시피 저장은 이 값을 보지 않는다 (★14).
        */
       amountBlank?: boolean;
       /**
@@ -223,6 +223,11 @@ export type RecipeLineInput =
       /** 비우면 재료 이름이 검색어가 된다 (Q10). */
       coupangQuery: string | null;
       amount: string | number | null;
+      /**
+       * 재료로 계산(parseNutritionEstimateInput)에서만 읽는다 (v3 묶음 바 B3-73 3번): 단위가 있는 새 재료인데 분량이 빈 채 온
+       * AI 초안 줄이면 true. 기존 재료 줄의 amountBlank와 같다. 레시피 저장은 이 값을 보지 않는다 (비우면 required).
+       */
+      amountBlank?: boolean;
       /**
        * 새 재료의 기준 분량당 영양 (v2 1-D, B2-26). g 재료는 100 g당, 그 밖은 1단위당. 네 값을 다 넣거나 다 비운다.
        * 생략하거나 null이면 값 없음. 기존 재료 줄에는 이 항목이 없다: 기존 재료의 영양 값은 앱에서 바꾸지 않는다 (Q58 B).
@@ -890,7 +895,16 @@ export function parseNutritionEstimateInput(
     if (item.kind === "new") {
       const name = readRequiredText(item.name);
       if (!name.ok) lineError("newName", name.code);
-      const { unit, amount } = readNewLineUnitAndAmount(item);
+      const { unit, amount: readAmountValue } = readNewLineUnitAndAmount(item);
+      // 분량 빈 새 재료 줄 (v3 묶음 바 B3-73 3번 (가)): AI 초안이 단위 있는 새 재료를 분량 없이 준 줄을 앱이 amountBlank: true로 보낸다.
+      // 기존 재료 줄과 같이 비운 채면 더하지 않고 noAmountIngredients·blankAmountIngredients로 보인다. 레시피 저장은 전처럼 required다
+      const amount: Parsed<number | null> =
+        item.amountBlank === true &&
+        unit.ok &&
+        unit.value !== null &&
+        isBlank(item.amount)
+          ? { ok: true, value: null }
+          : readAmountValue;
       if (!unit.ok) lineError("unit", unit.code);
       if (!amount.ok) lineError("amount", amount.code);
       // 분량 없는 새 재료는 계산에서 빠진다 (noAmountIngredients). 보낸 영양 값은 보지 않는다
