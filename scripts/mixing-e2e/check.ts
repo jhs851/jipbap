@@ -395,6 +395,10 @@ export async function runMixingChecks(
       conversation_turns: await q(
         `select count(*) n from conversation_turns t join conversations c on c.id = t.conversation_id where c.user_id = $1`,
       ),
+      // 말로 시키기 기록 (B3-81, B3-75 5번·B3-78 8번): Y의 기록 끄기·대화 지우기·계정 삭제가 X의 기록을 지우지 않는지 센다
+      assistant_logs: await q(
+        `select count(*) n from assistant_logs where user_id = $1`,
+      ),
       personal_data_erasures: await q(
         `select count(*) n from personal_data_erasures where user_id = $1`,
       ),
@@ -1647,6 +1651,12 @@ export async function runMixingChecks(
     // ── 7번: Y의 세션으로 X의 칸·레시피·재료 번호를 넣어 직접 부름 ──
     const xSnap7 = await snapshot(X, xRecipeList);
     const xRowsBefore7 = await countRowsOf(xId);
+    check(
+      "준비",
+      `X의 말로 시키기 기록이 1줄 이상 (${xRowsBefore7.assistant_logs}줄, 준비의 기록 동의 뒤 말로 시키기)`,
+      xRowsBefore7.assistant_logs >= 1,
+      xRowsBefore7,
+    );
     const xConsentsBefore7 = await consentRowsOf(xId);
     const yMe7 = (await get(Y, "/api/me")).json as {
       me: { bodyConsent: { storage: { version: string | null } } };
@@ -2411,6 +2421,16 @@ export async function runMixingChecks(
         xRowsAfter7,
       },
     );
+    check(
+      "7",
+      `Y의 직접 호출(기록 동의 끄기·대화 기록 지우기 포함) 앞뒤로 X의 말로 시키기 기록 줄 수가 같다 (${xRowsBefore7.assistant_logs} → ${xRowsAfter7.assistant_logs}줄)`,
+      xRowsBefore7.assistant_logs >= 1 &&
+        xRowsBefore7.assistant_logs === xRowsAfter7.assistant_logs,
+      {
+        before: xRowsBefore7.assistant_logs,
+        after: xRowsAfter7.assistant_logs,
+      },
+    );
     const xCoupangDb = await sql<{ url: string }>(
       `select url from ingredient_coupang_products where ingredient_id = $1`,
       [xChicken],
@@ -2879,6 +2899,16 @@ export async function runMixingChecks(
         JSON.stringify(xRowsBeforeBody) === JSON.stringify(xRowsAfterBody),
       { yBodyWithdraw, yBodyRowsAfter, xRowsBeforeBody, xRowsAfterBody },
     );
+    check(
+      "7",
+      `Y ①·② 거두기 앞뒤로 X의 말로 시키기 기록 줄 수가 같다 (${xRowsBeforeBody.assistant_logs} → ${xRowsAfterBody.assistant_logs}줄)`,
+      xRowsBeforeBody.assistant_logs >= 1 &&
+        xRowsBeforeBody.assistant_logs === xRowsAfterBody.assistant_logs,
+      {
+        before: xRowsBeforeBody.assistant_logs,
+        after: xRowsAfterBody.assistant_logs,
+      },
+    );
     const aiDiff = diffKeys(xSnapAi, await snapshot(X, xRecipeList));
     check("7", "Y AI 시도 뒤 X의 데이터가 그대로", aiDiff.length === 0, aiDiff);
     const aiOff = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
@@ -3123,6 +3153,13 @@ export async function runMixingChecks(
       "X의 표별 줄 수가 삭제 전과 같다",
       JSON.stringify(xBefore) === JSON.stringify(xAfter),
       { xBefore, xAfter },
+    );
+    check(
+      "8",
+      `Y 계정 삭제 앞뒤로 X의 말로 시키기 기록 줄 수가 같다 (${xBefore.assistant_logs} → ${xAfter.assistant_logs}줄)`,
+      xBefore.assistant_logs >= 1 &&
+        xBefore.assistant_logs === xAfter.assistant_logs,
+      { before: xBefore.assistant_logs, after: xAfter.assistant_logs },
     );
     check(
       "8",
