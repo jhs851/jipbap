@@ -53,3 +53,15 @@ export function logAiUsage(
     `[AI] ${label}: 입력 ${usage.input_tokens} / 출력 ${usage.output_tokens} 토큰`,
   );
 }
+
+/** Anthropic 오류의 짧은 코드 (말로 시키기 기록의 failure_detail, api-v3 19.1). 오류 글은 담지 않는다. */
+export function aiErrorDetailOf(
+  error: InstanceType<typeof Anthropic.APIError>,
+): string {
+  if (error instanceof Anthropic.APIConnectionTimeoutError)
+    return "sdk_timeout";
+  if (error instanceof Anthropic.APIConnectionError) return "connection";
+  return error.status === undefined
+    ? "connection"
+    : `api_error_${error.status}`;
+}

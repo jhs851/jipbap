@@ -50,6 +50,7 @@ import {
   BUNDLE_BA_CHAT_FEATURE,
   isNewIngredientDependent,
 } from "../../domain/assistant-ingredient-action.ts";
+import { MASKED, previewLogOf } from "../../domain/assistant-log.ts";
 import {
   matchByName,
   normalizeEntityName,
@@ -70,7 +71,9 @@ import { askClaudeMenuJudgeFor } from "../ai/menu-dislike-judge.ts";
 import {
   type AskRecipeDraftModel,
   askClaudeRecipeDraft,
+  RECIPE_DRAFT_SYSTEM,
 } from "../ai/recipe-draft-model.ts";
+import type { AssistantLogRecorder } from "../assistant-log.ts";
 import { loadSavedWeek } from "../week-store.ts";
 import { newRegenerateSeed, previewAssistantActions } from "./actions.ts";
 import {
@@ -79,6 +82,7 @@ import {
   isBodyRequest,
   isDailyStandardRequest,
 } from "./body-actions.ts";
+import { BODY_CONTEXT_HEADER } from "./body-context.ts";
 import {
   MENU_TOOL_NAME,
   menuCandidatesOf,
@@ -139,8 +143,17 @@ export type AskAssistantModel = (request: {
   usageKind?: Extract<AiUsageKind, "assistant_turn">;
 }) => Promise<ModelReply>;
 
-/** AI 서비스 쪽 실패(네트워크, 5xx, 키 없음 등). askModel이 이것을 던지면 ai_failed가 된다. */
-export class AssistantModelError extends Error {}
+/**
+ * AI 서비스 쪽 실패(네트워크, 5xx, 키 없음 등). askModel이 이것을 던지면 ai_failed가 된다.
+ * detail은 말로 시키기 기록(api-v3 19.1 failure_detail)에 남는 짧은 코드다. 오류 글 원문은 남기지 않는다.
+ */
+export class AssistantModelError extends Error {
+  readonly detail: string;
+  constructor(message: string, detail = "unknown") {
+    super(message);
+    this.detail = detail;
+  }
+}
 
 export type CreateAssistantProposalInput = {
   text: string;
@@ -176,6 +189,11 @@ export type CreateAssistantProposalDeps = {
   seed?: () => number;
   /** 새 메뉴 추천의 싫어하는 재료 판정 (B3-69). 생략하면 Claude. 테스트는 가짜를 넣는다. */
   askMenuJudge?: AskJudgeModel;
+  /**
+   * 말로 시키기 기록 모음 (B3-76, api-v3 19.1). 기록 동의가 있는 요청에만 있다(data/assistant/conversation-turn.ts가 만든다).
+   * 없으면 아무것도 모으지 않는다. 응답은 이 값과 상관없이 같다.
+   */
+  log?: AssistantLogRecorder | null;
 };
 
 /** 할 수 없는 부분을 알리는 도구. 할 일은 만들지 않는다. */
@@ -707,6 +725,22 @@ function conversationMessages(
   return messages;
 }
 
+/** 기록에 남기는 ② 필요 결과 (19.1). */
+const BODY_AI_CONSENT_REQUIRED_RESULT = {
+  ok: false,
+  reason: "body_ai_consent_required",
+} as const;
+
+/** AI에게 돌려준 도구 결과를 기록용 값으로 (JSON 글이면 그 값, 아니면 null). */
+function toolResultLogOf(block: Anthropic.ToolResultBlockParam): unknown {
+  if (typeof block.content !== "string") return null;
+  try {
+    return JSON.parse(block.content);
+  } catch {
+    return null;
+  }
+}
+
 async function runToolLoop(
   input: CreateAssistantProposalInput,
   deps: Deps,
@@ -720,6 +754,7 @@ async function runToolLoop(
     },
     deps.db,
   );
+  deps.log?.bodyInfoIncluded(context.includes(BODY_CONTEXT_HEADER));
   const features = input.features ?? [];
   const tools = [
     ...claudeAssistantTools(features),
@@ -742,6 +777,8 @@ async function runToolLoop(
     // 몸무게 변화 답 (B3-63)은 맨 뒤: 그 앞 도구 목록(묶음 바 도구까지)의 캐시 앞부분이 그대로다 (api-v3 8.7)
     ...(features.includes(BODY_INFO_FEATURE) ? [weightChangeTool()] : []),
   ];
+  deps.log?.assistantPrompt(ASSISTANT_SYSTEM, tools);
+  const askModel = deps.log ? deps.log.counted(deps.askModel) : deps.askModel;
   const history = input.history ?? [];
   const messages = conversationMessages(context, history, input.text);
   let accepted: AssistantActionRequest[] = [];
@@ -765,7 +802,7 @@ async function runToolLoop(
   for (let call = 1; call <= MAX_ASSISTANT_CALLS; call += 1) {
     let reply: ModelReply;
     try {
-      reply = await deps.askModel({
+      reply = await askModel({
         userId: deps.userId,
         system: ASSISTANT_SYSTEM,
         tools,
@@ -778,17 +815,25 @@ async function runToolLoop(
       }
       throw error;
     }
+    deps.log?.modelReplied(call, reply.toolUses);
     if (reply.stopReason === "refusal" || reply.stopReason === "max_tokens") {
+      deps.log?.failed(reply.stopReason);
       return { ok: false, reason: "ai_failed" };
     }
     if (reply.stopReason !== "tool_use" || reply.toolUses.length === 0) break;
-    const clarification = features.includes(CONVERSATION_FEATURE)
-      ? reply.toolUses
-          .filter((use) => use.name === CLARIFICATION_TOOL_NAME)
-          .map((use) => clarificationQuestionOf(use.input))
-          .find((question) => question !== null)
-      : undefined;
-    if (clarification !== undefined && clarification !== null) {
+    const clarificationAt = features.includes(CONVERSATION_FEATURE)
+      ? reply.toolUses.findIndex(
+          (use) =>
+            use.name === CLARIFICATION_TOOL_NAME &&
+            clarificationQuestionOf(use.input) !== null,
+        )
+      : -1;
+    const clarification =
+      clarificationAt < 0
+        ? null
+        : clarificationQuestionOf(reply.toolUses[clarificationAt]?.input);
+    if (clarification !== null) {
+      deps.log?.toolResult(call, clarificationAt, { ok: true });
       return { ok: "clarification", question: clarification };
     }
     // 새 메뉴 추천 (B3-69): 서버가 거른 뒤 되묻기 글로 끝낸다. 같은 응답의 다른 도구와 앞서 쌓인 줄은 버린다(되묻기와 같다)
@@ -798,7 +843,8 @@ async function runToolLoop(
     const candidates =
       menuUse === undefined ? null : menuCandidatesOf(menuUse.input);
     if (candidates !== null) {
-      const { menus } = await recommendNewMenus(
+      const askJudge = deps.askMenuJudge ?? askClaudeMenuJudgeFor(deps.userId);
+      const { menus, judged } = await recommendNewMenus(
         candidates,
         shownMenusOf(history.map((turn) => turn.shownText)).map(
           (menu) => menu.name,
@@ -806,10 +852,21 @@ async function runToolLoop(
         {
           db: deps.db,
           userId: deps.userId,
-          askJudge: deps.askMenuJudge ?? askClaudeMenuJudgeFor(deps.userId),
+          askJudge: deps.log ? deps.log.counted(askJudge) : askJudge,
         },
       );
+      if (menuUse !== undefined) {
+        const shown = menus.map((menu) => menu.name);
+        deps.log?.toolResult(call, reply.toolUses.indexOf(menuUse), {
+          shown,
+          dropped: candidates
+            .map((candidate) => candidate.name)
+            .filter((name) => !shown.includes(name)),
+          judged,
+        });
+      }
       if (menus.length > 0) {
+        deps.log?.menuRecommendationShown();
         return {
           ok: "clarification",
           question: formatMenuRecommendation(menus),
@@ -857,6 +914,9 @@ async function runToolLoop(
             (use) =>
               use.name !== RECIPE_TOOL_NAME && !isAssistantReadTool(use.name),
           );
+        deps.log?.toolResult(call, reply.toolUses.indexOf(recipeUse), {
+          ok: true,
+        });
         return { ok: "recipe", source, calls: call, skippedOthers };
       }
     }
@@ -883,8 +943,10 @@ async function runToolLoop(
       .map((use, index) => ({ use, index }))
       .sort((a, b) => rank(a.use.name) - rank(b.use.name));
     for (const { use, index } of order) {
-      const put = (block: Anthropic.ToolResultBlockParam) => {
+      // logged: 기록에 남길 서버 결과 (생략하면 AI에게 돌려준 결과 그대로, api-v3 19.1 도구별 result)
+      const put = (block: Anthropic.ToolResultBlockParam, logged?: unknown) => {
         slots[index] = block;
+        deps.log?.toolResult(call, index, logged ?? toolResultLogOf(block));
       };
       if (use.name === STEPS_TOOL_NAME) {
         const parsed = StepsInput.safeParse(use.input);
@@ -917,7 +979,10 @@ async function runToolLoop(
         bodyGate ??= bodyToolGate(deps.userId, deps.db);
         const gate = await bodyGate;
         // ② 없음: 몸 정보 도구와 같이 이 턴 전체를 거절한다 (B3-63 5번)
-        if (gate === "no_ai") return { ok: "body_ai_consent_required" };
+        if (gate === "no_ai") {
+          deps.log?.toolResult(call, index, BODY_AI_CONSENT_REQUIRED_RESULT);
+          return { ok: "body_ai_consent_required" };
+        }
         if (gate === "no_storage") {
           // ① 없음: 몸무게 기록 줄의 사유와 같은 문구로 몸 정보 화면 안내 (빌드 8이 그린다)
           reported.push(
@@ -946,15 +1011,20 @@ async function runToolLoop(
           answer = result.answer;
           weightAnswered = true;
           sources.push(result.answer);
+          deps.log?.weightChangeAnswer();
         } else {
           retry = true;
         }
-        put({
-          type: "tool_result",
-          tool_use_id: use.id,
-          content: weightChangeResultForAi(result),
-          is_error: !result.ok,
-        });
+        put(
+          {
+            type: "tool_result",
+            tool_use_id: use.id,
+            content: weightChangeResultForAi(result),
+            is_error: !result.ok,
+          },
+          // 서버가 지은 답 글은 몸무게 숫자라 통째로 가린다 (19.1)
+          result.ok ? { ok: true, answer: MASKED } : undefined,
+        );
         continue;
       }
       if (use.name === ANSWER_TOOL_NAME) {
@@ -977,12 +1047,16 @@ async function runToolLoop(
         });
         const content = JSON.stringify(read.ok ? read.data : read);
         if (read.ok) sources.push(content);
-        put({
-          type: "tool_result",
-          tool_use_id: use.id,
-          content,
-          is_error: !read.ok,
-        });
+        // 읽은 값은 문맥과 같은 것이라 남기지 않는다 (19.1, Q-V3-59 A)
+        put(
+          {
+            type: "tool_result",
+            tool_use_id: use.id,
+            content,
+            is_error: !read.ok,
+          },
+          { ok: read.ok, chars: content.length },
+        );
         continue;
       }
       if (
@@ -1040,7 +1114,10 @@ async function runToolLoop(
         bodyGate ??= bodyToolGate(deps.userId, deps.db);
         const gate = await bodyGate;
         // ② 없음: 이 턴은 몸 정보를 AI에 보내지 않고 끝낸다 (그 요청의 문맥에는 이미 몸 정보가 없다, body-context.ts)
-        if (gate === "no_ai") return { ok: "body_ai_consent_required" };
+        if (gate === "no_ai") {
+          deps.log?.toolResult(call, index, BODY_AI_CONSENT_REQUIRED_RESULT);
+          return { ok: "body_ai_consent_required" };
+        }
         if (gate === "no_storage") {
           // ① 없음: 몸 정보 화면으로 안내하고 아무것도 돌려 보지 않는다 (팀 기본값 4)
           refused.set(
@@ -1081,11 +1158,14 @@ async function runToolLoop(
         : toolResultText(preview);
       // 몸 정보 줄의 결과는 AI에게 보여도 되는 값만 있어 답 검사의 근거가 된다 (계산한 하루 기준을 답에 써도 되게)
       if (body) sources.push(content);
-      put({
-        type: "tool_result",
-        tool_use_id: use.id,
-        content,
-      });
+      put(
+        {
+          type: "tool_result",
+          tool_use_id: use.id,
+          content,
+        },
+        previewLogOf(preview),
+      );
     }
     if (finishing && !retry) break;
     const results = slots.filter((block) => block !== undefined);
@@ -1194,27 +1274,34 @@ async function recipeDraftResult(
   link: string | null,
   skippedOthers: boolean,
 ): Promise<CreateAssistantProposalResult> {
+  const askModel = deps.askRecipeModel ?? askClaudeRecipeDraft;
+  deps.log?.draftStarted(source);
+  deps.log?.draftPrompt(RECIPE_DRAFT_SYSTEM);
   const result = await createRecipeDraft(source, {
     userId: deps.userId,
     db: deps.db,
-    askModel: deps.askRecipeModel ?? askClaudeRecipeDraft,
+    askModel: deps.log ? deps.log.counted(askModel) : askModel,
     fetchOptions: deps.fetchOptions,
+    log: deps.log,
   });
   if (result.ok) {
     const { draft } = result;
-    return {
-      ok: true,
-      recipeDraft: {
-        ...draft,
-        notes: {
-          ...draft.notes,
-          skippedOtherRequests:
-            draft.notes.skippedOtherRequests || skippedOthers,
-        },
+    const recipeDraft = {
+      ...draft,
+      notes: {
+        ...draft.notes,
+        skippedOtherRequests: draft.notes.skippedOtherRequests || skippedOthers,
       },
     };
+    deps.log?.draftFinished({ ok: true, draft: recipeDraft });
+    return { ok: true, recipeDraft };
   }
-  if (result.reason === "ai_failed") return { ok: false, reason: "ai_failed" };
+  deps.log?.draftFinished(result);
+  if (result.reason === "ai_failed") {
+    // AI 서비스 실패면 그 코드가 이미 있다. 없으면 형식이 틀린 답(null)이다
+    deps.log?.failed("invalid_output");
+    return { ok: false, reason: "ai_failed" };
+  }
   return {
     ok: true,
     proposal: {
@@ -1376,6 +1463,7 @@ export async function createAssistantTurn(
   let answer: string | null = null;
   if (loop.answer !== null) {
     const checked = checkAssistantAnswer(loop.answer, loop.sources);
+    deps.log?.answerChecked(loop.answer, checked);
     if (checked.ok) answer = checked.text;
     else notes.push(note("answer_unverified"));
   }

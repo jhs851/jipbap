@@ -27,6 +27,8 @@ import { readPathId } from "../../../_shared/path-id.ts";
 type Context = RouteContext<"/api/conversations/[conversationId]/messages">;
 
 export function POST(request: Request, ctx: Context): Promise<Response> {
+  // 말로 시키기 기록의 걸린 시간은 요청을 받은 때부터 (api-v3 19.1)
+  const startedAt = Date.now();
   return runAiApi(request, async (userId) => {
     const id = readPathId((await ctx.params).conversationId);
     if (id === null) return rejectAtApiLayer("invalid_input");
@@ -41,7 +43,7 @@ export function POST(request: Request, ctx: Context): Promise<Response> {
     const result: ConversationMessageResponse = await continueConversation(
       id,
       input,
-      { userId, today, idempotencyKey: key, ...models },
+      { userId, today, idempotencyKey: key, startedAt, ...models },
     );
     return apiJson(result);
   });

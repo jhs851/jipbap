@@ -10,6 +10,8 @@ import { getDb } from "../../db/client.ts";
  *   AI에게는 앞 턴들의 사용자 말과 AI가 보인 것만 다시 보낸다(요약 없음, 도구 왕복 없음). 문맥은 턴마다 새로 읽는다.
  * - 대화 중간에는 식단·설정·레시피에 아무것도 저장하지 않는다. 적용은 확인 요청(…/apply의 conversationId)에서만 (233행).
  * - 대화 글은 로그에 남기지 않는다 (B3-37 7번).
+ * - 말로 시키기 기록 (B3-76, api-v3 19.1): 기록 동의가 있으면 AI를 부르기 시작한 요청마다 기록 줄 하나를 남긴다(data/assistant-log.ts).
+ *   AI를 부르기 전의 거절과 같은 키로 저장된 응답을 다시 받은 요청은 남기지 않는다. 기록이 실패해도 응답은 같다.
  */
 import type { Database } from "../../db/database.ts";
 import type { UserId } from "../../domain/account.ts";
@@ -32,6 +34,12 @@ import {
   WEIGHT_CHANGE_SHOWN_TO_AI,
 } from "../../domain/weight-change.ts";
 import {
+  type AssistantLogRecorder,
+  saveAssistantLog,
+  startAssistantLog,
+  withAssistantLog,
+} from "../assistant-log.ts";
+import {
   beginConversationTurn,
   cancelConversationTurn,
   completeConversationTurn,
@@ -52,7 +60,27 @@ import {
 type TurnDeps = CreateAssistantProposalDeps & {
   /** 앱이 보낸 Idempotency-Key (없으면 null: 옛 앱이거나 다시 보내기를 막지 않음). */
   idempotencyKey: string | null;
+  /** 요청을 받은 때 (기록의 걸린 시간, 19.1). 생략하면 이 함수를 부른 때. */
+  startedAt?: number;
 };
+
+/**
+ * AI를 부르는 부분을 기록과 함께 돌린다 (B3-76). 서버 예외면 failedAt(대화 번호·턴 번호)으로 server_error 줄을 남기고 그대로 던진다.
+ * 결과가 나오면 남기는 것은 부르는 쪽이다(대화를 만든 뒤에야 번호가 있다).
+ */
+async function runLogged<T extends AssistantTurnResult>(
+  log: AssistantLogRecorder | null,
+  db: Database,
+  attempt: () => Promise<T>,
+  failedAt: { conversationId: number | null; turnNo: number | null },
+): Promise<T> {
+  try {
+    return await withAssistantLog(log, attempt);
+  } catch (error) {
+    await saveAssistantLog(log, { result: null, ...failedAt }, db);
+    throw error;
+  }
+}
 
 /** AI 응답을 대화 기록에 남길 모양으로 (api-v3 8.9). 답만 있으면 answer, 그 밖의 목록은 proposal. */
 export function conversationReplyOf(
@@ -161,18 +189,41 @@ export async function proposeFirstSentence(
   input: CreateAssistantProposalInput,
   deps: TurnDeps,
 ): Promise<FirstSentenceResult> {
+  const startedAt = deps.startedAt ?? Date.now();
   const features = input.features ?? [];
+  const db = deps.db ?? getDb();
+  const startLog = () =>
+    startAssistantLog(
+      {
+        userId: deps.userId,
+        entry: "first",
+        input,
+        idempotencyKey: deps.idempotencyKey,
+        today: deps.today,
+        startedAt,
+      },
+      db,
+    );
+  const noConversation = { conversationId: null, turnNo: null };
   if (
     !features.includes(CONVERSATION_FEATURE) &&
     !features.includes(BODY_INFO_FEATURE)
   ) {
-    return createAssistantProposal(input, deps);
+    const log = await startLog();
+    const result = await runLogged(
+      log,
+      db,
+      () => createAssistantProposal(input, { ...deps, db, log }),
+      noConversation,
+    );
+    await saveAssistantLog(log, { result, ...noConversation }, db);
+    return result;
   }
-  const db = deps.db ?? getDb();
   const key = deps.idempotencyKey;
   if (key !== null) {
     const replay = await findFirstTurnByKey(deps.userId, key, db);
     if (replay !== null) {
+      // 저장된 되묻기를 그대로 돌려준다: AI를 부르지 않았으므로 기록하지 않는다 (B3-76 5번)
       return {
         ok: true,
         clarification: { question: replay.question },
@@ -180,8 +231,17 @@ export async function proposeFirstSentence(
       };
     }
   }
-  const result = await createAssistantTurn(input, { ...deps, db });
-  if (!result.ok || !("clarification" in result)) return result;
+  const log = await startLog();
+  const result = await runLogged(
+    log,
+    db,
+    () => createAssistantTurn(input, { ...deps, db, log }),
+    noConversation,
+  );
+  if (!result.ok || !("clarification" in result)) {
+    await saveAssistantLog(log, { result, ...noConversation }, db);
+    return result;
+  }
   const started = await startConversation(
     deps.userId,
     {
@@ -189,6 +249,11 @@ export async function proposeFirstSentence(
       reply: conversationReplyOf(result),
       idempotencyKey: key,
     },
+    db,
+  );
+  await saveAssistantLog(
+    log,
+    { result, conversationId: started.id, turnNo: started.turn },
     db,
   );
   return {
@@ -204,6 +269,7 @@ export async function continueConversation(
   input: CreateAssistantProposalInput,
   deps: TurnDeps,
 ): Promise<ConversationMessageResult> {
+  const startedAt = deps.startedAt ?? Date.now();
   const db: Database = deps.db ?? getDb();
   const userId: UserId = deps.userId;
   const begun = await beginConversationTurn(
@@ -221,17 +287,36 @@ export async function continueConversation(
     };
   }
   const { turnNo } = begun;
+  const here = { conversationId, turnNo };
   let result: AssistantTurnResult;
+  let log: AssistantLogRecorder | null = null;
   try {
     const before = await loadConversationTurns(userId, conversationId, db);
-    result = await createAssistantTurn(
-      { ...input, history: historyOf(before) },
-      { ...deps, db },
+    const withHistory = { ...input, history: historyOf(before) };
+    log = await startAssistantLog(
+      {
+        userId,
+        entry: "continue",
+        input: withHistory,
+        idempotencyKey: deps.idempotencyKey,
+        today: deps.today,
+        startedAt,
+      },
+      db,
+    );
+    const recorder = log;
+    result = await runLogged(
+      recorder,
+      db,
+      () => createAssistantTurn(withHistory, { ...deps, db, log: recorder }),
+      here,
     );
   } catch (error) {
     await cancelConversationTurn(userId, conversationId, turnNo, db);
     throw error;
   }
+  // 실패한 턴도 시도한 턴 번호로 남긴다 (그 턴은 대화 기록에 없다, 19.1)
+  await saveAssistantLog(log, { result, ...here }, db);
   if (!result.ok) {
     // AI 실패와 ② 필요는 턴으로 세지 않는다. 같은 말을 같은 대화에 다시 보낼 수 있다 (B3-38 8번, B3-44 4번)
     await cancelConversationTurn(userId, conversationId, turnNo, db);

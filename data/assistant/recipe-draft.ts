@@ -34,6 +34,7 @@ import {
   type AskRecipeDraftModel,
   RECIPE_DRAFT_SYSTEM,
 } from "../ai/recipe-draft-model.ts";
+import type { AssistantLogRecorder } from "../assistant-log.ts";
 import { estimateRecipeFormNutrition } from "../recipes.ts";
 import { getSettingsView } from "../settings.ts";
 import { AssistantModelError } from "./proposal.ts";
@@ -57,6 +58,8 @@ export type CreateRecipeDraftDeps = {
   db?: Database;
   /** 링크 읽기 옵션 (테스트에서 이름 풀기·시험 서버를 바꿔 끼운다). */
   fetchOptions?: FetchPageOptions;
+  /** 말로 시키기 기록 (B3-76): 링크는 주소·읽기 결과·글자 수만 남는다(본문 없음, api-v3 19.1). */
+  log?: AssistantLogRecorder | null;
 };
 
 async function loadKnown(
@@ -173,8 +176,16 @@ export async function createRecipeDraft(
   let material: Material;
   if (source.kind === "link") {
     const page = await fetchPage(source.url, deps.fetchOptions);
-    if (!page.ok) return { ok: false, reason: page.reason };
+    if (!page.ok) {
+      deps.log?.linkRead({ ok: false, reason: page.reason, chars: null });
+      return { ok: false, reason: page.reason };
+    }
     const text = pageTextOf(page.body, page.contentType);
+    deps.log?.linkRead({
+      ok: text.trim() !== "",
+      reason: text.trim() === "" ? "link_unreadable" : null,
+      chars: [...text].length,
+    });
     if (text.trim() === "") return { ok: false, reason: "link_unreadable" };
     const words = source.words.trim();
     material = { kind: "data", text, words: words === "" ? null : words };

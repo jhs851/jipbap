@@ -15,7 +15,13 @@ import type { UserId } from "../../domain/account.ts";
 import { RecipeDraftModelOutput } from "../../domain/recipe-draft.ts";
 import { recordAiUsage } from "../ai-usage.ts";
 import { AssistantModelError } from "../assistant/proposal.ts";
-import { AI_MODEL, getClaudeClient, hasAiKey, logAiUsage } from "./claude.ts";
+import {
+  AI_MODEL,
+  aiErrorDetailOf,
+  getClaudeClient,
+  hasAiKey,
+  logAiUsage,
+} from "./claude.ts";
 
 /** 늘 같은 지시문 (캐시). */
 export const RECIPE_DRAFT_SYSTEM = [
@@ -55,7 +61,7 @@ export const askClaudeRecipeDraft: AskRecipeDraftModel = async ({
 }) => {
   if (!hasAiKey()) {
     console.warn("[AI] 레시피 초안: ANTHROPIC_API_KEY가 없어 부르지 않음");
-    throw new AssistantModelError("ANTHROPIC_API_KEY가 없다");
+    throw new AssistantModelError("ANTHROPIC_API_KEY가 없다", "no_key");
   }
   try {
     const response = await getClaudeClient().messages.parse({
@@ -84,7 +90,7 @@ export const askClaudeRecipeDraft: AskRecipeDraftModel = async ({
       console.warn(
         `[AI] 레시피 초안: AI 서비스 오류 ${error.status ?? "연결"}`,
       );
-      throw new AssistantModelError(error.message);
+      throw new AssistantModelError(error.message, aiErrorDetailOf(error));
     }
     if (error instanceof Anthropic.AnthropicError) {
       // 구조화 출력이 형식에 맞지 않음 (SDK의 parse가 던진다)

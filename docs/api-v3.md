@@ -2281,7 +2281,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 
 ## 19. 묶음 바: 말로 시키기 기록 설계 (B3-74, 바-9, be, 2026-12-11)
 
-- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용).** 남은 구현은 B3-76(남기기)·B3-77(적용 잇기)·B3-78(보관·지우기·복원의 나머지)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
+- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용). B3-76(남기기: 한 문장 일·이어 말하기·초안·새 메뉴 추천·실패, 가림, ai_usage 잇기) 구현됨 (2026-12-11, 가짜 AI로만 시험, 새 마이그레이션 없음).** 남은 구현은 B3-77(적용 잇기)·B3-78(보관·지우기·복원의 나머지)·B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
 - 근거: decisions 451~456행(심바, Q-V3-58~62 모두 A), `docs/tickets-v3.md` 바-9(지금 사실 1~7, B3-74 1~11번, 팀 기본값 ★20~26), 이 문서 8장(대화 기록·동의·지운 일·백업), 코드 `data/assistant/proposal.ts`·`conversation-turn.ts`·`recipe-draft.ts`·`body-actions.ts`·`body-context.ts`·`weight-change.ts`, `data/conversations.ts`, `data/ai-usage.ts`, `db/backup/backup-data.ts`, `data/account-deletion.ts`.
 - 읽는 사람: PO3-11(처리방침 문장)은 19.1·19.3·19.6·19.7, D3-38(화면 문구)은 19.3·19.5·19.6, fe(F3-70)는 19.5·19.8.
 - 풀이: "기록 줄"은 새 표 `assistant_logs`의 한 줄이다. "가림"은 값을 지우고 `"[가림]"` 글자로 바꿔 남기는 것이다. "권고 잠금"·"cascade"·"트랜잭션"은 8장 머리의 풀이와 같다.
@@ -2318,12 +2318,12 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 | 다시 보내기 키 | `idempotency_key` | 앱이 보낸 `Idempotency-Key`(없으면 null). 적용을 이을 때 쓴다(19.4) |
 | 내 문장 원문 | `user_text` | 거르지 않고 그대로(Q-V3-59 A, 처리방침 법적 해석 (바)와 같은 판단). 이 칸만 가리지 않는다 |
 | 문맥에 무엇을 넣었나 | `context` jsonb | `{ today, viewedWeek, selectedDay, features, bodyInfoIncluded, previousTurns }`. 문맥 원문(그 주 식단·레시피·설정·몸 정보 줄)은 없다(B3-74 2번) |
-| AI 호출 수 | `ai_calls` | 대화 도구 고리의 호출 수 + 초안·새 메뉴 판정 호출 |
+| AI 호출 수 | `ai_calls` | 대화 도구 고리의 호출 수 + 초안·새 메뉴 판정 호출 (B3-76 구현: 부르기 시작한 호출을 센다 — 실패한 호출도 1. 알림(`report_unhandled`)만 부른 응답은 결과를 돌려주고 한 번 더 부르므로 마지막에 도구 없는 호출 `{ call, tools: [] }`이 `steps`에 있다) |
 | AI가 부른 도구의 순서·이름·입력, 도구마다 서버 결과 | `steps` jsonb | `[{ call, tools: [{ name, input, result }] }]`. `call`은 몇 번째 AI 호출, `tools`는 그 응답에 나온 순서(서버가 돌린 순서는 새 재료 먼저·하루 기준 나중이라 다를 수 있다). `input`은 AI가 넘긴 그대로에 19.2 가림. `result`는 아래 표 |
 | AI의 마지막 응답 종류와 글 | `reply` jsonb | `{ kind, text, lines, notes }`. `kind`: `proposal`·`answer`·`clarification`·`menu_recommendation`·`recipe_draft`. `text`는 답·되묻기·추천 글(19.2 가림). `lines`는 줄마다 `{ action, ok, reason, fields, changedSlots, notices }`(바뀐 칸은 개수만), `notes`는 사유 그대로 |
-| 초안 | `draft` jsonb | `{ source: "menu" \| "text" \| "link", menu, link, result }`. `link`는 `{ url, ok, reason, chars }`(주소, 읽기 성공 여부, 실패 사유 `timeout`·`blocked_address` 등, 읽은 글자 수 — 본문 없음, B3-74 4번). `result`는 `{ ok, reason }` 또는 `{ ok: true, name, meal, slot, lines: [{ name, amount, unit, ingredientId }], notes, kcal, proteinG, carbG, fatG, stepsChars }` |
+| 초안 | `draft` jsonb | `{ source: "menu" \| "text" \| "link", menu, link, result }`. `link`는 `{ url, ok, reason, chars }`(주소, 읽기 성공 여부, 실패 사유 `timeout`·`blocked_address` 등, 읽은 글자 수 — 본문 없음, B3-74 4번). `result`는 `{ ok, reason }` 또는 `{ ok: true, name, meals, slot, lines: [{ name, amount, unit, ingredientId }], notes, kcal, proteinG, carbG, fatG, stepsChars }`(B3-76 구현: 끼니는 초안 폼과 같은 `meals` 목록. 재료 줄은 새 재료면 이름·분량·단위와 `ingredientId: null`, 기존 재료면 `name`·`unit`이 null이고 재료 번호·분량 — 이름은 그 번호로 본다. `notes`는 초안의 `notes` 그대로) |
 | 답 검사(B2-30)가 거른 것 | `answer_check` jsonb | 걸렀을 때만: `{ reason: "unverified_numbers" \| "empty" \| "too_long", numbers, text }`. `text`는 거른 AI 답(19.2 가림), `numbers`는 근거에 없던 숫자 |
-| 실패 사유 | `failure`, `failure_detail` | `failure`: `ai_failed`·`too_many_steps`·`body_ai_consent_required`·`server_error`. `failure_detail`: `api_error_<HTTP 상태>`·`connection`·`sdk_timeout`·`no_key`·`refusal`·`max_tokens`·`script_missing`(가짜 AI 대본에 없음)·`exception`. 오류 글 원문은 남기지 않는다 |
+| 실패 사유 | `failure`, `failure_detail` | `failure`: `ai_failed`·`too_many_steps`·`body_ai_consent_required`·`server_error`. `failure_detail`: `api_error_<HTTP 상태>`·`connection`·`sdk_timeout`·`no_key`·`refusal`·`max_tokens`·`invalid_output`(초안 AI의 답이 형식에 맞지 않음)·`script_missing`(가짜 AI 대본에 없음)·`script_fail`(대본의 `fail: true`)·`tool_limit`(가짜 AI의 도구 한도)·`unknown`(코드 없는 AI 실패)·`exception`(서버 예외). `too_many_steps`·`body_ai_consent_required`는 null. 오류 글 원문은 남기지 않는다. 코드는 `AssistantModelError`의 `detail`(B3-76이 더함, `data/ai/claude.ts` `aiErrorDetailOf`) |
 | 같은 요청의 `ai_usage` 줄 | `ai_usage_ids` integer[] | 그 요청에서 남은 `ai_usage.id` 모두(도구 왕복·초안·새 메뉴 판정 포함, B3-76 10번) |
 | 지시문·도구 정의 | `prompt_ref` jsonb | `{ commit, assistantPromptHash, draftPromptHash }`. `commit`은 Vercel이 주는 `VERCEL_GIT_COMMIT_SHA`(로컬은 null), 해시는 실제로 보낸 지시문 + 도구 목록 JSON의 SHA-256 앞 12자(features마다 도구 목록이 달라서 커밋만으로는 모자람). 초안 길이면 초안 지시문 해시도 |
 | 적용 결과 (B3-77) | `apply_state`, `apply_result`, `applied_at` | 19.4 |
@@ -2357,10 +2357,11 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
       { "name": "read_recipes", "input": {}, "result": { "ok": true, "chars": 2140 } } ] },
     { "call": 2, "tools": [
       { "name": "report_unhandled", "input": { "reason": "not_understood", "quote": "포케", "screen": null },
-        "result": { "ok": true } } ] }
+        "result": { "ok": true } } ] },
+    { "call": 3, "tools": [] }
   ],
   "reply": { "kind": "proposal", "text": null, "lines": [], "notes": [{ "reason": "not_understood", "quote": "포케" }] },
-  "failure": null, "durationMs": 6210, "aiCalls": 2, "aiUsageIds": [9120, 9121],
+  "failure": null, "durationMs": 6210, "aiCalls": 3, "aiUsageIds": [9120, 9121, 9122],
   "promptRef": { "commit": "abc1234…", "assistantPromptHash": "3f9c0d1e2a4b", "draftPromptHash": null },
   "applyState": null
 }
@@ -2389,7 +2390,8 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - **대가**: 몸 값과 우연히 같은 다른 숫자(레시피 단백질 73 g 등)도 AI 글에서 가려질 수 있다(덜 남기는 쪽으로 틀림). 숫자 때문에 생긴 문제는 사유 코드와 가림 표시로만 본다(decisions 453행의 대가 그대로).
 - **표가 다루는 도구 — 빠짐없이 찾은 방법**: 몸 정보 표(`body_profiles`·`weight_records`)를 읽거나 쓰는 대화 코드는 `data/assistant/body-actions.ts`(몸 정보 셋의 미리 보기·적용, `aiViewOfBodyLine`), `body-context.ts`(문맥), `weight-change.ts`(몸무게 변화)뿐이고, `actions.ts`는 몸 정보 줄을 `body-actions.ts`의 `loadBodyState`로 넘기기만 한다(`data/assistant/`에서 `bodyProfiles`·`weightRecords`·`loadBodyState`를 찾아 확인, 2026-12-11 HEAD 8077a06). 읽기 도구 7개(`read_*`)는 몸 정보를 읽지 않는다(`read_settings`는 하루 기준만). 새 몸 정보 도구를 만들면 이 표에 줄을 더하고 B3-76 6번 테스트에 같은 문장을 더한다.
 - **대화 기록과 다른 점**: 대화 기록(`conversation_turns.reply_lines`)은 지금처럼 몸 정보 줄의 값을 그대로 둔다. 그것은 사용자 자신에게 보이는 대화 기록이고(8.5, Q-B35-1), 이 기록은 운영자가 읽는 것이라 다르다.
-- 구현 자리: 가림은 순수 함수(`domain/assistant-log.ts`의 `maskBodyValues`·`maskBodyAction` 등)로 두고 표의 줄마다 테스트한다(B3-76).
+- 구현 자리 (B3-76): 가림은 순수 함수 `domain/assistant-log.ts`의 `maskBodyFields`(칸 이름으로 가림, `BODY_VALUE_FIELDS`)·`maskNumbersInText`(AI 글의 숫자)·`maskAssistantLogParts`(한 줄을 한 번에)이고, 표의 줄마다 `domain/assistant-log.b3-76.test.ts`가 본다. AI 글을 가리는 칸은 `reply.text`, `answer_check.text`·`numbers`, `reply.notes[].quote`, 도구 입력 `report_unhandled.quote`·`answer_question.text`·`ask_clarification.question`이다.
+- 몸 값 목록의 구현 (B3-76, be 판단): DB에서 읽는 몸 값은 요청의 `features`에 `body_info`가 있으면 저장된 태어난 해·키·넣은 기초대사량·목표 양과 **모든** 몸무게 기록의 몸무게·골격근량이다(문맥에 넣은 것보다 넓다 — 건강 앱 기록·11번째 뒤 기록도. 몸무게 변화 계산에 쓴 기록이 이 안에 든다). 여기에 도구 입력·결과·할 일 줄·사유에 든 몸 정보 칸의 숫자(나이 포함)를 더한다. 덜 남기는 쪽으로 넓혔다.
 
 ### 19.3 표와 저장 방식, 기존 방식 재사용 판단
 
@@ -2403,7 +2405,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 - 검사: `path`·`entry`·`failure`·`apply_state` 값 목록, `(conversation_id is null) = (turn_no is null)`, `turn_no` 1~10.
 - 색인: `(user_id, created_at)`(내려받기·사람별 지우기), `(created_at)`(90일 정리), `(conversation_id)`(대화 cascade), `(user_id, idempotency_key)`(적용 잇기).
 - RLS 켬, 정책 없음(다른 표와 같음, 8.1). 앱 서버만 닿는다. 내려받기용 읽기 전용 역할은 19.8.
-- **쓰는 때**: 요청 하나에 쓰기 한 번(응답을 만든 직후, 같은 권고 잠금 안에서 "기록 동의가 지금도 유효한가"를 다시 보고 넣는다). 요청 중에는 서버 메모리에만 모은다. 그래서 Vercel이 함수를 끊으면(최대 300초, 8.4) 그 요청은 줄이 없다. 앱은 60초에 포기하지만 서버는 끝까지 돌아 줄을 남기므로, 앱이 본 "시간 초과"는 `duration_ms`가 60,000을 넘는 줄로 본다(내려받기가 표시).
+- **쓰는 때**: 요청 하나에 쓰기 한 번(응답을 만든 직후, 같은 권고 잠금 안에서 "기록 동의가 지금도 유효한가"를 다시 보고 넣는다). 구현(B3-76): `data/assistant/conversation-turn.ts`가 요청 처음에 `startAssistantLog`(동의가 없으면 null, 모으지 않음)로 `AssistantLogRecorder`를 만들어 `deps.log`로 넘기고, 끝에 `saveAssistantLog`로 넣는다. 이어 말하기는 턴을 끝내기(`completeConversationTurn`·`cancelConversationTurn`) 전에 넣는다. 서버 예외는 `server_error` 줄을 남기고 그대로 던진다(응답은 지금처럼 500). 걸린 시간은 route가 요청을 받은 때부터다. 요청 중에는 서버 메모리에만 모은다. 그래서 Vercel이 함수를 끊으면(최대 300초, 8.4) 그 요청은 줄이 없다. 앱은 60초에 포기하지만 서버는 끝까지 돌아 줄을 남기므로, 앱이 본 "시간 초과"는 `duration_ms`가 60,000을 넘는 줄로 본다(내려받기가 표시).
 - **실패해도 응답은 그대로** (B3-76 9번): 기록 쓰기는 `try … catch`로 감싸고 응답을 바꾸지 않는다. 서버 로그에는 `[말로 시키기 기록] 남기지 못했습니다 (<오류 종류·Postgres 코드>)` 한 줄만 — 오류 객체를 통째로 찍지 않는다(Drizzle 오류에는 넣으려던 값, 곧 내 문장이 들어 있다).
 - **잠금**: 대화 쓰기 잠금(`lockConversationWrites`, 권고 잠금 7003)을 함께 쓴다. 기록 넣기, 기록 끄기, 한 대화·모두 지우기가 줄을 서서, "끄기와 동시에 끝난 요청이 끈 뒤에 줄을 남기는" 일이 없다. 모두 지우기 **뒤에** 끝난 요청의 줄은 남는다(지운 뒤의 새 기록이다, 복원 때도 `created_at`이 지운 시각 뒤라 같다).
 

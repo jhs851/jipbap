@@ -24,6 +24,8 @@ import { readAssistantInput } from "../../_shared/assistant-input.ts";
 import { readJsonObjectBody } from "../../_shared/json-body.ts";
 
 export function POST(request: Request): Promise<Response> {
+  // 말로 시키기 기록의 걸린 시간은 요청을 받은 때부터 (api-v3 19.1)
+  const startedAt = Date.now();
   return runAiApi(request, async (userId) => {
     const key = readIdempotencyKey(request.headers.get(IDEMPOTENCY_KEY_HEADER));
     if (key === "invalid") return rejectAtApiLayer("invalid_input");
@@ -38,6 +40,7 @@ export function POST(request: Request): Promise<Response> {
         userId,
         today,
         idempotencyKey: key,
+        startedAt,
         ...models,
       }),
     );

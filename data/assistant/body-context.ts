@@ -21,6 +21,9 @@ import type {
 } from "../../domain/body-profile.ts";
 import { canSendBodyInfoToAi } from "../body-consent.ts";
 
+/** 몸 정보 문맥 줄의 첫 줄. 말로 시키기 기록이 "문맥에 몸 정보를 넣었나"를 이 글로 본다 (api-v3 19.1 bodyInfoIncluded). */
+export const BODY_CONTEXT_HEADER = "몸 정보 (사용자가 AI로 보내는 데 동의함):";
+
 /** 문맥에 넣는 직접 몸무게 기록의 최대 줄 수 (최신부터). 대화마다 다시 보내므로 길이를 묶어 둔다. */
 export const BODY_CONTEXT_WEIGHT_RECORDS = 10;
 
@@ -60,7 +63,7 @@ export async function loadBodyContextForAi(
     .orderBy(desc(weightRecords.date));
   if (profile === undefined && records.length === 0) return null;
 
-  const lines = ["몸 정보 (사용자가 AI로 보내는 데 동의함):"];
+  const lines = [BODY_CONTEXT_HEADER];
   if (profile !== undefined) {
     lines.push(`- 태어난 해: ${profile.birthYear}`);
     if (profile.sex !== null) {

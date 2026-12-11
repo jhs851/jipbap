@@ -19,7 +19,13 @@ import {
   type AskAssistantModel,
   AssistantModelError,
 } from "../assistant/proposal.ts";
-import { AI_MODEL, getClaudeClient, hasAiKey, logAiUsage } from "./claude.ts";
+import {
+  AI_MODEL,
+  aiErrorDetailOf,
+  getClaudeClient,
+  hasAiKey,
+  logAiUsage,
+} from "./claude.ts";
 
 /** 응답 하나의 상한 (13.3). */
 const MAX_TOKENS = 16_000;
@@ -33,7 +39,7 @@ export const askClaudeAssistant: AskAssistantModel = async ({
 }) => {
   if (!hasAiKey()) {
     console.warn("[AI] 대화 입력: ANTHROPIC_API_KEY가 없어 부르지 않음");
-    throw new AssistantModelError("ANTHROPIC_API_KEY가 없다");
+    throw new AssistantModelError("ANTHROPIC_API_KEY가 없다", "no_key");
   }
   let response: Anthropic.Message;
   try {
@@ -53,7 +59,7 @@ export const askClaudeAssistant: AskAssistantModel = async ({
   } catch (error) {
     if (error instanceof Anthropic.APIError) {
       console.warn(`[AI] 대화 입력: AI 서비스 오류 ${error.status ?? "연결"}`);
-      throw new AssistantModelError(error.message);
+      throw new AssistantModelError(error.message, aiErrorDetailOf(error));
     }
     throw error;
   }

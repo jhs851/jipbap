@@ -3,10 +3,13 @@
  * 기록을 남기는 코드(B3-76)가 생기기 전에도 "끄면 지움"을 확인하려고 표에 바로 넣는다.
  * app/ 아래 테스트는 린트 규칙상 db/를 import하지 못해 이 파일이 대신한다. 테스트 파일에서만 쓴다.
  */
-import { count, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import {
+  aiUsage,
   assistantLogs,
+  consentRecords,
   conversations,
+  conversationTurns,
   personalDataErasures,
 } from "../../db/schema.ts";
 import type { TestDatabase } from "../../db/testing/test-database.ts";
@@ -78,4 +81,53 @@ export async function readErasureKinds(
     .from(personalDataErasures)
     .where(eq(personalDataErasures.userId, userId));
   return rows.map((row) => row.kind);
+}
+
+/** 그 사람의 기록 동의 줄 하나 (버전 목록을 바꿔 끼운 테스트에서 그 버전으로). */
+export async function insertAssistantLogConsent(
+  db: Db,
+  userId: string,
+  version: string,
+): Promise<void> {
+  await db
+    .insert(consentRecords)
+    .values({ userId, kind: "assistant_log", version });
+}
+
+/** 그 사람의 기록 줄들 (남긴 순서). */
+export async function readAssistantLogs(
+  db: Db,
+  userId: string,
+): Promise<(typeof assistantLogs.$inferSelect)[]> {
+  return db
+    .select()
+    .from(assistantLogs)
+    .where(eq(assistantLogs.userId, userId))
+    .orderBy(asc(assistantLogs.id));
+}
+
+/** 그 사람의 AI 사용량 줄 번호들 (넣은 순서). */
+export async function readAiUsageIds(
+  db: Db,
+  userId: string,
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: aiUsage.id })
+    .from(aiUsage)
+    .where(eq(aiUsage.userId, userId))
+    .orderBy(asc(aiUsage.id));
+  return rows.map((row) => row.id);
+}
+
+/** 그 대화의 턴 번호들 (남은 턴만). */
+export async function readTurnNumbers(
+  db: Db,
+  conversationId: number,
+): Promise<number[]> {
+  const rows = await db
+    .select({ turnNo: conversationTurns.turnNo })
+    .from(conversationTurns)
+    .where(eq(conversationTurns.conversationId, conversationId))
+    .orderBy(asc(conversationTurns.turnNo));
+  return rows.map((row) => row.turnNo);
 }

@@ -210,7 +210,7 @@ export function e2eAiModels(env: Env = process.env): {
     const limitError = strictToolLimitError(tools);
     if (limitError !== null) {
       console.warn(`[E2E 가짜 AI] API 한도를 넘는 도구 목록: ${limitError}`);
-      throw new AssistantModelError("E2E 도구 한도");
+      throw new AssistantModelError("E2E 도구 한도", "tool_limit");
     }
     const text = userTextOf(messages);
     const entry = loadScript(path).proposals.find(
@@ -220,7 +220,10 @@ export function e2eAiModels(env: Env = process.env): {
       console.warn(
         `[E2E 가짜 AI] ${entry === undefined ? "대본에 없는 문장" : "대본의 실패"}: ${text ?? "(문장 없음)"}`,
       );
-      throw new AssistantModelError("E2E 대본");
+      throw new AssistantModelError(
+        "E2E 대본",
+        entry === undefined ? "script_missing" : "script_fail",
+      );
     }
     // 이번 문장 뒤의 AI 응답 수 (앞 턴의 되묻기는 세지 않는다)
     const turn = messages
@@ -238,7 +241,10 @@ export function e2eAiModels(env: Env = process.env): {
       console.warn(
         `[E2E 가짜 AI] 레시피 초안: ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,
       );
-      throw new AssistantModelError("E2E 대본");
+      throw new AssistantModelError(
+        "E2E 대본",
+        entry === undefined ? "script_missing" : "script_fail",
+      );
     }
     await recordFakeUsage(userId, "recipe_draft");
     return entry.output ?? null;
@@ -252,7 +258,10 @@ export function e2eAiModels(env: Env = process.env): {
       console.warn(
         `[E2E 가짜 AI] 사진 판독(${unit}): ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,
       );
-      throw new AssistantModelError("E2E 대본");
+      throw new AssistantModelError(
+        "E2E 대본",
+        entry === undefined ? "script_missing" : "script_fail",
+      );
     }
     await recordFakeUsage(userId, "photo_read");
     return entry.output ?? null;

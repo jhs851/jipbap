@@ -8,7 +8,10 @@ import "server-only";
  * - 앱 안의 비용 경보는 두지 않는다 (2026-12-01 심바 결정: Anthropic Console의 비용 알림을 이미 받는다).
  * - 이번 달 = 한국 시각 1일 00:00부터 다음 달 1일 00:00 전까지 (kstMonthRange). 한도는 없다(R-5 3.3, 기록만).
  * - 사용자 id·이메일은 로그에 남기지 않는다.
+ * - 말로 시키기 기록 (묶음 바 B3-76, api-v3 19.3): 요청 하나를 collectAiUsageIds로 감싸면, 그 안에서 남긴 줄의 번호가 모인다
+ *   (AsyncLocalStorage 한 칸). AI 부르는 함수들의 모양은 그대로다. 감싸지 않은 호출은 지금과 같다.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { and, count, eq, gte, lt, type SQL, sql, sum } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { Database } from "../db/database.ts";
@@ -53,6 +56,17 @@ export async function getMonthlyAiUsageByUser(
   );
 }
 
+/** 지금 요청의 ai_usage 줄 번호 모음 (말로 시키기 기록이 있는 요청에서만 있다). */
+const usageIdCollector = new AsyncLocalStorage<number[]>();
+
+/** fn 안에서 recordAiUsage가 넣은 줄 번호를 ids에 더한다 (B3-76 10번: 도구 왕복·초안·새 메뉴 판정 포함). */
+export function collectAiUsageIds<T>(
+  ids: number[],
+  fn: () => Promise<T>,
+): Promise<T> {
+  return usageIdCollector.run(ids, fn);
+}
+
 /** Claude 호출 하나를 기록한다. 실패해도 던지지 않는다. */
 export async function recordAiUsage(
   input: {
@@ -65,17 +79,21 @@ export async function recordAiUsage(
   now: Date = new Date(),
 ): Promise<void> {
   try {
-    await (db ?? getDb()).insert(aiUsage).values({
-      userId: input.userId,
-      calledAt: now,
-      kind: input.kind,
-      model: input.model,
-      inputTokens: input.usage.input_tokens,
-      outputTokens: input.usage.output_tokens,
-      cacheWriteTokens: input.usage.cache_creation_input_tokens ?? 0,
-      cacheReadTokens: input.usage.cache_read_input_tokens ?? 0,
-      approxUsd: approxUsdOf(input.usage),
-    });
+    const inserted = await (db ?? getDb())
+      .insert(aiUsage)
+      .values({
+        userId: input.userId,
+        calledAt: now,
+        kind: input.kind,
+        model: input.model,
+        inputTokens: input.usage.input_tokens,
+        outputTokens: input.usage.output_tokens,
+        cacheWriteTokens: input.usage.cache_creation_input_tokens ?? 0,
+        cacheReadTokens: input.usage.cache_read_input_tokens ?? 0,
+        approxUsd: approxUsdOf(input.usage),
+      })
+      .returning({ id: aiUsage.id });
+    usageIdCollector.getStore()?.push(...inserted.map((row) => row.id));
   } catch (error) {
     console.error("[AI 사용량] 기록하지 못했습니다", error);
   }

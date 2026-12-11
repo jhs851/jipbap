@@ -15,8 +15,8 @@ export const ASSISTANT_ANSWER_MAX_LENGTH = 1_000;
  */
 const COUNT_MAX = 7;
 
-/** 숫자 하나: 1,685 / 148.5 / 510 / 09. 쉼표는 세 자리 묶음일 때만 숫자의 일부다. */
-const NUMBER_PATTERN = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+/** 숫자 하나: 1,685 / 148.5 / 510 / 09. 쉼표는 세 자리 묶음일 때만 숫자의 일부다. 말로 시키기 기록의 가림(domain/assistant-log.ts)도 같은 숫자를 읽는다. */
+export const NUMBER_PATTERN = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
 
 /** 글 안의 숫자를 모두 꺼낸다. "09"는 9, "1,685"는 1685, "148.50"은 148.5다. */
 export function numbersIn(text: string): number[] {
