@@ -2281,7 +2281,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 
 ## 19. 묶음 바: 말로 시키기 기록 설계 (B3-74, 바-9, be, 2026-12-11)
 
-- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용). B3-76(남기기: 한 문장 일·이어 말하기·초안·새 메뉴 추천·실패, 가림, ai_usage 잇기) 구현됨 (2026-12-11, 가짜 AI로만 시험, 새 마이그레이션 없음). B3-77(적용 잇기)·B3-78(90일 정리, 모두 지우기에 기록 포함, 복원 다시 지우기) 구현됨 (2026-12-11, 새 마이그레이션 없음).** 남은 구현은 B3-79(내려받기)가 이 장을 따른다. 구현하면서 이 장을 고친다(원래 절을 고친다).
+- 상태: 설계 B3-74(9cc7572). **B3-75(기록 동의 켜기·끄기·`/api/me`·끄면 지움, 표와 마이그레이션 0049) 구현됨 (2026-12-11, 개발 DB에만 적용). B3-76(남기기: 한 문장 일·이어 말하기·초안·새 메뉴 추천·실패, 가림, ai_usage 잇기) 구현됨 (2026-12-11, 가짜 AI로만 시험, 새 마이그레이션 없음). B3-77(적용 잇기)·B3-78(90일 정리, 모두 지우기에 기록 포함, 복원 다시 지우기) 구현됨 (2026-12-11, 새 마이그레이션 없음). B3-79(내려받기: `ai-logs:setup`·`ai-logs:download`, 읽기 전용 역할) 구현됨 (2026-12-11, 개발 DB로만 시험, 운영 setup은 SB3-04 7번).** 이 장의 구현은 모두 끝났다. 구현하면서 고친 곳은 원래 절에 적었다.
 - 근거: decisions 451~456행(심바, Q-V3-58~62 모두 A), `docs/tickets-v3.md` 바-9(지금 사실 1~7, B3-74 1~11번, 팀 기본값 ★20~26), 이 문서 8장(대화 기록·동의·지운 일·백업), 코드 `data/assistant/proposal.ts`·`conversation-turn.ts`·`recipe-draft.ts`·`body-actions.ts`·`body-context.ts`·`weight-change.ts`, `data/conversations.ts`, `data/ai-usage.ts`, `db/backup/backup-data.ts`, `data/account-deletion.ts`.
 - 읽는 사람: PO3-11(처리방침 문장)은 19.1·19.3·19.6·19.7, D3-38(화면 문구)은 19.3·19.5·19.6, fe(F3-70)는 19.5·19.8.
 - 풀이: "기록 줄"은 새 표 `assistant_logs`의 한 줄이다. "가림"은 값을 지우고 `"[가림]"` 글자로 바꿔 남기는 것이다. "권고 잠금"·"cascade"·"트랜잭션"은 8장 머리의 풀이와 같다.
@@ -2513,7 +2513,7 @@ pnpm ai-logs:setup
 pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
 ```
 
-- **계정**: 운영에서는 고를 수 없다. 늘 `role = 'admin'`인 계정(심바) 하나다 — 다른 사람 번호·이메일을 받는 칸이 없다(Q-V3-61 A). 개발 DB 시험용 `--dev --email <이메일>`만 다른 계정을 받는다(`.env.local`의 개발 DB에서만, B3-79 1·3번 시험과 ★26 개발 시험 기록용).
+- **계정**: 운영에서는 고를 수 없다. 늘 `role = 'admin'`인 계정(심바) 하나다 — 다른 사람 번호·이메일을 받는 칸이 없다(Q-V3-61 A). 개발 DB 시험용 `--dev`만 다른 계정을 받는다(`.env.local`의 개발 DB에서만, B3-79 1·3번 시험과 ★26 개발 시험 기록용). **구현(B3-79)에서 고침**: 계정은 역할의 정책이 정하므로 `--email`은 내려받기가 아니라 설정에 붙는다 — `pnpm ai-logs:setup --dev --email <이메일>` → `pnpm ai-logs:download --dev --from … --to …`. 개발 접속 값 파일은 `~/.jipbap/assistant-log-reader.dev.env`(운영 파일과 따로), 내려받은 파일 이름은 `assistant-log-dev_<from>_<to>.md`.
 - **저장 위치**: 기본 `~/jipbap-ai-logs/`(폴더 0700, 파일 0600), 이름 `assistant-log_<from>_<to>.md`. `--out`으로 바꿀 수 있지만 실제 경로(`realpath`)가 이 저장소(`git rev-parse --show-toplevel`) 안이면 **거절**하고 아무것도 쓰지 않는다(B3-79 2번). 화면에는 줄 수와 파일 경로만 찍는다.
 - **파일 모양**: 줄마다 한 절 — 시각(한국), 길, 대화·턴, 걸린 시간(60초 넘으면 "앱은 시간 초과로 보았을 것"), 내 문장, 문맥에 넣은 것, 도구 순서(호출마다 이름·입력·결과), 마지막 응답, 답 검사, 실패, 적용 결과, `ai_usage` 줄의 종류·토큰(같은 접속으로 읽음), 지시문 해시·커밋. 가린 값은 `[가림]` 그대로(B3-79 4번).
 - **운영 DB 접속 값을 두는 곳**: 심바 컴퓨터의 `~/.jipbap/assistant-log-reader.env`(폴더 0700, 파일 0600, 저장소 밖). 명령은 이 파일에서만 읽는다 — 환경 변수·명령 줄 인자로 받지 않아 셸 기록에 남지 않는다(B3-79 3번). 파일 권한이 0600보다 넓거나 파일이 저장소 안이면 거절.
@@ -2523,6 +2523,11 @@ pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
   3. 두 표에 그 역할 전용 RLS 정책 `user_id = '<심바 번호>'`(설정 때 관리자 번호를 읽어 글자로 넣음)를 만든다.
   그래서 그 파일이 새어도 심바 계정의 기록과 사용량만 읽힌다 — 다른 사람 기록은 DB가 막는다(Q-V3-61의 "심바 계정만"을 스크립트 조건과 DB 둘로 지킴). 다시 돌리면 비밀번호를 바꾼다(유출 의심 때). 역할·정책은 마이그레이션이 아니라 이 설정이 만든다(개발·E2E DB에는 필요 없음). 관리자를 바꾸면(심바가 아닌 사람이 admin) 다시 돌린다.
 - 운영에서 돌리는 사람은 심바다. be는 개발 DB로만 시험한다(B3-79 3번).
+- **구현 (B3-79, 2026-12-11)**: `scripts/assistant-log/` — `setup.ts`(운영은 `db/production/connect.ts` 그대로, 개발은 `--dev --email`), `download.ts`, `reader-role.ts`(역할·정책 SQL, 트랜잭션 하나, 다시 돌리면 비밀번호·정책을 바꿈), `read-logs.ts`(읽기 전용 트랜잭션, 조회도 파일의 사람 번호로 거름 — 정책과 두 겹), `format.ts`(파일 모양), `local-files.ts`(접속 값 파일·저장 위치), `args.ts`, `README.md`(심바 손작업 화면 글자).
+  - 저장소 위치는 `git rev-parse` 대신 스크립트 파일 위치(두 칸 위)의 실제 경로로 정한다(git이 없어도 같은 답). `--out`·접속 값 파일 모두 실제 경로(링크를 따라간 경로, 없는 폴더는 있는 윗폴더 기준)로 본다. 저장 위치는 DB에 접속하기 전에 거절한다.
+  - **Supabase의 `postgres`는 슈퍼유저가 아니라** `alter role … nosuperuser`가 `permission denied to alter role`로 거절된다(개발 DB에서 확인). 그래서 그 낱말은 적지 않고(새 역할은 원래 슈퍼유저가 아님), setup 끝에 그 역할로 접속해 `rolsuper`·`rolbypassrls`가 false인지, 사용자 표 읽기와 쓰기가 막혔는지 본다. 하나라도 아니면 `[실패]`.
+  - setup은 그 역할로 다시 접속해 확인한다. 풀러가 새 역할을 알아보기까지 걸릴 수 있어 3초 간격 5번까지 다시 해 본다(개발 DB에서는 첫 번에 됨).
+  - 확인 (개발 Supabase, 세션 풀러): `assistant_log_reader.<개발 ref>`로 풀러 접속이 된다. 두 계정(관리자 X 2줄, 다른 계정 Y 1줄, 지어낸 문장)에서 X 2줄만 보이고, X 줄에 Y의 `ai_usage` 번호를 넣어도 그 사용량 줄은 읽히지 않으며("읽지 못한 사용량 줄"), `--out <저장소/docs>`는 거절, 운영 파일 없이 운영 내려받기는 "먼저 setup" 안내. 테스트 `scripts/assistant-log/*.test.ts`(두 계정 PGlite에서 역할·RLS·조회·되돌림, 저장소 안 거절·링크, 0600 검사, 파일 모양·가림).
 - 팀이 그 파일을 읽으면 내용이 Claude Code를 거쳐 Anthropic으로 간다(바-9 사실 6). 심바 계정의 학습 허용 설정은 **미확인**이고, 첫 내려받기를 부탁할 때 리더십이 한 번 보도록 안내한다(SB3-04 7번).
 
 ### 19.9 빌드 8 (B3-74 9번, 바 공통 사실 4)
@@ -2556,4 +2561,4 @@ pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
 - `data/assistant-log.ts`: 요청 안 모음(`AssistantLogRecorder`, deps로 `runToolLoop`·`createRecipeDraft`에 넘김), 동의 확인, 넣기, 적용 잇기, 지우기, 90일 정리. `data/assistant-log-consent.ts`: 동의·끄기·상태.
 - `data/ai-usage.ts`: `AsyncLocalStorage` 모음 칸과 `recordAiUsage`가 넣은 `id`를 돌려받도록(`returning`).
 - 붙는 곳: `data/assistant/conversation-turn.ts`(`proposeFirstSentence`·`continueConversation`이 동의를 보고 모음을 만들고 끝에 넣음), `data/assistant/proposal.ts`(도구·결과·답 검사·실패 사유), `data/assistant/recipe-draft.ts`(링크 읽기·초안), `data/assistant/apply.ts`·적용 주소(`requestKey`), `data/conversations.ts`(모두 지우기·지운 일 조건), `app/api/cron/wake-db/route.ts`, `db/backup/backup-data.ts`, `data/me.ts`, `app/api/me/assistant-log-consent/route.ts`, `db/schema.ts`.
-- 내려받기: `scripts/assistant-log/`(`setup.ts`, `download.ts`, `README.md`), `package.json`의 `ai-logs:setup`·`ai-logs:download`.
+- 내려받기: `scripts/assistant-log/`(`setup.ts`, `download.ts`, `reader-role.ts`, `read-logs.ts`, `format.ts`, `local-files.ts`, `args.ts`, `README.md`), `package.json`의 `ai-logs:setup`·`ai-logs:download`. (B3-79 구현됨)

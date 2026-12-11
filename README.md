@@ -91,6 +91,7 @@ pnpm db:seed
 | `pnpm db:seed` | 재료와 레시피 시드를 넣는다. 이미 있는 것은 건드리지 않는다 |
 | `pnpm db:verify` | 실제 DB에서 RLS, 읽기·쓰기, 묶음 트랜잭션을 확인한다. 데이터를 바꾸지 않는다 |
 | `pnpm db:prod:setup` | **운영용** DB에 마이그레이션과 시드를 넣는다. 주소는 실행할 때 화면에 보이지 않게 붙여 넣는다. `.env.local`을 쓰지 않는다. 아래 "5. 배포 (B-19)" |
+| `pnpm ai-logs:setup` · `pnpm ai-logs:download --from … --to …` | 심바 계정의 말로 시키기 기록을 저장소 밖 폴더에 내려받는다 (처음 한 번 setup, 그 뒤 기간만). `scripts/assistant-log/README.md` |
 | `pnpm db:generate` | `db/schema.ts`를 고친 뒤, 달라진 만큼의 SQL 파일을 만든다 (be가 쓴다) |
 | `pnpm test:lock <명령>` | 테스트 잠금을 잡고 명령을 돌린다 (아래 "E2E 테스트 서버와 잠금") |
 | `node scripts/clean-check/check.ts` | 표준 검사: 커밋 하나를 깨끗한 worktree에서 설치부터 전부 검사한다 (아래 "표준 검사와 커밋 전 검사") |
