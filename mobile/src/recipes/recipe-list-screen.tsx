@@ -16,6 +16,7 @@ import { useColors } from "../theme/use-colors";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { blankListNotice } from "./blank-amount-messages";
 import { RecipeListEmpty } from "./recipe-list-empty";
 import { RecipeListSkeleton } from "./recipe-list-skeleton";
 import { RecipeSlotGroup } from "./recipe-slot-group";
@@ -110,6 +111,10 @@ export function RecipeListScreen() {
     (sum, section) => sum + section.totalCount,
     0,
   );
+  // 분량 빈 줄이 있는 레시피 수 (휴지통 제외, 비활성 포함, 58.7-2)
+  const blankCount = sectionsOf(view)
+    .flatMap((section) => section.recipes)
+    .filter((recipe) => recipe.hasBlankAmount === true).length;
 
   return (
     <>
@@ -131,6 +136,11 @@ export function RecipeListScreen() {
         {applied !== null && (
           <View style={styles.notice}>
             <NoticeLine kind="done" text={applied.text} />
+          </View>
+        )}
+        {blankCount > 0 && (
+          <View style={styles.blankNotice} testID="recipes-blank-notice">
+            <NoticeLine kind="notice" text={blankListNotice(blankCount)} />
           </View>
         )}
         {total === 0 ? (
@@ -159,4 +169,9 @@ export function RecipeListScreen() {
 
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+  // 첫 묶음 제목 줄 위, 아래 16 (58.7-2). 묶음은 위 24를 스스로 둬서 그만큼 당긴다
+  blankNotice: {
+    paddingHorizontal: space.md,
+    marginBottom: space.md - space.lg,
+  },
 });

@@ -101,6 +101,7 @@ function trashOf(server: FakeServer) {
       twoMeals: recipe.twoMeals ?? false,
       hiddenAt: String(recipe.hiddenAt),
       canPurge: !server.usedRecipeIds.includes(recipe.id),
+      ...(recipe.hasBlankAmount === true ? { hasBlankAmount: true } : {}),
     }));
 }
 
@@ -346,7 +347,11 @@ function estimate(
       unit = found.unit;
       per = found.nutrition;
     }
-    if (unit === null) {
+    // 분량 빈 줄(amountBlank, api-v3 13.5)을 비운 채 보내면 분량 없는 줄과 같은 목록으로 빠진다
+    const blank =
+      line.amountBlank === true &&
+      (line.amount === null || line.amount === undefined || line.amount === "");
+    if (unit === null || blank) {
       noAmountIngredients.push(name);
       continue;
     }

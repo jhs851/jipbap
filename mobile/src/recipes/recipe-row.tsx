@@ -17,6 +17,7 @@ import { font, fontScale, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
+import { BLANK_PILL } from "./blank-amount-messages";
 import { formatRecipeLine } from "./recipe-format";
 import { RecipeIcon } from "./recipe-icon";
 
@@ -47,9 +48,11 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
   const shown = recipe.perMeal ?? recipe;
   const macros = macroParts(shown.carbG, shown.proteinG, shown.fatG);
   const twoMeals = recipe.twoMeals === true;
+  const blank = recipe.hasBlankAmount === true;
   const label = [
     recipe.name,
     ...(twoMeals ? ["두 끼"] : []),
+    ...(blank ? [BLANK_PILL] : []),
     ...(recipe.isActive ? [] : ["비활성"]),
     line,
     ...macros,
@@ -82,6 +85,7 @@ export function RecipeRow({ recipe, showMeals, onPress }: RecipeRowProps) {
             {recipe.name}
           </Text>
           {twoMeals && <OutlinePill label="두 끼" />}
+          {blank && <OutlinePill label={BLANK_PILL} />}
           {!recipe.isActive && <OutlinePill label="비활성" />}
         </View>
         <Text

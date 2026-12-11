@@ -3,6 +3,7 @@ import { AiGroup } from "../ai/ai-group";
 import { radius, size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { SkeletonBlock } from "../ui/skeleton-block";
+import { IngredientEntryGroup } from "./ingredient-entry-group";
 import { NotificationGroup } from "./notification-group";
 import { SettingsGuide } from "./settings-guide";
 import {
@@ -53,6 +54,8 @@ export function SettingsSkeleton() {
         footer={STAPLE_FOOTER}
         skeletonHeight={size.row * STAPLE_ROWS}
       />
+      {/* 재료 관리 입구는 고정 글이라 뼈대 없이 (design-v3 58.1) */}
+      <IngredientEntryGroup />
       {/* 권한은 기기에서 바로 읽으므로 뼈대 없이 그린다 (5.5) */}
       <NotificationGroup />
       <AiGroup />

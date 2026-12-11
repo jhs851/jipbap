@@ -4,17 +4,19 @@ import { forReader } from "../plan/plan-format";
 import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { OutlinePill } from "../ui/outline-pill";
+import { BLANK_PILL } from "./blank-amount-messages";
 import { formatMeals, MAIN_PROTEIN_LABELS } from "./recipe-format";
 import { RecipeIcon } from "./recipe-icon";
 
 /**
- * 레시피 보기 머리 (design-v3 42.2 1번): 그림 28 + 12 + 이름(title2, 머리말), 이름 시작점에서 알약(두 끼·비활성·휴지통)과
+ * 레시피 보기 머리 (design-v3 42.2 1번): 그림 28 + 12 + 이름(title2, 머리말), 이름 시작점에서 알약(두 끼·분량 빔·비활성·휴지통, 58.7-1)과
  * `{점심·저녁} · {돼지}` (간식은 `간식`).
  */
 export function RecipeViewHead({ recipe }: { recipe: RecipeDetail }) {
   const colors = useColors();
   const pills = [
     ...(recipe.twoMeals === true ? ["두 끼"] : []),
+    ...(recipe.hasBlankAmount === true ? [BLANK_PILL] : []),
     ...(recipe.isActive ? [] : ["비활성"]),
     ...((recipe.hiddenAt ?? null) === null ? [] : ["휴지통"]),
   ];

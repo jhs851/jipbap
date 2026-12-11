@@ -22,6 +22,7 @@ import { useReduceMotion } from "../ui/use-reduce-motion";
 import { CoupangButton } from "./coupang-button";
 import { SavedProductExtras } from "./saved-product-extras";
 import {
+  blankAmountOf,
   formatPurchase,
   formatUsage,
   NO_AMOUNT_LINE,
@@ -89,6 +90,8 @@ export function ShoppingItemRow({
       ? neededLineOf(item.neededAmount, item.purchase, item.unit)
       : null;
   const expandable = item.usages.length > 0;
+  // 분량 빈 레시피 (design-v3 58.7-6): 모두 빔이면 "분량 없음" 줄 대신 이 줄
+  const blank = blankAmountOf(item);
   const saved = item.coupangProduct !== null;
 
   function toggle() {
@@ -116,9 +119,12 @@ export function ShoppingItemRow({
       {amount}
     </Text>
   );
-  const reader = noAmount
-    ? forReader(`${item.name}, ${NO_AMOUNT_LINE}`)
-    : `${item.name} ${amount ?? "재고 확인"}`;
+  const reader =
+    blank !== null
+      ? `${blank.all ? item.name : `${item.name} ${amount}`}, ${blank.lead}, ${blank.names}`
+      : noAmount
+        ? forReader(`${item.name}, ${NO_AMOUNT_LINE}`)
+        : `${item.name} ${amount ?? "재고 확인"}`;
 
   const head = (
     <View style={[styles.head, stacked && styles.headStacked]}>
@@ -178,7 +184,7 @@ export function ShoppingItemRow({
           </View>
         )}
       </View>
-      {noAmount && (
+      {noAmount && blank === null && (
         <Text
           lineBreakStrategyIOS="hangul-word"
           style={[styles.sub, styles.indent, { color: colors.inkMuted }]}
@@ -193,6 +199,11 @@ export function ShoppingItemRow({
         >
           {needed}
         </Text>
+      )}
+      {blank !== null && (
+        <View style={[styles.notice, styles.indent]} testID="shopping-blank">
+          <NoticeLine kind="notice" text={`${blank.lead}: ${blank.names}`} />
+        </View>
       )}
       {expanded &&
         item.usages.map((usage) => (

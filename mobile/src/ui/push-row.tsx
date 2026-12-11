@@ -18,6 +18,8 @@ type PushRowProps = {
   /** 숫자 값이면 고정폭 숫자 (32.1 **신청 {n}**) */
   tabularValue?: boolean;
   accessibilityLabel: string;
+  /** VoiceOver 힌트 (설정 **재료 관리** "두 번 탭하면 재료 목록을 엽니다", design-v3 58.1) */
+  accessibilityHint?: string;
   onPress: () => void;
   testID?: string;
 };
@@ -34,6 +36,7 @@ export function PushRow({
   value,
   tabularValue = false,
   accessibilityLabel,
+  accessibilityHint,
   onPress,
   testID,
 }: PushRowProps) {
@@ -57,6 +60,7 @@ export function PushRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [

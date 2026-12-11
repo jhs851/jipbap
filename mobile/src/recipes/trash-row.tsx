@@ -13,6 +13,7 @@ import { formatKstDay, formatKstDayForReader } from "../time/kst-day";
 import { OutlinePill } from "../ui/outline-pill";
 import { SfSymbol } from "../ui/sf-symbol";
 import { TextButton } from "../ui/text-button";
+import { BLANK_PILL } from "./blank-amount-messages";
 import { formatMeals } from "./recipe-format";
 import { RecipeIcon } from "./recipe-icon";
 
@@ -55,6 +56,7 @@ export function TrashRow({
   const reader = [
     recipe.name,
     ...(recipe.twoMeals === true ? ["두 끼"] : []),
+    ...(recipe.hasBlankAmount === true ? [BLANK_PILL] : []),
     ...(recipe.isActive ? [] : ["비활성"]),
     meals,
     `${formatKstDayForReader(recipe.hiddenAt)} 삭제`,
@@ -95,6 +97,9 @@ export function TrashRow({
             </Text>
             {/* 두 끼 레시피면 이름 뒤 두 끼 알약 (design-v3 36.4, 38.2) */}
             {recipe.twoMeals === true && <OutlinePill label="두 끼" />}
+            {recipe.hasBlankAmount === true && (
+              <OutlinePill label={BLANK_PILL} />
+            )}
             {!recipe.isActive && <OutlinePill label="비활성" />}
           </View>
           <Text

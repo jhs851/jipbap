@@ -65,8 +65,28 @@ export function formatUsage(
 ): string {
   // 두 끼 레시피(처음 끼니)의 줄은 메뉴 이름 뒤 `두 끼` (design-v3 38.7)
   const meal = `${WEEKDAY_SHORT[usage.weekday]} ${SLOT_LABELS[usage.slot]} · ${usage.recipeName}${usage.twoMeals === true ? " · 두 끼" : ""}`;
+  // 분량 빈 줄 (design-v3 58.7-6 합산 내역)
+  if (usage.amountBlank === true) return `${meal} · 분량 빔`;
   if (usage.amount === null || unit === null) return meal;
   return `${meal} · ${formatAmount(usage.amount, unit)}`;
+}
+
+/** 분량 빈 레시피가 섞인 품목의 알림 줄 앞부분 (58.7-6). 뒤에 `: {레시피 이름들}` */
+export const BLANK_PART = "분량 빈 레시피가 있어 실제보다 적을 수 있습니다";
+export const BLANK_ALL = "분량 빈 레시피만 있어 양을 셀 수 없습니다";
+
+/**
+ * 품목의 분량 빔 표시 (58.7-6): 일부만 빔(살 양은 분량 있는 줄만 더한 값) / 모두 빔(살 양 없음). 상시 재고 품목·빈 줄 없는 품목은 null.
+ * 레시피 이름은 서버 순서 그대로 `, `로 잇는다.
+ */
+export function blankAmountOf(
+  item: ShoppingItemView,
+): { all: boolean; lead: string; names: string } | null {
+  if (item.kind === "stock_check") return null;
+  const names = item.blankAmountRecipeNames;
+  if (names === undefined || names.length === 0) return null;
+  const all = item.kind === "no_amount";
+  return { all, lead: all ? BLANK_ALL : BLANK_PART, names: names.join(", ") };
 }
 
 /**

@@ -72,6 +72,36 @@ export default function SettingsLayout() {
         name="weight-entry"
         options={{ title: ADD_TITLE, headerLargeTitleEnabled: false }}
       />
+      {/* 재료 관리 (design-v3 58장): 목록 → 재료 → 바뀌는 것 확인 / 레시피 수정 폼. 작은 제목 */}
+      <Stack.Screen
+        name="ingredients/index"
+        options={{ title: "재료 관리", headerLargeTitleEnabled: false }}
+      />
+      <Stack.Screen
+        name="ingredients/[id]"
+        options={{
+          title: "재료",
+          headerLargeTitleEnabled: false,
+          headerBackTitle: "재료 관리",
+        }}
+      />
+      {/* 제목(재료 지우기 / 단위 바꾸기)은 화면이 정한다 */}
+      <Stack.Screen
+        name="ingredient-change"
+        options={{
+          title: "재료 지우기",
+          headerLargeTitleEnabled: false,
+          headerBackTitle: "재료",
+        }}
+      />
+      <Stack.Screen
+        name="ingredient-recipe/[id]"
+        options={{
+          title: "레시피 수정",
+          headerLargeTitleEnabled: false,
+          headerBackTitle: "재료",
+        }}
+      />
       {/* 임시 비밀번호 시트 (32.4): 크게 한 단계, 쓸어 닫기 막음 (닫으면 다시 볼 수 없다), 그래서 손잡이도 없다 */}
       <Stack.Screen
         name="temporary-password"

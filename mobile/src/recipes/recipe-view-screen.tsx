@@ -8,6 +8,7 @@ import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { SfSymbol } from "../ui/sf-symbol";
+import { blankViewNotice } from "./blank-amount-messages";
 import { useRecipeEdit } from "./recipe-requests";
 import { RecipeViewHead } from "./recipe-view-head";
 import { RecipeViewIngredients } from "./recipe-view-ingredients";
@@ -82,6 +83,14 @@ export function RecipeViewScreen({ recipeId }: { recipeId: string }) {
   }
 
   const { recipe, ingredients } = view;
+  // 분량 빈 재료 이름 (58.7-3), 재료 줄 순서
+  const blankNames = recipe.lines
+    .filter((line) => line.amountBlank === true)
+    .map(
+      (line) =>
+        ingredients.find((item) => item.id === line.ingredientId)?.name ?? "",
+    )
+    .filter((name) => name !== "");
   return (
     <>
       {toolbar}
@@ -108,6 +117,14 @@ export function RecipeViewScreen({ recipeId }: { recipeId: string }) {
             >
               {IN_TRASH_GUIDE}
             </Text>
+          </View>
+        )}
+        {blankNames.length > 0 && (
+          <View style={styles.blankNotice} testID="recipe-view-blank-notice">
+            <NoticeLine
+              kind="notice"
+              text={blankViewNotice(blankNames, inTrash)}
+            />
           </View>
         )}
         {query.isError && (
@@ -141,5 +158,7 @@ const styles = StyleSheet.create({
   },
   guideText: { ...font.footnote, flex: 1 },
   notice: { paddingHorizontal: space.md, paddingTop: space.xs },
+  // 머리(휴지통이면 안내 상자) 아래 8 (58.7-3)
+  blankNotice: { paddingHorizontal: space.md, paddingTop: space.xs },
   bottom: { height: space.lg },
 });

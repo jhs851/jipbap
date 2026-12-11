@@ -1,0 +1,130 @@
+# 캡처 묶음 바 재료 관리 (design-v3 58장, F3-61·F3-63·F3-69): 가장 큰 글자(AX5)용. 밝은·어두운 화면은 f3-61-2·f3-63-69 흐름의 캡처를 쓴다.
+# 재료 관리 목록 → 간장 → 지우기 확인 화면 맨 위·맨 아래 단추(지우지 않고 뒤로) → 단위 ml 확인 화면 맨 아래 단추 → 바꾸기 →
+# 제육볶음 수정 폼의 분량 빈 줄 → 20 넣고 완료(다시 계산 알림 줄) → 폼을 닫았다 다시 열기.
+# 시작 상태: `node e2e/app-prepare/f3-61.ts`. 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+appId: com.jhs851.jipbap
+name: 캡처 바 재료 관리
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- tapOn: "설정"
+- scrollUntilVisible:
+    element: "재료 관리"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-settings-entry
+- tapOn: "재료 관리"
+- extendedWaitUntil:
+    visible: "단백질 · \\d+개"
+    timeout: 20000
+- takeScreenshot: ba-list-top
+- scrollUntilVisible:
+    element: "간장, .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-list-soy
+- tapOn: "간장, .*"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+- takeScreenshot: ba-ingredient-top
+- scrollUntilVisible:
+    element: "간장 지우기"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-ingredient-bottom
+- tapOn: "간장 지우기"
+- extendedWaitUntil:
+    visible: "간장을 지울까요\\?"
+    timeout: 20000
+- takeScreenshot: ba-delete-confirm-top
+- scrollUntilVisible:
+    element:
+      text: "간장 지우기"
+      below: "되돌릴 수 없습니다\\."
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-delete-confirm-bottom
+# 지우지 않고 재료 화면으로 (뒤로 = 취소)
+- tapOn: "재료"
+- extendedWaitUntil:
+    visible: "간장 지우기"
+    timeout: 20000
+# 단위 칸은 시스템 메뉴 단추라 라벨과 값이 따로 잡힌다. 큰 글자에서는 값이 라벨 아래로 내려가서 도움말 위의 "g"를 누른다
+- scrollUntilVisible:
+    element: "액체\\(간장.*"
+    direction: UP
+    centerElement: true
+    timeout: 240000
+- tapOn:
+    text: "g"
+    above: "액체\\(간장.*"
+- tapOn: "ml"
+- extendedWaitUntil:
+    visible: "간장의 단위를 g에서 ml로 바꿀까요\\?"
+    timeout: 20000
+- takeScreenshot: ba-unit-confirm-top
+- scrollUntilVisible:
+    element: "ml로 바꾸기"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-unit-confirm-bottom
+- tapOn: "ml로 바꾸기"
+- extendedWaitUntil:
+    visible: "단위를 ml로 바꿨습니다\\..*"
+    timeout: 20000
+- takeScreenshot: ba-unit-changed
+- tapOn: "제육볶음 \\+ 밥, 분량 빔.*"
+- extendedWaitUntil:
+    visible: "분량이 빈 재료가 있습니다: 간장\\..*"
+    timeout: 20000
+- takeScreenshot: ba-form-top
+- scrollUntilVisible:
+    element: "단위를 바꾸기 전 분량: 15 g"
+    direction: DOWN
+    centerElement: true
+    timeout: 240000
+- takeScreenshot: ba-form-blank
+- tapOn: "채워 주세요"
+- inputText: "20"
+- takeScreenshot: ba-form-keyboard
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "영양 칸을 다시 계산했습니다: 칼로리 .*"
+    timeout: 20000
+- takeScreenshot: ba-form-refilled
+- scrollUntilVisible:
+    element: "간장은 영양 값이 없어 계산에 들어가지 않았습니다\\."
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ba-form-refilled-centered
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+# 폼을 닫았다 다시 열기: 돼지 목살 구이는 아직 분량 빔
+- tapOn: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
+- extendedWaitUntil:
+    visible: "분량이 빈 재료가 있습니다: 간장\\..*"
+    timeout: 20000
+- tapOn: "재료"
+- tapOn: "제육볶음 \\+ 밥, 간장 20 ml.*"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 20000
+- assertNotVisible: "분량이 빈 재료가 있습니다: 간장\\..*"
+- takeScreenshot: ba-form-reopened

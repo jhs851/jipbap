@@ -1,0 +1,68 @@
+# F3-61 1·2번 (design-v3 58.1·58.2·58.4·58.5): 설정 → 재료 관리 → 간장 → 재료 지우기 → 확인 화면(레시피 3개·휴지통 1개 포함,
+# 지금 값 → 바뀔 값, 되돌릴 수 없음) → 간장 지우기 → 재료 관리 목록 맨 위 완료 알림, 목록에서 간장이 사라짐.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-61.ts` (간장(g)을 레시피 셋이 씀, 하나는 휴지통)
+appId: com.jhs851.jipbap
+name: F3-61 재료 지우기
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "설정"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "재료 관리"
+- scrollUntilVisible:
+    element: "재료 관리"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 관리"
+- extendedWaitUntil:
+    visible: "단백질 · \\d+개"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "간장, .*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-61-2-list
+- tapOn: "간장, .*"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+- assertVisible: "연어 구이 \\+ 밥, 휴지통.*"
+- takeScreenshot: f3-61-2-ingredient
+- scrollUntilVisible:
+    element: "간장 지우기"
+    direction: DOWN
+    centerElement: true
+- tapOn: "간장 지우기"
+- extendedWaitUntil:
+    visible: "간장을 지울까요\\?"
+    timeout: 20000
+- assertVisible: "레시피 3개\\(휴지통 1개 포함\\)에서 간장 줄이 빠집니다\\."
+- takeScreenshot: f3-61-2-confirm
+- scrollUntilVisible:
+    element: "제육볶음 \\+ 밥, 칼로리 .*"
+    direction: DOWN
+    centerElement: true
+- scrollUntilVisible:
+    element:
+      text: "간장 지우기"
+      below: "되돌릴 수 없습니다\\."
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-61-2-confirm-bottom
+- tapOn:
+    text: "간장 지우기"
+    below: "되돌릴 수 없습니다\\."
+- extendedWaitUntil:
+    visible: "간장을 지웠습니다\\..*"
+    timeout: 20000
+- assertNotVisible: "간장, .*"
+- takeScreenshot: f3-61-2-deleted

@@ -16,6 +16,7 @@ import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { AccountGroup } from "./account-group";
+import { IngredientEntryGroup } from "./ingredient-entry-group";
 import { NotificationGroup } from "./notification-group";
 import { SettingsForm } from "./settings-form";
 import { useSettings, useStaples } from "./settings-requests";
@@ -134,6 +135,7 @@ export function SettingsScreen() {
           }
         />
         <StapleGroup view={staples.data} />
+        <IngredientEntryGroup />
         <NotificationGroup />
         <AiGroup />
       </View>

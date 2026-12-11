@@ -25,6 +25,12 @@ const PLACES = ["plan", "shopping", "recipes", "widget", "notifications"];
 /** 권하는 글자: "다시 계산", "기준을 다시", "몸무게를 넣" 같은 말 */
 const PROMPT = /다시 계산|기준을 다시|몸무게를 넣|오래된 몸무게/;
 
+/**
+ * 몸 정보 기준이 아니라 레시피 영양 칸의 다시 계산을 말하는 파일 (design-v3 58.7-5: 분량을 채우면 영양 칸을 다시 계산).
+ * 몸 정보·몸무게 기록 코드를 가져오지 않는 것은 그대로 본다.
+ */
+const NUTRITION_RECALC = ["recipes/blank-amount-messages.ts"];
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -48,12 +54,12 @@ describe("F3-30 5번: 다시 계산을 먼저 권하는 자리가 없다 (49.5)"
 
   it.each(files.map((file) => [relative(SRC, file), file]))(
     "%s는 몸 정보·몸무게 기록 코드를 가져오지 않고 권하는 글자가 없다",
-    (_name, file) => {
+    (name, file) => {
       const code = withoutComments(readFileSync(file, "utf8"));
       expect(code).not.toMatch(
         /from "\.\.\/(\.\.\/)?(body-profile|weight-records)\//,
       );
-      expect(code).not.toMatch(PROMPT);
+      if (!NUTRITION_RECALC.includes(name)) expect(code).not.toMatch(PROMPT);
     },
   );
 });

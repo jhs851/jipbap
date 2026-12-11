@@ -17,6 +17,7 @@ import {
   strokeBorder,
   accessibilityLabel as uiAccessibilityLabel,
   accessibilityValue as uiAccessibilityValue,
+  disabled as uiDisabled,
   font as uiFont,
 } from "@expo/ui/swift-ui/modifiers";
 import type { ComponentProps } from "react";
@@ -40,6 +41,8 @@ export type SelectOption = {
   /** 메뉴 항목의 부제 (시스템 메뉴의 보조 글자, design-v3 40.2 "분량 없음"). 동작 시트에서는 ` · 부제`로 붙인다 */
   subtitle?: string;
   icon?: NonNullable<ComponentProps<typeof Button>["systemImage"]>;
+  /** 고를 수 없는 항목 (시스템 disabled. 재료 단위 메뉴의 **지금 단위**, design-v3 58.6-1). 동작 시트에서는 골라도 아무 일이 없다 */
+  disabled?: boolean;
 };
 
 type SelectRowProps = {
@@ -191,22 +194,37 @@ export function SelectRow({
             )
           }
         >
-          {options.map((option) =>
-            option.subtitle === undefined ? (
+          {options.map((option) => {
+            const modifiers =
+              option.disabled === true ? [uiDisabled(true)] : undefined;
+            if (option.subtitle === undefined) {
+              return (
+                <Button
+                  key={option.value}
+                  label={option.label}
+                  systemImage={option.icon}
+                  modifiers={modifiers}
+                  onPress={() => onSelect(option.value)}
+                />
+              );
+            }
+            // 글자 둘을 넣으면 시스템 메뉴가 둘째를 부제로 그린다. 아이콘은 그림을 앞에 둔다
+            return (
               <Button
                 key={option.value}
-                label={option.label}
-                systemImage={option.icon}
+                modifiers={modifiers}
                 onPress={() => onSelect(option.value)}
-              />
-            ) : (
-              // 글자 둘을 넣으면 시스템 메뉴가 둘째를 부제로 그린다
-              <Button key={option.value} onPress={() => onSelect(option.value)}>
-                <UiText>{option.label}</UiText>
-                <UiText>{option.subtitle}</UiText>
+              >
+                {[
+                  ...(option.icon === undefined
+                    ? []
+                    : [<Image key="icon" systemName={option.icon} />]),
+                  <UiText key="label">{option.label}</UiText>,
+                  <UiText key="subtitle">{option.subtitle}</UiText>,
+                ]}
               </Button>
-            ),
-          )}
+            );
+          })}
         </Menu>
       </Host>
     );
@@ -228,7 +246,9 @@ export function SelectRow({
           ),
           (index) => {
             const option = options[index];
-            if (option !== undefined) onSelect(option.value);
+            if (option !== undefined && option.disabled !== true) {
+              onSelect(option.value);
+            }
           },
         )
       }

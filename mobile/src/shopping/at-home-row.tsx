@@ -7,11 +7,12 @@ import {
   View,
 } from "react-native";
 import type { ShoppingItemView } from "../../../domain/shopping-list-view.ts";
+import { BLANK_PILL } from "../recipes/blank-amount-messages";
 import { font, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { CircleCheck } from "../ui/circle-check";
 import { NoticeLine } from "../ui/notice-line";
-import { formatPurchase, NO_AMOUNT } from "./shopping-format";
+import { blankAmountOf, formatPurchase, NO_AMOUNT } from "./shopping-format";
 import { FIRST_LINE_MIN_HEIGHT, NAME_INDENT } from "./shopping-sizes";
 
 type AtHomeRowProps = {
@@ -42,7 +43,10 @@ export function AtHomeRow({
     item.kind === "quantity"
       ? formatPurchase(item.purchase, item.unit)
       : item.kind === "no_amount"
-        ? NO_AMOUNT
+        ? // 모두 분량 빈 품목은 "분량 빔" (design-v3 58.7-6, 알약 아님)
+          blankAmountOf(item) === null
+          ? NO_AMOUNT
+          : BLANK_PILL
         : "재고 확인";
   return (
     <View style={styles.row} testID={`at-home-${item.ingredientId}`}>

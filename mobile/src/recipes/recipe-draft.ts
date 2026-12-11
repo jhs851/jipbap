@@ -17,6 +17,7 @@ import type {
   RecipeDetail,
   RecipeFormIngredient,
 } from "../../../domain/recipe-pool-view.ts";
+import { formatAmount } from "../shopping/shopping-format";
 
 /** 재료 선택 칸의 값: 고르지 않음(""), 새 재료 만들기("new"), 기존 재료의 id */
 export const NEW_INGREDIENT = "new";
@@ -42,6 +43,13 @@ export type LineDraft = {
   aiNutrition?: true;
   /** 말로 시키기 초안에서 단위가 맞지 않아 분량을 비운 기존 재료 (19.3 4'). 분량을 넣으면 안내가 사라진다 */
   unitMismatch?: true;
+  /**
+   * 폼을 연 때 분량 빈 줄이던 줄 (재료 단위를 바꿔 생김, design-v3 58.7-5, api-v3 13.5). 재료로 계산에 amountBlank로 싣고,
+   * 분량을 채우면 영양 칸을 저절로 다시 계산한다
+   */
+  blankAtOpen?: true;
+  /** 단위를 바꾸기 전 분량 `15 g` (★15). 서버가 줄 때만 */
+  previousAmount?: string;
 };
 
 export type NutritionDraft = {
@@ -148,6 +156,15 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
       ...emptyLine(`line-${index}`),
       choice: String(line.ingredientId),
       amount: line.amount === null ? "" : String(line.amount),
+      ...(line.amountBlank === true ? { blankAtOpen: true as const } : {}),
+      ...(line.previousAmount === undefined
+        ? {}
+        : {
+            previousAmount: formatAmount(
+              line.previousAmount.amount,
+              line.previousAmount.unit,
+            ),
+          }),
     })),
     steps: recipe.steps ?? "",
   };
@@ -245,6 +262,7 @@ export function chosenIngredient(
 function toLineInput(
   line: LineDraft,
   ingredients: readonly RecipeFormIngredient[],
+  forEstimate: boolean,
 ): RecipeLineInput {
   if (line.choice === NEW_INGREDIENT) {
     // 분량 없음이면 분량·영양을 비워 보낸다 (분량을 보내면 거절, api-v3 6.4). 넣었던 값은 폼에 남는다 (40.3)
@@ -272,6 +290,8 @@ function toLineInput(
     amount: ingredient?.noAmount ? null : line.amount,
     // "고치기"를 누른 줄만 보낸다. 생략하면 지금 검색어 그대로다
     ...(line.isEditingQuery ? { coupangQuery: line.coupangQuery } : {}),
+    // 재료로 계산만: 연 때 분량 빈 줄이면 비운 채 보내도 거절하지 않고 계산에서 뺀다 (api-v3 13.5). 저장은 그대로 required (★14)
+    ...(forEstimate && line.blankAtOpen === true ? { amountBlank: true } : {}),
   };
 }
 
@@ -282,6 +302,7 @@ function toLineInput(
 export function toFormInput(
   draft: RecipeDraft,
   ingredients: readonly RecipeFormIngredient[],
+  options: { forEstimate?: boolean } = {},
 ): RecipeFormInput {
   return {
     meals: mealsOfChoice(draft.meal),
@@ -295,6 +316,8 @@ export function toFormInput(
     fatG: draft.fatG,
     // 비우면 빈 글자로 보내 없음으로 저장한다 (생략하면 수정에서 지금 값이 남는다, api-v2 5.3 만드는 법)
     steps: draft.steps,
-    ingredients: draft.lines.map((line) => toLineInput(line, ingredients)),
+    ingredients: draft.lines.map((line) =>
+      toLineInput(line, ingredients, options.forEstimate === true),
+    ),
   };
 }

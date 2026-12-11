@@ -216,6 +216,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "문의 이메일 주소 복사 success, 처리방침을 열지 못함 error (34.2)",
   },
+  "ingredients/perform-ingredient-change.ts": {
+    kinds: ["error", "success"],
+    actions:
+      "재료 지우기·단위 바꾸기 success, 실패·거절(not_found 제외) error (design-v3 58.8)",
+  },
   "settings/use-rating-reminders.ts": {
     kinds: ["error"],
     actions:
@@ -246,6 +251,8 @@ const SILENT = [
   "settings/notification-group.tsx",
   "widget/today-widget-sync.tsx",
   "ui/load-error.tsx",
+  // 미리 보기 읽기와 그 실패, "지울 수 없음" 경고창, 확인 화면 열기 (design-v3 58.8 진동 없음)
+  "ingredients/use-ingredient-actions.ts",
 ];
 
 const SRC = join(__dirname, "..");

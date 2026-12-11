@@ -1,8 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
 import { haptic } from "../theme/tokens";
-import { NEW_INGREDIENT, type RecipeDraft, toFormInput } from "./recipe-draft";
+import {
+  chosenIngredient,
+  NEW_INGREDIENT,
+  type RecipeDraft,
+  toFormInput,
+} from "./recipe-draft";
 import { type RecipeFormErrors, toFormErrors } from "./recipe-errors";
 import { estimateNutrition } from "./recipe-requests";
 
@@ -27,8 +32,21 @@ const sameFour = (a: Four, b: Four) =>
   a.carbG === b.carbG &&
   a.fatG === b.fatG;
 
+/**
+ * 분량 빈 줄을 채워 저절로 돈 계산의 결과 (design-v3 58.7-5 4번): 그 분량 칸 아래 알림 줄.
+ * 새 계산이 돌거나 되돌리기를 누르면 사라진다.
+ */
+export type RefillResult =
+  | { kind: "pending" }
+  | { kind: "done"; before: string; after: string; noNutrition: boolean }
+  | { kind: "none"; noNutrition: boolean }
+  | { kind: "failed" };
+export type Refill = { lineKey: string; name: string; result: RefillResult };
+
 /** 마지막 계산 (재료 줄이 계산할 때와 같은 동안만 결과 줄이 보인다, 15.3) */
 type LastCalc = {
+  /** 분량 빈 줄을 채워 저절로 돈 계산 (15.3 1번 줄 문구가 다르다, 58.7-5) */
+  refill: boolean;
   linesKey: string;
   /** 채운 네 값과 채우기 전 값 (되돌리기). 계산에 들어간 재료가 없으면 null */
   filled: { values: Four; previous: Four } | null;
@@ -39,7 +57,7 @@ type LastCalc = {
 };
 
 export type CalcLine =
-  | { kind: "filled"; onUndo: () => void }
+  | { kind: "filled"; onUndo: () => void; refill: boolean }
   | { kind: "none" }
   | { kind: "noAmount"; names: string }
   | { kind: "noNutrition"; names: string }
@@ -62,6 +80,9 @@ export function useNutritionCalc(options: {
   const { draft, ingredients, setDraft, setErrors, onCalculated } = options;
   const [last, setLast] = useState<LastCalc | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [refill, setRefill] = useState<Refill | null>(null);
+  // 줄마다 마지막으로 저절로 계산한 분량 (같은 값이면 다시 돌지 않는다, 58.7-5 4번)
+  const refilledAmounts = useRef(new Map<string, string>());
   const queryClient = useQueryClient();
 
   const linesKey = draft === null ? "" : JSON.stringify(draft.lines);
@@ -76,14 +97,22 @@ export function useNutritionCalc(options: {
     mutationFn: (sent: {
       draft: RecipeDraft;
       sentLines: RecipeDraft["lines"];
+      refillOf: { lineKey: string; name: string } | null;
     }) =>
       estimateNutrition(
-        toFormInput({ ...sent.draft, lines: sent.sentLines }, ingredients ?? [])
-          .ingredients,
+        toFormInput(
+          { ...sent.draft, lines: sent.sentLines },
+          ingredients ?? [],
+          { forEstimate: true },
+        ).ingredients,
       ),
-    onSuccess: (outcome, { draft: sentDraft, sentLines }) => {
+    onSuccess: (outcome, { draft: sentDraft, sentLines, refillOf }) => {
+      const refillWith = (result: RefillResult) => {
+        if (refillOf !== null) setRefill({ ...refillOf, result });
+      };
       if (outcome.kind === "unexpected") {
         setFailure(CALC_FAILED);
+        refillWith({ kind: "failed" });
         haptic.error();
         return;
       }
@@ -106,6 +135,7 @@ export function useNutritionCalc(options: {
           refusal.lineErrors.length + refusal.lineNutritionErrors.length;
         setFailure(`재료를 확인해 주세요. 고칠 곳이 ${count}곳 있습니다.`);
         setLast(null);
+        refillWith({ kind: "failed" });
         haptic.error();
         return;
       }
@@ -121,7 +151,21 @@ export function useNutritionCalc(options: {
         fatG: String(estimate.fatG),
       };
       // 계산에 들어간 재료가 하나도 없으면 칸을 바꾸지 않는다 (칼로리 0으로 저장이 거절되는 일을 막는다, 15.2)
+      const noNutrition =
+        refillOf !== null &&
+        estimate.noNutritionIngredients.includes(refillOf.name);
+      refillWith(
+        used
+          ? {
+              kind: "done",
+              before: sentDraft.kcal,
+              after: values.kcal,
+              noNutrition,
+            }
+          : { kind: "none", noNutrition },
+      );
       setLast({
+        refill: refillOf !== null,
         linesKey: JSON.stringify(sentDraft.lines),
         filled: used ? { values, previous: fourOf(sentDraft) } : null,
         noneUsed: !used,
@@ -135,14 +179,50 @@ export function useNutritionCalc(options: {
     },
   });
 
-  function calculate() {
-    if (draft === null || ingredients === undefined) return;
+  function send(
+    from: RecipeDraft,
+    refillOf: { lineKey: string; name: string } | null,
+  ) {
     // 계산을 기다리는 동안 다시 누르면 한 번만 (처리 중 표시는 다음 그리기 때 반영된다)
     if (queryClient.isMutating({ mutationKey: CALC_KEY }) > 0) return;
     setFailure(null);
+    // 새 계산이 돌면 앞의 채움 알림 줄은 바뀐다 (58.7-5 "이 줄이 사라지는 때")
+    setRefill(
+      refillOf === null ? null : { ...refillOf, result: { kind: "pending" } },
+    );
     // 아직 재료를 고르지 않은 빈 묶음은 보내지 않는다 (계산할 것이 없다). 거절의 줄 번호는 보낸 줄로 맞춘다
-    const sentLines = draft.lines.filter((line) => line.choice !== "");
-    run.mutate({ draft, sentLines });
+    const sentLines = from.lines.filter((line) => line.choice !== "");
+    run.mutate({ draft: from, sentLines, refillOf });
+  }
+
+  function calculate() {
+    if (draft === null || ingredients === undefined) return;
+    send(draft, null);
+  }
+
+  /**
+   * 분량 빈 줄(연 때 분량 빔)의 분량 입력이 끝났을 때 (design-v3 58.7-5 4번, ★18): 값이 0보다 큰 숫자이고
+   * 바로 앞 계산 때의 값과 다르면 "재료로 계산"과 똑같이 돈다. amount는 방금 넣은 값(숟가락 단추는 아직 그려지기 전).
+   */
+  function refillAt(lineKey: string, amount: string) {
+    if (draft === null || ingredients === undefined) return;
+    const line = draft.lines.find((item) => item.key === lineKey);
+    if (line?.blankAtOpen !== true) return;
+    const trimmed = amount.trim();
+    const value = Number(trimmed);
+    if (trimmed === "" || !Number.isFinite(value) || value <= 0) return;
+    if (refilledAmounts.current.get(lineKey) === trimmed) return;
+    refilledAmounts.current.set(lineKey, trimmed);
+    const name = chosenIngredient(line, ingredients)?.name ?? "";
+    send(
+      {
+        ...draft,
+        lines: draft.lines.map((item) =>
+          item.key === lineKey ? { ...item, amount } : item,
+        ),
+      },
+      { lineKey, name },
+    );
   }
 
   /**
@@ -155,6 +235,7 @@ export function useNutritionCalc(options: {
     noNutrition: readonly string[],
   ) {
     setLast({
+      refill: false,
       linesKey: JSON.stringify(lines),
       filled: null,
       noneUsed: false,
@@ -168,13 +249,14 @@ export function useNutritionCalc(options: {
     const { previous } = last.filled;
     setDraft((current) => ({ ...current, ...previous }));
     setLast({ ...last, filled: null });
+    setRefill(null);
   }
 
   const resultLines: CalcLine[] = [];
   if (failure !== null) resultLines.push({ kind: "failed", text: failure });
   if (last !== null && draft !== null && last.linesKey === linesKey) {
     if (last.filled !== null && sameFour(fourOf(draft), last.filled.values)) {
-      resultLines.push({ kind: "filled", onUndo: undo });
+      resultLines.push({ kind: "filled", onUndo: undo, refill: last.refill });
     }
     if (last.noneUsed) resultLines.push({ kind: "none" });
     if (last.noAmount.length > 0) {
@@ -192,6 +274,8 @@ export function useNutritionCalc(options: {
     canCalculate,
     calculating: run.isPending,
     calculate,
+    refillAt,
+    refill,
     showComputed,
     resultLines,
   };

@@ -1,0 +1,109 @@
+# F3-63 1·2번, F3-69 1·1-1·2·4번 (design-v3 58.6·58.7): 간장 단위 g → ml → 확인 화면 → ml로 바꾸기 → 재료 화면 완료 알림과
+# 분량 빔 레시피 둘 → 제육볶음 칸 → 수정 폼(바꾸기 전 분량 15 g, 채워 주세요) → 20 → 완료 → 영양 칸 다시 계산 알림 → 저장 →
+# 재료 화면에서 제육볶음은 20 ml, 돼지 목살 구이는 분량 빔 그대로 → 장보기 간장 20 ml와 분량 빈 레시피 줄.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-61.ts`
+appId: com.jhs851.jipbap
+name: F3-63·F3-69 단위 바꾸기와 분량 채우기
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "이번 주, 확정됨.*"
+    timeout: 20000
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "설정"
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "재료 관리"
+- scrollUntilVisible:
+    element: "재료 관리"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 관리"
+- scrollUntilVisible:
+    element: "간장, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "간장, .*"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "액체\\(간장.*"
+    direction: DOWN
+    centerElement: true
+# 단위 칸은 시스템 메뉴 단추라 라벨 "단위"와 값 "g"가 따로 잡힌다
+- tapOn:
+    text: "g"
+    rightOf: "단위"
+- takeScreenshot: f3-63-1-menu
+- tapOn: "ml"
+- extendedWaitUntil:
+    visible: "간장의 단위를 g에서 ml로 바꿀까요\\?"
+    timeout: 20000
+- assertVisible: "레시피 3개에서 간장의 분량이 비워집니다\\..*"
+- takeScreenshot: f3-63-1-confirm
+- scrollUntilVisible:
+    element: "제육볶음 \\+ 밥, 간장 15 g에서 분량 빔으로.*"
+    direction: DOWN
+    centerElement: true
+- scrollUntilVisible:
+    element: "ml로 바꾸기"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-63-1-confirm-bottom
+- tapOn: "ml로 바꾸기"
+- extendedWaitUntil:
+    visible: "단위를 ml로 바꿨습니다\\..*"
+    timeout: 20000
+- assertVisible: "제육볶음 \\+ 밥, 분량 빔.*"
+- assertVisible: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
+- takeScreenshot: f3-63-2-changed
+# F3-69: 채울 레시피 칸 → 수정 폼
+- tapOn: "제육볶음 \\+ 밥, 분량 빔.*"
+- extendedWaitUntil:
+    visible: "분량이 빈 재료가 있습니다: 간장\\..*"
+    timeout: 20000
+- takeScreenshot: f3-69-1-form-top
+# 간장은 새 재료라 재료 묶음 맨 끝 (제육볶음은 재료가 7개)
+- scrollUntilVisible:
+    element: "단위를 바꾸기 전 분량: 15 g"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: f3-69-1-form-blank
+- tapOn: "채워 주세요"
+- inputText: "20"
+- takeScreenshot: f3-69-1-keyboard
+- tapOn: "완료"
+- extendedWaitUntil:
+    visible: "영양 칸을 다시 계산했습니다: 칼로리 .*"
+    timeout: 20000
+- assertVisible: "간장은 영양 값이 없어 계산에 들어가지 않았습니다\\."
+- assertNotVisible: "분량이 빈 재료가 있습니다: 간장\\..*"
+- takeScreenshot: f3-69-1-refilled
+- tapOn: "저장"
+- extendedWaitUntil:
+    visible: "쓰는 레시피 3"
+    timeout: 20000
+- assertVisible: "제육볶음 \\+ 밥, 간장 20 ml.*"
+- assertVisible: "돼지 목살 구이 \\+ 밥, 분량 빔.*"
+- takeScreenshot: f3-69-2-saved
+# 장보기: 간장 20 ml와 분량 빈 레시피 (돼지 목살 구이)
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "장보기"
+- extendedWaitUntil:
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
+    timeout: 20000
+- scrollUntilVisible:
+    element: "간장 20 ml, 분량 빈 레시피가 있어 실제보다 적을 수 있습니다, 돼지 목살 구이 \\+ 밥.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: f3-69-4-shopping

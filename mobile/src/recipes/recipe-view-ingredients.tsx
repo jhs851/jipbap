@@ -8,6 +8,7 @@ import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormGroup } from "../ui/form-group";
 import { ValueRow } from "../ui/value-row";
+import { BLANK_PILL } from "./blank-amount-messages";
 
 type RecipeViewIngredientsProps = {
   recipe: RecipeDetail;
@@ -43,10 +44,13 @@ export function RecipeViewIngredients({
         const ingredient = ingredients.find(
           (item) => item.id === line.ingredientId,
         );
+        // 분량 빈 줄은 "분량 빔" — 분량 없는 재료의 "분량 없음"과 글자로 갈린다 (58.7-3)
         const amount =
-          line.amount === null || ingredient?.unit == null
-            ? "분량 없음"
-            : formatAmount(line.amount, ingredient.unit);
+          line.amountBlank === true
+            ? BLANK_PILL
+            : line.amount === null || ingredient?.unit == null
+              ? "분량 없음"
+              : formatAmount(line.amount, ingredient.unit);
         return (
           <ValueRow
             key={line.ingredientId}

@@ -16,6 +16,7 @@ import { haptic, space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { blankFormNotice } from "./blank-amount-messages";
 import { deleteConfirmText } from "./delete-confirm-text";
 import { DISLIKED_TITLE, dislikedMessage } from "./disliked-warning-text";
 import { RecipeActiveGroup } from "./recipe-active-group";
@@ -496,6 +497,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     );
   }
 
+  // 연 때 분량 빔이던 줄 중 아직 빈 줄의 재료 이름 (58.7-5 3번). 채우거나 빼면 빠진다
+  const blankNames = draft.lines
+    .filter((line) => line.blankAtOpen === true && line.amount.trim() === "")
+    .map((line) => chosenIngredient(line, ingredients)?.name)
+    .filter((name) => name !== undefined);
+
   // 계산하는 동안에도 칸·재료·저장을 막는다 (계산에 쓴 재료와 결과가 어긋나지 않게, 15.2)
   const busy = saving || activeBusy || deleteBusy !== null || calc.calculating;
 
@@ -547,11 +554,26 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
             onCalculate: calc.calculate,
             resultLines: calc.resultLines,
           }}
+          refill={calc.refill}
+          onAmountEnd={calc.refillAt}
           notice={
             <>
               {notice !== null && (
-                <View style={styles.notice}>
+                <View
+                  style={[
+                    styles.notice,
+                    blankNames.length > 0 && styles.noticeBeforeBlank,
+                  ]}
+                >
                   <NoticeLine kind="failure" text={notice} />
+                </View>
+              )}
+              {blankNames.length > 0 && (
+                <View style={styles.notice} testID="recipe-form-blank-notice">
+                  <NoticeLine
+                    kind="notice"
+                    text={blankFormNotice(blankNames)}
+                  />
                 </View>
               )}
               {changedByAssistant && (
@@ -600,4 +622,6 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
 
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.md, paddingBottom: space.xs },
+  // 실패 줄과 분량 빈 재료 알림 줄 사이 4 (design-v3 58.7-5 3번)
+  noticeBeforeBlank: { paddingBottom: space.xxs },
 });

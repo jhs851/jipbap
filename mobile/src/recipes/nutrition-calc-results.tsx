@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { space } from "../theme/tokens";
 import { NoticeLine } from "../ui/notice-line";
+import { REFILLED_FILLED } from "./blank-amount-messages";
 import type { CalcLine } from "./use-nutrition-calc";
 
 /**
@@ -31,7 +32,7 @@ function lineElement(line: CalcLine, twoMeals: boolean) {
         <NoticeLine
           key="filled"
           kind="done"
-          text={`재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다.${twoMeals ? " 한 끼 몫은 그 반입니다." : ""}`}
+          text={`${line.refill ? REFILLED_FILLED : "재료로 계산해 칸을 채웠습니다. 저장해야 반영됩니다."}${twoMeals ? " 한 끼 몫은 그 반입니다." : ""}`}
           action={{ label: "되돌리기", onPress: line.onUndo }}
         />
       );

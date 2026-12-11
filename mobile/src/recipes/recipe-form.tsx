@@ -28,6 +28,7 @@ import {
 } from "./recipe-nutrition-group";
 import { RecipeStepsGroup } from "./recipe-steps-group";
 import { RecipeTwoMealsGroup } from "./recipe-two-meals-group";
+import type { Refill } from "./use-nutrition-calc";
 import type { TargetRangeWarnings } from "./use-target-range-warnings";
 
 type RecipeFormProps = {
@@ -64,6 +65,9 @@ type RecipeFormProps = {
   /** 수정 폼의 맨 아래 "식단에 쓰기" 묶음 (4.7) */
   activeGroup: ReactNode;
   notice: ReactNode;
+  /** 분량 빈 줄을 채워 저절로 돈 계산 (design-v3 58.7-5 4번): 결과 줄이 붙는 줄과 입력이 끝났을 때 */
+  refill: Refill | null;
+  onAmountEnd: (lineKey: string, amount: string) => void;
 };
 
 /**
@@ -89,6 +93,8 @@ export function RecipeForm({
   rangeWarnings,
   activeGroup,
   notice,
+  refill,
+  onAmountEnd,
 }: RecipeFormProps) {
   const colors = useColors();
   const set = (patch: Partial<RecipeDraft>) => onChange({ ...draft, ...patch });
@@ -229,6 +235,8 @@ export function RecipeForm({
                 lines: draft.lines.filter((item) => item.key !== line.key),
               })
             }
+            refill={refill?.lineKey === line.key ? refill.result : null}
+            onAmountEnd={(amount) => onAmountEnd(line.key, amount)}
           />
         </View>
       ))}
