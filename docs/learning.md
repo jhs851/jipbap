@@ -95,6 +95,14 @@
 - GoogleSignIn-iOS 10.1.0 PrivacyInfo.xcprivacy. https://github.com/google/GoogleSignIn-iOS/blob/10.1.0/GoogleSignIn/Sources/Resources/PrivacyInfo.xcprivacy
 - 더 읽을 것 (검색 요약만 보았고 본문은 읽지 않았다): 명세 주도 개발을 정리한 2026년 초 기술 보고서 https://arxiv.org/pdf/2602.00180 , 시나리오 형식과 규칙 형식을 언제 쓰는지 비교한 글 https://www.testmuai.com/blog/acceptance-criteria-examples/
 
+### AI 기능의 사용 기록을 "개선용"으로 남길 때 (2026-12-11, decisions 451행)
+
+- **무엇인가**: LLM 기능을 고치려면 실제 입력과 AI가 한 일(부른 도구, 결과, 실패)을 봐야 한다. 업계에서는 이를 "프롬프트·트레이스 로깅"이라 부르고, 요청 하나를 단계별 기록(trace)으로 남겨 실패 사례를 모아 지시문·도구를 고친다. 개인정보가 든 입력이므로 "무엇을, 왜, 얼마나 오래, 누가 보나"를 먼저 정한다.
+- **왜 요즘 이렇게 하나**: 한국 개인정보보호위원회가 2026-04-24 「개인정보 처리방침 작성지침」을 고쳐 생성형 AI 서비스 부록을 두었다(언론 보도 기준, 원문 미확인). 입력이 저장되는지, 학습에 쓰는지와 거부 절차, 잘못된 답 신고 방법을 처리방침에 적게 안내한다. Apple App Privacy도 "기능이 잘 되는지 보는 것"을 Analytics 용도로 따로 신고하게 한다.
+- **예전 방식과 다른 점**: 예전에는 서버 로그에 아무렇게나 남기고 처리방침에 "서비스 개선"을 넓게 적었다. 지금은 ① 따로 고를 수 있는 선택 동의(개인정보 보호법 제22조 제1·5항), ② 민감정보는 가리기, ③ 보관 기간과 지우는 길을 화면에서 알리기, ④ 학습 여부를 밝히기가 기본이 됐다.
+- **이 프로젝트에 쓴 곳**: `docs/tickets-v3.md` 바-9(B3-74~79, D3-38, F3-70, PO3-11)와 질문 Q-V3-58~62, `docs/privacy-policy.md` 법적 해석 (아), `docs/app-store-connect.md` 문서 관리 "451행".
+- **출처**: 뉴시스 "개인정보위, 생성형 AI 확산 맞춰 '개인정보 처리방침 작성지침' 개정"(2026-04-24) https://mobile.newsis.com/view/NISX20260424_0003604909 , IT위키 개인정보 보호법 제15조·제22조(2026-10-05 편집판, 2차 자료) https://itwiki.kr/w/개인정보_보호법_제22조 , Apple "App privacy details on the App Store"(2026-12-11 확인) https://developer.apple.com/app-store/app-privacy-details/ , Anthropic "Updates to our consumer terms" https://www.anthropic.com/news/updates-to-our-consumer-terms
+
 ## designer
 
 - 조사일: 2026-11-28
