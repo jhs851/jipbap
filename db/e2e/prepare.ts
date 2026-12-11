@@ -1,6 +1,6 @@
 /**
- * E2E 테스트가 시작 상태를 만드는 데 쓰는 준비 함수 (B-21 4·7번). 앱 Maestro의 시작 상태 준비(e2e/app-prepare/)와
- * 쿠팡 확장 E2E가 부른다 (v1 웹 Playwright 테스트 e2e/*.e2e.ts는 F2-30에서 걷어냈다).
+ * E2E 테스트가 시작 상태를 만드는 데 쓰는 준비 함수 (B-21 4·7번). 앱 Maestro의 시작 상태 준비(e2e/app-prepare/)가 부른다
+ * (v1 웹 Playwright 테스트 e2e/*.e2e.ts는 F2-30에서, PC 쿠팡 확장 E2E는 F3-45에서 걷어냈다).
  * 앱 코드(app/, data/)는 쓰지 않는다. 쓰는 법은 docs/archive/api.md의 "E2E 준비물"에 있다.
  *
  * 함수마다 E2E용 로컬 DB(db/e2e/local-target.ts의 주소)에 접속했다가 닫는다. 다른 DB에는 접속할 수 없다.

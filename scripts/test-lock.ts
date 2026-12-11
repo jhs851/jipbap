@@ -1,8 +1,9 @@
 /**
  * 테스트 실행 잠금 (docs/decisions.md 2026-11-29 "테스트 충돌 … 공용 잠금").
  *
- * 쿠팡 확장 E2E(`pnpm --filter extension e2e`, Playwright: 앱 3100·PGlite 54329 고정)와 앱 E2E(`pnpm --filter mobile e2e`, Maestro: 시뮬레이터 하나와 같은 3100·54329)는
- * 같은 포트·기기를 써서 둘 이상의 역할이 동시에 돌리면 서로 깨진다. 그래서 둘 다 이 스크립트로 감싸 **잠금 하나**를 잡고 돈다.
+ * 앱 E2E(`pnpm --filter mobile e2e`, Maestro: 시뮬레이터 하나, 앱 3100·PGlite 54329 고정)는 같은 포트·기기를 써서
+ * 둘 이상의 역할이 동시에 돌리면 서로 깨진다. 그래서 이 스크립트로 감싸 **잠금 하나**를 잡고 돈다
+ * (함께 잠금을 쓰던 PC 쿠팡 확장 E2E는 F3-45에서 지웠다).
  *
  *   node scripts/test-lock.ts <명령> [인자...]      (루트에서는 `pnpm test:lock <명령> …`)
  *

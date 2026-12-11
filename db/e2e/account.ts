@@ -1,6 +1,6 @@
 /**
  * E2E용 고정 계정 (v3, 개발 전용). **운영 비밀이 아니다.** E2E용 로컬 DB(db/e2e/local-target.ts의 주소, 이 PC 안 메모리 DB)에만 만든다.
- * 앱 Maestro·쿠팡 확장 E2E·qa는 이 이메일과 비밀번호로 로그인한다 (docs/api-v3.md 4.4).
+ * 앱 Maestro·qa는 이 이메일과 비밀번호로 로그인한다 (docs/api-v3.md 4.4).
  * 운영·개발 Supabase에는 이 계정을 만들지 않는다. 같은 값을 운영 계정에 쓰지 않는다.
  */
 export const E2E_ACCOUNT = {

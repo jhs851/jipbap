@@ -92,7 +92,7 @@
 | `GET /api/admin/users` | 관리자 | → `{ ok: true, view: [{ userId, name, approvedAt, aiEnabled, autoCartEnabled, hasPassword, isSelf, aiThisMonth: { calls, approxUsd } }] }`. `isSelf`는 부른 관리자 자신의 줄만 true (fe 요청) 승인 시각 순. `aiThisMonth`는 이번 달(한국 1일 00:00부터 다음 달 1일 00:00 전까지) 그 사람의 AI 호출 수와 대략 금액(달러, 토큰 × Sonnet 5.5 가격). 호출이 없으면 0 (B3-12·14, 구현됨) |
 | `PUT /api/admin/users/{userId}/features` | 관리자 | `{ aiEnabled?: boolean, autoCartEnabled?: boolean }` → `{ ok: true }`. 보낸 칸만 바꾸고 다음 요청부터 바로 적용. `autoCartEnabled: false`여도 다른 줄을 지우지 않는다 — 끌 때 PC 확장 연결 코드·토큰을 지우던 처리(B3-18, 결정 ④)는 확장 토큰과 함께 없어졌다(B3-53, 10.11). 둘 다 없거나 불리언이 아니면 400 `invalid_input`(모르는 칸은 무시). 승인된 사용자가 아니면 `not_found` (B3-12, 구현됨) |
 | `POST /api/admin/users/{userId}/temporary-password` | 관리자 | `{}` → `{ ok: true, temporaryPassword }` (12자, 0·O·1·l 없음, 한 번만). 그 사람의 세션이 모두 끝나고(확장 토큰은 B3-53으로 없어짐) `mustChangePassword: true`, 24시간 뒤 정각부터 그 값으로 로그인 못 함. 비밀번호 없는 계정이면 400 `no_password_login`. 승인된 사용자가 아니면 200 `not_found`. 타입은 `IssueTemporaryPasswordResponse` (B3-19, 구현됨) |
-| ~~`POST /api/extension/pairing-code`~~ | — | **없어짐 (라-4 B3-53, 10.11).** route.ts가 없어 모든 주소 잡기가 404 `unknown_endpoint`를 준다(본문 `{ client: "pc" }`·`{}`·`{ client: "safari" }` 모두). 줄이 생길 표도 없다(0045). 타입 `PairingCodeSuccess`는 앱의 옛 PC 연결 화면이 import해 F3-45가 그 화면을 지울 때까지 남긴다 |
+| ~~`POST /api/extension/pairing-code`~~ | — | **없어짐 (라-4 B3-53, 10.11).** route.ts가 없어 모든 주소 잡기가 404 `unknown_endpoint`를 준다(본문 `{ client: "pc" }`·`{}`·`{ client: "safari" }` 모두). 줄이 생길 표도 없다(0045). 타입 `PairingCodeSuccess`는 F3-45(b824c3b)가 앱의 옛 PC 연결 화면과 함께 지웠다(지금 코드에 없음) |
 | ~~`POST /api/extension/token`~~ | — | **없어짐 (B3-53, 10.11).** 404 `unknown_endpoint`(본문의 `client`와 상관없음). 옛 IP 한도 줄(`extension-token:{IP}`)은 24시간 뒤 정리로 없어진다 |
 | ~~`DELETE /api/extension/token`~~ | — | **없어짐 (B3-53, 10.11).** 404 `unknown_endpoint`. 옛 PC 확장은 응답과 상관없이 자기 토큰을 지운다 |
 | `POST /api/extension/auto-cart-consent` | 세션 쿠키(앱 웹뷰 담기의 동의, B3-54 12.2), 승인됨 + `autoCartEnabled`. 확장 토큰은 B3-53으로 없어짐(주소 이름만 남음, 팀 기본값 19) | `{ version }` → `{ ok: true }` (쿠팡 위험 안내 동의, `consent_records` kind `auto_cart`. 같은 버전 다시 보내도 줄 하나). 꺼졌으면 403 `auto_cart_disabled`, 받는 버전이 아니면 400 `invalid_input`. 동의 뒤 장보기를 다시 읽으면 `autoCart.state: "on"`. 타입 `AgreeToAutoCartConsentResponse` (B3-50 구현됨, 10.4) |
@@ -1263,7 +1263,7 @@ function planSizes(input: SizePlanInput): SizeCount[] | null;
 | 임시 비밀번호 발급 | 세션만 지운다(확장 줄이 없다) |
 | `extension_tokens` 표 | **0045 `DROP TABLE`**(CASCADE 없음). `client` 칸·값 목록(`EXTENSION_CLIENTS`, `domain/extension-client.ts`)·검사가 표와 함께 없어졌다(5번: 남는 `client` 값 없음). 백업 표 목록에서도 뺐다 — 0045 전 백업은 마이그레이션 수가 달라 원래 규칙대로 복원하지 않는다 |
 | 거절 코드 | `pairing_code_invalid`를 없앴다. `auto_cart_disabled`·`too_many_attempts`는 다른 곳이 써서 남긴다 |
-| `domain/` 타입 | `AutoCartCaller`·`withAutoCartValues`·`ExtensionTokenSuccess`를 지웠다. `autoCartViewOf`는 `client` 인자가 없다. `PairingCodeSuccess`(앱의 옛 PC 연결 화면)와 `PairingCodeResponse`·`ExtensionTokenResponse`(PC 확장 E2E)는 아직 import하는 곳이 있어 남김 — F3-45가 그 코드와 함께 지운다 `ExtensionAutoCartView` 이름은 앱 import 때문에 그대로 |
+| `domain/` 타입 | `AutoCartCaller`·`withAutoCartValues`·`ExtensionTokenSuccess`를 지웠다. `autoCartViewOf`는 `client` 인자가 없다. `PairingCodeSuccess`(앱의 옛 PC 연결 화면)와 `PairingCodeResponse`·`ExtensionTokenResponse`(PC 확장 E2E)는 그때 import하는 곳이 있어 남겼고, F3-45(b824c3b)가 그 코드와 함께 지웠다(지금 코드에 없음) `ExtensionAutoCartView` 이름은 앱 import 때문에 그대로 |
 
 **옛 부르는 쪽이 새 서버를 부를 때 (안전하게 실패하는지)**
 

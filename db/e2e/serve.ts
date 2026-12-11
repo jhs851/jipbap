@@ -1,6 +1,6 @@
 /**
- * E2E 테스트용 로컬 DB 서버를 띄운다. `pnpm e2e:db`로 실행한다. 쿠팡 확장 Playwright는 테스트를 시작할 때 스스로 띄우고,
- * 앱 Maestro(`pnpm --filter mobile e2e`)를 손으로 돌릴 때는 이 명령으로 띄운다 (v1 웹 Playwright는 F2-30에서 걷어냈다).
+ * E2E 테스트용 로컬 DB 서버를 띄운다. `pnpm e2e:db`로 실행한다. 앱 Maestro(`pnpm --filter mobile e2e`)를 손으로 돌릴 때
+ * 이 명령으로 띄운다 (v1 웹 Playwright는 F2-30에서, 스스로 띄우던 PC 쿠팡 확장 Playwright는 F3-45에서 걷어냈다).
  *
  * 띄울 때마다 빈 메모리 DB에서 시작한다: "E2E 테스트용" 표시 → 마이그레이션 → 고정 계정과 그 사람의 시드(db/e2e/reset-database.ts) → 포트 열기.
  * 포트가 열렸다면 준비가 끝난 것이다. 끄면(Ctrl+C) 데이터는 사라진다. 파일을 남기지 않는다.
