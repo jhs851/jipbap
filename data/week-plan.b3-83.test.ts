@@ -99,12 +99,9 @@ async function rememberThreeOut() {
     { date: "2026-12-12", slot: "dinner" },
   ]) {
     expect(
-      await rememberMealOut(
-        TEST_OWNER,
-        { ...meal, kind: "eat_out" },
-        test.db,
-        { today: SUNDAY },
-      ),
+      await rememberMealOut(TEST_OWNER, { ...meal, kind: "eat_out" }, test.db, {
+        today: SUNDAY,
+      }),
     ).toEqual({ ok: true });
   }
 }
@@ -179,9 +176,7 @@ describe("B3-83 1번: 최근 사용 횟수 (loadRecentMenuCounts)", () => {
     const [tuesday] = await test.db
       .update(planItems)
       .set({ leftoverOfDate: "2026-11-30", leftoverOfSlot: "lunch" })
-      .where(
-        and(eq(planItems.date, "2026-12-01"), eq(planItems.slot, "lunch")),
-      )
+      .where(and(eq(planItems.date, "2026-12-01"), eq(planItems.slot, "lunch")))
       .returning({ id: planItems.id });
     expect(tuesday).toBeDefined();
     const counts = await test.db.transaction((tx) =>

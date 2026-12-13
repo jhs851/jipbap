@@ -31,8 +31,8 @@ import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
-  loadRecipeCarbFat,
   loadRecentMenuCounts,
+  loadRecipeCarbFat,
   loadRecipePool,
   loadSavedWeek,
   loadWeekBoundary,
