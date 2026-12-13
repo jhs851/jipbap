@@ -36,6 +36,10 @@ type ConsentSheetFrameProps = {
   failure: string | null;
   onAgree: () => void;
   onDisagree: () => void;
+  /** 처리방침 보기와 주 버튼 사이의 묶음 (AI 동의 시트의 6-1 말로 시키기 기록, 33.2) */
+  beforeActions?: ReactNode;
+  /** 보조 버튼을 없앤다 (AI 동의는 됐고 기록 동의만 실패, 33.3) */
+  disagreeHidden?: boolean;
   /** 머리 오른쪽 (말로 시키기 시트 안의 ② 내용은 닫기 단추, 47.3-2). 따로 띄운 동의 시트는 없다(33.2-1) */
   headerTrailing?: ReactNode;
 };
@@ -59,6 +63,8 @@ export function ConsentSheetFrame({
   failure,
   onAgree,
   onDisagree,
+  beforeActions,
+  disagreeHidden = false,
   headerTrailing,
 }: ConsentSheetFrameProps) {
   const colors = useColors();
@@ -114,6 +120,7 @@ export function ConsentSheetFrame({
               onPress={showPolicy}
             />
           </View>
+          {beforeActions}
           <View style={styles.actions}>
             {shownFailure !== null && (
               <NoticeLine kind="failure" text={shownFailure} />
@@ -127,11 +134,13 @@ export function ConsentSheetFrame({
                 onAgree();
               }}
             />
-            <SecondaryButton
-              label={DISAGREE}
-              disabled={busy}
-              onPress={onDisagree}
-            />
+            {!disagreeHidden && (
+              <SecondaryButton
+                label={DISAGREE}
+                disabled={busy}
+                onPress={onDisagree}
+              />
+            )}
           </View>
         </View>
       </ScrollView>

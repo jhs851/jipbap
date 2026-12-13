@@ -1,6 +1,8 @@
 import { router, useFocusEffect } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import { logStatusOf } from "../ai/log-consent-status";
+import { useAuth } from "../auth/auth-context";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -30,6 +32,9 @@ export function HistoryListScreen() {
   const colors = useColors();
   const query = useConversationList();
   const remove = useHistoryDelete();
+  const { session } = useAuth();
+  // 말로 시키기 기록 상태 (46.4·46.5): 칸이 없거나 서버가 버전을 주지 않으면 none과 같이 그린다 (33.9 "보이는 때")
+  const log = logStatusOf(session.kind === "signed-in" ? session.me : null);
   const [pulling, setPulling] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const view = query.data;
@@ -87,6 +92,35 @@ export function HistoryListScreen() {
     );
   }
 
+  // 대화 기록 모두 지우기 묶음과 그 알림 줄 (46.2 4번). 빈 기록에서도 말로 시키기 기록이 있을 수 있으면 둔다 (46.5)
+  const deleteGroup = (
+    <>
+      <View
+        style={[
+          styles.group,
+          styles.deleteGroup,
+          { backgroundColor: colors.surface },
+        ]}
+      >
+        <TextButtonRow
+          label={DELETE_ALL}
+          tone="danger"
+          busy={remove.busy}
+          busyLabel={DELETING}
+          testID="history-delete-all"
+          onPress={() =>
+            remove.deleteAll(view.length, log, (text) => setDone(text))
+          }
+        />
+      </View>
+      {remove.notice !== null && (
+        <View style={styles.below}>
+          <NoticeLine kind={remove.notice.kind} text={remove.notice.text} />
+        </View>
+      )}
+    </>
+  );
+
   const now = new Date();
   return (
     <ReadableScroll
@@ -110,11 +144,14 @@ export function HistoryListScreen() {
           </View>
         )}
         {view.length === 0 ? (
-          <HistoryBlank
-            title={HISTORY_EMPTY_TITLE}
-            body={HISTORY_EMPTY_BODY}
-            testID="history-empty"
-          />
+          <>
+            <HistoryBlank
+              title={HISTORY_EMPTY_TITLE}
+              body={HISTORY_EMPTY_BODY}
+              testID="history-empty"
+            />
+            {log !== "none" && deleteGroup}
+          </>
         ) : (
           <>
             {guide}
@@ -142,32 +179,7 @@ export function HistoryListScreen() {
                 </Fragment>
               ))}
             </View>
-            <View
-              style={[
-                styles.group,
-                styles.deleteGroup,
-                { backgroundColor: colors.surface },
-              ]}
-            >
-              <TextButtonRow
-                label={DELETE_ALL}
-                tone="danger"
-                busy={remove.busy}
-                busyLabel={DELETING}
-                testID="history-delete-all"
-                onPress={() =>
-                  remove.deleteAll(view.length, (text) => setDone(text))
-                }
-              />
-            </View>
-            {remove.notice !== null && (
-              <View style={styles.below}>
-                <NoticeLine
-                  kind={remove.notice.kind}
-                  text={remove.notice.text}
-                />
-              </View>
-            )}
+            {deleteGroup}
           </>
         )}
       </View>

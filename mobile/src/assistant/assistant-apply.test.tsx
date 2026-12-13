@@ -341,6 +341,29 @@ describe("F2-25 4번 한 줄이라도 거절되면 아무것도 저장되지 않
     expect(fake.proposalBodies[1]?.text).toBe(SENTENCE);
   });
 
+  it("F3-70 7번: 한 문장 일 목록의 적용 본문에 그 문장을 보낼 때의 Idempotency-Key가 requestKey로 실린다. 다시 보내기로 받은 목록이면 다시 보내기의 키", async () => {
+    fake.applyResult = {
+      ok: false,
+      reason: "rejected",
+      rejected: [{ index: 2, reason: "changed_since_proposal" }],
+    };
+    await proposalOnWeek();
+    await chooseEatOutOnWednesday();
+    await apply(3);
+    await waitFor(() => expect(fake.applyBodies).toHaveLength(1));
+    expect(fake.applyBodies[0]?.requestKey).toBe(fake.proposalKeys[0]);
+    expect(fake.applyBodies[0]?.conversationId).toBeUndefined();
+
+    fake.applyResult = null;
+    await fireEvent.press(screen.getByRole("button", { name: "다시 보내기" }));
+    await waitFor(() => expect(fake.proposalBodies).toHaveLength(2));
+    await chooseEatOutOnWednesday();
+    await apply(3);
+    await waitFor(() => expect(fake.applyBodies).toHaveLength(2));
+    expect(fake.proposalKeys[1]).toBeDefined();
+    expect(fake.applyBodies[1]?.requestKey).toBe(fake.proposalKeys[1]);
+  });
+
   it("거절된 index는 보낸 줄(넣은 줄만)의 순번이라 화면의 줄로 되짚는다", async () => {
     fake.applyResult = {
       ok: false,

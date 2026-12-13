@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert } from "react-native";
 import type { BodyConsentKind } from "../../../domain/body-consent.ts";
+import { logStatusOf } from "../ai/log-consent-status";
 import { useAuth } from "../auth/auth-context";
 import { OFFLINE } from "../auth/auth-messages";
 import { clearHealthApp } from "../health-app/health-app-store";
@@ -28,7 +29,10 @@ export type WithdrawNotice = {
  * - ① 거두기 성공 때 건강 앱 기기 값을 지운다 (51.5: 다시 동의하고 가져오면 365일을 다시 읽는다)
  */
 export function useBodyConsentWithdraw() {
-  const { refreshMe } = useAuth();
+  const { session, refreshMe } = useAuth();
+  // 말로 시키기 기록이 남아 있으면 ① 거두기 경고창 셋째 문장이 다르다 (47.4, F3-70 8번)
+  const logKept =
+    logStatusOf(session.kind === "signed-in" ? session.me : null) !== "none";
   const [withdrawing, setWithdrawing] = useState<BodyConsentKind | null>(null);
   const [notice, setNotice] = useState<WithdrawNotice | null>(null);
 
@@ -36,7 +40,11 @@ export function useBodyConsentWithdraw() {
     setNotice(null);
     const alert =
       kind === "body_storage" ? STORAGE_WITHDRAW_ALERT : AI_WITHDRAW_ALERT;
-    Alert.alert(alert.title, alert.body, [
+    const body =
+      kind === "body_storage" && logKept
+        ? STORAGE_WITHDRAW_ALERT.bodyLogKept
+        : alert.body;
+    Alert.alert(alert.title, body, [
       { text: alert.cancel, style: "cancel" },
       {
         text: alert.withdraw,
@@ -70,5 +78,5 @@ export function useBodyConsentWithdraw() {
     });
   }
 
-  return { withdrawing, notice, setNotice, confirm };
+  return { withdrawing, notice, setNotice, confirm, logKept };
 }

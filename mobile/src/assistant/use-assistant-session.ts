@@ -135,6 +135,8 @@ export function useAssistantSession({
   );
   /** 보낼 말 하나의 키: 같은 글을 다시 보내는 동안 같은 키, 응답을 받으면 버린다 (api-v3 8.4, design-v3 45.5) */
   const keyRef = useRef<{ text: string; key: string } | null>(null);
+  // 지금 보이는 한 문장 일 목록을 받은 요청의 Idempotency-Key. 적용 본문의 requestKey (api-v3 19.4, F3-70 7번)
+  const proposalKeyRef = useRef<string | null>(null);
   /** 시트가 사라질 때 서버에 끝낸다고 알릴 열린 대화 (그만두기, 10번째 할 일 목록에서 닫기, 레시피 초안, 45.7·45.8) */
   const openConversationRef = useRef<number | null>(null);
   openConversationRef.current =
@@ -249,6 +251,7 @@ export function useAssistantSession({
 
     if (result.kind === "success") {
       keyRef.current = null;
+      proposalKeyRef.current = key;
       const body = result.body;
       if ("clarification" in body) {
         setConversation(
@@ -453,7 +456,11 @@ export function useAssistantSession({
     mutationFn: async () => {
       const request = applyRequestOf(lines, choices);
       const picked = includedLines(lines, choices);
-      const result = await applyProposal(request.lines, conversationId);
+      const result = await applyProposal(
+        request.lines,
+        conversationId,
+        conversationId === null ? proposalKeyRef.current : null,
+      );
       return { result, request, picked };
     },
     onMutate: () => setApplyState({ kind: "applying" }),

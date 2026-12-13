@@ -13,6 +13,8 @@ import {
 
 type StorageConsentGroupProps = {
   status: "agreed" | "outdated";
+  /** 말로 시키기 기록이 남아 있는 사람 (기록 동의 agreed·outdated): agreed 꼬리말 둘째 문장이 다르다 (47.4) */
+  logKept: boolean;
   /** 이 묶음의 거두기가 처리 중 */
   withdrawing: boolean;
   /** 다른 동의를 거두는 중 (단추를 누를 수 없다) */
@@ -28,6 +30,7 @@ type StorageConsentGroupProps = {
  */
 export function StorageConsentGroup({
   status,
+  logKept,
   withdrawing,
   disabled,
   failure,
@@ -37,7 +40,11 @@ export function StorageConsentGroup({
   return (
     <FormGroup
       header={STORAGE_GROUP.header}
-      footer={STORAGE_GROUP.footer[status]}
+      footer={
+        status === "agreed" && logKept
+          ? STORAGE_GROUP.footer.agreedLogKept
+          : STORAGE_GROUP.footer[status]
+      }
       testID="body-storage-group"
     >
       <ValueRow

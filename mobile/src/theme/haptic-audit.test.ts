@@ -91,6 +91,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error", "success"],
     actions: "온보딩 저장 success, 입력 거절·실패 error (design-v3 34.3)",
   },
+  "ai/log-consent-group.tsx": {
+    kinds: ["error", "success"],
+    actions:
+      "말로 시키기 기록 끄고 지우기 success, 켜기·끄기 실패 error. 켜기 성공은 진동 없음 (v2 14.5)",
+  },
   "ai/ai-group.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 거두기 success, 실패 error (v2 14.5)",
@@ -130,7 +135,8 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
   },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
-    actions: "AI 동의 success, 동의 실패 error (design-v3 33.3)",
+    actions:
+      "AI 동의 success, 동의 실패·기록 동의만 실패 error (design-v3 33.3)",
   },
   "ai/consent-sheet-frame.tsx": {
     kinds: ["error"],

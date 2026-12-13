@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { font, radius, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
@@ -9,16 +10,31 @@ import { useSheetGroupColors } from "../ui/sheet-group-colors";
  */
 type ConsentRowsProps = {
   rows: readonly { label: string; value: string }[];
+  /** 칸들 앞의 첫 칸 (6-1 기록 스위치 칸, 33.2). 칸 사이 구분선은 같다 */
+  first?: ReactNode;
+  /** 머리말 바로 아래 묶음이면 위 간격 8 (6-1 "머리말 → 8 → 묶음"). 기본은 설명 아래 24 */
+  belowHeader?: boolean;
 };
 
-export function ConsentRows({ rows }: ConsentRowsProps) {
+export function ConsentRows({
+  rows,
+  first,
+  belowHeader = false,
+}: ConsentRowsProps) {
   const colors = useColors();
   const groupColors = useSheetGroupColors();
   return (
-    <View style={[styles.group, { backgroundColor: groupColors.group }]}>
+    <View
+      style={[
+        styles.group,
+        belowHeader && styles.belowHeader,
+        { backgroundColor: groupColors.group },
+      ]}
+    >
+      {first}
       {rows.map((row, index) => (
         <View key={row.label}>
-          {index > 0 && (
+          {(index > 0 || first !== undefined) && (
             <View
               style={[styles.separator, { backgroundColor: colors.line }]}
             />
@@ -53,6 +69,7 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     overflow: "hidden",
   },
+  belowHeader: { marginTop: space.xs },
   row: {
     gap: space.xxs,
     paddingHorizontal: space.md,

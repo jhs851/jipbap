@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { AiGroup } from "../ai/ai-group";
+import { LogConsentGroup } from "../ai/log-consent-group";
 import { clearSettingsAppliedNotice } from "../assistant/settings-applied-notice";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
@@ -138,6 +139,7 @@ export function SettingsScreen() {
         <IngredientEntryGroup />
         <NotificationGroup />
         <AiGroup />
+        <LogConsentGroup />
       </View>
     </ReadableScroll>
   );

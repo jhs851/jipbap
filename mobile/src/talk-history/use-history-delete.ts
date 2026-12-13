@@ -8,6 +8,7 @@ import {
   DELETE_FAILED,
   DELETE_ONE_ALERT,
   DELETED_ALL,
+  DELETED_LOGS,
   DELETED_ONE,
 } from "./history-messages";
 import {
@@ -75,15 +76,27 @@ export function useHistoryDelete() {
     ]);
   }
 
-  /** 모두 (46.2의 "대화 기록 모두 지우기"). count는 지금 목록의 개수 */
-  function deleteAll(count: number, onDone: (text: string) => void) {
+  /**
+   * 모두 (46.2의 "대화 기록 모두 지우기"). count는 지금 목록의 개수, log는 마지막으로 읽은 말로 시키기 기록 상태 (46.4).
+   * 대화 0개(빈 기록 46.5)에서 누르면 말로 시키기 기록만 지운 것이라 완료 문구가 다르다
+   */
+  function deleteAll(
+    count: number,
+    log: "none" | "agreed" | "outdated",
+    onDone: (text: string) => void,
+  ) {
     if (working.current) return;
-    Alert.alert(DELETE_ALL_ALERT.title, DELETE_ALL_ALERT.body(count), [
+    Alert.alert(DELETE_ALL_ALERT.title, DELETE_ALL_ALERT.body(count, log), [
       { text: DELETE_ALL_ALERT.cancel, style: "cancel" },
       {
         text: DELETE_ALL_ALERT.confirm,
         style: "destructive",
-        onPress: () => void run(deleteAllConversations, DELETED_ALL, onDone),
+        onPress: () =>
+          void run(
+            deleteAllConversations,
+            count === 0 ? DELETED_LOGS : DELETED_ALL,
+            onDone,
+          ),
       },
     ]);
   }

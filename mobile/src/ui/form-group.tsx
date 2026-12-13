@@ -11,6 +11,8 @@ type FormGroupProps = {
   headerAccessory?: ReactNode;
   /** 꼬리말 (footnote inkMuted, 묶음과 8) */
   footer?: string;
+  /** 묶음 바로 아래 8, 꼬리말 위의 알림 줄 (v2 14.5 말로 시키기 기록 묶음 "알림 줄 자리") */
+  notice?: ReactNode;
   children?: ReactNode;
   /** 불러오는 동안: 칸 대신 이 높이의 로딩 뼈대(radius.group). 머리말·꼬리말은 그대로 보인다 (1.11) */
   skeletonHeight?: number;
@@ -27,6 +29,7 @@ export function FormGroup({
   header,
   headerAccessory,
   footer,
+  notice,
   children,
   skeletonHeight,
   testID,
@@ -81,6 +84,9 @@ export function FormGroup({
           ))}
         </View>
       )}
+      {notice !== undefined && notice !== null && (
+        <View style={styles.notice}>{notice}</View>
+      )}
       {footer !== undefined && (
         <Text
           lineBreakStrategyIOS="hangul-word"
@@ -106,6 +112,7 @@ const styles = StyleSheet.create({
   },
   headerText: { ...font.footnote },
   footer: { marginTop: space.xs },
+  notice: { marginTop: space.xs, paddingHorizontal: space.md * 2 },
   group: {
     marginHorizontal: space.md,
     borderRadius: radius.group,

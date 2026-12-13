@@ -31,7 +31,8 @@ export function BodyProfileScreen() {
   // AI 켜짐 + AI 사용 동의 있음 (지금 보낼 수 있음). AI 켜짐만은 aiState가 disabled가 아님 (14.2)
   const aiReady = aiState === "enabled";
   const aiOn = aiState !== "disabled";
-  const { withdrawing, notice, setNotice, confirm } = useBodyConsentWithdraw();
+  const { withdrawing, notice, setNotice, confirm, logKept } =
+    useBodyConsentWithdraw();
   const [aiSheetNotice, setAiSheetNotice] = useState<BodyAiNotice | null>(null);
   const busy = withdrawing !== null;
   // 배율 1.5 이상이면 0번 알림의 **다시 동의하기**를 문구 아래 줄에 (48.2, 오른쪽 버튼에 폭을 뺏겨 문구가 세로 줄이 됐다)
@@ -108,6 +109,7 @@ export function BodyProfileScreen() {
           />
           <StorageConsentGroup
             status={storage.status}
+            logKept={logKept}
             withdrawing={withdrawing === "body_storage"}
             disabled={busy}
             failure={

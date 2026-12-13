@@ -32,7 +32,12 @@ export type AssistantFake = {
     | null;
   /** 새로 짜기 줄을 적용하면 바뀔 칸 (날짜 → 끼니 → 메뉴 이름) */
   regenerated: Record<string, { lunch?: string; dinner?: string }>;
-  applyBodies: { lines: ApplyLine[]; conversationId?: number }[];
+  /** requestKey: 한 문장 일 목록의 적용이 싣는 그 문장의 Idempotency-Key (api-v3 19.4, F3-70 7번) */
+  applyBodies: {
+    lines: ApplyLine[];
+    conversationId?: number;
+    requestKey?: string;
+  }[];
   /** 대화의 적용이 돌려줄 거절 (v3 B3-38, conversationId를 실었을 때). null이면 위 applyResult대로 */
   conversationApplyRejection: "conversation_ended" | "not_found" | null;
   /** 이어 말하기의 답 (v3 B3-38, api-v3 8.5). 받은 말·키로 정한다 */
@@ -143,6 +148,7 @@ export function installAssistantFake(
         const body = JSON.parse(String(init?.body)) as {
           lines: ApplyLine[];
           conversationId?: number;
+          requestKey?: string;
         };
         fake.applyBodies.push(body);
         if (

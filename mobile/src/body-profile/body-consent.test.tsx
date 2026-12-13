@@ -408,3 +408,67 @@ describe("F3-28 몸 정보 동의 둘 (design-v3 47장, 48.1·48.2)", () => {
     expect(alert.mock.calls[0]?.[1]).toMatch(/^몸 정보 동의 문구가 바뀌어/);
   });
 });
+
+describe("F3-70 8번 ① 거두기 경고창·꼬리말의 말로 시키기 기록 문장 (design-v3 47.4, decisions 461행)", () => {
+  const WITH_LOG_BODY =
+    "몸 정보와 몸무게 기록(건강 앱에서 가져온 기록 포함)이 바로 지워지고 되돌릴 수 없습니다. 몸 정보 AI 전송 동의도 함께 거둬집니다. 하루 기준과 AI 대화 기록, 말로 시키기 기록은 그대로 남습니다. 지우기 전에 만든 암호화 백업에는 최대 90일 남을 수 있습니다.";
+  const PLAIN_BODY =
+    "몸 정보와 몸무게 기록(건강 앱에서 가져온 기록 포함)이 바로 지워지고 되돌릴 수 없습니다. 몸 정보 AI 전송 동의도 함께 거둬집니다. 하루 기준과 AI 대화 기록은 그대로 남습니다. 지우기 전에 만든 암호화 백업에는 최대 90일 남을 수 있습니다.";
+  const WITH_LOG_FOOTER =
+    "거두면 몸 정보와 몸무게 기록을 바로 지웁니다. 하루 기준과 AI 대화 기록, 말로 시키기 기록은 남습니다.";
+  const PLAIN_FOOTER =
+    "거두면 몸 정보와 몸무게 기록을 바로 지웁니다. 하루 기준과 AI 대화 기록은 남습니다.";
+
+  async function withdrawMessage() {
+    const alert = answerAlert("취소");
+    await fireEvent.press(screen.getByTestId("body-storage-withdraw"));
+    const [title, message, buttons] = alert.mock.calls[0] ?? [];
+    expect(title).toBe("몸 정보 저장 동의를 거둘까요?");
+    expect(buttons?.map((button) => button.text)).toEqual([
+      "취소",
+      "거두고 지우기",
+    ]);
+    return message;
+  }
+
+  it.each([
+    ["agreed", WITH_LOG_BODY, WITH_LOG_FOOTER],
+    ["outdated", WITH_LOG_BODY, WITH_LOG_FOOTER],
+    ["none", PLAIN_BODY, PLAIN_FOOTER],
+  ] as const)(
+    "기록 동의 %s: 경고창 셋째 문장과 꼬리말 둘째 문장",
+    async (status, body, footer) => {
+      setConsent(consentOf("agreed", "agreed"));
+      server.me = {
+        ...server.me,
+        assistantLogConsent: { status, version: "2026-12-11" },
+      };
+      await openBodyProfile();
+      expect(screen.getByText(footer)).toBeOnTheScreen();
+      expect(await withdrawMessage()).toBe(body);
+    },
+  );
+
+  it("assistantLogConsent 칸이 없는 응답(빌드 8 시절 서버)과 버전이 null인 서버는 지금 문장 그대로", async () => {
+    setConsent(consentOf("agreed", "agreed"));
+    expect(server.me.assistantLogConsent).toBeUndefined();
+    await openBodyProfile();
+    expect(screen.getByText(PLAIN_FOOTER)).toBeOnTheScreen();
+    expect(await withdrawMessage()).toBe(PLAIN_BODY);
+  });
+
+  it("① outdated면 꼬리말은 47.4 outdated 줄 그대로이고, 거두기 경고창은 기록 상태를 따른다", async () => {
+    setConsent(consentOf("outdated", "none"));
+    server.me = {
+      ...server.me,
+      assistantLogConsent: { status: "agreed", version: "2026-12-11" },
+    };
+    await openBodyProfile();
+    expect(
+      screen.getByText(
+        "동의 문구가 바뀌었습니다. 다시 동의할 때까지 저장된 몸 정보는 볼 수 있지만 새로 저장할 수 없습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(await withdrawMessage()).toBe(WITH_LOG_BODY);
+  });
+});

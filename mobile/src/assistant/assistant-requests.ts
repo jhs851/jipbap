@@ -11,6 +11,7 @@ import {
 } from "../../../domain/assistant-action.ts";
 import { BODY_INFO_FEATURE } from "../../../domain/assistant-body-action.ts";
 import { BUNDLE_BA_CHAT_FEATURE } from "../../../domain/assistant-ingredient-action.ts";
+import { APPLY_REQUEST_KEY_FEATURE } from "../../../domain/assistant-log.ts";
 import {
   type ClarificationStarted,
   CONVERSATION_FEATURE,
@@ -40,7 +41,8 @@ type ProposalRejection = {
 
 /**
  * 요청 본문 features (api-v3 7.4·8.7·8.14·14.3): 묶음 가 줄, 되묻기 대화, 묶음 바 새 재료 줄(design-v3 57장), 그리고 몸 정보
- * 입구를 보이는 사람이면 몸 정보 줄 (`/api/me`의 bodyConsent.storage.version이 null이 아님, design-v3 50.0)
+ * 입구를 보이는 사람이면 몸 정보 줄 (`/api/me`의 bodyConsent.storage.version이 null이 아님, design-v3 50.0).
+ * 묶음 바 F3-70 7번: 한 문장 일의 적용에 requestKey를 싣는다는 표시 apply_request_key (api-v3 19.4)
  */
 export function talkFeatures(bodyInfo: boolean): string[] {
   return [
@@ -48,6 +50,7 @@ export function talkFeatures(bodyInfo: boolean): string[] {
     CONVERSATION_FEATURE,
     ...(bodyInfo ? [BODY_INFO_FEATURE] : []),
     BUNDLE_BA_CHAT_FEATURE,
+    APPLY_REQUEST_KEY_FEATURE,
   ];
 }
 
@@ -101,12 +104,19 @@ export type ApplyRejected =
 export function applyProposal(
   lines: ApplyLine[],
   conversationId: number | null = null,
+  /** 한 문장 일이면 그 문장을 보낼 때 쓴 Idempotency-Key (api-v3 19.4, F3-70 7번). 서버가 기록 줄을 잇는 데만 쓴다 */
+  requestKey: string | null = null,
 ) {
   return requestApi<{ ok: true; applied: number }, ApplyRejected>(
     "/api/assistant/proposals/apply",
     {
       method: "POST",
-      body: conversationId === null ? { lines } : { lines, conversationId },
+      body:
+        conversationId !== null
+          ? { lines, conversationId }
+          : requestKey !== null
+            ? { lines, requestKey }
+            : { lines },
       rejectionReasons:
         conversationId === null
           ? ["rejected", "ai_disabled", "ai_consent_required"]

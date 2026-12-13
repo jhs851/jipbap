@@ -200,7 +200,7 @@ describe("F3-27 대화 기록 (design-v3 46장)", () => {
     await screen.findByTestId("history-row-7");
     expect(
       screen.getByText(
-        "AI가 되물어 이어진 대화만 남습니다. 한 번에 끝난 말로 시키기는 남지 않습니다. 대화는 마지막으로 주고받은 때부터 90일이 지나면 저절로 지워집니다.",
+        "AI가 되물어 이어진 대화만 여기에 보입니다. 한 번에 끝난 말로 시키기는 여기에 보이지 않습니다. 대화는 마지막으로 주고받은 때부터 90일이 지나면 저절로 지워집니다. 모두 지우기는 말로 시키기 기록(설정의 AI에서 켠 경우)도 함께 지웁니다.",
       ),
     ).toBeOnTheScreen();
     const rows = screen.getAllByTestId(/^history-row-/);
@@ -293,7 +293,7 @@ describe("F3-27 대화 기록 (design-v3 46장)", () => {
     expect(await screen.findByText("대화 기록이 없습니다")).toBeOnTheScreen();
     expect(
       screen.getByText(
-        "말로 시키기에서 AI가 되물어 이어진 대화가 여기에 90일 동안 남습니다. 한 번에 끝난 말로 시키기는 남지 않습니다.",
+        "말로 시키기에서 AI가 되물어 이어진 대화가 여기에 90일 동안 남습니다. 한 번에 끝난 말로 시키기는 여기에 보이지 않습니다.",
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId("history-delete-all")).toBeNull();

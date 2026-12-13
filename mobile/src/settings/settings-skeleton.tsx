@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { AiGroup } from "../ai/ai-group";
+import { LogConsentGroup } from "../ai/log-consent-group";
 import { radius, size, space } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { SkeletonBlock } from "../ui/skeleton-block";
@@ -59,6 +60,7 @@ export function SettingsSkeleton() {
       {/* 권한은 기기에서 바로 읽으므로 뼈대 없이 그린다 (5.5) */}
       <NotificationGroup />
       <AiGroup />
+      <LogConsentGroup />
     </View>
   );
 }

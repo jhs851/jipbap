@@ -1,0 +1,140 @@
+# F3-70 1·2·3·5·8번과 캡처 (design-v3 33.2 6-1·33.3·33.9, v2 14.5 말로 시키기 기록 묶음, 46.4·46.5, 47.4):
+# 설정 기록 묶음(꺼짐) → AI 동의 거두기 → 기록 묶음(동의 전) → 동의하고 켜기 → 동의 시트 6-1(꺼짐) → 켜고 동의 → 기록 묶음 켜짐 →
+# AI 동의 거두기 → 기록 묶음(동의 전 + 켜짐) → 동의하고 켜기 → 이미 켠 사람 칸 → 동의 → 몸 정보 ① 거두기 경고창(기록 문장) →
+# 대화 기록 빈 화면 + 모두 지우기 경고창 → 기록 끄기 경고창 → 끄고 지우기 → 완료 줄.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-70.ts`
+appId: com.jhs851.jipbap
+name: F3-70 말로 시키기 기록 동의
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "설정"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기"
+      DIR: "DOWN"
+- takeScreenshot: f3-70-settings-off
+# AI 동의를 거두면 기록 묶음은 동의 전 모양 (켤 수 없음)
+- tapOn: "동의 거두기"
+- tapOn: "거두기"
+- extendedWaitUntil:
+    visible: "동의하고 켜기"
+    timeout: 20000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "AI 사용에 동의할 때 함께 켜거나.*"
+      DIR: "DOWN"
+- takeScreenshot: f3-70-settings-ai-required
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "AI 기능을 쓰기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "선택 항목"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-70-sheet-log-off
+- tapOn:
+    id: "log-consent-switch"
+- takeScreenshot: f3-70-sheet-log-on
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: f3-70-sheet-bottom
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "동의 거두기"
+    timeout: 20000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기"
+      DIR: "DOWN"
+- takeScreenshot: f3-70-settings-on
+# AI 동의를 거둬도 기록 동의는 그대로 (★25): 켜짐, 끌 수만 있음
+- tapOn: "동의 거두기"
+- tapOn: "거두기"
+- extendedWaitUntil:
+    visible: "AI를 쓰지 않는 동안에는 새 기록이 남지 않습니다\\..*"
+    timeout: 20000
+- takeScreenshot: f3-70-settings-ai-required-log-on
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "AI 기능을 쓰기 전에"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "이미 켜 두었습니다\\..*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-70-sheet-already-on
+- scrollUntilVisible:
+    element: "동의하고 켜기"
+    direction: DOWN
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "동의 거두기"
+    timeout: 20000
+# 8번: 몸 정보 화면 ① 묶음 꼬리말과 거두기 경고창의 기록 문장 (기록 동의 agreed)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "몸 정보"
+      DIR: "UP"
+- tapOn: "몸 정보"
+- extendedWaitUntil:
+    visible:
+      id: "body-profile-screen"
+    timeout: 10000
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "거두면 몸 정보와 몸무게 기록을 바로 지웁니다\\. 하루 기준과 AI 대화 기록, 말로 시키기 기록은 남습니다\\."
+      DIR: "DOWN"
+- takeScreenshot: f3-70-body-storage-footer
+- tapOn:
+    id: "body-storage-withdraw"
+- extendedWaitUntil:
+    visible: ".*하루 기준과 AI 대화 기록, 말로 시키기 기록은 그대로 남습니다\\..*"
+    timeout: 5000
+- takeScreenshot: f3-70-body-storage-withdraw-alert
+- tapOn: "취소"
+- tapOn: "설정"
+# 대화 기록 빈 화면 + 모두 지우기 (46.5, 기록 동의 agreed)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "대화 기록"
+      DIR: "DOWN"
+- tapOn: "대화 기록"
+- extendedWaitUntil:
+    visible: "대화 기록이 없습니다"
+    timeout: 10000
+- takeScreenshot: f3-70-history-empty
+- tapOn: "대화 기록 모두 지우기"
+- waitForAnimationToEnd
+- takeScreenshot: f3-70-history-delete-alert
+- tapOn: "취소"
+- tapOn: "설정"
+# 3번: 기록 끄기 → 경고창 → 끄고 지우기 → 꺼짐과 완료 줄
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기"
+      DIR: "DOWN"
+- tapOn:
+    id: "settings-log-switch"
+- extendedWaitUntil:
+    visible: "말로 시키기 기록을 끌까요\\?"
+    timeout: 5000
+- takeScreenshot: f3-70-settings-disable-alert
+- tapOn: "끄고 지우기"
+- extendedWaitUntil:
+    visible: "말로 시키기 기록을 끄고 지웠습니다\\."
+    timeout: 20000
+- takeScreenshot: f3-70-settings-disabled

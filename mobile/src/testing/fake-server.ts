@@ -166,6 +166,20 @@ export type FakeServer = {
   /** 받은 AI 동의 (POST /api/me/ai-consent의 version)와 거두기 수 */
   aiConsentVersions: string[];
   aiConsentWithdrawals: number;
+  /**
+   * 기록 동의 (api-v3 19.5, F3-70): 받은 켜기 버전과 끄기 수. logConsentReplies는 켜기의 차례 답(비면 성공,
+   * "network"는 서버에 닿지 못함). 성공하면 me.assistantLogConsent.status가 agreed, 끄면 none
+   */
+  logConsentVersions: string[];
+  logConsentWithdrawals: number;
+  logConsentReplies: (
+    | { status: number; body: { ok: false; reason: string } }
+    | "network"
+  )[];
+  logWithdrawReplies: (
+    | { status: number; body: { ok: false; reason: string } }
+    | "network"
+  )[];
   /** 참이면 모든 앱 요청이 401 unauthenticated (세션 끝남·삭제, design-v3 31.7) */
   unauthenticated: boolean;
   /** 받은 신청서 본문 (POST /api/me/application) */
@@ -274,6 +288,10 @@ export function createFakeServer(today: string): FakeServer {
     appleAuthorizationReply: "stored",
     aiConsentVersions: [],
     aiConsentWithdrawals: 0,
+    logConsentVersions: [],
+    logConsentWithdrawals: 0,
+    logConsentReplies: [],
+    logWithdrawReplies: [],
     autoCart: null,
     autoCartConsentVersions: [],
     autoCartConsentReply: "ok",
@@ -343,6 +361,35 @@ export function installFakeServer(server: FakeServer): void {
             ...server.me.aiConsent,
             required: true,
             agreedVersion: null,
+          },
+        };
+        return json(200, { ok: true });
+      }
+      if (url.pathname === "/api/me/assistant-log-consent") {
+        if (method === "POST") {
+          const { version } = JSON.parse(String(init?.body)) as {
+            version: string;
+          };
+          server.logConsentVersions.push(version);
+        } else {
+          server.logConsentWithdrawals += 1;
+        }
+        const reply = (
+          method === "POST"
+            ? server.logConsentReplies
+            : server.logWithdrawReplies
+        ).shift();
+        if (reply === "network") throw new TypeError("Network request failed");
+        if (reply !== undefined) return json(reply.status, reply.body);
+        const current = server.me.assistantLogConsent ?? {
+          status: "none" as const,
+          version: "2026-12-11",
+        };
+        server.me = {
+          ...server.me,
+          assistantLogConsent: {
+            ...current,
+            status: method === "POST" ? "agreed" : "none",
           },
         };
         return json(200, { ok: true });
