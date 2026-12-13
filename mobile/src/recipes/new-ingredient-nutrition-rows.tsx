@@ -29,10 +29,12 @@ type Options = {
   disabled: boolean;
   colors: Colors;
   onChange: (patch: Partial<LineDraft>) => void;
+  /** 영양 기준 바로 아래의 사진으로 채우기 칸과 결과 줄 (design-v3 60.1). 그릴 수 없는 빌드면 빈 목록 */
+  photoRows: readonly (ReactElement | null)[];
 };
 
 /**
- * 새 재료 만들기의 영양 칸들 (docs/design-v2.md 15.6): 영양 기준(보기 전용) → 칼로리 → 단백질 → 탄수화물 → 지방 → 출처 → 안내 줄.
+ * 새 재료 만들기의 영양 칸들 (docs/design-v2.md 15.6): 영양 기준(보기 전용) → (사진으로 채우기 → 결과 줄들, design-v3 60.1) → 칼로리 → 단백질 → 탄수화물 → 지방 → 출처 → 안내 줄.
  * 재료 묶음(FormGroup)이 칸마다 구분선을 그으므로 부품 하나가 아니라 칸 목록으로 돌려준다.
  */
 export function newIngredientNutritionRows({
@@ -42,6 +44,7 @@ export function newIngredientNutritionRows({
   disabled,
   colors,
   onChange,
+  photoRows,
 }: Options): (ReactElement | null)[] {
   const basis =
     line.unit === "" || line.unit === "none"
@@ -82,6 +85,7 @@ export function newIngredientNutritionRows({
         {basis ?? "단위를 고르면 정해집니다"}
       </Text>
     </View>,
+    ...photoRows,
     ...FIELDS.flatMap(({ field, label, unit }) => [
       <NumberInputRow
         key={field}

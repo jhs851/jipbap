@@ -178,6 +178,12 @@ export type FakeServer = {
   autoCart: ExtensionAutoCartView | null;
   /** 받은 쿠팡 위험 안내 동의 버전 (POST /api/extension/auto-cart-consent, api-v3 10.4) */
   autoCartConsentVersions: string[];
+  /**
+   * 사진 판독 (POST /api/ingredients/nutrition-photo, api-v3 15.3)의 답. 차례로 꺼내 쓰고 마지막 것은 남긴다.
+   * network: 서버에 닿지 못함. 받은 본문은 photoBodies
+   */
+  photoReplies: ({ status: number; body: unknown } | "network")[];
+  photoBodies: { unit: string; photo: { mediaType: string; base64: string } }[];
   /** ok: 동의 남김(상태 on), auto_cart_disabled: 403(상태 off), invalid_input: 400, network: 닿지 못함, fail: 500 */
   autoCartConsentReply:
     | "ok"
@@ -271,6 +277,8 @@ export function createFakeServer(today: string): FakeServer {
     autoCart: null,
     autoCartConsentVersions: [],
     autoCartConsentReply: "ok",
+    photoReplies: [],
+    photoBodies: [],
   };
 }
 
@@ -300,15 +308,42 @@ export function installFakeServer(server: FakeServer): void {
         }
         server.me = {
           ...server.me,
-          aiConsent: { ...server.me.aiConsent, required: false },
+          // 동의한 버전 (B3-71 agreedVersion, api-v3 15.2): 거두지 않은 동의 가운데 가장 새 버전
+          aiConsent: {
+            ...server.me.aiConsent,
+            required: false,
+            agreedVersion:
+              (server.me.aiConsent.agreedVersion ?? "") > version
+                ? server.me.aiConsent.agreedVersion
+                : version,
+          },
         };
         return json(200, { ok: true });
+      }
+      // 사진 판독 (api-v3 15.3, B3-70): 차례로 정해 둔 답
+      if (
+        url.pathname === "/api/ingredients/nutrition-photo" &&
+        method === "POST"
+      ) {
+        server.photoBodies.push(JSON.parse(String(init?.body)));
+        const reply =
+          server.photoReplies.length > 1
+            ? server.photoReplies.shift()
+            : server.photoReplies[0];
+        if (reply === undefined)
+          return json(500, { ok: false, reason: "unexpected" });
+        if (reply === "network") throw new TypeError("Network request failed");
+        return json(reply.status, reply.body);
       }
       if (url.pathname === "/api/me/ai-consent" && method === "DELETE") {
         server.aiConsentWithdrawals += 1;
         server.me = {
           ...server.me,
-          aiConsent: { ...server.me.aiConsent, required: true },
+          aiConsent: {
+            ...server.me.aiConsent,
+            required: true,
+            agreedVersion: null,
+          },
         };
         return json(200, { ok: true });
       }

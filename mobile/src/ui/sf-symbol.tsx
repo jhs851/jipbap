@@ -43,7 +43,9 @@ export type SfSymbolName =
   // 추천을 낼 수 없을 때 (design-v3 48.4 B)
   | "info.circle"
   // 몸무게 기록이 없을 때 (design-v3 49.2 빈 기록)
-  | "scalemass";
+  | "scalemass"
+  // 사진으로 채우기 칸 (design-v3 60.1, v2 1.8)
+  | "camera";
 
 /**
  * expo-symbols의 네이티브 부분이 지금 설치된 빌드에 들어 있는지.
@@ -96,6 +98,8 @@ const INTERIM_GLYPH: Record<SfSymbolName, string> = {
   "info.circle": "",
   // 몸무게 기록 빈 화면의 머리 그림 (VoiceOver에서 숨김)
   scalemass: "",
+  // 사진으로 채우기 칸: 곁의 글자("사진으로 채우기")가 뜻을 맡는다
+  camera: "",
 };
 
 type SfSymbolProps = {

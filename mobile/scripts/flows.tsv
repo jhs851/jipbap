@@ -3,7 +3,7 @@
 # - prepare: e2e/app-prepare/<이름>.ts (없으면 -)
 # - today: 서버의 E2E_TODAY
 # - server: plain(보통) | lock(AI_LOCK_CODE만) | 대본 이름(e2e/ai-scripts/<이름>.json, AI_LOCK_CODE와 함께)
-# - app: plain | unlocked(풀림 값을 심은 JS 번들)
+# - app: plain | unlocked(풀림 값을 심은 JS 번들) | photo(가짜 사진을 쓰는 JS 번들, F3-65 사진으로 채우기)
 # - reinstall: yes면 흐름 전에 앱을 지우고 다시 설치한다 (알림 권한을 "아직 묻지 않음"으로)
 f2-01-tabs	-	2026-12-06	plain	plain	no
 f2-03-1-2	f2-03	2026-12-06	plain	plain	no
@@ -81,3 +81,4 @@ captures/f3-59-delete	f3-30	2027-01-04	plain	plain	no
 captures/f3-59-delete-linked	f3-32	2026-12-08	plain	plain	yes
 f3-60	f2-04	2026-12-06	f3-60	plain	no
 captures/f3-60-ax5	f2-04	2026-12-06	f3-60	plain	no
+f3-65	f3-65	2026-12-06	f3-65	photo	no

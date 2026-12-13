@@ -14,6 +14,11 @@ import {
   NO_AMOUNT_UNIT,
 } from "../../../domain/ingredient.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { useAiState } from "../ai/use-ai-state";
+import { PhotoFillCell } from "../photo-fill/photo-fill-cell";
+import { usePhotoFillContext } from "../photo-fill/photo-fill-context";
+import { PhotoFillNotices } from "../photo-fill/photo-fill-notices";
+import { photoNotices } from "../photo-fill/photo-fill-state";
 import { formatNumber } from "../plan/plan-format";
 import { CATEGORY_LABELS } from "../shopping/shopping-format";
 import { font, size, space } from "../theme/tokens";
@@ -90,6 +95,8 @@ export function IngredientLineGroup({
   onAmountPress,
 }: IngredientLineGroupProps) {
   const colors = useColors();
+  const photo = usePhotoFillContext();
+  const aiState = useAiState();
   const amountInput = useRef<TextInputInstance>(null);
   // 숟가락 도움 단추가 막은 이유 (41.2). 다음 동작(분량 고치기, 다른 단추)에서 다시 판단한다
   const [spoonError, setSpoonError] = useState<string | null>(null);
@@ -223,6 +230,32 @@ export function IngredientLineGroup({
       />
     );
 
+  // 사진으로 채우기 (design-v3 60.1): 새 재료이고 분량 있는 단위일 때, 사진 모듈이 든 빌드에서만
+  const notices =
+    photo === null ? [] : photoNotices(photo.stateOf(line.key), line);
+  const photoRows =
+    photo === null || !isNew || newNoAmount
+      ? []
+      : [
+          <PhotoFillCell
+            key="photoFill"
+            needsUnit={line.unit === ""}
+            aiDisabled={aiState === "disabled"}
+            reading={photo.reading?.lineKey === line.key ? photo.reading : null}
+            blocked={disabled || photo.reading !== null}
+            onPress={() => photo.press(line)}
+            onStop={photo.stop}
+          />,
+          notices.length === 0 ? null : (
+            <PhotoFillNotices
+              key="photoNotices"
+              notices={notices}
+              onUndo={() => photo.undo(line.key)}
+              onOpenSettings={photo.openSettings}
+            />
+          ),
+        ];
+
   const removeLabel =
     chosen !== undefined ? `${chosen.name} 빼기` : `${prefix} 빼기`;
   const removeRow = (
@@ -342,6 +375,7 @@ export function IngredientLineGroup({
               disabled,
               colors,
               onChange,
+              photoRows,
             })),
         removeRow,
       ]

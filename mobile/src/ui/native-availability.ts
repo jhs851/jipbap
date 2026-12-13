@@ -12,6 +12,8 @@ import { TurboModuleRegistry } from "react-native";
  * - v3 계정(F3-01~03, 2026-12-01 의존성에 더함, 다음 네이티브 빌드부터): Apple 로그인(expo-apple-authentication),
  *   Google 로그인(@react-native-google-signin, 터보 모듈 RNGoogleSignin), 앱 안 브라우저(expo-web-browser, 처리방침 31.9),
  *   붙여 넣기 판(expo-clipboard, 31.4 주소 복사)
+ * - 묶음 바 사진으로 영양 채우기(F3-65, 2026-12-13 의존성에 더함, 1월 빌드부터): 찍기·고르기(expo-image-picker),
+ *   줄이기·JPEG(expo-image-manipulator). 둘 중 하나라도 없으면 사진으로 채우기 칸을 그리지 않는다 (stack-v2 F.15.5)
  */
 export const nativeAvailability = {
   symbols: requireOptionalNativeModule("SymbolModule") !== null,
@@ -24,4 +26,7 @@ export const nativeAvailability = {
   googleSignIn: TurboModuleRegistry.get("RNGoogleSignin") !== null,
   webBrowser: requireOptionalNativeModule("ExpoWebBrowser") !== null,
   clipboard: requireOptionalNativeModule("ExpoClipboard") !== null,
+  photoFill:
+    requireOptionalNativeModule("ExponentImagePicker") !== null &&
+    requireOptionalNativeModule("ExpoImageManipulator") !== null,
 } as const;

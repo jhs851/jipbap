@@ -123,6 +123,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     kinds: ["error"],
     actions: "모두 담기를 누른 뒤 장보기 다시 읽기 실패 error (54.2)",
   },
+  "photo-fill/use-photo-fill.ts": {
+    kinds: ["error"],
+    actions:
+      "사진으로 채우기 읽지 못함·실패 error (design-v3 60.5). 채움·그만두기·카메라 권한 거부는 진동 없음 (60.3·60.4·60.8)",
+  },
   "ai/ai-consent-sheet.tsx": {
     kinds: ["error", "success"],
     actions: "AI 동의 success, 동의 실패 error (design-v3 33.3)",

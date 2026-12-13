@@ -468,6 +468,18 @@ be가 실제 AI 확인에 쓴 사진(api-v3 15.7: HEIC → JPEG 품질 85, 긴 �
 - Apple "Requesting authorization to capture and save media"(AVFoundation), Apple "Delivering an enhanced privacy experience in your photos app"(PhotoKit).
 - main에서 만든 iOS 프로젝트(prebuild, 스크래치패드 `ios-from-main`): `Podfile.lock`, `app/*.entitlements`, `app/PrivacyInfo.xcprivacy`. 웹뷰가 들어가기 전 상태일 수 있다.
 
+#### F.15.9 F3-65 구현 결과 (fe-바4, 2026-12-13)
+
+- **의존성**: `mobile/package.json`에 `expo-image-picker` 58.0.10·`expo-image-manipulator` 58.0.16(정확한 판). `pnpm-lock.yaml`에 두 패키지와 `expo-image-loader`가 더해졌다. `npx expo install --check`에 두 줄이 나오지 않는다(권장 판과 같음). **네이티브 모듈이라 1월 EAS 빌드에서 처음 들어간다. 그 전 빌드(빌드 8·지금 시뮬레이터 앱)에서는 칸이 보이지 않는다.**
+- `app.json` 플러그인은 F.15.3 그대로 넣었다. `npx expo config --type introspect`로 본 결과: `NSCameraUsageDescription`·`NSPhotoLibraryUsageDescription`이 60.8 문구 그대로, `NSMicrophoneUsageDescription` **없음**, entitlements는 `application-groups`·`healthkit`·`applesignin` 그대로(새 것 없음).
+- 칸 숨김: `nativeAvailability.photoFill` = `ExponentImagePicker`와 `ExpoImageManipulator`가 모두 있을 때. 두 모듈은 부를 때 `require`한다(`mobile/src/photo-fill/take-photo.ts`).
+- **카메라 없음 알기 (F.15.3·F.15.7 3번)**: 이미 든 `expo-application`의 `getIosApplicationReleaseTypeAsync()`가 `SIMULATOR`면 카메라를 열지 않고 60.8 "이 기기에서는 카메라를 쓸 수 없습니다" 줄. 새 모듈은 필요 없었다. 그래서 시뮬레이터에서 `launchCameraAsync`를 부르지 않는다(멈출 수 있는 길을 피함, 멈추는지 자체는 여전히 **미확인**).
+- 액션 시트: 이미 있는 `showOptionsSheet`(`ActionSheetIOS`). `ActionSheetIOS`는 항목 아이콘을 그리지 못해 60.0 표의 `camera`·`photo.on.rectangle` 아이콘이 시트에 없다(designer 판단 필요, F3-65 보고).
+- 임시 파일: 고른·찍은 사본과 줄인 JPEG를 base64를 읽은 뒤 `expo-file-system` `File.delete()`로 지운다(성공·실패 모두, 그만두기 전에 이미 지움).
+- 시간 한도: `timeout.photoRead` 60초(새 토큰). 서버는 50초.
+- Maestro: 앱 변형 `photo`(`EXPO_PUBLIC_E2E_FAKE_PHOTO=1`)가 네이티브 대신 16 px JPEG를 쓴다(`mobile/src/photo-fill/e2e-fake-photo.ts`, 사진 찍기는 카메라 없음). 운영·EAS 빌드에는 값이 없다. 판독 답은 E2E 서버의 가짜 AI 대본(`e2e/ai-scripts/f3-65.json`, 단위마다 다른 답).
+- 아직 못 본 것(1월 시뮬레이터 빌드·실기기): 실제 사진 고르기, HEIC → JPEG, 결과 JPEG에 EXIF·GPS가 없는지(F.15.7 1번), 사진 고르기에 권한 창이 없는지(F.15.7 2번), 실제 찍기.
+
 ---
 
 ## be 절: 서버와 앱용 API (B2-00)

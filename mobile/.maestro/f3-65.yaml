@@ -1,0 +1,145 @@
+# F3-65 1·2번, F3-68 6번 (design-v3 60.1~60.5·60.8): 레시피 추가 폼 새 재료 → 단위 전 칸 → g → 액션 시트 → 사진에서 고르기 →
+# 바꿔 넣음(완료·기준·읽은 값) → 단위 개로 바꾼 뒤 알림 → 개: 기준을 바꿀 수 없음 → 스쿱: 같은 낱개 → ml: 같은 기준 →
+# 봉: 읽지 못함 → 모: 일부만 → 쪽: AI 실패 → 사진 찍기: 카메라 없음(시뮬레이터) → 되돌리기 → 그사이 AI 꺼짐 → 꺼진 칸 경고창.
+# 사진은 가짜(앱 변형 photo, mobile/src/photo-fill/e2e-fake-photo.ts), 판독 답은 가짜 AI 대본 e2e/ai-scripts/f3-65.json(단위마다).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-65.ts`
+appId: com.jhs851.jipbap
+name: F3-65 사진으로 영양 채우기
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .*"
+    timeout: 20000
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "재료 1 재료.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 재료.*"
+- tapOn: "새 재료 만들기"
+# 입력 칸은 "라벨 + 안내 글자"로 읽힌다. 새 재료를 고르면 화면이 아래로 가 있어 위로 찾는다
+- scrollUntilVisible:
+    element: "재료 1 새 재료 이름.*"
+    direction: UP
+    centerElement: true
+- tapOn: "재료 1 새 재료 이름.*"
+- inputText: "단백질 파우더"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "단위를 고르면 쓸 수 있습니다\\."
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-65-needs-unit
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "g"
+- takeScreenshot: f3-65-cell
+- tapOn: "사진으로 채우기"
+- extendedWaitUntil:
+    visible: "사진에서 고르기"
+    timeout: 5000
+- takeScreenshot: f3-65-sheet
+- tapOn: "사진에서 고르기"
+- extendedWaitUntil:
+    visible: "사진에서 읽어 영양 칸을 채웠습니다\\..*"
+    timeout: 20000
+- assertVisible: "포장지 표는 1회 제공량\\(1스쿱 30 g\\)당입니다\\. 100 g당으로 바꿔 넣었습니다\\."
+- assertVisible: "읽은 값: 120 kcal · 단백질 24 g · 탄수 3 g · 지방 1\\.5 g"
+- takeScreenshot: f3-65-converted
+- scrollUntilVisible:
+    element: "재료 1 영양 출처.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-65-converted-fields
+# 단위를 바꾸면 기준 줄 대신 단위 알림
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "개"
+- assertVisible: "단위를 바꿔 영양 칸의 기준이 100 g당에서 1개당으로 달라졌습니다\\..*"
+- takeScreenshot: f3-65-unit-changed
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "포장지 표는 100 g당이라 1개당으로 바꿀 수 없어 채우지 않았습니다\\..*"
+    timeout: 20000
+- takeScreenshot: f3-65-not-convertible
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "스쿱"
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "포장지 표는 1회 제공량\\(1스쿱 30 g\\)당입니다\\. 1스쿱당 값을 그대로 넣었습니다\\."
+    timeout: 20000
+- takeScreenshot: f3-65-same-count
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "ml"
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "포장지 표도 100 ml당이라 그대로 넣었습니다\\."
+    timeout: 20000
+- takeScreenshot: f3-65-same-basis
+# 되돌리기: 스쿱으로 채우기 전 값(1회 제공량 값)으로 돌아가고 줄이 사라진다
+- tapOn: "되돌리기"
+- assertNotVisible: "포장지 표도 100 ml당이라 그대로 넣었습니다\\."
+- takeScreenshot: f3-65-undo
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "봉"
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "영양성분표를 읽지 못했습니다\\..*"
+    timeout: 20000
+- takeScreenshot: f3-65-unreadable
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "모"
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "열량·탄수화물·단백질·지방 네 값을 모두 읽지 못해.*"
+    timeout: 20000
+- assertVisible: "읽은 값: 295 kcal · 단백질 25 g"
+- takeScreenshot: f3-65-partial
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "쪽"
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "사진을 읽지 못했습니다\\. 잠시 뒤 다시 시도해 주세요\\."
+    timeout: 20000
+- takeScreenshot: f3-65-ai-failed
+# 시뮬레이터에는 카메라가 없다 (60.8, 개발 확인용 문구)
+- tapOn: "사진으로 채우기"
+- tapOn: "사진 찍기"
+- extendedWaitUntil:
+    visible: "이 기기에서는 카메라를 쓸 수 없습니다\\..*"
+    timeout: 5000
+- takeScreenshot: f3-65-no-camera
+# 그사이 AI가 꺼짐: 실패 줄, 칸이 꺼짐 모양, 누르면 경고창
+- runScript: f3-26-ai-off.js
+- runFlow: f3-65-pick.yaml
+- extendedWaitUntil:
+    visible: "심바가 AI를 꺼서 사진을 읽지 못했습니다\\..*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "사진으로 채우기, 꺼짐"
+    timeout: 10000
+- takeScreenshot: f3-65-ai-disabled
+- tapOn: "사진으로 채우기, 꺼짐"
+- extendedWaitUntil:
+    visible: "사진으로 채우기가 꺼져 있습니다"
+    timeout: 5000
+- takeScreenshot: f3-65-off-alert
+- tapOn: "확인"

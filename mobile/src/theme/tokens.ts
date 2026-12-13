@@ -213,6 +213,8 @@ export const timeout = {
   turnRetry: 2000,
   /** 분량 빔 줄을 칸 밖 +1큰술·+1작은술로 채울 때 마지막 누름 뒤 입력이 끝났다고 보는 간격 (v3 design-v3 58.7-5 4번) */
   amountSettle: 1000,
+  /** 사진으로 영양 채우기: 사진 올림 + AI 한 번 (v3 design-v3 60.3, v2 1.15) */
+  photoRead: 60000,
 } as const;
 
 /** 투명도 (1.7, 1.11). */

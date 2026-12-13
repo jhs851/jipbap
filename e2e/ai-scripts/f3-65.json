@@ -1,0 +1,29 @@
+{
+  "photoReads": [
+    {
+      "unit": "g",
+      "output": { "isNutritionLabel": true, "kcal": 120, "carbG": 3, "proteinG": 24, "fatG": 1.5, "basisText": "1회 제공량(1스쿱 30 g)", "basisWeightAmount": 30, "basisWeightUnit": "g", "basisCountAmount": 1, "basisCountUnit": "스쿱" }
+    },
+    {
+      "unit": "스쿱",
+      "output": { "isNutritionLabel": true, "kcal": 120, "carbG": 3, "proteinG": 24, "fatG": 1.5, "basisText": "1회 제공량(1스쿱 30 g)", "basisWeightAmount": 30, "basisWeightUnit": "g", "basisCountAmount": 1, "basisCountUnit": "스쿱" }
+    },
+    {
+      "unit": "ml",
+      "output": { "isNutritionLabel": true, "kcal": 884, "carbG": 0, "proteinG": 0, "fatG": 100, "basisText": "100 ml", "basisWeightAmount": 100, "basisWeightUnit": "ml", "basisCountAmount": null, "basisCountUnit": null }
+    },
+    {
+      "unit": "개",
+      "output": { "isNutritionLabel": true, "kcal": 98, "carbG": 3.3, "proteinG": 8.3, "fatG": 5.7, "basisText": "100 g", "basisWeightAmount": 100, "basisWeightUnit": "g", "basisCountAmount": null, "basisCountUnit": null }
+    },
+    {
+      "unit": "모",
+      "output": { "isNutritionLabel": true, "kcal": 295, "carbG": null, "proteinG": 25, "fatG": null, "basisText": "1모(300 g)", "basisWeightAmount": 300, "basisWeightUnit": "g", "basisCountAmount": 1, "basisCountUnit": "모" }
+    },
+    {
+      "unit": "봉",
+      "output": { "isNutritionLabel": false, "kcal": null, "carbG": null, "proteinG": null, "fatG": null, "basisText": null, "basisWeightAmount": null, "basisWeightUnit": null, "basisCountAmount": null, "basisCountUnit": null }
+    },
+    { "unit": "쪽", "fail": true }
+  ]
+}

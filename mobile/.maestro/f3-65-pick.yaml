@@ -1,0 +1,9 @@
+# F3-65 공통 단계: 사진으로 채우기 → 액션 시트의 사진에서 고르기 (가짜 사진, 앱 변형 photo)
+appId: com.jhs851.jipbap
+---
+- scrollUntilVisible:
+    element: "사진으로 채우기.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "사진으로 채우기.*"
+- tapOn: "사진에서 고르기"

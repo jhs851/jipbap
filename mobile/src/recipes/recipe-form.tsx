@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { MAIN_PROTEINS, type MainProtein } from "../../../domain/recipe.ts";
 import type { RecipeFormIngredient } from "../../../domain/recipe-pool-view.ts";
+import { usePhotoFillContext } from "../photo-fill/photo-fill-context";
 import { font, size, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { FormFieldError } from "../ui/form-field-error";
@@ -116,6 +117,8 @@ export function RecipeForm({
   lineRef,
 }: RecipeFormProps) {
   const colors = useColors();
+  // 사진을 읽는 동안 그 재료 묶음의 칸들을 막는다 (design-v3 60.3). 칸 자체는 그만두기로 남는다
+  const photoLine = usePhotoFillContext()?.reading?.lineKey ?? null;
   const set = (patch: Partial<RecipeDraft>) => onChange({ ...draft, ...patch });
   const setLine = (key: string, patch: Partial<LineDraft>) =>
     set({
@@ -251,7 +254,7 @@ export function RecipeForm({
             line={line}
             ingredients={ingredients}
             errors={errors.lines[line.key] ?? {}}
-            disabled={disabled || calculating}
+            disabled={disabled || calculating || photoLine === line.key}
             onChange={(patch) => setLine(line.key, patch)}
             onRemove={() =>
               set({

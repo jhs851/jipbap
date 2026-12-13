@@ -138,6 +138,11 @@ build_app() {
   if [[ "$variant" == "unlocked" ]]; then
     unlock=$(node -e "console.log(require('crypto').createHmac('sha256','$LOCK_CODE').update('jipbap-ai-unlock-v1').digest('hex'))")
   fi
+  # photo: 사진 네이티브 모듈 대신 가짜 사진 (F3-65, mobile/src/photo-fill/e2e-fake-photo.ts). 지금 시뮬레이터 앱에는 모듈이 없다
+  local fake_photo=""
+  if [[ "$variant" == "photo" ]]; then
+    fake_photo=1
+  fi
   local embed=$WORK/embed-$variant
   rm -rf "$embed" && mkdir -p "$embed"
   # 공개 값은 EAS 시뮬레이터 프로필과 같은 값: Google iOS 클라이언트 ID(없으면 Google 단추가 숨는다),
@@ -146,7 +151,7 @@ build_app() {
   google_id=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '')")
   privacy_url=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_PRIVACY_URL ?? '')")
   contact_email=$(node -e "console.log(require('$MOBILE/eas.json').build.simulator.env.EXPO_PUBLIC_CONTACT_EMAIL ?? '')")
-  (cd "$MOBILE" && EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 EXPO_PUBLIC_E2E_UNLOCK_KEY=$unlock \
+  (cd "$MOBILE" && EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3100 EXPO_PUBLIC_E2E_UNLOCK_KEY=$unlock EXPO_PUBLIC_E2E_FAKE_PHOTO=$fake_photo \
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$google_id EXPO_PUBLIC_PRIVACY_URL=$privacy_url EXPO_PUBLIC_CONTACT_EMAIL=$contact_email \
     npx expo export:embed --platform ios --dev false --entry-file node_modules/expo-router/entry.js \
       --bundle-output "$embed/main.jsbundle" --assets-dest "$embed") >>"$LOG" 2>&1 \

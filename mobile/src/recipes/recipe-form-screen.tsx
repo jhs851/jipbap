@@ -16,10 +16,14 @@ import type {
 } from "../../../domain/recipe-pool-view.ts";
 import { useAiState } from "../ai/use-ai-state";
 import { RECIPE_CHANGED_WHILE_EDITING } from "../assistant/assistant-messages";
+import { E2E_FAKE_PHOTO } from "../photo-fill/e2e-fake-photo";
+import { PhotoFillContext } from "../photo-fill/photo-fill-context";
+import { usePhotoFill } from "../photo-fill/use-photo-fill";
 import { SAVE_FAILED } from "../plan/plan-messages";
 import { useSettings } from "../settings/settings-requests";
 import { haptic, space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
+import { nativeAvailability } from "../ui/native-availability";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
 import { blankFormNotice } from "./blank-amount-messages";
@@ -148,6 +152,13 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     props.mode === "add" ? ingredientsQuery.data : edit?.ingredients;
 
   const rangeWarnings = useTargetRangeWarnings(draft);
+  const photo = usePhotoFill({
+    draft,
+    setDraft: (update) =>
+      setDraft((current) => (current === null ? current : update(current))),
+  });
+  // 사진을 읽는 동안 재료로 계산·저장을 막는다 (design-v3 60.3)
+  const photoReading = photo.reading !== null;
   const calc = useNutritionCalc({
     draft,
     ingredients,
@@ -270,7 +281,9 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
     draft.carbG === (loaded.carbG === null ? "" : String(loaded.carbG)) &&
     draft.fatG === (loaded.fatG === null ? "" : String(loaded.fatG));
   usePreventRemove(
+    // 사진을 고른 폼은 입력한 폼이다: 읽는 중 뒤로 가면 입력 버리기 경고창, 버리면 요청도 버린다 (60.3)
     (dirty ||
+      photoReading ||
       saving ||
       checkingDisliked ||
       activeBusy ||
@@ -353,7 +366,8 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
       draft === null ||
       ingredients === undefined ||
       writing.current ||
-      calc.calculating
+      calc.calculating ||
+      photoReading
     )
       return;
     // 저장은 숟가락 기다림을 버린다: 계산하지 않고 보이는 값으로 저장한다 (58.7-5 4번, B3-72 7-1)
@@ -517,7 +531,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
         <RecipeFormToolbar
           saving={saving || checkingDisliked}
           busyLabel={checkingDisliked ? "싫어하는 재료 확인하는 중" : "저장 중"}
-          disabled={activeBusy || deleteBusy !== null || calc.calculating}
+          disabled={
+            activeBusy ||
+            deleteBusy !== null ||
+            calc.calculating ||
+            photoReading
+          }
           onSave={() => void save()}
         />
       )}
@@ -589,125 +608,135 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
         scrollRef={scrollRef}
         contentOffset={calcAnchor.contentOffset}
       >
-        <RecipeForm
-          mode={props.mode}
-          savedTwoMeals={
-            edit === undefined || edit === null
-              ? null
-              : (edit.recipe.twoMeals ?? false)
-          }
-          leftoverCellCount={
-            edit === undefined || edit === null
-              ? 0
-              : (edit.recipe.leftoverCellCount ?? 0)
-          }
-          savedSnack={
-            edit !== undefined &&
-            edit !== null &&
-            (edit.recipe.meals ?? [edit.recipe.slot]).includes("snack")
-          }
-          draft={draft}
-          ingredients={ingredients}
-          errors={errors}
-          disabled={busy}
-          calculating={calc.calculating}
-          onChange={setDraft}
-          onAddLine={() => {
-            const key = `line-${nextLineId.current}`;
-            nextLineId.current += 1;
-            setDraft({ ...draft, lines: [...draft.lines, emptyLine(key)] });
-            setScrollTarget(key);
-          }}
-          onSectionLayout={(key, y) => sectionY.current.set(key, y)}
-          carbFatEstimated={carbFatEstimated}
-          dislikedIngredients={settingsQuery.data?.dislikedIngredients ?? null}
-          aiEstimated={assistant.pillsOf(draft)}
-          rangeWarnings={rangeWarnings}
-          calc={{
-            enabled:
-              calc.canCalculate === true &&
-              !saving &&
-              !activeBusy &&
-              deleteBusy === null,
-            calculating: calc.calculating,
-            onCalculate: () => {
-              // 재료로 계산이 같은 일을 한다: 숟가락 기다림을 버린다 (58.7-5 4번)
-              amountSettle.cancel();
-              calc.calculate();
-            },
-            resultLines,
-            buttonRef: calcAnchor.buttonRef,
-            resultsRef: calcAnchor.resultsRef,
-            firstResultRef: calcAnchor.firstResultRef,
-          }}
-          lineRef={calcAnchor.lineRef}
-          refill={calc.refill}
-          refillNoticeRef={refillNoticeRef}
-          onAmountEnd={calc.refillAt}
-          onSpoonOutside={amountSettle.spoonPressed}
-          onAmountPress={amountSettle.amountPressed}
-          notice={
-            <>
-              {notice !== null && (
-                <View
-                  style={[
-                    styles.notice,
-                    editBlankNotice !== null && styles.noticeBeforeBlank,
-                  ]}
-                >
-                  <NoticeLine kind="failure" text={notice} />
-                </View>
-              )}
-              {editBlankNotice !== null && (
-                <View style={styles.notice} testID="recipe-form-blank-notice">
-                  {editBlankNotice}
-                </View>
-              )}
-              {changedByAssistant && (
-                <View style={styles.notice}>
-                  <NoticeLine
-                    kind="notice"
-                    text={RECIPE_CHANGED_WHILE_EDITING}
-                  />
-                </View>
-              )}
-              {assistant.notes !== null && (
-                <RecipeDraftNotices
-                  notes={assistant.notes}
-                  blankNotice={blankNotice}
-                  onOpenSameName={(id) => router.replace(`/recipes/${id}`)}
-                />
-              )}
-            </>
-          }
-          activeGroup={
-            props.mode === "edit" && edit ? (
+        <PhotoFillContext
+          value={nativeAvailability.photoFill || E2E_FAKE_PHOTO ? photo : null}
+        >
+          <RecipeForm
+            mode={props.mode}
+            savedTwoMeals={
+              edit === undefined || edit === null
+                ? null
+                : (edit.recipe.twoMeals ?? false)
+            }
+            leftoverCellCount={
+              edit === undefined || edit === null
+                ? 0
+                : (edit.recipe.leftoverCellCount ?? 0)
+            }
+            savedSnack={
+              edit !== undefined &&
+              edit !== null &&
+              (edit.recipe.meals ?? [edit.recipe.slot]).includes("snack")
+            }
+            draft={draft}
+            ingredients={ingredients}
+            errors={errors}
+            disabled={busy}
+            calculating={calc.calculating}
+            onChange={setDraft}
+            onAddLine={() => {
+              const key = `line-${nextLineId.current}`;
+              nextLineId.current += 1;
+              setDraft({ ...draft, lines: [...draft.lines, emptyLine(key)] });
+              setScrollTarget(key);
+            }}
+            onSectionLayout={(key, y) => sectionY.current.set(key, y)}
+            carbFatEstimated={carbFatEstimated}
+            dislikedIngredients={
+              settingsQuery.data?.dislikedIngredients ?? null
+            }
+            aiEstimated={assistant.pillsOf(draft)}
+            rangeWarnings={rangeWarnings}
+            calc={{
+              enabled:
+                calc.canCalculate === true &&
+                !photoReading &&
+                !saving &&
+                !activeBusy &&
+                deleteBusy === null,
+              calculating: calc.calculating,
+              onCalculate: () => {
+                // 재료로 계산이 같은 일을 한다: 숟가락 기다림을 버린다 (58.7-5 4번)
+                amountSettle.cancel();
+                calc.calculate();
+              },
+              resultLines,
+              buttonRef: calcAnchor.buttonRef,
+              resultsRef: calcAnchor.resultsRef,
+              firstResultRef: calcAnchor.firstResultRef,
+            }}
+            lineRef={calcAnchor.lineRef}
+            refill={calc.refill}
+            refillNoticeRef={refillNoticeRef}
+            onAmountEnd={calc.refillAt}
+            onSpoonOutside={amountSettle.spoonPressed}
+            onAmountPress={amountSettle.amountPressed}
+            notice={
               <>
-                <RecipeActiveGroup
-                  isActive={edit.recipe.isActive}
-                  busy={activeBusy}
-                  disabled={
-                    saving ||
-                    checkingDisliked ||
-                    deleteBusy !== null ||
-                    calc.calculating
-                  }
-                  failure={activeFailure}
-                  onToggle={toggleActive}
-                />
-                <RecipeDeleteGroup
-                  recipeName={edit.recipe.name}
-                  busy={deleteBusy}
-                  disabled={
-                    saving || checkingDisliked || activeBusy || calc.calculating
-                  }
-                  failure={deleteFailure}
-                  onDelete={startDelete}
-                />
+                {notice !== null && (
+                  <View
+                    style={[
+                      styles.notice,
+                      editBlankNotice !== null && styles.noticeBeforeBlank,
+                    ]}
+                  >
+                    <NoticeLine kind="failure" text={notice} />
+                  </View>
+                )}
+                {editBlankNotice !== null && (
+                  <View style={styles.notice} testID="recipe-form-blank-notice">
+                    {editBlankNotice}
+                  </View>
+                )}
+                {changedByAssistant && (
+                  <View style={styles.notice}>
+                    <NoticeLine
+                      kind="notice"
+                      text={RECIPE_CHANGED_WHILE_EDITING}
+                    />
+                  </View>
+                )}
+                {assistant.notes !== null && (
+                  <RecipeDraftNotices
+                    notes={assistant.notes}
+                    blankNotice={blankNotice}
+                    onOpenSameName={(id) => router.replace(`/recipes/${id}`)}
+                  />
+                )}
               </>
-            ) : null
-          }
-        />
+            }
+            activeGroup={
+              props.mode === "edit" && edit ? (
+                <>
+                  <RecipeActiveGroup
+                    isActive={edit.recipe.isActive}
+                    busy={activeBusy}
+                    disabled={
+                      saving ||
+                      checkingDisliked ||
+                      deleteBusy !== null ||
+                      calc.calculating
+                    }
+                    failure={activeFailure}
+                    onToggle={toggleActive}
+                  />
+                  <RecipeDeleteGroup
+                    recipeName={edit.recipe.name}
+                    busy={deleteBusy}
+                    disabled={
+                      saving ||
+                      checkingDisliked ||
+                      activeBusy ||
+                      calc.calculating
+                    }
+                    failure={deleteFailure}
+                    onDelete={startDelete}
+                  />
+                </>
+              ) : null
+            }
+          />
+        </PhotoFillContext>
       </ReadableScroll>
     </>
   );

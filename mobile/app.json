@@ -44,6 +44,14 @@
           "background": false
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "포장지의 영양성분표를 찍어 AI로 재료 영양 값을 읽을 때 카메라를 씁니다. 찍은 사진은 집밥에 저장하지 않습니다.",
+          "photosPermission": "앨범에서 고른 영양성분표 사진을 AI로 읽어 재료 영양 값을 채울 때 씁니다. 고른 사진은 집밥에 저장하지 않습니다.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/with-widget-recipe-icons",
       [
         "expo-widgets",
