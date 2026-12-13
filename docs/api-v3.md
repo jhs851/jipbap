@@ -2489,6 +2489,7 @@ design-v3 58.7-7 "be 요청" 1~3의 서버 쪽이다 (decisions 440행). 칸을 
 
 - 지우기는 모두 권고 잠금(7003) 안이고, 사람 조건(`user_id`)으로만 지운다(B3-78 8번 섞임). 90일 정리는 잠금 없이 시각 조건으로만 지운다(대화 90일 정리와 같음).
 - 구현 (B3-78): 90일 정리 `purgeExpiredAssistantLogs`(`data/assistant-log.ts`, 매일 정리에서 대화 정리 뒤, 실패 로그도 오류 종류만), 모두 지우기 `deleteAllConversations`(`data/conversations.ts`)가 기록 줄도 지우고 대화나 기록 줄 하나라도 지웠으면 `all_conversations`를 남긴다. 한 대화 지우기·계정 삭제는 cascade 그대로, 끄기는 B3-75. 테스트: `data/assistant-log.b3-78.test.ts`, `app/api/cron/wake-db/assistant-logs.b3-78.test.ts`(★25·끄기·계정 삭제는 B3-75·B3-15 테스트).
+- 섞임 검사 (B3-81, 2fc0c4e, BUG-BA9-1): `scripts/mixing-e2e/check.ts` `countRowsOf`가 `assistant_logs`도 센다. 확인 4개를 더했다(211 → 215): 준비에서 X 기록 1줄 이상, 7번 Y 직접 호출(기록 끄기·대화 모두 지우기 포함) 앞뒤, Y ①·② 거두기 앞뒤, 8번 Y 계정 삭제 앞뒤로 X 기록 줄 수가 같다. 끄기가 사람 조건 없이 지우게 바꾼 시험 갈래(커밋 안 함)에서는 4개가 실패한다.
 - 앱 주소 가운데 기록을 읽어 돌려주는 것은 없다(Q-V3-62 A). 관리자 화면에도 없다.
 
 ### 19.7 백업 복원 때 되살아나지 않게 (B3-74 7번, 8.1 방식 그대로)
