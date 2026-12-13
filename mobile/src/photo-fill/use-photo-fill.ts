@@ -31,6 +31,13 @@ import { cameraGranted, type PhotoSource, takePhoto } from "./take-photo";
 /** 읽는 중 이 시간이 지나면 "조금 더 걸립니다" (60.3, v2 16.3과 같은 꼴) */
 const LONG_AFTER_MS = 5000;
 
+/**
+ * 동의 시트가 닫히는 움직임을 기다리는 시간. 닫히는 중인 시트 위에는 iOS가 액션 시트를 띄우지 않고 알리지도 않는다
+ * (2026-12-13 F3-67 Maestro: 동의 뒤 액션 시트가 나오지 않음). 닫힘이 끝났다는 신호가 JS에 오지 않아(시트 화면이 먼저 사라짐) 시간으로 기다린다.
+ * 명세에 없는 값이라 보고에 적었다
+ */
+const SHEET_CLOSE_MS = 600;
+
 type Reading = { lineKey: string; long: boolean };
 
 export type PhotoFill = {
@@ -190,7 +197,12 @@ export function usePhotoFill({ draft, setDraft }: Options): PhotoFill {
   async function run(line: LineDraft) {
     const unit = line.unit;
     if (unit === "" || unit === "none") return;
-    if (!(await askConsent(photoConsentNeedOf(me)))) return;
+    const need = photoConsentNeedOf(me);
+    if (!(await askConsent(need))) return;
+    // 동의 시트를 거쳤으면 시트가 다 닫힌 뒤에 액션 시트 (60.2)
+    if (need !== "ready") {
+      await new Promise((resolve) => setTimeout(resolve, SHEET_CLOSE_MS));
+    }
     // 액션 시트 (60.2): 제목·설명 없이 사진 찍기·사진에서 고르기·취소. 취소면 아무 일 없음
     showOptionsSheet([TAKE_PHOTO, CHOOSE_PHOTO], (index) => {
       void continueWith(line.key, index === 0 ? "camera" : "library");

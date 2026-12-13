@@ -1,0 +1,92 @@
+# F3-67 1·2번 (design-v3 60.6·60.7): 옛 버전에만 동의한 계정이 사진으로 채우기를 누름 → 다시 동의 판 1 → 동의하지 않음 → 폼 그대로 →
+# 다시 누름 → 동의하고 계속 → 액션 시트 → 채움 → 설정에서 동의 거두기 → 동의하고 켜기 → 새 문구 동의 시트 → 동의.
+# 사진은 가짜(앱 변형 photo). 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-67.ts`
+appId: com.jhs851.jipbap
+name: F3-67 AI 동의 새 문구와 다시 동의
+---
+- launchApp:
+    clearState: true
+- runFlow: sign-in.yaml
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .*"
+    timeout: 20000
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "재료 1 재료.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "재료 1 재료.*"
+- tapOn: "새 재료 만들기"
+- runFlow:
+    file: f3-65-unit.yaml
+    env:
+      UNIT: "g"
+- tapOn: "사진으로 채우기"
+- extendedWaitUntil:
+    visible: "AI 사용 동의 내용이 바뀌었습니다"
+    timeout: 10000
+- assertVisible: "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다\\. 사진을 보내려면.*"
+- takeScreenshot: f3-67-reconsent-top
+- scrollUntilVisible:
+    element: "동의하지 않음"
+    direction: DOWN
+- takeScreenshot: f3-67-reconsent-bottom
+- tapOn: "동의하지 않음"
+- extendedWaitUntil:
+    notVisible: "AI 사용 동의 내용이 바뀌었습니다"
+    timeout: 10000
+- assertNotVisible: "사진에서 고르기"
+- takeScreenshot: f3-67-declined-form
+- tapOn: "사진으로 채우기"
+- extendedWaitUntil:
+    visible: "AI 사용 동의 내용이 바뀌었습니다"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "동의하고 계속"
+    direction: DOWN
+- tapOn: "동의하고 계속"
+- extendedWaitUntil:
+    visible: "사진에서 고르기"
+    timeout: 10000
+- takeScreenshot: f3-67-after-agree-sheet
+- tapOn: "사진에서 고르기"
+- extendedWaitUntil:
+    visible: "사진에서 읽어 영양 채웠습니다.*|사진에서 읽어 영양 칸을 채웠습니다\\..*"
+    timeout: 20000
+# 처음 동의하는 사람의 새 문구 시트: 설정에서 거둔 뒤 동의하고 켜기
+- tapOn:
+    point: 50%, 1%
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "설정"
+- scrollUntilVisible:
+    element: "동의 거두기"
+    direction: DOWN
+- tapOn: "동의 거두기"
+- tapOn: "거두기"
+- extendedWaitUntil:
+    visible: "동의하고 켜기"
+    timeout: 20000
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "AI 기능을 쓰기 전에"
+    timeout: 10000
+- takeScreenshot: f3-67-consent-top
+- scrollUntilVisible:
+    element: "집밥에 남는 것"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-67-consent-middle
+- scrollUntilVisible:
+    element: "동의하고 켜기"
+    direction: DOWN
+- takeScreenshot: f3-67-consent-bottom
+- tapOn: "동의하고 켜기"
+- extendedWaitUntil:
+    visible: "동의 거두기"
+    timeout: 20000

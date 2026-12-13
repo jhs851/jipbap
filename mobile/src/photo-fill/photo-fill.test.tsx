@@ -614,3 +614,107 @@ describe("F3-68 카메라 권한 (60.8)", () => {
     ).toBeOnTheScreen();
   });
 });
+
+describe("F3-67 2번 옛 버전(2026-12-07)에만 동의한 계정의 다시 동의 판 1 (design-v3 60.7)", () => {
+  function oldConsentOnly() {
+    server.me = {
+      ...server.me,
+      aiConsent: {
+        required: false,
+        version: "2026-12-07",
+        agreedVersion: "2026-12-07",
+      },
+    };
+  }
+
+  it("사진으로 채우기를 처음 누르면 판 1 → 동의하고 계속 → 새 버전으로 기록되고 액션 시트", async () => {
+    oldConsentOnly();
+    await openNewIngredient();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "사진으로 채우기" }),
+    );
+    const sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    expect(
+      sheet.getByText("AI 사용 동의 내용이 바뀌었습니다"),
+    ).toBeOnTheScreen();
+    expect(
+      sheet.getByText(
+        "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다. 사진을 보내려면 바뀐 내용에 다시 동의해 주세요. 말로 시키기는 지금처럼 쓸 수 있습니다.",
+      ),
+    ).toBeOnTheScreen();
+    expect(sheet.getByText("바뀐 것")).toBeOnTheScreen();
+    expect(photoSheets()).toHaveLength(0);
+    pickNext("사진에서 고르기");
+    await fireEvent.press(sheet.getByRole("button", { name: "동의하고 계속" }));
+    await screen.findByText(FILLED);
+    expect(server.aiConsentVersions).toEqual(["2026-12-11"]);
+  });
+
+  it("거절하면 폼으로 돌아가고 사진을 보내지 않는다. 다시 누르면 다시 나온다", async () => {
+    oldConsentOnly();
+    await openNewIngredient();
+    await fireEvent.changeText(field("칼로리"), "40");
+    await fireEvent.press(
+      screen.getByRole("button", { name: "사진으로 채우기" }),
+    );
+    let sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    await fireEvent.press(sheet.getByRole("button", { name: "동의하지 않음" }));
+    await waitFor(() =>
+      expect(screen.queryByTestId("ai-consent-sheet")).toBeNull(),
+    );
+    expect(field("칼로리")).toHaveDisplayValue("40");
+    expect(photoSheets()).toHaveLength(0);
+    expect(server.photoBodies).toHaveLength(0);
+    expect(server.aiConsentVersions).toEqual([]);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "사진으로 채우기" }),
+    );
+    sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    expect(
+      sheet.getByText("AI 사용 동의 내용이 바뀌었습니다"),
+    ).toBeOnTheScreen();
+  });
+
+  it("앱이 미리 몰랐으면(agreedVersion 없는 응답) 서버 거절 ai_reconsent_required로 판 1, 동의하면 같은 사진을 다시 보낸다", async () => {
+    server.photoReplies = [
+      { status: 403, body: { ok: false, reason: "ai_reconsent_required" } },
+      converted,
+    ];
+    await openNewIngredient();
+    await fillFromPhoto();
+    const sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    expect(
+      sheet.getByText("AI 사용 동의 내용이 바뀌었습니다"),
+    ).toBeOnTheScreen();
+    await fireEvent.press(sheet.getByRole("button", { name: "동의하고 계속" }));
+    await screen.findByText(FILLED);
+    expect(server.photoBodies.map((body) => body.photo.base64)).toEqual([
+      PHOTO,
+      PHOTO,
+    ]);
+  });
+
+  it("B3-71 3단계 뒤(required + 동의한 버전 있음)에는 판 2, 주 버튼은 동의하고 쓰기", async () => {
+    server.me = {
+      ...server.me,
+      aiConsent: {
+        required: true,
+        version: "2026-12-11",
+        agreedVersion: "2026-12-07",
+      },
+    };
+    await openNewIngredient();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "사진으로 채우기" }),
+    );
+    const sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    expect(
+      sheet.getByText(
+        "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다. AI 기능을 계속 쓰려면 바뀐 내용에 다시 동의해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    pickNext("사진에서 고르기");
+    await fireEvent.press(sheet.getByRole("button", { name: "동의하고 쓰기" }));
+    await screen.findByText(FILLED);
+  });
+});

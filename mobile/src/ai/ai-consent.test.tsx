@@ -126,23 +126,28 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
     await openApp();
     await pressBar();
     const sheet = within(await screen.findByTestId("ai-consent-sheet"));
-    expect(sheet.getByText("말로 시키기를 쓰기 전에")).toBeOnTheScreen();
-    expect(sheet.getByLabelText("받는 곳, Anthropic (미국)")).toBeOnTheScreen();
-    // 칸 넷 (F3-27 5번, 33.2 2026-12-07 문구)
+    expect(sheet.getByText("AI 기능을 쓰기 전에")).toBeOnTheScreen();
     expect(
       sheet.getByText(
-        /^내가 쓴 문장.*그 대화의 앞부분\(내 말과 AI의 말\), 몸 정보 AI 전송에 따로 동의한 경우 저장된 몸 정보와 몸무게 기록\(건강 앱에서 가져온 값은 빼고\)$/,
+        "말로 시키기와 사진으로 영양 채우기는 미국의 AI 회사 Anthropic의 AI를 씁니다. 쓰려면 아래 내용에 동의해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(sheet.getByLabelText("받는 곳, Anthropic (미국)")).toBeOnTheScreen();
+    // 칸 넷 (F3-27 5번, F3-67 1번: 33.2 2026-12-11 문구, design-v3 60.6)
+    expect(
+      sheet.getByText(
+        /^내가 쓴 문장.*그 대화의 앞부분\(내 말과 AI의 말\), 몸 정보 AI 전송에 따로 동의한 경우 저장된 몸 정보와 몸무게 기록\(건강 앱에서 가져온 값은 빼고\), 그리고 사진으로 영양 채우기에서 찍거나 고른 포장지 영양성분표 사진$/,
       ),
     ).toBeOnTheScreen();
     expect(
       sheet.getByText(
-        "말로 시키기를 쓸 때(AI가 되물어 대화가 이어지면 주고받을 때마다), 그리고 일요일에 다음 주 초안에서 싫어하는 재료를 거를 때",
+        "말로 시키기를 쓸 때(AI가 되물어 대화가 이어지면 주고받을 때마다), 일요일에 다음 주 초안에서 싫어하는 재료를 거를 때, 그리고 레시피 폼에서 사진으로 영양을 채울 때",
       ),
     ).toBeOnTheScreen();
     expect(sheet.getByText("집밥에 남는 것")).toBeOnTheScreen();
     expect(
       sheet.getByText(
-        "AI가 되물어 이어진 대화는 내용(몸 이야기를 썼다면 그것도)이 몸 정보 저장 동의와 상관없이 설정 > AI > 대화 기록에 마지막으로 주고받은 때부터 90일 남습니다. 그 전에 직접 지울 수 있습니다.",
+        "AI가 되물어 이어진 대화는 내용(몸 이야기를 썼다면 그것도)이 몸 정보 저장 동의와 상관없이 설정 > AI > 대화 기록에 마지막으로 주고받은 때부터 90일 남습니다. 그 전에 직접 지울 수 있습니다. 아래 '말로 시키기 기록 남기기'를 켜면 한 번에 끝난 말로 시키기도 운영자가 읽는 기록으로 90일 남습니다. 보낸 사진은 집밥에 저장하지 않습니다.",
       ),
     ).toBeOnTheScreen();
 
@@ -165,7 +170,7 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
 
     expect(await screen.findByTestId("assistant-sheet")).toBeOnTheScreen();
     expect(screen.queryByTestId("ai-consent-sheet")).toBeNull();
-    expect(server.aiConsentVersions).toEqual(["2026-12-07"]);
+    expect(server.aiConsentVersions).toEqual(["2026-12-11"]);
     expect(jest.mocked(Haptics.notificationAsync)).toHaveBeenLastCalledWith(
       Haptics.NotificationFeedbackType.Success,
     );
@@ -186,7 +191,7 @@ describe("F3-08 3번 동의 전에 막대를 누르면 동의 시트 (33장)", (
     await fireEvent.press(
       await screen.findByRole("button", { name: "동의하고 쓰기" }),
     );
-    expect(server.aiConsentVersions).toEqual(["2026-12-07"]);
+    expect(server.aiConsentVersions).toEqual(["2026-12-11"]);
   });
 
   it("오프라인이면 실패 알림 줄, 시트는 열린 채, 진동 error", async () => {
@@ -247,5 +252,40 @@ describe("F3-08 4번 설정의 AI 묶음 (v2 14.5)", () => {
     expect(await screen.findByLabelText("말로 시키기, 켜짐")).toBeOnTheScreen();
     expect(screen.queryByTestId("ai-consent-sheet")).toBeNull();
     expect(screen.queryByTestId("assistant-sheet")).toBeNull();
+  });
+});
+
+describe("F3-67 3번 B3-71 3단계 뒤 서버 흉내: 옛 버전에만 동의한 사람의 다시 동의 판 2 (design-v3 60.7)", () => {
+  it("대화 막대를 처음 누르면 판 2가 한 번 나오고, 동의한 뒤에는 나오지 않는다", async () => {
+    server.me = {
+      ...server.me,
+      aiConsent: {
+        required: true,
+        version: "2026-12-11",
+        agreedVersion: "2026-12-07",
+      },
+    };
+    await openApp();
+    await pressBar();
+    const sheet = within(await screen.findByTestId("ai-consent-sheet"));
+    expect(
+      sheet.getByText("AI 사용 동의 내용이 바뀌었습니다"),
+    ).toBeOnTheScreen();
+    expect(
+      sheet.getByText(
+        "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다. AI 기능을 계속 쓰려면 바뀐 내용에 다시 동의해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      sheet.getByText(
+        "보내는 것과 언제에 포장지 영양성분표 사진이 더해졌습니다. 사진은 집밥에 저장하지 않습니다.",
+      ),
+    ).toBeOnTheScreen();
+    // 나머지 넷은 새 문구 전문 (동의는 전체 내용에 받는다)
+    expect(sheet.getByText("집밥에 남는 것")).toBeOnTheScreen();
+    await fireEvent.press(sheet.getByRole("button", { name: "동의하고 쓰기" }));
+    expect(await screen.findByTestId("assistant-sheet")).toBeOnTheScreen();
+    expect(server.aiConsentVersions).toEqual(["2026-12-11"]);
+    expect(server.me.aiConsent.agreedVersion).toBe("2026-12-11");
   });
 });

@@ -4,7 +4,7 @@ appId: com.jhs851.jipbap
 ---
 - runFlow:
     when:
-      visible: "말로 시키기를 쓰기 전에"
+      visible: "AI 기능을 쓰기 전에"
     commands:
       - scrollUntilVisible:
           element: "동의하고 쓰기"
