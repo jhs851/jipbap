@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { space } from "../theme/tokens";
-import { joinDigitHangul, NoticeLine } from "./notice-line";
+import { keepHangulAttached } from "./keep-hangul-attached";
+import { NoticeLine } from "./notice-line";
 
 jest.mock("./native-availability", () => ({
   nativeAvailability: { symbols: false, expoUi: false },
@@ -23,19 +24,30 @@ afterEach(() => {
 
 describe("58.12 3차 fe 1번: 숫자와 붙은 한글 사이 줄 바꿈 금지", () => {
   it("숫자 바로 뒤 한글 음절 앞에만 U+2060을 넣는다", () => {
-    expect(joinDigitHangul("재료 분량이 1인분인지")).toBe(
+    expect(keepHangulAttached("재료 분량이 1인분인지")).toBe(
       "재료 분량이 1\u2060인분인지",
     );
-    expect(joinDigitHangul("아래 레시피 3개의 분량을")).toBe(
+    expect(keepHangulAttached("아래 레시피 3개의 분량을")).toBe(
       "아래 레시피 3\u2060개의 분량을",
     );
-    expect(joinDigitHangul("12인분, 2,000자")).toBe(
+    expect(keepHangulAttached("12인분, 2,000자")).toBe(
       "12\u2060인분, 2,000\u2060자",
     );
-    // 띄어쓰기 뒤 단위, 숫자 뒤 라틴 글자·기호, 한글 뒤 숫자는 그대로
-    expect(joinDigitHangul("1,102 kcal, 15g, 간장2 (3)")).toBe(
-      "1,102 kcal, 15g, 간장2 (3)",
+    // 띄어쓰기 뒤 단위, 숫자 뒤 라틴 글자·기호, 한글 뒤 숫자·라틴 글자는 그대로
+    expect(keepHangulAttached("1,102 kcal, 15g, 간장2 (3), 간장g")).toBe(
+      "1,102 kcal, 15g, 간장2 (3), 간장g",
     );
+  });
+
+  it("57.8 fe 1번: 라틴 글자 바로 뒤 한글 음절 앞에도 넣는다 (`g입니다`, `kcal로`)", () => {
+    expect(keepHangulAttached("단백질 150 g입니다.")).toBe(
+      "단백질 150 g\u2060입니다.",
+    );
+    expect(keepHangulAttached("1,800 kcal로 바꿉니다. 500 ml와 2 L는")).toBe(
+      "1,800 kcal\u2060로 바꿉니다. 500 ml\u2060와 2 L\u2060는",
+    );
+    // 라틴 글자 앞 띄어쓰기·숫자와 라틴 글자 사이는 그대로 (줄 바꿈 자리는 띄어쓰기)
+    expect(keepHangulAttached("150 g, 15g")).toBe("150 g, 15g");
   });
 
   it("보이는 글자에만 넣고 접근성 라벨·VoiceOver 글자는 원래 문자열", async () => {
@@ -45,7 +57,7 @@ describe("58.12 3차 fe 1번: 숫자와 붙은 한글 사이 줄 바꿈 금지",
     await render(<NoticeLine kind="notice" text={LARGE} />);
 
     const shown = screen.getByText(LARGE);
-    expect(shown.props.children).toBe(joinDigitHangul(LARGE));
+    expect(shown.props.children).toBe(keepHangulAttached(LARGE));
     expect(shown.props.children).toContain("1\u2060인분인지");
     expect(screen.getByLabelText(LARGE).props.accessibilityLabel).toBe(LARGE);
     expect(announce).toHaveBeenCalledWith(LARGE);

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { type ColorToken, font, fontScale, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { keepHangulAttached } from "./keep-hangul-attached";
 import { SfSymbol, type SfSymbolName } from "./sf-symbol";
 import { TextButton } from "./text-button";
 
@@ -39,18 +40,10 @@ type NoticeLineProps = {
   announce?: boolean;
 };
 
-/** 숫자 바로 뒤에 붙은 한글 음절 사이에 넣는 WORD JOINER (줄 바꿈 금지, U+2060) */
-const DIGIT_BEFORE_HANGUL = /([0-9])(?=[가-힣])/g;
-
-/** 보이는 글자: "1인분", "3개의"가 숫자와 한글 사이에서 갈리지 않게 한다 (design-v3 58.12 3차 fe 1번) */
-export function joinDigitHangul(text: string): string {
-  return text.replace(DIGIT_BEFORE_HANGUL, "$1\u2060");
-}
-
 /**
  * 알림 줄 (docs/design-v2.md 1.11): 아이콘(글자 크기) + 4 + footnote 글자, 종류의 색.
  * 나오면 VoiceOver가 한 번 읽는다. 스스로 사라지지 않는다 (없애는 일은 부르는 쪽이 한다).
- * 보이는 글자만 숫자+한글 사이에 줄 바꿈 금지 문자를 넣는다. 접근성 라벨·읽히는 글자는 원래 문자열.
+ * 보이는 글자만 숫자·라틴 글자와 붙은 한글 사이에 줄 바꿈 금지 문자를 넣는다 (keep-hangul-attached.ts). 접근성 라벨·읽히는 글자는 원래 문자열.
  */
 export function NoticeLine({
   kind,
@@ -85,7 +78,7 @@ export function NoticeLine({
           lineBreakStrategyIOS="hangul-word"
           style={[styles.text, font[textStyle], { color: colors[color] }]}
         >
-          {joinDigitHangul(text)}
+          {keepHangulAttached(text)}
         </Text>
       </View>
       {action !== undefined && (
