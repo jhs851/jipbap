@@ -1,4 +1,4 @@
-import { revealDelta } from "./use-calc-anchor";
+import { anchorKept, revealDelta } from "./use-calc-anchor";
 
 // 보이는 영역: 위 100 ~ 아래 600 (높이 500)
 const TOP = 100;
@@ -44,5 +44,16 @@ describe("15.3 계산 뒤 화면 자리 2단계: 결과 줄 묶음이 보이게 
         BOTTOM,
       ),
     ).toBe(550);
+  });
+});
+
+describe("15.3 1단계 기준 칸 (2026-12-12 고침)", () => {
+  it("보이면, 화면 위로 나가 있어도 붙든다", () => {
+    expect(anchorKept({ top: 300, bottom: 350 }, BOTTOM)).toBe(true);
+    expect(anchorKept({ top: -200, bottom: -150 }, BOTTOM)).toBe(true);
+  });
+
+  it("화면 아래로 나가 있으면 붙들지 않는다 (1단계 없음)", () => {
+    expect(anchorKept({ top: 650, bottom: 700 }, BOTTOM)).toBe(false);
   });
 });

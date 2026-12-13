@@ -970,6 +970,29 @@ describe("F2-34 재료로 계산 (design-v2 15.2~15.4)", () => {
     await screen.findByText(/재료로 계산해 칸을 채웠습니다/);
     expect(server.estimateBodies).toHaveLength(1);
   });
+
+  it("계산하는 동안 저장·비활성화·삭제는 막고 위 칸(이름)은 막지 않는다 (v2 15.2 막는 범위, design-v3 58.12 5차 2번)", async () => {
+    useServer();
+    withNutrition();
+    await openEdit(11);
+    let release = () => {};
+    server.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    await fireEvent.press(calcButton());
+    await screen.findByRole("button", { name: "계산하는 중…" });
+    expect(screen.getByRole("button", { name: "막대 저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "비활성화" })).toBeDisabled();
+    expect(screen.getByTestId("recipe-delete")).toBeDisabled();
+    expect(screen.getByLabelText("이름").props.editable).not.toBe(false);
+
+    server.hold = null;
+    await act(async () => release());
+    await screen.findByText(/재료로 계산해 칸을 채웠습니다/);
+    expect(screen.getByRole("button", { name: "비활성화" })).toBeEnabled();
+    expect(screen.getByTestId("recipe-delete")).toBeEnabled();
+  });
 });
 
 describe("레시피 추가의 Idempotency-Key (api-v2 5.3, design-v2 1.17)", () => {

@@ -31,7 +31,7 @@ type Edges = {
 
 type Held = {
   event: CalcEvent;
-  /** 누르기(입력이 끝나기) 전 기준 칸의 내용 안 y. 기준 칸이 보이는 영역 밖이었으면 null (1단계 없음) */
+  /** 누르기(입력이 끝나기) 전 기준 칸의 내용 안 y. 기준 칸이 화면 아래로 나가 있었으면 null (1단계 없음, anchorKept) */
   anchorY: number | null;
   /** 그때의 스크롤 자리 (UIScrollView contentOffset.y). 잴 수 없으면 null */
   offset: number | null;
@@ -43,6 +43,7 @@ type Box = { top: number; bottom: number };
  * 재료로 계산·되돌리기·저절로 돈 계산 뒤의 화면 자리 (docs/design-v2/04-recipes.md 15.3 "계산 뒤 화면 자리", 4.10, design-v3 58.7-5 4번 5).
  * 1단계 (같은 프레임, 움직임 없이): 결과 줄 묶음보다 위의 높이가 바뀌면(목표 범위 경고 줄, 추정·AI 추정 알약) 그 차이만큼
  *   스크롤 자리를 함께 옮겨 기준 칸(재료로 계산 칸, 저절로 돈 계산이면 그 분량 칸이 든 재료 묶음)을 전과 같은 화면 자리에 둔다.
+ *   기준 칸이 화면 위로 나가 있어도 붙들고, 화면 아래로 나가 있으면 1단계가 없다 (anchorKept).
  *   경고 줄이 생긴 커밋의 레이아웃 효과에서 새 자리를 재고 ScrollView의 contentOffset 값을 바꾼다. 레이아웃 효과에서 바꾼 상태는
  *   같은 그리기에 들어가므로(새 구조), 밀린 모양이 한 프레임도 그려지지 않는다. scrollTo 명령은 그리기보다 먼저 갈 수 있어 쓰지 않는다.
  * 2단계 (재료로 계산 뒤에만): 결과 줄 묶음이 보이는 영역(내비게이션 막대 아래 8 ~ 아래 막대 위 8) 안에 오게 스크롤한다.
@@ -100,14 +101,10 @@ export function useCalcAnchor({
       return { anchorY: null, offset };
     const box = anchor.getBoundingClientRect();
     const visibleBottom = Math.min(edges.barTop, keyboardTop(edges.barTop));
-    const visible = box.bottom > edges.headerBottom && box.top < visibleBottom;
     return {
-      // 되돌리기는 재료로 계산 칸 바로 아래 줄에서 누르므로 그 칸이 막대 밑으로 조금 나가 있어도 기준으로 둔다.
-      // (2단계 3번으로 첫 결과 줄을 위 끝에 맞추면 그 칸은 늘 내비게이션 막대 밑이다. 1단계를 빼면 사라진 경고 줄만큼 화면이 재료 묶음으로 튄다)
-      anchorY:
-        visible || event.kind === "undo"
-          ? box.top - content.getBoundingClientRect().top
-          : null,
+      anchorY: anchorKept(box, visibleBottom)
+        ? box.top - content.getBoundingClientRect().top
+        : null,
       offset,
     };
   }
@@ -228,6 +225,15 @@ export function revealDelta(
   const line = first ?? group;
   if (line.bottom - line.top <= room) return line.top - visibleTop;
   return line.bottom - visibleBottom;
+}
+
+/**
+ * 기준 칸으로 붙들지 (15.3 1단계 "기준 칸", 2026-12-12 고침): 화면 위로 나가 있어도(내비게이션 막대 밑이나 그 위) 붙든다 — 보던 내용이
+ * 그 아래라 제자리에 있다. 화면 아래(보이는 아래 끝 밖)로 나가 있으면 붙들지 않는다 — 숟가락 기다림 동안 위로 스크롤한 경우라
+ * 붙들면 보던 위 내용이 움직인다.
+ */
+export function anchorKept(box: Box, visibleBottom: number): boolean {
+  return box.top < visibleBottom;
 }
 
 /** 새 구조(Fabric)의 동기 레이아웃 읽기가 있는지 (jest의 가짜 뷰에는 없다) */

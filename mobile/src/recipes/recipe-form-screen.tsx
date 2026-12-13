@@ -686,7 +686,12 @@ export function RecipeFormScreen(props: RecipeFormScreenProps) {
                 <RecipeActiveGroup
                   isActive={edit.recipe.isActive}
                   busy={activeBusy}
-                  disabled={saving || checkingDisliked || deleteBusy !== null}
+                  disabled={
+                    saving ||
+                    checkingDisliked ||
+                    deleteBusy !== null ||
+                    calc.calculating
+                  }
                   failure={activeFailure}
                   onToggle={toggleActive}
                 />
