@@ -4,6 +4,7 @@
  * 레시피·재료 이름은 줄에 id만 오므로 앱이 이미 읽은 목록에서 찾는다 (없으면 "레시피"·"재료").
  */
 import type { AssistantProposalLine } from "../../../domain/assistant-action.ts";
+import type { IngredientChatAction } from "../../../domain/assistant-ingredient-action.ts";
 import type {
   FieldChange,
   SettingsAction,
@@ -13,9 +14,13 @@ import type { Weekday } from "../../../domain/settings.ts";
 import { formatNumber, SLOT_LABELS, WEEKDAY_SHORT } from "../plan/plan-format";
 import { MAIN_PROTEIN_LABELS } from "../recipes/recipe-format";
 import { formatReminderTime } from "../settings/reminder-time";
+import { CATEGORY_LABELS, NO_AMOUNT } from "../shopping/shopping-format";
 import {
   CARB_FAT_LINE_TITLES,
   INGREDIENT_QUERY_DETAIL,
+  NEW_INGREDIENT_AFTER,
+  NEW_INGREDIENT_NO_NUTRITION,
+  newIngredientTitle,
   RECIPE_ACTIVE_DETAIL,
   RECIPE_INACTIVE_DETAIL,
   REMINDER_OFF_DETAIL,
@@ -40,17 +45,19 @@ export type SettingsLineContent = {
 
 type Value = FieldChange["before"];
 
-const SETTINGS_TYPES = new Set<SettingsAction["type"]>([
+const SETTINGS_TYPES = new Set<string>([
   "save_settings",
   "save_carb_fat_standard",
   "save_disliked_ingredients",
   "set_staple",
   "save_rating_reminders",
+  // 새 재료의 상시 재고 줄 (design-v3 57.4: 새 재료 만들기 줄만이면 꼬리말 없음, 상시 재고 줄이 함께 있으면 붙는다)
+  "set_new_ingredient_staple",
 ]);
 
 /** 설정 탭의 값을 바꾸는 줄인가 (줄 묶음 꼬리말, 18.1) */
 export function isSettingsLine(line: AssistantProposalLine): boolean {
-  return SETTINGS_TYPES.has(line.preview.action.type as SettingsAction["type"]);
+  return SETTINGS_TYPES.has(line.preview.action.type);
 }
 
 function fieldOf(line: AssistantProposalLine, name: string) {
@@ -240,14 +247,49 @@ function recipeContent(
   return single(title, details);
 }
 
+function stapleContent(name: string, isStaple: boolean): SettingsLineContent {
+  return isStaple
+    ? single(`상시 재고에 ${name} 추가`, [STAPLE_ADD_DETAIL])
+    : single(`상시 재고에서 ${name} 해제`, [STAPLE_REMOVE_DETAIL]);
+}
+
+function queryContent(
+  name: string,
+  line: AssistantProposalLine,
+  query: string,
+): SettingsLineContent {
+  const change = fieldOf(line, "coupangQuery");
+  return single(`${name} 쿠팡 검색어`, [
+    `${String(change?.before ?? "")} → ${String(change?.after ?? query)}`,
+    INGREDIENT_QUERY_DETAIL,
+  ]);
+}
+
 /**
- * 설정·레시피 줄 하나 (18.1). names는 레시피·재료 이름을 찾는 곳.
+ * 새 재료 만들기 줄 (design-v3 57.1): `채소·양념 · 단위 ml` / `채소·양념 · 분량 없음`, 단위가 있으면 영양 값 없음 안내,
+ * 늘 만든 뒤 바꿀 수 있는 것
+ */
+function newIngredientContent(
+  action: Extract<IngredientChatAction, { type: "create_ingredient" }>,
+): SettingsLineContent {
+  const category = CATEGORY_LABELS[action.category];
+  return single(newIngredientTitle(action.name), [
+    action.unit === null
+      ? `${category} · ${NO_AMOUNT}`
+      : `${category} · 단위 ${action.unit}`,
+    ...(action.unit === null ? [] : [NEW_INGREDIENT_NO_NUTRITION]),
+    NEW_INGREDIENT_AFTER,
+  ]);
+}
+
+/**
+ * 설정·레시피 줄 하나 (18.1, 새 재료 줄은 design-v3 57.1). names는 레시피·재료 이름을 찾는 곳.
  */
 export function settingsLineContent(
   line: AssistantProposalLine,
   names: EntityNames,
 ): SettingsLineContent {
-  const action = line.preview.action as SettingsAction;
+  const action = line.preview.action as SettingsAction | IngredientChatAction;
   switch (action.type) {
     case "save_settings":
       return settingsContent(action, line);
@@ -265,20 +307,24 @@ export function settingsLineContent(
         },
       };
     }
-    case "set_staple": {
-      const name = names.ingredientName(action.ingredientId) ?? "재료";
-      return action.isStaple
-        ? single(`상시 재고에 ${name} 추가`, [STAPLE_ADD_DETAIL])
-        : single(`상시 재고에서 ${name} 해제`, [STAPLE_REMOVE_DETAIL]);
-    }
-    case "set_ingredient_query": {
-      const name = names.ingredientName(action.ingredientId) ?? "재료";
-      const change = fieldOf(line, "coupangQuery");
-      return single(`${name} 쿠팡 검색어`, [
-        `${String(change?.before ?? "")} → ${String(change?.after ?? action.coupangQuery)}`,
-        INGREDIENT_QUERY_DETAIL,
-      ]);
-    }
+    case "set_staple":
+      return stapleContent(
+        names.ingredientName(action.ingredientId) ?? "재료",
+        action.isStaple,
+      );
+    case "set_ingredient_query":
+      return queryContent(
+        names.ingredientName(action.ingredientId) ?? "재료",
+        line,
+        action.coupangQuery,
+      );
+    // 새 재료와 그 재료에 기대는 줄 (design-v3 57.1): 기대는 줄은 기존 상시 재고·검색어 줄과 같은 글, 이름은 줄에 온다
+    case "create_ingredient":
+      return newIngredientContent(action);
+    case "set_new_ingredient_staple":
+      return stapleContent(action.ingredientName, action.isStaple);
+    case "set_new_ingredient_query":
+      return queryContent(action.ingredientName, line, action.coupangQuery);
     case "update_recipe":
       return recipeContent(action, line);
     case "set_recipe_active": {

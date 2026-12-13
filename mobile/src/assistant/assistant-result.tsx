@@ -16,7 +16,9 @@ import {
 } from "./assistant-line-format";
 import { AssistantLineRow } from "./assistant-line-row";
 import {
+  NEW_INGREDIENT_LOCKED,
   NOTES_HEADER,
+  REGENERATE_LOCKED,
   RESULT_HEADER,
   SETTINGS_LINES_FOOTER,
 } from "./assistant-messages";
@@ -140,14 +142,24 @@ export function AssistantResult({
                     )}
                     choice={choice}
                     hasKindChoice={hasOutKindChoice(line)}
-                    lockedOut={isLockedOut(lines, choices, line.id)}
+                    lockedNotice={
+                      !isLockedOut(lines, choices, line.id)
+                        ? null
+                        : line.dependsOnLineId === undefined
+                          ? REGENERATE_LOCKED
+                          : NEW_INGREDIENT_LOCKED
+                    }
                     disabled={applying}
                     rejection={rejectionOf(line.id, {
                       date: "date" in action ? action.date : null,
                       slot: "slot" in action ? action.slot : null,
                       weekStart:
                         "weekStart" in action ? action.weekStart : null,
-                      quote: null,
+                      // 새 재료 줄의 거절 앞자리 (design-v3 57.4)
+                      quote:
+                        action.type === "create_ingredient"
+                          ? action.name
+                          : null,
                       actionType: action.type,
                       goalKind:
                         action.type === "save_body_profile"

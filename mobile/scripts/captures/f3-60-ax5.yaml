@@ -1,0 +1,89 @@
+# F3-60 가장 큰 글자(AX5) 캡처 (design-v3 57.5 fe "AX5 한 장", 57.0 확정 상태 "가장 큰 글자에서 자세한 줄의 줄 바꿈은 F3-60 캡처 뒤").
+# 시작 상태·대본은 .maestro/f3-60.yaml과 같다. LOOK_SIZE=accessibility-extra-extra-extra-large로 돈다.
+# SE AX5에서는 할 일 목록이 적용 막대 위 좁은 칸(design-v3 58.12 5차 Q1)이라, 그 칸 안(화면 왼쪽 끝, 입력칸 밖)만 밀며 줄마다 찍는다.
+appId: com.jhs851.jipbap
+name: 캡처 F3-60 AX5
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- tapOn: "말로 시키기"
+- runFlow: ../../.maestro/ai-consent.yaml
+- swipe:
+    from:
+      text: "시트 손잡이"
+    direction: UP
+    duration: 400
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "soy sauce and mirin to staples"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "적용 \\(4\\)"
+    timeout: 30000
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-0
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-1
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-2
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-3
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-4
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-5
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-6
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-7
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-8
+- swipe:
+    start: 2%, 55%
+    end: 2%, 30%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: f3-60-ax5-9

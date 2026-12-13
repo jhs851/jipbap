@@ -184,10 +184,37 @@ export const ALREADY_SET = "이미 그 값입니다.";
 /** 레시피 수정 폼이 열려 있을 때 그 레시피를 적용으로 바꿈 (18.2) */
 export const RECIPE_CHANGED_WHILE_EDITING =
   "말로 시키기로 이 레시피가 바뀌었습니다. 지금 폼의 값으로 저장하면 그 변경을 덮습니다. 뒤로 가서 다시 열면 바뀐 값이 보입니다.";
+/** 재료를 찾지 못함 (18.1, 묶음 바 B3-64로 대화가 새 재료를 만들 수 있게 되어 고침, design-v3 57.3) */
 export function ingredientNotFound(quote: string | null): string {
   const text =
-    "재료를 찾지 못했습니다. 레시피 폼의 재료 목록에 있는 이름으로 다시 말해 주세요.";
+    '재료를 찾지 못했습니다. 재료 이름을 확인해 다시 말해 주세요. 새로 만들려면 "새 재료로" 넣어 말해 주세요. 예: 간장 새 재료로 상시 재고에 넣어 줘';
   return quote === null ? text : `"${quote}" ${text}`;
+}
+
+/** 대화로 새 재료 만들기 줄 (design-v3 57.1·57.2) */
+export function newIngredientTitle(name: string): string {
+  return `새 재료 만들기: ${name}`;
+}
+export const NEW_INGREDIENT_NO_NUTRITION =
+  "영양 값 없이 만들어져 재료로 계산에서 빠집니다. 영양 값을 넣으려면 이 줄을 빼고 레시피 폼에서 새 재료로 만들어 주세요.";
+export const NEW_INGREDIENT_AFTER =
+  "만든 뒤 카테고리는 바꿀 수 없습니다. 단위는 설정 > 재료 관리에서 바꿀 수 있습니다.";
+export const NEW_INGREDIENT_LOCKED =
+  "새 재료 줄을 빼 두어 이 줄도 함께 뺐습니다. 다시 넣으려면 새 재료 줄을 다시 넣어 주세요.";
+/** 새 재료 사유 (57.3) */
+const UNIT_CHOICES =
+  "g·ml·개·모·봉·스쿱·쪽 가운데 하나로 말하거나, 단위 없이 말하면 분량 없음으로 만듭니다.";
+export function unsupportedUnit(name: string | null, unit: string | null) {
+  return name === null || unit === null
+    ? `말한 단위는 쓸 수 없습니다. ${UNIT_CHOICES}`
+    : `"${name}"의 단위로 "${unit}"은 쓸 수 없습니다. ${UNIT_CHOICES}`;
+}
+export function ingredientExists(name: string | null): string {
+  const first =
+    name === null
+      ? "같은 이름의 재료가 이미 있어 새로 만들지 않았습니다."
+      : `"${name}" 재료가 이미 있어 새로 만들지 않았습니다.`;
+  return `${first} 단위는 설정 > 재료 관리에서 바꿀 수 있습니다. 이 재료로 할 일을 말해 주세요. 예: ${name ?? "간장"} 상시 재고에 넣어 줘`;
 }
 
 /** 묶음 가 대화 줄 (design-v3 38.9, 36장 "대화로 삭제") */

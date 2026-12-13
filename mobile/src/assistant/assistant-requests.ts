@@ -10,6 +10,7 @@ import {
   BUNDLE_GA_CHAT_FEATURE,
 } from "../../../domain/assistant-action.ts";
 import { BODY_INFO_FEATURE } from "../../../domain/assistant-body-action.ts";
+import { BUNDLE_BA_CHAT_FEATURE } from "../../../domain/assistant-ingredient-action.ts";
 import {
   type ClarificationStarted,
   CONVERSATION_FEATURE,
@@ -38,13 +39,16 @@ type ProposalRejection = {
 };
 
 /**
- * 요청 본문 features (api-v3 7.4·8.7·8.14): 묶음 가 줄, 되묻기 대화, 그리고 몸 정보 입구를 보이는 사람이면 몸 정보 줄
- * (`/api/me`의 bodyConsent.storage.version이 null이 아님, design-v3 50.0)
+ * 요청 본문 features (api-v3 7.4·8.7·8.14·14.3): 묶음 가 줄, 되묻기 대화, 묶음 바 새 재료 줄(design-v3 57장), 그리고 몸 정보
+ * 입구를 보이는 사람이면 몸 정보 줄 (`/api/me`의 bodyConsent.storage.version이 null이 아님, design-v3 50.0)
  */
 export function talkFeatures(bodyInfo: boolean): string[] {
-  return bodyInfo
-    ? [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE, BODY_INFO_FEATURE]
-    : [BUNDLE_GA_CHAT_FEATURE, CONVERSATION_FEATURE];
+  return [
+    BUNDLE_GA_CHAT_FEATURE,
+    CONVERSATION_FEATURE,
+    ...(bodyInfo ? [BODY_INFO_FEATURE] : []),
+    BUNDLE_BA_CHAT_FEATURE,
+  ];
 }
 
 export function requestProposal(input: {

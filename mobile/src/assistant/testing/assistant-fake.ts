@@ -27,6 +27,8 @@ export type AssistantFake = {
   applyResult:
     | { ok: false; reason: "rejected"; rejected: ApplyRejection[] }
     | { status: 500 }
+    /** 서버에 닿지 못함 (fetch가 던진다) */
+    | { network: true }
     | null;
   /** 새로 짜기 줄을 적용하면 바뀔 칸 (날짜 → 끼니 → 메뉴 이름) */
   regenerated: Record<string, { lunch?: string; dinner?: string }>;
@@ -156,6 +158,9 @@ export function installAssistantFake(
         if (result !== null && "status" in result) {
           return json(500, { ok: false, reason: "unexpected" });
         }
+        if (result !== null && "network" in result) {
+          throw new TypeError("Network request failed");
+        }
         if (result !== null) return json(200, result);
         applyToPlan(body.lines, fake, server);
         return json(200, { ok: true, applied: body.lines.length });
@@ -181,6 +186,27 @@ function applyToPlan(
         cheatWeekday: action.cheatWeekday,
         cheatSlot: action.cheatSlot === "snack" ? "lunch" : action.cheatSlot,
       };
+    }
+    // 대화로 새 재료 (B3-64): 상시 재고가 아닌 재료로 생기고, 기대는 줄이 상시 재고에 넣는다
+    if (action.type === "create_ingredient") {
+      const id = Math.max(0, ...server.stapleRows.map((row) => row.id)) + 1;
+      server.stapleRows = [
+        ...server.stapleRows,
+        {
+          id,
+          name: action.name,
+          unit: action.unit,
+          isStaple: false,
+          isFixedStaple: false,
+        },
+      ];
+    }
+    if (action.type === "set_new_ingredient_staple") {
+      server.stapleRows = server.stapleRows.map((row) =>
+        row.name === action.ingredientName
+          ? { ...row, isStaple: action.isStaple }
+          : row,
+      );
     }
     if (action.type === "set_recipe_active") {
       server.recipes = server.recipes.map((recipe) =>

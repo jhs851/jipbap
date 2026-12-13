@@ -10,7 +10,6 @@ import {
   LONG_TEXT_AFTER,
   LONG_TEXT_BEFORE,
   OUT_KIND_LABELS,
-  REGENERATE_LOCKED,
 } from "./assistant-messages";
 import { AssistantMutedNotice } from "./assistant-muted-notice";
 import type { LineChoice } from "./assistant-selection";
@@ -26,8 +25,11 @@ type AssistantLineRowProps = {
   choice: LineChoice;
   /** 외식·스킵 분할 단추가 있는 줄 (표시·기억해 두기, 16.5) */
   hasKindChoice: boolean;
-  /** 빼 둔 앞 줄 때문에 함께 빠진 새로 짜기 줄 (16.5): 체크를 누를 수 없다 */
-  lockedOut: boolean;
+  /**
+   * 빼 둔 앞 줄 때문에 함께 빠진 줄의 알림 (새로 짜기 줄 16.5, 새 재료에 기대는 줄 design-v3 57.2).
+   * 있으면 체크를 누를 수 없다. 함께 빠지지 않았으면 null
+   */
+  lockedNotice: string | null;
   /** 적용 중 (16.8): 체크·분할 단추를 누를 수 없다 */
   disabled: boolean;
   /** 적용 때 이 줄이 거절된 사유 문구 (16.8) */
@@ -45,7 +47,7 @@ export function AssistantLineRow({
   content,
   choice,
   hasKindChoice,
-  lockedOut,
+  lockedNotice,
   disabled,
   rejection,
   onToggle,
@@ -59,7 +61,7 @@ export function AssistantLineRow({
         <CircleCheck
           label={`${content.title}, 적용에 넣기`}
           checked={choice.included}
-          disabled={disabled || lockedOut}
+          disabled={disabled || lockedNotice !== null}
           onPress={onToggle}
         />
       </View>
@@ -159,9 +161,9 @@ export function AssistantLineRow({
             {footnote}
           </Text>
         ))}
-        {lockedOut && (
+        {lockedNotice !== null && (
           <View style={styles.notice}>
-            <AssistantMutedNotice text={REGENERATE_LOCKED} />
+            <AssistantMutedNotice text={lockedNotice} />
           </View>
         )}
         {rejection !== null && (

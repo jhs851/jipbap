@@ -11,6 +11,7 @@ import {
 } from "../plan/plan-format";
 import { NO_RECIPE_FITS, refusalMessage } from "../plan/plan-messages";
 import { bodyReasonMessage } from "./assistant-body-reasons";
+import { ingredientChatReasonMessage } from "./assistant-ingredient-reasons";
 import {
   ANSWER_UNVERIFIED,
   LEFTOVER_FALLBACK_TEXTS,
@@ -19,6 +20,7 @@ import {
   NOT_A_RECIPE,
   NOT_TWO_MEAL,
   NOT_UNDERSTOOD,
+  newIngredientTitle,
   UNANSWERABLE,
 } from "./assistant-messages";
 import { settingsReasonMessage } from "./assistant-settings-reasons";
@@ -93,6 +95,10 @@ export function mealLabel(date: string, slot: Slot): string {
 }
 
 function subjectOf(subject: ReasonSubject, today: string): string | null {
+  // 적용 때 거절된 새 재료 줄의 앞자리 `새 재료 만들기: {간장}` (design-v3 57.4)
+  if (subject.actionType === "create_ingredient" && subject.quote !== null) {
+    return newIngredientTitle(subject.quote);
+  }
   if (subject.date !== null && subject.slot !== null) {
     return mealLabel(subject.date, subject.slot);
   }
@@ -140,6 +146,8 @@ export function reasonMessage(
   // 몸 정보 사유가 먼저 (already_set·invalid_input은 설정 줄과 같은 코드라 할 일 종류로 가른다, design-v3 50.4)
   const bodyText = bodyReasonMessage(reason, subject, today);
   if (bodyText !== null) return bodyText;
+  const ingredientText = ingredientChatReasonMessage(reason, subject);
+  if (ingredientText !== null) return ingredientText;
   const settingsText = settingsReasonMessage(reason, subject);
   if (settingsText !== null) return settingsText;
   const leftoverText = leftoverReasonMessage(reason, subject);

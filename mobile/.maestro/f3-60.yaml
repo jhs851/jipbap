@@ -1,0 +1,82 @@
+# F3-60 대화로 새 재료 줄 (docs/tickets-v3.md F3-60, design-v3 57장). 캡처(57.5 fe)도 이 흐름에서 찍는다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, 가짜 AI 대본 e2e/ai-scripts/f3-60.json, `node e2e/app-prepare/f2-04.ts`(간장·맛술 없음).
+# 대본의 문장은 영어 ("soy sauce and mirin to staples" = 간장이랑 맛술 상시 재고에 넣어 줘, 맛술은 ml로).
+# 1번: 새 재료 줄 둘(분량 없음·단위 ml)과 기대는 상시 재고 줄 → 맛술 새 재료 줄을 빼면 맛술 상시 재고 줄도 함께 빠짐(57.2)
+#      → 적용 (2) → 설정 탭 상시 재고에 간장
+appId: com.jhs851.jipbap
+name: F3-60 대화로 새 재료
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 20000
+- tapOn: "설정"
+- tapOn: "말로 시키기"
+- runFlow: ai-consent.yaml
+# 시트를 크게 올린 뒤 입력칸을 누른다 (f3-31-send.yaml과 같은 이유)
+- swipe:
+    from:
+      text: "시트 손잡이"
+    direction: UP
+    duration: 400
+- waitForAnimationToEnd
+- tapOn:
+    id: "assistant-input"
+- inputText: "soy sauce and mirin to staples"
+# 큰 글자에서는 보내기 단추가 키보드 아래로 가려 키보드의 보내기(return)로 보낸다
+- pressKey: Enter
+# 목록이 오면 적용 막대가 보인다 (가장 큰 글자는 captures/f3-60-ax5. 목록이 적용 막대 위 좁은 칸이라 이 흐름의 끌어오기가 닿지 않는다)
+- extendedWaitUntil:
+    visible: "적용 \\(4\\)"
+    timeout: 30000
+- hideKeyboard
+- waitForAnimationToEnd
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "채소·양념 · 분량 없음"
+      DIR: "DOWN"
+- assertVisible: "새 재료 만들기: 간장"
+- takeScreenshot: f3-60-lines-top
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "채소·양념 · 단위 ml"
+      DIR: "DOWN"
+- assertVisible: "새 재료 만들기: 맛술"
+- takeScreenshot: f3-60-lines-ml
+# 57.2: 맛술 새 재료 줄을 빼면 맛술 상시 재고 줄도 함께 빠진다
+- tapOn: "새 재료 만들기: 맛술, 적용에 넣기.*"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "새 재료 줄을 빼 두어 이 줄도 함께 뺐습니다.*"
+      DIR: "DOWN"
+- assertVisible: "새 재료 줄을 빼 두어 이 줄도 함께 뺐습니다.*"
+- takeScreenshot: f3-60-dropped
+- assertVisible: "적용 \\(2\\)"
+- tapOn: "적용 \\(2\\)"
+- extendedWaitUntil:
+    notVisible: "적용 \\(2\\)"
+    timeout: 20000
+- waitForAnimationToEnd
+# 완료 알림은 설정 저장 단추 아래 (v2 18.2, f2-35-1-4와 같다)
+- scrollUntilVisible:
+    element: "적용했습니다. 2줄이 바뀌었습니다."
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: f3-60-applied
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "간장 상시 재고 해제"
+      DIR: "DOWN"
+- assertVisible: "간장 상시 재고 해제"
+- assertNotVisible: "맛술 상시 재고 해제"
+- takeScreenshot: f3-60-applied-staples

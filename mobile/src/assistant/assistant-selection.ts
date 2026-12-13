@@ -64,14 +64,20 @@ function weekOf(line: AssistantProposalLine): string | null {
 }
 
 /**
- * 새로 짜기 줄이 기대는 앞 줄: 같은 주를 바꾸는 앞 줄들 (16.5 "함께 빠짐", api-v2 10.9 basis).
- * 새로 짜기 줄은 그 줄들을 모두 적용한 뒤로 미리 본 것이라, 하나라도 빼면 확인 화면과 다른 식단이 된다.
+ * 줄이 기대는 앞 줄 (16.5 "함께 빠짐").
+ * - 새로 짜기 줄: 같은 주를 바꾸는 앞 줄들 (api-v2 10.9 basis). 그 줄들을 모두 적용한 뒤로 미리 본 것이라, 하나라도 빼면
+ *   확인 화면과 다른 식단이 된다.
+ * - 새 재료에 기대는 줄(상시 재고·검색어): 서버가 dependsOnLineId로 짚은 새 재료 줄 (design-v3 57.2, api-v3 14.3).
+ *   이름으로 짝짓지 않는다.
  */
 function dependenciesOf(
   lines: readonly AssistantProposalLine[],
   index: number,
 ): AssistantProposalLine[] {
   const line = lines[index];
+  if (line?.dependsOnLineId !== undefined) {
+    return lines.filter((other) => other.id === line.dependsOnLineId);
+  }
   if (line === undefined || line.preview.action.type !== "regenerate_week") {
     return [];
   }
@@ -79,7 +85,7 @@ function dependenciesOf(
   return lines.slice(0, index).filter((other) => weekOf(other) === week);
 }
 
-/** 이 새로 짜기 줄은 빼 둔 앞 줄 때문에 함께 빠져 있고 다시 넣을 수 없다 (16.5) */
+/** 이 줄(새로 짜기 줄, 새 재료에 기대는 줄)은 빼 둔 앞 줄 때문에 함께 빠져 있고 다시 넣을 수 없다 (16.5, design-v3 57.2) */
 export function isLockedOut(
   lines: readonly AssistantProposalLine[],
   choices: Choices,
@@ -92,8 +98,8 @@ export function isLockedOut(
 }
 
 /**
- * 줄의 체크를 바꾼다. 앞 줄을 빼면 그 줄에 기대는 새로 짜기 줄도 함께 빠진다.
- * 빼 둔 앞 줄을 모두 다시 넣어도 새로 짜기 줄은 저절로 다시 체크되지 않는다 (16.5).
+ * 줄의 체크를 바꾼다. 앞 줄을 빼면 그 줄에 기대는 줄(새로 짜기 줄, 새 재료의 상시 재고·검색어 줄)도 함께 빠진다.
+ * 빼 둔 앞 줄을 모두 다시 넣어도 기대는 줄은 저절로 다시 체크되지 않는다 (16.5, design-v3 57.2).
  */
 export function toggleLine(
   lines: readonly AssistantProposalLine[],

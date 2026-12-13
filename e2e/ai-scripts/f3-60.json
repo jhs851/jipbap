@@ -1,0 +1,27 @@
+{
+  "proposals": [
+    {
+      "text": "soy sauce and mirin to staples",
+      "turns": [
+        [
+          {
+            "name": "propose_create_ingredient",
+            "input": { "name": "간장", "category": "veg_seasoning", "unit": null }
+          },
+          {
+            "name": "propose_set_staple",
+            "input": { "ingredientName": "간장", "isStaple": true }
+          },
+          {
+            "name": "propose_create_ingredient",
+            "input": { "name": "맛술", "category": "veg_seasoning", "unit": "ml" }
+          },
+          {
+            "name": "propose_set_staple",
+            "input": { "ingredientName": "맛술", "isStaple": true }
+          }
+        ]
+      ]
+    }
+  ]
+}

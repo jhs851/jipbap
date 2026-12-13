@@ -172,7 +172,7 @@ describe("F3-26 2번 되묻기가 오면 같은 시트 안에서 말풍선으로
         text: ANSWER,
         viewedWeek: WEEK,
         selectedDay: "2026-12-09",
-        features: ["bundle_ga_chat", "conversation"],
+        features: ["bundle_ga_chat", "conversation", "bundle_ba_chat"],
       },
     });
     expect(fake.messages[0]?.key).toMatch(/^talk-/);
