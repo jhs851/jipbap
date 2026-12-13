@@ -1138,7 +1138,7 @@ B3-80 인수 조건도 E2E 서버로 함께 봤다: 1번 `/api/me` `{ status: "n
 
 ### 5. 버그
 
-**BUG-BA9-1 섞임 E2E가 X의 기록 줄 수를 세지 않음 (사소, be)**
+**BUG-BA9-1 섞임 E2E가 X의 기록 줄 수를 세지 않음 (사소, be) — 닫음: 고침 2fc0c4e** (QA3-09에서 확인, 2026-12-14: 섞임 E2E `[7]` Y 직접 호출·①② 거두기, `[8]` Y 계정 삭제 앞뒤로 "X의 말로 시키기 기록 줄 수가 같다 (4 → 4줄)" 세 줄 통과)
 - 재현: `scripts/mixing-e2e/check.ts`의 `countRowsOf`를 읽는다. 표 목록에 `assistant_logs`가 없다(`grep -n assistant_logs scripts/mixing-e2e/check.ts`는 0건).
 - 기대: B3-75 5번과 B3-78 8번은 섞임 검사에 더한다고 적었다. 그렇다면 "Y의 공격 앞뒤로 X의 표별 줄 수가 같다"와 "Y 계정 삭제 뒤 X 줄 수가 같다"에 기록 줄도 들어가야 한다. `[7] Y DELETE 기록 동의 끄기 (… X의 동의·기록은 그대로)`라는 이름과 달리, 지금은 X의 `/api/me` 스냅숏(동의 상태)만 본다.
 - 실제: X는 준비에서 기록에 동의하고 그 뒤 가짜 AI 대화로 기록 줄을 만든다. 그런데 그 줄이 Y의 끄기·모두 지우기·계정 삭제 뒤에도 그대로인지는 섞임 E2E가 보지 않는다. qa 시나리오(3절)와 단위 테스트(`data/assistant-log.b3-78.test.ts` 8번)로는 확인했으므로 지금 결함은 없다. 다만 뒤에 회귀가 생기면 섞임 E2E가 잡지 못한다.
@@ -1154,3 +1154,94 @@ B3-80 인수 조건도 E2E 서버로 함께 봤다: 1번 `/api/me` `{ status: "n
 - 표준 검사 worktree는 섞임 E2E와 qa 시나리오 뒤 지웠다(`git worktree list`에 main 하나). E2E DB는 메모리라 남은 것이 없다.
 - 개발 DB: 넣은 기록 3줄은 지웠다. 읽기 역할 `assistant_log_reader`의 정책은 원래 대상으로 되돌렸고, 비밀번호는 바뀌었다(4절).
 - 점검이 끝날 무렵 127.0.0.1:3100·54329에 떠 있던 E2E 서버(00:50 시작, 메인 트리 cwd)는 qa가 띄운 것이 아니다(fe 작업으로 보임). 끄지 않았다.
+
+## 바-10 고르게 쓰기 서버 점검 — QA3-09 (기준 `d02b058`, 대상 `650b776..d02b058` 53커밋, 2026-12-14 00:19~01:10)
+
+- 작성: qa. 코드는 고치지 않았다. push·운영 DB·실제 AI는 쓰지 않았다. 개발 DB는 읽기만 했다(읽기 전용 트랜잭션).
+- 환경: macOS, Node 26.13.1. 표준 검사·섞임 E2E·시나리오는 모두 `d02b058` 깨끗한 worktree(`check.ts --keep`)에서 돌리고 끝난 뒤 지웠다. 메인 트리 `node_modules/.modules.yaml` 해시가 앞뒤로 같고(4eda7ef…), 루트·mobile·extension node_modules 깨진 링크 0개.
+- 점검 도중 main이 움직였다: fe가 `c921df2`·`7d63be4`·`6740c94`·`a939934`(F3-65·67·68·70)를 올렸다. **이 넷은 점검하지 않았다.** 서버 쪽 파일은 바뀌지 않았다(mobile, `e2e/app-prepare`·`e2e/ai-scripts`, `docs/stack-v2.md`, `pnpm-lock.yaml`의 mobile 의존 두 개 — `git diff --stat d02b058..a939934 -- . ':!mobile'`). 같은 시각 fe가 `check.ts --ref a939934`를 돌렸다(결과는 qa가 보지 않음).
+- 실제 사용자 풀(468행): 레시피 이름·값은 적지 않는다. 시나리오는 닮은 풀(`domain/testing/lookalike-pool.ts`, 지어낸 이름 "가상 메뉴 A~K")로 했다.
+
+### 0. 판정
+
+**막는 버그 0건. push 허락을 물어도 된다(기준 d02b058 + 이 문서 커밋).** 사소 2건(BUG-BA10-1·2).
+
+| # | 결과 | 한 줄 |
+|---|---|---|
+| 1 새로 짜기 5번 | 통과 (대체 환경) | E2E 서버 + 닮은 풀: 5번 모두 11/11 메뉴, 3번 이상 0, 규칙 2(앞 주 일요일 포함)·3 위반 0, 일요일 점심 치팅, 벗어난 날 3일은 `missed` + 사유. 실제 풀은 생성 함수 직접(시드 20): 같음 |
+| 2 외식 4칸 | 통과 (대체 환경) | 9칸에 9개, 빠진 2개 = qa가 저장된 4주 식단으로 센 최다 2개(3번 모두). 실제 풀 직접(시드 20): 같음 |
+| 3 확정된 주 | 통과 | `confirmed_week`, 칸 21개 그대로 |
+| 4 교체·외식 해제·남은 끼니 | 통과 (코드 근거) | 세 길의 코드와 실행 의존이 650b776과 같다(아래 2절) |
+| 5 빌드 8 앱 | 통과 | 시뮬레이터 캡처 3장, 오류 화면 없음 |
+| 6 표준 검사·섞임 E2E | 통과 | 12/12, 섞임 215개 |
+| 7 보고서 | 통과 | 이 절 |
+| 8 함께 나가는 변경 | 통과 | 3절 표. 0049 개발 DB 적용 확인, `/privacy` 확인 |
+
+- 통과 8, 실패 0, 확인 불가 0(단 "미확인" 5절: 실제 풀을 넣은 개발 계정으로 한 HTTP 확인), 막는 버그 0.
+
+### 1. 1·2·3·5·6번
+
+**표준 검사** (`node scripts/clean-check/check.ts --ref d02b0588 --keep`): 12항목 통과. 루트 vitest 266파일 3569개(337초), mobile jest 94묶음 1434개, extension vitest 12파일 168개, 로그인 스모크 8개.
+
+**섞임 E2E** (`node <worktree>/scripts/mixing-e2e/run.ts --no-build`): 215개 모두 통과, "call" 주소 80개 모두 부름. BUG-BA9-1 고침 확인(위 바-9 절 5번에 닫음 표시).
+
+**1·2·3번 시나리오** (`scripts/qa-env/drive.ts db server=2026-12-14 setup run=<qa 스크립트>`, E2E 서버 127.0.0.1:3100 + 메모리 DB, 스크립트는 qa 임시 폴더):
+- 준비: X의 기존 레시피를 비활성으로, 닮은 풀 15개(점심·저녁 11 중 두 끼 1, 간식 4)를 넣고 설정 1,800/165·일요일 점심 치팅. 12-21 주 앞 4주(11-23·11-30·12-07·12-14)에 확정 식단을 넣었다: 메뉴 A·D 4번씩, B 2번, C 1번, 나머지 칸 외식.
+- 1번: 12-21 주 새로 짜기 5번(첫 번은 식단 없는 주 처음 짜기). 매번 레시피 칸 13, 서로 다른 메뉴 11/11, 3번 이상 0, 규칙 2(12-20 일요일 메뉴 포함)·규칙 3 위반 0, 일요일 점심 `cheat`. 벗어난 날은 매번 3일이고 `verdict.status = missed`에 사유가 있다(요일 줄 `단↓`의 서버 값, 5번 캡처에서 앱 표시 확인).
+- 2번: 월~목 점심 외식(`PUT /api/meals/{date}/lunch/out`) 뒤 새로 짜기 3번. 매번 9칸에 9개, 외식 4칸 그대로, 빠진 두 메뉴는 A·D = qa가 SQL로 센 최근 4주 최다 2개(A 4, D 4, B 2, C 1). 규칙 2·3 위반 0.
+- 3번: 확정 뒤 새로 짜기 → 200 `{ ok: false, reason: "confirmed_week" }`, 21칸 종류·메뉴 그대로.
+- **실제 풀(저장소 밖 파일)**: HTTP가 아니라 `generateWeekPlan`(d02b058)에 직접 넣어 시드 20개씩 셌다(개수만): 외식 없음 — 시드마다 11/11, 3번 이상 0, 규칙 2·3 위반 0, 일요일 점심 치팅, 벗어난 날 3일. 외식 4칸 + 최근 횟수 두 메뉴 최다 — 9칸에 9개, 빠진 2개가 그 둘. 생성 한 번 평균 17 ms. 닮은 풀도 같은 결과.
+- **참고 (결함 아님, 462행 설계대로)**: 같은 실제 풀을 650b776 생성 함수로 돌리면 시드마다 메뉴 **6개**, 벗어난 날 **0일**이다. push 뒤에는 메뉴 11개, **벗어난 날이 주마다 3일**(`단↓`) 생긴다. 심바가 받는 식단에서 처음 보이는 변화라 미리 알리는 것을 권한다. 이미 저장된 12-14 주 초안은 새로 짜기를 해야 바뀐다(api-v3 20.6).
+
+**5번 빌드 8** (`~/jipbap-sim-app/2026-12-07/app.app`, 번들 서버 주소 127.0.0.1:3100 → d02b058 E2E 서버, iPhone 17 Pro Max iOS 26.3, 밝은 화면·기본 글자, qa Maestro 흐름 통과):
+- 식단 없는 이번 주 → "새로 짜기" → 초안. 식단 메뉴 → 새로 짜기 → 경고창 → 새로 짜기 → 초안. 두 번 모두 알림 줄 "기준을 맞추지 못한 날이 3일 있습니다. 가장 가까운 메뉴로 채웠습니다. 요일 줄에 표시된 날을 확인해 주세요.", 초안 훑어보기 7칸에 메뉴 11개, 상태 `단↓`·`✓`·`제외`, 요일 줄 같은 표시. 오류 화면·빈 칸 없음.
+- 캡처: `qa3-09-b8-1-generated`, `-2-regenerated`, `-3-review-list` (`~/.maestro/tests/2026-12-14_010451/`). 알림 문구가 새 규칙에서 사실과 맞는지는 D3-39(designer) 몫이다.
+- 응답 모양: 새로 짜기 응답 키 `ok`·`missedDayCount`, 식단 읽기 날 키 `date`·`weekday`·`verdict`·`carbFat`·`meals` — 650b776과 같다. `domain/api-responses.ts`·`week-plan-view.ts`·`data/week-plan.ts`의 결과 타입은 바-10에서 바뀌지 않았다(`git diff 650b776..HEAD`에서 api-responses는 B3-75 `assistantLogConsent?` 선택 칸 하나뿐). B3-36 회귀 스냅숏 5개 갱신(09b2176)은 키 집합이 앞뒤로 같고 개수만 다르다(값과 바뀐 칸 수만 바뀜).
+
+### 2. 4번 — 교체 후보·외식 해제 채우기·남은 끼니 넣기
+
+- `domain/swap-candidates.ts`·`domain/refill-meal.ts`·`data/leftover.ts`·`data/meal-change.ts`와 그 실행 import(`day-options`·`week-graph`·`day-verdict`·`recipe`·`week-layout` 등)는 `git diff 650b776..d02b058`에 없다. `data/week-store.ts`는 `loadRecentMenuCounts` 함수 하나와 type import만 더했다(기존 함수 그대로). 세 길은 `generateWeekPlan`을 부르지 않는다(`git grep "generateWeekPlan("` → `data/week-plan.ts`, `data/sunday-draft.ts`뿐).
+- 세 길의 테스트 파일(`swap-candidates.test.ts`, `refill-meal.test.ts`, `leftover.b3-26.test.ts`, `meal-change.b14.test.ts`)도 바뀌지 않고 통과했다. 그래서 같은 입력이면 결과가 같다. 옛 서버를 띄워 같은 자료로 HTTP 비교는 하지 않았다(코드가 같아 결과가 다를 길이 없다).
+
+### 3. 8번 — 650b776 뒤 main에 쌓인 변경과 점검 근거
+
+운영 반영 길: 파이프라인 표준 검사 → 백업 → 마이그레이션(0048·0049) → Vercel 배포. **운영에 실제로 바뀌는 것은 Next 서버와 DB뿐이다.** mobile·extension 코드는 1월 빌드에만 실린다(extension은 `mobile/src/coupang-webview/generated/cart-inject.ts`로 앱에 묶임).
+
+| 변경 | 커밋 | 운영에서 바뀌는 것 | 근거 |
+|---|---|---|---|
+| 지시문 고침 B3-58·B3-62 | a2a1e25 | AI 초안·몸무게 도구 설명 | be 실제 AI 재확인 197be1e(심바 허락) + 가짜 AI 테스트(표준 검사). qa 점검 없음 |
+| B3-58 인분·`largeForOneMeal` | 495500d, fe0a95d | 초안 지시문, `notes.largeForOneMeal` 선택 칸 | 리더십 결정 449행, `recipe-draft.b3-58.test.ts`·회귀 스냅숏(표준 검사). 실제 AI 재확인은 QA3-08 몫. qa 점검 없음 |
+| " + 밥" 지시문 | 11e8a7f | 밥 메뉴 초안 이름 | 457행, `recipe-draft.b3-69.test.ts`(표준 검사). qa 점검 없음 |
+| B3-63 몸무게 변화 답 | ef9e5d9, 2e5d7e3 | 대화 도구 `answer_weight_change` | 응답 모양 그대로(api-v3 18.3), route·domain 테스트(표준 검사). 실제 AI는 QA3-08 몫 |
+| B3-65 지운 날 + 0048 | 65375c3 | 새 표 `deleted_weight_dates` | **이번 점검**: E2E 서버에서 12-05 지운 뒤 건강 앱 2줄 → `saved 1, unchanged 1, skipped 0`, 12-05 줄 없음. 지운 날에 직접 넣으면 저장, 뒤 건강 앱 줄은 `unchanged`. 섞임 E2E·백업 표 목록에 듦 |
+| 바-9 B3-75~80 + 0049 | 9cc7572~d32adae | 기록 동의·기록 표·내려받기 | 바-9 서버 점검 b6e8ed6(막는 버그 0) |
+| B3-81 섞임 검사 | 2fc0c4e, 7101c95 | 없음(검사 도구) | 이번 섞임 E2E 215개 |
+| 운영 읽기 | e8f35e6 | 없음 — 심바가 손으로 돌리는 `pnpm prod-read`·`ai-logs:setup` 역할 넓히기. 파이프라인이 부르지 않음 | be 개발 Supabase 확인(커밋 메시지) + `scripts/prod-read`·`reader-role` 테스트(표준 검사). qa가 명령을 돌리지는 않음 |
+| 처리방침 PO3-10·PO3-11 | 6562659, 155daaa, 0300da7 | `/privacy` 본문 | **이번 점검**: d02b058 빌드 서버 `GET /privacy` 200, "말로 시키기 기록" 50곳. 바뀐 문장 요약은 `docs/privacy-policy.md` PO3-11 7번(리더십 → 심바) |
+| 바-10 B3-82·B3-83 | 09b2176, 45856c0 | 새로 짜기·처음 짜기·일요일 초안·대화 새로 짜기 | **이번 점검** 1~6번 |
+| 마이그레이션 0048·0049 | 65375c3, 0cc1a11 | 표 둘 더하기, 동의·지운 일 종류 넓히기 | **이번 점검**: 개발 DB(`.env.local`, 읽기 전용) `__drizzle_migrations` 50줄, 마지막 = 저널 마지막 `0049_assistant_logs`(when 일치), `assistant_logs`·`deleted_weight_dates` 있음, RLS 켜짐, 두 kind 검사가 0049 목록과 같음. 빈 DB에 0000→0049 차례 적용은 E2E DB 띄우기(drizzle migrate)와 vitest에서 성공(PGlite). 0049의 `DROP CONSTRAINT`는 같은 문에서 넓힌 목록으로 다시 거는 것(기존 값 모두 포함). 파이프라인 백업은 없는 표를 건너뛴다(`existingBackupTables`) — 운영(0047)에서 새 표 두 개가 백업 목록에 있어도 멈추지 않는다 |
+| fe·designer·po·qa 문서와 앱 | 나머지(2c6e5e0, 0589a11, f709b02, 0aa019c, 73dbc1a, 9710ac0, d186af2, 0e71386, cddbbaf, 79b128a, 3caf85c, 01f49e0, 373bb79, designer·po·qa docs) | 없음 (mobile·extension·docs·`e2e/ai-scripts`) | 표준 검사 mobile·extension 통과 |
+
+- 근거가 "qa 점검 없음"인 셋(a2a1e25·495500d·11e8a7f 지시문)은 리더십 결정 449·457행과 be 확인·가짜 AI 테스트가 근거다. 실제 AI로 다시 보는 것은 QA3-08(1월 빌드 전) 범위다. 8번 조건대로 리더십에 올린다(보고의 "결정 필요").
+
+### 4. 버그
+
+**BUG-BA10-1 섞임 E2E에 "최근 사용 횟수는 자기 식단만" 줄이 없음 (사소, be)**
+- 재현: `grep -n "recent\|최근" scripts/mixing-e2e/*.ts` → 0건. 섞임 E2E 215개 출력에도 없다.
+- 기대: B3-83 1번 "다른 계정의 식단은 세지 않는다(섞임 검사에 한 줄 더함)".
+- 실제: 단위 테스트 `data/week-plan.b3-83.test.ts` "다른 계정의 식단은 세지 않는다 (섞임)"만 있다(통과). 코드는 식단·레시피 양쪽에 사용자 조건을 건다(`loadRecentMenuCounts`). 지금 결함은 없고 회귀를 섞임 E2E가 잡지 못할 뿐이다. BUG-BA9-1과 같은 종류.
+
+**BUG-BA10-2 처리방침 문서 관리 줄이 아직 "커밋 전" (사소, po)**
+- `docs/privacy-policy.md` 67행·234행 "(2026-12-12, PO3-11, 커밋 전)" — 155daaa로 커밋됐다. 게시 본문(`/privacy`)에는 닿지 않는다.
+
+### 5. 미확인
+
+- 실제 사용자 풀을 개발 계정에 넣고 개발 서버로 새로 짜기 5번(1·2번의 원래 환경): be가 넣은 계정이 없다(저장소에 넣는 스크립트 없음, 469행). 닮은 풀로 HTTP 전체를, 실제 풀로 생성 함수를 확인해 대신했다.
+- 빌드 8 화면은 밝은 화면·기본 글자·Pro Max 한 모드만 봤다(서버만 바뀌어 화면 배치는 그대로).
+- fe 커밋 c921df2~a939934는 이 점검 밖이다.
+
+### 6. 환경에 남은 것
+
+- 표준 검사 worktree는 지웠다(`git worktree list`에 main과 fe의 `jipbap-wt-ba4`만). E2E DB는 메모리라 남은 것이 없다. 개발 DB는 읽기만 했다.
+- iPhone 17 Pro Max 시뮬레이터에 빌드 8 앱(`com.jhs851.jipbap`)이 깔려 있다. fe의 `maestro.sh`는 실행마다 다시 설치하므로 영향 없음.
+- 01:06부터 127.0.0.1:3100·54329에 떠 있는 서버는 qa가 띄운 것이 아니다(fe). 끄지 않았다.
