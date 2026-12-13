@@ -6,7 +6,11 @@
         [
           {
             "name": "propose_create_ingredient",
-            "input": { "name": "간장", "category": "veg_seasoning", "unit": null }
+            "input": {
+              "name": "간장",
+              "category": "veg_seasoning",
+              "unit": null
+            }
           },
           {
             "name": "propose_set_staple",
@@ -14,7 +18,11 @@
           },
           {
             "name": "propose_create_ingredient",
-            "input": { "name": "맛술", "category": "veg_seasoning", "unit": "ml" }
+            "input": {
+              "name": "맛술",
+              "category": "veg_seasoning",
+              "unit": "ml"
+            }
           },
           {
             "name": "propose_set_staple",
