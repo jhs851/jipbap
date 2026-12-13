@@ -16,6 +16,9 @@
  * ② 덮개 X: 보이면 한 번 누른다 (close-app-banner.ts, 한 품목에 한 번까지).
  * ③ 크기: 담을 개수 > 0이고 1개의 양이 있으면 크기 탭을 읽어 `planSizes`로 정한다 (size-choice.ts). 결과가 없으면 열린 화면 그대로 +
  *    "크기를 고르지 못함", 탭 줄이 없으면 열린 화면 그대로.
+ *    탭 줄이 없고 옵션 표의 줄이 **모두** "{크기} × 1개"(size-row.ts, F3-62·★ 팀 기본값 6)면 그 크기 줄로 같은 셈을 한다.
+ *    탭 줄이 있으면 탭만 쓴다(stack-v2 E.15.19). 크기 줄로 정한 덩어리는 탭을 누르지 않고, ④의 묶음 옵션 누르기가
+ *    그 크기 줄만 남긴 조건으로 그 줄(= 그 크기의 1개 묶음)을 고른다. 담기 직전에는 탭 대신 그 크기 줄이 골라졌는지 다시 읽는다.
  * ④ 크기마다(큰 것부터): 그 탭을 누르고 골라질 때까지 기다린 뒤 잠시 쉬고, 옵션 목록을 **새로 찾아** 231행 묶음(n = 그 크기의 개수)을 고르고,
  *    보이는 칸에 채운다. 담기 직전에 덮개를 한 번 더 보고(앞에서 누르지 않았을 때만), 보이는 칸 값·묶음·골라진 탭·주소의 상품 번호를
  *    다시 읽어 맞을 때만 멈추기를 묻고 "장바구니 담기"를 누른다.
@@ -64,7 +67,13 @@ import {
   CART_SIZE_TAB_TIMEOUT_MS,
 } from "./mobile-cart-timing.ts";
 import { isSameProductName, readProductName } from "./product-name.ts";
-import { chooseSizes, needsSizeTabs, type SizeChoice } from "./size-choice.ts";
+import {
+  chooseSizes,
+  needsSizeTabs,
+  type SizeChoice,
+  type SizeChoiceItem,
+} from "./size-choice.ts";
+import { isSizeRowSelected, readSizeRows } from "./size-row.ts";
 import {
   isSizeTabSelected,
   pressSizeTab,
@@ -195,6 +204,18 @@ export type MobileCartPlannedPart = {
 
 type Part = MobileCartPlannedPart;
 
+/** 크기 탭이 있으면 탭으로, 없으면 옵션 표의 크기 줄로, 둘 다 없으면 열린 화면 그대로 (③, stack-v2 E.15.19) */
+function chooseFromPage(
+  doc: Document,
+  units: SizeTabUnits,
+  item: SizeChoiceItem,
+): SizeChoice {
+  const tabs = readSizeTabs(doc, units);
+  if (tabs.length > 0) return chooseSizes(tabs, item, "tab");
+  const rows = readSizeRows(doc, units);
+  return rows.length > 0 ? chooseSizes(rows, item, "row") : { kind: "plain" };
+}
+
 function partsOf(choice: SizeChoice, count: number): Part[] {
   return choice.kind === "sizes"
     ? choice.plan.map(({ size, count: sizeCount }) => ({
@@ -292,13 +313,16 @@ export async function runMobileCartStep(
   if (resume === null) {
     progress.choice =
       units !== null && needsSizeTabs(item)
-        ? chooseSizes(readSizeTabs(doc, units), item)
+        ? chooseFromPage(doc, units, item)
         : { kind: "plain" };
   }
   if (progress.parts === null) {
     progress.parts = partsOf(progress.choice, item.count);
   }
-  // 옵션 표에서 다른 크기 줄이 골라진 채 열림 (F3-44 15번 ③)
+  // 옵션 표의 크기 줄로 크기를 고른다 (F3-62): 탭을 누르지 않고, 다른 크기 줄이 골라져 있으면 그 덩어리의 줄을 누른다
+  const byRow =
+    progress.choice.kind === "sizes" && progress.choice.from === "row";
+  // 옵션 표에서 다른 크기 줄이 골라진 채 열림 (F3-44 15번 ③, 크기 줄로 고르지 않을 때)
   let otherSizeRowSelected = false;
 
   /** 옵션 이름 앞 크기가 이 덩어리의 크기와 다른 줄을 뺀다. 앞 크기가 없거나 크기로 읽히지 않으면 지금과 같다(⑤) */
@@ -336,7 +360,12 @@ export async function runMobileCartStep(
     });
     if (!sameProduct()) return outcome("product_changed");
 
-    if (part.size !== null && units !== null && resumeBundle === null) {
+    if (
+      part.size !== null &&
+      units !== null &&
+      resumeBundle === null &&
+      !byRow
+    ) {
       if (!isSizeTabSelected(doc, part.size, units)) {
         if (!(await deps.beginSizeTab(part.size, progress))) return null;
         if (!pressSizeTab(doc, part.size, units)) {
@@ -364,7 +393,10 @@ export async function runMobileCartStep(
         wait,
       });
       const kept = keep === undefined ? all : all.filter(keep);
-      if (all.some((option) => option.selected && !kept.includes(option))) {
+      if (
+        !byRow &&
+        all.some((option) => option.selected && !kept.includes(option))
+      ) {
         // ③ 다른 크기 줄이 골라져 있음: 누르지 않고 그대로 채운다
         otherSizeRowSelected = true;
         return { kind: "none", fill: part.count };
@@ -445,7 +477,9 @@ export async function runMobileCartStep(
     if (
       part.size !== null &&
       units !== null &&
-      !isSizeTabSelected(doc, part.size, units)
+      !(byRow
+        ? isSizeRowSelected(doc, part.size, units)
+        : isSizeTabSelected(doc, part.size, units))
     ) {
       return outcome("size_not_selected", bundle);
     }

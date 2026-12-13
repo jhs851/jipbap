@@ -11,6 +11,7 @@
  *
  * 결과에 붙이는 화면 사실 둘 (F3-48, 순수 모듈 밖에서 같은 모듈의 읽기 함수로):
  * - `sizeNames`: 담은·못 담은 크기의 쿠팡 탭 이름(결과 목록은 탭 이름 그대로 적는다, design-v2 20.15 "담은 모양").
+ *   옵션 표의 크기 줄로 고른 품목(F3-62)은 그 줄의 곱하기 앞 글자("30구 × 1개" → "30구", design-v3 54.8 `계란 · 30구 1개`).
  * - `noCartParts`: 보이는 수량 칸도 "장바구니 담기" 단추도 없는 화면 — 접근 거부 화면 모양(design-v3 54.9, F3-48 7번).
  */
 import type { SizeCount } from "../../../domain/size-plan.ts";
@@ -22,6 +23,7 @@ import {
   type MobileCartResume,
   runMobileCartStep,
 } from "../mobile-cart/mobile-cart-step.ts";
+import { readSizeRows } from "../mobile-cart/size-row.ts";
 import { readSizeTabs, sameSize } from "../mobile-cart/size-tab.ts";
 import { findVisibleQuantityInput } from "../mobile-cart/visible-quantity.ts";
 import type { AppCommand, PageMessage, SizeName } from "./webview-messages.ts";
@@ -57,7 +59,10 @@ function planOf(progress: MobileCartProgress | null): SizeCount[] {
   return progress?.choice.kind === "sizes" ? progress.choice.plan : [];
 }
 
-/** 결과에 나온 크기의 탭 이름 (탭을 다시 읽어 크기가 같은 탭의 이름). 크기를 쓰지 않았으면 [] */
+/**
+ * 결과에 나온 크기의 이름 (탭을 다시 읽어 크기가 같은 탭의 이름). 크기를 쓰지 않았으면 [].
+ * 탭 줄이 없으면 옵션 표의 크기 줄 이름 (F3-62 — 한 품목 파일과 같이 탭이 있으면 탭만 본다)
+ */
 function sizeNamesOf(
   doc: Document,
   item: MobileCartItem,
@@ -76,12 +81,11 @@ function sizeNamesOf(
     for (const left of outcome.notTried) sizes.add(left.size);
   }
   if (sizes.size === 0) return [];
-  const tabs = readSizeTabs(doc, {
-    itemUnit: item.itemUnit,
-    cartUnit: item.cartUnit,
-  });
+  const units = { itemUnit: item.itemUnit, cartUnit: item.cartUnit };
+  const tabs = readSizeTabs(doc, units);
+  const named = tabs.length > 0 ? tabs : readSizeRows(doc, units);
   return [...sizes].flatMap((size) => {
-    const tab = tabs.find(
+    const tab = named.find(
       (candidate) => candidate.size !== null && sameSize(candidate.size, size),
     );
     return tab === undefined || tab.name === ""

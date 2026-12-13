@@ -468,23 +468,86 @@ for (const viewport of WIDTHS) {
       savedName: null,
     });
 
-    test("F3-44 15번 ①②: 옵션 표 '15구 × 1개 / 30구 × 1개 / 60구 × 1개'에서 다른 크기 줄은 후보가 아니다 — 누르지 않고 15구 × 2", async ({
+    // F3-44 15번 ①②(다른 크기 줄을 묶음 후보에서 뺌)는 F3-62(424행)로 바뀌었다: 줄이 모두 "{크기} × 1개"인 이 상품은 크기 줄로 고른다.
+    // 크기 줄이 아닌 옵션 표에서 다른 크기 줄을 빼는 것은 아래 ①(7014)·③·④가 그대로 본다
+    test("F3-62 1번 계산 예 자: 옵션 표 '15구 × 1개 / 30구 × 1개 / 60구 × 1개', 15구 × 2 → 30구 × 1개 줄을 골라 1개", async ({
       page,
     }) => {
       await openProduct(page, "/vp/products/7011");
       const outcome = await runStep(page, egg(2));
+      expect(outcome).toEqual({
+        kind: "done",
+        openedName: "가짜 상품 7011",
+        parts: [{ size: 30, count: 1, bundle: null, result: "added" }],
+        sizeNotChosen: false,
+        notTried: [],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7011", quantity: "1", tab: "", option: "30구 × 1개" },
+      ]);
+      const marks = await marksOf(page);
+      expect(marks.optionPresses).toBe(1);
+      expect(marks.tabPresses).toBe(0);
+      await expectNothingElsePressed(page);
+    });
+
+    test("F3-62 1번 계산 예 차: 15구 × 3 → 30구 × 1개 + 15구 × 1개 (큰 것부터, 줄을 두 번 고름)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7011");
+      const outcome = await runStep(page, egg(3));
       expect(outcome).toMatchObject({
         kind: "done",
-        parts: [{ size: null, count: 2, bundle: null, result: "added" }],
+        parts: [
+          { size: 30, count: 1, bundle: null, result: "added" },
+          { size: 15, count: 1, bundle: null, result: "added" },
+        ],
+        sizeNotChosen: false,
+        notTried: [],
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7011", quantity: "1", tab: "", option: "30구 × 1개" },
+        { product: "7011", quantity: "1", tab: "", option: "15구 × 1개" },
+      ]);
+      expect((await marksOf(page)).optionPresses).toBe(2);
+      await expectNothingElsePressed(page);
+    });
+
+    test("F3-62 2번: 담을 개수 1 → 15구 × 1개 그대로, 다른 줄을 누르지 않는다", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7011");
+      const outcome = await runStep(page, egg(1));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: 15, count: 1, bundle: null, result: "added" }],
         sizeNotChosen: false,
       });
       expect(await cartOf(page)).toEqual([
-        { product: "7011", quantity: "2", tab: "", option: "15구 × 1개" },
+        { product: "7011", quantity: "1", tab: "", option: "15구 × 1개" },
       ]);
       expect((await marksOf(page)).optionPresses).toBe(0);
     });
 
-    test("F3-44 15번 ①(팀 기본값 18): '15구 × 1개 / 30구 × 2개'에서 2개를 30구 × 2개(60개)로 고르지 않는다", async ({
+    test("F3-62 4번: 크기 탭과 옵션 표 크기 줄이 함께 있으면 탭으로 고른다 — 15구 × 4 → 30구 탭 × 2 (줄로는 60구 × 1이었을 것)", async ({
+      page,
+    }) => {
+      await openProduct(page, "/vp/products/7018");
+      const outcome = await runStep(page, egg(4));
+      expect(outcome).toMatchObject({
+        kind: "done",
+        parts: [{ size: 30, count: 2, bundle: null, result: "added" }],
+        sizeNotChosen: false,
+      });
+      expect(await cartOf(page)).toEqual([
+        { product: "7018", quantity: "2", tab: "30구", option: "30구 × 1개" },
+      ]);
+      const marks = await marksOf(page);
+      expect(marks.tabPresses).toBe(1);
+      expect(marks.optionPresses).toBe(0);
+    });
+
+    test("F3-44 15번 ①(팀 기본값 18)·F3-62 3번: '15구 × 1개 / 30구 × 2개'는 크기 줄이 아니다 — 2개를 30구 × 2개(60개)로 고르지 않는다", async ({
       page,
     }) => {
       await openProduct(page, "/vp/products/7014");
@@ -500,7 +563,7 @@ for (const viewport of WIDTHS) {
       expect((await marksOf(page)).optionPresses).toBe(0);
     });
 
-    test("F3-44 15번 ③: 다른 크기 줄(30구 × 1개)이 골라진 채 열리면 그대로 담고 '크기를 고르지 못함'", async ({
+    test("F3-44 15번 ③·F3-62: 다른 크기 줄(30구 × 1개)이 골라진 채 열리면(저장한 크기 줄이 골라져 있지 않음) 그대로 담고 '크기를 고르지 못함'", async ({
       page,
     }) => {
       await openProduct(

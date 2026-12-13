@@ -471,6 +471,53 @@ for (const viewport of WIDTHS) {
       ]);
     });
 
+    test("F3-62 1·6번: 옵션 표 크기 줄(1271064981 모양) 계란 15구 × 3 → 30구 1개 + 15구 1개, 결과 이름은 줄의 곱하기 앞 글자", async ({
+      page,
+      context,
+    }) => {
+      await routeCoupang(context);
+      const harness = await installWebView(context, CART_INJECT_SOURCE);
+      await page.goto("https://www.coupang.com/vp/products/7011");
+      const outcome = await cartOneItem(page, harness, "7011", {
+        count: 3,
+        cartUnit: "개",
+        itemUnit: "개",
+        unitAmount: 15,
+        savedName: null,
+      });
+      expect(outcome).toMatchObject({
+        kind: "cart-outcome",
+        outcome: {
+          kind: "done",
+          parts: [
+            { size: 30, count: 1, bundle: null, result: "added" },
+            { size: 15, count: 1, bundle: null, result: "added" },
+          ],
+          sizeNotChosen: false,
+        },
+        plan: [
+          { size: 30, count: 1 },
+          { size: 15, count: 1 },
+        ],
+        sizeNames: [
+          { size: 30, name: "30구" },
+          { size: 15, name: "15구" },
+        ],
+        noCartParts: false,
+      });
+      expect(await page.evaluate(() => window.__cart)).toEqual([
+        { product: "7011", quantity: "1", tab: "", option: "30구 × 1개" },
+        { product: "7011", quantity: "1", tab: "", option: "15구 × 1개" },
+      ]);
+      expect(await page.evaluate(() => window.__marks)).toMatchObject({
+        tabPresses: 0,
+        optionPresses: 2,
+        bannerCloses: 0,
+        buyNow: 0,
+        qty: 0,
+      });
+    });
+
     test("F3-48 13번 계산 예 하: 1kg 담은 뒤 200g 탭이 안 바뀜 → 그 자리에서 멈춤, 계획·탭 이름이 함께 온다", async ({
       page,
       context,

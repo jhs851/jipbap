@@ -46,7 +46,14 @@ const sizeCount = z.object({ size: z.number(), count: z.number() }).strict();
 const choice = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("plain") }).strict(),
   z.object({ kind: z.literal("unsure") }).strict(),
-  z.object({ kind: z.literal("sizes"), plan: z.array(sizeCount) }).strict(),
+  z
+    .object({
+      kind: z.literal("sizes"),
+      plan: z.array(sizeCount),
+      // 크기를 고르는 곳: 크기 탭 / 옵션 표의 크기 줄 (F3-62, size-choice.ts)
+      from: z.enum(["tab", "row"]),
+    })
+    .strict(),
 ]);
 const resume = z
   .object({

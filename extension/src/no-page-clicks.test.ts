@@ -9,6 +9,8 @@ import { APP_BANNER_CLOSE_SELECTOR } from "./mobile-cart/close-app-banner.ts";
  * 371행 크기 탭, 383행 ⑦ 덮개 X, F3-40 8번, F3-44 12번).
  * - "장바구니 담기" 단추: src/content/add-to-cart.ts의 pressCartButton. 글자가 정확히 "장바구니 담기"인 단추 하나.
  * - 묶음 옵션: src/content/bundle-option.ts의 pressBundleOption. 이름이 "{k}{단위}"(앞에 "… ×"가 붙어도 됨, F-11)인 옵션 하나.
+ *   옵션 표의 크기 줄("{크기} × 1개", 424행·F3-62)도 이 함수로 누른다 — 그 크기 줄만 남긴 조건(keep)으로 고른 줄 하나.
+ *   크기 줄을 읽는 src/mobile-cart/size-row.ts는 읽기만 한다(이름 칸·골라짐).
  * - 크기 탭: src/mobile-cart/size-tab.ts의 pressSizeTab. 옵션 표 안 첫째 단계 탭 중 크기로 읽힌 탭 하나 (371행).
  * - "쿠팡앱으로 보기" 덮개 X: src/mobile-cart/close-app-banner.ts의 pressAppBannerClose. `#fullBanner` 안 X 단추 하나.
  * - 부르는 곳은 "모두 담기"의 한 품목뿐이다: 앱 웹뷰가 주입하는 src/mobile-cart/mobile-cart-step.ts 하나
@@ -24,6 +26,7 @@ const SIZE_TAB = "src/mobile-cart/size-tab.ts";
 const CLOSE_APP_BANNER = "src/mobile-cart/close-app-banner.ts";
 const MOBILE_CART_STEP = "src/mobile-cart/mobile-cart-step.ts";
 const SOLD_OUT = "src/mobile-cart/sold-out.ts";
+const SIZE_ROW = "src/mobile-cart/size-row.ts";
 /** 누르는 함수, 그 파일, 부르는 곳 */
 const PRESSERS = [
   [ADD_TO_CART, "pressCartButton", [MOBILE_CART_STEP]],
@@ -135,12 +138,14 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
     const reread = text.lastIndexOf("readVisibleQuantity(", press);
     const bundle = text.lastIndexOf("isBundleSelected(", press);
     const size = text.lastIndexOf("isSizeTabSelected(", press);
+    const row = text.lastIndexOf("isSizeRowSelected(", press);
     const product = text.lastIndexOf("sameProduct()", press);
     const ask = text.lastIndexOf("beginClick(", press);
     expect(reread).toBeGreaterThan(-1);
     expect(bundle).toBeGreaterThan(reread);
     expect(size).toBeGreaterThan(bundle);
-    expect(product).toBeGreaterThan(size);
+    expect(row).toBeGreaterThan(bundle);
+    expect(product).toBeGreaterThan(Math.max(size, row));
     expect(ask).toBeGreaterThan(product);
   });
 
@@ -229,5 +234,27 @@ describe("쿠팡 페이지를 누르는 코드는 모두 담기의 장바구니 
       const at = text.indexOf(call);
       expect(at, call).toBeGreaterThan(returned);
     }
+  });
+
+  // 옵션 표의 크기 줄 (424행, F3-62): 읽기 파일은 누르지 않고, 누르기는 묶음 옵션 누르기 하나로 한다
+  it("size-row.ts는 옵션 표 줄의 이름 칸·골라짐만 읽고 누르지 않는다 (가격·상품명·리뷰는 읽지 않는다)", () => {
+    expect(PRESSING_FILES).not.toContain(SIZE_ROW);
+    const text = code(SIZE_ROW);
+    for (const pattern of FORBIDDEN) expect(text).not.toMatch(pattern);
+    for (const [, fn] of PRESSERS) {
+      expect(text).not.toMatch(new RegExp(`${fn}\\(`));
+    }
+    expect(text).toContain('".option-table-list__option"');
+    expect(text).toContain('".option-table-list__option-name"');
+    expect(text).not.toMatch(
+      /option-price|option-info|원["'`]|prod-buy-header|product-title|review|innerText/,
+    );
+  });
+
+  it("mobile-cart-step.ts는 크기 줄로 고를 때 크기 탭을 누르지 않는다 (탭 누르기 자리가 크기 줄 갈래를 막는다)", () => {
+    const text = code(MOBILE_CART_STEP);
+    const tab = text.indexOf("pressSizeTab(");
+    const guard = text.lastIndexOf("!byRow", tab);
+    expect(guard).toBeGreaterThan(text.lastIndexOf("const runPart", tab));
   });
 });

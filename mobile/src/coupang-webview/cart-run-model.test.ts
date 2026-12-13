@@ -554,3 +554,47 @@ describe("품절 건너뛰기 (stack-v2 E.15.18 (바)) — 결과·셈·결과 �
     expect(firstNamesOf(rows)).toEqual([]);
   });
 });
+
+// F3-62 6번: 옵션 표의 크기 줄로 고른 결과도 54.8 크기 줄 표기 (`계란 · 30구 1개`). 담기 쪽 모양은 e2e webview-inject F3-62와 같다
+describe("F3-62 6번 — 옵션 표 크기 줄의 결과 줄", () => {
+  const egg = itemOf({
+    name: "계란",
+    itemUnit: "개",
+    unitAmount: 15,
+    savedName: "곰곰 무항생제 신선한 대란, 15구",
+    productUrl: "https://www.coupang.com/vp/products/7011",
+    productId: "7011",
+  });
+  const names = [
+    { size: 30, name: "30구" },
+    { size: 15, name: "15구" },
+  ];
+
+  it("계산 예 자: 담을 개수 2 → 계란 · 30구 1개", () => {
+    const row = rowOf(
+      egg,
+      done([part(30, 1)], {
+        openedName: "곰곰 무항생제 신선한 대란, 15구",
+        plan: [{ size: 30, count: 1 }],
+        sizeNames: [{ size: 30, name: "30구" }],
+      }),
+    );
+    expect(row).toEqual({ mark: "added", line: "계란 · 30구 1개", extras: [] });
+    expect(resultRowLabelOf(egg, row)).toBe("계란, 담음, 30구 1개");
+  });
+
+  it("계산 예 차: 담을 개수 3 → 계란 · 30구 1개 + 15구 1개", () => {
+    const row = rowOf(
+      egg,
+      done([part(30, 1), part(15, 1)], {
+        openedName: "곰곰 무항생제 신선한 대란, 15구",
+        plan: [
+          { size: 30, count: 1 },
+          { size: 15, count: 1 },
+        ],
+        sizeNames: names,
+      }),
+    );
+    expect(row.line).toBe("계란 · 30구 1개 + 15구 1개");
+  });
+});
