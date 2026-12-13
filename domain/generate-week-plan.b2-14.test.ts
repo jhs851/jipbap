@@ -21,23 +21,27 @@ const generateRepeatedly = (
   overrides: Parameters<typeof generateRepeatedlyFrom>[0] = {},
 ) => generateRepeatedlyFrom({ recipes: SEED_POOL, ...overrides });
 
-// B2-14 A3 평가를 생성에 반영 (v2 Q12: 빈도만 바꾼다, Q53: 우선순위 맨 끝 5 > 4 > 6 > 9 > 평가).
+// B2-14 A3 평가를 생성에 반영 (v2 Q12: 빈도만 바꾼다, Q53: 우선순위 맨 끝).
 // 생성 반복 검사(난수 시드 1~100)를 평가 전과 후에 같은 입력으로 돌려 비교한다.
+// B3-82 (decisions 462·464행): 우선순위가 10 > 9 > 5 > 4 > 6 > 평가로 바뀌었고, "별로"가 "또 먹을래"보다 많은 메뉴는
+// 규칙 10(1번 이상 넣기)의 대상에서 빠진다. 옛 풀에서는 메뉴 12개가 13칸에 모두 1번씩 들어가 대부분 100번(매주 1번)이고,
+// 남는 1칸에 무엇이 두 번 들어가는지만 평가가 바꿀 수 있다. 해산물은 이미 5회라 해산물 메뉴는 두 번째로 들어가지 않는다(규칙 4).
+// 그래서 예로 쓰는 메뉴를 연어 구이·대구 구이에서 소고기 등심·돼지 목살 구이(점심·저녁에 모두 있는 이름)로 바꿨다.
 
-const SALMON = "연어 구이 + 밥";
-// 평가 전·후의 나온 횟수 (100개 식단의 점심·저녁 합. 2026-11-29 이 테스트로 잰 값)
-const BEFORE_SALMON = 138;
-const AFTER_SALMON = 79;
-const BEFORE_COD = 119;
-const AFTER_COD = 171;
-const COD = "대구 구이 + 밥";
+const SIRLOIN = "소고기 등심 + 밥";
+const PORK_NECK = "돼지 목살 구이 + 밥";
+// 평가 전·후의 나온 횟수 (100개 식단의 점심·저녁 합. 2026-12-13 B3-82 생성으로 이 테스트가 잰 값)
+const BEFORE_SIRLOIN = 141;
+const AFTER_SIRLOIN = 83;
+const BEFORE_PORK_NECK = 140;
+const AFTER_PORK_NECK = 171;
 
 const BEFORE = generateRepeatedly();
-const SALMON_MEH_2 = generateRepeatedly({
-  menuRatings: [{ name: SALMON, again: 0, meh: 2 }],
+const SIRLOIN_MEH_2 = generateRepeatedly({
+  menuRatings: [{ name: SIRLOIN, again: 0, meh: 2 }],
 });
-const COD_AGAIN_2 = generateRepeatedly({
-  menuRatings: [{ name: COD, again: 2, meh: 0 }],
+const PORK_NECK_AGAIN_2 = generateRepeatedly({
+  menuRatings: [{ name: PORK_NECK, again: 2, meh: 0 }],
 });
 
 function weeksOf(generated: typeof BEFORE) {
@@ -75,26 +79,26 @@ function softRulePasses(generated: typeof BEFORE) {
   };
 }
 
-describe('B2-14 1번 (Q12): "연어 구이 + 밥"에 "별로" 2번', () => {
-  it("100개 식단에서 연어 구이가 나온 횟수가 평가 전보다 적다 (평가 전 138번 → 평가 후 79번)", () => {
-    expect(appearances(BEFORE, SALMON)).toBe(BEFORE_SALMON);
-    expect(appearances(SALMON_MEH_2, SALMON)).toBe(AFTER_SALMON);
-    expect(AFTER_SALMON).toBeLessThan(BEFORE_SALMON);
+describe('B2-14 1번 (Q12): "소고기 등심 + 밥"에 "별로" 2번', () => {
+  it("100개 식단에서 소고기 등심이 나온 횟수가 평가 전보다 적다 (평가 전 141번 → 평가 후 83번)", () => {
+    expect(appearances(BEFORE, SIRLOIN)).toBe(BEFORE_SIRLOIN);
+    expect(appearances(SIRLOIN_MEH_2, SIRLOIN)).toBe(AFTER_SIRLOIN);
+    expect(AFTER_SIRLOIN).toBeLessThan(BEFORE_SIRLOIN);
   });
 });
 
-describe('B2-14 2번 (Q12): "대구 구이 + 밥"에 "또 먹을래" 2번', () => {
-  it("100개 식단에서 대구 구이가 나온 횟수가 평가 전보다 많다 (평가 전 119번 → 평가 후 171번)", () => {
-    expect(appearances(BEFORE, COD)).toBe(BEFORE_COD);
-    expect(appearances(COD_AGAIN_2, COD)).toBe(AFTER_COD);
-    expect(AFTER_COD).toBeGreaterThan(BEFORE_COD);
+describe('B2-14 2번 (Q12): "돼지 목살 구이 + 밥"에 "또 먹을래" 2번', () => {
+  it("100개 식단에서 돼지 목살 구이가 나온 횟수가 평가 전보다 많다 (평가 전 140번 → 평가 후 171번)", () => {
+    expect(appearances(BEFORE, PORK_NECK)).toBe(BEFORE_PORK_NECK);
+    expect(appearances(PORK_NECK_AGAIN_2, PORK_NECK)).toBe(AFTER_PORK_NECK);
+    expect(AFTER_PORK_NECK).toBeGreaterThan(BEFORE_PORK_NECK);
   });
 });
 
 describe("B2-14 3번: 평가가 있어도 규칙은 그대로 지킨다", () => {
   it.each([
-    ["연어 별로 2번", SALMON_MEH_2],
-    ["대구 또 먹을래 2번", COD_AGAIN_2],
+    ["소고기 등심 별로 2번", SIRLOIN_MEH_2],
+    ["돼지 목살 또 먹을래 2번", PORK_NECK_AGAIN_2],
   ])(
     "%s: 규칙 1·2·3·7과 치팅 고정을 100개 모두 지킨다",
     (_label, generated) => {
@@ -108,8 +112,8 @@ describe("B2-14 3번: 평가가 있어도 규칙은 그대로 지킨다", () => 
   );
 
   it.each([
-    ["연어 별로 2번", SALMON_MEH_2],
-    ["대구 또 먹을래 2번", COD_AGAIN_2],
+    ["소고기 등심 별로 2번", SIRLOIN_MEH_2],
+    ["돼지 목살 또 먹을래 2번", PORK_NECK_AGAIN_2],
   ])(
     "%s: 규칙 5·4·6·9의 통과 개수가 평가 전보다 줄지 않는다 (Q53: 평가는 맨 끝)",
     (_label, generated) => {
@@ -139,7 +143,7 @@ describe("평가가 없으면 평가 전과 같다", () => {
 
   it("별로와 또 먹을래가 같은 수면(차이 0) 무게가 없어 평가 전과 같다", () => {
     const even = generateRepeatedly({
-      menuRatings: [{ name: SALMON, again: 1, meh: 1 }],
+      menuRatings: [{ name: SIRLOIN, again: 1, meh: 1 }],
     });
 
     expect(even.map((result) => result.plan)).toEqual(
@@ -151,10 +155,10 @@ describe("평가가 없으면 평가 전과 같다", () => {
 describe("B2-14 4번 (Q12): 별로가 많아도 빼지 않는다", () => {
   it('"별로" 10번인 메뉴도 100개 식단에 나온다 (무게가 0이 되지 않는다)', () => {
     const generated = generateRepeatedly({
-      menuRatings: [{ name: SALMON, again: 0, meh: 10 }],
+      menuRatings: [{ name: SIRLOIN, again: 0, meh: 10 }],
     });
 
-    expect(appearances(generated, SALMON)).toBeGreaterThan(0);
+    expect(appearances(generated, SIRLOIN)).toBeGreaterThan(0);
   });
 });
 
@@ -179,17 +183,17 @@ describe("B2-14 6번 (구현 뒤 추가된 조건, 경계): 무게는 ±4 단계
 
   it('"별로" 10번과 "별로" 4번은 같은 시드에서 식단이 똑같고(상한에서 멈춤), 그 메뉴는 100개 중 0개가 아니게 나온다 (빼지 않는다, Q12)', () => {
     const meh4 = generateRepeatedly({
-      menuRatings: [{ name: SALMON, again: 0, meh: 4 }],
+      menuRatings: [{ name: SIRLOIN, again: 0, meh: 4 }],
     });
     const meh10 = generateRepeatedly({
-      menuRatings: [{ name: SALMON, again: 0, meh: 10 }],
+      menuRatings: [{ name: SIRLOIN, again: 0, meh: 10 }],
     });
 
     expect(meh10.map((result) => result.plan)).toEqual(
       meh4.map((result) => result.plan),
     );
-    expect(appearances(meh10, SALMON)).toBeGreaterThan(0);
-    expect(appearances(meh10, SALMON)).toBeLessThan(AFTER_SALMON);
+    expect(appearances(meh10, SIRLOIN)).toBeGreaterThan(0);
+    expect(appearances(meh10, SIRLOIN)).toBeLessThan(AFTER_SIRLOIN);
   });
 });
 
@@ -203,9 +207,8 @@ describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 �
   ];
 
   it.each([
-    ["별로 2번", { again: 0, meh: 2 }],
-    ["별로 10번 (상한)", { again: 0, meh: 10 }],
     ["또 먹을래 3번", { again: 3, meh: 0 }],
+    ["또 먹을래 10번 (상한)", { again: 10, meh: 0 }],
   ])(
     "점심·저녁의 모든 메뉴가 같은 수만큼 %s이면 시드 1~100의 식단이 평가 전과 똑같다 (나오는 빈도도 같다)",
     (_label, counts) => {
@@ -218,6 +221,24 @@ describe("B2-14 6번 뒷부분 (구현 뒤 추가된 조건, 2026-11-30 심바 �
       );
     },
   );
+
+  it("B3-82: 모든 메뉴가 같은 수만큼 별로면 모두 규칙 10 대상에서 빠져 평가 전과 같지 않다. 별로 2번과 별로 10번(상한)끼리는 무게가 같아 식단이 똑같다", () => {
+    // Q-V3-63 A(decisions 464행): "별로"가 "또 먹을래"보다 많은 메뉴는 1번 이상 넣을 대상이 아니다.
+    // 무게가 모두 같다는 점은 그대로라 평가 무게로 생기는 차이는 없다. 달라지는 것은 규칙 10 대상뿐이다.
+    const meh2 = generateRepeatedly({
+      menuRatings: ALL_MENUS.map((name) => ({ name, again: 0, meh: 2 })),
+    });
+    const meh10 = generateRepeatedly({
+      menuRatings: ALL_MENUS.map((name) => ({ name, again: 0, meh: 10 })),
+    });
+
+    expect(meh10.map((result) => result.plan)).toEqual(
+      meh2.map((result) => result.plan),
+    );
+    expect(meh2.map((result) => result.plan)).not.toEqual(
+      BEFORE.map((result) => result.plan),
+    );
+  });
 
   it("점심 메뉴만 같은 수만큼 별로면 같지 않다: 점심과 저녁에 같은 이름(돼지 목살 구이 + 밥)이 있어 저녁 목살의 무게도 내려간다 (평가는 메뉴 이름으로 묶는다, B2-13 4번)", () => {
     const lunchNames = [

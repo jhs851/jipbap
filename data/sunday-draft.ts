@@ -48,6 +48,7 @@ import { loadRememberedForNewPlan } from "./remembered-meals.ts";
 import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
+  loadRecentMenuCounts,
   loadRecipePool,
   loadSavedWeek,
   loadWeekBoundary,
@@ -199,6 +200,8 @@ export async function createSundayDraft(
         boundary: await loadWeekBoundary(tx, userId, weekStart),
         seed,
         menuRatings: await getMenuRatingHistory(userId, tx),
+        // 고르게 쓰기(규칙 10)는 최근 4주에 덜 나온 메뉴부터 넣는다 (B3-83, ★27)
+        recentMenuCounts: await loadRecentMenuCounts(tx, userId, weekStart),
       });
 
     let generated = await generateFrom(excludeRecipes(pool, wantedExclusions));

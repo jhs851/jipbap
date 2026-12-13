@@ -2,17 +2,19 @@
  * 주간 식단 생성 (B-06 ~ B-11). DB도 화면도 모르는 순수 함수다.
  * 같은 입력과 같은 난수 시드면 항상 같은 식단이 나온다.
  *
- * 세 단계로 만든다.
- * 1. day-options.ts: 요일마다 놓을 수 있는 (점심, 저녁) 조합을 만든다 (규칙 1, 3, 5, 7, 치팅).
- * 2. week-graph.ts: 이웃한 날끼리 이어 붙일 수 있는 조합을 연결한다 (규칙 2, 한 주 전체의 규칙 5).
- * 3. week-search.ts: 그 가운데 하나를 고른다 (규칙 4, 6, 9).
+ * 네 단계로 만든다.
+ * 1. day-options.ts: 요일마다 놓을 수 있는 (점심, 저녁) 조합을 만든다 (규칙 1, 3, 7, 치팅, 조합마다 규칙 5 비용).
+ * 2. week-graph.ts: 앞뒤 주 경계를 거르고, 규칙 1·2·3·7을 지키는 한 주가 있는지 본다. 없으면 거절한다.
+ * 3. week-balance.ts: 규칙 10(레시피 고르게) > 규칙 9(메뉴 반복 2번까지) > 규칙 5(하루 기준)를 맞춘 길들의 묶음을 만든다 (B3-82).
+ * 4. week-search.ts: 그 가운데 하나를 고른다 (규칙 4, 6, 평가).
  *
- * 규칙의 우선순위 (Q4):
+ * 규칙의 우선순위 (SPEC 3장 "우선순위", decisions 462행. 옛 순서 5 > 4 > 6 > 9 > 평가는 v2 Q53):
  * - 규칙 1·2·3·7과 치팅 고정은 반드시 지킨다. 지킬 수 없으면 식단을 만들지 않고 이유를 돌려준다.
- * - 그다음은 규칙 5 > 규칙 4 > 규칙 6(일요일 가벼운 저녁) > 규칙 9(한 주 메뉴 반복 2번까지) 순서로 지킬 수 있는 만큼 지킨다.
- *   규칙 9를 양보해도 결과에 표시하지 않는다 (B-24).
- * - 규칙 5를 맞추는 조합이 없는 날은 가장 가까운 조합으로 채우고 missedDays에 사유와 함께 넣는다.
+ * - 그다음은 규칙 10 > 규칙 9 > 규칙 5 > 규칙 4 > 규칙 6(일요일 가벼운 저녁) 순서로 지킬 수 있는 만큼 지킨다.
+ *   규칙 10·9를 양보해도 결과에 표시하지 않는다 (B-24).
+ * - 규칙 5를 맞추지 못한 날(조합이 없거나 규칙 10·9를 지키느라)은 가장 가까운 조합으로 채우고 missedDays에 사유와 함께 넣는다.
  * - 평가(v2 A3)는 그 모든 규칙 다음, 맨 끝이다 (v2 Q53). 규칙을 덜 지키게 만들지 않는다.
+ *   다만 "별로"가 "또 먹을래"보다 많은 메뉴는 규칙 10의 대상에서 빠진다 (Q-V3-63 A).
  */
 
 import { weekDates } from "./date.ts";
@@ -38,6 +40,12 @@ import {
   servesSlot,
 } from "./recipe.ts";
 import type { Settings } from "./settings.ts";
+import {
+  buildBalancedWeek,
+  listBalanceTargets,
+  orderTargets,
+  type RecentMenuCount,
+} from "./week-balance.ts";
 import { buildWeekGraph } from "./week-graph.ts";
 import { type DayLayout, layoutWeek } from "./week-layout.ts";
 import { searchWeek } from "./week-search.ts";
@@ -55,9 +63,10 @@ export type GenerateWeekPlanInput = {
   /** 난수 시드. 32비트 정수로 바꿔 쓴다. */
   seed: number;
   /**
-   * 메뉴별 평가 이력 (v2 A3, B2-14). 우선순위 맨 끝으로 쓴다: 규칙 5·4·6·9를 같은 수준으로 지키는 한 주들 가운데
+   * 메뉴별 평가 이력 (v2 A3, B2-14). 우선순위 맨 끝으로 쓴다: 규칙 10·9·5·4·6을 같은 수준으로 지키는 한 주들 가운데
    * "별로"가 많은 메뉴는 덜, "또 먹을래"가 많은 메뉴는 더 자주 나오게 고른다 (v2 Q12·Q53, domain/meal-rating.ts의 menuWeightsOf).
    * 생략하거나 비어 있으면 평가를 보지 않고, 같은 입력·같은 시드면 평가 전과 결과가 같다.
+   * "별로"가 "또 먹을래"보다 많은 메뉴는 규칙 10(고르게)의 대상에서 빠진다 (Q-V3-63 A, week-balance.ts listBalanceTargets).
    */
   menuRatings?: readonly MenuRatingCount[];
   /**
@@ -67,6 +76,11 @@ export type GenerateWeekPlanInput = {
    * 생략하거나 비어 있으면 지금과 같다 (같은 입력·같은 시드면 같은 결과).
    */
   keptItems?: readonly PlanItem[];
+  /**
+   * 만들 주 바로 앞 4주에 메뉴(이름)별로 점심·저녁 칸에 나온 횟수 (규칙 10, ★27, B3-83이 저장된 식단에서 센다).
+   * 칸보다 고르게 쓸 대상이 많을 때 덜 나온 메뉴부터 넣는다. 없는 메뉴와 생략은 0번으로 본다.
+   */
+  recentMenuCounts?: readonly RecentMenuCount[];
 };
 
 /**
@@ -206,14 +220,26 @@ export function generateWeekPlan(
     return { ok: false, reason: explainRefusal(layout, recipes) };
   }
 
+  const menuRatings = input.menuRatings ?? [];
+  const balanced = buildBalancedWeek(
+    graph.days,
+    keptDays,
+    orderTargets(
+      listBalanceTargets(recipes, menuRatings),
+      input.recentMenuCounts ?? [],
+      random,
+    ),
+    random,
+  );
   const chosen = searchWeek(
-    graph,
+    balanced.graph,
     listPoolProteins(recipes),
     random,
-    menuWeightsOf(input.menuRatings ?? []),
+    menuWeightsOf(menuRatings),
+    { repeatsSettled: balanced.repeatsSettled },
   );
   const items = layout.flatMap((day, index) =>
-    toDayItems(day, graph.days[index][chosen[index]], random),
+    toDayItems(day, balanced.graph.days[index][chosen[index]], random),
   );
 
   const plan: WeekPlan = { weekStart, items };

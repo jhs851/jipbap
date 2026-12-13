@@ -17,7 +17,7 @@ import {
   findWrongSlotMeals,
   readWeek,
 } from "./testing/read-week.ts";
-import { SEED_POOL } from "./testing/seed-pool.ts";
+import { deactivate, SEED_POOL } from "./testing/seed-pool.ts";
 
 // B-11 규칙 7: 외식/스킵 고정 끼니. 5번(표시해도 다른 칸은 그대로)은 domain/mark-meal-out.test.ts에 있다.
 
@@ -113,13 +113,28 @@ describe("B-11 2번: 나머지 칸은 B-06~B-10의 규칙을 지킨다", () => {
   });
 
   it("생성 반복 검사: 외식 칸 양옆의 날끼리는 규칙 2를 검사하지 않는다 (화요일 저녁과 목요일 저녁이 같아도 된다)", () => {
-    const sameAround = results.filter(({ plan }) => {
-      const week = readWeek(plan, SEED_POOL);
-      return (
-        dayOf(week, "tue").dinner.recipe?.id ===
-        dayOf(week, "thu").dinner.recipe?.id
-      );
-    });
+    // B3-82: 규칙 10·9가 규칙 5보다 앞서, 시드 풀(메뉴 12개, 레시피 칸 11개)에서는 같은 메뉴가 두 번 나오지 않는다.
+    // 반복이 꼭 생기도록 메뉴를 5개만 남긴 풀(칸 11개 > 5개 × 2번)로 같은 고정 끼니를 넣어 본다.
+    const pool = deactivate(
+      SEED_POOL,
+      "오징어볶음 + 밥",
+      "새우 볶음 + 밥",
+      "연어 구이 + 밥",
+      "새우 + 두부 + 밥",
+      "소고기 등심 + 밥",
+      "차돌박이 숙주볶음 + 밥",
+      "돼지 목살 구이 + 밥",
+    );
+    const sameAround = generateRepeatedly({ recipes: pool, fixedMeals }).filter(
+      ({ plan }) => {
+        const week = readWeek(plan, pool);
+        expect(findRepeatedMenus(week)).toEqual([]);
+        return (
+          dayOf(week, "tue").dinner.recipe?.id ===
+          dayOf(week, "thu").dinner.recipe?.id
+        );
+      },
+    );
     expect(sameAround.length).toBeGreaterThan(0);
   });
 });

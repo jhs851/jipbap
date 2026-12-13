@@ -290,24 +290,28 @@ function softRulePasses(
 }
 
 describe("B3-24 4번: 규칙 4·5·6·9의 통과 개수, 옮기기 전과 뒤 (생성 반복 검사 100개)", () => {
-  // 2026-12-02 be가 이 테스트로 잰 값. 판정 대상 날은 한 주 6일(일요일은 점심 치팅이라 제외)이다.
-  it("옮기기 전: 규칙 5 600/600일, 규칙 4 100주, 규칙 6 100주, 규칙 9 100주", () => {
+  // 2026-12-02 be가 이 테스트로 잰 값을 B3-82(2026-12-13, 우선순위 10 > 9 > 5 > 4 > 6)에서 다시 쟀다.
+  // 판정 대상 날은 한 주 6일(일요일은 점심 치팅이라 제외)이다.
+  // - 규칙 4: 해산물 메뉴가 이름으로 5개라 규칙 10이 해산물 5회를 강제해, 두 풀 모두 0주다 (B3-82 전 100주).
+  // - 규칙 6 (옮기기 전): 메뉴 12개를 모두 넣으면서 6일을 다 맞추는 식단은 일요일 저녁이 가벼운 메뉴가 될 수 없어 0주다
+  //   (B3-82 전 100주). 규칙 5가 규칙 6보다 앞선다. 옮긴 뒤에는 가벼운 저녁이 점심에도 와서 100주다.
+  it("옮기기 전: 규칙 5 600/600일, 규칙 4 0주, 규칙 6 0주, 규칙 9 100주", () => {
     expect(softRulePasses(LEGACY, LEGACY_SEED_POOL)).toEqual({
       rule5MetDays: 600,
-      rule4BalancedWeeks: 100,
-      rule6LightSundays: 100,
+      rule4BalancedWeeks: 0,
+      rule6LightSundays: 0,
       rule9Weeks: 100,
       lightDinnersAtLunch: 0,
     });
   });
 
-  it("옮긴 뒤: 줄어든 규칙이 없다. 규칙 6(일요일 저녁 가벼운 메뉴)도 100주 그대로이고, 가벼운 저녁 둘은 점심에도 108번 나온다", () => {
+  it("옮긴 뒤: 줄어든 규칙이 없다. 규칙 6(일요일 저녁 가벼운 메뉴)은 0주에서 100주로 늘고, 가벼운 저녁 둘은 점심에도 58번 나온다", () => {
     expect(softRulePasses(MOVED, SEED_POOL)).toEqual({
       rule5MetDays: 600,
-      rule4BalancedWeeks: 100,
+      rule4BalancedWeeks: 0,
       rule6LightSundays: 100,
       rule9Weeks: 100,
-      lightDinnersAtLunch: 108,
+      lightDinnersAtLunch: 58,
     });
   });
 });

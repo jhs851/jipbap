@@ -23,6 +23,7 @@ import {
 } from "../domain/plan.ts";
 import { type PoolRecipe, perMealValue } from "../domain/recipe.ts";
 import type { DislikedNotExcludedReason } from "../domain/sunday-draft.ts";
+import type { RecentMenuCount } from "../domain/week-balance.ts";
 
 /** 한 주의 칸 수 (7일 × 3끼). */
 const ITEMS_PER_WEEK = 21;
@@ -243,6 +244,42 @@ export async function loadWeekBoundary(
     previousSundayMenuNames: namesOn(previousSunday),
     nextMondayMenuNames: namesOn(nextMonday),
   };
+}
+
+/** 고르게 쓰기(규칙 10)의 "최근"이 되는 주 수 (★27: 만들 주 바로 앞 4주). */
+export const RECENT_WEEKS = 4;
+
+/**
+ * 만들 주 바로 앞 4주에 저장된 식단(확정·초안)에서 메뉴 이름별로 점심·저녁 레시피 칸을 센다 (B3-83 1번, ★27).
+ * 남은 끼니 칸(B3-26)도 먹은 끼니라 센다. 식단이 없는 주는 셀 칸이 없어 0이다. 간식·치팅·외식·스킵은 세지 않는다.
+ * 그 사람의 식단만 센다 (B3-09). 결과에 없는 메뉴는 0번이다.
+ */
+export async function loadRecentMenuCounts(
+  tx: Database,
+  userId: UserId,
+  weekStart: string,
+): Promise<RecentMenuCount[]> {
+  const weekStarts = Array.from({ length: RECENT_WEEKS }, (_, index) =>
+    addDays(weekStart, -7 * (index + 1)),
+  );
+  const count = sql<number>`count(*)::int`;
+  const rows = await tx
+    .select({ name: recipes.name, count })
+    .from(planItems)
+    .innerJoin(weeklyPlans, eq(planItems.planId, weeklyPlans.id))
+    .innerJoin(recipes, eq(planItems.recipeId, recipes.id))
+    .where(
+      and(
+        eq(weeklyPlans.userId, userId),
+        eq(recipes.userId, userId),
+        inArray(weeklyPlans.weekStart, weekStarts),
+        inArray(planItems.slot, ["lunch", "dinner"]),
+        eq(planItems.kind, "recipe"),
+      ),
+    )
+    .groupBy(recipes.name)
+    .orderBy(asc(recipes.name));
+  return rows;
 }
 
 /**

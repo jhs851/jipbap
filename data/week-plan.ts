@@ -32,6 +32,7 @@ import { getSettings, getSettingsView } from "./settings.ts";
 import { getToday } from "./today.ts";
 import {
   loadRecipeCarbFat,
+  loadRecentMenuCounts,
   loadRecipePool,
   loadSavedWeek,
   loadWeekBoundary,
@@ -148,6 +149,8 @@ export async function regenerateWeekPlan(
       // 평가는 우선순위 맨 끝으로 반영한다 (B2-14, v2 Q12·Q53)
       menuRatings: await getMenuRatingHistory(userId, tx),
       keptItems,
+      // 고르게 쓰기(규칙 10)는 최근 4주에 덜 나온 메뉴부터 넣는다 (B3-83, ★27)
+      recentMenuCounts: await loadRecentMenuCounts(tx, userId, weekStart),
     });
     if (!generated.ok) return generated;
 

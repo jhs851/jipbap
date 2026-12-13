@@ -1,6 +1,8 @@
 /**
- * 길들의 묶음(week-graph.ts)에서 한 주를 하나 고른다. 식단 생성의 셋째 단계다.
- * 여기서 규칙 4(단백질 고르게), 규칙 6(일요일 가벼운 저녁), 규칙 9(메뉴 반복 상한)를 맞춘다.
+ * 길들의 묶음(week-balance.ts, 바뀌기 전에는 week-graph.ts)에서 한 주를 하나 고른다. 식단 생성의 셋째 단계다.
+ * 여기서 규칙 4(단백질 고르게), 규칙 6(일요일 가벼운 저녁)을 맞춘다.
+ * B3-82부터 규칙 9는 묶음을 만들 때 규칙 5보다 먼저 맞춘다(repeatsSettled). 묶음이 규칙 9를 맞추지 못했을 때만
+ * 아래 "규칙 9" 설명대로 여기서 맞춘다 (week-balance.ts 머리 주석 끝의 칸 수 한도).
  *
  * 우선순위는 규칙 4 > 규칙 6 > 규칙 9다 (Q4, 규칙 해석의 우선순위). 그래서 조건을 엄한 것부터 차례로 느슨하게 하며 찾는다.
  *   규칙 4 위반 0 + 가벼운 저녁 → 규칙 4 위반 0 → 위반 1 + 가벼운 저녁 → 위반 1 → …
@@ -61,6 +63,8 @@ type Search = {
   minRepeatExcess: number;
   /** nameWeights[이름 번호] = 그 메뉴가 한 번 나올 때 곱할 무게 (평가, B2-14). 평가가 없는 메뉴는 1. */
   nameWeights: readonly number[];
+  /** 묶음의 길이 모두 규칙 9 초과가 같고 가장 적은가 (week-balance.ts의 repeatsSettled). 그러면 규칙 9를 다시 찾지 않는다. */
+  repeatsSettled: boolean;
   random: Random;
 };
 
@@ -369,6 +373,8 @@ function findFewestRepeats(
   // 규칙 9를 보지 않는 찾기는 "길 없음"을 넓게 묶을 수 있어 빠르다. 길이 없는 단계는 여기서 바로 넘긴다.
   const any = within(Number.POSITIVE_INFINITY);
   if (any === null) return null;
+  // 묶음의 길이 모두 규칙 9 초과가 같으면(week-balance.ts가 이미 맞춤) 더 찾을 것이 없다
+  if (search.repeatsSettled) return any;
   const anyExcess = repeatExcessOf(search, any);
   for (let excess = search.minRepeatExcess; excess < anyExcess; excess++) {
     const fewer = within(excess);
@@ -433,12 +439,14 @@ function hasUniformWeights(search: Search): boolean {
  * 한 주를 고른다. 요일별 조합 번호를 돌려준다.
  * poolProteins는 풀의 활성 점심·저녁 레시피에 있는 주 단백질 분류다 (규칙 4의 "1회 이상" 대상).
  * menuWeights는 메뉴 이름별 무게다 (평가, B2-14). 비어 있으면 평가를 보지 않는다.
+ * options.repeatsSettled가 참이면 묶음이 규칙 9를 이미 맞춘 것이다 (week-balance.ts, B3-82). 규칙 9 찾기를 건너뛴다.
  */
 export function searchWeek(
   graph: WeekGraph,
   poolProteins: readonly MainProtein[],
   random: Random,
   menuWeights: ReadonlyMap<string, number> = new Map(),
+  options: { repeatsSettled?: boolean } = {},
 ): number[] {
   const { nameIndexes, nameCount, names } = listNameIndexes(graph);
   const search: Search = {
@@ -451,6 +459,7 @@ export function searchWeek(
     nameCount,
     minRepeatExcess: minimumRepeatExcess(graph),
     nameWeights: names.map((name) => menuWeights.get(name) ?? 1),
+    repeatsSettled: options.repeatsSettled === true,
     random,
   };
   const lightPathCounts = countPathsToEnd(graph, true);

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { weekDates } from "./date.ts";
-import { buildDayOptions, type DayOption } from "./day-options.ts";
+import { buildDayOptions } from "./day-options.ts";
+import { distanceFromStandard } from "./day-verdict.ts";
 import { generateWeekPlan } from "./generate-week-plan.ts";
 import type { FixedMeal, MealRef } from "./plan.ts";
 import {
   LIGHT_DINNER_NAMES,
   MAIN_PROTEINS,
-  type MainProtein,
   type PoolRecipe,
 } from "./recipe.ts";
-import type { Settings, Weekday } from "./settings.ts";
-import { WEEKDAYS } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 import { findSwapCandidates } from "./swap-candidates.ts";
 import { buildPlan } from "./testing/build-plan.ts";
 import {
@@ -31,7 +30,6 @@ import {
   findRepeatedMenus,
   findSameProteinDays,
   findWrongSlotMeals,
-  type ReadDay,
   readWeek,
 } from "./testing/read-week.ts";
 import {
@@ -40,11 +38,12 @@ import {
   SEED_POOL,
   seedRecipe,
 } from "./testing/seed-pool.ts";
-import { buildWeekGraph } from "./week-graph.ts";
 import { layoutWeek } from "./week-layout.ts";
 
 // B-24 규칙 9: 한 주 안에서 같은 메뉴는 점심·저녁을 합쳐 2번까지 (메뉴 이름 기준, 간식 제외).
-// 되도록 지키는 규칙이고 우선순위는 맨 마지막이다 (5 > 4 > 6 > 9). 교체 후보에는 적용하지 않는다.
+// 되도록 지키는 규칙이고 교체 후보에는 적용하지 않는다.
+// 우선순위는 처음 5 > 4 > 6 > 9였고, B3-82(decisions 462행)에서 10 > 9 > 5 > 4 > 6 > 평가로 바뀌었다.
+// 그래서 5·6번은 "규칙 5를 지키고 규칙 9를 양보"에서 "규칙 9를 지키고 규칙 5를 양보"로 고쳤다.
 // 10번(v1 docs/api.md, 지금 docs/archive/api.md에 적혀 있다)은 문서 검사였고 v1 문서를 archive로 옮기며 뺐다 (v2 회고 클린업).
 
 const DATES = weekDates(WEEK_START);
@@ -106,7 +105,10 @@ function expectOtherRulesKept(
   const proteins = countWeekProteins(week);
   for (const protein of MAIN_PROTEINS) {
     expect(proteins[protein], `규칙 4 ${protein}`).toBeGreaterThanOrEqual(1);
-    expect(proteins[protein], `규칙 4 ${protein}`).toBeLessThanOrEqual(4);
+    // B3-82: 시드 풀의 해산물 메뉴는 이름으로 5개라 칸이 12개 이상이면 규칙 10(규칙 4보다 앞)이 해산물 5회를 강제한다.
+    expect(proteins[protein], `규칙 4 ${protein}`).toBeLessThanOrEqual(
+      protein === "seafood" ? 5 : 4,
+    );
   }
   expect(result.missedDays, "규칙 5").toEqual([]);
   expect(dayOf(week, "sun").lunch.kind, "치팅 고정").toBe("cheat");
@@ -220,144 +222,58 @@ const CONFLICTING: Record<string, Settings> = {
 };
 
 /** 규칙 5가 없는 한 주의 하루 비용을 생성 코드와 따로 센다: 그 날 기준을 맞추는 조합이 하나라도 있는지. */
-function daysThatCanMeet(settings: Settings): number {
+function daysThatCanMeet(
+  settings: Settings,
+  pool: readonly PoolRecipe[] = SEED_POOL,
+): number {
   const layout = layoutWeek(WEEK_START, settings, []);
   return layout.filter((day) =>
-    buildDayOptions(day, SEED_POOL, settings).some(
+    buildDayOptions(day, pool, settings).some(
       (option) => option.cost.missedDays === 0,
     ),
   ).length;
 }
 
-describe("B-24 5번: 규칙 5와 부딪히면 규칙 5를 지키고 규칙 9를 양보한다", () => {
+describe("B-24 5번: 규칙 5와 부딪히면 규칙 9를 지키고 규칙 5를 양보한다 (B3-82로 뒤집힘)", () => {
   for (const [label, settings] of Object.entries(CONFLICTING)) {
-    it(`${label}: 생성 반복 검사에서 거절 없이 21칸이 채워지고, 규칙 5는 하루도 못 맞춘 날이 없다`, () => {
-      // 이 기준에서도 7일 모두 기준을 맞출 수 있는 조합이 있다. 그래서 규칙 9가 없을 때의 결과도 "못 맞춘 날 0"이고,
-      // 그보다 나빠지지 않았다는 것은 못 맞춘 날이 0이고 벗어난 정도도 0이라는 뜻이다.
+    it(`${label}: 생성 반복 검사에서 거절 없이 21칸이 채워지고, 3번 이상 나오는 메뉴가 없으며, 못 맞춘 날은 기준 벗어남으로 표시된다`, () => {
+      // 이 기준에서도 7일 모두 기준을 맞출 수 있는 조합이 있다 (규칙 9를 양보하면 못 맞춘 날 0인 식단이 있다).
       expect(daysThatCanMeet(settings)).toBe(7);
-      let yielded = 0;
+      const missedCounts = new Set<number>();
       for (const result of generateRepeatedly({ settings })) {
         expect(result.plan.items).toHaveLength(21);
-        expect(result.missedDays).toEqual([]);
-        for (const day of result.days) {
-          expect(day.verdict.status).not.toBe("missed");
-        }
-        if (findOverusedMenus(readWeek(result.plan, SEED_POOL)).length > 0) {
-          yielded += 1;
-        }
+        expect(findOverusedMenus(readWeek(result.plan, SEED_POOL))).toEqual([]);
+        expect(result.missedDays.length).toBeGreaterThan(0);
+        missedCounts.add(result.missedDays.length);
       }
-      // 이 기준에서는 실제로 3번 이상 나오는 메뉴가 생긴다 (규칙 5 > 규칙 9).
-      expect(yielded).toBeGreaterThan(0);
+      // 규칙 9를 지키는 식단들 가운데 못 맞춘 날이 가장 적은 식단이라 시드마다 같다.
+      expect(missedCounts.size).toBe(1);
     });
   }
 });
 
-type WeekScore = {
-  /** 규칙 4를 어긴 정도: 4회를 넘긴 횟수의 합 + 한 번도 안 나온 분류의 수. */
-  balance: number;
-  /** 일요일 저녁이 가벼운 메뉴가 아니면 1. */
-  heavySunday: number;
-  /** 규칙 9를 넘긴 정도. */
-  repeatExcess: number;
-};
-
-function scoreWeek(
-  week: readonly ReadDay[],
-  poolProteins: readonly MainProtein[],
-): WeekScore {
-  const counts = countWeekProteins(week);
-  const balance = poolProteins.reduce(
-    (sum, protein) =>
-      sum + Math.max(0, counts[protein] - 4) + (counts[protein] === 0 ? 1 : 0),
-    0,
-  );
-  const sunday = dayOf(week, "sun").dinner.recipe;
-  const heavySunday =
-    sunday !== null && !LIGHT_DINNER_NAMES.includes(sunday.name) ? 1 : 0;
-  return { balance, heavySunday, repeatExcess: countRepeatExcess(week) };
-}
-
-function compareScores(a: WeekScore, b: WeekScore): number {
-  return (
-    a.balance - b.balance ||
-    a.heavySunday - b.heavySunday ||
-    a.repeatExcess - b.repeatExcess
-  );
-}
-
-function asReadWeek(options: readonly DayOption[]): ReadDay[] {
-  return options.map((option, index) => ({
-    date: DATES[index],
-    weekday: WEEKDAYS[index] as Weekday,
-    lunch: {
-      kind: option.lunch === null ? "cheat" : "recipe",
-      recipe: option.lunch,
-    },
-    snack: { kind: "recipe", recipe: null },
-    dinner: {
-      kind: option.dinner === null ? "cheat" : "recipe",
-      recipe: option.dinner,
-    },
-  }));
-}
-
-/**
- * 규칙 1·2·3·7을 지키고 규칙 5를 가장 잘 지키는 한 주를 전부 늘어놓고, 그 가운데 가장 좋은 점수를 구한다.
- * 점수는 규칙 4 → 규칙 6 → 규칙 9 순서로 비교한다. 생성 코드의 탐색을 쓰지 않고 길을 하나하나 다 센다.
- */
-function bestScoreByBruteForce(
-  settings: Settings,
-  pool: readonly PoolRecipe[],
-): WeekScore {
-  const layout = layoutWeek(WEEK_START, settings, []);
-  const graph = buildWeekGraph(
-    layout.map((day) => buildDayOptions(day, pool, settings)),
-    NO_BOUNDARY,
-  );
-  if (graph === null) throw new Error("규칙을 지키는 한 주가 없다");
-  const poolProteins = MAIN_PROTEINS.filter((protein) =>
-    pool.some((recipe) => recipe.isActive && recipe.mainProtein === protein),
-  );
-
-  let best: WeekScore | null = null;
-  let paths = 0;
-  const walk = (day: number, option: number, chosen: DayOption[]) => {
-    const next = [...chosen, graph.days[day][option]];
-    if (day === graph.days.length - 1) {
-      paths += 1;
-      const score = scoreWeek(asReadWeek(next), poolProteins);
-      if (best === null || compareScores(score, best) < 0) best = score;
-      return;
-    }
-    for (const following of graph.nextOptions[day][option]) {
-      walk(day + 1, following, next);
-    }
-  };
-  for (const start of graph.starts) walk(0, start, []);
-  // 다 셀 수 있는 크기인지 확인한다 (시드 풀에서 수백 개).
-  expect(paths).toBeLessThan(10_000);
-  if (best === null) throw new Error("길이 없다");
-  return best;
-}
-
-describe("B-24 6번: 상한을 지킬 수 없으면 앞 규칙을 같은 수준으로 지키는 식단 가운데 반복이 가장 적은 식단", () => {
+describe("B-24 6번: 상한을 지킬 수 있으면 규칙 5를 양보해서라도 지키고, 규칙 5는 그 안에서 가장 가깝게 한다 (B3-82로 뒤집힘)", () => {
+  // B3-82 전에는 규칙 5를 가장 잘 지키는 길들을 다 늘어놓고 규칙 4 → 6 → 9 순서로 가장 좋은 점수와 비교했다.
+  // 지금은 규칙 9가 규칙 5보다 앞서 늘어놓을 길이 규칙 1·2·3을 지키는 모든 길이 되어 다 셀 수 없다.
+  // "규칙 10·9를 지키는 모든 식단을 다 세어 구한 최소 규칙 5 비용과 같다"는 작은 풀로 generate-week-plan.b3-82.test.ts 4번이 확인한다.
   for (const [label, settings] of Object.entries(CONFLICTING)) {
-    it(`${label}: 생성 반복 검사의 100개가 모두, 다 늘어놓고 고른 가장 좋은 식단과 같은 점수다`, () => {
-      // 옮기기 전(v3 C-3 전) 시드 풀로 본다. 옮긴 풀은 하루 조합이 늘어 다 늘어놓기(bestScoreByBruteForce의 크기 한도 10,000)를
-      // 넘는다 (2026-12-02 be 확인: 단백질 185 g 1,486,080, 칼로리 1,950 kcal 12,800).
-      const best = bestScoreByBruteForce(settings, LEGACY_SEED_POOL);
-      // 규칙 9를 실제로 양보해야 하는 경우인지 확인한다.
-      expect(best.repeatExcess).toBeGreaterThan(0);
-      for (const { plan } of generateRepeatedly({
+    it(`${label}: 옮기기 전 시드 풀에서 생성 반복 검사의 100개가 모두 반복 초과 0이고, 벗어난 날 수와 벗어난 정도의 합이 같다`, () => {
+      expect(daysThatCanMeet(settings, LEGACY_SEED_POOL)).toBe(7);
+      const costs = new Set<string>();
+      for (const result of generateRepeatedly({
         settings,
         recipes: LEGACY_SEED_POOL,
       })) {
-        const score = scoreWeek(
-          readWeek(plan, LEGACY_SEED_POOL),
-          MAIN_PROTEINS,
+        expect(countRepeatExcess(readWeek(result.plan, LEGACY_SEED_POOL))).toBe(
+          0,
         );
-        expect(score).toEqual(best);
+        const distance = result.missedDays.reduce(
+          (sum, day) => sum + distanceFromStandard(day.verdict, settings),
+          0,
+        );
+        costs.add(`${result.missedDays.length}/${distance}`);
       }
+      expect(costs.size).toBe(1);
     });
   }
 });
@@ -383,10 +299,8 @@ describe("B-24 7번: 저녁 레시피가 3개뿐이어도 거절하지 않는다
 });
 
 describe("B-24 8번: 상한이 양보돼도 표시하지 않고 missedDays에 영향이 없다", () => {
-  const yieldedInputs = [
-    { recipes: THREE_DINNERS },
-    { settings: CONFLICTING["단백질 185 g"] },
-  ];
+  // B3-82: 단백질 185 g은 이제 규칙 9를 양보하지 않는다(5번). 양보하는 입력은 저녁 3개뿐인 풀이다.
+  const yieldedInputs = [{ recipes: THREE_DINNERS }];
 
   it("결과에는 ok, plan, days, missedDays만 있다 (양보를 알리는 항목이 없다)", () => {
     for (const overrides of yieldedInputs) {
