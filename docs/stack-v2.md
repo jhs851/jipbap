@@ -480,6 +480,17 @@ be가 실제 AI 확인에 쓴 사진(api-v3 15.7: HEIC → JPEG 품질 85, 긴 �
 - Maestro: 앱 변형 `photo`(`EXPO_PUBLIC_E2E_FAKE_PHOTO=1`)가 네이티브 대신 16 px JPEG를 쓴다(`mobile/src/photo-fill/e2e-fake-photo.ts`, 사진 찍기는 카메라 없음). 운영·EAS 빌드에는 값이 없다. 판독 답은 E2E 서버의 가짜 AI 대본(`e2e/ai-scripts/f3-65.json`, 단위마다 다른 답).
 - 아직 못 본 것(1월 시뮬레이터 빌드·실기기): 실제 사진 고르기, HEIC → JPEG, 결과 JPEG에 EXIF·GPS가 없는지(F.15.7 1번), 사진 고르기에 권한 창이 없는지(F.15.7 2번), 실제 찍기.
 
+#### F.15.10 F3-68 카메라·사진 권한 확인 결과 (fe-바4, 2026-12-14)
+
+1. **권한 창 문구 (1번)**: `npx expo config --type introspect`의 `ios.infoPlist`에서 `NSCameraUsageDescription`·`NSPhotoLibraryUsageDescription`이 design-v3 60.8 표 문구와 글자 하나까지 같다. `NSMicrophoneUsageDescription`은 없다(`microphonePermission: false`). `NSPhotoLibraryAddUsageDescription`도 없다(앨범에 저장하지 않음).
+2. **사진 고르기에 권한 창이 뜨는가 (1번, 코드로 본 결과)**: `expo-image-picker` 58.0.10의 `launchImageLibraryAsync`는 `allowsEditing: false`이면 `PHPickerViewController`(iOS 14+)를 띄우고(`ios/ImagePickerModule.swift` `launchImagePicker` → `launchMultiSelectPicker`), 그 길에서 `PHPhotoLibrary.requestAuthorization`을 부르지 않는다(권한 요청은 `requestMediaLibraryPermissionsAsync`에만 있고 앱은 부르지 않는다). 사진 정보는 `exif: false`, `mediaTypes: ["images"]`라 라이브 사진의 `PHAssetResource` 길도 타지 않는다. **그래서 권한 창이 뜨지 않을 것으로 본다.** 실제로 뜨지 않는지는 네이티브 모듈이 든 빌드(1월 시뮬레이터 빌드·실기기)에서 **미확인**이다. 뜨더라도 문구는 60.8 그대로다(1번).
+3. **찍기 (2·3·4번)**: 처음 **사진 찍기** → `requestCameraPermissionsAsync`(iOS 권한 창) → 허용이면 `launchCameraAsync`. 거부·설정에서 꺼 둠이면 `camera_denied` → 60.8 알림 줄과 **아이폰 설정 열기**(`Linking.openSettings`), 앱이 다시 나타날 때(`AppState` `active`) `getCameraPermissionsAsync`로 다시 읽어 허용이면 줄을 지운다. 사진 고르기는 카메라 권한과 상관없이 그대로 된다. jest(`mobile/src/photo-fill/photo-fill.test.tsx` F3-68 묶음)로 거부 줄·설정 열기·돌아와 지워짐·고르기 그대로를 확인했다. 실제 권한 창과 실제 찍기는 1월 빌드 실기기(SB3-04 3번 ⑤) 몫으로 **미확인**.
+4. **시뮬레이터 (6번)**: 카메라가 없어 **사진 찍기**는 카메라를 열지 않고 "이 기기에서는 카메라를 쓸 수 없습니다" 줄(Maestro `f3-65` 캡처 `f3-65-no-camera`). 지금 시뮬레이터 앱(빌드 8 네이티브)에는 두 모듈이 없어, Maestro는 가짜 사진 변형으로만 돈다 — 시뮬레이터에서 권한 창 자체는 **미확인**(1월 시뮬레이터 빌드에서 처음 볼 수 있다).
+5. **App Privacy·privacy manifest (5번, PO3-08·PO3-10에 넘김)**:
+   - App Privacy: 새로 생기는 수집은 **Photos or Videos**(사진을 AI로 보내 읽음, 저장하지 않음)이고 PO3-10이 이미 더했다(`docs/app-store-connect.md` 1.5). 카메라 권한 자체는 App Privacy 항목이 아니다. 더할 것 없음.
+   - privacy manifest: 세 패키지(`expo-image-picker` 58.0.10, `expo-image-manipulator` 58.0.16, `expo-image-loader` 58.0.3)에 `PrivacyInfo.xcprivacy`가 없고, iOS 소스에서 required reason API(`UserDefaults`, 파일 시각, `systemUptime`, 디스크 용량)를 grep으로 찾지 못했다. 앱 `app.json`에 `ios.privacyManifests` 설정도 없다. **앱 쪽에서 privacy manifest에 더할 것은 찾지 못했다.** 최종 판단은 1월 EAS 빌드의 개인정보 보고서(F3-66 3번, Xcode Organizer "Generate Privacy Report")와 대조해 PO3-08이 한다.
+6. **EAS 빌드 필요**: 두 모듈은 네이티브라 1월 EAS 빌드에서 처음 들어간다. 그 전 빌드(빌드 8·지금 시뮬레이터 앱)에서는 칸이 보이지 않는다(F.15.9).
+
 ---
 
 ## be 절: 서버와 앱용 API (B2-00)
