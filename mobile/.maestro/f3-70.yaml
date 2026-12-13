@@ -8,7 +8,15 @@ name: F3-70 말로 시키기 기록 동의
 ---
 - launchApp:
     clearState: true
-- runFlow: sign-in.yaml
+# 가장 큰 글자(AX5)에서도 로그인 단추까지 내려 누르는 캡처 공통 단계를 쓴다 (sign-in.yaml은 AX5에서 단추가 화면 밖이라 멈춤)
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
 - runFlow:
     file: open-tab.yaml
     env:
@@ -20,6 +28,11 @@ name: F3-70 말로 시키기 기록 동의
       DIR: "DOWN"
 - takeScreenshot: f3-70-settings-off
 # AI 동의를 거두면 기록 묶음은 동의 전 모양 (켤 수 없음)
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의 거두기"
+      DIR: "UP"
 - tapOn: "동의 거두기"
 - tapOn: "거두기"
 - extendedWaitUntil:
@@ -31,15 +44,26 @@ name: F3-70 말로 시키기 기록 동의
       TARGET: "AI 사용에 동의할 때 함께 켜거나.*"
       DIR: "DOWN"
 - takeScreenshot: f3-70-settings-ai-required
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 켜기"
+      DIR: "UP"
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
     visible: "AI 기능을 쓰기 전에"
     timeout: 10000
-- scrollUntilVisible:
-    element: "선택 항목"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "선택 항목"
+      DIR: "DOWN"
 - takeScreenshot: f3-70-sheet-log-off
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기, 선택 항목"
+      DIR: "DOWN"
 - tapOn:
     id: "log-consent-switch"
 - takeScreenshot: f3-70-sheet-log-on
@@ -58,20 +82,31 @@ name: F3-70 말로 시키기 기록 동의
       DIR: "DOWN"
 - takeScreenshot: f3-70-settings-on
 # AI 동의를 거둬도 기록 동의는 그대로 (★25): 켜짐, 끌 수만 있음
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의 거두기"
+      DIR: "UP"
 - tapOn: "동의 거두기"
 - tapOn: "거두기"
 - extendedWaitUntil:
     visible: "AI를 쓰지 않는 동안에는 새 기록이 남지 않습니다\\..*"
     timeout: 20000
 - takeScreenshot: f3-70-settings-ai-required-log-on
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 켜기"
+      DIR: "UP"
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
     visible: "AI 기능을 쓰기 전에"
     timeout: 10000
-- scrollUntilVisible:
-    element: "이미 켜 두었습니다\\..*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "이미 켜 두었습니다\\..*"
+      DIR: "DOWN"
 - takeScreenshot: f3-70-sheet-already-on
 - scrollUntilVisible:
     element: "동의하고 켜기"

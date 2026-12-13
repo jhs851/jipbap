@@ -64,9 +64,11 @@ name: F3-67 AI 동의 새 문구와 다시 동의
     file: open-tab.yaml
     env:
       TAB: "설정"
-- scrollUntilVisible:
-    element: "동의 거두기"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의 거두기"
+      DIR: "DOWN"
 - tapOn: "동의 거두기"
 - tapOn: "거두기"
 - extendedWaitUntil:
@@ -77,10 +79,11 @@ name: F3-67 AI 동의 새 문구와 다시 동의
     visible: "AI 기능을 쓰기 전에"
     timeout: 10000
 - takeScreenshot: f3-67-consent-top
-- scrollUntilVisible:
-    element: "집밥에 남는 것"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "집밥에 남는 것.*"
+      DIR: "DOWN"
 - takeScreenshot: f3-67-consent-middle
 - scrollUntilVisible:
     element: "동의하고 켜기"
