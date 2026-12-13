@@ -5,20 +5,30 @@ import {
   MIGRATED_DATABASE_TIMEOUT_MS,
   type TestDatabase,
 } from "../../db/testing/test-database.ts";
-import { insertApprovedUser } from "../../db/testing/test-owner.ts";
+import {
+  copyRecipesToUser,
+  insertApprovedUser,
+  seedTestOwner,
+} from "../../db/testing/test-owner.ts";
 import type { UserId } from "../../domain/account.ts";
 import { parseDownloadArgs } from "./args.ts";
 import { formatAssistantLogFile } from "./format.ts";
 import { readDownloadedLogs } from "./read-logs.ts";
 import {
   checkReaderAccess,
+  countOwnedRows,
+  foreignPolicies,
+  presentReaderTables,
   READER_ROLE,
+  READER_TABLE_NAMES,
+  readerCheckProblems,
   readerRoleStatements,
   type SqlClient,
   setUpReaderRole,
 } from "./reader-role.ts";
 
 // B3-79 1번: 두 계정이 있는 DB에서 읽기 전용 역할은 정한 한 사람의 기록과 사용량만 읽는다 (조회의 사람 조건 없이도 DB가 막음).
+// api-v3 19.12: 식단 조사 표(레시피·재료·설정·식단·평가·기억한 일정)도 그 사람 줄만, 그 밖의 표는 못 읽고, 쓰기·표 만들기는 막힌다.
 // 실제 Supabase 풀러 접속은 개발 DB로 따로 확인했다(보고). 문장은 모두 지어낸 것이다(★24).
 
 const X = "reader-x" as UserId;
@@ -39,6 +49,38 @@ async function asReader<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** 한 사람의 식단 하나(점심 칸 하나, 그 칸 평가 하나)와 기억한 일정 하나를 넣는다. */
+async function insertPlanRows(
+  sql: SqlClient,
+  userId: string,
+  weekStart: string,
+): Promise<void> {
+  const [recipe] = (
+    await sql.query(
+      "select id from public.recipes where user_id = $1 and meal in ('lunch', 'both') order by id limit 1",
+      [userId],
+    )
+  ).rows;
+  const [plan] = (
+    await sql.query(
+      "insert into public.weekly_plans (user_id, week_start) values ($1, $2) returning id",
+      [userId, weekStart],
+    )
+  ).rows;
+  await sql.query(
+    "insert into public.plan_items (plan_id, date, slot, recipe_id, kind) values ($1, $2, 'lunch', $3, 'recipe')",
+    [plan?.id, weekStart, recipe?.id],
+  );
+  await sql.query(
+    "insert into public.meal_ratings (plan_id, date, slot, recipe_id, rating) values ($1, $2, 'lunch', $3, 'again')",
+    [plan?.id, weekStart, recipe?.id],
+  );
+  await sql.query(
+    "insert into public.remembered_meals (user_id, date, slot, week_start, kind) values ($1, ($2::date + 7), 'dinner', ($2::date + 7), 'eat_out')",
+    [userId, weekStart],
+  );
+}
+
 beforeAll(async () => {
   test = await createTestDatabase();
   client = {
@@ -47,8 +89,13 @@ beforeAll(async () => {
         rows: Record<string, unknown>[];
       },
   };
-  await insertApprovedUser(test.db, X);
+  // X는 시드(재료·레시피·설정), Y는 X의 재료·레시피를 복사해 같은 모양을 가진다
+  await seedTestOwner(test.db, X);
   await insertApprovedUser(test.db, Y);
+  await copyRecipesToUser(test.db, X, Y, "-y");
+  await insertPlanRows(client, X, "2027-01-04");
+  await insertPlanRows(client, Y, "2027-01-04");
+  await insertPlanRows(client, Y, "2027-01-11");
   const usage = (userId: UserId) => ({
     userId,
     kind: "assistant" as const,
@@ -113,14 +160,118 @@ describe("읽기 전용 역할", () => {
     expect(usages.map((row) => row.id)).toEqual([usageX]);
   });
 
-  it("다른 표 읽기와 쓰기는 막혀 있다", async () => {
+  it("식단 조사 표마다 사람 조건 없이 읽어도 X의 줄만 보인다 (관리자 쪽에서 센 X의 줄 수와 같다)", async () => {
+    expect(await presentReaderTables(client)).toEqual(READER_TABLE_NAMES);
+    const owned = await countOwnedRows(client, X, READER_TABLE_NAMES);
     const check = await asReader(() => checkReaderAccess(client));
-    expect(check).toEqual({
-      visibleLogs: 4,
-      otherTablesDenied: true,
-      writeDenied: true,
-      restrictedRole: true,
-    });
+    for (const name of READER_TABLE_NAMES) {
+      const counts = owned.get(name);
+      // 두 사람 모두 줄이 있는 표에서만 "다른 사람 줄이 안 보임"이 의미가 있다
+      expect(counts?.owned, name).toBeGreaterThan(0);
+      expect(counts?.total, name).toBeGreaterThan(counts?.owned ?? 0);
+      expect(check.visibleRows.get(name), name).toBe(counts?.owned);
+    }
+    const owners = await asReader(
+      async () =>
+        (
+          await client.query(
+            `select distinct r.user_id from public.recipe_ingredients ri join public.recipes r on r.id = ri.recipe_id
+             union select distinct w.user_id from public.plan_items pi join public.weekly_plans w on w.id = pi.plan_id
+             union select distinct w.user_id from public.meal_ratings m join public.weekly_plans w on w.id = m.plan_id
+             union select user_id from public.settings union select user_id from public.ingredients
+             union select user_id from public.remembered_meals`,
+          )
+        ).rows,
+    );
+    expect(owners).toEqual([{ user_id: X }]);
+  });
+
+  it("다른 표 읽기, 쓰기, 표 만들기는 막혀 있다 (읽기 전용을 풀어도)", async () => {
+    const owned = await countOwnedRows(client, X, READER_TABLE_NAMES);
+    const check = await asReader(() => checkReaderAccess(client));
+    expect([...check.selectableTables].sort()).toEqual(
+      [...READER_TABLE_NAMES].sort(),
+    );
+    expect(check.writableTables).toEqual([]);
+    expect(check.sensitiveDenied).toBe(true);
+    expect(check.writeDenied).toBe(true);
+    expect(check.ddlDenied).toBe(true);
+    expect(check.restrictedRole).toBe(true);
+    expect(readerCheckProblems(check, READER_TABLE_NAMES, owned)).toEqual([]);
+  });
+
+  it("넣지 않은 표(계정·세션·동의·몸 정보·몸무게·대화·장보기 등)는 모두 읽기가 거절된다", async () => {
+    const { rows } = await client.query(
+      "select tablename from pg_tables where schemaname = 'public' order by tablename",
+    );
+    const others = rows
+      .map((row) => String(row.tablename))
+      .filter((name) => !READER_TABLE_NAMES.includes(name));
+    expect(others).toEqual(
+      expect.arrayContaining([
+        "user",
+        "session",
+        "account",
+        "verification",
+        "consent_records",
+        "body_profiles",
+        "weight_records",
+        "conversations",
+        "conversation_turns",
+        "shopping_checks",
+        "app_state",
+      ]),
+    );
+    for (const name of others) {
+      await expect(
+        asReader(() => client.query(`select 1 from public."${name}" limit 1`)),
+        name,
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+
+  it("넣기·고치기·지우기는 읽기 전용을 풀어도 권한으로 막힌다", async () => {
+    for (const statement of [
+      "insert into public.settings (user_id, daily_kcal, daily_protein_g, cheat_weekday, cheat_slot) values ('reader-y', 1, 1, 'sat', 'dinner')",
+      "update public.recipes set name = name",
+      "delete from public.plan_items",
+      "truncate public.meal_ratings",
+    ]) {
+      await expect(
+        asReader(async () => {
+          await client.query("begin");
+          try {
+            await client.query("set transaction read write");
+            await client.query(statement);
+          } finally {
+            await client.query("rollback");
+          }
+        }),
+        statement,
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+
+  it("그 표들에 이 역할도 받는 다른 정책이 있으면 아무것도 바꾸지 않고 멈춘다", async () => {
+    await client.query(
+      "create policy everyone_reads on public.recipes for select to public using (true)",
+    );
+    try {
+      expect(await foreignPolicies(client, READER_TABLE_NAMES)).toEqual([
+        "recipes.everyone_reads",
+      ]);
+      await expect(setUpReaderRole(client, Y, "d".repeat(43))).rejects.toThrow(
+        "다른 정책",
+      );
+    } finally {
+      await client.query("drop policy everyone_reads on public.recipes");
+    }
+    const visible = await asReader(
+      async () =>
+        (await client.query("select distinct user_id from public.recipes"))
+          .rows,
+    );
+    expect(visible).toEqual([{ user_id: X }]);
   });
 
   it("내려받기 조회: 기간 안 X의 줄만, 남긴 순서로, 자기 사용량만 붙는다", async () => {
@@ -224,13 +375,36 @@ describe("readerRoleStatements", () => {
     expect(() => readerRoleStatements(X, "short")).toThrow("비밀번호");
   });
 
-  it("두 표에만 SELECT를 주고, RLS를 건너뛰지 못하게 한다", () => {
+  it("정한 표에만 SELECT를 주고, RLS를 건너뛰지 못하게 한다", () => {
     const statements = readerRoleStatements(X, PASSWORD).join("\n");
     expect(statements).toContain("nobypassrls");
     expect(statements).toContain("default_transaction_read_only = on");
-    expect(statements.match(/grant select on public\.\w+/g)).toEqual([
-      "grant select on public.assistant_logs",
-      "grant select on public.ai_usage",
-    ]);
+    expect(statements.match(/grant select on public\.\w+/g)).toEqual(
+      READER_TABLE_NAMES.map((name) => `grant select on public.${name}`),
+    );
+    expect(statements).not.toMatch(/grant (insert|update|delete|all)/);
+  });
+
+  it("자식 표는 부모 표의 주인으로 거른다", () => {
+    const statements = readerRoleStatements(X, PASSWORD);
+    expect(
+      statements.find(
+        (s) =>
+          s.startsWith("create policy") && s.includes("public.plan_items "),
+      ),
+    ).toContain(
+      "exists (select 1 from public.weekly_plans p where p.id = plan_items.plan_id and p.user_id = 'reader-x')",
+    );
+  });
+
+  it("없는 표는 건너뛴다. 부모 없이 자식만 있으면 멈춘다", () => {
+    const present = READER_TABLE_NAMES.filter(
+      (name) => name !== "assistant_logs",
+    );
+    const statements = readerRoleStatements(X, PASSWORD, present).join("\n");
+    expect(statements).not.toContain("assistant_logs");
+    expect(() => readerRoleStatements(X, PASSWORD, ["plan_items"])).toThrow(
+      "부모 weekly_plans",
+    );
   });
 });

@@ -27,6 +27,7 @@
     "db:prod:restore": "node db/production/restore.ts",
     "ai-logs:setup": "node scripts/assistant-log/setup.ts",
     "ai-logs:download": "node scripts/assistant-log/download.ts",
+    "prod-read": "node scripts/prod-read/prod-read.ts",
     "db:backup": "node --env-file-if-exists=.env.local db/backup/dev.ts backup",
     "db:restore:dev": "node --env-file-if-exists=.env.local db/backup/dev.ts restore",
     "e2e:db": "node db/e2e/serve.ts",

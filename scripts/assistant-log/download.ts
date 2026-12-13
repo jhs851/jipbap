@@ -43,6 +43,18 @@ async function main(): Promise<void> {
       start: args.start,
       end: args.end,
     });
+  } catch (error) {
+    // 기록 표(0049)가 없던 때 setup을 돌렸으면 그 표의 권한이 없다 (api-v3 19.12 "순서")
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "42501" || error.code === "42P01")
+    ) {
+      throw new UsageError(
+        "이 접속 값으로는 기록 표를 읽을 수 없습니다. 기록 표가 DB에 들어오기 전에 setup을 돌렸을 수 있습니다. pnpm ai-logs:setup 을 한 번 더 돌려 주세요.",
+      );
+    }
+    throw error;
   } finally {
     await client.end();
   }

@@ -2524,6 +2524,7 @@ pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
   3. 두 표에 그 역할 전용 RLS 정책 `user_id = '<심바 번호>'`(설정 때 관리자 번호를 읽어 글자로 넣음)를 만든다.
   그래서 그 파일이 새어도 심바 계정의 기록과 사용량만 읽힌다 — 다른 사람 기록은 DB가 막는다(Q-V3-61의 "심바 계정만"을 스크립트 조건과 DB 둘로 지킴). 다시 돌리면 비밀번호를 바꾼다(유출 의심 때). 역할·정책은 마이그레이션이 아니라 이 설정이 만든다(개발·E2E DB에는 필요 없음). 관리자를 바꾸면(심바가 아닌 사람이 admin) 다시 돌린다.
 - 운영에서 돌리는 사람은 심바다. be는 개발 DB로만 시험한다(B3-79 3번).
+- **2026-12-13 넓힘 (19.12)**: 같은 역할이 식단 조사 표(레시피·재료·설정·식단·평가·기억한 일정)도 심바 줄만 읽고, 팀이 `pnpm prod-read`로 쓴다. 위 1~3번의 "두 표"는 19.12의 표 목록으로 바뀌었고, 없는 표(운영의 0049 전)는 건너뛴다.
 - **구현 (B3-79, 2026-12-11)**: `scripts/assistant-log/` — `setup.ts`(운영은 `db/production/connect.ts` 그대로, 개발은 `--dev --email`), `download.ts`, `reader-role.ts`(역할·정책 SQL, 트랜잭션 하나, 다시 돌리면 비밀번호·정책을 바꿈), `read-logs.ts`(읽기 전용 트랜잭션, 조회도 파일의 사람 번호로 거름 — 정책과 두 겹), `format.ts`(파일 모양), `local-files.ts`(접속 값 파일·저장 위치), `args.ts`, `README.md`(심바 손작업 화면 글자).
   - 저장소 위치는 `git rev-parse` 대신 스크립트 파일 위치(두 칸 위)의 실제 경로로 정한다(git이 없어도 같은 답). `--out`·접속 값 파일 모두 실제 경로(링크를 따라간 경로, 없는 폴더는 있는 윗폴더 기준)로 본다. 저장 위치는 DB에 접속하기 전에 거절한다.
   - **Supabase의 `postgres`는 슈퍼유저가 아니라** `alter role … nosuperuser`가 `permission denied to alter role`로 거절된다(개발 DB에서 확인). 그래서 그 낱말은 적지 않고(새 역할은 원래 슈퍼유저가 아님), setup 끝에 그 역할로 접속해 `rolsuper`·`rolbypassrls`가 false인지, 사용자 표 읽기와 쓰기가 막혔는지 본다. 하나라도 아니면 `[실패]`.
@@ -2563,3 +2564,52 @@ pnpm ai-logs:download --from 2027-01-05 --to 2027-01-11
 - `data/ai-usage.ts`: `AsyncLocalStorage` 모음 칸과 `recordAiUsage`가 넣은 `id`를 돌려받도록(`returning`).
 - 붙는 곳: `data/assistant/conversation-turn.ts`(`proposeFirstSentence`·`continueConversation`이 동의를 보고 모음을 만들고 끝에 넣음), `data/assistant/proposal.ts`(도구·결과·답 검사·실패 사유), `data/assistant/recipe-draft.ts`(링크 읽기·초안), `data/assistant/apply.ts`·적용 주소(`requestKey`), `data/conversations.ts`(모두 지우기·지운 일 조건), `app/api/cron/wake-db/route.ts`, `db/backup/backup-data.ts`, `data/me.ts`, `app/api/me/assistant-log-consent/route.ts`, `db/schema.ts`.
 - 내려받기: `scripts/assistant-log/`(`setup.ts`, `download.ts`, `reader-role.ts`, `read-logs.ts`, `format.ts`, `local-files.ts`, `args.ts`, `README.md`), `package.json`의 `ai-logs:setup`·`ai-logs:download`. (B3-79 구현됨)
+
+### 19.12 운영 읽기 — 에이전트가 심바 계정 데이터를 읽기만 하는 길 (be, 2026-12-13 심바 결정)
+
+**왜**: 다음 주 식단의 메뉴 반복 원인을 보려면 심바의 실제 레시피 영양값·식단·평가가 필요하다. 운영 접속(`db:prod:*`)은 사람 터미널 전용이라 에이전트가 볼 수 없다. 쓰기 길은 계속 막는다(`docs/ops-handover-research.md` 원칙: 권한이 좁은 값만 에이전트 가까이).
+
+**모양**: 19.8의 읽기 전용 역할 `assistant_log_reader`와 접속 값 파일 `~/.jipbap/assistant-log-reader.env`를 그대로 넓혀 쓴다. 새 명령은 `pnpm prod-read`.
+
+```bash
+pnpm ai-logs:setup                      # 심바, 사람 터미널, 처음 한 번 (19.8과 같은 명령)
+pnpm prod-read -- "select …"            # 팀(에이전트). --json, 개발 DB 시험은 --dev
+```
+
+- **역할 하나로 둔다 (be 판단)**: 내려받기용·조사용 역할을 따로 두면 심바가 setup을 두 번 돌리고 파일이 둘이 된다. 넓어지는 것은 "심바 줄만 SELECT"라는 같은 성격이라 하나로 합친다. 이름은 B3-79 그대로 둔다(바꾸면 SB3-04 7번·접속 값 파일 이름이 함께 바뀌어야 하고, 운영에서 아직 돌린 적이 없어 지금 바꿀 이득이 작다).
+- **읽는 표** (`scripts/assistant-log/reader-role.ts` `READER_TABLES`):
+
+  | 표 | 심바 줄을 고르는 정책 | 왜 필요한가 |
+  |---|---|---|
+  | `settings` | `user_id = '<관리자 번호>'` | 하루 기준·치팅 칸·싫어하는 재료 문장 (식단 생성 입력) |
+  | `ingredients` | 같음 | 재료 영양값·단위·상시 재고 (식단 생성·장보기 입력) |
+  | `recipes` | 같음 | 레시피 영양값·끼니·두 끼·숨김 (메뉴 반복 원인의 핵심) |
+  | `recipe_ingredients` | 부모 `recipes`의 주인: `exists (select 1 from public.recipes p where p.id = recipe_ingredients.recipe_id and p.user_id = '…')` | 레시피 재료·분량 |
+  | `weekly_plans` | `user_id = …` | 주마다 식단·상태 |
+  | `plan_items` | 부모 `weekly_plans`의 주인 | 칸마다 메뉴 (반복이 실제로 보이는 곳) |
+  | `meal_ratings` | 부모 `weekly_plans`의 주인 | "또 먹고 싶다/별로" 평가 (다음 주 고르기에 쓰임) |
+  | `remembered_meals` | `user_id = …` | 기억해 둔 외식·스킵 (고정 끼니 입력) |
+  | `ai_usage` | `user_id = …` | 19.8 그대로 |
+  | `assistant_logs` | `user_id = …` | 19.8 그대로 |
+
+- **넣지 않은 표**: `user`·`session`·`account`·`verification`·`rate_limit`(계정·로그인), `consent_records`(동의 원문·시각), `body_profiles`·`weight_records`·`deleted_weight_dates`(몸 정보·몸무게), `conversations`·`conversation_turns`(대화 원문 — 조사에 필요하면 `assistant_logs`로 충분하고, 애매해서 뺐다), `shopping_checks`·`ingredient_coupang_products`(장보기 체크·쿠팡 상품 — 메뉴 반복과 무관), `recipe_idempotency_keys`, `personal_data_erasures`·`deleted_accounts`(지운 일 기록), `app_state`.
+- **공용 표 판단**: 사람별 칸이 없는 공용 표는 `app_state`(전환 시각 한 줄)뿐이고 조사에 필요 없어 넣지 않는다. 원칙: 주인을 정할 수 없는 표는 "다른 사람 줄 0줄"을 DB가 보장할 수 없으므로 넣지 않는다. 주인 칸이 없는 자식 표(`recipe_ingredients`·`plan_items`·`meal_ratings`)는 부모의 주인으로 거른다(앱의 data/와 같은 규칙, 8.1).
+- **setup이 하는 일 (19.8에서 바뀐 것)**:
+  1. 이 DB에 있는 `READER_TABLES`만 고른다(`pg_tables`). 없는 표는 건너뛰고 화면에 알린다.
+  2. 고른 표에 **이 역할도 받는 다른 정책**(`PUBLIC` 또는 이 역할에 걸린 것)이 있으면 아무것도 바꾸지 않고 멈춘다 — 허용 정책은 OR라 하나라도 있으면 "심바 줄만"이 깨진다(지금은 정책이 하나도 없다, `db/rls.test.ts`).
+  3. 트랜잭션 하나에서: 역할 만들기/비밀번호 바꾸기 → 모든 표·시퀀스 권한과 public 스키마 CREATE를 걷고, 이 이름의 옛 정책을 모든 표에서 지운 뒤 → 고른 표에 SELECT와 정책을 새로 준다(다시 돌리면 목록 그대로가 된다).
+  4. 관리자 접속으로 표마다 "심바 줄 수 / 전체 줄 수"를 센다.
+  5. 그 역할로 다시 접속해 확인: 표마다 조건 없이 센 줄 수 = 4의 심바 줄 수, SELECT 되는 public 표 = 고른 표와 정확히 같음, 넣기·고치기·지우기·비우기 권한이 있는 표 0개, `user`·`body_profiles` 읽기 거절, **읽기 전용을 풀고**(`set transaction read write`) 지우기·표 만들기를 해도 권한으로 거절, 슈퍼유저·RLS 건너뛰기 아님. 하나라도 어긋나면 `[실패]`.
+- **`pnpm prod-read`** (`scripts/prod-read/`): 접속 값 파일만 읽는다(운영 TTY 장치 `db/production/connect.ts`·`terminal-input.ts`를 쓰지도 바꾸지도 않는다 — 관리자 값이 아니므로). 겹겹이 막는다:
+  1. `sql-guard.ts`가 SQL을 먼저 거른다: SELECT 또는 WITH로 시작하는 문 하나(끝 세미콜론 하나 허용). 글자·따옴표 이름·주석을 지운 뒤 바꾸기·DDL·세션·트랜잭션 낱말(INSERT·UPDATE·DELETE·MERGE·INTO·SHARE·SET·COPY·DO …)과 위험한 함수(`query_to_xml` 등 글로 받은 SQL 실행, `set_config`, `pg_advisory*`, `pg_sleep`, `pg_read_*`, `lo_*`, `dblink*`, `nextval` …)가 있으면 **DB에 보내지 않고** 거절한다. 애매하면 거절 쪽이다(진짜 벽은 역할이라, 이 검사는 넉넉히 막아도 손해가 작다).
+  2. 확장 프로토콜(`queryMode: "extended"`)로 보내 DB도 문 하나만 받는다.
+  3. `begin read only` → `set local statement_timeout = '20s'` → 문 → 늘 `rollback`.
+  4. 역할 권한(SELECT만)과 RLS(심바 줄만).
+  - 찍기: Markdown 표(기본) 또는 `--json`(`rowCount`·`truncated`·`rows`). 1000줄까지. 날짜·시각은 DB 글자 그대로(이 컴퓨터 시간대로 바뀌지 않게), JSON 칸은 풀어서.
+  - 오류 글에 접속 값(호스트·역할 이름·비밀번호·프로젝트 ref)이 섞이면 `[가림]`으로 바꾼다(`redact.ts`). 에이전트 화면 글은 대화 기록에 남기 때문이다.
+- **역할이 막지 못하는 것 (알고 둔다)**: `default_transaction_read_only`는 그 역할이 스스로 끌 수 있는 기본값이라 쓰기를 막는 벽이 아니다(벽은 GRANT). 임시 표(`create temp table`)는 Postgres가 모든 역할(PUBLIC)에 주는 권한이라 역할에서 걷을 수 없다 — 그 접속 안에서만 있고 끝나면 사라지며 실제 표에는 닿지 않는다. `prod-read`는 CREATE를 거절하므로 이 명령으로는 만들 수 없다(개발 DB에서 확인).
+- **순서: 운영에 0049(`assistant_logs`)가 아직 없다 (be 판단)**: setup은 **없는 표를 건너뛰고 돈다**. push 뒤에만 돌리게 하지 않은 이유: (1) 이번 일의 목적(식단 조사)은 0049와 무관한데 push(심바 허락)를 기다리게 된다. (2) 지금 코드는 0049 없이 돌리면 `grant select on public.assistant_logs`에서 트랜잭션 전체가 실패한다 — 어느 쪽이든 고쳐야 했다. (3) 다시 돌리기는 같은 명령 하나이고 안전하다(비밀번호를 바꾸고 파일을 새로 씀, 정책·권한은 목록 그대로가 됨). 마이그레이션이 이 역할에 권한·정책을 주게 하는 길(0049를 고치거나 0050에서 역할이 있을 때만 정책)은 버렸다: 정책에 심바 번호를 글자로 넣어야 하는데 마이그레이션은 모든 DB(E2E·테스트·CI)에 돌고 번호를 모르며, 이 역할은 마이그레이션이 아니라 setup이 만든다는 19.8 원칙과 어긋난다. 기본 권한(`alter default privileges`)도 버렸다: 새 표에 SELECT를 줘도 정책이 없으면 0줄이라(RLS) 결국 setup을 다시 돌려야 한다.
+  - **그래서 심바가 돌리는 횟수**: 0049가 운영에 들어간 **뒤** 처음 돌리면 한 번. **전**에 돌리면(식단 조사를 먼저 하려면) 0049가 들어간 뒤 한 번 더 — 그 전까지 `ai-logs:download`는 "setup을 한 번 더" 안내로 멈추고, `prod-read`는 기록 표만 `permission denied`다. 어느 쪽으로 할지는 리더십·심바가 push 시점을 보고 고른다.
+- **처리방침 영향 (be 판단, 문서 고침은 po 몫)**: 고칠 문장은 없다고 본다. 8장 "운영자 본인 계정의 기록이 아니면 데이터베이스 관리 화면(Supabase)에서만 보고 … 옮기지 않습니다"는 다른 사람 기록에 대한 약속이고, 이 길은 DB 정책으로 **운영자 본인 계정 줄만** 읽어 그 약속 밖으로 나가지 않는다. 운영자가 자기 정보를 자기 도구(Claude Code)로 다루는 일이라 이용자 정보의 국외 이전(4장)도 아니다(PO3-11 판단과 같은 논리). 조건 둘: ① 관리자 계정이 심바가 아닌 사람이 되면 setup을 다시 돌리기 전에 이 판단을 다시 해야 한다(정책이 그 사람 줄을 가리키게 된다). ② 19.8의 "학습 허용 설정 꺼짐 확인"(SB3-04 7번 ⓪)이 이제 기록뿐 아니라 레시피·식단 데이터에도 걸린다 — 심바 본인 데이터라 방침 문제는 아니고 심바 선택이다. "그 밖의 이용 정보는 필요할 때만 봅니다"(8장)도 다른 사용자 정보에 대한 문장으로 읽히며, 이 길로는 다른 사용자 정보를 볼 수 없다.
+- **확인 (개발 Supabase, 2026-12-13)**: `pnpm ai-logs:setup --dev --email <개발 계정 X>` → 10개 표 모두 권한·정책, 확인 통과(레시피 19개, 다른 계정 줄 1453개 안 보임). `pnpm prod-read -- --dev`: 조건 없는 `recipes`가 19줄·주인 1명, `recipe_ingredients` 89·`plan_items` 63·`ingredients` 25·`ai_usage` 30줄로 관리자 쪽에서 X로 센 수와 같음, 다른 번호 조건 0줄, `user`·`body_profiles`·`weight_records`·`consent_records`·`conversation_turns`·`session` 42501, DELETE·두 문·WITH 안 DELETE·`set_config`·CREATE·`pg_sleep`은 DB에 보내지 않고 거절. 그 역할로 직접 접속(명령 거치지 않음): 읽기 전용 기본값을 끄고도 INSERT·UPDATE·DELETE 42501, `create table public.…` 42501(스키마), `alter role … bypassrls`·`set role postgres` 42501, 임시 표는 만들어짐(위). 자동 시험: `scripts/assistant-log/reader-role.test.ts`·`reader-role-before-logs.test.ts`(0049 전 DB), `scripts/prod-read/*.test.ts`.
+- 코드 자리: `scripts/assistant-log/reader-role.ts`(표 목록·정책·확인), `setup.ts`(있는 표 고르기·줄 세기·확인), `download.ts`(기록 표 권한 없을 때 안내), `README.md`(심바 손작업 화면 글자, 팀 사용법), `scripts/prod-read/`(`prod-read.ts`, `args.ts`, `sql-guard.ts`, `run-query.ts`, `format.ts`, `redact.ts`), `package.json`의 `prod-read`.
