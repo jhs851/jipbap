@@ -482,7 +482,7 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 |---|---|---|
 | 버전 출시 방식 (Version Release) | F3-11, 심바 | `[Q4]` **A로 결정 (298행): 수동 출시(Manually release this version).** Unlisted 요청이 받아들여지기 전에 심사가 통과하면, 자동 출시는 앱을 일반 목록에 공개한다. 심바가 Unlisted 승인을 본 뒤 출시를 누른다 |
 | Unlisted 요청 양식 | SB3-01 7번 | Apple 안내: 요청은 "App Review에 제출한 뒤" 낸다(승인을 기다릴 필요는 없다). 심사 메모에 Unlisted 의도를 적어야 한다 → 2.3에 넣었다 |
-| 나이 등급 | F3-11 | 만 14세 이상 결정(262행)과 어긋나지 않게. 문항 답은 이 문서에서 정하지 않았다 |
+| 나이 등급 | F3-11 | 만 14세 이상 결정(262행)과 어긋나지 않게. 문항 답은 302행(계산 9+). **재정의 "Override to Higher Age Rating"은 16+** (480행, 심바 — 302행의 13+를 바꿈. 만 14세 조건을 지키는 가장 낮은 등급). App Store Connect에 넣어 둔 13+(303행)는 F3-11 때 16+로 고친다. 묶음 바 기능으로 다시 본 답 안은 8.6 "나이 등급 문항 답 안"(PO3-07) |
 | 앱 설명·부제·스크린샷 | D3-05 | App Store 이름 **"집밥 - 한 주 식단과 장보기"** (301행. 홈 화면·앱 안 이름은 "집밥" 그대로). 부제 **"레시피로 짜고 장보기까지"** (301행, 297행의 "한 주 식단과 장보기를 한 번에"를 바꿈). 스크린샷은 말로 시키기를 뺀 **4장**(297행), 중간(1206 × 2622)·큰(1320 × 2868) 화면 **두 벌**(298행). 설명·프로모션 문구·키워드는 design-v3 44.5 |
 | 카테고리 | F3-11 | 주 **음식 및 음료**, 보조 **라이프스타일** (298행, design-v3 44.7 Q5 가) |
 | 저작권 (Copyright) | F3-11 | **`2026 집밥`** (298행, design-v3 44.7 Q6 가). 개인 개발자 계정이라 판매자 이름(실명)은 제품 페이지에 따로 보인다(design-v3 44.9) |
@@ -632,4 +632,42 @@ Optional: 설정 (Settings) > 몸 정보 (Body info) suggests a daily calorie an
 |---|---|---|---|
 | App Store 설명(design-v3 44.5.4)에 건강 앱 연동 문장 | designer (D3-05 문서) | 지침 2.5.1 "indicate that integration in their app description". 지금 설명에 건강 앱이 없다 | **끝남 (2026-12-07, designer)**: 44.5.4에 새 묶음 "몸 정보와 Apple 건강 앱 (선택)"(읽기만, 쓰지 않음, AI로 보내지 않음). 기록: design-v3 14-app-store.md 머리 "2026-12-07 고침", 44.8 대조 표(2026-12-07 줄 셋). App Store Connect 입력은 F3-11 때(360행) |
 | 같은 설명의 "말로 시키기" 문단(보내는 것에 대화·몸 정보), "계정" 문단(지워지는 것에 몸 정보·대화 기록), 몸 정보 기준 추천 문단 | designer | 처리방침·47.7 계정 삭제 문구와 같은 사실로 | **끝남 (2026-12-07, designer)**: 44.5.4 "말로 시키기"(되묻기·대화 기록 90일·몸 정보 두 번째 동의), "하지 않는 일"(48.5 의학 조언 문구), "계정"(몸 정보와 몸무게 기록, AI 대화 기록 지움), 몸 정보 묶음의 기준 추천. 기록은 위 줄과 같음. 2026-12-08 po가 처리방침 초안과 같은 사실인지 다시 봄 |
-| 나이 등급 문항의 "Medical/Treatment Information" 답 | F3-11 | 몸 정보 기준 추천이 생겨 다시 본다. 의학 조언 문구(48.5)가 "진단·처방 아님"이라 답을 정하는 근거가 된다. po는 답을 정하지 않았다 | 남음 (F3-11 때) |
+| 나이 등급 문항의 "Medical/Treatment Information" 답 | F3-11 | 몸 정보 기준 추천이 생겨 다시 본다. 의학 조언 문구(48.5)가 "진단·처방 아님"이라 답을 정하는 근거가 된다 | **답 안 있음 (2026-12-14, po PO3-07)** — 아래 "나이 등급 문항 답 안". 입력은 F3-11 때 심바 |
+
+#### 나이 등급 문항 답 안 (PO3-07, po, 2026-12-14)
+
+**출처 (2026-12-14 po가 열어 봄)**
+
+- Apple, App Store Connect Help — Age ratings values and definitions: https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions (항목 정의, 등급표, 한국 등급표). 개정일 표시 없음, iOS 26 기준 문장이 있음.
+- Apple, App Store Connect Help — Set an app age rating: https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating (입력 순서, 재정의). 개정일 표시 없음.
+- Apple Developer News, "Updated age ratings in App Store Connect" (2025-07-24): https://developer.apple.com/news/?id=ks775ehf (새 등급 13+·16+·18+, 새 필수 문항 묶음, 마감 2026-01-31).
+
+**원문에서 답을 정하는 데 쓴 문장**
+
+- Medical or Treatment Information: "Content that provides diagnoses or guidance around the management of medical conditions or health and wellness. May include: medication guidance, emergency medical care, or treatment information." 드묾(Infrequent) → 13+ (한국 12+), 잦음(Frequent) → 16+ (한국 15+).
+- Health or Wellness Topics: "Content that provides self-care or lifestyle recommendations. May include: calorie tracking, dieting advice, or exercise recommendations." → 9+ (한국 All).
+- Unrestricted Web Access: "Users can navigate to any webpage within the app or freely browse the web. May include: embedded browser functionality or browser app." → 16+ (한국 15+).
+- User-Generated Content: "broad distribution of content created by users". Messaging and Chat: "Users can directly communicate with one another". Age Assurance: "Mechanism to confirm an individual's age meets the age requirement for accessing specific content or services. May include: declared age range API; age estimation capabilities; age verification via government-issued …". 모두 4+ (한국 All).
+- 뉴스: "consider how all features, including AI assistants and chatbot functionality, affect how often sensitive content appears". 도움말: "If your app has a EULA with minimum age requirements that exceed the rating that Apple calculated, you must override to a rating that adheres to the requirements."
+
+**답 안** (302행 답을 이 묶음 기능으로 다시 봄. 바뀐 답은 없다)
+
+| 묶음 | 항목 | 답 안 | 근거 |
+|---|---|---|---|
+| Medical or Wellness | Medical or Treatment Information | **없음** (302행 그대로) | 진단·약·응급·치료 안내를 주는 화면이 없다. 몸 정보 기준 추천(묶음 나)은 일반 계산식의 하루 칼로리·단백질 제안이고, 늘 48.5 문구 "일반적인 계산식에 따른 참고 제안이며 의학적 진단·처방이 아닙니다. 질환이 있거나 임신·수유 중이면 먼저 의사와 상담해 주세요."가 붙는다(`domain/body-recommendation.ts`). B-2 새 메뉴 추천은 이유 줄에서 건강 효과·의학 표현을 걸러 그 메뉴를 뺀다(`domain/menu-recommendation.ts`, design-v3 59.1). B-6 포장지 사진은 영양성분표 숫자를 읽어 재료 영양 칸을 채울 뿐이다. 말로 시키기(AI)는 할 일 목록으로 답하고, 몸무게 변화 답은 서버가 짓는다(api-v3 18장) — 뉴스의 "AI assistants" 문장에 대한 근거 |
+| Medical or Wellness | Health or Wellness Topics | **예** (302행 그대로) | 정의의 예 "calorie tracking, dieting advice, exercise recommendations"에 든다: 끼니별 칼로리·단백질 목표와 벗어남 경고, 몸 정보 기준 추천과 기초대사량 경고, 감량·증량 목표, 몸무게 기록, 활동량·근력 운동 입력. 9+ |
+| Capabilities | Unrestricted Web Access | **아니요** (302행 그대로, 묶음 라 웹뷰로 다시 봄) | 앱 웹뷰는 쿠팡(`*.coupang.com`) 밖 https 메인 프레임 이동과 다른 앱 스킴을 취소한다(398행, F3-46 4번). "any webpage … freely browse the web"이 아니다. 걱정은 아래 |
+| Capabilities | User-Generated Content / Messaging and Chat / Social media / Advertising / Shared Location | **모두 아니요** (302행 그대로) | 레시피·사진·대화 기록은 본인만 본다(남에게 퍼지지 않음). 말로 시키기는 사람과 AI 사이라 사용자끼리 소통이 아니다. 광고·위치 공유 없음 |
+| In-App Controls | Parental Controls / Age Assurance | **모두 아니요** (302행 그대로) | 신청 때 "만 14세 이상입니다" 확인 칸은 가입 조건의 본인 확인이고, 정의의 연령 확인 장치(declared age range API·추정·신분증)가 아니다(po 판단). 골라도 등급은 4+라 결과는 같다 |
+| 그 밖 (Mature Themes, Sexuality or Nudity, Violence, Chance-Based Activities) | 모든 항목 | **없음·아니요** (302행 그대로) | 식단·레시피·장보기 앱이다. 레시피 재료 "맛술" 같은 조리용 술은 술 사용 묘사로 보지 않았다(po 판단, Apple 문서에 예 없음) |
+
+- **결과**: Apple 계산 **9+** (Health or Wellness Topics). 문항 답으로 등급이 바뀌는 것은 없다(PO3-07 2번). **"Override to Higher Age Rating"은 16+** (480행, 심바 — 302행의 13+를 바꿈). 이미 넣어 둔 13+(303행)는 F3-11 때 16+로 고친다.
+- **규제 의료기기 신고**: Apple 안내는 EU/EEA·영국·미국에 내는 앱 가운데 Health & Fitness·Medical 카테고리이거나 Medical "Frequent"인 앱에 요구한다. 한국만 출시(262행), 카테고리 음식 및 음료·라이프스타일(298행), Medical 없음이라 해당하지 않는다고 본다(검색 요약으로 확인, 해당 도움말 본문은 열지 않음).
+
+**재정의 결정 — 16+ (480행, 심바, 2026-12-14)**: 도움말의 "must override to a rating that adheres to the requirements"대로, 만 14세 가입 조건을 지키는 가장 낮은 등급 16+로 한다(14+ 단계 없음). 302행은 가장 가까운 13+를 골랐었다. 스크린 타임 제한을 건 14~15세는 내려받을 수 없게 되지만 초대제라 영향이 작다. 고르지 않은 안: 13+ 그대로.
+
+**미확인**
+
+- App Store Connect 화면의 문항 문구와 선택지 낱말(None/Infrequent/Frequent, Yes/No). Apple 도움말에는 묶음 이름과 정의만 있고, 화면은 po가 볼 수 없다. Health or Wellness Topics가 예/아니요인지 빈도인지도 문서로는 확인하지 못했다(등급표에 빈도 없이 나옴). F3-11 때 심바 화면으로 대조한다.
+- 전체 등급 16+가 한국 App Store에서 어떤 값(All·12+·15+·19+)으로 보이는지. 한국 등급표는 내용 항목별로만 적혀 있다(16+로 가는 항목들이 한국에서는 15+라 15+로 보일 것으로 보지만 문서로 확인하지 못함).
+- 쿠팡 안에서는 자유롭게 다닐 수 있다. 심사자가 이 웹뷰를 Unrestricted Web Access로 볼지는 문서로 알 수 없다. 그렇게 보면 계산이 16+(한국 15+)인데, 재정의도 16+라 결과 등급은 같다.
