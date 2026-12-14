@@ -1,10 +1,34 @@
 # F3-65 공통 단계: 사진으로 채우기 → 액션 시트의 사진에서 고르기 (가짜 사진, 앱 변형 photo)
+# 부르는 쪽: env DIR(칸을 찾는 쪽. 없으면 "DOWN"). 칸 아래의 알림 줄을 본 뒤에는 "UP"을 준다 — 칸이 화면 맨 위에 반쯤 걸려
+# "보임"으로 세어지면 DOWN은 칸을 더 위로 밀어, 누름이 상태 막대에 닿아 폼이 맨 위로 올라갔다 (F3-56, SE 기본 글자·AX5)
 appId: com.jhs851.jipbap
 ---
 - runFlow:
-    file: bring-into-view.yaml
+    file: bring-above-bar.yaml
     env:
       TARGET: "사진으로 채우기.*"
-      DIR: "DOWN"
+      DIR: '${typeof DIR === "undefined" ? "DOWN" : DIR}'
 - tapOn: "사진으로 채우기.*"
+- extendedWaitUntil:
+    visible: "사진에서 고르기"
+    timeout: 3000
+    optional: true
+# 칸이 화면 맨 위(떠 있는 머리 막대 밑)에 걸리면 누름이 칸에 닿지 않아 시트가 열리지 않았다 (F3-56, SE).
+# 시트가 없으면 내용을 조금 내려 칸을 머리 막대 아래로 옮긴 뒤 다시 누른다
+- runFlow:
+    when:
+      notVisible: "사진에서 고르기"
+    commands:
+      - swipe:
+          start: 3%, 40%
+          end: 3%, 60%
+          duration: 400
+      - waitForAnimationToEnd
+      - tapOn: "사진으로 채우기.*"
 - tapOn: "사진에서 고르기"
+# 읽기가 시작되길 기다린다(부르는 쪽은 이어서 읽는 중 줄이 사라지길 기다린다). 바로 넘어가면 결과 줄이 생기기 전에 결과 줄을 찾으러
+# 아래로 밀어 지나쳤다 (AX5, F3-56). 가짜 판독이 빨리 끝나 못 보면 그냥 넘어간다
+- extendedWaitUntil:
+    visible: "사진을 읽는 중.*"
+    timeout: 5000
+    optional: true

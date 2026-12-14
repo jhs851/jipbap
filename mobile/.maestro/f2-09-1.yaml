@@ -14,7 +14,12 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 - extendedWaitUntil:
     visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
     timeout: 20000
-# 합산 내역 펼치기·접기
+# 합산 내역 펼치기·접기. 작은 화면(SE)에서는 목살 줄이 화면 아래라 먼저 막대 위로 올린다 (qa-report-v3 QA3-06 2절)
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: "목살 .*, 합산 내역.*"
+      DIR: "DOWN"
 - tapOn: "목살 .*, 합산 내역.*"
 - assertVisible: '월 점심 · 제육볶음 \+ 밥 · .*'
 - takeScreenshot: f2-09-1-breakdown
@@ -22,6 +27,12 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 - assertNotVisible: '월 점심 · 제육볶음 \+ 밥 · .*'
 # 체크하면 집에 있음 묶음으로 (개수 줄이 바로 바뀐다)
 - tapOn: "목살 집에 있음"
+# 개수 줄은 화면 맨 위라 내린 만큼 위로 찾는다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "살 것 .* · 집에 있음 1"
+      DIR: "UP"
 - assertVisible: "살 것 .* · 집에 있음 1"
 - takeScreenshot: f2-09-1-checked
 # 앱을 다시 열어도 남는다 (서버 저장)
@@ -32,13 +43,26 @@ name: F2-09 1번 집에 있음 체크와 합산 내역
 - extendedWaitUntil:
     visible: "살 것 .* · 집에 있음 1"
     timeout: 20000
-# 해제하면 돌아온다 (집에 있음 묶음은 목록 맨 아래)
-- scrollUntilVisible:
-    element: "목살 집에 있음"
-    direction: DOWN
-    timeout: 60000
+# 해제하면 돌아온다 (집에 있음 묶음은 목록 맨 아래). 작은 화면(SE)에서는 scrollUntilVisible로 찾은 칸이 대화·탭 막대 밑이라
+# 누름이 칸에 닿지 않았다. 맨 아래 칸이라 bring-above-bar도 칸을 위로 밀어내지 못하고 되내려 막대 밑에 둔다.
+# 목록 끝까지 내리면 칸이 막대 위에 온다 (F3-56)
+- runFlow:
+    file: scroll-down-gutter.yaml
+    env:
+      TARGET: "목살 집에 있음"
+- repeat:
+    times: 3
+    commands:
+      - swipe:
+          start: 3%, 70%
+          end: 3%, 30%
+          duration: 400
+- waitForAnimationToEnd
+- takeScreenshot: f2-09-1-before-uncheck
 - tapOn: "목살 집에 있음"
-- scrollUntilVisible:
-    element: "살 것 .* · 집에 있음 0"
-    direction: UP
-    timeout: 60000
+# 맨 위로는 상태 막대를 눌러 돌아간다 (scrollUntilVisible UP은 SE에서 글자가 보여도 끝나지 않았다, F3-56 · qa-report-v3 "제출 전 전체 흐름" 3번)
+- tapOn:
+    point: 50%, 1%
+- extendedWaitUntil:
+    visible: "살 것 .* · 집에 있음 0"
+    timeout: 10000

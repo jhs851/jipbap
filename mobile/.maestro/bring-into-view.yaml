@@ -1,6 +1,12 @@
 # 공통 단계: TARGET이 보일 때까지 화면 왼쪽 가장자리(묶음 밖 여백)를 밀고, 보이면 화면 가운데 쪽으로 조금 더 민다(대화 막대·내비게이션 막대 밑을 피함).
 # scrollUntilVisible(가운데 맞추기·100%)은 가장 큰 글자(AX5)에서 화면에 다 보이는 칸도 끝까지 못 찾아 멈췄다 (2026-12-02 묶음 가 캡처).
 # 더 민 뒤 TARGET이 화면 밖으로 나갔으면(처음부터 가운데 있던 경우) 되돌린다.
+# 그래도 안 보이면 같은 쪽으로 한 번 더 찾는다 (F3-56). 가장 큰 글자(AX5)의 긴 화면에서 반복이 한 번 밀고 화면 밖의 TARGET을 "보인다"며
+# 일찍 끝나는 일이 있었다 — F3-67 동의 시트(스크롤 약 29쪽) 맨 아래 "동의하지 않음"(qa-report-v3 QA3-06 3절), F3-65 폼의 단위 안내 줄.
+# 밀 때마다 멈추길 기다려도 같았다(관성 탓이 아님). 다시 찾기는
+#   - 대화 막대가 없는 화면(시트 등): scrollUntilVisible(가운데 맞추기)로 찾는다. 동의 시트에서 한 번에 찾아 눌렀다
+#   - 대화 막대가 있는 화면: 가운데에서 미는 scrollUntilVisible이 막대를 밀어 말로 시키기 시트를 열었다. 왼쪽 여백을 같은 쪽으로 다시 민다
+# 처음 찾기에서 보이면 다시 찾기는 돌지 않는다. 끝내 못 찾아도 이 단계는 실패하지 않고, 판정은 부르는 쪽 단계가 한다.
 # 부르는 쪽: runFlow file + env TARGET, DIR ("DOWN" 아래로 내림 / "UP" 위로 올림)
 appId: com.jhs851.jipbap
 ---
@@ -29,6 +35,49 @@ appId: com.jhs851.jipbap
                 start: 3%, 55%
                 end: 3%, 35%
                 duration: 400
+      # 다시 찾기 (F3-56)
+      - runFlow:
+          when:
+            notVisible: ${TARGET}
+          commands:
+            - waitForAnimationToEnd
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "assistant-bar"
+                commands:
+                  - scrollUntilVisible:
+                      element: ${TARGET}
+                      direction: UP
+                      centerElement: true
+                      timeout: 180000
+                      optional: true
+            - runFlow:
+                when:
+                  visible:
+                    id: "assistant-bar"
+                commands:
+                  - repeat:
+                      while:
+                        notVisible: ${TARGET}
+                      times: 40
+                      commands:
+                        - swipe:
+                            start: 3%, 35%
+                            end: 3%, 65%
+                            duration: 400
+                  - swipe:
+                      start: 3%, 35%
+                      end: 3%, 55%
+                      duration: 400
+                  - runFlow:
+                      when:
+                        notVisible: ${TARGET}
+                      commands:
+                        - swipe:
+                            start: 3%, 55%
+                            end: 3%, 35%
+                            duration: 400
 - runFlow:
     when:
       true: ${DIR !== "UP"}
@@ -54,4 +103,47 @@ appId: com.jhs851.jipbap
                 start: 3%, 45%
                 end: 3%, 65%
                 duration: 400
+      # 다시 찾기 (F3-56)
+      - runFlow:
+          when:
+            notVisible: ${TARGET}
+          commands:
+            - waitForAnimationToEnd
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "assistant-bar"
+                commands:
+                  - scrollUntilVisible:
+                      element: ${TARGET}
+                      direction: DOWN
+                      centerElement: true
+                      timeout: 180000
+                      optional: true
+            - runFlow:
+                when:
+                  visible:
+                    id: "assistant-bar"
+                commands:
+                  - repeat:
+                      while:
+                        notVisible: ${TARGET}
+                      times: 40
+                      commands:
+                        - swipe:
+                            start: 3%, 70%
+                            end: 3%, 40%
+                            duration: 400
+                  - swipe:
+                      start: 3%, 65%
+                      end: 3%, 45%
+                      duration: 400
+                  - runFlow:
+                      when:
+                        notVisible: ${TARGET}
+                      commands:
+                        - swipe:
+                            start: 3%, 45%
+                            end: 3%, 65%
+                            duration: 400
 - waitForAnimationToEnd

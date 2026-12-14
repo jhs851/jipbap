@@ -1,15 +1,38 @@
-# F3-65 공통 단계: 재료 1의 단위를 UNIT으로 고르고 사진으로 채우기 칸을 가운데로 올린다 (부르는 쪽: env UNIT)
+# F3-65 공통 단계: 재료 1의 단위를 UNIT으로 고르고 사진으로 채우기 칸을 대화 막대 위로 올린다
+# 부르는 쪽: env UNIT, DIR(단위 칸을 찾는 쪽. 없으면 "UP" — 단위 칸 아래 칸을 본 뒤에 부를 때).
+# "새 재료 만들기" 바로 뒤에는 SE·AX5에서 단위 칸이 화면 아래라 "DOWN"을 준다 (qa-report-v3 QA3-06 2절, F3-67)
 appId: com.jhs851.jipbap
 ---
 - runFlow:
     file: bring-above-bar.yaml
     env:
       TARGET: "재료 1 단위.*"
-      DIR: "UP"
-- tapOn: "재료 1 단위.*"
-- tapOn: "${UNIT}"
+      DIR: '${typeof DIR === "undefined" ? "UP" : DIR}'
 - runFlow:
-    file: bring-into-view.yaml
+    file: f3-65-unit-menu.yaml
+# AX5에서 누름이 메뉴 항목에 닿지 않아 단위가 그대로였던 적이 있다 (F3-56, run-ax5-12·14).
+# 단위 칸 안의 값 글자(칸 이름 "재료 1 단위"의 자식)가 UNIT으로 바뀌었는지 보고, 아니면 한 번 더 고른다
+- extendedWaitUntil:
+    visible:
+      text: "${UNIT}"
+      childOf:
+        text: "재료 1 단위"
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        text: "${UNIT}"
+        childOf:
+          text: "재료 1 단위"
+    file: f3-65-unit-menu.yaml
+- assertVisible:
+    text: "${UNIT}"
+    childOf:
+      text: "재료 1 단위"
+# 사진으로 채우기 칸을 대화 막대 위로 (AX5에서 막대 바로 뒤에 두면 다음 누름이 막대로 가 말로 시키기 시트가 열렸다, F3-56)
+- runFlow:
+    file: bring-above-bar.yaml
     env:
       TARGET: "사진으로 채우기.*"
       DIR: "DOWN"

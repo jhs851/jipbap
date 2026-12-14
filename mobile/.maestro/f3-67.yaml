@@ -30,10 +30,12 @@ name: F3-67 AI 동의 새 문구와 다시 동의
       DIR: "DOWN"
 - tapOn: "재료 1 재료.*"
 - tapOn: "새 재료 만들기"
+# 새 재료 줄을 막 만든 참이라 단위 칸은 아래에 있다 (SE·AX5)
 - runFlow:
     file: f3-65-unit.yaml
     env:
       UNIT: "g"
+      DIR: "DOWN"
 - tapOn: "사진으로 채우기"
 - extendedWaitUntil:
     visible: "AI 사용 동의 내용이 바뀌었습니다"

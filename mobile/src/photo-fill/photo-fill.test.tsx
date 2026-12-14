@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import {
   act,
+  cleanup,
   fireEvent,
   renderRouter,
   screen,
@@ -500,6 +501,47 @@ describe("F3-65 읽는 중 (60.3)", () => {
     await act(async () => release());
     expect(field("칼로리")).toHaveDisplayValue("50");
     expect(form().queryByText(FILLED)).toBeNull();
+  });
+
+  it("5초가 지나도 읽는 중이면 글자와 읽기 이름이 '조금 더 걸립니다'로 바뀐다 (그 전에는 그대로)", async () => {
+    let release = () => {};
+    await openNewIngredient();
+    server.hold = new Promise((resolve) => {
+      release = () => resolve();
+    });
+    // 읽기 시작 때 거는 5초 타이머(use-photo-fill LONG_AFTER_MS)를 가짜 시계로 넘긴다
+    jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
+    try {
+      await fillFromPhoto();
+      expect(await form().findByText("사진을 읽는 중…")).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(4999));
+      expect(form().getByText("사진을 읽는 중…")).toBeOnTheScreen();
+      expect(
+        form().queryByText("사진을 읽는 중… 조금 더 걸립니다."),
+      ).toBeNull();
+      await act(async () => jest.advanceTimersByTime(1));
+      expect(
+        form().getByText("사진을 읽는 중… 조금 더 걸립니다."),
+      ).toBeOnTheScreen();
+      expect(
+        form().getByLabelText("사진을 읽는 중… 조금 더 걸립니다."),
+      ).toBeOnTheScreen();
+      expect(form().queryByText("사진을 읽는 중…")).toBeNull();
+      expect(screen.getByRole("button", { name: "막대 저장" })).toBeDisabled();
+      // 읽기가 끝나면 줄이 사라지고 결과 줄
+      server.hold = null;
+      await act(async () => release());
+      expect(await form().findByText(FILLED)).toBeOnTheScreen();
+      expect(
+        form().queryByText("사진을 읽는 중… 조금 더 걸립니다."),
+      ).toBeNull();
+      // 가짜 시계인 채로 화면을 내리고 남은 타이머를 버린다. 진짜 시계로 내리면 캐시 정리 타이머(TanStack gcTime 5분)가
+      // 남아 이 파일만 돌릴 때 jest가 5분 동안 끝나지 않았다
+      await cleanup();
+      jest.clearAllTimers();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

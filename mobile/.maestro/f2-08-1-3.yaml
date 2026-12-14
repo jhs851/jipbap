@@ -15,6 +15,12 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
     visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
     timeout: 20000
 - assertVisible: "단백질"
+# 작은 화면(SE)에서는 단백질 묶음 첫 품목(등심)과 모두 담기·안내 줄만으로 화면이 차 목살이 화면 아래다 (qa-report-v3 QA3-06 2절)
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: "목살 집에 있음"
+      DIR: "DOWN"
 - assertVisible: "목살 집에 있음"
 - assertNotVisible: "연어.*"
 - takeScreenshot: f2-08-1-list
@@ -40,5 +46,12 @@ name: F2-08 1번 3번 장보기 목록과 열어봄
 - runFlow: sign-in.yaml
 - tapOn: "장보기"
 - extendedWaitUntil:
-    visible: "목살 열어봄, 쿠팡에서 다시 찾기.*"
+    visible: '이번 주, 11.30\(월\) ~ 12.6\(일\), 확정됨.*'
     timeout: 20000
+# 다시 연 목록은 맨 위부터라 작은 화면(SE)에서는 목살이 화면 아래다
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: "목살 열어봄, 쿠팡에서 다시 찾기.*"
+      DIR: "DOWN"
+- assertVisible: "목살 열어봄, 쿠팡에서 다시 찾기.*"

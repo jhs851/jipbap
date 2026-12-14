@@ -1,0 +1,53 @@
+# F3-65 공통 단계(f3-65-unit.yaml 안): 단위 메뉴를 열고 UNIT을 누른다. 부르는 쪽: env UNIT
+appId: com.jhs851.jipbap
+---
+- tapOn: "재료 1 단위.*"
+- extendedWaitUntil:
+    visible: "ml"
+    timeout: 3000
+    optional: true
+# 칸이 화면 맨 위(떠 있는 머리 막대 밑)에 걸리면 누름이 칸에 닿지 않아 단위 메뉴가 열리지 않았다 (F3-56, SE·AX5).
+# 메뉴(둘째 항목 ml)가 없으면 내용을 조금 내려 칸을 머리 막대 아래로 옮긴 뒤 다시 누른다
+- runFlow:
+    when:
+      notVisible: "ml"
+    commands:
+      - swipe:
+          start: 3%, 40%
+          end: 3%, 60%
+          duration: 400
+      - waitForAnimationToEnd
+      - tapOn: "재료 1 단위.*"
+# 뒤 항목(봉·스쿱·쪽)은 AX5에서 메뉴 아래로 잘린다. 계층에는 있다고 나올 때가 있어 보임 여부로 가르지 않고 단위로 가른다 (F3-56).
+# 요소에서 위로 미는 swipe는 그 요소에서 화면 위끝까지 밀어, 첫 항목 g에서 밀면 거의 움직이지 않았다 (run-diag-unit):
+# 넷째 항목 모에서 민다. 단위가 이미 모면 칸 글자도 "모"라 셋째 항목 개에서 민다
+- runFlow:
+    when:
+      true: ${["봉", "스쿱", "쪽"].includes(UNIT)}
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              text: "모"
+              childOf:
+                text: "재료 1 단위"
+          commands:
+            - swipe:
+                from:
+                  text: "모"
+                direction: UP
+                duration: 600
+      - runFlow:
+          when:
+            visible:
+              text: "모"
+              childOf:
+                text: "재료 1 단위"
+          commands:
+            - swipe:
+                from:
+                  text: "개"
+                direction: UP
+                duration: 600
+      - waitForAnimationToEnd
+- tapOn: "${UNIT}"
