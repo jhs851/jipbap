@@ -30,10 +30,10 @@ export function refusalMessage(reason: string): string {
   return REFUSALS[reason] ?? OTHER_REFUSAL;
 }
 
-/** 새로 짜기 (2.7) */
+/** 새로 짜기 (2.7). 기준 못 맞춘 날 알림은 2.7 5번(2026-12-14 고침, design-v3 61.1) — 대화 새로 짜기(assistant-apply-target.ts)도 같은 문장 */
 export const REGENERATING = "식단을 짜는 중…";
 export function missedDaysNotice(count: number): string {
-  return `기준을 맞추지 못한 날이 ${count}일 있습니다. 가장 가까운 메뉴로 채웠습니다. 요일 줄에 표시된 날을 확인해 주세요.`;
+  return `기준을 맞추지 못한 날이 ${count}일 있습니다. 레시피를 고르게 쓰면서 기준에 가장 가까운 식단으로 채웠습니다. 요일 줄에 표시된 날을 확인하고, 필요하면 끼니를 교체해 주세요.`;
 }
 export const REGENERATE_CONFIRM = {
   title: "식단을 새로 짤까요?",

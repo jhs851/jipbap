@@ -56,8 +56,8 @@ export type FakeServer = {
   failWrites: boolean;
   /** 쓰기 API가 이 사유로 거절한다 */
   refuseWith: string | null;
-  /** 새로 짜기가 돌려줄 기준을 못 맞춘 날 수 */
-  missedDayCount: number;
+  /** 새로 짜기가 돌려줄 기준을 못 맞춘 날 수. null이면 응답에 칸이 없다 (값이 빠진 서버) */
+  missedDayCount: number | null;
   /** 주마다 장보기 목록 (없으면 확정된 식단 없음) */
   shopping: Record<string, ShoppingListView["list"]>;
   /** true면 장보기 읽기가 500 */

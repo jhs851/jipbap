@@ -61,7 +61,9 @@ export function writePlanApi(
     const weekStart = regenerate[1] ?? "";
     const previous = server.weeks[weekStart];
     server.weeks[weekStart] = { status: "draft", days: previous?.days };
-    return { ok: true, missedDayCount: server.missedDayCount };
+    return server.missedDayCount === null
+      ? { ok: true }
+      : { ok: true, missedDayCount: server.missedDayCount };
   }
   const confirm = /^\/api\/weeks\/([\d-]+)\/plan\/confirm$/.exec(path);
   if (method === "POST" && confirm !== null) {

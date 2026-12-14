@@ -326,12 +326,43 @@ describe("F2-04 1번 (v1 F-03 6번) 기준을 맞추지 못한 날이 있는 결
     await fireEvent.press(screen.getByRole("button", { name: "새로 짜기" }));
 
     await screen.findByText(
-      "기준을 맞추지 못한 날이 2일 있습니다. 가장 가까운 메뉴로 채웠습니다. 요일 줄에 표시된 날을 확인해 주세요.",
+      "기준을 맞추지 못한 날이 2일 있습니다. 레시피를 고르게 쓰면서 기준에 가장 가까운 식단으로 채웠습니다. 요일 줄에 표시된 날을 확인하고, 필요하면 끼니를 교체해 주세요.",
     );
     expect(within(dayCell("화 1")).getByText("단↓")).toBeOnTheScreen();
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(
       Haptics.NotificationFeedbackType.Warning,
     );
+  });
+
+  it("F3-71: 1일이면 같은 문장에 1일 (v2 2.7 5번)", async () => {
+    useServer("2026-12-02");
+    await openApp();
+    server.missedDayCount = 1;
+
+    await fireEvent.press(screen.getByRole("button", { name: "새로 짜기" }));
+
+    await screen.findByText(
+      "기준을 맞추지 못한 날이 1일 있습니다. 레시피를 고르게 쓰면서 기준에 가장 가까운 식단으로 채웠습니다. 요일 줄에 표시된 날을 확인하고, 필요하면 끼니를 교체해 주세요.",
+    );
+  });
+
+  it.each([
+    ["0일", 0],
+    ["값이 빠진 응답", null],
+  ])("F3-71: %s이면 알림 없이 성공 진동, 화면이 그대로", async (_, count) => {
+    useServer("2026-12-02");
+    await openApp();
+    server.missedDayCount = count;
+
+    await fireEvent.press(screen.getByRole("button", { name: "새로 짜기" }));
+
+    await waitFor(() =>
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+        Haptics.NotificationFeedbackType.Success,
+      ),
+    );
+    expect(screen.queryByText(/기준을 맞추지 못한 날이/)).toBeNull();
+    expect(screen.getByTestId("plan-screen")).toBeOnTheScreen();
   });
 });
 

@@ -1,0 +1,24 @@
+# F3-71 캡처 (design-v3 61.4, v2 2.7 5번): 식단 없는 이번 주를 새로 짠 뒤 기준을 맞추지 못한 날 알림 줄. 밝은 화면 한 장, AX5 한 장.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts` (이번 주 식단 없음)
+appId: com.jhs851.jipbap
+name: 캡처 F3-71 기준 못 맞춘 날 알림
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 30000
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "이번 주, 초안.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "기준을 맞추지 못한 날이 .*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: f3-71-notice
