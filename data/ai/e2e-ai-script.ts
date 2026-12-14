@@ -65,7 +65,15 @@ const ToolCall = z
  *   (domain/recipe-draft.ts의 RecipeDraftModelOutput), null이면 형식이 틀린 답. fail: true면 AI 서비스 실패.
  * - photoReads: 사진 판독 호출 (B3-70). 요청의 재료 단위가 unit과 같은 첫 항목(unit이 없으면 어느 단위든)을 쓴다. 사진은 보지 않는다.
  *   output은 판독 모델의 답 그대로(domain/photo-nutrition.ts의 PhotoNutritionModelOutput), null이면 형식이 틀린 답. fail: true면 AI 실패.
+ * - 세 목록의 항목 모두 delayMs(선택, 0~MAX_SCRIPT_DELAY_MS 밀리초)를 받는다. 그만큼 기다린 뒤 답하거나 실패한다.
+ *   앱의 "읽는 중"·"보내는 중" 같은 기다림 화면을 Maestro가 찍을 수 있게 하려는 것이다(F3-65 design-v3 60.3). 실제 AI 길에는 없다.
+ *   대화(proposals)는 AI 호출(turns 한 칸)마다 기다린다. 대본에 없는 문장은 기다리지 않는다.
  */
+/** 대본 한 항목이 기다릴 수 있는 가장 긴 시간. 대본 실수로 E2E 서버가 오래 붙잡히지 않게 한다. */
+export const MAX_SCRIPT_DELAY_MS = 30_000;
+
+const Delay = z.number().int().min(0).max(MAX_SCRIPT_DELAY_MS).optional();
+
 const Script = z
   .object({
     proposals: z
@@ -74,6 +82,7 @@ const Script = z
           .object({
             text: z.string(),
             fail: z.boolean().optional(),
+            delayMs: Delay,
             turns: z.array(z.array(ToolCall)).optional(),
           })
           .strict(),
@@ -85,6 +94,7 @@ const Script = z
           .object({
             match: z.string().min(1),
             fail: z.boolean().optional(),
+            delayMs: Delay,
             // 만드는 법(B-5)이 생기기 전의 대본도 그대로 읽히게 steps는 없으면 null
             output: RecipeDraftModelOutput.extend({
               steps: z.string().nullable().default(null),
@@ -101,6 +111,7 @@ const Script = z
           .object({
             unit: z.enum(INGREDIENT_UNITS).optional(),
             fail: z.boolean().optional(),
+            delayMs: Delay,
             output: PhotoNutritionModelOutput.strict().nullable().optional(),
           })
           .strict(),
@@ -110,6 +121,13 @@ const Script = z
   .strict();
 
 export type E2eAiScript = z.infer<typeof Script>;
+
+/** 대본 항목의 delayMs만큼 기다린다 (없거나 0이면 바로). */
+function waitFor(entry: { delayMs?: number | undefined } | undefined) {
+  const ms = entry?.delayMs ?? 0;
+  if (ms === 0) return Promise.resolve();
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
 
 function isSet(value: string | undefined): value is string {
   return value !== undefined && value.trim() !== "";
@@ -216,6 +234,7 @@ export function e2eAiModels(env: Env = process.env): {
     const entry = loadScript(path).proposals.find(
       (proposal) => proposal.text.trim() === text,
     );
+    await waitFor(entry);
     if (entry === undefined || entry.fail === true) {
       console.warn(
         `[E2E 가짜 AI] ${entry === undefined ? "대본에 없는 문장" : "대본의 실패"}: ${text ?? "(문장 없음)"}`,
@@ -237,6 +256,7 @@ export function e2eAiModels(env: Env = process.env): {
     const entry = loadScript(path).recipeDrafts.find((draft) =>
       prompt.includes(draft.match),
     );
+    await waitFor(entry);
     if (entry === undefined || entry.fail === true) {
       console.warn(
         `[E2E 가짜 AI] 레시피 초안: ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,
@@ -254,6 +274,7 @@ export function e2eAiModels(env: Env = process.env): {
     const entry = loadScript(path).photoReads.find(
       (read) => read.unit === undefined || read.unit === unit,
     );
+    await waitFor(entry);
     if (entry === undefined || entry.fail === true) {
       console.warn(
         `[E2E 가짜 AI] 사진 판독(${unit}): ${entry === undefined ? "대본에 없음" : "대본의 실패"}`,

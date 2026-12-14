@@ -1867,6 +1867,7 @@ type ChangeIngredientUnitResponse =
 
 - 새 주소는 빌드 8이 부르지 않는다. `/api/me`의 `aiConsent`에 칸 하나가 더해질 뿐이라 빌드 8은 무시한다. 1단계에서 `AI_CONSENT_VERSION`은 그대로라 빌드 8의 대화·초안·일요일 AI는 지금처럼 된다(`ai-access.b3-13.test.ts`, 이 장의 테스트). 그래서 1단계는 1월 빌드 전에 나가도 빌드 8이 깨지지 않는다.
 - E2E 서버의 가짜 AI 대본에 `photoReads`를 더했다(`data/ai/e2e-ai-script.ts`): `[{ unit?, fail?, output? }]`, 요청 단위와 같은 첫 항목(단위 없으면 아무 단위). `output`은 15.4의 AI 답 모양(`PhotoNutritionModelOutput`). F3-65 Maestro용.
+- (2026-12-14) 가짜 AI 대본의 세 목록(`proposals`·`recipeDrafts`·`photoReads`) 항목마다 `delayMs`(선택, 0~30000 정수 ms)를 더했다. 그만큼 기다린 뒤 답하거나 실패한다(대화는 AI 호출마다). F3-65 60.3 "읽는 중" 화면을 Maestro로 찍으려는 것이다. 가짜 AI 안에만 있어 운영·개발 서버의 실제 AI 길에는 없다(`data/ai/e2e-ai-script.test.ts` "대본 항목의 delayMs": 대본 변수가 없으면 가짜 AI 자체가 null, E2E 서버가 아니면 기다리기 전에 오류, 서버 코드에서 `delayMs`를 읽는 곳은 이 파일 하나).
 
 ### 15.7 실제 AI 확인이 필요한 것 (가짜로만 확인함, 심바 허락 뒤)
 

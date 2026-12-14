@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -37,6 +43,7 @@ import {
   E2E_FAKE_AI_MODEL,
   e2eAiModels,
   isE2eAiAllowed,
+  MAX_SCRIPT_DELAY_MS,
 } from "./e2e-ai-script.ts";
 import { MAX_STRICT_TOOLS } from "./tool-limits.ts";
 
@@ -372,5 +379,124 @@ describe("사진 판독 대본 photoReads (묶음 바 B3-70, F3-65 Maestro용)",
     await expect(models?.askPhotoModel(request("g"))).rejects.toBeInstanceOf(
       AssistantModelError,
     );
+  });
+});
+
+describe('대본 항목의 delayMs (F3-65 60.3 "읽는 중" 화면을 Maestro로 찍기)', () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-delay-"));
+  const path = join(dir, "delay.json");
+  const DELAY = 300;
+  const label = {
+    isNutritionLabel: true,
+    kcal: 120,
+    carbG: 3,
+    proteinG: 24,
+    fatG: 1.5,
+    basisText: "100 g",
+    basisWeightAmount: 100,
+    basisWeightUnit: "g",
+    basisCountAmount: null,
+    basisCountUnit: null,
+  };
+  writeFileSync(
+    path,
+    JSON.stringify({
+      proposals: [
+        { text: "천천히", delayMs: DELAY, turns: [[]] },
+        { text: "천천히 실패", delayMs: DELAY, fail: true },
+      ],
+      photoReads: [
+        { unit: "g", delayMs: DELAY, output: label },
+        { unit: "ml", output: label },
+      ],
+    }),
+  );
+  const env = { ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: path };
+  const photo = (unit: "g" | "ml") => ({
+    userId: TEST_OWNER,
+    system: "",
+    prompt: "",
+    unit,
+    image: { mediaType: "image/jpeg" as const, base64: "" },
+  });
+  const sentence = (text: string) => ({
+    userId: TEST_OWNER,
+    system: "",
+    tools: [],
+    messages: [{ role: "user" as const, content: `문장: ${text}` }],
+  });
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** 걸린 시간(ms)과 결과. setTimeout은 1ms쯤 일찍 깨기도 해서 비교에 여유 5ms를 둔다. */
+  async function timed<T>(run: () => Promise<T>) {
+    const start = performance.now();
+    const settled = await run().then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    return { ms: performance.now() - start, settled };
+  }
+
+  it("사진 판독: delayMs가 있는 항목은 그만큼 기다린 뒤 답한다", async () => {
+    const models = e2eAiModels(env);
+    if (models === null) throw new Error("켜져야 한다");
+    const slow = await timed(() => models.askPhotoModel(photo("g")));
+    expect(slow.ms).toBeGreaterThanOrEqual(DELAY - 5);
+    expect(slow.settled).toEqual({ ok: true, value: label });
+  });
+
+  it("대화: 답도 실패(fail)도 delayMs만큼 기다린 뒤에 온다", async () => {
+    const models = e2eAiModels(env);
+    if (models === null) throw new Error("켜져야 한다");
+    const reply = await timed(() => models.askModel(sentence("천천히")));
+    expect(reply.ms).toBeGreaterThanOrEqual(DELAY - 5);
+    expect(reply.settled.ok).toBe(true);
+    const failed = await timed(() => models.askModel(sentence("천천히 실패")));
+    expect(failed.ms).toBeGreaterThanOrEqual(DELAY - 5);
+    expect(failed.settled.ok).toBe(false);
+  });
+
+  it(`delayMs는 0~${MAX_SCRIPT_DELAY_MS}의 정수만 받는다 (넘으면 대본 형식 오류)`, async () => {
+    const badPath = join(dir, "bad.json");
+    for (const delayMs of [-1, 1.5, MAX_SCRIPT_DELAY_MS + 1]) {
+      writeFileSync(
+        badPath,
+        JSON.stringify({ photoReads: [{ delayMs, output: label }] }),
+      );
+      const models = e2eAiModels({ ...E2E_ENV, [E2E_AI_SCRIPT_ENV]: badPath });
+      await expect(models?.askPhotoModel(photo("g"))).rejects.toThrow(
+        /대본 형식이 틀렸습니다/,
+      );
+    }
+  });
+
+  it("E2E 전용: 대본 변수가 없으면 가짜 AI 자체가 없고(실제 AI 길, 기다림 없음), E2E 서버가 아니면 기다리기 전에 바로 오류다", () => {
+    expect(e2eAiModels({ ...env, [E2E_AI_SCRIPT_ENV]: undefined })).toBeNull();
+    for (const change of [
+      { VERCEL: "1" },
+      { E2E_TODAY: undefined },
+      {
+        DATABASE_URL:
+          "postgresql://u:p@aws-0.pooler.supabase.com:6543/postgres",
+      },
+    ]) {
+      const start = performance.now();
+      expect(() => e2eAiModels({ ...env, ...change })).toThrow(/E2E 서버/);
+      expect(performance.now() - start).toBeLessThan(DELAY);
+    }
+  });
+
+  it("E2E 전용: 서버 코드(app/·data/) 가운데 delayMs를 읽는 곳은 이 가짜 AI 파일 하나다", () => {
+    const root = new URL("../../", import.meta.url).pathname;
+    const users = ["app", "data"].flatMap((top) =>
+      readdirSync(join(root, top), { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+        .map((file) => join(top, file))
+        .filter((file) =>
+          readFileSync(join(root, file), "utf8").includes("delayMs"),
+        ),
+    );
+    expect(users).toEqual([join("data", "ai", "e2e-ai-script.ts")]);
   });
 });
