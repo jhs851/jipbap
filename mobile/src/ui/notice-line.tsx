@@ -10,6 +10,7 @@ import {
 import { type ColorToken, font, fontScale, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { keepHangulAttached } from "./keep-hangul-attached";
+import { keepUnitWithNumber } from "./keep-unit-with-number";
 import { SfSymbol, type SfSymbolName } from "./sf-symbol";
 import { TextButton } from "./text-button";
 
@@ -38,6 +39,8 @@ type NoticeLineProps = {
   textStyle?: "footnote" | "subheadline";
   /** 나올 때 VoiceOver가 읽는다. 여러 줄을 한 번에 읽히는 쪽(레시피 폼 다시 계산 결과 줄)은 끄고 직접 읽힌다 */
   announce?: boolean;
+  /** 보이는 글자의 `{숫자} {단위}` 사이에서 줄을 바꾸지 않는다 (사진으로 채우기 결과 줄, design-v3 60.4) */
+  keepUnits?: boolean;
 };
 
 /**
@@ -52,6 +55,7 @@ export function NoticeLine({
   actionBelow = false,
   textStyle = "footnote",
   announce = true,
+  keepUnits = false,
 }: NoticeLineProps) {
   const colors = useColors();
   const largeText = useWindowDimensions().fontScale >= fontScale.stackAt;
@@ -78,7 +82,7 @@ export function NoticeLine({
           lineBreakStrategyIOS="hangul-word"
           style={[styles.text, font[textStyle], { color: colors[color] }]}
         >
-          {keepHangulAttached(text)}
+          {keepHangulAttached(keepUnits ? keepUnitWithNumber(text) : text)}
         </Text>
       </View>
       {action !== undefined && (

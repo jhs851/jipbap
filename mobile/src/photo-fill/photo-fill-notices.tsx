@@ -30,6 +30,7 @@ export function PhotoFillNotices({
           <NoticeLine
             kind={notice.kind}
             text={notice.text}
+            keepUnits
             action={
               notice.action === "undo"
                 ? { label: UNDO, onPress: onUndo }

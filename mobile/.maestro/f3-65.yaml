@@ -8,7 +8,15 @@ name: F3-65 사진으로 영양 채우기
 ---
 - launchApp:
     clearState: true
-- runFlow: sign-in.yaml
+# 가장 큰 글자(AX5)에서도 로그인 단추까지 내려 누르는 캡처 공통 단계 (sign-in.yaml은 AX5에서 단추가 화면 밖이라 멈춤)
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
 - tapOn: "레시피"
 - extendedWaitUntil:
     visible: "활성 .*"
