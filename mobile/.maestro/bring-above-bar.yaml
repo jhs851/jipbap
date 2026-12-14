@@ -1,0 +1,32 @@
+# 공통 단계: TARGET을 화면 위쪽으로 가져온다. 대화 막대(assistant-bar)가 있는 화면에서 칸이 막대 뒤에 걸리지 않게 하려고 쓴다.
+# 가장 큰 글자(AX5)에서 bring-into-view가 칸을 막대 바로 뒤에 두어 탭이 막대로 가 말로 시키기 시트가 열렸다
+# (2026-12-14 F3-65 "재료 1 단위", F3-70 "대화 기록"). Maestro는 막대 뒤의 칸도 보인다고 보고,
+# 상대 위치(above)는 위 끝(y)만 견줘(maestro.Filters.above) "막대 위에 다 올라왔는지"를 물을 수 없다.
+# 그래서 막대가 있으면: 칸이 화면 위로 지나갈 때까지 내용을 올린 뒤, 위로 되돌려 찾는다(bring-into-view UP → 칸이 화면 위쪽에 온다).
+# 막대가 없는 화면(시트 안 등)에서는 bring-into-view와 같다. 부르는 쪽: runFlow file + env TARGET, DIR ("DOWN" / "UP")
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: ${TARGET}
+      DIR: ${DIR}
+- runFlow:
+    when:
+      visible:
+        id: "assistant-bar"
+    commands:
+      - repeat:
+          while:
+            visible: ${TARGET}
+          times: 6
+          commands:
+            - swipe:
+                start: 3%, 70%
+                end: 3%, 25%
+                duration: 400
+      - runFlow:
+          file: bring-into-view.yaml
+          env:
+            TARGET: ${TARGET}
+            DIR: "UP"

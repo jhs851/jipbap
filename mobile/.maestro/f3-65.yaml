@@ -25,24 +25,27 @@ name: F3-65 사진으로 영양 채우기
 - extendedWaitUntil:
     visible: "저장"
     timeout: 10000
-- scrollUntilVisible:
-    element: "재료 1 재료.*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: "재료 1 재료.*"
+      DIR: "DOWN"
 - tapOn: "재료 1 재료.*"
 - tapOn: "새 재료 만들기"
 # 입력 칸은 "라벨 + 안내 글자"로 읽힌다. 새 재료를 고르면 화면이 아래로 가 있어 위로 찾는다
-- scrollUntilVisible:
-    element: "재료 1 새 재료 이름.*"
-    direction: UP
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "재료 1 새 재료 이름.*"
+      DIR: "UP"
 - tapOn: "재료 1 새 재료 이름.*"
 - inputText: "단백질 파우더"
 - hideKeyboard
-- scrollUntilVisible:
-    element: "단위를 고르면 쓸 수 있습니다\\."
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "단위를 고르면 쓸 수 있습니다\\."
+      DIR: "DOWN"
 - takeScreenshot: f3-65-needs-unit
 - runFlow:
     file: f3-65-unit.yaml
@@ -61,10 +64,11 @@ name: F3-65 사진으로 영양 채우기
 - assertVisible: "포장지 표는 1회 제공량\\(1스쿱 30 g\\)당입니다\\. 100 g당으로 바꿔 넣었습니다\\."
 - assertVisible: "읽은 값: 120 kcal · 단백질 24 g · 탄수 3 g · 지방 1\\.5 g"
 - takeScreenshot: f3-65-converted
-- scrollUntilVisible:
-    element: "재료 1 영양 출처.*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "재료 1 영양 출처.*"
+      DIR: "DOWN"
 - takeScreenshot: f3-65-converted-fields
 # 단위를 바꾸면 기준 줄 대신 단위 알림
 - runFlow:

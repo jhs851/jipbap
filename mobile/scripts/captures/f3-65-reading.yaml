@@ -1,0 +1,61 @@
+# F3-65 캡처: 60.3 사진 읽는 중 (밝은 화면 1장). 가짜 AI 대본 e2e/ai-scripts/f3-65-reading.json의 g 판독이 delayMs 15000으로 늦게 답한다(be 0d61866).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-65.ts`, 앱 변형 photo(가짜 사진)
+appId: com.jhs851.jipbap
+name: 캡처 F3-65 사진 읽는 중
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- tapOn: "레시피"
+- extendedWaitUntil:
+    visible: "활성 .*"
+    timeout: 20000
+- tapOn: "레시피 추가"
+- extendedWaitUntil:
+    visible: "저장"
+    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "재료 1 재료.*"
+      DIR: "DOWN"
+- tapOn: "재료 1 재료.*"
+- tapOn: "새 재료 만들기"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "재료 1 새 재료 이름.*"
+      DIR: "UP"
+- tapOn: "재료 1 새 재료 이름.*"
+- inputText: "단백질 파우더"
+- hideKeyboard
+- runFlow:
+    file: ../../.maestro/f3-65-unit.yaml
+    env:
+      UNIT: "g"
+# 읽는 중 줄이 대화 막대에 걸리지 않게 칸을 화면 위쪽으로
+- runFlow:
+    file: ../../.maestro/bring-above-bar.yaml
+    env:
+      TARGET: "사진으로 채우기.*"
+      DIR: "DOWN"
+- tapOn: "사진으로 채우기"
+- extendedWaitUntil:
+    visible: "사진에서 고르기"
+    timeout: 5000
+- tapOn: "사진에서 고르기"
+- extendedWaitUntil:
+    visible: "사진을 읽는 중.*"
+    timeout: 5000
+- takeScreenshot: f3-65-reading
+# 늦은 답이 오면 채워진다 (읽는 중이 결과로 바뀌는지까지 본다)
+- extendedWaitUntil:
+    visible: "사진에서 읽어 영양 칸을 채웠습니다\\..*"
+    timeout: 30000

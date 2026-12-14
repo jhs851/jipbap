@@ -1,13 +1,15 @@
 # F3-65 공통 단계: 재료 1의 단위를 UNIT으로 고르고 사진으로 채우기 칸을 가운데로 올린다 (부르는 쪽: env UNIT)
 appId: com.jhs851.jipbap
 ---
-- scrollUntilVisible:
-    element: "재료 1 단위.*"
-    direction: UP
-    centerElement: true
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: "재료 1 단위.*"
+      DIR: "UP"
 - tapOn: "재료 1 단위.*"
 - tapOn: "${UNIT}"
-- scrollUntilVisible:
-    element: "사진으로 채우기.*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "사진으로 채우기.*"
+      DIR: "DOWN"

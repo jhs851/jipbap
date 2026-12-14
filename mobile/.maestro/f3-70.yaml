@@ -153,7 +153,7 @@ name: F3-70 말로 시키기 기록 동의
 - tapOn: "설정"
 # 대화 기록 빈 화면 + 모두 지우기 (46.5, 기록 동의 agreed)
 - runFlow:
-    file: bring-into-view.yaml
+    file: bring-above-bar.yaml
     env:
       TARGET: "대화 기록"
       DIR: "DOWN"
@@ -163,7 +163,7 @@ name: F3-70 말로 시키기 기록 동의
     timeout: 10000
 - takeScreenshot: f3-70-history-empty
 - runFlow:
-    file: bring-into-view.yaml
+    file: bring-above-bar.yaml
     env:
       TARGET: "대화 기록 모두 지우기"
       DIR: "DOWN"
@@ -174,7 +174,7 @@ name: F3-70 말로 시키기 기록 동의
 - tapOn: "설정"
 # 3번: 기록 끄기 → 경고창 → 끄고 지우기 → 꺼짐과 완료 줄
 - runFlow:
-    file: bring-into-view.yaml
+    file: bring-above-bar.yaml
     env:
       TARGET: "말로 시키기 기록 남기기"
       DIR: "DOWN"

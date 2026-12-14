@@ -24,7 +24,7 @@ name: F3-67 AI 동의 새 문구와 다시 동의
     visible: "저장"
     timeout: 10000
 - runFlow:
-    file: bring-into-view.yaml
+    file: bring-above-bar.yaml
     env:
       TARGET: "재료 1 재료.*"
       DIR: "DOWN"

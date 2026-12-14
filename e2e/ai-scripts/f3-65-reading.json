@@ -1,0 +1,20 @@
+{
+  "photoReads": [
+    {
+      "unit": "g",
+      "output": {
+        "isNutritionLabel": true,
+        "kcal": 120,
+        "carbG": 3,
+        "proteinG": 24,
+        "fatG": 1.5,
+        "basisText": "1회 제공량(1스쿱 30 g)",
+        "basisWeightAmount": 30,
+        "basisWeightUnit": "g",
+        "basisCountAmount": 1,
+        "basisCountUnit": "스쿱"
+      },
+      "delayMs": 15000
+    }
+  ]
+}
