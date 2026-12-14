@@ -1,0 +1,26 @@
+# F3-70 캡처: 설정의 말로 시키기 기록 묶음 (ai-off). 시작 상태 `node e2e/app-prepare/f3-70-ai-off.ts` (v2 14.5, design-v3 33.9).
+# 글자 크기·화면 모드는 maestro.sh의 LOOK_SIZE·LOOK_APPEARANCE로 바꿔 돌린다.
+appId: com.jhs851.jipbap
+name: 캡처 F3-70 설정 기록 묶음 ai-off
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "식단"
+    timeout: 30000
+- runFlow:
+    file: ../../.maestro/open-tab.yaml
+    env:
+      TAB: "설정"
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기.*"
+      DIR: "DOWN"
+- waitForAnimationToEnd
+- takeScreenshot: f3-70-settings-ai-off

@@ -24,6 +24,7 @@ import {
   installFakeServer,
 } from "../testing/fake-server";
 import { writeAssistantDraft } from "./assistant-draft";
+import { clearSettingsAppliedNotice } from "./settings-applied-notice";
 import {
   type AssistantFake,
   createAssistantFake,
@@ -125,6 +126,8 @@ let fake: AssistantFake;
 let alert: jest.SpiedFunction<typeof Alert.alert>;
 
 beforeEach(() => {
+  // 앞 테스트가 설정 탭에서 끝나면(탭 blur 없음) 모듈의 완료 알림이 남아 다음 테스트의 설정 화면에도 보인다
+  clearSettingsAppliedNotice();
   writeAssistantDraft("");
   alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   resetSecureStore();

@@ -3,24 +3,31 @@ import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  type HostInstance,
   type ScrollViewInstance,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AiGroup } from "../ai/ai-group";
 import { LogConsentGroup } from "../ai/log-consent-group";
 import { clearSettingsAppliedNotice } from "../assistant/settings-applied-notice";
+import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { REFRESH_FAILED } from "../plan/plan-messages";
 import { scrollContentYBelowHeader } from "../plan/plan-scroll";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
 import { NoticeLine } from "../ui/notice-line";
 import { ReadableScroll } from "../ui/readable-scroll";
+import { useReduceMotion } from "../ui/use-reduce-motion";
+import { windowBox } from "../ui/window-box";
 import { AccountGroup } from "./account-group";
 import { IngredientEntryGroup } from "./ingredient-entry-group";
 import { NotificationGroup } from "./notification-group";
 import { SettingsForm } from "./settings-form";
 import { useSettings, useStaples } from "./settings-requests";
+import { SettingsRevealContext } from "./settings-reveal-context";
 import { SettingsSkeleton } from "./settings-skeleton";
 import { StapleGroup } from "./staple-group";
 
@@ -40,6 +47,10 @@ export function SettingsScreen() {
   const firstFocus = useRef(true);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const headerHeight = useHeaderHeight();
+  const { height: windowHeight } = useWindowDimensions();
+  const screenInsets = useSafeAreaInsets();
+  const accessoryInset = useBottomAccessoryInset();
+  const reduceMotion = useReduceMotion();
   // 안쪽(저장 단추가 맡는 부분)이 스크롤 내용 맨 위에서 떨어진 거리 (알림 줄이 위에 있으면 그만큼)
   const formTop = useRef(0);
   const queries = useRef({ settings, staples });
@@ -78,6 +89,27 @@ export function SettingsScreen() {
     });
   }, [navigation]);
 
+  // 묶음 안 알림 줄의 아래 끝이 말로 시키기 막대 위(+ 16)에 오게 스크롤한다. 이미 보이면 그대로 (v2 14.5, design-v3 58.0)
+  async function revealNotice(view: HostInstance) {
+    const scroll = scrollRef.current;
+    const content = scroll?.getInnerViewRef() ?? null;
+    if (scroll === null || content === null) return;
+    const [frame, inner, box] = await Promise.all([
+      windowBox(scroll),
+      windowBox(content),
+      windowBox(view),
+    ]);
+    const visibleBottom =
+      windowHeight - screenInsets.bottom - accessoryInset - space.md;
+    const overflow = box.y + box.height - visibleBottom;
+    if (overflow <= 0) return;
+    // 내용의 위 끝은 창에서 (스크롤 틀 위 끝 − 지금 y)에 있다
+    scroll.scrollTo({
+      y: frame.y - inner.y + overflow,
+      animated: !reduceMotion,
+    });
+  }
+
   function retry() {
     if (settings.isError) settings.refetch();
     if (staples.isError) staples.refetch();
@@ -105,43 +137,45 @@ export function SettingsScreen() {
     (staples.isError && staples.errorUpdatedAt > dismissedErrorAt);
 
   return (
-    <ReadableScroll testID="settings-screen" scrollRef={scrollRef}>
-      <AccountGroup />
-      {refreshFailed && (
-        <View style={styles.notice}>
-          <NoticeLine
-            kind="failure"
-            text={REFRESH_FAILED}
-            action={{ label: "다시 시도", onPress: retry }}
+    <SettingsRevealContext value={(view) => void revealNotice(view)}>
+      <ReadableScroll testID="settings-screen" scrollRef={scrollRef}>
+        <AccountGroup />
+        {refreshFailed && (
+          <View style={styles.notice}>
+            <NoticeLine
+              kind="failure"
+              text={REFRESH_FAILED}
+              action={{ label: "다시 시도", onPress: retry }}
+            />
+          </View>
+        )}
+        <View
+          key={visit}
+          onLayout={(event) => {
+            formTop.current = event.nativeEvent.layout.y;
+          }}
+        >
+          <SettingsForm
+            settings={settings.data}
+            onScrollTo={(y) =>
+              // 오류 칸의 묶음이 내비게이션 막대 바로 아래 + 8에 오게 (5.3)
+              scrollContentYBelowHeader(
+                scrollRef.current,
+                formTop.current + y,
+                headerHeight,
+                space.xs,
+                true,
+              )
+            }
           />
+          <StapleGroup view={staples.data} />
+          <IngredientEntryGroup />
+          <NotificationGroup />
+          <AiGroup />
+          <LogConsentGroup />
         </View>
-      )}
-      <View
-        key={visit}
-        onLayout={(event) => {
-          formTop.current = event.nativeEvent.layout.y;
-        }}
-      >
-        <SettingsForm
-          settings={settings.data}
-          onScrollTo={(y) =>
-            // 오류 칸의 묶음이 내비게이션 막대 바로 아래 + 8에 오게 (5.3)
-            scrollContentYBelowHeader(
-              scrollRef.current,
-              formTop.current + y,
-              headerHeight,
-              space.xs,
-              true,
-            )
-          }
-        />
-        <StapleGroup view={staples.data} />
-        <IngredientEntryGroup />
-        <NotificationGroup />
-        <AiGroup />
-        <LogConsentGroup />
-      </View>
-    </ReadableScroll>
+      </ReadableScroll>
+    </SettingsRevealContext>
   );
 }
 

@@ -52,9 +52,10 @@ export const LOG_ONLY_FAILED = {
   first: "AI 사용 동의는 저장했습니다.",
   second: "말로 시키기 기록은 켜지 못했습니다.",
   offline: "인터넷 연결을 확인해 주세요.",
-  outdated:
-    "이 버전의 앱으로는 기록을 켤 수 없습니다. App Store에서 업데이트해 주세요.",
   last: "다시 켜거나 그대로 계속해 주세요.",
+  /** 400 `invalid_input`: 스위치를 켤 수 없으니 "다시 켜거나"를 남기지 않는다 (33.3, 33.10 판단 3) */
+  outdated:
+    "AI 사용 동의는 저장했습니다. 이 버전의 앱으로는 말로 시키기 기록을 켤 수 없습니다. 기록 없이 계속하려면 계속을 눌러 주세요.",
 } as const;
 export const CONTINUE = "계속";
 

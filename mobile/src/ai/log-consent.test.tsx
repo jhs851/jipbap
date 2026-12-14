@@ -213,7 +213,7 @@ describe("F3-70 1·2번 동의 시트의 6-1 (33.2·33.3)", () => {
     expect(server.me.assistantLogConsent?.status).toBe("agreed");
   });
 
-  it("2번: 서버가 앱의 기록 문구 버전을 받지 않으면(400) 둘째 문장이 업데이트 안내이고 스위치를 켤 수 없다", async () => {
+  it("2번: 서버가 앱의 기록 문구 버전을 받지 않으면(400) 줄 전체가 33.3 문장이고 스위치는 꺼진 채 켤 수 없고 라벨 아래 33.9 줄", async () => {
     logConsent("none");
     server.logConsentReplies = [
       { status: 400, body: { ok: false, reason: "invalid_input" } },
@@ -223,10 +223,21 @@ describe("F3-70 1·2번 동의 시트의 6-1 (33.2·33.3)", () => {
     await fireEvent.press(sheet.getByRole("button", { name: "동의하고 쓰기" }));
     expect(
       await sheet.findByText(
-        "AI 사용 동의는 저장했습니다. 이 버전의 앱으로는 기록을 켤 수 없습니다. App Store에서 업데이트해 주세요. 다시 켜거나 그대로 계속해 주세요.",
+        "AI 사용 동의는 저장했습니다. 이 버전의 앱으로는 말로 시키기 기록을 켤 수 없습니다. 기록 없이 계속하려면 계속을 눌러 주세요.",
       ),
     ).toBeOnTheScreen();
-    expect(sheet.getByLabelText(SWITCH).props.disabled).toBe(true);
+    expect(sheet.queryByText(/다시 켜거나/)).toBeNull();
+    const rejected = sheet.getByLabelText(
+      `${SWITCH}, 문구가 바뀌어 이 버전의 앱으로는 켤 수 없습니다. App Store에서 업데이트해 주세요.`,
+    );
+    expect(rejected.props.disabled).toBe(true);
+    expect(rejected.props.value).toBe(false);
+    expect(
+      sheet.getByText(
+        "문구가 바뀌어 이 버전의 앱으로는 켤 수 없습니다. App Store에서 업데이트해 주세요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(sheet.getByRole("button", { name: "계속" })).toBeOnTheScreen();
   });
 
   it("이미 켠 사람은 스위치 대신 켜짐과 끄는 곳 안내, 동의해도 기록 요청이 없다 (33.9 4·5번)", async () => {

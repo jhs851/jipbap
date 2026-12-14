@@ -35,7 +35,7 @@ import { showAiAlert } from "./show-ai-alert";
 /** 기록 동의만 실패한 줄 (33.3) */
 function logOnlyFailedLine(reason: "offline" | "outdated" | "failed"): string {
   const f = LOG_ONLY_FAILED;
-  if (reason === "outdated") return `${f.first} ${f.outdated} ${f.last}`;
+  if (reason === "outdated") return f.outdated;
   if (reason === "offline") {
     return `${f.first} ${f.second} ${f.offline} ${f.last}`;
   }
@@ -198,7 +198,7 @@ export function AiConsentSheet() {
             alreadyOn={log.status === "agreed"}
             value={logOn}
             disabled={busy || logAppOutdated || logRejected}
-            appOutdated={logAppOutdated}
+            appOutdated={logAppOutdated || logRejected}
             onValueChange={(next) => {
               setFailure(null);
               setLogOn(next);

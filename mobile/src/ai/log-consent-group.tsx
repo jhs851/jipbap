@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Alert } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, type HostInstance, View } from "react-native";
 import { useAuth } from "../auth/auth-context";
 import { OFFLINE } from "../auth/auth-messages";
+import { useSettingsReveal } from "../settings/settings-reveal-context";
 import { haptic, size } from "../theme/tokens";
 import { FormGroup } from "../ui/form-group";
 import { type NoticeKind, NoticeLine } from "../ui/notice-line";
@@ -47,6 +48,20 @@ export function LogConsentGroup() {
   const log = logConsentOf(me);
   const [pending, setPending] = useState<Pending>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeRef = useRef<HostInstance>(null);
+  // 화면이 주는 함수는 그릴 때마다 새것이라 ref로 잡는다 (알림이 바뀔 때만 움직이게)
+  const settingsReveal = useSettingsReveal();
+  const reveal = useRef(settingsReveal);
+  reveal.current = settingsReveal;
+
+  // 알림 줄이 생기면 대화 막대 밑에 걸리지 않게 보이는 자리로 (v2 14.5 "알림 줄 자리")
+  useEffect(() => {
+    if (notice === null) return;
+    const frame = requestAnimationFrame(() => {
+      if (noticeRef.current !== null) reveal.current?.(noticeRef.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [notice]);
 
   if (me === null) {
     return (
@@ -151,7 +166,11 @@ export function LogConsentGroup() {
       footer={footer}
       testID="settings-log"
       notice={
-        notice !== null && <NoticeLine kind={notice.kind} text={notice.text} />
+        notice !== null && (
+          <View ref={noticeRef}>
+            <NoticeLine kind={notice.kind} text={notice.text} />
+          </View>
+        )
       }
     >
       <LogSwitchRow
