@@ -529,27 +529,29 @@ Supabase는 일시 정지 약 1주 전에 경고 메일을 보낸다 (1번에서
 v2부터 iOS 앱과 쿠팡 확장이 부르는 JSON API가 `/api/` 아래에 열린다 (`docs/api-v2.md`). 로그인이 없어 주소를 아는 누구나 부를 수 있다. 누가 이 주소를 반복해서 부르면 Hobby 요금제의 **월 함수 호출 100만 회**가 바닥나 웹·앱·예약 작업이 **최대 30일 멈출 수 있다.** Vercel 방화벽(WAF)의 요청 제한 규칙 하나로 이를 늦춘다. 방화벽은 함수가 돌기 전에 끊으므로 끊긴 요청은 함수 호출 수에 들어가지 않는다. 코드와 비용은 없다 (Hobby는 규칙 1개, 허용 요청 100만 회 포함).
 
 - 값: **IP 하나당 60초에 120회**, `/api/cron/`은 제외 (`docs/api-v2.md` 8.2, 2026-11-29 심바 컨펌). 심바 혼자 쓰는 양의 수십 배라 정상 사용에는 걸리지 않는다.
-- 언제: **앱용 API가 든 배포(B2-01 커밋)가 운영에 나간 뒤 아무 때나.** 규칙은 배포 없이 바로 적용된다. 앱을 TestFlight로 쓰기 전에는 만들어 둔다.
+- 언제: **앱용 API가 든 배포(B2-01 커밋)가 운영에 나간 뒤 아무 때나.** 규칙은 배포 없이 바로 적용된다. 앱을 TestFlight로 쓰기 전에는 만들어 둔다. v3에서는 **앱 제출(F3-11) 전에 한 번** 한다 (decisions 485행, SB3-04 8번).
 - 한계: IP를 바꿔 가며 부르는 공격은 못 막는다. 데이터를 지키는 장치가 아니다.
+- 동작은 **Too Many Requests (429)**를 고른다. **Deny는 403이라 고르지 않는다** (Vercel 문서 "WAF Rate Limiting", 2026-08-28판). Log로 하루 지켜본 뒤 바꾸는 두 번 손작업은 하지 않는다 (decisions 486행).
 
-#### 7-1. 규칙 만들기 (처음에는 "기록만")
+#### 7-1. 규칙이 있는지 보고, 없으면 처음부터 429로 만들기
 
-1. Vercel 대시보드에서 집밥 프로젝트를 열고 왼쪽 사이드바의 **Firewall**을 누른다.
-2. 오른쪽 위 **Configure**를 누르고 **+ New Rule**을 누른다. (화면에 따라 **⋯** > **Configure**, **Add New...** > **Rule**로 보일 수 있다.)
-3. 이름: `앱 API 요청 제한`
-4. **Configure** 칸의 **If** 조건 두 줄을 **AND**로 잇는다.
+0. 규칙이 있는지부터 본다. Vercel 대시보드에서 집밥 프로젝트를 열고 왼쪽 사이드바의 **Firewall**을 누른 뒤 오른쪽 위 **Configure**를 누른다. 규칙 목록에 `앱 API 요청 제한`이 **있으면 7-2로**, **없으면 아래 1번부터**.
+1. **+ New Rule**을 누른다. (화면에 따라 **⋯** > **Configure**, **Add New...** > **Rule**로 보일 수 있다.)
+2. 이름: `앱 API 요청 제한`
+3. **Configure** 칸의 **If** 조건 두 줄을 **AND**로 잇는다.
    - **Request Path** / **Starts with** / `/api/`
    - **Request Path** / **Does not start with** / `/api/cron/` (예약 작업이 막히지 않게. Vercel 문서가 예약 작업 경로를 이렇게 빼라고 안내한다)
-5. **Then**에서 **Rate Limit**을 고른다. 처음이면 **Rate Limiting Pricing** 안내 창이 뜨는데 **Continue**를 누른다.
-6. 방식은 **Fixed Window**, **Time Window** `60s`, **Request Limit** `120`, 세는 기준(key)은 **IP**.
-7. 한도를 넘었을 때의 동작은 우선 **Log**를 고른다 (막지 않고 기록만 한다. Vercel 문서의 권장 순서).
-8. **Save Rule** → 오른쪽 위 **Review Changes** → **Publish**.
+4. **Then**에서 **Rate Limit**을 고른다. 처음이면 **Rate Limiting Pricing** 안내 창이 뜨는데 **Continue**를 누른다.
+5. 방식은 **Fixed Window**, **Time Window** `60s`, **Request Limit** `120`, 세는 기준(key)은 **IP**.
+6. 한도를 넘었을 때의 동작은 **Too Many Requests (429)**를 고른다 (문서상 기본값이다). **Log**나 **Deny**(403)는 고르지 않는다.
+7. **Save Rule** → 오른쪽 위 **Review Changes** → **Publish**.
+8. 7-2의 3번(확인)으로 간다.
 
-#### 7-2. 하루쯤 지켜본 뒤 막기로 바꾸기
+#### 7-2. 규칙이 이미 있으면 동작만 429로 바꾸기, 그리고 확인
 
-1. **Firewall** 첫 화면의 트래픽 목록에서 이 규칙을 골라, 앱을 평소처럼 쓰는 동안 걸린 요청이 없는지 본다. 심바의 사용으로 걸린 기록이 있으면 be에게 알려 준다 (값을 다시 정한다).
-2. 문제가 없으면 **Configure**에서 이 규칙을 열어 동작을 **Too Many Requests (429)**로 바꾸고 **Save Rule** → **Review Changes** → **Publish**.
-3. 확인: PC 터미널에서 아래를 돌리면 앞쪽 120번 안팎은 `200`, 그 뒤는 `429`가 나온다. 1분 뒤에는 다시 `200`이다. (`<운영 주소>`는 Vercel의 Production 주소.)
+1. **Firewall** 첫 화면의 트래픽 묶음 내림 목록에서 이 규칙을 골라 걸린 요청이 있는지 본다. 심바의 사용으로 걸린 기록이 있으면 be에게 알려 준다 (값을 다시 정한다).
+2. **Configure**에서 이 규칙을 열어 동작을 **Too Many Requests (429)**로 바꾸고 **Save Rule** → **Review Changes** → **Publish**. 이미 429면 그대로 둔다. (이미 있는 규칙을 여는 정확한 방법과 동작 칸 자리는 문서에 없어 미확인이다. 화면이 다르면 멈추고 보이는 화면을 알려 준다.)
+3. 확인: PC 터미널에서 아래를 돌리면 앞쪽 120번 안팎은 `200`, 그 뒤는 `429`가 나온다. 1분 뒤에는 다시 `200`이다. (`<운영 주소>`는 Vercel의 Production 주소. `/api/today`는 v3에서도 로그인 없이 부르는 주소다.)
 
    ```bash
    for i in $(seq 1 130); do curl -s -o /dev/null -w "%{http_code}\n" https://<운영 주소>/api/today; done | sort | uniq -c
