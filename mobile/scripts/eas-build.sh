@@ -51,7 +51,14 @@ EXPO_TOKEN=$(security find-generic-password -s jipbap-expo-robot -a jipbap -w 2>
 [[ -n "$EXPO_TOKEN" ]] || fail "키체인의 jipbap-expo-robot 값이 비어 있습니다."
 
 # 토큰은 EAS CLI 프로세스에만 넘긴다 (표준 검사 등 다른 명령에는 가지 않는다)
-eas() { (cd "$MOBILE" && EXPO_TOKEN=$EXPO_TOKEN npx --yes "$EAS_CLI" "$@"); }
+# JIPBAP_EAS_BIN: 래퍼 시험(eas-build.test.sh)만 쓰는 가짜 eas 명령. 비어 있으면 진짜 EAS CLI
+eas() {
+  if [[ -n "${JIPBAP_EAS_BIN:-}" ]]; then
+    (cd "$MOBILE" && EXPO_TOKEN=$EXPO_TOKEN "$JIPBAP_EAS_BIN" "$@")
+  else
+    (cd "$MOBILE" && EXPO_TOKEN=$EXPO_TOKEN npx --yes "$EAS_CLI" "$@")
+  fi
+}
 
 # 이번 달 iOS 빌드 수 (취소된 것은 빼고 센다)
 show_month_count() {
@@ -85,11 +92,15 @@ SHA=$(git rev-parse HEAD)
 SHORT=${SHA[1,7]}
 
 # 2-①) 작업 트리
-DIRTY=$(git status --porcelain --untracked-files=all -- mobile domain package.json pnpm-lock.yaml pnpm-workspace.yaml)
-if [[ -n "$DIRTY" ]]; then
-  echo "$DIRTY" | head -20 >&2
-  fail "앱 쪽 경로에 커밋 안 된 변경이 있습니다. EAS는 작업 트리를 올리므로 커밋($SHORT)과 다른 앱이 빌드됩니다."
-fi
+check_tree() {
+  local dirty
+  dirty=$(git status --porcelain --untracked-files=all -- mobile domain package.json pnpm-lock.yaml pnpm-workspace.yaml)
+  if [[ -n "$dirty" ]]; then
+    echo "$dirty" | head -20 >&2
+    fail "앱 쪽 경로에 커밋 안 된 변경이 있습니다. EAS는 작업 트리를 올리므로 커밋($SHORT)과 다른 앱이 빌드됩니다."
+  fi
+}
+check_tree
 
 # 2-②) 표준 검사
 if [[ ! -f "$WORK/checked/$SHA" ]]; then
@@ -109,6 +120,12 @@ printf "%s 빌드를 %s에서 시작할까요? (y 입력) " "$PROFILE" "$SHORT"
 read -r answer || answer=""
 echo
 [[ "$answer" == "y" ]] || fail "y를 받지 못해 빌드하지 않았습니다."
+
+# 2-④) 올리기 바로 전에 다시 본다 (C-14: 검사하는 몇 분 사이 main에 새 커밋이 생겨 검사하지 않은 커밋이 빌드됨, 빌드 1f1463a7)
+NOW=$(git rev-parse HEAD)
+[[ "$NOW" == "$SHA" ]] \
+  || fail "검사한 커밋과 다릅니다: 검사 $SHORT, 지금 HEAD ${NOW[1,7]}. 빌드하지 않았습니다. 지금 HEAD로 다시 돌리면 그 커밋을 검사한 뒤 빌드합니다."
+check_tree
 
 # 3) 빌드
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -142,12 +159,25 @@ judge_builds() {
     for (const b of builds) {
       const link = `https://expo.dev/accounts/${b.project?.ownerAccount?.name ?? "jhs851"}/projects/${b.project?.slug ?? "jipbap"}/builds/${b.id}`;
       console.log(`결과 ${b.status} · ${b.buildProfile ?? "?"} · ${link}`);
+      console.log(`COMMIT ${b.id} ${b.gitCommitHash ?? "?"}`);
       if (b.error?.message) console.log(`EAS 오류 ${b.error.errorCode ?? ""}: ${b.error.message}`);
       if (b.artifacts?.applicationArchiveUrl) console.log(`ARCHIVE ${b.artifacts.applicationArchiveUrl}`);
     }' "$view"
 }
 summary=$(judge_builds "$OUT" "$VIEW")
-print -r -- "$summary" | grep -v '^ARCHIVE '
+print -r -- "$summary" | grep -vE '^(ARCHIVE|COMMIT) '
+
+# 3-①) 빌드 기록의 커밋이 검사한 커밋과 같은지 (EAS가 올린 코드 = 검사한 코드). 같으면 docs/stack-v2.md에 적을 줄을 찍는다
+while read -r _ id built; do
+  if [[ "$built" == "$SHA" ]]; then
+    echo "커밋 일치: 검사 $SHORT = 빌드 기록 ${built[1,7]}"
+    echo "기록 줄: $(date +%Y-%m-%d) · $PROFILE · 빌드 ${id[1,8]} · 커밋 $SHORT (검사 = 빌드)"
+  else
+    echo "멈춤: 검사한 커밋과 다릅니다: 검사 $SHORT, 빌드 기록 ${built[1,7]} (빌드 ${id[1,8]}). 이 빌드는 쓰지 말고 리더십에 알립니다." >&2
+    mismatch=1
+  fi
+done < <(print -r -- "$summary" | grep '^COMMIT ')
+[[ -z "${mismatch:-}" ]] || exit 1
 if [[ $code -ne 0 || -z "$summary" ]] || ! print -r -- "$summary" | grep -q "결과 FINISHED"; then
   echo "EAS 오류 줄:" >&2
   grep -iE "error|failed|❌|✖" "$LOG" | sed -E 's/[[:alnum:]._%+-]+@[[:alnum:].-]+/<이메일>/g' | tail -15 >&2

@@ -56,6 +56,10 @@ mobile/scripts/eas-build.sh production               # --auto-submit(TestFlight 
 
 - 토큰: Expo 로봇 토큰을 키체인 항목 `jipbap-expo-robot`(계정 `jipbap`)에 둔다. 심바가 `security add-generic-password -s jipbap-expo-robot -a jipbap -w`로 넣는다(값은 프롬프트에). 래퍼는 EAS CLI 프로세스의 `EXPO_TOKEN`으로만 넘기고 찍지 않는다.
 - 빌드 전에 멈추는 경우: 앱 쪽 경로(`mobile/`, `domain/`, 루트 `package.json`·`pnpm-lock.yaml`·`pnpm-workspace.yaml`)에 커밋 안 된 변경이 있음, HEAD가 표준 검사를 통과하지 못함(래퍼가 통과를 본 커밋은 다시 검사하지 않는다), `y`를 받지 못함.
+- **검사한 커밋 = 빌드한 커밋 (F3-55, C-14)**: 표준 검사는 몇 분 걸려 그사이 main에 새 커밋이 생길 수 있다(빌드 `1f1463a7`은 d7e0bb2를 검사하고 07e4fce로 빌드됐다). 래퍼는 `y`를 받은 뒤 올리기 바로 전에 HEAD가 검사한 커밋과 같은지, 앱 쪽 경로가 깨끗한지 다시 보고, 다르면 **빌드하지 않고 멈춘다**("검사한 커밋과 다릅니다"). 다른 커밋을 대신 올리지는 않는다. 끝난 뒤에는 `eas build:view`의 `gitCommitHash`를 검사한 커밋과 견주고, 다르면 실패로 알린다(그 빌드는 쓰지 않는다).
+- **커밋 안 된 변경**: 앱 쪽 경로(위 목록)에 있으면 래퍼가 멈춘다(빌드 전 두 번). 앱 쪽 경로 밖(문서 등)의 변경은 EAS가 작업 트리를 올리므로 함께 올라갈 수 있지만 앱 번들에는 들지 않는다.
+- 성공하면 `기록 줄: <날짜> · <프로필> · 빌드 <id 앞 8자> · 커밋 <검사한 커밋 7자> (검사 = 빌드)`을 찍는다. 운영 빌드는 이 줄을 그대로 `docs/stack-v2.md` "EAS 빌드 기록"에 옮긴다.
+- 래퍼 시험: `mobile/scripts/eas-build.test.sh` — 임시 저장소에 래퍼를 복사해 가짜 eas(`JIPBAP_EAS_BIN`)·가짜 키체인으로 네 경우를 본다(빌드 횟수를 쓰지 않는다). 실제 빌드로 이 갈래를 처음 보는 것은 F3-66이다.
 - 출력은 빌드 링크와 결과만이다. 전체 로그는 `$TMPDIR/jipbap-eas/<시각>-<프로필>.log`.
 - 결과 판정: `eas build --json`의 출력에서 빌드 id만 쓰고, 상태는 끝난 뒤 `eas build:view <id> --json`으로 다시 읽어 `FINISHED`인지 본다(다시 읽은 값은 `<시각>-<프로필>.view.json`). `--auto-submit`이면 eas-cli가 `--json`을 큐에 넣는 시점에 써서 `IN_QUEUE`로 남기 때문이다(빌드 7 `147b430f`, 성공했는데 "멈춤"으로 나옴). 세 프로필 모두 같은 길로 판정한다.
 - `--non-interactive`라 Apple 쪽 확인(App ID 기능 맞추기, 프로비저닝 프로파일 다시 만들기)이 필요하면 오류 줄만 보이고 멈춘다. **앱 기능(entitlement)을 새로 켜면 EAS는 묻지 않고 옛 프로파일로 서명하다 실패한다**(F3-25 HealthKit, 빌드 `1f1463a7`). 개발용·운영 프로파일마다 심바가 대화 모드로 한 번 빌드해야 한다. 시뮬레이터 빌드는 서명이 없어 상관없다. 그때는 심바가 아래 손 명령(`npx eas-cli@27.11.0 build -p ios --profile <프로필>`)으로 한 번 돌린다.
