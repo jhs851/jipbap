@@ -360,7 +360,7 @@ v1 `docs/design.md` 1.2의 규칙을 앱에 옮긴 것이다. "다시 로드"는
   | v3 몸 정보 동의 (design-v3 47장) | `heart.text.square`(① 몸 정보 저장 동의 시트). ② 시트는 `sparkles` (AI 동의 시트와 같음) |
   | v3 몸무게 기록 (design-v3 49.2) | `scalemass`(몸무게 기록이 없을 때의 빈 화면) |
   | v3 앱 웹뷰 상품 저장 막대 (design-v3 55.4) | `ellipsis.circle`(**"…" 저장한 상품 메뉴** 단추, `size.iconMenu`), 메뉴 항목 `pencil`(**1개의 양 고치기**)·`trash`(**저장한 상품 지우기**) |
-  | v3 사진으로 영양 채우기 (design-v3 60.1, 60.2) | `camera`(**사진으로 채우기** 칸, 액션 시트 **사진 찍기**), `photo.on.rectangle`(액션 시트 **사진에서 고르기**) |
+  | v3 사진으로 영양 채우기 (design-v3 60.1) | `camera`(**사진으로 채우기** 칸). 액션 시트(60.2)는 시스템 글자 항목이라 아이콘이 없다 (2026-12-14 F3-65 검토, design-v3 33.10 판단 4) |
 
 - **레시피 그림** (v3, design-v3 39장)은 SF Symbols가 아니라 저장소의 SVG 6개다 (`docs/icon/recipe/`). 색은 늘 `inkMuted`, 크기는 `size.recipeIcon`. 자리·크기·VoiceOver(읽지 않음)는 39장.
 
