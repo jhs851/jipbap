@@ -245,7 +245,7 @@ F3-70(fe-바4, F3-67과 같은 fe) 캡처로 정한다. 그 전에는 **작성**
 
 - 33.9 2: 기록 동의만 실패(가짜 서버) — 실패 줄, **계속**, 보조 버튼 없음. 400 갈래(아래 판단 3의 고친 문장)까지 한 장씩.
 - 33.9 4 가운데 AI **꺼짐** 모양과 `outdated`(가짜 서버).
-- 어두운 화면 `settings-disabled`: 완료 줄이 대화 막대 밑에 걸려 반쯤 가려졌다(`final-dark/…/f3-70-settings-disabled.png`). 밝은 화면(fix2, 더 늦게 찍음)은 줄이 보이는 자리까지 스크롤되어 있다. fix2에서 고친 것이면 어두운 화면 한 장만 다시 찍어 확인한다. 고친 것이 아니면 고칠 것: 알림 줄이 생기면 줄 아래 끝이 대화 막대 위 끝 위로 오게 스크롤한다(58.0 "보이게 스크롤"과 같은 규칙).
+- ~~어두운 화면 `settings-disabled`~~ → **확정** (2026-12-14 둘째 검토, AX5 `ba4-6b-ax5/2026-12-14_181524` 14장, fe ab31162 bring-above-bar): AX5에서도 완료 줄 **말로 시키기 기록을 끄고 지웠습니다.** 세 줄 전체가 대화 막대 위에 보이고 그 아래 꼬리말이 이어진다. 같은 묶음의 AX5 `settings-on`·`settings-off`·`settings-ai-required`·`-log-on`, 시트 `sheet-log-on`·`sheet-bottom`·`sheet-already-on`, 경고창 셋(`settings-disable-alert`·`history-delete-alert`·`body-storage-withdraw-alert`, 시스템이 본문을 스크롤), `history-empty`, `body-storage-footer`도 명세대로다. `settings-on`·`-off`는 스위치가 막대 뒤에 반쯤 걸려 찍혔지만 사람이 내리면 보이는 자리라 앱 결함이 아니다(다시 찍지 않는다, 스위치 모양은 첫 검토 AX5 `settings-off`로 확정). 옛 기록: 어두운 화면 `settings-disabled`: 완료 줄이 대화 막대 밑에 걸려 반쯤 가려졌다(`final-dark/…/f3-70-settings-disabled.png`). 밝은 화면(fix2, 더 늦게 찍음)은 줄이 보이는 자리까지 스크롤되어 있다. fix2에서 고친 것이면 어두운 화면 한 장만 다시 찍어 확인한다. 고친 것이 아니면 고칠 것: 알림 줄이 생기면 줄 아래 끝이 대화 막대 위 끝 위로 오게 스크롤한다(58.0 "보이게 스크롤"과 같은 규칙).
 
 **fe가 물은 판단 넷**
 
