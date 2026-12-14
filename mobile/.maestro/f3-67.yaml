@@ -23,10 +23,11 @@ name: F3-67 AI 동의 새 문구와 다시 동의
 - extendedWaitUntil:
     visible: "저장"
     timeout: 10000
-- scrollUntilVisible:
-    element: "재료 1 재료.*"
-    direction: DOWN
-    centerElement: true
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "재료 1 재료.*"
+      DIR: "DOWN"
 - tapOn: "재료 1 재료.*"
 - tapOn: "새 재료 만들기"
 - runFlow:
@@ -37,11 +38,19 @@ name: F3-67 AI 동의 새 문구와 다시 동의
 - extendedWaitUntil:
     visible: "AI 사용 동의 내용이 바뀌었습니다"
     timeout: 10000
-- assertVisible: "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다\\. 사진을 보내려면.*"
 - takeScreenshot: f3-67-reconsent-top
-- scrollUntilVisible:
-    element: "동의하지 않음"
-    direction: DOWN
+# AX5에서는 바뀐 것 칸이 제목 아래 화면 밖이다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다\\. 사진을 보내려면.*"
+      DIR: "DOWN"
+- assertVisible: "사진으로 영양 채우기가 생겨 보내는 것에 포장지 영양성분표 사진이 더해졌습니다\\. 사진을 보내려면.*"
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
 - takeScreenshot: f3-67-reconsent-bottom
 - tapOn: "동의하지 않음"
 - extendedWaitUntil:
@@ -53,9 +62,11 @@ name: F3-67 AI 동의 새 문구와 다시 동의
 - extendedWaitUntil:
     visible: "AI 사용 동의 내용이 바뀌었습니다"
     timeout: 10000
-- scrollUntilVisible:
-    element: "동의하고 계속"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 계속"
+      DIR: "DOWN"
 - tapOn: "동의하고 계속"
 - extendedWaitUntil:
     visible: "사진에서 고르기"
@@ -93,9 +104,11 @@ name: F3-67 AI 동의 새 문구와 다시 동의
       TARGET: "집밥에 남는 것.*"
       DIR: "DOWN"
 - takeScreenshot: f3-67-consent-middle
-- scrollUntilVisible:
-    element: "동의하고 켜기"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 켜기"
+      DIR: "DOWN"
 - takeScreenshot: f3-67-consent-bottom
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:

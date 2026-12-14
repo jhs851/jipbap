@@ -67,9 +67,12 @@ name: F3-70 말로 시키기 기록 동의
 - tapOn:
     id: "log-consent-switch"
 - takeScreenshot: f3-70-sheet-log-on
-- scrollUntilVisible:
-    element: "동의하지 않음"
-    direction: DOWN
+# scrollUntilVisible은 AX5에서 시트 끝의 단추를 못 찾고 멈췄다 (2026-12-14) → 공통 단계
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하지 않음"
+      DIR: "DOWN"
 - takeScreenshot: f3-70-sheet-bottom
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
@@ -90,8 +93,14 @@ name: F3-70 말로 시키기 기록 동의
 - tapOn: "동의 거두기"
 - tapOn: "거두기"
 - extendedWaitUntil:
-    visible: "AI를 쓰지 않는 동안에는 새 기록이 남지 않습니다\\..*"
+    visible: "동의하고 켜기"
     timeout: 20000
+# AX5에서는 꼬리말이 화면 아래에 있다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "AI를 쓰지 않는 동안에는 새 기록이 남지 않습니다\\..*"
+      DIR: "DOWN"
 - takeScreenshot: f3-70-settings-ai-required-log-on
 - runFlow:
     file: bring-into-view.yaml
@@ -108,9 +117,11 @@ name: F3-70 말로 시키기 기록 동의
       TARGET: "이미 켜 두었습니다\\..*"
       DIR: "DOWN"
 - takeScreenshot: f3-70-sheet-already-on
-- scrollUntilVisible:
-    element: "동의하고 켜기"
-    direction: DOWN
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "동의하고 켜기"
+      DIR: "DOWN"
 - tapOn: "동의하고 켜기"
 - extendedWaitUntil:
     visible: "동의 거두기"
@@ -151,6 +162,11 @@ name: F3-70 말로 시키기 기록 동의
     visible: "대화 기록이 없습니다"
     timeout: 10000
 - takeScreenshot: f3-70-history-empty
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "대화 기록 모두 지우기"
+      DIR: "DOWN"
 - tapOn: "대화 기록 모두 지우기"
 - waitForAnimationToEnd
 - takeScreenshot: f3-70-history-delete-alert

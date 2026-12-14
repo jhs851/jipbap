@@ -1,5 +1,5 @@
 # F3-71 캡처 (design-v3 61.4, v2 2.7 5번): 식단 없는 이번 주를 새로 짠 뒤 기준을 맞추지 못한 날 알림 줄. 밝은 화면 한 장, AX5 한 장.
-# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts` (이번 주 식단 없음)
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-71.ts` (이번 주 식단 없음, 단백질 기준 높임)
 appId: com.jhs851.jipbap
 name: 캡처 F3-71 기준 못 맞춘 날 알림
 ---
@@ -13,12 +13,20 @@ name: 캡처 F3-71 기준 못 맞춘 날 알림
 - extendedWaitUntil:
     visible: "이번 주, 식단 없음.*"
     timeout: 30000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "새로 짜기"
+      DIR: "DOWN"
 - tapOn: "새로 짜기"
+# 초안이 생기면 막대에 확정 단추 (AX5에서는 주 머리가 화면 밖일 수 있다)
 - extendedWaitUntil:
-    visible: "이번 주, 초안.*"
+    visible: "확정"
     timeout: 30000
-- extendedWaitUntil:
-    visible: "기준을 맞추지 못한 날이 .*"
-    timeout: 10000
+- runFlow:
+    file: ../../.maestro/bring-into-view.yaml
+    env:
+      TARGET: "기준을 맞추지 못한 날이 .*"
+      DIR: "UP"
 - waitForAnimationToEnd
 - takeScreenshot: f3-71-notice
