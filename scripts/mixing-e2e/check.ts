@@ -10,14 +10,21 @@
  * - 부른 주소를 모아 endpoints.ts의 "call" 주소를 모두 불렀는지 마지막에 확인한다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { E2E_ACCOUNT } from "../../db/e2e/account.ts";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
-import { TERMS_VERSION } from "../../domain/account.ts";
+import * as schema from "../../db/schema.ts";
+import { TERMS_VERSION, type UserId } from "../../domain/account.ts";
 import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
 import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
 import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
+import { addDays } from "../../domain/date.ts";
 import { ENDPOINTS, endpointKeyOf } from "./endpoints.ts";
+
+/** recentMenuCountsOf가 `server-only`를 빈 모듈로 바꾸는 훅을 이미 걸었는가 (프로세스에 한 번만) */
+let serverOnlyStubbed = false;
 
 /** 서버를 띄울 때 줄 오늘 (예약 작업이 도는 일요일) */
 export const SERVER_TODAY = "2026-12-06";
@@ -317,6 +324,56 @@ export async function runMixingChecks(
     } finally {
       await client.end();
     }
+  }
+  /**
+   * 서버가 생성에 넘기는 최근 사용 횟수를 E2E DB에서 같은 함수(loadRecentMenuCounts)로 구한다 (B3-83 1번, BUG-BA10-1).
+   * 그 값은 응답에 나오지 않고, 서버의 시드가 무작위라 생성 결과로는 정해진 답을 볼 수 없어서 함수를 직접 부른다.
+   * data/ 파일의 `import "server-only"`는 Next 밖에서 던지므로 이 검사 프로세스에서만 빈 모듈로 바꾼다
+   * (scripts/model-compare/register.mjs와 같은 방법).
+   */
+  async function recentMenuCountsOf(
+    userId: string,
+    weekStart: string,
+  ): Promise<Record<string, number>> {
+    if (!serverOnlyStubbed) {
+      registerHooks({
+        resolve(specifier, context, nextResolve) {
+          return specifier === "server-only"
+            ? { url: "data:text/javascript,export{}", shortCircuit: true }
+            : nextResolve(specifier, context);
+        },
+      });
+      serverOnlyStubbed = true;
+    }
+    const { loadRecentMenuCounts } = await import("../../data/week-store.ts");
+    const client = new pg.Client({
+      connectionString: LOCAL_E2E_DATABASE_URL,
+      ssl: false,
+    });
+    await client.connect();
+    try {
+      const rows = await loadRecentMenuCounts(
+        drizzle(client, { schema }),
+        userId as UserId,
+        weekStart,
+      );
+      return Object.fromEntries(rows.map((row) => [row.name, row.count]));
+    } finally {
+      await client.end();
+    }
+  }
+  /** 그 4주의 점심·저녁 레시피 칸을 메뉴 이름으로 센다. userIds의 식단만 센다 (검사가 따로 세는 기준값). */
+  async function countMenusOf(
+    userIds: readonly string[],
+    weekStart: string,
+  ): Promise<Record<string, number>> {
+    const rows = await sql<{ name: string; n: string }>(
+      `select r.name, count(*) n from plan_items p join weekly_plans w on w.id = p.plan_id join recipes r on r.id = p.recipe_id
+       where w.user_id = any($1) and w.week_start = any($2::date[]) and p.slot in ('lunch', 'dinner') and p.kind = 'recipe'
+       group by r.name`,
+      [userIds, [7, 14, 21, 28].map((days) => addDays(weekStart, -days))],
+    );
+    return Object.fromEntries(rows.map((row) => [row.name, Number(row.n)]));
   }
   /** 그 사람의 동의 줄 (번호순). 시각은 글자로 비교한다. */
   async function consentRowsOf(userId: string) {
@@ -2517,6 +2574,26 @@ export async function runMixingChecks(
     check("1-Y", "Y 평가 ok", okOf(yRate), yRate);
     const yConfirm = await call(Y, "POST", `/api/weeks/${W}/plan/confirm`, {});
     check("1-Y", "Y 확정 ok", okOf(yConfirm), yConfirm);
+    // B3-83 1번 (BUG-BA10-1): X·Y 둘 다 12-07 주 식단이 있다. 12-14 주를 짤 때 넘기는 최근 사용 횟수는 각자의 식단만 센다
+    const xRecent = await recentMenuCountsOf(xId, W_NEXT);
+    const yRecent = await recentMenuCountsOf(yId, W_NEXT);
+    const xOwnCount = await countMenusOf([xId], W_NEXT);
+    const yOwnCount = await countMenusOf([yId], W_NEXT);
+    const bothCount = await countMenusOf([xId, yId], W_NEXT);
+    const sameCounts = (a: Record<string, number>, b: Record<string, number>) =>
+      JSON.stringify(Object.entries(a).sort()) ===
+      JSON.stringify(Object.entries(b).sort());
+    check(
+      "1-Y",
+      "12-14 주 생성에 넘기는 최근 사용 횟수(loadRecentMenuCounts)는 X·Y 각자의 식단만 센다 (B3-83 1번, 둘을 합친 횟수와 다름)",
+      Object.keys(xOwnCount).length > 0 &&
+        Object.keys(yOwnCount).length > 0 &&
+        !sameCounts(xOwnCount, bothCount) &&
+        !sameCounts(yOwnCount, bothCount) &&
+        sameCounts(xRecent, xOwnCount) &&
+        sameCounts(yRecent, yOwnCount),
+      { xRecent, xOwnCount, yRecent, yOwnCount, bothCount },
+    );
     const yItems = (await shoppingItems(Y, W)) ?? [];
     // 2번: 같은 이름 재료 — X가 체크한 n1이 Y 목록에 있으면 Y에서는 체크 안 됨이어야 한다
     const yN1Item = yItems.find((i) => i.name === n1);
