@@ -2,6 +2,8 @@
  * 확정 뒤 알림 권한 앞 경고창 (F2-17 1번, docs/design-v2.md 11.4).
  * 확정 단추는 내비게이션 막대(시스템이 그림)에 있어, 다른 식단 테스트처럼 같은 동작의 보통 버튼으로 바꿔 누른다.
  */
+
+import { QueryClient } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -11,9 +13,11 @@ import {
 } from "expo-router/testing-library";
 import { Alert, type AlertButton } from "react-native";
 import { addDays, weekStartOf } from "../../../domain/date.ts";
+import { clearLocalAccountData } from "../auth/clear-local-account-data";
 import type { PlanHeaderToolbar } from "../plan/plan-header-toolbar";
 import { createFakeServer, installFakeServer } from "../testing/fake-server";
 import { forgetAppliedNotifications } from "./apply-scheduled-notifications";
+import { readPromptDeclined } from "./permission-prompt-storage";
 
 jest.mock("expo-file-system", () => {
   const files = new Map<string, string>();
@@ -169,6 +173,25 @@ describe("F2-17 1번 처음 확정에 성공한 직후 알림 권한을 묻는�
     await screen.findByText("다음 주 · 확정됨");
     await act(async () => {});
     expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  it("F3-58: 나중에를 고른 뒤 로그아웃·계정 삭제(clearLocalAccountData)하면 기억이 지워져 다음 확정에 다시 묻는다", async () => {
+    await confirmDraftWeek();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      alertButton("나중에").onPress?.();
+    });
+    expect(readPromptDeclined()).toBe(true);
+    screen.unmount();
+
+    await clearLocalAccountData(new QueryClient());
+    expect(readPromptDeclined()).toBe(false);
+
+    // 같은 아이폰의 다음 사람(또는 다시 로그인한 X)이 확정
+    alert.mockClear();
+    await confirmDraftWeek();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0]?.[0]).toBe("알림을 받을까요?");
   });
 
   it("이미 허용했거나 거절한 아이폰에서는 묻지 않는다", async () => {
