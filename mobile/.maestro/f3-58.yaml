@@ -1,0 +1,79 @@
+# F3-58 (OBS-1): 확정 뒤 알림 앞 경고에서 나중에 → 로그아웃 → 다시 로그인 → 확정하면 앞 경고가 다시 나온다 (design-v2 11.4).
+# "나중에" 기억은 로그아웃·계정 삭제 때 지운다(clearLocalAccountData). 다른 사람(Y)으로 바뀌는 경우는 jest(permission-prompt.test.tsx)가 본다.
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f2-04.ts` (이번 주 식단 없음, 다음 주 초안)
+# 알림 권한이 "아직 묻지 않음"이어야 해서 흐름 전에 앱을 지우고 다시 설치한다 (flows.tsv reinstall yes)
+appId: com.jhs851.jipbap
+name: F3-58 나중에 기억을 로그아웃 때 지움
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 30000
+- tapOn: "다음 주"
+- extendedWaitUntil:
+    visible: "다음 주, 초안.*"
+    timeout: 20000
+- tapOn: "확정"
+- extendedWaitUntil:
+    visible: "알림을 받을까요?"
+    timeout: 20000
+- takeScreenshot: f3-58-prompt
+- tapOn: "나중에"
+- assertNotVisible: "알림을 받을까요?"
+# 로그아웃 (설정 → 계정 → 로그아웃)
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "설정"
+- scrollUntilVisible:
+    element:
+      id: "settings-account-row"
+    direction: UP
+    speed: 100
+    timeout: 120000
+- tapOn:
+    id: "settings-account-row"
+- extendedWaitUntil:
+    visible:
+      id: "account-screen"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "account-sign-out"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: "account-sign-out"
+- extendedWaitUntil:
+    visible: "로그아웃할까요?"
+    timeout: 10000
+# 경고창의 단추 (뒤의 계정 화면 "로그아웃" 칸과 이름이 같다 → 취소 오른쪽의 것. 칸은 왼쪽 끝에서 시작한다)
+- tapOn:
+    text: "로그아웃"
+    rightOf: "취소"
+# 같은 사람(X)이 다시 로그인 → 이번 주를 짜고 확정 → 앞 경고가 다시 나온다 (2번)
+- runFlow:
+    file: ../scripts/captures/f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, 식단 없음.*"
+    timeout: 30000
+- tapOn: "새로 짜기"
+- extendedWaitUntil:
+    visible: "이번 주, 초안.*"
+    timeout: 30000
+- tapOn: "확정"
+- extendedWaitUntil:
+    visible: "알림을 받을까요?"
+    timeout: 20000
+- takeScreenshot: f3-58-prompt-again
+- tapOn: "나중에"
