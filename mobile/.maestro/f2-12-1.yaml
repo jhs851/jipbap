@@ -233,6 +233,18 @@ name: F2-12 1번 설정
     duration: 400
 - waitForAnimationToEnd
 - tapOn: "양파"
+# 메뉴가 밀린 뒤 아직 멈추는 중이면 누름이 멈추기만 하고 고르지 않아 메뉴가 열린 채였다 (F3-56 all2-1: 메뉴가 계층을 덮어 "추가"를 못 찾음).
+# 메뉴 항목(연어)이 남아 있으면 한 번 더 누른다
+- extendedWaitUntil:
+    notVisible: "연어"
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: "연어"
+    commands:
+      - waitForAnimationToEnd
+      - tapOn: "양파"
 - tapOn: "추가"
 - extendedWaitUntil:
     visible: "양파 상시 재고 해제"

@@ -41,10 +41,17 @@ name: F3-65 사진으로 영양 채우기
       DIR: "UP"
 - tapOn: "재료 1 새 재료 이름.*"
 - inputText: "단백질 파우더"
-- hideKeyboard
-# 가장 큰 글자(AX5)에서 이 바로 다음 밀기 때 말로 시키기 시트가 세 번 열렸다 (F3-56). 키보드와 함께 내려오는 대화 막대를
-# 밀기가 위로 쓸어 올린 것으로 보인다(직접 보지는 못함). 화면이 멈추길 기다리고, 그래도 열렸으면 닫는다
+# 키보드는 완료 키(한 줄 칸은 blurAndSubmit)로 닫는다. hideKeyboard는 Pro Max에서 "Couldn't hide the keyboard"로 실패했고 (F3-56 run-pm-1),
+# 화면을 밀어 닫는 방식이라 AX5에서 내려오는 대화 막대를 건드릴 수 있다
+- pressKey: Enter
+# 가장 큰 글자(AX5)에서 이 바로 다음 밀기 때 말로 시키기 시트가 여러 번 열렸다 (F3-56). 키보드와 함께 내려오는 대화 막대를
+# 첫 밀기가 위로 쓸어 올린 것으로 보인다(직접 보지는 못함). waitForAnimationToEnd는 키보드가 내려가는 중에도 0.3초 만에 끝나
+# (run-ax5-18) 1.5초를 더 기다린다(없는 글자를 기다리는 것으로 쉼). 그래도 열렸으면 닫고 다시 찾는다
 - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "F3-56 키보드 내려가길 기다림"
+    timeout: 1500
+    optional: true
 - runFlow:
     when:
       visible: "키보드의 마이크를 눌러 말로 넣을 수도 있습니다\\."
@@ -56,6 +63,17 @@ name: F3-65 사진으로 영양 채우기
     env:
       TARGET: "단위를 고르면 쓸 수 있습니다\\."
       DIR: "DOWN"
+- runFlow:
+    when:
+      visible: "키보드의 마이크를 눌러 말로 넣을 수도 있습니다\\."
+    commands:
+      - tapOn: "닫기"
+      - waitForAnimationToEnd
+      - runFlow:
+          file: bring-into-view.yaml
+          env:
+            TARGET: "단위를 고르면 쓸 수 있습니다\\."
+            DIR: "DOWN"
 - takeScreenshot: f3-65-needs-unit
 - runFlow:
     file: f3-65-unit.yaml
