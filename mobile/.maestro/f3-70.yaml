@@ -64,6 +64,13 @@ name: F3-70 말로 시키기 기록 동의
     env:
       TARGET: "말로 시키기 기록 남기기, 선택 항목"
       DIR: "DOWN"
+# 스위치가 이미 보이면 위 단계의 살짝 밀기(아래→위)가 스위치를 시트 머리(AI 사용 동의) 밑으로 올려,
+# 누름이 머리에 가 시트가 맨 위로 가고 스위치가 켜지지 않았다 (F3-56 all-2). 위쪽 찾기로 한 번 더 불러 살짝 내린다
+- runFlow:
+    file: bring-into-view.yaml
+    env:
+      TARGET: "말로 시키기 기록 남기기, 선택 항목"
+      DIR: "UP"
 - tapOn:
     id: "log-consent-switch"
 - takeScreenshot: f3-70-sheet-log-on

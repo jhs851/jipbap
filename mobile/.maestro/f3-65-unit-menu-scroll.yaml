@@ -1,0 +1,30 @@
+# F3-65 공통 단계(f3-65-unit-menu.yaml 안): 열린 단위 메뉴 안을 내려 뒤 항목(봉·스쿱·쪽)을 보이게 한다 (AX5, F3-56)
+# 요소에서 위로 미는 swipe는 그 요소에서 화면 위끝까지 밀어, 첫 항목 g에서 밀면 거의 움직이지 않았다 (run-diag-unit):
+# 넷째 항목 모에서 민다. 단위가 이미 모면 칸 글자도 "모"라 셋째 항목 개에서 민다
+appId: com.jhs851.jipbap
+---
+- runFlow:
+    when:
+      notVisible:
+        text: "모"
+        childOf:
+          text: "재료 1 단위"
+    commands:
+      - swipe:
+          from:
+            text: "모"
+          direction: UP
+          duration: 600
+- runFlow:
+    when:
+      visible:
+        text: "모"
+        childOf:
+          text: "재료 1 단위"
+    commands:
+      - swipe:
+          from:
+            text: "개"
+          direction: UP
+          duration: 600
+- waitForAnimationToEnd

@@ -10,8 +10,10 @@ appId: com.jhs851.jipbap
       DIR: '${typeof DIR === "undefined" ? "UP" : DIR}'
 - runFlow:
     file: f3-65-unit-menu.yaml
+    env:
+      SCROLL: "auto"
 # AX5에서 누름이 메뉴 항목에 닿지 않아 단위가 그대로였던 적이 있다 (F3-56, run-ax5-12·14).
-# 단위 칸 안의 값 글자(칸 이름 "재료 1 단위"의 자식)가 UNIT으로 바뀌었는지 보고, 아니면 한 번 더 고른다
+# 단위 칸 안의 값 글자(칸 이름 "재료 1 단위"의 자식)가 UNIT으로 바뀌었는지 보고, 아니면 메뉴 안을 내려 한 번 더 고른다
 - extendedWaitUntil:
     visible:
       text: "${UNIT}"
@@ -26,6 +28,8 @@ appId: com.jhs851.jipbap
         childOf:
           text: "재료 1 단위"
     file: f3-65-unit-menu.yaml
+    env:
+      SCROLL: "always"
 - assertVisible:
     text: "${UNIT}"
     childOf:

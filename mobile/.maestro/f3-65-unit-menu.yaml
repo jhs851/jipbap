@@ -1,4 +1,5 @@
-# F3-65 공통 단계(f3-65-unit.yaml 안): 단위 메뉴를 열고 UNIT을 누른다. 부르는 쪽: env UNIT
+# F3-65 공통 단계(f3-65-unit.yaml 안): 단위 메뉴를 열고 UNIT을 누른다.
+# 부르는 쪽: env UNIT, SCROLL("always"면 뒤 항목일 때 늘 메뉴 안을 내린다. "auto"면 UNIT이 안 보일 때만)
 appId: com.jhs851.jipbap
 ---
 - tapOn: "재료 1 단위.*"
@@ -18,36 +19,16 @@ appId: com.jhs851.jipbap
           duration: 400
       - waitForAnimationToEnd
       - tapOn: "재료 1 단위.*"
-# 뒤 항목(봉·스쿱·쪽)은 AX5에서 메뉴 아래로 잘린다. 계층에는 있다고 나올 때가 있어 보임 여부로 가르지 않고 단위로 가른다 (F3-56).
-# 요소에서 위로 미는 swipe는 그 요소에서 화면 위끝까지 밀어, 첫 항목 g에서 밀면 거의 움직이지 않았다 (run-diag-unit):
-# 넷째 항목 모에서 민다. 단위가 이미 모면 칸 글자도 "모"라 셋째 항목 개에서 민다
+# 뒤 항목(봉·스쿱·쪽)은 AX5에서 메뉴 아래로 잘려 메뉴 안을 내린다 (f3-65-unit-menu-scroll.yaml).
+# 메뉴가 다 보이는 SE에서 밀면 손을 뗀 자리의 항목(g)이 골라지므로 (F3-56 all-1) UNIT이 보이면 밀지 않는다.
+# AX5에서 UNIT이 계층에는 있다고 나와 누름이 빗나간 때는 f3-65-unit.yaml이 SCROLL "always"로 다시 부른다 (run-ax5-12·14)
 - runFlow:
     when:
-      true: ${["봉", "스쿱", "쪽"].includes(UNIT)}
-    commands:
-      - runFlow:
-          when:
-            notVisible:
-              text: "모"
-              childOf:
-                text: "재료 1 단위"
-          commands:
-            - swipe:
-                from:
-                  text: "모"
-                direction: UP
-                duration: 600
-      - runFlow:
-          when:
-            visible:
-              text: "모"
-              childOf:
-                text: "재료 1 단위"
-          commands:
-            - swipe:
-                from:
-                  text: "개"
-                direction: UP
-                duration: 600
-      - waitForAnimationToEnd
+      true: '${["봉", "스쿱", "쪽"].includes(UNIT) && SCROLL === "always"}'
+    file: f3-65-unit-menu-scroll.yaml
+- runFlow:
+    when:
+      true: '${["봉", "스쿱", "쪽"].includes(UNIT) && SCROLL !== "always"}'
+      notVisible: "${UNIT}"
+    file: f3-65-unit-menu-scroll.yaml
 - tapOn: "${UNIT}"
