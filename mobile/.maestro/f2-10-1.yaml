@@ -24,10 +24,12 @@ name: F2-10 1번 레시피 목록과 비활성화
     visible: "활성 15 / 전체 15"
     timeout: 10000
 - takeScreenshot: f2-10-1-list
-- scrollUntilVisible:
-    element: '제육볶음 \+ 밥, .*'
-    direction: DOWN
-    centerElement: true
+# scrollUntilVisible(가운데로)은 칸을 떠 있는 머리 막대 밑까지 올려 실패한 적이 있다 (F3-56 all3-2) → 공통 단계
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: '제육볶음 \+ 밥, .*'
+      DIR: "DOWN"
 - tapOn: '제육볶음 \+ 밥, .*'
 - extendedWaitUntil:
     visible: "끼니를 바꿔도 이미 식단에 들어간 끼니는 그대로입니다.*"
@@ -48,10 +50,12 @@ name: F2-10 1번 레시피 목록과 비활성화
 - extendedWaitUntil:
     visible: "활성 14 / 전체 15"
     timeout: 10000
-- scrollUntilVisible:
-    element: '제육볶음 \+ 밥, 비활성, .*'
-    direction: DOWN
-    centerElement: true
+# scrollUntilVisible(가운데로)은 칸을 떠 있는 머리 막대 밑까지 올려 실패한 적이 있다 (F3-56 all3-2) → 공통 단계
+- runFlow:
+    file: bring-above-bar.yaml
+    env:
+      TARGET: '제육볶음 \+ 밥, 비활성, .*'
+      DIR: "DOWN"
 - tapOn: '제육볶음 \+ 밥, 비활성, .*'
 - scrollUntilVisible:
     element: "다시 활성화"
