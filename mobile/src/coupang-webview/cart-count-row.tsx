@@ -155,6 +155,8 @@ export function CartCountRow({
               styles.input,
               {
                 minWidth: box.width,
+                // W3 상한: 넘는 입력(1000, 붙여 넣은 -1.5)은 칸 안에서 가로로 넘겨 보인다 (54.5)
+                maxWidth: box.maxWidth,
                 minHeight: box.side,
                 color: colors.ink,
                 backgroundColor: colors.canvas,

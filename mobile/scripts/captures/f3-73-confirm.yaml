@@ -69,6 +69,14 @@ name: 캡처 F3-73 확인 상자의 재고 확인 줄
 - tapOn: "완료"
 - waitForAnimationToEnd
 - takeScreenshot: f3-73-07b-99
+# W3보다 긴 입력 1000은 칸 폭 상한 안에서 가로로 넘겨 보인다 (54.5 W3, AX5 묶음 최대 314)
+- tapOn: "단백질 파우더 담을 개수"
+- inputText: "1000"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-07c-1000-typing
+- tapOn: "완료"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-07c-1000
 - scrollUntilVisible:
     element: "취소"
     direction: DOWN
