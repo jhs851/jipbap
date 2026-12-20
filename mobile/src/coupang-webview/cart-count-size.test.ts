@@ -5,9 +5,9 @@ import { rowScrollDeltaOf } from "./use-fit-row-above-keyboard";
 describe("cartCountSizeOf — −·+·개수 칸 (최소값, 배율 한도 없음, 칸 폭 상한 W3)", () => {
   // 배율은 React Native RCTAccessibilityManager 표 값 (54.5 표, 2026-12-21 3.12에서 고침)
   it.each([
-    ["기본", 1, 44, 52, 52, 148],
-    ["가장 큰 일반(xxxLarge)", 1.353, 44, 52, 58, 148],
-    ["AX5", 3.571, 90, 89, 126, 277],
+    ["기본", 1, 44, 52, 55, 148],
+    ["가장 큰 일반(xxxLarge)", 1.353, 44, 52, 66, 148],
+    ["AX5", 3.571, 90, 89, 134, 277],
   ])(
     "%s (배율 %s): H %s, W %s, W3 %s, 묶음 %s",
     (_, scale, side, width, maxWidth, group) => {
@@ -17,10 +17,25 @@ describe("cartCountSizeOf — −·+·개수 칸 (최소값, 배율 한도 없�
     },
   );
 
-  it("AX5 묶음 최대 폭(칸이 W3까지 넓어졌을 때) 314는 카드 폭 343 안에 든다", () => {
+  it("AX5 묶음 최대 폭(칸이 W3까지 넓어졌을 때) 322는 카드 폭 343 안에 든다", () => {
     const box = cartCountSizeOf(3.571);
-    expect(box.side * 2 + box.maxWidth + 4 * 2).toBe(314);
+    expect(box.side * 2 + box.maxWidth + 4 * 2).toBe(322);
+    expect(box.side * 2 + box.maxWidth + 4 * 2).toBeLessThanOrEqual(343);
   });
+
+  // BUG-QA310-1: SE에서 상한 없이 잰 `100` 칸 폭 (안쪽 여백 포함). W3가 이보다 작으면 완료 뒤 `10`만 보인다
+  it.each([
+    ["기본", 1, 49],
+    ["가장 큰 일반(xxxLarge)", 1.353, 60.5],
+    ["AX5", 3.571, 129],
+  ])(
+    "%s (배율 %s): 세 자리 `100`(잰 폭 %s)이 W3 안에 여유 있게 든다",
+    (_, scale, measured) => {
+      expect(cartCountSizeOf(scale).maxWidth - measured).toBeGreaterThanOrEqual(
+        4,
+      );
+    },
+  );
 });
 
 describe("rowScrollDeltaOf — 줄 아래 끝을 완료 막대 위 8에", () => {
