@@ -26,7 +26,8 @@ export const CART_RUN_TEXT = {
   confirmStockOnly: "떨어진 재고 확인 품목을 담을까요?",
   /** 재고 확인 묶음 머리말·꼬리말 (바-11, 54.5 "재고 확인 묶음") */
   stockHeader: "재고 확인",
-  stockFooter: "떨어진 품목만 개수를 올려 주세요. 1개는 저장한 상품 1개입니다.",
+  stockFooter:
+    "떨어진 품목만 개수를 올려 주세요. 1개는 저장한 상품 하나입니다.",
   otherDevice:
     "다른 기기에서 오늘 담은 품목은 여기에서 알 수 없습니다. 이미 담았다면 0으로 두세요.",
   caution:

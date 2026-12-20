@@ -63,6 +63,12 @@ name: 캡처 F3-73 확인 상자의 재고 확인 줄
 - tapOn: "완료"
 - waitForAnimationToEnd
 - takeScreenshot: f3-73-07-invalid
+# 두 자리 최댓값 99가 개수 칸 안에 드는지 (54.5 W, AX5)
+- tapOn: "단백질 파우더 담을 개수"
+- inputText: "99"
+- tapOn: "완료"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-07b-99
 - scrollUntilVisible:
     element: "취소"
     direction: DOWN

@@ -5,6 +5,7 @@ import { useColors } from "../theme/use-colors";
 import { CartCountRow } from "./cart-count-row";
 import type { CartRunItem } from "./cart-run-model";
 import type { useCartConfirm } from "./use-cart-confirm";
+import type { KeyboardRowFit } from "./use-fit-row-above-keyboard";
 
 type CartCountGroupProps = {
   items: readonly CartRunItem[];
@@ -12,6 +13,7 @@ type CartCountGroupProps = {
   indexes: readonly number[];
   confirm: ReturnType<typeof useCartConfirm>;
   inputs: readonly RefObject<TextInputInstance | null>[];
+  keyboardFit: KeyboardRowFit;
 };
 
 /** 담기 확인의 품목 묶음 (v2 1.7 묶음 목록, 칸 사이 구분선). 일반 품목 묶음과 재고 확인 묶음(바-11, 54.5)이 같은 모양이다 */
@@ -20,6 +22,7 @@ export function CartCountGroup({
   indexes,
   confirm,
   inputs,
+  keyboardFit,
 }: CartCountGroupProps) {
   const colors = useColors();
   return (
@@ -43,6 +46,7 @@ export function CartCountGroup({
               onLeave={() => confirm.leave(index)}
               onStep={(delta) => confirm.step(index, delta)}
               inputRef={inputs[index] ?? { current: null }}
+              keyboardFit={keyboardFit}
             />
           </View>
         );

@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   findNodeHandle,
   type HostInstance,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   type TextInputInstance,
@@ -26,6 +27,7 @@ import {
 } from "./cart-run-text";
 import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
 import { useCartConfirm } from "./use-cart-confirm";
+import { useFitRowAboveKeyboard } from "./use-fit-row-above-keyboard";
 
 type CartConfirmStepProps = {
   items: readonly CartRunItem[];
@@ -58,6 +60,8 @@ export function CartConfirmStep({
     items.map(() => ({ current: null as TextInputInstance | null })),
   ).current;
   const title = useRef<HostInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardFit = useFitRowAboveKeyboard(scrollRef);
 
   // 단계가 바뀌면 초점은 제목 (54.11)
   useEffect(() => {
@@ -135,7 +139,11 @@ export function CartConfirmStep({
 
   return (
     <>
-      <CartRunScroll bottom={space.lg} testID="cart-confirm">
+      <CartRunScroll
+        bottom={space.lg}
+        testID="cart-confirm"
+        scrollRef={scrollRef}
+      >
         {notSignedIn && (
           <View style={styles.notSignedIn}>
             <NoticeLine kind="notice" text={COUPANG_SIGN_IN_TEXT.notSignedIn} />
@@ -156,6 +164,7 @@ export function CartConfirmStep({
               indexes={generalIndexes}
               confirm={confirm}
               inputs={inputs}
+              keyboardFit={keyboardFit}
             />
           </View>
         )}
@@ -180,6 +189,7 @@ export function CartConfirmStep({
                 indexes={stockIndexes}
                 confirm={confirm}
                 inputs={inputs}
+                keyboardFit={keyboardFit}
               />
             </View>
             <Text

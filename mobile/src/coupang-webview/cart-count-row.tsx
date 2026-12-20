@@ -1,6 +1,7 @@
-import { type RefObject, useId, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  type HostInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +12,7 @@ import {
 import {
   borderWidth,
   font,
-  fontScale,
+  fontScale as fontScaleToken,
   radius,
   size,
   space,
@@ -20,6 +21,7 @@ import { useColors } from "../theme/use-colors";
 import { KeyboardDoneAccessory } from "../ui/keyboard-done-accessory";
 import { SfSymbol } from "../ui/sf-symbol";
 import { CART_COUNT_MAX } from "./cart-count-check";
+import { cartCountSizeOf } from "./cart-count-size";
 import type { CartRunItem } from "./cart-run-model";
 import {
   CART_RUN_TEXT,
@@ -27,6 +29,7 @@ import {
   confirmSecondLineOf,
 } from "./cart-run-text";
 import { CartStepButton } from "./cart-step-button";
+import type { KeyboardRowFit } from "./use-fit-row-above-keyboard";
 
 type CartCountRowProps = {
   item: CartRunItem;
@@ -39,13 +42,15 @@ type CartCountRowProps = {
   /** ±1. 바뀐 개수, 범위 밖이면 null */
   onStep: (delta: 1 | -1) => number | null;
   inputRef: RefObject<TextInputInstance | null>;
+  /** 초점이 있는 동안 줄의 아래 끝(오류 줄 포함)을 완료 막대 위에 맞춘다 (54.5) */
+  keyboardFit: KeyboardRowFit;
 };
 
 /**
  * 담기 확인의 품목 줄 (design-v3 54.5 "품목 줄", 20.15 C-21): 이름·둘째 줄 + − · 개수 칸 · +, 잘못되면 오류 줄.
  * VoiceOver: 개수 칸은 adjustable(위·아래로 쓸어 ±1), 이름 "{등심} 담을 개수", 힌트는 둘째 줄(54.11).
  * 재고 확인 줄(바-11)도 같은 줄이고, 둘째 줄 글과 힌트 앞의 "재고 확인"만 다르다.
- * 글자 배율 1.5 이상이면 개수 묶음을 글 아래 줄 왼쪽에 둔다(54.12).
+ * 글자 배율 1.5 이상이면 개수 묶음을 글 아래 줄 왼쪽에 둔다(54.12). −·+·개수 칸은 글자 크기에 따라 커진다(54.5, 최소 44·52).
  */
 export function CartCountRow({
   item,
@@ -56,9 +61,15 @@ export function CartCountRow({
   onLeave,
   onStep,
   inputRef,
+  keyboardFit,
 }: CartCountRowProps) {
   const colors = useColors();
-  const stacked = useWindowDimensions().fontScale >= fontScale.stackAt;
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= fontScaleToken.stackAt;
+  const box = cartCountSizeOf(fontScale);
+  // 오류 줄 아이콘을 글의 첫 줄 가운데에 (54.5 품목 줄 표)
+  const errorFirstLine = Math.ceil(font.footnote.lineHeight * fontScale);
+  const rowRef = useRef<HostInstance>(null);
   const [focused, setFocused] = useState(false);
   const doneBarId = `cart-count-done-${useId()}`;
   const secondLine = confirmSecondLineOf(item, count);
@@ -73,7 +84,11 @@ export function CartCountRow({
   }
 
   return (
-    <View style={styles.row}>
+    <View
+      ref={rowRef}
+      style={styles.row}
+      onLayout={() => keyboardFit.onRowLayout(rowRef)}
+    >
       <View style={[styles.main, stacked && styles.mainStacked]}>
         <View style={styles.texts}>
           <Text
@@ -97,15 +112,20 @@ export function CartCountRow({
             glyph="−"
             accessibilityLabel={`${item.name} 하나 줄이기`}
             disabled={count <= 0}
+            side={box.side}
             onPress={() => step(-1)}
           />
           <TextInput
             ref={inputRef}
             value={text}
             onChangeText={onType}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              keyboardFit.onRowFocus(rowRef);
+            }}
             onBlur={() => {
               setFocused(false);
+              keyboardFit.onRowBlur(rowRef);
               onLeave();
             }}
             keyboardType="number-pad"
@@ -134,6 +154,8 @@ export function CartCountRow({
             style={[
               styles.input,
               {
+                minWidth: box.width,
+                minHeight: box.side,
                 color: colors.ink,
                 backgroundColor: colors.canvas,
                 // 테두리 없음, 잘못되면 1 danger, 초점이면 2 accent (초점이 앞선다, 54.5)
@@ -150,6 +172,7 @@ export function CartCountRow({
             glyph="+"
             accessibilityLabel={`${item.name} 하나 늘리기`}
             disabled={count >= CART_COUNT_MAX}
+            side={box.side}
             onPress={() => step(1)}
           />
           <KeyboardDoneAccessory nativeID={doneBarId} />
@@ -157,11 +180,13 @@ export function CartCountRow({
       </View>
       {error !== null && (
         <View style={styles.error}>
-          <SfSymbol
-            name="exclamationmark.circle.fill"
-            size={size.iconSmall}
-            color={colors.danger}
-          />
+          <View style={[styles.errorIcon, { height: errorFirstLine }]}>
+            <SfSymbol
+              name="exclamationmark.circle.fill"
+              size={size.iconSmall}
+              color={colors.danger}
+            />
+          </View>
           <Text
             lineBreakStrategyIOS="hangul-word"
             style={[styles.errorText, { color: colors.danger }]}
@@ -186,11 +211,10 @@ const styles = StyleSheet.create({
   texts: { flex: 1, gap: space.xxs, alignSelf: "stretch" },
   name: { ...font.headline },
   second: { ...font.subheadline },
-  counter: { flexDirection: "row", alignItems: "center", gap: space.xxs },
+  // 세 칸 높이를 같게 (가장 높은 칸에 맞춰 늘린다)
+  counter: { flexDirection: "row", alignItems: "stretch", gap: space.xxs },
   input: {
     ...font.body,
-    width: size.cartCount,
-    height: size.hit,
     borderRadius: radius.control,
     paddingHorizontal: space.xs,
     textAlign: "right",
@@ -198,9 +222,10 @@ const styles = StyleSheet.create({
   },
   error: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space.xxs,
     marginTop: space.xxs,
   },
+  errorIcon: { justifyContent: "center" },
   errorText: { ...font.footnote, flex: 1 },
 });

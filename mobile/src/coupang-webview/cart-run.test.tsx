@@ -837,6 +837,11 @@ describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5�
       .filter((text): text is string => order.includes(text as string));
     expect(texts).toEqual(order);
     expect(
+      screen.getByText(
+        "떨어진 품목만 개수를 올려 주세요. 1개는 저장한 상품 하나입니다.",
+      ),
+    ).toBeTruthy();
+    expect(
       screen.getByRole("header", { name: CART_RUN_TEXT.stockHeader }),
     ).toBeTruthy();
     expect(screen.getAllByText("담지 않음")).toHaveLength(2);
