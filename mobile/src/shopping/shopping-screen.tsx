@@ -59,9 +59,9 @@ export function ShoppingScreen() {
   const allCart = useAllCart({
     data: query.data,
     haveAtHomeOf: checks.haveAtHomeOf,
-    onStart: (targets, fresh) =>
+    onStart: (targets, stockTargets, fresh) =>
       openCartRun({
-        items: cartRunItemsOf(targets),
+        items: cartRunItemsOf(targets, stockTargets),
         excluded: cartExcludedOf({
           items: itemsOf(fresh),
           haveAtHomeOf: checks.haveAtHomeOf,

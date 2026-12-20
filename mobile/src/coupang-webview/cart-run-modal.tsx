@@ -75,12 +75,18 @@ export function CartRunModal() {
     );
   }
 
-  const skipped = stage.all.length - stage.items.length;
+  // 담기 시작 때의 개수로 센다 (20.15 결과 목록): 0인 일반 줄 = 이번에 뺌, 0인 재고 확인 줄 = 재고 확인 (바-11)
+  const zero = stage.all.filter((item) => item.count === 0);
+  const stockZero = zero.filter((item) => item.stockCheck).length;
   return (
     <CartRunFlow
       key={stage.key}
       items={stage.items}
-      excluded={{ ...session.excluded, skipped }}
+      excluded={{
+        ...session.excluded,
+        stock: session.excluded.stock + stockZero,
+        skipped: zero.length - stockZero,
+      }}
       today={session.today}
       onBack={(notSignedIn) => confirmAgain(stage.all, notSignedIn)}
       onResume={(remaining) => confirmAgain(remaining, false)}

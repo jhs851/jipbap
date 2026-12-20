@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "expo-router/testing-library";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import type { MobileCartPart } from "../../../extension/src/mobile-cart/mobile-cart-step.ts";
 import { exampleShoppingList } from "../shopping/testing/shopping-fixtures";
@@ -15,8 +16,15 @@ import {
   installFakeServer,
 } from "../testing/fake-server";
 import { webDataStoreFake } from "../testing/web-data-store-fake";
+import { color } from "../theme/tokens";
 import { CART_RUN_TEXT, STOP_NOTICE } from "./cart-run-text";
 import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
+import {
+  PRODUCT,
+  STOCK_ID,
+  stockCartExample,
+  withItems,
+} from "./testing/stock-cart-example";
 
 // F3-48 (design-v3 54.4~54.9) ㉮: 장보기의 "모두 담기"에서 담는 화면까지. 웹뷰는 대역이고, 웹뷰가 보내는 결과를 흉내 낸다.
 jest.mock("expo-file-system", () => {
@@ -754,4 +762,493 @@ describe("F3-43 C-21 개수 바꾸기 (앱 웹뷰 담기 확인)", () => {
       screen.getByText("저장한 상품 1개 500 g · 2개 담으면 됩니다"),
     ).toBeTruthy();
   });
+});
+
+describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5·54.8·54.19)", () => {
+  const cartRunCommands = () =>
+    posted().filter((command) => command.cmd === "cart-run");
+  const LINE_EXAMPLE =
+    "빠지는 품목: 재고 확인 4, 집에 있음 1, 이미 담은 품목 1.";
+  const STOCK_ONLY_HINT =
+    "지금 담을 수 있는 것은 재고 확인 품목뿐입니다. 떨어진 것이 있으면 골라 담을 수 있습니다.";
+
+  /** 계산 예 장보기를 연다. carted: 오늘 이 아이폰에서 담은 품목 (계산 예는 올리브유) */
+  async function openShopping(
+    list = stockCartExample(),
+    carted: number[] = [STOCK_ID.oliveOil],
+  ) {
+    storedFiles.set(
+      "doc/coupang-carted-today.json",
+      JSON.stringify({ today: TODAY, ingredientIds: carted }),
+    );
+    server = createFakeServer(TODAY);
+    server.shopping["2026-11-30"] = list;
+    server.autoCart = { state: "on", consentVersion: "2026-12-09" };
+    installFakeServer(server);
+    await renderRouter(APP_DIR, { initialUrl: "/shopping" });
+    await screen.findByText(/ · \d+\.\d+\(월\) ~ /);
+  }
+
+  /** 단추 이름(수 있음·없음)으로 눌러 ① 확인을 연다 */
+  async function pressNamed(name: string) {
+    await fireEvent.press(screen.getByRole("button", { name }));
+    await screen.findByTestId("cart-confirm");
+  }
+
+  const field = (name: string) => screen.getByLabelText(`${name} 담을 개수`);
+  const plus = (name: string) =>
+    fireEvent.press(
+      screen.getByRole("button", { name: `${name} 하나 늘리기` }),
+    );
+  const minus = (name: string) =>
+    fireEvent.press(
+      screen.getByRole("button", { name: `${name} 하나 줄이기` }),
+    );
+  const nameColor = (name: string) =>
+    StyleSheet.flatten(screen.getByText(name).props.style).color;
+  const closeResult = async () => {
+    const closes = screen.getAllByRole("button", { name: CART_RUN_TEXT.close });
+    await fireEvent.press(closes[1] as (typeof closes)[number]);
+  };
+
+  it("1·8·10번: 계산 예 — 제목 2, 일반 묶음 뒤 재고 확인 묶음(머리말·김치 0·단백질 파우더 0·꼬리말), 빠지는 품목, 새 다른 기기 안내", async () => {
+    await openShopping();
+    expect(screen.getByRole("button", { name: "모두 담기 (2)" })).toBeTruthy();
+    expect(screen.queryByTestId("all-cart-hint")).toBeNull();
+    await pressNamed("모두 담기 (2)");
+    expect(screen.getByText("장바구니에 2개 품목을 담을까요?")).toBeTruthy();
+    expect(field("목살").props.value).toBe("2");
+    expect(field("두부").props.value).toBe("4");
+    expect(field("김치").props.value).toBe("0");
+    expect(field("단백질 파우더").props.value).toBe("0");
+    // 차례: 목살 → 두부 → 머리말 → 김치 → 단백질 파우더 → 꼬리말 → 빠지는 품목
+    const order = [
+      "목살",
+      "두부",
+      CART_RUN_TEXT.stockHeader,
+      "김치",
+      "단백질 파우더",
+      CART_RUN_TEXT.stockFooter,
+      LINE_EXAMPLE,
+    ];
+    const texts = screen
+      .getAllByText(/.+/)
+      .map((node) => node.props.children)
+      .filter((text): text is string => order.includes(text as string));
+    expect(texts).toEqual(order);
+    expect(
+      screen.getByRole("header", { name: CART_RUN_TEXT.stockHeader }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("담지 않음")).toHaveLength(2);
+    expect(screen.queryByText(/원래 0/)).toBeNull();
+    // 0인 줄의 이름은 흐리다 (일반 줄의 0과 같은 흐림)
+    expect(nameColor("김치")).toBe(color.light.inkMuted);
+    expect(nameColor("목살")).toBe(color.light.ink);
+    expect(
+      screen.getByRole("button", { name: "김치 하나 줄이기" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
+    expect(field("김치").props.accessibilityHint).toBe("재고 확인, 담지 않음");
+    // 8번: 상품 없는 다진마늘, 소금·후추와 집에 있음 고추장, 오늘 담은 올리브유는 줄이 없고 뒤 안내 문장이 없다
+    for (const name of ["다진마늘", "소금·후추", "고추장", "올리브유"]) {
+      expect(screen.queryByLabelText(`${name} 담을 개수`)).toBeNull();
+    }
+    expect(screen.getByText(LINE_EXAMPLE)).toBeTruthy();
+    // 10번
+    expect(
+      screen.getByText(
+        "다른 기기에서 오늘 담은 품목은 여기에서 알 수 없습니다. 이미 담았다면 0으로 두세요.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/0으로 바꿔 빼 주세요/)).toBeNull();
+  });
+
+  it("2번: 그대로 담기 시작 — 김치·단백질 파우더 화면을 열지 않고, 결과 ✓ 2개 담음·재고 확인 4", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await startCart();
+    await cartItem(PRODUCT.pork, [added(2)]);
+    await cartItem(PRODUCT.tofu, [added(4)]);
+    await screen.findByText("✓ 2개 담음");
+    expect(screen.getByText(LINE_EXAMPLE)).toBeTruthy();
+    expect(screen.queryByText(/^김치/)).toBeNull();
+    expect(screen.queryByText(/^단백질 파우더/)).toBeNull();
+    expect(cartRunCommands()).toHaveLength(2);
+    expect(webView.props.source).toEqual({ uri: PRODUCT.tofu });
+    // 0으로 둔 재고 확인 줄은 담은 기록에 없다 (7번)
+    expect(JSON.parse(cartedFile() ?? "{}")).toEqual({
+      today: TODAY,
+      ingredientIds: [STOCK_ID.oliveOil, 1, 2],
+    });
+  });
+
+  it("3번: + 한 번이면 1(스쿱과 상관없음), 사는 양 1개, 제목 3, 재고 확인 3, VoiceOver — 되돌린 0은 처음 0과 같다", async () => {
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await plus("김치");
+    expect(field("김치").props.value).toBe("1");
+    expect(screen.getByText("사는 양 1개")).toBeTruthy();
+    expect(field("김치").props.accessibilityHint).toBe(
+      "재고 확인, 사는 양 1개",
+    );
+    expect(nameColor("김치")).toBe(color.light.ink);
+    expect(screen.getByText("장바구니에 3개 품목을 담을까요?")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 3, 집에 있음 1, 이미 담은 품목 1.",
+      ),
+    ).toBeTruthy();
+    expect(announce).toHaveBeenLastCalledWith("김치 1개");
+    await plus("단백질 파우더");
+    expect(field("단백질 파우더").props.value).toBe("1");
+    expect(screen.getAllByText("사는 양 1개")).toHaveLength(2);
+    await plus("김치");
+    expect(field("김치").props.value).toBe("2");
+    expect(screen.getByText("사는 양 2개")).toBeTruthy();
+    await minus("김치");
+    await minus("김치");
+    expect(field("김치").props.value).toBe("0");
+    expect(announce).toHaveBeenLastCalledWith("김치 담지 않음");
+    expect(field("김치").props.accessibilityHint).toBe("재고 확인, 담지 않음");
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 3, 집에 있음 1, 이미 담은 품목 1.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "김치 하나 줄이기" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
+    announce.mockRestore();
+  });
+
+  it("4번: 김치 1로 담기 — 김치 주소를 열고 개수 1(크기·1개의 양 없음), 결과 ✓ 3개 담음·김치 · 1개·재고 확인 3", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await plus("김치");
+    await startCart();
+    await cartItem(PRODUCT.pork, [added(2)]);
+    await cartItem(PRODUCT.tofu, [added(4)]);
+    await cartItem(PRODUCT.kimchi, [added(1)], false, "김치 상품");
+    await screen.findByText("✓ 3개 담음");
+    expect(cartRunCommands().at(-1)?.item).toMatchObject({
+      count: 1,
+      cartUnit: "개",
+      itemUnit: null,
+      unitAmount: null,
+      savedName: "김치 상품",
+    });
+    expect(screen.getByText("김치 · 1개")).toBeTruthy();
+    expect(screen.getByLabelText("김치, 담음, 1개")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 3, 집에 있음 1, 이미 담은 품목 1.",
+      ),
+    ).toBeTruthy();
+    // 묶음 옵션은 n = 올린 값으로 일반 품목과 같다
+    expect(
+      cartRunCommands().map(
+        (command) => (command.item as { count: number }).count,
+      ),
+    ).toEqual([2, 4, 1]);
+  });
+
+  it("5번: 경계 — 99는 받고, 잘못된 값 문구(빈칸만 재고 확인 줄 문구), 모두 0이면 시작하지 않음", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await fireEvent.changeText(field("김치"), "99");
+    expect(
+      screen.getByRole("button", { name: "김치 하나 늘리기" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
+    expect(screen.getByText("사는 양 99개")).toBeTruthy();
+    for (const [text, error] of [
+      ["100", "0부터 99까지 넣어 주세요."],
+      ["-1", "0부터 99까지 넣어 주세요."],
+      ["1.5", "소수 없이 넣어 주세요."],
+      ["", "개수를 넣어 주세요. 담지 않으려면 0을 넣어 주세요."],
+      ["두개", "숫자로 넣어 주세요."],
+    ] as const) {
+      await fireEvent.changeText(field("김치"), text);
+      if (text === "") await fireEvent(field("김치"), "blur");
+      expect(screen.getByText(error)).toBeTruthy();
+      expect(screen.getByText(CART_RUN_TEXT.blockedByInvalid)).toBeTruthy();
+    }
+    await startCart();
+    expect(webDataStoreFake.checkCalls).toBe(0);
+    // 일반 줄과 재고 확인 줄이 모두 0: 일반 줄이 있으면 "이번에 담을 품목이 없습니다"
+    await fireEvent.changeText(field("김치"), "0");
+    await fireEvent.changeText(field("목살"), "0");
+    await fireEvent.changeText(field("두부"), "0");
+    expect(screen.getByText(CART_RUN_TEXT.confirmNothing)).toBeTruthy();
+    expect(screen.getByText(CART_RUN_TEXT.blockedByZero)).toBeTruthy();
+    await startCart();
+    expect(webDataStoreFake.checkCalls).toBe(0);
+  });
+
+  it("6번: 고추장 집에 있음은 줄 없이 집에 있음 1, 체크를 풀면 0인 줄로 있고 재고 확인 5", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    expect(screen.queryByLabelText("고추장 담을 개수")).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("cart-confirm")).toBeNull(),
+    );
+    await fireEvent.press(
+      screen.getByRole("checkbox", { name: "고추장 집에 있음" }),
+    );
+    await waitFor(() =>
+      expect(
+        server.shopping["2026-11-30"]?.categories
+          .flatMap((category) => category.items)
+          .find((item) => item.ingredientId === STOCK_ID.gochujang)?.haveAtHome,
+      ).toBe(false),
+    );
+    await pressNamed("모두 담기 (2)");
+    expect(field("고추장").props.value).toBe("0");
+    expect(
+      screen.getByText("빠지는 품목: 재고 확인 5, 이미 담은 품목 1."),
+    ).toBeTruthy();
+  });
+
+  it("7번: 김치 1로 담은 뒤 같은 날 — 수 없는 모두 담기, 단백질 파우더 0 하나, 이미 담은 품목 4. 다음 날 올리브유가 0인 줄로", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await plus("김치");
+    await startCart();
+    await cartItem(PRODUCT.pork, [added(2)]);
+    await cartItem(PRODUCT.tofu, [added(4)]);
+    await cartItem(PRODUCT.kimchi, [added(1)], false, "김치 상품");
+    await screen.findByText("✓ 3개 담음");
+    await closeResult();
+    await screen.findByText(STOCK_ONLY_HINT);
+    await pressNamed("모두 담기");
+    expect(screen.getByText(CART_RUN_TEXT.confirmStockOnly)).toBeTruthy();
+    expect(screen.queryByLabelText("김치 담을 개수")).toBeNull();
+    expect(field("단백질 파우더").props.value).toBe("0");
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 3, 집에 있음 1, 이미 담은 품목 4.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("cart-confirm")).toBeNull(),
+    );
+    // 다음 날 (그날 기록이 없음): 올리브유·김치도 0인 줄로 다시 있다
+    storedFiles.clear();
+    await fireEvent(screen.getByTestId("shopping-screen"), "refresh");
+    await pressNamed("모두 담기 (2)");
+    expect(field("올리브유").props.value).toBe("0");
+    expect(field("김치").props.value).toBe("0");
+  });
+
+  it("7번: 재고 확인 줄이 '확인 필요'로 끝나면 같은 날 다시 대상이 아니다", async () => {
+    await openShopping(
+      withItems(stockCartExample(), (item) =>
+        item.ingredientId === 1 || item.ingredientId === 2
+          ? { ...item, haveAtHome: true }
+          : item,
+      ),
+    );
+    await pressNamed("모두 담기");
+    await plus("김치");
+    await startCart();
+    await cartItem(
+      PRODUCT.kimchi,
+      [{ ...added(1), result: "unconfirmed" }],
+      false,
+      "김치 상품",
+    );
+    await screen.findByText("0개 담음 · 1개 실패");
+    await closeResult();
+    await screen.findByText(STOCK_ONLY_HINT);
+    await pressNamed("모두 담기");
+    expect(screen.queryByLabelText("김치 담을 개수")).toBeNull();
+    expect(field("단백질 파우더").props.value).toBe("0");
+  });
+
+  it("9번: 올린 값은 남지 않는다 — 닫고 다시 열거나 김치 앞에서 멈춘 뒤 다시 열면 0, 기기 파일·서버 요청에 개수가 없다", async () => {
+    await openShopping();
+    await pressNamed("모두 담기 (2)");
+    await plus("김치");
+    await plus("김치");
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("cart-confirm")).toBeNull(),
+    );
+    await pressNamed("모두 담기 (2)");
+    expect(field("김치").props.value).toBe("0");
+
+    await plus("김치");
+    await plus("김치");
+    const callsBefore = server.calls.length;
+    await startCart();
+    await cartItem(PRODUCT.pork, [added(2)]);
+    await waitFor(() =>
+      expect(webView.props.source).toEqual({ uri: PRODUCT.tofu }),
+    );
+    await fromPage(
+      { v: 1, kind: "cart-ready", href: PRODUCT.tofu },
+      PRODUCT.tofu,
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: CART_RUN_TEXT.stop }),
+    );
+    await fromPage(
+      {
+        v: 1,
+        kind: "cart-outcome",
+        runId: lastRunId(),
+        outcome: { kind: "stopped", done: [], openedName: "국산콩 두부 1모" },
+        plan: [],
+        sizeNames: [],
+        noCartParts: false,
+      },
+      PRODUCT.tofu,
+    );
+    await screen.findByText("1개 담음 · 2개 남음");
+    expect(screen.getByText("김치 멈춤")).toBeTruthy();
+    // 담는 동안·결과까지 서버에 보낸 요청이 없다 (개수를 보내지 않음)
+    expect(server.calls.slice(callsBefore)).toEqual([]);
+    await closeResult();
+    for (const content of storedFiles.values()) {
+      expect(content).not.toMatch(/count/i);
+    }
+    await screen.findByRole("button", { name: "모두 담기 (1)" });
+    await pressNamed("모두 담기 (1)");
+    expect(field("김치").props.value).toBe("0");
+  });
+
+  it("11번 둘째: 목살·두부 집에 있음 — 수 없는 모두 담기와 한 줄, 재고 확인 줄만(제목·막는 안내), 김치 1이면 김치만 담는다", async () => {
+    await openShopping(
+      withItems(stockCartExample(), (item) =>
+        item.ingredientId === 1 || item.ingredientId === 2
+          ? { ...item, haveAtHome: true }
+          : item,
+      ),
+    );
+    const button = screen.getByRole("button", { name: "모두 담기" });
+    expect(button.props.accessibilityState).not.toMatchObject({
+      disabled: true,
+    });
+    expect(screen.getByTestId("all-cart-hint").props.children).toBe(
+      STOCK_ONLY_HINT,
+    );
+    await pressNamed("모두 담기");
+    expect(screen.getByText(CART_RUN_TEXT.confirmStockOnly)).toBeTruthy();
+    expect(screen.queryByLabelText("목살 담을 개수")).toBeNull();
+    expect(field("김치").props.value).toBe("0");
+    expect(field("단백질 파우더").props.value).toBe("0");
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 4, 집에 있음 3, 이미 담은 품목 1.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(CART_RUN_TEXT.blockedByStockZero)).toBeTruthy();
+    expect(screen.getByText(CART_RUN_TEXT.otherDevice)).toBeTruthy();
+    await startCart();
+    expect(webDataStoreFake.checkCalls).toBe(0);
+    expect(screen.getByText(CART_RUN_TEXT.confirmStockOnly)).toBeTruthy();
+    await plus("김치");
+    expect(screen.getByText("장바구니에 1개 품목을 담을까요?")).toBeTruthy();
+    expect(screen.queryByText(CART_RUN_TEXT.blockedByStockZero)).toBeNull();
+    await startCart();
+    await cartItem(PRODUCT.kimchi, [added(1)], false, "김치 상품");
+    await screen.findByText("✓ 1개 담음");
+    expect(cartRunCommands()).toHaveLength(1);
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 3, 집에 있음 3, 이미 담은 품목 1.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("11번 셋째: 목살·두부 오늘 담음 — 막히지 않고 재고 확인 줄만, 이미 담은 품목 3", async () => {
+    await openShopping(stockCartExample(), [1, 2, STOCK_ID.oliveOil]);
+    expect(screen.getByTestId("all-cart-hint").props.children).toBe(
+      STOCK_ONLY_HINT,
+    );
+    await pressNamed("모두 담기");
+    expect(screen.getByText(CART_RUN_TEXT.confirmStockOnly)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 4, 집에 있음 1, 이미 담은 품목 3.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(CART_RUN_TEXT.blockedByStockZero)).toBeTruthy();
+  });
+
+  it("11번 넷째: 상시 재고 상품만 저장한 계정 — 누를 수 있고 뒤 안내 문장이 붙는다", async () => {
+    await openShopping(
+      withItems(stockCartExample(), (item) =>
+        item.ingredientId === 1 || item.ingredientId === 2
+          ? { ...item, coupangProduct: null }
+          : item,
+      ),
+    );
+    expect(screen.getByTestId("all-cart-hint").props.children).toBe(
+      STOCK_ONLY_HINT,
+    );
+    await pressNamed("모두 담기");
+    expect(screen.getByText(CART_RUN_TEXT.confirmStockOnly)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "빠지는 품목: 재고 확인 4, 상품을 저장하지 않은 품목 2, 집에 있음 1, 이미 담은 품목 1. 상품을 저장하지 않은 품목은 장보기 품목의 쿠팡 버튼으로 열어 직접 담아 주세요.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "상시 재고 상품만 저장, 김치·단백질 파우더도 집에 있음",
+      [1, 2],
+      [STOCK_ID.kimchi, STOCK_ID.powder],
+      "오늘 담을 품목을 모두 담았습니다.",
+    ],
+    [
+      "거기서 올리브유도 집에 있음",
+      [1, 2],
+      [STOCK_ID.kimchi, STOCK_ID.powder, STOCK_ID.oliveOil],
+      "지금 담을 품목이 없습니다.",
+    ],
+    [
+      "일반·상시 재고 모두 저장한 상품이 없음",
+      [
+        1,
+        2,
+        STOCK_ID.kimchi,
+        STOCK_ID.powder,
+        STOCK_ID.gochujang,
+        STOCK_ID.oliveOil,
+      ],
+      [],
+      "상품을 저장한 품목이 없습니다. 품목의 쿠팡 상품 저장을 먼저 해 주세요.",
+    ],
+  ])(
+    "11번 다섯째 (%s): 모두 담기 (0) 누를 수 없음과 한 줄, 확인이 열리지 않는다",
+    async (_, unsaved: readonly number[], home: readonly number[], hint) => {
+      await openShopping(
+        withItems(stockCartExample(), (item) => ({
+          ...item,
+          coupangProduct: unsaved.includes(item.ingredientId)
+            ? null
+            : item.coupangProduct,
+          haveAtHome: home.includes(item.ingredientId) || item.haveAtHome,
+        })),
+      );
+      const button = screen.getByRole("button", { name: "모두 담기 (0)" });
+      expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByTestId("all-cart-hint").props.children).toBe(hint);
+      await fireEvent.press(button);
+      expect(screen.queryByTestId("cart-confirm")).toBeNull();
+    },
+  );
 });

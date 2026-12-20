@@ -47,6 +47,7 @@ function itemOf(
     name: ["목살", "두부", "계란"][index - 1] ?? `품목${index}`,
     count: 2,
     original: 2,
+    stockCheck: false,
     cartUnit: "개",
     itemUnit: null,
     unitAmount: null,

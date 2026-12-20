@@ -22,13 +22,20 @@ export const CART_RUN_TEXT = {
   title: "쿠팡 장바구니 담기",
   confirmTitle: (n: number) => `장바구니에 ${n}개 품목을 담을까요?`,
   confirmNothing: "이번에 담을 품목이 없습니다",
+  /** 확인에 재고 확인 줄만 있고 모두 0 (바-11, 20.15 1번) */
+  confirmStockOnly: "떨어진 재고 확인 품목을 담을까요?",
+  /** 재고 확인 묶음 머리말·꼬리말 (바-11, 54.5 "재고 확인 묶음") */
+  stockHeader: "재고 확인",
+  stockFooter: "떨어진 품목만 개수를 올려 주세요. 1개는 저장한 상품 1개입니다.",
   otherDevice:
-    "다른 기기에서 오늘 담은 품목은 여기에서 알 수 없습니다. 이미 담았다면 0으로 바꿔 빼 주세요.",
+    "다른 기기에서 오늘 담은 품목은 여기에서 알 수 없습니다. 이미 담았다면 0으로 두세요.",
   caution:
     '집밥이 앱 안 쿠팡 화면에서 상품 화면을 차례로 열고 수량을 채운 뒤 "장바구니 담기"를 누릅니다. 바로 구매나 결제는 누르지 않습니다. 담는 동안 집밥 앱을 켜 두세요.',
   blockedByInvalid: "개수가 맞지 않는 품목이 있어 담기를 시작할 수 없습니다.",
   blockedByZero:
     "모든 품목을 0으로 두었습니다. 담으려면 개수를 1 이상으로 바꿔 주세요.",
+  /** 재고 확인 줄만 있고 모두 0 (바-11, 20.15 6번 — inkMuted, 아이콘 없음) */
+  blockedByStockZero: "아직 개수를 올린 품목이 없습니다.",
   cancel: "취소",
   start: "담기 시작",
   progressCount: (k: number, n: number) => `담는 중 ${k} / ${n}`,
@@ -99,6 +106,10 @@ export function resultTitleOf(tally: CartTally): string {
   ].join(" · ");
 }
 
+/**
+ * 빠지는 품목의 수 (20.15 "빠지는 품목의 셈" 표). stock = 재고 확인 (상품을 저장하지 않은 상시 재고 ㉡ + 개수 0인 재고 확인 줄 ㉠),
+ * skipped = 이번에 뺌 (개수 0인 일반 줄)
+ */
 export type CartExcluded = {
   stock: number;
   noProduct: number;
@@ -138,19 +149,30 @@ function boughtAmountOf(item: CartRunItem, count: number): string {
   return formatAmount(count * item.unitAmount, item.itemUnit as IngredientUnit);
 }
 
-/** 확인 품목 줄의 둘째 줄 (20.15 표): 처음 / 바꿈 / 0 */
+/** 확인 품목 줄의 둘째 줄 (20.15 표): 처음 / 바꿈 / 0. 재고 확인 줄은 담지 않음 / 사는 양 {n}개 ("원래" 없음, 바-11) */
 export function confirmSecondLineOf(item: CartRunItem, count: number): string {
+  if (item.stockCheck) {
+    return count === 0 ? "담지 않음" : `사는 양 ${formatNumber(count)}개`;
+  }
   const original = `원래 ${formatNumber(item.original)}${item.cartUnit}`;
   if (count === 0) return `이번에 뺌 · ${original}`;
   const bought = `사는 양 ${boughtAmountOf(item, count)}`;
   return count === item.original ? bought : `${bought} · ${original}`;
 }
 
-/** ±로 바뀐 뒤 한 번 읽는 글 (20.15 스크린 리더): "{등심} {4}개, 사는 양 800 g" / "{두부} 이번에 뺌" */
+/**
+ * ±로 바뀐 뒤 한 번 읽는 글 (20.15 스크린 리더): "{등심} {4}개, 사는 양 800 g" / "{두부} 이번에 뺌".
+ * 재고 확인 줄 (바-11): "{김치} {1}개" / "{김치} 담지 않음"
+ */
 export function confirmChangeAnnouncementOf(
   item: CartRunItem,
   count: number,
 ): string {
+  if (item.stockCheck) {
+    return count === 0
+      ? `${item.name} 담지 않음`
+      : `${item.name} ${formatNumber(count)}개`;
+  }
   if (count === 0) return `${item.name} 이번에 뺌`;
   return `${item.name} ${formatNumber(count)}${item.cartUnit}, 사는 양 ${boughtAmountOf(item, count)}`;
 }

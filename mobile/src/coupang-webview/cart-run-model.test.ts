@@ -23,6 +23,7 @@ function itemOf(overrides: Partial<CartRunItem> = {}): CartRunItem {
     name: "등심",
     count: 5,
     original: 5,
+    stockCheck: false,
     cartUnit: "개",
     itemUnit: "g",
     unitAmount: 200,

@@ -1,0 +1,113 @@
+# F3-73 캡처 (design-v3 54.5 "재고 확인 묶음"·54.12 (바-11)·54.15 9번): 장보기 "모두 담기" 단추, ① 확인의 일반 줄 + 재고 확인 줄,
+# 0인 줄·올린 줄·잘못된 값 문구·숫자 키패드를 연 상태, 목살·두부를 집에 있음으로 둔 뒤 재고 확인 줄만 남은 단추와 확인(F3-73 11번 둘째).
+# 담기를 실제로 시작하지는 않는다(시뮬레이터 앱에 웹뷰 네이티브가 없다 — 재고 확인 줄만 모두 0이면 담기 시작이 막혀 시작하지 않는다).
+# 시작 상태: 서버 E2E_TODAY=2026-12-06, `node e2e/app-prepare/f3-73.ts` (자동 담기 켜짐·동의, 상시 재고 상품 4개 저장, 고추장 집에 있음)
+appId: com.jhs851.jipbap
+name: 캡처 F3-73 확인 상자의 재고 확인 줄
+---
+- launchApp:
+    clearState: true
+# 가장 큰 글자(AX5)에서도 되는 이메일 로그인 (f3-60-ax5와 같음)
+- runFlow:
+    file: f3-email-sign-in.yaml
+    env:
+      EMAIL: "e2e@example.com"
+      PASSWORD: "e2e-dev-password-1234"
+- extendedWaitUntil:
+    visible: "이번 주, .*"
+    timeout: 30000
+- tapOn: "장보기"
+- extendedWaitUntil:
+    visible: "살 것 .*"
+    timeout: 30000
+# 가장 큰 글자(AX5)에서는 머리말만으로 화면이 차 단추가 아래에 있다
+- runFlow:
+    file: ../../.maestro/bring-above-bar.yaml
+    env:
+      TARGET: "모두 담기 \\(\\d+\\)"
+      DIR: "DOWN"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-01-button
+- tapOn: "모두 담기 \\(\\d+\\)"
+- extendedWaitUntil:
+    visible: "장바구니에 \\d+개 품목을 담을까요\\?"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-02-confirm-top
+- scrollUntilVisible:
+    element: "김치 하나 늘리기"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-03-stock-zero
+- tapOn: "김치 하나 늘리기"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-04-stock-raised
+# AX5에서는 빠지는 품목 글이 화면보다 길 수 있어 일부만 보여도 멈춘다
+- scrollUntilVisible:
+    element: "빠지는 품목: .*"
+    direction: DOWN
+    visibilityPercentage: 30
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-05-excluded
+# 숫자 키패드: 단백질 파우더 칸을 눌러 100을 친다 (고른 줄의 −·칸·+와 오류 줄이 키보드 위에 보여야 한다, 54.12)
+- scrollUntilVisible:
+    element: "단백질 파우더 담을 개수"
+    direction: UP
+    centerElement: true
+- takeScreenshot: f3-73-05b-powder
+- tapOn: "단백질 파우더 담을 개수"
+- inputText: "100"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-06-keyboard
+- tapOn: "완료"
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-07-invalid
+- scrollUntilVisible:
+    element: "취소"
+    direction: DOWN
+    timeout: 90000
+- tapOn: "취소"
+- extendedWaitUntil:
+    visible: "모두 담기 \\(\\d+\\)"
+    timeout: 20000
+# 목살·두부를 집에 있음으로 → 재고 확인 줄만 남는다 (작은 화면에서는 대화 막대 밑이라 먼저 올린다, f2-08-1-3과 같음)
+- runFlow:
+    file: ../../.maestro/bring-above-bar.yaml
+    env:
+      TARGET: "목살 집에 있음"
+      DIR: "DOWN"
+- tapOn: "목살 집에 있음"
+- runFlow:
+    file: ../../.maestro/bring-above-bar.yaml
+    env:
+      TARGET: "두부 집에 있음"
+      DIR: "DOWN"
+- tapOn: "두부 집에 있음"
+- runFlow:
+    file: ../../.maestro/bring-above-bar.yaml
+    env:
+      TARGET: "모두 담기"
+      DIR: "UP"
+- extendedWaitUntil:
+    visible: "지금 담을 수 있는 것은 재고 확인 품목뿐입니다.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-08-button-stock-only
+- tapOn: "모두 담기"
+- extendedWaitUntil:
+    visible: "떨어진 재고 확인 품목을 담을까요\\?"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-09-stock-only
+- scrollUntilVisible:
+    element: "아직 개수를 올린 품목이 없습니다."
+    direction: DOWN
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: f3-73-10-stock-only-end
+- scrollUntilVisible:
+    element: "취소"
+    direction: DOWN
+    timeout: 90000
+- tapOn: "취소"

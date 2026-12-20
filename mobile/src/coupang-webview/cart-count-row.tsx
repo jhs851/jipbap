@@ -22,6 +22,7 @@ import { SfSymbol } from "../ui/sf-symbol";
 import { CART_COUNT_MAX } from "./cart-count-check";
 import type { CartRunItem } from "./cart-run-model";
 import {
+  CART_RUN_TEXT,
   confirmChangeAnnouncementOf,
   confirmSecondLineOf,
 } from "./cart-run-text";
@@ -43,6 +44,7 @@ type CartCountRowProps = {
 /**
  * 담기 확인의 품목 줄 (design-v3 54.5 "품목 줄", 20.15 C-21): 이름·둘째 줄 + − · 개수 칸 · +, 잘못되면 오류 줄.
  * VoiceOver: 개수 칸은 adjustable(위·아래로 쓸어 ±1), 이름 "{등심} 담을 개수", 힌트는 둘째 줄(54.11).
+ * 재고 확인 줄(바-11)도 같은 줄이고, 둘째 줄 글과 힌트 앞의 "재고 확인"만 다르다.
  * 글자 배율 1.5 이상이면 개수 묶음을 글 아래 줄 왼쪽에 둔다(54.12).
  */
 export function CartCountRow({
@@ -112,7 +114,12 @@ export function CartCountRow({
             accessibilityRole="adjustable"
             accessibilityLabel={`${item.name} 담을 개수`}
             accessibilityValue={{ text }}
-            accessibilityHint={[secondLine, error]
+            accessibilityHint={[
+              // 재고 확인 줄은 묶음 머리말이 맡는 "재고 확인"을 힌트로 읽는다 (바-11, 54.11)
+              item.stockCheck ? CART_RUN_TEXT.stockHeader : null,
+              secondLine,
+              error,
+            ]
               .filter((part) => part !== null)
               .join(", ")
               .replaceAll(" · ", ", ")}

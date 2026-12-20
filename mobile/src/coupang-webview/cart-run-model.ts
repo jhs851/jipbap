@@ -16,10 +16,15 @@ import type { SizeName } from "../../../extension/src/webview/webview-messages.t
 export type CartRunItem = {
   ingredientId: number;
   name: string;
-  /** 담을 개수 (확인에서 바꾼 값, 0 = 이번에 뺌) */
+  /** 담을 개수 (확인에서 바꾼 값, 0 = 이번에 뺌. 재고 확인 줄은 0 = 담지 않음) */
   count: number;
-  /** 계산값 (서버 fillQuantity) */
+  /** 계산값 (서버 fillQuantity). 재고 확인 줄은 계산값이 없어 0 */
   original: number;
+  /**
+   * 재고 확인 줄 (바-11, design-v2 20.15·design-v3 54.5 "재고 확인 묶음"): 상품을 저장한 상시 재고.
+   * 처음 값 0, 필요량을 계산하지 않고 1개 = 저장한 상품 1개. 담는 동작은 분량 없는 살 것과 같다(itemUnit·unitAmount null)
+   */
+  stockCheck: boolean;
   cartUnit: CartUnit;
   /** 품목 단위 (분량 없는 살 것이면 null) */
   itemUnit: string | null;

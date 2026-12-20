@@ -9,13 +9,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { font, fontScale, radius, space } from "../theme/tokens";
+import { font, fontScale, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
 import { NoticeLine } from "../ui/notice-line";
 import { PrimaryButton } from "../ui/primary-button";
 import { SecondaryButton } from "../ui/secondary-button";
 import { SfSymbol } from "../ui/sf-symbol";
-import { CartCountRow } from "./cart-count-row";
+import { CartCountGroup } from "./cart-count-group";
 import { CartRunBottomPanel } from "./cart-run-bottom-panel";
 import type { CartRunItem } from "./cart-run-model";
 import { CartRunScroll } from "./cart-run-scroll";
@@ -39,7 +39,8 @@ type CartConfirmStepProps = {
 };
 
 /**
- * ① 확인 (design-v3 54.5, 20.15 "누르기 전 확인"): 제목, 품목 묶음(개수 바꾸기), 빠지는 품목, 다른 기기 안내, 주의, 아래 단추 막대.
+ * ① 확인 (design-v3 54.5, 20.15 "누르기 전 확인"): 제목, 품목 묶음(개수 바꾸기), 재고 확인 묶음(바-11, 머리말·꼬리말),
+ * 빠지는 품목, 다른 기기 안내, 주의, 아래 단추 막대.
  * 막는 안내가 있으면 **담기 시작**은 누를 수 없는 모양이지만 닿고, 누르면 첫 잘못된 칸(모두 0이면 첫 칸)으로 간다.
  * 글자 배율 1.5 이상이면 단추를 내용 끝에 위아래로 쌓는다.
  */
@@ -66,8 +67,19 @@ export function CartConfirmStep({
     }
   }, []);
 
+  const generalIndexes = items.flatMap((item, index) =>
+    item.stockCheck ? [] : [index],
+  );
+  const stockIndexes = items.flatMap((item, index) =>
+    item.stockCheck ? [index] : [],
+  );
+  // 재고 확인 = 상품을 저장하지 않은 상시 재고(장보기에서 셈) + 지금 0인 재고 확인 줄 (20.15 셈 표 ①·④)
   const excludedLine = excludedLineOf(
-    { ...excluded, skipped: confirm.skippedCount },
+    {
+      ...excluded,
+      stock: excluded.stock + confirm.stockZeroCount,
+      skipped: confirm.skippedCount,
+    },
     true,
   );
   const blockText =
@@ -75,7 +87,15 @@ export function CartConfirmStep({
       ? CART_RUN_TEXT.blockedByInvalid
       : confirm.block === "zero"
         ? CART_RUN_TEXT.blockedByZero
-        : null;
+        : confirm.block === "stock-zero"
+          ? CART_RUN_TEXT.blockedByStockZero
+          : null;
+  const titleText =
+    confirm.titleCount > 0
+      ? CART_RUN_TEXT.confirmTitle(confirm.titleCount)
+      : confirm.stockOnly
+        ? CART_RUN_TEXT.confirmStockOnly
+        : CART_RUN_TEXT.confirmNothing;
 
   function start() {
     if (confirm.block !== null) {
@@ -127,31 +147,53 @@ export function CartConfirmStep({
           lineBreakStrategyIOS="hangul-word"
           style={[styles.title, { color: colors.ink }]}
         >
-          {confirm.titleCount === 0
-            ? CART_RUN_TEXT.confirmNothing
-            : CART_RUN_TEXT.confirmTitle(confirm.titleCount)}
+          {titleText}
         </Text>
-        <View style={[styles.group, { backgroundColor: colors.surface }]}>
-          {items.map((item, index) => (
-            <View
-              key={item.ingredientId}
-              style={
-                index > 0 && [styles.separated, { borderTopColor: colors.line }]
-              }
+        {generalIndexes.length > 0 && (
+          <View style={styles.group}>
+            <CartCountGroup
+              items={items}
+              indexes={generalIndexes}
+              confirm={confirm}
+              inputs={inputs}
+            />
+          </View>
+        )}
+        {stockIndexes.length > 0 && (
+          <>
+            <Text
+              accessibilityRole="header"
+              lineBreakStrategyIOS="hangul-word"
+              style={[
+                styles.stockNote,
+                generalIndexes.length > 0
+                  ? styles.stockHeaderAfterGroup
+                  : styles.stockHeaderAfterTitle,
+                { color: colors.inkMuted },
+              ]}
             >
-              <CartCountRow
-                item={item}
-                text={confirm.fields[index]?.text ?? ""}
-                count={confirm.fields[index]?.last ?? 0}
-                error={confirm.errorOf(index)}
-                onType={(text) => confirm.type(index, text)}
-                onLeave={() => confirm.leave(index)}
-                onStep={(delta) => confirm.step(index, delta)}
-                inputRef={inputs[index] ?? { current: null }}
+              {CART_RUN_TEXT.stockHeader}
+            </Text>
+            <View style={styles.stockGroup}>
+              <CartCountGroup
+                items={items}
+                indexes={stockIndexes}
+                confirm={confirm}
+                inputs={inputs}
               />
             </View>
-          ))}
-        </View>
+            <Text
+              lineBreakStrategyIOS="hangul-word"
+              style={[
+                styles.stockNote,
+                styles.stockFooter,
+                { color: colors.inkMuted },
+              ]}
+            >
+              {CART_RUN_TEXT.stockFooter}
+            </Text>
+          </>
+        )}
         {excludedLine !== null && (
           <Text
             lineBreakStrategyIOS="hangul-word"
@@ -200,12 +242,14 @@ export function CartConfirmStep({
 const styles = StyleSheet.create({
   notSignedIn: { marginBottom: space.sm },
   title: { ...font.title3 },
-  group: {
-    marginTop: space.sm,
-    borderRadius: radius.group,
-    overflow: "hidden",
-  },
-  separated: { borderTopWidth: StyleSheet.hairlineWidth },
+  group: { marginTop: space.sm },
+  // 재고 확인 묶음 (54.5): 일반 묶음 → 24 → 머리말 → 8 → 묶음 → 8 → 꼬리말. 일반 묶음이 없으면 제목 → 12 → 머리말.
+  // 머리말·꼬리말 좌우 32 = 화면 16 + 칸 안쪽 16 (v2 1.7)
+  stockNote: { ...font.footnote, paddingHorizontal: space.md },
+  stockHeaderAfterGroup: { marginTop: space.lg },
+  stockHeaderAfterTitle: { marginTop: space.sm },
+  stockGroup: { marginTop: space.xs },
+  stockFooter: { marginTop: space.xs },
   muted: { ...font.subheadline, marginTop: space.sm },
   otherDevice: {
     flexDirection: "row",
