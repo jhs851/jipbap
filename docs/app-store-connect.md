@@ -20,6 +20,7 @@
 - **묶음 라 PC 삭제 (2026-12-11, po, PO3-05)**: decisions 411행까지 대조했다(닿는 것: 403·404행. 405~411행은 이 문서에 닿지 않는다). B3-53으로 확장 연결이 서버에서 없어져(api-v3 10.11) 1.3 Coarse Location·Other Data Types, 1.5 줄 이름 둘과 PC 줄을 처리방침 본문 PO3-05 고침과 짝으로 고쳤다. 신고하는 종류·답은 그대로다(1.5 "PC 확장 삭제 대조"). 쓰는 심사 메모("앱 웹뷰가 든 빌드")에는 PC 문장이 없어 고친 문장이 없다(2.4 웹뷰 대조 표 끝 줄). Safari 블록과 처음 블록은 기록이라 PC 문장을 그대로 둔다. 다음 갱신은 412행부터 대조한다.
 - **묶음 바 (2026-12-11 밤, po, PO3-10)**: decisions 450행까지 대조했다(닿는 것: 432행 사진. 그 밖의 412~450행은 이 문서 1장에 닿지 않는다). 처리방침 본문의 PO3-10 고침(1·2·4장)과 짝으로 1.3에 **Photos or Videos** 줄을 더했고, Product Interaction 글에 "사진 판독"을, 1.4에서 Photos or Videos를 빼고 사진의 위치 정보 줄을, 1.5에 "묶음 바 대조"를 더했다. **1.6 미리보기는 그대로다**(Photos or Videos는 이미 있는 User Content 묶음 안). App Store Connect 입력은 F3-11 때 1.7 순서대로다. 심사 메모(2.3·2.4)는 고치지 않았다 — 이 묶음의 위험 다시 보고와 메모는 PO3-09·PO3-08 몫이다. 다음 갱신은 451행부터 대조한다.
 - **451행 말로 시키기 기록 — 1장 고침 (2026-12-12, po, PO3-11)**: decisions 458행까지 대조했다(닿는 것: 451~456행. 457·458행은 이 문서에 닿지 않는다). 처리방침 본문의 PO3-11 고침과 짝으로 1.3 Other User Content·Product Interaction·Other Diagnostic Data의 글과 용도(**Analytics** 더함), Other Data Types의 글, 1.5 새 줄 둘·줄 이름 하나·"말로 시키기 기록 대조", 1.7 순서를 고쳤다. **새 종류는 없고 1.6 미리보기는 그대로다.** 아래는 2026-12-11 밤에 미리 본 기록이다. 다음 갱신은 459행부터 대조한다.
+- **바-12 지금 끼니 카톡 공유 (2026-12-22, po, PO3-12)**: decisions 503행까지 대조했다(닿는 것: 500행 ②·④, 502행 ②). 카카오 SDK 몫을 1.3 **(다)**에, 심사 영향(지침 조항·Info.plist)을 **2.8**에, 제출 빌드 보고서 대조 거리를 6장 첫 줄에 더했다. **1.3 종류·용도·답과 1.6 미리보기는 그대로이고, App Store Connect에서 바꿀 답이 없다** — 1.7 순서(F3-11 때)도 그대로다. 심사 메모에 더할 문장 초안은 2.8 끝(PO3-08 1번이 블록에 넣고 바이트를 센다). 다음 갱신은 504행부터 대조한다.
 - (기록) **451행 말로 시키기 기록 (2026-12-11 밤, po, 1장은 아직 고치지 않음)**: 질문 Q-V3-58~62 답 뒤 PO3-11이 처리방침과 짝으로 고친다. 미리 본 것: 새 데이터 종류는 없다(문장·AI 응답은 Other User Content, 사용 사실은 Product Interaction, 기록 동의는 Other Data Types). 바뀌는 것은 **용도**다 — 기록을 읽어 기능이 잘 되는지 보고 고치는 것은 Apple 정의의 **Analytics**("Using data to evaluate user behavior, including to understand the effectiveness of existing product features, plan new features …")에 가장 가깝다(App Functionality 정의는 "enable features, prevent fraud, … improve scalability and performance, or perform customer support"). 그래서 Other User Content·Product Interaction에 Analytics를 더하는 쪽이 po 의견이다. 연결됨 = 예(계정에 붙여 남김), 추적 = 아니요 그대로. Apple의 "Product Improvement Programs" 예외는 연결되지 않는 데이터 등 조건을 모두 채워야 해 해당하지 않는다. Health 줄은 몸 정보 숫자를 가리면(Q-V3-59 A) 용도가 그대로다. Apple은 관행이 바뀌면 답을 고치라 하고, 답은 앱 업데이트 없이 언제든 고칠 수 있다(같은 페이지). 이 문서 1.7 기준으로 App Privacy는 아직 Publish 전이므로(App Store Connect 화면은 po가 보지 않음) F3-11 때 1.7 순서에 함께 넣는다(360행). 출처: developer.apple.com/app-store/app-privacy-details (2026-12-11 po 확인).
 
 ---
@@ -85,6 +86,23 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | **Other Usage Data** | Analytics | **새 줄**: Usage Data > Other Usage Data, Analytics |
 
 - Google의 공개 안내 페이지("Google Sign-In for iOS: App privacy", 갱신일 표시 없음)는 이보다 좁게 "사용자 식별자(동의한 OAuth 허가 기록용)와 IP 주소(사기 방지를 위한 대략적 위치)"만 적는다. 둘은 이미 (가)에 있다. manifest와 안내 페이지가 다르고, SDK가 실제로 무엇을 보내는지는 우리가 확인할 길이 없다(**미확인**).
+
+**(다) 카카오 SDK 몫 (바-12 카톡 공유, PO3-12, 2026-12-22)** — **새 줄·새 용도 없음.**
+
+앱에 드는 것: `@react-native-kakao/core`·`share` 3.2.0(커뮤니티 RN 감싸기, `core` package.json `sdkVersions.ios` 모두 `2.29.0`) → 카카오 iOS SDK **2.29.0**(SPM, `RNCKakaoShare.podspec`이 KakaoSDKCommon·Auth·User·Template·Talk·Share를, `RNCKakaoCore.podspec`이 KakaoSDKCommon을 끌어옴) → Alamofire 5.9.0 이상 6 미만(KakaoSDKCommon·Auth가 씀). 로그인·사용자 API는 부르지 않는다(`RNCKakaoShareManager.swift`). po가 2026-12-22 원문으로 확인했다.
+
+| SDK | privacy manifest가 신고한 값 | 우리 표에서 |
+|---|---|---|
+| 카카오 iOS SDK 2.29.0 `KakaoSDKCommon/PrivacyInfo.xcprivacy` | 추적 `false`. 수집: **Other Data Types** — 연결됨 true, 추적 false, 용도 **App Functionality**. 필수 사유 API: `UserDefaults` CA92.1 | 이미 (가)의 Other Data Types에 App Functionality(연결됨 예, 추적 아니요)로 있다 → **바꿀 것 없음** |
+| KakaoSDKShare·Template·Talk·Auth·User 2.29.0 | manifest 없음(Package.swift에서 manifest를 처리하는 대상은 Common뿐, 카카오 문서는 Common·CertCore에 있다고 적음. CertCore는 이 앱에 들지 않음) | — |
+| `@react-native-kakao/core`·`share` 3.2.0 | manifest 없음(unpkg 파일 목록) | — |
+| Alamofire (5.9.0 이상) | Apple "자주 쓰는 SDK" 목록에 있어 manifest가 **필수**다. GitHub master 원문: 추적 false, 수집 없음, 필수 사유 API 없음. 실제로 풀리는 버전의 파일은 **미확인**(빌드 때 정해짐) | — |
+
+- **manifest 밖에서 카카오로 가는 것도 새 종류가 아니다 (po 판단)**: 공유할 때 카카오로 가는 카드 값(끼니 이름·메뉴 이름·그림 주소·링크, design-v3 62.3)을 카카오가 "수집"으로 본다 해도 Other User Content(이미 App Functionality로 신고), `KA` 앱·기기 정보(SDK·iOS 버전, 언어·지역, 화면 크기, 기기 종류, 번들 ID, 앱 버전 — 기기 식별자 없음)는 Other Data Types, 접속 IP는 Coarse Location(이미 App Functionality)이다. 모두 이미 신고한 종류·용도 안이다.
+- **Emails or Text Messages가 아니다**: 앱 안에 사용자끼리 주고받는 기능이 없고, 앱은 받는 사람·보냈는지를 받지 않는다(design-v3 62.7). 메시지는 사용자가 카카오톡 안에서 보낸다. 1.4 Emails or Text Messages 줄의 "남에게 보내는 메시지 기능이 없다"는 "앱 안에는"으로 읽으면 그대로 맞다.
+- **추적 아님**: 카카오 manifest 추적 `false`, 광고 식별자 없음(`KA`에 IDFA·IDFV 없음). ATT 창은 그대로 필요 없다(1.6).
+- **처리방침과 짝**: 처리방침 문서 관리 "바-12 — PO3-12"의 4장 끝 카카오 줄 수정안(Q-V3-69)이 이 (다)와 짝이다. 수정안이 본문에 들어가면 1.5 끝 문장("표에만 있는 것은 Google SDK 몫뿐")에 "카카오 SDK 몫도 4장 끝에 적었다"를 더한다. 신고하는 종류가 늘지 않으므로 1.5 표 줄은 늘지 않는다.
+- **미확인**: SPM으로 들어온 카카오 manifest가 CocoaPods `spm_dependency` 길에서도 앱 번들에 실제로 들어가는지, 제출 빌드의 Xcode 개인정보 보고서에 위 값이 나오는지 → 6장 첫 줄, PO3-08 3번.
 
 ### 1.4 신고하지 않는 종류와 이유
 
@@ -472,6 +490,39 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 
 **PO3-06 5번 — App Store 설명(D3-28 4번, design-v3 44.5.4)과 이 메모 대조 (2026-12-10, po)**: 같은 사실이다. ① 설명 "품목마다 쿠팡 검색 결과를 바로 엽니다. 주문과 결제는 쿠팡에서 직접 합니다." ↔ 메모 MAIN FLOW 2 쿠팡 단추 문장(설명은 검색만, 메모는 검색 또는 저장한 상품 — 저장한 상품 열기는 모두에게 있는 F2-44 동작이라 둘 다 사실이고 어긋나지 않음). ② 설명 "집밥은 주문이나 결제를 대신하지 않습니다." ↔ 메모 "Jipbap does not place orders or process payments for the user." ③ 둘 다 웹뷰(자동 담기·상품 저장)를 적지 않고, 웹뷰가 없다는 뜻의 문장도 없다(14-app-store.md 275행 ↔ 2.3 웹뷰 블록 "쓰지 않는 문장"). ④ 설명 "계정" 묶음의 지워지는 것 목록에 쿠팡 화면 기록이 없지만, 없다고 말하지 않으므로 사실과 어긋나지 않는다. ⑤ Safari 문장은 둘 다 없다. 고칠 것 없음.
 
+### 2.8 카카오톡 공유의 심사 영향 (PO3-12, po, 2026-12-22)
+
+지침 원문은 po가 2026-12-22 https://developer.apple.com/app-store/review/guidelines/ 에서 열어 봤다(개정일 표시 없음. 5.2.5 뒤 부분은 읽지 못함). **결론: 막히는 조항은 찾지 못했다. 할 일은 심사 메모에 기능 한 줄(2.3.1(a))뿐이다.** 2.6 위험 표에 더할 줄은 없다.
+
+| 조항 | 원문 | po 읽기 |
+|---|---|---|
+| 4.8 Login Services | "Apps that use a third-party or social login service … to set up or authenticate the user's primary account with the app must also offer as an equivalent option another login service …" | **해당 없음.** 카카오 로그인을 쓰지 않는다(공유만, `RNCKakaoShareManager.swift`에 로그인·사용자 API 호출 없음). 공유 모듈이 KakaoSDKAuth·User를 함께 끌어와 앱에 코드는 들지만 로그인 화면이 없다. 로그인은 지금처럼 이메일·Apple·Google이고 Apple 로그인이 이미 있다 |
+| 4.2.3(i) | "Your app should work on its own without requiring installation of another app to function." | **걸리지 않음.** 공유는 덧붙는 기능이고, 카카오톡이 없으면 카카오 웹 공유 화면을 앱 안 브라우저로 연다(design-v3 62.7) |
+| 2.5.9 | 앱은 "should not block links out to other apps or other features that users would expect to work a certain way" | 해당 없음(우리가 다른 앱을 여는 쪽이다) |
+| 5.1.1(i) | 처리방침이 "third-party SDKs"와 나누는 데이터를 밝힌다 | 처리방침 4장 끝 카카오 줄 수정안(Q-V3-69)이 이것을 채운다. 고치지 않으면(Q-V3-69 B) 처리방침이 SDK로 가는 앱·기기 정보를 말하지 않는다 |
+| 5.1.1(iii) | "Apps should only request access to data relevant to the core functionality of the app and should only collect and use data that is required to accomplish the relevant task." | 새 권한(연락처·사진 등)을 묻지 않는다. 넘기는 값은 메뉴 이름만(500행 ②) + 그림 주소(502행 ②) |
+| 5.1.2(i) | 남의 개인 데이터를 허락 없이 쓰거나 보내지 않는다 | 사용자가 누르고 받는 사람을 직접 고른다. 넘기는 값은 그 사람 자신의 끼니 메뉴다 |
+| 2.3.1(a) | "All new features, functionality, and product changes must be described with specificity in the Notes for Review section … and accessible for review." | **할 일**: 심사 메모(2.3 웹뷰 블록)에 공유 한 줄을 더한다(아래 초안). 심사용 계정에서 식단을 만들면 그 주에 메뉴가 보여 심사자가 눌러 볼 수 있다(심사 기기에 카카오톡이 없으면 카카오 웹 화면이 열린다) |
+| 2.5.19 숨긴 기능 | (2.6 ①) | 걸리지 않음 — 메뉴에 보이고 서버 권한으로 숨기지 않는다 |
+| 나이 등급 Capabilities | Messaging and Chat: "Users can directly communicate with one another **through features within the app**." Social Media: "… through a social feed or similar discovery method that visibly spreads content to many users." (Age ratings values and definitions, 2026-12-22 po 확인) | **아니요 그대로 (8.6 표, 302행).** 주고받기는 카카오톡 안에서 일어나고 앱 안에는 대화·피드가 없다. 등급은 9+ 계산·16+ 재정의 그대로 |
+
+**Info.plist에 드는 것** (리더십이 전한 fe prebuild 목록 + `@react-native-kakao/core` 3.2.0 `expo-config-plugin/build/withIos.js` 원문. 1월 재시도 빌드 목록이 다르면 차이만 다시 본다, F3-74 5번)
+
+| 항목 | 무엇 | 심사 영향 |
+|---|---|---|
+| `CFBundleURLTypes` 이름 `Kakao`, 스킴 `kakao{네이티브 앱 키}` | 카카오톡에서 앱으로 돌아오는 주소(카카오 문서 "iOS > 시작하기": 카카오톡 공유·메시지는 `kakao${NATIVE_APP_KEY}://kakaolink`). 우리 카드는 앱 실행 값을 넘기지 않아(62.5) 이 주소로 앱이 열릴 일은 없다 | 조항 없음. 키는 빌드된 앱 안에 들어가 누구나 볼 수 있는 값이다(카카오 설계가 그렇다). 공개 문서에 적지 않는 규칙(F3-75 8번)은 그대로 |
+| `LSApplicationQueriesSchemes`: `kakaokompassauth`, `kakaolink`, `kakaoplus` | `canOpenURL`로 카카오톡이 깔렸는지 보려는 목록. 카카오 문서: 카카오 로그인 `kakaokompassauth`, 카카오톡 공유 `kakaolink`, 카카오톡 채널 `kakaoplus`. config plugin이 셋을 **늘 넣는다**(설정으로 뺄 수 없음, `kakaotalk`·`kakaonavi-sdk`는 옵션일 때만) | 조항 없음. Apple 문서(`canOpenURL(_:)`): "Apps linked on or after iOS 15 are limited to a maximum of 50 entries … Apps linked on or after iOS 27 are limited to a maximum of 25 entries." 우리 앱의 다른 항목은 없어 3개다(`mobile/app.json`에 이 키 없음, po Grep). 쓰는 것은 `kakaolink` 하나다 — 둘은 기능에 쓰이지 않지만 지침에 걸리는 조항은 찾지 못했다 |
+| 새 권한 문구(`NS…UsageDescription`) | 없음(plugin 원문) | — |
+
+- 관찰 (막지 않음): 같은 Apple 문서의 사용 가능 범위가 "iOS 3.0.0 – 27.0.0"이라 `canOpenURL`은 iOS 27 SDK부터 쓰지 않기를 권하는 쪽으로 보인다(대체 안내 문장은 문서에 없음). 카카오 SDK 2.29.0 `ShareApi.isKakaoTalkSharingAvailable()`이 이것을 부른다. 심사 거절 사유는 아니고, 1월 빌드의 Xcode·SDK 판에서 경고가 나는지는 fe 몫(**미확인**).
+- **심사 메모에 더할 문장 초안 (PO3-08 1번이 2.3 웹뷰 블록 MAIN FLOW에 넣고 바이트를 셈)**:
+
+```
+KakaoTalk share: on the 식단 (Plan) screen, the … menu has "오늘 점심 카카오톡 공유" / "오늘 저녁 카카오톡 공유" (share today's lunch/dinner via KakaoTalk, shown only for the current week). It sends only the meal name and a menu picture link through the Kakao SDK; the user picks recipients in KakaoTalk. Without KakaoTalk, Kakao's web share page opens in an in-app browser. No Kakao login is used.
+```
+
+  - 한국어 대조: "카카오톡 공유: 식단 화면 … 메뉴의 '오늘 점심 카카오톡 공유'/'오늘 저녁 카카오톡 공유'(이번 주를 볼 때만). 카카오 SDK로 끼니의 메뉴 이름과 메뉴 그림 주소만 보내고, 받는 사람은 사용자가 카카오톡에서 고릅니다. 카카오톡이 없으면 카카오의 웹 공유 화면이 앱 안 브라우저로 열립니다. 카카오 로그인은 쓰지 않습니다." 단추 이름은 design-v3 62.6에서 옮겼다. 제출 빌드 글자와 다르면 고친다(2.3 끝 메모와 같은 규칙). 어림 약 430바이트.
+
 ---
 
 ## 3. 제출 때 함께 맞출 것 (다른 티켓 몫, 참고)
@@ -537,7 +588,7 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 
 | 항목 | 누가 | 어떻게 |
 |---|---|---|
-| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native, **(PO3-06) react-native-webview 14.0.1, 로컬 모듈 `WebDataStore`**) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
+| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native, **(PO3-06) react-native-webview 14.0.1, 로컬 모듈 `WebDataStore`**, **(PO3-12) 카카오 iOS SDK 2.29.0(KakaoSDKCommon manifest가 번들에 들었는지)·Alamofire 실제 버전**) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
 | GoogleSignIn SDK가 실제로 Google에 보내는 것 | 확인 길 없음 | manifest는 "모을 수 있다"는 신고다. 실행 중 동작은 보지 않았다 (`[Q1]`의 전제) |
 | Better Auth가 `account` 표에 Apple·Google의 ID 토큰 자체를 저장하는지 | be | 저장해도 안의 값은 이름·이메일·계정 번호라 1.3 종류는 바뀌지 않는다. 처리방침 1장 "로그인 수단 정보"의 범위 확인용 |
 | 운영에서 문구 버전 `2026-12-01`에 동의한 계정이 심바 말고 있는지 (신청자 포함) | be | **닫음 (2026-12-02)**: 심바가 "동의자가 심바뿐"을 전제로 버전을 올리지 않기로 정했다(297행). po가 운영 DB로 확인한 값은 아니다. 신청자가 있었는지 궁금하면 be가 `wake-db`의 상태별 계정 수 로그로 볼 수 있다 |
