@@ -1,4 +1,3 @@
-import type { MainProtein } from "../../../domain/recipe.ts";
 import type { MealView, WeekPlanView } from "../../../domain/week-plan-view.ts";
 import { type DaySpec, makeWeekPlanView } from "../plan/testing/plan-fixtures";
 import { feedTemplateOf } from "./feed-template";
@@ -6,7 +5,7 @@ import { nowMealShareOf } from "./now-meal-share";
 import { shareImageUrlOf } from "./share-image";
 import { nextShareBoundaryAfter, shareMealTimeOf } from "./share-meal-time";
 
-// tickets-v3 F3-75 1·2·3·4·11번, design-v3 62.1~62.6. 메뉴 이름은 지어낸 것이다
+// tickets-v3 F3-75 1·2·3·4·13번, design-v3 62.1~62.6. 메뉴 이름은 지어낸 것이다
 const WEEK = "2026-12-21"; // 월
 const WED = "2026-12-23";
 
@@ -169,91 +168,79 @@ describe("F3-75 4번 보이는 조건 (62.6)", () => {
   });
 });
 
-describe("F3-75 11번 그림 고르기 (62.4 대응표)", () => {
+describe("F3-75 13번 그림 고르기 (62.4, 메뉴 이름과 칸 종류만)", () => {
   const base = "https://jipbap.vercel.app/share/kakao-feed-";
-
-  it.each(["beef", "pork", "chicken", "seafood", "tofu"] as const)(
-    "주 단백질 %s 레시피 칸은 같은 이름의 그림",
-    (protein) => {
-      const meal = lunchOf(
-        weekWith({ lunch: { ...LUNCH_A, mainProtein: protein } }),
-      );
-      expect(shareImageUrlOf(meal)).toBe(`${base}${protein}-v1.png`);
-    },
-  );
-
-  it("주 단백질이 없거나(null·빠짐) 다섯이 아닌 값이면 기본 그림", () => {
-    expect(
-      shareImageUrlOf(
-        lunchOf(weekWith({ lunch: { ...LUNCH_A, mainProtein: null } })),
-      ),
-    ).toBe(`${base}default-v1.png`);
-    expect(shareImageUrlOf(lunchOf(weekWith({ lunch: LUNCH_A })))).toBe(
-      `${base}default-v1.png`,
-    );
-    const unknown = withLunch(weekWith({ lunch: LUNCH_A }), (meal) =>
-      meal.kind === "recipe"
-        ? {
-            ...meal,
-            recipe: {
-              ...meal.recipe,
-              mainProtein: "lamb" as unknown as MainProtein,
-            },
-          }
-        : meal,
-    );
-    expect(shareImageUrlOf(lunchOf(unknown))).toBe(`${base}default-v1.png`);
-  });
-
-  it("처음 끼니·남은 끼니·휴지통 레시피 칸도 주 단백질 그림", () => {
-    const first = weekWith({
-      lunch: {
-        ...LUNCH_A,
-        mainProtein: "chicken",
-        twoMeals: true,
-        leftover: { role: "first", at: null },
-      },
-    });
-    expect(shareImageUrlOf(lunchOf(first))).toBe(`${base}chicken-v1.png`);
-    const leftover = weekWith({
-      lunch: {
-        ...LUNCH_A,
-        mainProtein: "seafood",
-        twoMeals: true,
-        leftover: { role: "leftover", of: { date: WEEK, slot: "dinner" } },
-      },
-    });
-    expect(shareImageUrlOf(lunchOf(leftover))).toBe(`${base}seafood-v1.png`);
-    const trash = withLunch(
-      weekWith({ lunch: { ...LUNCH_A, mainProtein: "tofu" } }),
-      (meal) =>
-        meal.kind === "recipe"
-          ? { ...meal, recipe: { ...meal.recipe, inTrash: true } }
-          : meal,
-    );
-    expect(shareImageUrlOf(lunchOf(trash))).toBe(`${base}tofu-v1.png`);
-  });
 
   it.each(["eat_out", "skip", "cheat"] as const)(
     "%s 칸은 기본 그림",
     (kind) => {
       expect(shareImageUrlOf(lunchOf(weekWith({ lunch: kind })))).toBe(
-        `${base}default-v1.png`,
+        `${base}default-v2.png`,
       );
     },
   );
 
-  it("예: 주 단백질 pork 칸은 pork 그림, 같은 때 외식 칸은 default 그림", () => {
-    const pork = nowMealShareOf(
-      weekWith({ lunch: { ...LUNCH_A, mainProtein: "pork" } }),
+  it("레시피 칸은 메뉴 이름으로 고른다: 김치찌개 + 밥은 찌개 그림", () => {
+    const share = nowMealShareOf(
+      weekWith({ lunch: { ...LUNCH_A, name: "김치찌개 + 밥" } }),
       korea(`${WED}T12:00:00`),
     );
-    const out = nowMealShareOf(
-      weekWith({ lunch: "eat_out" }),
-      korea(`${WED}T12:00:00`),
+    expect(share?.card?.imageUrl).toBe(`${base}stew-v2.png`);
+  });
+
+  it("주 단백질만 다른 두 칸은 같은 주소다 (주 단백질을 쓰지 않는다)", () => {
+    const urls = (["beef", "pork", "tofu", null] as const).map((protein) =>
+      shareImageUrlOf(
+        lunchOf(
+          weekWith({
+            lunch: { ...LUNCH_A, name: "버섯 볶음 + 밥", mainProtein: protein },
+          }),
+        ),
+      ),
     );
-    expect(pork?.card?.imageUrl).toBe(`${base}pork-v1.png`);
-    expect(out?.card?.imageUrl).toBe(`${base}default-v1.png`);
+    expect(new Set(urls)).toEqual(new Set([`${base}stirfry-v2.png`]));
+    expect(
+      shareImageUrlOf(
+        lunchOf(
+          weekWith({
+            lunch: {
+              ...LUNCH_A,
+              name: "새우 + 두부 + 밥",
+              mainProtein: "seafood",
+            },
+          }),
+        ),
+      ),
+    ).toBe(`${base}default-v2.png`);
+  });
+
+  it("처음 끼니·남은 끼니·휴지통 레시피 칸도 메뉴 이름 그림", () => {
+    const first = weekWith({
+      lunch: {
+        ...LUNCH_A,
+        name: "해물볶음우동",
+        twoMeals: true,
+        leftover: { role: "first", at: null },
+      },
+    });
+    expect(shareImageUrlOf(lunchOf(first))).toBe(`${base}noodle-v2.png`);
+    const leftover = weekWith({
+      lunch: {
+        ...LUNCH_A,
+        name: "갈비찜",
+        twoMeals: true,
+        leftover: { role: "leftover", of: { date: WEEK, slot: "dinner" } },
+      },
+    });
+    expect(shareImageUrlOf(lunchOf(leftover))).toBe(`${base}stew-v2.png`);
+    const trash = withLunch(
+      weekWith({ lunch: { ...LUNCH_A, name: "연어 포케" } }),
+      (meal) =>
+        meal.kind === "recipe"
+          ? { ...meal, recipe: { ...meal.recipe, inTrash: true } }
+          : meal,
+    );
+    expect(shareImageUrlOf(lunchOf(trash))).toBe(`${base}salad-v2.png`);
   });
 });
 
@@ -278,7 +265,7 @@ describe("F3-75 2번 SDK로 넘기는 값 전체 (62.3)", () => {
       content: {
         title: "오늘 저녁",
         description: DINNER_B.name,
-        imageUrl: "https://jipbap.vercel.app/share/kakao-feed-pork-v1.png",
+        imageUrl: "https://jipbap.vercel.app/share/kakao-feed-stew-v2.png",
         imageWidth: 800,
         imageHeight: 400,
         link: {

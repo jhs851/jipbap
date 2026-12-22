@@ -36,7 +36,7 @@ const WEEK = "2026-12-21";
 const CARD: ShareCard = {
   title: "오늘 저녁",
   description: "버섯 전골 시험메뉴",
-  imageUrl: "https://jipbap.vercel.app/share/kakao-feed-default-v1.png",
+  imageUrl: "https://jipbap.vercel.app/share/kakao-feed-default-v2.png",
 };
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -86,7 +86,7 @@ describe("F3-75 7번 누른 뒤 흐름 (62.7)", () => {
             title: "오늘 저녁",
             description: "버섯 전골 시험메뉴",
             imageUrl:
-              "https://jipbap.vercel.app/share/kakao-feed-default-v1.png",
+              "https://jipbap.vercel.app/share/kakao-feed-default-v2.png",
             imageWidth: 800,
             imageHeight: 400,
             link: {
