@@ -1991,3 +1991,130 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 - `$TMPDIR/jipbap-maestro/app-plain`의 앱 번들은 마지막 run3의 **키 없는** 번들이다(가짜 키 0건 확인). 다음 사람이 `SKIP_APP=1`로 써도 가짜 키가 섞이지 않는다.
 - 운영 웹은 GET만 했다(그림 주소 둘, `/`). 카카오 서버에는 요청하지 않았다.
 - 캡처·기록 `/Users/jhs851/jipbap-captures/qa3-11/`(표준 검사 기록 `check.log`, run1~3). QA3-11이 닫히면 지운다. fe의 `~/jipbap-captures/f3-75/`·`kakao-share-probe/`는 건드리지 않았다.
+
+### 10. 재확인 (506행) — 기준 `1df1a7d` (F3-75 13번 `299878b`, 처리방침·SPEC `1df1a7d`), 2026-12-23 03:45~04:20
+
+- 작성: qa. 코드·흐름 파일·다른 역할 문서는 고치지 않았다. push·EAS 빌드·실제 AI·운영 DB·실제 쿠팡·카카오 서버 요청은 하지 않았다. 실제 카카오 앱 키는 보지도 쓰지도 않았다.
+- 범위: `9d6aca8`(1차 기준) 뒤 앱·웹 코드 변경은 `299878b` 하나다 — `mobile/src/kakao-share/share-image.ts`와 그 jest 셋, `public/share/` PNG(v1 6장 지움, v2 7장 더함), `scripts/share-images/make-kakao-feed.mjs`. 문서는 `384de7e`(62.4·SVG 7장), `beac2c6`·`1df1a7d`(SPEC 6장 1번, 처리방침, 티켓). 서버·DB·확장 0줄.
+- 환경: `check.ts --ref 1df1a7d --keep`이 만든 깨끗한 worktree 안에서 jest·PNG 다시 그리기·`maestro.sh`를 돌리고 끝난 뒤 지웠다. Node 26.13.1, SE(3rd) 26.3, 시뮬레이터 앱 `~/jipbap-sim-app/2026-12-07`.
+
+#### 10.0 판정
+
+| 항목 | 판정 | 한 줄 |
+|---|---|---|
+| 표준 검사 (push 전 점검) | 통과 | 12/12 (10.1) |
+| Maestro (push 전 점검, qa가 고른 7개) | 통과 | 7/7 (10.4) |
+| F3-75 13번 1) 그림 파일 — 크기·바이트·SVG와 같음·v1 지움 | 통과 | 10.2 |
+| F3-75 13번 1) **designer가 7장을 열어 확인한 기록** | **확인 불가 (기록 없음)** | 10.2 끝 |
+| F3-75 13번 2) 그림 고르기 jest | 통과 | 10.3 |
+| F3-75 13번 3) 주 단백질을 쓰지 않음, 2번 넘기는 값 jest 새 주소 | 통과 | 10.3 |
+| F3-75 13번 4) 운영 7개 주소 | 보류 (push 뒤) | 지금 404 |
+| F3-75 13번 5) 표준 검사·바뀐 화면 없음 | 통과 | 앱 화면 코드 차이 0 |
+| QA3-11 9번 — 그림 7장 크기·바이트 | 통과 | 10.2 |
+| QA3-11 9번 — designer 확인 기록 | **확인 불가 (기록 없음)** | 위와 같음 |
+| QA3-11 9번 — 웹 첫 화면 PC 확장 줄 (저장소·로컬 빌드) | 통과 | 10.5 |
+| QA3-11 9번 — 운영 7개 주소, 운영 `/`에 그 줄 없음 | 보류 (push 뒤) | 지금 운영은 push 전 상태 |
+| 처리방침 버전·본문 맞음 | 통과 | 10.6 |
+
+- **합계: 통과 10, 실패 0, 확인 불가 2(같은 한 가지 — designer 7장 확인 기록), 보류 2(운영, push 뒤). 막는 버그 0.**
+- **push 판정: 506행 ②㉠ "재확인과 push 전 점검이 모두 통과일 때만"에 비추면 지금은 push 불가다.** 코드·그림·검사는 모두 통과했지만, F3-75 13번 1)과 QA3-11 9번이 통과 조건으로 적은 "designer가 7장을 Read로 열어 확인한 기록"이 저장소에 없다(`299878b` 뒤 designer 커밋 없음, design-v3 32-kakao-share 머리 14행·163행은 아직 "확인한다"는 할 일로 적혀 있음). qa가 7장을 직접 열어 보고 SVG와 바이트가 같음을 확인했으나, 이것으로 designer 확인을 대신하지 않는다. **designer가 7장 확인 기록을 남기면 이 줄은 통과가 되고 qa가 다시 돌릴 것은 없다**(그림 파일이 바뀌지 않는 한).
+
+#### 10.1 표준 검사
+
+`node scripts/clean-check/check.ts --ref 1df1a7d --keep` — **12항목 모두 통과.** 기록 `/Users/jhs851/jipbap-captures/qa3-11-recheck/check.log`.
+
+| 항목 | 결과 |
+|---|---|
+| 루트 next typegen · tsc · biome · next build | 통과 (biome 경고 2는 `scripts/model-compare/report.ts`·`data/shopping-list.b3-34.test.ts`, 1차와 같음) |
+| 루트 로그인 스모크 | 통과 8/8 |
+| 루트 vitest | 통과 — 269파일 3600개 (1차와 같은 수, 서버 바뀜 없음) |
+| mobile tsc · biome · jest | 통과 — 102묶음 1633개 (1차 101묶음 1570개 → +1묶음 `share-image.test.ts` +63개) |
+| extension tsc · biome · vitest | 통과 — 168개 (biome 경고 1은 전부터) |
+
+- 처음 한 번은 셸의 Node가 24라 스크립트가 시작 전에 멈췄다("Node 26에서 돌려 주세요"). Node 26으로 다시 돌린 것이 위 결과다(검사 실패 아님).
+
+#### 10.2 그림 파일 (F3-75 13번 1), QA3-11 9번)
+
+| 파일 (`public/share/`) | 형식·크기 | 바이트 | SVG에서 다시 그린 것과 |
+|---|---|---|---|
+| `kakao-feed-salad-v2.png` | PNG 800 × 400 | 44,803 | 바이트 같음 |
+| `kakao-feed-rice-v2.png` | PNG 800 × 400 | 56,483 | 바이트 같음 |
+| `kakao-feed-noodle-v2.png` | PNG 800 × 400 | 51,361 | 바이트 같음 |
+| `kakao-feed-stew-v2.png` | PNG 800 × 400 | 49,404 | 바이트 같음 |
+| `kakao-feed-stirfry-v2.png` | PNG 800 × 400 | 48,540 | 바이트 같음 |
+| `kakao-feed-grill-v2.png` | PNG 800 × 400 | 42,869 | 바이트 같음 |
+| `kakao-feed-default-v2.png` | PNG 800 × 400 | 54,122 | 바이트 같음 |
+
+- 모두 200 × 200 이상, 5MB 이하, 62.4 "파일" 줄(800 × 400)과 같다. 크기는 `git cat-file -s`(HEAD), 픽셀은 `file`로 쟀다.
+- **SVG에서 그대로 만들었는지**: worktree에서 `make-kakao-feed.mjs`를 다시 돌려 7장을 새로 그렸더니 커밋된 7장과 **바이트가 모두 같았다**(`cmp`). 원본 SVG `docs/stitch-export/v3-share-illust-type-*.svg`는 designer `384de7e` 뒤 바뀌지 않았다(`git diff 384de7e 1df1a7d` 0줄). 그래서 PNG는 62.4가 원본으로 정한 SVG 그대로다.
+- **v1 지움**: `public/share/`에는 v2 7장뿐이다. `kakao-feed-…-v1` 문자열은 `docs` 밖 저장소에 0건(`git grep`). 62.4 "옛 실루엣 -v1 6장은 fe가 지운다"와 같다.
+- **색**: SVG 7장의 hex는 토큰 값(`ok`·`accent`·`inkMuted`·`lineStrong`·`inkDisabled`·`warn`·`danger`·`line`·`surfaceMuted`·`canvas`·`surface`)과 `#F2C230` 하나다. `#F2C230`은 `noodle` SVG에만 있고(6곳), `docs` 밖 코드에는 0건 — 62.4 색 예외·506행 ①㉣과 같다. 앱 화면 코드는 이 커밋에서 바뀌지 않았다(`ok`·`warn`·`danger` 쓰임 그대로).
+- **qa가 연 결과**(designer 확인을 대신하지 않음): 7장 모두 글자 없음, 62.4 "가운데 그림"과 "틀 차이"대로 — `salad` 드레싱 종지·포크·젓가락 없음, `rice` 볶음밥 + 맑은 국그릇, `noodle` 면 + 젓가락 + 단무지 접시(노랑), `stew` 뚝배기 + 밥공기, `stirfry`·`grill` 천 받침 없음, `default` 미역국 + 나물·조림 접시. 주 재료를 알아볼 그림은 보이지 않았다.
+- **designer 확인 기록: 없음.** 62.4 "fe가 만든 7장을 designer가 Read로 열어 확인한다 … 확인이 끝나야 F3-75 5번 통과다", F3-75 13번 1) "designer가 … 확인한 기록이 있어야 통과다". `299878b` 뒤 designer 커밋이 없고 문서에도 기록이 없다 → **확인 불가**.
+
+#### 10.3 그림 고르기 jest (F3-75 13번 2)·3))
+
+- `share-image.test.ts`(새, 63개): 62.4 "여러 낱말이 겹칠 때의 예" 21줄 **그대로 전부**, "시드 레시피 확인" 12줄 전부, 순위 1~8마다 하나와 낱말 없음, 0순위 제외 셋(`탕수육`, `수육국밥`, 제외 조각 뒤 조각), 두 종류 낱말 우선순위 9줄, 곁들인 밥 9개 각각과 앞에 온 경우, 공백(줄바꿈·탭·전각 공백)·영문 소문자·빈 조각. 13번 2)가 적은 것 — 종류마다 하나, **두 종류가 함께 든 이름**, 키워드 없는 이름, " + 밥"(`김치찌개 + 밥` → `stew`) — 이 모두 있다. 506행 예 `연어 포케` → `salad`, `목살 김치찌개 + 밥` → `stew`도 있다. `삼겹살`만 있는 이름은 fe jest에 없고(`항정살 + 밥`이 8순위 줄) qa 시험으로 더 봤다(아래).
+- `now-meal-share.test.ts`: 외식·스킵·치팅 → `default-v2`, 레시피 칸 `김치찌개 + 밥` → `stew-v2`, **주 단백질만 다른 네 칸(beef·pork·tofu·null)이 같은 주소**(13번 3)), `새우 + 두부 + 밥`에 seafood를 줘도 `default-v2`, 처음 끼니·남은 끼니·휴지통 칸도 이름 그림. 2번(넘기는 값 전체 `toStrictEqual`)은 새 주소 `…/kakao-feed-stew-v2.png`로 다시 통과. `use-share-action.test.tsx`도 v2 주소.
+- 코드 대조: `share-image.ts`의 제외 낱말·1~8순위 낱말·곁들인 밥 목록을 62.4 표와 한 낱말씩 맞춰 봤다 — 빠지거나 더한 낱말 없음, 순서 같음. 고르는 순서 1~6(외식·스킵·치팅 default → 공백 지움·소문자 → `+` 조각·빈 조각 버림 → 곁들인 밥 조각 건너뜀 → 앞 조각부터 제외·순위 → default)과 같다. `kakao-share`의 테스트 밖 코드에 `mainProtein`·`MAIN_PROTEINS` 0건.
+- **qa 임시 시험 25개**(저장소에 넣지 않음, 사본 `/Users/jhs851/jipbap-captures/qa3-11-recheck/qa-share-image-recheck.test.ts`) — 모두 통과:
+  - 506행 예: `목살김치찌개`(띄어쓰기 없이) → `stew`, `삼겹살` → `grill`, `연어 포케` → `salad`, `김치찌개 + 밥` → `stew`.
+  - qa가 62.4 규칙으로 손으로 계산한 경계 19개: `비빔국수` → noodle, `부대찌개 + 라면사리` → stew, `수육 + 냉면`·`냉면 + 수육` → noodle, `닭볶음탕` → stew, `탕수육 + 짬뽕` → noodle, `국밥` → stew, `제육덮밥` → rice, `된장국 + 현미밥`·`현미밥 + 된장국` → stew, `떡볶이`·`카레` → default, `PASTA` → noodle, `두부면 샐러드` → salad, 빈 이름·공백만·`밥 + 밥` → default, `오삼불고기 + 밥` → stirfry, `갈비살 구이` → grill.
+  - **시드 대조**: `db/seed/recipes.ts`를 읽어 점심·저녁 이름 15개(같은 이름 묶으면 12개)가 62.4 시드 표 12줄과 같은 집합이고, 그림이 표와 같으며 개수가 `grill` 6·`stirfry` 4·`stew` 1·`default` 1(62.4 "시드 12개 이름" 줄)과 같다.
+  - 주소 꼴: 외식 칸 `https://jipbap.vercel.app/share/kakao-feed-default-v2.png`, 7개 이름의 파일이 모두 `public/share/`에 있음 — 앱이 고를 수 있는 주소 7개와 파일 7장이 1:1이다.
+- `src/kakao-share` jest(fe 3묶음 + qa 1묶음, 127개)를 기기 시간대 Asia/Seoul(기본)·America/Los_Angeles·UTC로 세 번 돌려 모두 통과.
+- 관찰(버그 아님, 62.4대로): `떡볶이`·`카레`·`돈까스`처럼 흔한 이름이 `default`가 된다. `+` 대신 전각 `＋`를 쓰면 조각이 나뉘지 않는다(예: `새우＋두부＋밥`은 7순위 `밥`으로 `rice`). 62.4 낱말 표를 넓힐지는 designer 몫이고 막는 문제가 아니다.
+
+#### 10.4 Maestro (push 전 점검) — 고른 흐름과 근거
+
+바뀐 앱 코드는 카드 그림 주소를 정하는 함수 하나다. 화면 글자·자리는 바뀌지 않았지만, `nowMealShareOf`가 주 메뉴를 그릴 때마다 새 함수를 부르므로 **주 메뉴를 여는 흐름과 누르는 흐름**을 골랐다. 바-11·장보기·서버는 바뀌지 않아 뺐다. `maestro.sh all`은 506행대로 돌리지 않았다.
+
+| 흐름 | 결과 | 근거 |
+|---|---|---|
+| captures/qa3-11-share (qa 임시, 가짜 키 번들) | 통과 | 초안·확정·다음 주에서 공유 항목 조건, **오늘 점심 카카오톡 공유, 제육볶음 + 밥**, 누르면 "열지 못함" 알림 줄(카카오 네이티브 없는 앱), 성공 문구 없음. 그림 주소 계산이 실제 번들에서 돈다(`stirfry` 길) |
+| captures/qa3-11-eat-out (qa 임시, 가짜 키) | 통과 | 외식 칸(`default` 길) 부제 **외식**, 누를 수 있음 |
+| f2-04-1-3 | 통과 | 주 메뉴 기존 항목(새로 짜기 경고창, 확정 뒤 흐림) |
+| f2-01-tabs | 통과 | 앱 시작·탭 |
+| f2-03-1-2 | 통과 | 식단 화면 기본 |
+| f2-08-1-3 | 통과 | 식단 → 장보기 |
+| captures/qa3-11-nokey (qa 임시, **키 없는 번들을 새로 만듦**) | 통과 | 키가 없으면 공유 항목이 없고 새로 짜기 그대로 |
+
+- **7/7 통과, 다시 돌림 없음.** run1(가짜 키 번들, 서버 빌드·번들 새로 만듦) 6/6, run2(키 없음, 번들 새로 만듦, `SKIP_BUILD=1`) 1/1. 기록 `/Users/jhs851/jipbap-captures/qa3-11-recheck/run1-fakekey`·`run2-nokey`.
+- run1 번들에 가짜 키(지어낸 값)가 든 것과 새 코드(`share/kakao-feed-${…}-v2.png`, 공백 지움 정규식)가 든 것을 grep으로 확인했다. run2 뒤 `$TMPDIR/jipbap-maestro/embed-plain`의 번들에 가짜 키 0건 — 다음 사람이 `SKIP_APP=1`로 써도 섞이지 않는다.
+- 카드 그림이 실제 카카오 카드에 어떻게 보이는지(자르기 등)는 시뮬레이터로 볼 수 없다 — 1차 5절대로 F3-66 2번·SB3-04 3번 ⑦.
+
+#### 10.5 웹 첫 화면 (QA3-11 9번 중 push 전 몫)
+
+- 저장소: `app/` 아래 `PC에서는`·`Chrome 쿠팡 확장` 0건(`git grep`, `1df1a7d`). `9d6aca8` 뒤 `app/` 차이 0줄(1차에서 통과한 상태 그대로).
+- 로컬 빌드: 표준 검사의 `next build`가 만든 정적 `/`(`.next/server/app/index.html`)에 `PC에서는` 0건, **집밥은 이제 iOS 앱에서 씁니다**·**TestFlight에서 앱 열기**·처리방침 링크 있음.
+- 운영(push 전 기록, GET만): `https://jipbap.vercel.app/share/kakao-feed-salad-v2.png`·`…-default-v2.png` 404, 운영 `/`에 그 줄이 아직 있음(1건) — push 전이라 예상한 상태. **push 뒤 7개 주소(200·PNG·800 × 400·바이트)와 운영 `/`를 다시 본다 — 보류.**
+
+#### 10.6 처리방침 버전과 본문
+
+| 확인 | 결과 |
+|---|---|
+| 본문 10장 시행일 줄 | `2026년 12월 11일 (버전 2026-12-11)` |
+| `domain/account.ts` | `TERMS_VERSION = "2026-12-11"`, `TERMS_VERSIONS = ["2026-12-11"]` — 본문과 같음 |
+| `domain/privacy-policy.test.ts` (시행일 = `TERMS_VERSION`) | 표준 검사 vitest에서 통과 |
+| 4장 끝 카카오 줄 | "메뉴 이름에 맞춰 고른 요리 그림의 주소"로 바뀜. 문서 관리의 수정안 문장과 **글자 그대로 같다**(스크립트로 비교) |
+| 3장 문장 | 수정안 그대로 본문 3장 문단에 있음 |
+| 게시 본문에 "주 단백질" | 0건 (남은 "단백질"은 1장 몸 정보 표의 영양 목표 줄뿐, 카카오와 무관) |
+| 로컬 빌드 `/privacy` | 새 4장 구절·3장 문장·`버전 2026-12-11` 있음, `주 단백질` 0건 |
+| 버전을 올리지 않는 근거 | 506행 ③·처리방침 문서 관리 "바-12 — PO3-12": push가 F3-66보다 먼저면 그대로. 이번 순서(push → F3-66)와 맞음 |
+| SPEC 6장 1번 | "메뉴 이름에서 고른 조리 종류별 그림(7장, design-v3 62.4, decisions 506행)" — 코드·62.4와 같음 |
+
+- 맞지 않는 곳 없음. 운영 `/privacy`가 새 문장을 보이는지는 push 뒤 be 몫(처리방침 문서 관리 그대로).
+
+#### 10.7 버그·리더십 확인
+
+- 버그 0.
+- **리더십 확인 1**: designer 7장 확인 기록(10.2 끝). 이것이 있어야 506행 조건의 "재확인 모두 통과"가 된다. designer가 기록하면 qa가 다시 돌릴 것은 없다(PNG가 바뀌면 10.2만 다시).
+- 1차 7절(F3-66에서 키가 빌드에 들어갔는지 공유 항목으로 먼저 볼 것)은 그대로 남는다.
+
+#### 10.8 환경에 남은 것
+
+- 표준 검사 worktree는 jest·PNG 다시 그리기·Maestro 뒤 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만). qa 임시 흐름·시험·flows.tsv 줄은 그 worktree에만 있었다. 다시 그린 PNG는 원본과 바이트가 같아 worktree에도 차이가 없었다.
+- 메인 트리 `node_modules/.modules.yaml` 해시 앞뒤 같음(33e5515…). 메인 트리에서 설치하지 않았다.
+- 127.0.0.1:3100·54329에 남은 서버 없음. `log stream` 프로세스 0(끈 것 없음). SE는 켜진 채, 글자 크기 large·밝은 화면.
+- 운영 웹은 GET만 했다(그림 주소 둘, `/`). 카카오 서버에는 요청하지 않았다.
+- 캡처·기록 `/Users/jhs851/jipbap-captures/qa3-11-recheck/`. QA3-11이 닫히면 지운다.
