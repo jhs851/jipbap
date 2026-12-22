@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 400" width="800" height="400">
+  <!-- 집밥 카톡 카드 그림 (조리 종류) 기본 default: 밥(밥공기) + 국(큰 그릇의 맑은 국) + 반찬(김치, 나물, 조림). 특정 메뉴가 아니다 -->
+  <!-- (b) 손그림 틀 (상, 천 받침, 큰 그릇, 밥공기, 김치 종지, 젓가락). 토큰 hex만 사용, 글자 없음. 주 그림은 x 200~600. 채움은 (2.5, 2)만큼 밀고 선은 제자리 -->
+  <defs>
+    <path id="table" d="M215 300 Q228 262 320 258 Q420 250 520 258 Q594 266 590 305 Q586 348 480 356 Q380 363 290 354 Q213 344 215 300Z"/>
+    <path id="cloth" d="M258 302 Q298 280 380 283 Q444 285 474 299 Q456 336 360 341 Q278 339 258 302Z"/>
+    <path id="kimchiBody" d="M201 216 Q205 238 240 241 Q275 238 279 216Z"/>
+    <ellipse id="kimchiRim" cx="240" cy="216" rx="39" ry="12"/>
+    <path id="kimchi" d="M209 214 Q213 196 230 198 Q240 186 254 194 Q272 194 272 214 Q240 222 209 214Z"/>
+    <path id="riceBody" d="M468 222 Q470 282 500 301 L544 301 Q574 282 576 222Z"/>
+    <path id="riceFoot" d="M502 301 L505 311 L539 311 L542 301Z"/>
+    <path id="riceMound" d="M471 222 Q472 190 500 181 Q522 171 546 181 Q574 191 573 222Z"/>
+    <path id="bowlBody" d="M242 232 Q246 302 310 319 L410 319 Q474 302 478 232Z"/>
+    <path id="bowlFoot" d="M318 319 Q321 332 360 332 Q399 332 402 319Z"/>
+    <ellipse id="bowlRim" cx="360" cy="232" rx="118" ry="34"/>
+    <ellipse id="bowlInner" cx="360" cy="234" rx="104" ry="27"/>
+    <path id="bowlFront" d="M242 232 A118 34 0 0 0 478 232 L464 234 A104 27 0 0 1 256 234 Z"/>
+    <ellipse id="rest" cx="500" cy="336" rx="15" ry="6"/>
+    <!-- 앞 반찬 접시 두 개 -->
+    <path id="sideABody" d="M224 324 Q227 340 256 342 Q285 340 288 324Z"/>
+    <ellipse id="sideARim" cx="256" cy="324" rx="32" ry="10"/>
+    <path id="namul" d="M232 324 Q236 308 256 307 Q278 308 282 323 Q256 330 232 324Z"/>
+    <path id="sideBBody" d="M284 350 Q287 366 316 368 Q345 366 348 350Z"/>
+    <ellipse id="sideBRim" cx="316" cy="350" rx="32" ry="10"/>
+    <rect id="cube" x="-6" y="-5" width="12" height="10" rx="3"/>
+  </defs>
+
+  <!-- 바탕 canvas + 종이 결 점 -->
+  <rect x="0" y="0" width="800" height="400" fill="#F2F2F7"/>
+  <g fill="#E5E5EA">
+    <circle cx="60" cy="70" r="2"/><circle cx="140" cy="300" r="1.6"/><circle cx="96" cy="190" r="1.4"/>
+    <circle cx="680" cy="90" r="2"/><circle cx="742" cy="250" r="1.6"/><circle cx="650" cy="340" r="1.4"/>
+    <circle cx="210" cy="60" r="1.6"/><circle cx="600" cy="50" r="1.4"/>
+  </g>
+
+  <!-- 상 -->
+  <use xlink:href="#table" href="#table" fill="#E5E5EA" transform="translate(2.5 2)"/>
+  <use xlink:href="#table" href="#table" fill="none" stroke="#C6C6C8" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#C6C6C8" stroke-width="2" stroke-linecap="round">
+    <path d="M236 318 l14 -4"/><path d="M546 330 l16 -5"/><path d="M560 286 l12 -3"/><path d="M226 292 l10 -3"/>
+  </g>
+
+  <!-- 김치 종지 (뒤 왼쪽) -->
+  <use xlink:href="#kimchiBody" href="#kimchiBody" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#kimchiRim" href="#kimchiRim" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <path d="M201 216 A39 12 0 0 1 279 216" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+  <use xlink:href="#kimchi" href="#kimchi" fill="#C62828" transform="translate(2.5 2)"/>
+  <path d="M201 216 Q205 238 240 241 Q275 238 279 216" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+  <use xlink:href="#kimchi" href="#kimchi" fill="none" stroke="#5A6270" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="2.5" stroke-linecap="round">
+    <path d="M222 205 Q230 199 238 201"/><path d="M248 200 Q256 196 264 202"/>
+  </g>
+  <path d="M201 216 Q240 232 279 216" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- 밥공기 (뒤 오른쪽) -->
+  <use xlink:href="#riceBody" href="#riceBody" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#riceFoot" href="#riceFoot" fill="#E5E5EA" transform="translate(2.5 2)"/>
+  <use xlink:href="#riceMound" href="#riceMound" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <path d="M548 186 Q570 196 571 220 Q556 224 540 222 Q556 206 548 186Z" fill="#E5E5EA"/>
+  <path d="M468 222 Q470 282 500 301 L544 301 Q574 282 576 222" fill="none" stroke="#5A6270" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <use xlink:href="#riceFoot" href="#riceFoot" fill="none" stroke="#5A6270" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M471 222 Q472 190 500 181 Q522 171 546 181 Q574 191 573 222" fill="none" stroke="#5A6270" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M475 248 Q522 266 569 248" fill="none" stroke="#3D4CC2" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M480 262 Q522 278 564 262" fill="none" stroke="#3D4CC2" stroke-width="1.8" stroke-linecap="round"/>
+  <g fill="none" stroke="#9AA1AC" stroke-width="1.4">
+    <ellipse cx="492" cy="206" rx="4.5" ry="2.2" transform="rotate(-20 492 206)"/>
+    <ellipse cx="506" cy="196" rx="4.5" ry="2.2" transform="rotate(25 506 196)"/>
+    <ellipse cx="521" cy="188" rx="4.5" ry="2.2" transform="rotate(-5 521 188)"/>
+    <ellipse cx="536" cy="194" rx="4.5" ry="2.2" transform="rotate(40 536 194)"/>
+    <ellipse cx="514" cy="208" rx="4.5" ry="2.2" transform="rotate(-45 514 208)"/>
+    <ellipse cx="529" cy="210" rx="4.5" ry="2.2" transform="rotate(15 529 210)"/>
+    <ellipse cx="499" cy="216" rx="4.5" ry="2.2" transform="rotate(60 499 216)"/>
+    <ellipse cx="545" cy="208" rx="4.5" ry="2.2" transform="rotate(-30 545 208)"/>
+    <ellipse cx="482" cy="217" rx="4" ry="2" transform="rotate(10 482 217)"/>
+    <ellipse cx="555" cy="198" rx="4" ry="2" transform="rotate(70 555 198)"/>
+    <ellipse cx="512" cy="182" rx="4" ry="2" transform="rotate(-60 512 182)"/>
+    <ellipse cx="534" cy="181" rx="4" ry="2" transform="rotate(5 534 181)"/>
+  </g>
+  <path d="M468 222 Q522 240 576 222" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- 천 받침 -->
+  <use xlink:href="#cloth" href="#cloth" fill="#3D4CC2" transform="translate(2.5 2)"/>
+  <use xlink:href="#cloth" href="#cloth" fill="none" stroke="#5A6270" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round">
+    <path d="M274 312 Q360 328 462 306"/><path d="M286 322 Q360 336 448 318"/>
+  </g>
+
+  <!-- 큰 그릇 (국그릇) -->
+  <use xlink:href="#bowlFoot" href="#bowlFoot" fill="#E5E5EA" transform="translate(2.5 2)"/>
+  <use xlink:href="#bowlBody" href="#bowlBody" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#bowlRim" href="#bowlRim" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#bowlInner" href="#bowlInner" fill="#E5E5EA" transform="translate(2.5 2)"/>
+  <path d="M440 262 Q462 252 474 240 Q470 290 418 312 Q446 290 440 262Z" fill="#E5E5EA"/>
+  <use xlink:href="#bowlFoot" href="#bowlFoot" fill="none" stroke="#5A6270" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M242 232 Q246 302 310 319 L410 319 Q474 302 478 232" fill="none" stroke="#5A6270" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M242 232 A118 34 0 0 1 478 232" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+  <path d="M250 268 Q300 290 360 292 Q420 290 470 268" fill="none" stroke="#3D4CC2" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- ===== 음식: 맑은 미역국 (투명한 국물 속 짙은 미역) ===== -->
+  <!-- 국물은 아주 옅게: 그릇 안쪽 색이 거의 그대로 비친다 -->
+  <use xlink:href="#bowlInner" href="#bowlInner" fill="#A34A08" fill-opacity="0.1" transform="translate(2.5 2)"/>
+  <!-- 국물 속 그릇 바닥 선 (맑아서 비쳐 보임) -->
+  <ellipse cx="362" cy="240" rx="62" ry="13" fill="none" stroke="#C6C6C8" stroke-width="2"/>
+  <!-- 가라앉은 미역 (흐리게) -->
+  <g fill="#17703C" fill-opacity="0.35">
+    <path d="M300 236 Q314 228 328 236 Q340 244 354 238 Q348 248 330 246 Q312 244 300 236Z"/>
+    <path d="M378 244 Q392 236 408 242 Q420 248 432 242 Q424 252 406 252 Q388 252 378 244Z"/>
+  </g>
+  <!-- 뜬 미역: 짙은 물결 조각 (ok 위에 inkMuted 겹침) -->
+  <g>
+    <path d="M292 226 Q304 214 318 222 Q330 230 344 222 Q340 234 326 236 Q306 238 292 226Z" fill="#17703C"/>
+    <path d="M292 226 Q304 214 318 222 Q330 230 344 222 Q340 234 326 236 Q306 238 292 226Z" fill="#5A6270" fill-opacity="0.5"/>
+    <path d="M292 226 Q304 214 318 222 Q330 230 344 222 Q340 234 326 236 Q306 238 292 226Z" fill="none" stroke="#5A6270" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M360 218 Q374 208 388 216 Q400 224 414 216 Q412 228 396 230 Q374 232 360 218Z" fill="#17703C"/>
+    <path d="M360 218 Q374 208 388 216 Q400 224 414 216 Q412 228 396 230 Q374 232 360 218Z" fill="#5A6270" fill-opacity="0.5"/>
+    <path d="M360 218 Q374 208 388 216 Q400 224 414 216 Q412 228 396 230 Q374 232 360 218Z" fill="none" stroke="#5A6270" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M338 246 Q348 238 360 244 Q372 250 384 244 Q380 254 366 254 Q348 254 338 246Z" fill="#17703C"/>
+    <path d="M338 246 Q348 238 360 244 Q372 250 384 244 Q380 254 366 254 Q348 254 338 246Z" fill="#5A6270" fill-opacity="0.5"/>
+    <path d="M338 246 Q348 238 360 244 Q372 250 384 244 Q380 254 366 254 Q348 254 338 246Z" fill="none" stroke="#5A6270" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M420 230 Q430 222 440 228 Q446 234 438 238 Q426 238 420 230Z" fill="#17703C"/>
+    <path d="M420 230 Q430 222 440 228 Q446 234 438 238 Q426 238 420 230Z" fill="#5A6270" fill-opacity="0.5"/>
+    <path d="M420 230 Q430 222 440 228 Q446 234 438 238 Q426 238 420 230Z" fill="none" stroke="#5A6270" stroke-width="1.8" stroke-linejoin="round"/>
+  </g>
+  <!-- 미역 결 (밝은 줄) -->
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round">
+    <path d="M302 226 Q316 220 330 228"/><path d="M370 218 Q384 212 398 220"/><path d="M346 246 Q358 242 372 248"/>
+  </g>
+  <!-- 국물 위 빛 (가는 줄 두 개만) -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round">
+    <path d="M276 238 Q284 234 292 236"/><path d="M430 246 Q438 243 446 244"/>
+  </g>
+  <!-- ===== 국 끝 ===== -->
+
+  <!-- 그릇 앞 테두리 -->
+  <use xlink:href="#bowlFront" href="#bowlFront" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <path d="M242 232 A118 34 0 0 0 478 232" fill="none" stroke="#5A6270" stroke-width="3" stroke-linecap="round"/>
+  <path d="M256 236 A104 27 0 0 0 464 236" fill="none" stroke="#5A6270" stroke-width="2" stroke-linecap="round"/>
+  <path d="M262 242 Q280 250 300 254" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- ===== 반찬 A: 나물 (앞 왼쪽) ===== -->
+  <use xlink:href="#sideABody" href="#sideABody" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#sideARim" href="#sideARim" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <path d="M224 324 A32 10 0 0 1 288 324" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+  <use xlink:href="#namul" href="#namul" fill="#17703C" transform="translate(2.5 2)"/>
+  <use xlink:href="#namul" href="#namul" fill="none" stroke="#5A6270" stroke-width="2.2" stroke-linejoin="round"/>
+  <g fill="none" stroke="#5A6270" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round">
+    <path d="M240 320 Q248 312 258 314"/><path d="M254 318 Q264 310 274 314"/><path d="M246 314 Q252 309 262 310"/>
+  </g>
+  <g fill="#FFFFFF">
+    <ellipse cx="250" cy="314" rx="2" ry="1.1" transform="rotate(30 250 314)"/>
+    <ellipse cx="266" cy="316" rx="2" ry="1.1" transform="rotate(-20 266 316)"/>
+  </g>
+  <path d="M224 324 Q227 340 256 342 Q285 340 288 324" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M224 324 Q256 336 288 324" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- ===== 반찬 B: 조림 (앞 가운데) ===== -->
+  <use xlink:href="#sideBBody" href="#sideBBody" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <use xlink:href="#sideBRim" href="#sideBRim" fill="#FFFFFF" transform="translate(2.5 2)"/>
+  <path d="M284 350 A32 10 0 0 1 348 350" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+  <g fill="#A34A08" stroke="#5A6270" stroke-width="1.6" stroke-linejoin="round">
+    <use xlink:href="#cube" href="#cube" transform="translate(302 346) rotate(-8)"/>
+    <use xlink:href="#cube" href="#cube" transform="translate(316 342) rotate(6)"/>
+    <use xlink:href="#cube" href="#cube" transform="translate(330 347) rotate(-14)"/>
+    <use xlink:href="#cube" href="#cube" transform="translate(309 352) rotate(10)"/>
+    <use xlink:href="#cube" href="#cube" transform="translate(324 353) rotate(-4)"/>
+  </g>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.4" stroke-linecap="round">
+    <path d="M298 344 l5 -1"/><path d="M313 339 l5 0"/><path d="M327 344 l5 -1"/><path d="M306 349 l5 0"/>
+  </g>
+  <path d="M284 350 Q287 366 316 368 Q345 366 348 350" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M284 350 Q316 362 348 350" fill="none" stroke="#5A6270" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- 김 (국과 밥에서) -->
+  <g fill="none" stroke="#9AA1AC" stroke-width="3.5" stroke-linecap="round">
+    <path d="M330 196 Q318 178 332 160 Q346 142 334 122"/>
+    <path d="M370 190 Q358 168 374 148 Q388 128 374 104"/>
+    <path d="M516 168 Q506 152 518 136 Q530 120 520 102"/>
+  </g>
+
+  <!-- 젓가락 받침과 젓가락 (앞 오른쪽) -->
+  <use xlink:href="#rest" href="#rest" fill="#C6C6C8" transform="translate(2 1.5)"/>
+  <use xlink:href="#rest" href="#rest" fill="none" stroke="#5A6270" stroke-width="2"/>
+  <g stroke-linecap="round">
+    <line x1="420" y1="352" x2="588" y2="308" stroke="#5A6270" stroke-width="8"/>
+    <line x1="420" y1="352" x2="588" y2="308" stroke="#6B7380" stroke-width="4.5"/>
+    <line x1="430" y1="361" x2="592" y2="320" stroke="#5A6270" stroke-width="8"/>
+    <line x1="430" y1="361" x2="592" y2="320" stroke="#6B7380" stroke-width="4.5"/>
+  </g>
+</svg>
