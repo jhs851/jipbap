@@ -1,6 +1,8 @@
 import { router, Stack } from "expo-router";
 import { ActivityIndicator } from "react-native";
 import type { WeekPlanView } from "../../../domain/week-plan-view.ts";
+import type { NowMealShare } from "../kakao-share/now-meal-share";
+import { SHARE_NOTHING_TO_SEND } from "../kakao-share/share-messages";
 import { useColors } from "../theme/use-colors";
 import { CONFIRMED_WEEK_SUBTITLE } from "./plan-messages";
 
@@ -11,11 +13,15 @@ type PlanHeaderToolbarProps = {
   confirming: boolean;
   onRegenerate: () => void;
   onConfirm: () => void;
+  /** 지금 끼니 카카오톡 공유 항목 (design-v3 62.6). 보이지 않으면 null */
+  share: NowMealShare | null;
+  onShare: (card: NonNullable<NowMealShare["card"]>) => void;
 };
 
 /**
  * 내비게이션 막대 단추 (docs/design-v2.md 2.3 표, 1.7, 1.16). 시스템 막대 단추(Stack.Toolbar)로 그린다.
  * - 왼쪽 "…"(식단 메뉴): 초안·확정된 이번·미래 주. 항목 새로 짜기 (확정된 주는 누를 수 없음 + 부제)
+ *   둘째 구획: 오늘 점심/저녁 카카오톡 공유 (이번 주만, design-v3 62.6). 부제는 보낼 메뉴, 보낼 이름이 없으면 누를 수 없음
  * - 오른쪽: 초안이면 강조 단추 "확정", 확정됨이면 "장보기"(장보기 탭으로)
  * - 로딩 중, 식단 없음, 과거 주: 없음
  * 저장이 진행 중이면 두 단추 모두 누를 수 없고, 확정 중이면 오른쪽이 처리 중 표시다.
@@ -26,6 +32,8 @@ export function PlanHeaderToolbar({
   confirming,
   onRegenerate,
   onConfirm,
+  share,
+  onShare,
 }: PlanHeaderToolbarProps) {
   const colors = useColors();
   if (view === undefined || view.plan === null || view.period === "past") {
@@ -50,6 +58,21 @@ export function PlanHeaderToolbar({
           >
             새로 짜기
           </Stack.Toolbar.MenuAction>
+          {share !== null && (
+            // 둘째 구획: 주를 바꾸는 동작과 밖으로 보내는 동작을 가른다 (62.6)
+            <Stack.Toolbar.Menu inline>
+              <Stack.Toolbar.MenuAction
+                icon="square.and.arrow.up"
+                disabled={share.card === null}
+                subtitle={share.card?.description ?? SHARE_NOTHING_TO_SEND}
+                onPress={() => {
+                  if (share.card !== null) onShare(share.card);
+                }}
+              >
+                {share.label}
+              </Stack.Toolbar.MenuAction>
+            </Stack.Toolbar.Menu>
+          )}
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right" tintColor={colors.accent}>

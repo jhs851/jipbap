@@ -17,6 +17,8 @@
     "@expo/ui": "58.0.30",
     "@kingstinct/react-native-healthkit": "16.2.0",
     "@react-native-google-signin/google-signin": "17.0.0",
+    "@react-native-kakao/core": "3.2.0",
+    "@react-native-kakao/share": "3.2.0",
     "@tanstack/react-query": "5.108.4",
     "better-auth": "1.7.29",
     "expo": "58.1.0",

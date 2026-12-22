@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Slot } from "../../../domain/recipe.ts";
+import { useNowMealShare } from "../kakao-share/use-now-meal-share";
+import { useShareAction } from "../kakao-share/use-share-action";
 import { useBottomAccessoryInset } from "../navigation/bottom-accessory-inset";
 import { space } from "../theme/tokens";
 import { LoadError } from "../ui/load-error";
@@ -70,8 +72,10 @@ export function PlanScreen() {
   });
   const outActions = useMealOutActions(viewed?.weekStart ?? "");
   const ratingActions = useMealRatingActions(viewed?.weekStart ?? "");
+  const shareAction = useShareAction(viewed?.weekStart ?? "");
 
   const view = query.data;
+  const nowMealShare = useNowMealShare(view);
   useNotificationRating(viewed?.weekStart ?? null, ratingActions.rateMeal);
   const loading = viewed !== null && view === undefined && !query.isError;
 
@@ -240,6 +244,8 @@ export function PlanScreen() {
       confirming={actions.confirming}
       onRegenerate={actions.regenerateWithConfirm}
       onConfirm={actions.confirm}
+      share={nowMealShare}
+      onShare={shareAction}
     />
   );
 

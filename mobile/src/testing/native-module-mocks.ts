@@ -173,3 +173,12 @@ jest.mock("@kingstinct/react-native-healthkit", () => {
     getEarliestAuthorizedSampleDates: async () => state.earliest,
   };
 });
+
+// 카카오 SDK (tickets-v3 F3-75). 실제 모듈은 불러오는 순간 네이티브 모듈을 찾아 jest에서 깨진다.
+// 공유는 결과를 돌려주지 않으므로(design-v3 62.7) 대역은 부른 값만 남긴다. 실패는 각 테스트가 mockRejectedValueOnce로 건다
+jest.mock("@react-native-kakao/core", () => ({
+  initializeKakaoSDK: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("@react-native-kakao/share", () => ({
+  shareFeedTemplate: jest.fn(() => Promise.resolve()),
+}));

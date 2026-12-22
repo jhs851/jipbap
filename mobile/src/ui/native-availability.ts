@@ -14,6 +14,8 @@ import { TurboModuleRegistry } from "react-native";
  *   붙여 넣기 판(expo-clipboard, 31.4 주소 복사)
  * - 묶음 바 사진으로 영양 채우기(F3-65, 2026-12-13 의존성에 더함, 1월 빌드부터): 찍기·고르기(expo-image-picker),
  *   줄이기·JPEG(expo-image-manipulator). 둘 중 하나라도 없으면 사진으로 채우기 칸을 그리지 않는다 (stack-v2 F.15.5)
+ * - 지금 끼니 카카오톡 공유(F3-75, 2026-12-22 의존성에 더함, 다음 네이티브 빌드부터): 터보 모듈 RNCKakaoCore·RNCKakaoShare.
+ *   없으면 누를 때 공유 실패 안내를 띄운다 (design-v3 62.7)
  */
 export const nativeAvailability = {
   symbols: requireOptionalNativeModule("SymbolModule") !== null,
@@ -29,4 +31,7 @@ export const nativeAvailability = {
   photoFill:
     requireOptionalNativeModule("ExponentImagePicker") !== null &&
     requireOptionalNativeModule("ExpoImageManipulator") !== null,
+  kakaoShare:
+    TurboModuleRegistry.get("RNCKakaoCore") !== null &&
+    TurboModuleRegistry.get("RNCKakaoShare") !== null,
 } as const;

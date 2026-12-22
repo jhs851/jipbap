@@ -47,6 +47,11 @@ const EXPECTED: Record<string, { kinds: Kind[]; actions: string }> = {
     actions:
       "평가 저장·바꾸기·지우기 light (알림 버튼 나 방식 포함), 실패·거절 error",
   },
+  "kakao-share/use-share-action.ts": {
+    kinds: ["error"],
+    actions:
+      "지금 끼니 카카오톡 공유: 열림은 진동 없음(보냄·취소를 모름), 인터넷 없음·SDK 실패 error (design-v3 62.7, 1.10)",
+  },
   "shopping/use-shopping-checks.ts": {
     kinds: ["error", "light"],
     actions:
