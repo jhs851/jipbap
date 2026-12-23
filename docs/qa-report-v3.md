@@ -2300,3 +2300,62 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 - 표준 검사 worktree는 jest·Maestro 뒤 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만). 3100·54329에 남은 서버 없음. 메인 트리에서 설치하지 않았다.
 - Maestro 기록은 qa 임시 폴더에만 있다(저장소 밖).
 - 쿠팡 웹 장바구니 받은 파일 `~/jipbap-coupang-html/cart-mweb/`(7.2)는 그대로 둔다.
+
+## push 전 점검 — origin/main..main (`8a1c313..6659fa9`, 커밋 9개, 2026-12-24 07:20~08:10)
+
+- 작성: qa. 코드·다른 역할 문서는 고치지 않았다. 범위: 앱 코드 fe `739fae9`(BUG-RA-5·6·7)·`1989558`(BUG-RA-9). 나머지는 문서(designer `6147050`·`82b8d2b`·`cc42bd3`·`6659fa9`, po `92dd5a1`·`4d21ba6`, fe `864489c`).
+- 환경: Node 26.13.1. `check.ts --ref 6659fa9 --keep`이 만든 깨끗한 worktree 안에서 jest와 `maestro.sh`를 돌리고, 끝난 뒤 지웠다. 기기는 iPhone SE (3rd generation) 26.3, 시뮬레이터 앱은 `~/jipbap-sim-app/2026-12-23/app.app`(새 EAS 빌드 없음). 메인 트리에서는 설치하지 않았다.
+
+### 0. 판정
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 1. 표준 검사 (`check.ts --ref 6659fa9 --keep`) | 통과 12/12 | 루트: typegen·tsc·biome·next build·로그인 스모크·vitest 269파일 3600개. mobile: tsc·biome·jest 104묶음 1661개. extension: tsc·biome·vitest 168개. 루트 biome 경고 2개(`scripts/model-compare/report.ts`)와 extension 경고 1개는 이번 범위 밖 파일이고 전부터 있던 것이다. jest 끝의 "worker … failed to exit gracefully"도 전부터 있던 경고다(1004·1090행) |
+| 1. 관련 jest | 통과 | 같은 worktree에서 `jest src/coupang-webview src/ui/use-flash`: 20묶음 345개. 기본 글자 크기(배율 1·1.35) 시험이 들어 있다: 단추 나란히·위 16·실패 줄 뒤 8(`coupang-save-amount.test.tsx` 86·105행), ③ 한 줄(`cart-progress-result-ax5.test.tsx` 53행), ④ 칸 폭 20(93행), 한 줄 오류 아이콘 칸 18(`coupang-save-amount.test.tsx` 234행), 다 들어가면 스크롤 막대를 비추지 않음(197행) |
+| 2. Maestro (qa가 고름) | 통과 5/5 | 아래 2절 |
+| 3. 기본 글자 크기에서 저장·담기 화면이 그대로인가 | 통과 | 2절 캡처 비교: 아래 판 영역의 픽셀이 고치기 전(`~/jipbap-captures/f3-66/webview/se-light/`, 6147050 코드)과 같다. 다른 픽셀은 웹뷰 안(가짜 쿠팡 페이지 스크롤), 장보기 목록 스크롤 위치, 커서 깜빡임, 도는 표시에만 있다. 하나 예외는 `s13`의 **완료** 막대로, BUG-RA-8이다(3절) |
+| 4. 코드 ↔ 명세 대조 | 통과 | RA-5(55.3 표·55.5 6번·55.8): 판 `maxHeight`가 판 전체에 걸리고 스크롤 영역만 `flexShrink 1`이다. 배율 1.5 이상에서는 **저장**만 고정하고 사이는 `space.xs` 8, **취소**는 스크롤 끝에서 위 16(실패 줄이 있으면 8). 1.5 미만은 나란히, 위 16(실패 줄 뒤 8). RA-6(54.12): 쌓기 차례가 `담는 중 k / n` → 4 → 품목(1줄) → 8 → 멈추기이고, VoiceOver 이름은 그대로다. RA-7: `max(20, ⌈15×s⌉+4)`가 `cart-result-mark-width.ts`와 54.12 식과 같고, 고정 `width`가 없어졌다. RA-9: 아이콘 칸 높이 `⌈footnote.lineHeight 18 × s⌉`, 줄은 `flex-start`로 55.5 5번 "첫 줄 세로 가운데"와 같다. `tokens.ts` 변경은 주석뿐이다. `coupang-save-panel` testID는 ScrollView에서 바깥 View로 옮겼고, 쓰는 곳은 jest 두 파일뿐이다(Maestro 0) |
+| 4. 문서 ↔ 문서 | 통과 (사소한 표현 하나는 3절) | app-store-connect 440·644행 "17개 파일 7183067 뒤 변경 없음": 739fae9·1989558이 바꾼 파일 가운데 그 표에 든 것은 없다(표의 파일 이름과 대조함). 그래서 빌드 9 대조 문장은 그대로 사실이다. tickets-v3 PO3-08 상태 줄은 app-store-connect 본문과 맞는다 |
+| 5. 마이그레이션·서버 API·`.github` | 통과 (변경 없음) | `git diff --name-only 8a1c313..6659fa9`에는 `docs/` 7개와 `mobile/src/` 11개만 있다. drizzle·app·domain·db·.github·scripts는 0개다 |
+| 5. 비밀 값 | 통과 (없음) | 더한 줄에서 키·토큰·비밀번호 꼴(sk-, api key, secret, JWT, 32자 hex, 개인 키)을 찾았다. 걸린 것은 app-store-connect 영어 심사 메모의 "password" 낱말 1건뿐이다(계정 삭제 설명 글, 값 아님) |
+| 6. 이번 push가 도는 것 | 확인함 | `.github/workflows/pipeline.yml`: main push에서는 표준 검사(`--here`)를 돌고, `JIPBAP_PIPELINE_PRODUCTION`이 on이면 plan → 백업 → 마이그레이션(새 파일 없음 → 할 일 없음) → Vercel 배포 훅 → 배포 점검으로 이어진다. EAS 단계는 없다. `vercel.json`은 git 자동 배포가 꺼져 있다(`main: false`). Next 앱은 `mobile/`을 싣지 않는다. 그래서 **앱 코드 두 커밋은 휴대폰에 가지 않고, 다음 EAS 빌드(1월) 때 들어간다.** 이번 push가 운영 서버·웹에 바꾸는 것은 없다(웹 빌드 입력 변경 0) |
+
+- **push 전 점검: 통과. 막는 버그 0.** push해도 된다.
+
+### 1. BUG-RA-5~9 상태 (qa 표)
+
+| 버그 | 심각도 | 상태 | 근거 |
+|---|---|---|---|
+| BUG-RA-5 AX5 저장 입력 판 단추 | 보통 (designer가 막음에서 고침, 55.11-2) | **닫음** | designer cc42bd3 판정. qa 캡처 SE AX5 `s06`: 제목 위로 판 안 스크롤 막대가 보이고 **저장**이 판 아래에 고정. `s14`: 키보드가 올라온 채 입력 줄과 **저장**, **완료** 막대가 함께 보인다 |
+| BUG-RA-6 ③ 진행 판 AX5 | 사소 | **닫음** | designer cc42bd3 판정. qa SE AX5 `c05`: **담는 중 1 / 3** → **목살 · 2개** → **멈추기** → 진행 막대 → 알림 줄이 차례대로 보인다. `c05b`는 끝까지 내린 캡처다 |
+| BUG-RA-7 ④ 상태 글자 칸 | 사소 | **닫음** | designer cc42bd3 판정. qa SE AX5 `c08`: `✓`가 다 보이고 `–`와 글 사이에 틈이 있다 |
+| BUG-RA-8 소수 키패드 첫 열림에 **완료** 막대 없음 | 사소 | **열림 — 실기기 확인 기다림** | 시뮬레이터에서 재현했다(3절). 다음 빌드 실기기에서 입력 판을 연 한 장으로 닫는다(55.11-2) |
+| BUG-RA-9 두 줄 오류 아이콘 자리 | 사소 | **닫음** | designer 6659fa9 판정. qa SE AX5 `s14c`: 아이콘이 첫 줄 "1개에 든 양은 0"의 세로 가운데에 있다. SE 밝은 `s14c`는 fe `after-ra9`와 아래 판 픽셀이 같다(커서만 다름) |
+
+### 2. Maestro — 고른 흐름과 결과
+
+바뀐 곳은 웹뷰 저장 입력 판, ③ 진행 판, ④ 결과 줄뿐이다. `flows.tsv`에는 이 화면을 지나는 흐름이 없다(실제 쿠팡이 필요해서). 그래서 fe F3-66 2번 가짜 쿠팡 도구로 그 화면을 직접 돌렸다.
+
+| 흐름 | 모드 | 결과 | 왜 |
+|---|---|---|---|
+| `f2-01-tabs` | SE 기본, 패치 없는 HEAD 번들 | 통과 | 앱 시작과 네 탭 회귀 확인. 쿠팡에 닿지 않는다 |
+| `captures/f3-66-save` (fe `after-ra567` 판) | SE 밝은·기본 크기 | 통과 | 저장 화면 s00~s16. 기본 크기에서 바뀐 것이 없는지 본다 |
+| `captures/f3-66-cart` (같음) | SE 밝은·기본 크기 | 통과 | 담기 c01~c11 (③·④) |
+| `captures/f3-66-save` | SE AX5 | 통과 | RA-5·9 고친 것을 qa가 직접 본다 |
+| `captures/f3-66-cart` | SE AX5 | 통과 | RA-6·7 고친 것을 qa가 직접 본다 |
+
+- 가짜 쿠팡: `~/jipbap-captures/f3-66/webview/harness/`의 `apply-patch.ts`를 **표준 검사 worktree에만** 걸었다. 바꾼 것은 웹뷰 주소를 127.0.0.1:9301~9304로, 로그인 확인을 가짜 값으로, `Linking.openURL`의 쿠팡 주소를 막음으로다. 서버는 `fake-coupang.ts`다. 가짜 상품 화면 파일에 바깥 주소가 없음을 grep으로 확인했다. 실제 쿠팡·AI 접속은 없다. 패치·흐름·`flows.tsv` 두 줄은 worktree와 함께 지웠고, 저장소에 넣지 않았다. 시작 상태는 `e2e/app-prepare/f3-73.ts`, 오늘은 2026-12-06이다.
+- `maestro.sh all`은 돌리지 않았다(지시).
+- 캡처 비교 방법: `sips`로 BMP로 바꾼 뒤, 상태 막대(위 40px)를 빼고 픽셀 단위로 같은지 셌다. qa 캡처 SE 밝은 31장을 비교했다. 고치기 전(`se-light/`)과 비교하면 아래 판 영역은 `s13` 하나만 빼고 모두 같다. c01~c03·c06~c11·s01·s04·s06·s06b·s09·s16은 화면 전체가 같다. 나머지는 웹뷰 페이지 스크롤, 장보기 목록 스크롤(`s00`), 도는 표시(`c04`·`s02`), 커서에서만 다르다. `s15`와 `s06`의 아래 판 영역(y≥906)은 고치기 전과 같다. `s14`의 아래 판 영역(y≥445)도 고치기 전과 같다.
+- qa 캡처는 `/private/tmp/claude-501/s/264248188021/scratchpad/run/se-light/2026-12-24_073958`·`_074613`과 `…/run/qa-se-ax5/`에 있다(저장소 밖, 임시).
+
+### 3. 관찰 (새 버그 없음)
+
+- **BUG-RA-8을 시뮬레이터에서 재현했다. 739fae9가 만든 것으로 볼 근거는 없다.** **완료** 막대가 처음 열릴 때 없는 캡처: 고치기 전 Pro Max 밝은 `s13`, 고친 뒤 fe SE 밝은·SE AX5·Pro Max 밝은 `s13`, qa SE 밝은 `s13`. 있는 캡처: 고치기 전 SE 밝은 `s13` 한 장. 같은 흐름에서 글자를 친 뒤(`s14c`)에는 막대가 있다. 고치기 전 코드에서도 나왔으므로 회귀가 아니고, 실기기 확인을 기다리는 상태 그대로 둔다. 다만 기본 크기 SE에서는 고친 뒤 2번 중 2번 없었다. fe가 원인을 볼 때 참고해 달라.
+- **명세 표현 (사소, designer)**: 25-webview-save.md BUG-RA-8 줄의 "같은 때를 찍은 SE 밝은 `s13`에는 있어"는 **고치기 전** `se-light/s13`에만 맞다. `after-ra567/se-light/s13`과 qa 캡처에는 막대가 없다. 판정이나 할 일은 바뀌지 않는다.
+- 가짜 쿠팡 흐름의 `s11`·`s12`(웹뷰 글자 칸에 초점을 둔 뒤 메뉴)는 돌릴 때마다 웹뷰 스크롤과 키보드 상태가 다르게 찍힌다. 흐름의 `optional` 누르기 탓이고, 이번에 바뀐 코드(저장 막대·메뉴는 손대지 않음)와는 관계없다.
+
+### 4. 환경에 남은 것
+
+- 표준 검사 worktree는 `git worktree remove`로 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만 남음). 가짜 쿠팡 서버는 껐다. 3100·54329·9301~9304에 남은 서버는 없다.
+- 8081에는 2026-12-09부터 떠 있는 Metro(`jipbap-f3-38` worktree의 `expo start --dev-client`, pid 72194)가 있다. qa가 띄운 것이 아니라 두었다. 그 worktree는 이제 `git worktree list`에 없다. 정리는 리더십이 정해 달라.
