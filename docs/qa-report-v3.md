@@ -2255,3 +2255,14 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
   - **가′ (주소 추측 없음)**: 3-가로 Safari에서 열린 웹 장바구니의 **앱에서 바로 구매하기**를 누른다. "'쿠팡'에서 열겠습니까?" 창이 뜨면 **열기** → 쿠팡 앱의 어느 화면(네이티브 장바구니 / 첫 화면 / 웹 모달)이 열리는지 본다. 단추를 길게 눌러 주소가 보이면 함께 알려 준다(스크립트 단추면 주소가 안 보일 수 있다 — 그래도 열리는 화면만으로 판단 가능).
   - **나**: 7절의 `https://link.coupang.com/fl/pl/BANNER?frontUrl=https%3A%2F%2Fcart.coupang.com%2FcartView.pang`를 메모 앱에 붙여 넣고 눌러 본다(근거는 상품 화면 띠의 꼴뿐, g-open.html 17행).
   - 가′에서 네이티브 장바구니가 열리면, 그때 쿠팡이 쓴 주소를 얻는 방법(웹 장바구니 HTML을 받아 단추 코드를 읽기 — 실제 쿠팡 접속이라 심바 허락 사항)을 리더십이 정한다.
+
+#### 7.2 심바 시험 결과와 웹 장바구니 받기 (2026-12-23 22:03, 심바 허락: GET·로그인 없음·조작 없음)
+
+- 심바 시험: ① `link.coupang.com/fl/pl/BANNER?frontUrl=…cartView.pang`(7절 나)는 메모 앱에서 눌러도 Safari 중간 페이지 → "'쿠팡'에서 이 페이지를 열겠습니까?" → 열기 → 쿠팡 앱 **첫 화면** — 답 아님. ② **Safari로 연 웹 장바구니의 "앱에서 바로 구매하기"는 쿠팡 앱 장바구니 화면을 연다** — 이 단추가 쓰는 주소가 답(7.1 추정대로 앱 안 웹 모달에서만 실패).
+- 받은 것: `https://cart.coupang.com/cartView.pang` 1건(GET, 아이폰 Safari UA, 쿠키 보내지 않음) → 200, 95,672바이트, 로그인 없이 받아짐. 저장 `~/jipbap-coupang-html/cart-mweb/cart.html`, `cart.headers`, 실린 스크립트 목록 `scripts.txt`(14개).
+- HTML에서 찾은 것:
+  - 단추 자리: `data-component-id="title-app-download-link"` 안의 `<div>`(**`<a href>`가 아님**) — 글 **앱에서 바로 구매하기**(cart.html 13537자 근처). 주소가 HTML에 없고 누름 처리는 스크립트에 있다.
+  - 글 키: `cart.mobile.download.link` = "앱에서 바로 구매하기", `cart.mweb.appBanner.snackbar.appNotInstalled` = "쿠팡 앱이 설치되어 있지 않습니다. 보고 계신 모바일웹에서 구매를 진행해주세요.", 그리고 `cart.ff.go.app.directly` = "false"(기능 스위치로 보임). HTML 안에 `coupang://`·`applink`·`link.coupang` 0건.
+- 스크립트: `assets.coupangcdn.com/front/purchase-next/_next/static/chunks/…` 14개를 같은 방식(UA만, 쿠키 없음)으로 받았더니 **14개 모두 403**(본문 "403 Forbidden", 지움). 브라우저 머리(Referer·Origin 등)를 붙여 한 번 더 받으려 했으나 이 세션의 자동 권한 검사가 막았다. **여기서 멈췄다** — 단추 코드(앱 여는 주소)는 아직 못 읽었다.
+- 요청 수: cart.coupang.com 1, assets.coupangcdn.com 14 (모두 GET). POST·로그인·쿠키 없음.
+- 남은 길(리더십·심바 결정): ⓐ 스크립트 CDN이 브라우저 머리 없는 요청을 막는 것으로 보인다 — Referer/Origin을 붙인 GET을 허락받아 다시 받기(권한 설정은 심바 몫). ⓑ 심바가 Safari 웹 장바구니에서 단추를 누르기 직전 Mac Safari 웹 속성(원격 웹 검사기)으로 연결해 이동 주소를 보기 — 손작업이 큼. ⓒ 이 주소 찾기를 멈추고 결과 화면 단추 이름만 실제 동작에 맞추기.
