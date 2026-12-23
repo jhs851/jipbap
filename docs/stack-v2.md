@@ -501,7 +501,45 @@ be가 실제 AI 확인에 쓴 사진(api-v3 15.7: HEIC → JPEG 품질 85, 긴 �
 기록 줄: <날짜> · <프로필> · 빌드 <id 앞 8자> · 커밋 <검사한 커밋 7자> (검사 = 빌드) · 이번 달 n/15
 ```
 
-- 이 형식으로 적힌 빌드는 아직 없다. 실제 빌드로 처음 보는 것은 F3-66(1월 운영 빌드)이다. F3-55에서는 가짜 eas로만 확인했다(`mobile/scripts/eas-build.test.sh`).
+- F3-55에서는 가짜 eas로만 확인했다(`mobile/scripts/eas-build.test.sh`). 실제 빌드로 처음 쓴 것은 F3-66(12월에 함, 505행)이다.
+
+**기록**
+
+```
+기록 줄: 2026-12-23 · production · 빌드 0ac58bb9 · 커밋 7183067 (검사 = 빌드) · 이번 달 15/15
+```
+
+- 운영 빌드 `0ac58bb9-43ec-4649-8322-a7ab77b9db96`, 빌드 번호 9(8 → 9), 버전 1.0.0, 끝난 시각 2026-12-23 20:14(KST). `--auto-submit`으로 App Store Connect 제출 "Submitted"(제출 `0aa4b765-8417-4ed1-9db8-bffaf568cd39`). 같은 커밋의 시뮬레이터 빌드는 `906c4432-4ec7-4d95-b21c-0d417565b2a2`(`~/jipbap-sim-app/2026-12-23/app.app`).
+- 7183067은 5445a41(운영 push 끝) 뒤의 문서 커밋 하나(qa-report-v3)라 앱 내용은 5445a41과 같다. 5445a41로 돌린 첫 시도는 검사하는 사이 7183067이 생겨 래퍼가 올리기 전에 멈췄다(C-14 장치, 빌드 횟수 안 씀). 7183067은 아직 push하지 않았다.
+- 15/15는 청구 기준 `eas account:usage jhs851`의 iOS 값이다(빌드 전 13/15). 메모: 래퍼 `count`는 같은 때 17번으로 찍는다 — 실패(ERRORED)한 빌드 2개를 세고 달을 이 맥의 시간대로 나눠 11-30 UTC 빌드 하나가 들어가는 것으로 보인다(추정). 고치지 않았다(리더십 2026-12-23).
+- 두 빌드 모두 EAS 기록에 `Resolved "production" environment`, 그 환경의 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 불러옴. 운영 ipa와 시뮬레이터 앱 둘 다 Info.plist `CFBundleURLSchemes`에 `kakao` + 32자 스킴, `LSApplicationQueriesSchemes` `kakaokompassauth`·`kakaolink`·`kakaoplus`, JS 번들에 같은 키 1건(키 값은 적지 않는다).
+- **TestFlight 90일**: 올린 날 2026-12-23 → 만료 2027-03-23 무렵, 알림 날(+76일) **2027-03-09**. 빌드 8 기준 02-22 알림은 이 날로 바뀐다(F3-66 6번, 리더십 인계).
+
+**시뮬레이터 빌드로 본 것 (F3-66 2번, 가진 캡처만)** — 캡처·흐름 사본 `~/jipbap-captures/f3-66/`
+
+- 카카오톡 공유 (F3-75·QA3-11이 넘긴 것): EAS 시뮬레이터 앱을 JS 번들 교체 없이 그대로 설치하고(maestro.sh `SKIP_APP=1`, 임시 흐름·시작 상태는 저장소에 넣지 않고 지움) iPhone SE (3rd generation), 기본 글자·밝은 화면, 20:06에 돌렸다.
+  - "식단 메뉴"에 **"오늘 저녁 카카오톡 공유 / 돼지 목살 구이 + 밥"**이 보이고 누를 수 있다 — **됨** (`f366-01-menu.png`).
+  - 카카오톡이 없는 시뮬레이터에서 누르면 카카오 웹 공유가 accounts.kakao.com 로그인 화면으로 열린다. 키 오류 화면은 없다 — **됨** (`f366-03-web-share.png`). 로그인 뒤 카드 보내기 화면은 계정이 없어 **미확인** → 실기기 SB3-04 3번 ⑦.
+  - 관찰: 그 웹 화면의 한글이 모두 네모로 나왔다(시뮬레이터 웹 화면 글꼴 문제로 보임, 추정·미확인). 실기기에서 같은지 함께 본다.
+- **미확인 (이번에 하지 않음)**: 웹뷰 담기·저장 화면을 가짜 쿠팡 페이지로 연 캡처(Duo 접은·편, AX5, 어두운 화면), QA3-06·QA3-08이 넘긴 웹뷰·카메라 흐름, F3-73 재고 확인 줄 캡처.
+
+**운영 빌드 개인정보 보고서 (F3-66 3번 → PO3-08)**
+
+Xcode Organizer의 "Generate Privacy Report"는 archive가 필요한데 EAS는 ipa를 준다. 그래서 운영 ipa(`0ac58bb9`)를 풀어 안의 `PrivacyInfo.xcprivacy` 23개를 모두 읽어 합쳤다(같은 원천을 읽은 것이지 Xcode 보고서 자체는 아니다).
+
+| 묶음 | 추적 | 이유를 적는 API (이유 코드) | 수집 데이터 |
+|---|---|---|---|
+| 앱 자신 (`PrivacyInfo.xcprivacy`) | 없음 | UserDefaults(CA92.1·C56D.1), FileTimestamp(C617.1), SystemBootTime(35F9.1) | 없음 |
+| React·React Native 의존(boost·folly·glog·SocketRocket, cxxreact·timing, 위젯 확장 안 사본 포함) | 없음 | FileTimestamp(C617.1), UserDefaults(CA92.1), SystemBootTime(35F9.1) | 없음 |
+| expo-file-system | 없음 | FileTimestamp(0A2A.1·3B52.1), DiskSpace(E174.1·85F4.1) | 없음 |
+| expo-application / expo-constants / expo-notifications | 없음 | FileTimestamp(C617.1) / UserDefaults(CA92.1) / UserDefaults(CA92.1) | 없음 |
+| GoogleSignIn | 없음 | UserDefaults(CA92.1) | Name, EmailAddress, PhoneNumber, CoarseLocation, UserID(앱 기능·분석), DeviceID(분석), OtherUsageData(분석), OtherDataTypes(앱 기능·분석) — 모두 linked, 추적 아님 |
+| GTMSessionFetcher / GoogleUtilities | 없음 | UserDefaults(CA92.1) / FileTimestamp(C617.1)·UserDefaults(C56D.1) | 없음 |
+| **KakaoSDKCommon (새)** | 없음 | UserDefaults(CA92.1) | **OtherDataTypes** (linked, 추적 아님, 앱 기능) |
+| Alamofire, AppAuthCore, GTMAppAuth, FBLPromises, Promises | 없음 | 없음 | 없음 |
+
+- `react-native-webview`·사진 모듈(expo-image-picker·manipulator)은 자기 manifest가 없다(F.15.4·E.15와 같음). ipa 안에서 SDWebImage 이름의 manifest는 찾지 못했다(F.15.4가 예상한 것과 다름, 원인 미확인 — 앱 manifest에 같은 FileTimestamp C617.1은 있다).
+- PO3-08이 볼 것: 카카오 SDK가 적은 OtherDataTypes(앱 기능)와 App Privacy 입력(PO3-12 4번)의 대조, GoogleSignIn 항목은 전 빌드부터 있던 것. 판단은 po 몫이다.
 
 ## be 절: 서버와 앱용 API (B2-00)
 
