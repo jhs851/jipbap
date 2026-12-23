@@ -3223,8 +3223,8 @@ export async function runMixingChecks(
   /**
    * 새 메뉴 추천과 AI 다시 동의의 X·Y 섞임 (C-34, BUG-QA308-1). vitest "B3-69 7번: 두 사용자"·"B3-71 6번: 두 사용자"를
    * 빌드한 서버에서 다시 본다. 가짜 AI 대본만 쓴다.
-   * - 추천은 싫어하는 재료가 있으면 판정 AI(menu-dislike-judge)를 부르는데, 그 길은 가짜 AI 대본에 없다. 그래서 이 묶음 동안만
-   *   X·Y의 싫어하는 재료를 비우고(판정 건너뜀) 끝에 되돌린다.
+   * - X·Y 모두 싫어하는 재료가 있어 추천이 판정 길(menu-dislike-judge)을 지난다. 판정은 가짜 AI 대본에 없고, E2E 서버는 키가 없어
+   *   (hasAiKey) 판정을 부르지 않고 판정 실패(빼지 않음)가 된다. 그래서 추천 글은 대본 그대로이고 판정 사용량 줄이 없어야 한다.
    * - 다시 동의는 사진 판독(사진이 든 문구 버전만 받음)으로 본다. 끝에 X를 옛 버전 동의로 되돌린다.
    */
   async function newMenuAndReconsent(state: { xId: string; yId: string }) {
@@ -3261,18 +3261,16 @@ export async function runMixingChecks(
       );
     const xDisliked = await dislikedOf(X);
     const yDisliked = await dislikedOf(Y);
-    const prep = [
-      await call(X, "PUT", `/api/admin/users/${yId}/features`, {
-        aiEnabled: true,
-      }),
-      await call(X, "PUT", "/api/settings/disliked-ingredients", { text: "" }),
-      await call(Y, "PUT", "/api/settings/disliked-ingredients", { text: "" }),
-    ];
+    const prep = await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+      aiEnabled: true,
+    });
     check(
       label,
-      "준비: Y AI 켜기, X·Y 싫어하는 재료 비우기 (판정 AI를 부르지 않게)",
-      prep.every(okOf),
-      prep,
+      "준비: Y AI 켜기, X·Y 모두 싫어하는 재료가 있다 (추천이 판정 길을 지난다)",
+      okOf(prep) &&
+        xDisliked.includes("QA엑스싫어함") &&
+        yDisliked.includes("QA와이싫어함"),
+      { prep, xDisliked, yDisliked },
     );
 
     // ── B3-69 7번: X의 레시피 풀이 Y의 추천에 쓰이지 않는다 (반대도) ──
@@ -3478,12 +3476,6 @@ export async function runMixingChecks(
     // 되돌리기 + 이 묶음에서 실제 AI·판정 AI를 부르지 않았다
     const restore = [
       await call(X, "POST", "/api/me/ai-consent", { version: oldVersion }),
-      await call(X, "PUT", "/api/settings/disliked-ingredients", {
-        text: xDisliked,
-      }),
-      await call(Y, "PUT", "/api/settings/disliked-ingredients", {
-        text: yDisliked,
-      }),
       await call(X, "PUT", `/api/admin/users/${yId}/features`, {
         aiEnabled: false,
       }),
@@ -3495,13 +3487,11 @@ export async function runMixingChecks(
     ];
     check(
       label,
-      "되돌리기: X 옛 버전 동의, X·Y 싫어하는 재료 원래대로, Y AI 끄기",
+      "되돌리기: X 옛 버전 동의, Y AI 끄기, X·Y 싫어하는 재료는 그대로",
       restore[0]?.status === 200 &&
-        restore.slice(1).every(okOf) &&
+        okOf(restore[1] as Res) &&
         JSON.stringify(restored) ===
-          JSON.stringify([onlyOld, xDisliked, yDisliked]) &&
-        xDisliked.includes("QA엑스싫어함") &&
-        yDisliked.includes("QA와이싫어함"),
+          JSON.stringify([onlyOld, xDisliked, yDisliked]),
       { restore, restored },
     );
     const blockUsage = await sql<{ model: string; kind: string }>(
@@ -3510,7 +3500,7 @@ export async function runMixingChecks(
     );
     check(
       label,
-      "이 묶음의 AI 사용량은 모두 가짜 AI(e2e-fake)이고 싫어하는 재료 판정이 없다",
+      "이 묶음의 AI 사용량은 모두 가짜 AI(e2e-fake)이고 싫어하는 재료 판정이 없다 (키 없는 서버는 판정을 부르지 않는다)",
       blockUsage.length === 4 &&
         blockUsage.every(
           (row) => row.model === "e2e-fake" && row.kind !== "disliked_check",
