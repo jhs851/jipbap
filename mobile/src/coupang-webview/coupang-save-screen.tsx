@@ -159,7 +159,7 @@ export function CoupangSaveScreen({
             />
           )
         ) : (
-          <CartRunBottomPanel padding="bar">
+          <CartRunBottomPanel padding="bar" aboveKeyboard={keyboardShown}>
             <ScrollView
               testID="coupang-save-panel"
               style={

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "expo-router/testing-library";
-import { Alert } from "react-native";
+import { Alert, Keyboard, StyleSheet } from "react-native";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import { exampleShoppingList } from "../shopping/testing/shopping-fixtures";
 import {
@@ -22,6 +22,12 @@ import { COUPANG_SIGN_IN_TEXT } from "./coupang-sign-in-messages";
 // F3-51 (design-v3 55장) ㉮: 장보기의 저장 입구에서 저장 화면까지. 웹뷰는 대역이고, 웹뷰가 보내는 이동·메시지를 흉내 낸다.
 jest.mock("../ui/native-availability", () => ({
   nativeAvailability: { symbols: false, expoUi: false },
+}));
+// 아래 안전 영역 시험(55.5 입력 판)만 bottom을 바꾼다 — 나머지는 0
+const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual("react-native-safe-area-context"),
+  useSafeAreaInsets: () => insets,
 }));
 jest.mock("../ui/show-options-sheet", () => ({ showOptionsSheet: jest.fn() }));
 jest.mock("expo-haptics", () => ({
@@ -715,5 +721,38 @@ describe("55.3 머리·로그인, 55.6 오류", () => {
     expect(screen.getByTestId("coupang-save-amount").props.value).toBe("500");
     await fireEvent.press(panelButton("저장"));
     await screen.findByText("목살에 쿠팡 상품을 저장했습니다.");
+  });
+});
+
+describe("55.5: 키보드가 올라와 입력 판이 그 위에 붙으면 아래 안전 영역을 비우지 않는다", () => {
+  afterEach(() => {
+    insets.bottom = 0;
+  });
+
+  it("1개의 양 입력 판: 키보드가 내려가 있으면 12 + 34, 올라오면 12", async () => {
+    insets.bottom = 34;
+    const shown: (() => void)[] = [];
+    const addListener = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((event, listener) => {
+        if (event === "keyboardWillShow") shown.push(listener as () => void);
+        return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+      });
+    const panelPadding = () =>
+      StyleSheet.flatten(
+        screen.getByTestId("cart-run-bottom-panel").props.style,
+      ).paddingBottom;
+    await openShopping(undefined, savedPorkList());
+    await openSave("목살", COUPANG_SAVE_TEXT.entryChange);
+    await productPage(PORK, PORK_NAME);
+    expect(panelPadding()).toBe(8 + 34); // 한 줄 막대, 키보드 내려감
+    const menu = await openMenu();
+    await menu.pick(COUPANG_SAVE_TEXT.fixAmount);
+    expect(panelPadding()).toBe(12 + 34);
+    await act(async () => {
+      for (const listener of shown) listener();
+    });
+    expect(panelPadding()).toBe(12);
+    addListener.mockRestore();
   });
 });
