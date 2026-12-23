@@ -9,10 +9,11 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => windowSize,
 }));
-// 화면 틀(SafeAreaProvider) 없이 막대만 그린다 — 안전 영역은 0
+// 화면 틀(SafeAreaProvider) 없이 막대만 그린다 — 안전 영역은 0 (아래 안전 영역 시험만 바꾼다)
+const insets = { top: 0, right: 0, bottom: 0, left: 0 };
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  useSafeAreaInsets: () => insets,
 }));
 jest.mock("../ui/show-options-sheet", () => ({ showOptionsSheet: jest.fn() }));
 
@@ -80,4 +81,33 @@ describe("qa BUG-RA-4 · design-v3 55.3: 배율 1.5 미만에서 막대 높이�
       expect(heights[0]).toBeCloseTo(expected);
     },
   );
+});
+
+describe("design-v3 55.3: 키보드가 올라와 막대가 그 위에 붙으면 아래 안전 영역을 비우지 않는다", () => {
+  beforeEach(() => {
+    insets.bottom = 34;
+  });
+  afterEach(() => {
+    insets.bottom = 0;
+  });
+
+  async function paddingBottomOf(keyboardShown?: boolean): Promise<unknown> {
+    const view = await render(
+      <CoupangSaveBar bar={BARS.product} keyboardShown={keyboardShown} />,
+    );
+    const style = StyleSheet.flatten(
+      screen.getByTestId("cart-run-bottom-panel").props.style,
+    );
+    await view.unmount();
+    return style.paddingBottom;
+  }
+
+  it("키보드가 내려가 있으면 8 + 아래 안전 영역 (기본값도 같다)", async () => {
+    expect(await paddingBottomOf(false)).toBe(8 + 34);
+    expect(await paddingBottomOf()).toBe(8 + 34);
+  });
+
+  it("키보드가 올라와 있으면 8만", async () => {
+    expect(await paddingBottomOf(true)).toBe(8);
+  });
 });

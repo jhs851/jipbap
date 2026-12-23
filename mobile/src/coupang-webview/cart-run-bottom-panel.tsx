@@ -11,6 +11,11 @@ type CartRunBottomPanelProps = {
    * 저장 화면 둘러보기의 한 줄 막대는 8 (55.14-3 안 A)
    */
   padding: "slim" | "bar";
+  /**
+   * 키보드가 판 바로 밑에 붙어 있다(저장 화면 한 줄 막대, 55.3) — 키보드가 홈 인디케이터를 덮으므로 아래 안전 영역을 비우지 않는다.
+   * 담기 화면의 판은 키보드 뒤로 가므로(54.5) 주지 않는다.
+   */
+  aboveKeyboard?: boolean;
 };
 
 /**
@@ -20,6 +25,7 @@ type CartRunBottomPanelProps = {
 export function CartRunBottomPanel({
   children,
   padding,
+  aboveKeyboard = false,
 }: CartRunBottomPanelProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -27,13 +33,14 @@ export function CartRunBottomPanel({
   const inset = INSET[padding];
   return (
     <View
+      testID="cart-run-bottom-panel"
       style={[
         styles.panel,
         {
           backgroundColor: colors.surface,
           borderTopColor: colors.line,
           paddingTop: inset,
-          paddingBottom: inset + insets.bottom,
+          paddingBottom: inset + (aboveKeyboard ? 0 : insets.bottom),
           paddingLeft: insets.left + space.md,
           paddingRight: insets.right + space.md,
         },

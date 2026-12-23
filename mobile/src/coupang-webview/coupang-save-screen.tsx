@@ -155,6 +155,7 @@ export function CoupangSaveScreen({
               onAmount={save.openAmount}
               onReload={save.reload}
               onRemove={confirmRemove}
+              keyboardShown={keyboardShown}
             />
           )
         ) : (

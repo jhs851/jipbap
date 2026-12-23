@@ -17,6 +17,8 @@ type CoupangSaveBarProps = {
   onAmount?: (mode: "save" | "fix") => void;
   onReload?: () => void;
   onRemove?: () => void;
+  /** 키보드가 올라와 막대가 그 위에 붙어 있다 — 아래 안전 영역을 비우지 않는다(55.3) */
+  keyboardShown?: boolean;
 };
 
 /**
@@ -30,6 +32,7 @@ export function CoupangSaveBar({
   onAmount,
   onReload,
   onRemove,
+  keyboardShown = false,
 }: CoupangSaveBarProps) {
   const { height, fontScale: scale } = useWindowDimensions();
   const stacked = scale >= fontScale.stackAt;
@@ -43,7 +46,7 @@ export function CoupangSaveBar({
   const { action } = bar;
 
   return (
-    <CartRunBottomPanel padding="slim">
+    <CartRunBottomPanel padding="slim" aboveKeyboard={keyboardShown}>
       <ScrollView
         testID="coupang-save-bar"
         style={{ maxHeight: height * ratio.saveBarMax }}
