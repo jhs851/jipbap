@@ -201,3 +201,56 @@ describe("넘칠 때 스크롤 막대를 한 번 비춘다 (55.8 저장 입력 �
     expect(flashScrollIndicators).not.toHaveBeenCalled();
   });
 });
+
+describe("BUG-RA-9: 오류 줄 아이콘은 글의 첫 줄 세로 가운데 (55.5 5번, 54.5와 같음)", () => {
+  afterEach(() => {
+    windowSize.fontScale = 1;
+  });
+
+  async function renderError() {
+    await render(
+      <CoupangSaveAmount
+        target={PORK}
+        entry={{
+          ...ENTRY,
+          text: "0",
+          error: "1개에 든 양은 0보다 커야 합니다.",
+        }}
+        saving={false}
+        notice={null}
+        maxHeight={333.5}
+        onType={() => {}}
+        onCancel={() => {}}
+        onSave={async () => true}
+      />,
+    );
+    const icon = screen.getByTestId("coupang-save-amount-error-icon");
+    return {
+      iconStyle: StyleSheet.flatten(icon.props.style),
+      rowStyle: StyleSheet.flatten(icon.parent?.props.style),
+    };
+  }
+
+  it("기본 글자 크기: 아이콘 칸 = footnote 한 줄 높이 18, 그 안 가운데 → 한 줄 오류는 전과 같은 자리", async () => {
+    const { iconStyle, rowStyle } = await renderError();
+    expect(iconStyle.height).toBe(18);
+    expect(iconStyle.justifyContent).toBe("center");
+    expect(rowStyle.flexDirection).toBe("row");
+    expect(rowStyle.alignItems).toBe("flex-start");
+    expect(rowStyle.gap).toBe(4);
+    expect(rowStyle.marginTop).toBe(4);
+  });
+
+  it.each([
+    [1.35, 25],
+    [3.571, 65],
+  ])(
+    "배율 %s: 아이콘 칸 높이는 첫 줄 높이 %s (두 줄이어도 글 위에 붙음)",
+    async (scale, height) => {
+      windowSize.fontScale = scale;
+      const { iconStyle, rowStyle } = await renderError();
+      expect(iconStyle.height).toBe(height);
+      expect(rowStyle.alignItems).toBe("flex-start");
+    },
+  );
+});

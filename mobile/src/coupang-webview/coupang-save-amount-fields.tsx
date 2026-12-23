@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   type TextInputInstance,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { font, size, space } from "../theme/tokens";
@@ -40,6 +41,9 @@ export function CoupangSaveAmountFields({
   revealRef,
 }: CoupangSaveAmountFieldsProps) {
   const colors = useColors();
+  const { fontScale } = useWindowDimensions();
+  // 오류 줄 아이콘을 글의 첫 줄 가운데에 (55.5 5번, 54.5와 같음 — BUG-RA-9)
+  const errorFirstLine = Math.ceil(font.footnote.lineHeight * fontScale);
   const unit = target.amount.kind === "unit" ? target.amount.unit : null;
   return (
     <>
@@ -90,11 +94,16 @@ export function CoupangSaveAmountFields({
           </Text>
           {entry.error !== null && (
             <View ref={revealRef} style={styles.error}>
-              <SfSymbol
-                name="exclamationmark.circle.fill"
-                size={size.iconSmall}
-                color={colors.danger}
-              />
+              <View
+                testID="coupang-save-amount-error-icon"
+                style={[styles.errorIcon, { height: errorFirstLine }]}
+              >
+                <SfSymbol
+                  name="exclamationmark.circle.fill"
+                  size={size.iconSmall}
+                  color={colors.danger}
+                />
+              </View>
               <Text
                 lineBreakStrategyIOS="hangul-word"
                 style={[styles.errorText, { color: colors.danger }]}
@@ -121,10 +130,11 @@ const styles = StyleSheet.create({
   help: { ...font.footnote, marginTop: space.xxs },
   error: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space.xxs,
     marginTop: space.xxs,
   },
+  errorIcon: { justifyContent: "center" },
   errorText: { ...font.footnote, flex: 1 },
   notice: { marginTop: space.md },
 });
