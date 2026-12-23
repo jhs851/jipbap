@@ -21,6 +21,7 @@
 - **묶음 바 (2026-12-11 밤, po, PO3-10)**: decisions 450행까지 대조했다(닿는 것: 432행 사진. 그 밖의 412~450행은 이 문서 1장에 닿지 않는다). 처리방침 본문의 PO3-10 고침(1·2·4장)과 짝으로 1.3에 **Photos or Videos** 줄을 더했고, Product Interaction 글에 "사진 판독"을, 1.4에서 Photos or Videos를 빼고 사진의 위치 정보 줄을, 1.5에 "묶음 바 대조"를 더했다. **1.6 미리보기는 그대로다**(Photos or Videos는 이미 있는 User Content 묶음 안). App Store Connect 입력은 F3-11 때 1.7 순서대로다. 심사 메모(2.3·2.4)는 고치지 않았다 — 이 묶음의 위험 다시 보고와 메모는 PO3-09·PO3-08 몫이다. 다음 갱신은 451행부터 대조한다.
 - **451행 말로 시키기 기록 — 1장 고침 (2026-12-12, po, PO3-11)**: decisions 458행까지 대조했다(닿는 것: 451~456행. 457·458행은 이 문서에 닿지 않는다). 처리방침 본문의 PO3-11 고침과 짝으로 1.3 Other User Content·Product Interaction·Other Diagnostic Data의 글과 용도(**Analytics** 더함), Other Data Types의 글, 1.5 새 줄 둘·줄 이름 하나·"말로 시키기 기록 대조", 1.7 순서를 고쳤다. **새 종류는 없고 1.6 미리보기는 그대로다.** 아래는 2026-12-11 밤에 미리 본 기록이다. 다음 갱신은 459행부터 대조한다.
 - **바-12 지금 끼니 카톡 공유 (2026-12-22, po, PO3-12)**: decisions 503행까지 대조했다(닿는 것: 500행 ②·④, 502행 ②). 카카오 SDK 몫을 1.3 **(다)**에, 심사 영향(지침 조항·Info.plist)을 **2.8**에, 제출 빌드 보고서 대조 거리를 6장 첫 줄에 더했다. **1.3 종류·용도·답과 1.6 미리보기는 그대로이고, App Store Connect에서 바꿀 답이 없다** — 1.7 순서(F3-11 때)도 그대로다. 심사 메모에 더할 문장 초안은 2.8 끝(PO3-08 1번이 블록에 넣고 바이트를 센다). 다음 갱신은 504행부터 대조한다.
+- **제출 빌드 대조 (2026-12-24, po, PO3-08)**: 제출 빌드는 **운영 빌드 9**(EAS `0ac58bb9`, 커밋 7183067, TestFlight 제출됨, stack-v2 F.16). decisions **510행까지** 대조했다(닿는 것: 504행 ⑤ 처리방침 카카오 줄 → 1.5 끝 문장, 505·506행 그림 → 2.3 공유 문장은 "a picture"만 말해 그대로 맞음, 507행 빌드 9 실기기 → 2.4 판정 근거. 508~510행은 결과 화면·키보드 막대 이야기라 심사용 계정에 보이지 않아 닿지 않는다). 고친 곳: 1.3 (다) 미확인 풀림, 1.4 사진 위치 줄, 1.5 "빌드 9 개인정보 보고서 대조"와 끝 문장, 2.3 웹뷰 블록(빌드 9용으로 다시 씀: 공유·사진·기록 스위치 문장 더함, 사실과 달라진 두 곳 고침, 바이트 때문에 사실인 문장·구절 여섯 뺌), 2.4 웹뷰 대조본과 대조 표, 2.5 표, 2.7 표, 2.8 끝, 6장. **App Store Connect에서 바꿀 답은 PO3-10·PO3-11 몫 그대로이고 카카오 SDK로 늘어나는 답은 없다**(1.7 순서 그대로). 남은 것: 2.3 실제 바이트 수(fe), 빌드 9 화면 글자 확인(fe), 심사용 계정의 운영 상태(2.5 끝 "제출 전 확인" — 심바·be). 다음 갱신은 511행부터 대조한다.
 - (기록) **451행 말로 시키기 기록 (2026-12-11 밤, po, 1장은 아직 고치지 않음)**: 질문 Q-V3-58~62 답 뒤 PO3-11이 처리방침과 짝으로 고친다. 미리 본 것: 새 데이터 종류는 없다(문장·AI 응답은 Other User Content, 사용 사실은 Product Interaction, 기록 동의는 Other Data Types). 바뀌는 것은 **용도**다 — 기록을 읽어 기능이 잘 되는지 보고 고치는 것은 Apple 정의의 **Analytics**("Using data to evaluate user behavior, including to understand the effectiveness of existing product features, plan new features …")에 가장 가깝다(App Functionality 정의는 "enable features, prevent fraud, … improve scalability and performance, or perform customer support"). 그래서 Other User Content·Product Interaction에 Analytics를 더하는 쪽이 po 의견이다. 연결됨 = 예(계정에 붙여 남김), 추적 = 아니요 그대로. Apple의 "Product Improvement Programs" 예외는 연결되지 않는 데이터 등 조건을 모두 채워야 해 해당하지 않는다. Health 줄은 몸 정보 숫자를 가리면(Q-V3-59 A) 용도가 그대로다. Apple은 관행이 바뀌면 답을 고치라 하고, 답은 앱 업데이트 없이 언제든 고칠 수 있다(같은 페이지). 이 문서 1.7 기준으로 App Privacy는 아직 Publish 전이므로(App Store Connect 화면은 po가 보지 않음) F3-11 때 1.7 순서에 함께 넣는다(360행). 출처: developer.apple.com/app-store/app-privacy-details (2026-12-11 po 확인).
 
 ---
@@ -96,13 +97,13 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | 카카오 iOS SDK 2.29.0 `KakaoSDKCommon/PrivacyInfo.xcprivacy` | 추적 `false`. 수집: **Other Data Types** — 연결됨 true, 추적 false, 용도 **App Functionality**. 필수 사유 API: `UserDefaults` CA92.1 | 이미 (가)의 Other Data Types에 App Functionality(연결됨 예, 추적 아니요)로 있다 → **바꿀 것 없음** |
 | KakaoSDKShare·Template·Talk·Auth·User 2.29.0 | manifest 없음(Package.swift에서 manifest를 처리하는 대상은 Common뿐, 카카오 문서는 Common·CertCore에 있다고 적음. CertCore는 이 앱에 들지 않음) | — |
 | `@react-native-kakao/core`·`share` 3.2.0 | manifest 없음(unpkg 파일 목록) | — |
-| Alamofire (5.9.0 이상) | Apple "자주 쓰는 SDK" 목록에 있어 manifest가 **필수**다. GitHub master 원문: 추적 false, 수집 없음, 필수 사유 API 없음. 실제로 풀리는 버전의 파일은 **미확인**(빌드 때 정해짐) | — |
+| Alamofire (5.9.0 이상) | Apple "자주 쓰는 SDK" 목록에 있어 manifest가 **필수**다. GitHub master 원문: 추적 false, 수집 없음, 필수 사유 API 없음. (PO3-08) 빌드 9 ipa 안의 Alamofire manifest도 추적·이유 API·수집이 모두 없다(stack-v2 F.16). 빌드 9에 든 Alamofire 판 번호는 기록에 없다(F3-74 시험 빌드는 5.12.2, 504행 ① — 빌드 9도 같은지는 **미확인**, 수집 값에는 영향 없음) | — |
 
 - **manifest 밖에서 카카오로 가는 것도 새 종류가 아니다 (po 판단)**: 공유할 때 카카오로 가는 카드 값(끼니 이름·메뉴 이름·그림 주소·링크, design-v3 62.3)을 카카오가 "수집"으로 본다 해도 Other User Content(이미 App Functionality로 신고), `KA` 앱·기기 정보(SDK·iOS 버전, 언어·지역, 화면 크기, 기기 종류, 번들 ID, 앱 버전 — 기기 식별자 없음)는 Other Data Types, 접속 IP는 Coarse Location(이미 App Functionality)이다. 모두 이미 신고한 종류·용도 안이다.
 - **Emails or Text Messages가 아니다**: 앱 안에 사용자끼리 주고받는 기능이 없고, 앱은 받는 사람·보냈는지를 받지 않는다(design-v3 62.7). 메시지는 사용자가 카카오톡 안에서 보낸다. 1.4 Emails or Text Messages 줄의 "남에게 보내는 메시지 기능이 없다"는 "앱 안에는"으로 읽으면 그대로 맞다.
 - **추적 아님**: 카카오 manifest 추적 `false`, 광고 식별자 없음(`KA`에 IDFA·IDFV 없음). ATT 창은 그대로 필요 없다(1.6).
-- **처리방침과 짝**: 처리방침 문서 관리 "바-12 — PO3-12"의 4장 끝 카카오 줄 수정안(Q-V3-69)이 이 (다)와 짝이다. 수정안이 본문에 들어가면 1.5 끝 문장("표에만 있는 것은 Google SDK 몫뿐")에 "카카오 SDK 몫도 4장 끝에 적었다"를 더한다. 신고하는 종류가 늘지 않으므로 1.5 표 줄은 늘지 않는다.
-- **미확인**: SPM으로 들어온 카카오 manifest가 CocoaPods `spm_dependency` 길에서도 앱 번들에 실제로 들어가는지, 제출 빌드의 Xcode 개인정보 보고서에 위 값이 나오는지 → 6장 첫 줄, PO3-08 3번.
+- **처리방침과 짝**: 처리방침 문서 관리 "바-12 — PO3-12"의 4장 끝 카카오 줄 수정안(Q-V3-69)이 이 (다)와 짝이다. **수정안은 본문에 들어갔다(504행 ⑤ Q-V3-69 A, 506행 ③ 그림 문구 고침, 본문 3장 둘째 줄·4장 끝 카카오 줄)** — 1.5 끝 문장에 카카오 몫을 더했다(PO3-08). 신고하는 종류가 늘지 않으므로 1.5 표 줄은 늘지 않는다. 운영 `/privacy`에 그 줄이 보이는지는 po가 열어 보지 않았다(**미확인** — 그 고침이 든 push는 5445a41, stack-v2 F.16 둘째 줄).
+- **풀림 (2026-12-24, PO3-08 3번)**: 빌드 9 운영 ipa(`0ac58bb9`) 안에 **KakaoSDKCommon의 `PrivacyInfo.xcprivacy`가 들어 있고** 값이 위 표와 같다(추적 없음, UserDefaults CA92.1, OtherDataTypes 연결됨·추적 아님·앱 기능 — stack-v2 F.16 "운영 빌드 개인정보 보고서" 표). Alamofire manifest도 ipa에 있고 추적·이유 API·수집이 모두 없다(같은 표). 대조 결과는 1.5 "빌드 9 개인정보 보고서 대조".
 
 ### 1.4 신고하지 않는 종류와 이유
 
@@ -114,7 +115,7 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
 | Location > Precise Location | 위치 권한을 쓰지 않는다 (`mobile/app.json`에 위치 모듈·권한 없음) |
 | Sensitive Info | Apple의 Sensitive Info 목록(인종, 성적 지향, 임신·출산, 장애, 종교·신념, 노조, 정치 견해, 유전, 생체 정보)에 드는 것을 받지 않는다. 몸 정보는 Health로 신고한다. 계산에 쓰는 성별(남·여)은 성적 지향이 아니다. 의학 조언 문구의 "임신·수유 중이면"은 안내일 뿐 받지 않는다. 처리방침의 "민감정보"(한국 법)와 Apple의 Sensitive Info는 다른 말이라 섞지 않는다 |
 | Contacts, Gameplay Content | 쓰지 않는다. 레시피 그림은 앱에 든 그림이다. (Photos or Videos는 묶음 바부터 1.3에서 신고한다) |
-| Location > Precise Location (사진의 위치 정보, 묶음 바) | 포장지 사진에 든 위치(Exif GPS)는 서버가 AI로 보내기 전에 떼고, 사진은 저장하지 않는다(api-v3 15.5). 앱도 떼고 보낸다(design-v3 60.2, F3-65 — 구현 전). 위치를 읽거나 남기지 않으므로 신고하지 않는다. 위의 Precise Location 줄(위치 권한 없음)도 그대로다. 카메라 권한(F3-68)은 기기 기능의 접근이라 그 자체로 데이터 종류가 아니다 |
+| Location > Precise Location (사진의 위치 정보, 묶음 바) | 포장지 사진에 든 위치(Exif GPS)는 서버가 AI로 보내기 전에 떼고, 사진은 저장하지 않는다(api-v3 15.5). 앱도 떼고 보낸다(design-v3 60.2, F3-65 — 빌드 9에 듦: `mobile/src/photo-fill/take-photo.ts`가 `exif: false`로 새 JPEG를 만들어 원본 사진 정보(EXIF·GPS)가 따라가지 않는다, po가 2026-12-24 지금 트리 코드로 읽음). 위치를 읽거나 남기지 않으므로 신고하지 않는다. 위의 Precise Location 줄(위치 권한 없음)도 그대로다. 카메라 권한(F3-68)은 기기 기능의 접근이라 그 자체로 데이터 종류가 아니다 |
 | Audio Data | 말로 시키기의 음성은 iOS 키보드 받아쓰기다(v2 Q34 A, 201행). 앱은 녹음하지 않고 글자만 받는다. 받아쓰기는 Apple의 기능이라 Apple 몫이다 |
 | Emails or Text Messages | 남에게 보내는 메시지 기능이 없다 |
 | Customer Support | 문의는 앱 밖 이메일로 받는다. 앱이 모으지 않는다 |
@@ -164,7 +165,14 @@ Apple은 "앱에 넣은 제3자 SDK가 모으는 데이터도 개발자가 신�
   - **Health 용도는 그대로 (App Functionality)**: 몸 정보 값은 숫자뿐 아니라 성별·활동량·근력 운동·목표 종류까지 `"[가림]"`으로 남는다(api-v3 19.2, 453행). 미리 보기 줄의 건강 앱 키·몸무게도 가린다. 그래서 Health 데이터를 Analytics로 쓰지 않는다. 내 문장에 쓴 몸 이야기는 Other User Content로 남는다(AI에 보낸 문장·대화 기록과 같은 판단).
   - **선택 신고(Optional disclosure)에 들지 않는다**: 위 "묶음 바 대조"에 적은 넷째 조건(제출 양식에 이름·계정 이름이 크게 보임)을 채우지 않고, 기록은 말로 시키기를 쓸 때마다 남아 "드물게" 조건과도 맞지 않는다.
   - App Store Connect 입력은 1.7 순서(F3-11 때)에 Analytics 체크를 더했다.
-- 빠진 줄이 없다. 처리방침 1장에 없는데 표에만 있는 것은 `[Q1]` A의 Google SDK 몫(Phone Number, Device ID, Other Usage Data, Analytics 용도)뿐이다. 이 몫은 처리방침 **4장 끝 둘째 줄**("앱에는 Google로 로그인하기 위한 Google의 로그인 모듈이 들어 있습니다…")에 적었다(`[Q2]` a, 2026-12-02 고침). 그래서 표와 처리방침이 같은 사실을 말한다.
+- **빌드 9 개인정보 보고서 대조 (2026-12-24, po, PO3-08 3번)** — 근거: stack-v2 F.16 "운영 빌드 개인정보 보고서" 표(fe가 운영 ipa `0ac58bb9` 안의 `PrivacyInfo.xcprivacy` 23개를 모두 읽어 합친 것).
+  - **보고서의 종류**: EAS가 archive가 아니라 ipa를 줘서 Xcode Organizer의 "Generate Privacy Report" PDF는 만들지 않았다. Xcode 보고서도 같은 manifest들을 모아 만드는 것이라 같은 원천을 읽은 것으로 보고 이 표로 대조했다(po 판단 — PDF를 따로 만들지 않는다). PDF 자체와 글자가 같은지는 **미확인**.
+  - **수집 데이터를 신고한 manifest는 둘뿐이다**: GoogleSignIn(Name, Email Address, Phone Number, Coarse Location, User ID 앱 기능·분석, Device ID 분석, Other Usage Data 분석, Other Data Types 앱 기능·분석 — 모두 연결됨, 추적 아님)과 **KakaoSDKCommon(새, Other Data Types 연결됨·추적 아님·앱 기능)**. 앞의 것은 1.3 (나) 표와 줄마다 같고, 뒤의 것은 1.3 (가) Other Data Types의 App Functionality 안이다. 나머지 manifest(앱 자신, React Native 의존, expo-file-system·application·constants·notifications, GTMSessionFetcher, GoogleUtilities, Alamofire, AppAuthCore, GTMAppAuth, FBLPromises, Promises)는 수집 데이터가 없다.
+  - **추적 도메인·추적 true는 하나도 없다** → 1.3 공통 답 "추적 아니요"와 1.6 "Data Used to Track You: 없음" 그대로, ATT 창 필요 없음 그대로.
+  - **manifest가 없는 모듈**: react-native-webview, 사진 모듈(expo-image-picker·expo-image-manipulator, F3-65·F3-68)(F.16 표 아래 줄), 카카오 RN 감싸기(core·share)와 KakaoSDKShare·Template·Talk·Auth·User(F.16 표에 줄이 없음, 1.3 (다)와 같음). 로컬 모듈 `WebDataStore`는 F.16에 따로 적히지 않았다(앱 자신의 manifest에 드는지는 **미확인**, 그 모듈은 기기 안 쿠키 이름만 보고 서버로 보내지 않는다 — 1.5 "앱 웹뷰 대조" ①). 이 모듈들이 앱 밖으로 보내는 것은 이미 1.3에 있는 종류다(웹뷰의 쿠팡 몫은 1.4 Financial Info·Browsing History 줄, 사진은 1.3 Photos or Videos, 카카오로 가는 카드 값은 1.3 (다)).
+  - **결론: 1.3 표에 없는 새 종류·새 용도는 없다. 1장 표·1.6 미리보기·1.7 순서를 바꾸지 않는다.** App Store Connect에서 카카오 SDK 때문에 바꿀 답은 없다(PO3-12 4번 결론과 같음).
+  - 관찰 (App Privacy 답과는 별개): fe는 ipa에서 SDWebImage 이름의 manifest를 찾지 못했다(원인 미확인, F.16). SDWebImage는 Apple "자주 쓰는 SDK" 목록에 있어 manifest가 없으면 업로드 때 막힐 수 있는 이름이다(po 앎 — Apple 문서는 이번에 다시 열지 않음, **미확인**). 빌드 9는 TestFlight에서 설치돼 실기기 확인까지 했으므로(qa-report-v3 "F3-66 4번 실기기 판정") 업로드 처리에서 막히지는 않았다. 업로드 뒤 Apple이 경고 메일(ITMS-9105x 꼴)을 보냈는지는 **미확인** → fe 확인 거리(보고).
+- 빠진 줄이 없다. 처리방침 1장에 없는데 표에만 있는 것은 `[Q1]` A의 Google SDK 몫(Phone Number, Device ID, Other Usage Data, Analytics 용도)뿐이다. 이 몫은 처리방침 **4장 끝 둘째 줄**("앱에는 Google로 로그인하기 위한 Google의 로그인 모듈이 들어 있습니다…")에 적었다(`[Q2]` a, 2026-12-02 고침). 그래서 표와 처리방침이 같은 사실을 말한다. **(PO3-08, 504행 ⑤)** 카카오 SDK 몫(1.3 (다), 이미 신고한 Other Data Types 안)도 처리방침 4장 끝 카카오 줄과 3장 둘째 줄에 적었다.
 
 ### 1.6 App Store Connect 화면에서의 확인
 
@@ -294,11 +302,16 @@ The privacy policy is linked on the first screen and in 설정 > 내 계정. No 
 
 #### 앱 웹뷰가 든 빌드 (15/15 이후, 묶음 라, PO3-06, po 2026-12-10)
 
-- **언제 쓰나**: 제출 빌드에 앱 웹뷰(react-native-webview, 자동 담기·상품 저장)가 들어 있으면 — 15/15 빌드부터 — **위 두 블록 대신 이 글 전체**를 붙여 넣는다. F3-11(App Store 심사)이든 TestFlight 외부 테스트의 베타 심사든 같다(2.7).
+- **언제 쓰나**: 제출 빌드에 앱 웹뷰(react-native-webview, 자동 담기·상품 저장)가 들어 있으면 — 15/15 빌드부터 — **위 두 블록 대신 이 글 전체**를 붙여 넣는다. F3-11(App Store 심사)이든 TestFlight 외부 테스트의 베타 심사든 같다(2.7). **(PO3-08) 아래 글은 빌드 9 기준이다** — 빌드 9보다 앞선 빌드(카카오·사진·기록 스위치가 없는 빌드 8 등)에 붙이면 MAIN FLOW 4와 AI FEATURE 둘째·다섯째 문장이 사실이 아니다. 빌드 9가 아닌 빌드를 내면 이 글을 그 빌드로 다시 대조한다.
 - **위 글들과 다른 것**: ① SAFARI EXTENSION 단락과 Safari 문장이 없다(394행 ①). ② **웹뷰(모두 담기·상품 저장·앱 안 쿠팡 로그인)는 적지 않는다** — 자동 담기가 켜진 사람에게만 보이고 심사용 계정(꺼짐)에는 하나도 보이지 않는다(395행 ②, F3-54 7번). 374행의 자동 담기와 같은 처리이고, 395행 ③ "쿠팡 계정을 주지 않고 메모로 설명"은 **설명할 화면이 심사자에게 없으므로 적을 것이 없는 상태**로 정리한다(적지 않는 것까지만, 376행). ③ MAIN FLOW 2에서 "only opens the Coupang app"과 "The app does not place orders or take payments"를 쓰지 않는다 — 앞의 것은 앱이 쿠팡 화면을 품지 않는다는 뜻이고, 뒤의 것은 켜진 사람이 저장 웹뷰에서 쿠팡 주문·결제를 할 수 있어(397행 ③) "앱 안에서 주문·결제가 없다"로 읽힐 수 있다. 대신 "Jipbap does not place orders or process payments for the user"(44.5.4 "집밥은 주문이나 결제를 대신하지 않습니다"와 같은 뜻)를 쓴다. ④ Safari 블록에서 바이트 때문에 뺀 문장 넷(19 default recipes, 새 계정 수단 셋, This is expected, AI 기본 꺼짐)을 PO3-02 글대로 되살렸다 — 모두 PO3-02 대조에서 사실이었다. PRIVACY 단락은 8.5의 짧은 글 그대로.
 - **쓰지 않는 문장 (그 빌드에서 사실이 아님, 376행)**: "only opens the Coupang app", "The app does not add items to a cart", "products are saved only in the extension", "The app does not let users pay in the app", "No purchases or payments happen in the app", 그 밖에 앱이 쿠팡 화면을 품지 않는다·저장하지 않는다·앱에서 결제할 수 없다는 뜻의 모든 문장. 자동 담기·웹뷰가 **없다**는 뜻의 문장도 쓰지 않는다.
-- **바이트 어림: 약 3,500** (Safari 블록 약 3,960에서 SAFARI 단락 약 700을 빼고, 되살린 문장 약 200과 MAIN FLOW 2 차이 약 +5를 더함. 영문 1바이트·한국어 3바이트로 손으로 셈). 실제 바이트는 F3-11이 센다. 넘치면 ④에서 되살린 문장부터 다시 뺀다.
-- **메모에 웹뷰를 적어야 사실이 맞는 문장은 없다** — 아래 대조 표에서 그런 문장을 찾지 못했다(3번 끝 "멈추고 올림"에 해당 없음).
+- (기록) PO3-06 때 바이트 어림은 약 3,500이었다. 아래 "빌드 9 고침" 뒤의 값으로 바뀌었다.
+- **메모에 웹뷰를 적어야 사실이 맞는 문장은 없다** — 아래 대조 표에서 그런 문장을 찾지 못했다(3번 끝 "멈추고 올림"에 해당 없음). 빌드 9 고침 뒤에도 같다.
+- **빌드 9 고침 (2026-12-24, po, PO3-08 1번)** — 제출 빌드 운영 빌드 9(`0ac58bb9`, 커밋 7183067)용으로 아래 글을 고쳤다. 문장마다의 근거는 2.4 "앱 웹뷰가 든 빌드 — 문장 대조 표".
+  - **더한 것 (지침 2.3.1(a) "All new features … must be described", 2.8과 같은 판단)**: ⓐ MAIN FLOW 4 카카오톡 공유(2.8 끝 초안을 빌드 9 코드에 맞춰 고침 — "only the meal name and a menu picture link"는 카드에 집밥 웹 주소·버튼 글자도 들어 사실과 달라 "only"를 뺐고, "in an in-app browser"는 빌드 9 기록에서 앱 안인지 확인되지 않아 뺐고, "No Kakao login is used"는 카카오 웹 공유 화면이 카카오 계정 로그인을 띄우므로 "Jipbap has no Kakao Login"으로 좁힘). ⓑ AI FEATURE에 사진으로 채우기 한 문장(묶음 바 B-6). ⓒ AI FEATURE에 말로 시키기 기록 스위치 한 문장(451행 묶음, 동의 시트 안 선택 항목).
+  - **고친 것 (빌드 9에서 사실과 달라진 문장)**: ⓓ "Nothing is sent to the AI before the user taps "동의하고 쓰기"" → "… before the user agrees on that sheet." 설정 > AI에서 연 같은 시트의 단추는 **동의하고 켜기**라(`mobile/src/ai/ai-consent-sheet.tsx` 181~189행, `ai-messages.ts` 45·88행) 그 길에서는 "동의하고 쓰기"를 누르지 않고도 동의가 된다. ⓔ HEALTH DATA의 "설정 > 몸 정보" → **"몸 정보로 추천받기"**. 몸 정보 저장 동의(①) 전인 계정의 설정 칸 이름은 "몸 정보"가 아니라 "몸 정보로 추천받기"다(`mobile/src/body-profile/body-entrance-row.tsx` 22·31행, `body-consent-messages.ts` 79행). 심사용 계정은 ① 전이어야 한다(2.5. 운영에서 그런지는 2.5 끝 "제출 전 확인" 전이라 **미확인**). "건강 앱에서 가져오기 … on that screen"도 그 칸이 여는 것이 ① 시트라 맞지 않아, 동의 뒤 열리는 **몸 정보** 화면에 있다고 고쳤다(`body-consent-sheet.tsx` 35행, `body-profile-sections.tsx` 184행).
+  - **뺀 것 (모두 사실, 바이트 때문)**: DEMO 둘째 줄("If a screen titled "승인됐습니다" … "건너뛰기""), 셋째 줄의 "(email, Sign in with Apple, or Google)"와 "This is expected: the operator approves each applicant.", MAIN FLOW 1의 "to create a weekly plan from 19 default recipes", AI FEATURE 끝 "The operator turns AI on per user; it is off by default.", ACCOUNT DELETION의 "For accounts that use Sign in with Apple, the Apple tokens are also revoked.". 뺀 뒤 남은 문장의 뜻이 바뀌지 않는다. 나머지 문장은 PO3-06 글 그대로다.
+- **바이트 (po 손셈, 2026-12-24): 3,869** — 단락마다 영문·기호 1바이트, 한국어 글자 3바이트, "…" 3바이트, 줄바꿈 LF 1바이트(27개)로 셌다(문단 235 · 245 · 329 · 854 · 938 · 591 · 558 · 105 + 빈 줄 14). 브라우저가 줄바꿈을 CRLF로 보내면 3,896이다. 4,000 안이지만 여유가 100바이트 남짓이라 **실제 바이트 수는 fe가 센다(미확인)**. 넘치면 이 순서로 줄인다: ① MAIN FLOW 2 둘째 문장을 "Each item's Coupang button opens a Coupang search or a saved product."로(약 −57) ② AI FEATURE의 기록 스위치 문장 빼기(약 −139). 그래도 넘치면 리더십에 올린다.
 
 ```
 Jipbap (집밥) is an invite-only weekly meal planner for people in Korea. The app is in Korean only. On the App Store it is listed as "집밥 - 한 주 식단과 장보기"; on the Home Screen and inside the app it is called "집밥".
@@ -309,22 +322,22 @@ This app is intended for Unlisted App distribution. Anyone can apply in the app,
 DEMO ACCOUNT
 Please use the demo account in the Sign-In Information fields. It is already approved and has the AI feature turned on.
 - On the first screen, tap "이메일로 로그인" (Sign in with email).
-- If a screen titled "승인됐습니다" (Approved) appears, you can tap "건너뛰기" (Skip).
-- A new account you create yourself (email, Sign in with Apple, or Google) will only see the "승인을 기다리고 있습니다" (Waiting for approval) screen. This is expected: the operator approves each applicant.
+- A new account you create yourself will only see the "승인을 기다리고 있습니다" (Waiting for approval) screen.
 
 MAIN FLOW
-1. 식단 (Plan) tab: if the week is empty, tap "새로 짜기" (Generate) to create a weekly plan from 19 default recipes, then tap "확정" (Confirm) at the top right.
+1. 식단 (Plan) tab: if the week is empty, tap "새로 짜기" (Generate), then tap "확정" (Confirm) at the top right.
 2. 장보기 (Shopping) tab: the shopping list of the confirmed week. Each item's Coupang button opens a Coupang search, or a saved product, in the Coupang app or on the Coupang website. Jipbap does not place orders or process payments for the user. There are no in-app purchases.
 3. 레시피 (Recipes) and 설정 (Settings) tabs: edit recipes and preferences.
+4. 식단 (Plan) tab, "…" menu at the top left: "오늘 점심 카카오톡 공유" or "오늘 저녁 카카오톡 공유" (share today's lunch or dinner via KakaoTalk; current week only). The card shows the meal, its menu name, a picture and a link to the Jipbap website. Without KakaoTalk, Kakao's web share page opens. Jipbap has no Kakao Login.
 
 AI FEATURE (THIRD-PARTY AI)
-The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user taps "동의하고 쓰기" (Agree). With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it. The operator turns AI on per user; it is off by default.
+The "말로 시키기" bar above the tab bar is an AI assistant that uses Anthropic's API (USA). "사진으로 채우기" (Fill from photo) on a recipe's ingredient row sends one nutrition-label photo to the same AI to fill nutrition fields; Jipbap does not store it. The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. Nothing is sent to the AI before the user agrees on that sheet. The sheet also has an optional switch, off by default, that lets the operator read that user's 말로 시키기 logs for 90 days. With "동의하지 않음" (Don't agree), every other feature still works. Consent can be withdrawn in 설정 > AI > "동의 거두기" (Withdraw). If the AI asks a follow-up question, that conversation is kept for 90 days in 설정 > AI > 대화 기록 (Conversation history), where the user can delete it.
 
 HEALTH DATA (READ-ONLY)
-Optional: 설정 (Settings) > 몸 정보 (Body info) suggests a daily calorie and protein target from height, weight and goals. A separate consent sheet appears before anything is saved. "건강 앱에서 가져오기" (Import from Health) on that screen reads weight, body fat and height from Apple Health. The app never writes to Health and never sends Health data to the AI. Sending saved body info to the AI needs a second, separate consent. The demo account has given neither consent.
+Optional: 설정 (Settings) > "몸 정보로 추천받기" (Get a target from body info) suggests a daily calorie and protein target from height, weight and goals. A separate consent sheet appears before anything is saved. After that, the 몸 정보 (Body info) screen has "건강 앱에서 가져오기" (Import from Health), which reads weight, body fat and height from Apple Health. The app never writes to Health and never sends Health data to the AI. Sending saved body info to the AI needs a second, separate consent. The demo account has given neither consent.
 
 ACCOUNT DELETION
-설정 (Settings) > 내 계정 (My account) > 계정 삭제 (Delete account). The user confirms with their password, or signs in again with Apple or Google, and the account and all its data are deleted immediately. For accounts that use Sign in with Apple, the Apple tokens are also revoked. An applicant who is still waiting for approval can delete their account with "신청 취소" (Cancel application) on the waiting screen.
+설정 (Settings) > 내 계정 (My account) > 계정 삭제 (Delete account). The user confirms with their password, or signs in again with Apple or Google, and the account and all its data are deleted immediately. An applicant who is still waiting for approval can delete their account with "신청 취소" (Cancel application) on the waiting screen.
 Please note: a deleted demo account cannot be restored. To try deletion, please create a new account and use "신청 취소", or delete the demo account as your last step.
 
 PRIVACY
@@ -401,46 +414,64 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 24 | ACCOUNT DELETION 단락 | 2.3 위 글(PO3-02), 2.3 확인 메모(Apple 토큰 취소 확인됨) | 사실 (PO3-02 그대로). 계정을 지우면 Safari 확장 연결도 끝나지만 적지 않았다 |
 | 25 | The privacy policy is linked on the first screen and in 설정 > 내 계정. No ads, no tracking. | 2.3 위 글의 PRIVACY를 8.5대로 줄임, 처리방침 7장 | 사실 |
 
-#### 앱 웹뷰가 든 빌드 (PO3-06) — 한국어 대조본
+#### 앱 웹뷰가 든 빌드 (PO3-06, 빌드 9 고침 PO3-08) — 한국어 대조본
 
-> 첫 단락·Unlisted 배포: 위 2.4 그대로.
+> 집밥은 한국 사람을 위한 초대제 주간 식단 앱입니다. 앱은 한국어로만 되어 있습니다. App Store에는 "집밥 - 한 주 식단과 장보기"로, 홈 화면과 앱 안에서는 "집밥"으로 보입니다.
 >
-> **데모 계정**: 위 2.4 첫 블록 그대로(새 계정 수단 셋과 "운영자가 신청자를 하나씩 승인하는 앱이라 의도한 동작입니다" 포함).
+> **Unlisted 배포**: 이 앱은 Unlisted 배포를 위한 앱입니다. 누구나 앱에서 신청할 수 있지만, 운영자가 승인한 사람만 씁니다. 이 버전을 제출한 직후 Unlisted 배포 요청을 내겠습니다.
 >
-> **주요 흐름**: ① 식단 탭에서 주가 비어 있으면 "새로 짜기"로 기본 레시피 19개에서 일주일 식단을 만들고, 오른쪽 위 "확정"을 누릅니다. ② 장보기 탭은 확정한 주의 장보기 목록입니다. 품목마다 쿠팡 단추가 쿠팡 검색이나 저장한 상품을 쿠팡 앱 또는 쿠팡 웹사이트에서 엽니다. 집밥은 사용자를 대신해 주문하거나 결제를 처리하지 않습니다. 인앱 구매가 없습니다. ③ 레시피·설정 탭에서 레시피와 설정을 고칩니다.
+> **데모 계정**: 로그인 정보 칸의 데모 계정을 써 주세요. 이미 승인됐고 AI 기능이 켜져 있습니다. 첫 화면에서 "이메일로 로그인"을 누릅니다. 직접 새로 만든 계정은 "승인을 기다리고 있습니다" 화면만 봅니다.
 >
-> **AI 기능(제3자 AI)**: Safari 블록 한국어 대조본 그대로 + 끝에 "AI는 운영자가 사용자마다 켜며, 기본은 꺼져 있습니다."
+> **주요 흐름**: ① 식단 탭에서 주가 비어 있으면 "새로 짜기"를 누르고, 오른쪽 위 "확정"을 누릅니다. ② 장보기 탭은 확정한 주의 장보기 목록입니다. 품목마다 쿠팡 단추가 쿠팡 검색이나 저장한 상품을 쿠팡 앱 또는 쿠팡 웹사이트에서 엽니다. 집밥은 사용자를 대신해 주문하거나 결제를 처리하지 않습니다. 인앱 구매가 없습니다. ③ 레시피·설정 탭에서 레시피와 설정을 고칩니다. ④ 식단 탭 왼쪽 위 "…" 메뉴: "오늘 점심 카카오톡 공유" 또는 "오늘 저녁 카카오톡 공유"(오늘 점심이나 저녁을 카카오톡으로 공유, 이번 주만). 카드에는 그 끼니, 메뉴 이름, 그림, 집밥 웹사이트 링크가 보입니다. 카카오톡이 없으면 카카오의 웹 공유 화면이 열립니다. 집밥은 카카오 로그인이 없습니다.
 >
-> **건강 데이터(읽기만)**: 8.5 한국어 대조본 그대로.
+> **AI 기능(제3자 AI)**: 탭 바 위의 "말로 시키기" 막대는 Anthropic(미국)의 API를 쓰는 AI 도우미입니다. 레시피의 재료 줄에 있는 "사진으로 채우기"는 영양성분표 사진 한 장을 같은 AI에 보내 영양 칸을 채웁니다. 집밥은 그 사진을 저장하지 않습니다. AI 기능을 처음 쓸 때 "AI 사용 동의" 시트가 무엇이, 어디로, 언제 가는지 보여 줍니다. 그 시트에서 동의하기 전에는 AI로 아무것도 보내지 않습니다. 그 시트에는 처음에 꺼져 있는 선택 스위치도 있어, 켜면 운영자가 그 사람의 말로 시키기 기록을 90일 동안 읽을 수 있습니다. "동의하지 않음"을 골라도 다른 기능은 모두 됩니다. 동의는 설정 > AI > "동의 거두기"에서 거둡니다. AI가 되물으면 그 대화는 설정 > AI > 대화 기록에 90일 남고, 거기서 지울 수 있습니다.
 >
-> **계정 삭제**: 위 2.4 그대로.
+> **건강 데이터(읽기만)**: 선택 기능입니다. 설정 > "몸 정보로 추천받기"에서 키·몸무게·목표로 하루 칼로리·단백질 기준을 추천합니다. 저장하기 전에 따로 동의 시트가 나옵니다. 그 뒤 **몸 정보** 화면의 "건강 앱에서 가져오기"는 건강 앱의 몸무게·체지방률·키를 읽습니다. 건강 앱에 쓰지 않고, 건강 앱 데이터를 AI로 보내지 않습니다. 저장된 몸 정보를 AI로 보내려면 두 번째 별도 동의가 필요합니다. 데모 계정은 두 동의 모두 하지 않았습니다.
+>
+> **계정 삭제**: 설정 > 내 계정 > 계정 삭제. 비밀번호를 넣거나 Apple·Google로 다시 로그인해 확인하면 계정과 모든 데이터가 바로 지워집니다. 승인을 기다리는 신청자는 대기 화면의 "신청 취소"로 계정을 지웁니다. 지운 데모 계정은 되살릴 수 없습니다. 삭제를 시험하려면 새 계정을 만들어 "신청 취소"를 쓰거나, 데모 계정 삭제를 맨 마지막에 해 주세요.
 >
 > **개인정보**: 처리방침은 첫 화면과 설정 > 내 계정에 링크가 있습니다. 광고와 추적이 없습니다.
 
-#### 앱 웹뷰가 든 빌드 — 문장 대조 표 (PO3-06 3번, 376행)
+#### 앱 웹뷰가 든 빌드 — 문장 대조 표 (PO3-06 3번, 376행. 빌드 9로 다시 씀 PO3-08 1번, 2026-12-24)
 
-"사실"은 근거로 확인된 것, **"그 빌드에서 확인"**은 제출 빌드가 나와야 볼 수 있는 것이다. 판정의 "켜진 사람"은 자동 담기가 켜진 사람이다 — 심사자에게는 보이지 않지만 그 사람에게도 거짓이 되는 문장은 쓰지 않는다(376행).
+"사실"은 근거로 확인된 것이다. 판정의 "켜진 사람"은 자동 담기가 켜진 사람이다 — 심사자에게는 보이지 않지만 그 사람에게도 거짓이 되는 문장은 쓰지 않는다(376행). **"빌드 9 글자"** 칸은 단추·화면 이름을 어디서 봤는지다:
+- **실기기**: 빌드 9를 심바 아이폰에서 쓴 결과(stack-v2 F.16.1 안내 글 그대로 "됨" — 안내는 "화면이 이 글과 다르면 멈추고 알려 주세요"였다, qa-report-v3 "F3-66 4번 실기기 판정").
+- **시뮬레이터**: 같은 커밋 7183067의 EAS 시뮬레이터 빌드 `906c4432`, JS 번들 교체 없이 본 화면(stack-v2 F.16 "시뮬레이터 빌드로 본 것").
+- **코드**: po가 2026-12-24 **지금 작업 트리**의 `mobile/src`에서 읽은 글자. 7183067 뒤의 앱 코드 커밋이 이 파일들을 바꾸지 않았는지는 po가 git으로 보지 못했다(**미확인** → fe가 7183067로 확인, 리더십 보고의 fe 지시). 확인되기 전까지 이 칸은 "빌드 9 화면 글자"가 아니다.
 
-| # | 문장 (영어판 단락) | 근거 | 판정 |
-|---|---|---|---|
-| 1 | 첫 단락 두 문장 | Safari 블록 표 1·2번 | 사실 |
-| 2 | UNLISTED 세 문장 | Safari 블록 표 3번 | 사실 |
-| 3 | It is already approved and has the AI feature turned on. | 299·300행, 2.5 표 | 사실 (제출 전 2.5 표대로 F3-11이 그 계정을 봄) |
-| 4 | DEMO 첫·둘째 줄 단추 이름 | 2.3 끝 메모 | 그 빌드에서 확인 (F3-11) |
-| 5 | A new account you create yourself (email, Sign in with Apple, or Google) will only see … This is expected: … | PO3-02 2번 대조, 262행 | 사실 (PO3-02 글 그대로) |
-| 6 | MAIN FLOW 1 ("새로 짜기" … from 19 default recipes, "확정") | PO3-02 글, 44.5.4 "기본 레시피 19개로 시작합니다" | 사실. 단추 이름은 그 빌드에서 확인 |
-| 7 | MAIN FLOW 2 "the shopping list of the confirmed week." | 공통 사실 2(앱 장보기 안내는 그대로) | 사실 |
-| 8 | Each item's Coupang button opens a Coupang search, or a saved product, in the Coupang app or on the Coupang website. | 장보기 쿠팡 단추는 `Linking.openURL`로 앱 밖에서 엶(`mobile/src/shopping/`, F2-44). 켜진 사람의 웹뷰 입구("모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기")는 이 단추와 다른 단추다(F3-51 stack-v2 E.15.14 "쿠팡에서 찾기" 아래에 저장 입구). "only"를 쓰지 않아 웹뷰가 없다는 뜻이 아니다 | 사실 (켜진 사람에게도). 저장한 상품이 없는 심사용 계정에는 검색만 보인다 — "or"라 어긋나지 않음 |
-| 9 | Jipbap does not place orders or process payments for the user. | 44.5.4 "집밥은 주문이나 결제를 대신하지 않습니다"(designer 2026-12-10 고침, 14-app-store.md 265행), 52.2 항목 4, 55.9(저장 웹뷰에서 집밥은 결제 화면의 아무것도 읽거나 누르지 않음), 담기 코드가 누르는 것은 담기·묶음·크기 탭·덮개 X뿐(공통 사실 1, `no-page-clicks`) | 사실 (켜진 사람에게도 — 주문·결제는 사용자가 쿠팡 화면에서 직접 함) |
-| 10 | There are no in-app purchases. | Apple 인앱 구매 코드·상품 없음(1.4 Financial Info 줄) | 사실. 쿠팡 결제는 Apple 인앱 구매가 아니다 |
-| 11 | MAIN FLOW 3 | Safari 블록 표 11번 | 사실 |
-| 12 | AI FEATURE 다섯 문장 + 대화 기록 문장 | Safari 블록 표 21·22번 | 사실. 단추 이름은 그 빌드에서 |
-| 13 | The operator turns AI on per user; it is off by default. | PO3-02 글, v3-plan 8장 팀 기본값 | 사실 |
-| 14 | HEALTH DATA 여섯 문장 | Safari 블록 표 23번 | 사실 (2.5 표 ①·② "하지 않음"이 맞아야 마지막 문장이 사실) |
-| 15 | ACCOUNT DELETION 단락 | Safari 블록 표 24번 | 사실. 계정을 지우면 앱 안 쿠팡 화면 기록도 지우지만(F3-47 4번) 적지 않았다 — 심사자에게 보이지 않는 기능이라서(적지 않는 것까지만) |
-| 16 | PRIVACY 두 문장 | Safari 블록 표 25번, 처리방침 7장 | 사실. "No tracking"은 앱이 광고 식별자·추적 도구를 쓰지 않는다는 뜻이고, 웹뷰의 쿠팡 쿠키는 쿠팡 웹사이트 몫이다(처리방침 7장 새 줄) |
-| — | (적지 않음) 웹뷰 담기·저장·쿠팡 로그인 | 395행 ②, 374·376행 | 심사용 계정에 없음. 적지 않는다. 위험은 2.6 |
-| — | (PO3-05, 2026-12-11) PC 확장을 말하는 문장 | 이 블록(영어판·한국어 대조본)에 PC·Chrome·확장 문장이 하나도 없다(po가 글자로 대조). 404행으로 PC 연결이 서버에서 없어져도 고칠 문장이 없다. "PC 확장이 없다"는 뜻의 새 문장도 넣지 않는다(적지 않는 것까지만, 376행) | 사실. 바이트 그대로(약 3,500, 4,000 안) |
+| # | 문장 (영어판 단락) | 근거 | 판정 | 빌드 9 글자 |
+|---|---|---|---|---|
+| 1 | 첫 단락 두 문장 | Safari 블록 표 1·2번 | 사실 | — |
+| 2 | UNLISTED 세 문장 | Safari 블록 표 3번 | 사실 | — |
+| 3 | It is already approved and has the AI feature turned on. | 299·300행, 2.5 표 | **운영 확인 전 (미확인)** — 2.5 끝 "제출 전 확인" ①. 승인·AI 켜짐은 300행에 한 번 됐다는 기록뿐이고 그 뒤 운영 상태를 본 기록이 없다 | — |
+| 4 | On the first screen, tap "이메일로 로그인" | `mobile/src/auth/login-screen.tsx` 124행 단추 글자 | 사실 | 코드 |
+| 5 | A new account you create yourself will only see the "승인을 기다리고 있습니다" … screen. | PO3-02 2번 대조, 262행, `auth-messages.ts` 121행 `PENDING_TITLE` | 사실 | 코드 |
+| 6 | MAIN FLOW 1 ("새로 짜기", "확정" at the top right) | `mobile/src/plan/empty-week.tsx` 55행 "새로 짜기", `plan-header-toolbar.tsx` 86~97행(초안이면 오른쪽 막대 단추 "확정") | 사실 | 코드 |
+| 7 | MAIN FLOW 2 "the shopping list of the confirmed week." | 공통 사실 2(앱 장보기 안내는 그대로) | 사실 | — |
+| 8 | Each item's Coupang button opens a Coupang search, or a saved product, in the Coupang app or on the Coupang website. | 장보기 쿠팡 단추는 `Linking.openURL`로 앱 밖에서 엶(`mobile/src/shopping/`, F2-44). 켜진 사람의 웹뷰 입구("모두 담기"·"쿠팡 상품 저장"·"저장한 상품 바꾸기")는 이 단추와 다른 단추다(F3-51 stack-v2 E.15.14 "쿠팡에서 찾기" 아래에 저장 입구). "only"를 쓰지 않아 웹뷰가 없다는 뜻이 아니다 | 사실 (켜진 사람에게도). 저장한 상품이 없는 심사용 계정에는 검색만 보인다 — "or"라 어긋나지 않음. 결과 화면 "쿠팡 앱에서 장바구니 열기"가 웹으로 열리는 것(507·508행)은 켜진 사람의 담기 결과 화면 단추라 이 문장과 다른 단추다 | — |
+| 9 | Jipbap does not place orders or process payments for the user. | 44.5.4 "집밥은 주문이나 결제를 대신하지 않습니다"(designer 2026-12-10 고침, 14-app-store.md 265행), 52.2 항목 4, 55.9(저장 웹뷰에서 집밥은 결제 화면의 아무것도 읽거나 누르지 않음), 담기 코드가 누르는 것은 담기·묶음·크기 탭·덮개 X뿐(공통 사실 1, `no-page-clicks`) | 사실 (켜진 사람에게도 — 주문·결제는 사용자가 쿠팡 화면에서 직접 함) | — |
+| 10 | There are no in-app purchases. | Apple 인앱 구매 코드·상품 없음(1.4 Financial Info 줄) | 사실. 쿠팡 결제는 Apple 인앱 구매가 아니다 | — |
+| 11 | MAIN FLOW 3 | Safari 블록 표 11번 | 사실 | — |
+| 12 | MAIN FLOW 4 "식단 (Plan) tab, "…" menu at the top left: "오늘 점심 카카오톡 공유" or "오늘 저녁 카카오톡 공유" (…; current week only)" | `plan-header-toolbar.tsx` 46~75행(왼쪽 "…" 메뉴, 접근성 이름 "식단 메뉴", 둘째 구획에 공유 항목), `kakao-share/share-messages.ts` 4~12행(항목 이름 = "오늘 점심"/"오늘 저녁" + " 카카오톡 공유"), `now-meal-share.ts` 33~43행(보고 있는 주가 이번 주이고 식단이 있고 오늘이 그 주 안일 때만), 시간 규칙 한국 시각 00:00~13:59 점심·14:00~23:59 저녁(`share-meal-time.ts` 24~32행, design-v3 62.1) | 사실. 심사용 계정은 MAIN FLOW 1로 이번 주 식단을 만들면 항목이 보인다 | **시뮬레이터**: "식단 메뉴"에 "오늘 저녁 카카오톡 공유 / 돼지 목살 구이 + 밥"(F.16). "오늘 점심 …"은 코드 |
+| 13 | The card shows the meal, its menu name, a picture and a link to the Jipbap website. | `kakao-share/feed-template.ts`(제목 = 끼니, 설명 = 메뉴 이름 또는 외식·안 먹어요·자유 메뉴, 그림 주소, 링크 `https://jipbap.vercel.app/`, 버튼 글자 "집밥 앱 소개"), 처리방침 4장 끝 카카오 줄 | 사실. "only"를 쓰지 않았다(버튼 글자도 카드에 들어감) | **실기기**: 6-나 "끼니·메뉴·그림 됨"(qa-report-v3 0절) |
+| 14 | Without KakaoTalk, Kakao's web share page opens. | `kakao-share/kakao-sdk.ts` 6행 주석(카카오톡이 없으면 SDK가 웹 공유 주소를 엶), design-v3 62.7 | 사실. 앱 안 브라우저인지는 빌드 9 기록에 없어 쓰지 않았다 | **시뮬레이터**: 카카오톡 없는 시뮬레이터에서 accounts.kakao.com 로그인 화면이 열림(F.16) |
+| 15 | Jipbap has no Kakao Login. | 2.8 4.8 줄(`RNCKakaoShareManager.swift`에 로그인·사용자 API 호출 없음), 로그인 화면은 이메일·Apple·Google | 사실. 카카오 웹 공유 화면의 카카오 계정 로그인은 카카오 몫이라 "No Kakao login is used"(2.8 초안)를 이 문장으로 좁혔다 | — |
+| 16 | AI FEATURE 첫 문장 ("말로 시키기" bar) | Safari 블록 표 21번 | 사실 | **실기기**: 5번 "말로 시키기를 누르고 … 보냄" |
+| 17 | "사진으로 채우기" (Fill from photo) on a recipe's ingredient row sends one nutrition-label photo to the same AI to fill nutrition fields; Jipbap does not store it. | `photo-fill/photo-fill-messages.ts` 8행, 처리방침 1·4장(Anthropic), api-v3 15.5(서버는 사진을 DB·파일·로그에 두지 않음), 동의 시트 "보낸 사진은 집밥에 저장하지 않습니다"(`ai-messages.ts` 83행) | 사실 | **실기기**: 4-나 "그 재료 줄 안의 사진으로 채우기 → 찍어서 채워짐 됨" |
+| 18 | The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. | `ai-consent-sheet.tsx` 165행 시트 제목 `CONSENT_SHEET_TITLE` = "AI 사용 동의"(처음 판·다시 동의 판 모두), 보내는 것·받는 곳·언제 칸(`ai-messages.ts` 68~85행) | 사실. 심사용 계정이 옛 버전에 거두지 않은 동의를 갖고 있으면 시트 안 제목이 "AI 사용 동의 내용이 바뀌었습니다"인 다시 동의 판이 나온다(`consent-sheet-kind.ts`). 시트 제목은 같아 이 문장은 그대로 맞다 — 2.5 "AI 사용 동의" 줄 | **실기기**: 4번 "AI 사용 동의 화면 … 동의하고 계속"(다시 동의 판). 처음 판 글자는 코드 |
+| 19 | Nothing is sent to the AI before the user agrees on that sheet. | 33.3, `ai-consent-sheet.tsx`(동의 전 AI 주소를 부르지 않음, 대화·사진·설정 길 모두 같은 시트), 서버는 유효한 동의가 없으면 AI 요청을 `ai_consent_required`로 거절(api-v3 "문구 버전을 올리는 순서" B3-47 줄) | 사실. 빌드 9 고침 ⓓ | — |
+| 20 | The sheet also has an optional switch, off by default, that lets the operator read that user's 말로 시키기 logs for 90 days. | `ai-consent-sheet.tsx` 80행(스위치 처음 값 꺼짐), 195~207행(서버가 기록 동의 버전을 줄 때 시트에 보임), `log-consent-messages.ts` 11·19행("말로 시키기 기록 남기기", "켜고 동의하면 운영자가 읽는 기록이 90일 남습니다"), api-v3 19.6(90일) | 사실. 운영 서버가 기록 동의 버전을 주는 것은 빌드 9 실기기에서 스위치가 보인 것으로 확인 | **실기기**: 4-가 "선택 항목의 말로 시키기 기록 남기기를 켜고 동의 — 됨" |
+| 21 | With "동의하지 않음" (Don't agree), every other feature still works. | `ai-messages.ts` 90행, `CONSENT_NOTE` 86행 | 사실 | 코드 |
+| 22 | Consent can be withdrawn in 설정 > AI > "동의 거두기" | `ai/ai-group.tsx` 132행(설정 AI 묶음, 머리 "AI" `ai-messages.ts` 32행), `WITHDRAW` 46행 | 사실 | 코드 |
+| 23 | If the AI asks a follow-up question, … 설정 > AI > 대화 기록 … | 8.5, 330행, 처리방침 2장, `ai-group.tsx` 111행 `HISTORY_TITLE` "대화 기록" | 사실 | 코드 |
+| 24 | Optional: 설정 (Settings) > "몸 정보로 추천받기" … suggests a daily calorie and protein target … | `body-entrance-row.tsx` 22·31행(① 전이면 "몸 정보로 추천받기"), `body-consent-messages.ts` 79행 | 사실. 빌드 9 고침 ⓔ(예전 "몸 정보"는 ① 뒤의 칸 이름) | 코드 |
+| 25 | A separate consent sheet appears before anything is saved. After that, the 몸 정보 (Body info) screen has "건강 앱에서 가져오기" … | `body-entrance-row.tsx` 42~44행(① 전이면 ① 시트), `body-consent-sheet.tsx` 35행(동의하면 몸 정보 화면 + 입력 화면), `body-profile-sections.tsx` 184행·`health-app/health-app-group.tsx` 59~66행(건강 앱 연결 전이면 "건강 앱에서 가져오기", 건강 앱이 있는 기기에서만) | 사실 | 코드 |
+| 26 | HEALTH DATA 나머지 네 문장 | Safari 블록 표 23번 | 사실. 마지막 문장은 2.5 표 ①·② "하지 않음"이 운영에서 맞아야 사실(**미확인**, 2.5 끝 "제출 전 확인" ②) | — |
+| 27 | ACCOUNT DELETION 단락 (Apple 토큰 문장 뺌) | Safari 블록 표 24번 | 사실. 계정을 지우면 앱 안 쿠팡 화면 기록도 지우지만(F3-47 4번) 적지 않았다 — 심사자에게 보이지 않는 기능이라서(적지 않는 것까지만) | 코드: `settings/account-screen.tsx` 146행 "계정 삭제", `auth/pending-screen.tsx` 139행 "신청 취소", 설정 칸 "내 계정"(`settings/account-row.tsx` 14행) |
+| 28 | PRIVACY 두 문장 | Safari 블록 표 25번, 처리방침 7장. 처리방침 링크: `auth/login-screen.tsx`·`settings/account-screen.tsx`가 처리방침을 엶(po Grep) | 사실. "No tracking"은 앱이 광고 식별자·추적 도구를 쓰지 않는다는 뜻이다. 빌드 9 manifest 모두 추적 없음(1.5 "빌드 9 개인정보 보고서 대조"). 웹뷰의 쿠팡 쿠키는 쿠팡 웹사이트 몫이다(처리방침 7장 새 줄) | 코드 |
+| — | (적지 않음) 웹뷰 담기·저장·쿠팡 로그인 | 395행 ②, 374·376행 | 심사용 계정에 없음(자동 담기 꺼짐이 운영에서 맞아야 함 — 2.5 끝 ①). 적지 않는다. 위험은 2.6 | — |
+| — | (PO3-05, 2026-12-11) PC 확장을 말하는 문장 | 이 블록(영어판·한국어 대조본)에 PC·Chrome·확장 문장이 하나도 없다(po가 글자로 대조, 빌드 9 고침 뒤에도). "PC 확장이 없다"는 뜻의 새 문장도 넣지 않는다(적지 않는 것까지만, 376행) | 사실 | — |
+| — | (적지 않음) 담기 결과 화면 "쿠팡 앱에서 장바구니 열기"가 웹으로 열림(507·508행) | 자동 담기가 켜진 사람의 결과 화면에만 있다 | 심사용 계정에 없음. 메모에 그 단추 문장이 없어 고칠 것이 없다 | — |
 
 ### 2.5 심사용 계정을 만들 때 (SB3-01 6번에 더하는 안내)
 
@@ -451,13 +482,25 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 신청 수단 | 이메일 + 비밀번호. **팀(be)이 운영 공개 가입 주소로 가입·신청함 (299·300행).** 이메일은 심바가 받는 별칭(저장소에 적지 않음), 비밀번호는 저장소 밖 파일에만 | 심사자는 Apple·Google 계정으로 남의 계정에 들어갈 수 없다. 로그인 정보 칸은 아이디·비밀번호다 |
 | 승인 | 승인됨 (심바, 300행) | 메모의 DEMO ACCOUNT |
 | AI | 켜짐 (심바, 300행) | 팀 기본값(v3-plan 8장) |
-| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. 지금 동의 여부는 **미확인**(제출 전 F3-11이 그 계정으로 한 번 본다) |
+| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. 지금 동의 여부는 **미확인**(아래 "제출 전 확인" ②). (PO3-08) 기록끼리 다르다: 이 표는 "하지 않은 채"를 바라는 상태로 두었지만, `docs/api-v3.md` B3-47 값 표(`AI_CONSENT_VERSIONS` 줄)는 "`2026-12-01` 동의자(심바·심사용 계정)"라고 적는다. 그 동의가 거두지 않은 채 남아 있으면 지금 서버(받는 목록 `2026-12-07`·`2026-12-11`)에서는 유효하지 않아 AI를 쓸 때 시트가 나오지만, 앱은 그 사람을 "다시 동의" 판으로 본다(`mobile/src/ai/consent-sheet-kind.ts` — 시트 안 제목 "AI 사용 동의 내용이 바뀌었습니다"와 "바뀐 것" 칸). 설정 > AI에는 그때 "동의 거두기"가 없고 "동의하고 켜기"만 있다(`ai-group.tsx` 120~138행) — 앱으로는 옛 동의를 거둘 수 없다. 메모 문장은 어느 판이든 맞다(2.4 대조 표 18번) |
 | **쿠팡 자동 담기** (Safari 확장이 든 빌드) | **꺼짐** (승인 화면 스위치, 기본 꺼짐) | 374행: 심사용 계정은 꺼 두고 메모에 적지 않는다. 메모의 SAFARI EXTENSION 단락(상품 열기만, 수량 채움 없음)이 꺼진 사람의 화면이라 꺼져 있어야 사실이다(F3-42 4번, QA3-04 4번) |
 | **쿠팡 자동 담기** (앱 웹뷰가 든 빌드, PO3-06) | **꺼짐** | 395행 ②: 꺼져 있어야 심사용 계정에 웹뷰(모두 담기·상품 저장·쿠팡 로그인)가 하나도 보이지 않는다(F3-54 7번). 켜져 있으면 메모에 없는 화면이 심사자에게 보이므로 제출 전 F3-11이 승인 화면에서 꺼짐을 본다. 이 계정이 서버에서 `off`로 오는지는 **미확인**(F3-54 7번 기록 끝 — 꺼짐이든 없음이든 앱 화면은 같다) |
 | **쿠팡 위험 안내 동의** | 하지 않은 채 (꺼져 있으면 물을 자리도 없다) | 꺼진 사람에게는 동의 주소가 403이다(api-v3 10.4) |
-| 온보딩 | 마쳐도 되고 두어도 된다 | 메모가 두 경우를 모두 적는다 |
+| **몸 정보 저장 동의 (①)** — 묶음 나, 8.5 | **하지 않은 채로 둔다** | 메모 HEALTH DATA "The demo account has given neither consent."와 "몸 정보로 추천받기" 칸 이름(① 전에만 이 이름, 2.4 대조 표 24번) |
+| **몸 정보 AI 전송 동의 (②)** — 묶음 나, 8.5 | **하지 않은 채로 둔다** | 같은 문장 |
+| **말로 시키기 기록 동의** — 묶음 바 (PO3-08) | **하지 않은 채(꺼짐)로 둔다** | 메모가 "off by default" 스위치를 적는다. 켜져 있으면 심사자의 시트에 스위치 대신 "켜짐"이 보인다(`ai-consent-sheet.tsx` 55행 주석). 이 계정으로 말로 시키기를 쓸 일은 심사자 말고 없어야 한다 |
+| 온보딩 | 마쳐도 되고 두어도 된다 | (PO3-08) 메모에서 "승인됐습니다 … 건너뛰기" 줄을 바이트 때문에 뺐다. 온보딩 화면이 나와도 그 화면의 단추로 넘어갈 수 있고, 메모에 온보딩이 없다는 문장도 없어 사실과 어긋나지 않는다 |
 | 식단 | 비어 있어도 된다 | 메모가 "새로 짜기"부터 적는다. D3-05 스크린샷은 이 계정이 아니라 개발 환경의 시험 계정으로 찍는다(D3-05 1번, design-v3 44.4.1). 그 시험 계정의 상태(승인됨, AI 켜짐, 관리자 아님)를 이 표와 같게 맞춘다 |
 | 이 계정의 실제 개인 정보 | 넣지 않는다 | 승인 화면에 보일 이름은 "App Review" 같은 이름으로 둔다(D3-05 1번의 "실제 사람의 개인 정보가 보이지 않는다"와 같은 취지) |
+
+#### 제출 전 확인 — 운영에서 (PO3-08 2번, po 2026-12-24)
+
+- **상태: 아직 하지 않음 (미확인).** 승인·AI 켜짐은 300행(2026-12-02)에 한 번 됐다는 기록뿐이고, 그 뒤 운영에서 이 계정을 본 기록은 없다.
+- **승인 화면으로 볼 수 있는 것과 없는 것 (po가 코드로 확인)**: 앱 설정의 **사용자 관리**(관리자 계정에만 보임) 사람 줄에는 이름, "… 승인", **AI** 스위치, **이번 달 AI 사용**, **쿠팡 자동 담기** 스위치, 임시 비밀번호 만들기만 있다(`mobile/src/admin/user-group.tsx` 60~133행, `GET /api/admin/users` 칸 — api-v3 3.2). **AI 사용 동의·①·②·기록 동의·쿠팡 위험 안내 동의는 승인 화면에 없다.** 그래서 티켓 2번의 "승인 화면으로"는 ①(아래)만 채우고, ②는 그 계정의 `/api/me`로 본다.
+- ① **승인 화면 (관리자 세션 — 운영 관리자는 심바 계정뿐이라 심바 손작업)**: 아이폰 집밥 → 아래 탭 **설정** → **사용자 관리** → 심사용 계정 이름(2.5 "App Review" 같은 이름) 묶음에서 이름 아래 **"… 승인"** 글자가 있다, **AI** 스위치가 켜져 있다, **쿠팡 자동 담기** 스위치가 꺼져 있다. 스위치는 건드리지 않는다(잘못 눌러 확인 창이 뜨면 **취소** — `mobile/src/admin/admin-screen.tsx`의 확인 창 취소 단추 글자. 그 화면은 po가 미리 따라가 보지 못했다). 이번 달 AI 사용 값도 함께 적는다(0이 아니면 누군가 이 계정으로 AI를 쓴 것이다). 스크린샷 한 장이면 된다. 리더십은 다른 심바 손작업과 묶어 부탁한다.
+- ② **동의 상태 (be, 운영 API, 심사용 계정으로 로그인 — 리더십 허락 필요)**: 운영 주소에 심사용 계정 이메일·비밀번호로 `POST /api/auth/sign-in/email` → `GET /api/me` → `POST /api/auth/sign-out`(이 기기 세션만 끝남, api-v3 3.1 표). 요청 머리는 개발에서 쓴 것과 같이 `expo-origin: jipbap://`(api-v3 1009행 근처 기록). `/api/me`에서 적을 값: `status`가 `approved`, `aiEnabled`가 `true`, `aiConsent.agreedVersion`이 `null`, `autoCartEnabled`가 `false`, `bodyConsent.storage.status`·`bodyConsent.ai.status`가 `none`, `assistantLogConsent.status`가 `none`(`domain/api-responses.ts` 610~614행, api-v3 19.5). 값만 적고 이메일·토큰은 어디에도 적지 않는다. 운영에 세션 한 줄을 만들었다 지우는 일이라 auto mode·리더십 판단이 필요하다(be는 운영 DB를 직접 보지 않는다 — 처리방침 문서 관리 빈칸 표, `prod-read`는 심바 계정 줄만 읽는다 — tickets-v3 SB3-04 7번).
+- 결과가 표와 다르면: AI 꺼짐·자동 담기 켜짐 → 심바가 승인 화면 스위치로 고친다. `agreedVersion`이 `null`이 아니면(옛 동의) → 메모는 그대로 사실이다(2.4 대조 표 18번). 되돌릴지는 리더십 결정(앱으로는 거둘 수 없다 — 위 "AI 사용 동의" 줄). ①·②·기록 동의가 되어 있으면 → 메모 HEALTH DATA 마지막 문장·기록 스위치 문장이 사실이 아니게 되므로 제출 전에 그 계정으로 거두거나(설정 > 몸 정보의 "동의 거두기", 설정 > AI의 기록 스위치) 문장을 고친다 — 멈추고 리더십에 올린다.
+- 쿠팡 위험 안내 동의 기록은 위 둘로 볼 수 없다(**미확인으로 남김**). 자동 담기가 꺼져 있으면 심사자 화면에 영향이 없다(동의 주소 403, api-v3 10.4).
 
 ### 2.6 앱 웹뷰가 든 빌드의 심사 위험 — 다시 보고 (PO3-06 4번, 394·395·397행)
 
@@ -477,16 +520,18 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 
 전제: 15/15는 지금까지처럼 **TestFlight 내부 테스트**로 올린다(stack-v2 머리 "배포는 TestFlight 내부 테스트", 117행). 내부 테스트에는 베타 심사가 없었다(tickets-v2 첫 빌드 3번 실제 결과). 15/15를 외부 테스트로 내기로 하면 아래 "외부 심사 때" 칸이 15/15에도 붙는다 — 그 결정은 리더십·심바 몫이다.
 
-| 무엇 | 15/15 TestFlight (내부 테스트) | 외부 심사 때 (F3-11 App Store, TestFlight 외부 테스트) |
+- **(PO3-08, 2026-12-24) 아래 표는 빌드 9 기준으로 고쳤다.** 빌드 9(`0ac58bb9`)는 이미 TestFlight에 올라가 내부 테스트로 설치됐다(stack-v2 F.16, F3-66 4번) — 가운데 칸은 그때 한 일의 기록이고, 오른쪽 칸이 남은 일이다. 처음 표(15/15 기준, 2026-12-10)의 가운데 칸 값은 그 빌드 때 그대로 했다.
+
+| 무엇 | TestFlight 내부 테스트 (15/15 ~ 빌드 9, 한 일) | 외부 심사 때 (F3-11 App Store, TestFlight 외부 테스트) — 빌드 9 |
 |---|---|---|
-| 처리방침 게시 (`docs/privacy-policy.md` PO3-06 고침) | **꼭 필요 — EAS 빌드 전 push로 운영 게시** (PO3-06 선행, 공통 사실 8). 402행 순서(push → 0044 → 배포 → 빌드)에 그대로 들어간다 | 이미 게시돼 있어야 한다(같은 본문) |
-| `TERMS_VERSION`·본문 시행일 `2026-12-10` (be 한 커밋) | **꼭 필요 — 같은 push** (처리방침 문서 관리 "PO3-06" 배포 때 할 일 1번). 빠지면 새 본문이 옛 버전 표시로 나간다 | 같음 |
-| App Privacy 답 (1장) | 필요 없음 — 지난 빌드들도 입력 없이 올라갔다(1.7: F3-11 때 한 번에, 360행). 웹뷰로 바뀌는 답도 없다(1.5 "앱 웹뷰 대조") | F3-11 때 1.7 순서로 입력·Publish. 1.3 그대로 |
-| 심사 메모 (2.3 "앱 웹뷰가 든 빌드" 블록) | 필요 없음 (베타 심사 없음) | **이 블록을 붙여 넣음**. Safari 블록·처음 블록은 쓰지 않는다. 바이트는 F3-11이 셈. TestFlight 외부 테스트의 베타 심사 화면에 같은 칸(Review Notes 등)이 있는지·이름은 **미확인** |
-| 심사용 계정 상태 (2.5) | 필요 없음 | 자동 담기 **꺼짐**, AI 동의·①·② 동의 하지 않은 채, 쿠팡 위험 안내 동의 없음 |
-| App Store 설명 (design-v3 44.5.4) | 필요 없음 | D3-28 4번 글 그대로. 이 메모와 같은 사실(아래 PO3-06 5번 대조) |
-| 위험 보고 (2.6) | 필요 없음 (심사 없음) | 제출 전 리더십 → 심바 |
-| 앱의 privacy manifest·Xcode 개인정보 보고서 (6장 첫 줄) | 필요 없음 (po 앎: Apple은 제출 때 본다. 내부 테스트 업로드가 막히는지는 미확인 — 14/15까지 막힌 적 없음) | F3-11 때 fe가 보고서를 만들어 1.3과 대조. react-native-webview 14.0.1·로컬 모듈 `WebDataStore` 몫이 새로 듦 |
+| 처리방침 게시 (`docs/privacy-policy.md`) | 빌드 전 push로 게시했다. 빌드 9 앞 push는 5445a41(카카오 줄 포함, 506행 ③ — 운영 `/privacy` 화면은 po가 보지 않음, **미확인**) | 이미 게시돼 있어야 한다(같은 본문). 버전·시행일은 `2026-12-11` 그대로(504행 ⑤ 조건: 카카오 줄 push가 F3-66보다 먼저 — 기록상 5445a41 push 뒤 빌드 9, stack-v2 F.16) |
+| `TERMS_VERSION`·본문 시행일 | `2026-12-11` (PO3-10·PO3-11, 504·505행) | 같음. 처리방침 버전을 올리는 일은 없다(카카오 줄은 빌드 9 전 push에 들었다) |
+| App Privacy 답 (1장) | 입력하지 않았다(1.7: F3-11 때 한 번에, 360행) | **F3-11 때 1.7 순서로 입력·Publish**: 새 종류 **Health**·**Fitness**(묶음 나)·**Photos or Videos**(묶음 바 PO3-10) 체크 → 새 종류마다 용도 **App Functionality**, Linked **예**, Tracking **아니요** → **Other User Content**·**Product Interaction**·**Other Diagnostic Data**에 용도 **Analytics** 더 체크(PO3-11, 기존 용도 그대로) → 그 밖의 기존 종류는 바꿀 답 없음 → 미리보기가 1.6과 같은지 보고 **Publish**. 카카오 SDK로 늘어나는 답은 없다(1.3 (다), 1.5 "빌드 9 개인정보 보고서 대조"). 입력은 SB3-04 5번(심바) |
+| 심사 메모 (2.3 "앱 웹뷰가 든 빌드" 블록) | 필요 없었다 (베타 심사 없음) | **이 블록(빌드 9 고침)을 붙여 넣음**. Safari 블록·처음 블록은 쓰지 않는다. 실제 바이트는 fe가 센다(2.3 바이트 줄, 손셈 3,869). TestFlight 외부 테스트의 베타 심사 화면에 같은 칸(Review Notes 등)이 있는지·이름은 **미확인** |
+| 심사용 계정 상태 (2.5) | 필요 없었다 | 승인됨, AI **켜짐**, 자동 담기 **꺼짐**, AI 동의·①·②·말로 시키기 기록 동의 하지 않은 채, 쿠팡 위험 안내 동의 없음. **운영에서 본 기록이 아직 없다** — 2.5 끝 "제출 전 확인" ①(심바)·②(be) |
+| App Store 설명 (design-v3 44.5.4) | 필요 없었다 | D3-28 4번 글. 이 메모와의 대조는 아래 PO3-06 5번(웹뷰 기준). 빌드 9에 새로 든 카카오톡 공유·사진으로 채우기가 설명에 있어야 하는지·설명과 메모가 같은 사실인지는 이번에 보지 않았다(**미확인**, PO3-08 범위 밖 — 리더십 보고) |
+| 위험 보고 (2.6) | 필요 없었다 (심사 없음) | 제출 전 리더십 → 심바 (PO3-09) |
+| 앱의 privacy manifest·개인정보 보고서 | 빌드 9: fe가 운영 ipa의 manifest 23개를 읽어 합쳤다(stack-v2 F.16) | **끝 (PO3-08 3번)**: 1.3과 대조해 새 종류 없음(1.5 "빌드 9 개인정보 보고서 대조"). Xcode PDF는 만들지 않는다(같은 원천) |
 
 **PO3-06 5번 — App Store 설명(D3-28 4번, design-v3 44.5.4)과 이 메모 대조 (2026-12-10, po)**: 같은 사실이다. ① 설명 "품목마다 쿠팡 검색 결과를 바로 엽니다. 주문과 결제는 쿠팡에서 직접 합니다." ↔ 메모 MAIN FLOW 2 쿠팡 단추 문장(설명은 검색만, 메모는 검색 또는 저장한 상품 — 저장한 상품 열기는 모두에게 있는 F2-44 동작이라 둘 다 사실이고 어긋나지 않음). ② 설명 "집밥은 주문이나 결제를 대신하지 않습니다." ↔ 메모 "Jipbap does not place orders or process payments for the user." ③ 둘 다 웹뷰(자동 담기·상품 저장)를 적지 않고, 웹뷰가 없다는 뜻의 문장도 없다(14-app-store.md 275행 ↔ 2.3 웹뷰 블록 "쓰지 않는 문장"). ④ 설명 "계정" 묶음의 지워지는 것 목록에 쿠팡 화면 기록이 없지만, 없다고 말하지 않으므로 사실과 어긋나지 않는다. ⑤ Safari 문장은 둘 다 없다. 고칠 것 없음.
 
@@ -515,7 +560,8 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 새 권한 문구(`NS…UsageDescription`) | 없음(plugin 원문) | — |
 
 - 관찰 (막지 않음): 같은 Apple 문서의 사용 가능 범위가 "iOS 3.0.0 – 27.0.0"이라 `canOpenURL`은 iOS 27 SDK부터 쓰지 않기를 권하는 쪽으로 보인다(대체 안내 문장은 문서에 없음). 카카오 SDK 2.29.0 `ShareApi.isKakaoTalkSharingAvailable()`이 이것을 부른다. 심사 거절 사유는 아니고, 1월 빌드의 Xcode·SDK 판에서 경고가 나는지는 fe 몫(**미확인**).
-- **심사 메모에 더할 문장 초안 (PO3-08 1번이 2.3 웹뷰 블록 MAIN FLOW에 넣고 바이트를 셈)**:
+- **(PO3-08, 2026-12-24) 넣음 — 아래 초안은 기록이다.** 2.3 웹뷰 블록 MAIN FLOW 4에 빌드 9 코드에 맞춰 고쳐 넣었다(고친 이유: 2.3 "빌드 9 고침" ⓐ). 아래 초안은 그대로 쓰지 않는다 — "only the meal name and a menu picture link"는 카드에 집밥 웹 링크·버튼 글자도 들어 빌드 9에서 사실과 다르고, "No Kakao login is used"는 카카오 웹 공유 화면이 카카오 계정 로그인을 띄워(stack-v2 F.16) 잘못 읽힐 수 있다.
+- **심사 메모에 더할 문장 초안 (기록, PO3-12)**:
 
 ```
 KakaoTalk share: on the 식단 (Plan) screen, the … menu has "오늘 점심 카카오톡 공유" / "오늘 저녁 카카오톡 공유" (share today's lunch/dinner via KakaoTalk, shown only for the current week). It sends only the meal name and a menu picture link through the Kakao SDK; the user picks recipients in KakaoTalk. Without KakaoTalk, Kakao's web share page opens in an in-app browser. No Kakao login is used.
@@ -588,13 +634,15 @@ PO3-02가 정하는 값이 아니다. F3-11에서 빠뜨리지 않도록 적어 
 
 | 항목 | 누가 | 어떻게 |
 |---|---|---|
-| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native, **(PO3-06) react-native-webview 14.0.1, 로컬 모듈 `WebDataStore`**, **(PO3-12) 카카오 iOS SDK 2.29.0(KakaoSDKCommon manifest가 번들에 들었는지)·Alamofire 실제 버전**) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다 |
+| 제출 빌드에 든 모든 SDK의 privacy manifest가 신고한 수집 데이터 (GoogleSignIn 말고 AppAuth·GTMAppAuth·GTMSessionFetcher, Expo 모듈, React Native, **(PO3-06) react-native-webview 14.0.1, 로컬 모듈 `WebDataStore`**, **(PO3-12) 카카오 iOS SDK 2.29.0(KakaoSDKCommon manifest가 번들에 들었는지)·Alamofire 실제 버전**) | fe | EAS 빌드의 archive를 받아 Xcode Organizer의 "Generate Privacy Report"로 보고서(PDF)를 만들고, 1.3 표에 없는 수집 종류가 있으면 po에게 넘긴다. po는 GoogleSignIn의 manifest만 GitHub 원문으로 봤다. **닫음 (2026-12-24, PO3-08 3번)**: 빌드 9 운영 ipa의 manifest 23개로 대조했다(stack-v2 F.16 — EAS가 archive를 주지 않아 PDF 대신). 새 종류 없음(1.5 "빌드 9 개인정보 보고서 대조"). 남은 미확인: `WebDataStore` 몫이 앱 manifest에 드는지, SDWebImage manifest가 없는 까닭과 업로드 경고 메일 유무, 빌드 9의 Alamofire 판 번호 — 모두 App Privacy 답에는 영향 없음 |
 | GoogleSignIn SDK가 실제로 Google에 보내는 것 | 확인 길 없음 | manifest는 "모을 수 있다"는 신고다. 실행 중 동작은 보지 않았다 (`[Q1]`의 전제) |
 | Better Auth가 `account` 표에 Apple·Google의 ID 토큰 자체를 저장하는지 | be | 저장해도 안의 값은 이름·이메일·계정 번호라 1.3 종류는 바뀌지 않는다. 처리방침 1장 "로그인 수단 정보"의 범위 확인용 |
 | 운영에서 문구 버전 `2026-12-01`에 동의한 계정이 심바 말고 있는지 (신청자 포함) | be | **닫음 (2026-12-02)**: 심바가 "동의자가 심바뿐"을 전제로 버전을 올리지 않기로 정했다(297행). po가 운영 DB로 확인한 값은 아니다. 신청자가 있었는지 궁금하면 be가 `wake-db`의 상태별 계정 수 로그로 볼 수 있다 |
 | 이미 승인된 사용자에게 바뀐 처리방침을 다시 동의받는 화면이 앱에 있는지 | fe | **닫음**: `[Q2]` b를 고르지 않아 이번에는 필요 없다. 다음에 버전을 올릴 때 다시 본다 |
 | 운영 안내 페이지(`/`)에 문의 길이 있어 지원 URL로 쓸 수 있는지 | fe | **닫음**: 지원 URL은 `/privacy`로 정해졌다(297행) |
-| 심사 메모의 실제 바이트 수 | F3-11 (fe) | po는 어림만 했다(약 3,450바이트, 301행 이름 문장 포함). App Store Connect가 넘친다고 하면 2.3 안내대로 줄인다 |
+| 심사 메모의 실제 바이트 수 | F3-11 (fe) | po는 어림만 했다(약 3,450바이트, 301행 이름 문장 포함). App Store Connect가 넘친다고 하면 2.3 안내대로 줄인다. **(PO3-08)** 쓰는 블록은 2.3 "앱 웹뷰가 든 빌드"(빌드 9 고침), po 손셈 3,869(LF)·3,896(CRLF). 실제 값은 fe가 센다(PO3-08 1번 — 아직 **미확인**) |
+| 빌드 9 화면 글자 (2.4 웹뷰 대조 표 "빌드 9 글자" 칸의 "코드" 줄) | fe (PO3-08 1번) | po는 지금 작업 트리 코드로 읽었다. 7183067 뒤 그 파일들이 바뀌지 않았는지 git으로, 또는 시뮬레이터 빌드 `906c4432` 화면으로 본다 |
+| 심사용 계정의 운영 상태 | 심바(승인 화면)·be(`/api/me`) (PO3-08 2번) | 2.5 끝 "제출 전 확인" |
 
 ## 7. 출처 (모두 2026-12-02 확인)
 
