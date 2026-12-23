@@ -5,6 +5,7 @@ import {
   renderRouter,
   screen,
   waitFor,
+  within,
 } from "expo-router/testing-library";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
@@ -226,8 +227,8 @@ describe("F3-48 1번·54.5 ① 확인", () => {
   it("대상 품목·계산값에서 시작, 사는 양, 다른 기기 안내, 주의 (서버를 한 번 다시 읽은 뒤)", async () => {
     await openCartRun();
     expect(screen.getByText("목살")).toBeTruthy();
-    expect(screen.getByText("사는 양 1,000 g")).toBeTruthy();
-    expect(screen.getByText("사는 양 2모")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 1,000 g")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 2모")).toBeTruthy();
     expect(screen.getByText(CART_RUN_TEXT.otherDevice)).toBeTruthy();
     expect(screen.getByText(CART_RUN_TEXT.caution)).toBeTruthy();
     expect(screen.getByText(/^빠지는 품목: /)).toBeTruthy();
@@ -238,14 +239,14 @@ describe("F3-48 1번·54.5 ① 확인", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "목살 하나 늘리기" }),
     );
-    expect(screen.getByText("사는 양 1,500 g · 원래 2개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 1,500 g · 원래 2개")).toBeTruthy();
     await fireEvent.press(
       screen.getByRole("button", { name: "두부 하나 줄이기" }),
     );
     await fireEvent.press(
       screen.getByRole("button", { name: "두부 하나 줄이기" }),
     );
-    expect(screen.getByText("이번에 뺌 · 원래 2모")).toBeTruthy();
+    expect(screen.getByLabelText("이번에 뺌 · 원래 2모")).toBeTruthy();
     expect(screen.getByText("장바구니에 1개 품목을 담을까요?")).toBeTruthy();
     expect(screen.getByText(/이번에 뺌 1\./)).toBeTruthy();
 
@@ -590,7 +591,7 @@ describe("F3-43 C-21 개수 바꾸기 (앱 웹뷰 담기 확인)", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "목살 하나 줄이기" }),
     );
-    expect(screen.getByText("사는 양 500 g · 원래 2개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 500 g · 원래 2개")).toBeTruthy();
     const callsBefore = server.calls.length;
     await startCart();
     await waitFor(() => expect(cartRunCommands()).toHaveLength(0));
@@ -651,7 +652,7 @@ describe("F3-43 C-21 개수 바꾸기 (앱 웹뷰 담기 확인)", () => {
   it("3번: 두부를 0으로 두면 담지 않고 '이번에 뺌', 같은 날 다시 열면 두부가 계산값으로 대상", async () => {
     await openCartRun();
     await fireEvent.changeText(screen.getByLabelText("두부 담을 개수"), "0");
-    expect(screen.getByText("이번에 뺌 · 원래 2모")).toBeTruthy();
+    expect(screen.getByLabelText("이번에 뺌 · 원래 2모")).toBeTruthy();
     await startCart();
     await cartItem(PORK, [added(2)]);
     await screen.findByText("✓ 1개 담음");
@@ -729,13 +730,13 @@ describe("F3-43 C-21 개수 바꾸기 (앱 웹뷰 담기 확인)", () => {
     };
     await openCartRun(withRice);
     expect(screen.getByText("장바구니에 3개 품목을 담을까요?")).toBeTruthy();
-    expect(screen.getByText("사는 양 1개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 1개")).toBeTruthy();
     // 재고 확인(단백질 파우더·다진마늘)·저장 안 한 품목(계란)은 줄이 없다
     for (const name of ["계란", "단백질 파우더", "다진마늘"]) {
       expect(screen.queryByLabelText(`${name} 담을 개수`)).toBeNull();
     }
     await fireEvent.changeText(screen.getByLabelText("현미밥 담을 개수"), "3");
-    expect(screen.getByText("사는 양 3개 · 원래 1개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 3개 · 원래 1개")).toBeTruthy();
     await startCart();
     await cartItem(PORK, [added(2)]);
     await cartItem(TOFU, [{ ...added(2), bundle: { size: 2, unit: "모" } }]);
@@ -893,7 +894,7 @@ describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5�
     await pressNamed("모두 담기 (2)");
     await plus("김치");
     expect(field("김치").props.value).toBe("1");
-    expect(screen.getByText("사는 양 1개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 1개")).toBeTruthy();
     expect(field("김치").props.accessibilityHint).toBe(
       "재고 확인, 사는 양 1개",
     );
@@ -907,10 +908,10 @@ describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5�
     expect(announce).toHaveBeenLastCalledWith("김치 1개");
     await plus("단백질 파우더");
     expect(field("단백질 파우더").props.value).toBe("1");
-    expect(screen.getAllByText("사는 양 1개")).toHaveLength(2);
+    expect(screen.getAllByLabelText("사는 양 1개")).toHaveLength(2);
     await plus("김치");
     expect(field("김치").props.value).toBe("2");
-    expect(screen.getByText("사는 양 2개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 2개")).toBeTruthy();
     await minus("김치");
     await minus("김치");
     expect(field("김치").props.value).toBe("0");
@@ -959,6 +960,33 @@ describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5�
     ).toEqual([2, 4, 1]);
   });
 
+  it("C-40 둘째 줄 조각: 앞말 / 수량 / · 원래 — 조각 끝 공백 하나, 이으면 둘째 줄 글, 줄 하나로 읽는다", async () => {
+    await openCartRun();
+    const piecesOf = (line: string) => {
+      const element = screen.getByLabelText(line);
+      expect(element.props.accessible).toBe(true);
+      return within(element)
+        .getAllByText(/./)
+        .map((piece) => piece.props.children as string);
+    };
+    expect(piecesOf("사는 양 2모")).toEqual(["사는 양 ", "2모"]);
+    // SE 기본 크기에서 `· 원래 2` / `개`로 끊기던 단계 (BUG-QA310-2)
+    await fireEvent.changeText(screen.getByLabelText("목살 담을 개수"), "10");
+    expect(piecesOf("사는 양 5,000 g · 원래 2개")).toEqual([
+      "사는 양 ",
+      "5,000 g ",
+      "· 원래 2개",
+    ]);
+    await fireEvent.changeText(screen.getByLabelText("두부 담을 개수"), "0");
+    const excluded = piecesOf("이번에 뺌 · 원래 2모");
+    expect(excluded).toEqual(["이번에 뺌 ", "· 원래 2모"]);
+    // 줄 바꿈 막는 글자는 넣지 않는다 (54.5, v2 1.5 예외)
+    expect(excluded.join("")).not.toMatch(/[\u00a0\u2060\u202f]/);
+    expect(
+      screen.getByLabelText("목살 담을 개수").props.accessibilityHint,
+    ).toBe("사는 양 5,000 g, 원래 2개");
+  });
+
   it("5번: 경계 — 99는 받고, 잘못된 값 문구(빈칸만 재고 확인 줄 문구), 모두 0이면 시작하지 않음", async () => {
     await openShopping();
     await pressNamed("모두 담기 (2)");
@@ -967,7 +995,7 @@ describe("F3-73 바-11 재고 확인 줄 (design-v2 20.15, design-v3 54.2·54.5�
       screen.getByRole("button", { name: "김치 하나 늘리기" }).props
         .accessibilityState,
     ).toMatchObject({ disabled: true });
-    expect(screen.getByText("사는 양 99개")).toBeTruthy();
+    expect(screen.getByLabelText("사는 양 99개")).toBeTruthy();
     for (const [text, error] of [
       ["100", "0부터 99까지 넣어 주세요."],
       ["-1", "0부터 99까지 넣어 주세요."],

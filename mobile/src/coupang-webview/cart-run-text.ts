@@ -150,15 +150,24 @@ function boughtAmountOf(item: CartRunItem, count: number): string {
   return formatAmount(count * item.unitAmount, item.itemUnit as IngredientUnit);
 }
 
-/** 확인 품목 줄의 둘째 줄 (20.15 표): 처음 / 바꿈 / 0. 재고 확인 줄은 담지 않음 / 사는 양 {n}개 ("원래" 없음, 바-11) */
-export function confirmSecondLineOf(item: CartRunItem, count: number): string {
+/**
+ * 확인 품목 줄의 둘째 줄 조각 (design-v3 54.5 "둘째 줄의 줄 바꿈", C-40): 앞말 / 사는 양의 수량 / `· 원래 {n}{단위}`.
+ * 줄은 조각 사이에서만 바뀐다. 조각을 공백 하나로 이으면 둘째 줄 글(20.15 표: 처음 / 바꿈 / 0)과 같다.
+ * 재고 확인 줄은 담지 않음 / 사는 양 {n}개 ("원래" 없음, 바-11)
+ */
+export function confirmSecondLinePiecesOf(
+  item: CartRunItem,
+  count: number,
+): string[] {
   if (item.stockCheck) {
-    return count === 0 ? "담지 않음" : `사는 양 ${formatNumber(count)}개`;
+    return count === 0
+      ? ["담지 않음"]
+      : ["사는 양", `${formatNumber(count)}개`];
   }
-  const original = `원래 ${formatNumber(item.original)}${item.cartUnit}`;
-  if (count === 0) return `이번에 뺌 · ${original}`;
-  const bought = `사는 양 ${boughtAmountOf(item, count)}`;
-  return count === item.original ? bought : `${bought} · ${original}`;
+  const original = `· 원래 ${formatNumber(item.original)}${item.cartUnit}`;
+  if (count === 0) return ["이번에 뺌", original];
+  const bought = ["사는 양", boughtAmountOf(item, count)];
+  return count === item.original ? bought : [...bought, original];
 }
 
 /**

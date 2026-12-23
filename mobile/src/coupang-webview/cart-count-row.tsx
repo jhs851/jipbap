@@ -21,12 +21,13 @@ import { useColors } from "../theme/use-colors";
 import { KeyboardDoneAccessory } from "../ui/keyboard-done-accessory";
 import { SfSymbol } from "../ui/sf-symbol";
 import { CART_COUNT_MAX } from "./cart-count-check";
+import { CartCountSecondLine } from "./cart-count-second-line";
 import { cartCountSizeOf } from "./cart-count-size";
 import type { CartRunItem } from "./cart-run-model";
 import {
   CART_RUN_TEXT,
   confirmChangeAnnouncementOf,
-  confirmSecondLineOf,
+  confirmSecondLinePiecesOf,
 } from "./cart-run-text";
 import { CartStepButton } from "./cart-step-button";
 import type { KeyboardRowFit } from "./use-fit-row-above-keyboard";
@@ -72,7 +73,8 @@ export function CartCountRow({
   const rowRef = useRef<HostInstance>(null);
   const [focused, setFocused] = useState(false);
   const doneBarId = `cart-count-done-${useId()}`;
-  const secondLine = confirmSecondLineOf(item, count);
+  const secondLinePieces = confirmSecondLinePiecesOf(item, count);
+  const secondLine = secondLinePieces.join(" ");
 
   function step(delta: 1 | -1) {
     const next = onStep(delta);
@@ -100,12 +102,7 @@ export function CartCountRow({
           >
             {item.name}
           </Text>
-          <Text
-            lineBreakStrategyIOS="hangul-word"
-            style={[styles.second, { color: colors.inkMuted }]}
-          >
-            {secondLine}
-          </Text>
+          <CartCountSecondLine pieces={secondLinePieces} />
         </View>
         <View style={styles.counter}>
           <CartStepButton
@@ -212,7 +209,6 @@ const styles = StyleSheet.create({
   mainStacked: { flexDirection: "column", alignItems: "flex-start" },
   texts: { flex: 1, gap: space.xxs, alignSelf: "stretch" },
   name: { ...font.headline },
-  second: { ...font.subheadline },
   // 세 칸 높이를 같게 (가장 높은 칸에 맞춰 늘린다)
   counter: { flexDirection: "row", alignItems: "stretch", gap: space.xxs },
   input: {
