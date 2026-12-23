@@ -168,9 +168,10 @@ name: 캡처 F3 새 사용자
 - extendedWaitUntil:
     visible: "로그아웃할까요?"
     timeout: 10000
+# 경고창의 단추 (뒤의 계정 화면 "로그아웃" 칸과 이름이 같다 → 취소 오른쪽의 것. f3-58.yaml과 같다)
 - tapOn:
     text: "로그아웃"
-    index: 1
+    rightOf: "취소"
 - runFlow:
     file: f3-email-sign-in.yaml
     env:
