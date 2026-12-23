@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "expo-router/testing-library";
-import { Alert, Keyboard, StyleSheet } from "react-native";
+import { Alert, Dimensions, Keyboard, StyleSheet } from "react-native";
 import type { ShoppingListView } from "../../../domain/shopping-list-view.ts";
 import { exampleShoppingList } from "../shopping/testing/shopping-fixtures";
 import {
@@ -749,10 +749,16 @@ describe("55.5: 키보드가 올라와 입력 판이 그 위에 붙으면 아래
     const menu = await openMenu();
     await menu.pick(COUPANG_SAVE_TEXT.fixAmount);
     expect(panelPadding()).toBe(12 + 34);
+    // BUG-RA-5: 판 내용 높이 한도는 키보드가 내려가 있을 때만 창 높이 × 0.5 (55.3 표)
+    const panelMax = () =>
+      StyleSheet.flatten(screen.getByTestId("coupang-save-panel").props.style)
+        .maxHeight;
+    expect(panelMax()).toBe(Dimensions.get("window").height * 0.5);
     await act(async () => {
       for (const listener of shown) listener();
     });
     expect(panelPadding()).toBe(12);
+    expect(panelMax()).toBeUndefined();
     addListener.mockRestore();
   });
 });

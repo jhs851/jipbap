@@ -135,7 +135,7 @@ export const size = {
   cartRow: 64,
   /** 앱 웹뷰 담기 확인의 개수 칸 폭 (54.5·54.13, 높이는 hit) */
   cartCount: 52,
-  /** 앱 웹뷰 담기 결과의 상태 글자 칸 폭 (54.8·54.13) */
+  /** 앱 웹뷰 담기 결과의 상태 글자 칸 폭의 최소값 (54.8·54.13. 배율을 따라 커짐 — 54.12, cart-result-mark-width.ts) */
   resultMark: 20,
   /** 앱 웹뷰 상품 저장의 "1개에 든 양" 숫자 칸 폭 (design-v3 55.5, 높이는 입력 줄 hit) */
   amountField: 120,

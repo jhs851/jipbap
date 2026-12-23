@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import {
   Alert,
   KeyboardAvoidingView,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -160,26 +159,18 @@ export function CoupangSaveScreen({
           )
         ) : (
           <CartRunBottomPanel padding="bar" aboveKeyboard={keyboardShown}>
-            <ScrollView
-              testID="coupang-save-panel"
-              style={
-                keyboardShown
-                  ? undefined
-                  : { maxHeight: height * ratio.savePanelMax }
+            <CoupangSaveAmount
+              target={target}
+              entry={save.amount}
+              saving={save.busy === "saving"}
+              notice={save.notice}
+              maxHeight={
+                keyboardShown ? undefined : height * ratio.savePanelMax
               }
-              bounces={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <CoupangSaveAmount
-                target={target}
-                entry={save.amount}
-                saving={save.busy === "saving"}
-                notice={save.notice}
-                onType={save.typeAmount}
-                onCancel={save.cancelAmount}
-                onSave={save.save}
-              />
-            </ScrollView>
+              onType={save.typeAmount}
+              onCancel={save.cancelAmount}
+              onSave={save.save}
+            />
           </CartRunBottomPanel>
         )}
       </KeyboardAvoidingView>

@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from "react-native";
-import { font, fontWeight, size, space } from "../theme/tokens";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { font, fontWeight, space } from "../theme/tokens";
 import { useColors } from "../theme/use-colors";
+import { resultMarkWidthOf } from "./cart-result-mark-width";
 import type { CartRunItem } from "./cart-run-model";
 import {
   RESULT_MARK,
@@ -16,12 +17,13 @@ type CartResultRowProps = {
 };
 
 /**
- * 결과 묶음의 한 줄 (design-v3 54.8 4번): 상태 글자 칸 20 + 글(subheadline), 덧붙임 줄은 글 시작점에서 4 아래 footnote.
+ * 결과 묶음의 한 줄 (design-v3 54.8 4번): 상태 글자 칸(최소 20, 배율을 따라 커짐 — 54.12, BUG-RA-7) + 글(subheadline), 덧붙임 줄은 글 시작점에서 4 아래 footnote.
  * VoiceOver는 한 줄로 읽고 상태 글자는 "담음·실패·남음"으로 읽는다(20.15). 색만으로 알리지 않는다(글자·문장이 함께).
  */
 export function CartResultRow({ item, row, onLayout }: CartResultRowProps) {
   const colors = useColors();
   const mark = RESULT_MARK[row.mark];
+  const markWidth = resultMarkWidthOf(useWindowDimensions().fontScale);
   return (
     <View
       accessible
@@ -29,7 +31,10 @@ export function CartResultRow({ item, row, onLayout }: CartResultRowProps) {
       onLayout={(event) => onLayout?.(event.nativeEvent.layout.y)}
       style={styles.row}
     >
-      <Text style={[styles.mark, { color: colors[mark.tone] }]}>
+      <Text
+        testID="cart-result-mark"
+        style={[styles.mark, { minWidth: markWidth, color: colors[mark.tone] }]}
+      >
         {mark.glyph}
       </Text>
       <View style={styles.texts}>
@@ -62,7 +67,6 @@ const styles = StyleSheet.create({
   mark: {
     ...font.subheadline,
     fontWeight: fontWeight.semibold,
-    width: size.resultMark,
   },
   texts: { flex: 1 },
   line: { ...font.subheadline },
