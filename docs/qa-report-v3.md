@@ -2266,3 +2266,37 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 - 스크립트: `assets.coupangcdn.com/front/purchase-next/_next/static/chunks/…` 14개를 같은 방식(UA만, 쿠키 없음)으로 받았더니 **14개 모두 403**(본문 "403 Forbidden", 지움). 브라우저 머리(Referer·Origin 등)를 붙여 한 번 더 받으려 했으나 이 세션의 자동 권한 검사가 막았다. **여기서 멈췄다** — 단추 코드(앱 여는 주소)는 아직 못 읽었다.
 - 요청 수: cart.coupang.com 1, assets.coupangcdn.com 14 (모두 GET). POST·로그인·쿠키 없음.
 - 남은 길(리더십·심바 결정): ⓐ 스크립트 CDN이 브라우저 머리 없는 요청을 막는 것으로 보인다 — Referer/Origin을 붙인 GET을 허락받아 다시 받기(권한 설정은 심바 몫). ⓑ 심바가 Safari 웹 장바구니에서 단추를 누르기 직전 Mac Safari 웹 속성(원격 웹 검사기)으로 연결해 이동 주소를 보기 — 손작업이 큼. ⓒ 이 주소 찾기를 멈추고 결과 화면 단추 이름만 실제 동작에 맞추기.
+
+## push 전 점검 — origin/main..main (`5445a41..647b0d9`, 커밋 14개, 2026-12-23 22:10~22:40)
+
+- 작성: qa. 코드·다른 역할 문서는 고치지 않았다. 범위: 코드 fe `0aa322f`(저장 화면 막대)·`0d8e2d2`(입력 판), 나머지 문서(qa·po `6d03731`·designer `03330dc`·`647b0d9`·fe 기록). `647b0d9`는 점검 중에 더해진 designer 문서 한 줄.
+
+### 0. 판정
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 1. fe 두 커밋 ↔ decisions 509행·design-v3 55.3(03330dc)·55.5(647b0d9) | 통과 | `CartRunBottomPanel`에 `aboveKeyboard`(기본 false)를 더해 참이면 `paddingBottom = inset`(안전 영역 뺌), 아니면 전처럼 `inset + insets.bottom`. 막대(`coupang-save-bar.tsx`, slim 8)와 입력 판(`coupang-save-screen.tsx`, bar 12)만 `useKeyboardShown()` 값을 넘긴다 — 55.3 표 "막대 아래 8만"·"입력 판 아래 12만", 55.5 "판 아래 안전 영역 빈칸 없음"과 같다. 509행이 하지 않기로 한 A/B/C(감싸기 끄기·막대 숨기기·보조 막대 숨기기) 흔적 없음 |
+| 1. 담기 화면 영향 없음 | 통과 | `CartRunBottomPanel`을 쓰는 담기 쪽 세 곳(`cart-checking-step.tsx` 19행, `cart-progress-panel.tsx` 71행, `cart-confirm-step.tsx` 243행)은 `aboveKeyboard`를 넘기지 않아 기본 false — 여백 식이 전과 같다(54.5 "담기 판은 키보드 뒤"). 새 `testID="cart-run-bottom-panel"`은 jest 두 곳에서만 쓰고 Maestro 흐름에는 없다(이름 겹침 없음) |
+| 2. 표준 검사 (`check.ts --ref 03330dc --keep`, Node 26.13.1) | 통과 12/12 | 루트 typegen·tsc·biome·next build·로그인 스모크·vitest 269파일 3600개 / mobile tsc·biome·jest 102묶음 1636개 / extension tsc·biome·vitest 168개. biome 경고 1개(extension `size-…test` 템플릿 문자열)는 전부터. `647b0d9`는 문서뿐이라 03330dc 결과가 HEAD에도 그대로다 |
+| 2. 관련 jest | 통과 | 같은 worktree `jest src/coupang-webview` 18묶음 320개(`coupang-save-bar.test.tsx`·`coupang-save.test.tsx`의 키보드 여백 시험 포함) |
+| 3. Maestro `captures/f3-45-settings` 다시 로그인 단계 실패 | **흐름 문제, 앱 결함 아님 — 막지 않음** | 재현함(SE 3rd 26.3, `~/jipbap-sim-app/2026-12-23`). 실패 자리는 로그아웃 확인 창의 단추 누르기: 흐름이 `tapOn: text "로그아웃", index: 1`인데, 화면 계층에서 "로그아웃"과 맞는 것이 창 단추(191,375)와 **창 뒤 계정 화면 "로그아웃" 칸**(16,415, `account-sign-out`) 둘이고 index 1이 뒤의 칸으로 잡혀 Maestro가 (16,415)를 눌렀다 → 창이 그대로 남고 다음 `login-screen` 기다림 실패(마지막 캡처: 창 열린 채). 같은 앱으로 `f3-58`(같은 창을 `rightOf: "취소"`로 누름, 55b3144에서 이렇게 고침)을 돌려 **통과 1/1** — 로그아웃 → 다시 로그인은 앱에서 된다. 같은 `index: 1` 꼴이 `mobile/scripts/captures/f3-new-user.yaml` 171~173행에도 있다(캡처 묶음, `all`에 들지 않음) |
+| 4. 마이그레이션·서버 API·.github | 통과 (변경 없음) | `git diff --name-only 5445a41..647b0d9` = 문서 5개 + `mobile/src/coupang-webview/` 5개뿐. drizzle·app·domain·db·.github 0 |
+| 4. 비밀 값 | 통과 (없음) | 더한 줄에서 키·토큰·비밀번호 꼴(sk-, api key, secret, password, JWT, 32자 hex, 개인 키) 0건. Maestro 흐름의 개발용 비밀번호는 이번 범위 밖(기존 파일) |
+
+- **push 전 점검: 통과. 막는 버그 0.**
+- 넘길 것(fe, 막지 않음): BUG-PRE-1 아래.
+- 웹뷰 저장 화면을 지나는 Maestro 흐름은 여전히 없다(실제 쿠팡 필요). 키보드 여백은 jest와 1월 실기기(509행)로 본다.
+
+### 1. 버그
+
+**BUG-PRE-1 캡처 흐름 두 개가 로그아웃 확인 창에서 뒤의 칸을 누름** — 사소
+- 재현: 깨끗한 worktree에서 `mobile/scripts/maestro.sh captures/f3-45-settings`.
+- 기대: 확인 창의 **로그아웃**을 눌러 로그인 화면으로 가서 서연 계정으로 다시 들어감.
+- 실제: `index: 1`이 창 뒤 계정 화면 **로그아웃** 칸(16,415)으로 잡혀 창이 닫히지 않고 `login-screen` 기다림 실패.
+- 고칠 곳: `mobile/scripts/captures/f3-45-settings.yaml`과 `f3-new-user.yaml`의 그 단계를 `f3-58.yaml` 58~60행처럼 `rightOf: "취소"`로. 담당: fe.
+
+### 2. 환경에 남은 것
+
+- 표준 검사 worktree는 jest·Maestro 뒤 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만). 3100·54329에 남은 서버 없음. 메인 트리에서 설치하지 않았다.
+- Maestro 기록은 qa 임시 폴더에만 있다(저장소 밖).
+- 쿠팡 웹 장바구니 받은 파일 `~/jipbap-coupang-html/cart-mweb/`(7.2)는 그대로 둔다.
