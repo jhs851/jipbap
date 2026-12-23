@@ -17,7 +17,10 @@ import { E2E_ACCOUNT } from "../../db/e2e/account.ts";
 import { LOCAL_E2E_DATABASE_URL } from "../../db/e2e/local-target.ts";
 import * as schema from "../../db/schema.ts";
 import { TERMS_VERSION, type UserId } from "../../domain/account.ts";
-import { AI_CONSENT_VERSION } from "../../domain/ai-consent.ts";
+import {
+  AI_CONSENT_VERSION,
+  AI_PHOTO_CONSENT_VERSIONS,
+} from "../../domain/ai-consent.ts";
 import { BODY_INFO_FEATURE } from "../../domain/assistant-body-action.ts";
 import { CONVERSATION_FEATURE } from "../../domain/conversation.ts";
 import { addDays } from "../../domain/date.ts";
@@ -65,6 +68,12 @@ const Y_MARKERS = [
   "QA와이대화",
   "9200002",
 ];
+
+/** 사진 판독(C-34)에 보내는 아주 작은 JPEG 모양 (SOI·APP0·SOS·EOI). 서버는 그림을 풀지 않고 표시 구조만 본다 */
+const TINY_JPEG = Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xda,
+  0x00, 0x04, 0x01, 0x02, 0x11, 0x22, 0xff, 0xd9,
+]).toString("base64");
 
 type Json = unknown;
 type Res = { status: number; json: Json };
@@ -3211,6 +3220,305 @@ export async function runMixingChecks(
     return { xId, yId };
   }
 
+  /**
+   * 새 메뉴 추천과 AI 다시 동의의 X·Y 섞임 (C-34, BUG-QA308-1). vitest "B3-69 7번: 두 사용자"·"B3-71 6번: 두 사용자"를
+   * 빌드한 서버에서 다시 본다. 가짜 AI 대본만 쓴다.
+   * - 추천은 싫어하는 재료가 있으면 판정 AI(menu-dislike-judge)를 부르는데, 그 길은 가짜 AI 대본에 없다. 그래서 이 묶음 동안만
+   *   X·Y의 싫어하는 재료를 비우고(판정 건너뜀) 끝에 되돌린다.
+   * - 다시 동의는 사진 판독(사진이 든 문구 버전만 받음)으로 본다. 끝에 X를 옛 버전 동의로 되돌린다.
+   */
+  async function newMenuAndReconsent(state: { xId: string; yId: string }) {
+    const { xId, yId } = state;
+    const label = "C-34";
+    const lastUsageId = Number(
+      (await sql<{ n: string | null }>(`select max(id) n from ai_usage`))[0]
+        ?.n ?? 0,
+    );
+    const recipeNames = async (userId: string) =>
+      (
+        await sql<{ name: string }>(
+          `select name from recipes where user_id = $1`,
+          [userId],
+        )
+      ).map((row) => row.name);
+    const [xNames, yNames] = [await recipeNames(xId), await recipeNames(yId)];
+    check(
+      label,
+      "준비: X에게만 QA엑스레시피, Y에게만 QA와이레시피가 있다",
+      xNames.includes("QA엑스레시피") &&
+        !xNames.includes("QA와이레시피") &&
+        yNames.includes("QA와이레시피") &&
+        !yNames.includes("QA엑스레시피"),
+      { xNames, yNames },
+    );
+    const dislikedOf = async (who: User) =>
+      String(
+        (
+          (await get(who, "/api/settings")).json as {
+            view?: { dislikedIngredients?: string };
+          }
+        ).view?.dislikedIngredients,
+      );
+    const xDisliked = await dislikedOf(X);
+    const yDisliked = await dislikedOf(Y);
+    const prep = [
+      await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+        aiEnabled: true,
+      }),
+      await call(X, "PUT", "/api/settings/disliked-ingredients", { text: "" }),
+      await call(Y, "PUT", "/api/settings/disliked-ingredients", { text: "" }),
+    ];
+    check(
+      label,
+      "준비: Y AI 켜기, X·Y 싫어하는 재료 비우기 (판정 AI를 부르지 않게)",
+      prep.every(okOf),
+      prep,
+    );
+
+    // ── B3-69 7번: X의 레시피 풀이 Y의 추천에 쓰이지 않는다 (반대도) ──
+    const text = "QA 새 메뉴 추천해 줘";
+    const menu = (name: string, reason: string) => ({
+      name,
+      meal: "lunch_dinner",
+      reason,
+      ingredients: ["닭가슴살", "현미밥"],
+    });
+    addScriptEntry(text, [
+      [
+        {
+          name: "propose_new_menus",
+          input: {
+            menus: [
+              menu(
+                "QA엑스레시피",
+                "닭을 다른 조리법으로 먹어 보는 메뉴입니다.",
+              ),
+              menu("QA와이레시피", "닭을 덮밥으로 먹어 보는 메뉴입니다."),
+              menu("두부 버섯 덮밥", "두부를 덮밥으로 먹어 보는 메뉴입니다."),
+            ],
+          },
+        },
+      ],
+    ]);
+    const recommend = (who: User) =>
+      call(
+        who,
+        "POST",
+        "/api/assistant/proposals",
+        {
+          text,
+          viewedWeek: W,
+          selectedDay: null,
+          features: [CONVERSATION_FEATURE],
+        },
+        { "Idempotency-Key": `c-34-${who.label}-menu-0001` },
+      );
+    const questionOf = (r: Res) =>
+      (r.json as { clarification?: { question?: string } }).clarification
+        ?.question ?? "";
+    const yMenu = await recommend(Y);
+    const yQuestion = questionOf(yMenu);
+    check(
+      label,
+      "B3-69 7번: Y의 추천에는 X의 레시피 이름(QA엑스레시피)이 빠지지 않고, Y 자기 레시피(QA와이레시피)는 빠진다",
+      yMenu.status === 200 &&
+        yQuestion.includes("1. QA엑스레시피 (점심·저녁)") &&
+        yQuestion.includes("2. 두부 버섯 덮밥 (점심·저녁)") &&
+        !yQuestion.includes("QA와이레시피"),
+      yMenu,
+    );
+    const xMenu = await recommend(X);
+    const xQuestion = questionOf(xMenu);
+    check(
+      label,
+      "B3-69 7번 반대: X의 추천에는 Y의 레시피 이름(QA와이레시피)이 빠지지 않고, X 자기 레시피(QA엑스레시피)는 빠진다",
+      xMenu.status === 200 &&
+        xQuestion.includes("1. QA와이레시피 (점심·저녁)") &&
+        xQuestion.includes("2. 두부 버섯 덮밥 (점심·저녁)") &&
+        !xQuestion.includes("QA엑스레시피"),
+      xMenu,
+    );
+    const menuUsage = await sql<{ user_id: string; kind: string }>(
+      `select user_id, kind from ai_usage where id > $1 order by id`,
+      [lastUsageId],
+    );
+    check(
+      label,
+      "B3-69 7번: 추천 AI 사용량은 부른 사람 몫에 한 줄씩 (Y 1, X 1)",
+      JSON.stringify(menuUsage) ===
+        JSON.stringify([
+          { user_id: yId, kind: "assistant" },
+          { user_id: xId, kind: "assistant" },
+        ]),
+      menuUsage,
+    );
+
+    // ── B3-71 6번: X의 다시 동의·거두기가 Y의 동의 상태를 바꾸지 않는다 (반대도) ──
+    const oldVersion = AI_CONSENT_VERSION;
+    const newVersion = AI_PHOTO_CONSENT_VERSIONS[0];
+    const script = JSON.parse(readFileSync(aiScriptPath, "utf8")) as {
+      photoReads?: unknown[];
+    };
+    script.photoReads = [
+      {
+        output: {
+          isNutritionLabel: true,
+          kcal: 120,
+          carbG: 3,
+          proteinG: 24,
+          fatG: 1.5,
+          basisText: "100 g당",
+          basisWeightAmount: 100,
+          basisWeightUnit: "g",
+          basisCountAmount: null,
+          basisCountUnit: null,
+        },
+      },
+    ];
+    writeFileSync(aiScriptPath, JSON.stringify(script, null, 2));
+    const readPhoto = (who: User) =>
+      call(who, "POST", "/api/ingredients/nutrition-photo", {
+        unit: "g",
+        photo: { mediaType: "image/jpeg", base64: TINY_JPEG },
+      });
+    const consentOf = async (who: User) =>
+      (
+        (await get(who, "/api/me")).json as {
+          me?: { aiConsent?: unknown };
+        }
+      ).me?.aiConsent;
+    const onlyOld = {
+      required: false,
+      version: oldVersion,
+      agreedVersion: oldVersion,
+    };
+    const photoUsageOf = async (userId: string) =>
+      Number(
+        (
+          await sql<{ n: string }>(
+            `select count(*) n from ai_usage where user_id = $1 and kind = 'photo_read' and id > $2`,
+            [userId, lastUsageId],
+          )
+        )[0]?.n,
+      );
+
+    const yBefore = await readPhoto(Y);
+    const xBefore = await readPhoto(X);
+    check(
+      label,
+      "B3-71 6번 준비: X·Y 둘 다 옛 버전만 → 사진 판독 403 ai_reconsent_required",
+      newVersion !== undefined &&
+        newVersion !== oldVersion &&
+        yBefore.status === 403 &&
+        reasonOf(yBefore) === "ai_reconsent_required" &&
+        xBefore.status === 403 &&
+        reasonOf(xBefore) === "ai_reconsent_required",
+      { newVersion, oldVersion, yBefore, xBefore },
+    );
+    const xAgree = await call(X, "POST", "/api/me/ai-consent", {
+      version: newVersion,
+    });
+    const xPhoto = await readPhoto(X);
+    const yConsentAfterXAgree = await consentOf(Y);
+    const yPhotoAfterXAgree = await readPhoto(Y);
+    check(
+      label,
+      "B3-71 6번: X가 새 버전에 동의 → X 사진 판독 200, Y는 그대로 옛 버전만·사진 403 ai_reconsent_required",
+      xAgree.status === 200 &&
+        xPhoto.status === 200 &&
+        okOf(xPhoto) &&
+        JSON.stringify(yConsentAfterXAgree) === JSON.stringify(onlyOld) &&
+        yPhotoAfterXAgree.status === 403 &&
+        reasonOf(yPhotoAfterXAgree) === "ai_reconsent_required",
+      { xAgree, xPhoto, yConsentAfterXAgree, yPhotoAfterXAgree },
+    );
+    const xWithdraw = await call(X, "DELETE", "/api/me/ai-consent");
+    const yConsentAfterXWithdraw = await consentOf(Y);
+    const yPhotoAfterXWithdraw = await readPhoto(Y);
+    check(
+      label,
+      "B3-71 6번: X가 동의를 거둠 → Y의 동의는 그대로 옛 버전, Y 사진 403, Y의 사진 판독 사용량 0줄",
+      xWithdraw.status === 200 &&
+        JSON.stringify(yConsentAfterXWithdraw) === JSON.stringify(onlyOld) &&
+        yPhotoAfterXWithdraw.status === 403 &&
+        reasonOf(yPhotoAfterXWithdraw) === "ai_reconsent_required" &&
+        (await photoUsageOf(yId)) === 0,
+      { xWithdraw, yConsentAfterXWithdraw, yPhotoAfterXWithdraw },
+    );
+    const yAgree = await call(Y, "POST", "/api/me/ai-consent", {
+      version: newVersion,
+    });
+    const yPhoto = await readPhoto(Y);
+    const xConsentAfterYAgree = await consentOf(X);
+    const xPhotoAfterYAgree = await readPhoto(X);
+    check(
+      label,
+      "B3-71 6번 반대: Y가 새 버전에 동의 → Y 사진 200, 거둔 X는 그대로 동의 없음·사진 403 ai_consent_required",
+      yAgree.status === 200 &&
+        yPhoto.status === 200 &&
+        okOf(yPhoto) &&
+        JSON.stringify(xConsentAfterYAgree) ===
+          JSON.stringify({
+            required: true,
+            version: oldVersion,
+            agreedVersion: null,
+          }) &&
+        xPhotoAfterYAgree.status === 403 &&
+        reasonOf(xPhotoAfterYAgree) === "ai_consent_required",
+      { yAgree, yPhoto, xConsentAfterYAgree, xPhotoAfterYAgree },
+    );
+    const photoUsage = [await photoUsageOf(xId), await photoUsageOf(yId)];
+    check(
+      label,
+      "B3-71 6번: 사진 판독 사용량은 판독한 사람 몫에 한 줄씩 (X 1, Y 1)",
+      JSON.stringify(photoUsage) === JSON.stringify([1, 1]),
+      photoUsage,
+    );
+
+    // 되돌리기 + 이 묶음에서 실제 AI·판정 AI를 부르지 않았다
+    const restore = [
+      await call(X, "POST", "/api/me/ai-consent", { version: oldVersion }),
+      await call(X, "PUT", "/api/settings/disliked-ingredients", {
+        text: xDisliked,
+      }),
+      await call(Y, "PUT", "/api/settings/disliked-ingredients", {
+        text: yDisliked,
+      }),
+      await call(X, "PUT", `/api/admin/users/${yId}/features`, {
+        aiEnabled: false,
+      }),
+    ];
+    const restored = [
+      await consentOf(X),
+      await dislikedOf(X),
+      await dislikedOf(Y),
+    ];
+    check(
+      label,
+      "되돌리기: X 옛 버전 동의, X·Y 싫어하는 재료 원래대로, Y AI 끄기",
+      restore[0]?.status === 200 &&
+        restore.slice(1).every(okOf) &&
+        JSON.stringify(restored) ===
+          JSON.stringify([onlyOld, xDisliked, yDisliked]) &&
+        xDisliked.includes("QA엑스싫어함") &&
+        yDisliked.includes("QA와이싫어함"),
+      { restore, restored },
+    );
+    const blockUsage = await sql<{ model: string; kind: string }>(
+      `select model, kind from ai_usage where id > $1`,
+      [lastUsageId],
+    );
+    check(
+      label,
+      "이 묶음의 AI 사용량은 모두 가짜 AI(e2e-fake)이고 싫어하는 재료 판정이 없다",
+      blockUsage.length === 4 &&
+        blockUsage.every(
+          (row) => row.model === "e2e-fake" && row.kind !== "disliked_check",
+        ),
+      blockUsage,
+    );
+  }
+
   // ── 8번: Y 계정 삭제 전후 X 줄 수 ──
   async function deletion(state: { xId: string; yId: string }) {
     const xBefore = await countRowsOf(state.xId);
@@ -3249,7 +3557,9 @@ export async function runMixingChecks(
   }
 
   try {
-    await deletion(await setup());
+    const state = await setup();
+    await newMenuAndReconsent(state);
+    await deletion(state);
   } catch (error) {
     check(
       "실행",

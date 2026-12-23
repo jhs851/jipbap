@@ -11,6 +11,7 @@
  *   setup | delete | status  accounts.ts의 X·Y·Z 준비·지우기·상태
  *   app=<app.app 경로>        시뮬레이터에 앱을 설치한다 (mobile/scripts/maestro.sh가 만든 $TMPDIR/jipbap-maestro/app-plain/app.app 등)
  *   maestro=<흐름.yaml>       그 흐름을 시뮬레이터에서 돈다 (DEVICE, 기본 "iPhone SE (3rd generation)")
+ *                            DEVICE가 이름이면 UDID로 바꿔 넘긴다 (mobile/scripts/maestro.sh와 같은 규칙, C-35)
  *   run=<명령>               zsh로 그 명령을 돈다 (위젯 저장소 복사, qa의 확인 스크립트 등). 실패하면 멈춘다
  *   wait                     Ctrl+C까지 서버·DB를 띄워 둔다 (손으로 앱·API를 볼 때)
  *
@@ -22,7 +23,7 @@
  *   E2E DB 주소·빈 ANTHROPIC_API_KEY다 — 실제 Claude를 부르지 않고 개발·운영 DB에 닿지 않는다.
  * - 끝나면(실패·Ctrl+C 포함) 띄운 서버·DB를 끈다. 이미 54329·3100에 무엇이 떠 있으면 시작하지 않는다.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -82,6 +83,57 @@ export function parseSteps(
     else return { unknown: arg };
   }
   return steps;
+}
+
+const UDID = /^[0-9A-F-]{36}$/;
+
+/**
+ * 시뮬레이터 이름을 UDID로 (C-35, mobile/scripts/maestro.sh와 같은 규칙). `simctl list devices available -j`의 결과를 받는다.
+ * 가장 새 iOS 런타임부터 보며, 이름이 같거나 "그 이름 26.3"처럼 뒤에 붙은 기기를 고른다. 옛 런타임(iOS 17 등)의 기기는
+ * 떠 있는 탭 바·대화 막대(iOS 26)가 없어 흐름이 맞지 않기 때문이다. 이미 UDID면 그대로, 못 찾으면 null.
+ * Maestro는 이름을 정확히 맞춰야 찾으므로("… 26.3"인 맥에서 "not connected") 이름을 그대로 넘기지 않는다.
+ */
+export function deviceUdidOf(
+  device: string,
+  simctlJson: string,
+): string | null {
+  if (UDID.test(device)) return device;
+  const { devices } = JSON.parse(simctlJson) as {
+    devices: Record<string, { name: string; udid: string }[]>;
+  };
+  const version = (key: string) =>
+    (key.match(/iOS-(\d+)-(\d+)/) ?? []).slice(1).map(Number);
+  const runtimes = Object.keys(devices)
+    .filter((key) => key.includes("iOS"))
+    .sort((a, b) => {
+      const [x, y] = [version(a), version(b)];
+      return (y[0] ?? 0) - (x[0] ?? 0) || (y[1] ?? 0) - (x[1] ?? 0);
+    });
+  for (const key of runtimes) {
+    const found = devices[key]?.find(
+      (d) => d.name === device || d.name.startsWith(`${device} `),
+    );
+    if (found !== undefined) return found.udid;
+  }
+  return null;
+}
+
+/** DEVICE(이름이나 UDID)를 이 맥의 시뮬레이터 UDID로. 못 찾으면 오류. */
+function resolveDevice(device: string): string {
+  if (UDID.test(device)) return device;
+  const list = spawnSync(
+    "xcrun",
+    ["simctl", "list", "devices", "available", "-j"],
+    { encoding: "utf8" },
+  );
+  const udid = list.status === 0 ? deviceUdidOf(device, list.stdout) : null;
+  if (udid === null) {
+    throw new Error(
+      `시뮬레이터를 찾지 못했습니다: ${device} (xcrun simctl list devices available)`,
+    );
+  }
+  console.log(`(기기 ${device} → ${udid})`);
+  return udid;
 }
 
 function portOpen(host: string, port: number): Promise<boolean> {
@@ -151,7 +203,13 @@ async function main(argv: readonly string[]): Promise<number> {
     }
   }
 
-  const device = process.env.DEVICE ?? "iPhone SE (3rd generation)";
+  const deviceName = process.env.DEVICE ?? "iPhone SE (3rd generation)";
+  let resolvedDevice: string | null = null;
+  // 앱·흐름 단계가 처음 필요할 때 한 번만 찾는다 (DB·서버만 쓰는 실행은 시뮬레이터를 보지 않는다)
+  const device = () => {
+    resolvedDevice ??= resolveDevice(deviceName);
+    return resolvedDevice;
+  };
   let db: ChildProcess | null = null;
   let server: ChildProcess | null = null;
   const stopServer = async () => {
@@ -221,11 +279,12 @@ async function main(argv: readonly string[]): Promise<number> {
           await printStatus(target.base);
           break;
         case "app":
-          if ((await run("xcrun", ["simctl", "boot", device])) !== 0) {
+          if ((await run("xcrun", ["simctl", "boot", device()])) !== 0) {
             console.log("(이미 켜져 있음)");
           }
           if (
-            (await run("xcrun", ["simctl", "install", device, step.path])) !== 0
+            (await run("xcrun", ["simctl", "install", device(), step.path])) !==
+            0
           ) {
             throw new Error(`앱 설치 실패: ${step.path}`);
           }
@@ -234,7 +293,7 @@ async function main(argv: readonly string[]): Promise<number> {
           const flow = resolve(step.flow);
           const code = await run(
             join(process.env.HOME ?? "", ".maestro", "bin", "maestro"),
-            ["--device", device, "test", flow],
+            ["--device", device(), "test", flow],
             dirname(flow),
           );
           if (code !== 0) throw new Error(`흐름 실패: ${step.flow}`);

@@ -35,7 +35,7 @@ node scripts/qa-env/drive.ts db server=2026-12-06 setup server=2026-12-08 wait
 | `server=<날짜>,ai=<파일>` | 위 + 가짜 AI 대본(`E2E_AI_SCRIPT`, 예: `e2e/ai-scripts/qa3-01.json`) |
 | `setup` · `delete` · `status` | X·Y·Z 준비 · Y·Z 지우기(앱의 계정 삭제 주소) · `/api/me` 상태 |
 | `app=<app.app>` | 시뮬레이터(`DEVICE`, 기본 iPhone SE (3rd generation))에 앱을 설치한다 |
-| `maestro=<흐름.yaml>` | 그 흐름을 돈다. 실패하면 거기서 멈춘다 |
+| `maestro=<흐름.yaml>` | 그 흐름을 돈다. 실패하면 거기서 멈춘다. `DEVICE`가 이름이면 `app=`·`maestro=` 모두 UDID로 바꿔 쓴다(가장 새 iOS 런타임의 그 이름 또는 "그 이름 26.3", `mobile/scripts/maestro.sh`와 같음) |
 | `run=<명령>` | zsh로 명령을 돈다 (위젯 저장소 복사, 확인 스크립트 등). 실패하면 멈춘다 |
 | `wait` | Ctrl+C까지 서버·DB를 띄워 둔다 (손으로 볼 때) |
 
