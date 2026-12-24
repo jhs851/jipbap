@@ -2359,3 +2359,50 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 
 - 표준 검사 worktree는 `git worktree remove`로 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만 남음). 가짜 쿠팡 서버는 껐다. 3100·54329·9301~9304에 남은 서버는 없다.
 - 8081에는 2026-12-09부터 떠 있는 Metro(`jipbap-f3-38` worktree의 `expo start --dev-client`, pid 72194)가 있다. qa가 띄운 것이 아니라 두었다. 그 worktree는 이제 `git worktree list`에 없다. 정리는 리더십이 정해 달라.
+
+## push 전 점검 — origin/main..main (`0b24373..2f1f057`, 커밋 6개, 2026-12-24 08:55~09:25)
+
+- 작성: qa. 코드·다른 역할 문서는 고치지 않았다. 범위: 서버 코드 be `2f1f057`(새 메뉴 추천 판정 AI 키 막이), 앱 코드 fe `4868e6e`(C-40), 시험 도구 be `090f7b5`(C-34 섞임 E2E·C-35 drive.ts), 문서 designer `4dfdb72`·`7613c94`, be `c525a36`.
+- 환경: Node 26.13.1. `check.ts --ref 2f1f057 --keep`이 만든 깨끗한 worktree 안에서 vitest·jest·섞임 E2E·`maestro.sh`를 돌리고, 끝난 뒤 지웠다. 기기는 iPhone SE (3rd generation) 26.3, 시뮬레이터 앱은 `~/jipbap-sim-app/2026-12-23/app.app`(새 EAS 빌드 없음). 메인 트리에서는 설치하지 않았다.
+
+### 0. 판정
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 1. 표준 검사 (`check.ts --ref 2f1f057 --keep`) | 통과 12/12 | 루트: typegen·tsc·biome·next build·로그인 스모크 8개·vitest 270파일 3608개. mobile: tsc·biome·jest 104묶음 1662개. extension: tsc·biome·vitest 168개. 루트 biome 경고 2개(`scripts/model-compare/report.ts`)·정보 2개(쓰지 않는 import, `data/shopping-list.b3-34.test.ts`·`data/sunday-draft.ts`)와 extension 경고 1개는 이번 범위 밖 파일이다 |
+| 2. 2f1f057 — 키가 있을 때 동작 | 통과 (바뀌지 않음) | 더한 것은 `askClaudeMenuJudgeFor` 맨 앞의 `if (!hasAiKey()) { console.warn(…); throw … }` 한 덩어리뿐이고, 그 아래 호출(모델·`effort: low`·8초·`maxRetries: 0`)·사용량 기록·거절 처리는 한 글자도 바뀌지 않았다. `hasAiKey`(`data/ai/claude.ts` 33행)는 운영에서 참이다: E2E 판정 두 갈래(`isTodayFixed`, `isLocalE2eTarget`)가 모두 Vercel 표지(`VERCEL`·`VERCEL_ENV`·`VERCEL_URL`)가 있으면 거짓이고, 키가 있으면 참. 다른 AI 길(`assistant-model.ts` 40행, `recipe-draft-model.ts` 62행 등)과 같은 막이다. 던진 예외는 `recommendNewMenus`(`data/assistant/menu-recommendation.ts` 183행 `catch`)가 받아 `judged: "failed"`·빼지 않음으로 간다 — 기존 호출 실패 길과 같다. 같은 worktree에서 `vitest data/ai/menu-dislike-judge.test.ts app/api/conversations/new-menu.b3-69.test.ts data/ai/claude*`: 3파일 28개 통과("키가 있으면 지금처럼 부르고 사용량을 남긴다" 포함) |
+| 2. 2f1f057 — 경고 로그의 비밀 값 | 통과 (없음) | 로그 글은 `"[AI] 새 메뉴 추천 싫은 재료 판정: ANTHROPIC_API_KEY가 없어 부르지 않음"` 고정 문자열이고, 예외 글도 `"ANTHROPIC_API_KEY가 없다"` 고정이다. 키 값·사용자 글·프롬프트를 넣지 않는다. 섞임 E2E 서버 출력에서도 이 줄 그대로 2번 찍혔다 |
+| 3. 섞임 E2E (`scripts/mixing-e2e/run.ts --no-build`, 표준 검사 worktree) | 통과 228/228 (15초) | be 보고 228개와 같다. C-34 줄 12개 모두 통과: X·Y 싫어하는 재료가 든 채로 추천이 판정 길을 지나고(서버 로그에 위 경고 2번), 판정 사용량 줄 0, 이 묶음의 AI 사용량 4줄 모두 `e2e-fake`. `[주소]` "call" 81개 모두 부름(`nutrition-photo`가 skip에서 call로). 가짜 AI 대본만 썼고 실제 AI 접속 없음(서버 키 빈 값 + hasAiKey) |
+| 4. C-40 관련 jest | 통과 | 같은 worktree `jest src/coupang-webview`: 20묶음 346개(C-40 조각 시험, 기존 기대 글을 `getByLabelText`로 바꾼 9곳 포함) |
+| 4. C-40 코드 ↔ 명세 54.5 | 통과 | `confirmSecondLinePiecesOf`는 앞말 / 수량 / `· 원래 {n}{단위}` 조각을 내고, 공백 하나로 이으면 옛 `confirmSecondLineOf` 글과 같다(처음·바꿈·0·재고 확인 줄 넷 다). `CartCountSecondLine`은 `flexDirection: row`·`flexWrap: wrap`, 조각 끝 공백 하나, 바깥 View 하나가 `accessible` + 이은 글을 이름으로 갖는다(VoiceOver 한 요소, 7613c94가 받아들임). VoiceOver 힌트(`secondLine`)는 이은 글 그대로다. `key={piece}`: 한 줄의 조각 글은 늘 서로 달라 겹치지 않는다. 옛 함수를 쓰는 곳은 남지 않았다(grep 0). Maestro 흐름에 둘째 줄 글을 찾는 곳 없음 |
+| 4. C-40 기본 글자 크기에서 다른 화면이 그대로인가 | 통과 | 2절. 담기 c01~c11은 C-40 전(`after-ra567/se-light`)과 비교해 화면 배치가 같다. 다른 픽셀은 둘째 줄 숫자 첫 글자(x 159~168, 높이 22px)의 0.5px 안 글꼴 경계와 도는 표시·커서뿐이다 |
+| 5. Maestro (qa가 고름) | 통과 3/3 | 아래 2절. `all`은 돌리지 않았다(지시) |
+| 6. 마이그레이션·서버 API·`.github` | 통과 (변경 없음) | `git diff --name-only 0b24373..2f1f057`: `data/ai/` 2개, `mobile/src/coupang-webview/` 4개, `scripts/mixing-e2e/`·`scripts/qa-env/` 5개, `docs/` 3개. drizzle·app·domain·db·.github·`api-responses`·package·lock 0개. 서버 코드는 `data/ai/menu-dislike-judge.ts` 하나이고 응답 모양은 그대로다 |
+| 6. 비밀 값 | 통과 (없음) | 더한 줄에서 키·토큰·비밀번호 꼴(sk-, api key, secret, password, JWT, 32자 hex, 개인 키)을 찾았다. 걸린 것은 vitest의 `vi.stubEnv("ANTHROPIC_API_KEY", "test-key")`·빈 값과 위 고정 로그 글뿐이다(값 아님) |
+| 7. 이번 push가 도는 것 | 확인함 | 앞 절(6659fa9 점검 6번)과 같은 파이프라인이다. 새 마이그레이션이 없어 마이그레이션 단계는 할 일이 없다. **운영에 바뀌는 것은 2f1f057 하나**이고, 운영은 키가 있어 동작이 같다. 앱 코드 4868e6e는 휴대폰에 가지 않고 다음 EAS 빌드(1월) 때 들어간다. 시험 도구(090f7b5)는 운영 빌드에 실리지 않는다 |
+
+- **push 전 점검: 통과. 막는 버그 0.** push해도 된다.
+
+### 1. 문서
+
+- designer 4dfdb72가 앞 절 3번에 적은 BUG-RA-8 표현("SE 밝은 `s13`에는 있어")을 "**고치기 전** SE 밝은 `s13`"으로 고쳤다. qa가 본 사실과 맞다.
+- v3-plan C-34·C-35·C-40 끝 표시는 커밋 090f7b5·4868e6e·4dfdb72와 맞는다.
+
+### 2. Maestro — 고른 흐름과 결과
+
+바뀐 앱 화면은 담기 ① 확인 상자의 품목 줄 둘째 줄뿐이다. `flows.tsv`에는 이 화면을 지나는 흐름이 없어(실제 쿠팡 필요), 앞 절과 같이 fe F3-66 가짜 쿠팡 도구로 그 화면을 직접 돌렸다.
+
+| 흐름 | 모드 | 결과 | 왜 |
+|---|---|---|---|
+| `f2-01-tabs` | SE 기본, 패치 없는 HEAD 번들 | 통과 | 앱 시작과 네 탭 회귀 확인 |
+| `captures/f3-66-cart` (fe `after-ra567` 판) | SE 밝은·기본 크기 | 통과 | 담기 c01~c11. 확인 상자(c01~c03·c10)와 그 뒤 ③·④가 C-40 전과 같은지 본다 |
+| `captures/f3-66-c40` (fe `after-c40` 판) | SE 밝은·기본 크기 | 통과 | 목살 100 → 둘째 줄 `사는 양 5,000 g` / `· 원래 2개`로 조각째 줄 바꿈(k02·k03). fe `after-c40/se-light` c01·k02와 픽셀이 같다(k01은 커서만 다름) |
+
+- 가짜 쿠팡: `~/jipbap-captures/f3-66/webview/harness/apply-patch.ts`를 **표준 검사 worktree에만** 걸었고 서버는 `fake-coupang.ts`(127.0.0.1:9301~9304)다. 실제 쿠팡·AI 접속 없음. 패치·흐름·`flows.tsv` 두 줄은 worktree와 함께 지웠고 저장소에 넣지 않았다. 시작 상태는 `e2e/app-prepare/f3-73.ts`, 오늘은 2026-12-06이다.
+- 캡처 비교: `sips`로 BMP로 바꾼 뒤 상태 막대(위 40px)를 빼고 픽셀을 셌다. C-40 전(`after-ra567/se-light`)과 비교해 c05~c09·c11은 화면 전체가 같다. c01~c03·c10은 둘째 줄 숫자 첫 글자 자리(x 159~168)만 다르다 — 숫자가 따로 된 글 조각의 첫 글자가 되어 생긴 0.5px 안 글꼴 경계 차이이고, 줄 높이·줄 수·다른 글자·단추 위치는 같다(확대해 눈으로 봄). c04는 도는 표시만 다르다.
+- qa 캡처는 `/private/tmp/claude-501/s/264248188021/scratchpad/mae/`(저장소 밖, 임시)에 있다.
+
+### 3. 환경에 남은 것
+
+- 표준 검사 worktree는 `git worktree remove`로 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만). 가짜 쿠팡 서버는 껐다. 3100·54329·9301~9304에 남은 서버 없음. 시뮬레이터 모양·글자 크기는 `maestro.sh`가 밝은·기본으로 되돌렸다.
+- 8081의 Metro(pid 72194, 2026-12-09부터)는 앞 절대로 그대로 있다. qa가 띄운 것이 아니다.
