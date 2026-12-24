@@ -2087,7 +2087,7 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 
 - 저장소: `app/` 아래 `PC에서는`·`Chrome 쿠팡 확장` 0건(`git grep`, `1df1a7d`). `9d6aca8` 뒤 `app/` 차이 0줄(1차에서 통과한 상태 그대로).
 - 로컬 빌드: 표준 검사의 `next build`가 만든 정적 `/`(`.next/server/app/index.html`)에 `PC에서는` 0건, **집밥은 이제 iOS 앱에서 씁니다**·**TestFlight에서 앱 열기**·처리방침 링크 있음.
-- 운영(push 전 기록, GET만): `https://jipbap.vercel.app/share/kakao-feed-salad-v2.png`·`…-default-v2.png` 404, 운영 `/`에 그 줄이 아직 있음(1건) — push 전이라 예상한 상태. **push 뒤 7개 주소(200·PNG·800 × 400·바이트)와 운영 `/`를 다시 본다 — 보류.**
+- 운영(push 전 기록, GET만): `https://jipbap.vercel.app/share/kakao-feed-salad-v2.png`·`…-default-v2.png` 404, 운영 `/`에 그 줄이 아직 있음(1건) — push 전이라 예상한 상태. **push 뒤 7개 주소(200·PNG·800 × 400·바이트)와 운영 `/`를 다시 본다 — 보류.** → 11절(2026-12-23)에서 통과로 닫음. push `0b24373..703c8fa` 뒤 다시 봄: 끝의 "push 뒤 운영 확인" 절(2026-12-24), 통과.
 
 #### 10.6 처리방침 버전과 본문
 
@@ -2406,3 +2406,15 @@ qa는 Vercel 대시보드에 들어갈 수 없어 화면을 직접 보지 못했
 
 - 표준 검사 worktree는 `git worktree remove`로 지웠다(`git worktree list`에 main과 fe `jipbap-wt-ba4`만). 가짜 쿠팡 서버는 껐다. 3100·54329·9301~9304에 남은 서버 없음. 시뮬레이터 모양·글자 크기는 `maestro.sh`가 밝은·기본으로 되돌렸다.
 - 8081의 Metro(pid 72194, 2026-12-09부터)는 앞 절대로 그대로 있다. qa가 띄운 것이 아니다.
+
+### 4. push 뒤 운영 확인 (`0b24373..703c8fa`, 2026-12-24 10:57 KST)
+
+- 작성: qa. 근거: 리더십 전달 — push `0b24373..703c8fa`, 파이프라인 run 51485129944 success. 운영에는 **GET만** 했다(로그인·쓰기·AI 엔드포인트·쿠팡·카카오 서버 요청 없음).
+- 10.5 끝(2090행)의 "push 뒤 다시 본다 — 보류"는 11절(push `0452ad7..5445a41`, 2026-12-23)에서 이미 닫혔다. 이번에는 이번 push 뒤에도 그대로인지 다시 봤다. 이번 범위에 `public/share`·`app/` 변경은 0이다(`git diff --stat 0b24373..703c8fa`, 앞 0절 6번).
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| 운영 그림 7개 주소 | 통과 | `/share/kakao-feed-{salad,rice,noodle,stew,stirfry,grill,default}-v2.png` 7개 모두 200 `image/png`, `file`·`sips` PNG 800 × 400. 바이트 salad 44,803 · rice 56,483 · noodle 51,361 · stew 49,404 · stirfry 48,540 · grill 42,869 · default 54,122 — 받은 파일을 `public/share/` 7장과 `cmp`해 **7장 모두 바이트 같음** |
+| 운영 `/` | 통과 | 200 `text/html; charset=utf-8`, 9,529바이트. `PC에서는`·`Chrome 쿠팡 확장` 0건, **집밥은 이제 iOS 앱에서 씁니다**·**TestFlight에서 앱 열기**·`/privacy` 링크 있음. 페이지가 부르는 `/_next/static/` 파일 7개 모두 200. 화면 찍기는 하지 않았다(앱 코드 변경 0, 11.0에서 찍어 봄) |
+
+- **보류 0. 버그 0.** 받은 파일은 `/private/tmp/claude-501/s/264248188021/scratchpad/prod-1224/`(저장소 밖, 임시)에만 있다.
