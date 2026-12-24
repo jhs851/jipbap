@@ -443,7 +443,7 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 |---|---|---|---|---|
 | 1 | 첫 단락 두 문장 | Safari 블록 표 1·2번 | 사실 | — |
 | 2 | UNLISTED 세 문장 | Safari 블록 표 3번 | 사실 | — |
-| 3 | It is already approved and has the AI feature turned on. | 299·300행, 2.5 표 | **운영 확인 전 (미확인)** — 2.5 끝 "제출 전 확인" ①. 승인·AI 켜짐은 300행에 한 번 됐다는 기록뿐이고 그 뒤 운영 상태를 본 기록이 없다 | — |
+| 3 | It is already approved and has the AI feature turned on. | 299·300행, 2.5 표 | **지금은 반만 사실 (2026-12-24 운영 확인)** — 승인은 맞고 `aiEnabled`가 `false`다(2.5 끝 "제출 전 확인" ② 결과 표). 심바가 승인 화면에서 AI 스위치를 켜면 사실이 되므로 문장은 그대로 두고, 켠 뒤 ②를 다시 본다 | — |
 | 4 | On the first screen, tap "이메일로 로그인" | `mobile/src/auth/login-screen.tsx` 124행 단추 글자 | 사실 | 코드 |
 | 5 | A new account you create yourself will only see the "승인을 기다리고 있습니다" … screen. | PO3-02 2번 대조, 262행, `auth-messages.ts` 121행 `PENDING_TITLE` | 사실 | 코드 |
 | 6 | MAIN FLOW 1 ("새로 짜기", "확정" at the top right) | `mobile/src/plan/empty-week.tsx` 55행 "새로 짜기", `plan-header-toolbar.tsx` 86~97행(초안이면 오른쪽 막대 단추 "확정") | 사실 | 코드 |
@@ -458,7 +458,7 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 | 15 | Jipbap has no Kakao Login. | 2.8 4.8 줄(`RNCKakaoShareManager.swift`에 로그인·사용자 API 호출 없음), 로그인 화면은 이메일·Apple·Google | 사실. 카카오 웹 공유 화면의 카카오 계정 로그인은 카카오 몫이라 "No Kakao login is used"(2.8 초안)를 이 문장으로 좁혔다 | — |
 | 16 | AI FEATURE 첫 문장 ("말로 시키기" bar) | Safari 블록 표 21번 | 사실 | **실기기**: 5번 "말로 시키기를 누르고 … 보냄" |
 | 17 | "사진으로 채우기" (Fill from photo) on a recipe's ingredient row sends one nutrition-label photo to the same AI to fill nutrition fields; Jipbap does not store it. | `photo-fill/photo-fill-messages.ts` 8행, 처리방침 1·4장(Anthropic), api-v3 15.5(서버는 사진을 DB·파일·로그에 두지 않음), 동의 시트 "보낸 사진은 집밥에 저장하지 않습니다"(`ai-messages.ts` 83행) | 사실 | **실기기**: 4-나 "그 재료 줄 안의 사진으로 채우기 → 찍어서 채워짐 됨" |
-| 18 | The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. | `ai-consent-sheet.tsx` 165행 시트 제목 `CONSENT_SHEET_TITLE` = "AI 사용 동의"(처음 판·다시 동의 판 모두), 보내는 것·받는 곳·언제 칸(`ai-messages.ts` 68~85행) | 사실. 심사용 계정이 옛 버전에 거두지 않은 동의를 갖고 있으면 시트 안 제목이 "AI 사용 동의 내용이 바뀌었습니다"인 다시 동의 판이 나온다(`consent-sheet-kind.ts`). 시트 제목은 같아 이 문장은 그대로 맞다 — 2.5 "AI 사용 동의" 줄 | **실기기**: 4번 "AI 사용 동의 화면 … 동의하고 계속"(다시 동의 판). 처음 판 글자는 코드 |
+| 18 | The first time you use an AI feature, a consent sheet titled "AI 사용 동의" (AI consent) shows what is sent, to whom, and when. | `ai-consent-sheet.tsx` 165행 시트 제목 `CONSENT_SHEET_TITLE` = "AI 사용 동의"(처음 판·다시 동의 판 모두), 보내는 것·받는 곳·언제 칸(`ai-messages.ts` 68~85행) | 사실. 심사용 계정이 옛 버전에 거두지 않은 동의를 갖고 있으면 시트 안 제목이 "AI 사용 동의 내용이 바뀌었습니다"인 다시 동의 판이 나온다(`consent-sheet-kind.ts`). 시트 제목은 같아 이 문장은 그대로 맞다 — 2.5 "AI 사용 동의" 줄. 운영 확인(2026-12-24): 그런 동의가 없어(`agreedVersion: null`) 심사자는 처음 판을 본다 | **실기기**: 4번 "AI 사용 동의 화면 … 동의하고 계속"(다시 동의 판). 처음 판 글자는 코드 |
 | 19 | Nothing is sent to the AI before the user agrees on that sheet. | 33.3, `ai-consent-sheet.tsx`(동의 전 AI 주소를 부르지 않음, 대화·사진·설정 길 모두 같은 시트), 서버는 유효한 동의가 없으면 AI 요청을 `ai_consent_required`로 거절(api-v3 "문구 버전을 올리는 순서" B3-47 줄) | 사실. 빌드 9 고침 ⓓ | — |
 | 20 | The sheet also has an optional switch, off by default, that lets the operator read that user's 말로 시키기 logs for 90 days. | `ai-consent-sheet.tsx` 80행(스위치 처음 값 꺼짐), 195~207행(서버가 기록 동의 버전을 줄 때 시트에 보임), `log-consent-messages.ts` 11·19행("말로 시키기 기록 남기기", "켜고 동의하면 운영자가 읽는 기록이 90일 남습니다"), api-v3 19.6(90일) | 사실. 운영 서버가 기록 동의 버전을 주는 것은 빌드 9 실기기에서 스위치가 보인 것으로 확인 | **실기기**: 4-가 "선택 항목의 말로 시키기 기록 남기기를 켜고 동의 — 됨" |
 | 21 | With "동의하지 않음" (Don't agree), every other feature still works. | `ai-messages.ts` 90행, `CONSENT_NOTE` 86행 | 사실 | 코드 |
@@ -481,8 +481,8 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 |---|---|---|
 | 신청 수단 | 이메일 + 비밀번호. **팀(be)이 운영 공개 가입 주소로 가입·신청함 (299·300행).** 이메일은 심바가 받는 별칭(저장소에 적지 않음), 비밀번호는 저장소 밖 파일에만 | 심사자는 Apple·Google 계정으로 남의 계정에 들어갈 수 없다. 로그인 정보 칸은 아이디·비밀번호다 |
 | 승인 | 승인됨 (심바, 300행) | 메모의 DEMO ACCOUNT |
-| AI | 켜짐 (심바, 300행) | 팀 기본값(v3-plan 8장) |
-| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. 지금 동의 여부는 **미확인**(아래 "제출 전 확인" ②). (PO3-08) 기록끼리 다르다: 이 표는 "하지 않은 채"를 바라는 상태로 두었지만, `docs/api-v3.md` B3-47 값 표(`AI_CONSENT_VERSIONS` 줄)는 "`2026-12-01` 동의자(심바·심사용 계정)"라고 적는다. 그 동의가 거두지 않은 채 남아 있으면 지금 서버(받는 목록 `2026-12-07`·`2026-12-11`)에서는 유효하지 않아 AI를 쓸 때 시트가 나오지만, 앱은 그 사람을 "다시 동의" 판으로 본다(`mobile/src/ai/consent-sheet-kind.ts` — 시트 안 제목 "AI 사용 동의 내용이 바뀌었습니다"와 "바뀐 것" 칸). 설정 > AI에는 그때 "동의 거두기"가 없고 "동의하고 켜기"만 있다(`ai-group.tsx` 120~138행) — 앱으로는 옛 동의를 거둘 수 없다. 메모 문장은 어느 판이든 맞다(2.4 대조 표 18번) |
+| AI | 켜짐 (심바, 300행) — **운영은 꺼짐 (2026-12-24 확인, 남은 일: 심바가 켬)** | 팀 기본값(v3-plan 8장). 메모 DEMO ACCOUNT "has the AI feature turned on" |
+| **AI 사용 동의** | **하지 않은 채로 둔다** | 메모가 "처음 한 번 동의 시트가 나온다"고 적는다. 팀이나 심바가 그 계정으로 확인하다 동의했다면 설정 > AI > "동의 거두기"로 되돌린다. **맞음 (운영 확인 2026-12-24, 아래 "제출 전 확인" ② 결과 표)**: `aiConsent.agreedVersion`이 `null`이다. 서버는 거두지 않은 동의 가운데 가장 새 버전을 돌려주므로(`data/ai-consent.ts` `latestAgreedAiConsentVersion` 66~90행) 이 계정에는 `2026-12-01` 것을 포함해 거두지 않은 옛 동의가 없다. 앱은 `required`가 true이고 `agreedVersion`이 null이 아닐 때만 다시 동의 판을 고르므로(`mobile/src/ai/consent-sheet-kind.ts`) 심사자는 **처음 판 "AI 사용 동의" 시트**를 본다. (전에 이 줄은 `docs/api-v3.md` B3-47 값 표의 "`2026-12-01` 동의자(심바·심사용 계정)"를 근거로 다시 동의 판을 걱정했는데, 그 표 적힘이 운영과 달랐다 — 그쪽도 2026-12-24 정정. 심바 계정은 확인하지 않았다.) 팀이나 심바가 이 계정으로 확인하다 동의하게 되면 설정 > AI > "동의 거두기"로 되돌린다 |
 | **쿠팡 자동 담기** (Safari 확장이 든 빌드) | **꺼짐** (승인 화면 스위치, 기본 꺼짐) | 374행: 심사용 계정은 꺼 두고 메모에 적지 않는다. 메모의 SAFARI EXTENSION 단락(상품 열기만, 수량 채움 없음)이 꺼진 사람의 화면이라 꺼져 있어야 사실이다(F3-42 4번, QA3-04 4번) |
 | **쿠팡 자동 담기** (앱 웹뷰가 든 빌드, PO3-06) | **꺼짐** | 395행 ②: 꺼져 있어야 심사용 계정에 웹뷰(모두 담기·상품 저장·쿠팡 로그인)가 하나도 보이지 않는다(F3-54 7번). 켜져 있으면 메모에 없는 화면이 심사자에게 보이므로 제출 전 F3-11이 승인 화면에서 꺼짐을 본다. 이 계정이 서버에서 `off`로 오는지는 **미확인**(F3-54 7번 기록 끝 — 꺼짐이든 없음이든 앱 화면은 같다) |
 | **쿠팡 위험 안내 동의** | 하지 않은 채 (꺼져 있으면 물을 자리도 없다) | 꺼진 사람에게는 동의 주소가 403이다(api-v3 10.4) |
@@ -495,7 +495,23 @@ PO3-02 2번 대조: 초대제라 새 가입은 승인 대기 화면만 봄(DEMO 
 
 #### 제출 전 확인 — 운영에서 (PO3-08 2번, po 2026-12-24)
 
-- **상태: 아직 하지 않음 (미확인).** 승인·AI 켜짐은 300행(2026-12-02)에 한 번 됐다는 기록뿐이고, 그 뒤 운영에서 이 계정을 본 기록은 없다.
+- **상태 (2026-12-24): ② 끝, ① 남음. AI가 꺼져 있어 표와 다르다.** ②는 be가 심바 허락을 받아 운영에 심사용 계정으로 로그인해 `/api/me`를 읽기만 했다. ①(승인 화면 스크린샷)은 아직 없다.
+- **② 결과 (운영 `/api/me`, 2026-12-24, be)** — 값만 적는다:
+
+  | 칸 | 운영 값 | 2.5 표가 바라는 값 | 맞나 |
+  |---|---|---|---|
+  | `status` | `approved` | `approved` | 맞음 |
+  | `providers` | `email` | 이메일 + 비밀번호 | 맞음 |
+  | `mustChangePassword` | `false` | (표에 없음, 심사자가 바로 들어가려면 false) | 맞음 |
+  | **`aiEnabled`** | **`false`** | **`true`** | **다름** — 2.3 DEMO ACCOUNT "has the AI feature turned on"과 어긋난다 |
+  | `aiConsent` | `required: true`, `version: 2026-12-07`, `agreedVersion: null` | 동의하지 않은 채 | 맞음 (처음 판 시트, 위 "AI 사용 동의" 줄) |
+  | `bodyConsent.storage` | `none` (버전 `2026-12-07`) | 하지 않은 채 | 맞음 |
+  | `bodyConsent.ai` | `none` (버전 `2026-12-07`) | 하지 않은 채 | 맞음 |
+  | `assistantLogConsent` | `none` (버전 `2026-12-11`) | 하지 않은 채(꺼짐) | 맞음 |
+  | `autoCartEnabled` | `false` | 꺼짐 | 맞음 |
+  | 쿠팡 위험 안내 동의 | `/api/me`로 볼 수 없음 | 하지 않은 채 | **미확인** (자동 담기가 꺼져 있어 심사자 화면 영향 없음, 아래 끝 줄) |
+
+- **남은 일 (PO3-08 2번)**: (1) 심바가 아래 ① 승인 화면에서 심사용 계정의 **AI 스위치를 켠다** — 아래 "결과가 표와 다르면"의 AI 꺼짐 경우. ①은 원래 "스위치는 건드리지 않는다"였지만 이 스위치 하나는 켜는 것이 고치는 법이다. 켜기 전·후 화면을 스크린샷으로 남긴다. (2) 켠 뒤 be가 ②를 한 번 더 읽어 `aiEnabled: true`이고 나머지 칸이 위 표 그대로인지 본다. 2.3 메모의 "has the AI feature turned on" 문장은 **바꾸지 않는다** — 켜면 사실이 된다.
 - **승인 화면으로 볼 수 있는 것과 없는 것 (po가 코드로 확인)**: 앱 설정의 **사용자 관리**(관리자 계정에만 보임) 사람 줄에는 이름, "… 승인", **AI** 스위치, **이번 달 AI 사용**, **쿠팡 자동 담기** 스위치, 임시 비밀번호 만들기만 있다(`mobile/src/admin/user-group.tsx` 60~133행, `GET /api/admin/users` 칸 — api-v3 3.2). **AI 사용 동의·①·②·기록 동의·쿠팡 위험 안내 동의는 승인 화면에 없다.** 그래서 티켓 2번의 "승인 화면으로"는 ①(아래)만 채우고, ②는 그 계정의 `/api/me`로 본다.
 - ① **승인 화면 (관리자 세션 — 운영 관리자는 심바 계정뿐이라 심바 손작업)**: 아이폰 집밥 → 아래 탭 **설정** → **사용자 관리** → 심사용 계정 이름(2.5 "App Review" 같은 이름) 묶음에서 이름 아래 **"… 승인"** 글자가 있다, **AI** 스위치가 켜져 있다, **쿠팡 자동 담기** 스위치가 꺼져 있다. 스위치는 건드리지 않는다(잘못 눌러 확인 창이 뜨면 **취소** — `mobile/src/admin/admin-screen.tsx`의 확인 창 취소 단추 글자. 그 화면은 po가 미리 따라가 보지 못했다). 이번 달 AI 사용 값도 함께 적는다(0이 아니면 누군가 이 계정으로 AI를 쓴 것이다). 스크린샷 한 장이면 된다. 리더십은 다른 심바 손작업과 묶어 부탁한다.
 - ② **동의 상태 (be, 운영 API, 심사용 계정으로 로그인 — 리더십 허락 필요)**: 운영 주소에 심사용 계정 이메일·비밀번호로 `POST /api/auth/sign-in/email` → `GET /api/me` → `POST /api/auth/sign-out`(이 기기 세션만 끝남, api-v3 3.1 표). 요청 머리는 개발에서 쓴 것과 같이 `expo-origin: jipbap://`(api-v3 1009행 근처 기록). `/api/me`에서 적을 값: `status`가 `approved`, `aiEnabled`가 `true`, `aiConsent.agreedVersion`이 `null`, `autoCartEnabled`가 `false`, `bodyConsent.storage.status`·`bodyConsent.ai.status`가 `none`, `assistantLogConsent.status`가 `none`(`domain/api-responses.ts` 610~614행, api-v3 19.5). 값만 적고 이메일·토큰은 어디에도 적지 않는다. 운영에 세션 한 줄을 만들었다 지우는 일이라 auto mode·리더십 판단이 필요하다(be는 운영 DB를 직접 보지 않는다 — 처리방침 문서 관리 빈칸 표, `prod-read`는 심바 계정 줄만 읽는다 — tickets-v3 SB3-04 7번).
